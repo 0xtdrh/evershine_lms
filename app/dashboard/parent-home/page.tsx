@@ -43,6 +43,18 @@ const NAVY = '#0B3A5B'
 const money = (n: number) => Math.round(n).toLocaleString('en-US')
 const time12 = (t: string, ar: boolean) => { const [h, m] = t.split(':').map(Number); const pm = h >= 12; const hh = ((h + 11) % 12) + 1; return `${hh}:${String(m).padStart(2, '0')}${ar ? (pm ? ' م' : ' ص') : pm ? ' pm' : ' am'}` }
 
+/** S61: today's session says how long until it starts (Cairo clock), e.g. «بعد 3 ساعات» / «بعد 40 دقيقة». */
+function startsIn(date: string, time: string, today: string): string | null {
+  if (date !== today) return null
+  const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Cairo' })
+  const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+  const d = toMin(time) - toMin(now)
+  if (d <= 0) return d > -90 ? L('now', 'دلوقتي') : null
+  if (d < 60) return L(`in ${d} min`, `بعد ${d} دقيقة`)
+  const h = Math.round(d / 60)
+  return L(`in ${h} hour(s)`, h === 1 ? 'بعد ساعة' : h === 2 ? 'بعد ساعتين' : `بعد ${h} ساعات`)
+}
+
 function whenLabel(date: string, today: string, ar: boolean) {
   const d = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
   if (d === 0) return ar ? 'النهارده' : 'Today'
@@ -72,7 +84,7 @@ function NeedRow({ n, ar, onOpen }: { n: Need; ar: boolean; onOpen: (k: 'RENEWAL
           <p className={`truncate text-sm font-semibold ${n.late ? 'text-rose-800' : 'text-amber-900'}`}>{L(`${n.child}'s invoice · ${money(n.amount)} EGP`, `فاتورة ${n.child} · ${money(n.amount)} ج`)}</p>
           <p className={`text-xs ${n.late ? 'text-rose-700' : 'text-amber-800'}`}>{n.late ? L(`${-n.daysLeft} day(s) late`, `متأخرة ${-n.daysLeft} يوم`) : n.daysLeft === 0 ? L('due today', 'آخر يوم النهارده') : L(`${n.daysLeft} day(s) left`, `باقي ${n.daysLeft} يوم`)}</p>
         </div>
-        <Link href={`/dashboard/fees?studentId=${n.studentId}`} className={`${btn} text-white`} style={{ background: NAVY }}>{L('Pay', 'ادفع')}</Link>
+        <Link href={`/dashboard/fees/${n.id}`} className={`${btn} text-white`} style={{ background: NAVY }}>{L('Pay', 'ادفع')}</Link>
       </div>
     )
   }
@@ -119,7 +131,7 @@ function KidCard({ k, today, ar }: { k: Kid; today: string; ar: boolean }) {
         {k.needs > 0 && <span className="ms-auto rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold">{k.needs}</span>}
       </div>
       <p className="mt-3 text-[11px] text-[#9fd8e6]">{L('Next session', 'الحصة الجاية')}</p>
-      <p className="font-semibold">{k.next ? `${whenLabel(k.next.date, today, ar)} ${time12(k.next.time, ar)}${k.next.mode === 'ONLINE' ? ` · ${L('online', 'أونلاين')}` : ''}` : k.waiting ? L('Waiting for the group to start', 'مستني الجروب يبدأ') : '—'}</p>
+      <p className="font-semibold">{k.next ? `${whenLabel(k.next.date, today, ar)} ${time12(k.next.time, ar)}${startsIn(k.next.date, k.next.time, today) ? ` · ${startsIn(k.next.date, k.next.time, today)}` : ''}${k.next.mode === 'ONLINE' ? ` · ${L('online', 'أونلاين')}` : ''}` : k.waiting ? L('Waiting for the group to start', 'مستني الجروب يبدأ') : '—'}</p>
       {pct != null && (
         <div className="mt-2">
           <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-1.5 rounded-full bg-[#3CC4DA] transition-all duration-700" style={{ width: `${pct}%` }} /></div>
@@ -153,6 +165,7 @@ export default function ParentHomePage() {
   const { data, isLoading, error } = useQuery({ queryKey: ['parent-home'], queryFn: () => fetchApi<Home>('/api/guardian-portal/home'), refetchInterval: 120_000 })
   const [sheet, setSheet] = useState<'RENEWAL' | 'RATING' | null>(null)
   const qc = useQueryClient()
+  const [allNeeds, setAllNeeds] = useState(false)
   const closeSheet = () => { setSheet(null); qc.invalidateQueries({ queryKey: ['parent-home'] }) }
   const hour = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }))
   const hello = hour < 12 ? L('Good morning', 'صباح الخير') : L('Good evening', 'مساء الخير')
@@ -172,11 +185,17 @@ export default function ParentHomePage() {
       </div>
 
       <BirthdayBanner />
-      {data.children.map((k) => <JoinOnlineCard key={k.id} studentId={k.id} />)}
+      {data.children.map((k) => <JoinOnlineCard key={k.id} studentId={k.id} childName={k.firstName} />)}
 
       {data.needs.length > 0 && (
         <section className="space-y-2" aria-label={L('Needs your answer', 'محتاج ردك')}>
-          {data.needs.map((n) => <NeedRow key={`${n.kind}-${n.id}`} n={n} ar={ar} onOpen={setSheet} />)}
+          {(allNeeds ? data.needs : data.needs.slice(0, 3)).map((n) => <NeedRow key={`${n.kind}-${n.id}`} n={n} ar={ar} onOpen={setSheet} />)}
+          {/* S60: more than 3 → the first 3 and «show all» */}
+          {data.needs.length > 3 && (
+            <button type="button" onClick={() => setAllNeeds(!allNeeds)} className="min-h-10 w-full rounded-xl text-sm font-medium text-[#1E7FA0]">
+              {allNeeds ? L('Show less', 'اعرض أقل') : L(`Show all (${data.needs.length})`, `اعرض الكل (${data.needs.length})`)}
+            </button>
+          )}
         </section>
       )}
 

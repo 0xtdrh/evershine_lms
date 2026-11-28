@@ -1461,7 +1461,13 @@ M "UPDATE ClassSection SET scheduleSlots=JSON_ARRAY(JSON_OBJECT('dayOfWeek', ${N
 check "student sees today's online class with Join open" "$(curl -s -b "$LKJ" $B/api/online/my | jq_ "[(r['groupId']=='$LG', r['canJoin']) for r in d['data']]")" "[(True, True)]"
 check "Join gives the meeting link and is logged (provisional attendance)" "$(curl -s -b "$LKJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\"}" $B/api/online/join | jq_ "d['data']['url']")/$(M "SELECT COUNT(*) FROM OnlineJoin WHERE classSectionId='$LG' AND studentId='$LK'")" "https://zoom.us/j/123456/1"
 check "the attendance screen shows who joined online" "$(api GET "/api/enrollment-attendance/roster?classSectionId=$LG&date=$(D 0)" | jq_ "[e['onlineJoinedAt'] is not None for e in d['data']['enrollments'] if e['student']['id']=='$LK'][0]")" "True"
+# S59 (owner 28/11): the parent joins for young children only (setting); allow up to 18 here for the old check
+api PUT /api/lessons/settings "$(api GET /api/lessons/settings | jq_ "__import__('json').dumps({'settings': dict(d['data']['settings'], parentJoinMaxAge=18)})")" >/dev/null
 check "the parent can press Join for the child; not for another family" "$(curl -s -b "$LPJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\",\"s\":\"$LK\"}" $B/api/online/join | jq_ "d['success']")/$(curl -s -b "$LPJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\",\"s\":\"$LO\"}" $B/api/online/join | jq_ "d['success']")" "True/False"
+LKAGE=$(M "SELECT TIMESTAMPDIFF(YEAR, dateOfBirth, CURDATE()) FROM Student WHERE id='$LK'")
+api PUT /api/lessons/settings "$(api GET /api/lessons/settings | jq_ "__import__('json').dumps({'settings': dict(d['data']['settings'], parentJoinMaxAge=$((LKAGE - 1)))})")" >/dev/null
+check "S59 an older child with an account joins himself: the parent's row says so and Join is refused; the child still joins" "$(curl -s -b "$LPJ" "$B/api/online/my?s=$LK" | jq_ "all(r['byChild'] for r in d['data'])")/$(curl -s -b "$LPJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\",\"s\":\"$LK\"}" $B/api/online/join | jq_ "d['success']")/$(curl -s -b "$LKJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\"}" $B/api/online/join | jq_ "d['success']")" "True/False/True"
+api PUT /api/lessons/settings "$(api GET /api/lessons/settings | jq_ "__import__('json').dumps({'settings': dict(d['data']['settings'], parentJoinMaxAge=8)})")" >/dev/null
 api PUT /api/platform/settings '{"modules":{"lms":false}}' >/dev/null
 rm -f "$LKJ"
 

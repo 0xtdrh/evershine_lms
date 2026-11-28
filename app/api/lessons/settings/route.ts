@@ -32,7 +32,7 @@ export async function PUT(request: NextRequest) {
   let body: unknown
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const parsed = z.object({
-    settings: z.object({ unlockMode: z.enum(UNLOCK_MODES), watermark: z.boolean(), kidModeMaxAge: z.number().int().min(0).max(18), gateUngradedOpensAfterDays: z.number().int().min(0).max(60).nullable().optional(), instructorStudentUnlock: z.boolean().optional() }).optional(),
+    settings: z.object({ unlockMode: z.enum(UNLOCK_MODES), watermark: z.boolean(), kidModeMaxAge: z.number().int().min(0).max(18), gateUngradedOpensAfterDays: z.number().int().min(0).max(60).nullable().optional(), instructorStudentUnlock: z.boolean().optional(), parentJoinMaxAge: z.number().int().min(0).max(18).optional() }).optional(),
     level: z.object({ id: z.string().min(1), mode: z.enum(UNLOCK_MODES).nullable() }).optional(),
   }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)

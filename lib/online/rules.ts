@@ -15,6 +15,16 @@ export function joinWindow(start: Date, durationMin: number | null | undefined, 
   return { open: now >= opens && now <= closes, opens, closes, upcoming: now < opens }
 }
 
+/**
+ * S59 (owner 28/11): may the PARENT press «join» for this child? Yes for a child this age or younger, or a child with no
+ * own account (so nobody is left out); older children with an account join from their own page.
+ */
+export function parentMayJoin(child: { age: number | null; hasAccount: boolean }, maxAge: number): boolean {
+  if (!child.hasAccount) return true
+  if (child.age == null || child.age <= 0) return true
+  return child.age <= maxAge
+}
+
 /** A meeting link we accept: https, normal length, no spaces. */
 export function cleanMeetingUrl(input: string | null | undefined): { ok: boolean; url: string | null; message?: string } {
   const v = (input ?? '').trim()

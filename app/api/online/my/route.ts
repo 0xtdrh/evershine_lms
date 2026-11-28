@@ -7,5 +7,7 @@ import { myOnlineSessions } from '@/lib/online/engine'
 export async function GET(req: Request) {
   const v = await onlineViewer(new URL(req.url).searchParams.get('s'))
   if (v.err) return v.err
-  return successResponse(await myOnlineSessions(v.studentId!))
+  // S59: for a parent, each row says whether the parent may press «join» (else the child joins from their own account)
+  const rows = await myOnlineSessions(v.studentId!)
+  return successResponse(rows.map((r) => ({ ...r, byChild: v.parent ? !v.parentMayJoin : false })))
 }

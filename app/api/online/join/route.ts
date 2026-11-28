@@ -9,6 +9,7 @@ export async function POST(req: Request) {
   if (!body?.groupId) return errors.badRequest('groupId is required')
   const v = await onlineViewer(body.s ?? null)
   if (v.err) return v.err
+  if (v.parent && !v.parentMayJoin) return errors.forbidden('Your child joins from their own account · ابنك بيدخل الحصة من حسابه هو')
   const r = await joinOnline(v.studentId!, body.groupId, v.userId!)
   if (!r.ok) return errors.conflict(r.message ?? 'Cannot join now')
   return successResponse({ url: r.url })

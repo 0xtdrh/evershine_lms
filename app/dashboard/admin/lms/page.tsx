@@ -22,7 +22,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { TOOL_CATALOG, TOOL_CATEGORIES, type ExtraSite } from '@/lib/lms/tools'
 import { Plus, Trash2 } from 'lucide-react'
 
-interface Settings { unlockMode: string; watermark: boolean; kidModeMaxAge: number; gateUngradedOpensAfterDays?: number | null; instructorStudentUnlock?: boolean }
+interface Settings { unlockMode: string; watermark: boolean; kidModeMaxAge: number; gateUngradedOpensAfterDays?: number | null; instructorStudentUnlock?: boolean; parentJoinMaxAge?: number }
 
 /** L5: the tools list (built-in, read-only) + sites the admin adds. */
 function ToolsCard({ canEdit }: { canEdit: boolean }) {
@@ -141,6 +141,8 @@ export default function LmsSettingsPage() {
               </label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={f.watermark} disabled={!canEdit} onChange={(e) => setF({ ...f, watermark: e.target.checked })} /> {L("Student's name as a watermark on lesson content", 'اسم الطالب كعلامة مائية على المحتوى')}</label>
               <label className="flex items-center gap-2">{L('Kid mode (big, one item per screen, read-aloud) up to age', 'وضع الأطفال (كبير، حاجة في الشاشة، قراءة بالصوت) لحد سن')} <Input type="number" min={0} max={18} className="h-8 w-20" value={f.kidModeMaxAge} disabled={!canEdit} onChange={(e) => setF({ ...f, kidModeMaxAge: Number(e.target.value) || 0 })} /></label>
+              {/* S59 (owner 28/11) */}
+              <label className="flex items-center gap-2">{L("The parent's «join the online class» button for children up to age (older ones join from their own account)", 'زرار «دخّل ابنك الحصة الأونلاين» عند ولي الأمر للأطفال لحد سن (الأكبر بيدخل من حسابه)')} <Input type="number" min={0} max={18} className="h-8 w-20" value={f.parentJoinMaxAge ?? 8} disabled={!canEdit} onChange={(e) => setF({ ...f, parentJoinMaxAge: Number(e.target.value) || 0 })} /></label>
               <div className="space-y-2 rounded-lg border border-slate-100 p-3">
                 <p className="font-semibold text-slate-700">{L('Lessons that wait for the previous one (set on each session)', 'الدروس اللي بتستنى اللي قبلها (بتتحدد من كل حصة)')}</p>
                 <label className="flex flex-wrap items-center gap-2">

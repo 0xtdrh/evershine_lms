@@ -28,3 +28,14 @@ describe('parent home (phase 2, 28/11)', () => {
     expect(attendancePercent([])).toBeNull()
   })
 })
+
+describe('S59 parent joins the online class only for young children', async () => {
+  const { parentMayJoin } = await import('@/lib/online/rules')
+  it('young or no own account → the parent may; older with an account → the child joins', () => {
+    expect(parentMayJoin({ age: 6, hasAccount: true }, 8)).toBe(true)
+    expect(parentMayJoin({ age: 8, hasAccount: true }, 8)).toBe(true)
+    expect(parentMayJoin({ age: 9, hasAccount: true }, 8)).toBe(false)
+    expect(parentMayJoin({ age: 14, hasAccount: false }, 8)).toBe(true)
+    expect(parentMayJoin({ age: null, hasAccount: true }, 8)).toBe(true)
+  })
+})
