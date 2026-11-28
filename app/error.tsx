@@ -58,6 +58,12 @@ export default function ErrorPage({
       stack: error.stack,
     })
 
+    // Phase 1 (28/11): tell the Super Admin (signed-in people only; the server ignores chunk / network errors)
+    try {
+      void fetch('/api/errors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ message: `${error?.name ?? 'Error'}: ${error?.message ?? ''}`.slice(0, 1000), path: window.location.pathname.slice(0, 190), digest: error?.digest }) }).catch(() => undefined)
+    } catch { /* never break the error page */ }
+
     // For chunk errors: trigger auto-reload countdown.
     if (isChunk) setCountdown(3)
   }, [error, isChunk])

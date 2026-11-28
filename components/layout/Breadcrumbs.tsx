@@ -26,7 +26,7 @@ export function pageItem(pathname: string, items: CrumbItem[]): CrumbItem | null
   return best
 }
 
-export function Breadcrumbs({ pathname, items, locale }: { pathname: string; items: CrumbItem[]; locale: string }) {
+export function Breadcrumbs({ pathname, items, locale, title }: { pathname: string; items: CrumbItem[]; locale: string; title?: string | null }) {
   const ar = locale === 'ar'
   const home = ar ? 'الرئيسية' : 'Home'
   if (pathname === '/dashboard' || pathname === '/dashboard/') {
@@ -35,7 +35,9 @@ export function Breadcrumbs({ pathname, items, locale }: { pathname: string; ite
   const item = pageItem(pathname, items)
   const Sep = ar ? ChevronLeft : ChevronRight
   const crumbs: { label: string; href: string }[] = []
-  if (item) {
+  if (item && title) {
+    crumbs.push({ label: title, href: pathname }) // S50: the page's own exact name
+  } else if (item) {
     crumbs.push({ label: navLabel(item.name, locale), href: item.href })
     if (pathname !== item.href) crumbs.push({ label: ar ? 'التفاصيل' : 'Details', href: pathname })
   } else {

@@ -2995,6 +2995,20 @@ check "only the place is kept, never the link with its token" "$(M "SELECT CONCA
 check "junk is ignored quietly" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d 'not json' $B/api/security/csp-report)/$(M "SELECT COUNT(*) FROM CspReport")" "204/1"
 check "the Super Admin sees the list (watch mode); a secretary cannot" "$(api GET /api/security/csp-report | jq_ "(d['data']['enforced'], d['data']['rows'][0]['blocked'], d['data']['rows'][0]['count'])")/$(secapi GET /api/security/csp-report | jq_ "d['success']")/$(secapi DELETE /api/security/csp-report | jq_ "d['success']")" "(False, 'https://evil.example', 2)/False/False"
 check "the Super Admin clears the list" "$(api DELETE /api/security/csp-report | jq_ "d['data']['removed']")/$(M "SELECT COUNT(*) FROM CspReport")" "1/0"
+# Phase 1 (28/11): system errors reach the Super Admin (grouped, one alert, solved / reopened)
+echo "  ℹ errors recorded during this run so far (worth a look):"; M "SELECT CONCAT('    ', kind, ' ', \`where\`, ' x', count, ' — ', LEFT(message, 160)) FROM ErrorEvent ORDER BY lastAt" || true
+M "DELETE FROM ErrorEvent; DELETE FROM Notification WHERE type='SYSTEM_ERROR'"
+curl -s -o /dev/null -X POST -H 'Content-Type: application/json' -d '{"message":"TypeError: boom e2e","path":"/dashboard/x"}' $B/api/errors
+check "errors: a visitor without sign-in cannot report" "$(M "SELECT COUNT(*) FROM ErrorEvent")" "0"
+secapi POST /api/errors '{"message":"TypeError: boom e2e for ali@x.com row 15","path":"/dashboard/groups?tab=1"}' >/dev/null
+secapi POST /api/errors '{"message":"TypeError: boom e2e for omar@y.com row 99","path":"/dashboard/groups"}' >/dev/null
+secapi POST /api/errors '{"message":"ChunkLoadError: Loading chunk 5 failed","path":"/dashboard/groups"}' >/dev/null
+check "errors: a screen error is stored once with a counter, no email kept, chunk errors ignored" "$(M "SELECT COUNT(*), MAX(count), SUM(message LIKE '%@x.com%') FROM ErrorEvent" | tr '\t' ' ')" "1 2 0"
+check "errors: every Super Admin gets ONE notification (not one per time)" "$(M "SELECT COUNT(DISTINCT n.id) FROM Notification n JOIN User u ON u.id=n.userId WHERE n.type='SYSTEM_ERROR' AND u.role='SUPER_ADMIN'")" "$(M "SELECT COUNT(*) FROM User WHERE role='SUPER_ADMIN' AND isActive=1")"
+check "errors: a secretary cannot see or solve them; the Super Admin sees the list" "$(secapi GET /api/errors | jq_ "d['success']")/$(secapi PATCH /api/errors '{"allSolved":true}' | jq_ "d['success']")/$(api GET /api/errors | jq_ "(d['data']['open'], d['data']['rows'][0]['where'], d['data']['rows'][0]['kind'])")" "False/False/(1, '/dashboard/groups', 'CLIENT')"
+ERRID=$(M "SELECT id FROM ErrorEvent LIMIT 1")
+check "errors: «solved», then the same error again opens it again" "$(api PATCH /api/errors "{\"id\":\"$ERRID\",\"solved\":true}" | jq_ "d['data']['solved']")/$(api GET /api/errors | jq_ "d['data']['open']")/$(secapi POST /api/errors '{"message":"TypeError: boom e2e for z@z.com row 3","path":"/dashboard/groups"}' >/dev/null; M "SELECT resolvedAt IS NULL, count FROM ErrorEvent WHERE id='$ERRID'" | tr '\t' ' ')" "1/0/1 3"
+api PATCH /api/errors '{"allSolved":true}' >/dev/null
 check "old template APIs are closed for a secretary" "$(secapi GET /api/timetable | jq_ "d['error']['code']")/$(secapi GET /api/exams | jq_ "d['error']['code']")/$(secapi POST /api/academic/bootstrap '{}' | jq_ "d['error']['code']")" "LEGACY_LOCKED/LEGACY_LOCKED/LEGACY_LOCKED"
 TJ6=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ6" 10.0.8.71
 check "…and for an instructor (old tasks / results / attendance)" "$(curl -s -b "$TJ6" $B/api/teacher-portal/tasks | jq_ "d['error']['code']")/$(curl -s -b "$TJ6" $B/api/teacher-portal/results | jq_ "d['error']['code']")/$(curl -s -b "$TJ6" $B/api/teacher-portal/attendance | jq_ "d['error']['code']")" "LEGACY_LOCKED/LEGACY_LOCKED/LEGACY_LOCKED"

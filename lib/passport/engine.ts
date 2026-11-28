@@ -353,7 +353,19 @@ export interface BookData {
 }
 
 /** Everything the data page, «My trips» and the visas need. Never money, never phone numbers. */
+/** S53 (28/11): the page's numbers are kept 2 minutes (a child closing and opening the passport does not recount). */
+const bookCache = new Map<string, { at: number; key: string; data: BookData | null }>()
 export async function bookData(studentId: string, settings: PassportSettings): Promise<BookData | null> {
+  const key = `${settings.sessionMinutes}|${settings.youngUntil}|${JSON.stringify(settings.trackColors)}`
+  const hit = bookCache.get(studentId)
+  if (hit && hit.key === key && Date.now() - hit.at < 120_000) return hit.data
+  const data = await computeBookData(studentId, settings)
+  if (bookCache.size > 2000) bookCache.clear()
+  bookCache.set(studentId, { at: Date.now(), key, data })
+  return data
+}
+
+async function computeBookData(studentId: string, settings: PassportSettings): Promise<BookData | null> {
   const st = await prisma.student.findUnique({ where: { id: studentId }, select: { dateOfBirth: true, schoolName: true, campus: { select: { name: true, kind: true } } } })
   if (!st) return null
   const [enrollments, results, projects, certs, grads, first] = await Promise.all([

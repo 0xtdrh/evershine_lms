@@ -3793,6 +3793,25 @@ model CspReport {
   @@index([lastAt])
 }
 
+/// Phase 1 (2026-11-28): server / screen errors grouped by kind + place + message; the Super Admin is told (at most once
+/// every 6 hours per error) and marks it solved on the security page. A new one after «solved» opens it again.
+model ErrorEvent {
+  id             String    @id @default(cuid())
+  signature      String    @unique @db.VarChar(64)
+  kind           String    @db.VarChar(8)
+  where          String    @db.VarChar(191)
+  message        String    @db.Text
+  count          Int       @default(1)
+  firstAt        DateTime  @default(now())
+  lastAt         DateTime  @default(now())
+  lastNotifiedAt DateTime?
+  resolvedAt     DateTime?
+  resolvedById   String?
+
+  @@index([lastAt])
+  @@index([resolvedAt])
+}
+
 model RateLimitHit {
   id        String   @id @default(cuid())
   /// e.g. "forgot-password:ip:1.2.3.4" or "forgot-password:email:a@b.com"

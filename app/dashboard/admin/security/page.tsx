@@ -16,6 +16,7 @@ import { ShieldCheck } from 'lucide-react'
 
 interface Settings { twoFactorEnabled: boolean; twoFactorRoles: string[]; idleMinutes: number; roleChoices: string[] }
 interface CspRow { id: string; directive: string; blocked: string; page: string; count: number; lastAt: string }
+interface ErrRow { id: string; kind: string; where: string; message: string; count: number; firstAt: string; lastAt: string; resolvedAt: string | null }
 interface Row { id: string; email: string; role: string; totpEnabledAt: string | null; required: boolean }
 
 const ROLE: Record<string, [string, string]> = { SUPER_ADMIN: ['Super Admin', 'Super Admin'], ADMIN: ['Admin', 'مدير'], BRANCH_MANAGER: ['Branch manager', 'مدير فرع'], ACCOUNTANT: ['Accountant', 'محاسب'], SECRETARY: ['Secretary', 'سكرتارية'], MARKETING: ['Marketing', 'تسويق'], TEACHER: ['Instructor', 'مدرب'] }
@@ -40,6 +41,13 @@ export default function SecuritySettingsPage() {
     mutationFn: () => fetchApi('/api/security/csp-report', { method: 'DELETE' }),
     onSuccess: () => { notify.success(L('Cleared', 'اتمسح')); qc.invalidateQueries({ queryKey: ['csp-reports'] }) }, onError: (e: Error) => notify.error(e.message),
   })
+  // Phase 1 (28/11): system errors (server + screens), grouped
+  const { data: errs } = useQuery({ queryKey: ['system-errors'], queryFn: () => fetchApi<{ open: number; rows: ErrRow[] }>('/api/errors') })
+  const solve = useMutation({
+    mutationFn: (body: { id: string; solved: true } | { allSolved: true }) => fetchApi('/api/errors', { method: 'PATCH', body: JSON.stringify(body) }),
+    onSuccess: () => { notify.success(L('Marked solved', 'اتعلّم إنه اتحل')); qc.invalidateQueries({ queryKey: ['system-errors'] }) }, onError: (e: Error) => notify.error(e.message),
+  })
+  const when = (d: string) => new Date(d).toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const role = (r: string) => (ROLE[r] ? L(ROLE[r][0], ROLE[r][1]) : r)
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6 text-sm">
@@ -75,6 +83,32 @@ export default function SecuritySettingsPage() {
           </div>
         ))}
       </div>
+      {errs && (
+        <Card id="errors"><CardContent className="space-y-3 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">{L('System errors', 'أخطاء السيستم')} {errs.open > 0 && <span className="ms-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{errs.open}</span>}</h2>
+            {errs.open > 1 && <Button size="sm" variant="outline" disabled={solve.isPending} onClick={async () => { if (await ask(L('Mark every open error as solved?', 'تعلّم كل الأخطاء المفتوحة إنها اتحلّت؟'))) solve.mutate({ allSolved: true }) }}>{L('All solved', 'كلهم اتحلّوا')}</Button>}
+          </div>
+          <p className="text-xs text-slate-600">{L('Errors on the server or on a screen, grouped (the same error counts up). You get a notification the first time and again at most every 6 hours. Send the text to Claude to fix it, then press «Solved»; if it happens again it opens again.', 'الأخطاء اللي حصلت في السيرفر أو في شاشة، متجمّعة (نفس الخطأ بيزوّد العدد). بيوصلك إشعار أول مرة وبعدها مرة كل 6 ساعات بالكتير. ابعت النص لـ Claude يصلّحه، وبعدين دوس «اتحل»؛ ولو رجع تاني بيتفتح لوحده.')}</p>
+          {errs.rows.length === 0 ? <p className="text-xs text-emerald-700">{L('No errors.', 'مفيش أخطاء.')}</p> : (
+            <div className="space-y-2">{errs.rows.map((r) => (
+              <div key={r.id} className={`rounded-lg border p-2 ${r.resolvedAt ? 'border-slate-100 opacity-60' : 'border-rose-200 bg-rose-50/50'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-800"><span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px]">{r.kind === 'CLIENT' ? L('screen', 'شاشة') : L('server', 'سيرفر')}</span> <span dir="ltr">{r.where}</span></p>
+                  <span className="text-[11px] text-slate-500">{L(`${r.count} times`, `${r.count} مرة`)} · {L('last', 'آخر مرة')} {when(r.lastAt)}</span>
+                </div>
+                <p className="mt-1 break-all font-mono text-[11px] text-slate-700" dir="ltr">{r.message}</p>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { navigator.clipboard.writeText(`${r.kind} ${r.where}
+${r.message}
+(${r.count}x, ${r.firstAt} → ${r.lastAt})`).then(() => notify.success(L('Copied', 'اتنسخ'))) }}>{L('Copy', 'انسخ')}</Button>
+                  {r.resolvedAt ? <span className="text-[11px] text-emerald-700">✓ {L('solved', 'اتحل')} {when(r.resolvedAt)}</span> : <Button size="sm" className="h-7 text-xs" disabled={solve.isPending} onClick={() => solve.mutate({ id: r.id, solved: true })}>{L('Solved', 'اتحل')}</Button>}
+                </div>
+              </div>
+            ))}</div>
+          )}
+        </CardContent></Card>
+      )}
       {csp && (
         <Card><CardContent className="space-y-3 pt-4">
           <h2 className="text-base font-semibold">{L('Browser protection (CSP)', 'حماية المتصفح (CSP)')}</h2>

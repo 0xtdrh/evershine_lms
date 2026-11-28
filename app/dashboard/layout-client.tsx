@@ -1,5 +1,6 @@
 'use client'
 
+import { PAGE_TITLE_EVENT } from '@/hooks/use-page-title'
 import { roleName } from '@/lib/i18n/roles'
 import { useAppStore } from '@/lib/store'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
@@ -295,14 +296,22 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     window.history.replaceState(null, '', u.pathname + (u.search ? u.search : ''))
   }, [])
 
+  // S50: a page may give itself an exact name (usePageTitle), e.g. «جواز يوسف»
+  const [pageTitle, setPageTitle] = useState<string | null>(null)
+  useEffect(() => {
+    const on = (e: Event) => setPageTitle((e as CustomEvent<string | null>).detail ?? null)
+    window.addEventListener(PAGE_TITLE_EVENT, on)
+    return () => window.removeEventListener(PAGE_TITLE_EVENT, on)
+  }, [])
+  useEffect(() => { setPageTitle(null) }, [pathname])
   // browser tab = the page's name (it used to say "Dashboard" on every page)
   useEffect(() => {
     const item = pageItem(pathname, [...NAV_ITEMS, ...TEACHER_NAV_ITEMS])
-    const name = pathname === '/dashboard' ? (locale === 'ar' ? 'الرئيسية' : 'Home') : item ? navLabel(item.name, locale) : null
+    const name = pageTitle || (pathname === '/dashboard' ? (locale === 'ar' ? 'الرئيسية' : 'Home') : item ? navLabel(item.name, locale) : null)
     if (!name) return
     const t = setTimeout(() => { document.title = `${name} | TechNova` }, 50)
     return () => clearTimeout(t)
-  }, [pathname, locale])
+  }, [pathname, locale, pageTitle])
 
   useEffect(() => {
     if (status === 'authenticated' && !role) {
@@ -491,7 +500,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </button>
 
           <div className="flex-1 min-w-0">
-            <Breadcrumbs pathname={pathname} items={[...NAV_ITEMS, ...TEACHER_NAV_ITEMS]} locale={locale} />
+            <Breadcrumbs pathname={pathname} items={[...NAV_ITEMS, ...TEACHER_NAV_ITEMS]} locale={locale} title={pageTitle} />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">

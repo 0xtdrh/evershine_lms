@@ -17,6 +17,7 @@
  */
 
 import NextAuth from 'next-auth'
+import { NextResponse } from 'next/server'
 import { authConfig } from '@/lib/auth.config'
 import { legacyGuard } from '@/lib/security/legacy'
 import { publicOrigin } from '@/lib/http/origin'
@@ -127,7 +128,14 @@ export default auth((req) => {
     return new Response('Not found', { status: 404 })
   }
 
-  // All other routes (public landing, API, static): pass through unchanged.
+  // Phase 1 (28/11): an API request carries its own path, so an error alert can name the route (lib/errors/report.ts)
+  if (nextUrl.pathname.startsWith('/api/')) {
+    const headers = new Headers(req.headers)
+    headers.set('x-tn-path', `${req.method} ${nextUrl.pathname}`.slice(0, 190))
+    return NextResponse.next({ request: { headers } })
+  }
+
+  // All other routes (public landing, static): pass through unchanged.
   // return undefined (implicit) means "continue to the handler".
 })
 

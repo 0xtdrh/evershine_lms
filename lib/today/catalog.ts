@@ -15,7 +15,7 @@ export const TASK_KEYS = [
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'birthdays',
   // partners / learning
   'partnerStatements', 'partnerContracts', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
-  'cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom',
+  'cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
 ] as const
@@ -37,6 +37,7 @@ const MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER']
 const STAFF = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING']
 
 export const TASKS: TaskDef[] = [
+  { key: 'systemErrors', en: 'System errors not solved yet', ar: 'أخطاء في السيستم لسه ماتحلّتش', href: '/dashboard/admin/security#errors', urgent: true, roles: ['SUPER_ADMIN'] },
   { key: 'mySessionsToday', en: 'Your sessions today', ar: 'حصصك النهارده', href: '/dashboard/schedule', roles: ['TEACHER'] },
   { key: 'myMissingAttendance', en: 'Your sessions without attendance', ar: 'حصص ليك الحضور فيها مش متسجل', href: '/dashboard/teacher/attendance', urgent: true, roles: ['TEACHER'] },
   { key: 'substituteRequests', en: 'Substitute requests to answer', ar: 'طلبات بديل مستنية ردك', href: '/dashboard/teacher/my-substitutions', urgent: true, roles: ['TEACHER'] },

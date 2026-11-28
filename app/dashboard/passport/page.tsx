@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { usePageTitle } from '@/hooks/use-page-title'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
@@ -106,6 +107,9 @@ export default function PassportPage() {
       else { const a = document.createElement('a'); a.href = url; a.download = 'technova-stamp.png'; a.click() }
     } catch { /* closed */ }
   }
+
+  // S50: «جواز يوسف» in the tab and the path when it is not the student's own passport
+  usePageTitle(p && p.viewer !== 'STUDENT' ? (ar ? `جواز ${p.student.name.split(' ')[0]}` : `${p.student.name.split(' ')[0]}'s passport`) : null)
 
   if (!studentId) return <p className="text-sm text-slate-500">{mine && !mine.length ? L('No passport here.', 'مفيش جواز هنا.') : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />}</p>
   if (error) return <p className="text-sm text-rose-600">{(error as Error).message}</p>

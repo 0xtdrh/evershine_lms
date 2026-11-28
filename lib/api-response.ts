@@ -6,6 +6,7 @@
  * and any future mobile client that parses these responses.
  */
 
+import { routeFromStack } from './errors/rules'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { takeRecentRefusal } from './month-close/refusal'
@@ -140,6 +141,19 @@ export const errors = {
   internal: () => {
     const locked = takeRecentRefusal()
     if (locked) return errorResponse('MONTH_LOCKED', locked.message, 409)
+    // Phase 1 (28/11): tell the Super Admin (route from the stack, the real error from the last console.error); never blocks
+    if (typeof window === 'undefined' && process.env.NEXT_RUNTIME !== 'edge' && !process.env.VITEST) {
+      const stackRoute = routeFromStack(new Error().stack)
+      const detail = (async () => {
+        const m = await import('./errors/report')
+        const logged = m.recentLoggedError()
+        // the path the middleware stamped on the request (the stack of a production build rarely names the route)
+        let where = stackRoute
+        try { where = (await (await import('next/headers')).headers()).get('x-tn-path') || stackRoute } catch { /* outside a request */ }
+        await m.reportError({ kind: 'API', where, message: logged ?? 'INTERNAL_ERROR (no detail logged)' })
+      })()
+      void detail.catch(() => undefined)
+    }
     return errorResponse('INTERNAL_ERROR', 'An unexpected error occurred. Please try again.', 500)
   },
 

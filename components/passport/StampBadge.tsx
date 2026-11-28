@@ -61,18 +61,22 @@ export async function stampPng(stamp: StampLook, ar: boolean, opts: { size?: num
   canvas.width = 1080; canvas.height = 1350
   const ctx = canvas.getContext('2d')!
   const g = ctx.createLinearGradient(0, 0, 0, 1350)
-  g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#1e3a8a')
+  // S52 (28/11): TechNova colours like the new passport (navy → deep navy, teal ring, cyan text)
+  g.addColorStop(0, '#0B3A5B'); g.addColorStop(1, '#072538')
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1350)
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(540, 600, 360, 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = 'rgba(60,196,218,0.35)'; ctx.setLineDash([10, 10]); ctx.lineWidth = 3; ctx.strokeRect(36, 36, 1008, 1278); ctx.setLineDash([])
+  ctx.fillStyle = '#f5fbfd'; ctx.beginPath(); ctx.arc(540, 600, 360, 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = '#1E7FA0'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(540, 600, 372, 0, Math.PI * 2); ctx.stroke()
   ctx.save(); ctx.translate(540, 600); ctx.rotate(-0.1); ctx.drawImage(img, -320, -320, 640, 640); ctx.restore()
   ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'
   ctx.font = 'bold 64px Arial'; ctx.fillText(opts.share.title, 540, 160)
-  ctx.font = '40px Arial'; ctx.fillText(opts.share.line, 540, 1080)
+  ctx.fillStyle = '#3CC4DA'; ctx.font = '40px Arial'; ctx.fillText(opts.share.line, 540, 1080)
   try {
     const logo = new Image(); logo.src = '/brand/bglogo.png'
     await new Promise((res, rej) => { logo.onload = res; logo.onerror = rej })
     const h = 110, w = (logo.width / logo.height) * h
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect?.(540 - w / 2 - 24, 1166, w + 48, h + 28, 24); ctx.fill()
     ctx.drawImage(logo, 540 - w / 2, 1180, w, h)
-  } catch { ctx.font = 'bold 48px Arial'; ctx.fillText('TechNova', 540, 1250) }
+  } catch { ctx.fillStyle = '#ffffff'; ctx.font = 'bold 48px Arial'; ctx.fillText('TechNova', 540, 1250) }
   return canvas.toDataURL('image/png')
 }

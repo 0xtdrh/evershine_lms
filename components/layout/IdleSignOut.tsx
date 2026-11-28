@@ -1,32 +1,71 @@
 'use client'
 
-/** Security part 2: signs a staff member out after the set minutes with no use (Settings → Sign-in security). One minute before, a warning. */
+/**
+ * Security part 2: signs a staff member out after the set minutes with no use (Settings → Sign-in security).
+ * Phase 1 (owner 28/11): the warning is now a clear window with a live countdown (seconds), «Keep me signed in» and
+ * «Sign out now», a short buzz on phones, and the tab title blinks so a person on another tab notices. Pure maths:
+ * lib/security/idle.ts.
+ */
 
 import { useEffect, useRef, useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { idleState } from '@/lib/security/idle'
 
 const EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const
 
 export function IdleSignOut() {
   const [minutes, setMinutes] = useState(0)
-  const [warn, setWarn] = useState(false)
+  const [left, setLeft] = useState<number | null>(null) // seconds left while warning
   const last = useRef(Date.now())
+  const warned = useRef(false)
   useEffect(() => { fetchApi<{ idleMinutes: number }>('/api/security/policy').then((p) => setMinutes(p.idleMinutes)).catch(() => {}) }, [])
+
+  const stay = () => {
+    last.current = Date.now(); warned.current = false; setLeft(null)
+    try { localStorage.setItem('tn_last_use', String(last.current)) } catch { /* private window */ }
+  }
+  const leave = () => void signOut({ callbackUrl: `/login?code=idle&callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}` }) // X10: back to the same page after signing in
+
   useEffect(() => {
     if (!minutes) return
-    const touch = () => { last.current = Date.now(); setWarn(false); try { localStorage.setItem('tn_last_use', String(last.current)) } catch { /* private window */ } }
+    // while the window is open, a stray scroll does not count: the person must press the button (or a key / tap)
+    const touch = (e: Event) => { if (warned.current && e.type === 'scroll') return; stay() }
     EVENTS.forEach((e) => window.addEventListener(e, touch, { passive: true }))
+    let title = document.title
     const t = setInterval(() => {
       // another tab of the same person counts as use
       try { last.current = Math.max(last.current, Number(localStorage.getItem('tn_last_use')) || 0) } catch { /* private window */ }
-      const idle = Date.now() - last.current
-      if (idle >= minutes * 60_000) void signOut({ callbackUrl: `/login?code=idle&callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}` }) // X10: after signing in again the person lands on the same page
-      else setWarn(idle >= (minutes - 1) * 60_000)
-    }, 10_000)
+      const s = idleState(Date.now() - last.current, minutes)
+      if (s.state === 'OUT') { clearInterval(t); leave(); return }
+      if (s.state === 'WARN') {
+        if (!warned.current) { warned.current = true; title = document.title; try { navigator.vibrate?.([80, 60, 80]) } catch { /* not supported */ } }
+        setLeft(s.secondsLeft)
+        document.title = s.secondsLeft % 2 ? `⏳ ${s.secondsLeft}s` : title
+      } else {
+        if (warned.current) { warned.current = false; setLeft(null) }
+        if (document.title.startsWith('⏳')) document.title = title
+      }
+    }, 1000)
     return () => { EVENTS.forEach((e) => window.removeEventListener(e, touch)); clearInterval(t) }
-  }, [minutes])
-  if (!warn) return null
-  return <div role="alert" className="fixed inset-x-0 top-0 z-[100] bg-amber-500 p-2 text-center text-sm font-semibold text-white">{L('You will be signed out in a minute because nothing was used. Move the mouse or press a key to stay.', 'هتخرج بعد دقيقة لأن مفيش استخدام. حرّك الماوس أو دوس أي زرار علشان تفضل.')}</div>
+  }, [minutes]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (left == null) return null
+  const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0')
+  return (
+    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-slate-900/50 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="idle-title">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl animate-in slide-in-from-bottom-6 duration-200">
+        <p className="text-4xl">⏳</p>
+        <p id="idle-title" className="mt-2 text-base font-bold text-slate-900">{L('Are you still here?', 'إنت لسه هنا؟')}</p>
+        <p className="mt-1 text-sm text-slate-600">{L('Nothing was used for a while. For safety you will be signed out in', 'مفيش استخدام من فترة. علشان الأمان هتخرج بعد')}</p>
+        <p className="my-3 font-mono text-4xl font-bold tabular-nums text-amber-600" dir="ltr" aria-live="polite">{mm}:{ss}</p>
+        <p className="mb-4 text-xs text-slate-500">{L('Anything you typed and did not save will be lost.', 'أي حاجة كتبتها ومحفظتهاش هتضيع.')}</p>
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
+          <button type="button" autoFocus onClick={stay} className="min-h-11 flex-1 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700">{L('Keep me signed in', 'خليني داخل')}</button>
+          <button type="button" onClick={leave} className="min-h-11 flex-1 rounded-xl border border-slate-300 px-4 text-slate-700 hover:bg-slate-50">{L('Sign out now', 'اخرج دلوقتي')}</button>
+        </div>
+      </div>
+    </div>
+  )
 }
