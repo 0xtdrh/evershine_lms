@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { ParentReferralCard } from '@/components/portal/ParentReferralCard'
-import { Award, BookMarked, BookOpen, CircleHelp, FileText, GraduationCap, LogOut, MessageSquareWarning, Settings, UserRound, Users } from 'lucide-react'
+import { PauseCircle, Award, BookMarked, BookOpen, CircleHelp, FileText, GraduationCap, LogOut, MessageSquareWarning, Settings, UserRound, Users } from 'lucide-react'
 
 const ITEMS = [
   { href: '/dashboard/passport', icon: BookMarked, en: 'Passport & stamps', ar: 'الجواز والأختام' },
@@ -18,6 +18,7 @@ const ITEMS = [
   { href: '/dashboard/certificates', icon: Award, en: 'Certificates', ar: 'الشهادات' },
   { href: '/dashboard/my-children?tab=family', icon: Users, en: 'My family & booking', ar: 'عيلتي والحجز' },
   { href: '/dashboard/my-children?tab=reports', icon: GraduationCap, en: 'Monthly reports', ar: 'التقارير الشهرية' },
+  { href: '/dashboard/requests', icon: PauseCircle, en: 'Freeze, stop or change', ar: 'تجميد أو إيقاف أو تغيير' },
   { href: '/dashboard/complaints', icon: MessageSquareWarning, en: 'Complaints & suggestions', ar: 'شكوى أو اقتراح' },
   { href: '/policies', icon: FileText, en: 'Policies', ar: 'السياسات والشروط' },
   { href: '/dashboard/guide', icon: CircleHelp, en: 'User guide', ar: 'دليل الاستخدام' },

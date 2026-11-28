@@ -32,6 +32,7 @@ import {
   FileText,
   LogOut,
   Menu,
+  PauseCircle,
   X,
   BookOpen,
   BarChart2,
@@ -195,6 +196,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Instructor Performance', href: '/dashboard/teacher-performance', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'] },
   { name: 'Passport & Stamps', href: '/dashboard/admin/passport', icon: BookMarked, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['passport', 'read']] }, // 2026-10-25: not instructors (they give stamps from the student page)
   { name: 'Session Reports', href: '/dashboard/session-reports', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['session_reports', 'read']] },
+  { name: 'Student Requests', href: '/dashboard/student-requests', icon: PauseCircle, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['student_requests', 'read']] },
   { name: 'Renewals', href: '/dashboard/renewals', icon: RefreshCcw, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['renewals', 'read']] },
   { name: 'Follow-ups', href: '/dashboard/follow-ups', icon: PhoneCall, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['contact_logs', 'read']] },
   { name: 'Holidays', href: '/dashboard/holidays', icon: CalendarOff, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['holidays', 'read']] },
@@ -216,6 +218,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'My Learning',     href: '/dashboard/learning',     icon: BookOpen,        roles: ['STUDENT', 'PARENT', 'GUARDIAN'], module: 'lms', match: ['/dashboard/learning', '/dashboard/my-lessons', '/dashboard/my-assignments', '/dashboard/my-quizzes', '/dashboard/gallery'] },
   { name: 'Family Home',     href: '/dashboard/parent-home',  icon: LayoutDashboard, roles: ['PARENT', 'GUARDIAN'] },
   { name: 'My Children',     href: '/dashboard/my-children',  icon: Users,           roles: ['PARENT', 'GUARDIAN'] },
+  { name: 'My Requests',     href: '/dashboard/requests',     icon: PauseCircle,     roles: ['PARENT', 'GUARDIAN', 'STUDENT'] },
   { name: 'More',            href: '/dashboard/more',         icon: Menu,            roles: ['PARENT', 'GUARDIAN'] },
   { name: 'Certificates',    href: '/dashboard/certificates', icon: Award,           roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Settings',        href: '/dashboard/settings',     icon: Settings },

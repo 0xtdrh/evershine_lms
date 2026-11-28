@@ -72,6 +72,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('oneToOneOffers', async () => (await import('@/lib/one-to-one/requests')).sweepOffers())
   await step('oneToOneHolds', async () => (await import('@/lib/one-to-one/sessions')).sweepHolds())
   await step('videos', async () => (await import('@/lib/videos/engine')).videoDailyJob())
+  await step('studentFreezes', async () => (await import('@/lib/student-requests/engine')).freezeSweep())
   await step('bookings', async () => (await import('@/lib/bookings/engine')).syncBookings(true))
   await step('groupEntry', async () => (await import('@/lib/groups/entry')).releaseAllAwaiting())
   await step('groupStart', async () => (await import('@/lib/groups/start')).startAlerts())

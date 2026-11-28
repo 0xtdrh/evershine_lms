@@ -3812,6 +3812,56 @@ model ErrorEvent {
   @@index([resolvedAt])
 }
 
+/// Phase 2 (owner 2026-11-28): a family's (or an independent student's) request about a student — FREEZE (comes back, keeps
+/// the place in the curriculum + priority), STOP (leaves; the return point is still kept), CHANGE (another time / way / place).
+/// Staff confirm (student_requests:update); money or an exception needs student_requests:approve (and refunds keep their own
+/// approval). lib/student-requests/*.
+model StudentRequest {
+  id             String    @id @default(cuid())
+  studentId      String
+  classSectionId String?
+  /// FREEZE | STOP | CHANGE
+  kind           String    @db.VarChar(8)
+  /// PENDING | APPROVAL (waiting for a manager) | DONE | KEPT (family changed its mind) | REJECTED | CANCELLED
+  status         String    @default("PENDING") @db.VarChar(10)
+  /// PRICE | TIME | LEVEL | TRAVEL | SCHOOL | HEALTH | MOVED | OTHER
+  reason         String    @db.VarChar(8)
+  note           String?   @db.VarChar(1000)
+  /// CYCLE_END (end of the paid month) | NOW
+  timing         String    @default("CYCLE_END") @db.VarChar(9)
+  /// FREEZE: expected return day
+  returnDate     DateTime? @db.Date
+  /// CHANGE: the way wanted (BRANCH | ONLINE | ONE_TO_ONE | RECORDED) and the group chosen from the suggestions
+  wantedMode     String?   @db.VarChar(10)
+  targetGroupId  String?
+  /// where the student reached when it was confirmed (always kept, also for STOP)
+  returnLevelId  String?
+  returnSession  Int?
+  returnLabel    String?   @db.VarChar(191)
+  effectiveAt    DateTime?
+  /// coming back: the group the family chose, then staff confirm
+  backGroupId    String?
+  backAskedAt    DateTime?
+  returnedAt     DateTime?
+  remindedAt     DateTime?
+  /// a freeze that ran out became a stop
+  expiredAt      DateTime?
+  refundId       String?
+  requestedById  String
+  requestedRole  String    @db.VarChar(12)
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionNote   String?   @db.VarChar(500)
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+  @@index([kind, status])
+}
+
 model RateLimitHit {
   id        String   @id @default(cuid())
   /// e.g. "forgot-password:ip:1.2.3.4" or "forgot-password:email:a@b.com"

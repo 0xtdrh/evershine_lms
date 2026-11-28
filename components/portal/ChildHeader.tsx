@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
-import { BookMarked, CalendarClock, ClipboardCheck, FileText, IdCard, PencilLine } from 'lucide-react'
+import { BookMarked, CalendarClock, ClipboardCheck, FileText, IdCard, PauseCircle, PencilLine } from 'lucide-react'
 
 interface Kid {
   id: string; firstName: string; photo: string | null; age: number | null; course: string | null; level: string | null
@@ -62,6 +62,10 @@ export function ChildHeader({ studentId, onTab }: { studentId: string; onTab: (t
         <Link href={`/dashboard/passport?s=${k.id}`} className={btn}><BookMarked className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('Passport', 'الجواز')}</Link>
         <button type="button" className={btn} onClick={() => onTab('overview', 'id-card')}><IdCard className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('ID card', 'الكارنيه')}</button>
       </div>
+      {/* phase 2 (28/11): freeze / stop / change the time or way */}
+      <Link href={`/dashboard/requests?s=${k.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-xs font-medium text-slate-600">
+        <PauseCircle className="h-4 w-4" aria-hidden /> {L(`Freeze, stop or change ${k.firstName}'s time`, `تجميد أو إيقاف أو تغيير معاد ${k.firstName}`)}
+      </Link>
     </div>
   )
 }
