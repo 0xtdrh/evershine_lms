@@ -48,3 +48,12 @@ describe('idle sign-out warning (Phase 1, 28/11)', () => {
     expect(idleState(999_999_999, 0)).toEqual({ state: 'OK' })
   })
 })
+
+describe('hashKey', () => {
+  it('48 hex, stable, different for different text', async () => {
+    const { hashKey } = await import('@/lib/errors/rules')
+    expect(hashKey('a')).toMatch(/^[0-9a-f]{48}$/)
+    expect(hashKey('a')).toBe(hashKey('a'))
+    expect(hashKey('a')).not.toBe(hashKey('b'))
+  })
+})

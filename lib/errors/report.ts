@@ -8,10 +8,9 @@
  * Pure parts: lib/errors/rules.ts.
  */
 
-import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { notifyUsers } from '@/lib/notifications/events'
-import { cleanMessage, errorSignature, shouldNotify, type ErrorKind } from './rules'
+import { cleanMessage, errorSignature, hashKey, shouldNotify, type ErrorKind } from './rules'
 
 const sentAt: number[] = []
 const HOUR = 3_600_000
@@ -20,7 +19,7 @@ export async function reportError(e: { kind: ErrorKind; where: string; message: 
   try {
     const where = (e.where || '?').slice(0, 190)
     const message = cleanMessage(e.message)
-    const signature = createHash('sha256').update(errorSignature(e.kind, where, message)).digest('hex')
+    const signature = hashKey(errorSignature(e.kind, where, message))
     const now = new Date()
     const row = await prisma.errorEvent.upsert({
       where: { signature },
