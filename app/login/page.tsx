@@ -31,7 +31,7 @@ function getRoleHome(role?: string | null) {
       return '/dashboard/teacher'
     case 'PARENT':
     case 'GUARDIAN':
-      return '/dashboard/my-children'
+      return '/dashboard/parent-home' // phase 2 (28/11): the new mobile home
     default:
       return '/dashboard'
   }

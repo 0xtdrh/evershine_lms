@@ -10,6 +10,8 @@ import {
   ClipboardCheck,
   CreditCard,
   LayoutDashboard,
+  MessageCircle,
+  MoreHorizontal,
   Settings,
   ShieldCheck,
   Users,
@@ -32,12 +34,13 @@ const settings: NavItem = { href: '/dashboard/settings', label: 'Settings', ar: 
 const students: NavItem = { href: '/dashboard/students', label: 'Students', ar: 'الطلاب', icon: Users }
 const groups: NavItem = { href: '/dashboard/groups', label: 'Groups', ar: 'الجروبات', icon: UsersRound }
 const collection: NavItem = { href: '/dashboard/accountant/fees', label: 'Fee Collection', ar: 'التحصيل', icon: CreditCard }
+// phase 2 (owner 28/11): the parent's bar = home / children / money / messages / more
 const portal: NavItem[] = [
-  home,
-  { href: '/dashboard/my-children', label: 'My Children', ar: 'أبنائي', icon: Users },
-  { href: '/dashboard/fees', label: 'Fees', ar: 'المصروفات', icon: CreditCard },
-  { href: '/dashboard/passport', label: 'My Passport', ar: 'الجواز', icon: BookOpen },
-  settings,
+  { href: '/dashboard/parent-home', label: 'Home', ar: 'الرئيسية', icon: LayoutDashboard },
+  { href: '/dashboard/my-children', label: 'My Children', ar: 'أولادي', icon: Users },
+  { href: '/dashboard/fees', label: 'Fees', ar: 'الفلوس', icon: Wallet },
+  { href: '/dashboard/announcements', label: 'Announcements', ar: 'الرسائل', icon: MessageCircle },
+  { href: '/dashboard/more', label: 'More', ar: 'المزيد', icon: MoreHorizontal },
 ]
 const ROLE_NAV_MAP: Record<string, NavItem[]> = {
   STUDENT: [

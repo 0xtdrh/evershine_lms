@@ -19,6 +19,8 @@ export function HubTabs({ items, role, locale, isActive }: { items: SideItem[]; 
     window.addEventListener('tn-hub', read)
     return () => window.removeEventListener('tn-hub', read)
   }, [])
+  // phase 2 (28/11): parents and students move with the bottom bar / «المزيد» — never hub tabs, whatever the menu size
+  if (role === 'PARENT' || role === 'GUARDIAN' || role === 'STUDENT') return null
   const hubs = buildHubs(items, role)
   if (new Set(hubs.flatMap((h) => h.items.map((i) => i.name))).size <= 11) return null // the small portal menu has no tabs
   // the most specific match wins (e.g. /dashboard/accountant/fees is "Fee Collection", not "Accounting Hub"); a page in

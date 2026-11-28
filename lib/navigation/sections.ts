@@ -35,7 +35,7 @@ export const LEGACY_ITEMS = new Set([
 export const LEGACY_HUB = { key: 'legacy' as HubKey, en: 'Old screens', ar: 'شاشات قديمة' }
 
 /** Portal pages (parents / students): they keep a short flat menu. */
-const PORTAL_ITEMS = new Set(['User Guide', 'My Children', 'My Learning', 'My Passport', 'My Profile', 'Certificates'])
+const PORTAL_ITEMS = new Set(['Family Home', 'More', 'User Guide', 'My Children', 'My Learning', 'My Passport', 'My Profile', 'Certificates'])
 
 export function hubOf(name: string): HubKey {
   if (LEGACY_ITEMS.has(name)) return 'legacy'

@@ -1,5 +1,6 @@
 'use client'
 
+import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useEffect } from 'react'
@@ -283,6 +284,8 @@ export default function FeesManagementPage() {
         successQueryKeys={[['fees']]}
       />
 
+      {/* phase 2 (28/11): «الفلوس» for parents = the wallet first, then the invoices */}
+      {(role === 'PARENT' || role === 'GUARDIAN') && <ParentWalletCard />}
       {/* Header */}
       <motion.div variants={fadeUp(0.1)} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-soft-lg border border-slate-200/60">
         <div>
@@ -299,9 +302,13 @@ export default function FeesManagementPage() {
           {filterStudentId && (
             <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 mt-2 ml-11 w-fit">
               {L('Showing invoices for one student —', 'فواتير طالب واحد —')}{' '}
-              <Link href={`/dashboard/students/${filterStudentId}`} className="underline font-medium">
-                {L('view profile', 'افتح ملفه')}
-              </Link>
+              {isAdmin ? (
+                <Link href={`/dashboard/students/${filterStudentId}`} className="underline font-medium">
+                  {L('view profile', 'افتح ملفه')}
+                </Link>
+              ) : (
+                <Link href="/dashboard/fees" className="underline font-medium">{L('show all', 'اعرض الكل')}</Link>
+              )}
             </p>
           )}
         </div>

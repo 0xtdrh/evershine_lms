@@ -1,0 +1,122 @@
+/**
+ * Phase 2 (owner 28/11, mockup «مزيج أ + ب»): the parent's mobile home in ONE request.
+ * - needs: what waits for the parent (money due in 7 days or late, «continuing next month?», session ratings, surveys,
+ *   announcements to confirm) — each with the place to answer it.
+ * - children: a card per child (course · level, cycle progress, next session, attendance %, stamps, open homework).
+ * - timeline: today and tomorrow's sessions of all the children.
+ * - news: the last 7 days (stamps, session reports sent).
+ * Never money of other families, never instructor names (portal rule). Server-only. Pure maths: ./parent-home-calc.ts.
+ */
+
+import { prisma } from '@/lib/prisma'
+import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
+import { studentUpcomingSessions } from '@/lib/schedule/student-upcoming'
+import { cycleProgress } from '@/lib/groups/renewal'
+import { isYoungChild, pendingSessionRatings, pendingSurveys } from '@/lib/ratings/engine'
+import { studentAssignments } from '@/lib/assignments/engine'
+import { cairoToday } from '@/lib/dates/cairo'
+import { ageOn } from '@/lib/profile/rules'
+import { attendancePercent, invoiceNeed, orderNeeds, type Need } from './parent-home-calc'
+
+const DAY = 86_400_000
+const addDays = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * DAY).toISOString().slice(0, 10)
+
+export async function parentHome(userId: string) {
+  const kids = await getChildrenForGuardianUser(userId)
+  const today = cairoToday()
+  const tomorrow = addDays(today, 1)
+  if (!kids.length) return { today, children: [], needs: [] as Need[], timeline: [], news: [] }
+  const ids = kids.map((k) => k.id)
+  const name = new Map(kids.map((k) => [k.id, k.firstName]))
+
+  const [students, invoices, renewals, recips, stamps, reports, stampCounts] = await Promise.all([
+    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, profilePicture: true, dateOfBirth: true } }),
+    prisma.feeInvoice.findMany({
+      where: { studentId: { in: ids }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } },
+      select: { id: true, studentId: true, totalAmount: true, paidAmount: true, dueDate: true },
+      orderBy: { dueDate: 'asc' }, take: 40,
+    }),
+    prisma.renewalRequest.findMany({ where: { studentId: { in: ids }, status: 'PENDING' }, select: { id: true, studentId: true, classSectionId: true, discountAssignmentId: true } }),
+    prisma.announcementRecipient.findMany({ where: { userId, ackAt: null, announcement: { requireAck: true, status: 'PUBLISHED' } }, select: { id: true, announcement: { select: { id: true, title: true, titleAr: true } } }, take: 5 }),
+    prisma.studentStamp.findMany({ where: { studentId: { in: ids }, awardedAt: { gte: new Date(Date.now() - 7 * DAY) } }, orderBy: { awardedAt: 'desc' }, take: 8, include: { stamp: { select: { nameEn: true, nameAr: true, icon: true } } } }),
+    prisma.sessionReportStudent.findMany({ where: { studentId: { in: ids }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
+    prisma.studentStamp.groupBy({ by: ['studentId'], where: { studentId: { in: ids } }, _count: { _all: true } }),
+  ])
+
+  // ── what waits for the parent ──
+  const needs: Need[] = []
+  for (const inv of invoices) {
+    const n = invoiceNeed({ id: inv.id, studentId: inv.studentId, total: Number(inv.totalAmount), paid: Number(inv.paidAmount), dueDate: inv.dueDate }, today, name.get(inv.studentId) ?? '')
+    if (n) needs.push(n)
+  }
+  // only questions of groups still running (same rule as /api/guardian-portal/renewals)
+  const liveGroups = new Set((await prisma.classSection.findMany({ where: { id: { in: renewals.map((r) => r.classSectionId) }, status: 'ACTIVE' }, select: { id: true } })).map((g) => g.id))
+  for (const r of renewals.filter((x) => liveGroups.has(x.classSectionId))) needs.push({ kind: 'RENEWAL', id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', early: !!r.discountAssignmentId })
+  const perChild = await Promise.all(ids.map(async (id) => {
+    const [ratings, surveys, upcoming, homework, enrol] = await Promise.all([
+      // the parent rates sessions only for young children (older ones rate their own) — same rule as /api/ratings/parent
+      isYoungChild(id).then((young) => (young ? pendingSessionRatings(id) : [])).catch(() => []),
+      pendingSurveys(id).catch(() => []),
+      studentUpcomingSessions(id, { days: 14, limit: 6 }).catch(() => null),
+      studentAssignments(id).catch(() => []),
+      prisma.studentEnrollment.findFirst({
+        where: { studentId: id, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, orderBy: { createdAt: 'desc' },
+        select: { classSectionId: true, classSection: { select: { currentCycleNumber: true, level: { select: { name: true, numberOfMonths: true, subject: { select: { name: true } } } } } } },
+      }),
+    ])
+    return { id, ratings, surveys, upcoming, homework, enrol }
+  }))
+  for (const c of perChild) {
+    if (c.ratings.length) needs.push({ kind: 'RATING', id: `rate-${c.id}`, studentId: c.id, child: name.get(c.id) ?? '', count: c.ratings.length })
+    if (c.surveys.length) needs.push({ kind: 'SURVEY', id: `survey-${c.id}`, studentId: c.id, child: name.get(c.id) ?? '', count: c.surveys.length })
+  }
+  for (const a of recips) needs.push({ kind: 'ANNOUNCEMENT', id: a.announcement.id, studentId: null, child: '', title: a.announcement.title, titleAr: a.announcement.titleAr })
+
+  // ── the children's cards ──
+  const attendance = await Promise.all(ids.map(async (id) => {
+    const rows = await prisma.enrollmentAttendanceRecord.groupBy({ by: ['status'], where: { studentEnrollment: { studentId: id, status: 'ACTIVE' } }, _count: { _all: true } })
+    return [id, attendancePercent(rows.map((r) => ({ status: r.status, count: r._count._all })))] as const
+  }))
+  const attOf = new Map(attendance)
+  const stampsOf = new Map(stampCounts.map((s) => [s.studentId, s._count._all]))
+  const children = await Promise.all(students.map(async (s) => {
+    const c = perChild.find((x) => x.id === s.id)!
+    const g = c.enrol?.classSection
+    const prog = c.enrol ? await cycleProgress(c.enrol.classSectionId).catch(() => null) : null
+    const next = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED') ?? null
+    return {
+      id: s.id, firstName: s.firstName, photo: s.profilePicture,
+      age: s.dateOfBirth ? ageOn(s.dateOfBirth, new Date()) || null : null,
+      course: g?.level?.subject?.name ?? null, level: g?.level?.name ?? null,
+      month: g ? { now: g.currentCycleNumber, of: g.level?.numberOfMonths ?? null } : null,
+      cycle: prog ? { held: prog.held, per: prog.per, remaining: prog.remaining } : null,
+      next: next ? { date: next.date, time: next.time, mode: next.mode, course: next.course } : null,
+      waiting: c.upcoming?.waiting?.[0] ? { state: c.upcoming.waiting[0].state, expectedStartDate: c.upcoming.waiting[0].expectedStartDate } : null,
+      attendancePct: attOf.get(s.id) ?? null,
+      stamps: stampsOf.get(s.id) ?? 0,
+      homeworkOpen: c.homework.reduce((n, g2) => n + g2.items.filter((i) => i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED').length, 0),
+      needs: needs.filter((n) => n.studentId === s.id).length,
+    }
+  }))
+
+  // ── today and tomorrow, all the children ──
+  const timeline = perChild.flatMap((c) => (c.upcoming?.sessions ?? [])
+    .filter((x) => x.date === today || x.date === tomorrow)
+    .map((x) => ({ studentId: c.id, child: name.get(c.id) ?? '', date: x.date, time: x.time, course: x.course, group: x.group, groupId: x.groupId, mode: x.mode, status: x.status, isToday: x.date === today })))
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+
+  // ── the last 7 days ──
+  // more than 2 new stamps for one child = one line «N new stamps» (the list stays short on a phone)
+  const stampsBy = new Map<string, typeof stamps>()
+  for (const s of stamps) stampsBy.set(s.studentId, [...(stampsBy.get(s.studentId) ?? []), s])
+  type NewsItem = { kind: 'STAMP' | 'STAMPS' | 'REPORT'; id: string; studentId: string; child: string; at: Date; en: string; ar: string; icon: string; href: string; count?: number; unread?: boolean }
+  const stampNews: NewsItem[] = [...stampsBy.entries()].flatMap(([sid, list]): NewsItem[] => list.length > 2
+    ? [{ kind: 'STAMPS' as const, id: `stamps-${sid}`, studentId: sid, child: name.get(sid) ?? '', at: list[0].awardedAt, en: `${list.length} new stamps`, ar: `${list.length} أختام جديدة`, icon: list[0].stamp.icon, href: `/dashboard/passport?s=${sid}`, count: list.length }]
+    : list.map((s) => ({ kind: 'STAMP' as const, id: s.id, studentId: s.studentId, child: name.get(s.studentId) ?? '', at: s.awardedAt, en: s.stamp.nameEn, ar: s.stamp.nameAr || s.stamp.nameEn, icon: s.stamp.icon, href: `/dashboard/passport?s=${s.studentId}` })))
+  const news: NewsItem[] = [
+    ...stampNews,
+    ...reports.map((r) => ({ kind: 'REPORT' as const, id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', at: r.report.sentAt ?? new Date(), en: 'Session report', ar: 'تقرير الحصة', icon: '📝', unread: !r.readAt, href: `/reports/session/${r.report.id}?student=${r.studentId}` })),
+  ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 5)
+
+  return { today, children, needs: orderNeeds(needs), timeline, news }
+}

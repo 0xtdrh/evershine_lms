@@ -5,6 +5,6 @@
 export function attendanceTarget(role: string | undefined | null): string | null {
   if (!role) return null
   if (role === 'STUDENT') return '/dashboard/learning'
-  if (role === 'PARENT' || role === 'GUARDIAN') return '/dashboard/my-children'
+  if (role === 'PARENT' || role === 'GUARDIAN') return '/dashboard/my-children?tab=attendance'
   return '/dashboard/attendance/sections'
 }

@@ -214,7 +214,9 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'My Profile',      href: '/dashboard/profile',      icon: UserRound,       roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'My Passport',     href: '/dashboard/passport',     icon: BookMarked,      roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'My Learning',     href: '/dashboard/learning',     icon: BookOpen,        roles: ['STUDENT', 'PARENT', 'GUARDIAN'], module: 'lms', match: ['/dashboard/learning', '/dashboard/my-lessons', '/dashboard/my-assignments', '/dashboard/my-quizzes', '/dashboard/gallery'] },
+  { name: 'Family Home',     href: '/dashboard/parent-home',  icon: LayoutDashboard, roles: ['PARENT', 'GUARDIAN'] },
   { name: 'My Children',     href: '/dashboard/my-children',  icon: Users,           roles: ['PARENT', 'GUARDIAN'] },
+  { name: 'More',            href: '/dashboard/more',         icon: Menu,            roles: ['PARENT', 'GUARDIAN'] },
   { name: 'Certificates',    href: '/dashboard/certificates', icon: Award,           roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Settings',        href: '/dashboard/settings',     icon: Settings },
 ]

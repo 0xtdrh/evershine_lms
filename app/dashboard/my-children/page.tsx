@@ -2,17 +2,12 @@
 
 import { cycleLabel, invoiceStatusText } from '@/lib/i18n/labels'
 import { StudentWatchCard } from '@/components/videos/StudentWatchCard'
-import { useState, useRef } from 'react'
-import { ParentRenewalsCard } from '@/components/portal/ParentRenewalsCard'
-import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
-import { JoinOnlineCard } from '@/components/online/JoinOnlineCard'
-import { ParentRatingsCard } from '@/components/portal/ParentRatingsCard'
-import { RecentStampsCard } from '@/components/passport/RecentStampsCard'
-import { ParentReferralCard } from '@/components/portal/ParentReferralCard'
+import { useEffect, useState, useRef } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ChildHeader, type ChildTab } from '@/components/portal/ChildHeader'
 import { UpcomingSessionsCard } from '@/components/portal/UpcomingSessionsCard'
 import { PortalIdCard } from '@/components/cards/PortalIdCard'
 import { FamilyAccountCard } from '@/components/portal/FamilyAccountCard'
-import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
 import { ChildExcusesCard } from '@/components/portal/ChildExcusesCard'
 import { ChildOneToOneCard } from '@/components/portal/ChildOneToOneCard'
 import { ChildRecordedCard, type PortalCourse } from '@/components/portal/ChildRecordedCard'
@@ -205,6 +200,21 @@ export default function MyChildrenPage() {
   })
 
   const childId = selectedChildId || children?.[0]?.id || ''
+  // phase 2 (28/11): the home's child card opens «أولادي» on that child (?child=); «المزيد» opens a tab (?tab=)
+  const sp = useSearchParams()
+  const router = useRouter()
+  const [tab, setTab] = useState<string>('overview')
+  useEffect(() => {
+    const c = sp.get('child'); if (c) setSelectedChildId(c)
+    const t = sp.get('tab')
+    if (t === 'family') setTimeout(() => document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' }), 400)
+    else if (t) setTab(t)
+  }, [sp])
+  const openTab = (t: ChildTab | string, anchor?: string) => {
+    setTab(t)
+    setTimeout(() => document.getElementById(anchor ?? 'child-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+    router.replace(`/dashboard/my-children?child=${childId}&tab=${t}`, { scroll: false })
+  }
   const { data: recordedCourses } = useQuery({ queryKey: ['portal-recorded', childId], queryFn: () => fetchApi<PortalCourse[]>(`/api/guardian-portal/recorded?studentId=${childId}`), enabled: !!childId, retry: false })
   const { data: bdays } = useBirthdayToday()
   const birthdayIds = new Set((bdays?.children ?? []).map((c) => c.studentId))
@@ -257,12 +267,9 @@ export default function MyChildrenPage() {
         </p>
       </div>
 
-      <AnnouncementFeed compact />
+      {/* phase 2 (28/11): announcements, live-class join, renewals, ratings and new stamps moved to the new home
+          (/dashboard/parent-home); the wallet to «الفلوس», the referral card to «المزيد» */}
       <BirthdayBanner />
-      {(children ?? []).map((c) => <JoinOnlineCard key={c.id} studentId={c.id} />)}
-      <ParentRenewalsCard />
-      <ParentRatingsCard />
-      <RecentStampsCard />
       {/* with no registered child yet, "My family" is the first thing to use */}
       {!loadingChildren && (children ?? []).length === 0 && <FamilyAccountCard />}
 
@@ -321,7 +328,9 @@ export default function MyChildrenPage() {
               <Loader2 className="w-4 h-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}
             </div>
           ) : academic ? (
-            <Tabs defaultValue="overview" key={childId}>
+            <>
+            <ChildHeader studentId={childId} onTab={openTab} />
+            <Tabs value={tab} onValueChange={(v) => openTab(v)} key={childId} id="child-tabs" className="scroll-mt-20">
               <TabsList className="flex w-full justify-start overflow-x-auto">
                 <TabsTrigger value="overview">{L('Overview', 'نظرة عامة')}</TabsTrigger>
                 <TabsTrigger value="attendance">{L('Attendance', 'الحضور')}</TabsTrigger>
@@ -335,9 +344,9 @@ export default function MyChildrenPage() {
               </TabsList>
 
               <TabsContent value="overview" className="mt-4 space-y-4">
-                <UpcomingSessionsCard studentId={childId} />
+                <div id="upcoming" className="scroll-mt-20"><UpcomingSessionsCard studentId={childId} /></div>
                 <StudentWatchCard studentId={childId} />
-                {childId && <PortalIdCard studentId={childId} />}
+                {childId && <div id="id-card" className="scroll-mt-20"><PortalIdCard studentId={childId} /></div>}
                 {/* ── Premium Child Hero Card ─────────────────────────── */}
                 {(() => {
                   const selectedChild = (children ?? []).find((c) => c.id === childId)
@@ -727,13 +736,12 @@ export default function MyChildrenPage() {
                 <StudentReportsList studentId={childId} />
               </TabsContent>
             </Tabs>
+            </>
           ) : null}
         </>
       )}
 
-      <ParentWalletCard />
-      {(children ?? []).length > 0 && <FamilyAccountCard />}
-      <ParentReferralCard />
+      {(children ?? []).length > 0 && <div id="family" className="scroll-mt-20"><FamilyAccountCard /></div>}
 
       {/* Payment Upload Modal */}
       <FeePaymentDialog 

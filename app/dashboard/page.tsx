@@ -123,7 +123,7 @@ export default function DashboardPage() {
     role === 'TEACHER'
       ? '/dashboard/teacher'
       : role === 'PARENT' || role === 'GUARDIAN'
-        ? '/dashboard/my-children'
+        ? '/dashboard/parent-home' // phase 2 (28/11): the new mobile home
         : null
 
   // WHY: Role-specific workspaces must not render the generic dashboard first.
