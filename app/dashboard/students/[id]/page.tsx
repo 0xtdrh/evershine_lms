@@ -1,8 +1,9 @@
 'use client'
 
+import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { use } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
@@ -157,6 +158,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
   const { can } = useMyPermissions()
   const isStaff = !!role && !['TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
   const canEditStudent = isStaff && can('students', 'update')
+  const qc = useQueryClient()
 
   const { data: student, isLoading, error } = useQuery<StudentDetail>({
     queryKey: ['student', id],
@@ -538,8 +540,15 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                     <InfoRow label={L('Gender', 'النوع')} value={student.gender === 'FEMALE' ? L('Girl', 'بنت') : student.gender === 'MALE' ? L('Boy', 'ولد') : student.gender} />
                     <InfoRow label={L('Blood Group', 'فصيلة الدم')} value={student.bloodGroup} />
                     <InfoRow label={L('Nationality', 'الجنسية')} value={student.nationality} />
-                    <InfoRow label={L('School', 'المدرسة')} value={student.schoolName} />
-                    <InfoRow label={L('School Grade', 'سنة الدراسة')} value={student.regularSchoolGrade} />
+                    {/* 9-ج (29/11): the school from the managed list (staff may change it here) */}
+                    {canEditStudent ? (
+                      <div className="rounded-xl border border-slate-100 p-2"><SchoolPicker studentId={student.id} current={student.schoolName ?? null} grade={student.regularSchoolGrade ?? null} staff onSaved={() => qc.invalidateQueries({ queryKey: ['student', id] })} /></div>
+                    ) : (
+                      <>
+                        <InfoRow label={L('School', 'المدرسة')} value={student.schoolName} />
+                        <InfoRow label={L('School Grade', 'سنة الدراسة')} value={student.regularSchoolGrade} />
+                      </>
+                    )}
                     <InfoRow label={L('Admission Date', 'تاريخ التسجيل')} value={longDate(student.admissionDate)} />
                     <InfoRow label={L('Adm. Number', 'رقم التسجيل')} value={student.admissionNumber} />
                   </dl>

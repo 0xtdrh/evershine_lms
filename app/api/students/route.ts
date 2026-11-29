@@ -486,6 +486,8 @@ export async function POST(request: NextRequest) {
   }
   if (data.classSectionId) await withSeatLock(data.classSectionId, placeStudent)
   else await placeStudent()
+  // 9-ج: a typed school name that is already on the list links the student to it
+  await (await import('@/lib/schools/engine')).linkIfKnown(student.id)
 
   return createdResponse(
     {

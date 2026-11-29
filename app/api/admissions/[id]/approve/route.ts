@@ -413,6 +413,9 @@ export async function POST(
       console.error('[ADMISSIONS_APPROVE] in-app notification failed:', notifErr)
     }
 
+    // 9-ج: the typed school name links to the school list when it matches
+    await (await import('@/lib/schools/engine')).linkIfKnown(result.id)
+
     return NextResponse.json({
       success: true,
       data: result,

@@ -7,20 +7,26 @@
  */
 
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
-import { BookMarked, CalendarClock, ClipboardCheck, FileText, IdCard, PauseCircle, PencilLine } from 'lucide-react'
+import { BookMarked, CalendarClock, ClipboardCheck, FileText, IdCard, PauseCircle, PencilLine, School } from 'lucide-react'
 
 interface Kid {
   id: string; firstName: string; photo: string | null; age: number | null; course: string | null; level: string | null
   month: { now: number; of: number | null } | null; cycle: { held: number; per: number; remaining: number } | null
   attendancePct: number | null; stamps: number; homeworkOpen: number
+  school: string | null; schoolGrade: string | null
 }
 
 export type ChildTab = 'overview' | 'attendance' | 'results' | 'reports'
 
 export function ChildHeader({ studentId, onTab }: { studentId: string; onTab: (t: ChildTab, anchor?: string) => void }) {
+  const qc = useQueryClient()
+  const [schoolOpen, setSchoolOpen] = useState(false)
   const { data } = useQuery({ queryKey: ['parent-home'], queryFn: () => fetchApi<{ children: Kid[] }>('/api/guardian-portal/home'), staleTime: 60_000 })
   const k = data?.children.find((c) => c.id === studentId)
   if (!k) return <div className="h-40 animate-pulse rounded-3xl bg-slate-200" aria-busy="true" />
@@ -62,6 +68,14 @@ export function ChildHeader({ studentId, onTab }: { studentId: string; onTab: (t
         <Link href={`/dashboard/passport?s=${k.id}`} className={btn}><BookMarked className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('Passport', 'الجواز')}</Link>
         <button type="button" className={btn} onClick={() => onTab('overview', 'id-card')}><IdCard className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('ID card', 'الكارنيه')}</button>
       </div>
+      {/* 9-ج (29/11): the child's school — the parent picks it from the list */}
+      <button type="button" onClick={() => setSchoolOpen(true)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-start text-xs">
+        <span className="flex items-center gap-2 text-slate-700"><School className="h-4 w-4 text-[#1E7FA0]" aria-hidden />{k.school ? <span><span className="text-slate-500">{L('School:', 'المدرسة:')}</span> <b>{k.school}</b>{k.schoolGrade ? ` · ${k.schoolGrade}` : ''}</span> : L(`Which school does ${k.firstName} go to?`, `${k.firstName} في مدرسة إيه؟`)}</span>
+        <span className="font-medium text-[#1E7FA0]">{k.school ? L('Change', 'غيّر') : L('Choose', 'اختار')}</span>
+      </button>
+      <BottomSheet open={schoolOpen} onClose={() => setSchoolOpen(false)} title={L(`${k.firstName}'s school`, `مدرسة ${k.firstName}`)}>
+        <SchoolPicker studentId={k.id} current={k.school} grade={k.schoolGrade} staff={false} autoFocus onSaved={() => { qc.invalidateQueries({ queryKey: ['parent-home'] }); setSchoolOpen(false) }} />
+      </BottomSheet>
       {/* phase 2 (28/11): freeze / stop / change the time or way */}
       <Link href={`/dashboard/requests?s=${k.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-xs font-medium text-slate-600">
         <PauseCircle className="h-4 w-4" aria-hidden /> {L(`Freeze, stop or change ${k.firstName}'s time`, `تجميد أو إيقاف أو تغيير معاد ${k.firstName}`)}

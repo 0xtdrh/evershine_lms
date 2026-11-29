@@ -521,6 +521,11 @@ model Student {
 
   // School & prior background
   schoolName                 String? // Current regular school the student attends
+  /// 9-ج (owner 28/11): the school from the managed list (schoolName keeps its name for old screens / exports)
+  schoolId                   String?
+  school                     School?  @relation(fields: [schoolId], references: [id])
+  /// owner 29/11: the city written with a school that is not on the list yet (staff review it, then add it)
+  schoolCity                 String?  @db.VarChar(80)
   regularSchoolGrade         String? // Grade/year in their regular school, e.g. "الصف الرابع الابتدائي"
   priorProgrammingExperience String? // Free-text note on any programming/robotics experience before TechNova
 
@@ -614,6 +619,7 @@ model Student {
   @@index([enrollmentStatus])
   @@index([feeStatus])
   @@index([dateOfBirth]) // WHY: Daily birthday cron queries on this column
+  @@index([schoolId])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3860,6 +3866,27 @@ model StudentRequest {
   @@index([studentId])
   @@index([status])
   @@index([kind, status])
+}
+
+/// 9-ج (owner 28/11): the schools students come from — managed by staff; families pick theirs (or write a new one for staff
+/// to add). Stats per school / branch / track for marketing and partnerships. lib/schools/*.
+model School {
+  id        String    @id @default(cuid())
+  name      String    @db.VarChar(160)
+  /// the name made simple for matching (lower case, no spaces / Arabic letter forms unified)
+  key       String    @unique @db.VarChar(160)
+  /// owner 29/11: schools shown by city (الغردقة، سفاجا، القصير …); the area is inside the city
+  city      String?   @db.VarChar(80)
+  area      String?   @db.VarChar(120)
+  /// GOVERNMENT | PRIVATE | LANGUAGE | INTERNATIONAL | AZHAR | OTHER
+  type      String    @default("OTHER") @db.VarChar(14)
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  students  Student[]
+
+  @@index([isActive])
+  @@index([city])
 }
 
 model RateLimitHit {

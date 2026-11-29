@@ -30,7 +30,7 @@ export async function parentHome(userId: string) {
   const name = new Map(kids.map((k) => [k.id, k.firstName]))
 
   const [students, invoices, renewals, recips, stamps, reports, stampCounts] = await Promise.all([
-    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, profilePicture: true, dateOfBirth: true } }),
+    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, profilePicture: true, dateOfBirth: true, schoolName: true, regularSchoolGrade: true } }),
     prisma.feeInvoice.findMany({
       where: { studentId: { in: ids }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } },
       select: { id: true, studentId: true, totalAmount: true, paidAmount: true, dueDate: true },
@@ -94,7 +94,7 @@ export async function parentHome(userId: string) {
     const prog = c.enrol ? await cycleProgress(c.enrol.classSectionId).catch(() => null) : null
     const next = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED') ?? null
     return {
-      id: s.id, firstName: s.firstName, photo: s.profilePicture,
+      id: s.id, firstName: s.firstName, photo: s.profilePicture, school: s.schoolName ?? null, schoolGrade: s.regularSchoolGrade ?? null,
       age: s.dateOfBirth ? ageOn(s.dateOfBirth, new Date()) || null : null,
       course: g?.level?.subject?.name ?? null, level: g?.level?.name ?? null,
       month: g ? { now: g.currentCycleNumber, of: g.level?.numberOfMonths ?? null } : null,

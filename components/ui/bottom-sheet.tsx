@@ -22,7 +22,7 @@ export function BottomSheet({ open, onClose, title, children, wide = false }: { 
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
-    setTimeout(() => panel.current?.focus(), 30)
+    setTimeout(() => { if (!panel.current?.contains(document.activeElement)) panel.current?.focus() }, 30) // keep a field's autoFocus
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; before?.focus?.() }
   }, [open, onClose])
   if (!open || typeof document === 'undefined') return null
