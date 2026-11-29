@@ -5,7 +5,7 @@ import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
 import { saveResult } from '@/lib/h5p/engine'
 
-const body = z.object({ groupId: z.string().min(1), blockId: z.string().min(1), score: z.number().nullable().optional(), maxScore: z.number().nullable().optional(), completed: z.boolean().optional() })
+const body = z.object({ groupId: z.string().min(1), blockId: z.string().min(1), score: z.number().nullable().optional(), maxScore: z.number().nullable().optional(), completed: z.boolean().optional(), details: z.array(z.unknown()).max(200).optional() })
 
 export async function POST(request: Request) {
   const session = await auth()

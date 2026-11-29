@@ -13,6 +13,7 @@ import { useI18n } from '@/lib/i18n/client'
 import { videoEmbedUrl } from '@/lib/curriculum/blocks'
 import { Watermark } from './Watermark'
 import { H5PFrame } from './H5PFrame'
+import { HtmlFrame } from './HtmlFrame'
 import { ProtectedPlayer } from '@/components/videos/ProtectedPlayer'
 import { L } from '@/lib/i18n/client'
 import { useEffect, useRef, useState } from 'react'
@@ -115,6 +116,9 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
     case 'H5P':
       body = <H5PFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} />
       break
+    case 'HTML':
+      body = <HtmlFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} doneButton={d.doneButton !== false} />
+      break
     case 'TOOL': {
       const name = pick(d.toolNameEn as string, d.toolNameAr as string) || (d.url as string)
       const instructions = pick(d.instructionsEn as string, d.instructionsAr as string)
@@ -158,7 +162,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
     default:
       body = <p className="flex items-center gap-2 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500"><Hourglass className="h-4 w-4" /> {block.type} — {t('cur.coming')}</p>
   }
-  const canExpand = !['LINK', 'H5P', 'QUIZ', 'ASSIGNMENT'].includes(block.type) && !(block.type === 'TOOL' && d.mode !== 'INLINE') && !(block.type === 'FILE' && ((d.media as { format?: string } | undefined)?.format ?? d.mediaFormat) !== 'pdf')
+  const canExpand = !['LINK', 'H5P', 'HTML', 'QUIZ', 'ASSIGNMENT'].includes(block.type) && !(block.type === 'TOOL' && d.mode !== 'INLINE') && !(block.type === 'FILE' && ((d.media as { format?: string } | undefined)?.format ?? d.mediaFormat) !== 'pdf')
   const btn = 'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
 
   if (full) {

@@ -44,11 +44,11 @@ export interface BlockDraft { type: BlockType; audience: string; titleEn: string
 
 export const TYPE_LABELS: Record<BlockType, string> = {
   TEXT: 'Text', IMAGE: 'Image', VIDEO: 'Video', FILE: 'File / PDF', LINK: 'Link', CODE: 'Code', EMBED: 'Embedded tool',
-  H5P: 'Interactive activity (H5P)', QUIZ: 'Quiz', ASSIGNMENT: 'Assignment', TOOL: 'Tool (Scratch, Wokwi, Tinkercad…)',
+  H5P: 'Interactive activity (H5P)', HTML: 'HTML file (slides / activity)', QUIZ: 'Quiz', ASSIGNMENT: 'Assignment', TOOL: 'Tool (Scratch, Wokwi, Tinkercad…)',
 }
 const TYPE_AR: Record<BlockType, string> = {
   TEXT: 'نص', IMAGE: 'صورة', VIDEO: 'فيديو', FILE: 'ملف / PDF', LINK: 'لينك', CODE: 'كود', EMBED: 'أداة مدمجة',
-  H5P: 'نشاط تفاعلي (H5P)', QUIZ: 'كويز', ASSIGNMENT: 'واجب', TOOL: 'أداة (Scratch، Wokwi، Tinkercad…)',
+  H5P: 'نشاط تفاعلي (H5P)', HTML: 'ملف HTML (عرض / نشاط)', QUIZ: 'كويز', ASSIGNMENT: 'واجب', TOOL: 'أداة (Scratch، Wokwi، Tinkercad…)',
 }
 /** Content type name in the page language. */
 export const blockTypeLabel = (t: BlockType) => L(TYPE_LABELS[t] ?? t, TYPE_AR[t] ?? t)
@@ -60,6 +60,7 @@ export function blankData(type: BlockType): Record<string, unknown> {
   if (type === 'LINK') return { url: '' }
   if (type === 'TOOL') return { url: '', height: 600, instructionsEn: '', instructionsAr: '' }
   if (type === 'H5P') return { height: 640 }
+  if (type === 'HTML') return { height: 640, doneButton: true }
   if (type === 'FILE') return { downloadable: false }
   if (type === 'ASSIGNMENT') return blankAssignment()
   if (type === 'QUIZ') return blankQuiz()
@@ -70,6 +71,8 @@ const area = 'min-h-[160px] w-full rounded-md border border-slate-200 bg-white p
 
 export function BlockForm({ value, onChange, subjectId }: { value: BlockDraft; onChange: (v: BlockDraft) => void; subjectId?: string }) {
   const [uploading, setUploading] = useState(false)
+  // S91: the check shown after an HTML file is uploaded
+  const [htmlCheck, setHtmlCheck] = useState<{ bytes: number; gzBytes: number; questions: number; optionButtons: number; blocked: string[]; usesTechNova: boolean; slides: number } | null>(null)
   const [showPreview, setShowPreview] = useState(false)
   const d = value.data
   const set = (patch: Record<string, unknown>) => onChange({ ...value, data: { ...d, ...patch } })
@@ -171,6 +174,41 @@ export function BlockForm({ value, onChange, subjectId }: { value: BlockDraft; o
           <p className="text-xs text-slate-500">{L('Make the activity with the free Lumi editor (lumi.education) or h5p.org, save it as a .h5p file and upload it here. Students play it inside the lesson; their score is saved.', 'اعمل النشاط ببرنامج Lumi المجاني (lumi.education) أو h5p.org، احفظه كملف ‎.h5p‎ وارفعه هنا. الطلبة بيلعبوه جوه الدرس ودرجتهم بتتسجل.')}</p>
           {uploadBtn('.h5p')}
           <label className="flex items-center gap-2 text-xs">{L('Height (px)', 'الارتفاع (px)')} <Input type="number" className="h-8 w-24" value={Number(d.height) || 640} onChange={(e) => set({ height: Number(e.target.value) || 640 })} /></label>
+        </>
+      )}
+      {value.type === 'HTML' && (
+        <>
+          <p className="text-xs text-slate-500">{L('Upload a single .html file (slides or an activity, pictures inside the file, up to 10 MB). It runs inside the lesson in a closed frame: it cannot reach the internet or the student account (Google fonts are allowed). To tick the lesson by itself, the file calls TechNova.done(score, max).', 'ارفع ملف ‎.html‎ واحد (عرض أو نشاط، الصور جوه الملف، لحد 10 ميجا). بيشتغل جوه الدرس في إطار مقفول: مايقدرش يوصل للإنترنت ولا لحساب الطالب (خطوط جوجل مسموحة). علشان الدرس يتعلّم لوحده الملف ينادي TechNova.done(score, max).')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" className="gap-1" disabled={uploading} onClick={() => {
+              const input = document.createElement('input'); input.type = 'file'; input.accept = '.html,.htm'
+              input.onchange = async () => {
+                const f = input.files?.[0]; if (!f) return
+                setUploading(true)
+                try {
+                  // S84: the file goes to our own server (kept compressed in the database, private)
+                  const r = await fetch('/api/curriculum/html-files', { method: 'POST', headers: { 'Content-Type': 'text/html', 'x-file-name': encodeURIComponent(f.name) }, body: f })
+                  const j = await r.json().catch(() => null)
+                  if (!r.ok || !j?.success) throw new Error(j?.error?.message || L('Upload failed', 'الرفع فشل'))
+                  set({ fileId: j.data.fileId, name: j.data.name, bytes: j.data.bytes }); setHtmlCheck(j.data.check ?? null); notify.success(L('Uploaded', 'اترفع'))
+                } catch (e) { notify.error((e as Error).message) } finally { setUploading(false) }
+              }
+              input.click()
+            }}>
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {d.fileId ? L('Replace file', 'غيّر الملف') : L('Upload file', 'ارفع ملف')}
+            </Button>
+            {d.fileId ? <span className="text-xs text-slate-500">{String(d.name ?? '')} {d.bytes ? `· ${(Number(d.bytes) / 1024 / 1024).toFixed(1)} MB` : ''}</span> : null}
+          </div>
+          {htmlCheck && (
+            <div className="space-y-1 rounded-lg border border-sky-200 bg-sky-50 p-2 text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">{L('File check', 'فحص الملف')}</p>
+              <p>{L(`${htmlCheck.slides} slide(s) · ${htmlCheck.questions} question(s) found (answers are saved by themselves) · ${(htmlCheck.bytes / 1024 / 1024).toFixed(1)} MB (${(htmlCheck.gzBytes / 1024 / 1024).toFixed(1)} MB stored)`, `${htmlCheck.slides} شريحة · لقيت ${htmlCheck.questions} سؤال (الإجابات بتتسجل لوحدها) · ${(htmlCheck.bytes / 1024 / 1024).toFixed(1)} ميجا (${(htmlCheck.gzBytes / 1024 / 1024).toFixed(1)} ميجا بعد الضغط)`)}</p>
+              {htmlCheck.usesTechNova && <p className="text-emerald-700">{L('The file talks to TechNova (save / answers / done).', 'الملف بيكلّم TechNova (حفظ / إجابات / خلّصت).')}</p>}
+              {htmlCheck.blocked.length > 0 ? <p className="text-rose-700">{L(`Will be blocked (from outside): ${htmlCheck.blocked.join(', ')} — put these inside the file.`, `هيتمنع (جاي من برا): ${htmlCheck.blocked.join('، ')} — حطه جوه الملف.`)}</p> : <p className="text-emerald-700">{L('Nothing from outside: it works offline in the closed frame.', 'مفيش حاجة من برا: هيشتغل كامل في الإطار المقفول.')}</p>}
+            </div>
+          )}
+          <label className="flex items-center gap-2 text-xs">{L('Height (px)', 'الارتفاع (px)')} <Input type="number" className="h-8 w-24" value={Number(d.height) || 640} onChange={(e) => set({ height: Number(e.target.value) || 640 })} /></label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={d.doneButton !== false} onChange={(e) => set({ doneButton: e.target.checked })} /> {L('Show a «I finished» button under it', 'اظهر زرار «خلّصت» تحته')}</label>
         </>
       )}
       {value.type === 'TOOL' && <ToolPicker data={d} onChange={(patch) => set(patch)} />}

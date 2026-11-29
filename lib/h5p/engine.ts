@@ -18,8 +18,9 @@ export interface PlayAccess { ok: boolean; code?: string; message?: string; view
 
 async function loadBlock(blockId: string) {
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { id: true, type: true, sessionId: true, audience: true, data: true } })
-  if (!b || b.type !== 'H5P') return null
-  const publicId = (b.data as { media?: { publicId?: string } } | null)?.media?.publicId
+  if (!b || (b.type !== 'H5P' && b.type !== 'HTML')) return null // S84: an HTML file is played the same way
+  // S84: the HTML file lives in LessonHtmlFile (its id plays the part of the package link)
+  const publicId = b.type === 'HTML' ? (b.data as { fileId?: string } | null)?.fileId : (b.data as { media?: { publicId?: string } } | null)?.media?.publicId
   return publicId ? { ...b, publicId } : null
 }
 
@@ -46,7 +47,7 @@ export async function packageIdFor(blockId: string) {
   return (await loadBlock(blockId))?.publicId ?? null
 }
 
-export interface ResultInput { groupId: string; blockId: string; score?: number | null; maxScore?: number | null; completed?: boolean }
+export interface ResultInput { groupId: string; blockId: string; score?: number | null; maxScore?: number | null; completed?: boolean; details?: unknown }
 
 /** Saves a student's result (best score kept; completion ticks the lesson item). */
 export async function saveResult(user: User, input: ResultInput): Promise<{ ok: boolean; code?: string; message?: string }> {
@@ -58,11 +59,16 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   const key = { blockId_studentId_classSectionId: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId } }
   const old = await prisma.h5PResult.findUnique({ where: key })
   const better = score != null && max != null && (!old?.maxScore || old.score == null || score / max > old.score / old.maxScore)
+  // S84: the questions of an HTML file — kept from the first full try, replaced by a better one
+  const { cleanAnswers } = await import('./html')
+  const details = cleanAnswers(input.details)
+  const keepDetails = details.length && (!old?.details || better) ? { details: details as never } : {}
   await prisma.h5PResult.upsert({
     where: key,
-    create: { blockId: input.blockId, sessionId: b!.sessionId, classSectionId: input.groupId, studentId: access.studentId, score, maxScore: max, completed: !!input.completed, attempts: input.completed ? 1 : 0 },
+    create: { blockId: input.blockId, sessionId: b!.sessionId, classSectionId: input.groupId, studentId: access.studentId, score, maxScore: max, completed: !!input.completed, attempts: input.completed ? 1 : 0, ...keepDetails },
     update: {
       ...(better ? { score, maxScore: max } : {}),
+      ...keepDetails,
       ...(input.completed ? { completed: true, attempts: { increment: 1 } } : {}),
     },
   })
@@ -100,4 +106,48 @@ export async function groupH5P(groupId: string) {
 export async function studentH5P(studentId: string, groupIds: string[], sessionIds?: string[]) {
   const rows = await prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groupIds }, ...(sessionIds ? { sessionId: { in: sessionIds } } : {}) } })
   return rows.map((r) => ({ blockId: r.blockId, sessionId: r.sessionId, score: r.score, maxScore: r.maxScore, percent: pctOf(r), completed: r.completed }))
+}
+
+// ── S84-b / S90 (owner 29/11): where the student stopped (resume on any device) ─────────────────────────────
+
+/** Pure: is this a state we keep? JSON object / array, at most 64 KB. */
+export function cleanState(v: unknown): { ok: boolean; json?: string; message?: string } {
+  if (v === null || v === undefined) return { ok: false, message: 'Nothing to save' }
+  if (typeof v !== 'object') return { ok: false, message: 'The state must be an object' }
+  let json: string
+  try { json = JSON.stringify(v) } catch { return { ok: false, message: 'The state is not JSON' } }
+  if (Buffer.byteLength(json, 'utf8') > 64 * 1024) return { ok: false, message: 'The state is bigger than 64 KB' }
+  return { ok: true, json }
+}
+
+export async function loadState(user: User, blockId: string, groupId: string | null) {
+  const a = await playAccess(user, blockId, groupId)
+  if (!a.ok) return { ok: false as const, code: a.code, message: a.message }
+  if (!a.studentId || !groupId) return { ok: true as const, saved: null } // staff preview: nothing kept on the server
+  const r = await prisma.lessonState.findUnique({ where: { studentId_blockId_classSectionId: { studentId: a.studentId, blockId, classSectionId: groupId } } })
+  return { ok: true as const, saved: r ? { state: r.state, progress: r.progress, version: r.version, savedAt: r.updatedAt } : null }
+}
+
+export async function saveState(user: User, input: { blockId: string; groupId: string; state?: unknown; progress?: number | null; version?: string | null }) {
+  const a = await playAccess(user, input.blockId, input.groupId)
+  if (!a.ok || !a.studentId) return { ok: false, code: a.code ?? 'FORBIDDEN', message: a.message ?? 'Only the student saves' }
+  const data: { state?: never; progress?: number; version?: string | null } = {}
+  if (input.state !== undefined) {
+    const c = cleanState(input.state)
+    if (!c.ok) return { ok: false, code: 'BAD_STATE', message: c.message }
+    data.state = JSON.parse(c.json!) as never
+    data.version = input.version ? String(input.version).slice(0, 64) : null
+  }
+  if (typeof input.progress === 'number' && Number.isFinite(input.progress)) data.progress = Math.max(0, Math.min(100, Math.round(input.progress)))
+  if (!Object.keys(data).length) return { ok: false, code: 'BAD_STATE', message: 'Nothing to save' }
+  const key = { studentId_blockId_classSectionId: { studentId: a.studentId, blockId: input.blockId, classSectionId: input.groupId } }
+  await prisma.lessonState.upsert({ where: key, create: { studentId: a.studentId, blockId: input.blockId, classSectionId: input.groupId, ...data }, update: data })
+  return { ok: true }
+}
+
+export async function clearState(user: User, blockId: string, groupId: string) {
+  const a = await playAccess(user, blockId, groupId)
+  if (!a.ok || !a.studentId) return { ok: false, code: a.code ?? 'FORBIDDEN', message: a.message ?? 'Only the student' }
+  await prisma.lessonState.deleteMany({ where: { studentId: a.studentId, blockId, classSectionId: groupId } })
+  return { ok: true }
 }

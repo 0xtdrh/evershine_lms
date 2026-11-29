@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { HTML_BLOCK_CSP, injectBridge } from '@/lib/h5p/html'
+import { validateBlockData, BLOCK_TYPES } from '@/lib/curriculum/blocks'
+
+describe('S84 HTML file lesson', () => {
+  it('is a lesson type', () => {
+    expect(BLOCK_TYPES).toContain('HTML')
+  })
+
+  it('puts the bridge right after <head>, before the file\'s own scripts', () => {
+    const out = injectBridge('<!doctype html><html><head><title>x</title><script>go()</script></head><body></body></html>', 'b1')
+    expect(out.indexOf('window.TechNova')).toBeGreaterThan(out.indexOf('<head>'))
+    expect(out.indexOf('window.TechNova')).toBeLessThan(out.indexOf('go()'))
+    expect(out).toContain("source:'tn-h5p'")
+    expect(out).toContain('"b1"')
+  })
+
+  it('works on a file with no <head>', () => {
+    const out = injectBridge('<p>hi</p>', 'b2')
+    expect(out.startsWith('<!doctype html>')).toBe(true)
+    expect(out).toContain('<p>hi</p>')
+  })
+
+  it('the file cannot reach the network or our site (only Google fonts)', () => {
+    expect(HTML_BLOCK_CSP).toContain("connect-src 'none'")
+    expect(HTML_BLOCK_CSP).toContain('sandbox allow-scripts')
+    expect(HTML_BLOCK_CSP).not.toContain('allow-same-origin')
+    expect(HTML_BLOCK_CSP).toContain('img-src data: blob:')
+    expect(HTML_BLOCK_CSP).toContain('https://fonts.gstatic.com')
+  })
+
+  it('needs the uploaded file id', () => {
+    const ok = validateBlockData('HTML', { fileId: 'f1', name: 'deck.html' })
+    expect(ok.ok).toBe(true)
+    const bad = validateBlockData('HTML', { name: 'deck.html' })
+    expect(bad.ok).toBe(false)
+  })
+})
+
+import { cleanAnswers, bridgeScript } from '@/lib/h5p/html'
+describe('S84 answers from the HTML file', () => {
+  it('reads doc-builder question buttons automatically ([data-ok] + .qtext)', () => {
+    const b = bridgeScript('b9')
+    expect(b).toContain("closest('[data-ok]')")
+    expect(b).toContain("'.qtext'")
+    expect(b).toContain('firstCorrect')
+  })
+  it('never trusts the page: at most 200 answers, short texts, numbers bounded', () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ id: `q${i}`, question: 'x'.repeat(1000), answer: 'a', correct: true, firstCorrect: 'yes', tries: 1e9, score: -5 }))
+    const out = cleanAnswers(many)
+    expect(out).toHaveLength(200)
+    expect(out[0].question.length).toBe(300)
+    expect(out[0].firstCorrect).toBe(false)
+    expect(out[0].tries).toBe(999)
+    expect(out[0].score).toBe(0)
+    expect(cleanAnswers('nope')).toEqual([])
+    expect(cleanAnswers([{ question: 'no id' }])).toEqual([])
+  })
+})
+
+import { checkHtmlFile } from '@/lib/h5p/html'
+import { cleanState } from '@/lib/h5p/engine'
+describe('S84-b resume, versions, modes, upload check', () => {
+  it('the bridge gives save / onRestore / clear / progress / mode / version', () => {
+    const b = bridgeScript('b1', { mode: 'student', version: 'abc123' })
+    for (const k of ['save:function', 'onRestore:function', 'clear:function', 'progress:function', "type:'ready'", "'tn:restore'", 'sameVersion', '"abc123"', '"student"']) expect(b).toContain(k)
+    expect(b).toContain('65536') // 64 KB limit inside the page
+    expect(b).toContain('#notes') // instructor notes hidden for students
+  })
+  it('doc-builder decks resume by themselves (slide + answers) unless the file saves its own state', () => {
+    const b = bridgeScript('b1', { mode: 'student', version: 'v' })
+    expect(b).toContain('__auto:1')
+    expect(b).toContain('window.show(st.slide)')
+    expect(b).toContain('own=true')
+  })
+  it('the server keeps JSON objects up to 64 KB only', () => {
+    expect(cleanState({ slide: 3 }).ok).toBe(true)
+    expect(cleanState('text').ok).toBe(false)
+    expect(cleanState(null).ok).toBe(false)
+    expect(cleanState({ big: 'x'.repeat(70 * 1024) }).ok).toBe(false)
+  })
+  it('the upload check finds questions, slides and what the closed frame will block', () => {
+    const html = '<div class="slide"><p class="big qtext">Q1?</p><button class="opt" data-ok="1">a</button></div><div class="slide active"><p class="qtext">Q2</p></div>'
+      + '<img src="https://cdn.evil.example/x.png"><link href="https://fonts.googleapis.com/css2?family=Cairo"><script>TechNova.save({})</script>'
+    const c = checkHtmlFile(html, 1000, 400)
+    expect(c.slides).toBe(2)
+    expect(c.questions).toBe(2)
+    expect(c.blocked).toEqual(['cdn.evil.example'])
+    expect(c.usesTechNova).toBe(true)
+  })
+})

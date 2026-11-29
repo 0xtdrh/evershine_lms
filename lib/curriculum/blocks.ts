@@ -9,7 +9,7 @@ import { assignmentDataSchema } from '@/lib/assignments/rules'
 import { quizDataSchema } from '@/lib/quizzes/rules'
 import { inlineHosts, toolEmbedUrl, toolForUrl, type ExtraSite } from '@/lib/lms/tools'
 
-export const BLOCK_TYPES = ['TEXT', 'IMAGE', 'VIDEO', 'FILE', 'LINK', 'CODE', 'EMBED', 'H5P', 'QUIZ', 'ASSIGNMENT', 'TOOL'] as const
+export const BLOCK_TYPES = ['TEXT', 'IMAGE', 'VIDEO', 'FILE', 'LINK', 'CODE', 'EMBED', 'H5P', 'HTML', 'QUIZ', 'ASSIGNMENT', 'TOOL'] as const
 export type BlockType = (typeof BLOCK_TYPES)[number]
 /** Types still built in a later stage (placeholders only). L5 built H5P and TOOL. */
 export const COMING_TYPES: BlockType[] = []
@@ -73,6 +73,8 @@ export const blockDataSchemas: Record<BlockType, z.ZodTypeAny> = {
   EMBED: z.object({ url: httpsUrl.refine((u) => hostAllowed(u), 'This site is not in the allowed list'), height: z.number().int().min(200).max(1200).default(480) }),
   /** L5: an H5P package (.h5p made with Lumi / h5p.org), private on Cloudinary, played in a sandboxed frame */
   H5P: z.object({ media: media.refine((m) => m.resourceType === 'raw', 'Upload the .h5p file'), height: z.number().int().min(300).max(1400).default(640), note: z.string().max(500).optional() }),
+  /** S84 (owner 29/11): an HTML file (slides / an activity) played in a sandboxed frame; it may say «done» */
+  HTML: z.object({ fileId: z.string().min(1).max(40), name: z.string().max(200).optional(), bytes: z.number().int().min(0).optional(), height: z.number().int().min(300).max(1400).default(640), doneButton: z.boolean().default(true), note: z.string().max(500).optional() }),
   QUIZ: quizDataSchema,
   ASSIGNMENT: assignmentDataSchema,
   /** L5: an external tool from the catalog (lib/lms/tools.ts) or a site added by the admin; toolId / mode / embedUrl are set on save */

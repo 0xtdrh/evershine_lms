@@ -35,6 +35,7 @@ const UPLOAD_ROUTES = [
   /^\/api\/admin\/attendance\/import\//, /^\/api\/teacher-portal\/attendance\/import\//, /^\/api\/data\/[^/]+\/import$/,
   /^\/api\/fees\/[^/]+\/proof$/, /^\/api\/guardian\/wards\/[^/]+\/fees\/[^/]+\/proof$/, /^\/api\/guardian-portal\/wallet\/topups$/,
   /^\/api\/profile\/me$/, /^\/api\/treasury\/reconcile$/, /^\/api\/curriculum\/levels\/[^/]+\/import$/, /^\/api\/videos\/[^/]+\/piece\//, /^\/api\/admin\/backups/,
+  /^\/api\/curriculum\/html-files$/, // S84: an HTML lesson file (up to 10 MB)
 ]
 
 function getRoleHome(role?: string | null) {

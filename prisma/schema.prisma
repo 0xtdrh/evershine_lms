@@ -3824,6 +3824,38 @@ model ErrorEvent {
 /// the place in the curriculum + priority), STOP (leaves; the return point is still kept), CHANGE (another time / way / place).
 /// Staff confirm (student_requests:update); money or an exception needs student_requests:approve (and refunds keep their own
 /// approval). lib/student-requests/*.
+/// S84-b / S90 (owner 29/11): where a student stopped in an interactive lesson item (an HTML file now; the interactive
+/// video and H5P later) — any JSON the item saved (≤ 64 KB), its progress %, and the file version it belongs to.
+/// One row per student × item × group; last save wins (two devices).
+model LessonState {
+  id             String   @id @default(cuid())
+  studentId      String   @db.VarChar(40)
+  blockId        String   @db.VarChar(40)
+  classSectionId String   @db.VarChar(40)
+  state          Json?
+  progress       Int?
+  version        String?  @db.VarChar(64)
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
+
+  @@unique([studentId, blockId, classSectionId])
+  @@index([blockId])
+}
+
+/// S84 (owner 29/11): an HTML lesson file (slides / an activity), kept gzip-compressed in the database (private by design,
+/// works without Cloudinary, on every host). Served only through /api/h5p/[blockId]/html inside a sandboxed frame.
+model LessonHtmlFile {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(200)
+  bytes       Int
+  sha256      String   @db.VarChar(64)
+  gz          Bytes    @db.LongBlob
+  createdById String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@index([sha256])
+}
+
 /// X13 (owner 29/11): separated parents. By default both parents see everything (no row). The BRANCH only (with a reason:
 /// an agreement or a court order) switches areas off for one parent × child; never the other parent. payer = money
 /// reminders go to this parent only. Every change is in AuditLog and both parents are told «follow-up settings changed».
@@ -5167,6 +5199,8 @@ model H5PResult {
   maxScore       Float?
   completed      Boolean  @default(false)
   attempts       Int      @default(0)
+  /// S84 (owner 29/11): each question of an HTML lesson file — question, answer, right on the first try, tries
+  details        Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
