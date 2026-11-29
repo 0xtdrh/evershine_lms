@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,7 +21,7 @@ import { ParentRatingsCard } from '@/components/portal/ParentRatingsCard'
 import { JoinOnlineCard } from '@/components/online/JoinOnlineCard'
 import { FamilyAccountCard } from '@/components/portal/FamilyAccountCard'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
-import { Bell, CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Receipt, RefreshCw, Star, X } from 'lucide-react'
+import { Bell, CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Receipt, RefreshCw, Star } from 'lucide-react'
 
 type Need =
   | { kind: 'INVOICE'; id: string; studentId: string; child: string; amount: number; dueDate: string; late: boolean; daysLeft: number }
@@ -65,16 +66,8 @@ function whenLabel(date: string, today: string, ar: boolean) {
   return dayName(new Date(`${date}T00:00:00Z`).getUTCDay())
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-900/50 sm:items-center" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom-6 duration-200 sm:rounded-2xl">
-        <div className="mb-2 flex items-center justify-between"><p className="text-base font-bold text-slate-900">{title}</p><button type="button" onClick={onClose} aria-label={L('Close', 'اقفل')} className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
-        {children}
-      </div>
-    </div>
-  )
-}
+// 7-ب: the shared bottom sheet (components/ui/bottom-sheet.tsx)
+const Sheet = ({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) => <BottomSheet open title={title} onClose={onClose}>{children}</BottomSheet>
 
 function NeedRow({ n, ar, onOpen }: { n: Need; ar: boolean; onOpen: (k: 'RENEWAL' | 'RATING') => void }) {
   const base = 'flex min-h-14 items-center gap-3 rounded-2xl border p-3'

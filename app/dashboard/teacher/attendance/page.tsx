@@ -1,5 +1,6 @@
 'use client'
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attendance/AttendanceNotice'
 import { L, useI18n } from '@/lib/i18n/client'
 import { PresenceInputs, type Presence } from '@/components/attendance/PresenceInputs'
@@ -450,7 +451,7 @@ export default function TeacherAttendancePage() {
                 </CardHeader>
                 <CardContent>
                   {isLoading ? (
-                    <p className="text-sm text-gray-400">{L('Loading roster…', 'بيحمّل الطلبة…')}</p>
+                    <PageSkeleton variant="list" rows={6} title={false} />
                   ) : roster?.notice ? (
                     <AttendanceNotice notice={roster.notice} groupId={classSectionId} staff={false} />
                   ) : enrollments.length === 0 ? (

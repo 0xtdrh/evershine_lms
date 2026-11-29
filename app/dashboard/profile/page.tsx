@@ -6,6 +6,7 @@
  * staff ?s=<studentId>.
  */
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -101,7 +102,7 @@ export default function ProfilePage() {
 
   if (!studentId) return mine && !mine.length ? <p className="text-sm text-slate-500">{L('No profile here.', 'مفيش بروفايل هنا.')}</p> : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
   if (error) return <p className="text-sm text-rose-600">{(error as Error).message}</p>
-  if (isLoading || !p) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+  if (isLoading || !p) return <PageSkeleton variant="detail" />
   const name = (k: { nameEn: string; nameAr: string }) => (ar && k.nameAr) || k.nameEn
   const stationCls: Record<string, string> = { DONE: 'bg-emerald-500 text-white border-emerald-500', CURRENT: 'bg-indigo-600 text-white border-indigo-600 ring-4 ring-indigo-200', NEXT: 'bg-amber-100 text-amber-800 border-amber-400 border-dashed', LATER: 'bg-white text-slate-400 border-slate-200' }
 

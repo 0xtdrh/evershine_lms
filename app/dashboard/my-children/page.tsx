@@ -1,5 +1,6 @@
 'use client'
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { cycleLabel, invoiceStatusText } from '@/lib/i18n/labels'
 import { StudentWatchCard } from '@/components/videos/StudentWatchCard'
 import { useEffect, useState, useRef } from 'react'
@@ -275,7 +276,7 @@ export default function MyChildrenPage() {
 
       {loadingChildren ? (
         <div className="flex items-center gap-2 text-gray-500">
-          <Loader2 className="w-4 h-4 animate-spin" /> {L('Loading children…', 'بيحمّل الأولاد…')}
+          <PageSkeleton variant="detail" title={false} />
         </div>
       ) : (children ?? []).length === 0 ? (
         <Card>
@@ -325,7 +326,7 @@ export default function MyChildrenPage() {
 
           {loadingAcademic ? (
             <div className="flex items-center gap-2 text-gray-500 py-8">
-              <Loader2 className="w-4 h-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}
+              <div className="w-full"><PageSkeleton variant="detail" title={false} /></div>
             </div>
           ) : academic ? (
             <>

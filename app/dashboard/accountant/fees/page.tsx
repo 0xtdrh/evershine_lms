@@ -1,5 +1,6 @@
 'use client'
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
@@ -597,9 +598,7 @@ function PaymentProofsTab() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-gray-500 py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" /> {L('Loading pending proofs...', 'بيحمّل الإيصالات…')}
-            </div>
+            <PageSkeleton variant="list" rows={4} title={false} />
           ) : pendingList.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <CheckCircle2 className="h-12 w-12 mx-auto text-green-300 mb-3" />

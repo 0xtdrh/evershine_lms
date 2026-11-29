@@ -6,6 +6,7 @@
  * parent) for himself. Mobile first.
  */
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -94,7 +95,7 @@ export default function RequestsPage() {
 
   if (!studentId) return <p className="text-sm text-slate-500">{kids && !kids.length ? L('No student here.', 'مفيش طالب هنا.') : <Loader2 className="h-5 w-5 animate-spin" />}</p>
   if (error) return <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{(error as Error).message}</p>
-  if (isLoading || !v) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+  if (isLoading || !v) return <div className="mx-auto max-w-xl"><PageSkeleton variant="form" rows={4} /></div>
   const open = v.rows.find((r) => r.status === 'PENDING' || r.status === 'APPROVAL')
   const frozen = v.rows.find((r) => r.kind === 'FREEZE' && r.status === 'DONE' && !r.returnedAt && !r.expiredAt)
 

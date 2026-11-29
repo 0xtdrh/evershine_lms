@@ -1,5 +1,6 @@
 'use client'
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useMemo, useState } from 'react'
@@ -213,7 +214,7 @@ export default function WaitingListPage() {
       </div>
 
       {isLoading ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>
+        <PageSkeleton variant="list" rows={6} title={false} />
       ) : isError || !data ? (
         <p className="text-sm text-red-600">{(error as Error)?.message ?? 'Could not load the waiting list'}</p>
       ) : (

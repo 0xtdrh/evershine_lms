@@ -5,6 +5,7 @@
  * (+ give stamps; branch staff print). Families only look — no printing / download (owner 2026-10-12).
  */
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useState } from 'react'
 import { usePageTitle } from '@/hooks/use-page-title'
 import Link from 'next/link'
@@ -17,12 +18,13 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { Watermark } from '@/components/curriculum/Watermark'
 import { StampBadge, stampPng } from '@/components/passport/StampBadge'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { BookStats, DataPage, PAPER, PassportCover, TripsPage, VisasPage, type BookFields, type Look, type Trip, type Visa } from '@/components/passport/PassportBook'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { BookMarked, Copy, Loader2, Lock, Printer, Share2, Trash2, X } from 'lucide-react'
+import { BookMarked, Copy, Loader2, Lock, Printer, Share2, Trash2 } from 'lucide-react'
 
 interface Stamp { id: string; stampId: string; nameEn: string; nameAr: string; icon: string; shape: string; color: string; label: string | null; awardedAt: string; source: string; note: string | null; isNew: boolean }
 interface Passport {
@@ -113,7 +115,7 @@ export default function PassportPage() {
 
   if (!studentId) return <p className="text-sm text-slate-500">{mine && !mine.length ? L('No passport here.', 'مفيش جواز هنا.') : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />}</p>
   if (error) return <p className="text-sm text-rose-600">{(error as Error).message}</p>
-  if (isLoading || !p) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+  if (isLoading || !p) return <PageSkeleton variant="detail" />
   const family = p.viewer === 'STUDENT' || p.viewer === 'PARENT'
   const firstName = p.student.name.split(' ')[0]
   const oldCount = (p.edition.edition - 1) * p.edition.perBook
@@ -208,18 +210,18 @@ export default function PassportPage() {
       </Card>}
 
       {/* owner 28/11: a stamp's story (bottom sheet on a phone) */}
-      {open && (
-        <div className="fixed inset-0 z-[150] flex items-end justify-center bg-slate-900/50 sm:items-center" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(null) }}>
-          <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom-6 duration-200 sm:rounded-2xl">
-            <div className="flex justify-end"><button type="button" onClick={() => setOpen(null)} className="rounded-full p-1 text-slate-500 hover:bg-slate-100" aria-label={L('Close', 'اقفل')}><X className="h-5 w-5" /></button></div>
+      {/* 7-ب: the shared bottom sheet */}
+      <BottomSheet open={!!open} onClose={() => setOpen(null)}>
+        {open && (
+          <>
             <div className="mx-auto w-40"><StampBadge stamp={{ ...open, date: open.awardedAt }} ar={ar} fluid /></div>
             <p className="mt-3 text-center text-lg font-bold text-slate-900">{open.icon} {ar ? open.nameAr : open.nameEn}{open.label ? ` · ${open.label}` : ''}</p>
             <p className="text-center text-sm text-slate-500">{day(open.awardedAt, ar)} · {open.source === 'AUTO' ? L('earned by itself', 'اتكسب لوحده') : open.source === 'EVENT' ? L('at an event', 'في فعالية') : L('given by hand', 'اتدّى بالإيد')}{p.giverNames[open.id] ? ` · ${p.giverNames[open.id]}` : ''}</p>
             {open.note && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">“{open.note}”</p>}
             {family && <Button className="mt-4 min-h-11 w-full gap-2" onClick={() => shareImage(open)}><Share2 className="h-4 w-4" /> {L('Share the stamp', 'شارك الختم')}</Button>}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </BottomSheet>
 
       {/* certificates + projects */}
       <div className="grid gap-4 lg:grid-cols-2">

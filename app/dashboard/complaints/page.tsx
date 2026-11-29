@@ -6,6 +6,7 @@
  * Staff with complaints permissions: the queue, phone complaints, the monthly report, settings.
  */
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useEffect, useState } from 'react'
@@ -215,7 +216,7 @@ export default function ComplaintsPage() {
       {portal ? (
         <>
           {showForm && <Card><CardContent className="pt-5"><NewMessageForm portal onDone={() => { setShowForm(false); refresh() }} /></CardContent></Card>}
-          {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : <RowList rows={rows} onOpen={setOpen} staff={false} />}
+          {isLoading ? <PageSkeleton variant="list" rows={4} title={false} /> : <RowList rows={rows} onOpen={setOpen} staff={false} />}
         </>
       ) : (
         <Tabs value={urlTab ?? 'queue'} onValueChange={setUrlTab}>
@@ -243,7 +244,7 @@ export default function ComplaintsPage() {
                 <SelectContent><SelectItem value="all">{L('Everyone’s', 'الكل')}</SelectItem><SelectItem value="mine">{L('Responsible: me', 'المسؤول: أنا')}</SelectItem><SelectItem value="overdue">{L('Late (no reply)', 'متأخرة (مفيش رد)')}</SelectItem></SelectContent>
               </Select>
             </div>
-            {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : <RowList rows={rows} onOpen={setOpen} staff />}
+            {isLoading ? <PageSkeleton variant="list" rows={6} title={false} /> : <RowList rows={rows} onOpen={setOpen} staff />}
           </TabsContent>
           <TabsContent value="phone" className="mt-4"><Card><CardContent className="pt-5"><NewMessageForm portal={false} onDone={refresh} /></CardContent></Card></TabsContent>
           <TabsContent value="report" className="mt-4"><ReportTab canEdit={can('complaints', 'export')} /></TabsContent>

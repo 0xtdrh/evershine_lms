@@ -1,5 +1,6 @@
 'use client'
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { ApiErrorView } from '@/components/ApiErrorView'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -102,7 +103,7 @@ export default function RenewalsPage() {
         )}
       </div>
 
-      {isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>}
+      {isLoading && <PageSkeleton variant="list" rows={6} title={false} />}
       <ApiErrorView error={error} />
 
       {data && (
