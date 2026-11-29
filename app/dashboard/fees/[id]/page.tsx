@@ -26,6 +26,7 @@ import { InvoiceMoneyActions } from '@/components/refunds/InvoiceMoneyActions'
 import { PayOnlineButton } from '@/components/fees/PayOnlineButton'
 import { DateInput } from '@/components/ui/date-input'
 import { L, useI18n } from '@/lib/i18n/client'
+import { invoiceStatusText } from '@/lib/i18n/labels'
 
 interface FeeItem {
   id: string
@@ -110,7 +111,7 @@ const renderBankAccountsTable = (bankAccountsStr: string) => {
 }
 
 export default function FeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  useI18n() // re-render on a language switch
+  const { locale } = useI18n() // re-render on a language switch
   const { id } = use(params)
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -345,7 +346,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       document.querySelectorAll<HTMLElement>('#challan-container > div[class]')
     )
     if (copies.length === 0) {
-      notify.error(L('Could not find challan copies to generate PDF', 'مالقيناش نسخ الفاتورة علشان نعمل PDF'))
+      notify.error(L('Could not find the invoice copies to make the PDF', 'مالقيناش نسخ الفاتورة علشان نعمل PDF'))
       return
     }
 
@@ -479,9 +480,9 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
           </Link>
           <div>
             <h1 className="text-xl font-black text-gray-900 flex items-center gap-2">
-              {L('Challan Detail:', 'الفاتورة:')} <span className="font-mono text-sm text-gray-500">{invoice.challanNumber}</span>
+              {L('Invoice:', 'الفاتورة:')} <span className="font-mono text-sm text-gray-500">{invoice.challanNumber}</span>
             </h1>
-            <p className="text-xs text-gray-500">{L('Manage, record payments, and print this student fee challan form.', 'سجّل الدفع واطبع الفاتورة.')}</p>
+            <p className="text-xs text-gray-500">{L('Manage, record payments, and print this student fee invoice form.', 'سجّل الدفع واطبع الفاتورة.')}</p>
           </div>
         </div>
 
@@ -673,9 +674,28 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         </div>
       )}
 
+      {/* S67 (29/11): on a phone the key facts first (the printable copies stay below, each fitting the screen) */}
+      <div className="no-print rounded-2xl border border-slate-200 bg-white p-4 md:hidden">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-base font-bold text-slate-900">{invoice.student.firstName} {invoice.student.lastName}</p>
+            <p className="text-xs text-slate-500">{invoice.student.registrationNumber}{invoice.month ? ` · ${invoice.month}` : ''}</p>
+          </div>
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${invoice.status === 'PAID' ? 'bg-emerald-100 text-emerald-800' : invoice.status === 'CANCELLED' ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-800'}`}>{invoiceStatusText(invoice.status, locale === 'ar' ? 'ar' : 'en')}</span>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-slate-50 p-2"><p className="text-[11px] text-slate-500">{L('Total', 'المطلوب')}</p><p className="text-sm font-bold text-slate-900">{total.toLocaleString('en-US')}</p></div>
+          <div className="rounded-xl bg-slate-50 p-2"><p className="text-[11px] text-slate-500">{L('Paid', 'اتدفع')}</p><p className="text-sm font-bold text-emerald-700">{paid.toLocaleString('en-US')}</p></div>
+          <div className={`rounded-xl p-2 ${balance > 0 ? 'bg-rose-50' : 'bg-slate-50'}`}><p className="text-[11px] text-slate-500">{L('Left', 'الباقي')}</p><p className={`text-sm font-bold ${balance > 0 ? 'text-rose-700' : 'text-slate-900'}`}>{balance.toLocaleString('en-US')}</p></div>
+        </div>
+        {invoice.dueDate && <p className="mt-2 text-xs text-slate-500">{L('Pay by', 'آخر ميعاد للدفع')}: {new Date(invoice.dueDate).toLocaleDateString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>}
+        <p className="mt-1 text-[11px] text-slate-400">{L('The printable copies are below.', 'نسخ الطباعة تحت.')}</p>
+      </div>
+
       {/* Main printable slip container */}
       {/* We display a triplicate challan: 1. Bank Copy, 2. Office Copy, 3. Student Copy */}
-      <div id="challan-container" className="triplicate-container grid grid-cols-1 xl:grid-cols-3 gap-6 p-1 bg-white rounded-xl min-w-[900px] xl:min-w-0" style={{ padding: '20px' }}>
+      {/* 7-ج (29/11): on a phone each copy fits the screen like a receipt (no 900 px minimum); the PDF sets its own width */}
+      <div id="challan-container" className="triplicate-container grid grid-cols-1 xl:grid-cols-3 gap-6 p-1 bg-white rounded-xl min-w-0 md:min-w-[900px] xl:min-w-0" style={{ padding: '20px' }}>
         
         {/* Render Bank, Office, and Student copies */}
         {(['BANK COPY', 'OFFICE COPY', 'STUDENT COPY'] as const).map((copyType) => (

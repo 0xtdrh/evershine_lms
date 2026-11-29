@@ -148,7 +148,7 @@ export default function GenerateChallanPage() {
       queryClient.invalidateQueries({ queryKey: ['fees'] })
       router.push('/dashboard/fees')
     } catch (err: any) {
-      notify.error(L('Failed to generate challan', 'عمل الفاتورة فشل'), { description: err.message })
+      notify.error(L('Failed to issue the invoice', 'عمل الفاتورة فشل'), { description: err.message })
     } finally {
       setIsSubmitting(false)
     }

@@ -106,19 +106,22 @@ export default function AccountantFeesPage() {
       <Card className="border-teal-100 bg-white shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">{L('Fee collection steps', 'خطوات التحصيل')}</CardTitle>
-          <CardDescription>{L('Complete the flow in order so challans, proof review, and exports stay aligned.', 'امشي بالترتيب: الفاتورة، مراجعة الإيصالات، وبعدين التقارير.')}</CardDescription>
+          <CardDescription>{L('Go in order: invoice, receipts check, then the exports.', 'امشي بالترتيب: الفاتورة، مراجعة الإيصالات، وبعدين التقارير.')}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-4">
+        <CardContent className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+          {/* 7-ج (29/11): Arabic, no template words (challan / CNIC / roll number); on a phone the steps are one short row */}
           {[
-            ['1', 'Search student', 'Find the active student by name, registration number, roll number, or B-Form/CNIC.'],
-            ['2', 'Issue challan', 'Select month, academic year, due date, and fee line items, then generate the invoice.'],
-            ['3', 'Verify proof', 'Review uploaded payment proof and approve full or partial received amount.'],
-            ['4', 'Export reports', 'Download defaulters and paid-fee lists for finance records.'],
+            ['1', L('Find the student', 'دوّر على الطالب'), L('By name or registration number.', 'بالاسم أو رقم القيد.')],
+            ['2', L('Issue the invoice', 'اعمل الفاتورة'), L('Month, due date and the fee lines, then issue it.', 'الشهر، وآخر ميعاد للدفع، وبنود الرسوم، وبعدين اعملها.')],
+            ['3', L('Check the receipts', 'راجع الإيصالات'), L('Approve the full or part amount of an uploaded receipt.', 'وافق على المبلغ كله أو جزء منه من صورة الإيصال.')],
+            ['4', L('Export', 'صدّر'), L('The late payers and the paid lists for the books.', 'قايمة المتأخرين والمدفوع للحسابات.')],
           ].map(([step, title, body]) => (
-            <div key={step} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-xs font-black text-white">{step}</span>
-              <p className="mt-3 text-sm font-bold text-slate-900">{title}</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">{body}</p>
+            <div key={step} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 md:block md:p-4">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-black text-white">{step}</span>
+              <div className="min-w-0 md:mt-3">
+                <p className="text-sm font-bold text-slate-900">{title}</p>
+                <p className="hidden text-xs leading-5 text-slate-500 md:mt-1 md:block">{body}</p>
+              </div>
             </div>
           ))}
         </CardContent>
@@ -219,7 +222,7 @@ function IssueInvoiceTab() {
             {isFetching && <p className="text-xs text-slate-400 flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />{L('Searching…', 'بيدوّر…')}</p>}
             {query.length >= 2 && !isFetching && results.length === 0 && !student && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                {L('No active student found. Search by name, registration number, roll number, or B-Form/CNIC.', 'مالقيناش طالب. دوّر بالاسم أو رقم القيد.')}
+                {L('No active student found. Search by name or registration number.', 'مالقيناش طالب. دوّر بالاسم أو رقم القيد.')}
               </p>
             )}
             {results.length > 0 && !student && (
@@ -281,7 +284,7 @@ function IssueInvoiceTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{L('3. Fee Line Items', '٣. بنود الفاتورة')}</CardTitle>
-          <CardDescription>{L('Each charge appears separately on the student\'s challan.', 'كل بند بيظهر لوحده في فاتورة الطالب.')}</CardDescription>
+          <CardDescription>{L('Each charge appears separately on the student\'s invoice.', 'كل بند بيظهر لوحده في فاتورة الطالب.')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {items.map((item, i) => (
@@ -326,7 +329,7 @@ function IssueInvoiceTab() {
           <Button id="issue-invoice-btn" onClick={() => mutation.mutate()}
             disabled={mutation.isPending || !student || !dueDate}
             className="w-full bg-teal-600 hover:bg-teal-700 text-white">
-            {mutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{L('Generating challan…', 'بيعمل الفاتورة…')}</> : L('Issue Invoice & Generate Challan', 'اعمل الفاتورة')}
+            {mutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{L('Issuing the invoice…', 'بيعمل الفاتورة…')}</> : L('Issue the invoice', 'اعمل الفاتورة')}
           </Button>
           {!student && <p className="text-xs text-slate-400 text-center">{L('Select a student to enable invoice generation.', 'اختار طالب الأول علشان تعمل الفاتورة.')}</p>}
         </CardContent>
@@ -402,7 +405,7 @@ function DefaultersTab({ campuses, classes, selectedCampusId, selectedClassId, s
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 space-y-1">
           <p className="font-semibold text-sm">{L('Report includes:', 'التقرير فيه:')} </p>
-          <p>{L('Registration no. · Student & father name · Class · Contact number · Outstanding amount (EGP) · Last challan no.', 'رقم القيد · اسم الطالب والأب · الجروب · التليفون · الباقي (ج.م) · آخر فاتورة')}</p>
+          <p>{L('Registration no. · Student & father name · Class · Contact number · Outstanding amount (EGP) · Last invoice no.', 'رقم القيد · اسم الطالب والأب · الجروب · التليفون · الباقي (ج.م) · آخر فاتورة')}</p>
         </div>
       </CardContent>
     </Card>
@@ -734,7 +737,7 @@ function PaymentProofsTab() {
             <DialogDescription>
               {selectedProof && (
                 <>
-                  {L('Challan:', 'الفاتورة:')} <span className="font-mono font-bold">{selectedProof.challanNumber}</span>
+                  {L('Invoice:', 'الفاتورة:')} <span className="font-mono font-bold">{selectedProof.challanNumber}</span>
                   <br />
                   {L('Student:', 'الطالب:')} <span className="font-bold">{selectedProof.student.firstName} {selectedProof.student.lastName}</span>
                 </>
