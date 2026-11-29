@@ -5219,6 +5219,29 @@ model H5PResult {
   @@index([studentId])
 }
 
+/// S75 (owner 29/11): a student's answer to one question of an interactive lesson video (graded on the server).
+/// The video's total lives in H5PResult (same as H5P / HTML), so results, gates and level scores pick it up.
+model VideoAnswer {
+  id             String   @id @default(cuid())
+  blockId        String
+  classSectionId String
+  studentId      String
+  itemId         String   @db.VarChar(40)
+  answer         Json?
+  /// null = a written answer (not auto-graded)
+  correct        Boolean?
+  firstCorrect   Boolean  @default(false)
+  points         Float    @default(0)
+  maxPoints      Float    @default(0)
+  tries          Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([blockId, studentId, classSectionId, itemId])
+  @@index([classSectionId, blockId])
+  @@index([studentId])
+}
+
 /// L5: a student pressed "Join" for an online session (provisional attendance; the instructor confirms).
 model OnlineJoin {
   id             String   @id @default(cuid())

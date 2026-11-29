@@ -1,0 +1,150 @@
+/**
+ * S75 (owner 29/11): interactive lesson video — the server side. Server-only.
+ * - Who answers: the student whose lesson is open in that group (module `lms` on). Staff who read the curriculum may
+ *   «preview» (graded, nothing saved). Parents never open lesson content (they see results in reports).
+ * - Each answer is graded HERE (rules in interactive.ts); the right answer / explanation is sent back only after it.
+ * - The video's total goes into H5PResult like H5P / HTML: instructor results page, level results (activities),
+ *   lesson gates («activities»), monthly / level reports. Best score kept; «try again» clears the answers only.
+ */
+
+import type { Prisma, Role } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
+import { checkPermission } from '@/lib/rbac'
+import { isModuleOn } from '@/lib/platform/settings'
+import { visibleTo } from '@/lib/curriculum/blocks'
+import { studentLessonAccess } from '@/lib/lms/engine'
+import { gradeItem, hasAnswer, parseInteractive, summarize, type Answer, type InteractiveVideo, type StoredAnswer } from './interactive'
+
+type User = { id: string; role: string }
+type Fail = { ok: false; code: string; message: string }
+const fail = (code: string, message: string): Fail => ({ ok: false, code, message })
+
+async function loadVideo(blockId: string) {
+  const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { id: true, type: true, sessionId: true, audience: true, data: true } })
+  if (!b || b.type !== 'VIDEO') return null
+  const iv = parseInteractive((b.data as { interactive?: unknown } | null)?.interactive)
+  return iv ? { ...b, iv } : null
+}
+
+type Who = { ok: true; studentId: string | null; preview: boolean; block: NonNullable<Awaited<ReturnType<typeof loadVideo>>> } | Fail
+async function who(user: User, blockId: string, groupId: string | null): Promise<Who> {
+  const block = await loadVideo(blockId)
+  if (!block) return fail('NOT_FOUND', 'Interactive video not found')
+  if (user.role === 'STUDENT') {
+    if (!groupId) return fail('NOT_FOUND', 'Group missing')
+    if (!(await isModuleOn('lms'))) return fail('MODULE_OFF', 'Lessons are not switched on')
+    const s = await prisma.student.findFirst({ where: { userId: user.id }, select: { id: true } })
+    if (!s || !visibleTo(block.audience, 'STUDENT')) return fail('FORBIDDEN', 'Not allowed')
+    const a = await studentLessonAccess(s.id, groupId, block.sessionId)
+    if (!a.ok) return fail(a.code ?? 'FORBIDDEN', a.message ?? 'Not allowed')
+    return { ok: true, studentId: s.id, preview: false, block }
+  }
+  if (!checkPermission(user.role as Role, 'curriculum', 'read')) return fail('FORBIDDEN', 'Not allowed')
+  return { ok: true, studentId: null, preview: true, block }
+}
+
+const both = (en: string, ar: string) => ({ en: en || ar, ar: ar || en })
+
+/** The details rows kept with the result (same shape as HTML files: the instructor sees each question). */
+function detailsOf(iv: InteractiveVideo, rows: { itemId: string; answer: Prisma.JsonValue; correct: boolean | null; firstCorrect: boolean; tries: number; points: number; maxPoints: number }[]) {
+  return iv.items.filter((i) => i.kind === 'QUESTION').flatMap((i) => {
+    const r = rows.find((x) => x.itemId === i.id)
+    if (!r) return []
+    const g = gradeItem(i, r.answer as Answer)
+    return [{ id: i.id, question: (i.textAr || i.textEn).slice(0, 300), answer: g.answerText.slice(0, 200), correct: r.correct === true, firstCorrect: r.firstCorrect, tries: r.tries, score: r.points, max: r.maxPoints, ...(r.correct === null ? { written: true } : {}) }]
+  })
+}
+
+async function refreshResult(iv: InteractiveVideo, block: { id: string; sessionId: string }, studentId: string, groupId: string, wasDone = false) {
+  const rows = await prisma.videoAnswer.findMany({ where: { blockId: block.id, studentId, classSectionId: groupId } })
+  const sum = summarize(iv, rows.map((r): StoredAnswer => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries })))
+  const key = { blockId_studentId_classSectionId: { blockId: block.id, studentId, classSectionId: groupId } }
+  const old = await prisma.h5PResult.findUnique({ where: key })
+  const max = sum.max || null
+  const score = max ? sum.score : null
+  // keep the best try; while a try is going on its own score shows only when it beats the kept one
+  const better = !old || (max != null && (!old.maxScore || old.score == null || (score ?? 0) / max >= old.score / old.maxScore))
+  const details = detailsOf(iv, rows) as unknown as Prisma.InputJsonValue
+  // a try counts once, when this answer finishes it
+  const becameDone = sum.completed && !wasDone
+  await prisma.h5PResult.upsert({
+    where: key,
+    create: { blockId: block.id, sessionId: block.sessionId, classSectionId: groupId, studentId, score, maxScore: max, completed: sum.completed, attempts: sum.completed ? 1 : 0, details },
+    update: { ...(better ? { score, maxScore: max, details } : {}), ...(sum.completed ? { completed: true } : {}), ...(becameDone ? { attempts: { increment: 1 } } : {}) },
+  })
+  if (sum.completed) {
+    await prisma.lessonProgress.upsert({
+      where: { studentId_blockId: { studentId, blockId: block.id } },
+      create: { studentId, blockId: block.id, sessionId: block.sessionId, classSectionId: groupId },
+      update: {},
+    })
+  }
+  return sum
+}
+
+export interface AnswerInput { groupId?: string | null; blockId: string; itemId: string; answer: Answer }
+
+/** Grades one answer; a student's answer is saved and the video's result updated. */
+export async function answerItem(user: User, input: AnswerInput) {
+  const w = await who(user, input.blockId, input.groupId ?? null)
+  if (!w.ok) return w
+  const item = w.block.iv.items.find((i) => i.id === input.itemId && i.kind === 'QUESTION')
+  if (!item) return fail('NOT_FOUND', 'Question not found')
+  if (!hasAnswer(item, input.answer)) return fail('VALIDATION_ERROR', 'Answer the question first · جاوب الأول')
+  const g = gradeItem(item, input.answer)
+  const gEn = gradeItem(item, input.answer, (en, ar) => en || ar)
+  const showRight = w.block.iv.showAnswer && g.correct === false && item.onWrong === 'CONTINUE'
+  const reply = {
+    correct: g.correct,
+    onWrong: item.onWrong,
+    rewindTo: item.onWrong === 'REWIND' ? item.rewindTo : null,
+    // the explanation comes after a right answer, or once the question is settled («go on»)
+    explain: g.correct !== false || item.onWrong === 'CONTINUE' ? both(item.explainEn, item.explainAr) : null,
+    right: showRight ? both(gEn.rightText, g.rightText) : null,
+  }
+  if (w.preview || !w.studentId) return { ok: true as const, value: { ...reply, preview: true, summary: null } }
+  const groupId = input.groupId!
+  const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId, itemId: item.id } }
+  const old = await prisma.videoAnswer.findUnique({ where: key })
+  const before = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId } })
+  const wasDone = summarize(w.block.iv, before.map((r) => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries }))).completed
+  // the score is the FIRST try's; later tries are for learning (correct follows the latest answer)
+  if (old) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, tries: { increment: 1 } } })
+  else await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: groupId, studentId: w.studentId, itemId: item.id, answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.points, maxPoints: g.max, tries: 1 } })
+  const summary = await refreshResult(w.block.iv, w.block, w.studentId, groupId, wasDone)
+  return { ok: true as const, value: { ...reply, preview: false, summary } }
+}
+
+/** The student's own answers (to resume: settled questions are not asked again) + the end summary. */
+export async function myAnswers(user: User, blockId: string, groupId: string | null) {
+  const w = await who(user, blockId, groupId)
+  if (!w.ok) return w
+  if (!w.studentId) return { ok: true as const, value: { answers: [], summary: null, best: null } }
+  const rows = await prisma.videoAnswer.findMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId! } })
+  const sum = summarize(w.block.iv, rows.map((r) => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries })))
+  const best = await prisma.h5PResult.findUnique({ where: { blockId_studentId_classSectionId: { blockId, studentId: w.studentId, classSectionId: groupId! } }, select: { score: true, maxScore: true, completed: true } })
+  return {
+    ok: true as const,
+    value: {
+      summary: sum,
+      best: best && best.maxScore ? { score: best.score, maxScore: best.maxScore, percent: best.score != null ? Math.round((best.score / best.maxScore) * 1000) / 10 : null } : null,
+      // «my answers»: what he answered and whether it was right; the right answer + explanation once settled
+      answers: w.block.iv.items.filter((i) => i.kind === 'QUESTION').flatMap((i) => {
+        const r = rows.find((x) => x.itemId === i.id)
+        if (!r) return []
+        const g = gradeItem(i, r.answer as Answer, (en, ar) => ar || en), gEn = gradeItem(i, r.answer as Answer, (en, ar) => en || ar)
+        const settled = sum.settledIds.includes(i.id)
+        return [{ itemId: i.id, at: i.at, question: both(i.textEn, i.textAr), answer: both(gEn.answerText, g.answerText), correct: r.correct, firstCorrect: r.firstCorrect, tries: r.tries, settled, right: settled && w.block.iv.showAnswer ? both(gEn.rightText, g.rightText) : null, explain: settled ? both(i.explainEn, i.explainAr) : null }]
+      }),
+    },
+  }
+}
+
+/** «Try again»: the answers of this try are cleared (the best score stays). */
+export async function resetAnswers(user: User, blockId: string, groupId: string | null) {
+  const w = await who(user, blockId, groupId)
+  if (!w.ok) return w
+  if (!w.studentId) return { ok: true as const, value: null }
+  await prisma.videoAnswer.deleteMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId! } })
+  return { ok: true as const, value: null }
+}

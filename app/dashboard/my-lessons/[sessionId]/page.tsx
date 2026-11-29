@@ -45,6 +45,8 @@ export default function LessonPage() {
   const [step, setStep] = useState(0)
   const [showAll, setShowAll] = useState(false)
   const key = ['lesson', sessionId, groupId]
+  // S75: an interactive video ticks itself when its questions are done → refresh the ticks
+  useEffect(() => { const f = () => qc.invalidateQueries({ queryKey: key }); window.addEventListener('tn-lesson-progress', f); return () => window.removeEventListener('tn-lesson-progress', f) })
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Lesson>(`/api/lessons/${sessionId}?g=${groupId}`), enabled: !!groupId })
   useEffect(() => { setStep(0) }, [sessionId])
   useEffect(() => () => { try { window.speechSynthesis.cancel() } catch { /* ignore */ } }, [])
@@ -123,9 +125,14 @@ export default function LessonPage() {
                 {b.type === 'TEXT' && textOf(b) ? (
                   <Button variant="outline" size={kid ? 'lg' : 'sm'} className="gap-1" onClick={() => speak(textOf(b), locale)}><Volume2 className="h-4 w-4" /> {t('les.listen')}</Button>
                 ) : <span />}
+                {/* S75: an interactive video is done by answering its questions (never by a tick) */}
+                {b.type === 'VIDEO' && b.data?.interactive ? (
+                  <span className={`inline-flex items-center gap-1 text-xs font-semibold ${isDone ? 'text-emerald-700' : 'text-slate-500'}`}><Check className="h-4 w-4" /> {isDone ? t('les.done') : L('Done when you answer its questions', 'بتتعلّم «خلصت» لما تجاوب أسئلته')}</span>
+                ) : (
                 <Button size={kid ? 'lg' : 'sm'} variant={isDone ? 'outline' : 'default'} className={`gap-1 ${isDone ? 'border-emerald-300 text-emerald-700' : ''}`} onClick={() => tick.mutate({ blockId: b.id, done: !isDone })}>
                   <Check className="h-4 w-4" /> {isDone ? t('les.done') : t('les.markDone')}
                 </Button>
+                )}
               </div>
             </div>
           )

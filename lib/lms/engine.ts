@@ -25,6 +25,7 @@ import { effectiveMode, sessionStates, sessionDone, isUnlockMode, type SessionSt
 import { getLmsSettings } from './settings'
 import { blockedAfter, gateMessage, gateMet, parseGate, type GateMissing, type SessionGate } from './gate'
 import { stripForStudent, type AssignmentData } from '@/lib/assignments/rules'
+import { parseInteractive, stripInteractive } from '@/lib/videos/interactive'
 import { parseQuiz, quizSummary } from '@/lib/quizzes/engine'
 
 export interface Outcome<T = undefined> { ok: boolean; code?: string; message?: string; value?: T }
@@ -245,7 +246,8 @@ export async function studentGateResult(studentId: string, sessionId: string, ga
   }
   let activities: { done: boolean; pct: number | null }[] | undefined
   if (gate.activities) {
-    const acts = visible.filter((b) => b.type === 'H5P' || b.type === 'HTML').map((b) => b.id)
+    // S75: an interactive video counts as an activity too
+    const acts = visible.filter((b) => b.type === 'H5P' || b.type === 'HTML' || (b.type === 'VIDEO' && !!parseInteractive((b.data as { interactive?: unknown } | null)?.interactive))).map((b) => b.id)
     const rs = acts.length ? await prisma.h5PResult.findMany({ where: { studentId, blockId: { in: acts }, ...(groupId && { classSectionId: groupId }) }, select: { blockId: true, completed: true, score: true, maxScore: true } }) : []
     activities = acts.map((id) => { const r = rs.find((x) => x.blockId === id); return { done: !!r?.completed, pct: r ? pctOf(r.score, r.maxScore) : null } })
   }
@@ -465,6 +467,8 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
       if (b.type === 'HTML') data = { height: data.height, doneButton: data.doneButton !== false }
       // a02 M4: a protected video is played through /api/videos/play
       if (b.type === 'VIDEO' && (data.protected as { videoId?: string } | undefined)?.videoId) data = { ...data, videoRef: { g: groupId, s: studentId } }
+      // S75: an interactive video's right answers / explanations never reach the student (graded on the server)
+      if (b.type === 'VIDEO' && data.interactive) { const iv = parseInteractive(data.interactive); data = { ...data, interactive: iv ? stripInteractive(iv) : undefined } }
       const hasMedia = !!(data.media as { publicId?: string } | undefined)?.publicId
       return {
         id: b.id, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr,
@@ -488,10 +492,12 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
 }
 
 export async function setProgress(studentId: string, groupId: string, blockId: string, done: boolean): Promise<Outcome> {
-  const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { id: true, sessionId: true, audience: true } })
+  const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { id: true, sessionId: true, audience: true, type: true, data: true } })
   if (!b || !visibleTo(b.audience, 'STUDENT')) return fail('NOT_FOUND', 'Content not found')
   const access = await studentLessonAccess(studentId, groupId, b.sessionId)
   if (!access.ok) return fail(access.code!, access.message!)
+  // S75: an interactive video is done by answering its questions on the server, never by a tick
+  if (b.type === 'VIDEO' && parseInteractive((b.data as { interactive?: unknown } | null)?.interactive)) return fail('VALIDATION_ERROR', 'Answer the video questions to finish it · جاوب أسئلة الفيديو علشان يخلص')
   if (done) {
     await prisma.lessonProgress.upsert({
       where: { studentId_blockId: { studentId, blockId } },

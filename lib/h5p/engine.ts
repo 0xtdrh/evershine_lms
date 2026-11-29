@@ -100,7 +100,10 @@ const pctOf = (r: { score: number | null; maxScore: number | null }) => (r.score
 export async function groupH5P(groupId: string) {
   const gl = await groupLessons(groupId)
   if (!gl?.edition) return { activities: [], students: [] }
-  const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId: { in: gl.sessions.map((s) => s.id) }, type: { in: ['H5P', 'HTML'] } }, orderBy: { order: 'asc' }, select: { id: true, sessionId: true, titleEn: true, titleAr: true, type: true } })
+  // S75: interactive videos are listed with the activities (their total lives in H5PResult)
+  const { parseInteractive } = await import('@/lib/videos/interactive')
+  const blocks = (await prisma.curriculumBlock.findMany({ where: { sessionId: { in: gl.sessions.map((s) => s.id) }, type: { in: ['H5P', 'HTML', 'VIDEO'] } }, orderBy: { order: 'asc' }, select: { id: true, sessionId: true, titleEn: true, titleAr: true, type: true, data: true } }))
+    .filter((b) => b.type !== 'VIDEO' || !!parseInteractive((b.data as { interactive?: unknown } | null)?.interactive))
   const [students, rows] = await Promise.all([
     prisma.studentEnrollment.findMany({ where: { classSectionId: groupId, status: 'ACTIVE' }, orderBy: { student: { firstName: 'asc' } }, select: { studentId: true, student: { select: { firstName: true, lastName: true } } } }),
     prisma.h5PResult.findMany({ where: { classSectionId: groupId, blockId: { in: blocks.map((b) => b.id) } } }),

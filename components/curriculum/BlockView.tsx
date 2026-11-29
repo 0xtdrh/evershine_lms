@@ -15,6 +15,7 @@ import { Watermark } from './Watermark'
 import { H5PFrame } from './H5PFrame'
 import { HtmlFrame } from './HtmlFrame'
 import { ProtectedPlayer } from '@/components/videos/ProtectedPlayer'
+import { InteractiveVideoBlock } from '@/components/videos/InteractiveVideoBlock'
 import { L } from '@/lib/i18n/client'
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardList, ListChecks, ExternalLink, FileText, Hourglass, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react'
@@ -85,6 +86,8 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
     case 'VIDEO': {
       const embed = d.url ? videoEmbedUrl(d.url as string) : null
       const ref = d.videoRef as { g?: string; s?: string } | undefined
+      // S75: questions / notes / chapters inside the video
+      if (d.interactive && (d.protected || d.mediaUrl || embed)) { body = <InteractiveVideoBlock block={block} embed={embed} groupId={groupId} fill={fill} />; break }
       body = d.protected ? (
         <ProtectedPlayer blockId={block.id} g={ref?.g} s={ref?.s} groupId={groupId} />
       ) : d.mediaUrl ? (

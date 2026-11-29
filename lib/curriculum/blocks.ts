@@ -4,6 +4,7 @@
  * (anything else is refused, so nobody can put a random web page inside the lesson).
  */
 
+import { checkInteractive, interactiveSchema } from '@/lib/videos/interactive'
 import { z } from 'zod'
 import { assignmentDataSchema } from '@/lib/assignments/rules'
 import { quizDataSchema } from '@/lib/quizzes/rules'
@@ -65,7 +66,10 @@ const httpsUrl = z.string().trim().url().max(1000).refine((u) => u.startsWith('h
 export const blockDataSchemas: Record<BlockType, z.ZodTypeAny> = {
   TEXT: z.object({ textEn: z.string().max(50000).default(''), textAr: z.string().max(50000).default('') }),
   IMAGE: z.object({ media, captionEn: z.string().max(300).optional(), captionAr: z.string().max(300).optional() }),
-  VIDEO: z.object({ media: media.optional(), url: httpsUrl.optional(), protected: z.object({ videoId: z.string().min(1).max(64), name: z.string().max(200), durationSec: z.number().min(0) }).optional() })
+  VIDEO: z.object({ media: media.optional(), url: httpsUrl.optional(), protected: z.object({ videoId: z.string().min(1).max(64), name: z.string().max(200), durationSec: z.number().min(0) }).optional(),
+    // S75 (owner 29/11): questions / notes / chapters at moments of the video (lib/videos/interactive.ts)
+    interactive: interactiveSchema.nullable().optional() })
+    .refine((d) => !d.interactive || checkInteractive(d.interactive).length === 0, (d) => ({ message: checkInteractive(d.interactive!).join(' · ') }))
     .refine((d) => !!d.protected || !!d.media || (!!d.url && !!videoEmbedUrl(d.url)), 'Upload a video or paste a YouTube / Vimeo link'),
   FILE: z.object({ media, downloadable: z.boolean().default(false) }),
   LINK: z.object({ url: httpsUrl }),

@@ -3,6 +3,7 @@
 /** LMS L1: add / edit form of one curriculum content block (type-specific fields + upload to private Cloudinary). */
 
 import { ProtectedUploader, type UploadedVideo } from '@/components/videos/ProtectedUploader'
+import { InteractiveEditor } from '@/components/videos/InteractiveEditor'
 import { useState } from 'react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -144,6 +145,8 @@ export function BlockForm({ value, onChange, subjectId }: { value: BlockDraft; o
           <ProtectedUploader current={(d.protected as UploadedVideo | undefined) ?? null} onDone={(v) => set({ protected: v, media: undefined, url: undefined })} />
           {!!d.media && !d.protected && <p className="text-xs font-semibold text-amber-700">{L('This is an old unprotected file. Upload it again to protect it.', 'ده ملف قديم مش محمي. ارفعه تاني علشان يتحمى.')}</p>}
           <Input placeholder="https://www.youtube.com/watch?v=…" value={(d.url as string) ?? ''} onChange={(e) => set({ url: e.target.value || undefined, ...(e.target.value ? { protected: undefined } : {}) })} />
+          {/* S75: questions / notes / chapters inside the video */}
+          <InteractiveEditor value={d.interactive} onChange={(v) => set({ interactive: v ?? undefined })} />
         </>
       )}
       {value.type === 'FILE' && (

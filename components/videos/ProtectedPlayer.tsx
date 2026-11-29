@@ -20,7 +20,8 @@ const deviceId = () => { let d = load('tn_video_device', ''); if (!d) { d = cryp
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00')
 const btn = 'flex h-8 min-w-8 items-center justify-center rounded-md bg-white/15 px-1.5 text-xs text-white hover:bg-white/25'
 
-export function ProtectedPlayer({ blockId, g, s, className = '', groupId }: { blockId: string; g?: string | null; s?: string | null; className?: string; groupId?: string | null }) {
+/** S75: `onVideo` hands the <video> to the interactive layer; `overlay` is drawn inside the box (stays in full screen). */
+export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVideo, overlay }: { blockId: string; g?: string | null; s?: string | null; className?: string; groupId?: string | null; onVideo?: (v: HTMLVideoElement | null) => void; overlay?: React.ReactNode }) {
   useI18n()
   const box = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), mark = useRef<HTMLDivElement>(null)
   const hls = useRef<Hls | null>(null), token = useRef<string | null>(null), hideT = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -34,6 +35,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId }: { bl
 
   // six phases 2: real watch minutes + resume where the student stopped
   useWatchReport(video, blockId, groupId, state === 'ready')
+  useEffect(() => { onVideo?.(state === 'ready' ? video.current : null) }, [state, onVideo])
 
   const showBar = useCallback(() => {
     setBar(true)
@@ -134,6 +136,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId }: { bl
           {error && <span className="max-w-md">{error}</span>}
         </button>
       )}
+      {state === 'ready' && overlay}
       {state === 'ready' && error && <div className="absolute inset-x-0 top-0 z-20 bg-black/70 p-2 text-center text-xs text-white">{error}</div>}
       {state === 'ready' && (
         <div dir="ltr" className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent px-2 pb-1.5 pt-4 text-xs text-white transition-opacity ${bar ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
