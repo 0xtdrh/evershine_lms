@@ -1,7 +1,9 @@
 import { prisma } from '@/lib/prisma'
 
 /** Students linked to a parent or guardian user account. */
-export async function getChildrenForGuardianUser(userId: string) {
+/** X13: `area` leaves out the children whose area the branch switched off for this parent (separated parents). */
+export async function getChildrenForGuardianUser(userId: string, area?: 'MONEY' | 'LEARNING' | 'MEDIA' | 'REQUESTS') {
+  const without = area ? await (await import('@/lib/family/access')).childrenWithout(userId, area) : []
   return prisma.student.findMany({
     where: {
       OR: [
@@ -9,6 +11,7 @@ export async function getChildrenForGuardianUser(userId: string) {
         { guardians: { some: { userId } } },
       ],
       isActive: true,
+      ...(without.length && { id: { notIn: without } }),
     },
     select: {
       id: true,

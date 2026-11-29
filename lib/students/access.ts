@@ -16,7 +16,12 @@ export type Viewer = 'STAFF' | 'TEACHER' | 'PARENT' | 'STUDENT'
 
 export async function studentViewer(user: { id: string; role: string; campusId?: string | null }, studentId: string): Promise<Viewer | null> {
   const role = user.role as Role
-  if (role === 'PARENT' || role === 'GUARDIAN') return (await assertGuardianAccessToStudent(user.id, studentId)) ? 'PARENT' : null
+  if (role === 'PARENT' || role === 'GUARDIAN') {
+    if (!(await assertGuardianAccessToStudent(user.id, studentId))) return null
+    // X13: the branch switched learning off for this parent × child (separated parents)
+    const { parentMay } = await import('@/lib/family/access')
+    return (await parentMay(user.id, studentId, 'LEARNING')) ? 'PARENT' : null
+  }
   if (role === 'STUDENT') {
     const s = await prisma.student.findFirst({ where: { userId: user.id }, select: { id: true } })
     return s?.id === studentId ? 'STUDENT' : null

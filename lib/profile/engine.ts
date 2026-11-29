@@ -73,19 +73,21 @@ export async function profileView(user: User, studentId: string) {
   const age = ageOn(student.dateOfBirth, now)
   const older = age >= settings.olderAge
   const staffManage = viewer !== 'STUDENT' && viewer !== 'PARENT' && (await canManageStudent(user, studentId))
+  // X13: the branch switched photos / videos off for this parent (separated parents)
+  const noMedia = viewer === 'PARENT' && !(await (await import('@/lib/family/access')).parentMay(user.id, studentId, 'MEDIA'))
 
   const [tracks, passed, activeEnr, goals, moments, diary, thanks, myThanks, experience, uploads, gallery, quotes] = await Promise.all([
     prisma.track.findMany({ where: { isActive: true }, select: { id: true, name: true, minAge: true, maxAge: true, courses: { where: { isActive: true }, select: { id: true, name: true, trackOrder: true, levels: { select: { id: true, name: true, order: true } } } } } }),
     passedLevelIds(studentId),
     prisma.studentEnrollment.findMany({ where: { studentId, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, select: { classSectionId: true, classSection: { select: { levelId: true, className: true, sectionName: true } } } }),
     prisma.studentGoal.findMany({ where: { studentId }, orderBy: { createdAt: 'desc' } }),
-    prisma.profileMoment.findMany({ where: { studentId }, orderBy: { takenAt: 'desc' } }),
+    noMedia ? Promise.resolve([]) : prisma.profileMoment.findMany({ where: { studentId }, orderBy: { takenAt: 'desc' } }),
     prisma.diaryEntry.findMany({ where: { studentId }, orderBy: { createdAt: 'desc' }, take: 30 }),
     prisma.thankNote.findMany({ where: { toStudentId: studentId, status: 'APPROVED' }, orderBy: { createdAt: 'desc' }, take: 30 }),
     viewer === 'STUDENT' ? prisma.thankNote.findMany({ where: { fromStudentId: studentId }, orderBy: { createdAt: 'desc' }, take: 20 }) : Promise.resolve([]),
     prisma.studentExperience.findMany({ where: { studentId }, orderBy: { fromDate: 'desc' } }),
-    prisma.projectUpload.findMany({ where: { studentId, ...(staffManage || viewer === 'STUDENT' ? {} : { status: 'APPROVED' }) }, orderBy: { createdAt: 'desc' }, take: 40 }),
-    prisma.assignmentSubmission.findMany({ where: { studentId, galleryStatus: 'APPROVED' }, orderBy: { galleryAt: 'desc' }, take: 20, select: { id: true, blockId: true, galleryAt: true } }),
+    noMedia ? Promise.resolve([]) : prisma.projectUpload.findMany({ where: { studentId, ...(staffManage || viewer === 'STUDENT' ? {} : { status: 'APPROVED' }) }, orderBy: { createdAt: 'desc' }, take: 40 }),
+    noMedia ? Promise.resolve([]) : prisma.assignmentSubmission.findMany({ where: { studentId, galleryStatus: 'APPROVED' }, orderBy: { galleryAt: 'desc' }, take: 20, select: { id: true, blockId: true, galleryAt: true } }),
     prisma.sessionReportStudent.findMany({ where: { studentId, report: { status: 'SENT' }, comment: { not: null } }, orderBy: { updatedAt: 'desc' }, take: 10, select: { comment: true, report: { select: { sessionDate: true } } } }),
   ])
   const current = new Set(activeEnr.map((e) => e.classSection.levelId).filter((x): x is string => !!x))

@@ -22,7 +22,7 @@ export async function galleryViewer(user: { id: string; role: string }): Promise
     return { userId: user.id, role: user.role, studentIds: [s.id], groupIds: await groupsOf([s.id]), staff: false }
   }
   if (user.role === 'PARENT' || user.role === 'GUARDIAN') {
-    const kids = (await getChildrenForGuardianUser(user.id)).map((k) => k.id)
+    const kids = (await getChildrenForGuardianUser(user.id, 'MEDIA')).map((k) => k.id)
     return { userId: user.id, role: user.role, studentIds: kids, groupIds: await groupsOf(kids), staff: false }
   }
   if (checkPermission(user.role, 'curriculum', 'read')) return { userId: user.id, role: user.role, studentIds: [], groupIds: [], staff: true }

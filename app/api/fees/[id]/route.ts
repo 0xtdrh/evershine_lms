@@ -91,6 +91,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         select: { id: true },
       })
       if (!linked) return errors.forbidden()
+      if (!(await (await import('@/lib/family/access')).parentMay(session.user.id, invoice.studentId, 'MONEY'))) return errors.forbidden() // X13
     }
   }
 

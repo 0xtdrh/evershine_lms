@@ -18,7 +18,7 @@ export async function GET() {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
   if (!['PARENT', 'GUARDIAN'].includes(session.user.role)) return errors.forbidden()
-  const children = await getChildrenForGuardianUser(session.user.id)
+  const children = await getChildrenForGuardianUser(session.user.id, 'MONEY')
   const ids = children.map((c) => c.id)
   const [settings, accounts, methods, flags] = await Promise.all([
     getWalletSettings(),

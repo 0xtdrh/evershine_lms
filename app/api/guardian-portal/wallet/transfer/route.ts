@@ -16,7 +16,7 @@ async function POST_(request: NextRequest) {
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const parsed = z.object({ fromId: z.string().min(1), toId: z.string().min(1), amount: z.number().positive().max(10_000_000) }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const mine = new Set((await getChildrenForGuardianUser(session.user.id)).map((c) => c.id))
+  const mine = new Set((await getChildrenForGuardianUser(session.user.id, 'MONEY')).map((c) => c.id))
   if (!mine.has(parsed.data.fromId!) || !mine.has(parsed.data.toId!)) return errors.forbidden()
   const r = await transferBetweenSiblings({ fromId: parsed.data.fromId!, toId: parsed.data.toId!, amount: parsed.data.amount!, userId: session.user.id })
   if ('message' in r) return errors.badRequest(r.message)

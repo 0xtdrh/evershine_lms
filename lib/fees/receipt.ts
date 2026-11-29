@@ -51,7 +51,8 @@ export async function canViewReceipt(user: { id: string; role: string }, student
       where: { id: studentId, OR: [{ parents: { some: { userId: user.id } } }, { guardians: { some: { userId: user.id } } }] },
       select: { id: true },
     })
-    return !!linked
+    // X13: money switched off for this parent × child
+    return !!linked && (await (await import('@/lib/family/access')).parentMay(user.id, studentId, 'MONEY'))
   }
   return false
 }

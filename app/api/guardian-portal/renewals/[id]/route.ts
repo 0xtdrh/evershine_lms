@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const req = await prisma.renewalRequest.findUnique({ where: { id }, select: { studentId: true } })
   if (!req) return errors.notFound('Request')
-  const mine = (await getChildrenForGuardianUser(session.user.id)).some((c) => c.id === req.studentId)
+  const mine = (await getChildrenForGuardianUser(session.user.id, 'REQUESTS')).some((c) => c.id === req.studentId)
   if (!mine) return errors.forbidden()
 
   const r = await respondRenewal({ requestId: id, answer: parsed.data.answer, reason: parsed.data.reason ?? null, note: parsed.data.note ?? null, via: 'PARENT', userId: session.user.id })

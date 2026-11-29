@@ -17,7 +17,7 @@ async function POST_(request: NextRequest) {
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const parsed = z.object({ studentId: z.string().min(1), amount: z.number().positive().max(10_000_000), payoutMethod: z.string().min(1).max(50), reason: z.string().trim().max(500).optional().nullable() }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const mine = (await getChildrenForGuardianUser(session.user.id)).some((c) => c.id === parsed.data.studentId)
+  const mine = (await getChildrenForGuardianUser(session.user.id, 'MONEY')).some((c) => c.id === parsed.data.studentId)
   if (!mine) return errors.forbidden()
   if (!(await isActivePaymentMethod(parsed.data.payoutMethod!))) return errors.badRequest('Choose how you want the money back')
   const r = await requestWithdrawal({ studentId: parsed.data.studentId!, amount: parsed.data.amount!, payoutMethod: parsed.data.payoutMethod!, reason: parsed.data.reason ?? null, via: 'PARENT', userId: session.user.id })

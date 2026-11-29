@@ -12,7 +12,7 @@ export async function GET() {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
   if (!['PARENT', 'GUARDIAN'].includes(session.user.role)) return errors.forbidden()
-  const children = await getChildrenForGuardianUser(session.user.id)
+  const children = await getChildrenForGuardianUser(session.user.id, 'REQUESTS')
   const ids = children.map((c) => c.id)
   if (!ids.length) return successResponse([])
   const rows = await prisma.renewalRequest.findMany({ where: { studentId: { in: ids } }, orderBy: { createdAt: 'desc' } })

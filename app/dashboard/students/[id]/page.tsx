@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEnrollmentsPanel } from '@/components/students/StudentEnrollmentsPanel'
 import type { StudentEnrollmentRow } from '@/components/students/StudentEnrollmentsPanel'
 import { StudentGuardianPanel } from '@/components/students/StudentGuardianPanel'
+import { GuardianAccessPanel } from '@/components/students/GuardianAccessPanel'
 import { StudentCertificatesPanel } from '@/components/students/StudentCertificatesPanel'
 import { StudentTimelineCard } from '@/components/students/StudentTimelineCard'
 import { StudentAdminToolbar } from '@/components/students/StudentAdminToolbar'
@@ -486,6 +487,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 guardians={student.guardians ?? []}
                 canManage={canEditStudent}
               />
+              {/* X13: separated parents — what each parent follows */}
+              <GuardianAccessPanel studentId={student.id} canManage={canEditStudent} />
               <StudentContactLogCard studentId={student.id} />
               {(can('account_management', 'update') || can('students', 'update')) && <StudentPortalAccessCard
                 studentId={student.id}

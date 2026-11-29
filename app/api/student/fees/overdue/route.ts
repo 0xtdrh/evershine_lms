@@ -17,7 +17,7 @@ export async function GET() {
           where: { userId: session.user.id },
           select: { id: true, firstName: true, lastName: true },
         }).then((student) => student ? [student] : [])
-      : await getChildrenForGuardianUser(session.user.id)
+      : await getChildrenForGuardianUser(session.user.id, 'MONEY')
 
     if (students.length === 0) {
       return NextResponse.json({ hasOverdue: false, totalOverdue: 0, overdueCount: 0, invoices: [] })

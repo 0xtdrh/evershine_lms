@@ -18,7 +18,7 @@ export async function GET() {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
   if (!['PARENT', 'GUARDIAN'].includes(session.user.role)) return errors.forbidden()
-  const children = await getChildrenForGuardianUser(session.user.id)
+  const children = await getChildrenForGuardianUser(session.user.id, 'LEARNING')
   const out = await Promise.all(children.map(async (c) => {
     const young = await isYoungChild(c.id)
     return {

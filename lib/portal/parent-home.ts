@@ -28,18 +28,22 @@ export async function parentHome(userId: string) {
   if (!kids.length) return { today, children: [], needs: [] as Need[], timeline: [], news: [] }
   const ids = kids.map((k) => k.id)
   const name = new Map(kids.map((k) => [k.id, k.firstName]))
+  // X13: areas the branch switched off for this parent (separated parents)
+  const { childrenWithout } = await import('@/lib/family/access')
+  const [noMoney, noReq, noLearn] = await Promise.all([childrenWithout(userId, 'MONEY'), childrenWithout(userId, 'REQUESTS'), childrenWithout(userId, 'LEARNING')])
+  const only = (off: string[]) => ids.filter((i) => !off.includes(i))
 
   const [students, invoices, renewals, recips, stamps, reports, stampCounts] = await Promise.all([
     prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, profilePicture: true, dateOfBirth: true, schoolName: true, regularSchoolGrade: true } }),
     prisma.feeInvoice.findMany({
-      where: { studentId: { in: ids }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } },
+      where: { studentId: { in: only(noMoney) }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } },
       select: { id: true, studentId: true, totalAmount: true, paidAmount: true, dueDate: true },
       orderBy: { dueDate: 'asc' }, take: 40,
     }),
-    prisma.renewalRequest.findMany({ where: { studentId: { in: ids }, status: 'PENDING' }, select: { id: true, studentId: true, classSectionId: true, discountAssignmentId: true } }),
+    prisma.renewalRequest.findMany({ where: { studentId: { in: only(noReq) }, status: 'PENDING' }, select: { id: true, studentId: true, classSectionId: true, discountAssignmentId: true } }),
     prisma.announcementRecipient.findMany({ where: { userId, ackAt: null, announcement: { requireAck: true, status: 'PUBLISHED' } }, select: { id: true, announcement: { select: { id: true, title: true, titleAr: true } } }, take: 5 }),
     prisma.studentStamp.findMany({ where: { studentId: { in: ids }, awardedAt: { gte: new Date(Date.now() - 7 * DAY) } }, orderBy: { awardedAt: 'desc' }, take: 8, include: { stamp: { select: { nameEn: true, nameAr: true, icon: true } } } }),
-    prisma.sessionReportStudent.findMany({ where: { studentId: { in: ids }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
+    prisma.sessionReportStudent.findMany({ where: { studentId: { in: only(noLearn) }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
     prisma.studentStamp.groupBy({ by: ['studentId'], where: { studentId: { in: ids } }, _count: { _all: true } }),
   ])
 

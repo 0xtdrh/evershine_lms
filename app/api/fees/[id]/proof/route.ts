@@ -59,6 +59,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
       select: { id: true },
     })
     if (!linked) return errors.forbidden()
+    if (!(await (await import('@/lib/family/access')).parentMay(session.user.id, invoice.studentId, 'MONEY'))) return errors.forbidden() // X13
   }
 
   const contentType = request.headers.get('content-type') ?? ''

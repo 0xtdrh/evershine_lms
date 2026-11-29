@@ -24,6 +24,8 @@ export async function portalLessonViewer(studentIdParam?: string | null): Promis
   }
   if (role === 'PARENT' || role === 'GUARDIAN') {
     if (!studentIdParam || !(await assertGuardianAccessToStudent(session.user.id, studentIdParam))) return { err: errors.forbidden() }
+    // X13: learning switched off for this parent × child
+    if (!(await (await import('@/lib/family/access')).parentMay(session.user.id, studentIdParam, 'LEARNING'))) return { err: errors.forbidden() }
     return { v: { userId: session.user.id, role, studentId: studentIdParam, asParent: true } }
   }
   return { err: errors.forbidden('Lessons are for students and parents') }

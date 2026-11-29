@@ -61,7 +61,9 @@ export async function GET(request: NextRequest) {
       },
       select: { id: true },
     })
-    const childrenIds = children.map(c => c.id)
+    // X13: children whose money the branch switched off for this parent are left out
+    const noMoney = await (await import('@/lib/family/access')).childrenWithout(session.user.id, 'MONEY')
+    const childrenIds = children.map(c => c.id).filter((id) => !noMoney.includes(id))
     if (studentId) {
       where.studentId = childrenIds.includes(studentId) ? studentId : 'NO_STUDENT'
     } else {

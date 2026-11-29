@@ -145,15 +145,19 @@ export async function notifyFamilies(
     if (!ids.length || !(await isEventOn(key))) return 0
     const students = await prisma.student.findMany({
       where: { id: { in: ids } },
-      select: { id: true, firstName: true, lastName: true, gender: true, userId: true, guardians: { select: { userId: true, phoneNumber: true, isActive: true } } },
+      select: { id: true, firstName: true, lastName: true, gender: true, userId: true, guardians: { select: { id: true, userId: true, phoneNumber: true, isActive: true } } },
     })
     const rows: { userId: string; title: string; message: string; titleAr?: string; messageAr?: string | null; type: string; relatedId: string | null }[] = []
     const whatsapp: { phone: string; text: string }[] = []
+    // X13: a parent whose area for this child is switched off (or not the payer, for money) is left out
+    const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
     for (const s of students) {
       const c = build(s)
       if (!c) continue
       const users = new Set<string>()
-      for (const g of s.guardians) if (g.isActive !== false) { users.add(g.userId); if (g.phoneNumber) whatsapp.push({ phone: g.phoneNumber, text: c.titleAr ? `${c.titleAr}\n${c.messageAr ?? ''}` : `${c.title}\n${c.message}` }) }
+      const acc = await accessRowsOf(s.id)
+      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) { users.add(g.userId); if (g.phoneNumber) whatsapp.push({ phone: g.phoneNumber, text: c.titleAr ? `${c.titleAr}\n${c.messageAr ?? ''}` : `${c.title}\n${c.message}` }) }
       if (opts.includeStudent && s.userId) users.add(s.userId)
       for (const userId of users) rows.push({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })
     }

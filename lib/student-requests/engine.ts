@@ -38,7 +38,8 @@ export const saveRequestSettings = (v: RequestSettings, userId: string) => setSe
 
 /** The parent of the student, or the student himself when independent (adult / no parent). */
 export async function requesterRole(user: User, studentId: string): Promise<'PARENT' | 'STUDENT' | null> {
-  if ((user.role === 'PARENT' || user.role === 'GUARDIAN') && (await assertGuardianAccessToStudent(user.id, studentId))) return 'PARENT'
+  // X13: the branch may switch requests off for one parent (separated parents)
+  if ((user.role === 'PARENT' || user.role === 'GUARDIAN') && (await assertGuardianAccessToStudent(user.id, studentId))) return (await (await import('@/lib/family/access')).parentMay(user.id, studentId, 'REQUESTS')) ? 'PARENT' : null
   if (user.role === 'STUDENT') {
     const st = await prisma.student.findFirst({ where: { id: studentId, userId: user.id }, select: { dateOfBirth: true, guardians: { select: { id: true } }, parents: { select: { id: true } } } })
     if (!st) return null
@@ -118,6 +119,12 @@ export async function createRequest(user: User, input: NewRequest): Promise<Outc
   await notifyUsers(await usersWithPermission('student_requests', 'update', st?.campusId), 'STUDENT_REQUEST', {
     title: `New request: ${k.en}`, titleAr: `طلب جديد: ${k.ar}`,
     message: `${st?.firstName ?? ''} ${st?.lastName ?? ''} — call the family before you decide.`, messageAr: `${st?.firstName ?? ''} ${st?.lastName ?? ''} — كلّم العيلة قبل ما تقرر.`, relatedId: r.id,
+  })
+  // X13 (owner): a big request from one parent is told to the other parent too
+  const others = await prisma.guardian.findMany({ where: { students: { some: { id: input.studentId } }, userId: { not: user.id }, selfAccount: false }, select: { userId: true } })
+  if (others.length) await notifyUsers(others.map((o) => o.userId), 'STUDENT_REQUEST_DECIDED', {
+    title: `A request was sent: ${k.en}`, titleAr: `اتبعت طلب: ${k.ar}`,
+    message: `For ${st?.firstName ?? ''}. The branch will call the family before deciding.`, messageAr: `لـ ${st?.firstName ?? ''}. الفرع هيكلّم العيلة قبل ما يقرر.`, relatedId: r.id,
   })
   return { ok: true, value: { id: r.id, exceptions: chk.exceptions } }
 }

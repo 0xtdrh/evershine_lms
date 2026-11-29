@@ -25,7 +25,7 @@ async function POST_(request: NextRequest) {
   if (!['PARENT', 'GUARDIAN'].includes(session.user.role)) return errors.forbidden()
   const limited = await rateLimit(`wallet-topup:user:${session.user.id}`, 10, 10 * MINUTE)
   if (!limited.ok) return errors.rateLimited(limited.resetAt)
-  const children = await getChildrenForGuardianUser(session.user.id)
+  const children = await getChildrenForGuardianUser(session.user.id, 'MONEY')
 
   const contentType = request.headers.get('content-type') ?? ''
   if (contentType.includes('application/json')) {
