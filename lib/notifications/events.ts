@@ -45,6 +45,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'BIRTHDAY', label: 'Birthday greeting', description: 'Student, parent or staff member: happy birthday', audience: 'PARENT' },
   { key: 'ONE_TO_ONE_BOOKED', label: 'One-to-One booked', description: 'Parent: the One-to-One was booked (instructor and time), or the request was closed', audience: 'PARENT' },
   { key: 'SYSTEM_ERROR', label: 'System error', description: 'Super Admin: an error on the server or on a screen (grouped; at most once every 6 hours per error)', audience: 'STAFF' },
+  { key: 'FAMILY_PARENT_LINKED', label: 'Second parent', description: 'Parent: the other parent joined the family account (by your invite or at the branch)', audience: 'PARENT' },
+  { key: 'STUDENT_MERGE', label: 'Duplicate students', description: 'Staff: a merge of two records of one child waits for a manager, or was decided', audience: 'STAFF' },
   { key: 'STUDENT_REQUEST', label: 'Student request', description: 'Staff: a family asked to freeze / stop / change a student, a manager approval waits, or a student wants to come back', audience: 'STAFF' },
   { key: 'STUDENT_REQUEST_DECIDED', label: 'Your request', description: 'Parent: the freeze / stop / change request was decided, the return day is close, or the freeze ended', audience: 'PARENT' },
   { key: 'SECURITY_ALERT', label: 'Security alert', description: 'Super Admin: a new admin, a role raised, permissions changed, a backup downloaded, data wiped, a month reopened, a full export, an admin account locked', audience: 'STAFF' },

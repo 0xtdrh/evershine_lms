@@ -21,6 +21,7 @@ import { ParentRatingsCard } from '@/components/portal/ParentRatingsCard'
 import { JoinOnlineCard } from '@/components/online/JoinOnlineCard'
 import { FamilyAccountCard } from '@/components/portal/FamilyAccountCard'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
+import { SecondParentCard } from '@/components/portal/SecondParentCard'
 import { Bell, CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Receipt, RefreshCw, Star } from 'lucide-react'
 
 type Need =
@@ -249,6 +250,9 @@ export default function ParentHomePage() {
           </div>
         </section>
       )}
+
+      {/* X02: invite the other parent (one mother + one father follow the children) */}
+      <SecondParentCard />
 
       {sheet === 'RENEWAL' && <Sheet title={L('Continuing next month?', 'هيكمّلوا الشهر الجاي؟')} onClose={closeSheet}><ParentRenewalsCard /></Sheet>}
       {sheet === 'RATING' && <Sheet title={L('Rate the sessions', 'قيّم الحصص')} onClose={closeSheet}><ParentRatingsCard /></Sheet>}

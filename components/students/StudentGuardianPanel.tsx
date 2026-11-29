@@ -34,6 +34,9 @@ interface Props {
 export function StudentGuardianPanel({ studentId, guardians, canManage = false }: Props) {
   const qc = useQueryClient()
   const [showForm, setShowForm] = useState(false)
+  // X02: link the brothers / sisters too; a new account gets a password link to send
+  const [siblings, setSiblings] = useState(true)
+  const [setup, setSetup] = useState<{ path: string; phone: string; name: string } | null>(null)
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -69,10 +72,13 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
     mutationFn: () =>
       fetchApi(`/api/students/${studentId}/guardians`, {
         method: 'POST',
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, siblings }),
       }),
-    onSuccess: () => {
-      notify.success(L('Guardian linked', 'ولي الأمر اتربط'))
+    onSuccess: (r: unknown) => {
+      const v = r as { setupPath?: string | null; linked?: string[]; skipped?: string[] } | null
+      notify.success(L('Guardian linked', 'ولي الأمر اتربط'), v?.linked?.length ? { description: L(`Follows: ${v.linked.join(', ')}`, `بقى يتابع: ${v.linked.join('، ')}`) } : undefined)
+      if (v?.skipped?.length) notify.error(L(`Not linked (already has one): ${v.skipped.join(', ')}`, `ماتربطش (عنده واحد خلاص): ${v.skipped.join('، ')}`))
+      if (v?.setupPath) setSetup({ path: v.setupPath, phone: form.phoneNumber, name: form.firstName })
       qc.invalidateQueries({ queryKey: ['student', studentId] })
       setShowForm(false)
       setForm({ firstName: '', lastName: '', phoneNumber: '', email: '', relationship: 'Father' })
@@ -158,6 +164,18 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
           </div>
         ))}
 
+        {setup && (
+          <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs">
+            <p className="text-slate-800">{L(`${setup.name} has a new account. Send this password link (it works once):`, `${setup.name} اتعمله حساب جديد. ابعتله لينك الباسورد ده (بيشتغل مرة واحدة):`)}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="h-9" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}${setup.path}`).then(() => notify.success(L('Copied', 'اتنسخ'))).catch(() => null) }}>{L('Copy link', 'انسخ اللينك')}</Button>
+              <a className="inline-flex h-9 items-center rounded-md bg-emerald-600 px-3 font-medium text-white" target="_blank" rel="noreferrer"
+                href={`https://wa.me/${setup.phone.replace(/\D/g, '').replace(/^0/, '20')}?text=${encodeURIComponent(`${setup.name}، اختار باسورد حسابك في TechNova من اللينك ده: ${window.location.origin}${setup.path}`)}`}>{L('WhatsApp', 'واتساب')}</a>
+              <Button size="sm" variant="ghost" className="h-9" onClick={() => setSetup(null)}>{L('Done', 'تمام')}</Button>
+            </div>
+          </div>
+        )}
+
         {showForm && canManage && (
           <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50/40 space-y-3">
             <div className="grid grid-cols-2 gap-2">
@@ -186,6 +204,13 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
                 </select>
               </div>
             </div>
+            {['Father', 'Mother'].includes(form.relationship) && (
+              <label className="flex items-center gap-2 text-xs text-slate-700">
+                <input type="checkbox" checked={siblings} onChange={(e) => setSiblings(e.target.checked)} />
+                {L('Also link the brothers / sisters', 'اربطه كمان بإخوات الطفل')}
+              </label>
+            )}
+            <p className="text-[11px] text-slate-500">{L('One mother and one father per child. Check the person first; the parent already linked is told.', 'لكل طفل أم واحدة وأب واحد. اتأكد من الشخص الأول، وولي الأمر المربوط هيتبلّغ.')}</p>
             <Button
               size="sm"
               className="w-full"

@@ -3822,6 +3822,66 @@ model ErrorEvent {
 /// the place in the curriculum + priority), STOP (leaves; the return point is still kept), CHANGE (another time / way / place).
 /// Staff confirm (student_requests:update); money or an exception needs student_requests:approve (and refunds keep their own
 /// approval). lib/student-requests/*.
+/// X02 (owner 29/11): the second parent. The first parent invites the other (one-time link, 7 days), or the branch links
+/// him / her (viaBranch). ACCEPTED rows also pair the two parents: a child booked later is linked to both. One mother +
+/// one father per child. lib/family/co-parents.ts.
+model GuardianInvite {
+  id             String    @id @default(cuid())
+  fromGuardianId String?   @db.VarChar(40)
+  toGuardianId   String?   @db.VarChar(40)
+  tokenHash      String?   @unique @db.VarChar(80)
+  firstName      String    @db.VarChar(60)
+  lastName       String?   @db.VarChar(60)
+  phone          String    @db.VarChar(20)
+  /// FATHER / MOTHER
+  role           String    @db.VarChar(10)
+  /// PENDING / ACCEPTED / CANCELLED
+  status         String    @default("PENDING") @db.VarChar(12)
+  viaBranch      Boolean   @default(false)
+  createdById    String?   @db.VarChar(40)
+  /// first names of the children linked when accepted
+  studentIds     Json?
+  expiresAt      DateTime?
+  acceptedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([fromGuardianId])
+  @@index([toGuardianId])
+  @@index([phone])
+}
+
+/// X01 (owner 29/11): one child registered twice is merged into one record. The secretary asks (student_merge:create), a
+/// manager approves (student_merge:approve; a manager's own request runs at once). NOT_SAME = staff said the pair is two
+/// children (never suggested again). lib/students/merge.ts.
+model StudentMerge {
+  id            String    @id @default(cuid())
+  keepId        String    @db.VarChar(40)
+  dupId         String    @db.VarChar(40)
+  /// PENDING / DONE / REJECTED / NOT_SAME / FAILED
+  status        String    @default("PENDING") @db.VarChar(12)
+  reason        String?   @db.VarChar(300)
+  keepName      String    @db.VarChar(160)
+  dupName       String    @db.VarChar(160)
+  keepReg       String    @db.VarChar(40)
+  dupReg        String    @db.VarChar(40)
+  campusId      String?   @db.VarChar(40)
+  requestedById String    @db.VarChar(40)
+  decidedById   String?   @db.VarChar(40)
+  decidedAt     DateTime?
+  decisionNote  String?   @db.VarChar(300)
+  /// what was going to move when asked
+  preview       Json?
+  /// rows moved / dropped per table, fields filled
+  result        Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([keepId])
+  @@index([dupId])
+}
+
 model StudentRequest {
   id             String    @id @default(cuid())
   studentId      String

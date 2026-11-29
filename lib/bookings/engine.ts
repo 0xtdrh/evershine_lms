@@ -224,6 +224,8 @@ async function studentFor(person: FamilyPerson, guardian: Guardian, campusId: st
     await tx.familyMember.update({ where: { id: m.id }, data: { studentId: s.id } })
     return s
   })
+  // X02: the other parent of this family account follows the new child too
+  await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
   // the friend's invite code typed at sign-up: linked to the first student (before the first invoice → the welcome discount applies)
   const ref = await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { referredBy: true } })
   if (ref?.referredBy) {

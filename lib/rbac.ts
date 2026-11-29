@@ -73,6 +73,8 @@ export type AcademicResource =
   // Move a student to another group (docs/design-student-transfer.md)
   | 'group_transfers'
   | 'student_requests'
+  // X01 (owner 29/11): merge two records of one child (create = ask, approve = merge)
+  | 'student_merge'
   // Phase A (docs/design-phase-a.md)
   | 'contact_logs'
   | 'group_capacity'
@@ -222,6 +224,7 @@ const PERMISSIONS: PermissionMap = {
     website: ['read', 'update'],
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update', 'approve'],
+    student_merge: ['create', 'read', 'approve'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
     renewals: ['read', 'update'],
@@ -303,6 +306,7 @@ const PERMISSIONS: PermissionMap = {
     website: ['read', 'update'],
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update', 'approve'],
+    student_merge: ['create', 'read', 'approve'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
     renewals: ['read', 'update'],
@@ -385,6 +389,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: [],
     student_requests: [],
+    student_merge: [],
     contact_logs: [],
     group_capacity: [],
     renewals: [],
@@ -466,6 +471,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: [],
     student_requests: [],
+    student_merge: [],
     contact_logs: [],
     group_capacity: [],
     renewals: [],
@@ -547,6 +553,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: [],
     student_requests: [],
+    student_merge: [],
     contact_logs: [],
     group_capacity: [],
     renewals: [],
@@ -630,6 +637,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: ['read'],
     student_requests: ['read'],
+    student_merge: [],
     contact_logs: ['create', 'read'],
     group_capacity: [],
     renewals: ['read'],
@@ -711,6 +719,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: [],
     student_requests: [],
+    student_merge: [],
     contact_logs: [],
     group_capacity: [],
     renewals: [],
@@ -796,6 +805,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update'],
+    student_merge: ['create', 'read'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: [],
     renewals: ['read', 'update'],
@@ -882,6 +892,7 @@ const PERMISSIONS: PermissionMap = {
     website: [],
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update', 'approve'],
+    student_merge: ['create', 'read', 'approve'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
     renewals: ['read', 'update'],
@@ -966,6 +977,7 @@ const PERMISSIONS: PermissionMap = {
     website: ['read', 'update'],
     group_transfers: [],
     student_requests: [],
+    student_merge: [],
     contact_logs: [],
     group_capacity: [],
     renewals: [],

@@ -44,6 +44,7 @@ const memo = <T,>(f: () => Promise<T>) => { let p: Promise<T> | null = null; ret
 const inIds = (ids: string[] | null) => (ids ? { in: ids.length ? ids : ['__none__'] } : undefined)
 
 const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
+  studentMerges: async (c) => prisma.studentMerge.count({ where: { status: 'PENDING', ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds ?? [] } }] }) } }),
   studentRequests: async (c) => prisma.studentRequest.count({ where: { OR: [{ status: 'PENDING' }, { status: 'DONE', backAskedAt: { not: null }, returnedAt: null }], ...(c.places.all ? {} : { studentId: { in: (await visibleStudentIds(c.places)) ?? [] } }) } }),
   studentRequestsApproval: async (c) => prisma.studentRequest.count({ where: { status: 'APPROVAL', ...(c.places.all ? {} : { studentId: { in: (await visibleStudentIds(c.places)) ?? [] } }) } }),
   systemErrors: async () => prisma.errorEvent.count({ where: { resolvedAt: null } }),

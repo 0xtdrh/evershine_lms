@@ -27,7 +27,10 @@ export async function nextRegistrationNumber(year = new Date().getFullYear()): P
     where: { registrationNumber: { startsWith: prefix } },
     select: { registrationNumber: true },
   })
-  return nextInSequence(rows.map((r) => r.registrationNumber), prefix, 4)
+  // X01: a merged copy's number is never given again (old cards / papers carry it)
+  let merged: { dupReg: string }[] = []
+  try { merged = (await prisma.studentMerge?.findMany({ where: { status: 'DONE', dupReg: { startsWith: prefix } }, select: { dupReg: true } })) ?? [] } catch { merged = [] }
+  return nextInSequence([...rows.map((r) => r.registrationNumber), ...merged.map((m) => m.dupReg)], prefix, 4)
 }
 
 /** Teacher employee ID, e.g. `TCH-007`. */

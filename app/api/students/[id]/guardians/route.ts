@@ -7,6 +7,8 @@ import { canSeeStudent } from '@/lib/places/server'
 import { linkGuardianSchema } from '@/lib/validation/student'
 import { linkGuardianToStudent } from '@/lib/students/guardian-link'
 import type { Role } from '@prisma/client'
+import { branchLinkParent } from '@/lib/family/co-parents'
+import { canAddParent, parentRole } from '@/lib/family/co-parent-rules'
 
 export async function GET(
   _request: NextRequest,
@@ -57,6 +59,17 @@ export async function POST(
   if (!parsed.success) return errors.validation(parsed.error)
 
   const phoneNumber = parsed.data.phoneNumber.replace(/[\s\-]/g, '')
+
+  // X02 (owner 29/11): one mother + one father per child, never a third account. Father / mother: the branch link
+  // (brothers / sisters too when asked, a password link for a new account, the parent already there is told).
+  const role = parentRole(parsed.data.relationship)
+  if (role !== 'OTHER') {
+    const r = await branchLinkParent(session.user, { studentId, firstName: parsed.data.firstName, lastName: parsed.data.lastName, phone: phoneNumber, role, siblings: (body as { siblings?: unknown })?.siblings === true })
+    if (!r.ok) return r.status === 403 ? errors.forbidden(r.message) : r.status === 409 ? errors.conflict(r.message ?? '') : errors.badRequest(r.message ?? '')
+    return createdResponse(r.value, 'Guardian linked successfully')
+  }
+  const now = await prisma.guardian.findMany({ where: { students: { some: { id: studentId } }, selfAccount: false }, select: { id: true, relationship: true } })
+  if (now.length >= 2) return errors.conflict(canAddParent(now, 'FATHER').ok ? 'This child already has two parent accounts · الطفل ده عنده حسابين خلاص' : 'This child already has two parent accounts (a mother and a father) · الطفل ده عنده حسابين خلاص (أم وأب)')
 
   const alreadyLinked = await prisma.student.findFirst({
     where: {

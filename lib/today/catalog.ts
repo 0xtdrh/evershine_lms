@@ -15,7 +15,7 @@ export const TASK_KEYS = [
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'birthdays',
   // partners / learning
   'partnerStatements', 'partnerContracts', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
-  'cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval',
+  'cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
 ] as const
@@ -37,6 +37,7 @@ const MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER']
 const STAFF = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING']
 
 export const TASKS: TaskDef[] = [
+  { key: 'studentMerges', en: 'Duplicate students to merge (waiting for you)', ar: 'طلبات دمج طلاب مكررين مستنية موافقتك', href: '/dashboard/student-merge?tab=requests', urgent: false, perm: ['student_merge', 'approve'] },
   { key: 'studentRequests', en: 'Freeze / stop / change requests to answer', ar: 'طلبات تجميد / إيقاف / تغيير مستنية رد', href: '/dashboard/student-requests', urgent: true, perm: ['student_requests', 'update'] },
   { key: 'studentRequestsApproval', en: 'Requests waiting for a manager (money or an exception)', ar: 'طلبات مستنية موافقة المدير (فلوس أو استثناء)', href: '/dashboard/student-requests', urgent: true, perm: ['student_requests', 'approve'] },
   { key: 'systemErrors', en: 'System errors not solved yet', ar: 'أخطاء في السيستم لسه ماتحلّتش', href: '/dashboard/admin/security#errors', urgent: true, roles: ['SUPER_ADMIN'] },

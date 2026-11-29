@@ -3744,6 +3744,44 @@ SC2=$(api POST /api/schools '{"name": "Nile Private Language"}' | jq_ "d['data']
 check "schools: two entries for one school are merged — the students move" "$(api POST /api/schools/$SC2 '{"intoId":"'$SC1'"}' | jq_ "d['data']['moved']")/$(M "SELECT schoolId='$SC1' FROM Student WHERE id='$LK'")/$(M "SELECT COUNT(*) FROM School WHERE id='$SC2'")" "1/1/0"
 check "schools: stats count the school; a secretary cannot add schools when her role lacks students:update" "$(api GET /api/schools/stats | jq_ "(d['data']['totalActive'] >= 1, any(h['schoolId']=='$SC1' for h in d['data']['head']))")" "(True, True)"
 
+echo "== 111d. Duplicate students (X01, 29/11): found, the secretary asks, a manager merges; everything moves to the kept record"
+MA=$(api POST /api/students "$(stu Mergey 01055550001 Mom 01055550010)" | jq_ "d['data']['id']")
+MB=$(api POST /api/students "$(stu Mergey 01055550002 Dad 01055550020 | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+MBU=$(M "SELECT userId FROM Student WHERE id='$MB'")
+api POST /api/wallet/topups "{\"studentId\":\"$MB\",\"amount\":300,\"method\":\"Cash\"}" >/dev/null
+MBW=$(M "SELECT COALESCE(SUM(amount),0) FROM WalletTransaction WHERE studentId='$MB'")
+check "duplicates: the same child added twice (mother + father, same birth date) is found; brothers are not" "$(api GET '/api/student-merge?view=pairs' | jq_ "(any({p['keep']['id'],p['dup']['id']}=={'$MA','$MB'} and p['level']=='SURE' for p in d['data']), any({p['keep']['id'],p['dup']['id']}=={'$R3','$R4'} for p in d['data']))")" "(True, False)"
+check "duplicates: the preview lists what moves (the wallet) and nothing stops it" "$(api GET "/api/student-merge/preview?keep=$MA&dup=$MB" | jq_ "(any(m['table'].lower()=='wallettransaction' for m in d['data']['moves']), d['data']['blockers'])")" "(True, [])"
+MRQ=$(curl -s -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "{\"keepId\":\"$MA\",\"dupId\":\"$MB\",\"reason\":\"mother and father both signed up\"}" $B/api/student-merge)
+MRID=$(echo "$MRQ" | jq_ "d['data']['id']")
+check "duplicates: the secretary asks → waiting for a manager; she cannot approve it herself" "$(echo "$MRQ" | jq_ "d['data']['status']")/$(curl -s -b "$SECJ" -X POST -H 'Content-Type: application/json' -d '{"approve":true}' $B/api/student-merge/$MRID | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM Student WHERE id='$MB'")" "PENDING/False/1"
+check "duplicates: a second request for the same child is refused while one is open" "$(api POST /api/student-merge "{\"keepId\":\"$MB\",\"dupId\":\"$MA\"}" | jq_ "d['success']")" "False"
+check "duplicates: the manager approves → the copy is gone, wallet + both parents on the kept record, the copy cannot sign in" "$(api POST /api/student-merge/$MRID '{"approve":true}' | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM Student WHERE id='$MB'")/$(M "SELECT COALESCE(SUM(amount),0) - $MBW >= 0 FROM WalletTransaction WHERE studentId='$MA'")/$(M "SELECT COUNT(*) FROM WalletTransaction WHERE studentId='$MB'")/$(M "SELECT COUNT(*) FROM _GuardianToStudent WHERE B='$MA'")/$(M "SELECT isActive FROM User WHERE id='$MBU'")" "DONE/0/1/0/2/0"
+check "duplicates: the history keeps both registration numbers and who decided" "$(api GET '/api/student-merge?view=history' | jq_ "any(m['id']=='$MRID' and m['status']=='DONE' and m['dupReg'] and m['decidedBy'] for m in d['data'])")" "True"
+MC=$(api POST /api/students "$(stu Twinny 01055550003 Mom2 01055550030)" | jq_ "d['data']['id']")
+MD=$(api POST /api/students "$(stu Twinny 01055550004 Mom2 01055550030 | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+check "duplicates: «not the same child» hides the pair for good" "$(api POST /api/student-merge/not-same "{\"aId\":\"$MC\",\"bId\":\"$MD\"}" | jq_ "d['success']")/$(api GET '/api/student-merge?view=pairs' | jq_ "any({p['keep']['id'],p['dup']['id']}=={'$MC','$MD'} for p in d['data'])")" "True/False"
+check "duplicates: a teacher / parent cannot see or ask" "$(curl -s -b "$RQPJ" $B/api/student-merge | jq_ "d['success']")/$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d "{\"keepId\":\"$MC\",\"dupId\":\"$MD\"}" $B/api/student-merge | jq_ "d['success']")" "False/False"
+
+echo "== 111e. Second parent (X02, 29/11): the first parent invites, the other accepts; one mother + one father; the branch way"
+PG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01066660119'"); PGU=$(M "SELECT userId FROM Guardian WHERE id='$PG'")
+check "second parent: the parent sees who follows the children (a plain guardian must choose father / mother)" "$(curl -s -b "$RQPJ" $B/api/family/parents | jq_ "(len(d['data']['children'])>=1, d['data']['suggestedRole'])")/$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"Dad","phone":"01055550101"}' $B/api/family/parents | jq_ "d['success']")" "(True, None)/False"
+INV=$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"Dad","phone":"01055550101","role":"FATHER"}' $B/api/family/parents)
+ITOK=$(echo "$INV" | jq_ "d['data']['path'].split('/')[-1]")
+check "second parent: the invite gives a one-time link; opened without signing in it shows the children, no account yet" "$(echo "$INV" | jq_ "d['data']['path'].startswith('/family/join/')")/$(curl -s $B/api/family/join/$ITOK | jq_ "(d['data']['role'], d['data']['hasAccount'], len(d['data']['children'])>=1)")" "True/('FATHER', False, True)"
+check "second parent: a weak password is refused" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"password":"123"}' $B/api/family/join/$ITOK | jq_ "d['success']")" "False"
+ACC=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"password":"DadE2e12345","lastName":"E2e"}' $B/api/family/join/$ITOK)
+DADG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055550101'")
+check "second parent: accepted → the father's account is made and linked to the child; the mother is told; the link is used up" "$(echo "$ACC" | jq_ "(d['data']['newAccount'], len(d['data']['linked'])>=1)")/$(M "SELECT relationship FROM Guardian WHERE id='$DADG'")/$(M "SELECT COUNT(*) FROM _GuardianToStudent WHERE A='$DADG' AND B='$LK'")/$(M "SELECT COUNT(*) >= 1 FROM Notification WHERE userId='$PGU' AND title LIKE '%joined your family%'")/$(curl -s $B/api/family/join/$ITOK | jq_ "d['success']")" "(True, True)/Father/1/1/False"
+check "second parent: the father signs in with his mobile and sees the child" "$(L=$(login_ip 01055550101 DadE2e12345 10.0.0.141); case "$L" in *error=*) echo no;; *) echo yes;; esac)" "yes"
+check "second parent: never a second father, never a third account (invite + branch)" "$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"Dad2","phone":"01055550102","role":"FATHER"}' $B/api/family/parents | jq_ "d['success']")/$(api POST /api/students/$LK/guardians '{"firstName":"Aunt","lastName":"E2e","phoneNumber":"01055550103","relationship":"Mother"}' | jq_ "d['success']")" "False/False"
+LKN=$(api POST /api/students "$(stu Newkid 01055550104 Mona 01066660119 | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+check "second parent: a child added later for the mother is linked to the father too" "$(M "SELECT COUNT(*) FROM _GuardianToStudent WHERE B='$LKN' AND A IN ('$PG','$DADG')")" "2"
+BL=$(api POST /api/students "$(stu Branchy 01055550105 Mona3 01055550106)" | jq_ "d['data']['id']")
+BLR=$(api POST /api/students/$BL/guardians '{"firstName":"Father3","lastName":"E2e","phoneNumber":"01055550107","relationship":"Father","siblings":true}')
+check "second parent at the branch: staff link the father → a password link (no known password), the mother is told; a second father is refused" "$(echo "$BLR" | jq_ "(d['success'], d['data']['setupPath'].startswith('/account/setup/'))")/$(M "SELECT COUNT(*) FROM GuardianInvite WHERE viaBranch=1 AND phone='01055550107' AND status='ACCEPTED'")/$(api POST /api/students/$BL/guardians '{"firstName":"Father4","lastName":"E2e","phoneNumber":"01055550108","relationship":"Father"}' | jq_ "d['success']")" "(True, True)/1/False"
+check "second parent: a parent cannot use the branch way or another family's invite" "$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"X","phoneNumber":"01055550109","relationship":"Father"}' $B/api/students/$BL/guardians | jq_ "d['success']")" "False"
+
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

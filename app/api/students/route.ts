@@ -415,6 +415,8 @@ export async function POST(request: NextRequest) {
         relationship: data.guardianRelationship,
       })
       guardianId = result.guardianId
+      // X02: the guardian's partner (mother / father paired by an invite) follows the new child too
+      await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
     } catch (guardianErr: unknown) {
       // Non-fatal: student created, guardian can be linked from profile
       logStudentCreateFailure('guardian-link', guardianErr)
