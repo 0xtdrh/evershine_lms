@@ -36,6 +36,26 @@ export function lockMessage(state: AccessState): { en: string; ar: string } | nu
   return null
 }
 
+/**
+ * 9-ب: is an open course for this student? (pure, tests/recorded-open.test.ts)
+ * Free only; the student is active with us; optional limits by branch, by the tracks the student studies, by age.
+ */
+export function openFits(
+  c: { openToAll: boolean; isActive: boolean; oneTimePrice: number | null; subscriptionPrice: number | null; openCampusIds: string[] | null; openTrackIds: string[] | null; openMinAge: number | null; openMaxAge: number | null; openFrom?: Date | string | null; openUntil?: Date | string | null },
+  s: { active: boolean; campusId: string | null; trackIds: string[]; age: number | null },
+  now: Date = new Date(),
+): boolean {
+  if (!c.openToAll || !c.isActive || !s.active) return false
+  if (c.openFrom && new Date(c.openFrom) > now) return false
+  if (c.openUntil && new Date(c.openUntil).getTime() + 86_400_000 <= now.getTime()) return false // open through the whole last day
+  if (!(c.oneTimePrice === 0 && (c.subscriptionPrice == null || c.subscriptionPrice === 0))) return false
+  if (c.openCampusIds?.length && (!s.campusId || !c.openCampusIds.includes(s.campusId))) return false
+  if (c.openTrackIds?.length && !s.trackIds.some((t) => c.openTrackIds!.includes(t))) return false
+  if (c.openMinAge != null && (s.age == null || s.age < c.openMinAge)) return false
+  if (c.openMaxAge != null && (s.age == null || s.age > c.openMaxAge)) return false
+  return true
+}
+
 export function progressPct(done: number, total: number): number {
   return total > 0 ? Math.round((done / total) * 100) : 0
 }

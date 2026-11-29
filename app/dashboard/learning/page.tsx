@@ -11,6 +11,7 @@ import { UpcomingSessionsCard } from '@/components/portal/UpcomingSessionsCard'
 import { RecentStampsCard } from '@/components/passport/RecentStampsCard'
 import { PortalIdCard } from '@/components/cards/PortalIdCard'
 import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
+import { OpenCoursesCard } from '@/components/recorded/OpenCoursesCard'
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
@@ -82,6 +83,8 @@ export default function LearningPage() {
           </button>
         ))}
       </div>
+      {/* 9-ب: free courses open to every student (no booking) */}
+      {tab === 'lessons' && <OpenCoursesCard parent={isParent} />}
       {tab === 'lessons' && <MyLessonsPage />}
       {tab === 'homework' && <MyAssignmentsPage />}
       {tab === 'quizzes' && <MyQuizzesPage />}

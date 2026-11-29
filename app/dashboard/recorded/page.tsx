@@ -26,7 +26,9 @@ interface Row {
   student: { id: string; name: string } | null; unpaidRenewal: boolean
   progress: { done: number; total: number; pct: number; hasExam: boolean; examScore: number | null; passMark: number | null; certificate: { certificateNumber: string; isRevealed: boolean } | null } | null
 }
-interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; videoDevices: number | null }
+interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; videoDevices: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
+interface Ref { id: string; name: string }
+interface OpenReport { started: number; finished: number; booked: number; conversionPct: number; rows: { studentId: string; name: string; reg: string; branch: string; startedAt: string; progress: { pct: number } | null; booked: boolean }[] }
 interface LevelRow { id: string; name: string; subject: { name: string } }
 interface StudentRow { id: string; firstName: string; lastName: string; registrationNumber?: string | null; campusId?: string }
 interface Campus { id: string; name: string }
@@ -178,11 +180,16 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
   const { data: enrolled } = useQuery({ queryKey: ['recorded'], queryFn: () => fetchApi<Row[]>('/api/recorded') })
   const countOf = (level: string) => (enrolled ?? []).filter((r) => r.level === level && r.state !== 'EXPIRED').length
   const { data: levels } = useQuery({ queryKey: ['levels-all'], queryFn: () => fetchApi<LevelRow[]>('/api/levels') })
-  const empty = { levelId: '', subscriptionPrice: '', subscriptionDays: '30', oneTimePrice: '', openMode: 'ALL', examRequired: true, autoReveal: false, videoDevices: '' }
+  const empty = { levelId: '', subscriptionPrice: '', subscriptionDays: '30', oneTimePrice: '', openMode: 'ALL', examRequired: true, autoReveal: false, videoDevices: '', openToAll: false, openCampusIds: [] as string[], openTrackIds: [] as string[], openMinAge: '', openMaxAge: '', openFrom: '', openUntil: '', upsellLevelId: '' }
+  const { data: campuses } = useQuery({ queryKey: ['campuses-rec'], queryFn: () => fetchApi<Ref[]>('/api/campuses') })
+  const { data: tracks } = useQuery({ queryKey: ['tracks-rec'], queryFn: () => fetchApi<Ref[]>('/api/tracks') })
+  const [report, setReport] = useState<string | null>(null)
+  const { data: rep } = useQuery({ queryKey: ['open-report', report], queryFn: () => fetchApi<OpenReport>(`/api/recorded/open/report?levelId=${report}`), enabled: !!report })
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
   const [f, setF] = useState(empty)
   const n = (v: string) => (v === '' ? null : Number(v))
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: n(f.oneTimePrice), videoDevices: n(f.videoDevices) }) }),
+    mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: f.openToAll ? 0 : n(f.oneTimePrice), videoDevices: n(f.videoDevices), openMinAge: n(f.openMinAge), openMaxAge: n(f.openMaxAge), openFrom: f.openFrom || null, openUntil: f.openUntil || null, upsellLevelId: f.upsellLevelId || null, ...(f.openToAll && { subscriptionPrice: null }) }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setF(empty); qc.invalidateQueries({ queryKey: ['recorded-courses'] }) }, onError: (e: Error) => notify.error(e.message),
   })
   return (
@@ -203,6 +210,25 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
             <label className="flex items-center gap-1"><input type="checkbox" checked={f.examRequired} onChange={(e) => setF({ ...f, examRequired: e.target.checked })} /> {L('The certificate needs the final exam', 'الشهادة لازم امتحان نهائي')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={f.autoReveal} onChange={(e) => setF({ ...f, autoReveal: e.target.checked })} /> {L('Show the certificate at once (else it stays hidden until revealed)', 'اظهر الشهادة على طول (وإلا تفضل مخفية لحد ما تتظهر)')}</label>
           </div>
+          {/* 9-ب (owner 24/11 + «تطوير» 29/11): a free course open to every student */}
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-amber-900"><input type="checkbox" checked={f.openToAll} onChange={(e) => setF({ ...f, openToAll: e.target.checked })} /> {L('Free and open to every student (no booking)', 'مجاني ومفتوح لكل الطلاب (من غير حجز)')}</label>
+            {f.openToAll && (
+              <div className="space-y-2 text-xs">
+                <p className="text-slate-600">{L('It shows in «My lessons» for every student we have; the student joins with one press (no invoice). Leave the limits empty = everyone.', 'بيظهر في «دروسي» لكل طالب عندنا، والطالب بيدخله بدوسة (من غير فاتورة). سيب الحدود فاضية = الكل.')}</p>
+                <div><span className={lab}>{L('Branches', 'الفروع')}</span><div className="flex flex-wrap gap-1">{(campuses ?? []).map((c) => <button key={c.id} type="button" onClick={() => setF({ ...f, openCampusIds: toggle(f.openCampusIds, c.id) })} className={`min-h-8 rounded-full border px-2 ${f.openCampusIds.includes(c.id) ? 'border-[#1E7FA0] bg-sky-50' : 'border-slate-200 bg-white'}`}>{c.name}</button>)}</div></div>
+                <div><span className={lab}>{L('Students of these tracks', 'طلاب التراكات دي')}</span><div className="flex flex-wrap gap-1">{(tracks ?? []).map((t) => <button key={t.id} type="button" onClick={() => setF({ ...f, openTrackIds: toggle(f.openTrackIds, t.id) })} className={`min-h-8 rounded-full border px-2 ${f.openTrackIds.includes(t.id) ? 'border-[#1E7FA0] bg-sky-50' : 'border-slate-200 bg-white'}`}>{t.name}</button>)}</div></div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="space-y-1"><span className={lab}>{L('Age from', 'السن من')}</span><Input type="number" min={2} max={99} className="h-9 w-20" value={f.openMinAge} onChange={(e) => setF({ ...f, openMinAge: e.target.value })} /></label>
+                  <label className="space-y-1"><span className={lab}>{L('to', 'لحد')}</span><Input type="number" min={2} max={99} className="h-9 w-20" value={f.openMaxAge} onChange={(e) => setF({ ...f, openMaxAge: e.target.value })} /></label>
+                  <label className="space-y-1"><span className={lab}>{L('Open from', 'مفتوح من')}</span><Input type="date" className="h-9" value={f.openFrom} onChange={(e) => setF({ ...f, openFrom: e.target.value })} /></label>
+                  <label className="space-y-1"><span className={lab}>{L('until (empty = always)', 'لحد (فاضي = على طول)')}</span><Input type="date" className="h-9" value={f.openUntil} onChange={(e) => setF({ ...f, openUntil: e.target.value })} /></label>
+                  <label className="space-y-1"><span className={lab}>{L('Suggest after it (paid course)', 'اقترح بعده (كورس مدفوع)')}</span>
+                    <select className={sel} value={f.upsellLevelId} onChange={(e) => setF({ ...f, upsellLevelId: e.target.value })}><option value="">—</option>{(levels ?? []).filter((l) => l.id !== f.levelId).map((l) => <option key={l.id} value={l.id}>{l.subject?.name} — {l.name}</option>)}</select></label>
+                </div>
+              </div>
+            )}
+          </div>
           <Button disabled={!f.levelId || save.isPending} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>
         </CardContent></Card>
       )}
@@ -220,6 +246,18 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
           </p>
           {c.unprotectedVideos > 0 && <p className="text-xs font-semibold text-rose-700">{L(`${c.unprotectedVideos} video(s) are not protected: a paid enrolment is refused until they are uploaded again.`, `فيه فيديوهات مش محمية (${c.unprotectedVideos}): التسجيل المدفوع مرفوض لحد ما تترفع تاني.`)}</p>}
           {c.examRequired && !c.hasExam && <p className="text-xs font-semibold text-rose-700">{L('The certificate needs a final exam and the curriculum has none yet: nobody can get it until one is added.', 'الشهادة محتاجة امتحان نهائي والمنهج لسه مفيهوش: محدش هياخدها لحد ما يتضاف.')}</p>}
+          {c.openToAll && (
+            <div className="mt-2 space-y-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+              <p className="flex flex-wrap items-center justify-between gap-2"><span>🎁 {L('Free, open to every student', 'مجاني ومفتوح لكل الطلاب')}{c.openUntil ? L(` · until ${c.openUntil.slice(0, 10)}`, ` · لحد ${c.openUntil.slice(0, 10)}`) : ''}{c.openMinAge || c.openMaxAge ? L(` · ages ${c.openMinAge ?? ''}–${c.openMaxAge ?? ''}`, ` · سن ${c.openMinAge ?? ''}–${c.openMaxAge ?? ''}`) : ''}</span>
+                <button type="button" className="font-semibold underline" onClick={() => setReport(report === c.levelId ? null : c.levelId)}>{report === c.levelId ? L('Hide report', 'اقفل التقرير') : L('Report', 'التقرير')}</button></p>
+              {report === c.levelId && rep && (
+                <div className="space-y-1">
+                  <p className="font-semibold">{L(`Started ${rep.started} · finished ${rep.finished} · booked the paid course ${rep.booked} (${rep.conversionPct}%)`, `بدأ ${rep.started} · خلّص ${rep.finished} · حجز الكورس المدفوع ${rep.booked} (${rep.conversionPct}%)`)}</p>
+                  {rep.rows.slice(0, 50).map((r) => <p key={r.studentId} className="text-slate-700">{r.name} <span className="text-slate-500">{r.reg} · {r.branch}</span> · {r.progress?.pct ?? 0}%{r.booked ? L(' · booked', ' · حجز') : ''}</p>)}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ))}
     </div>

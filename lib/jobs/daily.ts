@@ -80,6 +80,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // F14: finished months move by themselves (switch in Renewals)
   await step('autoAdvance', async () => (await import('@/lib/groups/auto-advance')).autoAdvanceGroups())
   await step('recordedCourses', async () => (await import('@/lib/recorded/engine')).recordedDailyJob())
+  // 9-ب: families are told once when a free course opens for their child
+  await step('openCourses', async () => (await import('@/lib/recorded/open')).announceOpenCourses())
   await step('websiteIps', async () => (await import('@/lib/site/analytics')).wipeOldVisitorIps())
   await step('monthClose', async () => (await import('@/lib/month-close/engine')).autoCloseLastMonth())
   return out

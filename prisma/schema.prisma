@@ -5702,6 +5702,20 @@ model RecordedCourse {
   autoReveal        Boolean  @default(false)
   /// devices at once for this course; null = the company setting
   videoDevices      Int?
+  /// 9-ب (owner 24/11): a FREE course open to every student we have (no booking): shown in «My lessons», joined on the first open
+  openToAll         Boolean  @default(false)
+  /// optional limits: branches (campus ids), tracks (track ids), ages
+  openCampusIds     Json?
+  openTrackIds      Json?
+  openMinAge        Int?
+  openMaxAge        Int?
+  /// owner 29/11 «تطوير»: open only between these days (a gift for a while); null = always
+  openFrom          DateTime?
+  openUntil         DateTime?
+  /// the paid level suggested after it («liked it? book the full course»), shown from half way
+  upsellLevelId     String?  @db.VarChar(40)
+  /// families were told the course opened (once)
+  openAnnouncedAt   DateTime?
   isActive          Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt

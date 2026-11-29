@@ -4,6 +4,7 @@
  */
 
 import QRCode from 'qrcode'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { canSeeStudent, loadPlaces, requestPlaces } from '@/lib/places/server'
 import { allowsCampus, groupWhere } from '@/lib/places/rules'
@@ -48,15 +49,23 @@ async function levelHasExam(levelId: string) {
   return blocks.some((b) => parseQuiz(b.data)?.kind === 'FINAL')
 }
 
-export interface CourseInput { levelId: string; subscriptionPrice?: number | null; subscriptionDays?: number | null; oneTimePrice?: number | null; openMode?: OpenMode; examRequired?: boolean; autoReveal?: boolean; isActive?: boolean; videoDevices?: number | null }
+export interface CourseInput { levelId: string; subscriptionPrice?: number | null; subscriptionDays?: number | null; oneTimePrice?: number | null; openMode?: OpenMode; examRequired?: boolean; autoReveal?: boolean; isActive?: boolean; videoDevices?: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
 
 export async function saveCourse(i: CourseInput) {
   if (!(await prisma.level.findUnique({ where: { id: i.levelId }, select: { id: true } }))) throw new RecordedError('Level not found', 404)
   if (i.subscriptionPrice == null && i.oneTimePrice == null) throw new RecordedError('Write a subscription price or a one-time price · اكتب سعر اشتراك أو سعر شراء مرة واحدة')
   if (i.subscriptionPrice != null && !i.subscriptionDays) throw new RecordedError('Write how many days the subscription lasts · اكتب مدة الاشتراك بالأيام')
+  // 9-ب: a course open to every student is free (one-time price 0, no subscription price)
+  if (i.openToAll && !(i.oneTimePrice === 0 && (i.subscriptionPrice == null || i.subscriptionPrice === 0))) throw new RecordedError('A course open to all students must be free: one-time price 0 · الكورس المفتوح لكل الطلاب لازم يكون مجاني: سعر الشراء 0', 400, 'OPEN_NOT_FREE')
+  if (i.openMinAge != null && i.openMaxAge != null && i.openMinAge > i.openMaxAge) throw new RecordedError('The smallest age is bigger than the biggest · أصغر سن أكبر من أكبر سن')
   const data = {
     subscriptionPrice: i.subscriptionPrice ?? null, subscriptionDays: i.subscriptionPrice != null ? i.subscriptionDays ?? null : null, oneTimePrice: i.oneTimePrice ?? null,
     openMode: i.openMode ?? 'ALL', examRequired: i.examRequired ?? true, autoReveal: i.autoReveal ?? false, isActive: i.isActive ?? true, videoDevices: i.videoDevices ?? null,
+    // a limit left empty is CLEARED (undefined would keep the old one)
+    openToAll: !!i.openToAll, openCampusIds: i.openToAll && i.openCampusIds?.length ? i.openCampusIds : Prisma.DbNull, openTrackIds: i.openToAll && i.openTrackIds?.length ? i.openTrackIds : Prisma.DbNull,
+    openMinAge: i.openToAll ? i.openMinAge ?? null : null, openMaxAge: i.openToAll ? i.openMaxAge ?? null : null,
+    openFrom: i.openToAll && i.openFrom ? new Date(`${i.openFrom}T00:00:00Z`) : null, openUntil: i.openToAll && i.openUntil ? new Date(`${i.openUntil}T00:00:00Z`) : null,
+    upsellLevelId: i.openToAll && i.upsellLevelId && i.upsellLevelId !== i.levelId ? i.upsellLevelId : null,
   }
   return row(await prisma.recordedCourse.upsert({ where: { levelId: i.levelId }, create: { levelId: i.levelId, ...data }, update: data }))
 }
@@ -69,12 +78,13 @@ async function freeName(campusId: string, base: string) {
   return name
 }
 
-export async function enrol(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }) {
-  if (!allowsCampus(await loadPlaces(user as never), i.campusId)) throw new RecordedError('This place is not yours', 403)
-  if (!(await canSeeStudent(user as never, i.studentId))) throw new RecordedError('This student is not in your places', 403)
+export async function enrol(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: { openCourse?: boolean } = {}) {
+  // 9-ب: joining an open (free) course is done by the system for the student / parent — no place checks
+  if (!opts.openCourse && !allowsCampus(await loadPlaces(user as never), i.campusId)) throw new RecordedError('This place is not yours', 403)
+  if (!opts.openCourse && !(await canSeeStudent(user as never, i.studentId))) throw new RecordedError('This student is not in your places', 403)
   const course = await prisma.recordedCourse.findUnique({ where: { levelId: i.levelId } })
   if (!course?.isActive) throw new RecordedError('This level is not offered as a recorded course · المستوى ده مش متاح ككورس مسجل', 409, 'NOT_A_COURSE')
-  if (!(await isLevelOfferedIn(i.levelId, i.campusId))) throw new RecordedError('This level is not offered in this place · المستوى ده مش متاح في المكان ده', 409, 'NOT_OFFERED')
+  if (!opts.openCourse && !(await isLevelOfferedIn(i.levelId, i.campusId))) throw new RecordedError('This level is not offered in this place · المستوى ده مش متاح في المكان ده', 409, 'NOT_OFFERED')
   const offer = planOffer(row(course), i.plan)
   if (!offer) throw new RecordedError('This course does not offer that plan · الكورس مش متاح بالنظام ده', 409, 'NO_PLAN')
   if (offer.price > 0 && (await getVideoSettings()).blockUnprotectedPaid && (await unprotectedVideos(i.levelId)) > 0) throw new RecordedError('This paid course has videos that are not protected. Upload them again first · الكورس المدفوع ده فيه فيديوهات مش محمية. ارفعها تاني الأول', 409, 'UNPROTECTED_VIDEO')

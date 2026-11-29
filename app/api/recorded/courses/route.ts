@@ -12,6 +12,10 @@ const money = z.number().min(0).max(10_000_000).nullish()
 const schema = z.object({
   levelId: z.string().min(1), subscriptionPrice: money, subscriptionDays: z.number().int().min(1).max(3650).nullish(), oneTimePrice: money,
   openMode: z.enum(['ALL', 'PREVIOUS']).optional(), examRequired: z.boolean().optional(), autoReveal: z.boolean().optional(), isActive: z.boolean().optional(), videoDevices: z.number().int().min(1).max(10).nullish(),
+  // 9-ب: open to every student (free), with optional limits
+  openToAll: z.boolean().optional(), openCampusIds: z.array(z.string().max(40)).max(50).nullish(), openTrackIds: z.array(z.string().max(40)).max(50).nullish(),
+  openMinAge: z.number().int().min(2).max(99).nullish(), openMaxAge: z.number().int().min(2).max(99).nullish(),
+  openFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), openUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), upsellLevelId: z.string().max(40).nullish(),
 })
 
 export async function GET() {
