@@ -368,12 +368,14 @@ function Settings() {
   )
 }
 
-function Book({ onDone, ar, startStudent }: { onDone: () => void; ar: boolean; startStudent: string | null }) {
+function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar: boolean; startStudent: string | null; startLevel?: string | null }) {
   const { data: campuses } = useCampuses()
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<StudentRow[]>([])
   const [campusId, setCampusId] = useState('')
-  const [levelId, setLevelId] = useState('')
+  // S64 (28/11): a freeze / change request opens the booking with the student's level already chosen (?level=)
+  const [levelId, setLevelId] = useState(startLevel ?? '')
+  useEffect(() => { if (startLevel) setLevelId(startLevel) }, [startLevel])
   const [priceId, setPriceId] = useState('')
   const [count, setCount] = useState('4')
   const [slots, setSlots] = useState<Slot[]>([{ dayOfWeek: 0, time: '16:00', mode: 'BRANCH', roomId: '' }])
@@ -481,7 +483,8 @@ export default function OneToOnePage() {
   const qc = useQueryClient()
   const [urlTab, setUrlTab] = useUrlTab()
   const [startStudent, setStartStudent] = useState<string | null>(null)
-  useEffect(() => { setStartStudent(new URLSearchParams(window.location.search).get('student')) }, [])
+  const [startLevel, setStartLevel] = useState<string | null>(null)
+  useEffect(() => { const q = new URLSearchParams(window.location.search); setStartStudent(q.get('student')); setStartLevel(q.get('level')) }, [])
   const tab = urlTab ?? (startStudent ? 'book' : 'list')
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
@@ -498,7 +501,7 @@ export default function OneToOnePage() {
           {can('one_to_one', 'update') && <TabsTrigger value="settings">{L('Settings', 'الإعدادات')}</TabsTrigger>}
         </TabsList>
         <TabsContent value="list" className="mt-4"><List canRenew={can('one_to_one', 'update')} ar={ar} /></TabsContent>
-        {can('one_to_one', 'create') && <TabsContent value="book" className="mt-4"><Book ar={ar} startStudent={startStudent} onDone={() => { qc.invalidateQueries({ queryKey: ['one-to-one'] }); setUrlTab('list') }} /></TabsContent>}
+        {can('one_to_one', 'create') && <TabsContent value="book" className="mt-4"><Book ar={ar} startStudent={startStudent} startLevel={startLevel} onDone={() => { qc.invalidateQueries({ queryKey: ['one-to-one'] }); setUrlTab('list') }} /></TabsContent>}
         <TabsContent value="requests" className="mt-4"><Requests canAct={can('one_to_one', 'create')} ar={ar} /></TabsContent>
         {can('one_to_one', 'update') && <TabsContent value="settings" className="mt-4 space-y-4"><Settings /><TransferLocksCard /></TabsContent>}
         <TabsContent value="prices" className="mt-4"><Prices canEdit={can('one_to_one', 'update')} ar={ar} /></TabsContent>

@@ -11,7 +11,8 @@ import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { L, useI18n } from '@/lib/i18n/client'
+import { L, dayName, useI18n } from '@/lib/i18n/client'
+import { compactSlots } from '@/lib/groups/slot-text'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -20,14 +21,15 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Loader2, PauseCircle } from 'lucide-react'
+import { Loader2, MessageCircle, PauseCircle, Phone } from 'lucide-react'
 
-interface Sug { id: string; label: string; place: string; online: boolean; gap: number; fit: string; ok: boolean; full: boolean }
+interface Sug { id: string; label: string; place: string; online: boolean; gap: number; fit: string; ok: boolean; full: boolean; slots: { dayOfWeek: number; time: string }[] }
 interface Row {
   id: string; kind: Kind; status: string; reason: string; note: string | null; timing: string; returnDate: string | null; wantedMode: string | null
   effectiveAt: string | null; returnLabel: string | null; returnSession: number | null; backAskedAt: string | null; returnedAt: string | null; expiredAt: string | null
   decisionNote: string | null; createdAt: string; studentId: string
-  student: { id: string; firstName: string; lastName: string; registrationNumber: string; campus: { name: string } | null } | null
+  student: { id: string; firstName: string; lastName: string; registrationNumber: string; campus: { name: string } | null; guardians: { id: string; firstName: string; phoneNumber: string }[] } | null
+  levelId: string | null
   group: string | null; target: string | null; back: string | null; needs: string[]; suggestions: Sug[]
 }
 interface Report { months: number; active: number; frozen: number; stopped: number; returned: number; leftInPeriod: number; frozenPct: number; stoppedPct: number; returnPct: number; byReason: { kind: string; reason: string; count: number }[] }
@@ -38,6 +40,7 @@ const day = (d: string | null) => (d ? new Date(d).toLocaleDateString('ar-EG-u-n
 const MODE: Record<string, [string, string]> = { ONLINE: ['Online', 'أونلاين'], ONE_TO_ONE: ['One-to-One', 'One-to-One'], RECORDED: ['Recorded', 'مسجّل'], BRANCH: ['Another branch', 'فرع تاني'] }
 
 function RequestCard({ r, canApprove, refresh }: { r: Row; canApprove: boolean; refresh: () => void }) {
+  const { locale } = useI18n()
   const [note, setNote] = useState('')
   const [target, setTarget] = useState('')
   const act = useMutation({
@@ -65,13 +68,34 @@ function RequestCard({ r, canApprove, refresh }: { r: Row; canApprove: boolean; 
         )}
         {r.returnLabel && <p className="text-xs text-slate-500">{L('Return point:', 'نقطة الرجوع:')} {r.returnLabel}{r.returnSession ? ` · ${L(`session ${r.returnSession}`, `الحصة ${r.returnSession}`)}` : ''}</p>}
 
+        {/* S63 (28/11): call / WhatsApp the family; the contact is logged on the student by itself */}
+        {(r.status === 'PENDING' || r.status === 'APPROVAL') && r.student?.guardians?.[0]?.phoneNumber && (
+          <div className="flex flex-wrap gap-2">
+            {(['CALL', 'WHATSAPP'] as const).map((ch) => {
+              const g = r.student!.guardians[0]
+              const phone = g.phoneNumber.replace(/\D/g, '')
+              const href = ch === 'CALL' ? `tel:${phone}` : `https://wa.me/2${phone.replace(/^2/, '')}?text=${encodeURIComponent(`أهلاً ${g.firstName}، معاك TechNova بخصوص طلب ${KIND_LABEL[r.kind].ar} لـ ${r.student!.firstName}.`)}`
+              return (
+                <a key={ch} href={href} target={ch === 'WHATSAPP' ? '_blank' : undefined} rel="noreferrer"
+                  onClick={() => { void fetchApi('/api/contact-logs', { method: 'POST', body: JSON.stringify({ studentId: r.studentId, guardianId: g.id, channel: ch, direction: 'OUT', reason: 'OTHER', summary: `${KIND_LABEL[r.kind].ar} — ${ch === 'CALL' ? 'مكالمة' : 'واتساب'} بخصوص الطلب`, auto: true }) }).catch(() => undefined) }}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  {ch === 'CALL' ? <Phone className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" />} {ch === 'CALL' ? L('Call', 'اتصل') : L('WhatsApp', 'واتساب')} {g.firstName}
+                </a>
+              )
+            })}
+            {/* S64: a One-to-One instead — the booking opens with the student and the level chosen */}
+            {r.levelId && (r.kind === 'CHANGE' || r.reason === 'TIME') && (
+              <Link href={`/dashboard/one-to-one?student=${r.studentId}&level=${r.levelId}`} className="inline-flex min-h-9 items-center rounded-lg border border-[#1E7FA0] px-3 text-xs font-medium text-[#0B3A5B] hover:bg-sky-50">{L('Book a One-to-One', 'احجز One-to-One')}</Link>
+            )}
+          </div>
+        )}
         {r.status === 'PENDING' && (
           <div className="space-y-2 border-t pt-2">
             <p className="text-xs text-slate-500">{L('Call the family first (log it on the student page) — maybe another time, a freeze instead of a stop, or a One-to-One keeps them.', 'كلّم العيلة الأول (سجّل المكالمة في صفحة الطالب) — ممكن معاد تاني، أو تجميد بدل إيقاف، أو One-to-One يخلّيهم يكمّلوا.')}</p>
             {r.kind === 'CHANGE' && r.suggestions.length > 0 && (
               <select className="h-10 w-full rounded-lg border px-2 text-sm" value={target} onChange={(e) => setTarget(e.target.value)}>
                 <option value="">{r.target ? L(`Keep the family's choice (${r.target})`, `اختيار العيلة (${r.target})`) : L('Choose the new group', 'اختار الجروب الجديد')}</option>
-                {r.suggestions.filter((s) => s.ok).map((s) => <option key={s.id} value={s.id}>{s.label} · {s.online ? L('Online', 'أونلاين') : s.place} · {s.gap === 0 ? L('same point', 'نفس النقطة') : s.gap > 0 ? `+${s.gap}` : s.gap}{s.full ? ` · ${L('full', 'مليان')}` : ''}</option>)}
+                {r.suggestions.filter((s) => s.ok).map((s) => <option key={s.id} value={s.id}>{s.label} · {s.online ? L('Online', 'أونلاين') : s.place}{s.slots?.length ? ` · ${compactSlots(s.slots, dayName, locale === 'ar')}` : ''} · {s.gap === 0 ? L('same point', 'نفس النقطة') : s.gap > 0 ? `+${s.gap}` : s.gap}{s.full ? ` · ${L('full', 'مليان')}` : ''}</option>)}
               </select>
             )}
             <Input placeholder={L('Note (required to reject)', 'ملاحظة (لازم مع الرفض)')} value={note} onChange={(e) => setNote(e.target.value)} />

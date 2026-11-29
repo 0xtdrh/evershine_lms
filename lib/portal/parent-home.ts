@@ -79,6 +79,15 @@ export async function parentHome(userId: string) {
   }))
   const attOf = new Map(attendance)
   const stampsOf = new Map(stampCounts.map((s) => [s.studentId, s._count._all]))
+  // S65 (28/11): a running freeze / stop of each child (the card says «frozen until …» + «ask to come back»)
+  const paused = await prisma.studentRequest.findMany({
+    where: { studentId: { in: ids }, kind: { in: ['FREEZE', 'STOP'] }, status: { in: ['PENDING', 'APPROVAL', 'DONE'] }, returnedAt: null },
+    orderBy: { createdAt: 'desc' }, select: { studentId: true, kind: true, status: true, returnDate: true, effectiveAt: true, expiredAt: true, backAskedAt: true, classSectionId: true },
+  })
+  // started = the child is really out of that group (an end-of-month freeze starts when the month ends) — same rule as the requests page
+  const activeIn = new Set((await prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, select: { studentId: true, classSectionId: true } })).map((e) => `${e.studentId}|${e.classSectionId}`))
+  const pauseOf = new Map<string, (typeof paused)[number]>()
+  for (const p of paused) if (!pauseOf.has(p.studentId)) pauseOf.set(p.studentId, p)
   const children = await Promise.all(students.map(async (s) => {
     const c = perChild.find((x) => x.id === s.id)!
     const g = c.enrol?.classSection
@@ -96,6 +105,13 @@ export async function parentHome(userId: string) {
       stamps: stampsOf.get(s.id) ?? 0,
       homeworkOpen: c.homework.reduce((n, g2) => n + g2.items.filter((i) => i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED').length, 0),
       needs: needs.filter((n) => n.studentId === s.id).length,
+      pause: (() => {
+        const p = pauseOf.get(s.id)
+        if (!p) return null
+        const state = p.status !== 'DONE' ? 'ASKED' : p.kind === 'STOP' || p.expiredAt ? 'STOPPED' : 'FROZEN'
+        const started = p.status === 'DONE' && !(p.classSectionId ? activeIn.has(`${s.id}|${p.classSectionId}`) : false)
+        return { state, from: p.effectiveAt, until: p.kind === 'FREEZE' && !p.expiredAt ? p.returnDate : null, backAsked: !!p.backAskedAt, started }
+      })(),
     }
   }))
 

@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -32,6 +33,7 @@ interface Kid {
   next: { date: string; time: string; mode: string; course: string | null } | null
   waiting: { state: string; expectedStartDate: string | null } | null
   attendancePct: number | null; stamps: number; homeworkOpen: number; needs: number
+  pause: { state: 'ASKED' | 'FROZEN' | 'STOPPED'; from: string | null; until: string | null; backAsked: boolean; started: boolean } | null
 }
 interface Home {
   today: string; children: Kid[]; needs: Need[]
@@ -40,6 +42,7 @@ interface Home {
 }
 
 const NAVY = '#0B3A5B'
+const day = (d: string | null | undefined, ar: boolean) => (d ? new Date(d).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' }) : '—')
 const money = (n: number) => Math.round(n).toLocaleString('en-US')
 const time12 = (t: string, ar: boolean) => { const [h, m] = t.split(':').map(Number); const pm = h >= 12; const hh = ((h + 11) % 12) + 1; return `${hh}:${String(m).padStart(2, '0')}${ar ? (pm ? ' م' : ' ص') : pm ? ' pm' : ' am'}` }
 
@@ -116,6 +119,7 @@ function NeedRow({ n, ar, onOpen }: { n: Need; ar: boolean; onOpen: (k: 'RENEWAL
 }
 
 function KidCard({ k, today, ar }: { k: Kid; today: string; ar: boolean }) {
+  const router = useRouter()
   const pct = k.cycle && k.cycle.per ? Math.min(100, Math.round((k.cycle.held / k.cycle.per) * 100)) : null
   return (
     <Link href={`/dashboard/my-children?child=${k.id}`} className="block w-[82%] max-w-[300px] shrink-0 snap-start rounded-3xl p-4 text-white shadow-md transition active:scale-[0.98] sm:w-[300px]" style={{ background: NAVY }}>
@@ -130,6 +134,18 @@ function KidCard({ k, today, ar }: { k: Kid; today: string; ar: boolean }) {
         </div>
         {k.needs > 0 && <span className="ms-auto rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold">{k.needs}</span>}
       </div>
+      {/* S65: frozen / stopped / asked — and «ask to come back» */}
+      {k.pause && (
+        <div className="mt-3 rounded-xl bg-amber-400/20 p-2 text-xs text-amber-100">
+          {k.pause.state === 'ASKED' ? L('A freeze / stop request is waiting for the branch', 'فيه طلب تجميد / إيقاف مستني رد الفرع')
+            : !k.pause.started ? (k.pause.state === 'FROZEN' ? L(`Freezes at the end of the paid month${k.pause.from ? ` (${day(k.pause.from, ar)})` : ''}, back ${day(k.pause.until, ar)}`, `هيتجمّد آخر الشهر المدفوع${k.pause.from ? ` (${day(k.pause.from, ar)})` : ''}، والرجوع ${day(k.pause.until, ar)}`) : L('Stops at the end of the paid month', 'هيقف آخر الشهر المدفوع'))
+            : k.pause.state === 'FROZEN' ? L(`Frozen until ${day(k.pause.until, ar)}`, `متجمّد لحد ${day(k.pause.until, ar)}`)
+            : L('Stopped — the place in the curriculum is kept', 'موقّف — مكانه في المنهج محفوظ')}
+          {k.pause.state !== 'ASKED' && k.pause.started && (
+            <span role="link" tabIndex={0} onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(`/dashboard/requests?s=${k.id}`) }} className="ms-1 inline-block min-h-6 font-semibold underline">{k.pause.backAsked ? L('· return asked', '· طلب الرجوع اتبعت') : L('· ask to come back', '· اطلب الرجوع')}</span>
+          )}
+        </div>
+      )}
       <p className="mt-3 text-[11px] text-[#9fd8e6]">{L('Next session', 'الحصة الجاية')}</p>
       <p className="font-semibold">{k.next ? `${whenLabel(k.next.date, today, ar)} ${time12(k.next.time, ar)}${startsIn(k.next.date, k.next.time, today) ? ` · ${startsIn(k.next.date, k.next.time, today)}` : ''}${k.next.mode === 'ONLINE' ? ` · ${L('online', 'أونلاين')}` : ''}` : k.waiting ? L('Waiting for the group to start', 'مستني الجروب يبدأ') : '—'}</p>
       {pct != null && (

@@ -307,7 +307,7 @@ export async function confirmReturn(user: User, id: string, ctx: Ctx, groupId?: 
 
 // ───────────────────────── lists, reports, daily job ─────────────────────────
 
-const studentSelect = { id: true, firstName: true, lastName: true, registrationNumber: true, campus: { select: { name: true } } } as const
+const studentSelect = { id: true, firstName: true, lastName: true, registrationNumber: true, campus: { select: { name: true } }, guardians: { select: { id: true, firstName: true, phoneNumber: true }, take: 1 } } as const
 
 export async function familyRequests(user: User, studentId: string) {
   if (!(await requesterRole(user, studentId))) return null
@@ -338,6 +338,8 @@ export async function staffRequests(user: User, filter: { status?: string | null
     ...r, student: students.get(r.studentId) ?? null,
     group: r.classSectionId ? groups.get(r.classSectionId) ?? null : null, target: r.targetGroupId ? groups.get(r.targetGroupId) ?? null : null, back: r.backGroupId ? groups.get(r.backGroupId) ?? null : null,
     needs: r.status === 'PENDING' || r.status === 'APPROVAL' ? await needsApproval(r, set) : [],
+    // S64: the level for a One-to-One booking opened from this request
+    levelId: r.returnLevelId ?? (r.classSectionId ? (await prisma.classSection.findUnique({ where: { id: r.classSectionId }, select: { levelId: true } }))?.levelId ?? null : null),
     suggestions: r.kind === 'CHANGE' && r.status === 'PENDING' && r.classSectionId ? await (async () => {
       const g = (await studentGroups(r.studentId)).find((x) => x.groupId === r.classSectionId)
       return g?.levelId ? (await suggestGroups(g.levelId, g.position, g.groupId)).slice(0, 8) : []

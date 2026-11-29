@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { KIND_LABEL, REASONS, REASON_LABEL, type Kind } from '@/lib/student-requests/rules'
+import { compactSlots } from '@/lib/groups/slot-text'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { ask } from '@/components/ui/confirm-dialog'
@@ -33,9 +34,11 @@ const STATUS: Record<string, [string, string, string]> = {
   REJECTED: ['Not accepted', 'ماتقبلش', 'bg-rose-100 text-rose-800'],
   CANCELLED: ['Cancelled', 'اتلغى', 'bg-slate-100 text-slate-600'],
 }
-const slotText = (slots: { dayOfWeek: number; time: string }[]) => slots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}`).join(' · ')
 
 function SuggestionList({ items, pick, value }: { items: Suggestion[]; pick: (id: string) => void; value: string }) {
+  const { locale } = useI18n()
+  // S66: «يوميًا 4:00 م» / «السبت والاتنين 5:00 م»
+  const slotText = (slots: { dayOfWeek: number; time: string }[]) => compactSlots(slots, dayName, locale === 'ar')
   if (!items.length) return <p className="rounded-xl border border-dashed p-3 text-sm text-slate-500">{L('No group of this level right now — the branch will offer a waiting list, a One-to-One or the recorded lessons.', 'مفيش جروب للمستوى ده دلوقتي — الفرع هيعرض عليك قايمة انتظار أو One-to-One أو الدروس المسجلة.')}</p>
   return (
     <div className="space-y-2">

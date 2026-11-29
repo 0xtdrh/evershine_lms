@@ -1507,7 +1507,7 @@ check "parent's share link works without sign-in and shows no phone / money / gr
 SHID=$(M "SELECT id FROM PassportShare WHERE token='$TOK'")
 # phase 2 (28/11): the parent's new mobile home (one request) — parents only, own children only, no money of others
 PH=$(curl -s -b "$LPJ" $B/api/guardian-portal/home)
-check "parent home: the child's card (course, cycle, attendance, stamps, homework) and the lists" "$(echo "$PH" | jq_ "(d['success'], any(c['id']=='$LK' for c in d['data']['children']), sorted(next(c for c in d['data']['children'] if c['id']=='$LK').keys()), type(d['data']['needs']).__name__, type(d['data']['timeline']).__name__, type(d['data']['news']).__name__)")" "(True, True, ['age', 'attendancePct', 'course', 'cycle', 'firstName', 'homeworkOpen', 'id', 'level', 'month', 'needs', 'next', 'photo', 'stamps', 'waiting'], 'list', 'list', 'list')"
+check "parent home: the child's card (course, cycle, attendance, stamps, homework) and the lists" "$(echo "$PH" | jq_ "(d['success'], any(c['id']=='$LK' for c in d['data']['children']), sorted(next(c for c in d['data']['children'] if c['id']=='$LK').keys()), type(d['data']['needs']).__name__, type(d['data']['timeline']).__name__, type(d['data']['news']).__name__)")" "(True, True, ['age', 'attendancePct', 'course', 'cycle', 'firstName', 'homeworkOpen', 'id', 'level', 'month', 'needs', 'next', 'pause', 'photo', 'stamps', 'waiting'], 'list', 'list', 'list')"
 check "parent home: only the parent's own children; staff and students are refused" "$(echo "$PH" | jq_ "not any(c['id']=='$LO' for c in d['data']['children'])")/$(secapi GET /api/guardian-portal/home | jq_ "d['success']")/$(curl -s -b "$LKJ" $B/api/guardian-portal/home | jq_ "d['success']")" "True/False/False"
 # owner 28/11 (S49): the new passport — data page fields, seal, seasons, renewal
 check "S49 share link: age / school / reg hidden by default, the drawn seal, passport 1" "$(echo "$PUB" | PYTHONUTF8=1 jq_ "(d['data']['book']['age'], d['data']['book']['school'], d['data']['book']['showReg'], d['data']['look']['sealMode'], d['data']['edition']['edition'])")" "(None, None, False, 'DRAWN', 1)"
@@ -3720,6 +3720,17 @@ fi
 check "requests: the stopped family sees «come back» with groups of the same level (where the child stopped first)" "$(curl -s -b "$RQOJ" "$B/api/student-requests/family?s=$LO" | jq_ "(d['data']['back'] is not None, any(g['id']=='$RQ2G' for g in d['data']['back']['suggestions']))")" "(True, True)"
 check "requests: the family picks the old group, staff confirm → the student is back in it (same enrolment, history kept)" "$(curl -s -b "$RQOJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$RQ2G\"}" $B/api/student-requests/$RQ2/return | jq_ "d['success']")/$(api PATCH /api/student-requests/$RQ2/return '{}' | jq_ "d['data']['waitlisted']")/$(M "SELECT status FROM StudentEnrollment WHERE studentId='$LO' AND classSectionId='$RQ2G'")/$(M "SELECT returnedAt IS NOT NULL FROM StudentRequest WHERE id='$RQ2'")" "True/False/ACTIVE/1"
 check "requests: report — frozen now, stopped and came back are counted; families are told" "$(api GET /api/student-requests/report?months=1 | jq_ "(d['data']['frozen'] >= 1, d['data']['returned'] >= 1, d['data']['returnPct'] > 0)")/$(M "SELECT COUNT(*) > 0 FROM Notification WHERE type='STUDENT_REQUEST_DECIDED'")" "(True, True, True)/1"
+
+# S63-S66 + «change the time» end to end (owner 29/11)
+check "requests: the parent's home shows the freeze (S65) — not started while the child is still in the group (no «come back» yet)" "$(curl -s -b "$RQPJ" $B/api/guardian-portal/home | jq_ "next((c['pause']['state'], c['pause']['started']) for c in d['data']['children'] if c['id']=='$LK')")" "('FROZEN', False)"
+RQT=$(curl -s -b "$RQOJ" "$B/api/student-requests/family/suggest?s=$LO&g=$RQ2G" | jq_ "next((g['id'] for g in d['data'] if g['ok'] and not g['full'] and g['id']!='$RQ2G'), '')")
+if [ -n "$RQT" ]; then
+  RQ3=$(curl -s -b "$RQOJ" -X POST -H 'Content-Type: application/json' -d "{\"studentId\":\"$LO\",\"classSectionId\":\"$RQ2G\",\"kind\":\"CHANGE\",\"reason\":\"TIME\",\"targetGroupId\":\"$RQT\"}" $B/api/student-requests | jq_ "d['data']['id']")
+  check "requests: the staff card has the family phone (call / WhatsApp, S63) and the level for a One-to-One (S64)" "$(api GET /api/student-requests?status=OPEN | jq_ "next((bool(r['student']['guardians'][0]['phoneNumber']), r['levelId'] is not None) for r in d['data'] if r['id']=='$RQ3')")" "(True, True)"
+  check "requests: «change the time» confirmed → moved to the chosen group by the transfer engine (old one TRANSFERRED)" "$(api PATCH /api/student-requests/$RQ3 '{"action":"CONFIRM"}' | jq_ "d['data']['status']")/$(M "SELECT status FROM StudentEnrollment WHERE studentId='$LO' AND classSectionId='$RQT'")/$(M "SELECT status, withdrawalReason FROM StudentEnrollment WHERE studentId='$LO' AND classSectionId='$RQ2G'" | tr '\t' ' ')/$(M "SELECT COUNT(*) FROM GroupTransfer WHERE studentId='$LO' AND toClassSectionId='$RQT'")" "DONE/ACTIVE/WITHDRAWN TRANSFERRED/1"
+else
+  echo "  ℹ no second group of the level for the change check"
+fi
 
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
