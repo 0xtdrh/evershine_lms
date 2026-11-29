@@ -22,8 +22,9 @@ export async function PUT(request: NextRequest) {
   if (denied) return denied
   let body: unknown
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
-  const parsed = z.object({ sessionsBefore: z.number().int().min(0).max(20) }).safeParse(body)
+  const parsed = z.object({ sessionsBefore: z.number().int().min(0).max(20).optional(), autoAdvance: z.boolean().optional() }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  await saveRenewalSettings({ sessionsBefore: parsed.data.sessionsBefore ?? 2 }, session.user.id)
+  const cur = await getRenewalSettings()
+  await saveRenewalSettings({ sessionsBefore: parsed.data.sessionsBefore ?? cur.sessionsBefore, autoAdvance: parsed.data.autoAdvance ?? cur.autoAdvance }, session.user.id)
   return successResponse(parsed.data, 'Saved')
 }

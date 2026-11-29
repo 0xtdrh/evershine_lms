@@ -14,7 +14,7 @@ export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = 
   { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'My Calendar', 'My Schedule', 'One-to-One Requests', 'My Substitutions', 'User Guide'] },
   { key: 'admissions', en: 'Admissions', ar: 'التسجيل', items: ['Admissions', 'Family Accounts', 'Landing Leads', 'Enrolment Codes'] },
   { key: 'students', en: 'Students', ar: 'الطلاب', items: ['Students', 'My Students', 'Waiting List', 'Follow-ups', 'Renewals', 'Student Requests', 'Duplicate Students', 'Schools', 'Absence Excuses', 'Birthdays'] },
-  { key: 'groups', en: 'Groups', ar: 'الجروبات', items: ['Groups', 'One-to-One', 'Groups Schedule', 'Group Policies', 'Attendance', 'Student Attendance', 'Import Attendance', 'Holidays', 'Attendance Report'] },
+  { key: 'groups', en: 'Groups', ar: 'الجروبات', items: ['Groups', 'One-to-One', 'Groups Schedule', 'Group Policies', 'Attendance', 'Student Attendance', 'Import Attendance', 'Holidays', 'Attendance Report', 'Incomplete Groups'] },
   { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Recorded Courses', 'Protected Videos', 'Level Results', 'LMS Results', 'Passport & Stamps', 'Session Reports', 'Course Structure', 'Grading Weights'] },
   { key: 'certificates', en: 'Certificates & documents', ar: 'الشهادات والمستندات', items: ['ID Cards', 'Certificate Designer', 'Certificate Reveal', 'Documents'] },
   { key: 'staff', en: 'Instructors & staff', ar: 'المدربين والموظفين', items: ['Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Substitute Reconciliation'] },
@@ -35,7 +35,7 @@ export const LEGACY_ITEMS = new Set([
 export const LEGACY_HUB = { key: 'legacy' as HubKey, en: 'Old screens', ar: 'شاشات قديمة' }
 
 /** Portal pages (parents / students): they keep a short flat menu. */
-const PORTAL_ITEMS = new Set(['Family Home', 'More', 'My Requests', 'User Guide', 'My Children', 'My Learning', 'My Passport', 'My Profile', 'Certificates'])
+const PORTAL_ITEMS = new Set(['Family Home', 'More', 'My Requests', 'My Rules', 'User Guide', 'My Children', 'My Learning', 'My Passport', 'My Profile', 'Certificates'])
 
 export function hubOf(name: string): HubKey {
   if (LEGACY_ITEMS.has(name)) return 'legacy'

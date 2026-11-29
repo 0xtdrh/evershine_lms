@@ -2800,6 +2800,8 @@ model GroupCycleLog {
   // The new group created (if any) for students who continued — set once
   // the "who's continuing" step is confirmed via the manual advance button.
   newClassSectionId String?
+  /// F14 (owner 29/11): moved by the daily job (not the manual button)
+  auto              Boolean        @default(false)
 
   classSection ClassSection @relation(fields: [classSectionId], references: [id])
 

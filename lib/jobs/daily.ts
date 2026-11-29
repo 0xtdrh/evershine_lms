@@ -77,6 +77,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('groupEntry', async () => (await import('@/lib/groups/entry')).releaseAllAwaiting())
   await step('groupStart', async () => (await import('@/lib/groups/start')).startAlerts())
   await step('nextMonth', async () => (await import('@/lib/groups/start')).nextMonthDeadlines())
+  // F14: finished months move by themselves (switch in Renewals)
+  await step('autoAdvance', async () => (await import('@/lib/groups/auto-advance')).autoAdvanceGroups())
   await step('recordedCourses', async () => (await import('@/lib/recorded/engine')).recordedDailyJob())
   await step('websiteIps', async () => (await import('@/lib/site/analytics')).wipeOldVisitorIps())
   await step('monthClose', async () => (await import('@/lib/month-close/engine')).autoCloseLastMonth())

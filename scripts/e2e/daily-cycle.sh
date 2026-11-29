@@ -77,6 +77,8 @@ for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' $B/api/aut
 tok=$(curl -s -c "$JAR" -b "$JAR" $B/api/auth/csrf | jq_ "d['csrfToken']")
 curl -s -o /dev/null -c "$JAR" -b "$JAR" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$tok" --data-urlencode "email=$SA_EMAIL" --data-urlencode "password=E2eAdmin123" --data-urlencode "callbackUrl=$B/dashboard"
 check "super admin logged in" "$(api GET /api/auth/session | jq_ "d['user']['role']")" "SUPER_ADMIN"
+# F14 (29/11): the daily job would move finished months by itself; the earlier sections test the manual step → OFF until 111f
+api PUT /api/renewals/settings '{"autoAdvance":false}' >/dev/null
 
 CAMPUS=$(M "SELECT id FROM Campus WHERE isActive=1 ORDER BY createdAt LIMIT 1")
 BATCH=$(M "SELECT id FROM Batch WHERE campusId='$CAMPUS' LIMIT 1")
@@ -3781,6 +3783,45 @@ BL=$(api POST /api/students "$(stu Branchy 01055550105 Mona3 01055550106)" | jq_
 BLR=$(api POST /api/students/$BL/guardians '{"firstName":"Father3","lastName":"E2e","phoneNumber":"01055550107","relationship":"Father","siblings":true}')
 check "second parent at the branch: staff link the father → a password link (no known password), the mother is told; a second father is refused" "$(echo "$BLR" | jq_ "(d['success'], d['data']['setupPath'].startswith('/account/setup/'))")/$(M "SELECT COUNT(*) FROM GuardianInvite WHERE viaBranch=1 AND phone='01055550107' AND status='ACCEPTED'")/$(api POST /api/students/$BL/guardians '{"firstName":"Father4","lastName":"E2e","phoneNumber":"01055550108","relationship":"Father"}' | jq_ "d['success']")" "(True, True)/1/False"
 check "second parent: a parent cannot use the branch way or another family's invite" "$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"X","phoneNumber":"01055550109","relationship":"Father"}' $B/api/students/$BL/guardians | jq_ "d['success']")" "False"
+
+echo "== 111f. F14 automatic move to next month (owner 29/11) + «قواعدي» page"
+# earlier sections reuse CAMPUS / BATCH for other places: read fresh ones here
+CAMPUS=$(M "SELECT id FROM Campus WHERE isActive=1 ORDER BY createdAt LIMIT 1"); BATCH=$(M "SELECT id FROM Batch WHERE campusId='$CAMPUS' LIMIT 1"); SHIFT=$(M "SELECT id FROM Shift LIMIT 1")
+LEVEL=$(M "SELECT id FROM Level WHERE pricingType='MONTHLY' AND numberOfMonths>=2 AND IFNULL(monthlyPrice,0)>0 ORDER BY \`order\` LIMIT 1")
+SA1=$(api POST /api/students "$(stu Autoa 01055550201 '' '' | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+SA2=$(api POST /api/students "$(stu Autob 01055550202 '' '' | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+SA3=$(api POST /api/students "$(stu Autoc 01055550203 '' '' | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+api POST /api/groups '{"campusId":"'$CAMPUS'","batchId":"'$BATCH'","shiftId":"'$SHIFT'","className":"E2E Auto","sectionName":"Z","levelId":"'$LEVEL'"}' >/dev/null
+GA=$(M "SELECT id FROM ClassSection WHERE className='E2E Auto'")
+for sid in $SA1 $SA2 $SA3; do api POST /api/groups/$GA/students "{\"studentId\":\"$sid\"}" >/dev/null; done
+EA=($(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$GA' ORDER BY rollNumber"))
+for i in $(seq 1 $PER); do sess $GA "2026-03-$(printf '%02d' $i)" "$(rec ${EA[0]} PRESENT),$(rec ${EA[1]} PRESENT),$(rec ${EA[2]} PRESENT)" >/dev/null; done
+api GET /api/groups/$GA >/dev/null
+RQB=$(M "SELECT id FROM RenewalRequest WHERE classSectionId='$GA' AND studentId='$SA2'")
+check "F14: the month ended; one family answered «not continuing», two did not answer" "$(api PATCH /api/renewals/$RQB '{"answer":"NO","reason":"PRICE"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM RenewalRequest WHERE classSectionId='$GA' AND status='PENDING'")" "True/2"
+check "F14: switched off → the daily job does not move it" "$(curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; M "SELECT status FROM ClassSection WHERE id='$GA'")" "ACTIVE"
+api PUT /api/renewals/settings '{"autoAdvance":true}' >/dev/null
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+GA2=$(M "SELECT newClassSectionId FROM GroupCycleLog WHERE classSectionId='$GA' AND auto=1")
+check "F14: switched on → moved by itself; no answer = continuing, «not continuing» left out; invoices made" "$(M "SELECT status FROM ClassSection WHERE id='$GA'")/$([ -n "$GA2" ] && echo moved)/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$GA2' AND status='ACTIVE'")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$GA2' AND studentId='$SA2'")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$GA2' AND status<>'CANCELLED'")" "COMPLETED/moved/2/0/2"
+RQC=$(M "SELECT id FROM RenewalRequest WHERE classSectionId='$GA' AND studentId='$SA3'")
+check "F14: a late «not continuing» (not paid, not attended) takes the student out of the new month and cancels the invoice; a late «yes» is refused" "$(api PATCH /api/renewals/$RQC '{"answer":"NO","reason":"TIME"}' | jq_ "d['success']")/$(M "SELECT status FROM StudentEnrollment WHERE classSectionId='$GA2' AND studentId='$SA3'")/$(M "SELECT status FROM FeeInvoice WHERE classSectionId='$GA2' AND studentId='$SA3'")/$(api PATCH /api/renewals/$(M "SELECT id FROM RenewalRequest WHERE classSectionId='$GA' AND studentId='$SA1'") '{"answer":"YES"}' | jq_ "d['success']")" "True/WITHDRAWN/CANCELLED/False"
+check "F14: staff are told what moved" "$(M "SELECT COUNT(*) >= 1 FROM Notification WHERE title LIKE 'E2E Auto%moved to next month%'")" "1"
+check "«قواعدي»: the parent gets the general rules (from the settings) + the children's group rules + policies + how-to" "$(curl -s -b "$RQPJ" $B/api/family/rules | jq_ "(len(d['data']['general'])>=8, any(s['key']=='freeze' for s in d['data']['general']), isinstance(d['data']['groups'], list), len(d['data']['guide'])>=3)")" "(True, True, True, True)"
+check "«قواعدي»: the rules follow the settings (freeze length)" "$(api PUT /api/student-requests/settings '{"allowMidCycle":false,"allowRefund":false,"freezeMaxDays":45,"freezePerYear":2,"adultAge":18,"reminderDays":3,"graceDays":7}' | jq_ "d['success']")/$(curl -s -b "$RQPJ" $B/api/family/rules | jq_ "any('45' in l['en'] for s in d['data']['general'] if s['key']=='freeze' for l in s['lines'])")" "True/True"
+
+echo "== 111g. F15 incomplete groups + merge now (owner 29/11)"
+api POST /api/groups '{"campusId":"'$CAMPUS'","batchId":"'$BATCH'","shiftId":"'$SHIFT'","className":"E2E Small","sectionName":"Z","levelId":"'$LEVEL'"}' >/dev/null
+api POST /api/groups '{"campusId":"'$CAMPUS'","batchId":"'$BATCH'","shiftId":"'$SHIFT'","className":"E2E Big","sectionName":"Z","levelId":"'$LEVEL'"}' >/dev/null
+GS=$(M "SELECT id FROM ClassSection WHERE className='E2E Small'"); GB=$(M "SELECT id FROM ClassSection WHERE className='E2E Big'")
+api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$GS\",\"minStudents\":3}" >/dev/null
+SM1=$(api POST /api/students "$(stu Smally 01055550301 '' '' | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+SB1=$(api POST /api/students "$(stu Biggy 01055550302 '' '' | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+api POST /api/groups/$GS/students "{\"studentId\":\"$SM1\"}" >/dev/null; api POST /api/groups/$GB/students "{\"studentId\":\"$SB1\"}" >/dev/null
+check "F15: a group under its minimum is listed with what is missing and the group it can join now" "$(api GET /api/groups/incomplete | jq_ "[(r['count'], r['min'], r['missing'], any(m['id']=='$GB' for m in r['mergeInto'])) for r in d['data'] if r['id']=='$GS']")" "[(1, 3, 2, True)]"
+check "F15: a group that has its minimum is not listed" "$(api GET /api/groups/incomplete | jq_ "any(r['id']=='$GB' for r in d['data'])")" "False"
+check "F15: the secretary cannot merge (manager / branch manager only)" "$(curl -s -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"CANCEL\",\"reason\":\"merge\",\"choices\":[{\"studentId\":\"$SM1\",\"action\":\"MOVE\",\"toGroupId\":\"$GB\"}]}" $B/api/groups/$GS/start | jq_ "d['success']")" "False"
+check "F15: merge now → the student is in the other group with an invoice there, the small group is cancelled and leaves the list" "$(api POST /api/groups/$GS/start "{\"action\":\"CANCEL\",\"reason\":\"Merged into E2E Big\",\"choices\":[{\"studentId\":\"$SM1\",\"action\":\"MOVE\",\"toGroupId\":\"$GB\"}]}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$GB' AND studentId='$SM1' AND status IN ('ACTIVE','AWAITING_PAYMENT')")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$GB' AND studentId='$SM1' AND status<>'CANCELLED'")/$(M "SELECT cancelledAt IS NOT NULL FROM ClassSection WHERE id='$GS'")/$(api GET /api/groups/incomplete | jq_ "any(r['id']=='$GS' for r in d['data'])")" "True/1/1/1/False"
 
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)

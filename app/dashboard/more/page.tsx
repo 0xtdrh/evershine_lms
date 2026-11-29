@@ -20,7 +20,7 @@ const ITEMS = [
   { href: '/dashboard/my-children?tab=reports', icon: GraduationCap, en: 'Monthly reports', ar: 'التقارير الشهرية' },
   { href: '/dashboard/requests', icon: PauseCircle, en: 'Freeze, stop or change', ar: 'تجميد أو إيقاف أو تغيير' },
   { href: '/dashboard/complaints', icon: MessageSquareWarning, en: 'Complaints & suggestions', ar: 'شكوى أو اقتراح' },
-  { href: '/policies', icon: FileText, en: 'Policies', ar: 'السياسات والشروط' },
+  { href: '/dashboard/my-rules', icon: FileText, en: 'My rules & policies', ar: 'قواعدي والسياسات' },
   { href: '/dashboard/guide', icon: CircleHelp, en: 'User guide', ar: 'دليل الاستخدام' },
   { href: '/dashboard/settings', icon: Settings, en: 'Settings & password', ar: 'الإعدادات والباسورد' },
 ]

@@ -34,7 +34,7 @@ interface StudentRow {
   earlyDiscount: boolean
 }
 interface GroupRow { id: string; label: string; campus: string; course: string | null; level: string | null; counts: { yes: number; no: number; pending: number }; students: StudentRow[] }
-interface Data { settings: { sessionsBefore: number }; churn: { since: string; total: number; reasons: Record<string, number> }; groups: GroupRow[] }
+interface Data { settings: { sessionsBefore: number; autoAdvance?: boolean }; churn: { since: string; total: number; reasons: Record<string, number> }; groups: GroupRow[] }
 
 // 2026-10-25: reasons in the screen language (getters keep the Record shape)
 const REASONS: Record<string, string> = {
@@ -77,6 +77,12 @@ export default function RenewalsPage() {
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['renewals'] }) },
     onError: (e: Error) => notify.error(e.message || 'Could not save'),
   })
+  // F14 (owner 29/11): the finished month moves by itself (no answer = continuing)
+  const saveAuto = useMutation({
+    mutationFn: (autoAdvance: boolean) => fetchApi('/api/renewals/settings', { method: 'PUT', body: JSON.stringify({ autoAdvance }) }),
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['renewals'] }) },
+    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+  })
   const logWhatsApp = (row: StudentRow) => {
     // Written to the student's contact log (fire and forget).
     fetchApi('/api/contact-logs', {
@@ -100,6 +106,12 @@ export default function RenewalsPage() {
             </div>
             <Button size="sm" variant="outline" className="h-8" disabled={before === '' || saveSettings.isPending} onClick={() => saveSettings.mutate()}>{L('Save', 'حفظ')}</Button>
           </div>
+        )}
+        {canSettings && data && (
+          <label className="flex max-w-md items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
+            <input type="checkbox" className="mt-0.5" checked={data.settings.autoAdvance !== false} disabled={saveAuto.isPending} onChange={(e) => saveAuto.mutate(e.target.checked)} />
+            <span><b className="block text-sm text-slate-900">{L('Move finished months by themselves', 'النقل للشهر الجاي أوتوماتيك')}</b>{L('Every morning a group whose month ended moves to the next month with everyone who did not answer «not continuing». The last month of a level stays manual.', 'كل صبح الجروب اللي شهره خلص بيتنقل للشهر الجاي بكل اللي مارّدوش «مش مكمّلين». آخر شهر في المستوى بيفضل يدوي.')}</span>
+          </label>
         )}
       </div>
 

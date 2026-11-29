@@ -22,9 +22,10 @@ import { forChild, isEventOn } from '@/lib/notifications/events'
 import { sessionsPerCycle } from './cycle-rules'
 import { resolveCycleStart } from './cycle-start'
 
-export interface RenewalSettings { sessionsBefore: number }
-export const RENEWAL_DEFAULTS: RenewalSettings = { sessionsBefore: 2 }
-export const getRenewalSettings = () => getSetting<RenewalSettings>('renewal.settings', RENEWAL_DEFAULTS)
+/** F14 (owner 29/11): autoAdvance = the daily job moves a finished month by itself (no answer = continuing). */
+export interface RenewalSettings { sessionsBefore: number; autoAdvance: boolean }
+export const RENEWAL_DEFAULTS: RenewalSettings = { sessionsBefore: 2, autoAdvance: true }
+export const getRenewalSettings = async (): Promise<RenewalSettings> => ({ ...RENEWAL_DEFAULTS, ...(await getSetting<Partial<RenewalSettings>>('renewal.settings', RENEWAL_DEFAULTS)) })
 export const saveRenewalSettings = (v: RenewalSettings, userId: string) => setSetting('renewal.settings', v, userId)
 
 export const NOT_CONTINUING_REASONS = ['PRICE', 'TIME', 'LEVEL', 'TRAVEL', 'OTHER'] as const
@@ -119,7 +120,16 @@ export async function respondRenewal(input: {
   const r = await prisma.renewalRequest.findUnique({ where: { id: input.requestId } })
   if (!r) return { ok: false, status: 404, message: 'Request not found' }
   const group = await prisma.classSection.findUnique({ where: { id: r.classSectionId }, select: { status: true } })
-  if (group?.status !== 'ACTIVE') return { ok: false, status: 409, message: 'This month is already closed' }
+  if (group?.status !== 'ACTIVE') {
+    // F14: the group already moved by itself — a late «not continuing» takes the student out of the new month (not paid / not attended)
+    if (input.answer !== 'NO') return { ok: false, status: 409, message: 'This month is already closed' }
+    if (!input.reason) return { ok: false, status: 400, message: 'Choose why the student is not continuing' }
+    const { lateNotContinuing } = await import('./auto-advance')
+    const late = await lateNotContinuing(r.classSectionId, r.studentId)
+    if (!late.ok) return { ok: false, status: late.status ?? 409, message: late.message ?? 'This month is already closed' }
+    await prisma.renewalRequest.update({ where: { id: r.id }, data: { status: 'NO', reason: input.reason, reasonNote: input.note ?? null, respondedVia: input.via, respondedById: input.userId, respondedAt: new Date() } })
+    return { ok: true, status: 'NO', earlyDiscount: false }
+  }
   if (input.answer === 'NO' && !input.reason) return { ok: false, status: 400, message: 'Choose why the student is not continuing' }
 
   let discountAssignmentId = r.discountAssignmentId
