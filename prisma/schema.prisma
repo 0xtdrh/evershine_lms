@@ -2358,6 +2358,10 @@ model ClassSection {
   deliveryTemplateId        String?
   /// LMS L2: how lessons open for this group (ALL | SCHEDULE | ATTENDANCE | MANUAL | PREVIOUS); null = the level's / company default
   lessonUnlockMode          String?           @db.VarChar(12)
+  /// S102 (owner 29/11): the group's own way of showing lessons (SCROLL | STEPS | PAGES); null = the lesson's
+  lessonDisplay             String?           @db.VarChar(8)
+  /// S102: false = the instructor may not change it for this group (locked per group)
+  instructorDisplay         Boolean           @default(true)
   /// L5: online class link of the group (Zoom / Meet / any https link); null = not online
   onlineMeetingUrl          String?           @db.VarChar(500)
   curriculumMode            CurriculumMode    @default(FIXED)
@@ -3850,6 +3854,8 @@ model LessonHtmlFile {
   bytes       Int
   sha256      String   @db.VarChar(64)
   gz          Bytes    @db.LongBlob
+  /// S100: questions found at upload — the most a score can be (the page cannot claim more)
+  questions   Int?
   createdById String?  @db.VarChar(40)
   createdAt   DateTime @default(now())
 
@@ -4659,6 +4665,8 @@ model CurriculumSession {
   /// 2026-10-18: what a student must finish in THIS session before the next one opens (null = nothing extra)
   /// { content?: boolean, homework?: 'SUBMITTED' | 'GRADED' | null, minHomeworkPct?: number | null, quiz?: boolean, minQuizPct?: number | null }
   gate            Json?
+  /// S102 (owner 29/11): how the lesson is shown — { mode: SCROLL | STEPS | PAGES, stepGate, pages: { blockId: n } }; null = by age
+  display         Json?
   /// a02 M1 (2026-10-30): ways a session may be attended here — ["BRANCH","ONLINE","RECORDED"]; null = take it from above (none = all)
   allowedModes    Json?
   createdAt       DateTime @default(now())
@@ -5201,6 +5209,8 @@ model H5PResult {
   attempts       Int      @default(0)
   /// S84 (owner 29/11): each question of an HTML lesson file — question, answer, right on the first try, tries
   details        Json?
+  /// S100 (owner 29/11): set when the score looks wrong — FAST (done seconds after opening) / MISMATCH (claims more than it answered right)
+  flag           String?  @db.VarChar(20)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -5750,6 +5760,8 @@ model RecordedCourse {
   upsellLevelId     String?  @db.VarChar(40)
   /// families were told the course opened (once)
   openAnnouncedAt   DateTime?
+  /// S73 (owner 29/11): lessons open little by little for each student (lib/recorded/drip.ts); null = as before
+  drip              Json?
   isActive          Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt

@@ -16,6 +16,7 @@ const schema = z.object({
   openToAll: z.boolean().optional(), openCampusIds: z.array(z.string().max(40)).max(50).nullish(), openTrackIds: z.array(z.string().max(40)).max(50).nullish(),
   openMinAge: z.number().int().min(2).max(99).nullish(), openMaxAge: z.number().int().min(2).max(99).nullish(),
   openFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), openUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), upsellLevelId: z.string().max(40).nullish(),
+  drip: z.unknown().optional(),
 })
 
 export async function GET() {

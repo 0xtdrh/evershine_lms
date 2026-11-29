@@ -44,8 +44,13 @@ describe('L4 — code and other question types', () => {
   })
   it('write code: browser tests count but always need review', () => {
     const q = Q({ type: 'WRITE_CODE', points: 4, tests: [{ id: 't1', expected: '1', points: 1 }, { id: 't2', expected: '2', points: 3 }] })
-    const r = gradeQuizQuestion(q, { code: 'x', results: [{ id: 't2', passed: true }] })
+    const r = gradeQuizQuestion(q, { code: 'x', results: [{ id: 't1', output: '5' }, { id: 't2', output: '2 ' }] })
     expect([r.points, r.review]).toEqual([3, true])
+    // S100: a «passed» sent by the browser is ignored — the server compares the outputs
+    expect(gradeQuizQuestion(q, { code: 'x', results: [{ id: 't1', passed: true }, { id: 't2', passed: true, output: 'no' }] }).points).toBe(0)
+    // hidden tests: the expected output never reaches the student
+    const h = Q({ type: 'WRITE_CODE', points: 1, tests: [{ id: 't1', expected: 'secret', points: 1, hidden: true }] })
+    expect(JSON.stringify(stripQuestion(h, 's', false))).not.toContain('secret')
     expect(gradeQuiz([q], {}).needsReview).toBe(true)
   })
 })

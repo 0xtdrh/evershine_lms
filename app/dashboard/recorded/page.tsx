@@ -19,6 +19,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { campusLabel } from '@/lib/places/label'
 import { PlayCircle, Search } from 'lucide-react'
+import { DripEditor, dripPayload, EMPTY_DRIP, type DripForm } from '@/components/recorded/DripEditor'
 import { filterRecorded, summarizeByCourse, type RecordedFilter } from '@/lib/recorded/list-view'
 
 interface Row {
@@ -180,7 +181,7 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
   const { data: enrolled } = useQuery({ queryKey: ['recorded'], queryFn: () => fetchApi<Row[]>('/api/recorded') })
   const countOf = (level: string) => (enrolled ?? []).filter((r) => r.level === level && r.state !== 'EXPIRED').length
   const { data: levels } = useQuery({ queryKey: ['levels-all'], queryFn: () => fetchApi<LevelRow[]>('/api/levels') })
-  const empty = { levelId: '', subscriptionPrice: '', subscriptionDays: '30', oneTimePrice: '', openMode: 'ALL', examRequired: true, autoReveal: false, videoDevices: '', openToAll: false, openCampusIds: [] as string[], openTrackIds: [] as string[], openMinAge: '', openMaxAge: '', openFrom: '', openUntil: '', upsellLevelId: '' }
+  const empty = { levelId: '', subscriptionPrice: '', subscriptionDays: '30', oneTimePrice: '', openMode: 'ALL', examRequired: true, autoReveal: false, videoDevices: '', openToAll: false, openCampusIds: [] as string[], openTrackIds: [] as string[], openMinAge: '', openMaxAge: '', openFrom: '', openUntil: '', upsellLevelId: '', drip: EMPTY_DRIP as DripForm }
   const { data: campuses } = useQuery({ queryKey: ['campuses-rec'], queryFn: () => fetchApi<Ref[]>('/api/campuses') })
   const { data: tracks } = useQuery({ queryKey: ['tracks-rec'], queryFn: () => fetchApi<Ref[]>('/api/tracks') })
   const [report, setReport] = useState<string | null>(null)
@@ -189,7 +190,7 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
   const [f, setF] = useState(empty)
   const n = (v: string) => (v === '' ? null : Number(v))
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: f.openToAll ? 0 : n(f.oneTimePrice), videoDevices: n(f.videoDevices), openMinAge: n(f.openMinAge), openMaxAge: n(f.openMaxAge), openFrom: f.openFrom || null, openUntil: f.openUntil || null, upsellLevelId: f.upsellLevelId || null, ...(f.openToAll && { subscriptionPrice: null }) }) }),
+    mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: f.openToAll ? 0 : n(f.oneTimePrice), videoDevices: n(f.videoDevices), openMinAge: n(f.openMinAge), openMaxAge: n(f.openMaxAge), openFrom: f.openFrom || null, openUntil: f.openUntil || null, upsellLevelId: f.upsellLevelId || null, drip: dripPayload(f.drip), ...(f.openToAll && { subscriptionPrice: null }) }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setF(empty); qc.invalidateQueries({ queryKey: ['recorded-courses'] }) }, onError: (e: Error) => notify.error(e.message),
   })
   return (
@@ -210,6 +211,8 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
             <label className="flex items-center gap-1"><input type="checkbox" checked={f.examRequired} onChange={(e) => setF({ ...f, examRequired: e.target.checked })} /> {L('The certificate needs the final exam', 'الشهادة لازم امتحان نهائي')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={f.autoReveal} onChange={(e) => setF({ ...f, autoReveal: e.target.checked })} /> {L('Show the certificate at once (else it stays hidden until revealed)', 'اظهر الشهادة على طول (وإلا تفضل مخفية لحد ما تتظهر)')}</label>
           </div>
+          {/* S73 (owner 29/11): lessons open little by little */}
+          <DripEditor value={f.drip} onChange={(drip) => setF({ ...f, drip })} />
           {/* 9-ب (owner 24/11 + «تطوير» 29/11): a free course open to every student */}
           <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
             <label className="flex items-center gap-2 text-sm font-semibold text-amber-900"><input type="checkbox" checked={f.openToAll} onChange={(e) => setF({ ...f, openToAll: e.target.checked })} /> {L('Free and open to every student (no booking)', 'مجاني ومفتوح لكل الطلاب (من غير حجز)')}</label>

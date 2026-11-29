@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { useI18n } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { analyzeArduino, evaluateRules, TOOL_RULES, type ToolCheck } from '@/lib/assignments/tool-checks'
 import { CheckCircle2, Loader2, Play, ListChecks, XCircle } from 'lucide-react'
@@ -17,10 +17,11 @@ import { CheckCircle2, Loader2, Play, ListChecks, XCircle } from 'lucide-react'
 // a worker made from a blob would take the page policy, which must stay without 'unsafe-eval'.
 const WORKER = { python: '/workers/py-runner.js', javascript: '/workers/js-runner.js' } as const
 
-export interface TestCase { id: string; input: string; expected: string; points: number }
+export interface TestCase { id: string; input: string; expected: string; points: number; hidden?: boolean }
 export interface TestResult { id: string; passed: boolean; output: string }
 
-export const normalizeOutput = (s: string) => String(s ?? '').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).join('\n').trim()
+import { normalizeOutput } from '@/lib/assignments/rules'
+export { normalizeOutput }
 
 /** Runs code in a throw-away worker (one per runner instance, recreated after a timeout). */
 export function useCodeRunner(language: 'python' | 'javascript' | 'arduino') {
@@ -46,7 +47,8 @@ export function useCodeRunner(language: 'python' | 'javascript' | 'arduino') {
     const out: TestResult[] = []
     for (const t of tests) {
       const r = await run(code, t.input)
-      out.push({ id: t.id, passed: r.ok && normalizeOutput(r.out) === normalizeOutput(t.expected), output: r.out.slice(0, 500) })
+      // a hidden test: the browser cannot know (no expected output here) — the server grades it on hand-in
+      out.push({ id: t.id, passed: !t.hidden && r.ok && normalizeOutput(r.out) === normalizeOutput(t.expected), output: r.out.slice(0, 2000) })
     }
     return out
   }
@@ -112,8 +114,10 @@ export function CodeWork({ language, code, onCode, tests, toolCheck, disabled, r
                 const r = results.find((x) => x.id === tc.id)
                 return (
                   <div key={tc.id} className="flex items-start gap-2 text-xs" dir="ltr">
-                    {r?.passed ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <XCircle className="h-4 w-4 shrink-0 text-rose-600" />}
-                    <span>Test {i + 1}{tc.input ? ` · input: ${tc.input.replace(/\n/g, ' ⏎ ')}` : ''} · expected: <b>{tc.expected}</b>{r && !r.passed ? ` · got: ${normalizeOutput(r.output).slice(0, 80) || '—'}` : ''} ({tc.points})</span>
+                    {tc.hidden ? <span className="h-4 w-4 shrink-0 text-center text-slate-400">?</span> : r?.passed ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <XCircle className="h-4 w-4 shrink-0 text-rose-600" />}
+                    {tc.hidden
+                      ? <span>Test {i + 1} · {L('hidden test — checked when you hand in', 'اختبار مخفي — بيتصحح لما تسلّم')} ({tc.points})</span>
+                      : <span>Test {i + 1}{tc.input ? ` · input: ${tc.input.replace(/\n/g, ' ⏎ ')}` : ''} · expected: <b>{tc.expected}</b>{r && !r.passed ? ` · got: ${normalizeOutput(r.output).slice(0, 80) || '—'}` : ''} ({tc.points})</span>}
                   </div>
                 )
               })}

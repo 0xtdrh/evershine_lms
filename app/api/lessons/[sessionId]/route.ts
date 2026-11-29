@@ -26,9 +26,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     getLmsSettings(),
   ])
   const age = student?.dateOfBirth ? ageOn(student.dateOfBirth, cairoYmd()) : null
+  const kidMode = age !== null && age <= settings.kidModeMaxAge
+  // S102 (owner 29/11): one under the other / one at a time / pages — group override > the lesson > by age
+  const [sess, grp] = await Promise.all([
+    prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { display: true } }),
+    prisma.classSection.findUnique({ where: { id: groupId }, select: { lessonDisplay: true } }),
+  ])
+  const { parseDisplay, resolveDisplay } = await import('@/lib/lms/display')
+  const blockIds = ((r.value as { blocks?: { id: string }[] }).blocks ?? []).map((b) => b.id)
+  const display = resolveDisplay({ groupMode: grp?.lessonDisplay ?? null, session: parseDisplay(sess?.display), young: kidMode, blockIds })
   return successResponse({
     ...r.value,
     watermark: settings.watermark ? `${student?.firstName ?? ''} ${student?.lastName ?? ''} · ${student?.registrationNumber ?? ''}`.trim() : null,
-    kidMode: age !== null && age <= settings.kidModeMaxAge,
+    kidMode,
+    display,
   })
 }

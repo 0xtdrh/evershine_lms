@@ -34,6 +34,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ bloc
   } catch {
     return page('The file could not be opened.', 500)
   }
+  // S100: the first time a student opens it is kept (a «done» seconds later is flagged)
+  if (a.studentId && groupId) await prisma.lessonState.upsert({ where: { studentId_blockId_classSectionId: { studentId: a.studentId, blockId, classSectionId: groupId } }, create: { studentId: a.studentId, blockId, classSectionId: groupId }, update: {} }).catch(() => null)
   // S98: «student» = saved + instructor notes hidden; «preview» = staff, nothing saved
   return new Response(injectBridge(html, blockId, { mode: a.studentId ? 'student' : 'preview', version }), {
     headers: {

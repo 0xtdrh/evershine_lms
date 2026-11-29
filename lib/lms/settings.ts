@@ -16,9 +16,11 @@ export interface LmsSettings {
   instructorStudentUnlock: boolean
   /** S59 (owner 28/11): the parent's «join the online class» button shows for children this age or younger (and any child with no own account) */
   parentJoinMaxAge: number
+  /** S100 (owner 29/11): scores of interactive files (H5P / HTML, checked in the student's browser) count in the level task score */
+  countActivityScores: boolean
 }
 
-export const LMS_DEFAULTS: LmsSettings = { unlockMode: DEFAULT_UNLOCK_MODE, watermark: true, kidModeMaxAge: 7, gateUngradedOpensAfterDays: null, instructorStudentUnlock: true, parentJoinMaxAge: 8 }
+export const LMS_DEFAULTS: LmsSettings = { unlockMode: DEFAULT_UNLOCK_MODE, watermark: true, kidModeMaxAge: 7, gateUngradedOpensAfterDays: null, instructorStudentUnlock: true, parentJoinMaxAge: 8, countActivityScores: true }
 
 export const getLmsSettings = async (): Promise<LmsSettings> => ({ ...LMS_DEFAULTS, ...(await getSetting<Partial<LmsSettings>>('lms.settings', LMS_DEFAULTS)) })
 export const saveLmsSettings = (v: LmsSettings, userId: string) => setSetting('lms.settings', v, userId)

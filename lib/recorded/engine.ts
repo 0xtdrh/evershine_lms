@@ -49,7 +49,7 @@ async function levelHasExam(levelId: string) {
   return blocks.some((b) => parseQuiz(b.data)?.kind === 'FINAL')
 }
 
-export interface CourseInput { levelId: string; subscriptionPrice?: number | null; subscriptionDays?: number | null; oneTimePrice?: number | null; openMode?: OpenMode; examRequired?: boolean; autoReveal?: boolean; isActive?: boolean; videoDevices?: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
+export interface CourseInput { levelId: string; subscriptionPrice?: number | null; subscriptionDays?: number | null; oneTimePrice?: number | null; openMode?: OpenMode; examRequired?: boolean; autoReveal?: boolean; isActive?: boolean; videoDevices?: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null; drip?: unknown }
 
 export async function saveCourse(i: CourseInput) {
   if (!(await prisma.level.findUnique({ where: { id: i.levelId }, select: { id: true } }))) throw new RecordedError('Level not found', 404)
@@ -66,6 +66,8 @@ export async function saveCourse(i: CourseInput) {
     openMinAge: i.openToAll ? i.openMinAge ?? null : null, openMaxAge: i.openToAll ? i.openMaxAge ?? null : null,
     openFrom: i.openToAll && i.openFrom ? new Date(`${i.openFrom}T00:00:00Z`) : null, openUntil: i.openToAll && i.openUntil ? new Date(`${i.openUntil}T00:00:00Z`) : null,
     upsellLevelId: i.openToAll && i.upsellLevelId && i.upsellLevelId !== i.levelId ? i.upsellLevelId : null,
+    // S73: the little-by-little opening (cleaned; nonsense = none)
+    drip: ((await import('./drip')).parseDrip(i.drip) ?? Prisma.DbNull) as never,
   }
   return row(await prisma.recordedCourse.upsert({ where: { levelId: i.levelId }, create: { levelId: i.levelId, ...data }, update: data }))
 }

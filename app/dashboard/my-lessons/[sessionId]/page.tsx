@@ -11,7 +11,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { useI18n } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
 import { BlockView, Markdown, type Block } from '@/components/curriculum/BlockView'
 import { AssignmentWork } from '@/components/assignments/AssignmentWork'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ interface Lesson {
   session: { id: string; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; materialsEn: string | null; materialsAr: string | null; durationMin: number | null }
   blocks: Block[]; done: string[]; notes: { id: string; body: string; url: string | null }[]
   prevId: string | null; nextId: string | null; watermark: string | null; kidMode: boolean
+  /** S102 */ display?: { mode: 'SCROLL' | 'STEPS' | 'PAGES'; stepGate: boolean; groups: string[][] }
 }
 
 const stop = (e: React.SyntheticEvent) => e.preventDefault()
@@ -42,6 +43,7 @@ export default function LessonPage() {
   const { t, pick, dir, locale } = useI18n()
   const qc = useQueryClient()
   const [step, setStep] = useState(0)
+  const [showAll, setShowAll] = useState(false)
   const key = ['lesson', sessionId, groupId]
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Lesson>(`/api/lessons/${sessionId}?g=${groupId}`), enabled: !!groupId })
   useEffect(() => { setStep(0) }, [sessionId])
@@ -66,7 +68,14 @@ export default function LessonPage() {
   const s = data.session
   const kid = data.kidMode
   const allDone = data.blocks.length > 0 && data.blocks.every((b) => data.done.includes(b.id))
-  const shown = kid ? data.blocks.slice(step, step + 1) : data.blocks
+  // S102 (owner 29/11): one under the other / one at a time / pages (from the lesson, the group, or the age)
+  const groups = data.display?.groups?.length ? data.display.groups : (kid ? data.blocks.map((b) => [b.id]) : [data.blocks.map((b) => b.id)])
+  const stepped = groups.length > 1 && !showAll
+  const cur = Math.min(step, Math.max(0, groups.length - 1))
+  const shown = stepped ? data.blocks.filter((b) => groups[cur].includes(b.id)) : data.blocks
+  // «Next» waits for the ticks on this screen (homework / quizzes are not ticked: they never block)
+  const screenDone = shown.filter((b) => b.type !== 'ASSIGNMENT' && b.type !== 'QUIZ').every((b) => data.done.includes(b.id))
+  const nextBlocked = !!data.display?.stepGate && !screenDone
   const textOf = (b: Block) => pick(b.data.textEn as string, b.data.textAr as string)
 
   return (
@@ -124,12 +133,19 @@ export default function LessonPage() {
         {!data.blocks.length && <p className="text-sm text-slate-500">{t('common.none')}</p>}
       </div>
 
-      {kid && data.blocks.length > 1 && (
-        <div className="flex items-center justify-between gap-3">
-          <Button size="lg" variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)} className="gap-1"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {t('les.kidPrev')}</Button>
-          <span className="text-sm text-slate-500">{step + 1} / {data.blocks.length}</span>
-          <Button size="lg" disabled={step >= data.blocks.length - 1} onClick={() => setStep(step + 1)} className="gap-1">{t('les.kidNext')} <ArrowRight className="h-5 w-5 rtl:rotate-180" /></Button>
+      {stepped && (
+        <div className="space-y-2">
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500 transition-all" style={{ width: `${((cur + 1) / groups.length) * 100}%` }} /></div>
+          <div className="flex items-center justify-between gap-3">
+            <Button size={kid ? 'lg' : 'default'} variant="outline" disabled={cur === 0} onClick={() => setStep(cur - 1)} className="min-h-11 gap-1"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {t('les.kidPrev')}</Button>
+            <span className="text-sm text-slate-500">{cur + 1} / {groups.length}</span>
+            <Button size={kid ? 'lg' : 'default'} disabled={cur >= groups.length - 1 || nextBlocked} onClick={() => { setStep(cur + 1); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="min-h-11 gap-1">{t('les.kidNext')} <ArrowRight className="h-5 w-5 rtl:rotate-180" /></Button>
+          </div>
+          {nextBlocked && cur < groups.length - 1 && <p className="text-center text-xs text-amber-700">{L('Tick «done» on what is here to go on.', 'علّم «خلصت» على اللي هنا علشان تكمّل.')}</p>}
         </div>
+      )}
+      {groups.length > 1 && !data.display?.stepGate && (
+        <button type="button" className="text-xs font-medium text-indigo-600 underline" onClick={() => { setShowAll(!showAll); setStep(0) }}>{showAll ? L('One at a time', 'واحدة واحدة') : L('Show everything', 'اعرض الكل')}</button>
       )}
 
       {allDone && <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-700"><PartyPopper className="h-5 w-5" /> {t('les.allDone')}</p>}

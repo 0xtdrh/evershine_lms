@@ -30,6 +30,7 @@ interface Data {
   range: { from: number; to: number }; heldCount: number; sessions: Sess[]
   notes: { id: string; sessionNumber: number; body: string; url: string | null }[]
   portalOn: boolean; canChangeMode: boolean; modes: string[]
+  /** S102 */ lessonDisplay?: string | null; instructorDisplay?: boolean; canChangeDisplay?: boolean; canLockDisplay?: boolean
 }
 
 export const MODE_LABELS: Record<string, string> = {
@@ -97,6 +98,19 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
             )}
           </div>
         )}
+        {/* S102 (owner 29/11): how lessons are shown for this group (lockable per instructor / per group) */}
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-500">{L('Lessons shown', 'عرض الدروس')}:</span>
+          {data.canChangeDisplay ? (
+            <select className="h-8 rounded border px-1" value={data.lessonDisplay ?? ''} onChange={(e) => act.mutate({ display: e.target.value || null })} aria-label={L('Lessons shown', 'عرض الدروس')}>
+              <option value="">{L('As the lesson says', 'زي ما الدرس محدد')}</option>
+              <option value="SCROLL">{L('One under the other', 'تحت بعض')}</option>
+              <option value="STEPS">{L('One at a time', 'خطوة خطوة')}</option>
+              <option value="PAGES">{L('Pages', 'صفحات')}</option>
+            </select>
+          ) : <span className="font-medium text-slate-700">{data.lessonDisplay ? ({ SCROLL: L('One under the other', 'تحت بعض'), STEPS: L('One at a time', 'خطوة خطوة'), PAGES: L('Pages', 'صفحات') } as Record<string, string>)[data.lessonDisplay] : L('As the lesson says', 'زي ما الدرس محدد')}{!data.canChangeDisplay ? ` · ${L('locked', 'مقفولة')}` : ''}</span>}
+          {data.canLockDisplay && <label className="flex items-center gap-1"><input type="checkbox" checked={data.instructorDisplay === false} onChange={(e) => act.mutate({ instructorDisplay: !e.target.checked })} /> {L('Lock it for the instructor of this group', 'اقفلها على مدرب الجروب ده')}</label>}
+        </div>
         {!data.portalOn && <p className="text-xs text-amber-700">{L("Students don't see lessons yet — the LMS is switched off in Platform.", 'الطلبة لسه مش شايفين الدروس — المنصة متقفلة من Platform.')}</p>}
       </CardHeader>
       <CardContent className="space-y-3 text-sm">

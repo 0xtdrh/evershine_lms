@@ -58,7 +58,8 @@ export const assignmentDataSchema = z.object({
   code: z.object({
     language: z.enum(CODE_LANGUAGES),
     starter: z.string().max(20000).default(''),
-    tests: z.array(z.object({ id: z.string().min(1).max(40), input: z.string().max(5000).default(''), expected: z.string().max(5000), points: z.number().min(0).max(100).default(1) })).max(30).default([]),
+    // S100 (owner 29/11): hidden = the expected output never reaches the student (graded on the server only)
+    tests: z.array(z.object({ id: z.string().min(1).max(40), input: z.string().max(5000).default(''), expected: z.string().max(5000), points: z.number().min(0).max(100).default(1), hidden: z.boolean().default(false) })).max(30).default([]),
   }).nullish(),
   /** batch 2: automatic checks of the tool project (link / file / Arduino code); can be switched off */
   toolCheck: toolCheckSchema.nullish(),
@@ -97,7 +98,22 @@ export const totalMax = (a: AssignmentData) => autoMax(a) + manualMax(a)
 
 /** Copy for students: no correct answers / tolerances. */
 export function stripForStudent(a: AssignmentData) {
-  return { ...a, questions: a.questions.map(({ correct: _c, tolerance: _t, ...q }) => q) }
+  // S100: a hidden code test keeps its input (to run it) but never its expected output
+  const code = a.code ? { ...a.code, tests: (a.code.tests ?? []).map((t) => ((t as { hidden?: boolean }).hidden ? { ...t, expected: '' } : t)) } : a.code
+  return { ...a, code, questions: a.questions.map(({ correct: _c, tolerance: _t, ...q }) => q) }
+}
+
+/** One output compared the same way in the browser and on the server (trailing spaces / line ends ignored). */
+export const normalizeOutput = (s: string) => String(s ?? '').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).join('\n').trim()
+
+/** S100: the SERVER decides which code tests passed, from the outputs the browser sent (never its «passed»). */
+export function gradeCodeOutputs(tests: { id: string; expected: string }[], results: { id: string; output?: string | null }[]): { id: string; passed: boolean; output: string }[] {
+  const ids = new Set(tests.map((t) => t.id))
+  return results.filter((r) => ids.has(r.id)).slice(0, 30).map((r) => {
+    const t = tests.find((x) => x.id === r.id)!
+    const output = String(r.output ?? '').slice(0, 2000)
+    return { id: r.id, passed: normalizeOutput(output) === normalizeOutput(t.expected), output }
+  })
 }
 
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'

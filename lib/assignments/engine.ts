@@ -24,8 +24,7 @@ import { runToolCheck } from './tool-fetch'
 import {
   assignmentDataSchema, canSubmit, finalScore, gradeQuestions, manualKinds, manualMax, penaltyFor, percentOf,
   questionsMax, resolvePolicy, rubricScore, stripForStudent, totalMax, POLICY_DEFAULTS, released, releaseAt, codeTestsMax, autoMax, similarity,
-  type AssignmentData, type AssignmentPolicy, type Answers, type SubmitCheck,
-} from './rules'
+  type AssignmentData, type AssignmentPolicy, type Answers, type SubmitCheck, gradeCodeOutputs } from './rules'
 
 export interface Outcome<T = undefined> { ok: boolean; code?: string; message?: string; value?: T }
 const fail = (code: string, message: string) => ({ ok: false, code, message })
@@ -204,7 +203,7 @@ export interface HandIn {
   answers?: Answers
   /** batch 2: code from the editor + the browser's test run [{ id, passed, output }] */
   code?: string | null
-  codeResults?: { id: string; passed: boolean; output?: string }[]
+  codeResults?: { id: string; passed?: boolean; output?: string }[]
 }
 
 /**
@@ -254,9 +253,9 @@ export async function saveSubmission(studentId: string, groupId: string, blockId
   const late = ctx.canSubmit.late && policy.late !== 'ALLOWED'
   const pen = penaltyFor(ctx.canSubmit.late, policy)
   const auto = data.questions.length ? gradeQuestions(data.questions, answers ?? {}) : null
-  // code tests ran in the student's browser: they count, but the instructor always confirms (could be tampered with)
-  const testIds = new Set((data.code?.tests ?? []).map((t) => t.id))
-  const codeResults = codeTestsMax(data) > 0 ? (input.codeResults ?? []).filter((r) => testIds.has(r.id)).slice(0, 30).map((r) => ({ id: r.id, passed: !!r.passed, output: String(r.output ?? '').slice(0, 500) })) : null
+  // code tests ran in the student's browser; S100: the server compares each output with the expected one itself
+  // (a «passed» sent by the browser is ignored), and the instructor still confirms
+  const codeResults = codeTestsMax(data) > 0 ? gradeCodeOutputs((data.code?.tests ?? []) as { id: string; expected: string }[], input.codeResults ?? []) : null
   const codeScore = codeResults ? (data.code?.tests ?? []).filter((t) => codeResults.some((r) => r.id === t.id && r.passed)).reduce((sum, t) => sum + t.points, 0) : 0
   // tool project checks run here on the server (Scratch / MakeCode / App Inventor / Snap! / GitHub / Arduino)
   const tool = data.autoCheck && data.toolCheck ? await runToolCheck(data.toolCheck, { links, files, code }) : null

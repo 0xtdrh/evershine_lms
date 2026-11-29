@@ -10,7 +10,7 @@ describe('session gate (2026-10-18)', () => {
   it('parse: empty / nonsense = no gate; min % only kept when it applies', () => {
     expect(parseGate(null)).toBeNull()
     expect(parseGate({ content: false })).toBeNull()
-    expect(parseGate({ homework: 'SUBMITTED', minHomeworkPct: 70, quiz: true, minQuizPct: 120 })).toEqual({ content: false, homework: 'SUBMITTED', minHomeworkPct: null, quiz: true, minQuizPct: 100 })
+    expect(parseGate({ homework: 'SUBMITTED', minHomeworkPct: 70, quiz: true, minQuizPct: 120 })).toMatchObject({ content: false, homework: 'SUBMITTED', minHomeworkPct: null, quiz: true, minQuizPct: 100 })
   })
   it('homework handed in', () => {
     const g = parseGate({ homework: 'SUBMITTED' })
@@ -46,5 +46,29 @@ describe('session gate (2026-10-18)', () => {
     expect(st.map((s) => [s.number, s.open, s.reason ?? null, s.blockedBy ?? null])).toEqual([[1, true, 'HELD', null], [2, false, 'GATE', 1], [3, true, 'HELD', null], [4, false, null, null]])
     const opened = sessionStates({ ...base, gateBlocked: new Map([[2, 1]]), studentOpened: new Set([2]) })
     expect([opened[1].open, opened[1].reason]).toEqual([true, 'STUDENT_OPENED'])
+  })
+})
+
+describe('S73 more conditions, «all» or «any one»', () => {
+  const base = { contentDone: false, homework: [], quizzes: [], homeworkMissing: 0 }
+  const opts = { ungradedOpensAfterDays: null, now: new Date('2026-12-01T12:00:00Z') }
+  it('waits N hours after the lesson was finished', () => {
+    const g = parseGate({ minGapHours: 24 })
+    expect(gateMet(g, { ...base, contentDoneAt: new Date('2026-12-01T00:00:00Z') }, opts)).toMatchObject({ met: false, missing: ['GAP'] })
+    expect(gateMet(g, { ...base, contentDoneAt: new Date('2026-11-30T10:00:00Z') }, opts).met).toBe(true)
+  })
+  it('video %, activities with a %, days since start', () => {
+    expect(gateMet(parseGate({ videoPct: 90 }), { ...base, videoPct: 80 }, opts).missing).toEqual(['VIDEO'])
+    expect(gateMet(parseGate({ activities: true, minActivityPct: 70 }), { ...base, activities: [{ done: true, pct: 60 }] }, opts).met).toBe(false)
+    expect(gateMet(parseGate({ activities: true }), { ...base, activities: [{ done: true, pct: 10 }] }, opts).met).toBe(true)
+    expect(gateMet(parseGate({ daysSinceStart: 7 }), { ...base, daysSinceStart: 3 }, opts).missing).toEqual(['DAYS'])
+  })
+  it('«all» needs every condition; «any one» is enough with one', () => {
+    const all = parseGate({ content: true, videoPct: 90 })
+    const any = parseGate({ content: true, videoPct: 90, op: 'ANY' })
+    const f = { ...base, contentDone: true, videoPct: 10 }
+    expect(gateMet(all, f, opts)).toMatchObject({ met: false, missing: ['VIDEO'] })
+    expect(gateMet(any, f, opts).met).toBe(true)
+    expect(gateMet(any, { ...base, videoPct: 10 }, opts)).toMatchObject({ met: false })
   })
 })

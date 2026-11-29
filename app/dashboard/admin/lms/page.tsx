@@ -22,7 +22,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { TOOL_CATALOG, TOOL_CATEGORIES, type ExtraSite } from '@/lib/lms/tools'
 import { Plus, Trash2 } from 'lucide-react'
 
-interface Settings { unlockMode: string; watermark: boolean; kidModeMaxAge: number; gateUngradedOpensAfterDays?: number | null; instructorStudentUnlock?: boolean; parentJoinMaxAge?: number }
+interface Settings { unlockMode: string; watermark: boolean; kidModeMaxAge: number; gateUngradedOpensAfterDays?: number | null; instructorStudentUnlock?: boolean; parentJoinMaxAge?: number; countActivityScores?: boolean }
 
 /** L5: the tools list (built-in, read-only) + sites the admin adds. */
 function ToolsCard({ canEdit }: { canEdit: boolean }) {
@@ -153,6 +153,7 @@ export default function LmsSettingsPage() {
                   <label className="ms-6 flex items-center gap-2">{L('Otherwise the next lesson opens this many days after handing in', 'وإلا الدرس اللي بعده يتفتح بعد التسليم بعدد أيام')} <Input type="number" min={0} max={60} className="h-8 w-20" value={f.gateUngradedOpensAfterDays} disabled={!canEdit} onChange={(e) => setF({ ...f, gateUngradedOpensAfterDays: Math.max(0, Number(e.target.value) || 0) })} /></label>
                 )}
                 <label className="flex items-center gap-2"><input type="checkbox" checked={f.instructorStudentUnlock !== false} disabled={!canEdit} onChange={(e) => setF({ ...f, instructorStudentUnlock: e.target.checked })} /> {L('The instructor may open a waiting lesson for one student', 'المدرب يقدر يفتح درس مستني لطالب معيّن')}</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={f.countActivityScores !== false} disabled={!canEdit} onChange={(e) => setF({ ...f, countActivityScores: e.target.checked })} /> {L('Scores of interactive files (H5P / HTML) count in the level grade — they are checked in the student browser, so a flagged score never counts', 'درجات الأنشطة التفاعلية (H5P / HTML) تدخل في درجة المستوى — بتتصحح في متصفح الطالب، فالدرجة المشكوك فيها عمرها ما بتتحسب')}</label>
               </div>
               {canEdit && <Button onClick={() => save.mutate({ settings: f })} disabled={save.isPending}>{save.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{L('Save', 'حفظ')}</Button>}
             </CardContent>

@@ -14,7 +14,7 @@
  */
 
 import { z } from 'zod'
-import { gradeQuestion as gradeBasic, normalizeText, type Question as BasicQuestion } from '@/lib/assignments/rules'
+import { gradeQuestion as gradeBasic, gradeCodeOutputs, normalizeText, type Question as BasicQuestion } from '@/lib/assignments/rules'
 
 export const QUIZ_QUESTION_TYPES = [
   'SINGLE', 'MULTI', 'TRUE_FALSE', 'NUMBER', 'SHORT', 'PICTURE', 'ORDER', 'PARSONS', 'MATCH', 'MATCH_CODE',
@@ -45,7 +45,8 @@ export const quizQuestionSchema = z.object({
   /** MATCH / MATCH_CODE: correct pairs (right side shown shuffled) */
   pairs: z.array(z.object({ id: z.string().min(1).max(40), left: z.string().max(2000), right: z.string().max(2000) })).max(10).default([]),
   /** WRITE_CODE tests (browser) */
-  tests: z.array(z.object({ id: z.string().min(1).max(40), input: z.string().max(5000).default(''), expected: z.string().max(5000), points: z.number().min(0).max(100).default(1) })).max(20).default([]),
+  // S100 (owner 29/11): hidden = the expected output never reaches the student; the server compares the outputs itself
+  tests: z.array(z.object({ id: z.string().min(1).max(40), input: z.string().max(5000).default(''), expected: z.string().max(5000), points: z.number().min(0).max(100).default(1), hidden: z.boolean().default(false) })).max(20).default([]),
   starter: z.string().max(10000).optional(),
   skillIds: z.array(z.string()).max(10).optional(),
 })
@@ -110,14 +111,14 @@ export function stripQuestion(q: QuizQuestion, seed: string, shuffleOptions: boo
     right: q.type === 'MATCH' || q.type === 'MATCH_CODE' ? shuffle(q.pairs.map((p) => ({ id: p.id, text: p.right })), `${seed}:m:${q.id}`) : [],
     blanks: q.type === 'FILL_BLANK' ? Math.max(1, (q.code?.match(/___/g) ?? []).length) : 0,
     lines: q.type === 'FIND_BUG' ? (q.code ?? '').split('\n').length : 0,
-    tests: q.type === 'WRITE_CODE' ? q.tests.map((t) => ({ id: t.id, input: t.input, expected: t.expected, points: t.points })) : [],
+    tests: q.type === 'WRITE_CODE' ? q.tests.map((t) => ({ id: t.id, input: t.input, expected: (t as { hidden?: boolean }).hidden ? '' : t.expected, points: t.points, hidden: !!(t as { hidden?: boolean }).hidden })) : [],
   }
 }
 
 // ───────────────────────── grading ─────────────────────────
 
 export const normalizeCodeOutput = (s: string) => String(s ?? '').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).join('\n').trim()
-export type QuizAnswer = string | number | string[] | Record<string, string> | { results: { id: string; passed: boolean }[]; code: string } | null | undefined
+export type QuizAnswer = string | number | string[] | Record<string, string> | { results: { id: string; passed?: boolean; output?: string }[]; code: string } | null | undefined
 export interface QuizResult { id: string; points: number; max: number; correct: boolean; review?: boolean }
 
 /** One question. `answer` shapes: id / ids / text / number / ordered ids / {leftId: rightId} / blanks[] / {code, results}. */
@@ -158,9 +159,11 @@ export function gradeQuizQuestion(q: QuizQuestion, answer: QuizAnswer): QuizResu
       return part(good, q.correct.length)
     }
     case 'WRITE_CODE': {
-      const a = answer as { results?: { id: string; passed: boolean }[] }
+      // S100: the browser ran the code; the SERVER compares each output with the expected one (its «passed» is ignored)
+      const a = answer as { results?: { id: string; output?: string | null }[] }
       const total = q.tests.reduce((s, t) => s + t.points, 0) || 1
-      const passed = q.tests.filter((t) => a?.results?.some((x) => x.id === t.id && x.passed)).reduce((s, t) => s + t.points, 0)
+      const graded = gradeCodeOutputs(q.tests as { id: string; expected: string }[], a?.results ?? [])
+      const passed = q.tests.filter((t) => graded.some((x) => x.id === t.id && x.passed)).reduce((s, t) => s + t.points, 0)
       return { ...r, points: Math.round((q.points * passed / total) * 100) / 100, correct: passed === total, review: true }
     }
     default:

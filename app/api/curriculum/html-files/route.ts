@@ -33,6 +33,6 @@ export async function POST(request: Request) {
   const check = checkHtmlFile(buf.toString('utf8'), buf.length, gz.length)
   const same = await prisma.lessonHtmlFile.findFirst({ where: { sha256 }, select: { id: true, name: true, bytes: true } })
   if (same) return successResponse({ fileId: same.id, name, bytes: same.bytes, check })
-  const row = await prisma.lessonHtmlFile.create({ data: { name, bytes: buf.length, sha256, gz, createdById: v!.userId }, select: { id: true, bytes: true } })
+  const row = await prisma.lessonHtmlFile.create({ data: { name, bytes: buf.length, sha256, gz, questions: check.questions || null, createdById: v!.userId }, select: { id: true, bytes: true } })
   return successResponse({ fileId: row.id, name, bytes: row.bytes, check })
 }

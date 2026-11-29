@@ -138,7 +138,7 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
   if (opts.studentId && gates.size) {
     const unmet: number[] = []
     for (const [n, v] of gates) {
-      const r = await studentGateResult(opts.studentId, v.id, v.gate, settings.gateUngradedOpensAfterDays)
+      const r = await studentGateResult(opts.studentId, v.id, v.gate, settings.gateUngradedOpensAfterDays, g.id)
       if (!r.met) { unmet.push(n); gateMissing.set(n, r.missing) }
     }
     gateBlocked = blockedAfter(unmet, sessions.length)
@@ -157,6 +157,26 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
     access = await (await import('@/lib/recorded/engine')).recordedAccess(g.id)
     if (opts.studentId && access) accessLock = lockMessage(access.state as AccessState)
   }
+  // S73 (owner 29/11): a recorded course may open its lessons little by little for each student
+  let drip: import('@/lib/recorded/drip').DripState[] | null = null
+  if (g.kind === 'RECORDED' && opts.studentId && g.levelId) {
+    const course = await prisma.recordedCourse.findUnique({ where: { levelId: g.levelId }, select: { drip: true } })
+    const { parseDrip, dripStates } = await import('@/lib/recorded/drip')
+    const cfg = parseDrip(course?.drip)
+    if (cfg) {
+      const en = await prisma.studentEnrollment.findFirst({ where: { studentId: opts.studentId, classSectionId: g.id }, select: { createdAt: true } })
+      const startDay = cairoToday(en?.createdAt ?? new Date())
+      const doneSet = cfg.aheadIfDone ? await completedSessionNumbers(opts.studentId, edition.id) : new Set<number>()
+      const holidays = cfg.skipHolidays ? new Set((await prisma.holiday.findMany({ where: { campusId: null, date: { gte: new Date(`${startDay}T00:00:00Z`) } }, select: { date: true } })).map((h) => h.date.toISOString().slice(0, 10))) : new Set<string>()
+      drip = dripStates(cfg, startDay, sessions.length, new Date(), sessions.map((s) => doneSet.has(s.number)), holidays)
+    }
+  }
+  const dripLock = (i: number) => {
+    const d = drip?.[i]
+    if (!d || d.open) return null
+    if (d.closed) return { en: 'This lesson time has ended.', ar: 'وقت الدرس ده خلص.' }
+    return d.opensOn ? { en: `Opens on ${d.opensOn}.`, ar: `بيتفتح يوم ${d.opensOn}.` } : { en: 'Opens later.', ar: 'بيتفتح بعدين.' }
+  }
   return {
     ...base,
     access,
@@ -173,11 +193,12 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
       const blocker = st.blockedBy != null ? gates.get(st.blockedBy) : undefined
       return {
         ...s, ...st,
-        ...(accessLock && { open: false }),
+        ...((accessLock || dripLock(i)) && { open: false }),
+        ...(drip?.[i]?.opensOn && { opensOn: drip[i].opensOn }),
         scheduledAt: s.number > offset ? startsByNo[s.number - offset] ?? null : null,
         override: overrides[s.number] ?? null,
         gate: gates.get(s.number)?.gate ?? null,
-        lockedReason: accessLock ?? (st.blockedBy != null ? gateMessage(st.blockedBy, gateMissing.get(st.blockedBy) ?? [], blocker?.gate ?? null) : null),
+        lockedReason: accessLock ?? dripLock(i) ?? (st.blockedBy != null ? gateMessage(st.blockedBy, gateMissing.get(st.blockedBy) ?? [], blocker?.gate ?? null) : null),
       }
     }),
   }
@@ -196,21 +217,45 @@ async function completedSessionNumbers(studentId: string, editionId: string): Pr
 }
 
 /** 2026-10-18: did this student finish what a session's gate asks (content ticks, homework, quiz)? */
-export async function studentGateResult(studentId: string, sessionId: string, gate: SessionGate, ungradedOpensAfterDays: number | null) {
+export async function studentGateResult(studentId: string, sessionId: string, gate: SessionGate, ungradedOpensAfterDays: number | null, groupId?: string) {
   const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId }, select: { id: true, type: true, audience: true, data: true } })
   const visible = blocks.filter((b) => visibleTo(b.audience, 'STUDENT'))
   const ids = visible.map((b) => b.id)
   const hwIds = visible.filter((b) => b.type === 'ASSIGNMENT').map((b) => b.id)
   const quizBlocks = visible.filter((b) => b.type === 'QUIZ')
+  const needTicks = gate.content || !!gate.minGapHours
   const [ticks, subs, attempts] = await Promise.all([
-    gate.content ? prisma.lessonProgress.findMany({ where: { studentId, blockId: { in: ids } }, select: { blockId: true } }) : Promise.resolve([]),
+    needTicks ? prisma.lessonProgress.findMany({ where: { studentId, blockId: { in: ids } }, select: { blockId: true, completedAt: true } }) : Promise.resolve([] as { blockId: string; completedAt: Date }[]),
     gate.homework && hwIds.length ? prisma.assignmentSubmission.findMany({ where: { studentId, blockId: { in: hwIds } }, select: { blockId: true, status: true, score: true, maxScore: true, submittedAt: true } }) : Promise.resolve([]),
     gate.quiz && quizBlocks.length ? prisma.quizAttempt.findMany({ where: { studentId, blockId: { in: quizBlocks.map((q) => q.id) } }, select: { blockId: true, status: true, score: true, maxScore: true } }) : Promise.resolve([]),
   ])
   const done = new Set(ticks.map((t) => t.blockId))
   const pctOf = (s: number | null, m: number | null) => (s != null && m ? (s / m) * 100 : null)
+  // S73 (owner 29/11): the newer conditions
+  const contentDone = sessionDone(ids, done)
+  const contentDoneAt = contentDone && ticks.length ? new Date(Math.max(...ticks.map((t) => t.completedAt.getTime()))) : null
+  let videoPct: number | null = null
+  if (gate.videoPct) {
+    const vids = visible.filter((b) => b.type === 'VIDEO').map((b) => b.id)
+    if (vids.length) {
+      const w = await prisma.videoWatch.findMany({ where: { studentId, blockId: { in: vids }, ...(groupId && { classSectionId: groupId }) }, select: { blockId: true, watchedSec: true, durationSec: true } })
+      const per = vids.map((id) => { const r = w.find((x) => x.blockId === id); return r && r.durationSec ? Math.min(100, (r.watchedSec / r.durationSec) * 100) : 0 })
+      videoPct = Math.round(per.reduce((a, b) => a + b, 0) / per.length)
+    } else videoPct = 100 // no video in the lesson: nothing to watch
+  }
+  let activities: { done: boolean; pct: number | null }[] | undefined
+  if (gate.activities) {
+    const acts = visible.filter((b) => b.type === 'H5P' || b.type === 'HTML').map((b) => b.id)
+    const rs = acts.length ? await prisma.h5PResult.findMany({ where: { studentId, blockId: { in: acts }, ...(groupId && { classSectionId: groupId }) }, select: { blockId: true, completed: true, score: true, maxScore: true } }) : []
+    activities = acts.map((id) => { const r = rs.find((x) => x.blockId === id); return { done: !!r?.completed, pct: r ? pctOf(r.score, r.maxScore) : null } })
+  }
+  let daysSinceStart: number | null = null
+  if (gate.daysSinceStart && groupId) {
+    const en = await prisma.studentEnrollment.findFirst({ where: { studentId, classSectionId: groupId }, select: { createdAt: true } })
+    daysSinceStart = en ? Math.floor((Date.now() - en.createdAt.getTime()) / 86_400_000) : 0
+  }
   return gateMet(gate, {
-    contentDone: sessionDone(ids, done),
+    contentDone, contentDoneAt, videoPct, activities, daysSinceStart,
     homework: subs.map((s) => ({ status: s.status, pct: pctOf(s.score, s.maxScore), submittedAt: s.submittedAt })),
     homeworkMissing: hwIds.filter((id) => !subs.some((s) => s.blockId === id)).length,
     quizzes: quizBlocks.map((q) => {
@@ -235,7 +280,7 @@ export async function groupGateStatus(groupId: string, sessionNumber: number) {
   const opened = new Set((await prisma.studentLessonUnlock.findMany({ where: { classSectionId: groupId, sessionNumber: sessionNumber + 1 }, select: { studentId: true } })).map((r) => r.studentId))
   const students = []
   for (const e of enr) {
-    const r = await studentGateResult(e.studentId, sess.id, gate, settings.gateUngradedOpensAfterDays)
+    const r = await studentGateResult(e.studentId, sess.id, gate, settings.gateUngradedOpensAfterDays, groupId)
     students.push({ studentId: e.studentId, name: e.student.fullNameEn || `${e.student.firstName} ${e.student.lastName}`.trim(), met: r.met, missing: r.missing, openedByHand: opened.has(e.studentId) })
   }
   return { gate, canOpen: settings.instructorStudentUnlock, students }

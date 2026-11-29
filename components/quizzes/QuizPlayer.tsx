@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { useI18n } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
 import { Markdown } from '@/components/curriculum/BlockView'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,7 +24,7 @@ interface PQ {
   id: string; type: string; textEn: string; textAr: string; points: number; code?: string; language?: string; starter?: string
   options: { id: string; textEn: string; textAr: string; code?: string }[]; items: { id: string; textEn: string; textAr: string }[]
   left: { id: string; text: string }[]; right: { id: string; text: string }[]; blanks: number; lines: number
-  tests: { id: string; input: string; expected: string; points: number }[]
+  tests: { id: string; input: string; expected: string; points: number; hidden?: boolean }[]
 }
 interface Attempt {
   id: string; attemptNo: number; status: string; paper: boolean; deadlineAt: string | null; serverNow: string; score: number | null; maxScore: number | null
@@ -115,11 +115,11 @@ function QuestionInput({ q, value, onChange, disabled }: { q: PQ; value: Ans; on
         <div className="space-y-2">
           <CodeEditor value={code} onChange={(c) => onChange({ code: c, results: [] })} disabled={disabled} language={q.language ?? 'python'} />
           {q.tests.length > 0 && !disabled && (
-            <Button type="button" size="sm" variant="outline" className="gap-1" disabled={running} onClick={async () => { setRunning(true); const r = await runner.runTests(code, q.tests); onChange({ code, results: r.map((x) => ({ id: x.id, passed: x.passed })) }); setRunning(false) }}>
+            <Button type="button" size="sm" variant="outline" className="gap-1" disabled={running} onClick={async () => { setRunning(true); const r = await runner.runTests(code, q.tests); onChange({ code, results: r.map((x) => ({ id: x.id, passed: x.passed, output: String(x.output ?? '').slice(0, 2000) })) }); setRunning(false) }}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {t('code.runTests')}
             </Button>
           )}
-          {!!v.results?.length && <div className="space-y-1">{q.tests.map((tc, i) => { const r = v.results!.find((x) => x.id === tc.id); return <p key={tc.id} dir="ltr" className="flex items-center gap-1 text-xs">{r?.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />} Test {i + 1}: expected {tc.expected}</p> })}</div>}
+          {!!v.results?.length && <div className="space-y-1">{q.tests.map((tc, i) => { const r = v.results!.find((x) => x.id === tc.id); return <p key={tc.id} dir="ltr" className="flex items-center gap-1 text-xs">{tc.hidden ? <span className="text-slate-500">🔒 Test {i + 1}: {L('hidden test — graded when you hand in', 'اختبار مخفي — بيتصحح لما تسلّم')}</span> : <>{r?.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />} Test {i + 1}: expected {tc.expected}</>}</p> })}</div>}
         </div>
       )
     }

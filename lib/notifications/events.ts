@@ -46,6 +46,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'ONE_TO_ONE_BOOKED', label: 'One-to-One booked', description: 'Parent: the One-to-One was booked (instructor and time), or the request was closed', audience: 'PARENT' },
   { key: 'SYSTEM_ERROR', label: 'System error', description: 'Super Admin: an error on the server or on a screen (grouped; at most once every 6 hours per error)', audience: 'STAFF' },
   { key: 'FAMILY_PARENT_LINKED', label: 'Second parent', description: 'Parent: the other parent joined the family account (by your invite or at the branch)', audience: 'PARENT' },
+  { key: 'LESSON_OPENED', label: 'New lesson opened', description: 'Parent and student: a lesson of a recorded course opened (little-by-little opening)', audience: 'PARENT' },
   { key: 'OPEN_COURSE', label: 'Free course opened', description: 'Parent and student: a free recorded course is open for the child in «My lessons»', audience: 'PARENT' },
   { key: 'GROUP_AUTO_MOVED', label: 'Groups moved to next month', description: 'Staff: the daily job moved a group to its next month, and who was left out', audience: 'STAFF' },
   { key: 'STUDENT_MERGE', label: 'Duplicate students', description: 'Staff: a merge of two records of one child waits for a manager, or was decided', audience: 'STAFF' },

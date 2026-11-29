@@ -119,11 +119,12 @@ function Analysis({ groupId, blockId }: { groupId: string; blockId: string }) {
 /** L5: the group's interactive (H5P) activities with each student's best result. */
 function Activities({ groupId }: { groupId: string }) {
   const { pick } = useI18n()
-  const { data } = useQuery({ queryKey: ['group-h5p', groupId], queryFn: () => fetchApi<{ activities: { blockId: string; sessionNumber: number | null; titleEn: string | null; titleAr: string | null; results: { studentId: string; percent: number | null; completed: boolean; attempts: number }[] }[]; students: { id: string; name: string }[] }>(`/api/groups/${groupId}/h5p`) })
+  const { data } = useQuery({ queryKey: ['group-h5p', groupId], queryFn: () => fetchApi<{ activities: { blockId: string; sessionNumber: number | null; titleEn: string | null; titleAr: string | null; results: { studentId: string; percent: number | null; completed: boolean; attempts: number; flag?: string | null; answers?: { id: string; question: string; answer: string; firstCorrect: boolean; tries: number }[] }[] }[]; students: { id: string; name: string }[] }>(`/api/groups/${groupId}/h5p`) })
+  const [open, setOpen] = useState<string | null>(null)
   if (!data?.activities.length) return null
   return (
     <Card>
-      <CardHeader className="pb-2"><CardTitle className="text-base">{L('Interactive activities (H5P)', 'الأنشطة التفاعلية (H5P)')}</CardTitle></CardHeader>
+      <CardHeader className="pb-2"><CardTitle className="text-base">{L('Interactive activities (H5P / HTML files)', 'الأنشطة التفاعلية (H5P / ملفات HTML)')}</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
         {data.activities.map((a) => (
           <div key={a.blockId} className="space-y-1">
@@ -131,9 +132,21 @@ function Activities({ groupId }: { groupId: string }) {
             <div className="flex flex-wrap gap-1">
               {data.students.map((st) => {
                 const r = a.results.find((x) => x.studentId === st.id)
-                return <span key={st.id} className={`rounded-full border px-2 py-0.5 text-xs ${!r ? 'border-slate-200 text-slate-400' : (r.percent ?? 100) >= 50 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{st.name}: {r ? (r.percent != null ? `${r.percent}%` : '✓') : '—'}</span>
+                const k = `${a.blockId}:${st.id}`
+                return <button type="button" key={st.id} disabled={!r?.answers?.length} onClick={() => setOpen(open === k ? null : k)} className={`rounded-full border px-2 py-0.5 text-xs ${!r ? 'border-slate-200 text-slate-400' : r.flag ? 'border-rose-300 bg-rose-50 text-rose-700' : (r.percent ?? 100) >= 50 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{st.name}: {r ? (r.percent != null ? `${r.percent}%` : '✓') : '—'}{r?.flag ? ` ⚠ ${r.flag === 'FAST' ? L('too fast', 'سريع جدًا') : L('does not match', 'مش متطابقة')}` : ''}</button>
               })}
             </div>
+            {/* S84 / S100: the answers of the opened student, and why a score is flagged (it never counts in the grade) */}
+            {data.students.map((st) => {
+              const r = a.results.find((x) => x.studentId === st.id)
+              if (open !== `${a.blockId}:${st.id}` || !r?.answers?.length) return null
+              return (
+                <ul key={st.id} className="space-y-0.5 rounded-lg bg-slate-50 p-2 text-xs">
+                  {r.flag && <li className="text-rose-700">{L('Flagged: the score looks wrong (done seconds after opening, or more than the answers recorded). It does not count in the grade.', 'متعلّمة: الدرجة شكلها مش مظبوط (خلّص بعد ثواني من الفتح، أو أكتر من الإجابات المتسجلة). مش بتتحسب في الدرجة.')}</li>}
+                  {r.answers.map((x) => <li key={x.id}>{x.firstCorrect ? '✓' : '✗'} {x.question} — <b>{x.answer}</b>{x.tries > 1 ? ` (${x.tries})` : ''}</li>)}
+                </ul>
+              )
+            })}
           </div>
         ))}
       </CardContent>

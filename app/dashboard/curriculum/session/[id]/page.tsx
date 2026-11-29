@@ -4,6 +4,7 @@
 
 import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
+import { SessionDisplayCard } from '@/components/curriculum/SessionDisplayCard'
 import type { SessionGate } from '@/lib/lms/gate'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -243,6 +244,11 @@ export default function CurriculumSessionPage() {
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve || s.gate) && (
         <SessionGateCard key={`${s.id}-gate`} sessionId={s.id} sessionNumber={s.number} gate={s.gate ?? null} canEdit={data.can.edit || data.can.approve}
           hasHomework={data.blocks.some((b) => b.type === 'ASSIGNMENT')} hasQuiz={data.blocks.some((b) => b.type === 'QUIZ')} onSaved={refresh} />
+      )}
+      {/* S102 (owner 29/11): one under the other / one at a time / pages */}
+      {mode !== 'STUDENT' && (data.can.edit || data.can.approve) && (
+        <SessionDisplayCard key={`${s.id}-display`} sessionId={s.id} display={(s as { display?: never }).display ?? null} canEdit={data.can.edit || data.can.approve}
+          blocks={data.blocks.filter((b) => b.audience !== 'INSTRUCTOR').map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn, titleAr: b.titleAr }))} onSaved={refresh} />
       )}
 
       {(data.can.edit || data.can.approve) && mode !== 'STUDENT' && <Comments data={data} onChange={refresh} />}

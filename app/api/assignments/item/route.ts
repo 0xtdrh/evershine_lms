@@ -38,7 +38,7 @@ export async function PUT(request: NextRequest) {
     files: z.array(fileSchema).max(10).optional(),
     answers: z.record(z.string(), z.union([z.string().max(500), z.number(), z.array(z.string().max(100)).max(10), z.null()])).optional(),
     code: z.string().max(100_000).nullish(),
-    codeResults: z.array(z.object({ id: z.string().max(40), passed: z.boolean(), output: z.string().max(2000).optional() })).max(30).optional(),
+    codeResults: z.array(z.object({ id: z.string().max(40), passed: z.boolean().optional(), output: z.string().max(2000).optional() })).max(30).optional(),
     submit: z.boolean(),
   }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)

@@ -54,8 +54,20 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   const access = await playAccess(user, input.blockId, input.groupId)
   if (!access.ok || !access.studentId) return { ok: false, code: access.code ?? 'FORBIDDEN', message: access.message ?? 'Only the student saves a result' }
   const b = await loadBlock(input.blockId)
-  const max = Number.isFinite(input.maxScore) && (input.maxScore as number) > 0 ? Math.min(input.maxScore as number, 10000) : null
-  const score = max != null && Number.isFinite(input.score) ? Math.max(0, Math.min(input.score as number, max)) : null
+  let max = Number.isFinite(input.maxScore) && (input.maxScore as number) > 0 ? Math.min(input.maxScore as number, 10000) : null
+  let score = max != null && Number.isFinite(input.score) ? Math.max(0, Math.min(input.score as number, max)) : null
+  // S100 (owner 29/11): never trust the page's score blindly — an HTML file's most is the questions found at upload, a
+  // score cannot be more than the answers recorded right on the first try, and a «done» seconds after opening is flagged
+  let flag: string | null = null
+  if (b?.type === 'HTML') {
+    const { cleanAnswers } = await import('./html')
+    const sent = cleanAnswers(input.details)
+    const file = await prisma.lessonHtmlFile.findUnique({ where: { id: b.publicId }, select: { questions: true } }).catch(() => null)
+    if (file?.questions && file.questions > 0 && max != null && max !== file.questions) { flag = 'MISMATCH'; score = score != null ? Math.round((score / max) * file.questions * 100) / 100 : null; max = file.questions }
+    if (score != null && sent.length) { const right = sent.filter((a) => a.firstCorrect).length; if (score > right) { flag = 'MISMATCH'; score = right } }
+    const opened = await prisma.lessonState.findUnique({ where: { studentId_blockId_classSectionId: { studentId: access.studentId, blockId: input.blockId, classSectionId: input.groupId } }, select: { createdAt: true } }).catch(() => null)
+    if (input.completed && opened && Date.now() - opened.createdAt.getTime() < 15_000 && (sent.length >= 3 || (score ?? 0) > 0)) flag = flag ?? 'FAST'
+  }
   const key = { blockId_studentId_classSectionId: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId } }
   const old = await prisma.h5PResult.findUnique({ where: key })
   const better = score != null && max != null && (!old?.maxScore || old.score == null || score / max > old.score / old.maxScore)
@@ -65,9 +77,9 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   const keepDetails = details.length && (!old?.details || better) ? { details: details as never } : {}
   await prisma.h5PResult.upsert({
     where: key,
-    create: { blockId: input.blockId, sessionId: b!.sessionId, classSectionId: input.groupId, studentId: access.studentId, score, maxScore: max, completed: !!input.completed, attempts: input.completed ? 1 : 0, ...keepDetails },
+    create: { blockId: input.blockId, sessionId: b!.sessionId, classSectionId: input.groupId, studentId: access.studentId, score, maxScore: max, completed: !!input.completed, attempts: input.completed ? 1 : 0, flag, ...keepDetails },
     update: {
-      ...(better ? { score, maxScore: max } : {}),
+      ...(better ? { score, maxScore: max, flag } : {}),
       ...keepDetails,
       ...(input.completed ? { completed: true, attempts: { increment: 1 } } : {}),
     },
@@ -88,15 +100,16 @@ const pctOf = (r: { score: number | null; maxScore: number | null }) => (r.score
 export async function groupH5P(groupId: string) {
   const gl = await groupLessons(groupId)
   if (!gl?.edition) return { activities: [], students: [] }
-  const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId: { in: gl.sessions.map((s) => s.id) }, type: 'H5P' }, orderBy: { order: 'asc' }, select: { id: true, sessionId: true, titleEn: true, titleAr: true } })
+  const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId: { in: gl.sessions.map((s) => s.id) }, type: { in: ['H5P', 'HTML'] } }, orderBy: { order: 'asc' }, select: { id: true, sessionId: true, titleEn: true, titleAr: true, type: true } })
   const [students, rows] = await Promise.all([
     prisma.studentEnrollment.findMany({ where: { classSectionId: groupId, status: 'ACTIVE' }, orderBy: { student: { firstName: 'asc' } }, select: { studentId: true, student: { select: { firstName: true, lastName: true } } } }),
     prisma.h5PResult.findMany({ where: { classSectionId: groupId, blockId: { in: blocks.map((b) => b.id) } } }),
   ])
   return {
     activities: blocks.map((b) => ({
-      blockId: b.id, sessionNumber: gl.sessions.find((s) => s.id === b.sessionId)?.number ?? null, titleEn: b.titleEn, titleAr: b.titleAr,
-      results: rows.filter((r) => r.blockId === b.id).map((r) => ({ studentId: r.studentId, percent: pctOf(r), completed: r.completed, attempts: r.attempts })),
+      blockId: b.id, type: b.type, sessionNumber: gl.sessions.find((s) => s.id === b.sessionId)?.number ?? null, titleEn: b.titleEn, titleAr: b.titleAr,
+      // S84 / S100: the answers of each question (HTML files) and a flag when the score looks wrong
+      results: rows.filter((r) => r.blockId === b.id).map((r) => ({ studentId: r.studentId, percent: pctOf(r), completed: r.completed, attempts: r.attempts, flag: r.flag, answers: Array.isArray(r.details) ? r.details : [] })),
     })),
     students: students.map((s) => ({ id: s.studentId, name: `${s.student.firstName} ${s.student.lastName}`.trim() })),
   }

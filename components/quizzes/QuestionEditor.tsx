@@ -14,7 +14,7 @@ export type Q = {
   id: string; type: string; textEn: string; textAr: string; points: number; code?: string; language?: string; starter?: string
   options: { id: string; textEn: string; textAr: string; code?: string }[]; correct: (string | number)[]; tolerance?: number
   items: { id: string; textEn: string; textAr: string }[]; pairs: { id: string; left: string; right: string }[]
-  tests: { id: string; input: string; expected: string; points: number }[]
+  tests: { id: string; input: string; expected: string; points: number; hidden?: boolean }[]
   skillIds?: string[]
 }
 
@@ -154,6 +154,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId }: { q:
               <span className="pt-2 text-xs text-slate-400">T{i + 1}</span>
               <textarea dir="ltr" className={`${area} h-12 flex-1 font-mono`} placeholder={L('input', 'المدخل')} value={t.input} onChange={(e) => set({ tests: q.tests.map((x) => (x.id === t.id ? { ...x, input: e.target.value } : x)) })} />
               <textarea dir="ltr" className={`${area} h-12 flex-1 font-mono`} placeholder={L('expected output', 'الناتج المتوقع')} value={t.expected} onChange={(e) => set({ tests: q.tests.map((x) => (x.id === t.id ? { ...x, expected: e.target.value } : x)) })} />
+              <label className="flex items-center gap-1 pt-2 text-[11px] text-slate-500" title={L('The student does not see the expected output', 'الطالب مش بيشوف الناتج المتوقع')}><input type="checkbox" checked={!!t.hidden} onChange={(e) => set({ tests: q.tests.map((x) => (x.id === t.id ? { ...x, hidden: e.target.checked } : x)) })} /> {L('Hidden', 'مخفي')}</label>
               <button type="button" className="pt-2" aria-label="Remove" onClick={() => set({ tests: q.tests.filter((x) => x.id !== t.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
             </div>
           ))}
