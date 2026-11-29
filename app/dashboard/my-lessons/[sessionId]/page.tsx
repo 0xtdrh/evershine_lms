@@ -150,10 +150,11 @@ export default function LessonPage() {
 
       {allDone && <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-700"><PartyPopper className="h-5 w-5" /> {t('les.allDone')}</p>}
 
-      <div className="flex flex-wrap justify-between gap-2">
+      {/* S102: while moving page by page, the other lessons show only on the last page (owner 29/11 UX check) */}
+      {(!stepped || cur >= groups.length - 1) && <div className="flex flex-wrap justify-between gap-2">
         {data.prevId ? <Button variant="outline" asChild><Link href={`/dashboard/my-lessons/${data.prevId}?g=${groupId}`}><ArrowLeft className="me-1 h-4 w-4 rtl:rotate-180" />{t('les.prev')}</Link></Button> : <span />}
         {data.nextId && <Button variant="outline" asChild><Link href={`/dashboard/my-lessons/${data.nextId}?g=${groupId}`}>{t('les.next')}<ArrowRight className="ms-1 h-4 w-4 rtl:rotate-180" /></Link></Button>}
-      </div>
+      </div>}
     </div>
   )
 }

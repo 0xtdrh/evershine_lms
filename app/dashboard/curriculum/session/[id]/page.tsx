@@ -248,7 +248,7 @@ export default function CurriculumSessionPage() {
       {/* S102 (owner 29/11): one under the other / one at a time / pages */}
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve) && (
         <SessionDisplayCard key={`${s.id}-display`} sessionId={s.id} display={(s as { display?: never }).display ?? null} canEdit={data.can.edit || data.can.approve}
-          blocks={data.blocks.filter((b) => b.audience !== 'INSTRUCTOR').map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn, titleAr: b.titleAr }))} onSaved={refresh} />
+          blocks={data.blocks.filter((b) => b.audience !== 'INSTRUCTOR').map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn, titleAr: b.titleAr, data: (b as { data?: unknown }).data }))} onSaved={refresh} />
       )}
 
       {(data.can.edit || data.can.approve) && mode !== 'STUDENT' && <Comments data={data} onChange={refresh} />}
