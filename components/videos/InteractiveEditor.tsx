@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { L } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { TypeFields } from './InteractiveTypeFields'
+import { HintSettings } from '@/components/quizzes/QuizEngineFields'
 import { arenaSchema } from '@/lib/robot/arena'
 import { checkInteractive, clock, interactiveSchema, itemSchema, parseClock, type InteractiveItem, type InteractiveVideo, type QuestionType } from '@/lib/videos/interactive'
 import { BookmarkPlus, CheckCircle2, ChevronDown, Circle, ListChecks, Plus, StickyNote, Trash2 } from 'lucide-react'
@@ -69,6 +70,8 @@ export function InteractiveEditor({ value, onChange }: { value: unknown; onChang
         <label className="flex items-center gap-1"><input type="checkbox" checked={iv.showScore} onChange={(e) => onChange({ ...iv, showScore: e.target.checked })} /> {L('Show the score at the end', 'اعرض الدرجة في الآخر')}</label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={iv.showAnswer} onChange={(e) => onChange({ ...iv, showAnswer: e.target.checked })} /> {L('Show the right answer after a wrong one', 'اعرض الإجابة الصح بعد الغلط')}</label>
       </div>
+      {/* owner 30/11: hints in this video */}
+      <HintSettings on={iv.hintsOn !== false} keep={iv.hintKeepPct ?? 50} onChange={(p) => onChange({ ...iv, ...(p.on !== undefined ? { hintsOn: p.on } : {}), ...(p.keep !== undefined ? { hintKeepPct: p.keep } : {}) })} />
 
       {items.map((i) => {
         const isOpen = open === i.id

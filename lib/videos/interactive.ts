@@ -78,9 +78,11 @@ export const itemSchema = z.object({
   htmlRule: z.enum(['KEY', 'TEXT', 'NUMBER']).default('KEY'),
   htmlNumber: z.number().nullable().default(null),
   htmlHeight: z.number().int().min(200).max(900).default(380),
-  /** a hint the student may ask for (the points of this question are halved) */
+  /** a hint the student may ask for (part of the points kept: hintKeepPct here, else the video's) */
   hintEn: text(500),
   hintAr: text(500),
+  hintOff: z.boolean().default(false),
+  hintKeepPct: z.number().min(0).max(100).nullable().default(null),
   /** NOTE: an optional link */
   link: z.string().trim().max(1000).refine((u) => !u || u.startsWith('https://'), 'Link must start with https://').default(''),
 })
@@ -94,6 +96,9 @@ export const interactiveSchema = z.object({
   showScore: z.boolean().default(true),
   /** show the right answer after a wrong one (when not trying again) */
   showAnswer: z.boolean().default(true),
+  /** owner 30/11: hints in this video on / off, and how much of a question's points are kept after its hint */
+  hintsOn: z.boolean().default(true),
+  hintKeepPct: z.number().min(0).max(100).default(50),
 })
 export type InteractiveVideo = z.infer<typeof interactiveSchema>
 
@@ -247,7 +252,7 @@ export function stripInteractive(v: InteractiveVideo, seed = 'preview') {
       return {
         id: i.id, at: i.at, kind: i.kind, textEn: q ? fillVals(i.textEn, vals) : i.textEn, textAr: q ? fillVals(i.textAr, vals) : i.textAr, required: q && i.required,
         ...(q ? {
-          qtype: i.qtype, points: i.qtype === 'SHORT' ? 0 : i.points, onWrong: i.onWrong, hasHint: !!(i.hintEn || i.hintAr),
+          qtype: i.qtype, points: i.qtype === 'SHORT' ? 0 : i.points, onWrong: i.onWrong, hasHint: !!(i.hintEn || i.hintAr) && !i.hintOff && v.hintsOn, hintKeepPct: i.hintKeepPct ?? v.hintKeepPct,
           options: i.qtype === 'MCQ' || i.qtype === 'MULTI' ? i.options.filter((o) => o.textEn || o.textAr).map((o) => ({ id: o.id, textEn: o.textEn, textAr: o.textAr })) : [],
           ...(i.code ? { code: i.code, codeLang: i.codeLang } : {}),
           ...(i.qtype === 'ORDER' ? { steps: shuffled(i.steps.filter((x) => x.textEn || x.textAr), `${seed}:${i.id}`).map((x) => ({ id: x.id, textEn: x.textEn, textAr: x.textAr })) } : {}),
@@ -392,7 +397,8 @@ export function summarize(v: InteractiveVideo, answers: StoredAnswer[]) {
   const qs = v.items.filter((i) => i.kind === 'QUESTION')
   const by = new Map(answers.filter((a) => a.tries > 0).map((a) => [a.itemId, a]))
   const max = qs.filter((q) => q.qtype !== 'SHORT').reduce((s, q) => s + q.points, 0)
-  const score = qs.reduce((s, q) => { const a = by.get(q.id); return s + (a?.firstCorrect && q.qtype !== 'SHORT' ? (a.hintUsed ? q.points / 2 : q.points) : 0) }, 0)
+  const keep = (q: InteractiveItem) => ((q.hintKeepPct ?? v.hintKeepPct ?? 50) / 100)
+  const score = Math.round(qs.reduce((s, q) => { const a = by.get(q.id); return s + (a?.firstCorrect && q.qtype !== 'SHORT' ? (a.hintUsed ? q.points * keep(q) : q.points) : 0) }, 0) * 100) / 100
   // «try again» and «go back» ask again until it is right; «go on» is settled by any answer
   const settled = (q: InteractiveItem) => { const a = by.get(q.id); if (!a) return false; return q.qtype === 'SHORT' || q.onWrong === 'CONTINUE' || a.correct === true }
   const required = qs.filter((q) => q.required)

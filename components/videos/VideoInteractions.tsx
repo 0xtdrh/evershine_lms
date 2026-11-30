@@ -17,7 +17,7 @@ import { CodeView, initialAnswer, QuestionInputs, type QItem } from './QuestionI
 import { CheckCircle2, Lightbulb, ChevronDown, ExternalLink, ListChecks, Loader2, Play, RotateCcw, StickyNote, XCircle } from 'lucide-react'
 
 export interface VideoCtl { time(): number; duration(): number; paused(): boolean; play(): void; pause(): void; seek(t: number): void }
-type Item = StudentInteractive['items'][number] & QItem & { qtype?: string; options?: { id: string; textEn: string; textAr: string }[]; points?: number; onWrong?: string; link?: string; hasHint?: boolean }
+type Item = StudentInteractive['items'][number] & QItem & { qtype?: string; options?: { id: string; textEn: string; textAr: string }[]; points?: number; onWrong?: string; link?: string; hasHint?: boolean; hintKeepPct?: number }
 type Reply = { correct: boolean | null; onWrong: string; rewindTo: number | null; explain: { en: string; ar: string } | null; right: { en: string; ar: string } | null; preview: boolean; summary: Summary | null }
 type Summary = { score: number; max: number; percent: number | null; answered: number; questions: number; rightFirst: number; completed: boolean; settledIds: string[] }
 type Mine = { summary: Summary | null; best: { percent: number | null } | null; answers: { itemId: string; at: number; question: { en: string; ar: string }; answer: { en: string; ar: string }; correct: boolean | null; firstCorrect: boolean; tries: number; right: { en: string; ar: string } | null; explain: { en: string; ar: string } | null }[] }
@@ -133,7 +133,7 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
                   <QuestionInputs i={current} answer={answer as never} setAnswer={(a) => setAnswer(a as never)} onEnter={() => void send()} ctx={{ blockId, groupId: student ? groupId : null }} />
                   {current.hasHint && (hint
                     ? <p className="flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-sm text-amber-900"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {t(hint.en, hint.ar)}</p>
-                    : <button type="button" onClick={() => void askHint()} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L('Hint (the question then counts half)', 'تلميح (السؤال هيتحسب بنص الدرجة)')}</button>)}
+                    : <button type="button" onClick={() => void askHint()} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L(`Hint (the question then counts ${current.hintKeepPct ?? 50}% of its points)`, `تلميح (السؤال هيتحسب بـ ${current.hintKeepPct ?? 50}% من درجته)`)}</button>)}
                   {current.qtype === 'MCQ' && current.options?.map((o) => (
                     <button key={o.id} type="button" onClick={() => setAnswer(o.id)} className={`${opt} ${answer === o.id ? 'border-indigo-500 bg-indigo-50 font-semibold' : 'border-slate-200'}`}>{t(o.textEn, o.textAr)}</button>
                   ))}

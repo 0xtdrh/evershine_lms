@@ -97,7 +97,7 @@ export async function answerItem(user: User, input: AnswerInput) {
   const seed = w.studentId ?? 'preview'
   // S104: the hint — this question then counts half (asked before answering; nothing else is shown)
   if (input.hint) {
-    if (!item.hintEn && !item.hintAr) return fail('NOT_FOUND', 'No hint for this question')
+    if ((!item.hintEn && !item.hintAr) || item.hintOff || !w.block.iv.hintsOn) return fail('NOT_FOUND', 'No hint for this question')
     if (!w.preview && w.studentId) {
       const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: w.studentId, classSectionId: input.groupId!, itemId: item.id } }
       const had = await prisma.videoAnswer.findUnique({ where: key })
@@ -127,7 +127,7 @@ export async function answerItem(user: User, input: AnswerInput) {
   const before = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId } })
   const wasDone = summarize(w.block.iv, before.map(stored)).completed
   // the score is the FIRST try's (half after the hint); later tries are for learning (correct follows the latest answer)
-  if (old && old.tries === 0) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.correct === true ? g.points / 2 : 0, maxPoints: g.max, tries: 1 } })
+  if (old && old.tries === 0) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.correct === true ? Math.round(g.points * ((item.hintKeepPct ?? w.block.iv.hintKeepPct ?? 50) / 100) * 100) / 100 : 0, maxPoints: g.max, tries: 1 } })
   else if (old) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, tries: { increment: 1 } } })
   else await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: groupId, studentId: w.studentId, itemId: item.id, answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.points, maxPoints: g.max, tries: 1 } })
   const summary = await refreshResult(w.block.iv, w.block, w.studentId, groupId, wasDone)

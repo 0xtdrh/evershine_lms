@@ -63,6 +63,10 @@ describe('S104 / S106 general question engines (video batch B1)', () => {
     expect(summarize(iv, [{ itemId: 'f', ...base, hintUsed: true }]).score).toBe(1)
     expect(summarize(iv, [{ itemId: 'f', ...base }]).score).toBe(2)
     expect(summarize(iv, [{ itemId: 'f', ...base, tries: 0, hintUsed: true }]).answered).toBe(0)
+    // owner 30/11: the video's % and one question's own %
+    expect(summarize({ ...iv, hintKeepPct: 25 }, [{ itemId: 'f', ...base, hintUsed: true }]).score).toBe(0.5)
+    expect(summarize({ ...iv, items: iv.items.map((i) => (i.id === 'f' ? { ...i, hintKeepPct: 100 } : i)) }, [{ itemId: 'f', ...base, hintUsed: true }]).score).toBe(2)
+    expect(stripInteractive({ ...iv, hintsOn: false }).items.find((i) => i.id === 'f')!.hasHint).toBe(false)
   })
   it('editor checks for the new types', () => {
     expect(checkInteractive(iv)).toEqual([])

@@ -2,6 +2,7 @@
 
 /** LMS L4: author form of a QUIZ block — kind (session / final), questions, random questions from the bank, settings. */
 
+import { HintSettings } from './QuizEngineFields'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -42,6 +43,8 @@ export function QuizForm({ data, onChange, subjectId }: { data: Record<string, u
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <label className="flex items-center gap-1"><input type="checkbox" checked={data.shuffleQuestions !== false} onChange={(e) => set({ shuffleQuestions: e.target.checked })} /> {L('Mix the questions', 'اخلط الأسئلة')}</label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={data.shuffleOptions !== false} onChange={(e) => set({ shuffleOptions: e.target.checked })} /> {L('Mix the choices', 'اخلط الاختيارات')}</label>
+        {/* owner 30/11: hints in this quiz */}
+        <HintSettings on={data.hintsOn !== false} keep={typeof data.hintKeepPct === 'number' ? data.hintKeepPct : 50} onChange={(p) => set({ ...(p.on !== undefined ? { hintsOn: p.on } : {}), ...(p.keep !== undefined ? { hintKeepPct: p.keep } : {}) })} />
         <label className="flex items-center gap-1"><input type="checkbox" checked={(data.requireInstructorOpen as boolean | null) ?? isFinal} onChange={(e) => set({ requireInstructorOpen: e.target.checked })} /> {L('The instructor opens it in class', 'المدرب يفتحه في الحصة')}</label>
         {isFinal && <label className="flex items-center gap-1"><input type="checkbox" checked={data.allowPaper !== false} onChange={(e) => set({ allowPaper: e.target.checked })} /> {L('Can be done on paper (typed score + scan)', 'ينفع ورقي (درجة + سكان)')}</label>}
         <label className="flex items-center gap-1">{L('Show correct answers', 'إظهار الإجابات الصح')}

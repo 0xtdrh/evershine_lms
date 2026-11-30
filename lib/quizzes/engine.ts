@@ -61,7 +61,8 @@ async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: P
 
 /** Submits every attempt whose time ran out (called before reading attempts). */
 export async function finishExpired(where: Prisma.QuizAttemptWhereInput) {
-  const open = await prisma.quizAttempt.findMany({ where: { ...where, status: 'IN_PROGRESS', deadlineAt: { not: null } }, select: { id: true, deadlineAt: true, questions: true, answers: true } })
+  // owner 30/11 fix: the hints asked count when the time runs out too
+  const open = await prisma.quizAttempt.findMany({ where: { ...where, status: 'IN_PROGRESS', deadlineAt: { not: null } }, select: { id: true, deadlineAt: true, questions: true, answers: true, hints: true } })
   const now = new Date()
   for (const a of open) if (isExpired(a.deadlineAt, now)) await finalize(a)
 }
@@ -179,6 +180,8 @@ export async function startAttempt(studentId: string, groupId: string, blockId: 
   const now = new Date()
   const seed = `${studentId}:${blockId}:${ctx.used}:${now.getTime()}`
   if (ctx.data.shuffleQuestions) questions = shuffle(questions, seed)
+  // owner 30/11: the quiz's hint settings are written into the try's questions (a later change does not touch a running try)
+  questions = questions.map((q) => ({ ...q, hintOff: q.hintOff || !ctx.data.hintsOn, hintKeepPct: q.hintKeepPct ?? ctx.data.hintKeepPct }))
   const a = await prisma.quizAttempt.create({
     data: {
       blockId, sessionId: ctx.b.sessionId, classSectionId: groupId, studentId, attemptNo: ctx.used + 1,
@@ -196,7 +199,7 @@ export async function quizHint(studentId: string, attemptId: string, questionId:
   if (!a || a.studentId !== studentId) return fail('NOT_FOUND', 'Attempt not found')
   if (a.status !== 'IN_PROGRESS' || isExpired(a.deadlineAt, new Date())) return fail('LOCKED', 'This try is already handed in')
   const q = ((a.questions as unknown as QuizQuestion[]) ?? []).find((x) => x.id === questionId)
-  if (!q || !(q.hintEn || q.hintAr)) return fail('NOT_FOUND', 'No hint for this question')
+  if (!q || !(q.hintEn || q.hintAr) || q.hintOff) return fail('NOT_FOUND', 'No hint for this question')
   const used = new Set((a.hints as string[] | null) ?? [])
   if (!used.has(q.id)) await prisma.quizAttempt.update({ where: { id: a.id }, data: { hints: [...used, q.id] } })
   return { ok: true, value: { en: q.hintEn || q.hintAr || '', ar: q.hintAr || q.hintEn || '' } }

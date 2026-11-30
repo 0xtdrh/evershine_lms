@@ -21,7 +21,7 @@ export type Q = {
   formula?: string; vars?: { name: string; min: number; max: number; step: number }[]; tolerancePct?: number; unit?: string
   image?: string; zones?: { x: number; y: number; w: number; h: number }[]; robot?: unknown
   htmlFile?: { fileId: string; name: string } | null; htmlRule?: 'KEY' | 'TEXT' | 'NUMBER'; htmlNumber?: number | null; htmlHeight?: number
-  hintEn?: string; hintAr?: string
+  hintEn?: string; hintAr?: string; hintOff?: boolean; hintKeepPct?: number | null
 }
 
 export const TYPE_LABELS: Record<string, string> = {

@@ -20,6 +20,13 @@ describe('S104 / S106 / S107 — the general engines in the quiz', () => {
     expect(gradeQuiz([f], { q: String(want) }, { seed: 't' }).score).toBe(2)
     expect(gradeQuiz([f], { q: String(want) }, { seed: 't', hints: ['q'] }).score).toBe(1)
   })
+  it('owner 30/11: the % kept after a hint is a setting; a hint can be switched off for one question', () => {
+    const want = formulaAnswer(asEngineItem(f), 't')!
+    expect(gradeQuiz([{ ...f, hintKeepPct: 75 }], { q: String(want) }, { seed: 't', hints: ['q'] }).score).toBe(1.5)
+    expect(gradeQuiz([{ ...f, hintKeepPct: 0 }], { q: String(want) }, { seed: 't', hints: ['q'] }).score).toBe(0)
+    expect(stripQuestion({ ...f, hintOff: true }, 't', false).hasHint).toBe(false)
+    expect(stripQuestion({ ...f, hintKeepPct: 80 }, 't', false)).toMatchObject({ hasHint: true, hintKeepPct: 80 })
+  })
   it('match: the right side has an id per try, so the ids do not give the pairs away', () => {
     const m = Q({ type: 'MATCH', pairs: [{ id: 'a', left: 'LED', right: '13' }, { id: 'b', left: 'minus', right: 'GND' }] })
     const s = stripQuestion(m, 'try-9', false)

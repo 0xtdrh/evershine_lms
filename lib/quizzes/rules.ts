@@ -67,9 +67,12 @@ export const quizQuestionSchema = z.object({
   htmlRule: z.enum(['KEY', 'TEXT', 'NUMBER']).optional(),
   htmlNumber: z.number().nullable().optional(),
   htmlHeight: z.number().int().min(200).max(900).optional(),
-  /** a hint the student may ask for during the try (the question then counts half) */
+  /** a hint the student may ask for during the try */
   hintEn: z.string().trim().max(500).optional(),
   hintAr: z.string().trim().max(500).optional(),
+  /** owner 30/11: the hint of THIS question switched off / how much of its points are kept after the hint (else the quiz's) */
+  hintOff: z.boolean().optional(),
+  hintKeepPct: z.number().min(0).max(100).nullable().optional(),
 })
 export type QuizQuestion = z.infer<typeof quizQuestionSchema>
 
@@ -78,6 +81,9 @@ export const SCORING = ['BEST', 'LAST', 'AVERAGE'] as const
 export const QUIZ_ANSWERS = ['NEVER', 'AFTER_SUBMIT', 'AFTER_CLOSE'] as const
 
 export const quizDataSchema = z.object({
+  /** owner 30/11: hints in this quiz on / off, and how much of a question's points are kept after its hint */
+  hintsOn: z.boolean().default(true),
+  hintKeepPct: z.number().min(0).max(100).default(50),
   kind: z.enum(QUIZ_KINDS).default('SESSION'),
   instructionsEn: z.string().max(10000).default(''),
   instructionsAr: z.string().max(10000).default(''),
@@ -145,7 +151,8 @@ export function stripQuestion(q: QuizQuestion, seed: string, shuffleOptions: boo
   const vals = q.type === 'FORMULA' ? formulaValues(asEngineItem(q), seed) : {}
   const base = {
     id: q.id, type: q.type, textEn: fillVals(q.textEn, vals), textAr: fillVals(q.textAr, vals), points: q.points, media: q.media, code: q.code, language: q.language, starter: q.starter,
-    hasHint: !!(q.hintEn || q.hintAr),
+    hasHint: !!(q.hintEn || q.hintAr) && !q.hintOff,
+    ...(q.hintEn || q.hintAr ? { hintKeepPct: q.hintKeepPct ?? 50 } : {}),
     ...(q.type === 'FORMULA' && q.unit ? { unit: q.unit } : {}),
     ...(q.image ? { image: q.image } : {}),
     ...(q.type === 'ROBOT' && q.robot ? { robot: q.robot } : {}),
@@ -228,8 +235,9 @@ export function gradeQuiz(questions: QuizQuestion[], answers: Record<string, Qui
   const hinted = new Set(o.hints ?? [])
   const detail = questions.map((q) => {
     const d = gradeQuizQuestion(q, answers?.[q.id], o.seed, { htmlKey: o.htmlKeys?.[q.id] })
-    // S104: a hint asked during the try halves this question
-    return hinted.has(q.id) ? { ...d, points: Math.round((d.points / 2) * 100) / 100, hint: true } : d
+    // S104: a hint asked during the try keeps only part of this question (owner 30/11: the % is a setting, 50 by default)
+    const keep = (q.hintKeepPct ?? 50) / 100
+    return hinted.has(q.id) ? { ...d, points: Math.round(d.points * keep * 100) / 100, hint: true } : d
   })
   return {
     score: Math.round(detail.reduce((s, d) => s + d.points, 0) * 100) / 100,

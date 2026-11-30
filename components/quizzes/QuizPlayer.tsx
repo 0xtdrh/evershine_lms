@@ -28,7 +28,7 @@ export interface PQ {
   left: { id: string; text: string }[]; right: { id: string; text: string }[]; blanks: number; lines: number
   tests: { id: string; input: string; expected: string; points: number; hidden?: boolean }[]
   // S104 / S106 / S107: the general engines
-  hasHint?: boolean; unit?: string; image?: string; robot?: unknown; html?: boolean; htmlHeight?: number
+  hasHint?: boolean; hintKeepPct?: number; unit?: string; image?: string; robot?: unknown; html?: boolean; htmlHeight?: number
 }
 interface Attempt {
   id: string; attemptNo: number; status: string; paper: boolean; deadlineAt: string | null; serverNow: string; score: number | null; maxScore: number | null
@@ -161,7 +161,7 @@ function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText,
       <QuestionInput q={q} value={value} onChange={onChange} disabled={disabled} attemptId={attemptId} />
       {/* S104: the hint (asked on the server; the question then counts half) */}
       {hint ? <p className="flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-sm text-amber-900"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {pick(hint.en, hint.ar)}</p>
-        : q.hasHint && !disabled && onHint && <button type="button" onClick={onHint} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L('Hint (the question then counts half)', 'تلميح (السؤال هيتحسب بنص الدرجة)')}</button>}
+        : q.hasHint && !disabled && onHint && <button type="button" onClick={onHint} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L(`Hint (the question then counts ${q.hintKeepPct ?? 50}% of its points)`, `تلميح (السؤال هيتحسب بـ ${q.hintKeepPct ?? 50}% من درجته)`)}</button>}
       {keyText && !result?.correct && <p className="whitespace-pre-wrap rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800"><b>{t('qz.correctAnswer')}:</b> {keyText}</p>}
     </div>
   )
