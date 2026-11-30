@@ -693,7 +693,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
 
       {/* Group detail */}
       <Dialog open={!!selectedGroupId} onOpenChange={(o) => { if (!o) setSelectedGroupId(null) }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent fullOnMobile className="max-w-2xl max-h-[85vh] overflow-y-auto max-sm:pb-24">
           <DialogHeader>
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -707,7 +707,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
           </DialogHeader>
 
           {isDetailLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>
+            <PageSkeleton variant="detail" rows={4} title={false} />
           ) : detail ? (
             <div className="space-y-4">
               {/* owner 21/11: one header with the facts that matter, three main buttons, alerts only when needed,
@@ -750,7 +750,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              {/* item 4 (30/11): on a phone the main buttons sit at the bottom, under the thumb */}
+              <div className="flex flex-wrap gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:flex-nowrap max-sm:border-t max-sm:border-slate-200 max-sm:bg-white max-sm:px-3 max-sm:pt-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-4px_12px_rgba(0,0,0,0.06)] max-sm:[&>button]:h-10 max-sm:[&>button:first-child]:flex-1">
                 <Button size="sm" className="gap-1.5" onClick={() => router.push(`/dashboard/attendance/sections?classSectionId=${detail.id}`)}>
                   <Calendar className="w-3.5 h-3.5" /> {L('Attendance', 'الحضور')}
                 </Button>
@@ -765,7 +766,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 {(canEditGroups || canDeleteGroups) && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button size="sm" variant="ghost" className="gap-1.5"><MoreHorizontal className="w-4 h-4" /> {L('More', 'المزيد')}</Button>
+                      <Button size="sm" variant="ghost" className="gap-1.5 max-sm:h-10 max-sm:shrink-0" aria-label={L('More', 'المزيد')}><MoreHorizontal className="w-4 h-4" /> <span className="max-sm:hidden">{L('More', 'المزيد')}</span></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       {canEditGroups && detail.level && detail.status === 'ACTIVE' && isLastSessionOfCycle && (
@@ -997,14 +998,14 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
 
       {/* Financials */}
       <Dialog open={financialsOpen} onOpenChange={setFinancialsOpen}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent fullOnMobile className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{L('Financials —', 'الحسابات —')} {detail?.label}</DialogTitle>
             <DialogDescription>Every invoice generated for this group, and what&apos;s been paid.</DialogDescription>
           </DialogHeader>
 
           {isFinancialsLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>
+            <PageSkeleton variant="list" rows={4} title={false} />
           ) : financials ? (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-2 text-center">

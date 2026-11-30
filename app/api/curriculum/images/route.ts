@@ -9,7 +9,7 @@ import { successResponse, errors } from '@/lib/api-response'
 import { curriculumViewer } from '@/lib/curriculum/api'
 import { prisma } from '@/lib/prisma'
 
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024
 /** the real kind of picture, from its first bytes (never trust the name or the header) */
 function kindOf(b: Buffer): string | null {
   if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png'

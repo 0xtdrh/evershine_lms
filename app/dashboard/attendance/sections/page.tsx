@@ -515,7 +515,7 @@ export default function SectionAttendancePage() {
               </CardDescription>
             </div>
             <Button
-              className="gap-2"
+              className="gap-2 max-md:hidden"
               onClick={() => saveMutation.mutate()}
               disabled={
                 saveMutation.isPending ||
@@ -589,6 +589,19 @@ export default function SectionAttendancePage() {
             )}
           </CardContent>
         </Card>
+        {/* item 4 (30/11): on a phone «save» stays at the bottom, under the thumb, above the bottom menu */}
+        {!!roster?.enrollments?.length && !roster?.notice && (
+          <div className="sticky bottom-[4.75rem] z-30 mt-3 md:hidden">
+            <Button
+              className="h-12 w-full gap-2 rounded-2xl text-base shadow-lg"
+              onClick={() => saveMutation.mutate()}
+              disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
+            >
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}
+            </Button>
+          </div>
+        )}
         </motion.div>
       )}
     </motion.div>
