@@ -89,6 +89,8 @@ export async function lmsAnalytics(user: { id: string; role: string; campusId?: 
   const totals = { students: 0, opened: 0, expected: 0, onTime: 0, late: 0, missing: 0, pending: 0 }
   const hwRows: { score: number | null; maxScore: number | null }[] = []
   const quizPercents: number[] = []
+  // S75 reports: interactive activities (videos with questions, HTML lesson files, H5P) — flagged scores left out
+  const actPercents: number[] = []
   const gradeRows: { submittedAt: Date | null; gradedAt: Date | null; gradedById: string | null }[] = []
   const quizTitles = new Map<string, { title: string; levelName: string }>()
 
@@ -130,6 +132,12 @@ export async function lmsAnalytics(user: { id: string; role: string; campusId?: 
       onTimePct: hw.onTimePct, latePct: hw.latePct, missingPct: hw.missingPct, homeworkDue: periodDue.length,
       homeworkAvg: avgPercent(hwGraded), quizAvg: avgOf(periodResults.map((r) => r.percent)),
       pending, gradingHours: gradingHours(graded), hasCurriculum: !!gl?.edition,
+      ...(await (async () => {
+        const acts = await prisma.h5PResult.findMany({ where: { classSectionId: g.id, studentId: { in: sIds }, updatedAt: { gte: f.from ?? new Date(0), ...(f.to ? { lte: f.to } : {}) } }, select: { score: true, maxScore: true, completed: true, flag: true } })
+        const ps = acts.filter((a) => !a.flag && a.maxScore && a.score != null).map((a) => Math.round((a.score! / a.maxScore!) * 1000) / 10)
+        actPercents.push(...ps)
+        return { activitiesDone: acts.filter((a) => a.completed).length, activitiesAvg: avgOf(ps) }
+      })()),
       weak: [] as string[],
     }
     row.weak = weakPoints(row)
@@ -191,7 +199,7 @@ export async function lmsAnalytics(user: { id: string; role: string; campusId?: 
       groups: groups.length, students: totals.students,
       openPct: pct(totals.opened, totals.students),
       homeworkDue: totals.expected, onTimePct: pct(totals.onTime, totals.expected), latePct: pct(totals.late, totals.expected), missingPct: pct(totals.missing, totals.expected),
-      homeworkAvg: avgPercent(hwRows), quizAvg: avgOf(quizPercents), gradingHours: gradingHours(gradeRows), pending: totals.pending,
+      homeworkAvg: avgPercent(hwRows), quizAvg: avgOf(quizPercents), activitiesAvg: avgOf(actPercents), gradingHours: gradingHours(gradeRows), pending: totals.pending,
     },
     groups: groupRows,
     risk: risk.sort((a, b) => b.reasons.length - a.reasons.length || a.name.localeCompare(b.name)),

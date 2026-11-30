@@ -46,6 +46,9 @@ export async function parentHome(userId: string) {
     prisma.sessionReportStudent.findMany({ where: { studentId: { in: only(noLearn) }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
     prisma.studentStamp.groupBy({ by: ['studentId'], where: { studentId: { in: ids } }, _count: { _all: true } }),
   ])
+  // S75 reports: interactive activities finished in the last 7 days (videos, HTML lesson files, H5P)
+  const acts = await prisma.h5PResult.findMany({ where: { studentId: { in: only(noLearn) }, completed: true, updatedAt: { gte: new Date(Date.now() - 7 * DAY) } }, orderBy: { updatedAt: 'desc' }, take: 6, select: { id: true, studentId: true, blockId: true, score: true, maxScore: true, flag: true, updatedAt: true } })
+  const actBlocks = acts.length ? await prisma.curriculumBlock.findMany({ where: { id: { in: acts.map((a) => a.blockId) } }, select: { id: true, type: true, titleEn: true, titleAr: true } }) : []
 
   // ── what waits for the parent ──
   const needs: Need[] = []
@@ -129,12 +132,19 @@ export async function parentHome(userId: string) {
   // more than 2 new stamps for one child = one line «N new stamps» (the list stays short on a phone)
   const stampsBy = new Map<string, typeof stamps>()
   for (const s of stamps) stampsBy.set(s.studentId, [...(stampsBy.get(s.studentId) ?? []), s])
-  type NewsItem = { kind: 'STAMP' | 'STAMPS' | 'REPORT'; id: string; studentId: string; child: string; at: Date; en: string; ar: string; icon: string; href: string; count?: number; unread?: boolean }
+  type NewsItem = { kind: 'STAMP' | 'STAMPS' | 'REPORT' | 'ACTIVITY'; id: string; studentId: string; child: string; at: Date; en: string; ar: string; icon: string; href: string; count?: number; unread?: boolean }
   const stampNews: NewsItem[] = [...stampsBy.entries()].flatMap(([sid, list]): NewsItem[] => list.length > 2
     ? [{ kind: 'STAMPS' as const, id: `stamps-${sid}`, studentId: sid, child: name.get(sid) ?? '', at: list[0].awardedAt, en: `${list.length} new stamps`, ar: `${list.length} أختام جديدة`, icon: list[0].stamp.icon, href: `/dashboard/passport?s=${sid}`, count: list.length }]
     : list.map((s) => ({ kind: 'STAMP' as const, id: s.id, studentId: s.studentId, child: name.get(s.studentId) ?? '', at: s.awardedAt, en: s.stamp.nameEn, ar: s.stamp.nameAr || s.stamp.nameEn, icon: s.stamp.icon, href: `/dashboard/passport?s=${s.studentId}` })))
   const news: NewsItem[] = [
     ...stampNews,
+    ...acts.map((a) => {
+      const b = actBlocks.find((x) => x.id === a.blockId)
+      const p = a.maxScore && a.score != null && !a.flag ? Math.round((a.score / a.maxScore) * 100) : null
+      const what: [string, string] = b?.type === 'VIDEO' ? ['finished an interactive video', 'خلّص فيديو تفاعلي'] : ['finished a lesson activity', 'خلّص نشاط في الدرس']
+      const t = b ? [b.titleEn ?? '', b.titleAr || b.titleEn || ''] : ['', '']
+      return { kind: 'ACTIVITY' as const, id: a.id, studentId: a.studentId, child: name.get(a.studentId) ?? '', at: a.updatedAt, en: `${what[0]}${t[0] ? `: ${t[0]}` : ''}${p != null ? ` — ${p}%` : ''}`, ar: `${what[1]}${t[1] ? `: ${t[1]}` : ''}${p != null ? ` — ${p}%` : ''}`, icon: b?.type === 'VIDEO' ? '🎬' : '🧩', href: `/dashboard/my-children?child=${a.studentId}&tab=results` }
+    }),
     ...reports.map((r) => ({ kind: 'REPORT' as const, id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', at: r.report.sentAt ?? new Date(), en: 'Session report', ar: 'تقرير الحصة', icon: '📝', unread: !r.readAt, href: `/reports/session/${r.report.id}?student=${r.studentId}` })),
   ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 5)
 

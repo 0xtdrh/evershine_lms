@@ -18,12 +18,12 @@ import { AlertTriangle, ArrowUpDown, BarChart3, Loader2, MessageCircle } from 'l
 import { DateInput } from '@/components/ui/date-input'
 
 type Opt = { id: string; name: string }
-interface GroupRow { id: string; label: string; campus: string; course: string; level: string; teachers: string[]; students: number; openPct: number | null; onTimePct: number | null; latePct: number | null; missingPct: number | null; homeworkDue: number; homeworkAvg: number | null; quizAvg: number | null; pending: number; gradingHours: number | null; hasCurriculum: boolean; weak: string[] }
+interface GroupRow { id: string; label: string; campus: string; course: string; level: string; teachers: string[]; students: number; openPct: number | null; onTimePct: number | null; latePct: number | null; missingPct: number | null; homeworkDue: number; homeworkAvg: number | null; quizAvg: number | null; pending: number; gradingHours: number | null; hasCurriculum: boolean; weak: string[]; activitiesDone?: number; activitiesAvg?: number | null }
 type Reason = 'MISSED_HOMEWORK' | 'LOW_QUIZZES' | 'INACTIVE'
 interface Data {
   options: { campuses: Opt[]; tracks: Opt[]; courses: (Opt & { trackId: string | null })[]; levels: (Opt & { subjectId: string | null })[]; teachers: Opt[] }
   truncated: boolean
-  summary: { groups: number; students: number; openPct: number | null; homeworkDue: number; onTimePct: number | null; latePct: number | null; missingPct: number | null; homeworkAvg: number | null; quizAvg: number | null; gradingHours: number | null; pending: number }
+  summary: { groups: number; students: number; openPct: number | null; homeworkDue: number; onTimePct: number | null; latePct: number | null; missingPct: number | null; homeworkAvg: number | null; quizAvg: number | null; gradingHours: number | null; pending: number; activitiesAvg?: number | null }
   groups: GroupRow[]
   risk: { studentId: string; name: string; reg: string; groupId: string; groupLabel: string; reasons: Reason[]; guardian: { id: string; name: string; phone: string } | null }[]
   hard: { blockId: string; quiz: string; level: string; id: string; textEn: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null }[]
@@ -165,6 +165,7 @@ export function LmsAnalytics() {
           <Stat label={L('Students who opened lessons', 'طلبة فتحوا الدروس')} value={show(s.openPct)} hint={`${s.students} ${L('students', 'طالب')} · ${s.groups} ${L('groups', 'جروب')}`} bad={s.openPct != null && s.openPct < 40} />
           <Stat label={L('Homework on time', 'واجبات في معادها')} value={show(s.onTimePct)} hint={s.homeworkDue ? `${L('late', 'متأخر')} ${show(s.latePct)} · ${L('not handed in', 'ماتسلّمش')} ${show(s.missingPct)}` : L('no homework was due', 'مكانش فيه واجبات مطلوبة')} bad={s.onTimePct != null && s.onTimePct < 50} />
           <Stat label={L('Average homework / quiz score', 'متوسط الواجبات / الكويزات')} value={`${show(s.homeworkAvg)} / ${show(s.quizAvg)}`} bad={(s.homeworkAvg != null && s.homeworkAvg < 50) || (s.quizAvg != null && s.quizAvg < 50)} />
+          <Stat label={L('Interactive activities average', 'متوسط الأنشطة التفاعلية')} value={show(s.activitiesAvg ?? null)} bad={s.activitiesAvg != null && s.activitiesAvg < 50} />
           <Stat label={L('Time to grade (average)', 'وقت التصحيح (متوسط)')} value={show(s.gradingHours, L(' h', ' ساعة'))} hint={`${s.pending} ${L('waiting now', 'مستني دلوقتي')}`} bad={s.gradingHours != null && s.gradingHours > 72} />
         </div>
         {data.truncated && <p className="text-xs text-amber-700">{L('Showing the first 200 groups — use the filters.', 'ظاهر أول 200 جروب بس — استخدم الفلاتر.')}</p>}
@@ -203,6 +204,7 @@ export function LmsAnalytics() {
                   <Th k="missingPct">{L('Not handed in', 'ماتسلّمش')}</Th>
                   <Th k="homeworkAvg">{L('Homework avg', 'متوسط الواجبات')}</Th>
                   <Th k="quizAvg">{L('Quiz avg', 'متوسط الكويزات')}</Th>
+                  <th className="px-2 py-2 text-start font-medium">{L('Activities (done · avg)', 'الأنشطة (خلصت · المتوسط)')}</th>
                   <Th k="pending">{L('To grade', 'مستني تصحيح')}</Th>
                   <Th k="gradingHours">{L('Grading time', 'وقت التصحيح')}</Th>
                 </tr></thead>
@@ -220,6 +222,7 @@ export function LmsAnalytics() {
                       <td className="px-2 py-2">{g.homeworkDue ? show(g.missingPct) : '—'}</td>
                       {cell(g, 'homeworkAvg', show(g.homeworkAvg))}
                       {cell(g, 'quizAvg', show(g.quizAvg))}
+                      <td className="px-2 py-2">{g.activitiesDone ?? 0} · {show(g.activitiesAvg ?? null)}</td>
                       <td className={`px-2 py-2 ${g.pending ? 'font-semibold text-amber-700' : ''}`}>{g.pending}</td>
                       <td className="px-2 py-2">{show(g.gradingHours, L(' h', ' ساعة'))}</td>
                     </tr>

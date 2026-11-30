@@ -13,6 +13,8 @@ export interface SkillScore { id: string; nameEn: string; nameAr: string; percen
 export interface LmsPart {
   homework?: { due: number; handedInPct: number | null; onTimePct: number | null; average: number | null }
   quizAverage?: number | null
+  /** S75 reports: interactive activities finished + average */
+  activities?: { done: number; average: number | null }
   stars: number
   projects: { titleEn: string; titleAr: string }[]
   quote: { text: string; date: string } | null
@@ -59,7 +61,7 @@ export function ReportLmsPart({ lms, kind, nextLevel, studentId, groupId, isPare
     setBusy(true); setErr(null)
     try { await fetchApi(`/api/students/${studentId}/next-level`, { method: 'POST', body: JSON.stringify({ group: groupId }) }); setAsked(true) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
-  const hasLearning = (lms.homework && lms.homework.due > 0) || lms.quizAverage != null || lms.stars > 0 || lms.projects.length > 0 || lms.quote || lms.topPhrase
+  const hasLearning = (lms.homework && lms.homework.due > 0) || lms.quizAverage != null || (lms.activities?.done ?? 0) > 0 || lms.stars > 0 || lms.projects.length > 0 || lms.quote || lms.topPhrase
 
   return (
     <>
@@ -69,6 +71,7 @@ export function ReportLmsPart({ lms, kind, nextLevel, studentId, groupId, isPare
           <div className="my-1 space-y-1">
             {lms.homework && lms.homework.due > 0 && <p>{L('Homework handed in', 'الواجبات اللي اتسلّمت')}: <strong>{pct(lms.homework.handedInPct)}</strong> {L('of', 'من')} {lms.homework.due} · {L('on time', 'في معادها')} {pct(lms.homework.onTimePct)} · {L('average grade', 'متوسط الدرجة')} <strong>{pct(lms.homework.average)}</strong></p>}
             {lms.quizAverage != null && <p>{L('Quiz average', 'متوسط الكويزات')}: <strong>{pct(lms.quizAverage)}</strong></p>}
+            {!!lms.activities?.done && <p>{L('Interactive activities finished', 'أنشطة تفاعلية خلّصها')}: <strong>{lms.activities.done}</strong>{lms.activities.average != null && <> · {L('average', 'المتوسط')} <strong>{pct(lms.activities.average)}</strong></>}</p>}
             {lms.stars > 0 && <p>⭐ {L(`Star of the session ${lms.stars} time(s)`, `نجم الحصة ${lms.stars} مرة`)}</p>}
             {lms.projects.length > 0 && <p>{L('Projects in the gallery', 'مشاريع في المعرض')}: {lms.projects.map((p) => (ar ? p.titleAr : p.titleEn)).join(' · ')}</p>}
             {lms.topPhrase && <p>{L('The instructor says most often', 'أكتر جملة قالها المدرب')}: <strong>“{ar ? lms.topPhrase.ar : lms.topPhrase.en}”</strong></p>}

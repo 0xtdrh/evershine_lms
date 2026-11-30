@@ -1,5 +1,6 @@
 'use client'
 
+import { ActivitiesList } from '@/components/portal/ActivitiesList'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { cycleLabel, invoiceStatusText } from '@/lib/i18n/labels'
 import { StudentWatchCard } from '@/components/videos/StudentWatchCard'
@@ -638,6 +639,15 @@ export default function MyChildrenPage() {
                   </div>
                   {/* 2026-10-25: the real LMS homework (the template task marks were always empty) */}
                   <HomeworkList studentId={childId} enabled={!!childId} />
+                </div>
+
+                {/* S75 reports (owner 29/11): interactive activities — videos with questions, lesson files, H5P */}
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">🎬 {L('Interactive activities', 'الأنشطة التفاعلية')}</h3>
+                    <p className="text-xs text-slate-500">{L('Videos with questions and lesson activities: the score and each answer.', 'الفيديوهات اللي فيها أسئلة وأنشطة الدروس: الدرجة وكل إجابة.')}</p>
+                  </div>
+                  <ActivitiesList studentId={childId} enabled={!!childId} />
                 </div>
 
                 {/* 2026-10-25: template daily / monthly monitoring card removed (never used; real reports are in the Reports tab) */}

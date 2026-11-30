@@ -102,12 +102,14 @@ export async function lmsMonthSummary(studentId: string, groupId: string, subjec
       quizAverage = avgOf(quizResults(atts, quizzes).map((r) => r.percent))
     }
   }
-  const [ex, skills] = await Promise.all([extras(studentId, [groupId]), studentSkills(studentId, [groupId], subjectId)])
-  return { homework, quizAverage, ...ex, skills }
+  // S75 reports: the interactive activities (videos, HTML files, H5P) of the month's lessons
+  const monthSessions = gl?.edition ? gl.sessions.filter((s) => s.number >= gl.range.from && s.number <= gl.range.to).map((s) => s.id as string) : undefined
+  const [ex, skills, activities] = await Promise.all([extras(studentId, [groupId]), studentSkills(studentId, [groupId], subjectId), (await import('./activities')).activitySummary(studentId, [groupId], monthSessions)])
+  return { homework, quizAverage, ...ex, skills, activities }
 }
 
 /** Level report: every group of the level the student was in. */
 export async function lmsLevelSummary(studentId: string, groupIds: string[], subjectId: string | null | undefined) {
-  const [ex, skills] = await Promise.all([extras(studentId, groupIds), studentSkills(studentId, groupIds, subjectId)])
-  return { ...ex, skills }
+  const [ex, skills, activities] = await Promise.all([extras(studentId, groupIds), studentSkills(studentId, groupIds, subjectId), (await import('./activities')).activitySummary(studentId, groupIds)])
+  return { ...ex, skills, activities }
 }
