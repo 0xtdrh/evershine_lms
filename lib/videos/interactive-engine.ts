@@ -27,7 +27,7 @@ async function loadVideo(blockId: string) {
 }
 
 type Who = { ok: true; studentId: string | null; preview: boolean; block: NonNullable<Awaited<ReturnType<typeof loadVideo>>> } | Fail
-async function who(user: User, blockId: string, groupId: string | null): Promise<Who> {
+export async function who(user: User, blockId: string, groupId: string | null): Promise<Who> {
   const block = await loadVideo(blockId)
   if (!block) return fail('NOT_FOUND', 'Interactive video not found')
   if (user.role === 'STUDENT') {
@@ -107,8 +107,10 @@ export async function answerItem(user: User, input: AnswerInput) {
     return { ok: true as const, value: { hint: both(item.hintEn, item.hintAr) } }
   }
   if (!hasAnswer(item, input.answer)) return fail('VALIDATION_ERROR', 'Answer the question first · جاوب الأول')
-  const g = gradeItem(item, input.answer, undefined, seed)
-  const gEn = gradeItem(item, input.answer, (en, ar) => en || ar, seed)
+  // S107: an HTML question graded by the file's own option buttons uses the key kept on the server
+  const extra = item.qtype === 'HTML' && item.htmlRule === 'KEY' && item.htmlFile ? { htmlKey: await (await import('@/lib/h5p/engine')).fileKey(item.htmlFile.fileId) } : {}
+  const g = gradeItem(item, input.answer, undefined, seed, extra)
+  const gEn = gradeItem(item, input.answer, (en, ar) => en || ar, seed, extra)
   const showRight = w.block.iv.showAnswer && g.correct === false && item.onWrong === 'CONTINUE'
   const reply = {
     correct: g.correct,

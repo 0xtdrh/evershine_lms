@@ -47,10 +47,46 @@ export async function packageIdFor(blockId: string) {
   return (await loadBlock(blockId))?.publicId ?? null
 }
 
+// ── S108 (owner 30/11): the answer key of an HTML file stays on the server ─────────────────────────────────────
+const keyCache = new Map<string, { at: number; key: import('./html-key').KeyOption[] }>()
+/** the options of a file (read once from the stored file; kept 10 minutes) */
+export async function fileKey(fileId: string) {
+  const hit = keyCache.get(fileId)
+  if (hit && Date.now() - hit.at < 600_000) return hit.key
+  const f = await prisma.lessonHtmlFile.findUnique({ where: { id: fileId }, select: { gz: true } })
+  if (!f) return []
+  const { gunzipSync } = await import('zlib')
+  const { keyOf } = await import('./html-key')
+  const key = keyOf(gunzipSync(Buffer.from(f.gz)).toString('utf8'))
+  keyCache.set(fileId, { at: Date.now(), key })
+  if (keyCache.size > 200) keyCache.delete(keyCache.keys().next().value!)
+  return key
+}
+
+/**
+ * A student tapped option `k`: the FIRST answer of its question is kept (that is what counts), then the verdict and the
+ * right option(s) are sent back so the file can colour them. Stored in VideoAnswer (itemId «html:<question>»).
+ */
+export async function checkHtmlOption(user: User, input: { groupId: string; blockId: string; k: number; question?: string; answer?: string }) {
+  const access = await playAccess(user, input.blockId, input.groupId)
+  if (!access.ok || !access.studentId) return { ok: false as const, code: access.code ?? 'FORBIDDEN', message: access.message ?? 'Only the student' }
+  const b = await loadBlock(input.blockId)
+  if (b?.type !== 'HTML') return { ok: false as const, code: 'NOT_FOUND', message: 'Not an HTML lesson' }
+  const { verdict } = await import('./html-key')
+  const v = verdict(await fileKey(b.publicId), input.k)
+  if (!v) return { ok: false as const, code: 'NOT_FOUND', message: 'Option not found' }
+  const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId, itemId: `html:${v.group}`.slice(0, 40) } }
+  const shown = { q: String(input.question ?? '').slice(0, 300), a: String(input.answer ?? '').slice(0, 200) }
+  const old = await prisma.videoAnswer.findUnique({ where: key })
+  if (old) await prisma.videoAnswer.update({ where: key, data: { correct: v.ok, tries: { increment: 1 } } })
+  else await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: input.groupId, studentId: access.studentId, itemId: `html:${v.group}`.slice(0, 40), answer: shown, correct: v.ok, firstCorrect: v.ok, points: v.ok ? 1 : 0, maxPoints: 1, tries: 1 } })
+  return { ok: true as const, value: { ok: v.ok, right: v.right, first: !old } }
+}
+
 export interface ResultInput { groupId: string; blockId: string; score?: number | null; maxScore?: number | null; completed?: boolean; details?: unknown }
 
 /** Saves a student's result (best score kept; completion ticks the lesson item). */
-export async function saveResult(user: User, input: ResultInput): Promise<{ ok: boolean; code?: string; message?: string }> {
+export async function saveResult(user: User, input: ResultInput): Promise<{ ok: boolean; code?: string; message?: string; score?: number | null; max?: number | null; server?: boolean }> {
   const access = await playAccess(user, input.blockId, input.groupId)
   if (!access.ok || !access.studentId) return { ok: false, code: access.code ?? 'FORBIDDEN', message: access.message ?? 'Only the student saves a result' }
   const b = await loadBlock(input.blockId)
@@ -59,7 +95,25 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   // S100 (owner 29/11): never trust the page's score blindly — an HTML file's most is the questions found at upload, a
   // score cannot be more than the answers recorded right on the first try, and a «done» seconds after opening is flagged
   let flag: string | null = null
-  if (b?.type === 'HTML') {
+  // S108: a file whose answers are kept on the server is scored by the server (first answer of each question)
+  let serverDetails: unknown[] | null = null
+  if (b?.type === 'HTML' && access.studentId) {
+    const key = await fileKey(b.publicId)
+    if (key.length) {
+      const { keyGroups } = await import('./html-key')
+      const groups = keyGroups(key)
+      const rows = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId, itemId: { startsWith: 'html:' } } })
+      max = groups.length
+      score = rows.filter((r) => r.firstCorrect).length
+      serverDetails = groups.flatMap((g) => {
+        const r = rows.find((x) => x.itemId === `html:${g}`.slice(0, 40))
+        if (!r) return []
+        const s = (r.answer ?? {}) as { q?: string; a?: string }
+        return [{ id: g, question: s.q ?? '', answer: s.a ?? '', correct: r.correct === true, firstCorrect: r.firstCorrect, tries: r.tries }]
+      })
+    }
+  }
+  if (b?.type === 'HTML' && !serverDetails) {
     const { cleanAnswers } = await import('./html')
     const sent = cleanAnswers(input.details)
     const file = await prisma.lessonHtmlFile.findUnique({ where: { id: b.publicId }, select: { questions: true } }).catch(() => null)
@@ -73,7 +127,7 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   const better = score != null && max != null && (!old?.maxScore || old.score == null || score / max > old.score / old.maxScore)
   // S84: the questions of an HTML file — kept from the first full try, replaced by a better one
   const { cleanAnswers } = await import('./html')
-  const details = cleanAnswers(input.details)
+  const details = serverDetails ? cleanAnswers(serverDetails) : cleanAnswers(input.details)
   const keepDetails = details.length && (!old?.details || better) ? { details: details as never } : {}
   await prisma.h5PResult.upsert({
     where: key,
@@ -91,7 +145,7 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
       update: {},
     })
   }
-  return { ok: true }
+  return { ok: true, score, max, server: !!serverDetails }
 }
 
 const pctOf = (r: { score: number | null; maxScore: number | null }) => (r.score != null && r.maxScore ? Math.round((r.score / r.maxScore) * 1000) / 10 : null)
@@ -165,5 +219,7 @@ export async function clearState(user: User, blockId: string, groupId: string) {
   const a = await playAccess(user, blockId, groupId)
   if (!a.ok || !a.studentId) return { ok: false, code: a.code ?? 'FORBIDDEN', message: a.message ?? 'Only the student' }
   await prisma.lessonState.deleteMany({ where: { studentId: a.studentId, blockId, classSectionId: groupId } })
+  // S108: «start again» = a new try (the best score stays in H5PResult)
+  await prisma.videoAnswer.deleteMany({ where: { studentId: a.studentId, blockId, classSectionId: groupId, itemId: { startsWith: 'html:' } } })
   return { ok: true }
 }

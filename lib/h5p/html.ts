@@ -71,11 +71,16 @@ window.TechNova={mode:MODE,version:VER,
  clear:function(){s({type:'clear'})}
 };
 if(MODE==='student'){var st=document.createElement('style');st.textContent='#notes,.tn-teacher-only{display:none!important}';(document.head||document.documentElement).appendChild(st)}
+var pend={};
 document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('[data-ok]'):null;if(!b)return;
  var sl=b.closest('.slide')||document.body;var n=slides().indexOf(sl)+1;
  var q=txt(sl.querySelector('.qtext'))||txt(sl.querySelector('h2'));var spans=b.querySelectorAll('span');var ans=txt(spans.length>1?spans[spans.length-1]:b);
+ if(b.getAttribute('data-ok')==='?'&&!b.__tn){e.preventDefault();e.stopImmediatePropagation();var k=Number(b.getAttribute('data-tnk'));if(pend[k])return;pend[k]=b;s({type:'check',k:k,question:(n?'('+n+') ':'')+q,answer:ans});return}
+ b.__tn=false;
  rec({id:'s'+n+':'+q.slice(0,40),question:(n?'('+n+') ':'')+q,answer:ans,correct:b.getAttribute('data-ok')==='1'})},true);
 window.addEventListener('message',function(e){var d=e&&e.data;if(d==='tn:done'){window.TechNova.done();return}
+ if(d&&d.type==='tn:verdict'){var b=pend[d.k];delete pend[d.k];if(!b)return;(d.right||[]).forEach(function(r){var x=document.querySelector('[data-tnk="'+r+'"]');if(x)x.setAttribute('data-ok','1')});
+  if(!d.ok)b.setAttribute('data-ok','0');var grp=b.parentNode?b.parentNode.querySelectorAll('[data-ok="?"]'):[];[].forEach.call(grp,function(x){x.setAttribute('data-ok','0')});b.__tn=true;b.click();return}
  if(d&&d.type==='tn:restore'&&!gotRestore){gotRestore=true;restored=d.saved||null;deliver();autoRestore()}});
 function ready(){s({type:'ready',version:VER,mode:MODE});
  if(window.MutationObserver){var last=-2;new MutationObserver(function(){var c=curSlide();if(c!==last){last=c;if(gotRestore)autoSave()}}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['class']})}}

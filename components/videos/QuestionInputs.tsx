@@ -6,13 +6,13 @@
  * tap on a picture, and a number with its unit. Nothing here knows the right answer: the server grades it.
  */
 
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { ArrowDown, ArrowUp, MapPin } from 'lucide-react'
 import { RobotQuestion } from '@/components/robot/RobotArena'
 
 type Txt = { id: string; textEn: string; textAr: string }
-export type QItem = { id: string; qtype?: string; code?: string; codeLang?: string; steps?: Txt[]; left?: Txt[]; right?: Txt[]; image?: string; unit?: string; robot?: unknown }
+export type QItem = { id: string; qtype?: string; code?: string; codeLang?: string; steps?: Txt[]; left?: Txt[]; right?: Txt[]; image?: string; unit?: string; robot?: unknown; html?: boolean; htmlHeight?: number; htmlRule?: string }
 export type QAnswer = string | string[] | boolean | null
 
 /** the starting answer of a type (order = the mixed list as given) */
@@ -36,7 +36,32 @@ export function CodeView({ code, lang, pickLine, picked }: { code: string; lang?
   )
 }
 
-export function QuestionInputs({ i, answer, setAnswer, onEnter }: { i: QItem; answer: QAnswer; setAnswer: (a: QAnswer) => void; onEnter: () => void }) {
+/** S107: the question's HTML file in the closed frame; it sends only the student's answer (the server grades it) */
+function HtmlQuestion({ i, ctx, setAnswer }: { i: QItem; ctx: { blockId: string; groupId?: string | null }; setAnswer: (a: QAnswer) => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [picked, setPicked] = useState('')
+  const id = `${ctx.blockId}:${i.id}`
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow) return
+      const m = e.data as { source?: string; blockId?: string; type?: string; k?: number; answer?: unknown }
+      if (m?.source !== 'tn-h5p' || m.blockId !== id) return
+      if (m.type === 'check' && typeof m.k === 'number') { const t = String(m.answer ?? ''); setPicked(t); setAnswer(`${m.k}|${t}`) }
+      if (m.type === 'answer' && m.answer && typeof m.answer === 'object') { const t = String((m.answer as { answer?: unknown }).answer ?? ''); if (t) { setPicked(t); setAnswer(t) } }
+    }
+    window.addEventListener('message', on)
+    return () => window.removeEventListener('message', on)
+  }, [id, setAnswer])
+  const src = `/api/videos/interactive/html?b=${encodeURIComponent(ctx.blockId)}&i=${encodeURIComponent(i.id)}${ctx.groupId ? `&g=${encodeURIComponent(ctx.groupId)}` : ''}`
+  return (
+    <div className="space-y-1">
+      <iframe ref={frame} src={src} sandbox="allow-scripts" title="question" className="w-full rounded-lg border border-slate-200 bg-white" style={{ height: Math.min(i.htmlHeight ?? 380, 600) }} />
+      <p className="text-xs text-slate-600">{picked ? L(`Your answer: ${picked}`, `إجابتك: ${picked}`) : L('Answer inside the box above, then press «Check».', 'جاوب جوّه المربع اللي فوق، وبعدين دوس «تأكيد».')}</p>
+    </div>
+  )
+}
+
+export function QuestionInputs({ i, answer, setAnswer, onEnter, ctx }: { i: QItem; answer: QAnswer; setAnswer: (a: QAnswer) => void; onEnter: () => void; ctx?: { blockId: string; groupId?: string | null } }) {
   const { pick } = useI18n()
   const t = (x: Txt) => pick(x.textEn, x.textAr) || x.textEn || x.textAr
   const img = useRef<HTMLDivElement>(null)
@@ -101,6 +126,7 @@ export function QuestionInputs({ i, answer, setAnswer, onEnter }: { i: QItem; an
       </div>
     )
   }
+  if (i.qtype === 'HTML' && i.html && ctx) return <HtmlQuestion i={i} ctx={ctx} setAnswer={setAnswer} />
   // S106 (1): the robot arena — build a program and watch it run, or predict where it ends
   if (i.qtype === 'ROBOT' && i.robot) return <RobotQuestion arena={i.robot} answer={typeof answer === 'string' ? answer : null} setAnswer={(a) => setAnswer(a)} />
   if (i.qtype === 'FORMULA') return (

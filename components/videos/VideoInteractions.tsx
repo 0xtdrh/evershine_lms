@@ -127,7 +127,7 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
               {current.code && current.qtype !== 'LINE' && <CodeView code={current.code} lang={current.codeLang} />}
               {!reply ? (
                 <>
-                  <QuestionInputs i={current} answer={answer as never} setAnswer={(a) => setAnswer(a as never)} onEnter={() => void send()} />
+                  <QuestionInputs i={current} answer={answer as never} setAnswer={(a) => setAnswer(a as never)} onEnter={() => void send()} ctx={{ blockId, groupId: student ? groupId : null }} />
                   {current.hasHint && (hint
                     ? <p className="flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-sm text-amber-900"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {t(hint.en, hint.ar)}</p>
                     : <button type="button" onClick={() => void askHint()} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L('Hint (the question then counts half)', 'تلميح (السؤال هيتحسب بنص الدرجة)')}</button>)}

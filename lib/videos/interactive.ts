@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { arenaSchema, checkArena, countCommands, parseProgram, predictedEnd, REASON_TEXT, runProgram } from '@/lib/robot/arena'
 
 export const ITEM_KINDS = ['QUESTION', 'NOTE', 'CHAPTER'] as const
-export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA', 'ROBOT'] as const
+export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA', 'ROBOT', 'HTML'] as const
 export const CODE_LANGS = ['python', 'arduino', 'cpp', 'javascript', 'html', 'text'] as const
 export const ON_WRONG = ['RETRY', 'REWIND', 'CONTINUE'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
@@ -72,6 +72,12 @@ export const itemSchema = z.object({
   unit: z.string().trim().max(20).default(''),
   /** ROBOT (S106 «ساحة الروبوت»): the arena, the goal and what the student may use (lib/robot/arena.ts) */
   robot: arenaSchema.nullable().default(null),
+  /** HTML (S107): an uploaded HTML file shows the question; it sends only the student's answer, the server grades it.
+   *  KEY = the file's own option buttons (data-ok, the key stays on the server) · TEXT = `accepted` · NUMBER = htmlNumber ± tolerancePct */
+  htmlFile: z.object({ fileId: z.string().min(1).max(40), name: z.string().max(200).default('') }).nullable().default(null),
+  htmlRule: z.enum(['KEY', 'TEXT', 'NUMBER']).default('KEY'),
+  htmlNumber: z.number().nullable().default(null),
+  htmlHeight: z.number().int().min(200).max(900).default(380),
   /** a hint the student may ask for (the points of this question are halved) */
   hintEn: text(500),
   hintAr: text(500),
@@ -216,6 +222,11 @@ export function checkInteractive(v: InteractiveVideo): string[] {
       const used = [...(i.textEn + ' ' + i.textAr).matchAll(/\{(\w+)\}/g)].map((m) => m[1])
       if (used.some((u) => !names.has(u))) out.push(`${where}: a {name} in the question has no numbers · في {اسم} في السؤال مالوش أرقام`)
     }
+    if (i.qtype === 'HTML') {
+      if (!i.htmlFile) out.push(`${where}: upload the HTML file · ارفع ملف الـ HTML`)
+      if (i.htmlRule === 'TEXT' && !i.accepted.some(Boolean)) out.push(`${where}: write the right answer · اكتب الإجابة الصح`)
+      if (i.htmlRule === 'NUMBER' && i.htmlNumber == null) out.push(`${where}: write the right number · اكتب الرقم الصح`)
+    }
     if (i.qtype === 'ROBOT') {
       if (!i.robot) out.push(`${where}: draw the arena · ارسم الساحة`)
       else checkArena(i.robot).forEach((m) => out.push(`${where}: ${m}`))
@@ -244,6 +255,8 @@ export function stripInteractive(v: InteractiveVideo, seed = 'preview') {
           ...(i.qtype === 'HOTSPOT' ? { image: i.image } : {}),
           // ROBOT: the arena is needed to play (the grading runs again on the server)
           ...(i.qtype === 'ROBOT' && i.robot ? { robot: i.robot } : {}),
+          // HTML: the file is played through /api/videos/interactive/html (without its answer marks); never the rule
+          ...(i.qtype === 'HTML' && i.htmlFile ? { html: true, htmlHeight: i.htmlHeight, htmlRule: i.htmlRule } : {}),
           ...(i.qtype === 'FORMULA' && i.unit ? { unit: i.unit } : {}),
         } : {}),
         ...(i.kind === 'NOTE' && i.link ? { link: i.link } : {}),
@@ -267,7 +280,7 @@ export type Answer = string | string[] | boolean | null | undefined
 export interface Graded { correct: boolean | null; points: number; max: number; answerText: string; rightText: string }
 
 /** Grades one answer. SHORT is never auto-graded (correct = null, max 0: the instructor reads it). `seed` = the student. */
-export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string, ar: string) => string = (en, ar) => ar || en, seed = 'preview'): Graded {
+export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string, ar: string) => string = (en, ar) => ar || en, seed = 'preview', extra: { htmlKey?: { k: number; ok: boolean; group: string }[] } = {}): Graded {
   const done = (ok: boolean, answerText: string, rightText: string): Graded => ({ correct: ok, points: ok ? i.points : 0, max: i.points, answerText, rightText })
   const optText = (id: string) => { const o = i.options.find((x) => x.id === id); return o ? pick(o.textEn, o.textAr) : '' }
   const right = i.options.filter((o) => o.correct).map((o) => o.id)
@@ -335,6 +348,22 @@ export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string,
       const p = parseProgram(prog)
       const r = runProgram(i.robot, p)
       return done(r.ok, `${countCommands(p)} ${pick('command(s)', 'أمر')} — ${pick(...REASON_TEXT[r.reason])}`, '')
+    }
+    case 'HTML': {
+      const raw = typeof answer === 'string' ? answer.slice(0, 300) : ''
+      if (i.htmlRule === 'KEY') {
+        // «k|what the student saw»: the option number decides, the text is for the report only
+        const [kTxt, ...rest] = raw.split('|')
+        const o = (extra.htmlKey ?? []).find((x) => x.k === Number(kTxt))
+        const right = (extra.htmlKey ?? []).filter((x) => o && x.group === o.group && x.ok).length
+        return done(!!o?.ok, rest.join('|') || raw, right ? pick('the right option of the file', 'الاختيار الصح في الملف') : '')
+      }
+      if (i.htmlRule === 'NUMBER') {
+        const got = readNumber(raw), want = i.htmlNumber
+        const ok = got != null && want != null && Math.abs(got - want) <= Math.max(Math.abs(want) * (i.tolerancePct / 100), 1e-9)
+        return done(ok, raw, want != null ? `${nice(want)}${i.unit ? ' ' + i.unit : ''}` : '')
+      }
+      return done(!!raw.trim() && i.accepted.some((x) => x && normalizeAnswer(x) === normalizeAnswer(raw)), raw, i.accepted[0] ?? '')
     }
     case 'SHORT':
     default: {

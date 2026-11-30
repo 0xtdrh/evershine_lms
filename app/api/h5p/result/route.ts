@@ -14,5 +14,5 @@ export async function POST(request: Request) {
   if (!parsed.success) return errors.validation(parsed.error)
   const r = await saveResult({ id: session.user.id, role: session.user.role }, parsed.data as Parameters<typeof saveResult>[1])
   if (!r.ok) return r.code === 'NOT_FOUND' ? errors.notFound('Activity') : errors.forbidden(r.message)
-  return successResponse({ saved: true })
+  return successResponse({ saved: true, score: r.score ?? null, maxScore: r.max ?? null, server: !!r.server })
 }

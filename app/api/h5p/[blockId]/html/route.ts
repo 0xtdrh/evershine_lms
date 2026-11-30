@@ -37,6 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ bloc
   // S100: the first time a student opens it is kept (a «done» seconds later is flagged)
   if (a.studentId && groupId) await prisma.lessonState.upsert({ where: { studentId_blockId_classSectionId: { studentId: a.studentId, blockId, classSectionId: groupId } }, create: { studentId: a.studentId, blockId, classSectionId: groupId }, update: {} }).catch(() => null)
   // S98: «student» = saved + instructor notes hidden; «preview» = staff, nothing saved
+  // S108: a student never gets the right / wrong marks of the option buttons (the server checks each tap)
+  if (a.studentId) html = (await import('@/lib/h5p/html-key')).hideKeys(html)
   return new Response(injectBridge(html, blockId, { mode: a.studentId ? 'student' : 'preview', version }), {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',

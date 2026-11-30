@@ -85,7 +85,9 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
     const now = Date.now()
     if (now - sent.current < 800) return
     sent.current = now
-    fetch('/api/h5p/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, score: s, maxScore: max, completed: true, details: details ?? [] }) }).catch(() => undefined)
+    fetch('/api/h5p/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, score: s, maxScore: max, completed: true, details: details ?? [] }) })
+      // S108: the score counted by the server replaces the file's own
+      .then((r) => r.json()).then((j) => { if (j?.data?.server) setScore({ score: j.data.score, max: j.data.maxScore }) }).catch(() => undefined)
   }
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -98,6 +100,12 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
       if (m.type === 'clear') void startAgain(false)
       if (m.type === 'answer' && m.answer) setAnswers((a) => [...a.filter((x) => x.id !== m.answer!.id), m.answer!])
       if (m.type === 'result') save(m.score ?? null, m.max ?? null, Array.isArray(m.details) ? m.details : undefined)
+      // S108: a tap on an option → the server records the first answer and tells the file if it was right
+      if (m.type === 'check' && groupId) {
+        const c = m as unknown as { k: number; question?: string; answer?: string }
+        fetch('/api/h5p/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, k: c.k, question: c.question, answer: c.answer }) })
+          .then((r) => r.json()).then((j) => { if (j?.success) ref.current?.contentWindow?.postMessage({ type: 'tn:verdict', k: c.k, ok: j.data.ok, right: j.data.right }, '*') }).catch(() => undefined)
+      }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)

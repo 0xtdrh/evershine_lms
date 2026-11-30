@@ -7,6 +7,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { L } from '@/lib/i18n/client'
+import { notify } from '@/lib/notify'
 import { CODE_LANGS, evaluate, formulaAnswer, formulaValues, type InteractiveItem } from '@/lib/videos/interactive'
 import { ArrowDown, ArrowUp, Code2, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import { ArenaEditor } from '@/components/robot/RobotArena'
@@ -143,16 +144,64 @@ function FormulaField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   )
 }
 
+/** S107: an uploaded HTML file shows the question; the right answer is written HERE (or the file's own option buttons) */
+function HtmlField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
+  const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState<{ questions: number; optionButtons: number; blocked: string[] } | null>(null)
+  const upload = () => {
+    const input = document.createElement('input')
+    input.type = 'file'; input.accept = '.html,.htm,text/html'
+    input.onchange = async () => {
+      const f = input.files?.[0]
+      if (!f) return
+      setBusy(true)
+      try {
+        const r = await fetch('/api/curriculum/html-files', { method: 'POST', headers: { 'Content-Type': 'text/html', 'x-file-name': encodeURIComponent(f.name).slice(0, 200) }, body: f })
+        const j = await r.json()
+        if (!j?.success) throw new Error(j?.error?.message ?? L('Upload failed', 'الرفع فشل'))
+        patch({ htmlFile: { fileId: j.data.fileId, name: f.name.slice(0, 200) }, ...(j.data.check?.optionButtons ? { htmlRule: 'KEY' } : {}) })
+        setInfo(j.data.check ?? null)
+      } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
+    }
+    input.click()
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-500">{L('The file shows the question in any shape (a simulation, a drawing, a game). It sends only the student\u2019s answer; the right answer stays here on the server.', 'الملف بيعرض السؤال بأي شكل (محاكاة، رسم، لعبة)، وبيبعت إجابة الطالب بس؛ الإجابة الصح بتفضل هنا على السيرفر.')}</p>
+      <button type="button" disabled={busy} onClick={upload} className="flex min-h-10 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold">{busy ? '…' : i.htmlFile ? L('Replace the file', 'غيّر الملف') : L('Upload the HTML file', 'ارفع ملف الـ HTML')}</button>
+      {i.htmlFile && <p className="text-xs text-slate-600">📄 {i.htmlFile.name}{info ? ` · ${L(`${info.optionButtons} option button(s)`, `${info.optionButtons} زرار إجابة`)}` : ''}{info?.blocked.length ? ` · ${L('blocked:', 'هيتمنع:')} ${info.blocked.join(', ')}` : ''}</p>}
+      <label className="block text-xs text-slate-600">{L('How is it graded?', 'بيتصحح إزاي؟')}
+        <select className={inp} value={i.htmlRule} onChange={(e) => patch({ htmlRule: e.target.value as InteractiveItem['htmlRule'] })}>
+          <option value="KEY">{L('The file\u2019s own answer buttons (data-ok)', 'أزرار الإجابات اللي جوّه الملف (data-ok)')}</option>
+          <option value="TEXT">{L('A word / text the file sends', 'كلمة / نص الملف بيبعته')}</option>
+          <option value="NUMBER">{L('A number the file sends', 'رقم الملف بيبعته')}</option>
+        </select>
+      </label>
+      {i.htmlRule === 'TEXT' && <label className="block text-xs text-slate-600">{L('Right answers (separate with ،)', 'الإجابات الصح (افصل بينهم بـ ،)')}<input dir="auto" className={inp} value={i.accepted.join('، ')} onChange={(e) => patch({ accepted: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean).slice(0, 10) })} /></label>}
+      {i.htmlRule === 'NUMBER' && (
+        <div className="grid grid-cols-3 gap-2 text-xs text-slate-600">
+          <label>{L('Right number', 'الرقم الصح')}<input dir="ltr" inputMode="decimal" className={inp} value={i.htmlNumber ?? ''} onChange={(e) => patch({ htmlNumber: e.target.value.trim() === '' || Number.isNaN(Number(e.target.value)) ? null : Number(e.target.value) })} /></label>
+          <label>{L('± %', '± %')}<input type="number" min={0} max={50} className={inp} value={i.tolerancePct} onChange={(e) => patch({ tolerancePct: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} /></label>
+          <label>{L('Unit', 'الوحدة')}<input dir="ltr" className={inp} value={i.unit} onChange={(e) => patch({ unit: e.target.value })} /></label>
+        </div>
+      )}
+      <p className="text-[11px] text-slate-500">{L('In the file: TechNova.answer({ answer: … }) sends the answer; with answer buttons nothing is needed.', 'جوّه الملف: TechNova.answer({ answer: … }) بيبعت الإجابة؛ ومع أزرار الإجابات مش محتاج حاجة.')}</p>
+      <label className="flex items-center gap-2 text-xs text-slate-600">{L('Height', 'الارتفاع')} <input type="number" min={200} max={900} className={`${inp} w-24`} value={i.htmlHeight} onChange={(e) => patch({ htmlHeight: Math.max(200, Math.min(900, Number(e.target.value) || 380)) })} /></label>
+    </div>
+  )
+}
+
 /** the fields of the chosen type + the hint (shown for every auto-graded type) */
 export function TypeFields({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   return (
     <>
-      {i.qtype !== 'ROBOT' && <CodeField i={i} patch={patch} />}
+      {i.qtype !== 'ROBOT' && i.qtype !== 'HTML' && <CodeField i={i} patch={patch} />}
       {i.qtype === 'ORDER' && <OrderField i={i} patch={patch} />}
       {i.qtype === 'MATCH' && <MatchField i={i} patch={patch} />}
       {i.qtype === 'HOTSPOT' && <HotspotField i={i} patch={patch} />}
       {i.qtype === 'FORMULA' && <FormulaField i={i} patch={patch} />}
       {i.qtype === 'ROBOT' && <ArenaEditor value={i.robot} onChange={(robot) => patch({ robot })} />}
+      {i.qtype === 'HTML' && <HtmlField i={i} patch={patch} />}
       {i.qtype !== 'SHORT' && (
         <label className="block text-xs text-slate-600"><span className="flex items-center gap-1"><Lightbulb className="h-3.5 w-3.5 text-amber-500" /> {L('Hint (optional — using it halves the points)', 'تلميح (اختياري — لو استخدمه الدرجة بتبقى النص)')}</span>
           <input dir="auto" className={inp} value={i.hintAr || i.hintEn} onChange={(e) => patch({ hintAr: e.target.value, hintEn: '' })} />
