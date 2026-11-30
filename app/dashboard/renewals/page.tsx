@@ -1,5 +1,7 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { ApiErrorView } from '@/components/ApiErrorView'
 import { useState } from 'react'
@@ -66,6 +68,19 @@ export default function RenewalsPage() {
   const [reason, setReason] = useState('PRICE')
   const [note, setNote] = useState('')
   const [before, setBefore] = useState<string>('')
+  // S110: filters in the link — search (student / group), answer, branch, course
+  const [f, setF, resetF] = useUrlFilters({ q: '', answer: '', campus: '', course: '' })
+  const allGroups = data?.groups ?? []
+  const shownGroups = allGroups
+    .filter((g) => (!f.campus || g.campus === f.campus) && (!f.course || g.course === f.course))
+    .map((g) => {
+      const q = f.q.trim().toLowerCase()
+      const groupHit = !!q && g.label.toLowerCase().includes(q)
+      return { ...g, students: g.students.filter((st) => (!f.answer || st.status === f.answer) && (!q || groupHit || st.name.toLowerCase().includes(q) || st.registrationNumber.toLowerCase().includes(q))) }
+    })
+    .filter((g) => g.students.length > 0)
+  const everyStudent = allGroups.flatMap((g) => g.students)
+  const opts = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort().map((x) => ({ value: x, label: x }))
 
   const save = useMutation({
     mutationFn: () => fetchApi(`/api/renewals/${answer!.row.requestId}`, { method: 'PATCH', body: JSON.stringify({ answer: answer!.value, reason: answer!.value === 'NO' ? reason : null, note: note.trim() || null }) }),
@@ -132,8 +147,25 @@ export default function RenewalsPage() {
         </Card>
       )}
 
+      {data && data.groups.length > 0 && (
+        <FilterBar
+          search={{ value: f.q, onChange: (q) => setF({ q }), placeholder: L('Search student or group…', 'ابحث بالطالب أو الجروب…') }}
+          quick={[
+            { key: 'PENDING', tone: 'amber', active: f.answer === 'PENDING', onClick: () => setF({ answer: f.answer === 'PENDING' ? '' : 'PENDING' }), label: L('No answer yet', 'لسه مردّش'), count: everyStudent.filter((x) => x.status === 'PENDING').length },
+            { key: 'YES', tone: 'green', active: f.answer === 'YES', onClick: () => setF({ answer: f.answer === 'YES' ? '' : 'YES' }), label: L('Continuing', 'مكمّل'), count: everyStudent.filter((x) => x.status === 'YES').length },
+            { key: 'NO', active: f.answer === 'NO', onClick: () => setF({ answer: f.answer === 'NO' ? '' : 'NO' }), label: L('Not continuing', 'مش مكمّل'), count: everyStudent.filter((x) => x.status === 'NO').length },
+          ]}
+          fields={[
+            ...(new Set(allGroups.map((g) => g.campus)).size > 1 ? [{ key: 'campus', label: L('Branch', 'الفرع'), value: f.campus, onChange: (campus: string) => setF({ campus }), options: opts(allGroups.map((g) => g.campus)) }] : []),
+            { key: 'course', label: L('Course', 'الكورس'), value: f.course, onChange: (course) => setF({ course }), options: opts(allGroups.map((g) => g.course)) },
+          ]}
+          active={[f.answer, f.campus, f.course].filter(Boolean).length}
+          onReset={() => resetF()}
+        />
+      )}
+      {data && data.groups.length > 0 && shownGroups.length === 0 && <p className="py-8 text-center text-sm text-slate-400">{L('Nothing matches these filters.', 'مفيش حاجة بالفلاتر دي.')}</p>}
       {data && data.groups.length === 0 && <p className="text-sm text-slate-500">{L('No group is close to its last session yet.', 'مفيش جروب قرّب من آخر حصة لسه.')}</p>}
-      {data?.groups.map((g) => (
+      {shownGroups.map((g) => (
         <Card key={g.id}>
           <CardHeader className="pb-2">
             <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
@@ -152,9 +184,9 @@ export default function RenewalsPage() {
                 <span>
                   <Link href={`/dashboard/students/${s.studentId}`} className="font-medium text-slate-800 hover:underline">{s.name}</Link>
                   <span className={`ml-2 rounded-full border px-2 py-0.5 text-[11px] ${STATUS_STYLE[s.status]}`}>
-                    {s.status === 'YES' ? 'Continuing' : s.status === 'NO' ? `Not continuing${s.reason ? ` · ${REASONS[s.reason] ?? s.reason}` : ''}` : 'No answer yet'}
+                    {s.status === 'YES' ? L('Continuing', 'مكمّل') : s.status === 'NO' ? `${L('Not continuing', 'مش مكمّل')}${s.reason ? ` · ${REASONS[s.reason] ?? s.reason}` : ''}` : L('No answer yet', 'لسه مردّش')}
                   </span>
-                  {s.respondedVia && <span className="ml-1 text-[11px] text-slate-400">({s.respondedVia === 'PARENT' ? 'parent, portal' : 'staff'})</span>}
+                  {s.respondedVia && <span className="ml-1 text-[11px] text-slate-400">({s.respondedVia === 'PARENT' ? L('parent, portal', 'ولي الأمر من البوابة') : L('staff', 'الموظف')})</span>}
                   {s.earlyDiscount && <span className="ml-1 text-[11px] text-emerald-700">{L('· early discount', '· خصم تجديد بدري')}</span>}
                   {s.reasonNote && <span className="block text-xs text-slate-500">{s.reasonNote}</span>}
                 </span>
@@ -180,8 +212,8 @@ export default function RenewalsPage() {
       <Dialog open={!!answer} onOpenChange={(o) => { if (!o) setAnswer(null) }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{answer?.value === 'YES' ? 'Continuing next month' : 'Not continuing'}</DialogTitle>
-            <DialogDescription>{answer?.row.name} — the parent&apos;s answer (by phone or in person).</DialogDescription>
+            <DialogTitle>{answer?.value === 'YES' ? L('Continuing next month', 'مكمّل الشهر الجاي') : L('Not continuing', 'مش مكمّل')}</DialogTitle>
+            <DialogDescription>{answer?.row.name} — {L('the parent’s answer (by phone or in person).', 'رد ولي الأمر (بالتليفون أو في الفرع).')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">
             {answer?.value === 'NO' && (

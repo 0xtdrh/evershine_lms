@@ -139,6 +139,8 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
   const [verifyPaidAmount, setVerifyPaidAmount] = useState('')
   const [isVerifying, setIsVerifying] = useState(false)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
+  // S67 / 7-د: on a phone the 3 printable copies stay folded under the summary until asked for
+  const [showCopies, setShowCopies] = useState(false)
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [editMonth, setEditMonth] = useState('')
   const [editAcademicYear, setEditAcademicYear] = useState('')
@@ -338,6 +340,11 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
   }
 
   const handleDownloadPdf = async () => {
+    // the copies must be on screen to be captured (on a phone they are folded)
+    if (!showCopies) {
+      setShowCopies(true)
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    }
     // Capture each challan copy (Bank / Office / Student) as a separate A4
     // portrait page. Attempting to capture the 3-column grid in one shot
     // squashes all three copies into a ~300px-wide column — the root cause
@@ -689,13 +696,15 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
           <div className={`rounded-xl p-2 ${balance > 0 ? 'bg-rose-50' : 'bg-slate-50'}`}><p className="text-[11px] text-slate-500">{L('Left', 'الباقي')}</p><p className={`text-sm font-bold ${balance > 0 ? 'text-rose-700' : 'text-slate-900'}`}>{balance.toLocaleString('en-US')}</p></div>
         </div>
         {invoice.dueDate && <p className="mt-2 text-xs text-slate-500">{L('Pay by', 'آخر ميعاد للدفع')}: {new Date(invoice.dueDate).toLocaleDateString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>}
-        <p className="mt-1 text-[11px] text-slate-400">{L('The printable copies are below.', 'نسخ الطباعة تحت.')}</p>
+        <button type="button" onClick={() => setShowCopies((v) => !v)} className="mt-3 h-10 w-full rounded-xl border border-slate-200 text-sm font-medium text-slate-700 transition active:scale-[0.98]">
+          {showCopies ? L('Hide the printable copies', 'اقفل نسخ الطباعة') : L('Show the printable copies', 'اعرض نسخ الطباعة')}
+        </button>
       </div>
 
       {/* Main printable slip container */}
       {/* We display a triplicate challan: 1. Bank Copy, 2. Office Copy, 3. Student Copy */}
       {/* 7-ج (29/11): on a phone each copy fits the screen like a receipt (no 900 px minimum); the PDF sets its own width */}
-      <div id="challan-container" className="triplicate-container grid grid-cols-1 xl:grid-cols-3 gap-6 p-1 bg-white rounded-xl min-w-0 md:min-w-[900px] xl:min-w-0" style={{ padding: '20px' }}>
+      <div id="challan-container" className={`triplicate-container ${showCopies ? 'grid' : 'max-md:hidden md:grid'} print:!grid grid-cols-1 xl:grid-cols-3 gap-6 p-1 bg-white rounded-xl min-w-0 md:min-w-[900px] xl:min-w-0`} style={{ padding: '20px' }}>
         
         {/* Render Bank, Office, and Student copies */}
         {(['BANK COPY', 'OFFICE COPY', 'STUDENT COPY'] as const).map((copyType) => (

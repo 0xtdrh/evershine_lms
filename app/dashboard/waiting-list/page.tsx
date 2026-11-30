@@ -1,5 +1,7 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
@@ -72,8 +74,9 @@ export default function WaitingListPage() {
   const canCancelWish = can('waiting_list', 'update')
   const queryClient = useQueryClient()
 
-  const [campusFilter, setCampusFilter] = useState<string>('ALL')
-  const [courseFilter, setCourseFilter] = useState<string>('ALL')
+  // S110: filters in the link — search, branch, course, waiting a long time
+  const [wf, setWf, resetWf] = useUrlFilters({ q: '', campus: '', course: '', long: '' })
+  const campusFilter = wf.campus || 'ALL', courseFilter = wf.course || 'ALL'
 
   const { data: campuses = [] } = useQuery<Ref[]>({ queryKey: ['campuses'], queryFn: () => fetchApi('/api/campuses') })
   const { data: courses = [] } = useQuery<Course[]>({ queryKey: ['academic-subjects-for-config'], queryFn: () => fetchApi('/api/academic-subjects') })
@@ -81,10 +84,26 @@ export default function WaitingListPage() {
   const params = new URLSearchParams()
   if (campusFilter !== 'ALL') params.set('campusId', campusFilter)
   if (courseFilter !== 'ALL') params.set('subjectId', courseFilter)
-  const { data, isLoading, isError, error } = useQuery<WaitingData>({
+  const { data: rawData, isLoading, isError, error } = useQuery<WaitingData>({
     queryKey: ['waiting-list', campusFilter, courseFilter],
     queryFn: () => fetchApi(`/api/waiting-list?${params.toString()}`),
   })
+  // search + «waiting 30+ days» are applied here, on every tab
+  const data = useMemo(() => {
+    if (!rawData) return rawData
+    const q = wf.q.trim().toLowerCase()
+    const ok = (st: WStudent & { daysWaiting?: number | null }) =>
+      (!q || st.name.toLowerCase().includes(q) || st.registrationNumber.toLowerCase().includes(q) || (st.phone ?? '').includes(q)) &&
+      (wf.long !== '1' || (st.daysWaiting ?? 0) >= 30)
+    return {
+      ...rawData,
+      upcomingGroups: rawData.upcomingGroups.map((g) => ({ ...g, students: g.students.filter(ok) })).filter((g) => g.students.length > 0),
+      notInGroup: rawData.notInGroup.filter(ok),
+      finished: rawData.finished.filter(ok),
+      wishes: rawData.wishes.filter((w) => ok({ ...w.student, daysWaiting: w.daysWaiting })),
+    }
+  }, [rawData, wf.q, wf.long])
+  const longCount = rawData ? [...rawData.notInGroup, ...rawData.finished].filter((x) => (x.daysWaiting ?? 0) >= 30).length : 0
 
   const { data: groups = [] } = useQuery<GroupOption[]>({ queryKey: ['groups'], queryFn: () => fetchApi('/api/groups') })
   const refresh = () => {
@@ -193,37 +212,30 @@ export default function WaitingListPage() {
           <div className="mt-2 print:hidden"><DataExchangeButtons dataset="waitingList" /></div>
           <p className="text-sm text-muted-foreground">{L('Students waiting for a group, per course and level.', 'الطلاب المستنيين جروب، لكل كورس ومستوى.')}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {role === 'SUPER_ADMIN' && (
-            <Select value={campusFilter} onValueChange={setCampusFilter}>
-              <SelectTrigger className="w-[170px]"><SelectValue placeholder={L('Branch', 'الفرع')} /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">{L('All branches', 'كل الفروع')}</SelectItem>
-                {campuses.map((c) => <SelectItem key={c.id} value={c.id}>{campusLabel(c)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          )}
-          <Select value={courseFilter} onValueChange={setCourseFilter}>
-            <SelectTrigger className="w-[200px]"><SelectValue placeholder={L('Course', 'الكورس')} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{L('All courses', 'كل الكورسات')}</SelectItem>
-              {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
+
+      <FilterBar
+        search={{ value: wf.q, onChange: (q) => setWf({ q }), placeholder: L('Search name, reg. no. or phone…', 'ابحث بالاسم أو رقم التسجيل أو الموبايل…') }}
+        quick={[{ key: 'long', tone: 'amber', active: wf.long === '1', onClick: () => setWf({ long: wf.long === '1' ? '' : '1' }), label: L('Waiting 30+ days', 'مستني أكتر من 30 يوم'), count: longCount }]}
+        fields={[
+          ...(role === 'SUPER_ADMIN' ? [{ key: 'campus', label: L('Branch', 'الفرع'), value: wf.campus, onChange: (campus: string) => setWf({ campus }), options: campuses.map((c) => ({ value: c.id, label: campusLabel(c) })) }] : []),
+          { key: 'course', label: L('Course', 'الكورس'), value: wf.course, onChange: (course) => setWf({ course }), options: courses.map((c) => ({ value: c.id, label: c.name })) },
+        ]}
+        active={[wf.campus, wf.course, wf.long].filter(Boolean).length}
+        onReset={() => resetWf()}
+      />
 
       {isLoading ? (
         <PageSkeleton variant="list" rows={6} title={false} />
       ) : isError || !data ? (
-        <p className="text-sm text-red-600">{(error as Error)?.message ?? 'Could not load the waiting list'}</p>
+        <p className="text-sm text-red-600">{(error as Error)?.message ?? L('Could not load the waiting list', 'قايمة الانتظار ماحمّلتش')}</p>
       ) : (
         <Tabs defaultValue="levels">
           <TabsList className="flex h-auto flex-wrap">
-            <TabsTrigger value="levels">By course &amp; level</TabsTrigger>
+            <TabsTrigger value="levels">{L('By course & level', 'بالكورس والمستوى')}</TabsTrigger>
             <TabsTrigger value="upcoming">{L('Group not started (', 'جروب لسه مابدأش (')}{data.upcomingGroups.reduce((n, g) => n + g.students.length, 0)})</TabsTrigger>
             <TabsTrigger value="none">{L('Not in a group (', 'مش في جروب (')}{data.notInGroup.length})</TabsTrigger>
-            <TabsTrigger value="finished">Finished, didn&apos;t continue ({data.finished.length})</TabsTrigger>
+            <TabsTrigger value="finished">{L('Finished, didn’t continue', 'خلّص ومكمّلش')} ({data.finished.length})</TabsTrigger>
             <TabsTrigger value="wishes">{L('Recorded wishes (', 'رغبات متسجلة (')}{data.wishes.length})</TabsTrigger>
           </TabsList>
 
@@ -240,7 +252,7 @@ export default function WaitingListPage() {
                     onClick={() => setBucket({ course: b.course, level: b.level })}
                   >
                     <p className="font-semibold">{b.course.name}</p>
-                    <p className="text-sm text-muted-foreground">{b.level ? b.level.name : 'Level not decided'}</p>
+                    <p className="text-sm text-muted-foreground">{b.level ? b.level.name : L('Level not decided', 'المستوى لسه ماتحددش')}</p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs">
                       <Badge variant="secondary">{b.wishes} {L('want it', 'عايزينه')}</Badge>
                       <Badge variant="secondary">{b.finishedNext} {L('should move up to it', 'المفروض يطلعوا له')}</Badge>
@@ -402,7 +414,7 @@ export default function WaitingListPage() {
           <div className="space-y-2">
             <Label>{L('Group', 'الجروب')}</Label>
             <Select value={groupId} onValueChange={setGroupId}>
-              <SelectTrigger><SelectValue placeholder={groupChoices.length ? 'Choose a group' : 'No open groups in this branch'} /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={groupChoices.length ? L('Choose a group', 'اختار جروب') : L('No open groups in this branch', 'مفيش جروبات مفتوحة في الفرع ده')} /></SelectTrigger>
               <SelectContent>
                 {groupChoices.map((g) => (
                   <SelectItem key={g.id} value={g.id}>

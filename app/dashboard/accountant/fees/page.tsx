@@ -1,5 +1,8 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
+import { useUrlTab } from '@/hooks/use-url-tab'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useMemo, useCallback, useEffect } from 'react'
@@ -56,6 +59,7 @@ async function downloadExcel(url: string, filename: string) {
 }
 
 export default function AccountantFeesPage() {
+  const [urlTab, setUrlTab] = useUrlTab()
   useI18n() // re-render on a language switch
   const { data: session, status } = useSession()
   const role = (session?.user?.role as string) || ''
@@ -127,8 +131,9 @@ export default function AccountantFeesPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="invoice" className="space-y-4">
-        <TabsList>
+      {/* item 4: a tab can be opened from a link (?tab=proofs), e.g. from «Your work today» */}
+      <Tabs value={urlTab ?? 'invoice'} onValueChange={setUrlTab} className="space-y-4">
+        <TabsList className="max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
           <TabsTrigger value="invoice" className="gap-2"><CreditCard className="h-4 w-4" />{L('Issue Invoice', 'فاتورة جديدة')}</TabsTrigger>
           <TabsTrigger value="defaulters" className="gap-2"><AlertTriangle className="h-4 w-4" />{L('Defaulters', 'المتأخرين')}</TabsTrigger>
           <TabsTrigger value="paid" className="gap-2"><CheckCircle2 className="h-4 w-4" />{L('Paid Fees', 'المدفوع')}</TabsTrigger>
@@ -568,7 +573,17 @@ function PaymentProofsTab() {
     onError: (e: Error) => notify.error(e.message),
   })
 
-  const pendingList = proofs ?? []
+  // S110: search + branch + «oldest first / waiting 2+ days» on the proofs queue
+  const [pf, setPf, resetPf] = useUrlFilters({ pq: '', pcampus: '', pold: '' })
+  const allProofs = proofs ?? []
+  const pendingList = allProofs.filter((inv) => {
+    const q = pf.pq.trim().toLowerCase()
+    if (q && ![`${inv.student.firstName} ${inv.student.lastName}`, inv.student.registrationNumber, inv.challanNumber, inv.student.fatherName].some((x) => x?.toLowerCase().includes(q))) return false
+    if (pf.pcampus && inv.student.campus.name !== pf.pcampus) return false
+    if (pf.pold === '1' && !(inv.proofUploadedAt && Date.now() - new Date(inv.proofUploadedAt).getTime() >= 2 * 86400_000)) return false
+    return true
+  })
+  const proofCampuses = [...new Set(allProofs.map((x) => x.student.campus.name))].sort()
 
   const handleAction = () => {
     if (!selectedProof) return
@@ -599,9 +614,20 @@ function PaymentProofsTab() {
             )}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {allProofs.length > 0 && (
+            <FilterBar
+              search={{ value: pf.pq, onChange: (pq) => setPf({ pq }), placeholder: L('Student, reg. no. or invoice no.…', 'الطالب أو رقم القيد أو رقم الفاتورة…') }}
+              quick={[{ key: 'old', tone: 'amber', active: pf.pold === '1', onClick: () => setPf({ pold: pf.pold === '1' ? '' : '1' }), label: L('Waiting 2+ days', 'مستني من يومين أو أكتر'), count: allProofs.filter((inv) => inv.proofUploadedAt && Date.now() - new Date(inv.proofUploadedAt).getTime() >= 2 * 86400_000).length }]}
+              fields={proofCampuses.length > 1 ? [{ key: 'pcampus', label: L('Branch', 'الفرع'), value: pf.pcampus, onChange: (pcampus) => setPf({ pcampus }), options: proofCampuses.map((c) => ({ value: c, label: c })) }] : []}
+              active={[pf.pcampus, pf.pold].filter(Boolean).length}
+              onReset={() => resetPf()}
+            />
+          )}
           {isLoading ? (
             <PageSkeleton variant="list" rows={4} title={false} />
+          ) : allProofs.length > 0 && pendingList.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-400">{L('Nothing matches these filters.', 'مفيش حاجة بالفلاتر دي.')}</p>
           ) : pendingList.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <CheckCircle2 className="h-12 w-12 mx-auto text-green-300 mb-3" />
@@ -609,7 +635,7 @@ function PaymentProofsTab() {
               <p className="text-sm">{L('No payment proofs awaiting verification.', 'مفيش إيصالات مستنية مراجعة.')}</p>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="tn-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {pendingList.map((inv) => {
                 const total = Number(inv.totalAmount)
                 const paid = Number(inv.paidAmount)
@@ -725,7 +751,7 @@ function PaymentProofsTab() {
 
       {/* Approve / Reject Dialog */}
       <Dialog open={!!selectedProof} onOpenChange={(open) => { if (!open) setSelectedProof(null) }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent fullOnMobile className="sm:max-w-md max-sm:overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {actionType === 'APPROVE' ? (

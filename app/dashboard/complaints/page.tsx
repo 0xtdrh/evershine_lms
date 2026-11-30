@@ -6,6 +6,8 @@
  * Staff with complaints permissions: the queue, phone complaints, the monthly report, settings.
  */
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
@@ -191,16 +193,19 @@ export default function ComplaintsPage() {
   const portal = ['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
   const staffRead = can('complaints', 'read')
   const [open, setOpen] = useState<string | null>(null)
-  const [status, setStatus] = useState('OPEN')
-  const [kind, setKind] = useState('all')
-  const [extra, setExtra] = useState<'all' | 'mine' | 'overdue'>('all')
+  // S110: filters in the link — status, type, mine / overdue, search
+  const [cf, setCf, resetCf] = useUrlFilters({ q: '', status: 'OPEN', kind: '', extra: '' })
+  const status = cf.status || 'OPEN', kind = cf.kind || 'all'
+  const extra = (cf.extra === 'mine' || cf.extra === 'overdue' ? cf.extra : 'all') as 'all' | 'mine' | 'overdue'
   const [showForm, setShowForm] = useState(false)
   const qc = useQueryClient()
   const qs = portal ? '' : `?status=${status}${kind !== 'all' ? `&kind=${kind}` : ''}${extra === 'mine' ? '&mine=1' : extra === 'overdue' ? '&overdue=1' : ''}`
   const { data, isLoading } = useQuery({ queryKey: ['complaints', qs], queryFn: () => fetchApi<ListData>(`/api/complaints${qs}`), enabled: portal || staffRead })
   if (!role) return null
   if (!portal && !staffRead) return <AccessDenied title={L('Complaints', 'الشكاوى')} message={L("You don't have access to complaints.", 'مالكش صلاحية على الشكاوى.')} />
-  const rows = data?.complaints ?? []
+  const allRows = data?.complaints ?? []
+  const cq = cf.q.trim().toLowerCase()
+  const rows = portal || !cq ? allRows : allRows.filter((r) => [r.number, r.text, r.sender, r.student, r.group, r.assignedTo].some((x) => x?.toLowerCase().includes(cq)))
   const refresh = () => qc.invalidateQueries({ queryKey: ['complaints'] })
 
   return (
@@ -226,24 +231,21 @@ export default function ComplaintsPage() {
             {can('complaints', 'export') && <TabsTrigger value="report">{L('Report', 'التقرير')}</TabsTrigger>}
           </TabsList>
           <TabsContent value="queue" className="mt-4 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="OPEN">{L('Open', 'المفتوحة')}</SelectItem>
-                  {['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((s) => <SelectItem key={s} value={s}>{STATUS_LABEL[s]}</SelectItem>)}
-                  <SelectItem value="ALL">{L('All', 'الكل')}</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={kind} onValueChange={setKind}>
-                <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="all">{L('All types', 'كل الأنواع')}</SelectItem>{KINDS.map((k) => <SelectItem key={k} value={k}>{KIND_LABEL[k]}</SelectItem>)}</SelectContent>
-              </Select>
-              <Select value={extra} onValueChange={(v) => setExtra(v as 'all' | 'mine' | 'overdue')}>
-                <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="all">{L('Everyone’s', 'الكل')}</SelectItem><SelectItem value="mine">{L('Responsible: me', 'المسؤول: أنا')}</SelectItem><SelectItem value="overdue">{L('Late (no reply)', 'متأخرة (مفيش رد)')}</SelectItem></SelectContent>
-              </Select>
-            </div>
+            <FilterBar
+              search={{ value: cf.q, onChange: (q) => setCf({ q }), placeholder: L('Search number, text, sender, student…', 'ابحث بالرقم أو الكلام أو الراسل أو الطالب…') }}
+              quick={[
+                { key: 'OPEN', active: status === 'OPEN', onClick: () => setCf({ status: 'OPEN' }), label: L('Open', 'المفتوحة') },
+                { key: 'overdue', tone: 'red', active: extra === 'overdue', onClick: () => setCf({ extra: extra === 'overdue' ? '' : 'overdue' }), label: L('Late (past 24 h)', 'متأخرة (عدّت 24 ساعة)') },
+                { key: 'mine', active: extra === 'mine', onClick: () => setCf({ extra: extra === 'mine' ? '' : 'mine' }), label: L('Responsible: me', 'المسؤول: أنا') },
+                { key: 'ALL', active: status === 'ALL', onClick: () => setCf({ status: 'ALL' }), label: L('All', 'الكل') },
+              ]}
+              fields={[
+                { key: 'status', label: L('Status', 'الحالة'), value: status === 'OPEN' || status === 'ALL' ? '' : status, onChange: (v) => setCf({ status: v || 'OPEN' }), options: ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((x) => ({ value: x, label: STATUS_LABEL[x] })) },
+                { key: 'kind', label: L('Type', 'النوع'), value: cf.kind, onChange: (k) => setCf({ kind: k }), options: KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })) },
+              ]}
+              active={[status !== 'OPEN' ? status : '', cf.kind, cf.extra].filter(Boolean).length}
+              onReset={() => resetCf()}
+            />
             {isLoading ? <PageSkeleton variant="list" rows={6} title={false} /> : <RowList rows={rows} onOpen={setOpen} staff />}
           </TabsContent>
           <TabsContent value="phone" className="mt-4"><Card><CardContent className="pt-5"><NewMessageForm portal={false} onDone={refresh} /></CardContent></Card></TabsContent>
