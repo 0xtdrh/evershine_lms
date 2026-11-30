@@ -1,5 +1,6 @@
 'use client'
 
+import { SavedTick, useSavedFlash } from '@/components/ui/motion'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attendance/AttendanceNotice'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -112,6 +113,7 @@ export default function SectionAttendancePage() {
     enabled: !!classSectionId,
   })
 
+  const [saved, flashSaved] = useSavedFlash() // S109: «saved ✓» on the button
   const saveMutation = useMutation({
     mutationFn: () =>
       fetchApi('/api/enrollment-attendance', {
@@ -129,6 +131,7 @@ export default function SectionAttendancePage() {
       }),
     onSuccess: () => {
       notify.success(L('Attendance saved', 'الحضور اتحفظ'))
+      flashSaved()
       refetch()
       // Keep the additive session-progress/history views in sync with the
       // save above — read-only refresh only, doesn't touch the save itself.
@@ -525,8 +528,8 @@ export default function SectionAttendancePage() {
                 activeYear.isLocked
               }
             >
-              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {L('Save attendance', 'احفظ الحضور')}
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? null : <Save className="w-4 h-4" />}
+              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : L('Save attendance', 'احفظ الحضور')}
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -598,7 +601,7 @@ export default function SectionAttendancePage() {
               disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
             >
               {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}
+              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : <>{L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}</>}
             </Button>
           </div>
         )}

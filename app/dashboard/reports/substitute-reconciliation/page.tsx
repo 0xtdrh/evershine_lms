@@ -1,5 +1,8 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
+import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -50,6 +53,21 @@ export default function SubstituteReconciliationPage() {
     queryFn: () => fetchApi('/api/reports/substitute-reconciliation'),
   })
 
+  // S110: filters in the link — search (group / instructor), settled or not, instructor, dates
+  const [f, setF, resetF] = useUrlFilters({ q: '', state: '', teacher: '', from: '', to: '' })
+  const settled = (r: ReconciliationRow) => !!r.substituteAdjustment && (!!r.originalAdjustment || !!r.deductionAlreadyExcluded)
+  const teachers = [...new Map(rows.flatMap((r) => [r.substituteTeacher, r.originalTeacher]).map((t) => [t.id, t])).values()].sort((a, b) => a.name.localeCompare(b.name))
+  const shown = rows.filter((r) => {
+    const q = f.q.trim().toLowerCase()
+    if (q && ![r.groupLabel, r.substituteTeacher.name, r.originalTeacher.name].some((x) => x.toLowerCase().includes(q))) return false
+    if (f.state === 'open' && settled(r)) return false
+    if (f.state === 'done' && !settled(r)) return false
+    if (f.teacher && r.substituteTeacher.id !== f.teacher && r.originalTeacher.id !== f.teacher) return false
+    const d = r.date.slice(0, 10)
+    if (f.from && d < f.from) return false
+    if (f.to && d > f.to) return false
+    return true
+  })
   const [dialog, setDialog] = useState<{ row: ReconciliationRow; kind: 'bonus' | 'deduction' } | null>(null)
   const [amount, setAmount] = useState('')
 
@@ -116,13 +134,30 @@ export default function SubstituteReconciliationPage() {
         <CardDescription>{L('Every confirmed substitute-covered session — settle the extra pay and the missed pay here.', 'كل حصة غطاها بديل — سوّي الأجر الزيادة والخصم هنا.')}</CardDescription>
       </div>
 
+      <FilterBar
+        search={{ value: f.q, onChange: (q) => setF({ q }), placeholder: L('Search by group or instructor…', 'ابحث بالجروب أو المدرب…') }}
+        quick={[
+          { key: 'open', tone: 'amber', active: f.state === 'open', onClick: () => setF({ state: f.state === 'open' ? '' : 'open' }), label: L('Not settled', 'لسه ماتسوّتش'), count: rows.filter((r) => !settled(r)).length },
+          { key: 'done', active: f.state === 'done', onClick: () => setF({ state: f.state === 'done' ? '' : 'done' }), label: L('Settled', 'اتسوّت') },
+        ]}
+        fields={[
+          { key: 'teacher', label: L('Instructor', 'المدرب'), value: f.teacher, onChange: (teacher) => setF({ teacher }), options: teachers.map((t) => ({ value: t.id, label: t.name })) },
+          { key: 'from', kind: 'date', label: L('From', 'من'), value: f.from, onChange: (from) => setF({ from }) },
+          { key: 'to', kind: 'date', label: L('To', 'لـ'), value: f.to, onChange: (to) => setF({ to }) },
+        ]}
+        active={[f.state, f.teacher, f.from, f.to].filter(Boolean).length}
+        onReset={() => resetF()}
+      />
+
       {isLoading ? (
-        <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
+        <PageSkeleton variant="list" rows={4} title={false} />
       ) : rows.length === 0 ? (
         <p className="text-sm text-slate-400 text-center py-16">{L('No substitute-covered sessions yet.', 'لسه مفيش حصص بديلة.')}</p>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-slate-400 text-center py-16">{L('Nothing matches these filters.', 'مفيش حاجة بالفلاتر دي.')}</p>
       ) : (
-        <div className="space-y-3">
-          {rows.map((row) => (
+        <div className="tn-stagger space-y-3">
+          {shown.map((row) => (
             <Card key={row.id}>
               <CardContent className="pt-4 space-y-3">
                 <div>

@@ -1,5 +1,7 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
@@ -209,10 +211,12 @@ export default function FeesManagementPage() {
   const searchParams = useSearchParams()
   const filterStudentId = searchParams.get('studentId') ?? ''
 
-  const [search, setSearch] = useState('')
+  // S110: the filters live in the link (search, status, proofs waiting)
+  const [ff, setFf, resetFf] = useUrlFilters({ q: '', status: '', proof: '' })
+  const search = ff.q, statusFilter = ff.status, proofStatusFilter = ff.proof
+  const setSearch = (q: string) => setFf({ q })
   const [page, setPage] = useState(1)
-  const [statusFilter, setStatusFilter] = useState('')
-  const [proofStatusFilter, setProofStatusFilter] = useState('')
+  const setF = (patch: Partial<typeof ff>) => { setFf(patch); setPage(1) }
   const [collectInvoice, setCollectInvoice] = useState<FeeInvoice | null>(null)
   const [uploadInvoice, setUploadInvoice] = useState<FeeInvoice | null>(null)
   const limit = 20
@@ -324,38 +328,21 @@ export default function FeesManagementPage() {
 
       <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
         {/* Search + filter bar */}
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              type="search"
-              placeholder={L('Invoice no., student name or reg. no.', 'رقم الفاتورة أو اسم الطالب أو رقم التسجيل')}
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          {isAdmin && (
-            <Button 
-              variant={proofStatusFilter === 'PENDING' ? 'default' : 'outline'}
-              className={proofStatusFilter === 'PENDING' ? 'bg-amber-500 hover:bg-amber-600' : 'text-amber-600 border-amber-300'}
-              onClick={() => {
-                setProofStatusFilter(proofStatusFilter === 'PENDING' ? '' : 'PENDING')
-                setPage(1)
-              }}
-            >
-              {L('Pending proofs', 'إيصالات مستنية')}
-            </Button>
-          )}
-          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v === 'ALL' ? '' : v); setPage(1) }}>
-            <SelectTrigger className="w-44">
-              <SelectValue placeholder={L('All statuses', 'كل الحالات')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{L('All statuses', 'كل الحالات')}</SelectItem>
-              {['ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED'].map((s) => <SelectItem key={s} value={s}>{L(s.replace('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), STATUS_AR[s])}</SelectItem>)}
-            </SelectContent>
-          </Select>
+        <div className="p-4 border-b border-slate-100 bg-slate-50/50">
+          <FilterBar
+            search={{ value: search, onChange: setSearch, placeholder: L('Invoice no., student name or reg. no.', 'رقم الفاتورة أو اسم الطالب أو رقم التسجيل') }}
+            quick={[
+              { key: 'overdue', tone: 'red', active: statusFilter === 'OVERDUE', onClick: () => setF({ status: statusFilter === 'OVERDUE' ? '' : 'OVERDUE' }), label: L('Overdue', 'متأخرة') },
+              { key: 'unpaid', active: statusFilter === 'ISSUED', onClick: () => setF({ status: statusFilter === 'ISSUED' ? '' : 'ISSUED' }), label: L('Not paid', 'مادفعتش') },
+              { key: 'partial', active: statusFilter === 'PARTIALLY_PAID', onClick: () => setF({ status: statusFilter === 'PARTIALLY_PAID' ? '' : 'PARTIALLY_PAID' }), label: L('Paid part', 'مدفوع جزء') },
+              ...(isAdmin ? [{ key: 'proofs', tone: 'amber' as const, active: proofStatusFilter === 'PENDING', onClick: () => setF({ proof: proofStatusFilter === 'PENDING' ? '' : 'PENDING' }), label: L('Pending proofs', 'إيصالات مستنية') }] : []),
+            ]}
+            fields={[
+              { key: 'status', label: L('Status', 'الحالة'), value: statusFilter, onChange: (status) => setF({ status }), options: ['ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED'].map((x) => ({ value: x, label: L(x.replace('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), STATUS_AR[x]) })) },
+            ]}
+            active={[statusFilter, proofStatusFilter].filter(Boolean).length}
+            onReset={() => { resetFf(); setPage(1) }}
+          />
         </div>
 
         {/* final test 14/11 (L02): on a phone each invoice is a card, with the amount and the pay button in view */}

@@ -1,5 +1,7 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
@@ -113,14 +115,12 @@ export default function StudentsListPage() {
   const canViewStudents = !isPortalOrTeacher && can('students', 'read') // teachers use Teacher Portal → My Students
   const canExport = canViewStudents
 
-  const [search, setSearch] = useState('')
+  // S110: the filters live in the link (search, branch, group, fee status, enrollment) — one FilterBar like every list
+  const [sf, setSf, resetSf] = useUrlFilters({ q: '', campus: '', group: '', fee: '', enrollment: '' })
+  const search = sf.q, feeStatusFilter = sf.fee, enrollmentFilter = sf.enrollment, campusFilter = sf.campus, classSectionFilter = sf.group
+  const batchFilter = ''
   const [page, setPage] = useState(1)
-  const [feeStatusFilter, setFeeStatusFilter] = useState('')
-  const [enrollmentFilter, setEnrollmentFilter] = useState('')
-  const [campusFilter, setCampusFilter] = useState('')
-  const [batchFilter, setBatchFilter] = useState('')
-  const [classSectionFilter, setClassSectionFilter] = useState('')
-  const [showFilters, setShowFilters] = useState(false)
+  const showFilters = true
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
   const [suspendingId, setSuspendingId] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -170,9 +170,10 @@ export default function StudentsListPage() {
   const pagination = data?.pagination
 
   const handleSearch = (val: string) => {
-    setSearch(val)
+    setSf({ q: val })
     setPage(1)
   }
+  const setF = (patch: Partial<typeof sf>) => { setSf(patch); setPage(1) }
 
   const handleExport = async () => {
     setExporting(true)
@@ -267,115 +268,32 @@ export default function StudentsListPage() {
       </motion.div>
 
       <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
-        <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              type="search"
-              placeholder={L('Search name, reg no, roll, father…', 'دوّر بالاسم، رقم القيد، اسم الأب…')}
-              className="pl-9 h-9 text-xs sm:text-sm"
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2 h-9 text-xs shrink-0 self-end sm:self-auto"
-            onClick={() => setShowFilters((v) => !v)}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            {L('Filters', 'الفلاتر')}
-            {(feeStatusFilter || enrollmentFilter || campusFilter || batchFilter || classSectionFilter) && (
-              <span className="w-2 h-2 bg-blue-500 rounded-full" />
-            )}
-          </Button>
+        <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-slate-50/50">
+          <FilterBar
+            search={{ value: search, onChange: handleSearch, placeholder: L('Search name, reg no, father…', 'دوّر بالاسم، رقم القيد، اسم الأب…') }}
+            quick={[
+              { key: 'overdue', tone: 'red', active: feeStatusFilter === 'OVERDUE', onClick: () => setF({ fee: feeStatusFilter === 'OVERDUE' ? '' : 'OVERDUE' }), label: L('Overdue fees', 'عليهم فلوس متأخرة') },
+              { key: 'partial', tone: 'amber', active: feeStatusFilter === 'PARTIALLY_PAID', onClick: () => setF({ fee: feeStatusFilter === 'PARTIALLY_PAID' ? '' : 'PARTIALLY_PAID' }), label: L('Paid part', 'دافعين جزء') },
+              { key: 'active', active: enrollmentFilter === 'ACTIVE', onClick: () => setF({ enrollment: enrollmentFilter === 'ACTIVE' ? '' : 'ACTIVE' }), label: L('Active', 'نشط') },
+              { key: 'suspended', active: enrollmentFilter === 'SUSPENDED', onClick: () => setF({ enrollment: enrollmentFilter === 'SUSPENDED' ? '' : 'SUSPENDED' }), label: L('Suspended', 'موقوف') },
+            ]}
+            fields={[
+              ...(campuses.length > 1 ? [{ key: 'campus', label: L('Branch', 'الفرع'), value: campusFilter, onChange: (campus: string) => setF({ campus, group: '' }), options: campuses.map((c) => ({ value: c.id, label: campusLabel(c) })) }] : []),
+              ...(campusFilter ? [{ key: 'group', label: L('Group', 'الجروب'), value: classSectionFilter, onChange: (group: string) => setF({ group }), options: sections.map((x) => ({ value: x.id, label: `${x.className}-${x.sectionName}` })) }] : []),
+              { key: 'fee', label: L('Fee status', 'حالة الدفع'), value: feeStatusFilter, onChange: (fee) => setF({ fee }), options: [
+                { value: 'PAID', label: L('Paid', 'مدفوع') }, { value: 'PENDING', label: L('Pending', 'مستني') }, { value: 'PARTIALLY_PAID', label: L('Partially paid', 'مدفوع جزء') }, { value: 'OVERDUE', label: L('Overdue', 'متأخر') },
+              ] },
+              { key: 'enrollment', label: L('Enrollment', 'الحالة'), value: enrollmentFilter, onChange: (enrollment) => setF({ enrollment }), options: [
+                { value: 'ACTIVE', label: L('Active', 'نشط') }, { value: 'SUSPENDED', label: L('Suspended', 'موقوف') }, { value: 'GRADUATED', label: L('Graduated', 'اتخرّج') }, { value: 'WITHDRAWN', label: L('Withdrawn', 'انسحب') }, { value: 'ON_LEAVE', label: L('On leave', 'في إجازة') },
+              ] },
+            ]}
+            active={[campusFilter, classSectionFilter, feeStatusFilter, enrollmentFilter].filter(Boolean).length}
+            onReset={() => { resetSf(); setPage(1) }}
+          />
         </div>
 
-        <AnimatePresence>
-          {showFilters && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="p-4 sm:p-5 border-b border-slate-100 bg-white grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-600">{L('Campus', 'الفرع')}</label>
-              <Select value={campusFilter || 'ALL'} onValueChange={(v) => { setCampusFilter(v === 'ALL' ? '' : v); setBatchFilter(''); setClassSectionFilter(''); setPage(1) }}>
-                <SelectTrigger className="h-8 text-xs sm:text-sm"><SelectValue placeholder={L('All campuses', 'كل الفروع')} /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">{L('All campuses', 'كل الفروع')}</SelectItem>
-                  {campuses.map((c) => <SelectItem key={c.id} value={c.id}>{campusLabel(c)}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-600">{L('Group', 'الجروب')}</label>
-              <Select value={classSectionFilter || 'ALL'} onValueChange={(v) => { setClassSectionFilter(v === 'ALL' ? '' : v); setPage(1) }} disabled={!campusFilter}>
-                <SelectTrigger className="h-8 text-xs sm:text-sm"><SelectValue placeholder={L('All sections', 'كل الجروبات')} /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">{L('All sections', 'كل الجروبات')}</SelectItem>
-                  {sections.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>{s.className}-{s.sectionName}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-600">{L('Fee status', 'حالة الدفع')}</label>
-              <Select value={feeStatusFilter || 'ALL'} onValueChange={(v) => { setFeeStatusFilter(v === 'ALL' ? '' : v); setPage(1) }}>
-                <SelectTrigger className="h-8 text-xs sm:text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">{L('All', 'الكل')}</SelectItem>
-                  <SelectItem value="PAID">{L('Paid', 'مدفوع')}</SelectItem>
-                  <SelectItem value="PENDING">{L('Pending', 'مستني')}</SelectItem>
-                  <SelectItem value="PARTIALLY_PAID">{L('Partially paid', 'مدفوع جزء')}</SelectItem>
-                  <SelectItem value="OVERDUE">{L('Overdue', 'متأخر')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-600">{L('Enrollment', 'الحالة')}</label>
-              <Select value={enrollmentFilter || 'ALL'} onValueChange={(v) => { setEnrollmentFilter(v === 'ALL' ? '' : v); setPage(1) }}>
-                <SelectTrigger className="h-8 text-xs sm:text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">{L('All', 'الكل')}</SelectItem>
-                  <SelectItem value="ACTIVE">{L('Active', 'نشط')}</SelectItem>
-                  <SelectItem value="SUSPENDED">{L('Suspended', 'موقوف')}</SelectItem>
-                  <SelectItem value="GRADUATED">{L('Graduated', 'اتخرّج')}</SelectItem>
-                  <SelectItem value="WITHDRAWN">{L('Withdrawn', 'انسحب')}</SelectItem>
-                  <SelectItem value="ON_LEAVE">{L('On leave', 'في إجازة')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-end">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs text-gray-500 h-8"
-                onClick={() => {
-                  setFeeStatusFilter('')
-                  setEnrollmentFilter('')
-                  setCampusFilter('')
-                  setBatchFilter('')
-                  setClassSectionFilter('')
-                  setSearch('')
-                  setPage(1)
-                }}
-              >
-                {L('Clear all', 'امسح الكل')}
-              </Button>
-            </div>
-          </div>
-        </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Mobile View: Cards (< sm) */}
-        <div className="block sm:hidden divide-y divide-slate-100">
+        <div className="tn-stagger block sm:hidden divide-y divide-slate-100">
           {isLoading ? (
             <div className="p-4 space-y-3">
               <Skeleton className="h-16 w-full rounded-xl" />

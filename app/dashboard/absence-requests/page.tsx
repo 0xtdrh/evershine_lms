@@ -1,5 +1,8 @@
 'use client'
 
+import { PageSkeleton } from '@/components/ui/page-skeleton'
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, ApiError } from '@/lib/api-client'
@@ -57,7 +60,9 @@ export default function AbsenceRequestsPage() {
   useI18n() // re-render on a language switch
   const { can } = useMyPermissions()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING')
+  // S110: filters in the link (status, search by instructor, type, urgent only, dates)
+  const [f, setF, resetF] = useUrlFilters({ status: 'PENDING', q: '', scope: '', urgent: '', from: '', to: '' })
+  const tab = (['PENDING', 'APPROVED', 'REJECTED'].includes(f.status) ? f.status : 'PENDING') as 'PENDING' | 'APPROVED' | 'REJECTED'
   const [rejectDialogId, setRejectDialogId] = useState<string | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
   const [substituteDialogId, setSubstituteDialogId] = useState<string | null>(null)
@@ -80,6 +85,16 @@ export default function AbsenceRequestsPage() {
     onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to respond')),
   })
 
+  const shown = rows.filter((r) => {
+    const name = `${r.teacher.firstName} ${r.teacher.lastName}`.toLowerCase()
+    if (f.q && !name.includes(f.q.trim().toLowerCase())) return false
+    if (f.scope && r.scope !== f.scope) return false
+    if (f.urgent === '1' && tab === 'PENDING' && !isUrgent(r)) return false
+    const d = r.date.slice(0, 10)
+    if (f.from && d < f.from) return false
+    if (f.to && d > f.to) return false
+    return true
+  })
   const { data: suggestions = [], isLoading: suggestionsLoading } = useQuery<SuggestionGroup[]>({
     queryKey: ['substitute-suggestions', substituteDialogId],
     queryFn: () => fetchApi(`/api/teacher-absences/${substituteDialogId}/substitute-suggestions`),
@@ -133,21 +148,31 @@ export default function AbsenceRequestsPage() {
         {can('teacher_absences', 'create') && <StaffAbsenceForm />}
       </div>
 
-      <div className="flex gap-2">
-        {(['PENDING', 'APPROVED', 'REJECTED'] as const).map((t) => (
-          <Button key={t} size="sm" variant={tab === t ? 'default' : 'outline'} onClick={() => setTab(t)}>
-            {t === 'PENDING' ? L('Pending', 'مستنية') : t === 'APPROVED' ? L('Approved', 'اتوافق عليها') : L('Rejected', 'اترفضت')}
-          </Button>
-        ))}
-      </div>
+      <FilterBar
+        search={{ value: f.q, onChange: (q) => setF({ q }), placeholder: L('Search by instructor…', 'ابحث باسم المدرب…') }}
+        quick={[
+          ...(['PENDING', 'APPROVED', 'REJECTED'] as const).map((t) => ({
+            key: t, active: tab === t, onClick: () => setF({ status: t }),
+            label: t === 'PENDING' ? L('Pending', 'مستنية') : t === 'APPROVED' ? L('Approved', 'اتوافق عليها') : L('Rejected', 'اترفضت'),
+          })),
+          ...(tab === 'PENDING' ? [{ key: 'urgent', tone: 'amber' as const, active: f.urgent === '1', onClick: () => setF({ urgent: f.urgent === '1' ? '' : '1' }), label: L('Urgent only', 'العاجل بس'), count: rows.filter(isUrgent).length }] : []),
+        ]}
+        fields={[
+          { key: 'scope', label: L('Type', 'النوع'), value: f.scope, onChange: (scope) => setF({ scope }), options: [{ value: 'FULL_DAY', label: L('Whole day', 'يوم كامل') }, { value: 'SINGLE_SESSION', label: L('One session', 'حصة واحدة') }] },
+          { key: 'from', kind: 'date', label: L('From', 'من'), value: f.from, onChange: (from) => setF({ from }) },
+          { key: 'to', kind: 'date', label: L('To', 'لـ'), value: f.to, onChange: (to) => setF({ to }) },
+        ]}
+        active={[f.scope, f.from, f.to, f.urgent].filter(Boolean).length}
+        onReset={() => resetF()}
+      />
 
       {isLoading ? (
-        <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
-      ) : rows.length === 0 ? (
+        <PageSkeleton variant="list" rows={4} title={false} />
+      ) : shown.length === 0 ? (
         <p className="text-sm text-slate-400 text-center py-16">{tab === 'PENDING' ? L('No pending requests.', 'مفيش طلبات مستنية.') : tab === 'APPROVED' ? L('No approved requests.', 'مفيش طلبات اتوافق عليها.') : L('No rejected requests.', 'مفيش طلبات اترفضت.')}</p>
       ) : (
-        <div className="space-y-3">
-          {rows.map((row) => (
+        <div className="tn-stagger space-y-3">
+          {shown.map((row) => (
             <Card key={row.id} className={isUrgent(row) ? 'border-amber-300 bg-amber-50/40' : ''}>
               <CardContent className="pt-4 space-y-2">
                 <div className="flex items-start justify-between">

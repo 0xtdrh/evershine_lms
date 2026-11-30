@@ -1,5 +1,7 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { ask } from '@/components/ui/confirm-dialog'
 import { GroupWatchPanel } from '@/components/videos/GroupWatchPanel'
@@ -7,7 +9,7 @@ import { GroupBookingLink } from '@/components/groups/GroupBookingLink'
 import { GroupAwaitingPanel } from '@/components/groups/GroupAwaitingPanel'
 import { GroupStartPanel } from '@/components/groups/GroupStartPanel'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -179,7 +181,10 @@ export default function GroupsPage() {
     queryFn: () => fetchApi('/api/groups'),
   })
 
-  const [filter, setFilter] = useState<'ACTIVE' | 'UPCOMING' | 'COMPLETED'>('ACTIVE')
+  // S110: every filter lives in the link (status, search, branch, track, course, instructor, day, quick ones)
+  const [gf, setGf, resetGf] = useUrlFilters({ status: 'ACTIVE', q: '', campus: '', track: '', course: '', teacher: '', day: '', quick: '' })
+  const filter = (['ACTIVE', 'UPCOMING', 'COMPLETED'].includes(gf.status) ? gf.status : 'ACTIVE') as 'ACTIVE' | 'UPCOMING' | 'COMPLETED'
+  const setFilter = (status: 'ACTIVE' | 'UPCOMING' | 'COMPLETED') => setGf({ status })
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
   // Opened from another page (e.g. the Groups schedule): /dashboard/groups?group=<id>
   useEffect(() => {
@@ -194,12 +199,26 @@ export default function GroupsPage() {
     }
   }, [])
 
-  const filtered = useMemo(() => groups.filter((g) => g.displayStatus === filter), [groups, filter])
+  const matchesExtra = useCallback((g: GroupSummary) => {
+    const q = gf.q.trim().toLowerCase()
+    if (q && ![g.label, g.course?.name, g.level?.name, g.teacher?.name, g.campus.name].some((x) => x?.toLowerCase().includes(q))) return false
+    if (gf.campus && g.campus.id !== gf.campus) return false
+    if (gf.track && g.track?.id !== gf.track) return false
+    if (gf.course && g.course?.id !== gf.course) return false
+    if (gf.teacher && (gf.teacher === 'none' ? !!g.teacher : g.teacher?.id !== gf.teacher)) return false
+    if (gf.day && !(g.scheduleSlots ?? []).some((sl) => String(sl.dayOfWeek) === gf.day)) return false
+    if (gf.quick === 'today' && !(g.scheduleSlots ?? []).some((sl) => sl.dayOfWeek === new Date(`${cairoToday()}T12:00:00Z`).getUTCDay())) return false
+    if (gf.quick === 'noTeacher' && g.teacher) return false
+    if (gf.quick === 'empty' && g.studentCount > 0) return false
+    return true
+  }, [gf])
+  const filtered = useMemo(() => groups.filter((g) => g.displayStatus === filter && matchesExtra(g)), [groups, filter, matchesExtra])
+  const uniq = <T extends { id: string; name: string }>(xs: (T | null | undefined)[]) => [...new Map(xs.filter((x): x is T => !!x).map((x) => [x.id, x])).values()].sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ value: x.id, label: x.name }))
   const counts = useMemo(() => ({
-    ACTIVE: groups.filter((g) => g.displayStatus === 'ACTIVE').length,
-    UPCOMING: groups.filter((g) => g.displayStatus === 'UPCOMING').length,
-    COMPLETED: groups.filter((g) => g.displayStatus === 'COMPLETED').length,
-  }), [groups])
+    ACTIVE: groups.filter((g) => g.displayStatus === 'ACTIVE' && matchesExtra(g)).length,
+    UPCOMING: groups.filter((g) => g.displayStatus === 'UPCOMING' && matchesExtra(g)).length,
+    COMPLETED: groups.filter((g) => g.displayStatus === 'COMPLETED' && matchesExtra(g)).length,
+  }), [groups, matchesExtra])
 
   const { data: detail, isLoading: isDetailLoading } = useQuery<GroupDetail>({
     queryKey: ['group-detail', selectedGroupId],
@@ -639,6 +658,24 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
         )}
       </div>
 
+      <FilterBar
+        search={{ value: gf.q, onChange: (q) => setGf({ q }), placeholder: L('Search group, course, instructor…', 'ابحث بالجروب أو الكورس أو المدرب…') }}
+        quick={[
+          { key: 'today', active: gf.quick === 'today', onClick: () => setGf({ quick: gf.quick === 'today' ? '' : 'today' }), label: L('Has a session today', 'عنده حصة النهارده') },
+          { key: 'noTeacher', tone: 'amber', active: gf.quick === 'noTeacher', onClick: () => setGf({ quick: gf.quick === 'noTeacher' ? '' : 'noTeacher' }), label: L('No instructor', 'من غير مدرب'), count: groups.filter((g) => g.displayStatus === filter && !g.teacher).length },
+          { key: 'empty', active: gf.quick === 'empty', onClick: () => setGf({ quick: gf.quick === 'empty' ? '' : 'empty' }), label: L('No students', 'مفيهوش طلاب') },
+        ]}
+        fields={[
+          ...(new Set(groups.map((g) => g.campus.id)).size > 1 ? [{ key: 'campus', label: L('Branch', 'الفرع'), value: gf.campus, onChange: (campus: string) => setGf({ campus }), options: uniq(groups.map((g) => g.campus)) }] : []),
+          { key: 'track', label: L('Track', 'المسار'), value: gf.track, onChange: (track) => setGf({ track, course: '' }), options: uniq(groups.map((g) => g.track)) },
+          { key: 'course', label: L('Course', 'الكورس'), value: gf.course, onChange: (course) => setGf({ course }), options: uniq(groups.filter((g) => !gf.track || g.track?.id === gf.track).map((g) => g.course)) },
+          { key: 'teacher', label: L('Instructor', 'المدرب'), value: gf.teacher, onChange: (teacher) => setGf({ teacher }), options: [{ value: 'none', label: L('— no instructor —', '— من غير مدرب —') }, ...uniq(groups.map((g) => g.teacher))] },
+          { key: 'day', label: L('Day', 'اليوم'), value: gf.day, onChange: (day) => setGf({ day }), options: [6, 0, 1, 2, 3, 4, 5].map((d) => ({ value: String(d), label: dayName(d) })) },
+        ]}
+        active={[gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].filter(Boolean).length}
+        onReset={() => resetGf()}
+      />
+
       <div className="flex gap-2">
         {(['ACTIVE', 'UPCOMING', 'COMPLETED'] as const).map((f) => (
           <button
@@ -658,9 +695,9 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       {isLoading ? (
         <PageSkeleton variant="cards" rows={6} title={false} />
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-slate-400 text-center py-16">{L('No groups here.', 'مفيش جروبات هنا.')}</p>
+        <p className="text-sm text-slate-400 text-center py-16">{L('No groups here.', 'مفيش جروبات هنا.')}{[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean) && <button type="button" className="ms-2 text-indigo-600 underline" onClick={() => resetGf()}>{L('Clear the filters', 'امسح الفلاتر')}</button>}</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="tn-stagger grid grid-cols-1 sm:grid-cols-2 gap-3">
           {filtered.map((g) => (
             <button
               key={g.id}
