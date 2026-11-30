@@ -15,6 +15,8 @@ export const SUBMISSION_KINDS = ['TEXT', 'FILE', 'PHOTO', 'VIDEO', 'AUDIO', 'LIN
 export const CODE_LANGUAGES = ['python', 'javascript', 'arduino'] as const
 export type SubmissionKind = (typeof SUBMISSION_KINDS)[number]
 export const QUESTION_TYPES = ['SINGLE', 'MULTI', 'TRUE_FALSE', 'NUMBER', 'SHORT'] as const
+/** batch 2 (owner 30/11): every quiz question type may be a homework question too (graded by lib/assignments/questions.ts) */
+export const HOMEWORK_EXTRA_TYPES = ['PICTURE', 'ORDER', 'PARSONS', 'MATCH', 'MATCH_CODE', 'CODE_OUTPUT', 'CODE_VALUE', 'FIND_BUG', 'FILL_BLANK', 'CHOOSE_CODE', 'ERROR_MEANING', 'FORMULA', 'HOTSPOT', 'ROBOT', 'HTML'] as const
 export const GRADING_MODES = ['MANUAL', 'AUTO', 'AUTO_REVIEW'] as const
 export type GradingMode = (typeof GRADING_MODES)[number]
 export const SCALES = ['POINTS', 'RUBRIC', 'STARS'] as const
@@ -22,15 +24,15 @@ export const SCALES = ['POINTS', 'RUBRIC', 'STARS'] as const
 const option = z.object({ id: z.string().min(1).max(40), textEn: z.string().max(500).default(''), textAr: z.string().max(500).default('') })
 export const questionSchema = z.object({
   id: z.string().min(1).max(40),
-  type: z.enum(QUESTION_TYPES),
-  textEn: z.string().max(2000).default(''),
-  textAr: z.string().max(2000).default(''),
-  options: z.array(option).max(10).default([]),
+  type: z.enum([...QUESTION_TYPES, ...HOMEWORK_EXTRA_TYPES]),
+  textEn: z.string().max(4000).default(''),
+  textAr: z.string().max(4000).default(''),
+  options: z.array(option.passthrough()).max(10).default([]),
   /** option ids (SINGLE / MULTI / TRUE_FALSE: 'true' | 'false'), accepted texts (SHORT) or [number] (NUMBER) */
-  correct: z.array(z.union([z.string().max(200), z.number()])).max(10).default([]),
+  correct: z.array(z.union([z.string().max(500), z.number()])).max(20).default([]),
   tolerance: z.number().min(0).max(1_000_000).optional(),
   points: z.number().min(0).max(100).default(1),
-})
+}).passthrough() // the quiz fields of the other types (checked with the quiz schema in lib/curriculum/blocks.ts)
 export type Question = z.infer<typeof questionSchema>
 
 export const criterionSchema = z.object({

@@ -16,8 +16,7 @@ import { canManageGroupLessons, studentLessonAccess, studentLessonGroups, groupL
 import {
   attemptsAllowed, canStart, deadlineFor, drawFromBank, gradeQuiz, isExpired, itemAnalysis, needsInstructorOpen,
   quizDataSchema, quizQuestionSchema, quizScore, shuffle, stripQuestion,
-  type QuizAnswer, type QuizData, type QuizQuestion, type QuizResult,
-} from './rules'
+  type QuizAnswer, type QuizData, type QuizQuestion, type QuizResult, asEngineItem } from './rules'
 
 export interface Outcome<T = undefined> { ok: boolean; code?: string; message?: string; value?: T }
 const fail = (code: string, message: string) => ({ ok: false, code, message })
@@ -44,9 +43,12 @@ const windowOf = (groupId: string, blockId: string) => prisma.quizWindow.findUni
 
 // ───────────────────────── finishing attempts ─────────────────────────
 
-async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: Prisma.JsonValue }) {
+async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: Prisma.JsonValue; hints?: Prisma.JsonValue }) {
   const qs = (a.questions as unknown as QuizQuestion[]) ?? []
-  const g = gradeQuiz(qs, (a.answers as Record<string, QuizAnswer>) ?? {})
+  // S107: HTML questions graded by the file's own buttons use the key kept on the server
+  const htmlKeys: Record<string, { k: number; ok: boolean; group: string }[]> = {}
+  for (const q of qs) if (q.type === 'HTML' && (q.htmlRule ?? 'KEY') === 'KEY' && q.htmlFile) htmlKeys[q.id] = await (await import('@/lib/h5p/engine')).fileKey(q.htmlFile.fileId)
+  const g = gradeQuiz(qs, (a.answers as Record<string, QuizAnswer>) ?? {}, { seed: a.id, hints: (a.hints as string[] | null) ?? [], htmlKeys })
   return prisma.quizAttempt.update({
     where: { id: a.id },
     data: {
@@ -100,15 +102,20 @@ function attemptForStudent(a: Prisma.QuizAttemptGetPayload<object>, data: QuizDa
     id: a.id, attemptNo: a.attemptNo, status: a.status, paper: a.paper, startedAt: a.startedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt,
     serverNow: new Date(), score: a.score, maxScore: a.maxScore, feedback: done ? a.feedback : null, needsReview: a.needsReview,
     questions: a.paper ? [] : qs.map((q) => stripQuestion(q, a.id, data.shuffleOptions)),
+    // S104: the hints asked in this try (shown again after a reload)
+    hints: Object.fromEntries(((a.hints as string[] | null) ?? []).flatMap((id) => { const q = qs.find((x) => x.id === id); return q ? [[id, { en: q.hintEn || q.hintAr || '', ar: q.hintAr || q.hintEn || '' }]] : [] })),
     answers: a.answers ?? {},
     detail: done ? ((a.detail as unknown as QuizResult[]) ?? []).map((d) => ({ id: d.id, correct: d.correct, points: d.points, max: d.max })) : null,
-    key: done && showKey ? Object.fromEntries(qs.map((q) => [q.id, answerKeyOf(q)])) : null,
+    key: done && showKey ? Object.fromEntries(qs.map((q) => [q.id, answerKeyOf(q, a.id)])) : null,
     scanFiles: a.paper ? ((a.scanFiles as { originalName?: string }[] | null) ?? []).map((f, i) => ({ name: f.originalName ?? `scan ${i + 1}`, url: `/api/quizzes/scan/${a.id}?i=${i}` })) : [],
   }
 }
 
 /** A readable correct answer for the result page. */
-export function answerKeyOf(q: QuizQuestion): string {
+import { formulaAnswer as engineFormulaAnswer } from '@/lib/videos/interactive'
+import { predictedEnd } from '@/lib/robot/arena'
+const formulaAnswer = engineFormulaAnswer
+export function answerKeyOf(q: QuizQuestion, seed = 'preview'): string {
   const opt = (id: string | number) => { const o = q.options.find((x) => x.id === String(id)); return o ? (o.textEn || o.textAr || o.code || o.id) : String(id) }
   switch (q.type) {
     case 'SINGLE': case 'MULTI': case 'PICTURE': case 'CHOOSE_CODE': case 'ERROR_MEANING': return q.correct.map(opt).join(' / ')
@@ -118,6 +125,10 @@ export function answerKeyOf(q: QuizQuestion): string {
     case 'FIND_BUG': return `line ${q.correct.join(', ')}`
     case 'FILL_BLANK': return q.correct.map((c, i) => `${i + 1}: ${String(c).split('|')[0]}`).join(' · ')
     case 'WRITE_CODE': return 'checked by your instructor'
+    case 'FORMULA': { const v = formulaAnswer(asEngineItem(q), seed); return v == null ? '' : `${Number(v.toPrecision(6))}${q.unit ? ' ' + q.unit : ''}` }
+    case 'HOTSPOT': return 'the marked place / المكان المتعلّم'
+    case 'ROBOT': return q.robot?.mode === 'PREDICT' ? (() => { const e = predictedEnd(q.robot!); return `(${e.x + 1}, ${e.y + 1})` })() : 'a program that reaches the goal / برنامج بيوصل للهدف'
+    case 'HTML': return q.htmlRule === 'NUMBER' ? String(q.htmlNumber ?? '') : q.htmlRule === 'TEXT' ? q.correct.map(String)[0] ?? '' : 'the right option of the file / الاختيار الصح في الملف'
     default: return q.correct.join(' / ') + (q.tolerance ? ` (±${q.tolerance})` : '')
   }
 }
@@ -177,6 +188,18 @@ export async function startAttempt(studentId: string, groupId: string, blockId: 
     },
   })
   return { ok: true, value: { attemptId: a.id } }
+}
+
+/** S104: a hint during the try — recorded on the server (the question then counts half), then its text. */
+export async function quizHint(studentId: string, attemptId: string, questionId: string): Promise<Outcome<{ en: string; ar: string }>> {
+  const a = await prisma.quizAttempt.findUnique({ where: { id: attemptId } })
+  if (!a || a.studentId !== studentId) return fail('NOT_FOUND', 'Attempt not found')
+  if (a.status !== 'IN_PROGRESS' || isExpired(a.deadlineAt, new Date())) return fail('LOCKED', 'This try is already handed in')
+  const q = ((a.questions as unknown as QuizQuestion[]) ?? []).find((x) => x.id === questionId)
+  if (!q || !(q.hintEn || q.hintAr)) return fail('NOT_FOUND', 'No hint for this question')
+  const used = new Set((a.hints as string[] | null) ?? [])
+  if (!used.has(q.id)) await prisma.quizAttempt.update({ where: { id: a.id }, data: { hints: [...used, q.id] } })
+  return { ok: true, value: { en: q.hintEn || q.hintAr || '', ar: q.hintAr || q.hintEn || '' } }
 }
 
 /** Saves answers while the attempt runs; submit = true hands it in (graded at once unless written code). */

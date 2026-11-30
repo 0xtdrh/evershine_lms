@@ -184,7 +184,8 @@ export async function studentAssignment(studentId: string, groupId: string, bloc
     ok: true,
     value: {
       blockId, sessionId: b.sessionId, groupId, titleEn: b.titleEn, titleAr: b.titleAr,
-      assignment: { ...stripForStudent(data), maxScore: totalMax(data), questionsMax: questionsMax(data.questions), autoMax: autoMax(data), manualMax: manualMax(data) },
+      // batch 2: quiz-type questions are shown the way a quiz try shows them (this student's numbers / order)
+      assignment: { ...(await import('./questions')).stripHomework(data, (await import('./questions')).homeworkSeed(studentId, blockId)), maxScore: totalMax(data), questionsMax: questionsMax(data.questions), autoMax: autoMax(data), manualMax: manualMax(data) },
       submission: view, dueAt, policy, canSubmit: check,
       answerKey, gradesHiddenUntil: view?.status === 'GRADED' && !vis.grades ? vis.gradesAt : null,
       answersAt: !vis.answers && data.questions.length && policy.showAnswers !== 'NEVER' ? vis.answersAt : null,
@@ -252,7 +253,9 @@ export async function saveSubmission(studentId: string, groupId: string, blockId
   const policy = ctx.policy
   const late = ctx.canSubmit.late && policy.late !== 'ALLOWED'
   const pen = penaltyFor(ctx.canSubmit.late, policy)
-  const auto = data.questions.length ? gradeQuestions(data.questions, answers ?? {}) : null
+  // batch 2: every question type, graded with the same seed the student saw
+  const hq = await import('./questions')
+  const auto = data.questions.length ? hq.gradeHomework(data.questions, (answers ?? {}) as Record<string, unknown>, hq.homeworkSeed(studentId, blockId), { htmlKeys: await hq.homeworkHtmlKeys(data.questions) }) : null
   // code tests ran in the student's browser; S100: the server compares each output with the expected one itself
   // (a «passed» sent by the browser is ignored), and the instructor still confirms
   const codeResults = codeTestsMax(data) > 0 ? gradeCodeOutputs((data.code?.tests ?? []) as { id: string; expected: string }[], input.codeResults ?? []) : null

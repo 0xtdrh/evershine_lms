@@ -17,19 +17,24 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { CodeBlock } from './CodeBlock'
 import { CodeEditor, useCodeRunner } from '@/components/assignments/CodeRunner'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Clock, FileText, ListChecks, Loader2, Play, Send, XCircle } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Clock, FileText, Lightbulb, ListChecks, Loader2, Play, Send, XCircle } from 'lucide-react'
+import { HtmlQuestion, QuestionInputs, type QAnswer } from '@/components/videos/QuestionInputs'
+import { RobotQuestion } from '@/components/robot/RobotArena'
 
 type Ans = unknown
-interface PQ {
+export interface PQ {
   id: string; type: string; textEn: string; textAr: string; points: number; code?: string; language?: string; starter?: string
   options: { id: string; textEn: string; textAr: string; code?: string }[]; items: { id: string; textEn: string; textAr: string }[]
   left: { id: string; text: string }[]; right: { id: string; text: string }[]; blanks: number; lines: number
   tests: { id: string; input: string; expected: string; points: number; hidden?: boolean }[]
+  // S104 / S106 / S107: the general engines
+  hasHint?: boolean; unit?: string; image?: string; robot?: unknown; html?: boolean; htmlHeight?: number
 }
 interface Attempt {
   id: string; attemptNo: number; status: string; paper: boolean; deadlineAt: string | null; serverNow: string; score: number | null; maxScore: number | null
   feedback: string | null; questions: PQ[]; answers: Record<string, Ans>; detail: { id: string; correct: boolean; points: number; max: number }[] | null
   key: Record<string, string> | null; scanFiles: { name: string; url: string }[]
+  hints?: Record<string, { en: string; ar: string }>
 }
 interface Data {
   blockId: string; groupId: string; titleEn: string | null; titleAr: string | null; asParent: boolean; kidMode?: boolean
@@ -38,7 +43,8 @@ interface Data {
   result: { score: number; max: number; percent: number } | null; attempts: Attempt[]; active: Attempt | null
 }
 
-function QuestionInput({ q, value, onChange, disabled }: { q: PQ; value: Ans; onChange: (v: Ans) => void; disabled?: boolean }) {
+/** one question's input (also used by homework questions of the quiz types — batch 2) */
+export function QuestionInput({ q, value, onChange, disabled, attemptId, htmlSrc }: { q: PQ; value: Ans; onChange: (v: Ans) => void; disabled?: boolean; attemptId?: string; htmlSrc?: string }) {
   const { t, pick } = useI18n()
   const runner = useCodeRunner((q.language as 'python' | 'javascript') ?? 'python')
   const [running, setRunning] = useState(false)
@@ -123,12 +129,22 @@ function QuestionInput({ q, value, onChange, disabled }: { q: PQ; value: Ans; on
         </div>
       )
     }
+    // S104 / S106 / S107 (owner 30/11): the same inputs as the interactive video
+    case 'FORMULA': case 'HOTSPOT':
+      if (disabled) return <p className="text-sm text-slate-600">{String(value ?? '—')}</p>
+      return <QuestionInputs i={{ id: q.id, qtype: q.type, image: q.image, unit: q.unit }} answer={(value as QAnswer) ?? null} setAnswer={(a) => onChange(a)} onEnter={() => undefined} />
+    case 'ROBOT':
+      if (disabled || !q.robot) return null
+      return <RobotQuestion arena={q.robot} answer={typeof value === 'string' ? value : null} setAnswer={(a) => onChange(a)} />
+    case 'HTML':
+      if (disabled || (!attemptId && !htmlSrc)) return <p className="text-sm text-slate-600">{typeof value === 'string' ? value.split('|').slice(-1)[0] : '—'}</p>
+      return <HtmlQuestion i={{ id: q.id, qtype: 'HTML', html: true, htmlHeight: q.htmlHeight }} ctx={{ blockId: attemptId ?? q.id }} src={htmlSrc ?? `/api/quizzes/html?a=${encodeURIComponent(attemptId!)}&q=${encodeURIComponent(q.id)}`} bridgeId={htmlSrc ? undefined : `${attemptId}:${q.id}`} setAnswer={(a) => onChange(a)} />
     default:
       return null
   }
 }
 
-function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText }: { q: PQ; n: number; total: number; value: Ans; onChange: (v: Ans) => void; disabled?: boolean; result?: { correct: boolean; points: number; max: number } | null; keyText?: string | null }) {
+function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText, attemptId, hint, onHint }: { q: PQ; n: number; total: number; value: Ans; onChange: (v: Ans) => void; disabled?: boolean; result?: { correct: boolean; points: number; max: number } | null; keyText?: string | null; attemptId?: string; hint?: { en: string; ar: string } | null; onHint?: () => void }) {
   const { t, pick } = useI18n()
   const showCode = q.code && !['FIND_BUG', 'FILL_BLANK'].includes(q.type)
   return (
@@ -138,8 +154,14 @@ function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText 
         <span>{result ? `${result.points} / ${result.max}` : `(${q.points})`} {result && (result.correct ? <CheckCircle2 className="inline h-4 w-4 text-emerald-600" /> : <XCircle className="inline h-4 w-4 text-rose-600" />)}</span>
       </p>
       <p className="font-medium text-slate-800">{pick(q.textEn, q.textAr)}</p>
+      {/* batch 3: the question's picture */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {q.image && q.type !== 'HOTSPOT' && <img src={q.image} alt="" className="max-h-64 rounded-lg border border-slate-100 object-contain" />}
       {showCode && <CodeBlock code={q.code!} language={q.language} />}
-      <QuestionInput q={q} value={value} onChange={onChange} disabled={disabled} />
+      <QuestionInput q={q} value={value} onChange={onChange} disabled={disabled} attemptId={attemptId} />
+      {/* S104: the hint (asked on the server; the question then counts half) */}
+      {hint ? <p className="flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-sm text-amber-900"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {pick(hint.en, hint.ar)}</p>
+        : q.hasHint && !disabled && onHint && <button type="button" onClick={onHint} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L('Hint (the question then counts half)', 'تلميح (السؤال هيتحسب بنص الدرجة)')}</button>}
       {keyText && !result?.correct && <p className="whitespace-pre-wrap rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800"><b>{t('qz.correctAnswer')}:</b> {keyText}</p>}
     </div>
   )
@@ -154,6 +176,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
   const [left, setLeft] = useState<number | null>(null)
   const [step, setStep] = useState(0)
   const [openTry, setOpenTry] = useState<string | null>(null)
+  const [hints, setHints] = useState<Record<string, { en: string; ar: string }>>({})
   const dirty = useRef(false)
   const active = data?.active ?? null
   const offset = useMemo(() => (active ? new Date(active.serverNow).getTime() - Date.now() : 0), [active])
@@ -216,7 +239,9 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
             <Button size="sm" className="gap-1" disabled={save.isPending} onClick={async () => { if ((await ask(t('qz.confirmSubmit')))) save.mutate(true) }}><Send className="h-4 w-4" /> {t('qz.submit')}</Button>
           </span>
         </div>
-        {shown.map((q) => <QuestionCard key={q.id} q={q} n={qs.indexOf(q) + 1} total={qs.length} value={answers[q.id]} onChange={setA(q.id)} />)}
+        {shown.map((q) => <QuestionCard key={q.id} q={q} n={qs.indexOf(q) + 1} total={qs.length} value={answers[q.id]} onChange={setA(q.id)} attemptId={active.id}
+          hint={hints[q.id] ?? active.hints?.[q.id] ?? null}
+          onHint={async () => { try { const h = await fetchApi<{ en: string; ar: string }>(`/api/quizzes/attempts/${active.id}/hint`, { method: 'POST', body: JSON.stringify({ questionId: q.id }) }); setHints((p) => ({ ...p, [q.id]: h })) } catch (e) { notify.error((e as Error).message) } }} />)}
         {kid && qs.length > 1 && (
           <div className="flex items-center justify-between">
             <Button size="lg" variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)} className="gap-1"><ArrowLeft className="h-5 w-5 rtl:rotate-180" /> {t('les.kidPrev')}</Button>

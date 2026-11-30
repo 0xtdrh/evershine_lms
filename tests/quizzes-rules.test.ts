@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attemptsAllowed, canStart, deadlineFor, drawFromBank, gradeQuiz, gradeQuizQuestion, isExpired, itemAnalysis, needsInstructorOpen,
-  quizDataSchema, quizQuestionSchema, quizScore, shuffle, stripQuestion, type QuizQuestion,
+  quizDataSchema, quizQuestionSchema, quizScore, rightIdOf, shuffle, stripQuestion, type QuizQuestion,
 } from '@/lib/quizzes/rules'
 
 const Q = (o: Record<string, unknown>): QuizQuestion => quizQuestionSchema.parse({ id: 'q', points: 2, ...o })
@@ -34,8 +34,10 @@ describe('L4 — code and other question types', () => {
   })
   it('match pairs: partial credit', () => {
     const q = Q({ type: 'MATCH_CODE', points: 3, pairs: [{ id: '1', left: 'print(1)', right: '1' }, { id: '2', left: 'print(2)', right: '2' }, { id: '3', left: 'print(3)', right: '3' }] })
-    expect(gradeQuizQuestion(q, { 1: '1', 2: '3', 3: '2' }).points).toBe(1)
-    expect(gradeQuizQuestion(q, { 1: '1', 2: '2', 3: '3' }).correct).toBe(true)
+    // 30/11: the right side has its own id per try (rightIdOf), so the student never learns the pairs from the ids
+    const r = (id: string) => rightIdOf('t', id)
+    expect(gradeQuizQuestion(q, { 1: r('1'), 2: r('3'), 3: r('2') }, 't').points).toBe(1)
+    expect(gradeQuizQuestion(q, { 1: r('1'), 2: r('2'), 3: r('3') }, 't').correct).toBe(true)
   })
   it('choose the code / picture / error meaning; basic types still work', () => {
     expect(gradeQuizQuestion(Q({ type: 'CHOOSE_CODE', correct: ['b'] }), 'b').correct).toBe(true)

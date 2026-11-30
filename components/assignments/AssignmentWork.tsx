@@ -6,6 +6,8 @@
  * for a young child when allowed). Bilingual.
  */
 
+import { QuestionInput, type PQ } from '@/components/quizzes/QuizPlayer'
+import { CodeBlock } from '@/components/quizzes/CodeBlock'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -18,7 +20,7 @@ import { CodeWork, useCodeRunner, type TestCase, type TestResult } from './CodeR
 import { TOOL_RULES, type ToolCheck } from '@/lib/assignments/tool-checks'
 import { Camera, CheckCircle2, ClipboardList, FileText, Link2, Loader2, Mic, Paperclip, Send, Square, Trash2, XCircle } from 'lucide-react'
 
-type Ans = string | string[] | number | null
+type Ans = string | string[] | number | null | Record<string, string>
 interface QView { id: string; type: string; textEn: string; textAr: string; options: { id: string; textEn: string; textAr: string }[]; points: number }
 interface Crit { id: string; titleEn: string; titleAr: string; levels: { labelEn: string; labelAr: string; points: number; descEn: string; descAr: string }[] }
 interface FileRef { publicId: string; resourceType: 'image' | 'video' | 'raw'; format?: string; bytes?: number; originalName?: string; url?: string }
@@ -225,6 +227,14 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
                   <label key={tf} className="me-4 inline-flex items-center gap-1"><input type="radio" name={`a-${q.id}`} disabled={!editable} checked={v === tf} onChange={() => setA(tf)} /> {t(tf === 'true' ? 'hw.true' : 'hw.false')}</label>
                 ))}
                 {keyText(q) && ok !== true && <p className="text-xs text-emerald-700">{t('hw.correctIs', { a: keyText(q)! })}</p>}
+                {/* batch 3: the question's picture */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {(q as unknown as PQ).image && q.type !== 'HOTSPOT' && <img src={(q as unknown as PQ).image} alt="" className="max-h-64 rounded-lg border border-slate-100 object-contain" />}
+                {/* batch 2: the quiz question types (order, match, code, formula, picture, robot, HTML…) */}
+                {!['SINGLE', 'MULTI', 'TRUE_FALSE', 'NUMBER', 'SHORT'].includes(q.type) && <>
+                  {(q as unknown as PQ).code && !['FIND_BUG', 'FILL_BLANK'].includes(q.type) && <CodeBlock code={(q as unknown as PQ).code!} language={(q as unknown as PQ).language} />}
+                  <QuestionInput q={q as unknown as PQ} value={v as never} onChange={(x) => setA(x as never)} disabled={!editable} htmlSrc={`/api/assignments/html?g=${encodeURIComponent(groupId)}&b=${encodeURIComponent(blockId)}&q=${encodeURIComponent(q.id)}`} />
+                </>}
                 {(q.type === 'NUMBER' || q.type === 'SHORT') && <Input className="h-9 max-w-xs" inputMode={q.type === 'NUMBER' ? 'decimal' : 'text'} disabled={!editable} value={(v as string | number | null) ?? ''} onChange={(e) => setA(e.target.value)} />}
               </div>
             )

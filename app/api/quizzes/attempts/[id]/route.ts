@@ -8,7 +8,8 @@ import { portalLessonViewer } from '@/lib/lms/api'
 
 const answer = z.union([
   z.string().max(10000), z.number(), z.array(z.string().max(500)).max(30), z.record(z.string(), z.string().max(100)),
-  z.object({ code: z.string().max(50000), results: z.array(z.object({ id: z.string().max(40), passed: z.boolean() })).max(30) }), z.null(),
+  // S100 fix (30/11): the output must reach the server (it grades from it); «passed» from the browser is ignored
+  z.object({ code: z.string().max(50000), results: z.array(z.object({ id: z.string().max(40), passed: z.boolean().optional(), output: z.string().max(2000).optional() })).max(30) }), z.null(),
 ])
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

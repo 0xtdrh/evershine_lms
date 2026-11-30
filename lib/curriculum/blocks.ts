@@ -7,7 +7,7 @@
 import { checkInteractive, interactiveSchema } from '@/lib/videos/interactive'
 import { z } from 'zod'
 import { assignmentDataSchema } from '@/lib/assignments/rules'
-import { quizDataSchema } from '@/lib/quizzes/rules'
+import { quizDataSchema, quizQuestionSchema } from '@/lib/quizzes/rules'
 import { inlineHosts, toolEmbedUrl, toolForUrl, type ExtraSite } from '@/lib/lms/tools'
 
 export const BLOCK_TYPES = ['TEXT', 'IMAGE', 'VIDEO', 'FILE', 'LINK', 'CODE', 'EMBED', 'H5P', 'HTML', 'QUIZ', 'ASSIGNMENT', 'TOOL'] as const
@@ -80,7 +80,8 @@ export const blockDataSchemas: Record<BlockType, z.ZodTypeAny> = {
   /** S84 (owner 29/11): an HTML file (slides / an activity) played in a sandboxed frame; it may say «done» */
   HTML: z.object({ fileId: z.string().min(1).max(40), name: z.string().max(200).optional(), bytes: z.number().int().min(0).optional(), height: z.number().int().min(300).max(1400).default(640), doneButton: z.boolean().default(true), note: z.string().max(500).optional() }),
   QUIZ: quizDataSchema,
-  ASSIGNMENT: assignmentDataSchema,
+  // batch 2: a homework question of a quiz type must be a valid quiz question
+  ASSIGNMENT: assignmentDataSchema.refine((d) => d.questions.every((q) => ['SINGLE', 'MULTI', 'TRUE_FALSE', 'NUMBER', 'SHORT'].includes(q.type) || quizQuestionSchema.safeParse(q).success), 'A question is not complete · في سؤال مش كامل'),
   /** L5: an external tool from the catalog (lib/lms/tools.ts) or a site added by the admin; toolId / mode / embedUrl are set on save */
   TOOL: z.object({
     url: httpsUrl, height: z.number().int().min(300).max(1400).default(600),

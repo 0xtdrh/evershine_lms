@@ -37,10 +37,10 @@ export function CodeView({ code, lang, pickLine, picked }: { code: string; lang?
 }
 
 /** S107: the question's HTML file in the closed frame; it sends only the student's answer (the server grades it) */
-function HtmlQuestion({ i, ctx, setAnswer }: { i: QItem; ctx: { blockId: string; groupId?: string | null }; setAnswer: (a: QAnswer) => void }) {
+export function HtmlQuestion({ i, ctx, setAnswer, src: srcOverride, bridgeId }: { i: QItem; ctx: { blockId: string; groupId?: string | null }; setAnswer: (a: QAnswer) => void; src?: string; bridgeId?: string }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [picked, setPicked] = useState('')
-  const id = `${ctx.blockId}:${i.id}`
+  const id = bridgeId ?? `${ctx.blockId}:${i.id}`
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return
@@ -52,7 +52,7 @@ function HtmlQuestion({ i, ctx, setAnswer }: { i: QItem; ctx: { blockId: string;
     window.addEventListener('message', on)
     return () => window.removeEventListener('message', on)
   }, [id, setAnswer])
-  const src = `/api/videos/interactive/html?b=${encodeURIComponent(ctx.blockId)}&i=${encodeURIComponent(i.id)}${ctx.groupId ? `&g=${encodeURIComponent(ctx.groupId)}` : ''}`
+  const src = srcOverride ?? `/api/videos/interactive/html?b=${encodeURIComponent(ctx.blockId)}&i=${encodeURIComponent(i.id)}${ctx.groupId ? `&g=${encodeURIComponent(ctx.groupId)}` : ''}`
   return (
     <div className="space-y-1">
       <iframe ref={frame} src={src} sandbox="allow-scripts" title="question" className="w-full rounded-lg border border-slate-200 bg-white" style={{ height: Math.min(i.htmlHeight ?? 380, 600) }} />

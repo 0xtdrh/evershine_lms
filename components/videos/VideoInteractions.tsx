@@ -124,6 +124,9 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
             <div className="space-y-3">
               <p className="flex items-center gap-1 text-xs font-semibold text-indigo-700"><ListChecks className="h-4 w-4" /> {L('Question', 'سؤال')} · {clock(current.at)}{current.points ? ` · ${current.points} ${L('pt', 'درجة')}` : ''}{!student && ` · ${L('preview', 'معاينة')}`}</p>
               <p className="whitespace-pre-line text-base font-semibold">{t(current.textEn, current.textAr)}</p>
+              {/* batch 3: the question's picture (the picture question shows it itself) */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {current.image && current.qtype !== 'HOTSPOT' && <img src={current.image} alt="" className="max-h-[30dvh] w-full rounded-lg object-contain" />}
               {current.code && current.qtype !== 'LINE' && <CodeView code={current.code} lang={current.codeLang} />}
               {!reply ? (
                 <>

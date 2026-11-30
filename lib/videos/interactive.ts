@@ -252,7 +252,7 @@ export function stripInteractive(v: InteractiveVideo, seed = 'preview') {
           ...(i.code ? { code: i.code, codeLang: i.codeLang } : {}),
           ...(i.qtype === 'ORDER' ? { steps: shuffled(i.steps.filter((x) => x.textEn || x.textAr), `${seed}:${i.id}`).map((x) => ({ id: x.id, textEn: x.textEn, textAr: x.textAr })) } : {}),
           ...(i.qtype === 'MATCH' ? { left: i.pairs.map((x) => ({ id: x.id, textEn: x.leftEn, textAr: x.leftAr })), right: shuffled(i.pairs.map((x) => ({ id: x.rid, textEn: x.rightEn, textAr: x.rightAr })), `${seed}:${i.id}:r`) } : {}),
-          ...(i.qtype === 'HOTSPOT' ? { image: i.image } : {}),
+          ...(i.image ? { image: i.image } : {}),
           // ROBOT: the arena is needed to play (the grading runs again on the server)
           ...(i.qtype === 'ROBOT' && i.robot ? { robot: i.robot } : {}),
           // HTML: the file is played through /api/videos/interactive/html (without its answer marks); never the rule

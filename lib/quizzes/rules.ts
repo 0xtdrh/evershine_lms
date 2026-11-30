@@ -15,11 +15,17 @@
 
 import { z } from 'zod'
 import { gradeQuestion as gradeBasic, gradeCodeOutputs, normalizeText, type Question as BasicQuestion } from '@/lib/assignments/rules'
+import { fillVals, formulaValues, gradeItem, itemSchema } from '@/lib/videos/interactive'
+import { arenaSchema } from '@/lib/robot/arena'
 
 export const QUIZ_QUESTION_TYPES = [
   'SINGLE', 'MULTI', 'TRUE_FALSE', 'NUMBER', 'SHORT', 'PICTURE', 'ORDER', 'PARSONS', 'MATCH', 'MATCH_CODE',
   'CODE_OUTPUT', 'CODE_VALUE', 'FIND_BUG', 'FILL_BLANK', 'CHOOSE_CODE', 'ERROR_MEANING', 'WRITE_CODE',
+  // S104 / S106 / S107 (owner 30/11): the general engines of the interactive video, in the quiz too
+  'FORMULA', 'HOTSPOT', 'ROBOT', 'HTML',
 ] as const
+/** the types graded by the shared engines (lib/videos/interactive.ts gradeItem) */
+export const ENGINE_TYPES: QuizQuestionType[] = ['FORMULA', 'HOTSPOT', 'ROBOT', 'HTML']
 export type QuizQuestionType = (typeof QUIZ_QUESTION_TYPES)[number]
 export const CODE_TYPES: QuizQuestionType[] = ['PARSONS', 'MATCH_CODE', 'CODE_OUTPUT', 'CODE_VALUE', 'FIND_BUG', 'FILL_BLANK', 'CHOOSE_CODE', 'ERROR_MEANING', 'WRITE_CODE']
 
@@ -49,6 +55,21 @@ export const quizQuestionSchema = z.object({
   tests: z.array(z.object({ id: z.string().min(1).max(40), input: z.string().max(5000).default(''), expected: z.string().max(5000), points: z.number().min(0).max(100).default(1), hidden: z.boolean().default(false) })).max(20).default([]),
   starter: z.string().max(10000).optional(),
   skillIds: z.array(z.string()).max(10).optional(),
+  // ── the general engines (same fields as the interactive video, lib/videos/interactive.ts) ──
+  formula: z.string().trim().max(300).optional(),
+  vars: z.array(z.object({ name: z.string().trim().regex(/^[A-Za-z]\w{0,11}$/), min: z.number(), max: z.number(), step: z.number().positive().max(1e6).default(1) })).max(6).optional(),
+  tolerancePct: z.number().min(0).max(50).optional(),
+  unit: z.string().trim().max(20).optional(),
+  image: z.string().trim().max(1000).refine((u) => !u || u.startsWith('https://') || u.startsWith('/'), 'Picture link must start with https://').optional(),
+  zones: z.array(z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(1).max(100), h: z.number().min(1).max(100) })).max(10).optional(),
+  robot: arenaSchema.nullable().optional(),
+  htmlFile: z.object({ fileId: z.string().min(1).max(40), name: z.string().max(200).default('') }).nullable().optional(),
+  htmlRule: z.enum(['KEY', 'TEXT', 'NUMBER']).optional(),
+  htmlNumber: z.number().nullable().optional(),
+  htmlHeight: z.number().int().min(200).max(900).optional(),
+  /** a hint the student may ask for during the try (the question then counts half) */
+  hintEn: z.string().trim().max(500).optional(),
+  hintAr: z.string().trim().max(500).optional(),
 })
 export type QuizQuestion = z.infer<typeof quizQuestionSchema>
 
@@ -97,18 +118,47 @@ export function shuffle<T>(arr: T[], seed: string): T[] {
 /** Picks `count` random questions (seeded) from a bank list. */
 export const drawFromBank = <T>(bank: T[], count: number, seed: string): T[] => shuffle(bank, seed).slice(0, count)
 
+// ───────────────────────── the shared engines ─────────────────────────
+
+/** A quiz question seen as an interactive-video item, to use the same grading / numbers (lib/videos/interactive.ts). */
+export function asEngineItem(q: QuizQuestion) {
+  return itemSchema.parse({
+    id: q.id, at: 0, kind: 'QUESTION', qtype: q.type, textEn: q.textEn, textAr: q.textAr, points: q.points,
+    formula: q.formula ?? '', vars: q.vars ?? [], tolerancePct: q.tolerancePct ?? 1, unit: q.unit ?? '',
+    image: q.image ?? '', zones: q.zones ?? [], robot: q.robot ?? null,
+    htmlFile: q.htmlFile ?? null, htmlRule: q.htmlRule ?? 'KEY', htmlNumber: q.htmlNumber ?? null, htmlHeight: q.htmlHeight ?? 380,
+    accepted: q.correct.map(String).filter(Boolean).slice(0, 10),
+  })
+}
+/** MATCH: the right side gets its own id per try, so the ids never tell which goes with which (S100-like fix 30/11) */
+export function rightIdOf(seed: string, pairId: string) {
+  let h = 2166136261
+  for (const c of `${seed}:${pairId}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) }
+  return `r${(h >>> 0).toString(36)}`
+}
+
 // ───────────────────────── what the student gets ─────────────────────────
 
 /** The question for the browser: no correct answers, options / items / right side in the attempt's order. */
 export function stripQuestion(q: QuizQuestion, seed: string, shuffleOptions: boolean) {
-  const base = { id: q.id, type: q.type, textEn: q.textEn, textAr: q.textAr, points: q.points, media: q.media, code: q.code, language: q.language, starter: q.starter }
+  // FORMULA: the question with THIS try's numbers (the formula is never sent)
+  const vals = q.type === 'FORMULA' ? formulaValues(asEngineItem(q), seed) : {}
+  const base = {
+    id: q.id, type: q.type, textEn: fillVals(q.textEn, vals), textAr: fillVals(q.textAr, vals), points: q.points, media: q.media, code: q.code, language: q.language, starter: q.starter,
+    hasHint: !!(q.hintEn || q.hintAr),
+    ...(q.type === 'FORMULA' && q.unit ? { unit: q.unit } : {}),
+    ...(q.image ? { image: q.image } : {}),
+    ...(q.type === 'ROBOT' && q.robot ? { robot: q.robot } : {}),
+    ...(q.type === 'HTML' && q.htmlFile ? { html: true, htmlHeight: q.htmlHeight ?? 380 } : {}),
+  }
   const opts = shuffleOptions && q.type !== 'TRUE_FALSE' ? shuffle(q.options, `${seed}:o:${q.id}`) : q.options
   return {
     ...base,
     options: opts.map((o) => ({ id: o.id, textEn: o.textEn, textAr: o.textAr, code: o.code, media: o.media })),
-    items: q.type === 'ORDER' || q.type === 'PARSONS' ? shuffle(q.items, `${seed}:i:${q.id}`) : [],
+    // never shown already in the right order (the shown order is the starting answer)
+    items: q.type === 'ORDER' || q.type === 'PARSONS' ? (() => { const x = shuffle(q.items, `${seed}:i:${q.id}`); return x.length > 1 && x.every((it, k) => it.id === q.items[k].id) ? [...x.slice(1), x[0]] : x })() : [],
     left: q.type === 'MATCH' || q.type === 'MATCH_CODE' ? q.pairs.map((p) => ({ id: p.id, text: p.left })) : [],
-    right: q.type === 'MATCH' || q.type === 'MATCH_CODE' ? shuffle(q.pairs.map((p) => ({ id: p.id, text: p.right })), `${seed}:m:${q.id}`) : [],
+    right: q.type === 'MATCH' || q.type === 'MATCH_CODE' ? shuffle(q.pairs.map((p) => ({ id: rightIdOf(seed, p.id), text: p.right })), `${seed}:m:${q.id}`) : [],
     blanks: q.type === 'FILL_BLANK' ? Math.max(1, (q.code?.match(/___/g) ?? []).length) : 0,
     lines: q.type === 'FIND_BUG' ? (q.code ?? '').split('\n').length : 0,
     tests: q.type === 'WRITE_CODE' ? q.tests.map((t) => ({ id: t.id, input: t.input, expected: (t as { hidden?: boolean }).hidden ? '' : t.expected, points: t.points, hidden: !!(t as { hidden?: boolean }).hidden })) : [],
@@ -119,10 +169,10 @@ export function stripQuestion(q: QuizQuestion, seed: string, shuffleOptions: boo
 
 export const normalizeCodeOutput = (s: string) => String(s ?? '').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).join('\n').trim()
 export type QuizAnswer = string | number | string[] | Record<string, string> | { results: { id: string; passed?: boolean; output?: string }[]; code: string } | null | undefined
-export interface QuizResult { id: string; points: number; max: number; correct: boolean; review?: boolean }
+export interface QuizResult { id: string; points: number; max: number; correct: boolean; review?: boolean; hint?: boolean }
 
-/** One question. `answer` shapes: id / ids / text / number / ordered ids / {leftId: rightId} / blanks[] / {code, results}. */
-export function gradeQuizQuestion(q: QuizQuestion, answer: QuizAnswer): QuizResult {
+/** One question. `answer` shapes: id / ids / text / number / ordered ids / {leftId: rightId} / blanks[] / {code, results}. `seed` = the try. */
+export function gradeQuizQuestion(q: QuizQuestion, answer: QuizAnswer, seed = 'preview', extra: { htmlKey?: { k: number; ok: boolean; group: string }[] } = {}): QuizResult {
   const r: QuizResult = { id: q.id, points: 0, max: q.points, correct: false }
   if (answer === undefined || answer === null || answer === '') return q.type === 'WRITE_CODE' ? { ...r, review: true } : r
   const full = (ok: boolean): QuizResult => ({ ...r, correct: ok, points: ok ? q.points : 0 })
@@ -141,7 +191,7 @@ export function gradeQuizQuestion(q: QuizQuestion, answer: QuizAnswer): QuizResu
     }
     case 'MATCH': case 'MATCH_CODE': {
       const a = answer as Record<string, string>
-      return part(q.pairs.filter((p) => a?.[p.id] === p.id).length, q.pairs.length)
+      return part(q.pairs.filter((p) => a?.[p.id] === rightIdOf(seed, p.id)).length, q.pairs.length)
     }
     case 'CODE_OUTPUT':
       return full(q.correct.some((c) => normalizeCodeOutput(String(c)) === normalizeCodeOutput(String(answer))))
@@ -166,13 +216,21 @@ export function gradeQuizQuestion(q: QuizQuestion, answer: QuizAnswer): QuizResu
       const passed = q.tests.filter((t) => graded.some((x) => x.id === t.id && x.passed)).reduce((s, t) => s + t.points, 0)
       return { ...r, points: Math.round((q.points * passed / total) * 100) / 100, correct: passed === total, review: true }
     }
+    case 'FORMULA': case 'HOTSPOT': case 'ROBOT': case 'HTML':
+      return full(gradeItem(asEngineItem(q), answer as never, undefined, seed, extra).correct === true)
     default:
       return r
   }
 }
 
-export function gradeQuiz(questions: QuizQuestion[], answers: Record<string, QuizAnswer>) {
-  const detail = questions.map((q) => gradeQuizQuestion(q, answers?.[q.id]))
+export interface GradeOptions { seed?: string; hints?: string[]; htmlKeys?: Record<string, { k: number; ok: boolean; group: string }[]> }
+export function gradeQuiz(questions: QuizQuestion[], answers: Record<string, QuizAnswer>, o: GradeOptions = {}) {
+  const hinted = new Set(o.hints ?? [])
+  const detail = questions.map((q) => {
+    const d = gradeQuizQuestion(q, answers?.[q.id], o.seed, { htmlKey: o.htmlKeys?.[q.id] })
+    // S104: a hint asked during the try halves this question
+    return hinted.has(q.id) ? { ...d, points: Math.round((d.points / 2) * 100) / 100, hint: true } : d
+  })
   return {
     score: Math.round(detail.reduce((s, d) => s + d.points, 0) * 100) / 100,
     max: questions.reduce((s, q) => s + q.points, 0),

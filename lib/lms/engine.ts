@@ -24,7 +24,8 @@ import { latestForGroup, latestPublished } from '@/lib/curriculum/variants'
 import { effectiveMode, sessionStates, sessionDone, isUnlockMode, type SessionState, type UnlockMode } from './unlock'
 import { getLmsSettings } from './settings'
 import { blockedAfter, gateMessage, gateMet, parseGate, type GateMissing, type SessionGate } from './gate'
-import { stripForStudent, type AssignmentData } from '@/lib/assignments/rules'
+import { type AssignmentData } from '@/lib/assignments/rules'
+import { homeworkSeed, stripHomework } from '@/lib/assignments/questions'
 import { parseInteractive, stripInteractive } from '@/lib/videos/interactive'
 import { parseQuiz, quizSummary } from '@/lib/quizzes/engine'
 
@@ -458,7 +459,7 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
     .map((b) => {
       let data = (b.data ?? {}) as Record<string, unknown>
       // L3: an assignment's correct answers never reach the student's browser
-      if (b.type === 'ASSIGNMENT') data = stripForStudent(data as unknown as AssignmentData) as unknown as Record<string, unknown>
+      if (b.type === 'ASSIGNMENT') data = stripHomework(data as unknown as AssignmentData, homeworkSeed(studentId, b.id)) as unknown as Record<string, unknown>
       // L4: a quiz's questions are only sent inside an attempt (never with the lesson)
       if (b.type === 'QUIZ') { const qd = parseQuiz(data); data = qd ? (quizSummary(qd) as unknown as Record<string, unknown>) : {} }
       // L5: the H5P package is played through /api/h5p (token links), never downloaded

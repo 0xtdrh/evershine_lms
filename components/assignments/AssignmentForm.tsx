@@ -2,6 +2,7 @@
 
 /** LMS L3: author form of an ASSIGNMENT block (curriculum editor): instructions, ways to hand in, questions, grading. */
 
+import { cleanQuestion, QuestionEditor, TYPE_LABELS, type Q as QQ } from '@/components/quizzes/QuestionEditor'
 import { SkillPicker } from '@/components/curriculum/SkillPicker'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -18,12 +19,12 @@ interface Rubric { id: string; nameEn: string; nameAr: string; criteria: unknown
 
 const KIND_AR: Record<string, string> = { TEXT: 'إجابة مكتوبة', FILE: 'ملف', PHOTO: 'صور', VIDEO: 'فيديو', AUDIO: 'تسجيل صوت', LINK: 'لينك (Scratch، MakeCode، GitHub…)', IN_CLASS: 'اتعمل في الحصة (المدرب بيعلّم)', CODE: 'كود في المحرر (Python / JavaScript / Arduino)' }
 const TOOL_AR: Record<string, string> = { SCRATCH: 'Scratch (لينك Shared أو ‎.sb3)', MAKECODE: 'MakeCode micro:bit / Arcade (لينك Shared)', APPINVENTOR: 'App Inventor (ملف ‎.aia)', SNAP: 'Snap! (لينك عام أو ‎.xml)', GITHUB: 'GitHub (Repo عام)', ARDUINO: 'كود Arduino (المحرر أو ‎.ino)' }
-const Q_AR: Record<string, string> = { SINGLE: 'اختيار واحد صح', MULTI: 'أكتر من اختيار صح', TRUE_FALSE: 'صح / خطأ', NUMBER: 'رقم', SHORT: 'إجابة قصيرة (كلمة)' }
 export const KIND_LABELS: Record<string, string> = { TEXT: 'Written answer', FILE: 'File', PHOTO: 'Photos', VIDEO: 'Video', AUDIO: 'Voice recording', LINK: 'Link (Scratch, MakeCode, GitHub…)', IN_CLASS: 'Done in class (instructor ticks)', CODE: 'Code in the editor (Python / JavaScript / Arduino)' }
 const TOOL_LABELS: Record<string, string> = { SCRATCH: 'Scratch (shared link or .sb3)', MAKECODE: 'MakeCode micro:bit / Arcade (shared link)', APPINVENTOR: 'App Inventor (.aia file)', SNAP: 'Snap! (public link or .xml)', GITHUB: 'GitHub (public repository link)', ARDUINO: 'Arduino code (editor or .ino)' }
-const Q_LABELS: Record<string, string> = { SINGLE: 'One correct choice', MULTI: 'Several correct choices', TRUE_FALSE: 'True / false', NUMBER: 'Number', SHORT: 'Short answer (word)' }
 const uid = () => Math.random().toString(36).slice(2, 10)
 const area = 'min-h-[110px] w-full rounded-md border border-slate-200 bg-white p-2 text-sm'
+
+const HW_TYPES = Object.keys(TYPE_LABELS).filter((t) => t !== 'WRITE_CODE')
 
 export function blankAssignment() {
   return { instructionsEn: '', instructionsAr: '', kinds: ['PHOTO'], questions: [], scale: 'POINTS', maxPoints: 10, rubricId: null, rubric: null, gradingMode: 'MANUAL', finalProject: false }
@@ -34,7 +35,6 @@ export function AssignmentForm({ data, onChange, subjectId }: { data: Record<str
   const kinds = (data.kinds as string[]) ?? []
   const questions = (data.questions as Q[]) ?? []
   const { data: rubrics } = useQuery({ queryKey: ['rubrics', subjectId], queryFn: () => fetchApi<Rubric[]>(`/api/rubrics${subjectId ? `?subjectId=${subjectId}` : ''}`) })
-  const setQ = (i: number, p: Partial<Q>) => set({ questions: questions.map((q, j) => (j === i ? { ...q, ...p } : q)) })
   const addQ = () => set({ questions: [...questions, { id: uid(), type: 'SINGLE', textEn: '', textAr: '', options: [{ id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }], correct: [], points: 1 }] })
 
   return (
@@ -58,52 +58,11 @@ export function AssignmentForm({ data, onChange, subjectId }: { data: Record<str
 
       <div className="space-y-2 rounded-lg border border-slate-200 p-3">
         <div className="flex items-center justify-between"><p className="text-xs font-semibold text-slate-500">{L('Questions (graded automatically)', 'أسئلة (بتتصحح تلقائي)')}</p><Button type="button" size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={addQ}><Plus className="h-3 w-3" /> {L('Question', 'سؤال')}</Button></div>
+        {/* batch 2 (owner 30/11): every quiz question type except «write code» (homework has its own code part) */}
         {questions.map((q, i) => (
-          <div key={q.id} className="space-y-2 rounded-lg border border-slate-100 bg-slate-50/50 p-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-500">Q{i + 1}</span>
-              <Select value={q.type} onValueChange={(t) => setQ(i, { type: t, correct: [], options: t === 'SINGLE' || t === 'MULTI' ? (q.options.length ? q.options : [{ id: uid(), textEn: '', textAr: '' }]) : [] })}>
-                <SelectTrigger className="h-8 w-52 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>{Object.entries(Q_LABELS).map(([k, l]) => <SelectItem key={k} value={k}>{L(l, Q_AR[k] ?? l)}</SelectItem>)}</SelectContent>
-              </Select>
-              <label className="flex items-center gap-1 text-xs">{L('Points', 'الدرجة')} <Input type="number" min={0} className="h-8 w-16" value={q.points} onChange={(e) => setQ(i, { points: Number(e.target.value) || 0 })} /></label>
-              <button type="button" className="ms-auto text-rose-600" aria-label="Remove question" onClick={() => set({ questions: questions.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Input placeholder={L('Question (English)', 'السؤال (إنجليزي)')} value={q.textEn} onChange={(e) => setQ(i, { textEn: e.target.value })} />
-              <Input dir="rtl" placeholder="السؤال (عربي)" value={q.textAr} onChange={(e) => setQ(i, { textAr: e.target.value })} />
-            </div>
-            {(q.type === 'SINGLE' || q.type === 'MULTI') && (
-              <div className="space-y-1">
-                {q.options.map((o, k) => (
-                  <div key={o.id} className="flex items-center gap-2">
-                    <input type={q.type === 'SINGLE' ? 'radio' : 'checkbox'} name={`c-${q.id}`} checked={q.correct.includes(o.id)} title="Correct"
-                      onChange={(e) => setQ(i, { correct: q.type === 'SINGLE' ? [o.id] : e.target.checked ? [...q.correct, o.id] : q.correct.filter((x) => x !== o.id) })} />
-                    <Input className="h-8" placeholder={`${L('Choice', 'اختيار')} ${k + 1}`} value={o.textEn} onChange={(e) => setQ(i, { options: q.options.map((x) => (x.id === o.id ? { ...x, textEn: e.target.value } : x)) })} />
-                    <Input className="h-8" dir="rtl" placeholder={`اختيار ${k + 1}`} value={o.textAr} onChange={(e) => setQ(i, { options: q.options.map((x) => (x.id === o.id ? { ...x, textAr: e.target.value } : x)) })} />
-                    <button type="button" aria-label="Remove choice" onClick={() => setQ(i, { options: q.options.filter((x) => x.id !== o.id), correct: q.correct.filter((x) => x !== o.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
-                  </div>
-                ))}
-                <button type="button" className="text-xs text-indigo-600" onClick={() => setQ(i, { options: [...q.options, { id: uid(), textEn: '', textAr: '' }] })}>{L('+ choice', '+ اختيار')}</button>
-                <p className="text-[10px] text-slate-400">{L('Tick the correct choice(s).', 'علّم على الاختيار الصح.')}</p>
-              </div>
-            )}
-            {q.type === 'TRUE_FALSE' && (
-              <Select value={String(q.correct[0] ?? '')} onValueChange={(v) => setQ(i, { correct: [v] })}>
-                <SelectTrigger className="h-8 w-40 text-xs"><SelectValue placeholder={L('Correct answer', 'الإجابة الصح')} /></SelectTrigger>
-                <SelectContent><SelectItem value="true">True / صح</SelectItem><SelectItem value="false">False / خطأ</SelectItem></SelectContent>
-              </Select>
-            )}
-            {q.type === 'NUMBER' && (
-              <div className="flex flex-wrap gap-2">
-                <Input className="h-8 w-32" type="number" placeholder={L('Correct number', 'الرقم الصح')} value={q.correct[0] ?? ''} onChange={(e) => setQ(i, { correct: e.target.value === '' ? [] : [Number(e.target.value)] })} />
-                <Input className="h-8 w-32" type="number" placeholder={L('± tolerance', '± السماح')} value={q.tolerance ?? ''} onChange={(e) => setQ(i, { tolerance: e.target.value === '' ? undefined : Number(e.target.value) })} />
-              </div>
-            )}
-            {q.type === 'SHORT' && (
-              <Input className="h-8" placeholder={L('Accepted answers, separated by | (e.g. 5 | five | خمسة)', 'الإجابات المقبولة بينهم | (مثلًا 5 | five | خمسة)')} value={q.correct.join(' | ')} onChange={(e) => setQ(i, { correct: e.target.value.split('|').map((x) => x.trim()).filter(Boolean) })} />
-            )}
-          </div>
+          <QuestionEditor key={q.id} index={i} q={{ items: [], pairs: [], tests: [], options: [], correct: [], ...(q as object) } as QQ} types={HW_TYPES}
+            onChange={(nq) => set({ questions: questions.map((x, j) => (j === i ? (cleanQuestion(nq) as unknown as Q) : x)) })}
+            onRemove={() => set({ questions: questions.filter((_, j) => j !== i) })} />
         ))}
         {!questions.length && <p className="text-xs text-slate-400">{L('No questions — only the instructor grades this assignment.', 'مفيش أسئلة — المدرب بس اللي بيصحّح الواجب ده.')}</p>}
       </div>

@@ -36,7 +36,8 @@ export async function PUT(request: NextRequest) {
     groupId: z.string().min(1), blockId: z.string().min(1), studentId: z.string().nullish(),
     text: z.string().max(20000).nullish(), links: z.array(z.string().max(1000)).max(5).optional(),
     files: z.array(fileSchema).max(10).optional(),
-    answers: z.record(z.string(), z.union([z.string().max(500), z.number(), z.array(z.string().max(100)).max(10), z.null()])).optional(),
+    // batch 2: quiz-type answers too (a robot program is a longer text, «match» is an object)
+    answers: z.record(z.string(), z.union([z.string().max(8000), z.number(), z.array(z.string().max(500)).max(20), z.record(z.string(), z.string().max(100)), z.null()])).optional(),
     code: z.string().max(100_000).nullish(),
     codeResults: z.array(z.object({ id: z.string().max(40), passed: z.boolean().optional(), output: z.string().max(2000).optional() })).max(30).optional(),
     submit: z.boolean(),

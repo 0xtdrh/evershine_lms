@@ -82,8 +82,45 @@ function MatchField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   )
 }
 
+/** Batch 3: upload a picture to our server (works without Cloudinary) — returns its url */
+export function ImageUpload({ onDone, label }: { onDone: (url: string) => void; label?: string }) {
+  const [busy, setBusy] = useState(false)
+  const pick = () => {
+    const input = document.createElement('input')
+    input.type = 'file'; input.accept = 'image/png,image/jpeg,image/webp,image/gif'
+    input.onchange = async () => {
+      const f = input.files?.[0]
+      if (!f) return
+      if (f.size > 3 * 1024 * 1024) { notify.error(L('The picture is too big (3 MB at most)', 'الصورة كبيرة (3 ميجا بالكتير)')); return }
+      setBusy(true)
+      try {
+        const r = await fetch('/api/curriculum/images', { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name).slice(0, 200) }, body: f })
+        const j = await r.json()
+        if (!j?.success) throw new Error(j?.error?.message ?? L('Upload failed', 'الرفع فشل'))
+        onDone(j.data.url)
+      } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
+    }
+    input.click()
+  }
+  return <button type="button" disabled={busy} onClick={pick} className="flex min-h-10 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold">{busy ? '…' : `📷 ${label ?? L('Upload a picture', 'ارفع صورة')}`}</button>
+}
+
+/** a picture shown with ANY question (upload or link) */
+export function QuestionImageField({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <ImageUpload onDone={onChange} label={value ? L('Change the picture', 'غيّر الصورة') : L('Picture with the question', 'صورة مع السؤال')} />
+        {value && <button type="button" onClick={() => onChange('')} className="text-xs text-rose-600">{L('Remove', 'شيل')}</button>}
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {value && <img src={value} alt="" className="max-h-40 rounded-md border border-slate-200" />}
+    </div>
+  )
+}
+
 /** picture link + tap the picture to put a right area (its size can be changed) */
-function HotspotField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
+export function HotspotField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   const img = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(10)
   const tap = (e: React.MouseEvent) => {
@@ -94,7 +131,10 @@ function HotspotField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   }
   return (
     <div className="space-y-1">
-      <input dir="ltr" className={inp} placeholder={L('Picture link https://…', 'لينك الصورة https://…')} value={i.image} onChange={(e) => patch({ image: e.target.value.trim() })} />
+      <div className="flex items-center gap-2">
+        <ImageUpload onDone={(url) => patch({ image: url, zones: [] })} />
+        <input dir="ltr" className={inp} placeholder={L('or a picture link https://…', 'أو لينك صورة https://…')} value={i.image} onChange={(e) => patch({ image: e.target.value.trim() })} />
+      </div>
       {i.image && (
         <>
           <p className="text-xs text-slate-500">{L('Tap the picture where the RIGHT place is (you can add more than one).', 'دوس على الصورة في المكان الصح (ينفع أكتر من مكان).')}</p>
@@ -113,7 +153,7 @@ function HotspotField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   )
 }
 
-function FormulaField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
+export function FormulaField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   const sample = useMemo(() => {
     try { const v = formulaValues(i, 'sample'); return { vals: v, answer: evaluate(i.formula, v) } } catch { return null }
   }, [i])
@@ -145,7 +185,7 @@ function FormulaField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
 }
 
 /** S107: an uploaded HTML file shows the question; the right answer is written HERE (or the file's own option buttons) */
-function HtmlField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
+export function HtmlField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   const [busy, setBusy] = useState(false)
   const [info, setInfo] = useState<{ questions: number; optionButtons: number; blocked: string[] } | null>(null)
   const upload = () => {
@@ -196,6 +236,8 @@ export function TypeFields({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   return (
     <>
       {i.qtype !== 'ROBOT' && i.qtype !== 'HTML' && <CodeField i={i} patch={patch} />}
+      {/* batch 3: a picture with any question (the picture question has its own) */}
+      {i.qtype !== 'HOTSPOT' && <QuestionImageField value={i.image} onChange={(image) => patch({ image })} />}
       {i.qtype === 'ORDER' && <OrderField i={i} patch={patch} />}
       {i.qtype === 'MATCH' && <MatchField i={i} patch={patch} />}
       {i.qtype === 'HOTSPOT' && <HotspotField i={i} patch={patch} />}

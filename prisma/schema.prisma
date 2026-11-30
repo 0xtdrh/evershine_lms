@@ -4918,6 +4918,8 @@ model QuizAttempt {
   detail         Json?
   needsReview    Boolean   @default(false)
   feedback       String?   @db.Text
+  /// S104 (owner 30/11): question ids whose hint was asked in this try (each counts half)
+  hints          Json?
   paper          Boolean   @default(false)
   scanFiles      Json?
   gradedById     String?
@@ -5217,6 +5219,21 @@ model H5PResult {
   @@unique([blockId, studentId, classSectionId])
   @@index([classSectionId])
   @@index([studentId])
+}
+
+/// Batch 3 (owner 30/11): a picture uploaded for a question (video / quiz / homework), kept on OUR server (works without
+/// Cloudinary). Served by /api/curriculum/images/<id> to signed-in people only.
+model LessonImage {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(200)
+  mime        String   @db.VarChar(40)
+  bytes       Int
+  data        Bytes    @db.MediumBlob
+  sha256      String   @db.VarChar(64)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([sha256])
 }
 
 /// S75 (owner 29/11): a student's answer to one question of an interactive lesson video (graded on the server).
