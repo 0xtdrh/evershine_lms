@@ -10,15 +10,16 @@ import { ChevronDown } from 'lucide-react'
 
 const KEY = (id: string) => `tn_fold_${id}`
 
-export function FoldSection({ id, title, hint, children, openOnPhone = false }: { id: string; title: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode; openOnPhone?: boolean }) {
+export function FoldSection({ id, title, hint, children, openOnPhone = false, firstTimeOnly = false }: { id: string; title: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode; openOnPhone?: boolean; /** S69: open on the first visit only, folded on every visit after (until the person opens it) */ firstTimeOnly?: boolean }) {
   const [open, setOpen] = useState(true)
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY(id))
       if (saved === '1' || saved === '0') { setOpen(saved === '1'); return }
+      if (firstTimeOnly) { localStorage.setItem(KEY(id), '0'); return } // seen once: folded from the next visit on
     } catch { /* ignore */ }
     if (!openOnPhone && window.matchMedia?.('(max-width: 767px)').matches) setOpen(false)
-  }, [id, openOnPhone])
+  }, [id, openOnPhone, firstTimeOnly])
   const toggle = () => setOpen((v) => { try { localStorage.setItem(KEY(id), v ? '0' : '1') } catch { /* ignore */ } return !v })
   return (
     <section className="space-y-3">

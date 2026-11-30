@@ -31,7 +31,8 @@ ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
 bad()  { FAIL=$((FAIL+1)); echo "  ❌ $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected '$3', got '$2')"; fi; }
 jq_() { python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null; }
-api() { if [ -n "${3:-}" ]; then curl -s -b "$JAR" -X "$1" -H 'Content-Type: application/json' -d "$3" "$B$2"; else curl -s -b "$JAR" -X "$1" "$B$2"; fi; }
+# S68 (30/11): the body goes through stdin — on Windows an Arabic command-line argument reaches the server as «????»
+api() { if [ -n "${3:-}" ]; then printf '%s' "$3" | curl -s -b "$JAR" -X "$1" -H 'Content-Type: application/json' --data-binary @- "$B$2"; else curl -s -b "$JAR" -X "$1" "$B$2"; fi; }
 
 cleanup() {
   # E2E_KEEP=1: leave the local test DB + app running to look at the screens; stop them by hand afterwards.
@@ -3927,6 +3928,19 @@ BL=$(api POST /api/students "$(stu Branchy 01055550105 Mona3 01055550106)" | jq_
 BLR=$(api POST /api/students/$BL/guardians '{"firstName":"Father3","lastName":"E2e","phoneNumber":"01055550107","relationship":"Father","siblings":true}')
 check "second parent at the branch: staff link the father → a password link (no known password), the mother is told; a second father is refused" "$(echo "$BLR" | jq_ "(d['success'], d['data']['setupPath'].startswith('/account/setup/'))")/$(M "SELECT COUNT(*) FROM GuardianInvite WHERE viaBranch=1 AND phone='01055550107' AND status='ACCEPTED'")/$(api POST /api/students/$BL/guardians '{"firstName":"Father4","lastName":"E2e","phoneNumber":"01055550108","relationship":"Father"}' | jq_ "d['success']")" "(True, True)/1/False"
 check "second parent: a parent cannot use the branch way or another family's invite" "$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"X","phoneNumber":"01055550109","relationship":"Father"}' $B/api/students/$BL/guardians | jq_ "d['success']")" "False"
+
+# S71 (owner 28/11): the mother sees on her home what the father did (here: he accepted a group's rules for their child)
+DADU=$(M "SELECT userId FROM Guardian WHERE id='$DADG'"); SKID=$(M "SELECT B FROM _GuardianToStudent WHERE A='$DADG' AND B IN (SELECT B FROM _GuardianToStudent WHERE A='$PG') LIMIT 1")
+ANYG=$(M "SELECT id FROM ClassSection ORDER BY createdAt LIMIT 1")
+M "INSERT INTO GroupRulesAcceptance (id, classSectionId, studentId, userId, rulesHash, acceptedAt) VALUES (REPLACE(UUID(),'-',''), '$ANYG', '$SKID', '$DADU', 's71-e2e', NOW(3))"
+check "S71: the mother's home shows that the father accepted the rules (one line, by role); her own actions never show" "$(curl -s -b "$RQPJ" $B/api/guardian-portal/home | jq_ "[n['en'].endswith('(father) accepted the group rules') for n in d['data']['news'] if n['kind']=='FAMILY']")" "[True]"
+M "DELETE FROM GroupRulesAcceptance WHERE rulesHash='s71-e2e'"
+
+# S68: Arabic sent by the test arrives as Arabic (a contact-log note with Arabic text)
+check "S68: Arabic text from the test script is stored as Arabic, not «????»" "$(api POST /api/contact-logs "{\"studentId\":\"$LKN\",\"channel\":\"CALL\",\"direction\":\"OUT\",\"reason\":\"OTHER\",\"summary\":\"اتصلنا بالأم\"}" >/dev/null; M "SELECT summary FROM ContactLog WHERE studentId='$LKN' ORDER BY createdAt DESC LIMIT 1")" "اتصلنا بالأم"
+
+# S70 (owner 29/11): merging two students by registration number uses the same checks (the search finds the exact number)
+check "S70: the students search finds a child by the exact registration number" "$(R=$(M "SELECT registrationNumber FROM Student WHERE id='$LKN'"); api GET "/api/students?search=$(python -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$R")&limit=5" | jq_ "any(x['id']=='$LKN' for x in (d['data'] if isinstance(d['data'], list) else d['data'].get('data', [])))")" "True"
 
 echo "== 111f. F14 automatic move to next month (owner 29/11) + «قواعدي» page"
 # earlier sections reuse CAMPUS / BATCH for other places: read fresh ones here

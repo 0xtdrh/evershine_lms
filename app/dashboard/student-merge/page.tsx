@@ -41,8 +41,19 @@ const TABLE_AR: Record<string, string> = {
   studentstamp: 'الأختام', _guardiantostudent: 'أولياء الأمور', _parenttostudent: 'أولياء الأمور', lessonprogress: 'تقدم الدروس', assignmentsubmission: 'الواجبات',
   quizattempt: 'الكويزات', waitinglistentry: 'قايمة الانتظار', contactlog: 'سجل التواصل', discountassignment: 'الخصومات', sessionfeedback: 'تقييم الحصص',
   renewalrequest: 'التجديد', studentrequest: 'طلبات التجميد', familymember: 'حساب العيلة',
+  // 30/11: every table that points to a student has an Arabic name (the list is read from the database)
+  absenceexcuse: 'اعتذارات الغياب', achievement: 'الإنجازات', announcementrecipient: 'الإعلانات', assignmentnotice: 'تنبيهات الواجبات', certificate_: 'الشهادات',
+  complaint: 'الشكاوى', coursebooking: 'الحجوزات', courseunlock: 'الكورسات المفتوحة', dailyperformancescore: 'درجات يومية', diaryentry: 'اليوميات',
+  enrollmenttypeauditlog: 'سجل التسجيل', examdatesheetoverride: 'مواعيد امتحانات قديمة', grouprulesacceptance: 'الموافقة على القواعد', grouptransfer: 'النقل بين الجروبات',
+  guardianaccess: 'صلاحيات أولياء الأمور', h5presult: 'نتايج الأنشطة', invoicediscount: 'خصومات الفواتير', lessonstate: 'مكان الطالب في الدروس', lessonview: 'مشاهدات الدروس',
+  onetoonerequest: 'طلبات One-to-One', onlinejoin: 'دخول الحصص الأونلاين', onlinepayment: 'الدفع الأونلاين', parentsurvey: 'استبيانات الأهالي', passportprint: 'طباعة الجواز',
+  passportshare: 'مشاركة الجواز', paymentvoid: 'إلغاء الدفعات', penaltyassessment: 'الغرامات', profilemoment: 'لحظات البروفايل', projectupload: 'المشاريع',
+  promotionrecord: 'الترقية', result: 'النتايج', sessionreportstudent: 'تقارير الحصص', sporteventparticipant: 'الفعاليات', studentexperience: 'الخبرات',
+  studentfeecharge: 'الرسوم الإضافية', studentfeedbacksubmission: 'آراء الطالب', studentgoal: 'الأهداف', studentleaverequest: 'الإجازات', studentlessonunlock: 'دروس مفتوحة للطالب',
+  studentpassport: 'الجواز', studentquery: 'استفسارات', studentsessionmode: 'طريقة الحضور', targetassignment: 'الأهداف', taskresult: 'نتايج المهام', teacherfeedback: 'ملاحظات المدرب',
+  termresult: 'نتايج الترم', videoanswer: 'إجابات الفيديو', videoviewing: 'مشاهدة الفيديو المحمي', videowatch: 'دقايق المشاهدة',
 }
-const tName = (t: string) => L(t, TABLE_AR[t.toLowerCase()] ?? t)
+const tName = (t: string) => L(t, TABLE_AR[t.toLowerCase()] ?? `بيانات تانية (${t})`)
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }) : '—')
 
 function MergeSheet({ a, b, onClose }: { a: { id: string; name: string; reg: string }; b: { id: string; name: string; reg: string }; onClose: () => void }) {
@@ -89,6 +100,44 @@ function MergeSheet({ a, b, onClose }: { a: { id: string; name: string; reg: str
         )}
       </div>
     </BottomSheet>
+  )
+}
+
+/** S70 (owner 29/11): merge two students by their registration numbers when the system did not find them (the name was
+ * written very differently). The same merge sheet, checks and approval as a found pair. */
+function ManualPick() {
+  const [regA, setRegA] = useState('')
+  const [regB, setRegB] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [pair, setPair] = useState<{ a: { id: string; name: string; reg: string }; b: { id: string; name: string; reg: string } } | null>(null)
+  type S = { id: string; firstName: string; lastName: string; registrationNumber: string }
+  const findOne = async (reg: string): Promise<S | null> => {
+    const r = await fetchApi<S[] | { data?: S[]; items?: S[] }>(`/api/students?search=${encodeURIComponent(reg)}&limit=5`)
+    const list = Array.isArray(r) ? r : (r.data ?? r.items ?? [])
+    return list.find((x) => x.registrationNumber.toLowerCase() === reg.toLowerCase()) ?? null
+  }
+  const go = async () => {
+    const a = regA.trim(), b = regB.trim()
+    if (!a || !b) return notify.error(L('Write both registration numbers', 'اكتب رقم القيد للاتنين'))
+    if (a.toLowerCase() === b.toLowerCase()) return notify.error(L('The two numbers are the same', 'الرقمين زي بعض'))
+    setBusy(true)
+    try {
+      const [x, y] = await Promise.all([findOne(a), findOne(b)])
+      if (!x || !y) return notify.error(L(`Not found: ${!x ? a : b}`, `مالقيناش: ${!x ? a : b}`))
+      setPair({ a: { id: x.id, name: `${x.firstName} ${x.lastName}`, reg: x.registrationNumber }, b: { id: y.id, name: `${y.firstName} ${y.lastName}`, reg: y.registrationNumber } })
+    } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <Card><CardContent className="space-y-2 pt-4">
+      <p className="text-sm font-semibold text-slate-800">{L('Merge by registration number', 'دمج برقم القيد')}</p>
+      <p className="text-xs text-slate-500">{L('For a child the system did not catch (the name was written very differently).', 'لطفل السيستم مالقاهوش متكرر (الاسم مكتوب بطريقة مختلفة خالص).')}</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <Input dir="ltr" placeholder="TN/2026/0001" value={regA} onChange={(e) => setRegA(e.target.value)} aria-label={L('First registration number', 'رقم القيد الأول')} className="h-11" />
+        <Input dir="ltr" placeholder="TN/2026/0002" value={regB} onChange={(e) => setRegB(e.target.value)} aria-label={L('Second registration number', 'رقم القيد التاني')} className="h-11" />
+        <Button className="min-h-11" disabled={busy} onClick={go}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : L('Find and compare', 'دوّر وقارن')}</Button>
+      </div>
+      {pair && <MergeSheet a={pair.a} b={pair.b} onClose={() => setPair(null)} />}
+    </CardContent></Card>
   )
 }
 
@@ -183,7 +232,7 @@ export default function StudentMergePage() {
           <TabsTrigger value="requests">{L('Requests', 'الطلبات')}</TabsTrigger>
           <TabsTrigger value="history">{L('History', 'اللي اتعمل')}</TabsTrigger>
         </TabsList>
-        <TabsContent value="pairs" className="mt-4"><PairsTab /></TabsContent>
+        <TabsContent value="pairs" className="mt-4 space-y-3">{can('student_merge', 'create') && <ManualPick />}<PairsTab /></TabsContent>
         <TabsContent value="requests" className="mt-4"><RequestsTab view="requests" /></TabsContent>
         <TabsContent value="history" className="mt-4"><RequestsTab view="history" /></TabsContent>
       </Tabs>

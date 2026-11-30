@@ -40,7 +40,7 @@ interface Kid {
 interface Home {
   today: string; children: Kid[]; needs: Need[]
   timeline: { studentId: string; child: string; date: string; time: string; course: string | null; group: string; mode: string; status: string; isToday: boolean }[]
-  news: { kind: 'STAMP' | 'STAMPS' | 'REPORT'; id: string; studentId: string; child: string; at: string; en: string; ar: string; icon: string; href: string; unread?: boolean }[]
+  news: { kind: 'STAMP' | 'STAMPS' | 'REPORT' | 'ACTIVITY' | 'FAMILY'; id: string; studentId: string; child: string; at: string; en: string; ar: string; icon: string; href: string; unread?: boolean }[]
 }
 
 const NAVY = '#0B3A5B'
@@ -242,7 +242,7 @@ export default function ParentHomePage() {
             {data.news.map((n) => (
               <Link key={`${n.kind}-${n.id}`} href={n.href} className="flex min-h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition active:scale-[0.99]">
                 <span className="text-xl" aria-hidden>{n.kind === 'REPORT' ? <ClipboardCheck className="h-5 w-5 text-[#1E7FA0]" /> : n.icon}</span>
-                <p className="min-w-0 flex-1 truncate text-sm text-slate-800">{n.kind === 'STAMP' ? L(`${n.child} got the stamp «${n.en}»`, `${n.child} خد ختم «${n.ar}»`) : n.kind === 'STAMPS' ? L(`${n.child} got ${n.en}`, `${n.child} خد ${n.ar}`) : L(`${n.child}'s session report arrived`, `تقرير حصة ${n.child} وصل`)}</p>
+                <p className="min-w-0 flex-1 truncate text-sm text-slate-800">{n.kind === 'STAMP' ? L(`${n.child} got the stamp «${n.en}»`, `${n.child} خد ختم «${n.ar}»`) : n.kind === 'STAMPS' ? L(`${n.child} got ${n.en}`, `${n.child} خد ${n.ar}`) : n.kind === 'ACTIVITY' ? L(`${n.child} ${n.en}`, `${n.child} ${n.ar}`) : n.kind === 'FAMILY' ? L(`${n.en} — ${n.child}`, `${n.ar} — ${n.child}`) : L(`${n.child}'s session report arrived`, `تقرير حصة ${n.child} وصل`)}</p>
                 {n.unread && <span className="h-2 w-2 rounded-full bg-[#1E7FA0]" aria-label={L('new', 'جديد')} />}
                 <Chevron className="h-4 w-4 text-slate-400" />
               </Link>

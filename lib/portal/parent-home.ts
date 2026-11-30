@@ -132,11 +132,15 @@ export async function parentHome(userId: string) {
   // more than 2 new stamps for one child = one line «N new stamps» (the list stays short on a phone)
   const stampsBy = new Map<string, typeof stamps>()
   for (const s of stamps) stampsBy.set(s.studentId, [...(stampsBy.get(s.studentId) ?? []), s])
-  type NewsItem = { kind: 'STAMP' | 'STAMPS' | 'REPORT' | 'ACTIVITY'; id: string; studentId: string; child: string; at: Date; en: string; ar: string; icon: string; href: string; count?: number; unread?: boolean }
+  type NewsItem = { kind: 'STAMP' | 'STAMPS' | 'REPORT' | 'ACTIVITY' | 'FAMILY'; id: string; studentId: string; child: string; at: Date; en: string; ar: string; icon: string; href: string; count?: number; unread?: boolean }
   const stampNews: NewsItem[] = [...stampsBy.entries()].flatMap(([sid, list]): NewsItem[] => list.length > 2
     ? [{ kind: 'STAMPS' as const, id: `stamps-${sid}`, studentId: sid, child: name.get(sid) ?? '', at: list[0].awardedAt, en: `${list.length} new stamps`, ar: `${list.length} أختام جديدة`, icon: list[0].stamp.icon, href: `/dashboard/passport?s=${sid}`, count: list.length }]
     : list.map((s) => ({ kind: 'STAMP' as const, id: s.id, studentId: s.studentId, child: name.get(s.studentId) ?? '', at: s.awardedAt, en: s.stamp.nameEn, ar: s.stamp.nameAr || s.stamp.nameEn, icon: s.stamp.icon, href: `/dashboard/passport?s=${s.studentId}` })))
+  // S71: what the other parent did (paid / topped up / accepted rules / answered «continuing?»)
+  const { familyDone } = await import('./family-done')
+  const fam = await familyDone(userId, ids, name, { noMoney, noReq })
   const news: NewsItem[] = [
+    ...fam,
     ...stampNews,
     ...acts.map((a) => {
       const b = actBlocks.find((x) => x.id === a.blockId)
@@ -146,7 +150,7 @@ export async function parentHome(userId: string) {
       return { kind: 'ACTIVITY' as const, id: a.id, studentId: a.studentId, child: name.get(a.studentId) ?? '', at: a.updatedAt, en: `${what[0]}${t[0] ? `: ${t[0]}` : ''}${p != null ? ` — ${p}%` : ''}`, ar: `${what[1]}${t[1] ? `: ${t[1]}` : ''}${p != null ? ` — ${p}%` : ''}`, icon: b?.type === 'VIDEO' ? '🎬' : '🧩', href: `/dashboard/my-children?child=${a.studentId}&tab=results` }
     }),
     ...reports.map((r) => ({ kind: 'REPORT' as const, id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', at: r.report.sentAt ?? new Date(), en: 'Session report', ar: 'تقرير الحصة', icon: '📝', unread: !r.readAt, href: `/reports/session/${r.report.id}?student=${r.studentId}` })),
-  ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 5)
+  ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 6)
 
   return { today, children, needs: orderNeeds(needs), timeline, news }
 }

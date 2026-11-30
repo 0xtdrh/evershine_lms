@@ -1,5 +1,6 @@
 'use client'
 
+import { FoldSection } from '@/components/ui/fold-section'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { useUrlTab } from '@/hooks/use-url-tab'
@@ -107,12 +108,9 @@ export default function AccountantFeesPage() {
         <div className="mt-2 print:hidden"><DataExchangeButtons dataset="payments" /></div>
         <p className="text-sm text-slate-500">{L('Issue invoices, track defaulters, and export payment reports.', 'اعمل فواتير، تابع المتأخرين، وصدّر تقارير المدفوعات.')}</p>
       </div>
-      <Card className="border-teal-100 bg-white shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-base">{L('Fee collection steps', 'خطوات التحصيل')}</CardTitle>
-          <CardDescription>{L('Go in order: invoice, receipts check, then the exports.', 'امشي بالترتيب: الفاتورة، مراجعة الإيصالات، وبعدين التقارير.')}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+      {/* S69 (owner 29/11): the 4 steps show on the first visit; after that they stay folded (the choice is remembered) */}
+      <FoldSection id="collect-steps" firstTimeOnly openOnPhone title={L('Fee collection steps', 'خطوات التحصيل')} hint={L('Go in order: invoice, receipts check, then the exports.', 'امشي بالترتيب: الفاتورة، مراجعة الإيصالات، وبعدين التقارير.')}>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
           {/* 7-ج (29/11): Arabic, no template words (challan / CNIC / roll number); on a phone the steps are one short row */}
           {[
             ['1', L('Find the student', 'دوّر على الطالب'), L('By name or registration number.', 'بالاسم أو رقم القيد.')],
@@ -128,8 +126,8 @@ export default function AccountantFeesPage() {
               </div>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </FoldSection>
 
       {/* item 4: a tab can be opened from a link (?tab=proofs), e.g. from «Your work today» */}
       <Tabs value={urlTab ?? 'invoice'} onValueChange={setUrlTab} className="space-y-4">
