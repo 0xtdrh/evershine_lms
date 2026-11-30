@@ -308,7 +308,7 @@ export default function AdmissionPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{L('New Student Admission', 'تسجيل طالب جديد')}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {L('Complete all required fields (', 'املا كل الخانات المطلوبة (')}<span className="text-destructive font-medium">*</span>) to admit a student. Section selection automatically creates an Academic Engine enrollment.
+            {L('Complete all required fields (', 'املا كل الخانات المطلوبة (')}<span className="text-destructive font-medium">*</span>) {L('to admit a student.', 'علشان تسجّل الطالب.')}
           </p>
         </div>
       </div>
@@ -736,7 +736,7 @@ export default function AdmissionPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Referral code or referring parent&apos;s phone (optional)</Label>
+              <Label>{L('Referral code or the referring parent’s phone (optional)', 'كود الترشيح أو موبايل ولي الأمر اللي رشّحكم (اختياري)')}</Label>
               <Input {...register('referralCode')} placeholder={L('TN-REF-… or 01…', 'TN-REF-… أو 01…')} />
               <p className="text-xs text-muted-foreground">{L('The parent who recommended TechNova gets their referral reward when this student pays the first invoice.', 'ولي الأمر اللي رشّحنا بياخد مكافأة الترشيح أول ما الطالب ده يدفع أول فاتورة.')}</p>
             </div>

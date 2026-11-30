@@ -120,9 +120,7 @@ export default function TeacherPortalIndexPage() {
   return (
     <div className="p-3.5 sm:p-6 max-w-6xl mx-auto space-y-4 sm:space-y-8">
       <BirthdayBanner />
-      <RoleInsights />
-      <TeacherRatingsCard />
-      {/* Header Banner */}
+      {/* Header Banner — S113 (30/11): the welcome comes first; numbers and ratings after it */}
       <Card className="overflow-hidden rounded-2xl sm:rounded-[28px] bg-slate-950/95 text-white shadow-xl ring-1 ring-slate-900/10">
         <div className="p-5 sm:p-8 lg:p-10">
           <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -144,6 +142,9 @@ export default function TeacherPortalIndexPage() {
           </div>
         </div>
       </Card>
+
+      <RoleInsights />
+      <TeacherRatingsCard />
 
       {/* Leave Status Alert */}
       <Card className="rounded-2xl sm:rounded-[24px] border border-slate-200 bg-white/90 shadow-sm">

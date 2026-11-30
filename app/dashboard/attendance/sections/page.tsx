@@ -571,13 +571,15 @@ export default function SectionAttendancePage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-1">
+                    {/* S118 (30/11): on a phone the four buttons fill the row, thumb-sized */}
+                    <div className="flex gap-1 max-md:grid max-md:w-full max-md:grid-cols-4">
                       {STATUS_BTNS.map((st) => (
                         <Button
                           key={st}
                           size="sm"
                           variant={current === st ? 'default' : 'outline'}
-                          className="text-xs px-2 h-8"
+                          aria-pressed={current === st}
+                          className="text-xs px-2 h-8 max-md:h-11 max-md:text-sm"
                           onClick={() =>
                             setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st }))
                           }

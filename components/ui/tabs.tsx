@@ -17,7 +17,9 @@ function Tabs({
       data-orientation={orientation}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
-        className
+        className,
+        // S117: a thumb-sized tab on a phone
+        "max-md:min-h-9 max-md:flex-none max-md:px-3.5"
       )}
       {...props}
     />
@@ -49,7 +51,8 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      // S117 (owner 30/11): on a phone the tab row is one line that scrolls sideways (no bar), tall enough for a thumb
+      className={cn(tabsListVariants({ variant }), className, "group-data-horizontal/tabs:max-md:h-auto group-data-horizontal/tabs:max-md:min-h-11 group-data-horizontal/tabs:max-md:max-w-full group-data-horizontal/tabs:max-md:flex-nowrap group-data-horizontal/tabs:max-md:justify-start group-data-horizontal/tabs:max-md:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
       {...props}
     />
   )

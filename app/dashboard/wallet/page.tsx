@@ -49,8 +49,8 @@ export default function WalletPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Wallet className="h-5 w-5 text-indigo-600" /> Wallet &amp; top-ups</h1>
-        <p className="text-sm text-slate-500">All money goes into the student&apos;s wallet first; the wallet pays the invoices automatically, oldest first.</p>
+        <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Wallet className="h-5 w-5 text-indigo-600" /> {L('Wallet & top-ups', 'المحفظة والشحن')}</h1>
+        <p className="text-sm text-slate-500">{L('All money goes into the student’s wallet first; the wallet pays the invoices automatically, oldest first.', 'كل الفلوس بتدخل محفظة الطالب الأول، والمحفظة بتدفع الفواتير لوحدها، الأقدم الأول.')}</p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{L('Prepaid money (all wallets)', 'فلوس مدفوعة مقدّم (كل المحافظ)')}</p><p className="text-lg font-bold text-indigo-700">{money(summary?.prepaidTotal ?? 0)}</p></CardContent></Card>

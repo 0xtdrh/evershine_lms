@@ -116,7 +116,7 @@ export async function GET(request: NextRequest) {
   const exceptions = await groupExceptions(groups.map(({ g }) => ({ id: g.id, campusId: g.campusId })))
   const cancelledBy = new Map<string, { date: string; reason: string | null }[]>()
   for (const c of cancelledRows) cancelledBy.set(c.classSectionId, [...(cancelledBy.get(c.classSectionId) ?? []), { date: toDay(c.date), reason: c.reason }])
-  for (const l of logs.filter((x) => x.status !== 'HELD')) cancelledBy.set(l.classSectionId, [...(cancelledBy.get(l.classSectionId) ?? []), { date: toDay(l.sessionDate), reason: l.status === 'CANCELLED_PARTNER' ? 'Cancelled by the partner' : 'Cancelled by TechNova' }])
+  for (const l of logs.filter((x) => x.status !== 'HELD')) cancelledBy.set(l.classSectionId, [...(cancelledBy.get(l.classSectionId) ?? []), { date: toDay(l.sessionDate), reason: l.status === 'CANCELLED_PARTNER' ? 'Cancelled by the partner · لغاها الشريك' : 'Cancelled by TechNova · لغتها TechNova' }])
   const subOf = new Map(subs.map((s) => [`${s.classSectionId}|${toDay(s.date)}`, s]))
 
   const today = cairoToday()

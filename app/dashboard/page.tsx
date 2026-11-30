@@ -1,5 +1,6 @@
 'use client'
 
+import { FoldSection } from '@/components/ui/fold-section'
 import { useEffect, useState } from 'react'
 import { FollowUpsWidget } from '@/components/dashboard/FollowUpsWidget'
 import { StudentPortalWalletCard } from '@/components/portal/StudentPortalWalletCard'
@@ -255,19 +256,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <BirthdayBanner />
-      {role && <AnnouncementFeed compact />}
-      {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && <TodayTasks />}
-      {role !== 'STUDENT' && <RoleInsights />}
-      <FollowUpsWidget />
-      <StudentRatingCard />
-      <StudentPortalWalletCard />
-      {role === 'STUDENT' && studentProfile?.id && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <AttendanceTimeline studentId={studentProfile.id} />
-          <StudentReportsList studentId={studentProfile.id} />
-        </div>
-      )}
-      {/* Header */}
+      {/* Header — S112/S113 (30/11): the title comes first on every home page */}
       <div>
         <div className="flex items-center gap-3 mb-2">
           {role === 'STUDENT' && (
@@ -275,7 +264,7 @@ export default function DashboardPage() {
               <GraduationCap className="w-5 h-5" />
             </div>
           )}
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
             {role === 'STUDENT' ? L('Student Portal', 'بوابة الطالب') : L('Welcome back', 'أهلاً بيك')}{session?.user?.name ? `، ${session.user.name.split(' ')[0]}` : ''}
           </h1>
         </div>
@@ -283,6 +272,11 @@ export default function DashboardPage() {
           {new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Africa/Cairo' })}
         </p>
       </div>
+      {role && <AnnouncementFeed compact />}
+      {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && <TodayTasks />}
+      {role !== 'STUDENT' && <RoleInsights />}
+      <FollowUpsWidget />
+      <StudentRatingCard />
       {role === 'STUDENT' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card className="md:col-span-2 bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden relative">
@@ -351,6 +345,15 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* S112: the student's wallet, attendance and reports come after the welcome card */}
+      <StudentPortalWalletCard />
+      {role === 'STUDENT' && studentProfile?.id && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <AttendanceTimeline studentId={studentProfile.id} />
+          <StudentReportsList studentId={studentProfile.id} />
         </div>
       )}
 
@@ -427,8 +430,9 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Stat Cards - Show for Admin, Hide most for Student */}
+      {/* Stat Cards - Show for Admin, Hide most for Student — S119: a section that folds on a phone */}
       {role !== 'STUDENT' && (
+        <FoldSection id="home-numbers" title={L('The numbers', 'الأرقام')} hint={L('Students, groups, money', 'الطلاب والجروبات والفلوس')}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
         {isLoading ? (
           Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
@@ -507,8 +511,9 @@ export default function DashboardPage() {
           </>
         )}
         </div>
+        </FoldSection>
       )}
-      
+
       {/* Student Specific Stats */}
       {role === 'STUDENT' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
@@ -549,8 +554,8 @@ export default function DashboardPage() {
 
       {/* Quick Actions */}
       {quickActions.length > 0 && (
+        <FoldSection id="home-shortcuts" title={L('Quick Actions', 'اختصارات')} openOnPhone={role === 'STUDENT'}>
         <div>
-          <h2 className="text-lg font-semibold text-gray-800 mb-3">{L('Quick Actions', 'اختصارات')}</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
             {quickActions.map((action) => (
               <Link key={action.href} href={action.href}>
@@ -564,6 +569,7 @@ export default function DashboardPage() {
             ))}
           </div>
         </div>
+        </FoldSection>
       )}
 
       {/* Lower panels */}
@@ -673,6 +679,7 @@ export default function DashboardPage() {
 
       {/* Recent Activity Panel - Positioned at the End (staff only — 2026-10-24: students / parents saw technical names) */}
       {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && (
+      <FoldSection id="home-activity" title={L('Your recent activity', 'آخر حاجات عملتها')}>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
@@ -707,6 +714,7 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+      </FoldSection>
       )}
     </div>
   )

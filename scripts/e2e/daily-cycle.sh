@@ -2942,7 +2942,8 @@ check "ready after every piece is up" "$(curl -s -b "$JAR" -X POST -H 'Content-T
 check "a finished video cannot be overwritten" "$(curl -s -b "$JAR" -X POST -H 'Content-Type: application/json' -d @"$VDIR/ok.json" $B/api/videos/$VID/complete | jq_ "d['success']")" "False"
 curl -s -o "$VDIR/stolen.ts" $B/api/videos/p/$VID/p00001.ts
 check "a piece can be fetched with no login, but it is not video" "$(python -c "import sys;b=open(sys.argv[1],'rb').read();print(len(b)>500, b[0]==0x47 and b[188]==0x47)" "$VDIR/stolen.ts")" "True False"
-check "…and a player cannot open it" "$(ffmpeg -v error -i "$VDIR/stolen.ts" -f null - >/dev/null 2>&1 && echo opened || echo refused)" "refused"
+# 30/11: read as the real format (MPEG-TS) and ask for a video stream — random encrypted bytes were sometimes guessed as raw «h263»
+check "…and a player cannot open it" "$(ffprobe -v error -f mpegts -select_streams v -show_entries stream=codec_name -of csv=p=0 "$VDIR/stolen.ts" 2>/dev/null | grep -q . && echo opened || echo refused)" "refused"
 api POST /api/levels "{\"subjectId\":\"$SAC\",\"name\":\"Protected Basics\",\"order\":6,\"numberOfMonths\":1,\"numberOfSessions\":1,\"pricingType\":\"FULL_LEVEL\",\"fullLevelPrice\":999}" >/dev/null
 VL=$(M "SELECT id FROM Level WHERE name='Protected Basics'")
 VE=$(api POST /api/curriculum/levels/$VL '{"notes":"videos"}' | jq_ "d['data']['id']"); VS=$(M "SELECT id FROM CurriculumSession WHERE editionId='$VE' AND number=1")

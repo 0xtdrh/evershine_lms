@@ -58,6 +58,9 @@ const fmt = (s: string, o: Intl.DateTimeFormatOptions) => D(s).toLocaleDateStrin
 const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const DAYS_AR = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت']
 const dayName = (i: number) => L(DAYS_EN[i], DAYS_AR[i])
+/** S116: a reason written «English · عربي» shows the part of the screen language */
+const bilingual = (t: string) => { const [en, ar] = t.split(' · '); return ar ? L(en, ar) : t }
+
 /** Roles that may add a holiday (the API checks the real permission, incl. overrides). */
 const HOLIDAY_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER']
 const ALL = 'all'
@@ -271,7 +274,7 @@ function SessionCard({ s, g, compact, isTeacher }: { s: Session; g: Group | unde
       {s.status === 'MISSING' && <span className="font-semibold text-amber-700">{L('No attendance', 'مفيش حضور')}</span>}
       {s.substitute && <span className="text-violet-700">{L('Sub', 'بديل')}: {s.substitute.name}{s.substitute.confirmed ? '' : L(' (waiting)', ' (مستني)')}</span>}
       {s.teacherAbsent && !s.substitute?.confirmed && s.status !== 'CANCELLED' && <span className="text-rose-600">{L('Instructor absent', 'المدرب غايب')}</span>}
-      {s.status === 'CANCELLED' && s.cancelReason && <span className="inline-block">{s.cancelReason}</span>}
+      {s.status === 'CANCELLED' && s.cancelReason && <span className="inline-block">{bilingual(s.cancelReason)}</span>}
       {s.status === 'HOLIDAY' && <span className="font-semibold">{L('Holiday · moved', 'إجازة · اتأجلت')}</span>}
       {s.isExtra && <span className="font-semibold text-indigo-700">{L('Extra session', 'حصة إضافية')}</span>}
       {s.room && <span>🚪 {s.room}</span>}
@@ -309,18 +312,37 @@ function SessionCard({ s, g, compact, isTeacher }: { s: Session; g: Group | unde
 
 function WeekView({ from, today, byDate, groupsById, isTeacher }: { from: string; today: string; byDate: Map<string, Session[]>; groupsById: Map<string, Group>; isTeacher: boolean }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i))
+  // S121 (owner 30/11): on a phone / tablet one day at a time (today first), picked from a strip of the 7 days
+  const [picked, setPicked] = useState<string | null>(null)
+  const shown = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0]
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7 print:grid-cols-7">
+    <div className="space-y-2">
+    <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden print:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+      {days.map((d, i) => {
+        const n = byDate.get(d)?.length ?? 0
+        const on = d === shown
+        return (
+          <button key={d} type="button" role="tab" aria-selected={on} onClick={() => setPicked(d)}
+            className={`flex min-h-14 min-w-[3.6rem] shrink-0 flex-col items-center justify-center rounded-xl border px-2 text-xs transition active:scale-[0.97] ${on ? 'border-indigo-600 bg-indigo-600 text-white' : d === today ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600'}`}>
+            <span className="font-semibold">{dayName(i).slice(0, 6)}</span>
+            <span className={on ? 'text-indigo-100' : 'text-slate-400'}>{fmt(d, { day: 'numeric' })}{n ? ` · ${n}` : ''}</span>
+          </button>
+        )
+      })}
+    </div>
+    <div className="grid grid-cols-1 gap-2 lg:grid-cols-7 print:grid-cols-7">
       {days.map((d, i) => (
-        <div key={d} className={`min-h-[120px] rounded-lg border p-1.5 ${d === today ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200'}`}>
+        <div key={d} className={`min-h-[120px] rounded-lg border p-1.5 ${d === shown ? '' : 'max-lg:hidden print:block'} ${d === today ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200'}`}>
           <p className={`mb-1.5 text-xs font-semibold ${d === today ? 'text-indigo-700' : 'text-slate-600'}`}>
             {dayName(i)} <span className="font-normal text-slate-500">{fmt(d, { day: 'numeric', month: 'short' })}</span>
           </p>
           <div className="space-y-1.5">
             {(byDate.get(d) ?? []).map((s, k) => <SessionCard key={`${s.groupId}-${k}`} s={s} g={groupsById.get(s.groupId)} isTeacher={isTeacher} />)}
           </div>
+          {(byDate.get(d) ?? []).length === 0 && <p className="py-6 text-center text-xs text-slate-400 lg:hidden">{L('No sessions this day', 'مفيش حصص اليوم ده')}</p>}
         </div>
       ))}
+    </div>
     </div>
   )
 }

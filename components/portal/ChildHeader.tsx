@@ -24,7 +24,8 @@ interface Kid {
 
 export type ChildTab = 'overview' | 'attendance' | 'results' | 'reports'
 
-export function ChildHeader({ studentId, onTab }: { studentId: string; onTab: (t: ChildTab, anchor?: string) => void }) {
+/** S120 (owner 30/11): `tilesOnPhone` false = on a phone the tiles step aside while a tab is open (one way to move at a time) */
+export function ChildHeader({ studentId, onTab, tilesOnPhone = true }: { studentId: string; onTab: (t: ChildTab, anchor?: string) => void; tilesOnPhone?: boolean }) {
   const qc = useQueryClient()
   const [schoolOpen, setSchoolOpen] = useState(false)
   const { data } = useQuery({ queryKey: ['parent-home'], queryFn: () => fetchApi<{ children: Kid[] }>('/api/guardian-portal/home'), staleTime: 60_000 })
@@ -60,7 +61,7 @@ export function ChildHeader({ studentId, onTab }: { studentId: string; onTab: (t
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid grid-cols-3 gap-2 ${tilesOnPhone ? '' : 'max-md:hidden'}`}>
         <button type="button" className={btn} onClick={() => onTab('overview', 'upcoming')}><CalendarClock className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('Sessions', 'الحصص')}</button>
         <button type="button" className={btn} onClick={() => onTab('attendance')}><ClipboardCheck className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('Attendance', 'الحضور')}</button>
         <button type="button" className={btn} onClick={() => onTab('reports')}><FileText className="h-5 w-5 text-[#1E7FA0]" aria-hidden />{L('Reports', 'التقارير')}</button>

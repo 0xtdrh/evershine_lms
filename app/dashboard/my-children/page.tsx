@@ -331,9 +331,10 @@ export default function MyChildrenPage() {
             </div>
           ) : academic ? (
             <>
-            <ChildHeader studentId={childId} onTab={openTab} />
+            <ChildHeader studentId={childId} onTab={openTab} tilesOnPhone={tab === 'overview'} />
             <Tabs value={tab} onValueChange={(v) => openTab(v)} key={childId} id="child-tabs" className="scroll-mt-20">
-              <TabsList className="flex w-full justify-start overflow-x-auto">
+              {/* S120: on a phone the overview shows the tiles; any other tab shows this row (with «Overview» to go back) */}
+              <TabsList className={`flex w-full justify-start overflow-x-auto ${tab === 'overview' ? 'max-md:hidden' : 'max-md:sticky max-md:top-14 max-md:z-20 max-md:bg-white/95 max-md:backdrop-blur'}`}>
                 <TabsTrigger value="overview">{L('Overview', 'نظرة عامة')}</TabsTrigger>
                 <TabsTrigger value="attendance">{L('Attendance', 'الحضور')}</TabsTrigger>
                 <TabsTrigger value="results">{L('Results & homework', 'النتايج والواجبات')}</TabsTrigger>

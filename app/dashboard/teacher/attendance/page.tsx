@@ -424,7 +424,7 @@ export default function TeacherAttendancePage() {
                           enrollments.forEach(r => { next[r.studentEnrollmentId] = st })
                           setStatusMap(next)
                         }}
-                        className={`px-3 py-1 rounded-md border text-xs font-medium flex items-center gap-1 transition-colors ${cfg.idle}`}
+                        className={`px-3 py-1 max-md:min-h-10 max-md:px-4 max-md:text-sm rounded-md border text-xs font-medium flex items-center gap-1 transition-colors active:scale-[0.97] ${cfg.idle}`}
                       >
                         {cfg.icon} {cfg.label}
                       </button>
