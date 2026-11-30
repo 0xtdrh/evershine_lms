@@ -9,9 +9,10 @@
 import { useRef } from 'react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { ArrowDown, ArrowUp, MapPin } from 'lucide-react'
+import { RobotQuestion } from '@/components/robot/RobotArena'
 
 type Txt = { id: string; textEn: string; textAr: string }
-export type QItem = { id: string; qtype?: string; code?: string; codeLang?: string; steps?: Txt[]; left?: Txt[]; right?: Txt[]; image?: string; unit?: string }
+export type QItem = { id: string; qtype?: string; code?: string; codeLang?: string; steps?: Txt[]; left?: Txt[]; right?: Txt[]; image?: string; unit?: string; robot?: unknown }
 export type QAnswer = string | string[] | boolean | null
 
 /** the starting answer of a type (order = the mixed list as given) */
@@ -100,6 +101,8 @@ export function QuestionInputs({ i, answer, setAnswer, onEnter }: { i: QItem; an
       </div>
     )
   }
+  // S106 (1): the robot arena — build a program and watch it run, or predict where it ends
+  if (i.qtype === 'ROBOT' && i.robot) return <RobotQuestion arena={i.robot} answer={typeof answer === 'string' ? answer : null} setAnswer={(a) => setAnswer(a)} />
   if (i.qtype === 'FORMULA') return (
     <div className="flex items-center gap-2">
       <input dir="ltr" inputMode="decimal" className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm" placeholder={L('Your answer (a number)', 'إجابتك (رقم)')} value={typeof answer === 'string' ? answer : ''} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter() }} />

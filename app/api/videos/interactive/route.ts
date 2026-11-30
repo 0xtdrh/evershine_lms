@@ -14,7 +14,7 @@ const body = z.object({
   groupId: z.string().max(40).nullable().optional(),
   blockId: z.string().min(1).max(40),
   itemId: z.string().min(1).max(40),
-  answer: z.union([z.string().max(2000), z.boolean(), z.array(z.string().max(90)).max(12)]).optional(),
+  answer: z.union([z.string().max(8000), z.boolean(), z.array(z.string().max(90)).max(12)]).optional(),
   /** S104: ask for the hint (the question then counts half) */
   hint: z.boolean().optional(),
 })

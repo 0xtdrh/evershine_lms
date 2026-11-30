@@ -9,6 +9,7 @@ import { useMemo, useRef, useState } from 'react'
 import { L } from '@/lib/i18n/client'
 import { CODE_LANGS, evaluate, formulaAnswer, formulaValues, type InteractiveItem } from '@/lib/videos/interactive'
 import { ArrowDown, ArrowUp, Code2, Lightbulb, Plus, Trash2 } from 'lucide-react'
+import { ArenaEditor } from '@/components/robot/RobotArena'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 const inp = 'h-10 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
@@ -146,11 +147,12 @@ function FormulaField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
 export function TypeFields({ i, patch }: { i: InteractiveItem; patch: Patch }) {
   return (
     <>
-      <CodeField i={i} patch={patch} />
+      {i.qtype !== 'ROBOT' && <CodeField i={i} patch={patch} />}
       {i.qtype === 'ORDER' && <OrderField i={i} patch={patch} />}
       {i.qtype === 'MATCH' && <MatchField i={i} patch={patch} />}
       {i.qtype === 'HOTSPOT' && <HotspotField i={i} patch={patch} />}
       {i.qtype === 'FORMULA' && <FormulaField i={i} patch={patch} />}
+      {i.qtype === 'ROBOT' && <ArenaEditor value={i.robot} onChange={(robot) => patch({ robot })} />}
       {i.qtype !== 'SHORT' && (
         <label className="block text-xs text-slate-600"><span className="flex items-center gap-1"><Lightbulb className="h-3.5 w-3.5 text-amber-500" /> {L('Hint (optional — using it halves the points)', 'تلميح (اختياري — لو استخدمه الدرجة بتبقى النص)')}</span>
           <input dir="auto" className={inp} value={i.hintAr || i.hintEn} onChange={(e) => patch({ hintAr: e.target.value, hintEn: '' })} />

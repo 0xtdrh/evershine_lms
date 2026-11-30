@@ -12,9 +12,10 @@
  * Per-student values (formula numbers, shuffles) come from a seed (the student id) so they stay the same on every visit.
  */
 import { z } from 'zod'
+import { arenaSchema, checkArena, countCommands, parseProgram, predictedEnd, REASON_TEXT, runProgram } from '@/lib/robot/arena'
 
 export const ITEM_KINDS = ['QUESTION', 'NOTE', 'CHAPTER'] as const
-export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA'] as const
+export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA', 'ROBOT'] as const
 export const CODE_LANGS = ['python', 'arduino', 'cpp', 'javascript', 'html', 'text'] as const
 export const ON_WRONG = ['RETRY', 'REWIND', 'CONTINUE'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
@@ -69,6 +70,8 @@ export const itemSchema = z.object({
   vars: z.array(varSchema).max(6).default([]),
   tolerancePct: z.number().min(0).max(50).default(1),
   unit: z.string().trim().max(20).default(''),
+  /** ROBOT (S106 «ساحة الروبوت»): the arena, the goal and what the student may use (lib/robot/arena.ts) */
+  robot: arenaSchema.nullable().default(null),
   /** a hint the student may ask for (the points of this question are halved) */
   hintEn: text(500),
   hintAr: text(500),
@@ -213,6 +216,10 @@ export function checkInteractive(v: InteractiveVideo): string[] {
       const used = [...(i.textEn + ' ' + i.textAr).matchAll(/\{(\w+)\}/g)].map((m) => m[1])
       if (used.some((u) => !names.has(u))) out.push(`${where}: a {name} in the question has no numbers · في {اسم} في السؤال مالوش أرقام`)
     }
+    if (i.qtype === 'ROBOT') {
+      if (!i.robot) out.push(`${where}: draw the arena · ارسم الساحة`)
+      else checkArena(i.robot).forEach((m) => out.push(`${where}: ${m}`))
+    }
     if (i.onWrong === 'REWIND' && (i.rewindTo == null || i.rewindTo >= i.at)) out.push(`${where}: «go back to» must be before the question · «يرجع لـ» لازم قبل السؤال`)
   })
   return out
@@ -235,6 +242,8 @@ export function stripInteractive(v: InteractiveVideo, seed = 'preview') {
           ...(i.qtype === 'ORDER' ? { steps: shuffled(i.steps.filter((x) => x.textEn || x.textAr), `${seed}:${i.id}`).map((x) => ({ id: x.id, textEn: x.textEn, textAr: x.textAr })) } : {}),
           ...(i.qtype === 'MATCH' ? { left: i.pairs.map((x) => ({ id: x.id, textEn: x.leftEn, textAr: x.leftAr })), right: shuffled(i.pairs.map((x) => ({ id: x.rid, textEn: x.rightEn, textAr: x.rightAr })), `${seed}:${i.id}:r`) } : {}),
           ...(i.qtype === 'HOTSPOT' ? { image: i.image } : {}),
+          // ROBOT: the arena is needed to play (the grading runs again on the server)
+          ...(i.qtype === 'ROBOT' && i.robot ? { robot: i.robot } : {}),
           ...(i.qtype === 'FORMULA' && i.unit ? { unit: i.unit } : {}),
         } : {}),
         ...(i.kind === 'NOTE' && i.link ? { link: i.link } : {}),
@@ -312,6 +321,20 @@ export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string,
       const tol = Math.max(Math.abs(want ?? 0) * (i.tolerancePct / 100), 1e-9)
       const ok = want != null && got != null && Math.abs(got - want) <= tol
       return done(ok, got != null ? `${nice(got)}${i.unit ? ' ' + i.unit : ''}` : '', want != null ? `${nice(want)}${i.unit ? ' ' + i.unit : ''}` : '')
+    }
+    case 'ROBOT': {
+      if (!i.robot) return done(false, '', '')
+      const raw = typeof answer === 'string' ? answer : ''
+      if (i.robot.mode === 'PREDICT') {
+        const e = predictedEnd(i.robot)
+        const [x, y] = raw.split(',').map(Number)
+        return done(x === e.x && y === e.y, Number.isFinite(x) ? `(${x + 1}, ${y + 1})` : '', `(${e.x + 1}, ${e.y + 1})`)
+      }
+      let prog: unknown = []
+      try { prog = JSON.parse(raw.slice(0, 8000)) } catch { /* not a program */ }
+      const p = parseProgram(prog)
+      const r = runProgram(i.robot, p)
+      return done(r.ok, `${countCommands(p)} ${pick('command(s)', 'أمر')} — ${pick(...REASON_TEXT[r.reason])}`, '')
     }
     case 'SHORT':
     default: {

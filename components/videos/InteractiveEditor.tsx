@@ -9,17 +9,19 @@ import { useState } from 'react'
 import { L } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { TypeFields } from './InteractiveTypeFields'
+import { arenaSchema } from '@/lib/robot/arena'
 import { checkInteractive, clock, interactiveSchema, itemSchema, parseClock, type InteractiveItem, type InteractiveVideo, type QuestionType } from '@/lib/videos/interactive'
 import { BookmarkPlus, CheckCircle2, ChevronDown, Circle, ListChecks, Plus, StickyNote, Trash2 } from 'lucide-react'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
-const QTYPES: [QuestionType, string, string][] = [['MCQ', 'Choose one', 'اختيار واحد'], ['MULTI', 'Choose many', 'أكتر من إجابة صح'], ['TF', 'True / false', 'صح وغلط'], ['FILL', 'Fill the blank / code output', 'املا الفراغ / ناتج الكود'], ['ORDER', 'Put in order (code / steps)', 'رتّب (كود / خطوات)'], ['MATCH', 'Match pairs (wiring…)', 'وصّل (توصيل أسلاك…)'], ['HOTSPOT', 'Tap on the picture', 'دوس على المكان في الصورة'], ['FORMULA', 'Calculate (numbers per student)', 'احسب (أرقام لكل طالب)'], ['LINE', 'Find the wrong line', 'لاقي السطر الغلط'], ['SHORT', 'Written answer', 'إجابة مكتوبة']]
+const QTYPES: [QuestionType, string, string][] = [['MCQ', 'Choose one', 'اختيار واحد'], ['MULTI', 'Choose many', 'أكتر من إجابة صح'], ['TF', 'True / false', 'صح وغلط'], ['FILL', 'Fill the blank / code output', 'املا الفراغ / ناتج الكود'], ['ORDER', 'Put in order (code / steps)', 'رتّب (كود / خطوات)'], ['MATCH', 'Match pairs (wiring…)', 'وصّل (توصيل أسلاك…)'], ['HOTSPOT', 'Tap on the picture', 'دوس على المكان في الصورة'], ['FORMULA', 'Calculate (numbers per student)', 'احسب (أرقام لكل طالب)'], ['LINE', 'Find the wrong line', 'لاقي السطر الغلط'], ['ROBOT', 'Robot arena (program it / predict)', 'ساحة الروبوت (برمجه / توقّع)'], ['SHORT', 'Written answer', 'إجابة مكتوبة']]
 /** first content when a type is chosen (so the editor never starts from an empty list) */
 const starter = (t: QuestionType, i: InteractiveItem): Partial<InteractiveItem> => ({
   qtype: t,
   ...(t === 'ORDER' && i.steps.length < 2 ? { steps: [{ id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }] } : {}),
   ...(t === 'MATCH' && i.pairs.length < 2 ? { pairs: [0, 1].map(() => ({ id: uid(), rid: uid(), leftEn: '', leftAr: '', rightEn: '', rightAr: '' })) } : {}),
   ...(t === 'FORMULA' && !i.vars.length ? { vars: [{ name: 'V', min: 3, max: 12, step: 1 }] } : {}),
+  ...(t === 'ROBOT' && !i.robot ? { robot: arenaSchema.parse({ cols: 6, rows: 5, cells: { '5,4': 'GOAL', '2,1': 'WALL', '2,2': 'WALL', '2,3': 'WALL' }, start: { x: 0, y: 0, dir: 'E' } }) } : {}),
 })
 const inp = 'h-10 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
 const area = 'min-h-[64px] w-full rounded-md border border-slate-200 bg-white p-2 text-sm'
