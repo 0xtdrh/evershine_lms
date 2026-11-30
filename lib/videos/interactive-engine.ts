@@ -13,7 +13,7 @@ import { checkPermission } from '@/lib/rbac'
 import { isModuleOn } from '@/lib/platform/settings'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { studentLessonAccess } from '@/lib/lms/engine'
-import { gradeItem, hasAnswer, parseInteractive, summarize, type Answer, type InteractiveVideo, type StoredAnswer } from './interactive'
+import { fillVals, formulaValues, gradeItem, hasAnswer, parseInteractive, summarize, type Answer, type InteractiveItem, type InteractiveVideo, type StoredAnswer } from './interactive'
 
 type User = { id: string; role: string }
 type Fail = { ok: false; code: string; message: string }
@@ -44,27 +44,31 @@ async function who(user: User, blockId: string, groupId: string | null): Promise
 }
 
 const both = (en: string, ar: string) => ({ en: en || ar, ar: ar || en })
+type Row = { itemId: string; answer: Prisma.JsonValue; correct: boolean | null; firstCorrect: boolean; tries: number; points: number; maxPoints: number; hintUsed?: boolean }
+const stored = (r: Row): StoredAnswer => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries, hintUsed: r.hintUsed })
+/** the question text with THIS student's numbers (FORMULA) */
+const qText = (i: InteractiveItem, seed: string) => { const v = i.qtype === 'FORMULA' ? formulaValues(i, seed) : {}; return both(fillVals(i.textEn, v), fillVals(i.textAr, v)) }
 
 /** The details rows kept with the result (same shape as HTML files: the instructor sees each question). */
-function detailsOf(iv: InteractiveVideo, rows: { itemId: string; answer: Prisma.JsonValue; correct: boolean | null; firstCorrect: boolean; tries: number; points: number; maxPoints: number }[]) {
+function detailsOf(iv: InteractiveVideo, rows: Row[], seed: string) {
   return iv.items.filter((i) => i.kind === 'QUESTION').flatMap((i) => {
     const r = rows.find((x) => x.itemId === i.id)
-    if (!r) return []
-    const g = gradeItem(i, r.answer as Answer)
-    return [{ id: i.id, question: (i.textAr || i.textEn).slice(0, 300), answer: g.answerText.slice(0, 200), correct: r.correct === true, firstCorrect: r.firstCorrect, tries: r.tries, score: r.points, max: r.maxPoints, ...(r.correct === null ? { written: true } : {}) }]
+    if (!r || r.tries < 1) return []
+    const g = gradeItem(i, r.answer as Answer, undefined, seed)
+    return [{ id: i.id, question: qText(i, seed).ar.slice(0, 300), ...(r.hintUsed ? { hint: true } : {}), answer: g.answerText.slice(0, 200), correct: r.correct === true, firstCorrect: r.firstCorrect, tries: r.tries, score: r.points, max: r.maxPoints, ...(r.correct === null ? { written: true } : {}) }]
   })
 }
 
 async function refreshResult(iv: InteractiveVideo, block: { id: string; sessionId: string }, studentId: string, groupId: string, wasDone = false) {
   const rows = await prisma.videoAnswer.findMany({ where: { blockId: block.id, studentId, classSectionId: groupId } })
-  const sum = summarize(iv, rows.map((r): StoredAnswer => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries })))
+  const sum = summarize(iv, rows.map(stored))
   const key = { blockId_studentId_classSectionId: { blockId: block.id, studentId, classSectionId: groupId } }
   const old = await prisma.h5PResult.findUnique({ where: key })
   const max = sum.max || null
   const score = max ? sum.score : null
   // keep the best try; while a try is going on its own score shows only when it beats the kept one
   const better = !old || (max != null && (!old.maxScore || old.score == null || (score ?? 0) / max >= old.score / old.maxScore))
-  const details = detailsOf(iv, rows) as unknown as Prisma.InputJsonValue
+  const details = detailsOf(iv, rows, studentId) as unknown as Prisma.InputJsonValue
   // a try counts once, when this answer finishes it
   const becameDone = sum.completed && !wasDone
   await prisma.h5PResult.upsert({
@@ -82,7 +86,7 @@ async function refreshResult(iv: InteractiveVideo, block: { id: string; sessionI
   return sum
 }
 
-export interface AnswerInput { groupId?: string | null; blockId: string; itemId: string; answer: Answer }
+export interface AnswerInput { groupId?: string | null; blockId: string; itemId: string; answer?: Answer; hint?: boolean }
 
 /** Grades one answer; a student's answer is saved and the video's result updated. */
 export async function answerItem(user: User, input: AnswerInput) {
@@ -90,9 +94,21 @@ export async function answerItem(user: User, input: AnswerInput) {
   if (!w.ok) return w
   const item = w.block.iv.items.find((i) => i.id === input.itemId && i.kind === 'QUESTION')
   if (!item) return fail('NOT_FOUND', 'Question not found')
+  const seed = w.studentId ?? 'preview'
+  // S104: the hint — this question then counts half (asked before answering; nothing else is shown)
+  if (input.hint) {
+    if (!item.hintEn && !item.hintAr) return fail('NOT_FOUND', 'No hint for this question')
+    if (!w.preview && w.studentId) {
+      const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: w.studentId, classSectionId: input.groupId!, itemId: item.id } }
+      const had = await prisma.videoAnswer.findUnique({ where: key })
+      if (!had) await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: input.groupId!, studentId: w.studentId, itemId: item.id, tries: 0, hintUsed: true, maxPoints: item.points } })
+      else if (had.tries === 0) await prisma.videoAnswer.update({ where: key, data: { hintUsed: true } })
+    }
+    return { ok: true as const, value: { hint: both(item.hintEn, item.hintAr) } }
+  }
   if (!hasAnswer(item, input.answer)) return fail('VALIDATION_ERROR', 'Answer the question first · جاوب الأول')
-  const g = gradeItem(item, input.answer)
-  const gEn = gradeItem(item, input.answer, (en, ar) => en || ar)
+  const g = gradeItem(item, input.answer, undefined, seed)
+  const gEn = gradeItem(item, input.answer, (en, ar) => en || ar, seed)
   const showRight = w.block.iv.showAnswer && g.correct === false && item.onWrong === 'CONTINUE'
   const reply = {
     correct: g.correct,
@@ -107,9 +123,10 @@ export async function answerItem(user: User, input: AnswerInput) {
   const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId, itemId: item.id } }
   const old = await prisma.videoAnswer.findUnique({ where: key })
   const before = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId } })
-  const wasDone = summarize(w.block.iv, before.map((r) => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries }))).completed
-  // the score is the FIRST try's; later tries are for learning (correct follows the latest answer)
-  if (old) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, tries: { increment: 1 } } })
+  const wasDone = summarize(w.block.iv, before.map(stored)).completed
+  // the score is the FIRST try's (half after the hint); later tries are for learning (correct follows the latest answer)
+  if (old && old.tries === 0) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.correct === true ? g.points / 2 : 0, maxPoints: g.max, tries: 1 } })
+  else if (old) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, tries: { increment: 1 } } })
   else await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: groupId, studentId: w.studentId, itemId: item.id, answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.points, maxPoints: g.max, tries: 1 } })
   const summary = await refreshResult(w.block.iv, w.block, w.studentId, groupId, wasDone)
   return { ok: true as const, value: { ...reply, preview: false, summary } }
@@ -121,7 +138,7 @@ export async function myAnswers(user: User, blockId: string, groupId: string | n
   if (!w.ok) return w
   if (!w.studentId) return { ok: true as const, value: { answers: [], summary: null, best: null } }
   const rows = await prisma.videoAnswer.findMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId! } })
-  const sum = summarize(w.block.iv, rows.map((r) => ({ itemId: r.itemId, correct: r.correct, firstCorrect: r.firstCorrect, points: r.points, maxPoints: r.maxPoints, tries: r.tries })))
+  const sum = summarize(w.block.iv, rows.map(stored))
   const best = await prisma.h5PResult.findUnique({ where: { blockId_studentId_classSectionId: { blockId, studentId: w.studentId, classSectionId: groupId! } }, select: { score: true, maxScore: true, completed: true } })
   return {
     ok: true as const,
@@ -131,10 +148,11 @@ export async function myAnswers(user: User, blockId: string, groupId: string | n
       // «my answers»: what he answered and whether it was right; the right answer + explanation once settled
       answers: w.block.iv.items.filter((i) => i.kind === 'QUESTION').flatMap((i) => {
         const r = rows.find((x) => x.itemId === i.id)
-        if (!r) return []
-        const g = gradeItem(i, r.answer as Answer, (en, ar) => ar || en), gEn = gradeItem(i, r.answer as Answer, (en, ar) => en || ar)
+        if (!r || r.tries < 1) return []
+        const seed = w.studentId!
+        const g = gradeItem(i, r.answer as Answer, (en, ar) => ar || en, seed), gEn = gradeItem(i, r.answer as Answer, (en, ar) => en || ar, seed)
         const settled = sum.settledIds.includes(i.id)
-        return [{ itemId: i.id, at: i.at, question: both(i.textEn, i.textAr), answer: both(gEn.answerText, g.answerText), correct: r.correct, firstCorrect: r.firstCorrect, tries: r.tries, settled, right: settled && w.block.iv.showAnswer ? both(gEn.rightText, g.rightText) : null, explain: settled ? both(i.explainEn, i.explainAr) : null }]
+        return [{ itemId: i.id, at: i.at, question: qText(i, seed), hintUsed: r.hintUsed, answer: both(gEn.answerText, g.answerText), correct: r.correct, firstCorrect: r.firstCorrect, tries: r.tries, settled, right: settled && w.block.iv.showAnswer ? both(gEn.rightText, g.rightText) : null, explain: settled ? both(i.explainEn, i.explainAr) : null }]
       }),
     },
   }

@@ -468,7 +468,7 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
       // a02 M4: a protected video is played through /api/videos/play
       if (b.type === 'VIDEO' && (data.protected as { videoId?: string } | undefined)?.videoId) data = { ...data, videoRef: { g: groupId, s: studentId } }
       // S75: an interactive video's right answers / explanations never reach the student (graded on the server)
-      if (b.type === 'VIDEO' && data.interactive) { const iv = parseInteractive(data.interactive); data = { ...data, interactive: iv ? stripInteractive(iv) : undefined } }
+      if (b.type === 'VIDEO' && data.interactive) { const iv = parseInteractive(data.interactive); data = { ...data, interactive: iv ? stripInteractive(iv, studentId) : undefined } }
       const hasMedia = !!(data.media as { publicId?: string } | undefined)?.publicId
       return {
         id: b.id, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr,

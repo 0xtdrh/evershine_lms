@@ -13,10 +13,11 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { blockedJump, clock, type StudentInteractive } from '@/lib/videos/interactive'
-import { CheckCircle2, ChevronDown, ExternalLink, ListChecks, Loader2, Play, RotateCcw, StickyNote, XCircle } from 'lucide-react'
+import { CodeView, initialAnswer, QuestionInputs, type QItem } from './QuestionInputs'
+import { CheckCircle2, Lightbulb, ChevronDown, ExternalLink, ListChecks, Loader2, Play, RotateCcw, StickyNote, XCircle } from 'lucide-react'
 
 export interface VideoCtl { time(): number; duration(): number; paused(): boolean; play(): void; pause(): void; seek(t: number): void }
-type Item = StudentInteractive['items'][number] & { qtype?: string; options?: { id: string; textEn: string; textAr: string }[]; points?: number; onWrong?: string; link?: string }
+type Item = StudentInteractive['items'][number] & QItem & { qtype?: string; options?: { id: string; textEn: string; textAr: string }[]; points?: number; onWrong?: string; link?: string; hasHint?: boolean }
 type Reply = { correct: boolean | null; onWrong: string; rewindTo: number | null; explain: { en: string; ar: string } | null; right: { en: string; ar: string } | null; preview: boolean; summary: Summary | null }
 type Summary = { score: number; max: number; percent: number | null; answered: number; questions: number; rightFirst: number; completed: boolean; settledIds: string[] }
 type Mine = { summary: Summary | null; best: { percent: number | null } | null; answers: { itemId: string; at: number; question: { en: string; ar: string }; answer: { en: string; ar: string }; correct: boolean | null; firstCorrect: boolean; tries: number; right: { en: string; ar: string } | null; explain: { en: string; ar: string } | null }[] }
@@ -50,7 +51,7 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
   }, [blockId, groupId, student])
   useEffect(() => { void loadMine() }, [loadMine])
 
-  const show = useCallback((i: Item) => { ctl?.pause(); setCurrent(i); setReply(null); setAnswer(i.qtype === 'MULTI' ? [] : null); seen.current.add(i.id) }, [ctl])
+  const show = useCallback((i: Item) => { ctl?.pause(); setCurrent(i); setReply(null); setAnswer(initialAnswer(i)); setHint(null); seen.current.add(i.id) }, [ctl])
 
   // watch the time: stop at each item, block jumps past an unanswered required question
   useEffect(() => {
@@ -87,7 +88,13 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
     if (i && r && r.correct === false && r.onWrong === 'REWIND' && r.rewindTo != null) { seen.current.delete(i.id); last.current = r.rewindTo; ctl?.seek(r.rewindTo) }
     ctl?.play()
   }
-  const retry = () => { setReply(null); setAnswer(current?.qtype === 'MULTI' ? [] : null) }
+  const retry = () => { setReply(null); setAnswer(current ? initialAnswer(current) : null) }
+  // S104: the hint (asked on the server: the question then counts half)
+  const [hint, setHint] = useState<{ en: string; ar: string } | null>(null)
+  const askHint = async () => {
+    if (!current) return
+    try { const r = await fetchApi<{ hint: { en: string; ar: string } }>('/api/videos/interactive', { method: 'POST', body: JSON.stringify({ groupId: student ? groupId : null, blockId, itemId: current.id, hint: true }) }); setHint(r.hint) } catch (e) { notify.error((e as Error).message) }
+  }
   const tryAgain = async () => {
     if (student && groupId) { try { await fetchApi(`/api/videos/interactive?blockId=${blockId}&g=${groupId}`, { method: 'DELETE' }) } catch (e) { notify.error((e as Error).message); return } }
     seen.current.clear(); setSettled(new Set()); setEnded(false); setMine(null); last.current = 0; ctl?.seek(0); ctl?.play()
@@ -117,8 +124,13 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
             <div className="space-y-3">
               <p className="flex items-center gap-1 text-xs font-semibold text-indigo-700"><ListChecks className="h-4 w-4" /> {L('Question', 'سؤال')} · {clock(current.at)}{current.points ? ` · ${current.points} ${L('pt', 'درجة')}` : ''}{!student && ` · ${L('preview', 'معاينة')}`}</p>
               <p className="whitespace-pre-line text-base font-semibold">{t(current.textEn, current.textAr)}</p>
+              {current.code && current.qtype !== 'LINE' && <CodeView code={current.code} lang={current.codeLang} />}
               {!reply ? (
                 <>
+                  <QuestionInputs i={current} answer={answer as never} setAnswer={(a) => setAnswer(a as never)} onEnter={() => void send()} />
+                  {current.hasHint && (hint
+                    ? <p className="flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-sm text-amber-900"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {t(hint.en, hint.ar)}</p>
+                    : <button type="button" onClick={() => void askHint()} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L('Hint (the question then counts half)', 'تلميح (السؤال هيتحسب بنص الدرجة)')}</button>)}
                   {current.qtype === 'MCQ' && current.options?.map((o) => (
                     <button key={o.id} type="button" onClick={() => setAnswer(o.id)} className={`${opt} ${answer === o.id ? 'border-indigo-500 bg-indigo-50 font-semibold' : 'border-slate-200'}`}>{t(o.textEn, o.textAr)}</button>
                   ))}

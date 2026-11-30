@@ -8,11 +8,19 @@
 import { useState } from 'react'
 import { L } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
+import { TypeFields } from './InteractiveTypeFields'
 import { checkInteractive, clock, interactiveSchema, itemSchema, parseClock, type InteractiveItem, type InteractiveVideo, type QuestionType } from '@/lib/videos/interactive'
 import { BookmarkPlus, CheckCircle2, ChevronDown, Circle, ListChecks, Plus, StickyNote, Trash2 } from 'lucide-react'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
-const QTYPES: [QuestionType, string, string][] = [['MCQ', 'Choose one', 'اختيار واحد'], ['MULTI', 'Choose many', 'أكتر من إجابة صح'], ['TF', 'True / false', 'صح وغلط'], ['FILL', 'Fill the blank', 'املا الفراغ'], ['SHORT', 'Written answer', 'إجابة مكتوبة']]
+const QTYPES: [QuestionType, string, string][] = [['MCQ', 'Choose one', 'اختيار واحد'], ['MULTI', 'Choose many', 'أكتر من إجابة صح'], ['TF', 'True / false', 'صح وغلط'], ['FILL', 'Fill the blank / code output', 'املا الفراغ / ناتج الكود'], ['ORDER', 'Put in order (code / steps)', 'رتّب (كود / خطوات)'], ['MATCH', 'Match pairs (wiring…)', 'وصّل (توصيل أسلاك…)'], ['HOTSPOT', 'Tap on the picture', 'دوس على المكان في الصورة'], ['FORMULA', 'Calculate (numbers per student)', 'احسب (أرقام لكل طالب)'], ['LINE', 'Find the wrong line', 'لاقي السطر الغلط'], ['SHORT', 'Written answer', 'إجابة مكتوبة']]
+/** first content when a type is chosen (so the editor never starts from an empty list) */
+const starter = (t: QuestionType, i: InteractiveItem): Partial<InteractiveItem> => ({
+  qtype: t,
+  ...(t === 'ORDER' && i.steps.length < 2 ? { steps: [{ id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }] } : {}),
+  ...(t === 'MATCH' && i.pairs.length < 2 ? { pairs: [0, 1].map(() => ({ id: uid(), rid: uid(), leftEn: '', leftAr: '', rightEn: '', rightAr: '' })) } : {}),
+  ...(t === 'FORMULA' && !i.vars.length ? { vars: [{ name: 'V', min: 3, max: 12, step: 1 }] } : {}),
+})
 const inp = 'h-10 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
 const area = 'min-h-[64px] w-full rounded-md border border-slate-200 bg-white p-2 text-sm'
 
@@ -76,7 +84,7 @@ export function InteractiveEditor({ value, onChange }: { value: unknown; onChang
                   <TimeInput label={L('At (min:sec)', 'عند (دقيقة:ثانية)')} value={i.at} onChange={(n) => n != null && patch(i.id, { at: n })} />
                   {i.kind === 'QUESTION' && (
                     <label className="block text-xs text-slate-600">{L('Type', 'النوع')}
-                      <select className={inp} value={i.qtype} onChange={(e) => patch(i.id, { qtype: e.target.value as QuestionType })}>{QTYPES.map(([k, en, ar]) => <option key={k} value={k}>{L(en, ar)}</option>)}</select>
+                      <select className={inp} value={i.qtype} onChange={(e) => patch(i.id, starter(e.target.value as QuestionType, i))}>{QTYPES.map(([k, en, ar]) => <option key={k} value={k}>{L(en, ar)}</option>)}</select>
                     </label>
                   )}
                 </div>
@@ -105,6 +113,8 @@ export function InteractiveEditor({ value, onChange }: { value: unknown; onChang
                       <input dir="auto" className={inp} value={i.accepted.join('، ')} onChange={(e) => patch(i.id, { accepted: e.target.value.split(/[،,]/).map((x) => x.trim()).filter(Boolean).slice(0, 10) })} />
                     </label>
                   )}
+                  {/* S104 / S106: the general engines (code, order, match, picture, formula, wrong line) + the hint */}
+                  <TypeFields i={i} patch={(p) => patch(i.id, p)} />
                   {i.qtype === 'SHORT' && <p className="text-xs text-slate-500">{L('Not graded automatically: the instructor reads it in the results.', 'مش بتتصحح أوتوماتيك: المدرب بيقراها في النتايج.')}</p>}
                   <div className="grid grid-cols-2 gap-2">
                     {i.qtype !== 'SHORT' && <label className="block text-xs text-slate-600">{L('Points', 'الدرجة')}<input type="number" min={0} max={100} className={inp} value={i.points} onChange={(e) => patch(i.id, { points: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></label>}

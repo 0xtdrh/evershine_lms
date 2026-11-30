@@ -5,12 +5,17 @@
  *
  * Batch A: choose one / choose many / true-false / fill the blank / written answer; notes (text + link); chapters;
  * required, «on a wrong answer: try again / go back to a moment / go on», «no skipping past a question»,
- * points on the first try, end summary + «try again». Batch B: drag, order, picture questions, branching, reports.
+ * points on the first try, end summary + «try again».
+ * Batch B1 (S104/S106, owner 30/11 «أسئلة برمجة وروبوتكس، ومش شرط تبقى متخصصة»): general question engines —
+ * code shown with any question, «find the wrong line» (LINE), put in order (ORDER), match pairs (MATCH), tap on a picture
+ * (HOTSPOT), a formula with different numbers for each student (FORMULA), and a hint that halves the points.
+ * Per-student values (formula numbers, shuffles) come from a seed (the student id) so they stay the same on every visit.
  */
 import { z } from 'zod'
 
 export const ITEM_KINDS = ['QUESTION', 'NOTE', 'CHAPTER'] as const
-export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT'] as const
+export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA'] as const
+export const CODE_LANGS = ['python', 'arduino', 'cpp', 'javascript', 'html', 'text'] as const
 export const ON_WRONG = ['RETRY', 'REWIND', 'CONTINUE'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 export type QuestionType = (typeof QUESTION_TYPES)[number]
@@ -18,6 +23,12 @@ export type OnWrong = (typeof ON_WRONG)[number]
 
 const text = (n: number) => z.string().trim().max(n).default('')
 const optionSchema = z.object({ id: z.string().min(1).max(40), textEn: text(300), textAr: text(300), correct: z.boolean().default(false) })
+const stepSchema = z.object({ id: z.string().min(1).max(40), textEn: text(300), textAr: text(300) })
+/** MATCH: `rid` is a separate random id for the right side, so the ids never tell which goes with which */
+const pairSchema = z.object({ id: z.string().min(1).max(40), rid: z.string().min(1).max(40), leftEn: text(200), leftAr: text(200), rightEn: text(200), rightAr: text(200) })
+/** HOTSPOT: a right area of the picture, in % of its width / height */
+const zoneSchema = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(1).max(100), h: z.number().min(1).max(100) })
+const varSchema = z.object({ name: z.string().trim().regex(/^[A-Za-z]\w{0,11}$/), min: z.number(), max: z.number(), step: z.number().positive().max(1e6).default(1) })
 
 export const itemSchema = z.object({
   id: z.string().min(1).max(40),
@@ -41,6 +52,26 @@ export const itemSchema = z.object({
   /** shown after the answer (why it is right) */
   explainEn: text(1000),
   explainAr: text(1000),
+  /** code shown with the question (any type); LINE: the student taps the wrong line */
+  code: z.string().max(5000).default(''),
+  codeLang: z.enum(CODE_LANGS).default('text'),
+  /** LINE: the right line number(s), from 1 */
+  lines: z.array(z.number().int().min(1).max(300)).max(20).default([]),
+  /** ORDER: the steps in the RIGHT order (the student gets them mixed) */
+  steps: z.array(stepSchema).max(12).default([]),
+  /** MATCH: left ↔ right pairs (the right side is mixed) */
+  pairs: z.array(pairSchema).max(10).default([]),
+  /** HOTSPOT: picture link (https) and the right area(s) */
+  image: z.string().trim().max(1000).refine((u) => !u || u.startsWith('https://') || u.startsWith('/'), 'Picture link must start with https://').default(''),
+  zones: z.array(zoneSchema).max(10).default([]),
+  /** FORMULA: write {V} in the question; the answer = formula with each student's numbers, ± tolerance % */
+  formula: z.string().trim().max(300).default(''),
+  vars: z.array(varSchema).max(6).default([]),
+  tolerancePct: z.number().min(0).max(50).default(1),
+  unit: z.string().trim().max(20).default(''),
+  /** a hint the student may ask for (the points of this question are halved) */
+  hintEn: text(500),
+  hintAr: text(500),
   /** NOTE: an optional link */
   link: z.string().trim().max(1000).refine((u) => !u || u.startsWith('https://'), 'Link must start with https://').default(''),
 })
@@ -56,6 +87,79 @@ export const interactiveSchema = z.object({
   showAnswer: z.boolean().default(true),
 })
 export type InteractiveVideo = z.infer<typeof interactiveSchema>
+
+// ── per-student values: a small seeded random (same seed → same numbers / order on every visit) ──────────────────
+function hashOf(s: string): number { let h = 2166136261; for (let k = 0; k < s.length; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 16777619) } return h >>> 0 }
+export function seeded(seed: string) {
+  let a = hashOf(seed) || 1
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+/** a mixed order that is never the right one (when there are 2+) */
+export function shuffled<T>(list: T[], seed: string): T[] {
+  const r = seeded(seed), out = [...list]
+  for (let k = out.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [out[k], out[j]] = [out[j], out[k]] }
+  if (out.length > 1 && out.every((x, k) => x === list[k])) out.push(out.shift()!)
+  return out
+}
+
+// ── FORMULA: a safe calculator (numbers, the question's letters, + - * / ^ ( ), sqrt abs round min max sin cos tan log pi) ──
+const FUNCS: Record<string, (...a: number[]) => number> = { sqrt: Math.sqrt, abs: Math.abs, round: Math.round, min: Math.min, max: Math.max, sin: Math.sin, cos: Math.cos, tan: Math.tan, log: Math.log10, ln: Math.log, floor: Math.floor, ceil: Math.ceil }
+export function evaluate(expr: string, vars: Record<string, number>): number {
+  const src = expr.replace(/\s+/g, '')
+  const toks = src.match(/\d+(?:\.\d+)?(?:e[+-]?\d+)?|[A-Za-z_]\w*|[-+*/^(),]/g) ?? []
+  if (toks.join('') !== src) throw new Error('bad character')
+  let p = 0
+  const peek = () => toks[p], next = () => toks[p++]
+  const prim = (): number => {
+    const t = next()
+    if (t === undefined) throw new Error('ends too early')
+    if (t === '(') { const v = add(); if (next() !== ')') throw new Error('missing )'); return v }
+    if (t === '-') return -prim()
+    if (t === '+') return prim()
+    if (/^\d/.test(t)) return Number(t)
+    if (t === 'pi') return Math.PI
+    if (FUNCS[t]) {
+      if (next() !== '(') throw new Error(`${t} needs (`)
+      const args = [add()]
+      while (peek() === ',') { next(); args.push(add()) }
+      if (next() !== ')') throw new Error('missing )')
+      return FUNCS[t](...args)
+    }
+    if (Object.prototype.hasOwnProperty.call(vars, t)) return vars[t]
+    throw new Error(`unknown name ${t}`)
+  }
+  const pow = (): number => { const b = prim(); if (peek() === '^') { next(); return b ** pow() } return b }
+  const mul = (): number => { let v = pow(); while (peek() === '*' || peek() === '/') { const o = next(); const r = pow(); v = o === '*' ? v * r : v / r } return v }
+  const add = (): number => { let v = mul(); while (peek() === '+' || peek() === '-') { const o = next(); const r = mul(); v = o === '+' ? v + r : v - r } return v }
+  const v = add()
+  if (p !== toks.length) throw new Error('extra characters')
+  return v
+}
+const decimalsOf = (n: number) => (String(n).split('.')[1] ?? '').length
+/** each student's numbers for a FORMULA question */
+type VarLike = { name?: string; min?: number; max?: number; step?: number }
+export function formulaValues(i: { id?: string; vars?: VarLike[] }, seed: string): Record<string, number> {
+  const r = seeded(`${seed}:${i.id ?? ''}`), out: Record<string, number> = {}
+  for (const v of i.vars ?? []) {
+    if (!v.name) continue
+    const step = v.step && v.step > 0 ? v.step : 1
+    const lo = Math.min(v.min ?? 0, v.max ?? 0), hi = Math.max(v.min ?? 0, v.max ?? 0), steps = Math.floor((hi - lo) / step + 1e-9)
+    out[v.name] = Number((lo + Math.floor(r() * (steps + 1)) * step).toFixed(Math.min(6, decimalsOf(step))))
+  }
+  return out
+}
+export const fillVals = (t: string, vals: Record<string, number>) => t.replace(/\{(\w+)\}/g, (m, k) => (k in vals ? String(vals[k]) : m))
+/** «1,5» / «١٫٥» / «1.5 V» → 1.5 */
+export function readNumber(s: string): number | null {
+  const t = s.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫,]/g, '.').replace(/[^\d.eE+-]/g, '')
+  if (!t || !/\d/.test(t)) return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
+}
+export function formulaAnswer(i: { id?: string; formula?: string; vars?: VarLike[] }, seed: string): number | null {
+  try { const v = evaluate(i.formula ?? '', formulaValues(i, seed)); return Number.isFinite(v) ? v : null } catch { return null }
+}
+const nice = (n: number) => String(Number(n.toPrecision(6)))
 
 /** Reads the setting from a block's data; null when it has no items. Bad items are dropped, items sorted by time. */
 export function parseInteractive(v: unknown): InteractiveVideo | null {
@@ -87,20 +191,55 @@ export function checkInteractive(v: InteractiveVideo): string[] {
       if (i.qtype === 'MCQ' && right > 1) out.push(`${where}: one right choice only (or use «choose many») · إجابة صح واحدة بس`)
     }
     if (i.qtype === 'FILL' && !i.accepted.some(Boolean)) out.push(`${where}: write the right answer · اكتب الإجابة الصح`)
+    if (i.qtype === 'LINE') {
+      const n = i.code.split('\n').length
+      if (!i.code.trim()) out.push(`${where}: write the code · اكتب الكود`)
+      if (!i.lines.length) out.push(`${where}: mark the wrong line · علّم السطر الغلط`)
+      if (i.lines.some((l) => l > n)) out.push(`${where}: a marked line is not in the code · سطر متعلّم مش موجود في الكود`)
+    }
+    if (i.qtype === 'ORDER' && i.steps.filter((x) => x.textEn || x.textAr).length < 2) out.push(`${where}: at least 2 steps · خطوتين على الأقل`)
+    if (i.qtype === 'MATCH' && i.pairs.filter((x) => (x.leftEn || x.leftAr) && (x.rightEn || x.rightAr)).length < 2) out.push(`${where}: at least 2 full pairs · زوجين كاملين على الأقل`)
+    if (i.qtype === 'HOTSPOT') {
+      if (!i.image) out.push(`${where}: add the picture · ضيف الصورة`)
+      if (!i.zones.length) out.push(`${where}: mark the right place on the picture · علّم المكان الصح على الصورة`)
+    }
+    if (i.qtype === 'FORMULA') {
+      const names = new Set(i.vars.map((v) => v.name))
+      if (!i.formula) out.push(`${where}: write the formula · اكتب المعادلة`)
+      else {
+        try { const v = evaluate(i.formula, Object.fromEntries(i.vars.map((x) => [x.name, x.max || x.min || 1]))); if (!Number.isFinite(v)) throw new Error('no number') }
+        catch (e) { out.push(`${where}: the formula does not work (${(e as Error).message}) · المعادلة فيها غلطة`) }
+      }
+      const used = [...(i.textEn + ' ' + i.textAr).matchAll(/\{(\w+)\}/g)].map((m) => m[1])
+      if (used.some((u) => !names.has(u))) out.push(`${where}: a {name} in the question has no numbers · في {اسم} في السؤال مالوش أرقام`)
+    }
     if (i.onWrong === 'REWIND' && (i.rewindTo == null || i.rewindTo >= i.at)) out.push(`${where}: «go back to» must be before the question · «يرجع لـ» لازم قبل السؤال`)
   })
   return out
 }
 
 /** What the student's browser gets: no right answers, no accepted words, no explanations (they come with the grade). */
-export function stripInteractive(v: InteractiveVideo) {
+export function stripInteractive(v: InteractiveVideo, seed = 'preview') {
   return {
     noSkip: v.noSkip, showScore: v.showScore,
-    items: v.items.map((i) => ({
-      id: i.id, at: i.at, kind: i.kind, textEn: i.textEn, textAr: i.textAr, required: i.kind === 'QUESTION' && i.required,
-      ...(i.kind === 'QUESTION' ? { qtype: i.qtype, points: i.qtype === 'SHORT' ? 0 : i.points, onWrong: i.onWrong, options: i.qtype === 'MCQ' || i.qtype === 'MULTI' ? i.options.filter((o) => o.textEn || o.textAr).map((o) => ({ id: o.id, textEn: o.textEn, textAr: o.textAr })) : [] } : {}),
-      ...(i.kind === 'NOTE' && i.link ? { link: i.link } : {}),
-    })),
+    items: v.items.map((i) => {
+      // FORMULA: the question with THIS student's numbers (the formula itself is never sent)
+      const vals = i.qtype === 'FORMULA' ? formulaValues(i, seed) : {}
+      const q = i.kind === 'QUESTION'
+      return {
+        id: i.id, at: i.at, kind: i.kind, textEn: q ? fillVals(i.textEn, vals) : i.textEn, textAr: q ? fillVals(i.textAr, vals) : i.textAr, required: q && i.required,
+        ...(q ? {
+          qtype: i.qtype, points: i.qtype === 'SHORT' ? 0 : i.points, onWrong: i.onWrong, hasHint: !!(i.hintEn || i.hintAr),
+          options: i.qtype === 'MCQ' || i.qtype === 'MULTI' ? i.options.filter((o) => o.textEn || o.textAr).map((o) => ({ id: o.id, textEn: o.textEn, textAr: o.textAr })) : [],
+          ...(i.code ? { code: i.code, codeLang: i.codeLang } : {}),
+          ...(i.qtype === 'ORDER' ? { steps: shuffled(i.steps.filter((x) => x.textEn || x.textAr), `${seed}:${i.id}`).map((x) => ({ id: x.id, textEn: x.textEn, textAr: x.textAr })) } : {}),
+          ...(i.qtype === 'MATCH' ? { left: i.pairs.map((x) => ({ id: x.id, textEn: x.leftEn, textAr: x.leftAr })), right: shuffled(i.pairs.map((x) => ({ id: x.rid, textEn: x.rightEn, textAr: x.rightAr })), `${seed}:${i.id}:r`) } : {}),
+          ...(i.qtype === 'HOTSPOT' ? { image: i.image } : {}),
+          ...(i.qtype === 'FORMULA' && i.unit ? { unit: i.unit } : {}),
+        } : {}),
+        ...(i.kind === 'NOTE' && i.link ? { link: i.link } : {}),
+      }
+    }),
   }
 }
 export type StudentInteractive = ReturnType<typeof stripInteractive>
@@ -118,8 +257,9 @@ export function normalizeAnswer(s: string): string {
 export type Answer = string | string[] | boolean | null | undefined
 export interface Graded { correct: boolean | null; points: number; max: number; answerText: string; rightText: string }
 
-/** Grades one answer. SHORT is never auto-graded (correct = null, max 0: the instructor reads it). */
-export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string, ar: string) => string = (en, ar) => ar || en): Graded {
+/** Grades one answer. SHORT is never auto-graded (correct = null, max 0: the instructor reads it). `seed` = the student. */
+export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string, ar: string) => string = (en, ar) => ar || en, seed = 'preview'): Graded {
+  const done = (ok: boolean, answerText: string, rightText: string): Graded => ({ correct: ok, points: ok ? i.points : 0, max: i.points, answerText, rightText })
   const optText = (id: string) => { const o = i.options.find((x) => x.id === id); return o ? pick(o.textEn, o.textAr) : '' }
   const right = i.options.filter((o) => o.correct).map((o) => o.id)
   switch (i.qtype) {
@@ -144,6 +284,35 @@ export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string,
       const ok = !!a.trim() && i.accepted.some((x) => x && normalizeAnswer(x) === normalizeAnswer(a))
       return { correct: ok, points: ok ? i.points : 0, max: i.points, answerText: a, rightText: i.accepted[0] ?? '' }
     }
+    case 'LINE': {
+      const n = Number(typeof answer === 'string' ? answer : NaN)
+      const lines = i.code.split('\n')
+      return done(i.lines.includes(n), Number.isInteger(n) ? `${pick('line', 'سطر')} ${n}: ${(lines[n - 1] ?? '').trim().slice(0, 80)}` : '', i.lines.map((l) => `${pick('line', 'سطر')} ${l}`).join('، '))
+    }
+    case 'ORDER': {
+      const steps = i.steps.filter((x) => x.textEn || x.textAr)
+      const a = Array.isArray(answer) ? answer.map(String) : []
+      const txt = (id: string) => { const x = steps.find((y) => y.id === id); return x ? pick(x.textEn, x.textAr) : '?' }
+      return done(a.length === steps.length && a.every((id, k) => steps[k].id === id), a.map(txt).join(' ← '), steps.map((x) => pick(x.textEn, x.textAr)).join(' ← '))
+    }
+    case 'MATCH': {
+      const a = new Map((Array.isArray(answer) ? answer : []).map((x) => String(x).split(':') as [string, string]))
+      const ok = i.pairs.length > 0 && i.pairs.every((x) => a.get(x.id) === x.rid)
+      const rightOf = (rid: string | undefined) => { const x = i.pairs.find((y) => y.rid === rid); return x ? pick(x.rightEn, x.rightAr) : '?' }
+      return done(ok, i.pairs.map((x) => `${pick(x.leftEn, x.leftAr)} → ${rightOf(a.get(x.id))}`).join('، '), i.pairs.map((x) => `${pick(x.leftEn, x.leftAr)} → ${pick(x.rightEn, x.rightAr)}`).join('، '))
+    }
+    case 'HOTSPOT': {
+      const [x, y] = (typeof answer === 'string' ? answer : '').split(',').map(Number)
+      const ok = Number.isFinite(x) && Number.isFinite(y) && i.zones.some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h)
+      return done(ok, Number.isFinite(x) ? `(${Math.round(x)}%, ${Math.round(y)}%)` : '', pick('the marked place', 'المكان المتعلّم'))
+    }
+    case 'FORMULA': {
+      const want = formulaAnswer(i, seed)
+      const got = readNumber(typeof answer === 'string' ? answer : '')
+      const tol = Math.max(Math.abs(want ?? 0) * (i.tolerancePct / 100), 1e-9)
+      const ok = want != null && got != null && Math.abs(got - want) <= tol
+      return done(ok, got != null ? `${nice(got)}${i.unit ? ' ' + i.unit : ''}` : '', want != null ? `${nice(want)}${i.unit ? ' ' + i.unit : ''}` : '')
+    }
     case 'SHORT':
     default: {
       const a = typeof answer === 'string' ? answer.slice(0, 2000) : ''
@@ -155,11 +324,13 @@ export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string,
 /** Is the answer an actual answer (not empty)? */
 export function hasAnswer(i: InteractiveItem, a: Answer): boolean {
   if (i.qtype === 'TF') return typeof a === 'boolean' || a === 'true' || a === 'false'
-  if (i.qtype === 'MULTI') return Array.isArray(a) && a.length > 0
+  if (i.qtype === 'MULTI' || i.qtype === 'ORDER' || i.qtype === 'MATCH') return Array.isArray(a) && a.length > 0
+  if (i.qtype === 'FORMULA') return typeof a === 'string' && readNumber(a) != null
   return typeof a === 'string' && a.trim().length > 0
 }
 
-export interface StoredAnswer { itemId: string; correct: boolean | null; firstCorrect: boolean; points: number; maxPoints: number; tries: number }
+/** tries 0 = the student only asked for the hint (not answered yet); hintUsed halves the question's points */
+export interface StoredAnswer { itemId: string; correct: boolean | null; firstCorrect: boolean; points: number; maxPoints: number; tries: number; hintUsed?: boolean }
 
 /**
  * The video's score: points of the questions right on the FIRST try (a retry is for learning), out of the auto-graded
@@ -167,9 +338,9 @@ export interface StoredAnswer { itemId: string; correct: boolean | null; firstCo
  */
 export function summarize(v: InteractiveVideo, answers: StoredAnswer[]) {
   const qs = v.items.filter((i) => i.kind === 'QUESTION')
-  const by = new Map(answers.map((a) => [a.itemId, a]))
+  const by = new Map(answers.filter((a) => a.tries > 0).map((a) => [a.itemId, a]))
   const max = qs.filter((q) => q.qtype !== 'SHORT').reduce((s, q) => s + q.points, 0)
-  const score = qs.reduce((s, q) => { const a = by.get(q.id); return s + (a?.firstCorrect && q.qtype !== 'SHORT' ? q.points : 0) }, 0)
+  const score = qs.reduce((s, q) => { const a = by.get(q.id); return s + (a?.firstCorrect && q.qtype !== 'SHORT' ? (a.hintUsed ? q.points / 2 : q.points) : 0) }, 0)
   // «try again» and «go back» ask again until it is right; «go on» is settled by any answer
   const settled = (q: InteractiveItem) => { const a = by.get(q.id); if (!a) return false; return q.qtype === 'SHORT' || q.onWrong === 'CONTINUE' || a.correct === true }
   const required = qs.filter((q) => q.required)
