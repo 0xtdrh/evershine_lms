@@ -40,7 +40,7 @@ type Guardian = { id: string; userId: string; firstName: string; lastName: strin
 
 // ── what can be booked ───────────────────────────────────────────────────────
 
-async function courseLevels(c: PublicCourse) {
+export async function courseLevels(c: PublicCourse) {
   const rows = await prisma.level.findMany({
     where: { subjectId: { in: c.courseIds }, isActive: true },
     select: { id: true, name: true, order: true, subjectId: true, pricingType: true, monthlyPrice: true, fullLevelPrice: true, allowedModes: true, subject: { select: { name: true, allowedModes: true, track: { select: { allowedModes: true } } } } },
@@ -133,7 +133,7 @@ export async function onlineCampusId() {
   return (await prisma.campus.findFirst({ where: { kind: 'ONLINE', isActive: true }, select: { id: true } }))?.id ?? null
 }
 
-export async function book(guardian: Guardian, v: BookInput) {
+export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?: number; source?: string } = {}) {
   const opts = await bookingOptions(guardian, v.person, v.slug, v.code, v.link)
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null
@@ -181,7 +181,7 @@ export async function book(guardian: Guardian, v: BookInput) {
     data: {
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
       campusId, classSectionId: groupId, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
-      source: v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null,
+      source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
     },
   })
   if (code) {
@@ -193,7 +193,7 @@ export async function book(guardian: Guardian, v: BookInput) {
   }
   await tellStaff(row.id, guardian, person, opts.course.title, v.mode, rule.confirm === 'STAFF' || placement)
   if (rule.confirm === 'STAFF' || placement) return bookingView(row.id)
-  await place(row.id, guardian.userId, rule.holdHours)
+  await place(row.id, guardian.userId, extra.holdHours ?? rule.holdHours)
   return bookingView(row.id)
 }
 

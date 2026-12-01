@@ -39,7 +39,7 @@ export function CrmSettingsPanel({ opts }: { opts?: Options }) {
           <input type="number" min={0.5} max={72} step={0.5} className={inp} value={s.firstContactHours} onChange={(e) => setS({ ...s, firstContactHours: Number(e.target.value) })} />
         </label>
         <p className="text-xs text-slate-500">{L('Late ones go to the branch manager once.', 'المتأخر بيروح لمدير الفرع مرة واحدة.')}</p>
-        <div className="space-y-1 text-sm font-medium text-slate-700">{L('Working days', 'أيام الشغل')}
+        <div className="space-y-1 text-sm font-medium text-slate-700">{L('Working days', 'أيام العمل')}
           <div className="flex flex-wrap gap-1.5">
             {[6, 0, 1, 2, 3, 4, 5].map((d) => {
               const on = s.workHours.days.includes(d)

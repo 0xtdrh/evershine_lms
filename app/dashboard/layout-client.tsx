@@ -149,6 +149,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Data Health',     href: '/dashboard/data-health',            icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
   { name: 'Usage',           href: '/dashboard/usage',                  icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
   { name: 'Change Log',      href: '/dashboard/audit',                  icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
+  { name: 'Quick Registration', href: '/dashboard/register',     icon: UserCheck,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['family_accounts', 'create']] },
   { name: 'Customer Follow-up', href: '/dashboard/crm',          icon: PhoneCall,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['crm', 'read']] },
   { name: 'Admissions',      href: '/dashboard/admissions',   icon: ClipboardCheck,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['admissions', 'read']] },
   { name: 'Forms',           href: '/dashboard/forms',        icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['forms', 'read']] },

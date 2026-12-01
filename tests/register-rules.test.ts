@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { branchHoldHours, commonGroup, dobFrom, nextSessionOf, rankCards, registerSchema, topCards, type Card } from '@/lib/register/rules'
+
+const card = (p: Partial<Card>): Card => ({
+  key: p.key ?? Math.random().toString(36), slug: 'robots', title: { en: 'Robots', ar: 'روبوت' }, levelId: 'L1', levelName: 'L1', course: 'C', perMonth: true,
+  mode: 'BRANCH', groupId: 'g', groupName: 'G', campusId: 'c1', campusName: 'Main', slots: [], startDate: null, nextSession: '2026-12-05', free: 3, full: false, price: 500, ...p,
+})
+
+describe('6-1-ب registration rules', () => {
+  it('next session: the first weekday on or after today / the start day', () => {
+    // 2026-12-01 is a Tuesday (2)
+    expect(nextSessionOf([{ dayOfWeek: 4, time: '17:00' }], null, '2026-12-01')).toBe('2026-12-03')
+    expect(nextSessionOf([{ dayOfWeek: 2, time: '17:00' }], null, '2026-12-01')).toBe('2026-12-01')
+    expect(nextSessionOf([{ dayOfWeek: 2, time: '17:00' }], '2026-12-10', '2026-12-01')).toBe('2026-12-15')
+    expect(nextSessionOf([], null, '2026-12-01')).toBeNull()
+  })
+
+  it('owner order: a seat first, then the chosen branch, branch > online > recorded, then the soonest', () => {
+    const full = card({ key: 'full', full: true, free: 0, nextSession: '2026-12-02' })
+    const late = card({ key: 'late', nextSession: '2026-12-20' })
+    const soon = card({ key: 'soon', nextSession: '2026-12-04' })
+    const online = card({ key: 'online', mode: 'ONLINE', nextSession: '2026-12-02' })
+    const rec = card({ key: 'rec', mode: 'RECORDED', groupId: null, free: null, nextSession: null })
+    expect(rankCards([full, rec, online, late, soon]).map((c) => c.key)).toEqual(['soon', 'late', 'online', 'rec', 'full'])
+    const other = card({ key: 'other', campusId: 'c2', nextSession: '2026-12-02' })
+    expect(rankCards([other, late], { campusId: 'c1' }).map((c) => c.key)).toEqual(['late', 'other'])
+  })
+
+  it('3 cards: different courses first; only the waiting list when nothing has a seat', () => {
+    const a1 = card({ key: 'a1', slug: 'a' }), a2 = card({ key: 'a2', slug: 'a' }), b1 = card({ key: 'b1', slug: 'b' })
+    expect(topCards([a1, a2, b1]).map((c) => c.key)).toEqual(['a1', 'b1', 'a2'])
+    const w = card({ key: 'w', waiting: true, full: true, free: 0 })
+    expect(topCards([w]).map((c) => c.key)).toEqual(['w'])
+  })
+
+  it('brothers and sisters: the same group only when it has seats for all', () => {
+    const g1 = card({ groupId: 'g1', free: 2 }), g2 = card({ groupId: 'g2', free: 1 })
+    expect(commonGroup([[g1, g2], [card({ groupId: 'g1' }), card({ groupId: 'g2' })]])?.groupId).toBe('g1')
+    expect(commonGroup([[g2], [card({ groupId: 'g2' })]])).toBeNull()
+    expect(commonGroup([[g1]])).toBeNull()
+  })
+
+  it('pay at the branch: 48 WORKING hours (Friday off) is more than 48 plain hours', () => {
+    const tue10 = new Date('2026-12-01T08:00:00Z') // Tuesday 10:00 Cairo
+    expect(branchHoldHours(tue10)).toBeGreaterThan(48)
+    expect(branchHoldHours(tue10, 10)).toBe(10)
+  })
+
+  it('date of birth from 3 pickers: real days only', () => {
+    expect(dobFrom(29, 2, 2020)).toBe('2020-02-29')
+    expect(dobFrom(31, 4, 2020)).toBeNull()
+    expect(dobFrom(0, 1, 2020)).toBeNull()
+  })
+
+  it('every child needs a course; the box must be ticked', () => {
+    const base = { children: [{ firstName: 'Ali', dob: '2017-05-01', gender: 'MALE' }, { firstName: 'Mona', dob: '2015-05-01', gender: 'FEMALE' }], agree: true }
+    expect(registerSchema.safeParse({ ...base, choices: [{ child: 0, slug: 'x', mode: 'BRANCH' }] }).success).toBe(false)
+    expect(registerSchema.safeParse({ ...base, choices: [{ child: 0, slug: 'x', mode: 'BRANCH' }, { child: 1, slug: 'x', mode: 'ONLINE' }] }).success).toBe(true)
+    expect(registerSchema.safeParse({ ...base, agree: false, choices: [{ child: 0, slug: 'x', mode: 'BRANCH' }, { child: 1, slug: 'x', mode: 'ONLINE' }] }).success).toBe(false)
+  })
+})
+
+import { DEFAULT_TEXTS, fillText, mergeSettings } from '@/lib/register/settings'
+describe('6-1-ب editable sentences', () => {
+  it('{hours} follows the number; an empty sentence falls back to the original; bad hours → 48', () => {
+    const s = mergeSettings({ holdWorkingHours: 24, texts: { donePay: { en: '', ar: 'ادفع خلال {hours} ساعة عمل' } } as never })
+    expect(fillText(s.texts.donePay.ar, s.holdWorkingHours)).toBe('ادفع خلال 24 ساعة عمل')
+    expect(s.texts.donePay.en).toBe(DEFAULT_TEXTS.donePay.en)
+    expect(mergeSettings({ holdWorkingHours: 0 } as never).holdWorkingHours).toBe(48)
+    expect(DEFAULT_TEXTS.payTitle.ar).toContain('ساعة عمل')
+  })
+})

@@ -3577,7 +3577,7 @@ rm -f "$FJ"
 echo "== 103. Booking a course from the family account: hold until paid, expiry, staff approval, codes, waiting list (six phases 1-B, 2026-11-13)"
 FJ3=$(mktemp); login_jar 01033344455 famPass2026 "$FJ3" 10.8.4.1
 f3() { curl -s -b "$FJ3" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
-check "the course page button opens booking inside the account" "$(curl -s "$B/courses/e2e-course" | grep -o 'href="/dashboard/my-children?book=e2e-course"' | head -1)" 'href="/dashboard/my-children?book=e2e-course"'
+check "the course page button opens the 3-step registration (6-1-ب)" "$(curl -s "$B/courses/e2e-course" | grep -o 'href="/register?course=e2e-course' | head -1)" 'href="/register?course=e2e-course'
 OPT=$(f3 GET "/api/guardian-portal/family/book?person=m:$FM1&slug=e2e-course")
 check "booking options: the opened course starts at its first level and lists the online group with details" "$(echo "$OPT" | jq_ "(d['success'], d['data']['level']['id']=='$LV101', [(g['id']=='$JG', 'price' in g, 'free' in g) for g in (d['data']['online'] or []) if g['id']=='$JG'])")" "(True, True, [(True, True, True)])"
 BK1=$(f3 POST /api/guardian-portal/family/book "{\"person\":\"m:$FM1\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"groupId\":\"$JG\",\"agree\":true}")
@@ -4117,6 +4117,34 @@ check "crm: a family that already pays is linked to its account and its journey 
 check "crm: a parent cannot open the CRM; the secretary can read it but cannot change the settings" "$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/crm/contacts)/$(secapi GET /api/crm/contacts | jq_ "d['success']")/$(secapi PUT /api/crm/settings '{"firstContactHours":5}' | jq_ "d['error']['code']")" "403/True/FORBIDDEN"
 IMP1=$(api POST /api/crm/import | jq_ "d['data']['made']>=0"); IMP2=$(api POST /api/crm/import | jq_ "d['data']['made']")
 check "crm: bringing the old website requests in runs once (second time brings nothing); no mobile has two files" "$IMP1/$IMP2/$(M "SELECT COUNT(*) FROM (SELECT phone FROM CrmContact WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*)>1) x")" "True/0/0"
+
+echo "== 111n. Item 6 batch 6-1-ب: registration in 3 screens — suggestions by age, visitor / family / branch desk (owner 1/12)"
+Y10=$(( $(cairo +%Y) - 10 )); Y9b=$(( $(cairo +%Y) - 9 )); Y4=$(( $(cairo +%Y) - 4 ))
+SG=$(curl -s "$B/api/public/register/suggest?dob=$Y10-02-10&slug=e2e-course")
+check "suggestions for a 10-year-old: the open course with its group, ranked, at most 3 ready cards, branches listed" "$(echo "$SG" | jq_ "(d['success'], len(d['data']['top'])>=1 and len(d['data']['top'])<=3, all(c['slug']=='e2e-course' for c in d['data']['all']), d['data']['age'], 'branches' in d['data'])")" "(True, True, True, 10, True)"
+check "a 4-year-old gets no card for an 8-12 course; a day that does not exist is refused" "$(curl -s "$B/api/public/register/suggest?dob=$Y4-02-10&slug=e2e-course" | jq_ "len(d['data']['all'])")/$(curl -s "$B/api/public/register/suggest?dob=2099-13-45" | jq_ "d['success']")" "0/False"
+RGB=$(echo "$SG" | PYTHONIOENCODING=utf-8 python -X utf8 -c "
+import sys,json; d=json.load(sys.stdin)['data']; c=d['top'][0]
+ch=lambda i:{'child':i,'slug':c['slug'],'mode':c['mode'],'groupId':c['groupId'],'campusId':c['campusId'],'plan':c.get('plan')}
+print(json.dumps({'parent':{'firstName':'Regmom','lastName':'Wizardtest','phone':'01277770222'},'children':[{'firstName':'Regkid','dob':'$Y10-02-10','gender':'MALE'},{'firstName':'Regsis','dob':'$Y9b-06-01','gender':'FEMALE'}],'choices':[ch(0),ch(1)],'pay':'BRANCH','agree':True}))")
+RG1=$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.1' --data-binary "$RGB" "$B/api/public/register")
+RGG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01277770222'")
+check "a visitor registers 2 children: a WEBSITE family account, 2 children, 2 bookings marked REGISTER" "$(echo "$RG1" | jq_ "(d['success'], d['data']['newAccount'], [r['ok'] for r in d['data']['results']])")/$(M "SELECT CONCAT(signupSource,'/',(SELECT COUNT(*) FROM FamilyMember WHERE guardianId='$RGG'),'/',(SELECT COUNT(*) FROM CourseBooking WHERE guardianId='$RGG' AND source='REGISTER'))  FROM Guardian WHERE id='$RGG'")" "(True, True, [True, True])/WEBSITE/2/2"
+check "security: the answer carries no password link or token (staff call first and send it)" "$(echo "$RG1" | grep -c -i 'setup\|token')" "0"
+check "«pay at the branch»: a held seat lasts at least 48 hours (48 working hours)" "$(M "SELECT COUNT(*) FROM CourseBooking WHERE guardianId='$RGG' AND (status<>'HOLD' OR holdUntil >= DATE_ADD(NOW(), INTERVAL 47 HOUR))")" "2"
+check "the same mobile again from the website must sign in (no booking on someone else's account)" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.2' --data-binary "$RGB" "$B/api/public/register" | jq_ "d['error']['code']")" "HAS_ACCOUNT"
+check "the registration opens the family's CRM file (source REGISTER)" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(guardianId='$RGG')) FROM CrmContact WHERE phone='01277770222'")" "1/1"
+check "a bot that fills the hidden box gets «ok» and nothing is made" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.3' --data-binary "$(echo "$RGB" | sed 's/01277770222/01277770333/; s/"agree": true/"agree": true, "website": "x"/')" "$B/api/public/register" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01277770333'")" "True/0"
+check "a visitor cannot name an existing child or family" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.4' -d '{"children":[{"person":"m:x"}],"choices":[{"child":0,"slug":"e2e-course","mode":"ONLINE"}],"agree":true,"guardianId":"x"}' "$B/api/public/register" | jq_ "d['success']")" "False"
+check "the branch desk finds the family by mobile with its children; a parent sees only its own family" "$(secapi GET "/api/register/family?phone=01277770222" | jq_ "sorted(p['firstName'] for p in d['data']['people'])")/$(curl -s -b "$RQPJ" "$B/api/register/family?phone=01277770222" | jq_ "d['data']['guardianId']!='$RGG'")" "['Regkid', 'Regsis']/True"
+RGK=$(M "SELECT id FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regkid'")
+check "the desk booking the same course again for that child is refused (already booked)" "$(secapi POST /api/register "{\"guardianId\":\"$RGG\",\"children\":[{\"person\":\"m:$RGK\"}],\"choices\":[{\"child\":0,\"slug\":\"e2e-course\",\"mode\":\"$(echo "$SG" | jq_ "d['data']['top'][0]['mode']")\",\"groupId\":\"$(echo "$SG" | jq_ "d['data']['top'][0]['groupId']")\"}],\"agree\":true}" | jq_ "d['error']['code']")" "NOT_BOOKED"
+RBAD=$(echo "$RGB" | sed 's/01277770222/01277770444/; s/"pay": "BRANCH"/"pay": "BRANCH", "code": "NO-SUCH-CODE-77"/')
+check "nothing booked (a bad code) on a brand-new account: the account is taken back so the family can retry; the CRM file stays" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.5' --data-binary "$RBAD" "$B/api/public/register" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01277770444'")/$(M "SELECT COUNT(*) FROM CrmContact WHERE phone='01277770444' AND guardianId IS NULL")" "NOT_BOOKED/0/1"
+api PUT /api/register/settings '{"holdWorkingHours":24,"texts":{"donePay":{"en":"Pay within {hours} working hours.","ar":"ادفع خلال {hours} ساعة عمل يا فندم."}}}' >/dev/null
+check "the registration sentences + hold hours are edited from the system; the website reads them; a parent cannot change them" "$(curl -s $B/api/public/register/settings | jq_ "(d['data']['holdWorkingHours'], d['data']['texts']['donePay']['en'], d['data']['texts']['payTitle']['en'], len(d['data']['texts']['donePay']['ar'])>20)")/$(curl -s -b "$RQPJ" -X PUT -H 'Content-Type: application/json' -d '{"holdWorkingHours":2}' $B/api/register/settings | jq_ "d['success']")" "(24, 'Pay within {hours} working hours.', 'Pay within {hours} working hours', True)/False"
+api PUT /api/register/settings '{"holdWorkingHours":48}' >/dev/null
+check "the course page button opens the 3-step registration for that course" "$(curl -s "$B/courses/e2e-course" | grep -o 'href="/register?course=e2e-course' | head -1)" 'href="/register?course=e2e-course'
 
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)

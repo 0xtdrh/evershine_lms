@@ -54,7 +54,7 @@ export function Countdown({ to }: { to: string }) {
   const ms = Math.max(0, new Date(to).getTime() - now)
   const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000), s = Math.floor((ms % 60_000) / 1000)
   const two = (n: number) => String(n).padStart(2, '0')
-  return <span className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-0.5 font-mono text-xs tabular-nums" dir="ltr">⏳ {d > 0 ? `${d}${L('d', 'ي')} ` : ''}{two(h)}:{two(m)}:{two(s)}</span>
+  return <span className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-0.5 font-mono text-xs tabular-nums" dir="ltr">⏳ {d > 0 ? <span dir="auto">{L(`${d} days`, `${d} يوم`)}</span> : null}{d > 0 ? ' ' : ''}{two(h)}:{two(m)}:{two(s)}</span>
 }
 
 const txt = (s: Spot, k: 'title' | 'text' | 'button') => {

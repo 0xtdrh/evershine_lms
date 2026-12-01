@@ -84,7 +84,7 @@ export async function createAccount(v: SignupAccountInput) {
 }
 
 /** Staff make the account of a family that came to a branch; the family chooses its password from a link. */
-export async function staffCreateAccount(staffId: string, v: StaffAccountInput) {
+export async function staffCreateAccount(staffId: string | null, v: StaffAccountInput, source: 'STAFF' | 'WEBSITE' = 'STAFF') {
   const phone = canonicalPhone(v.phone)
   if (!phone) throw new AccountError('BAD_PHONE', 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
   const old = await accountByPhone(phone)
@@ -93,11 +93,11 @@ export async function staffCreateAccount(staffId: string, v: StaffAccountInput) 
   // an unusable random password: nothing opens the account until the family uses the link
   const passwordHash = await hash(randomBytes(24).toString('hex'), ARGON2_OPTIONS)
   const guardian = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({ data: { email: loginEmail, passwordHash, role: 'GUARDIAN', isActive: true, displayName: `${v.firstName} ${v.lastName}`, profileSource: 'STAFF' } })
+    const user = await tx.user.create({ data: { email: loginEmail, passwordHash, role: 'GUARDIAN', isActive: true, displayName: `${v.firstName} ${v.lastName}`, profileSource: source } })
     const g = await tx.guardian.create({
       data: {
         userId: user.id, firstName: v.firstName, lastName: v.lastName, phoneNumber: phone, email: v.email || null,
-        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: 'STAFF', selfAccount: v.who === 'SELF', country: v.country || 'Egypt', city: v.city || null,
+        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: source, selfAccount: v.who === 'SELF', country: v.country || 'Egypt', city: v.city || null,
       },
     })
     for (const m of v.members) await tx.familyMember.create({ data: memberData(g.id, m) })

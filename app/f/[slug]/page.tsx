@@ -30,7 +30,7 @@ function View({ slug }: { slug: string }) {
     <div className={`keep-light min-h-screen px-4 pb-6 pt-4 ${kids ? 'bg-gradient-to-b from-amber-50 via-pink-50 to-indigo-50' : 'bg-slate-50'}`}>
       <div className="mx-auto max-w-lg space-y-4">
         <div className="flex items-center justify-between">
-          <Link href="/" aria-label="TechNova">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/brand/bglogo.png" alt="TechNova" className="h-9 w-auto" /></Link>
+          <Link href="/" aria-label="TechNova">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/brand/bglogo.png" alt="TechNova" className="h-14 w-auto sm:h-16" /></Link>
           <LanguageSwitch />
         </div>
         <SpotlightBar placement="SITE_BAR" />
