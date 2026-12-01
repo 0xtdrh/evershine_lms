@@ -4085,6 +4085,39 @@ check "spotlight: the numbers count the parents who did not fill it, and «remin
 curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d "{\"answers\":{\"children\":[{\"studentId\":\"$FKID\"}],\"photos\":\"yes\"}}" $B/api/public/forms/$FSL4 >/dev/null
 check "spotlight: once the parent answers the form it disappears and counts as done; a parent cannot open the management" "$(curl -s -b "$RQPJ" "$B/api/spotlight/feed?placement=POPUP" | jq_ "'$SP4' in [s['id'] for s in d['data']]")/$(api GET /api/spotlight/$SP4/stats | jq_ "d['data']['done']>=1")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/spotlight)" "False/True/403"
 
+echo "== 111m. Item 6 batch 6-4: CRM — one file per mobile, journey, 🔥, next step, assignment, late first contact (owner 1/12)"
+check "crm: the website request of section 95 already made a file (same mobile = one file)" "$(M "SELECT COUNT(*) FROM CrmContact WHERE phone='01022233344'")/$(M "SELECT firstSource FROM CrmContact WHERE phone='01022233344'")" "1/WEBSITE"
+# the manager's rule: schools go to the Super Admin
+api PUT /api/crm/settings "{\"firstContactHours\":2,\"rules\":[{\"campusId\":null,\"kind\":\"SCHOOL\",\"userIds\":[\"$SA_ID\"]}]}" >/dev/null
+curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.111.1' -d '{"kind":"SCHOOL","name":"E2E CRM Principal","organisation":"E2E CRM School","phone":"01277770111","topic":"robotics club","message":"we want a club"}' "$B/api/public/website-request" >/dev/null
+CRM1=$(M "SELECT id FROM CrmContact WHERE phone='01277770111'")
+check "crm: a school request makes a SCHOOL file given to the person in the manager's rule, with a bell" "$(M "SELECT CONCAT(kind,'/',orgName,'/',ownerId='$SA_ID',',',status) FROM CrmContact WHERE id='$CRM1'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE userId='$SA_ID' AND relatedId='$CRM1'")" "SCHOOL/E2E CRM School/1,OPEN/1"
+curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.111.2' -d '{"kind":"SCHOOL","name":"E2E CRM Principal","organisation":"E2E CRM School","phone":"+201277770111","message":"again"}' "$B/api/public/website-request" >/dev/null
+check "crm: the same mobile written another way is the same file, with two form events" "$(M "SELECT COUNT(*) FROM CrmContact WHERE phone LIKE '%1277770111'")/$(M "SELECT COUNT(*) FROM CrmEvent WHERE contactId='$CRM1' AND kind='FORM'")" "1/2"
+check "crm: the new file waits for its first call (next step CALL_NEW or LATE_FIRST, with a deadline)" "$(api GET /api/crm/contacts/$CRM1 | jq_ "(d['data']['step']['key'] in ('CALL_NEW','LATE_FIRST'), d['data']['firstDueAt'] is not None, d['data']['stage'])")" "(True, True, 'KNOWN')"
+# nobody called for 3 days → late, in «your work today» and the late filter
+M "UPDATE CrmContact SET createdAt=DATE_SUB(NOW(), INTERVAL 3 DAY), firstDueAt=DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE id='$CRM1'" >/dev/null
+check "crm: 3 days without a call = LATE_FIRST, in the late filter and in «your work today»" "$(api GET /api/crm/contacts/$CRM1 | jq_ "d['data']['step']['key']")/$(api GET "/api/crm/contacts?late=1" | jq_ "'$CRM1' in [r['id'] for r in d['data']['rows']]")/$(api GET /api/today | TK "t.get('crmLate',0)>=1")" "LATE_FIRST/True/True"
+# a call: interested
+api POST /api/crm/contacts/$CRM1 '{"type":"ACTIVITY","channel":"CALL","outcome":"INTERESTED","note":"wants a visit next week"}' >/dev/null
+check "crm: a call marked «interested» sets the first contact, adds interest (🔥 grows), leaves the late list" "$(M "SELECT firstContactAt IS NOT NULL FROM CrmContact WHERE id='$CRM1'")/$(api GET /api/crm/contacts/$CRM1 | jq_ "(d['data']['step']['key']!='LATE_FIRST', d['data']['score']>=20, sorted([e['kind'] for e in d['data']['events']][:2]))")" "1/(True, True, ['CALL', 'REPLY'])"
+check "crm: «not now» needs a day after today" "$(api POST /api/crm/contacts/$CRM1 '{"type":"NOT_NOW","until":"2020-01-01T08:00:00.000Z"}' | jq_ "d['error']['code']")" "INVALID"
+api POST /api/crm/contacts/$CRM1 '{"type":"NOT_NOW","until":"2031-01-01T08:00:00.000Z","note":"after the term"}' >/dev/null
+check "crm: «not now» until a day: the next step waits for that day" "$(api GET /api/crm/contacts/$CRM1 | jq_ "(d['data']['status'], d['data']['step']['key'])")" "('NOT_NOW', 'NONE')"
+api POST /api/crm/contacts/$CRM1 '{"type":"LOST","reason":"PRICE","note":"too expensive"}' >/dev/null
+check "crm: «not interested» keeps the reason" "$(M "SELECT CONCAT(status,'/',lostReason) FROM CrmContact WHERE id='$CRM1'")" "LOST/PRICE"
+curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.111.3' -d '{"kind":"SCHOOL","name":"E2E CRM Principal","organisation":"E2E CRM School","phone":"01277770111","message":"back again"}' "$B/api/public/website-request" >/dev/null
+check "crm: a «not interested» contact who comes back by a form is open again" "$(M "SELECT status FROM CrmContact WHERE id='$CRM1'")" "OPEN"
+api POST /api/crm/contacts/$CRM1 "{\"type\":\"TASK\",\"title\":\"Send the club offer\",\"dueAt\":\"2020-06-01T08:00:00.000Z\",\"assignedToId\":\"$SA_ID\"}" >/dev/null
+check "crm: a task for the person shows in «your work today»; ticking it closes it" "$(api GET /api/today | TK "t.get('crmTasks',0)>=1")/$(TID=$(M "SELECT id FROM CrmTask WHERE contactId='$CRM1' LIMIT 1"); api POST /api/crm/contacts/$CRM1 "{\"type\":\"TASK_DONE\",\"taskId\":\"$TID\"}" | jq_ "d['data']['tasks'][0]['doneAt'] is not None")" "True/True"
+# the journey comes from the real data: the e2e parent already pays → JOINED or later, file WON
+PPH=$(M "SELECT phoneNumber FROM Guardian WHERE userId='$PGU' LIMIT 1")
+CRM2=$(api POST /api/crm/contacts "{\"kind\":\"FAMILY\",\"name\":\"E2E CRM Parent\",\"phone\":\"$PPH\"}" | jq_ "d['data']['id']")
+check "crm: a family that already pays is linked to its account and its journey says joined (file WON)" "$(M "SELECT CONCAT(guardianId IS NOT NULL,'/',stage IN ('JOINED','FIRST_MONTH','CONTINUED'),'/',status) FROM CrmContact WHERE id='$CRM2'")" "1/1/WON"
+check "crm: a parent cannot open the CRM; the secretary can read it but cannot change the settings" "$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/crm/contacts)/$(secapi GET /api/crm/contacts | jq_ "d['success']")/$(secapi PUT /api/crm/settings '{"firstContactHours":5}' | jq_ "d['error']['code']")" "403/True/FORBIDDEN"
+IMP1=$(api POST /api/crm/import | jq_ "d['data']['made']>=0"); IMP2=$(api POST /api/crm/import | jq_ "d['data']['made']")
+check "crm: bringing the old website requests in runs once (second time brings nothing); no mobile has two files" "$IMP1/$IMP2/$(M "SELECT COUNT(*) FROM (SELECT phone FROM CrmContact WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*)>1) x")" "True/0/0"
+
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

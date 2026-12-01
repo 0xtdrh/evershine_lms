@@ -6480,3 +6480,100 @@ model SpotlightSeen {
   @@unique([spotlightId, viewer])
   @@index([spotlightId])
 }
+
+/// Item 6 batch 6-4 (owner 1/12): the CRM. One file per person or body interested in TechNova — a family, an independent
+/// student, a school, a company, a possible partner, a sponsor, a product customer. Families / students follow an
+/// automatic journey (lib/crm/journey.ts); bodies have opportunities with manual stages (6-5).
+model CrmContact {
+  id               String    @id @default(cuid())
+  /// FAMILY | STUDENT | SCHOOL | COMPANY | PARTNER | SPONSOR | CUSTOMER
+  kind             String    @default("FAMILY") @db.VarChar(10)
+  name             String    @db.VarChar(160)
+  /// the organisation (school / company …), when the contact is a body
+  orgName          String?   @db.VarChar(160)
+  /// the key: one file per mobile (01… or +…)
+  phone            String?   @unique @db.VarChar(30)
+  email            String?   @db.VarChar(160)
+  guardianId       String?   @db.VarChar(40)
+  campusId         String?   @db.VarChar(40)
+  ownerId          String?   @db.VarChar(40)
+  /// OPEN | NOT_NOW | LOST | WON
+  status           String    @default("OPEN") @db.VarChar(8)
+  notNowUntil      DateTime?
+  lostReason       String?   @db.VarChar(30)
+  firstSource      String?   @db.VarChar(60)
+  lastSource       String?   @db.VarChar(60)
+  campaign         String?   @db.VarChar(60)
+  /// the first-contact deadline (2 working hours by default) and when it really happened
+  firstDueAt       DateTime?
+  firstContactAt   DateTime?
+  lastContactAt    DateTime?
+  escalatedAt      DateTime?
+  /// cached from the events (refreshed on every change): journey stage, 🔥 score
+  stage            String    @default("KNOWN") @db.VarChar(12)
+  score            Int       @default(0)
+  tags             Json?
+  note             String?   @db.Text
+  children         Json?
+  createdById      String?   @db.VarChar(40)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([ownerId, status])
+  @@index([campusId, status])
+  @@index([guardianId])
+  @@index([status, firstDueAt])
+}
+
+/// Everything that happened with a contact (forms, calls, WhatsApp, notes, journey steps) — the timeline.
+model CrmEvent {
+  id          String   @id @default(cuid())
+  contactId   String   @db.VarChar(40)
+  /// a journey kind (lib/crm/journey.ts EVENT_KINDS) or NOTE / NOT_NOW / LOST / ASSIGNED / REOPENED
+  kind        String   @db.VarChar(14)
+  /// a call / WhatsApp outcome: ANSWERED | NO_ANSWER | CALL_BACK | INTERESTED | NOT_INTERESTED
+  outcome     String?  @db.VarChar(16)
+  note        String?  @db.Text
+  refType     String?  @db.VarChar(20)
+  refId       String?  @db.VarChar(40)
+  byUserId    String?  @db.VarChar(40)
+  at          DateTime @default(now())
+
+  @@index([contactId, at])
+  @@index([refType, refId])
+}
+
+/// A follow-up with a day and a person.
+model CrmTask {
+  id           String    @id @default(cuid())
+  contactId    String    @db.VarChar(40)
+  title        String    @db.VarChar(200)
+  dueAt        DateTime
+  assignedToId String?   @db.VarChar(40)
+  doneAt       DateTime?
+  createdById  String?   @db.VarChar(40)
+  createdAt    DateTime  @default(now())
+
+  @@index([assignedToId, doneAt, dueAt])
+  @@index([contactId])
+}
+
+/// What a contact wants (a child's registration, a school programme, a partnership, a sponsorship, an order): its value,
+/// its chance and the expected day. Bodies move it through the manager's stages (6-5).
+model CrmOpportunity {
+  id          String    @id @default(cuid())
+  contactId   String    @db.VarChar(40)
+  title       String    @db.VarChar(200)
+  value       Decimal?  @db.Decimal(12, 2)
+  chance      Int       @default(50)
+  expectedAt  DateTime?
+  /// OPEN | WON | LOST
+  status      String    @default("OPEN") @db.VarChar(5)
+  stage       String?   @db.VarChar(40)
+  createdById String?   @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([contactId])
+  @@index([status])
+}

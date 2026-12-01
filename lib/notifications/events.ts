@@ -84,6 +84,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'FORM_RESPONSE', label: 'New form answer', description: 'Item 6: someone sent a form (the people chosen in the form, or the managers of its place)', audience: 'STAFF' },
   { key: 'FORM_MESSAGE', label: 'Message after a form', description: 'Item 6: the message a form sends to the family after they send it', audience: 'PARENT' },
   { key: 'WEBSITE_REQUEST', label: 'New website request', description: 'Website people: someone sent a form on the website (contact, solution, school, partnership, product)', audience: 'STAFF' },
+  { key: 'CRM_LEAD', label: 'Customer follow-up (CRM)', description: 'Item 6-4: a new contact was given to you, or nobody contacted one within the deadline (managers)', audience: 'STAFF' },
   { key: 'BOOKING_NEW', label: 'New course booking', description: 'Office: a family booked a course from its account (or a booking waits for approval)', audience: 'STAFF' },
   { key: 'BOOKING_UPDATE', label: 'Booking update', description: 'Parent: the course booking was confirmed, is held until paid, expired or was not accepted', audience: 'PARENT' },
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },

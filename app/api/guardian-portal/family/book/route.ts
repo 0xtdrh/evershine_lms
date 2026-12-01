@@ -36,7 +36,10 @@ export async function POST(request: NextRequest) {
   const parsed = bookSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   try {
-    return createdResponse(await book((await guardianRow(f.guardian.id))!, parsed.data))
+    const out = await book((await guardianRow(f.guardian.id))!, parsed.data)
+    // 6-4: the booking moves the family's CRM journey (worked out from the booking itself)
+    try { const crm = await import('@/lib/crm/engine'); const c = await crm.contactOfGuardian(f.guardian.id); if (c) await crm.refresh(c) } catch (e) { console.warn('[BOOKING_CRM]', e) }
+    return createdResponse(out)
   } catch (e) {
     return bookingError(e)
   }

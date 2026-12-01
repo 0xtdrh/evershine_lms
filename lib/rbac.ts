@@ -78,6 +78,7 @@ export type AcademicResource =
   | 'forms'
   | 'message_templates'
   | 'spotlight'
+  | 'crm'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
   // Phase A (docs/design-phase-a.md)
@@ -233,6 +234,7 @@ const PERMISSIONS: PermissionMap = {
     forms: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
+    crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -319,6 +321,7 @@ const PERMISSIONS: PermissionMap = {
     forms: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
+    crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -406,6 +409,7 @@ const PERMISSIONS: PermissionMap = {
     forms: [],
     message_templates: [],
     spotlight: [],
+    crm: [],
     lesson_display: ['read', 'update'],
     contact_logs: [],
     group_capacity: [],
@@ -492,6 +496,7 @@ const PERMISSIONS: PermissionMap = {
     forms: [],
     message_templates: [],
     spotlight: [],
+    crm: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -578,6 +583,7 @@ const PERMISSIONS: PermissionMap = {
     forms: [],
     message_templates: [],
     spotlight: [],
+    crm: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -666,6 +672,7 @@ const PERMISSIONS: PermissionMap = {
     forms: [],
     message_templates: [],
     spotlight: [],
+    crm: [],
     lesson_display: [],
     contact_logs: ['create', 'read'],
     group_capacity: [],
@@ -752,6 +759,7 @@ const PERMISSIONS: PermissionMap = {
     forms: [],
     message_templates: [],
     spotlight: [],
+    crm: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -842,6 +850,7 @@ const PERMISSIONS: PermissionMap = {
     forms: ['read', 'update'],
     message_templates: ['read'],
     spotlight: ['read'],
+    crm: ['create', 'read', 'update'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: [],
@@ -933,6 +942,7 @@ const PERMISSIONS: PermissionMap = {
     forms: ['create', 'read', 'update', 'approve', 'export'],
     message_templates: ['read'],
     spotlight: ['create', 'read', 'update'],
+    crm: ['create', 'read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -1022,6 +1032,7 @@ const PERMISSIONS: PermissionMap = {
     forms: ['create', 'read', 'update', 'export'],
     message_templates: ['create', 'read', 'update'],
     spotlight: ['create', 'read', 'update'],
+    crm: ['create', 'read', 'update', 'export'],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],

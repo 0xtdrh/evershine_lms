@@ -327,6 +327,13 @@ export async function submitForm(slug: string, body: { answers: Answers; version
     id: saved.id, name: contact.name, phone: contact.phone, email: contact.email, guardianUserId,
     children: (contact.children as ChildAnswer[]).map((c) => c.firstName ?? '').filter(Boolean), origin: ctx.origin, lang: ctx.lang,
   })
+  // 6-4: every form a family / school / anyone outside sends opens (or updates) their CRM file — never staff-only forms
+  if (settings.account !== 'STAFF' && contact.phone) {
+    try {
+      const { touchContact } = await import('@/lib/crm/engine')
+      await touchContact({ kind: 'FAMILY', name: contact.name, phone: contact.phone, email: contact.email, guardianId: fam.guardianId, campusId: row.campusId, source: ctx.source ?? `FORM:${row.slug}`, campaign: ctx.campaign ?? null, children: (contact.children as ChildAnswer[]).map((c) => ({ firstName: c.firstName ?? undefined })), event: { kind: 'FORM', refType: 'FORM_RESPONSE', refId: saved.id, note: row.titleAr || row.titleEn } })
+    } catch (e) { console.warn('[FORM_CRM]', e) }
+  }
   // security (owner question 1/12): the password link is NEVER shown on the page — whoever typed the mobile may not own it.
   // The family gets it from staff (WhatsApp / the family accounts page) or, later, by a code sent to that mobile (6-2).
   return { id: saved.id, status: done.status, thanksEn: settings.thanksEn, thanksAr: settings.thanksAr, newAccount: !!fam.setupPath, editToken }

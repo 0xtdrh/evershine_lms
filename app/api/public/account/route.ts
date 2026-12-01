@@ -34,6 +34,8 @@ export async function POST(request: NextRequest) {
   try {
     const r = await createAccount(v)
     await countHit(`account-signup:ip:${ip}`)
+    // 6-4: a new family account opens (or updates) its CRM file
+    try { await (await import('@/lib/crm/engine')).touchContact({ kind: v.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${v.firstName} ${v.lastName}`, phone: r.phone, email: v.email || null, guardianId: r.guardianId, source: v.partnerCode ? 'PARTNER' : 'SIGNUP', event: { kind: 'FORM', refType: 'SIGNUP', refId: r.guardianId } }) } catch (e) { console.warn('[SIGNUP_CRM]', e) }
     let emailSent = false
     if (settings.emailCheck && v.email) emailSent = await sendEmailCode(r.userId, v.email).catch(() => false)
     return createdResponse({ ok: true, phone: r.phone, emailSent }, 'Created')

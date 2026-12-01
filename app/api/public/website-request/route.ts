@@ -55,6 +55,14 @@ export async function POST(request: NextRequest) {
     } catch (e) {
       console.warn('[WEBSITE_REQUEST_NOTIFY]', e)
     }
+    // 6-4: the request opens (or updates) the CRM file of this mobile
+    try {
+      const { touchContact } = await import('@/lib/crm/engine')
+      const kind = v.kind === 'SCHOOL' ? 'SCHOOL' : v.kind === 'PARTNER' ? 'PARTNER' : v.kind === 'PRODUCT' ? 'CUSTOMER' : v.kind === 'SOLUTION' ? 'COMPANY' : 'FAMILY'
+      await touchContact({ kind, name: v.name, orgName: v.organisation || null, phone: v.phone, email: v.email || null, source: 'WEBSITE', event: { kind: 'FORM', refType: 'LANDING_INQUIRY', refId: row.id, note: [v.topic, v.message].filter(Boolean).join(' — ').slice(0, 1000) || null } })
+    } catch (e) {
+      console.warn('[WEBSITE_REQUEST_CRM]', e)
+    }
     return createdResponse({ ok: true }, 'Sent')
   } catch (e) {
     console.error('[WEBSITE_REQUEST]', e)

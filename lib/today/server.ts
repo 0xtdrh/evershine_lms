@@ -45,6 +45,9 @@ const inIds = (ids: string[] | null) => (ids ? { in: ids.length ? ids : ['__none
 
 const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   // 6-1 forms: new / waiting answers in the forms of my places, and the ones given to me
+  crmLate: async (c) => (await (await import('@/lib/crm/engine')).todayCounts(c.user)).late,
+  crmMine: async (c) => (await (await import('@/lib/crm/engine')).todayCounts(c.user)).mine,
+  crmTasks: async (c) => (await (await import('@/lib/crm/engine')).todayCounts(c.user)).tasks,
   formAnswers: async (c) => (await import('@/lib/forms/engine')).openAnswersCount(c.user),
   formAnswersMine: async (c) => prisma.formResponse.count({ where: { assignedToId: c.user.id, status: { in: ['NEW', 'PENDING'] } } }),
   studentMerges: async (c) => prisma.studentMerge.count({ where: { status: 'PENDING', ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds ?? [] } }] }) } }),
