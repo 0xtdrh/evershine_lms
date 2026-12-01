@@ -124,6 +124,7 @@ export function FormAnswers({ formId, fields, canApprove, canExport }: { formId:
               ))}
             </dl>
             {open.phone && <a href={`https://wa.me/${open.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noopener" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white"><MessageCircle className="h-4 w-4" />WhatsApp</a>}
+            <AnswerMessages formId={formId} rid={open.id} />
             {open.guardianId && <SetupLinkButton formId={formId} rid={open.id} />}
             <NoteBox key={open.id} initial={open.note ?? ''} onSave={(note) => save.mutate({ id: open.id, note })} />
             <div className="grid grid-cols-2 gap-2">
@@ -134,6 +135,30 @@ export function FormAnswers({ formId, fields, canApprove, canExport }: { formId:
           </div>
         )}
       </BottomSheet>
+    </div>
+  )
+}
+
+type Msg = { id: string; channel: string; status: string; reason: string | null; subject: string | null; toEmail: string | null; toPhone: string | null; createdAt: string; link: string | null }
+const MSG_STATUS: Record<string, [string, string, string]> = { SENT: ['Sent', 'اتبعتت', 'text-emerald-700'], MANUAL: ['Waits for your click', 'مستنية ضغطتك', 'text-amber-700'], SKIPPED: ['Not sent', 'ماتبعتتش', 'text-slate-500'], FAILED: ['Failed', 'فشلت', 'text-rose-700'] }
+const MSG_REASON: Record<string, [string, string]> = { NO_EMAIL: ['no e-mail', 'مفيش إيميل'], NO_PHONE: ['no mobile', 'مفيش موبايل'], NO_ACCOUNT: ['no account', 'مفيش حساب'], NO_CONSENT: ['did not agree to offers', 'ماوافقش على العروض'], NO_EMAIL_SERVICE: ['the e-mail service is not set up yet', 'خدمة الإيميل لسه مش متظبطة'], SEND_FAILED: ['send failed', 'الإرسال فشل'], BAD_PHONE: ['wrong mobile', 'موبايل غلط'] }
+
+/** 6-2: what was sent about this answer; a WhatsApp waiting for staff opens with one click. */
+function AnswerMessages({ formId, rid }: { formId: string; rid: string }) {
+  const { data } = useQuery({ queryKey: ['answer-messages', rid], queryFn: () => fetchApi<Msg[]>(`/api/forms/${formId}/responses/${rid}/messages`) })
+  if (!data?.length) return null
+  const ch = (c: string) => (c === 'EMAIL' ? '✉️' : c === 'WHATSAPP' ? '💬' : '🔔')
+  return (
+    <div className="space-y-1.5 rounded-xl border border-slate-200 p-2.5">
+      <p className="text-xs font-semibold text-slate-600">{L('Messages', 'الرسايل')}</p>
+      {data.map((m) => (
+        <div key={m.id} className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{ch(m.channel)}</span>
+          <span className={`font-medium ${MSG_STATUS[m.status]?.[2] ?? ''}`}>{L(MSG_STATUS[m.status]?.[0] ?? m.status, MSG_STATUS[m.status]?.[1] ?? m.status)}</span>
+          {m.reason && MSG_REASON[m.reason] && <span className="text-xs text-slate-500">({L(MSG_REASON[m.reason][0], MSG_REASON[m.reason][1])})</span>}
+          {m.link && <a href={m.link} target="_blank" rel="noopener" className="ms-auto inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white"><MessageCircle className="h-3.5 w-3.5" />{L('Send on WhatsApp', 'ابعتها واتساب')}</a>}
+        </div>
+      ))}
     </div>
   )
 }

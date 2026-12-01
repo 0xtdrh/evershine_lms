@@ -10,6 +10,7 @@ import { HOUR, rateLimit, requestIp } from '@/lib/rate-limit-db'
 import { formEvent, openForm, submitForm } from '@/lib/forms/engine'
 import { sourceOf } from '@/lib/forms/rules'
 import { fail } from '@/lib/forms/http'
+import { publicOrigin } from '@/lib/http/origin'
 
 async function viewer() {
   const s = await auth().catch(() => null)
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     const r = await submitForm(slug, { answers: body.answers }, {
       viewer: await viewer(), ip: ip === 'unknown' ? null : ip, userAgent: req.headers.get('user-agent'),
       ...src, visitId: typeof body.visit === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.visit) ? body.visit : null,
+      origin: publicOrigin(req.headers, req.nextUrl.origin, process.env), lang: req.cookies.get('tn-lang')?.value === 'en' ? 'en' : 'ar',
     })
     if (body.session) await formEvent(slug, body.session, 'SUBMIT', 99, src.source)
     return createdResponse(r, 'Sent')

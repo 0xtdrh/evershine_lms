@@ -6366,3 +6366,62 @@ model ShortLink {
 
   @@index([refId])
 }
+
+/// Item 6 batch 6-2 (S122, owner 1/12): one message template for every way of sending (e-mail, WhatsApp, the bell),
+/// in Arabic and English, with variables ({child}, {course} …). SERVICE messages always; MARKETING only with a yes (S123).
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  /// a built-in template has a key (the system uses it); staff templates have none
+  key         String?  @unique @db.VarChar(40)
+  nameEn      String   @db.VarChar(120)
+  nameAr      String   @db.VarChar(120)
+  /// SERVICE | MARKETING
+  purpose     String   @default("SERVICE") @db.VarChar(10)
+  /// ["EMAIL","WHATSAPP","NOTIFY"]
+  channels    Json
+  subjectEn   String?  @db.VarChar(200)
+  subjectAr   String?  @db.VarChar(200)
+  bodyEn      String   @db.Text
+  bodyAr      String   @db.Text
+  isActive    Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Every message sent (or prepared for a click): to whom, how, and what happened.
+model MessageLog {
+  id          String   @id @default(cuid())
+  templateId  String?  @db.VarChar(40)
+  /// EMAIL | WHATSAPP | NOTIFY
+  channel     String   @db.VarChar(10)
+  toUserId    String?  @db.VarChar(40)
+  toPhone     String?  @db.VarChar(30)
+  toEmail     String?  @db.VarChar(160)
+  /// SENT | MANUAL (a WhatsApp click for staff) | SKIPPED | FAILED
+  status      String   @db.VarChar(8)
+  reason      String?  @db.VarChar(200)
+  subject     String?  @db.VarChar(200)
+  body        String?  @db.Text
+  relatedType String?  @db.VarChar(30)
+  relatedId   String?  @db.VarChar(40)
+  createdById String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@index([relatedType, relatedId])
+  @@index([createdAt])
+  @@index([toPhone])
+}
+
+/// S123: yes / no to news and offers, per mobile or e-mail. «Stop» links carry a token (only its hash is kept).
+model MarketingConsent {
+  id        String   @id @default(cuid())
+  /// the mobile (01…) or the e-mail (lower case)
+  contact   String   @unique @db.VarChar(160)
+  /// YES | NO
+  status    String   @db.VarChar(3)
+  source    String?  @db.VarChar(60)
+  tokenHash String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

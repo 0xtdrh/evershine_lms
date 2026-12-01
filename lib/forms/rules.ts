@@ -106,6 +106,8 @@ export const ACTION_KINDS = [
   'TAG',
   /** a message to the sender's family account (bell + Arabic), when there is one */
   'MESSAGE',
+  /** 6-2: a message from a template (e-mail / WhatsApp / the bell) to the sender, with their name and answers */
+  'SEND',
 ] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 
@@ -118,6 +120,7 @@ export const actionSchema = z.object({
   titleAr: t(160).optional(),
   textEn: t(1000).optional(),
   textAr: t(1000).optional(),
+  templateId: z.string().max(40).optional(),
 })
 export type FormAction = z.infer<typeof actionSchema>
 

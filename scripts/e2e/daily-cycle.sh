@@ -4046,6 +4046,26 @@ check "forms: signed-in only — no login is refused; the signed-in mother gets 
 check "forms: a closed form refuses answers; a parent cannot open the staff forms screen" "$(api POST /api/forms/$FID2/status '{"status":"CLOSED"}' >/dev/null; curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d "{\"answers\":{\"children\":[{\"studentId\":\"$FKID\"}],\"photos\":\"no\"}}" $B/api/public/forms/$FSL2 | jq_ "d['error']['code']")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/forms)" "CLOSED/403"
 check "forms: «your work today» counts the new answers" "$(api GET /api/today | jq_ "any(t['key']=='formAnswers' and t['count']>=1 for t in d['data']['tasks'])")" "True"
 
+echo "== 111k. Item 6 batch 6-2: message templates + yes / no to offers (owner 1/12)"
+MT=$(api GET /api/message-templates)
+check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['FORM_FOLLOW_UP', 'FORM_THANKS', 'NEWS'], False)"
+check "messages: an unknown variable and an e-mail with no subject are refused; a built-in template cannot be deleted" "$(api POST /api/message-templates '{"nameAr":"x","channels":["EMAIL"],"bodyAr":"أهلاً {kid}"}' | jq_ "d['error']['code']")/$(api DELETE /api/message-templates/$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]") | jq_ "d['error']['code']")" "INVALID/BUILT_IN"
+MTS=$(api POST /api/message-templates '{"nameAr":"شكرًا على الاهتمام","channels":["WHATSAPP","NOTIFY","EMAIL"],"subjectAr":"وصلنا ردك","bodyAr":"أهلاً {parent}، وصلنا ردك على «{form}» بخصوص {child}."}' | jq_ "d['data']['id']")
+MTM=$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]")
+# a newsletter form that sends the SERVICE template and the MARKETING one
+FID3=$(api POST /api/forms '{"template":"NEWSLETTER"}' | jq_ "d['data']['id']"); FSL3=$(M "SELECT slug FROM FormDef WHERE id='$FID3'")
+FD3=$(api GET /api/forms/$FID3 | PYTHONIOENCODING=utf-8 python -X utf8 -c "import sys,json;d=json.load(sys.stdin)['data'];d['fields'][2]['required']=False;d['actions']=[{'kind':'SEND','templateId':'$MTS'},{'kind':'SEND','templateId':'$MTM'}];print(json.dumps({k:d[k] for k in ['titleEn','titleAr','introEn','introAr','fields','settings','actions']}))")
+api PATCH /api/forms/$FID3 "$FD3" >/dev/null; api POST /api/forms/$FID3/publish >/dev/null
+# no «yes» to offers: the service message is ready for a click, the offers one is not sent
+NR=$(printf '%s' '{"answers":{"name":"نادية","phone":"01066557788"}}' | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL3 | jq_ "d['data']['id']")
+check "messages: a form sends its template — the WhatsApp waits for a staff click (no API) with the name filled; offers are NOT sent without a yes" "$(api GET /api/forms/$FID3/responses/$NR/messages | jq_ "sorted((m['channel'], m['status'], m['reason']) for m in d['data'])")/$(api GET /api/forms/$FID3/responses/$NR/messages | jq_ "[m['link'].startswith('https://wa.me/201066557788') for m in d['data'] if m['status']=='MANUAL'][0]")/$(M "SELECT body LIKE '%أهلاً نادية%' FROM MessageLog WHERE relatedId='$NR' AND status='MANUAL'")" "[('WHATSAPP', 'MANUAL', 'WAITS_FOR_A_CLICK'), ('WHATSAPP', 'SKIPPED', 'NO_CONSENT')]/True/1"
+# a ticked «news and offers» box = yes for that mobile; the offers message then carries a «stop» link
+YR=$(printf '%s' '{"answers":{"name":"Yasmin","phone":"01066557799","marketing":true}}' | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL3 | jq_ "d['data']['id']")
+STOP=$(M "SELECT body FROM MessageLog WHERE relatedId='$YR' AND status='MANUAL' AND body LIKE '%/u/%'" | grep -o '/u/[A-Za-z0-9_-]*' | head -1)
+check "messages: a ticked offers box is a yes; the offers message is ready with a «stop» link" "$(M "SELECT status FROM MarketingConsent WHERE contact='01066557799'")/$(M "SELECT COUNT(*) FROM MessageLog WHERE relatedId='$YR' AND status='MANUAL'")/$(test -n "$STOP" && echo yes)" "YES/2/yes"
+check "messages: the «stop» page shows the mobile hidden; «stop» is saved and a later form tick does not turn it back on" "$(curl -s $B/api/public/unsubscribe/${STOP#/u/} | jq_ "d['data']['contact']")/$(curl -s -X POST -H 'Content-Type: application/json' -d '{"status":"NO"}' $B/api/public/unsubscribe/${STOP#/u/} | jq_ "d['data']['status']")/$(printf '%s' '{"answers":{"name":"Yasmin","phone":"01066557799","marketing":true}}' | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL3 >/dev/null; M "SELECT status FROM MarketingConsent WHERE contact='01066557799'")" "010•••••799/NO/NO"
+check "messages: «send a test to me» reaches my bell; a parent cannot open the templates" "$(api POST /api/message-templates/$MTS/test '{"lang":"ar"}' | jq_ "[x['status'] for x in d['data'] if x['channel']=='NOTIFY'][0]")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/message-templates)" "SENT/403"
+
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

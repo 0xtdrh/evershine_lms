@@ -189,7 +189,7 @@ export async function formEvent(slug: string, session: string, kind: 'VIEW' | 'S
 
 // ── an answer ───────────────────────────────────────────────────────────────
 
-type SubmitCtx = { viewer: Viewer; ip: string | null; userAgent: string | null; source: string | null; campaign: string | null; ref: string | null; visitId: string | null }
+type SubmitCtx = { viewer: Viewer; ip: string | null; userAgent: string | null; source: string | null; campaign: string | null; ref: string | null; visitId: string | null; origin?: string; lang?: 'en' | 'ar' }
 
 /** The family account the form's goal needs: the signed-in family, or found / made by the mobile (+ the new children). */
 async function familyFor(settings: FormSettings, viewer: Viewer, contact: ReturnType<typeof contactOf>, formOwner: string | null) {
@@ -241,7 +241,7 @@ async function staffOf(campusId: string | null, roles: string[]) {
     .map((u) => u.id)
 }
 
-async function runActions(form: { id: string; titleEn: string; titleAr: string; campusId: string | null }, actions: FormAction[], r: { id: string; name: string | null; phone: string | null; guardianUserId: string | null }) {
+async function runActions(form: { id: string; titleEn: string; titleAr: string; campusId: string | null }, actions: FormAction[], r: { id: string; name: string | null; phone: string | null; email?: string | null; guardianUserId: string | null; children?: string[]; origin?: string; lang?: 'en' | 'ar' }) {
   let assignedToId: string | null = null
   let status = 'NEW'
   const tags: string[] = []
@@ -268,6 +268,13 @@ async function runActions(form: { id: string; titleEn: string; titleAr: string; 
         await notifyUsers(ids, 'FORM_RESPONSE', {
           title: `New answer: ${form.titleEn}`, message: who || 'A new answer', titleAr: `رد جديد: ${form.titleAr}`, messageAr: who || 'رد جديد', relatedId: form.id,
         })
+      }
+      if (a.kind === 'SEND' && a.templateId) {
+        const { sendTemplate } = await import('@/lib/messages/engine')
+        const lang = r.lang ?? 'ar'
+        await sendTemplate(a.templateId, { userId: r.guardianUserId, phone: r.phone, email: r.email ?? null, lang },
+          { parent: r.name?.split(' ')[0] ?? '', child: (r.children ?? []).join(lang === 'ar' ? ' و' : ' & '), form: lang === 'ar' ? form.titleAr : form.titleEn },
+          { relatedType: 'FORM_RESPONSE', relatedId: r.id, origin: r.origin })
       }
       if (a.kind === 'MESSAGE' && r.guardianUserId) {
         await notifyUsers([r.guardianUserId], 'FORM_MESSAGE', {
@@ -307,7 +314,19 @@ export async function submitForm(slug: string, body: { answers: Answers; version
     select: { id: true },
   })
   const guardianUserId = fam.guardianId ? (await prisma.guardian.findUnique({ where: { id: fam.guardianId }, select: { userId: true } }))?.userId ?? null : null
-  const done = await runActions({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }, actions, { id: saved.id, name: contact.name, phone: contact.phone, guardianUserId })
+  // S123: a ticked «news and offers» box (a consent question whose id starts with «marketing») is a yes for this mobile / e-mail
+  try {
+    const yes = fields.some((f) => f.type === 'CONSENT' && f.id.startsWith('marketing') && checked.clean[f.id] === true)
+    if (yes) {
+      const { setConsent } = await import('@/lib/messages/engine')
+      if (contact.phone) await setConsent(contact.phone, 'YES', `FORM:${row.slug}`)
+      if (contact.email) await setConsent(contact.email, 'YES', `FORM:${row.slug}`)
+    }
+  } catch (e) { console.warn('[FORM_CONSENT]', e) }
+  const done = await runActions({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }, actions, {
+    id: saved.id, name: contact.name, phone: contact.phone, email: contact.email, guardianUserId,
+    children: (contact.children as ChildAnswer[]).map((c) => c.firstName ?? '').filter(Boolean), origin: ctx.origin, lang: ctx.lang,
+  })
   // security (owner question 1/12): the password link is NEVER shown on the page — whoever typed the mobile may not own it.
   // The family gets it from staff (WhatsApp / the family accounts page) or, later, by a code sent to that mobile (6-2).
   return { id: saved.id, status: done.status, thanksEn: settings.thanksEn, thanksAr: settings.thanksAr, newAccount: !!fam.setupPath, editToken }

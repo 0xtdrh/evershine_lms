@@ -2,6 +2,8 @@
 
 /** 6-1 forms: the settings of a form (goal, account, who opens it, dates, places, one answer per, look, thank-you) and
  *  what happens after sending (tell staff, give it to a person, wait for approval, labels, a message to the family). */
+import { useQuery } from '@tanstack/react-query'
+import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { ACCOUNT_MODES, AUDIENCE_ROLES, FORM_GOALS, defaultAccountFor, type FormAction, type FormSettings } from '@/lib/forms/rules'
 
@@ -85,7 +87,7 @@ export function FormActionsEditor({ actions, set }: { actions: FormAction[]; set
       <ActionCard {...card('TAG')} icon="🏷️" en="Labels" ar="علامات" hint={L('Words on every answer (e.g. summer, robotics).', 'كلمات على كل رد (مثلًا: الصيف، روبوتكس).')}>
         {has('TAG') && <input className={inp} placeholder={L('comma separated', 'افصل بفاصلة')} value={(has('TAG')!.tags ?? []).join('، ')} onChange={(e) => patch('TAG', { tags: e.target.value.split(/[,،]/).map((x) => x.trim()).filter(Boolean).slice(0, 10) })} />}
       </ActionCard>
-      <ActionCard {...card('MESSAGE')} icon="💬" en="A message to the family" ar="رسالة للعيلة" hint={L('In their account (bell). E-mail and WhatsApp come with the message templates (6-2).', 'في حسابهم (الجرس). الإيميل والواتساب جايين مع قوالب الرسايل (6-2).')}>
+      <ActionCard {...card('MESSAGE')} icon="💬" en="A message to the family" ar="رسالة للعيلة" hint={L('A short note in their account (bell). For e-mail / WhatsApp use «send a message from a template».', 'ملاحظة قصيرة في حسابهم (الجرس). للإيميل والواتساب استخدم «ابعت رسالة من قالب».')}>
         {has('MESSAGE') && (
           <div className="grid gap-2 sm:grid-cols-2">
             <input dir="rtl" className={inp} placeholder={L('Title (Arabic)', 'العنوان (عربي)')} value={has('MESSAGE')!.titleAr ?? ''} onChange={(e) => patch('MESSAGE', { titleAr: e.target.value })} />
@@ -95,7 +97,23 @@ export function FormActionsEditor({ actions, set }: { actions: FormAction[]; set
           </div>
         )}
       </ActionCard>
-      <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">{L('Registering into a course / event, the waiting list, the invoice and e-mail come with the next batches.', 'التسجيل في كورس أو فعالية، وقايمة الانتظار، والفاتورة، والإيميل جايين في الدفعات الجاية.')}</p>
+      <ActionCard {...card('SEND')} icon="✉️" en="Send a message from a template" ar="ابعت رسالة من قالب" hint={L('E-mail / WhatsApp / the bell to the sender, with their name and answers (Settings → Message templates).', 'إيميل / واتساب / إشعار للي بعت الفورم باسمه وإجاباته (الإعدادات ← قوالب الرسايل).')}>
+        {has('SEND') && <TemplatePick value={has('SEND')!.templateId ?? ''} onChange={(templateId) => patch('SEND', { templateId })} />}
+      </ActionCard>
+      <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">{L('Registering into a course / event, the waiting list and the invoice come with the registration batch (6-1-b).', 'التسجيل في كورس أو فعالية، وقايمة الانتظار، والفاتورة جايين مع دفعة التسجيل (6-1-ب).')}</p>
+    </div>
+  )
+}
+
+function TemplatePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { data, isLoading } = useQuery({ queryKey: ['message-templates'], queryFn: () => fetchApi<{ templates: { id: string; nameEn: string; nameAr: string; purpose: string; isActive: boolean }[] }>('/api/message-templates'), retry: false })
+  return (
+    <div className="space-y-1">
+      <select className={inp} value={value} onChange={(e) => onChange(e.target.value)} disabled={isLoading}>
+        <option value="">{L('Choose a template…', 'اختار قالب…')}</option>
+        {(data?.templates ?? []).filter((t) => t.isActive).map((t) => <option key={t.id} value={t.id}>{L(t.nameEn || t.nameAr, t.nameAr || t.nameEn)}{t.purpose === 'MARKETING' ? L(' (offers)', ' (عروض)') : ''}</option>)}
+      </select>
+      <a href="/dashboard/admin/message-templates" target="_blank" className="text-xs font-semibold text-indigo-600">{L('Edit the templates', 'عدّل القوالب')}</a>
     </div>
   )
 }

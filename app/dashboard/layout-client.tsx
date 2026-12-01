@@ -24,6 +24,7 @@ import {
   Star,
   Cake,
   BellRing,
+  Mail,
   Globe,
   Users,
   BookOpenCheck,
@@ -127,6 +128,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Permissions',     href: '/dashboard/admin/permissions',      icon: ShieldCheck,     roles: ['SUPER_ADMIN'] },
   { name: 'Website Visitors', href: '/dashboard/website-visitors',     icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'MARKETING'], perm: [['website', 'read']] },
   { name: 'Website',         href: '/dashboard/website',              icon: Globe,           roles: ['SUPER_ADMIN', 'ADMIN', 'MARKETING'], perm: [['website', 'read']] },
+  { name: 'Message Templates', href: '/dashboard/admin/message-templates', icon: Mail,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['message_templates', 'read']] },
   { name: 'Notifications',   href: '/dashboard/admin/notifications',    icon: BellRing,        roles: ['SUPER_ADMIN', 'ADMIN'] },
   // match: settings pages that are not menu items belong here (their tabs + title), not to the old Admin Workspace
   { name: 'Settings Centre', href: '/dashboard/settings-center',        icon: Settings2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY'], match: ['/dashboard/admin/finance-settings', '/dashboard/admin/lms', '/dashboard/admin/login-locks', '/dashboard/admin/setup', '/dashboard/admin/wipe-test-data', '/dashboard/admin/rubrics', '/dashboard/admin/reserve-fund'] },
