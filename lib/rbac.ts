@@ -77,6 +77,7 @@ export type AcademicResource =
   | 'student_merge'
   | 'forms'
   | 'message_templates'
+  | 'spotlight'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
   // Phase A (docs/design-phase-a.md)
@@ -231,6 +232,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: ['create', 'read', 'approve'],
     forms: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     message_templates: ['create', 'read', 'update', 'delete'],
+    spotlight: ['create', 'read', 'update', 'delete'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -316,6 +318,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: ['create', 'read', 'approve'],
     forms: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     message_templates: ['create', 'read', 'update', 'delete'],
+    spotlight: ['create', 'read', 'update', 'delete'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -402,6 +405,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: [],
     forms: [],
     message_templates: [],
+    spotlight: [],
     lesson_display: ['read', 'update'],
     contact_logs: [],
     group_capacity: [],
@@ -487,6 +491,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: [],
     forms: [],
     message_templates: [],
+    spotlight: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -572,6 +577,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: [],
     forms: [],
     message_templates: [],
+    spotlight: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -659,6 +665,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: [],
     forms: [],
     message_templates: [],
+    spotlight: [],
     lesson_display: [],
     contact_logs: ['create', 'read'],
     group_capacity: [],
@@ -744,6 +751,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: [],
     forms: [],
     message_templates: [],
+    spotlight: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -833,6 +841,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: ['create', 'read'],
     forms: ['read', 'update'],
     message_templates: ['read'],
+    spotlight: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: [],
@@ -923,6 +932,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: ['create', 'read', 'approve'],
     forms: ['create', 'read', 'update', 'approve', 'export'],
     message_templates: ['read'],
+    spotlight: ['create', 'read', 'update'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -1011,6 +1021,7 @@ const PERMISSIONS: PermissionMap = {
     student_merge: [],
     forms: ['create', 'read', 'update', 'export'],
     message_templates: ['create', 'read', 'update'],
+    spotlight: ['create', 'read', 'update'],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],

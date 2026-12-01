@@ -1,5 +1,6 @@
 'use client'
 
+import { SpotlightCards } from '@/components/spotlight/SpotlightView'
 import { FoldSection } from '@/components/ui/fold-section'
 import { useEffect, useState } from 'react'
 import { FollowUpsWidget } from '@/components/dashboard/FollowUpsWidget'
@@ -272,6 +273,8 @@ export default function DashboardPage() {
           {new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Africa/Cairo' })}
         </p>
       </div>
+      {/* 6-3: «needed from you» cards (students, staff) */}
+      {role !== 'PARENT' && role !== 'GUARDIAN' && <SpotlightCards />}
       {role && <AnnouncementFeed compact />}
       {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && <TodayTasks />}
       {role !== 'STUDENT' && <RoleInsights />}

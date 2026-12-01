@@ -98,6 +98,7 @@ import { FeeOverdueModal } from '@/components/student/FeeOverdueModal'
 import { getNotificationModuleForNavLabel, type NotificationCounts } from '@/lib/notifications/module-map'
 import { BirthdayCelebration, useBirthdayToday } from '@/components/birthdays/BirthdayCelebration'
 import { GroupRulesGate } from '@/components/agreements/GroupRulesGate'
+import { SpotlightBar, SpotlightPopup } from '@/components/spotlight/SpotlightView'
 import { PolicyLinks } from '@/components/policies/PolicyLinks'
 import { AgreementsGate } from '@/components/agreements/AgreementsGate'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
@@ -128,6 +129,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Permissions',     href: '/dashboard/admin/permissions',      icon: ShieldCheck,     roles: ['SUPER_ADMIN'] },
   { name: 'Website Visitors', href: '/dashboard/website-visitors',     icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'MARKETING'], perm: [['website', 'read']] },
   { name: 'Website',         href: '/dashboard/website',              icon: Globe,           roles: ['SUPER_ADMIN', 'ADMIN', 'MARKETING'], perm: [['website', 'read']] },
+  { name: 'Important Now',   href: '/dashboard/spotlight',     icon: BellRing,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['spotlight', 'read']] },
   { name: 'Message Templates', href: '/dashboard/admin/message-templates', icon: Mail,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['message_templates', 'read']] },
   { name: 'Notifications',   href: '/dashboard/admin/notifications',    icon: BellRing,        roles: ['SUPER_ADMIN', 'ADMIN'] },
   // match: settings pages that are not menu items belong here (their tabs + title), not to the old Admin Workspace
@@ -550,6 +552,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex-1 overflow-auto p-4 pb-24 sm:p-6 md:pb-6 relative bg-slate-50/50" style={{ paddingBottom: 'clamp(6rem, calc(6rem + env(safe-area-inset-bottom, 0px)), 8rem)' }}>
           <HubTabs items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav} role={role} locale={locale} isActive={isActive} />
+          <SpotlightBar placement="DASH_BAR" />
+          <SpotlightPopup />
           <PageTransition>
             <BirthdayCelebration />
             <AgreementsGate />

@@ -6425,3 +6425,58 @@ model MarketingConsent {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// Item 6 batch 6-3 (owner 1/12 «المهم دلوقتي»): any message (free text, emoji, picture, a button, a countdown, a colour)
+/// shown as a strip on the website / the dashboard, a «needed from you» card on the parent / student home, or a one-time
+/// popup — to whom, from when to when, and how it goes away. It may carry a form: «done» = the person answered it.
+model Spotlight {
+  id          String    @id @default(cuid())
+  titleEn     String    @default("") @db.VarChar(160)
+  titleAr     String    @default("") @db.VarChar(160)
+  textEn      String    @db.Text
+  textAr      String    @db.Text
+  emoji       String?   @db.VarChar(16)
+  imageUrl    String?   @db.VarChar(500)
+  buttonEn    String?   @db.VarChar(60)
+  buttonAr    String?   @db.VarChar(60)
+  /// a page inside the site (or a form: then the button opens it)
+  buttonHref  String?   @db.VarChar(300)
+  formId      String?   @db.VarChar(40)
+  countdownTo DateTime?
+  /// INDIGO | AMBER | ROSE | EMERALD | SLATE
+  tone        String    @default("INDIGO") @db.VarChar(10)
+  /// ["SITE_BAR","DASH_BAR","CARD","POPUP"]
+  placements  Json
+  /// { roles: [PUBLIC|PARENT|STUDENT|TEACHER|STAFF], campusIds?, trackIds?, levelIds?, groupIds?, minAge?, maxAge? }
+  audience    Json
+  startsAt    DateTime?
+  endsAt      DateTime?
+  priority    Int       @default(0)
+  /// CLICK (a ✕) | MANDATORY (until the form is answered) | NEVER | AT_TIME (at endsAt) | AFTER_VIEWS (maxViews)
+  hideMode    String    @default("CLICK") @db.VarChar(12)
+  maxViews    Int?
+  isActive    Boolean   @default(true)
+  campusId    String?   @db.VarChar(40)
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isActive, endsAt])
+}
+
+/// One person (or one website visitor) and one Spotlight: seen how many times, closed, clicked, done.
+model SpotlightSeen {
+  id          String    @id @default(cuid())
+  spotlightId String    @db.VarChar(40)
+  /// u:<userId> or v:<visitor id>
+  viewer      String    @db.VarChar(60)
+  views       Int       @default(0)
+  clickedAt   DateTime?
+  closedAt    DateTime?
+  remindedAt  DateTime?
+  firstSeenAt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([spotlightId, viewer])
+  @@index([spotlightId])
+}

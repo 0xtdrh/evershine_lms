@@ -13,6 +13,7 @@ import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { FormRunner, type PublicForm } from '@/components/forms/FormRunner'
 import type { Prefill } from '@/components/forms/FieldInput'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
+import { SpotlightBar } from '@/components/spotlight/SpotlightView'
 
 type Open = {
   form: PublicForm
@@ -32,6 +33,7 @@ function View({ slug }: { slug: string }) {
           <Link href="/" aria-label="TechNova">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/brand/bglogo.png" alt="TechNova" className="h-9 w-auto" /></Link>
           <LanguageSwitch />
         </div>
+        <SpotlightBar placement="SITE_BAR" />
         {isLoading && <PageSkeleton variant="form" rows={4} />}
         {error && !data && (
           <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center text-slate-600">{L('This form was not found.', 'الفورم ده مش موجود.')}</div>
