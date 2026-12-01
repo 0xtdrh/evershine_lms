@@ -22,6 +22,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { STAGES, type Heat, type NextStep } from '@/lib/crm/journey'
 import { HEAT_CLASS, KIND_TEXT, STATUS_TEXT, fmtWhen, heatBadge, stageText, t3, type Options } from '@/components/crm/labels'
 import { CrmSettingsPanel } from '@/components/crm/CrmSettingsPanel'
+import { Ambassadors, AtRisk, DealsBoard, WinBack } from '@/components/crm/CareTabs'
 
 type Row = {
   id: string; kind: string; name: string; orgName: string | null; phone: string | null; status: string; stage: string; score: number; heat: Heat
@@ -42,7 +43,7 @@ export default function CrmPage() {
     if (p.get('late') || p.get('owner')) setF((x) => ({ ...x, late: p.get('late') ? '1' : '', owner: p.get('owner') ?? '' }))
   }, [])
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
-  const { data, isLoading } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && tab !== 'settings' })
+  const { data, isLoading } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && !tab })
   const { data: opts } = useQuery({ queryKey: ['crm-options'], queryFn: () => fetchApi<Options>('/api/crm/options'), enabled: ready && can('crm', 'read'), staleTime: 300_000 })
   if (ready && !can('crm', 'read')) return <AccessDenied title={L('Customer follow-up', 'متابعة العملاء')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const lateCount = data?.rows.filter((r) => r.step.key === 'LATE_FIRST').length ?? 0
@@ -54,16 +55,16 @@ export default function CrmPage() {
           <h1 className="text-xl font-bold text-slate-900">{L('Customer follow-up', 'متابعة العملاء')}</h1>
           <p className="text-sm text-slate-500">{L('Who to talk to now — the most urgent first.', 'مين تكلّمه دلوقتي — الأهم الأول.')}</p>
         </div>
-        {can('crm', 'create') && tab !== 'settings' && <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 font-semibold text-white max-sm:w-full max-sm:justify-center"><Plus className="h-4 w-4" />{L('New contact', 'عميل جديد')}</button>}
+        {can('crm', 'create') && !tab && <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 font-semibold text-white max-sm:w-full max-sm:justify-center"><Plus className="h-4 w-4" />{L('New contact', 'عميل جديد')}</button>}
       </div>
-      {can('crm', 'approve') && (
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-          {[['', L('Contacts', 'العملاء')], ['settings', L('Settings', 'الإعدادات')]].map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 rounded-lg ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="flex w-max min-w-full gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+          {[['', L('Contacts', 'العملاء')], ['deals', L('Deals', 'الصفقات')], ['risk', L('At risk', 'في خطر')], ['winback', L('Bring back', 'رجّعهم')], ['ambassadors', L('Ambassadors', 'السفراء')], ...(can('crm', 'approve') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>
           ))}
         </div>
-      )}
-      {tab === 'settings' && can('crm', 'approve') ? <CrmSettingsPanel opts={opts} /> : (
+      </div>
+      {tab === 'deals' ? <DealsBoard mine={false} /> : tab === 'risk' ? <AtRisk /> : tab === 'winback' ? <WinBack canEdit={can('crm', 'update')} /> : tab === 'ambassadors' ? <Ambassadors /> : tab === 'settings' && can('crm', 'approve') ? <CrmSettingsPanel opts={opts} /> : (
         <>
           <FilterBar
             search={{ value: f.q, onChange: (q) => setF({ ...f, q }), placeholder: L('Name, mobile, school…', 'الاسم أو الموبايل أو المدرسة…') }}

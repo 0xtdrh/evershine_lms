@@ -10,7 +10,7 @@ import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export const TASK_KEYS = [
   // office / managers
-  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
+  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'birthdays',
   // partners / learning
@@ -40,6 +40,8 @@ export const TASKS: TaskDef[] = [
   { key: 'crmLate', en: 'Contacts nobody called in time', ar: 'عملاء ماحدش كلّمهم في المعاد', href: '/dashboard/crm?late=1', urgent: true, perm: ['crm', 'approve'] },
   { key: 'crmMine', en: 'New contacts given to you — call them', ar: 'عملاء جداد متوزّعين عليك — كلّمهم', href: '/dashboard/crm?owner=me', urgent: true, perm: ['crm', 'update'] },
   { key: 'crmTasks', en: 'Customer tasks due', ar: 'مهام عملاء مطلوبة', href: '/dashboard/crm?owner=me', urgent: false, perm: ['crm', 'update'] },
+  { key: 'crmAtRisk', en: 'Families at risk of leaving', ar: 'عائلات في خطر نخسرها', href: '/dashboard/crm?tab=risk', urgent: false, perm: ['crm', 'approve'] },
+  { key: 'crmOffersAnswered', en: 'Price offers answered — follow up', ar: 'عروض أسعار اترد عليها — كمّل', href: '/dashboard/crm?tab=deals', urgent: true, perm: ['crm', 'update'] },
   { key: 'formAnswers', en: 'New form answers to handle', ar: 'ردود جديدة على الفورمات', href: '/dashboard/forms', urgent: false, perm: ['forms', 'update'] },
   { key: 'formAnswersMine', en: 'Form answers given to you', ar: 'ردود فورمات متوزّعة عليك', href: '/dashboard/forms', urgent: true, perm: ['forms', 'update'] },
   { key: 'studentMerges', en: 'Duplicate students to merge (waiting for you)', ar: 'طلبات دمج طلاب مكررين مستنية موافقتك', href: '/dashboard/student-merge?tab=requests', urgent: false, perm: ['student_merge', 'approve'] },

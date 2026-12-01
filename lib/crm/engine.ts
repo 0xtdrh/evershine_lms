@@ -12,6 +12,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces } from '@/lib/places/server'
 import { canonPhone } from '@/lib/forms/rules'
+import { DEFAULT_BODY_STAGES, cleanStages, type BodyStage } from './bodies'
 import { DEFAULT_HOURS, addWorkingHours, interest, nextStep, stageOf, workOrder, type EventKind, type JourneyEvent, type WorkHours } from './journey'
 
 type User = { id: string; role: string }
@@ -27,18 +28,19 @@ export const OUTCOMES = ['ANSWERED', 'NO_ANSWER', 'CALL_BACK', 'INTERESTED', 'NO
 // ── settings ────────────────────────────────────────────────────────────────
 
 export type CrmRule = { campusId: string | null; kind: Kind | null; userIds: string[] }
-export type CrmSettings = { firstContactHours: number; workHours: WorkHours; rules: CrmRule[] }
+export type CrmSettings = { firstContactHours: number; workHours: WorkHours; rules: CrmRule[]; bodyStages: BodyStage[] }
 const KEY = 'crm.settings'
-export const DEFAULT_CRM: CrmSettings = { firstContactHours: 2, workHours: DEFAULT_HOURS, rules: [] }
+export const DEFAULT_CRM: CrmSettings = { firstContactHours: 2, workHours: DEFAULT_HOURS, rules: [], bodyStages: DEFAULT_BODY_STAGES }
 export async function crmSettings(): Promise<CrmSettings> {
   const raw = await getSetting<Partial<CrmSettings>>(KEY, DEFAULT_CRM)
-  return { ...DEFAULT_CRM, ...raw, workHours: { ...DEFAULT_HOURS, ...(raw.workHours ?? {}) } }
+  return { ...DEFAULT_CRM, ...raw, workHours: { ...DEFAULT_HOURS, ...(raw.workHours ?? {}) }, bodyStages: cleanStages(raw.bodyStages) }
 }
 export async function saveCrmSettings(userId: string, patch: Partial<CrmSettings>) {
   const cur = await crmSettings()
   const next: CrmSettings = {
     firstContactHours: Math.max(0.5, Math.min(72, Number(patch.firstContactHours ?? cur.firstContactHours))),
     workHours: patch.workHours ? { days: patch.workHours.days.filter((d) => d >= 0 && d <= 6), from: Math.max(0, Math.min(23, patch.workHours.from)), to: Math.max(1, Math.min(24, patch.workHours.to)) } : cur.workHours,
+    bodyStages: patch.bodyStages ? cleanStages(patch.bodyStages) : cur.bodyStages,
     rules: (patch.rules ?? cur.rules).slice(0, 50).map((r) => ({ campusId: r.campusId || null, kind: (KINDS as readonly string[]).includes(r.kind ?? '') ? r.kind : null, userIds: (r.userIds ?? []).slice(0, 20) })),
   }
   await setSetting(KEY, next, userId)

@@ -11,7 +11,8 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { KIND_TEXT, t3, type Options } from './labels'
 
 type Rule = { campusId: string | null; kind: string | null; userIds: string[] }
-type S = { firstContactHours: number; workHours: { days: number[]; from: number; to: number }; rules: Rule[] }
+type Stage = { key: string; en: string; ar: string; chance: number }
+type S = { firstContactHours: number; workHours: { days: number[]; from: number; to: number }; rules: Rule[]; bodyStages: Stage[] }
 const inp = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
 
 export function CrmSettingsPanel({ opts }: { opts?: Options }) {
@@ -72,6 +73,20 @@ export function CrmSettingsPanel({ opts }: { opts?: Options }) {
           </div>
         ))}
         <button type="button" onClick={() => setS({ ...s, rules: [...s.rules, { campusId: null, kind: null, userIds: [] }] })} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-600"><Plus className="h-4 w-4" />{L('Add a rule', 'ضيف قاعدة')}</button>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 className="font-bold text-slate-900">{L('Stages for schools and companies', 'مراحل المدارس والشركات')}</h2>
+        <p className="text-xs text-slate-500">{L('Each deal moves through these stages by hand. The % is the chance used for the expected income. Won / lost are always there.', 'كل صفقة بتتنقل في المراحل دي بإيد الموظف. النسبة = فرصة الكسب اللي بيتحسب بيها الدخل المتوقع. «كسبناها» و«خسرناها» موجودين دايماً.')}</p>
+        {s.bodyStages.map((st, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_4.5rem_auto] items-center gap-2">
+            <input aria-label={L('Arabic name', 'الاسم عربي')} dir="rtl" className={inp} value={st.ar} onChange={(e) => setS({ ...s, bodyStages: s.bodyStages.map((x, j) => (j === i ? { ...x, ar: e.target.value } : x)) })} />
+            <input aria-label={L('English name', 'الاسم إنجليزي')} dir="ltr" className={inp} value={st.en} onChange={(e) => setS({ ...s, bodyStages: s.bodyStages.map((x, j) => (j === i ? { ...x, en: e.target.value } : x)) })} />
+            <input aria-label={L('Chance %', 'الفرصة %')} type="number" min={0} max={100} className={inp} value={st.chance} onChange={(e) => setS({ ...s, bodyStages: s.bodyStages.map((x, j) => (j === i ? { ...x, chance: Number(e.target.value) } : x)) })} />
+            <button type="button" aria-label={L('Remove', 'شيل')} disabled={s.bodyStages.length < 2} onClick={() => setS({ ...s, bodyStages: s.bodyStages.filter((_, j) => j !== i) })} className="grid h-11 w-9 place-items-center text-slate-400 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
+          </div>
+        ))}
+        {s.bodyStages.length < 10 && <button type="button" onClick={() => setS({ ...s, bodyStages: [...s.bodyStages, { key: '', en: '', ar: '', chance: 50 }] })} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-600"><Plus className="h-4 w-4" />{L('Add a stage', 'ضيف مرحلة')}</button>}
       </section>
 
       <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className="min-h-12 w-full rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save settings', 'احفظ الإعدادات')}</button>

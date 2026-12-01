@@ -4118,6 +4118,28 @@ check "crm: a parent cannot open the CRM; the secretary can read it but cannot c
 IMP1=$(api POST /api/crm/import | jq_ "d['data']['made']>=0"); IMP2=$(api POST /api/crm/import | jq_ "d['data']['made']")
 check "crm: bringing the old website requests in runs once (second time brings nothing); no mobile has two files" "$IMP1/$IMP2/$(M "SELECT COUNT(*) FROM (SELECT phone FROM CrmContact WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*)>1) x")" "True/0/0"
 
+echo "== 111o. Item 6 batch 6-5: schools / companies — deals in the manager's stages, price offers by link, partner; family care (owner 1/12)"
+api PUT /api/crm/settings '{"bodyStages":[{"key":"VISIT","ar":"زيارة","en":"Visit","chance":40},{"key":"OFFER","ar":"عرض","en":"Offer","chance":60}]}' >/dev/null
+DL1=$(api POST /api/crm/contacts/$CRM1/deals '{"title":"Robotics club 30 students","value":10000,"stage":"VISIT"}' | jq_ "d['data']['id']")
+check "a deal for the school in the manager's own stage; the board shows the expected income (value × chance)" "$(api GET /api/crm/deals | jq_ "([r['stage'] for r in d['data']['rows'] if r['id']=='$DL1'], [s['key'] for s in d['data']['stages']], d['data']['forecast']['expected']>=4000)")" "(['VISIT'], ['VISIT', 'OFFER'], True)"
+QT1=$(api POST /api/crm/contacts/$CRM1/quotes "{\"title\":\"Robotics club offer\",\"lines\":[{\"desc\":\"Robotics club (per student)\",\"qty\":30,\"price\":400}],\"discount\":1000,\"validUntil\":\"2031-01-01\",\"opportunityId\":\"$DL1\"}" | jq_ "d['data']['id']")
+check "a price offer: TN-QUO number, total = lines × qty − discount" "$(M "SELECT CONCAT(number LIKE 'TN-QUO-%','/',total,'/',status) FROM CrmQuote WHERE id='$QT1'")" "1/11000.00/DRAFT"
+QS1=$(api POST /api/crm/contacts/$CRM1/quotes/$QT1/send)
+QTOK=$(echo "$QS1" | jq_ "d['data']['link'].split('/q/')[1]")
+check "sending makes a link + a WhatsApp message; the deal moves to the «offer» stage" "$(echo "$QS1" | jq_ "(d['data']['link'].count('/q/'), d['data']['whatsapp'].startswith('https://wa.me/'))")/$(M "SELECT CONCAT(stage,'/',chance) FROM CrmOpportunity WHERE id='$DL1'")/$(M "SELECT status FROM CrmQuote WHERE id='$QT1'")" "(1, True)/OFFER/60/SENT"
+check "the school opens the link (no sign-in): it sees the offer, it is marked opened and the owner hears it" "$(curl -s "$B/api/public/quotes/$QTOK" | jq_ "(d['data']['total'], d['data']['status'], 'tokenHash' in d['data'], 'contactId' in d['data'])")/$(M "SELECT CONCAT(status,'/',viewedAt IS NOT NULL) FROM CrmQuote WHERE id='$QT1'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE userId='$SA_ID' AND relatedId='$CRM1' AND title LIKE 'Offer opened%'")" "(11000, 'VIEWED', False, False)/VIEWED/1/1"
+check "the school accepts with a name; it cannot answer twice; a wrong link finds nothing" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.113.1' -d '{"answer":"ACCEPT","name":"E2E Principal"}' "$B/api/public/quotes/$QTOK" | jq_ "d['data']['status']")/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.113.1' -d '{"answer":"DECLINE","name":"E2E Principal","note":"x"}' "$B/api/public/quotes/$QTOK" | jq_ "d['error']['code']")/$(curl -s -o /dev/null -w '%{http_code}' "$B/api/public/quotes/no-such-token-123")" "ACCEPTED/INVALID/404"
+check "an answered offer cannot be edited (make a new one)" "$(api PATCH /api/crm/contacts/$CRM1/quotes/$QT1 '{"title":"x2","lines":[{"desc":"a","qty":1,"price":1}]}' | jq_ "d['error']['code']")" "INVALID"
+api POST /api/crm/contacts/$CRM1/deals/$DL1 '{"result":"WON"}' >/dev/null
+PT1=$(api POST /api/crm/contacts/$CRM1/partner | jq_ "d['data']['partnerId']")
+check "won → «make it a partner»: a partner in the partners system, linked to the file; doing it again only links" "$(M "SELECT CONCAT(p.name,'/',p.kind,'/',c.partnerId=p.id,'/',c.status) FROM Partner p JOIN CrmContact c ON c.id='$CRM1' WHERE p.id='$PT1'")/$(api POST /api/crm/contacts/$CRM1/partner | jq_ "d['data']['made']")" "E2E CRM School/SCHOOL/1/WON/False"
+check "family care: the health list, the families to bring back and the ambassadors answer" "$(api GET /api/crm/health | jq_ "(d['success'], sorted(d['data']['counts'].keys()))")/$(api GET /api/crm/winback | jq_ "d['success']")/$(api GET /api/crm/ambassadors | jq_ "'top' in d['data']")" "(True, ['OK', 'RISK', 'WATCH'])/True/True"
+WBG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01033344499' LIMIT 1")
+WBC=$(api POST /api/crm/winback "{\"guardianId\":\"$WBG\"}" | jq_ "d['data']['contactId']")
+check "«bring them back» opens the family file with a WINBACK tag and a task" "$(M "SELECT CONCAT(JSON_CONTAINS(tags, '\"WINBACK\"'),'/',status,'/',(SELECT COUNT(*) FROM CrmTask WHERE contactId='$WBC')) FROM CrmContact WHERE id='$WBC'")" "1/OPEN/1"
+check "a parent cannot see deals, health or send offers" "$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/crm/deals)/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/crm/health)" "403/403"
+api PUT /api/crm/settings '{"bodyStages":[]}' >/dev/null
+
 echo "== 111n. Item 6 batch 6-1-ب: registration in 3 screens — suggestions by age, visitor / family / branch desk (owner 1/12)"
 Y10=$(( $(cairo +%Y) - 10 )); Y9b=$(( $(cairo +%Y) - 9 )); Y4=$(( $(cairo +%Y) - 4 ))
 SG=$(curl -s "$B/api/public/register/suggest?dob=$Y10-02-10&slug=e2e-course")

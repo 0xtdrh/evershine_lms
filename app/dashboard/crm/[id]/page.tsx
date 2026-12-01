@@ -17,17 +17,21 @@ import { AccessDenied } from '@/components/AccessDenied'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { STAGES, type Heat, type NextStep } from '@/lib/crm/journey'
+import { BodyPanels } from '@/components/crm/BodyPanels'
 import { EVENT_TEXT, HEAT_CLASS, KIND_TEXT, LOST_TEXT, OUTCOME_TEXT, STATUS_TEXT, fmtWhen, heatBadge, stageText, t3, type Options } from '@/components/crm/labels'
 
 type Contact = {
   id: string; kind: string; name: string; orgName: string | null; phone: string | null; email: string | null; status: string; stage: string; score: number; heat: Heat
-  step: NextStep & { dueAt: string | null }; owner: { id: string; displayName: string | null } | null; ownerId: string | null; campusId: string | null; guardianId: string | null
+  step: NextStep & { dueAt: string | null }; owner: { id: string; displayName: string | null } | null; ownerId: string | null; campusId: string | null; guardianId: string | null; partnerId: string | null
   firstSource: string | null; lastSource: string | null; campaign: string | null; notNowUntil: string | null; lostReason: string | null; note: string | null; createdAt: string; firstDueAt: string | null; firstContactAt: string | null
   children: { firstName?: string }[] | null
   events: { id: string; kind: string; outcome: string | null; note: string | null; at: string; by: string | null }[]
   tasks: { id: string; title: string; dueAt: string; doneAt: string | null }[]
   forms: { id: string; formId: string; createdAt: string; title: { titleEn: string; titleAr: string } | null }[]
 }
+const ORGS = ['SCHOOL', 'COMPANY', 'PARTNER', 'SPONSOR', 'CUSTOMER']
+/** a system note written «English · عربي» shows in the screen's language */
+const biNote = (n: string) => { const m = n.match(/^(.*?) · ([^·]*[؀-ۿ][^·]*)$/s); return m ? L(m[1], m[2]) : n }
 type Sheet = null | 'CALL' | 'WHATSAPP' | 'NOTE' | 'NOT_NOW' | 'LOST' | 'TASK'
 const inp = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
 const wa = (p: string) => `https://wa.me/${p.replace(/^0/, '20').replace(/\D/g, '')}`
@@ -88,7 +92,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
         </section>
       )}
 
-      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+      {!ORGS.includes(c.kind) && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
         <h2 className="text-sm font-bold text-slate-700">{L('The journey', 'الرحلة')}</h2>
         <ol className="flex gap-1 overflow-x-auto pb-1">
           {STAGES.map((s, i) => (
@@ -96,7 +100,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
           ))}
         </ol>
         <p className="text-xs text-slate-500">{L('It moves by itself from what really happens (forms, gift course, test, booking, payment, sessions).', 'بتتحرك لوحدها من اللي بيحصل فعلاً (فورم، كورس هدية، اختبار، حجز، دفع، حصص).')}</p>
-      </section>
+      </section>}
 
       {canEdit && (
         <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -118,6 +122,8 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
           </select>
         ) : <p className="text-sm">{c.owner?.displayName ?? '—'}</p>}
       </section>
+
+      {ORGS.includes(c.kind) && <BodyPanels contactId={c.id} partnerId={c.partnerId} canEdit={canEdit} canPartner={can('partners', 'create')} onChanged={() => qc.invalidateQueries({ queryKey: ['crm-contact', id] })} />}
 
       {c.tasks.length > 0 && (
         <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
@@ -146,7 +152,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
             {c.events.map((e) => (
               <li key={e.id} className="text-sm">
                 <p className="font-semibold text-slate-800">{EVENT_TEXT[e.kind]?.[2] ?? '•'} {t3(EVENT_TEXT, e.kind)}{e.outcome ? <span className="font-normal text-slate-500"> — {OUTCOME_TEXT[e.outcome] ? t3(OUTCOME_TEXT, e.outcome) : t3(LOST_TEXT, e.outcome)}</span> : null}</p>
-                {e.note && <p className="whitespace-pre-line text-slate-600">{e.note}</p>}
+                {e.note && <p className="whitespace-pre-line text-slate-600">{biNote(e.note)}</p>}
                 <p className="text-xs text-slate-400">{fmtWhen(e.at)}{e.by ? ` · ${e.by}` : ''}</p>
               </li>
             ))}

@@ -6512,6 +6512,8 @@ model CrmContact {
   /// cached from the events (refreshed on every change): journey stage, 🔥 score
   stage            String    @default("KNOWN") @db.VarChar(12)
   score            Int       @default(0)
+  /// 6-5: the partner made when a school / company deal was won
+  partnerId        String?   @db.VarChar(40)
   tags             Json?
   note             String?   @db.Text
   children         Json?
@@ -6573,6 +6575,36 @@ model CrmOpportunity {
   createdById String?   @db.VarChar(40)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@index([contactId])
+  @@index([status])
+}
+
+/// Item 6 batch 6-5 (owner 1/12): a price offer for a school / company (TN-QUO-YYYY-NNNNN). Sent as a link the customer opens
+/// (we see when it was opened) and accepts / declines with a name. Lines: [{ desc, qty, price }].
+model CrmQuote {
+  id            String    @id @default(cuid())
+  number        String    @unique @db.VarChar(30)
+  contactId     String    @db.VarChar(40)
+  opportunityId String?   @db.VarChar(40)
+  title         String    @db.VarChar(200)
+  lines         Json
+  discount      Decimal   @default(0) @db.Decimal(12, 2)
+  total         Decimal   @default(0) @db.Decimal(12, 2)
+  validUntil    DateTime?
+  note          String?   @db.Text
+  /// DRAFT | SENT | VIEWED | ACCEPTED | DECLINED
+  status        String    @default("DRAFT") @db.VarChar(9)
+  tokenHash     String?   @unique @db.VarChar(64)
+  sentAt        DateTime?
+  viewedAt      DateTime?
+  viewCount     Int       @default(0)
+  decidedAt     DateTime?
+  decidedName   String?   @db.VarChar(120)
+  decidedNote   String?   @db.Text
+  createdById   String?   @db.VarChar(40)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([contactId])
   @@index([status])
