@@ -44,6 +44,9 @@ const memo = <T,>(f: () => Promise<T>) => { let p: Promise<T> | null = null; ret
 const inIds = (ids: string[] | null) => (ids ? { in: ids.length ? ids : ['__none__'] } : undefined)
 
 const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
+  // 6-1 forms: new / waiting answers in the forms of my places, and the ones given to me
+  formAnswers: async (c) => (await import('@/lib/forms/engine')).openAnswersCount(c.user),
+  formAnswersMine: async (c) => prisma.formResponse.count({ where: { assignedToId: c.user.id, status: { in: ['NEW', 'PENDING'] } } }),
   studentMerges: async (c) => prisma.studentMerge.count({ where: { status: 'PENDING', ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds ?? [] } }] }) } }),
   studentRequests: async (c) => prisma.studentRequest.count({ where: { OR: [{ status: 'PENDING' }, { status: 'DONE', backAskedAt: { not: null }, returnedAt: null }], ...(c.places.all ? {} : { studentId: { in: (await visibleStudentIds(c.places)) ?? [] } }) } }),
   studentRequestsApproval: async (c) => prisma.studentRequest.count({ where: { status: 'APPROVAL', ...(c.places.all ? {} : { studentId: { in: (await visibleStudentIds(c.places)) ?? [] } }) } }),

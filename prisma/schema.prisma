@@ -6257,3 +6257,112 @@ model VideoWatch {
   @@index([classSectionId, sessionId])
   @@index([studentId, lastAt])
 }
+
+/// Item 6 batch 6-1 (owner 1/12): the forms system. A form = questions (fields, in steps) + settings (goal, who fills it,
+/// account mode, dates, limits, link to a course / group / event …) + what happens after sending (actions).
+/// Every published change makes a FormVersion, so old answers keep the questions they were given.
+model FormDef {
+  id           String    @id @default(cuid())
+  slug         String    @unique @db.VarChar(60)
+  /// the template it started from (lib/forms/templates.ts), or CUSTOM
+  template     String    @default("CUSTOM") @db.VarChar(30)
+  titleEn      String    @db.VarChar(160)
+  titleAr      String    @db.VarChar(160)
+  introEn      String?   @db.Text
+  introAr      String?   @db.Text
+  /// DRAFT | PUBLISHED | CLOSED | ARCHIVED
+  status       String    @default("DRAFT") @db.VarChar(10)
+  version      Int       @default(0)
+  fields       Json
+  settings     Json
+  actions      Json
+  /// the place that owns it (null = company); staff see the forms of their places
+  campusId     String?   @db.VarChar(40)
+  createdById  String?
+  publishedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status])
+  @@index([campusId])
+}
+
+model FormVersion {
+  id        String   @id @default(cuid())
+  formId    String   @db.VarChar(40)
+  version   Int
+  fields    Json
+  settings  Json
+  createdAt DateTime @default(now())
+
+  @@unique([formId, version])
+}
+
+model FormResponse {
+  id           String    @id @default(cuid())
+  formId       String    @db.VarChar(40)
+  version      Int
+  answers      Json
+  /// NEW | REVIEWED | PENDING (waits for approval) | ACCEPTED | REJECTED
+  status       String    @default("NEW") @db.VarChar(10)
+  name         String?   @db.VarChar(160)
+  phone        String?   @db.VarChar(30)
+  email        String?   @db.VarChar(160)
+  userId       String?   @db.VarChar(40)
+  guardianId   String?   @db.VarChar(40)
+  /// children of the family made / linked by this answer ([{ memberId?, studentId?, name }])
+  people       Json?
+  /// where it came from: ?src=… &c=campaign &ref=code, the short link, the website visit
+  source       String?   @db.VarChar(60)
+  campaign     String?   @db.VarChar(60)
+  ref          String?   @db.VarChar(60)
+  visitId      String?   @db.VarChar(40)
+  tags         Json?
+  assignedToId String?   @db.VarChar(40)
+  note         String?   @db.Text
+  decidedById  String?   @db.VarChar(40)
+  decidedAt    DateTime?
+  /// a link the sender can use to change the answer (sha256 of the token)
+  editTokenHash String?  @db.VarChar(64)
+  ip           String?   @db.VarChar(64)
+  userAgent    String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([formId, createdAt])
+  @@index([formId, phone])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([guardianId])
+}
+
+/// S126: every step of a form (opened, a step reached, sent) — for the drop-off report and later analysis
+model FormEvent {
+  id        String   @id @default(cuid())
+  formId    String   @db.VarChar(40)
+  /// one browser visit of the form
+  session   String   @db.VarChar(40)
+  /// VIEW | STEP | SUBMIT
+  kind      String   @db.VarChar(8)
+  step      Int      @default(0)
+  source    String?  @db.VarChar(60)
+  createdAt DateTime @default(now())
+
+  @@index([formId, createdAt])
+  @@index([formId, session])
+}
+
+/// S125: short links (/s/<code>) for forms, campaigns, pages — counted
+model ShortLink {
+  id          String   @id @default(cuid())
+  code        String   @unique @db.VarChar(20)
+  path        String   @db.VarChar(500)
+  /// FORM | CAMPAIGN | PAGE
+  kind        String   @default("PAGE") @db.VarChar(10)
+  refId       String?  @db.VarChar(40)
+  clicks      Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([refId])
+}

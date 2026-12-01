@@ -4005,6 +4005,47 @@ check "open course: the parent opens it with one press → enrolled, NO invoice;
 check "open course: staff cannot join for a student; the report counts who started" "$(curl -s -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "{\"studentId\":\"$LK\",\"levelId\":\"$OL\"}" $B/api/recorded/open/join | jq_ "d['success']")/$(api GET "/api/recorded/open/report?levelId=$OL" | jq_ "(d['data']['started'] >= 1, any(r['studentId']=='$LK' for r in d['data']['rows']))")" "False/(True, True)"
 check "open course: the joined course shows under «joined» for the parent" "$(curl -s -b "$RQPJ" $B/api/recorded/open | jq_ "any(j['levelId']=='$OL' for c in d['data'] if c['studentId']=='$LK' for j in c['joined'])")" "True"
 
+echo "== 111j. Item 6 batch 6-1: the forms system (owner 1/12)"
+# a form from a template, published; the public side needs no login
+FID=$(api POST /api/forms '{"template":"INTEREST"}' | jq_ "d['data']['id']"); FSL=$(M "SELECT slug FROM FormDef WHERE id='$FID'")
+check "forms: a form is made from a template (draft, its questions copied) and the public link is closed until published" "$(M "SELECT CONCAT(status,'/',JSON_LENGTH(fields)>=5) FROM FormDef WHERE id='$FID'")/$(curl -s $B/api/public/forms/$FSL | jq_ "d['error']['code']")" "DRAFT/1/NOT_FOUND"
+check "forms: publish makes version 1; the public form opens with no login (no actions, no private flags sent)" "$(api POST /api/forms/$FID/publish | jq_ "d['data']['version']")/$(curl -s $B/api/public/forms/$FSL | jq_ "(d['data']['state']['open'], 'actions' in d['data']['form'], len(d['data']['form']['fields'])>=5)")" "1/(True, False, True)"
+# a wrong answer: the required ones come back one by one
+check "forms: missing answers are refused with the question ids" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"answers":{"contact":{"firstName":"Sa","phone":"123"}}}' $B/api/public/forms/$FSL | jq_ "(d['error']['code'], sorted(x['field'] for x in d['error']['details']))")" "('INVALID', ['children', 'consent', 'contact'])"
+# a new family: the account is made by the mobile, the child becomes a family member, the answer is given to a person
+FPH=01077712345
+FAN='{"answers":{"contact":{"firstName":"سلمى","lastName":"فورم","phone":"+20 10 7771 2345"},"children":[{"firstName":"Yassin","dob":"2017-03-04","gender":"MALE"}],"consent":true},"q":{"src":"facebook","c":"summer"}}'
+FR=$(printf '%s' "$FAN" | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL)
+check "forms: a new family sends it — the family account is made by the mobile (the password link is NEVER on the page), the child is kept, the source is read from the link, Arabic kept" "$(echo "$FR" | jq_ "(d['success'], d['data']['newAccount'] and 'setupPath' not in d['data'])")/$(M "SELECT CONCAT(COUNT(*),'/',MAX(r.source),'/',MAX(r.campaign),'/',MAX(r.name)) FROM FormResponse r WHERE r.formId='$FID'")/$(M "SELECT COUNT(*) FROM FamilyMember m JOIN Guardian g ON g.id=m.guardianId WHERE g.phoneNumber='$FPH' AND m.firstName='Yassin'")" "(True, True)/1/facebook/summer/سلمى فورم/1"
+check "forms: the answer is given to a person in turn and the managers are told" "$(M "SELECT assignedToId IS NOT NULL FROM FormResponse WHERE formId='$FID'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='FORM_RESPONSE' AND relatedId='$FID'")" "1/1"
+# the same mobile again: the same family, the same child (never twice)
+printf '%s' "$FAN" | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL >/dev/null
+check "forms: the same mobile again = the same family and the same child (no second account, no second child)" "$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='$FPH'")/$(M "SELECT COUNT(*) FROM FamilyMember m JOIN Guardian g ON g.id=m.guardianId WHERE g.phoneNumber='$FPH'")/$(M "SELECT COUNT(DISTINCT guardianId) FROM FormResponse WHERE formId='$FID'")" "1/1/1"
+check "forms: a bot (the hidden field) is answered «sent» and nothing is kept" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"answers":{},"website":"x"}' $B/api/public/forms/$FSL | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FormResponse WHERE formId='$FID'")" "True/2"
+# settings: one answer per mobile, waits for approval; a change is not public until published again
+FDATA=$(api GET /api/forms/$FID | PYTHONIOENCODING=utf-8 python -X utf8 -c "import sys,json;d=json.load(sys.stdin)['data'];d['settings']['onePer']='PHONE';d['actions'].append({'kind':'APPROVAL'});d['fields'][0]['labelEn']='Changed label';print(json.dumps({k:d[k] for k in ['titleEn','titleAr','introEn','introAr','fields','settings','actions']}))")
+api PATCH /api/forms/$FID "$FDATA" >/dev/null
+check "forms: a saved change stays hidden until published again (answers keep their version)" "$(curl -s $B/api/public/forms/$FSL | jq_ "d['data']['form']['fields'][0]['labelEn']")/$(api POST /api/forms/$FID/publish | jq_ "d['data']['version']")/$(curl -s $B/api/public/forms/$FSL | jq_ "d['data']['form']['fields'][0]['labelEn']")" "Your name and mobile/2/Changed label"
+check "forms: one answer per mobile — the same mobile is refused" "$(printf '%s' "$FAN" | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL | jq_ "d['error']['code']")" "DUPLICATE"
+FAN2=$(echo "$FAN" | sed 's/+20 10 7771 2345/01077712346/')
+check "forms: an answer that waits for approval is PENDING; a manager accepts it" "$(printf '%s' "$FAN2" | curl -s -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/public/forms/$FSL | jq_ "d['data']['status']")/$(api PATCH /api/forms/$FID/responses/$(M "SELECT id FROM FormResponse WHERE formId='$FID' AND version=2") '{"status":"ACCEPTED","note":"اتكلمنا معاها"}' | jq_ "d['data']['status']")/$(M "SELECT note FROM FormResponse WHERE formId='$FID' AND version=2")" "PENDING/ACCEPTED/اتكلمنا معاها"
+# the numbers (S126) and the short link (S125)
+FSES=e2esession01
+curl -s -X POST -H 'Content-Type: application/json' -d "{\"session\":\"$FSES\",\"kind\":\"VIEW\",\"step\":0}" $B/api/public/forms/$FSL/event >/dev/null
+curl -s -X POST -H 'Content-Type: application/json' -d "{\"session\":\"$FSES\",\"kind\":\"STEP\",\"step\":2}" $B/api/public/forms/$FSL/event >/dev/null
+check "forms: the numbers — opened, step 2 reached, sent, sources" "$(api GET /api/forms/$FID/stats | jq_ "(d['data']['views']>=1, any(s['step']==2 for s in d['data']['steps']), d['data']['sent'], d['data']['sources'][0]['source'])")" "(True, True, 3, 'facebook')"
+FSHORT=$(api POST "/api/forms/$FID/link?src=flyer" | jq_ "d['data']['short']")
+check "forms: the short link opens the form with its source, and is counted" "$(curl -s -o /dev/null -w '%{redirect_url}' $B$FSHORT | grep -o "/f/$FSL?src=flyer")/$(M "SELECT clicks FROM ShortLink WHERE code='${FSHORT#/s/}'")" "/f/$FSL?src=flyer/1"
+FRID=$(M "SELECT id FROM FormResponse WHERE formId='$FID' AND phone='$FPH' LIMIT 1")
+check "forms: staff send the account link by WhatsApp (after a call) to the same mobile; a parent cannot" "$(api POST /api/forms/$FID/responses/$FRID/setup-link | jq_ "d['data']['whatsapp'].startswith('https://wa.me/201077712345?text=')")/$(M "SELECT COUNT(*) FROM AccountSetupLink l JOIN Guardian g ON g.id=l.guardianId WHERE g.phoneNumber='$FPH' AND l.usedAt IS NULL")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' -X POST $B/api/forms/$FID/responses/$FRID/setup-link)" "True/1/403"
+check "forms: answers to Excel" "$(curl -s -b "$JAR" -o /dev/null -w '%{content_type}' "$B/api/forms/$FID/responses?format=xlsx")" "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# a form for signed-in families: the family data come filled (S127) and the child is picked, not typed
+FID2=$(api POST /api/forms '{"template":"PHOTO_CONSENT"}' | jq_ "d['data']['id']"); FSL2=$(M "SELECT slug FROM FormDef WHERE id='$FID2'"); api POST /api/forms/$FID2/publish >/dev/null
+FKID=$(curl -s -b "$RQPJ" $B/api/public/forms/$FSL2 | jq_ "[c['studentId'] for c in d['data']['prefill']['children'] if c.get('studentId')][0]")
+check "forms: signed-in only — no login is refused; the signed-in mother gets her children filled and picks one" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"answers":{}}' $B/api/public/forms/$FSL2 | jq_ "d['error']['code']")/$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d "{\"answers\":{\"children\":[{\"studentId\":\"$FKID\"}],\"photos\":\"inside\"}}" $B/api/public/forms/$FSL2 | jq_ "d['success']")/$(M "SELECT people LIKE '%$FKID%' FROM FormResponse WHERE formId='$FID2'")" "SIGN_IN/True/1"
+check "forms: a closed form refuses answers; a parent cannot open the staff forms screen" "$(api POST /api/forms/$FID2/status '{"status":"CLOSED"}' >/dev/null; curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d "{\"answers\":{\"children\":[{\"studentId\":\"$FKID\"}],\"photos\":\"no\"}}" $B/api/public/forms/$FSL2 | jq_ "d['error']['code']")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/forms)" "CLOSED/403"
+check "forms: «your work today» counts the new answers" "$(api GET /api/today | jq_ "any(t['key']=='formAnswers' and t['count']>=1 for t in d['data']['tasks'])")" "True"
+
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

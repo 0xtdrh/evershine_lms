@@ -10,7 +10,7 @@ import { Prisma, type PrismaClient } from '@prisma/client'
 
 /** Tables whose changes are kept (Prisma model names). */
 export const AUDITED_MODELS = new Set([
-  'Student', 'Guardian', 'ClassSection', 'StudentEnrollment', 'FeeInvoice', 'FeePayment', 'Teacher', 'Expense', 'Campus',
+  'FormDef', 'Student', 'Guardian', 'ClassSection', 'StudentEnrollment', 'FeeInvoice', 'FeePayment', 'Teacher', 'Expense', 'Campus',
   'Level', 'AcademicSubject', 'Track', 'User', 'DiscountAssignment', 'DiscountType', 'Refund', 'SalarySlip', 'MoneyAccount',
   'AccountRoute', 'FeeType', 'FeeRule', 'Holiday', 'PaymentMethod', 'PaymentAccount', 'AppSetting', 'RolePermission',
   'UserPermissionOverride', 'LocationPermissionOverride', 'Partner', 'PartnerDeal', 'CurriculumEdition', 'Agreement',

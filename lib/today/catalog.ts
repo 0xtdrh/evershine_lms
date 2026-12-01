@@ -10,7 +10,7 @@ import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export const TASK_KEYS = [
   // office / managers
-  'admissions', 'leads', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
+  'admissions', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'birthdays',
   // partners / learning
@@ -37,6 +37,8 @@ const MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER']
 const STAFF = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING']
 
 export const TASKS: TaskDef[] = [
+  { key: 'formAnswers', en: 'New form answers to handle', ar: 'ردود جديدة على الفورمات', href: '/dashboard/forms', urgent: false, perm: ['forms', 'update'] },
+  { key: 'formAnswersMine', en: 'Form answers given to you', ar: 'ردود فورمات متوزّعة عليك', href: '/dashboard/forms', urgent: true, perm: ['forms', 'update'] },
   { key: 'studentMerges', en: 'Duplicate students to merge (waiting for you)', ar: 'طلبات دمج طلاب مكررين مستنية موافقتك', href: '/dashboard/student-merge?tab=requests', urgent: false, perm: ['student_merge', 'approve'] },
   { key: 'studentRequests', en: 'Freeze / stop / change requests to answer', ar: 'طلبات تجميد / إيقاف / تغيير مستنية رد', href: '/dashboard/student-requests', urgent: true, perm: ['student_requests', 'update'] },
   { key: 'studentRequestsApproval', en: 'Requests waiting for a manager (money or an exception)', ar: 'طلبات مستنية موافقة المدير (فلوس أو استثناء)', href: '/dashboard/student-requests', urgent: true, perm: ['student_requests', 'approve'] },
