@@ -12,6 +12,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
 import { staffNames } from '@/lib/contacts/contact-log'
+import { logTask } from './log'
 import { AUTO_KINDS, autoKind, escalationLevel, mergeAutoSettings, sourceKey, suggestPeople, type AutoSetting, type AutoSettings } from './auto-rules'
 
 const KEY = 'work.auto'
@@ -64,6 +65,7 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
     select: { id: true },
   })
   await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: (extra.title ?? k.ar).slice(0, 140), relatedId: t.id })
+  await logTask(t.id, null, 'AUTO', kind)
   return t.id
 }
 
@@ -71,7 +73,10 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
 async function closeSolved(kind: string, stillNeeded: Set<string>, prefix = '') {
   const open = await prisma.workTask.findMany({ where: { autoKind: kind, status: { not: 'DONE' }, ...(prefix ? { sourceKey: { startsWith: `${kind}:${prefix}` } } : {}) }, select: { id: true, sourceKey: true } })
   const done = open.filter((t) => !stillNeeded.has(t.sourceKey ?? ''))
-  if (done.length) await prisma.workTask.updateMany({ where: { id: { in: done.map((t) => t.id) } }, data: { status: 'DONE', doneAt: new Date(), autoClosedAt: new Date() } })
+  if (done.length) {
+    await prisma.workTask.updateMany({ where: { id: { in: done.map((t) => t.id) } }, data: { status: 'DONE', doneAt: new Date(), autoClosedAt: new Date() } })
+    for (const t of done) await logTask(t.id, null, 'AUTO_CLOSED', null)
+  }
   return done.length
 }
 
@@ -133,6 +138,15 @@ export async function autoTasksSweep() {
     const newContacts = await prisma.crmContact.findMany({ where: { status: 'OPEN', firstContactAt: null, createdAt: { gte: new Date(Date.now() - 3 * 86_400_000) }, kind: 'FAMILY' }, select: { id: true, name: true, campusId: true }, take: 300 })
     for (const c of newContacts) await want('CRM_NEW', c.id, c.campusId, { title: `${autoKind('CRM_NEW')!.ar}: ${c.name ?? ''}`.trim(), href: `/dashboard/crm/${c.id}` })
 
+    // NO_SUBSTITUTE: an approved instructor absence in the next 3 days with a group and no confirmed substitute
+    const soon = await prisma.teacherAbsence.findMany({ where: { status: 'APPROVED', date: { gte: day(today), lte: day(addDays(today, 3)) } }, select: { id: true, date: true, scope: true, classSectionId: true, teacherId: true, teacher: { select: { firstName: true, lastName: true, campusId: true } } } })
+    for (const a of soon) {
+      const covered = await prisma.substituteAssignment.count({ where: { teacherAbsenceId: a.id, status: 'CONFIRMED' } })
+      if (covered) continue
+      const d = a.date.toISOString().slice(0, 10)
+      await want('NO_SUBSTITUTE', a.id, a.teacher.campusId, { title: `${autoKind('NO_SUBSTITUTE')!.ar}: ${a.teacher.firstName} ${a.teacher.lastName} — ${d}`, href: '/dashboard/absence-requests' })
+    }
+
     // ── S174: close what is solved (the daily list: only today's, older ones close at the end of their day) ──
     for (const k of AUTO_KINDS) out.closed += await closeSolved(k.key, need.get(k.key) ?? new Set())
 
@@ -142,6 +156,7 @@ export async function autoTasksSweep() {
       const level = escalationLevel(t.deadlineAt!, new Date(), settings.escalateAfterHours)
       if (level <= t.escalation) continue
       await prisma.workTask.update({ where: { id: t.id }, data: { escalation: level } })
+      await logTask(t.id, null, 'CLIMBED', level === 1 ? 'branch manager' : 'owner')
       const who = (await staffNames([t.assigneeId])).get(t.assigneeId) ?? ''
       const to = level === 1 ? await managerUserIds(t.campusId) : (await prisma.user.findMany({ where: { role: 'SUPER_ADMIN' as never, isActive: true }, select: { id: true } })).map((u) => u.id)
       await notifyUsers(to.filter((x) => x !== t.assigneeId), 'WORK_TASK_LATE', { title: level === 1 ? `Late task: ${who}` : `Still late (to the owner): ${who}`, titleAr: level === 1 ? `مهمة متأخرة: ${who}` : `لسه متأخرة (للمالك): ${who}`, message: t.title, relatedId: t.id })

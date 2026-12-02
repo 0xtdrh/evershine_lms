@@ -8,6 +8,9 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { AutoTasksPanel } from '@/components/work/AutoTasksPanel'
 import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
+import { TeamReport } from '@/components/work/TeamReport'
+import { TemplatesManager } from '@/components/work/TemplatesManager'
+import { timeline } from '@/lib/work/report-rules'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -23,7 +26,7 @@ import type { ProjectTemplate } from '@/lib/work/rules'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
 interface TasksData { tasks: Task[]; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean }
-interface Project { id: string; title: string; description: string | null; status: string; startDate: string | null; dueDate: string | null; owner: string; template: ProjectTemplate | null; total: number; done: number; late: number; pct: number }
+interface Project { risk?: boolean; reason?: string | null; id: string; title: string; description: string | null; status: string; startDate: string | null; dueDate: string | null; owner: string; template: ProjectTemplate | null; total: number; done: number; late: number; pct: number }
 
 const PRI: Record<string, [string, string, string]> = { URGENT: ['Urgent', 'عاجل', 'bg-rose-600 text-white'], HIGH: ['High', 'مهم', 'bg-amber-100 text-amber-800'], NORMAL: ['', '', ''], LOW: ['Low', 'مش مستعجل', 'bg-slate-100 text-slate-500'] }
 const COLS: [string, string, string][] = [['TODO', 'To do', 'لسه'], ['DOING', 'Doing', 'شغال'], ['DONE', 'Done', 'خلص']]
@@ -89,6 +92,7 @@ function Tasks({ scope, projectId }: { scope: 'MINE' | 'GIVEN' | 'TEAM'; project
   const qc = useQueryClient()
   const [adding, setAdding] = useState(false)
   const [board, setBoard] = useState(false)
+  const [line, setLine] = useState(false)
   const key = ['work', scope, projectId ?? '']
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<TasksData>(`/api/work/tasks?scope=${scope}${projectId ? `&projectId=${projectId}` : ''}`) })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['work'] }); qc.invalidateQueries({ queryKey: ['work-projects'] }) }
@@ -102,10 +106,13 @@ function Tasks({ scope, projectId }: { scope: 'MINE' | 'GIVEN' | 'TEAM'; project
       <div className="flex flex-wrap items-center gap-2">
         {scope !== 'TEAM' && !adding && <Button size="sm" className="gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />{L('New task', 'مهمة جديدة')}</Button>}
         {late > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">{late} {L('late', 'متأخرة')}</span>}
-        <button type="button" onClick={() => setBoard(!board)} className="ms-auto min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">{board ? L('List', 'قايمة') : L('Board', 'لوحة')}</button>
+        {projectId && <button type="button" onClick={() => { setLine(!line); setBoard(false) }} className="ms-auto min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">{line ? L('List', 'قايمة') : L('Time line', 'خط زمني')}</button>}
+        <button type="button" onClick={() => { setBoard(!board); setLine(false) }} className={`${projectId ? '' : 'ms-auto '}min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold`}>{board ? L('List', 'قايمة') : L('Board', 'لوحة')}</button>
       </div>
       {adding && <TaskForm people={data.people} canGive={data.canGive} projectId={projectId} onDone={() => { setAdding(false); refresh() }} />}
-      {!data.tasks.length ? <p className="py-6 text-center text-sm text-slate-500">{L('No tasks 👌', 'مفيش مهام 👌')}</p> : board ? (
+      {!data.tasks.length ? <p className="py-6 text-center text-sm text-slate-500">{L('No tasks 👌', 'مفيش مهام 👌')}</p> : line ? (
+        <div className="space-y-2">{timeline(data.tasks).map((w) => <div key={w.week ?? 'none'} className="space-y-1.5"><p className="text-xs font-bold text-slate-500">{w.week ? `${L('Week of', 'أسبوع')} ${day(w.week)}` : L('No date', 'من غير ميعاد')}</p>{rows(w.tasks)}</div>)}</div>
+      ) : board ? (
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
           {COLS.map(([s, en, ar]) => (
             <div key={s} className="w-[80vw] max-w-xs shrink-0 snap-start space-y-1.5 rounded-2xl bg-slate-100 p-2 sm:w-1/3">
@@ -165,6 +172,7 @@ function Projects() {
           <button type="button" onClick={() => setOpen(open === p.id ? null : p.id)} className="block w-full text-start">
             <div className="flex items-center justify-between gap-2"><p className="font-semibold text-slate-900">{p.template?.icon ?? '📁'} {p.title}</p><span className="shrink-0 text-xs text-slate-500">{p.done}/{p.total}</span></div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${p.late ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${p.pct}%` }} /></div>
+            {p.risk && <p className="mt-1 inline-block rounded-full bg-rose-100 px-2 text-[11px] font-semibold text-rose-700">⚠️ {p.reason === 'LATE' ? L('At risk: tasks are late', 'في خطر: فيه مهام متأخرة') : L('At risk: behind the time', 'في خطر: متأخر عن الوقت')}</p>}
             <p className="mt-1 text-[11px] text-slate-500">👤 {p.owner}{p.dueDate ? ` · ${L('ends', 'ينتهي')} ${day(p.dueDate)}` : ''}{p.late ? ` · ${L('late', 'متأخر')}` : ''}{p.status === 'DONE' ? ` · ${L('done', 'خلص')}` : p.status === 'CANCELLED' ? ` · ${L('cancelled', 'اتلغى')}` : ''}</p>
           </button>
           {open === p.id && (
@@ -185,7 +193,7 @@ export default function WorkPage() {
   const [tab, setTab] = useUrlTab()
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
-  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string]] : [])]
+  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <div><h1 className="text-xl font-bold text-slate-900">✅ {L('Tasks & projects', 'المهام والمشاريع')}</h1><p className="text-sm text-slate-500">{L('Your tasks, the ones you gave, and projects from ready templates. Late ones go to the manager.', 'مهامك، واللي إديتها لغيرك، والمشاريع من قوالب جاهزة. المتأخر بيروح للمدير.')}</p></div>
@@ -197,6 +205,8 @@ export default function WorkPage() {
       {t === 'team' && <Tasks scope="TEAM" />}
       {t === 'projects' && <Projects />}
       {t === 'auto' && <AutoTasksPanel />}
+      {t === 'report' && <TeamReport />}
+      {t === 'templates' && <TemplatesManager />}
     </div>
   )
 }

@@ -11,6 +11,8 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { loadPlaces } from '@/lib/places/server'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
+import { logTask } from './log'
+import { projectRisk } from './report-rules'
 import { blockedBy, cleanSteps, snoozeProblem, stepsDone, type Step } from './auto-rules'
 import { isLate, nextRepeat, projectProgress, sortTasks, tasksFromTemplate, templateByKey, type Priority, type Repeat, type TemplateRole } from './rules'
 
@@ -50,7 +52,7 @@ async function mayAssignTo(user: User, assigneeId: string) {
 }
 
 /** Tasks this person may see: his own (assigned or made), or with work_tasks:read the people of his places. */
-async function visibleIds(user: User): Promise<string[] | null> {
+export async function visibleIds(user: User): Promise<string[] | null> {
   if (!can(user, 'read')) return null
   const p = await loadPlaces(user)
   if (p.all) return []
@@ -94,17 +96,20 @@ export async function saveTask(user: User, id: string | null, v: { title: string
     ...(v.needsCheck !== undefined && { needsCheck: !!v.needsCheck }), ...(v.linkType !== undefined && { linkType: v.linkType || null, linkId: v.linkType ? v.linkId ?? null : null }) }
   if (!id) {
     const t = await prisma.workTask.create({ data: { ...data, createdById: user.id, status: 'TODO' }, select: { id: true } })
+    await logTask(t.id, user.id, 'CREATED', data.dueDate)
     if (assigneeId !== user.id) await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: `${data.title}${data.dueDate ? ` — ${data.dueDate}` : ''}`, relatedId: t.id })
     return t
   }
   const old = await taskFor(user, id)
   if (old.createdById !== user.id && !can(user, 'update')) throw bad('FORBIDDEN', 'Only the person who made it changes it', 'اللي عمل المهمة بس اللي يعدّلها')
   const t = await prisma.workTask.update({ where: { id }, data: { ...data, ...(data.dueDate !== old.dueDate && { lateNotifiedAt: null }) }, select: { id: true } })
+  if (data.dueDate !== old.dueDate) await logTask(id, user.id, 'DATE', `${old.dueDate ?? '—'} → ${data.dueDate ?? '—'}`)
+  if (assigneeId !== old.assigneeId) await logTask(id, user.id, 'PERSON', null)
   if (assigneeId !== old.assigneeId && assigneeId !== user.id) await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A task was given to you', titleAr: 'مهمة اتحوّلت ليك', message: data.title, relatedId: id })
   return t
 }
 
-async function taskFor(user: User, id: string) {
+export async function taskFor(user: User, id: string) {
   const t = await prisma.workTask.findUnique({ where: { id } })
   if (!t) throw bad('NOT_FOUND', 'Task not found', 'المهمة مش موجودة')
   if (t.assigneeId === user.id || t.createdById === user.id) return t
@@ -123,6 +128,7 @@ export async function setStatus(user: User, id: string, status: 'TODO' | 'DOING'
     if (dep && dep.status !== 'DONE') throw bad('INVALID', `Wait for «${dep.title}» first`, `استنى «${dep.title}» تخلص الأول`)
   }
   await prisma.workTask.update({ where: { id }, data: { status, doneAt: status === 'DONE' ? new Date() : null, doneById: status === 'DONE' ? user.id : null, ...(status !== 'DONE' && { checkedAt: null, checkedById: null }) } })
+  await logTask(id, user.id, status, null)
   // S153: «the manager checks it» — the giver is asked to check
   if (status === 'DONE' && t.needsCheck && t.createdById !== user.id) await notifyUsers([t.createdById], 'WORK_TASK', { title: 'A task to check', titleAr: 'مهمة مستنية تأكيدك', message: t.title, relatedId: id })
   let next: string | null = null
@@ -174,6 +180,9 @@ export async function updateDetails(user: User, id: string, v: {
   }
   if (!Object.keys(data).length) return { ok: true }
   await prisma.workTask.update({ where: { id }, data })
+  if (v.check) await logTask(id, user.id, v.check.ok ? 'CHECKED' : 'SENT_BACK', v.check.note ?? null)
+  if (v.snooze) await logTask(id, user.id, 'POSTPONED', `${v.snooze.until} — ${v.snooze.reason}`)
+  if (v.dependsOnId !== undefined) await logTask(id, user.id, 'WAITS_FOR', null)
   return { ok: true }
 }
 
@@ -209,7 +218,8 @@ export async function listProjects(user: User) {
   const rows = await prisma.workProject.findMany({ where: all ? {} : { OR: [{ ownerId: user.id }, { createdById: user.id }, { id: { in: mineIds } }] }, orderBy: [{ status: 'asc' }, { dueDate: 'asc' }], take: 200 })
   const tasks = await prisma.workTask.findMany({ where: { projectId: { in: rows.map((r) => r.id) } }, select: { projectId: true, status: true, dueDate: true } })
   const names = await staffNames(rows.map((r) => r.ownerId))
-  return rows.map((r) => ({ ...r, owner: names.get(r.ownerId) ?? '—', template: templateByKey(r.templateKey), ...projectProgress(tasks.filter((x) => x.projectId === r.id), today), late: r.status === 'ACTIVE' && !!r.dueDate && r.dueDate < today }))
+  const tpls = await (await import('./templates-engine')).allTemplates()
+  return rows.map((r) => { const prog = projectProgress(tasks.filter((x) => x.projectId === r.id), today); return { ...r, owner: names.get(r.ownerId) ?? '—', template: tpls.find((t) => t.key === r.templateKey) ?? templateByKey(r.templateKey), ...prog, late: r.status === 'ACTIVE' && !!r.dueDate && r.dueDate < today, ...(r.status === 'ACTIVE' ? projectRisk({ startDate: r.startDate, dueDate: r.dueDate, ...prog }, today) : { risk: false, reason: null }) } })
 }
 
 /** A new project, empty or from a template (people: who does each kind of task). */
@@ -217,7 +227,8 @@ export async function createProject(user: User, v: { title: string; description?
   if (!can(user, 'create')) throw bad('FORBIDDEN', 'Managers make projects', 'المديرين بس اللي بيعملوا مشاريع')
   const ownerId = v.ownerId || user.id
   if (!(await mayAssignTo(user, ownerId))) throw bad('FORBIDDEN', 'Pick someone from your places', 'اختار حد من أماكنك')
-  const tpl = templateByKey(v.templateKey)
+  // S151: the templates people made / changed on the screen (dynamic import: templates-engine imports this file)
+  const tpl = await (await import('./templates-engine')).templateFor(v.templateKey)
   const people = Object.fromEntries(await Promise.all(Object.entries(v.people ?? {}).filter(([, id]) => id).map(async ([role, id]) => [role, (await mayAssignTo(user, id!)) ? id : ownerId]))) as Partial<Record<TemplateRole, string>>
   const due = v.dueDate || (tpl ? new Date(Date.parse(`${v.startDate}T00:00:00Z`) + tpl.days * 86_400_000).toISOString().slice(0, 10) : null)
   const p = await prisma.workProject.create({ data: { title: v.title.trim().slice(0, 200), description: v.description?.trim() || null, templateKey: tpl?.key ?? null, ownerId, startDate: v.startDate, dueDate: due, status: 'ACTIVE', createdById: user.id }, select: { id: true } })

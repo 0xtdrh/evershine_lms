@@ -12,6 +12,8 @@ import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
 import { Check, Plus } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { TaskThread } from './TaskThread'
 
 export interface DetailTask {
   id: string; title: string; status: string; mine: boolean; assigneeId: string
@@ -34,6 +36,7 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
     onError: (e: Error) => notify.error(e.message),
   })
   const steps = t.steps ?? []
+  const people = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<{ people: { id: string; name: string }[] }>('/api/work/tasks?scope=MINE'), staleTime: 60_000 })
   const box = 'h-10 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs'
   return (
     <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 text-xs">
@@ -87,6 +90,9 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
           )}
         </div>
       )}
+
+      {/* S166 comments + @mentions + what happened */}
+      <TaskThread taskId={t.id} people={people.data?.people ?? []} />
 
       {/* S173 postpone with a reason */}
       {(t.mine || giver) && t.status !== 'DONE' && (snooze ? (

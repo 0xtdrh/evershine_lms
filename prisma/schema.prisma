@@ -6950,6 +6950,8 @@ model WorkTask {
   /// S154 / S170: the task is about a student / family / group / invoice (opens it)
   linkType       String?   @db.VarChar(10)
   linkId         String?   @db.VarChar(40)
+  /// S155: the «tomorrow» reminder was sent
+  remindedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -6980,4 +6982,41 @@ model BuildPhoto {
 
   @@index([classSectionId, status])
   @@index([studentId, blockId, itemId])
+}
+
+/// Tasks batch 3-a (owner 3/12) S166: a comment on a task; `mentions` = user ids told about it (@).
+model WorkComment {
+  id        String   @id @default(cuid())
+  taskId    String   @db.VarChar(40)
+  authorId  String   @db.VarChar(40)
+  body      String   @db.Text
+  mentions  Json?
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+/// S166: what happened to a task — who made it, moved it, changed the date / the person, checked, postponed, closed by itself, climbed.
+model WorkTaskLog {
+  id        String   @id @default(cuid())
+  taskId    String   @db.VarChar(40)
+  userId    String?  @db.VarChar(40)
+  action    String   @db.VarChar(20)
+  detail    String?  @db.VarChar(300)
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+/// S151 (owner 3/12 «عايز أقدر أعمل قوالب لمشاريع»): a project template made or changed on the screen. Same key as a built-in
+/// template (lib/work/rules.ts TEMPLATES) = a change to it; a new key = a new template. active false = hidden.
+/// data = { icon, ar, en, days, tasks: [{ ar, en, day, role, priority }] }.
+model WorkTemplate {
+  id          String   @id @default(cuid())
+  key         String   @unique @db.VarChar(30)
+  data        Json
+  active      Boolean  @default(true)
+  updatedById String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

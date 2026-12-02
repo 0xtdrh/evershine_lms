@@ -98,6 +98,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'WORK_TASK_LATE', label: 'Late tasks of the team', description: 'S141: managers (and the person who gave it): a task of someone in their place is late', audience: 'STAFF' },
   { key: 'BUILD_PHOTO', label: '«Build it» photo to check', description: 'Item 7: a student sent the photo of a «build it on the kit» stop in a lesson video — the instructor approves it', audience: 'STAFF' },
   { key: 'BUILD_PHOTO_REVIEWED', label: '«Build it» photo checked', description: 'Item 7: the instructor approved the build photo, or asks for a new one (child + family)', audience: 'PARENT' },
+  { key: 'WORK_WEEKLY', label: 'Weekly tasks summary', description: 'S167: on Saturday — tasks done, late now and projects at risk (the owner: the company; a branch manager: his places)', audience: 'STAFF' },
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
 ] as const satisfies readonly EventDef[]
 

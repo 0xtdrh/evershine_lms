@@ -7,7 +7,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createdResponse, successResponse } from '@/lib/api-response'
 import { createProject, listProjects, setProjectStatus } from '@/lib/work/engine'
-import { TEMPLATES } from '@/lib/work/rules'
+import { allTemplates } from '@/lib/work/templates-engine'
 import { fail, worker } from '@/lib/work/http'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +16,7 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export async function GET() {
   const { error, user } = await worker()
   if (error) return error
-  try { return successResponse({ projects: await listProjects(user!), templates: TEMPLATES }) } catch (e) { return fail(e) }
+  try { return successResponse({ projects: await listProjects(user!), templates: (await allTemplates()).filter((t) => t.active) }) } catch (e) { return fail(e) }
 }
 
 export async function POST(request: NextRequest) {
