@@ -81,7 +81,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     return prisma.discountAssignment.count({ where: { status: 'PENDING', ...(s && g ? { OR: [{ studentId: inIds(s) }, { classSectionId: inIds(g) }] } : {}) } })
   },
   excuses: async (c) => prisma.absenceExcuse.count({ where: { status: 'PENDING', ...(await groupIn(c)) } }),
-  complaintsLate: async (c) => prisma.complaint.count({ where: { status: { in: ['NEW', 'IN_PROGRESS'] }, dueAt: { lt: new Date() }, ...(c.places.all ? {} : { OR: [{ campusId: null }, campusWhere(c.places)] }) } }),
+  complaintsLate: async (c) => prisma.complaint.count({ where: { status: { in: ['NEW', 'IN_PROGRESS'] }, kind: { in: ['COMPLAINT', 'TECH', 'MONEY', 'ADMIN'] }, dueAt: { lt: new Date() }, ...(c.places.all ? {} : { OR: [{ campusId: null }, campusWhere(c.places)] }) } }),
   complaintsMine: async (c) => prisma.complaint.count({ where: { status: { in: ['NEW', 'IN_PROGRESS'] }, assignedToId: c.user.id } }),
   absenceRequests: async (c) => prisma.teacherAbsence.count({ where: { status: 'PENDING', date: { gte: day(c.today) }, ...(c.places.all ? {} : { teacher: teacherWhere(c.places) }) } }),
   noSubstitute: async (c) => {

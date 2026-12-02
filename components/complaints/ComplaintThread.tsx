@@ -15,7 +15,9 @@ const bi = (m: Record<string, [string, string]>): Record<string, string> =>
 
 export const STATUS_STEPS = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const
 export const STATUS_LABEL = bi({ NEW: ['New', 'جديدة'], IN_PROGRESS: ['Being handled', 'جاري الحل'], RESOLVED: ['Solved', 'اتحلّت'], CLOSED: ['Closed', 'اتقفلت'] })
-export const KIND_LABEL = bi({ COMPLAINT: ['Complaint', 'شكوى'], SUGGESTION: ['Suggestion', 'اقتراح'], PRAISE: ['Thank you', 'شكر'] })
+export const KIND_LABEL = bi({ TECH: ['Technical help', 'مساعدة تقنية'], MONEY: ['Money', 'فلوس'], ADMIN: ['Admin request', 'طلب إداري'], COMPLAINT: ['Complaint', 'شكوى'], SUGGESTION: ['Suggestion', 'اقتراح'], PRAISE: ['Thank you', 'شكر'] })
+/** S142: the request types with an icon, in the order shown to families. */
+export const KIND_ICON: Record<string, string> = { TECH: '🛠️', MONEY: '💳', ADMIN: '🗂️', COMPLAINT: '😟', SUGGESTION: '💡', PRAISE: '🙏' }
 export const TOPIC_LABEL = bi({ INSTRUCTOR: ['Instructor', 'المدرب'], SCHEDULE: ['Schedule', 'المواعيد'], PAYMENT: ['Payments', 'الدفع'], PLACE: ['Place', 'المكان'], SESSION: ['Sessions', 'الحصص'], OTHER: ['Other', 'حاجة تانية'] })
 
 interface Detail {
@@ -37,6 +39,8 @@ export function ComplaintThread({ id, staff }: { id: string; staff: boolean }) {
   const [reply, setReply] = useState('')
   const [internal, setInternal] = useState(false)
   const [stars, setStars] = useState(0)
+  const [showReplies, setShowReplies] = useState(false)
+  const { data: quick } = useQuery({ queryKey: ['complaint-replies', id], queryFn: () => fetchApi<{ id: string; key: string | null; nameEn: string; nameAr: string; textEn: string; textAr: string }[]>(`/api/complaints/${id}/replies`), enabled: staff && showReplies })
   const { data: c, isLoading } = useQuery({ queryKey: ['complaint', id], queryFn: () => fetchApi<Detail>(`/api/complaints/${id}`) })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['complaint', id] }); qc.invalidateQueries({ queryKey: ['complaints'] }) }
   const send = useMutation({
@@ -126,6 +130,20 @@ export function ComplaintThread({ id, staff }: { id: string; staff: boolean }) {
       {/* reply */}
       {c.status !== 'CLOSED' && (!staff || c.canHandle) && (
         <div className="space-y-2">
+          {staff && (
+            <div className="space-y-1.5">
+              <button type="button" onClick={() => setShowReplies(!showReplies)} className="flex min-h-9 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700">⚡ {L('Quick replies', 'ردود جاهزة')}</button>
+              {showReplies && (
+                <div className="flex max-h-44 flex-col gap-1 overflow-y-auto rounded-lg border border-slate-200 p-1.5">
+                  {!quick ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : !quick.length ? <p className="text-xs text-slate-400">{L('No templates yet (Message templates page).', 'مفيش قوالب لسه (صفحة قوالب الرسايل).')}</p> : quick.map((q) => (
+                    <button key={q.id} type="button" onClick={() => { setReply(L(q.textEn, q.textAr)); setShowReplies(false) }} className="rounded-md px-2 py-1.5 text-start text-xs hover:bg-slate-50">
+                      <b className="block text-slate-700">{L(q.nameEn || q.nameAr, q.nameAr)}</b><span className="line-clamp-2 text-slate-500">{L(q.textEn, q.textAr)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <textarea className="min-h-[70px] w-full rounded-md border border-slate-200 bg-white p-2" maxLength={5000} placeholder={staff ? L('Reply to the sender…', 'رد على صاحب الرسالة…') : L('Add a message…', 'اكتب رسالة…')} value={reply} onChange={(e) => setReply(e.target.value)} />
           <div className="flex items-center justify-between gap-2">
             {staff ? <label className="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> {L('Internal note (staff only)', 'ملاحظة داخلية (للموظفين بس)')}</label> : <span />}

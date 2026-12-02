@@ -1953,6 +1953,9 @@ model Complaint {
   closedAt        DateTime?
   satisfied       Boolean?
   handlingRating  Int?
+  /// S142 support: times the sender said «not solved» (solved first time = 0) + the person who wrote the first reply
+  reopenCount     Int       @default(0)
+  firstReplyById  String?   @db.VarChar(40)
   resolvedBy      String? // Admin User.id
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -6730,4 +6733,34 @@ model RegisterFunnel {
 
   @@index([createdAt])
   @@index([finishedAt, followedAt])
+}
+
+/// S142 support (owner 2/12): the help page — questions and answers families and students read before they send a request.
+/// audience ALL | PARENT | STUDENT · category ACCOUNT | PAYMENT | ATTENDANCE | LESSONS | SCHEDULE | TECH | OTHER
+/// keywords = words (Arabic or English, comma separated) that bring this answer up while someone writes a request.
+model HelpArticle {
+  id          String   @id @default(cuid())
+  /// the built-in answers written by Claude have a key (made once, staff may change or hide them)
+  key         String?  @unique @db.VarChar(40)
+  category    String   @default("OTHER") @db.VarChar(12)
+  audience    String   @default("ALL") @db.VarChar(8)
+  questionEn  String   @db.VarChar(250)
+  questionAr  String   @db.VarChar(250)
+  answerEn    String   @db.Text
+  answerAr    String   @db.Text
+  keywords    String?  @db.Text
+  /// the request type the «send a request» button opens with (TECH, MONEY …), null = choose
+  requestKind String?  @db.VarChar(10)
+  sort        Int      @default(100)
+  isActive    Boolean  @default(true)
+  views       Int      @default(0)
+  helpful     Int      @default(0)
+  notHelpful  Int      @default(0)
+  /// times it was shown while someone was writing a request and they did not send it
+  deflected   Int      @default(0)
+  createdById String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, category])
 }

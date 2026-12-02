@@ -13,7 +13,8 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
-import { COMPLAINT_KINDS, COMPLAINT_TOPICS, createComplaint, normStatus, sweepComplaints } from '@/lib/complaints/engine'
+import { COMPLAINT_KINDS, COMPLAINT_TOPICS, createComplaint, getSupportSettings, normStatus, sweepComplaints } from '@/lib/complaints/engine'
+import { DEADLINE_KINDS, hasDeadline, kindsFor } from '@/lib/support/rules'
 import { complaintWhere, isPortal, senderStudents, staffScope } from '@/lib/complaints/access'
 import { staffNames } from '@/lib/contacts/contact-log'
 
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
       ...(sp.get('kind') && { kind: sp.get('kind')! }),
       ...(sp.get('topic') && { topic: sp.get('topic')! }),
       ...(sp.get('mine') === '1' && { assignedToId: user.id }),
-      ...(sp.get('overdue') === '1' && { dueAt: { lt: new Date() }, firstReplyAt: null, kind: 'COMPLAINT' }),
+      ...(sp.get('overdue') === '1' && { dueAt: { lt: new Date() }, firstReplyAt: null, kind: { in: [...DEADLINE_KINDS] } }),
     }
   }
   const rows = await prisma.complaint.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300 })
@@ -56,6 +57,7 @@ export async function GET(request: NextRequest) {
   const now = Date.now()
   return successResponse({
     portal: isPortal(user.role),
+    ...(isPortal(user.role) && { kinds: kindsFor(user.role, await getSupportSettings()) }),
     complaints: rows.map((c) => {
       const status = normStatus(c.status)
       return {
@@ -63,7 +65,7 @@ export async function GET(request: NextRequest) {
         text: c.body ?? c.description, sender: c.complainantName, senderRole: c.complainantRole,
         student: c.studentId ? sName.get(c.studentId) ?? null : null, group: c.classSectionId ? gName.get(c.classSectionId) ?? null : null,
         assignedTo: c.assignedToId ? uName.get(c.assignedToId) ?? null : null,
-        overdue: status === 'NEW' && c.kind === 'COMPLAINT' && !!c.dueAt && c.dueAt.getTime() < now && !c.firstReplyAt,
+        overdue: status === 'NEW' && hasDeadline(c.kind) && !!c.dueAt && c.dueAt.getTime() < now && !c.firstReplyAt,
         escalated: !!c.escalatedAt, satisfied: c.satisfied, replies: rc.get(c.id) ?? 0, createdAt: c.createdAt,
       }
     }),
@@ -72,7 +74,7 @@ export async function GET(request: NextRequest) {
 
 const portalSchema = z.object({
   kind: z.enum(COMPLAINT_KINDS),
-  topic: z.enum(COMPLAINT_TOPICS),
+  topic: z.enum(COMPLAINT_TOPICS).default('OTHER'),
   body: z.string().trim().min(3).max(5000),
   studentId: z.string().min(1).optional().nullable(),
   classSectionId: z.string().min(1).optional().nullable(),
@@ -90,6 +92,8 @@ export async function POST(request: NextRequest) {
     const parsed = portalSchema.safeParse(body)
     if (!parsed.success) return errors.validation(parsed.error)
     const d = parsed.data as z.infer<typeof portalSchema>
+    // S142: the request types switched on (a student may send every type unless the setting stops it)
+    if (!kindsFor(user.role, await getSupportSettings()).includes(d.kind!)) return errors.badRequest('This type of request is switched off · نوع الطلب ده مقفول')
     const mine = await senderStudents(user)
     const studentId = d.studentId ?? (mine.length === 1 ? mine[0].id : null)
     if (studentId && !mine.some((s) => s.id === studentId)) return errors.forbidden('You can only write about your own child')

@@ -47,9 +47,22 @@ export const BUILT_IN: (TemplateInput & { key: string })[] = [
   { key: 'NEWS', nameEn: 'News and offers', nameAr: 'أخبار وعروض', purpose: 'MARKETING', channels: ['EMAIL', 'WHATSAPP'], isActive: true,
     subjectEn: 'New at TechNova', subjectAr: 'جديد في TechNova',
     bodyEn: 'Hello {parent},\n\nNew at TechNova: …\n\n{link}', bodyAr: 'أهلاً {parent}،\n\nجديد في TechNova: …\n\n{link}' },
+  // S142 (owner 2/12): quick replies for support requests (the reply box offers every active SERVICE template, these first)
+  { key: 'SUPPORT_RECEIVED', nameEn: 'Support: we got it', nameAr: 'الدعم: وصلنا طلبك', purpose: 'SERVICE', channels: ['NOTIFY'], isActive: true, subjectEn: null, subjectAr: null,
+    bodyEn: 'Hello {parent}, we got your request and we are working on it. We will reply here as soon as possible. — {staff}',
+    bodyAr: 'أهلاً {parent}، وصلنا طلبك وبنشتغل عليه، وهنرد عليك هنا في أقرب وقت. — {staff}' },
+  { key: 'SUPPORT_DETAILS', nameEn: 'Support: more details please', nameAr: 'الدعم: محتاجين تفاصيل', purpose: 'SERVICE', channels: ['NOTIFY'], isActive: true, subjectEn: null, subjectAr: null,
+    bodyEn: 'Hello {parent}, to help you we need a few more details: which page, what you pressed, and a screenshot if you can.',
+    bodyAr: 'أهلاً {parent}، علشان نقدر نساعدك محتاجين تفاصيل أكتر: أنهي صفحة، ضغطت على إيه، وصورة للشاشة لو تقدر.' },
+  { key: 'SUPPORT_CALL', nameEn: 'Support: we will call you', nameAr: 'الدعم: هنكلّمك', purpose: 'SERVICE', channels: ['NOTIFY'], isActive: true, subjectEn: null, subjectAr: null,
+    bodyEn: 'Hello {parent}, we will call you today to understand it better. — {staff}',
+    bodyAr: 'أهلاً {parent}، هنكلّمك النهارده علشان نفهم الموضوع أكتر. — {staff}' },
+  { key: 'SUPPORT_SOLVED', nameEn: 'Support: solved', nameAr: 'الدعم: اتحلّت', purpose: 'SERVICE', channels: ['NOTIFY'], isActive: true, subjectEn: null, subjectAr: null,
+    bodyEn: 'Hello {parent}, it is solved ✅ If anything is still not right, tell us here.',
+    bodyAr: 'أهلاً {parent}، المشكلة اتحلّت ✅ لو لسه في حاجة مش مظبوطة قولنا هنا.' },
 ]
 
-async function ensureBuiltIns() {
+export async function ensureBuiltIns() {
   const have = await prisma.messageTemplate.findMany({ where: { key: { in: BUILT_IN.map((b) => b.key) } }, select: { key: true } })
   for (const b of BUILT_IN.filter((x) => !have.some((h) => h.key === x.key))) {
     try { await prisma.messageTemplate.create({ data: { ...b, channels: b.channels } as never }) } catch { /* made at the same moment */ }

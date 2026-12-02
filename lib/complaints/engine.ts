@@ -18,11 +18,13 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { nextInSequence, isUniqueConflictOn } from '@/lib/ids/sequence'
 import { notifyUsers, managerUserIds, usersWithPermission } from '@/lib/notifications/events'
 import { logSystemContact } from '@/lib/contacts/contact-log'
+import { DEADLINE_KINDS, SUPPORT_KINDS, supportStats, mergeSupportSettings, whoToEscalate, whoToTell, type SupportKind, type SupportSettings } from '@/lib/support/rules'
 
-export const COMPLAINT_KINDS = ['COMPLAINT', 'SUGGESTION', 'PRAISE'] as const
+/** S142: the old three + the support request types (TECH / MONEY / ADMIN). */
+export const COMPLAINT_KINDS = SUPPORT_KINDS
 export const COMPLAINT_TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
 export const COMPLAINT_STATUSES = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const
-export type ComplaintKind = (typeof COMPLAINT_KINDS)[number]
+export type ComplaintKind = SupportKind
 export type ComplaintTopic = (typeof COMPLAINT_TOPICS)[number]
 export type ComplaintStatus = (typeof COMPLAINT_STATUSES)[number]
 
@@ -30,11 +32,22 @@ export interface ComplaintSettings { replyHours: number; autoCloseDays: number }
 export const COMPLAINT_DEFAULTS: ComplaintSettings = { replyHours: 24, autoCloseDays: 3 }
 export const getComplaintSettings = async (): Promise<ComplaintSettings> => ({ ...COMPLAINT_DEFAULTS, ...(await getSetting<Partial<ComplaintSettings>>('complaints.settings', {})) })
 export const saveComplaintSettings = (v: ComplaintSettings, userId: string) => setSetting('complaints.settings', v, userId)
+/** S142: request types — on / off, reply time and responsible people per type (AppSetting `support.settings`). */
+export async function getSupportSettings(): Promise<SupportSettings> {
+  const [c, raw] = await Promise.all([getComplaintSettings(), getSetting<unknown>('support.settings', {})])
+  return mergeSupportSettings(raw, c.replyHours)
+}
+export const saveSupportSettings = (v: SupportSettings, userId: string) => setSetting('support.settings', mergeSupportSettings(v), userId)
+/** Staff who handle requests in a place, with their role (secretaries are told first). */
+async function handlersOf(campusId: string | null) {
+  const ids = await usersWithPermission('complaints', 'update', campusId)
+  return ids.length ? prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true } }).then((r) => r.map((u) => ({ id: u.id, role: String(u.role) }))) : []
+}
 
 /** Legacy PENDING = NEW, legacy RESOLVED stays RESOLVED. */
 export const normStatus = (s: string): ComplaintStatus => (s === 'PENDING' ? 'NEW' : (COMPLAINT_STATUSES as readonly string[]).includes(s) ? (s as ComplaintStatus) : 'NEW')
-const KIND_LABEL: Record<ComplaintKind, string> = { COMPLAINT: 'complaint', SUGGESTION: 'suggestion', PRAISE: 'thank-you note' }
-const KIND_LABEL_AR: Record<ComplaintKind, string> = { COMPLAINT: 'شكوى', SUGGESTION: 'اقتراح', PRAISE: 'رسالة شكر' }
+const KIND_LABEL: Record<ComplaintKind, string> = { COMPLAINT: 'complaint', SUGGESTION: 'suggestion', PRAISE: 'thank-you note', TECH: 'technical request', MONEY: 'money request', ADMIN: 'admin request' }
+const KIND_LABEL_AR: Record<ComplaintKind, string> = { COMPLAINT: 'شكوى', SUGGESTION: 'اقتراح', PRAISE: 'رسالة شكر', TECH: 'طلب تقني', MONEY: 'طلب فلوس', ADMIN: 'طلب إداري' }
 
 async function nextNumber() {
   const prefix = `TN-CMP-${new Date().getFullYear()}-`
@@ -65,7 +78,8 @@ export async function createComplaint(input: {
 }): Promise<ComplaintOutcome> {
   const body = input.body.trim()
   if (body.length < 3) return { ok: false, code: 400, message: 'Write a few words' }
-  const settings = await getComplaintSettings()
+  const support = await getSupportSettings()
+  const typeSetting = support.types[input.kind] ?? support.types.COMPLAINT
   const campusId = await campusOf(input.studentId, input.senderUserId)
   const now = new Date()
   let created
@@ -87,7 +101,7 @@ export async function createComplaint(input: {
           classSectionId: input.classSectionId ?? null,
           campusId,
           source: input.source ?? 'PORTAL',
-          dueAt: new Date(now.getTime() + Math.max(1, settings.replyHours) * 3_600_000),
+          dueAt: new Date(now.getTime() + Math.max(1, typeSetting.replyHours) * 3_600_000),
         },
       })
       break
@@ -100,10 +114,11 @@ export async function createComplaint(input: {
   if (input.recordedById) {
     await prisma.complaintReply.create({ data: { complaintId: created.id, authorId: input.recordedById, authorRole: 'STAFF', body: 'Recorded by staff from a phone call / visit.', internal: true } })
   }
-  const handlers = await usersWithPermission('complaints', 'update', campusId)
-  await notifyUsers(handlers.filter((id) => id !== input.recordedById), 'COMPLAINT_NEW', {
+  // S142: the place's secretaries (else every handler) + the type's responsible people (else the branch managers)
+  const tell = whoToTell({ handlers: await handlersOf(campusId), supervisorIds: typeSetting.supervisorIds, managerIds: await managerUserIds(campusId), exclude: input.recordedById })
+  await notifyUsers(tell, 'COMPLAINT_NEW', {
     title: `New ${KIND_LABEL[input.kind]} ${created.number ?? ''}`.trim(),
-    titleAr: `${KIND_LABEL_AR[input.kind]} جديدة ${created.number ?? ''}`.trim(),
+    titleAr: `${KIND_LABEL_AR[input.kind]} جديد${['COMPLAINT', 'PRAISE'].includes(input.kind) ? 'ة' : ''} ${created.number ?? ''}`.trim(),
     message: `${input.senderName}: ${body.slice(0, 140)}`,
     relatedId: created.id,
   })
@@ -130,7 +145,7 @@ export async function addReply(input: { id: string; userId: string; role: string
   if (input.asStaff && !internal) {
     await prisma.complaint.update({
       where: { id: c.id },
-      data: { firstReplyAt: c.firstReplyAt ?? new Date(), ...(status === 'NEW' && { status: 'IN_PROGRESS' }), assignedToId: c.assignedToId ?? input.userId },
+      data: { firstReplyAt: c.firstReplyAt ?? new Date(), firstReplyById: c.firstReplyById ?? input.userId, ...(status === 'NEW' && { status: 'IN_PROGRESS' }), assignedToId: c.assignedToId ?? input.userId },
     })
     await tellSender(c, 'Reply to your message', body.slice(0, 150), 'رد على رسالتك')
   } else if (!input.asStaff) {
@@ -174,7 +189,7 @@ export async function confirmResolution(input: { id: string; senderUserId: strin
   if (input.satisfied) {
     await prisma.complaint.update({ where: { id: c.id }, data: { status: 'CLOSED', closedAt: new Date(), satisfied: true, handlingRating: rating } })
   } else {
-    await prisma.complaint.update({ where: { id: c.id }, data: { status: 'IN_PROGRESS', satisfied: false, handlingRating: rating, resolvedAt: null } })
+    await prisma.complaint.update({ where: { id: c.id }, data: { status: 'IN_PROGRESS', satisfied: false, handlingRating: rating, resolvedAt: null, reopenCount: { increment: 1 } } })
     await notifyUsers([...(await managerUserIds(c.campusId)), ...(c.assignedToId ? [c.assignedToId] : [])], 'COMPLAINT_ESCALATED', {
       title: `Not solved yet — ${c.number ?? ''}`.trim(),
       titleAr: `لسه مااتحلتش — ${c.number ?? ''}`.trim(),
@@ -193,18 +208,20 @@ export async function sweepComplaints(force = false) {
   lastSweep = Date.now()
   try {
     const settings = await getComplaintSettings()
+    const support = await getSupportSettings()
     const now = new Date()
     const overdue = await prisma.complaint.findMany({
-      where: { status: { in: ['NEW', 'PENDING'] }, kind: 'COMPLAINT', dueAt: { lt: now }, escalatedAt: null, firstReplyAt: null },
-      select: { id: true, number: true, campusId: true, complainantName: true, body: true, description: true },
+      where: { status: { in: ['NEW', 'PENDING'] }, kind: { in: [...DEADLINE_KINDS] }, dueAt: { lt: now }, escalatedAt: null, firstReplyAt: null },
+      select: { id: true, number: true, campusId: true, complainantName: true, body: true, description: true, kind: true },
       take: 100,
     })
     for (const c of overdue) {
       const done = await prisma.complaint.updateMany({ where: { id: c.id, escalatedAt: null }, data: { escalatedAt: now } })
       if (!done.count) continue
-      await notifyUsers(await managerUserIds(c.campusId), 'COMPLAINT_ESCALATED', {
-        title: `No reply in ${settings.replyHours} h — ${c.number ?? ''}`.trim(),
-        titleAr: `مفيش رد من ${settings.replyHours} ساعة — ${c.number ?? ''}`.trim(),
+      const hours = support.types[c.kind as ComplaintKind]?.replyHours ?? settings.replyHours
+      await notifyUsers(whoToEscalate(support.types[c.kind as ComplaintKind]?.supervisorIds ?? [], await managerUserIds(c.campusId)), 'COMPLAINT_ESCALATED', {
+        title: `No reply in ${hours} h — ${c.number ?? ''}`.trim(),
+        titleAr: `مفيش رد من ${hours} ساعة — ${c.number ?? ''}`.trim(),
         message: `${c.complainantName}: ${(c.body ?? c.description).slice(0, 140)}`,
         relatedId: c.id,
       })
@@ -225,7 +242,7 @@ export async function complaintsReport(opts: { campusId?: string | null; month?:
   const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1))
   const rows = await prisma.complaint.findMany({
     where: { createdAt: { gte: from, lt: to }, ...(opts.campusId && { campusId: opts.campusId }) },
-    select: { kind: true, topic: true, campusId: true, status: true, createdAt: true, resolvedAt: true, closedAt: true, satisfied: true, handlingRating: true, escalatedAt: true },
+    select: { kind: true, topic: true, campusId: true, status: true, createdAt: true, resolvedAt: true, closedAt: true, satisfied: true, handlingRating: true, escalatedAt: true, firstReplyAt: true, reopenCount: true },
   })
   const campuses = new Map((await prisma.campus.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]))
   const count = (key: (r: (typeof rows)[number]) => string) => {
@@ -233,7 +250,7 @@ export async function complaintsReport(opts: { campusId?: string | null; month?:
     for (const r of rows) out[key(r)] = (out[key(r)] ?? 0) + 1
     return out
   }
-  const hours = rows.filter((r) => r.resolvedAt ?? r.closedAt).map((r) => ((r.resolvedAt ?? r.closedAt)!.getTime() - r.createdAt.getTime()) / 3_600_000)
+  const hours = rows.filter((r) => r.resolvedAt ?? r.closedAt).map((r) => Math.max(0, ((r.resolvedAt ?? r.closedAt)!.getTime() - r.createdAt.getTime()) / 3_600_000))
   const answered = rows.filter((r) => r.satisfied !== null)
   const ratings = rows.map((r) => r.handlingRating).filter((x): x is number => x != null)
   return {
@@ -246,6 +263,8 @@ export async function complaintsReport(opts: { campusId?: string | null; month?:
     escalated: rows.filter((r) => r.escalatedAt).length,
     avgHoursToResolve: hours.length ? Math.round((hours.reduce((a, b) => a + b, 0) / hours.length) * 10) / 10 : null,
     solvedRate: answered.length ? Math.round((answered.filter((r) => r.satisfied).length / answered.length) * 100) : null,
+    // S142: time to the first reply, solved from the first time, reopened
+    ...(({ avgFirstReplyHours, solvedFirstTimePct, reopened }) => ({ avgFirstReplyHours, solvedFirstTimePct, reopened }))(supportStats(rows)),
     avgHandlingRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
   }
 }

@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * Phase D complaints & suggestions (docs/design-phase-d.md).
+ * Phase D complaints & suggestions (docs/design-phase-d.md) → S142 «Support» (owner 2/12): request types (technical, money,
+ * admin, complaint, suggestion, thanks), help answers shown while writing, quick replies, per-type settings.
  * Students / parents: send a complaint, suggestion or thank-you and follow it.
  * Staff with complaints permissions: the queue, phone complaints, the monthly report, settings.
  */
@@ -23,7 +24,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ComplaintThread, KIND_LABEL, STATUS_LABEL, TOPIC_LABEL } from '@/components/complaints/ComplaintThread'
+import { ComplaintThread, KIND_ICON, KIND_LABEL, STATUS_LABEL, TOPIC_LABEL } from '@/components/complaints/ComplaintThread'
+import { AnswerSuggestions } from '@/components/support/AnswerSuggestions'
+import { SupportSettingsCard } from '@/components/support/SupportSettingsCard'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { AlertOctagon, Loader2, MessageSquarePlus, Phone } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 
@@ -31,7 +36,7 @@ interface Row {
   id: string; number: string | null; kind: string; topic: string | null; status: string; source: string; text: string; sender: string
   student: string | null; group: string | null; assignedTo: string | null; overdue: boolean; escalated: boolean; satisfied: boolean | null; replies: number; createdAt: string
 }
-interface ListData { portal: boolean; complaints: Row[] }
+interface ListData { portal: boolean; complaints: Row[]; kinds?: string[] }
 interface Child { id: string; firstName: string; lastName: string }
 
 const STATUS_CLS: Record<string, string> = {
@@ -40,7 +45,7 @@ const STATUS_CLS: Record<string, string> = {
   RESOLVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   CLOSED: 'bg-slate-50 text-slate-500 border-slate-200',
 }
-const KINDS = ['COMPLAINT', 'SUGGESTION', 'PRAISE'] as const
+const KINDS = ['TECH', 'MONEY', 'ADMIN', 'COMPLAINT', 'SUGGESTION', 'PRAISE'] as const
 const TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
 
 function RowList({ rows, onOpen, staff }: { rows: Row[]; onOpen: (id: string) => void; staff: boolean }) {
@@ -66,8 +71,9 @@ function RowList({ rows, onOpen, staff }: { rows: Row[]; onOpen: (id: string) =>
   )
 }
 
-function NewMessageForm({ portal, onDone }: { portal: boolean; onDone: () => void }) {
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('COMPLAINT')
+function NewMessageForm({ portal, onDone, kinds, initialKind }: { portal: boolean; onDone: () => void; kinds?: string[]; initialKind?: string | null }) {
+  const allowed = KINDS.filter((k) => !kinds || kinds.includes(k))
+  const [kind, setKind] = useState<(typeof KINDS)[number]>((allowed.find((k) => k === initialKind) ?? (portal ? allowed[0] : 'COMPLAINT')) ?? 'COMPLAINT')
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>('OTHER')
   const [body, setBody] = useState('')
   const [studentId, setStudentId] = useState('')
@@ -81,7 +87,7 @@ function NewMessageForm({ portal, onDone }: { portal: boolean; onDone: () => voi
   })
   const foundList: (Child & { registrationNumber?: string })[] = Array.isArray(found) ? found : (found as { items?: Child[] })?.items ?? []
   const send = useMutation({
-    mutationFn: () => fetchApi('/api/complaints', { method: 'POST', body: JSON.stringify(portal ? { kind, topic, body, studentId: studentId || null } : { kind, topic, body, studentId, from }) }),
+    mutationFn: () => fetchApi('/api/complaints', { method: 'POST', body: JSON.stringify(portal ? { kind, topic: kind === 'COMPLAINT' ? topic : 'OTHER', body, studentId: studentId || null } : { kind, topic: kind === 'COMPLAINT' ? topic : 'OTHER', body, studentId, from }) }),
     onSuccess: () => { notify.success(portal ? L('Sent — we will reply soon', 'اتبعتت — هنرد عليك قريب') : L('Recorded', 'اتسجلت')); setBody(''); onDone() },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -89,17 +95,19 @@ function NewMessageForm({ portal, onDone }: { portal: boolean; onDone: () => voi
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap gap-2">
-        {KINDS.map((k) => (
-          <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${kind === k ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'}`}>
-            {k === 'COMPLAINT' ? `😟 ${L('Complaint', 'شكوى')}` : k === 'SUGGESTION' ? `💡 ${L('Suggestion', 'اقتراح')}` : `🙏 ${L('Thank you', 'شكر')}`}
+        {allowed.map((k) => (
+          <button key={k} type="button" onClick={() => setKind(k)} className={`min-h-10 rounded-full border px-3 text-xs font-semibold ${kind === k ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'}`}>
+            {KIND_ICON[k]} {KIND_LABEL[k]}
           </button>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Select value={topic} onValueChange={(v) => setTopic(v as (typeof TOPICS)[number])}>
-          <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
-          <SelectContent>{TOPICS.map((t) => <SelectItem key={t} value={t}>{TOPIC_LABEL[t]}</SelectItem>)}</SelectContent>
-        </Select>
+        {kind === 'COMPLAINT' && (
+          <Select value={topic} onValueChange={(v) => setTopic(v as (typeof TOPICS)[number])}>
+            <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>{TOPICS.map((t) => <SelectItem key={t} value={t}>{TOPIC_LABEL[t]}</SelectItem>)}</SelectContent>
+          </Select>
+        )}
         {portal && kids.length > 1 && (
           <Select value={studentId} onValueChange={setStudentId}>
             <SelectTrigger className="h-9 w-48"><SelectValue placeholder={L('About which child?', 'بخصوص أنهي ابن؟')} /></SelectTrigger>
@@ -126,6 +134,7 @@ function NewMessageForm({ portal, onDone }: { portal: boolean; onDone: () => voi
         </div>
       )}
       <textarea className="min-h-[100px] w-full rounded-md border border-slate-200 bg-white p-2" maxLength={5000} placeholder={L('Write the details…', 'اكتب التفاصيل…')} value={body} onChange={(e) => setBody(e.target.value)} />
+      {portal && !['PRAISE', 'SUGGESTION'].includes(kind) && <AnswerSuggestions text={body} onAnswered={() => { setBody(''); onDone() }} />}
       <p className="text-xs text-slate-500">{portal ? L('Your name is shown with the message. We reply here and you get a notification.', 'اسمك بيظهر مع الرسالة. هنرد هنا وهيوصلك إشعار.') : L('Saved in the parent’s name as "recorded by phone", with an internal note that you recorded it.', 'بتتحفظ باسم ولي الأمر "اتسجلت بالتليفون"، مع ملاحظة داخلية إنك اللي سجلتها.')}</p>
       <Button className="gap-1.5" disabled={body.trim().length < 3 || (!portal && !studentId) || send.isPending} onClick={() => send.mutate()}>
         {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : portal ? <MessageSquarePlus className="h-4 w-4" /> : <Phone className="h-4 w-4" />} {portal ? L('Send', 'ابعت') : L('Record', 'سجّل')}
@@ -139,7 +148,7 @@ function ReportTab({ canEdit }: { canEdit: boolean }) {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7))
   const { data } = useQuery({
     queryKey: ['complaints-report', month],
-    queryFn: () => fetchApi<{ report: { total: number; byKind: Record<string, number>; byTopic: Record<string, number>; byBranch: Record<string, number>; byStatus: Record<string, number>; escalated: number; avgHoursToResolve: number | null; solvedRate: number | null; avgHandlingRating: number | null }; settings: { replyHours: number; autoCloseDays: number } }>(`/api/complaints/report?month=${month}`),
+    queryFn: () => fetchApi<{ report: { total: number; byKind: Record<string, number>; byTopic: Record<string, number>; byBranch: Record<string, number>; byStatus: Record<string, number>; escalated: number; avgHoursToResolve: number | null; solvedRate: number | null; avgHandlingRating: number | null; avgFirstReplyHours: number | null; solvedFirstTimePct: number | null; reopened: number }; settings: { replyHours: number; autoCloseDays: number } }>(`/api/complaints/report?month=${month}`),
   })
   const [s, setS] = useState({ replyHours: 24, autoCloseDays: 3 })
   useEffect(() => { if (data) setS(data.settings) }, [data])
@@ -159,23 +168,23 @@ function ReportTab({ canEdit }: { canEdit: boolean }) {
       <div className="flex items-center gap-2"><Input type="month" className="h-9 w-44" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
       {!r ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>
-          <div className="grid gap-3 sm:grid-cols-4">
-            {[[L('Messages', 'الرسائل'), r.total], [L('Escalated', 'اتصعّدت'), r.escalated], [L('Avg. hours to solve', 'متوسط ساعات الحل'), r.avgHoursToResolve ?? '—'], [L('Said "solved"', 'قالوا "اتحلّت"'), r.solvedRate == null ? '—' : `${r.solvedRate}%`]].map(([l, v]) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[[L('Requests', 'الطلبات'), r.total], [L('Escalated', 'اتصعّدت'), r.escalated], [L('Avg. hours to the first reply', 'متوسط ساعات أول رد'), r.avgFirstReplyHours ?? '—'], [L('Avg. hours to solve', 'متوسط ساعات الحل'), r.avgHoursToResolve ?? '—'], [L('Said "solved"', 'قالوا "اتحلّت"'), r.solvedRate == null ? '—' : `${r.solvedRate}%`], [L('Solved from the first time', 'اتحلّت من أول مرة'), r.solvedFirstTimePct == null ? '—' : `${r.solvedFirstTimePct}%`], [L('Came back «not solved»', 'رجعت «ماتحلّتش»'), r.reopened]].map(([l, v]) => (
               <Card key={l as string}><CardContent className="pt-4"><p className="text-xs text-slate-500">{l}</p><p className="text-2xl font-bold">{v}</p></CardContent></Card>
             ))}
           </div>
           <div className="grid gap-3 md:grid-cols-4">
-            {block(L('By topic', 'حسب الموضوع'), r.byTopic, TOPIC_LABEL)}
-            {block(L('By branch', 'حسب الفرع'), r.byBranch)}
             {block(L('By type', 'حسب النوع'), r.byKind, KIND_LABEL)}
+            {block(L('Complaints by topic', 'الشكاوى حسب الموضوع'), r.byTopic, TOPIC_LABEL)}
+            {block(L('By branch', 'حسب الفرع'), r.byBranch)}
             {block(L('By stage', 'حسب المرحلة'), r.byStatus, STATUS_LABEL)}
           </div>
         </>
       )}
+      <SupportSettingsCard canEdit={canEdit} />
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">{L('Settings', 'الإعدادات')}</CardTitle><CardDescription>{L('Unanswered complaints go to the branch manager after the reply time. Solved ones close by themselves if the sender does not answer.', 'الشكوى اللي مفيش رد عليها بتروح لمدير الفرع بعد وقت الرد. واللي اتحلّت بتتقفل لوحدها لو صاحبها مردّش.')}</CardDescription></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">{L('Closing solved requests', 'قفل الطلبات اللي اتحلّت')}</CardTitle><CardDescription>{L('Solved ones close by themselves if the sender does not answer «was it solved?».', 'اللي اتحلّت بتتقفل لوحدها لو صاحبها مردّش على «اتحلّت؟».')}</CardDescription></CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-1.5">{L('Reply within', 'الرد خلال')} <Input type="number" min={1} max={240} className="h-8 w-20" value={s.replyHours} disabled={!canEdit} onChange={(e) => setS({ ...s, replyHours: Number(e.target.value) || 24 })} /> {L('hours', 'ساعة')}</label>
           <label className="flex items-center gap-1.5">{L('Close solved ones after', 'اقفل اللي اتحلّت بعد')} <Input type="number" min={1} max={60} className="h-8 w-20" value={s.autoCloseDays} disabled={!canEdit} onChange={(e) => setS({ ...s, autoCloseDays: Number(e.target.value) || 3 })} /> {L('days', 'يوم')}</label>
           {canEdit && <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>{L('Save', 'حفظ')}</Button>}
         </CardContent>
@@ -197,7 +206,9 @@ export default function ComplaintsPage() {
   const [cf, setCf, resetCf] = useUrlFilters({ q: '', status: 'OPEN', kind: '', extra: '' })
   const status = cf.status || 'OPEN', kind = cf.kind || 'all'
   const extra = (cf.extra === 'mine' || cf.extra === 'overdue' ? cf.extra : 'all') as 'all' | 'mine' | 'overdue'
-  const [showForm, setShowForm] = useState(false)
+  const sp = useSearchParams()
+  const newKind = sp.get('new')
+  const [showForm, setShowForm] = useState(!!newKind)
   const qc = useQueryClient()
   const qs = portal ? '' : `?status=${status}${kind !== 'all' ? `&kind=${kind}` : ''}${extra === 'mine' ? '&mine=1' : extra === 'overdue' ? '&overdue=1' : ''}`
   const { data, isLoading } = useQuery({ queryKey: ['complaints', qs], queryFn: () => fetchApi<ListData>(`/api/complaints${qs}`), enabled: portal || staffRead })
@@ -212,15 +223,18 @@ export default function ComplaintsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><AlertOctagon className="h-7 w-7 text-rose-600" /> {L('Complaints & suggestions', 'الشكاوى والاقتراحات')}</h1>
-          <p className="mt-1 text-sm text-slate-500">{portal ? L('Tell us what went wrong, what we can do better, or who did a great job. We reply here.', 'قولنا إيه اللي مش عاجبك، أو نعمل إيه أحسن، أو مين عمل شغل حلو. هنرد عليك هنا.') : L('Every message has a responsible person and a reply deadline; late ones go to the branch manager.', 'كل رسالة ليها مسؤول وميعاد رد، والمتأخرة بتروح لمدير الفرع.')}</p>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><AlertOctagon className="h-7 w-7 text-rose-600" /> {L('Support & complaints', 'الدعم والشكاوى')}</h1>
+          <p className="mt-1 text-sm text-slate-500">{portal ? L('Need help, have a problem, an idea, or a thank-you? Send it here and follow our reply.', 'محتاج مساعدة، أو عندك مشكلة أو فكرة أو شكر؟ ابعتها هنا وتابع ردنا.') : L('Every request goes to the secretaries and its responsible person, with a reply deadline; late ones go up.', 'كل طلب بيروح للسكرتارية والمسؤول عنه بميعاد رد، والمتأخر بيتصعّد.')}</p>
         </div>
-        {portal && <Button className="gap-1.5" onClick={() => setShowForm(!showForm)}><MessageSquarePlus className="h-4 w-4" /> {L('New message', 'رسالة جديدة')}</Button>}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/help" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700">📖 {L('Help & FAQ', 'مساعدة وأسئلة شائعة')}</Link>
+          {portal && <Button className="gap-1.5" onClick={() => setShowForm(!showForm)}><MessageSquarePlus className="h-4 w-4" /> {L('New request', 'طلب جديد')}</Button>}
+        </div>
       </div>
 
       {portal ? (
         <>
-          {showForm && <Card><CardContent className="pt-5"><NewMessageForm portal onDone={() => { setShowForm(false); refresh() }} /></CardContent></Card>}
+          {showForm && data && <Card><CardContent className="pt-5">{data.kinds && !data.kinds.length ? <p className="text-sm text-slate-500">{L('Requests are sent from the parent account.', 'الطلبات بتتبعت من حساب ولي الأمر.')}</p> : <NewMessageForm portal kinds={data.kinds} initialKind={newKind} onDone={() => { setShowForm(false); refresh() }} />}</CardContent></Card>}
           {isLoading ? <PageSkeleton variant="list" rows={4} title={false} /> : <RowList rows={rows} onOpen={setOpen} staff={false} />}
         </>
       ) : (

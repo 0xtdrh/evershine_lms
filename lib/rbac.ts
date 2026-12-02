@@ -80,6 +80,8 @@ export type AcademicResource =
   | 'spotlight'
   | 'crm'
   | 'tests'
+  // S142 support: the help page (questions and answers) — create / update / delete answers
+  | 'help_center'
   | 'guarantee'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
@@ -238,6 +240,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: ['create', 'read', 'update', 'delete'],
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
+    help_center: ['create', 'read', 'update', 'delete'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -327,6 +330,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: ['create', 'read', 'update', 'delete'],
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
+    help_center: ['create', 'read', 'update', 'delete'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -417,6 +421,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: [],
     crm: [],
     tests: ['read'],
+    help_center: [],
     guarantee: [],
     lesson_display: ['read', 'update'],
     contact_logs: [],
@@ -506,6 +511,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: [],
     crm: [],
     tests: [],
+    help_center: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -595,6 +601,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: [],
     crm: [],
     tests: [],
+    help_center: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -686,6 +693,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: [],
     crm: [],
     tests: [],
+    help_center: [],
     guarantee: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read'],
@@ -775,6 +783,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: [],
     crm: [],
     tests: [],
+    help_center: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -868,6 +877,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: ['read'],
     crm: ['create', 'read', 'update'],
     tests: ['read'],
+    help_center: ['read'],
     guarantee: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
@@ -962,6 +972,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: ['create', 'read', 'update'],
     crm: ['create', 'read', 'update', 'approve', 'export'],
     tests: ['read'],
+    help_center: ['create', 'read', 'update'],
     guarantee: ['read', 'approve'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -1054,6 +1065,7 @@ const PERMISSIONS: PermissionMap = {
     spotlight: ['create', 'read', 'update'],
     crm: ['create', 'read', 'update', 'export'],
     tests: ['create', 'read', 'update'],
+    help_center: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],

@@ -4048,7 +4048,7 @@ check "forms: «your work today» counts the new answers" "$(api GET /api/today 
 
 echo "== 111k. Item 6 batch 6-2: message templates + yes / no to offers (owner 1/12)"
 MT=$(api GET /api/message-templates)
-check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['FORM_FOLLOW_UP', 'FORM_THANKS', 'NEWS'], False)"
+check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['FORM_FOLLOW_UP', 'FORM_THANKS', 'NEWS', 'SUPPORT_CALL', 'SUPPORT_DETAILS', 'SUPPORT_RECEIVED', 'SUPPORT_SOLVED'], False)"
 check "messages: an unknown variable and an e-mail with no subject are refused; a built-in template cannot be deleted" "$(api POST /api/message-templates '{"nameAr":"x","channels":["EMAIL"],"bodyAr":"أهلاً {kid}"}' | jq_ "d['error']['code']")/$(api DELETE /api/message-templates/$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]") | jq_ "d['error']['code']")" "INVALID/BUILT_IN"
 MTS=$(api POST /api/message-templates '{"nameAr":"شكرًا على الاهتمام","channels":["WHATSAPP","NOTIFY","EMAIL"],"subjectAr":"وصلنا ردك","bodyAr":"أهلاً {parent}، وصلنا ردك على «{form}» بخصوص {child}."}' | jq_ "d['data']['id']")
 MTM=$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]")
@@ -4257,6 +4257,52 @@ check "«complete your child's file»: saved on the student; he leaves the list"
 rm -f "$RGJ2"
 check "registration report: funnel, gifts, guarantee, tests counted; a parent cannot open it" "$(api GET '/api/reports/registration?days=30' | jq_ "(d['data']['funnel']['started']>=2, d['data']['funnel']['done']>=1, d['data']['gifts']['total']>=2, d['data']['guarantee']['total']>=2, len(d['data']['tests'])>=1)")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' "$B/api/reports/registration?days=30")" "(True, True, True, True, True)/403"
 
+echo "== 111s. S142 support (owner 2/12): request types, secretary + responsible person, help page, answers while writing, quick replies, report"
+ADMU=$(M "SELECT id FROM User WHERE email='admin@evershineacademy.edu.pk'")
+check "support settings: every type on by default, students may send, answers shown while writing" "$(api GET /api/support/settings | jq_ "(d['data']['settings']['types']['TECH']['on'], d['data']['settings']['types']['TECH']['replyHours'], d['data']['settings']['studentsCanSend'], d['data']['settings']['suggestAnswers'])")" "(True, 24, True, True)"
+SST=$(api PUT /api/support/settings "{\"types\":{\"TECH\":{\"on\":true,\"replyHours\":6,\"supervisorIds\":[\"$ADMU\",\"nobody-like-this\"]},\"PRAISE\":{\"on\":false},\"COMPLAINT\":{\"on\":false,\"replyHours\":24}},\"studentsCanSend\":true,\"suggestAnswers\":true}")
+check "settings saved: TECH 6 h with its responsible person (unknown ids dropped), thanks off, a complaint can never be switched off; the secretary cannot change them" "$(echo "$SST" | jq_ "(d['data']['types']['TECH']['replyHours'], d['data']['types']['TECH']['supervisorIds']==['$ADMU'], d['data']['types']['PRAISE']['on'], d['data']['types']['COMPLAINT']['on'])")/$(secapi PUT /api/support/settings '{"studentsCanSend":false}' | jq_ "d['success']")" "(6, True, False, True)/False"
+SPJ=$(mktemp); login_jar 01277770222 giftPass2026 "$SPJ" 10.0.117.1
+sp() { if [ -n "${3:-}" ]; then printf '%s' "$3" | curl -s -b "$SPJ" -X "$1" -H 'Content-Type: application/json' --data-binary @- "$B$2"; else curl -s -b "$SPJ" -X "$1" "$B$2"; fi; }
+HELP=$(sp GET /api/help)
+check "help page for a parent: the first version is there (parent + everyone answers only), not editable, the 5 request types switched on" "$(echo "$HELP" | jq_ "(len(d['data']['articles'])>=15, all(a['audience'] in ('ALL','PARENT') for a in d['data']['articles']), d['data']['manage'], d['data']['kinds'])")" "(True, True, False, ['TECH', 'MONEY', 'ADMIN', 'SUGGESTION', 'COMPLAINT'])"
+SUG=$(curl -s -b "$SPJ" -G --data-urlencode "q=I forgot my password and cannot login" "$B/api/help/suggest")
+check "answers while writing: «forgot my password» brings the password answer first" "$(echo "$SUG" | jq_ "d['data'][0]['questionEn']")" "I forgot my password"
+FPW=$(M "SELECT id FROM HelpArticle WHERE \`key\`='FORGOT_PASSWORD'")
+sp POST /api/help/$FPW/count '{"what":"deflect"}' >/dev/null; sp POST /api/help/$FPW/count '{"what":"yes"}' >/dev/null
+check "«this answered me» and «helped» are counted" "$(M "SELECT CONCAT(deflected,'/',helpful) FROM HelpArticle WHERE id='$FPW'")" "1/1"
+TQ=$(sp POST /api/complaints "{\"kind\":\"TECH\",\"body\":\"The video in lesson 2 does not play on my phone\",\"studentId\":\"$GKS\"}")
+TID=$(echo "$TQ" | jq_ "d['data']['id']")
+check "a technical request: numbered, reply due in the type's 6 hours, its responsible person told" "$(echo "$TQ" | jq_ "d['data']['number'][:6]")/$(M "SELECT CONCAT(kind,'/',ROUND(TIMESTAMPDIFF(MINUTE,createdAt,dueAt)/60)) FROM Complaint WHERE id='$TID'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$ADMU' AND type='COMPLAINT_NEW' AND relatedId='$TID'")" "TN-CMP/TECH/6/1"
+check "a switched-off type (thanks) is refused" "$(sp POST /api/complaints "{\"kind\":\"PRAISE\",\"body\":\"Thank you very much\",\"studentId\":\"$GKS\"}" | jq_ "d['success']")" "False"
+SKR=$(api POST /api/students/$GKS/portal-password '{"target":"student"}'); SKJ=$(mktemp); login_jar "$(echo "$SKR" | jq_ "d['data']['loginId']")" "$(echo "$SKR" | jq_ "d['data']['password']")" "$SKJ" 10.0.117.2
+skp() { if [ -n "${3:-}" ]; then printf '%s' "$3" | curl -s -b "$SKJ" -X "$1" -H 'Content-Type: application/json' --data-binary @- "$B$2"; else curl -s -b "$SKJ" -X "$1" "$B$2"; fi; }
+SAQ=$(skp POST /api/complaints '{"kind":"ADMIN","body":"I want to move to the evening group"}')
+SAID=$(echo "$SAQ" | jq_ "d['data']['id']")
+check "the student sends a request himself (owner: every type); student-only help answers, never parent-only ones" "$(echo "$SAQ" | jq_ "d['success']")/$(M "SELECT CONCAT(complainantRole,'/',studentId='$GKS') FROM Complaint WHERE id='$SAID'")/$(skp GET /api/help | jq_ "all(a['audience'] in ('ALL','STUDENT') for a in d['data']['articles'])")" "True/STUDENT/1/True"
+api PUT /api/support/settings '{"studentsCanSend":false}' >/dev/null
+check "«students may send» off → no types for the student, his request refused" "$(skp GET /api/complaints | jq_ "d['data']['kinds']")/$(skp POST /api/complaints '{"kind":"TECH","body":"test test test"}' | jq_ "d['success']")" "[]/False"
+api PUT /api/support/settings "{\"types\":{\"TECH\":{\"on\":true,\"replyHours\":6,\"supervisorIds\":[\"$ADMU\"]}},\"studentsCanSend\":true}" >/dev/null
+QR=$(api GET /api/complaints/$TID/replies)
+check "quick replies: the support templates first, filled with the names (no {…} left); a parent cannot open them" "$(echo "$QR" | jq_ "(sorted([t['key'] for t in d['data'][:4]]), any('{' in t['textAr'] or '{' in t['textEn'] for t in d['data']))")/$(sp GET /api/complaints/$TID/replies | jq_ "d['success']")" "(['SUPPORT_CALL', 'SUPPORT_DETAILS', 'SUPPORT_RECEIVED', 'SUPPORT_SOLVED'], False)/False"
+api POST /api/complaints/$TID "$(echo "$QR" | jq_ "__import__('json').dumps({'body': [t['textEn'] for t in d['data'] if t['key']=='SUPPORT_RECEIVED'][0]})")" >/dev/null
+check "first reply: who and when are kept, the request moves to «being handled»" "$(M "SELECT CONCAT(status,'/',firstReplyById='$ADMU',firstReplyAt IS NOT NULL) FROM Complaint WHERE id='$TID'")" "IN_PROGRESS/11"
+api PATCH /api/complaints/$TID '{"status":"RESOLVED"}' >/dev/null; sp POST /api/complaints/$TID/confirm '{"satisfied":false}' >/dev/null
+api PATCH /api/complaints/$TID '{"status":"RESOLVED"}' >/dev/null; sp POST /api/complaints/$TID/confirm '{"satisfied":true,"rating":4}' >/dev/null
+check "«not solved» once is counted (not solved from the first time), then closed" "$(M "SELECT CONCAT(status,'/',reopenCount) FROM Complaint WHERE id='$TID'")" "CLOSED/1"
+M "UPDATE Complaint SET dueAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 HOUR) WHERE id='$SAID'"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "an admin request past its time is escalated (not only complaints now)" "$(M "SELECT escalatedAt IS NOT NULL FROM Complaint WHERE id='$SAID'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='COMPLAINT_ESCALATED' AND relatedId='$SAID'")" "1/1"
+NA=$(api POST /api/help '{"category":"LESSONS","audience":"PARENT","questionAr":"الكيت بيتاخد منين؟","answerAr":"من الفرع في أول حصة.","questionEn":"Where do we get the kit?","answerEn":"From the branch in the first session.","keywords":"kit, robot kit","requestKind":"ADMIN"}')
+NAID=$(echo "$NA" | jq_ "d['data']['id']")
+check "staff add an answer: the parent sees it and it comes up while writing" "$(sp GET /api/help | jq_ "any(a['id']=='$NAID' for a in d['data']['articles'])")/$(curl -s -b "$SPJ" -G --data-urlencode "q=where is the robot kit" "$B/api/help/suggest" | jq_ "d['data'][0]['questionEn']")" "True/Where do we get the kit?"
+api PATCH /api/help/$NAID '{"category":"LESSONS","audience":"PARENT","questionAr":"الكيت بيتاخد منين؟","answerAr":"من الفرع.","isActive":false}' >/dev/null
+check "a hidden answer is gone for the parent; the secretary cannot add answers; a parent cannot open the settings" "$(sp GET /api/help | jq_ "any(a['id']=='$NAID' for a in d['data']['articles'])")/$(secapi POST /api/help '{"questionAr":"xxx yyy","answerAr":"zzz www"}' | jq_ "d['success']")/$(sp GET /api/support/settings | jq_ "d['success']")" "False/False/False"
+api DELETE /api/help/$(M "SELECT id FROM HelpArticle WHERE \`key\`='CERTIFICATE'") >/dev/null
+check "a built-in answer the staff deleted never comes back" "$(api GET /api/help >/dev/null; M "SELECT COUNT(*) FROM HelpArticle WHERE \`key\`='CERTIFICATE'")" "0"
+check "report: first reply time, solved from the first time, reopened; help-page numbers" "$(api GET /api/complaints/report | jq_ "(d['data']['report']['avgFirstReplyHours'] is not None, d['data']['report']['solvedFirstTimePct'] is not None, d['data']['report']['reopened']>=1, d['data']['report']['byKind'].get('TECH',0)>=1)")/$(api GET /api/support/settings | jq_ "(d['data']['help']['deflected']>=1, d['data']['help']['helpful']>=1)")" "(True, True, True, True)/(True, True)"
+api PUT /api/support/settings '{}' >/dev/null
+rm -f "$SPJ" "$SKJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'
