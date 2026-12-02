@@ -31,6 +31,9 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'CALL_LATE_CONTACTS', when: 'DAILY', role: 'SECRETARY', hours: 4, priority: 'HIGH', en: 'Call the contacts nobody called in time', ar: 'كلّم العملاء اللي محدش كلّمهم في المعاد', href: '/dashboard/crm?late=1' },
   { key: 'CONFIRM_TOMORROW', when: 'DAILY', role: 'SECRETARY', hours: 8, priority: 'NORMAL', en: 'Confirm tomorrow’s sessions with the families', ar: 'أكّد حصص بكرة مع العائلات', href: '/dashboard/schedule' },
   { key: 'COLLECT_OVERDUE', when: 'DAILY', role: 'SECRETARY', hours: 8, priority: 'NORMAL', en: 'Follow up the late invoices', ar: 'تابع الفواتير المتأخرة', href: '/dashboard/fees?status=OVERDUE' },
+  // S164 (owner 3/12): open / close the branch — a daily task with the steps of the list (settings), main branches only
+  { key: 'OPEN_BRANCH', when: 'DAILY', role: 'SECRETARY', hours: 1, priority: 'HIGH', en: 'Open the branch (the list)', ar: 'فتح الفرع (القايمة)', href: '/dashboard/work' },
+  { key: 'CLOSE_BRANCH', when: 'DAILY', role: 'SECRETARY', hours: 12, priority: 'NORMAL', en: 'Close the branch (the list)', ar: 'قفل الفرع (القايمة)', href: '/dashboard/work' },
   { key: 'TODAY_REQUESTS', when: 'DAILY', role: 'SECRETARY', hours: 6, priority: 'NORMAL', en: 'Answer today’s family requests', ar: 'رد على طلبات العائلات النهارده', href: '/dashboard/student-requests' },
   // S160 / S171 — made by what happens in the system
   { key: 'GROUP_BELOW_MIN', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'A group close to its start still misses students', ar: 'جروب قرّب ميعاده وناقصه طلاب', href: '/dashboard/groups' },

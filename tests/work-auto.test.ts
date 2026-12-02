@@ -4,7 +4,7 @@ import { AUTO_KINDS, blockedBy, cleanSteps, defaultAutoSettings, escalationLevel
 describe('tasks development — automatic tasks', () => {
   it('the daily front-desk list and the system events, unique keys, both languages', () => {
     expect(new Set(AUTO_KINDS.map((k) => k.key)).size).toBe(AUTO_KINDS.length)
-    expect(AUTO_KINDS.filter((k) => k.when === 'DAILY').map((k) => k.key)).toEqual(['OPEN_CASH', 'CALL_LATE_CONTACTS', 'CONFIRM_TOMORROW', 'COLLECT_OVERDUE', 'TODAY_REQUESTS'])
+    expect(AUTO_KINDS.filter((k) => k.when === 'DAILY').map((k) => k.key)).toEqual(['OPEN_CASH', 'CALL_LATE_CONTACTS', 'CONFIRM_TOMORROW', 'COLLECT_OVERDUE', 'OPEN_BRANCH', 'CLOSE_BRANCH', 'TODAY_REQUESTS'])
     for (const k of AUTO_KINDS) expect(k.en && k.ar && k.href.startsWith('/dashboard/')).toBeTruthy()
   })
   it('settings: all on by default to their role; the owner can give a kind to a person, change hours, switch it off', () => {

@@ -21,8 +21,8 @@ export interface DetailTask {
   dependsOn?: { id: string; title: string; done: boolean } | null; blocked?: boolean; linkType?: string | null; linkId?: string | null
   snoozedUntil?: string | null; snoozeReason?: string | null
 }
-const LINK: Record<string, (id: string) => string> = { STUDENT: (id) => `/dashboard/students/${id}`, GROUP: (id) => `/dashboard/groups?group=${id}`, INVOICE: (id) => `/dashboard/fees?invoice=${id}`, FAMILY: () => '/dashboard/family-accounts' }
-const LINK_NAME: Record<string, [string, string]> = { STUDENT: ['the student', 'الطالب'], GROUP: ['the group', 'الجروب'], INVOICE: ['the invoice', 'الفاتورة'], FAMILY: ['the family', 'العيلة'] }
+const LINK: Record<string, (id: string) => string> = { STUDENT: (id) => `/dashboard/students/${id}`, GROUP: (id) => `/dashboard/groups?group=${id}`, INVOICE: (id) => `/dashboard/fees?invoice=${id}`, FAMILY: () => '/dashboard/family-accounts', MEETING: () => '/dashboard/work?tab=meetings' }
+const LINK_NAME: Record<string, [string, string]> = { STUDENT: ['the student', 'الطالب'], GROUP: ['the group', 'الجروب'], INVOICE: ['the invoice', 'الفاتورة'], FAMILY: ['the family', 'العيلة'], MEETING: ['the meeting', 'الاجتماع'] }
 
 export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolean; others: { id: string; title: string }[] }) {
   const qc = useQueryClient()

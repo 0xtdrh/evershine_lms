@@ -14,6 +14,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Loader2, Printer, X } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
+import { CalendarTasks } from '@/components/work/CalendarTasks'
 
 type Status = 'HELD' | 'MISSING' | 'SCHEDULED' | 'NOT_STARTED' | 'CANCELLED' | 'HOLIDAY'
 interface Group {
@@ -240,6 +241,7 @@ export default function GroupsSchedulePage() {
           {sessions.length === 0 && <p className="py-6 text-center text-sm text-slate-500">{L('No sessions in this period', 'مفيش حصص في الفترة دي')}{filterText ? L(' for this filter', ' بالفلتر ده') : ''}.</p>}
         </div>
       )}
+      <CalendarTasks from={range.from} to={range.to} />
       {holidayOpen && <AddHolidayDialog campuses={options.campuses} onClose={() => setHolidayOpen(false)} />}
     </div>
   )

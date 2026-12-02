@@ -10,6 +10,8 @@ import { AutoTasksPanel } from '@/components/work/AutoTasksPanel'
 import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
 import { TeamReport } from '@/components/work/TeamReport'
 import { TemplatesManager } from '@/components/work/TemplatesManager'
+import { Meetings } from '@/components/work/Meetings'
+import { PointsBoard, ProjectMoney, ProjectSuggestions } from '@/components/work/ProjectExtras'
 import { timeline } from '@/lib/work/report-rules'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -145,6 +147,7 @@ function Projects() {
   const box = 'h-11 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
   return (
     <div className="space-y-3">
+      <ProjectSuggestions />
       {canGive && !form && <Button size="sm" className="gap-1" onClick={() => setForm({ title: '', templateKey: '', startDate: cairoToday(), ownerId: '', people: {} })}><Plus className="h-4 w-4" />{L('New project', 'مشروع جديد')}</Button>}
       {form && (
         <div className="space-y-2 rounded-2xl border-2 border-indigo-200 bg-white p-3 text-sm">
@@ -177,6 +180,7 @@ function Projects() {
           </button>
           {open === p.id && (
             <div className="space-y-2 border-t border-slate-100 pt-2">
+              <ProjectMoney projectId={p.id} />
               <Tasks scope="MINE" projectId={p.id} />
               {p.status === 'ACTIVE' ? <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => status.mutate({ id: p.id, status: 'DONE' })}>{L('Project done', 'المشروع خلص')}</Button><Button size="sm" variant="ghost" onClick={() => status.mutate({ id: p.id, status: 'CANCELLED' })}>{L('Cancel it', 'الغيه')}</Button></div>
                 : <Button size="sm" variant="outline" onClick={() => status.mutate({ id: p.id, status: 'ACTIVE' })}>{L('Open again', 'افتحه تاني')}</Button>}
@@ -193,7 +197,7 @@ export default function WorkPage() {
   const [tab, setTab] = useUrlTab()
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
-  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
+  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <div><h1 className="text-xl font-bold text-slate-900">✅ {L('Tasks & projects', 'المهام والمشاريع')}</h1><p className="text-sm text-slate-500">{L('Your tasks, the ones you gave, and projects from ready templates. Late ones go to the manager.', 'مهامك، واللي إديتها لغيرك، والمشاريع من قوالب جاهزة. المتأخر بيروح للمدير.')}</p></div>
@@ -205,8 +209,9 @@ export default function WorkPage() {
       {t === 'team' && <Tasks scope="TEAM" />}
       {t === 'projects' && <Projects />}
       {t === 'auto' && <AutoTasksPanel />}
-      {t === 'report' && <TeamReport />}
+      {t === 'report' && <><PointsBoard /><TeamReport /></>}
       {t === 'templates' && <TemplatesManager />}
+      {t === 'meetings' && <Meetings canCreate={!!meta.data?.canGive} people={meta.data?.people ?? []} />}
     </div>
   )
 }

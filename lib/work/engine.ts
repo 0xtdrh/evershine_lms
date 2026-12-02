@@ -159,7 +159,7 @@ export async function updateDetails(user: User, id: string, v: {
     data.dependsOnId = v.dependsOnId || null
   }
   if (v.linkType !== undefined) {
-    if (v.linkType && !['STUDENT', 'GROUP', 'INVOICE', 'FAMILY'].includes(v.linkType)) throw bad('INVALID', 'Unknown link', 'ربط مش معروف')
+    if (v.linkType && !['STUDENT', 'GROUP', 'INVOICE', 'FAMILY', 'MEETING'].includes(v.linkType)) throw bad('INVALID', 'Unknown link', 'ربط مش معروف')
     data.linkType = v.linkType || null; data.linkId = v.linkType ? v.linkId ?? null : null
   }
   if (v.snooze !== undefined) {

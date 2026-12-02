@@ -4403,7 +4403,7 @@ check "late task: daily job tells the person and the manager once; it shows red 
 check "the manager sees the team's late tasks; a parent cannot open tasks" "$(api GET '/api/work/tasks?scope=TEAM' | jq_ "any(t['id']=='$WT4' and t['late'] for t in d['data']['tasks'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$RQPJ" $B/api/work/tasks)" "True/403"
 check "«your work today»: her tasks for today and the late one are counted" "$(secapi GET /api/today | TK "t.get('workMine',0)>=2")" "True"
 echo "== 111w. Tasks development batch 1 (owner 3/12): automatic tasks — daily front-desk list, system events, closed when solved, climbing when late"
-check "automatic tasks: 13 kinds (5 daily + 8 events), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(13, True, 24)/False"
+check "automatic tasks: 15 kinds (7 daily + 8 events), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(15, True, 24)/False"
 M "DELETE FROM WorkTask WHERE autoKind IS NOT NULL"
 OVI=$(M "SELECT i.id FROM FeeInvoice i JOIN ClassSection cs ON cs.id=i.classSectionId JOIN Campus c ON c.id=cs.campusId WHERE i.status='ISSUED' AND c.isActive=1 ORDER BY i.createdAt LIMIT 1")
 OVS=$(M "SELECT studentId FROM FeeInvoice WHERE id='$OVI'")
@@ -4463,6 +4463,29 @@ api PUT /api/work/templates '{"key":"EVENT","ar":"فعالية","days":3,"tasks"
 check "a ready template changed → new projects use the change; «reset» puts it back" "$(api GET /api/work/templates | jq_ "[(t['changed'], len(t['tasks'])) for t in d['data']['templates'] if t['key']=='EVENT']")/$(api DELETE '/api/work/templates?key=EVENT' >/dev/null; api GET /api/work/templates | jq_ "[(t['changed'], len(t['tasks'])) for t in d['data']['templates'] if t['key']=='EVENT']")" "[(True, 1)]/[(False, 6)]"
 api PATCH /api/work/templates '{"key":"CAMPAIGN","active":false}' >/dev/null
 check "a hidden template is not offered for new projects; shown again it is back" "$(api GET /api/work/projects | jq_ "any(t['key']=='CAMPAIGN' for t in d['data']['templates'])")/$(api PATCH /api/work/templates '{"key":"CAMPAIGN","active":true}' >/dev/null; api GET /api/work/projects | jq_ "any(t['key']=='CAMPAIGN' for t in d['data']['templates'])")" "False/True"
+echo "== 111aa. Tasks development batch 3-b (owner 3/12): suggested projects, meetings → decision tasks, project budget, points, open / close lists"
+check "suggested projects: a new staff member → a «new staff member» project to start; a secretary gets none" "$(api GET /api/work/suggestions | jq_ "any(s['key']=='STAFF_ONBOARDING:$SECU' and s['template']=='STAFF_ONBOARDING' for s in d['data'])")/$(secapi GET /api/work/suggestions | jq_ "d['data']")" "True/[]"
+SGP=$(api POST /api/work/suggestions "{\"key\":\"STAFF_ONBOARDING:$SECU\",\"action\":\"START\"}" | jq_ "d['data']['projectId']")
+check "«start it» makes the project with its tasks and the suggestion is gone; a made-up one is refused" "$(M "SELECT COUNT(*)>0 FROM WorkTask WHERE projectId='$SGP'")/$(api GET /api/work/suggestions | jq_ "any(s['key']=='STAFF_ONBOARDING:$SECU' for s in d['data'])")/$(api POST /api/work/suggestions '{"key":"NEW_BRANCH:nothing","action":"DISMISS"}' | jq_ "d['success']")" "1/False/False"
+MT1=$(api POST /api/work/meetings "{\"title\":\"Branch weekly meeting\",\"date\":\"$(D 0)\",\"attendeeIds\":[\"$SECU\",\"not-a-person\"],\"notes\":\"Kits are short\",\"decisions\":[{\"title\":\"Order 5 kits\",\"assigneeId\":\"$SECU\",\"dueDate\":\"$(D 2)\"},{\"title\":\"Call the supplier\"},{\"title\":\"  \"}]}" | jq_ "d['data']['id']")
+check "a meeting: each decision = a task (with its person and date, linked to the meeting), the people who came are told; a secretary cannot record one" "$(M "SELECT GROUP_CONCAT(CONCAT(assigneeId='$SECU',':',IFNULL(dueDate,'-')) ORDER BY \`order\`) FROM WorkTask WHERE linkType='MEETING' AND linkId='$MT1'")/$(M "SELECT JSON_LENGTH(attendeeIds) FROM WorkMeeting WHERE id='$MT1'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK' AND relatedId='$MT1' AND userId='$SECU'")/$(secapi POST /api/work/meetings "{\"title\":\"x meeting\",\"date\":\"$(D 0)\"}" | jq_ "d['success']")" "1:$(D 2),0:-/1/1/False"
+secapi PATCH /api/work/tasks/$(M "SELECT id FROM WorkTask WHERE linkType='MEETING' AND linkId='$MT1' AND assigneeId='$SECU'") '{"status":"DONE"}' >/dev/null
+MT2=$(api POST /api/work/meetings "{\"title\":\"Branch weekly meeting\",\"date\":\"$(D 7)\",\"attendeeIds\":[\"$SECU\"],\"previousId\":\"$MT1\"}" | jq_ "d['data']['id']")
+check "the next meeting shows what was done from the one before; the secretary who came can open it, the list counts open decisions" "$(api GET /api/work/meetings/$MT2 | jq_ "sorted(x['status'] for x in d['data']['previous']['decisions'])")/$(secapi GET /api/work/meetings/$MT1 | jq_ "len(d['data']['decisions'])")/$(api GET /api/work/meetings | jq_ "[(m['decisions'], m['open']) for m in d['data'] if m['id']=='$MT1']")" "['DONE', 'TODO']/2/[(2, 1)]"
+EXP=e2e-exp-111aa; EXA=750
+M "INSERT INTO Expense (id,title,amount,category,date,campusId,isApproved,isDeleted,createdAt,updatedAt) SELECT '$EXP','Kits for the project',750,'MISCELLANEOUS',UTC_DATE(),id,1,0,NOW(3),NOW(3) FROM Campus WHERE isActive=1 AND kind<>'PARTNER' ORDER BY createdAt LIMIT 1"
+api PUT /api/work/projects/$SGP/money '{"budget":1}' >/dev/null
+api POST /api/work/projects/$SGP/money "{\"expenseId\":\"$EXP\",\"link\":true}" >/dev/null
+check "a project budget + an expense linked from the treasury → spent, over the budget; a secretary cannot link expenses" "$(api GET /api/work/projects/$SGP/money | jq_ "(d['data']['budget'], round(d['data']['spent']), d['data']['over'], [e['id'] for e in d['data']['linked']]=='$EXP'.split())")/$(secapi POST /api/work/projects/$SGP/money "{\"expenseId\":\"$EXP\",\"link\":false}" | jq_ "d['success']")" "(1, $EXA, True, True)/False"
+api POST /api/work/projects/$SGP/money "{\"expenseId\":\"$EXP\",\"link\":false}" >/dev/null
+check "unlinked → the expense is free again" "$(M "SELECT workProjectId IS NULL FROM Expense WHERE id='$EXP'")" "1"
+M "DELETE FROM MoneyMovement WHERE expenseId='$EXP'"; M "DELETE FROM Expense WHERE id='$EXP'"
+check "points: tasks done on time count (the secretary has some); a secretary cannot open the board" "$(api GET '/api/work/points?days=30' | jq_ "any(b['id']=='$SECU' and b['points']>=1 for b in d['data']['board'])")/$(secapi GET '/api/work/points?days=30' | jq_ "d['success']")" "True/False"
+M "DELETE FROM WorkTask WHERE autoKind IN ('OPEN_BRANCH','CLOSE_BRANCH')"
+api PUT /api/work/auto '{"shiftLists":{"OPEN_BRANCH":["Open the door","Turn on the devices"," "]}}' >/dev/null
+api POST /api/work/auto >/dev/null
+check "«open the branch» / «close the branch» each day per branch with steps; the owner's own list is used (empty lines dropped), close keeps the ready list" "$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='OPEN_BRANCH'")/$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='CLOSE_BRANCH'")/$(M "SELECT COUNT(*)>0 FROM WorkTask WHERE autoKind='OPEN_BRANCH'")" "2/5/1"
+api PUT /api/work/auto '{}' >/dev/null
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

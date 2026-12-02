@@ -13,18 +13,21 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { logTask } from './log'
+import { DEFAULT_SHIFT_LISTS, cleanShiftList } from './more-rules'
 import { AUTO_KINDS, autoKind, escalationLevel, mergeAutoSettings, sourceKey, suggestPeople, type AutoSetting, type AutoSettings } from './auto-rules'
 
 const KEY = 'work.auto'
-export const autoSettings = async (): Promise<AutoSettings & { shrinkBelow: number }> => {
+type ShiftLists = Record<'OPEN_BRANCH' | 'CLOSE_BRANCH', string[]>
+const shiftListsOf = (raw: unknown): ShiftLists => { const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>; return { OPEN_BRANCH: cleanShiftList(r.OPEN_BRANCH, DEFAULT_SHIFT_LISTS.OPEN_BRANCH), CLOSE_BRANCH: cleanShiftList(r.CLOSE_BRANCH, DEFAULT_SHIFT_LISTS.CLOSE_BRANCH) } }
+export const autoSettings = async (): Promise<AutoSettings & { shrinkBelow: number; shiftLists: ShiftLists }> => {
   const raw = await getSetting<Record<string, unknown>>(KEY, {})
   const n = Math.round(Number(raw.shrinkBelow))
-  return { ...mergeAutoSettings(raw), shrinkBelow: Number.isFinite(n) && n >= 1 ? Math.min(n, 50) : 3 }
+  return { ...mergeAutoSettings(raw), shrinkBelow: Number.isFinite(n) && n >= 1 ? Math.min(n, 50) : 3, shiftLists: shiftListsOf(raw.shiftLists) }
 }
 export const saveAutoSettings = (v: unknown, userId: string) => {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const n = Math.round(Number(r.shrinkBelow))
-  return setSetting(KEY, { ...mergeAutoSettings(v), shrinkBelow: Number.isFinite(n) && n >= 1 ? Math.min(n, 50) : 3 }, userId)
+  return setSetting(KEY, { ...mergeAutoSettings(v), shrinkBelow: Number.isFinite(n) && n >= 1 ? Math.min(n, 50) : 3, shiftLists: shiftListsOf(r.shiftLists) }, userId)
 }
 
 const day = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`)
@@ -49,7 +52,7 @@ async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<str
 }
 
 /** Make one automatic task for a thing (never twice for the same thing while it is open or done today). */
-async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string } = {}) {
+async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[] } = {}) {
   const k = autoKind(kind)
   const s = settings.kinds[kind]
   if (!k || !s?.on) return null
@@ -61,6 +64,7 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
     data: {
       title: (extra.title ?? k.ar).slice(0, 200), notes: k.en, assigneeId, createdById: assigneeId, dueDate: cairoToday(), priority: k.priority, status: 'TODO', repeat: 'NONE',
       autoKind: kind, sourceKey: key, campusId, href: extra.href ?? k.href, deadlineAt: new Date(Date.now() + s.hours * 3_600_000), linkType: extra.linkType ?? null, linkId: extra.linkId ?? null,
+      ...(extra.steps?.length && { steps: extra.steps.map((text, i) => ({ id: `s${i}`, text, done: false })) }),
     },
     select: { id: true },
   })
@@ -86,7 +90,7 @@ export async function autoTasksSweep() {
   try {
     const settings = await autoSettings()
     const today = cairoToday(), tomorrow = addDays(today, 1)
-    const campuses = await prisma.campus.findMany({ where: { isActive: true }, select: { id: true, name: true } })
+    const campuses = await prisma.campus.findMany({ where: { isActive: true }, select: { id: true, name: true, kind: true } })
     const need = new Map<string, Set<string>>()
     const want = async (kind: string, ref: string, campusId: string | null, extra?: Parameters<typeof makeTask>[4]) => {
       const set = need.get(kind) ?? new Set<string>(); set.add(sourceKey(kind, ref)); need.set(kind, set)
@@ -96,6 +100,11 @@ export async function autoTasksSweep() {
     // ── S150: the daily front-desk list, per branch, only when there is something ──
     const dow = day(tomorrow).getUTCDay()
     for (const c of campuses) {
+      // S164: open / close lists — main branches only (a partner place is not ours to open)
+      if (c.kind !== 'PARTNER') {
+        await want('OPEN_BRANCH', `${c.id}:${today}`, c.id, { title: `${autoKind('OPEN_BRANCH')!.ar} — ${c.name}`, steps: settings.shiftLists.OPEN_BRANCH })
+        await want('CLOSE_BRANCH', `${c.id}:${today}`, c.id, { title: `${autoKind('CLOSE_BRANCH')!.ar} — ${c.name}`, steps: settings.shiftLists.CLOSE_BRANCH })
+      }
       const cashBoxes = await prisma.moneyAccount.findMany({ where: { campusId: c.id, kind: 'CASH', isActive: true }, select: { id: true } })
       const counted = cashBoxes.length ? await prisma.cashCount.count({ where: { accountId: { in: cashBoxes.map((a) => a.id) }, date: day(today) } }) : 0
       if (cashBoxes.length && !counted) await want('OPEN_CASH', `${c.id}:${today}`, c.id)

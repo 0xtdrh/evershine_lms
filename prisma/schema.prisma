@@ -3217,6 +3217,8 @@ model Expense {
   // Regulators and auditors require immutable historical records.
   isDeleted        Boolean         @default(false)
   notes            String?
+  /// S159 (owner 3/12): the project this expense belongs to (WorkProject id; set from the project page)
+  workProjectId    String?         @db.VarChar(40)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -6898,6 +6900,8 @@ model WorkProject {
   description String?  @db.Text
   templateKey String?  @db.VarChar(30)
   ownerId     String   @db.VarChar(40)
+  /// S159: the money planned for it (EGP); spent = its linked expenses
+  budget      Decimal? @db.Decimal(12, 2)
   startDate   String?  @db.VarChar(10)
   dueDate     String?  @db.VarChar(10)
   status      String   @default("ACTIVE") @db.VarChar(9)
@@ -7019,4 +7023,21 @@ model WorkTemplate {
   updatedById String?  @db.VarChar(40)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// S163 (owner 3/12): a meeting — who came, the notes, and each decision becomes a task (WorkTask linkType MEETING, linkId = this).
+/// previousId: the meeting before it in the same series (the next one starts by checking its decisions).
+model WorkMeeting {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(200)
+  date        String   @db.VarChar(10)
+  campusId    String?  @db.VarChar(40)
+  attendeeIds Json?
+  notes       String?  @db.Text
+  previousId  String?  @db.VarChar(40)
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
 }

@@ -15,8 +15,9 @@ import { Input } from '@/components/ui/input'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import type { AutoKind, Assignee } from '@/lib/work/auto-rules'
 
-type KindSetting = { on: boolean; assignee: Assignee; hours: number }
-interface Data { settings: { kinds: Record<string, KindSetting>; escalateAfterHours: number; shrinkBelow: number }; kinds: AutoKind[]; people: { id: string; name: string }[]; canEdit: boolean }
+const NL = String.fromCharCode(10)
+type KindSetting ={ on: boolean; assignee: Assignee; hours: number }
+interface Data { settings: { kinds: Record<string, KindSetting>; escalateAfterHours: number; shrinkBelow: number; shiftLists?: Record<string, string[]> }; kinds: AutoKind[]; people: { id: string; name: string }[]; canEdit: boolean }
 const ROLES: [string, string, string][] = [['SECRETARY', 'Secretary of the branch', 'سكرتيرة الفرع'], ['BRANCH_MANAGER', 'Branch manager', 'مدير الفرع'], ['ACCOUNTANT', 'Accountant', 'المحاسب'], ['MARKETING', 'Marketing', 'التسويق']]
 
 export function AutoTasksPanel() {
@@ -64,6 +65,15 @@ export function AutoTasksPanel() {
     <div className="space-y-3">
       {group('DAILY', ['Every morning, for each branch', 'كل يوم الصبح، لكل فرع'], ['Made only when there is something (no late invoice = no task); a role goes to the person of the branch with the fewest open tasks.', 'بتتعمل بس لو فيه حاجة (مفيش فاتورة متأخرة = مفيش مهمة)، والدور بيروح لأقل حد عنده شغل في الفرع.'])}
       {group('EVENT', ['From what happens in the system', 'من أحداث السيستم'], ['One task per thing; it closes by itself when the thing is solved.', 'مهمة واحدة لكل حاجة، وبتتقفل لوحدها لما الحاجة تتحل.'])}
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
+        <h2 className="font-bold text-slate-900">{L('Open / close the branch — the lists', 'فتح وقفل الفرع — القوايم')}</h2>
+        <p className="text-xs text-slate-500">{L('One step per line; each branch gets these as ticks every day.', 'خطوة في كل سطر؛ كل فرع بياخدها علامات كل يوم.')}</p>
+        {(['OPEN_BRANCH', 'CLOSE_BRANCH'] as const).map((k) => (
+          <label key={k} className="block space-y-1 text-xs text-slate-600">{k === 'OPEN_BRANCH' ? L('Opening', 'الفتح') : L('Closing', 'القفل')}
+            <textarea className="min-h-[110px] w-full rounded-md border border-slate-200 p-2 text-sm" disabled={!data.canEdit} value={(s.shiftLists?.[k] ?? []).join(NL)} onChange={(e) => setS({ ...s, shiftLists: { ...(s.shiftLists ?? {}), [k]: e.target.value.split(NL) } })} />
+          </label>
+        ))}
+      </section>
       <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
         <label className="flex items-center gap-1">{L('Late ones go to the branch manager after', 'المتأخر يروح لمدير الفرع بعد')}<Input type="number" min={1} max={240} className="h-10 w-16" disabled={!data.canEdit} value={s.escalateAfterHours} onChange={(e) => setS({ ...s, escalateAfterHours: Number(e.target.value) || 24 })} />{L('h, and to the owner after twice that', 'ساعة، وللمالك بعد الضعف')}</label>
         <label className="flex items-center gap-1">{L('A running group «lost students» under', 'جروب شغال «قلّ» تحت')}<Input type="number" min={1} max={50} className="h-10 w-16" disabled={!data.canEdit} value={s.shrinkBelow} onChange={(e) => setS({ ...s, shrinkBelow: Number(e.target.value) || 3 })} />{L('students', 'طلاب')}</label>
