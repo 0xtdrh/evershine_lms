@@ -4303,6 +4303,22 @@ check "a built-in answer the staff deleted never comes back" "$(api GET /api/hel
 check "report: first reply time, solved from the first time, reopened; help-page numbers" "$(api GET /api/complaints/report | jq_ "(d['data']['report']['avgFirstReplyHours'] is not None, d['data']['report']['solvedFirstTimePct'] is not None, d['data']['report']['reopened']>=1, d['data']['report']['byKind'].get('TECH',0)>=1)")/$(api GET /api/support/settings | jq_ "(d['data']['help']['deflected']>=1, d['data']['help']['helpful']>=1)")" "(True, True, True, True)/(True, True)"
 api PUT /api/support/settings '{}' >/dev/null
 rm -f "$SPJ" "$SKJ"
+echo "== 111t. S143 owner board (owner 2/12): the 10 numbers, target + change + colour, branch picker, branch manager = his branch"
+OB=$(api GET /api/owner-board)
+check "owner board: 10 numbers in the agreed order, the owner sees profit and can pick the whole company" "$(echo "$OB" | jq_ "([t['key'] for t in d['data']['tiles']], d['data']['companyMoney'], d['data']['canPickAll'], d['data']['all'])")" "(['active', 'new', 'stopped', 'continuation', 'collection', 'overdue', 'profit', 'registration', 'atRisk', 'satisfaction'], True, True, True)"
+check "every number has a colour and a page to open" "$(echo "$OB" | jq_ "all(t['tone'] in ('good','warn','bad','neutral') and t['href'].startswith('/dashboard/') for t in d['data']['tiles'])")" "True"
+OBYM=$(echo "$OB" | jq_ "d['data']['current']")
+check "the numbers come from the real data: bookings this month, late money" "$(echo "$OB" | jq_ "([t['value'] for t in d['data']['tiles'] if t['key']=='registration'][0], round([t['value'] for t in d['data']['tiles'] if t['key']=='overdue'][0]))")" "($(M "SELECT COUNT(*) FROM CourseBooking WHERE createdAt >= '$OBYM-01'"), $(api GET "/api/business-growth?months=3" | jq_ "round(d['data']['overdue'])"))"
+api PUT /api/business-growth/targets "{\"ym\":\"$OBYM\",\"values\":{\"activeStudents\":99999}}" >/dev/null
+check "a target far above the real number turns the tile red (behind), with the target shown" "$(api GET /api/owner-board | jq_ "[(t['target'], t['targetState'], t['tone']) for t in d['data']['tiles'] if t['key']=='active'][0]")" "(99999, 'BEHIND', 'bad')"
+api PUT /api/business-growth/targets "{\"ym\":\"$OBYM\",\"values\":{\"activeStudents\":null}}" >/dev/null
+check "one branch picked: only that branch, and the branch list to pick from" "$(api GET "/api/owner-board?campusId=$CAMPUS" | jq_ "(d['data']['all'], len(d['data']['branches'])>=1, d['data']['scopeKey']=='$CAMPUS')")" "(False, True, True)"
+OBJ=$(mktemp); login_jar bm@e2e.local E2eSec12345 "$OBJ" 10.0.118.1
+OBM=$(curl -s -b "$OBJ" "$B/api/owner-board")
+check "a branch manager: his branch only, no company profit (income instead), no «whole company»" "$(echo "$OBM" | jq_ "(d['success'], d['data']['all'], d['data']['companyMoney'], d['data']['canPickAll'], 'profit' in [t['key'] for t in d['data']['tiles']], 'income' in [t['key'] for t in d['data']['tiles']], [b['id'] for b in d['data']['branches']]==['$CAMPUS'])")" "(True, False, False, False, False, True, True)"
+check "…asking for another branch still gives his own only" "$(curl -s -b "$OBJ" "$B/api/owner-board?campusId=not-his-branch" | jq_ "(d['data']['all'], d['data']['scopeKey'])")" "(False, '$CAMPUS')"
+check "a secretary and an instructor cannot open it" "$(secapi GET /api/owner-board | jq_ "d['success']")/$(tapi GET /api/owner-board | jq_ "d['success']")" "False/False"
+rm -f "$OBJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

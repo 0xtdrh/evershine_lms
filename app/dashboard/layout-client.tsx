@@ -139,6 +139,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Payment Cancels',  href: '/dashboard/payment-voids',          icon: Ban,             roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY'], perm: [['payment_voids', 'read']] },
   { name: 'Month Close',      href: '/dashboard/month-close',            icon: CalendarCheck,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['month_close', 'read'], ['financial_reports', 'read']] },
   { name: 'Import & Export', href: '/dashboard/data',                   icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY', 'MARKETING'], perm: [['data_export', 'read'], ['data_import', 'create']] },
+  { name: 'Owner Board',     href: '/dashboard/owner-board',          icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['business_growth', 'read']] },
   { name: 'Business Growth', href: '/dashboard/business-growth',        icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['business_growth', 'read']] },
   { name: 'Reports Centre',  href: '/dashboard/reports-center',         icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY', 'MARKETING'] },
   { name: 'Platform',        href: '/dashboard/admin/platform',         icon: Power,           roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['platform_settings', 'read']] },

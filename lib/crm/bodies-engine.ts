@@ -9,6 +9,7 @@ import { takeNumber } from '@/lib/ids/counter'
 import { cairoToday } from '@/lib/dates/cairo'
 import { notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces } from '@/lib/places/server'
+import type { Places } from '@/lib/places/rules'
 import { CrmError, crmSettings, refresh, touchContact } from './engine'
 import { familyHealth, forecast, quoteExpired, quoteTotals, winBackDue, type QuoteLine } from './bodies'
 
@@ -166,8 +167,8 @@ export async function quotesOf(contactId: string) {
 // ── family care ──────────────────────────────────────────────────────────────
 
 /** Families learning now in the person's places, with their health; the «at risk» ones first. */
-export async function familiesHealth(user: User, onlyRisk = false) {
-  const p = await loadPlaces(user)
+export async function familiesHealth(user: User, onlyRisk = false, places?: Places) {
+  const p = places ?? await loadPlaces(user)
   const today = new Date(`${cairoToday()}T00:00:00Z`)
   const since28 = new Date(today.getTime() - 28 * 86_400_000), since60 = new Date(today.getTime() - 60 * 86_400_000)
   const enr = await prisma.studentEnrollment.findMany({

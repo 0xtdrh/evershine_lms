@@ -265,7 +265,7 @@ function Targets({ d, ar }: { d: Data; ar: boolean }) {
   const stateCls = { AHEAD: 'text-emerald-700', ON_TRACK: 'text-emerald-700', BEHIND: 'text-rose-700', NONE: 'text-slate-400' } as const
   const stateText = { AHEAD: ['Ahead', 'سابقين'], ON_TRACK: ['On track', 'ماشيين صح'], BEHIND: ['Behind', 'متأخرين'], NONE: ['No target', 'مفيش هدف'] } as const
   return (
-    <Card>
+    <Card id="targets" className="scroll-mt-20">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><Target className="h-5 w-5 text-indigo-600" aria-hidden="true" /> {L('This month’s targets', 'أهداف الشهر ده')} — {monthName(cur.ym, ar)}</CardTitle>
         {d.canEditTargets && !edit && <Button size="sm" variant="outline" className="print:hidden" onClick={() => setEdit(Object.fromEntries(cur.items.map((i) => [i.metric, i.target == null ? '' : String(i.target)])))}>{L('Set targets', 'حدد الأهداف')}</Button>}

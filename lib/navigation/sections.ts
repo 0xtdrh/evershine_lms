@@ -11,7 +11,7 @@ export type HubKey = (typeof HUB_KEYS)[number]
 
 /** Each hub and its pages, in tab order. */
 export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = [
-  { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'My Calendar', 'My Schedule', 'One-to-One Requests', 'My Substitutions', 'User Guide'] },
+  { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'Owner Board', 'My Calendar', 'My Schedule', 'One-to-One Requests', 'My Substitutions', 'User Guide'] },
   { key: 'admissions', en: 'Admissions', ar: 'التسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Track & Placement Tests', 'Admissions', 'Forms', 'Family Accounts', 'Landing Leads', 'Enrolment Codes'] },
   { key: 'students', en: 'Students', ar: 'الطلاب', items: ['Students', 'My Students', 'Waiting List', 'Follow-ups', 'Renewals', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Schools', 'Absence Excuses', 'Birthdays'] },
   { key: 'groups', en: 'Groups', ar: 'الجروبات', items: ['Groups', 'One-to-One', 'Groups Schedule', 'Group Policies', 'Attendance', 'Student Attendance', 'Import Attendance', 'Holidays', 'Attendance Report', 'Incomplete Groups'] },
@@ -21,7 +21,7 @@ export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = 
   { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Accounting Hub', 'Fees', 'Fee Collection', 'Accounts & Cash', 'Fees & Charges', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Payment Cancels', 'Expense Ledger', 'Month Close', 'Financial Reports', 'Groups Financials'] },
   { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'Important Now', 'My Announcements', 'Complaints', 'Help & FAQ', 'Referrals', 'Ratings'] },
   { key: 'places', en: 'Branches & partners', ar: 'الفروع والشركاء', items: ['Campuses', 'Partners'] },
-  { key: 'reports', en: 'Reports', ar: 'التقارير', items: ['Reports Centre', 'Business Growth', 'Website Visitors', 'Usage', 'Import & Export', 'Attendance Report', 'Groups Financials', 'Financial Reports', 'Month Close', 'Instructor Performance', 'Substitute Reconciliation', 'Ratings'] },
+  { key: 'reports', en: 'Reports', ar: 'التقارير', items: ['Reports Centre', 'Owner Board', 'Business Growth', 'Website Visitors', 'Usage', 'Import & Export', 'Attendance Report', 'Groups Financials', 'Financial Reports', 'Month Close', 'Instructor Performance', 'Substitute Reconciliation', 'Ratings'] },
   { key: 'settings', en: 'Settings', ar: 'الإعدادات', items: ['Settings Centre', 'Website', 'Import & Export', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Permissions', 'Credential Management', 'Backups', 'Change Log', 'Data Health', 'Settings'] },
 ]
 
