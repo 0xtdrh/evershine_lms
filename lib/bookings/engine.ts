@@ -198,7 +198,7 @@ export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?
 }
 
 /** Makes the real student the first time a child is booked (same fields an approved admission makes). */
-async function studentFor(person: FamilyPerson, guardian: Guardian, campusId: string, online: boolean): Promise<string> {
+export async function studentFor(person: FamilyPerson, guardian: Guardian, campusId: string, online: boolean): Promise<string> {
   if (person.studentId) return person.studentId
   const m = await prisma.familyMember.findUnique({ where: { id: person.memberId! } })
   if (!m) throw new BookingError('NOT_FOUND', 'Child not found', 404)

@@ -9,6 +9,7 @@
  */
 
 import { SpotlightCards } from '@/components/spotlight/SpotlightView'
+import { GiftCards, GuaranteeCard } from '@/components/portal/FamilyOffers'
 import { useState } from 'react'
 import Link from 'next/link'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -199,6 +200,9 @@ export default function ParentHomePage() {
       {data.children.map((k) => <JoinOnlineCard key={k.id} studentId={k.id} childName={k.firstName} />)}
       {/* 6-3: «needed from you» cards made by staff (a form to fill, an important note) */}
       <SpotlightCards />
+      {/* 6-7: first-session guarantee + the gift course for children not learning yet */}
+      <GuaranteeCard />
+      <GiftCards />
 
       {data.needs.length > 0 && (
         <section className="space-y-2" aria-label={L('Needs your answer', 'محتاج ردك')}>

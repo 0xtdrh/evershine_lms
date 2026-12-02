@@ -29,6 +29,8 @@ const to12 = (t: string) => { const [h, m] = t.split(':').map(Number); return `$
 export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | null }) {
   const { locale } = useI18n()
   const { t } = useRegisterTexts()
+  const [trackTest, setTrackTest] = useState<{ slug: string } | null>(null)
+  useEffect(() => { fetchApi<{ slug: string } | null>('/api/public/tests/default?kind=TRACK').then(setTrackTest).catch(() => {}) }, [])
   const bi = (m: string) => (m.includes(' · ') ? m.split(' · ')[locale === 'ar' ? 1 : 0] : m)
   const [step, setStep] = useState(1)
   const [err, setErr] = useState<string | null>(null)
@@ -205,6 +207,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
               <span className={`grid h-6 w-6 place-items-center rounded-md border ${together ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}`}>{together && <Check className="h-4 w-4" />}</span>
             </button>
           )}
+          {trackTest && mode !== 'STAFF' && <Link href={`/t/${trackTest.slug}?src=register`} className="flex min-h-12 items-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800">🧭 {L('Not sure which course? Take the short test', 'مش عارف تختار؟ اعمل الاختبار القصير')}</Link>}
           {sug.map((s, i) => (
             <div key={i} className="space-y-2">
               <h2 className="font-bold text-slate-900">{kidName(i)}{s.age != null ? <span className="font-normal text-slate-500"> · {L(`${s.age} years`, `${s.age} سنة`)}</span> : null}</h2>

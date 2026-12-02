@@ -39,6 +39,7 @@ const ADMINS = ['SUPER_ADMIN', 'ADMIN']
 
 export const REPORT_CARDS: ReportCard[] = [
   // students & attendance
+  { key: 'guarantee', group: 'students', en: 'First-session guarantee', ar: 'ضمان أول حصة', descEn: 'How families felt after the first session: happy / need a change / not happy, refunds', descAr: 'العائلات حسّت بإيه بعد أول حصة: مبسوطين / محتاجين تغيير / مش مبسوطين، والاستردادات', href: '/dashboard/guarantee', formats: [], perm: ['guarantee', 'read'] },
   { key: 'familyHealth', group: 'students', en: 'Family health (at risk)', ar: 'صحة العائلات (في خطر)', descEn: 'Families learning now scored by attendance, late money, complaints, ratings and renewal answers; families to bring back; ambassadors', descAr: 'العائلات اللي بتتعلم دلوقتي بدرجة من الحضور والفلوس المتأخرة والشكاوى والتقييم ورد التجديد، واللي نرجّعهم، والسفراء', href: '/dashboard/crm?tab=risk', formats: [], perm: ['crm', 'read'] },
   { key: 'crmDeals', group: 'money', en: 'Deals and expected income', ar: 'الصفقات والدخل المتوقع', descEn: 'Open deals of schools and companies by stage, value and the income expected from their chance', descAr: 'صفقات المدارس والشركات المفتوحة بالمرحلة والقيمة والدخل المتوقع حسب الفرصة', href: '/dashboard/crm?tab=deals', formats: [], perm: ['crm', 'read'] },
   { key: 'attendance', group: 'students', en: 'Attendance report', ar: 'تقرير الحضور', descEn: 'Attendance per group, student and month', descAr: 'الحضور لكل جروب وطالب وشهر', href: '/dashboard/reports/attendance', formats: ['excel', 'print'], roles: OFFICE },

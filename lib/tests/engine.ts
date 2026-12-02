@@ -1,0 +1,228 @@
+/**
+ * Item 6 batch 6-6 (owner 1/12): the tests engine (server). Staff build «choose a track» / «placement» tests; families or
+ * children take them on the phone without signing in; grading happens HERE (the browser never gets points or right answers);
+ * the result goes on the family's CRM file (event TEST_DONE) and gives a share card (S128) + the best groups with seats (S129).
+ */
+import { randomBytes } from 'node:crypto'
+import { prisma } from '@/lib/prisma'
+import { canonPhone } from '@/lib/forms/rules'
+import {
+  checkTest, levelOutcome, levelState, nextLevelQuestion, outcomeSchema, questionSchema, scoreTrack, settingsSchema, stripQuestion, whoAnswers,
+  type Answers, type TestKind, type TestOutcome, type TestQuestion, type TestSettings,
+} from './rules'
+import { TEST_TEMPLATES } from './templates'
+import { z } from 'zod'
+
+export class TestError extends Error {
+  constructor(public code: string, message: string, public status = 400) { super(message) }
+}
+
+type Row = Awaited<ReturnType<typeof prisma.testDef.findFirst>>
+function parse(t: NonNullable<Row>) {
+  return {
+    ...t,
+    kind: t.kind as TestKind,
+    questions: z.array(questionSchema).catch([]).parse(t.questions) as TestQuestion[],
+    outcomes: z.array(outcomeSchema).catch([]).parse(t.outcomes) as TestOutcome[],
+    settings: settingsSchema.catch(settingsSchema.parse({})).parse(t.settings ?? {}) as TestSettings,
+  }
+}
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'test'
+
+// ── staff ────────────────────────────────────────────────────────────────────
+
+export async function listTests() {
+  const rows = await prisma.testDef.findMany({ orderBy: { updatedAt: 'desc' } })
+  const counts = await prisma.testAttempt.groupBy({ by: ['testId'], where: { finishedAt: { not: null } }, _count: { _all: true } })
+  return rows.map((r) => ({ id: r.id, kind: r.kind, slug: r.slug, titleEn: r.titleEn, titleAr: r.titleAr, status: r.status, updatedAt: r.updatedAt, finished: counts.find((c) => c.testId === r.id)?._count._all ?? 0 }))
+}
+
+export async function getTest(id: string) {
+  const t = await prisma.testDef.findUnique({ where: { id } })
+  if (!t) throw new TestError('NOT_FOUND', 'Not found · مش موجود', 404)
+  const p = parse(t)
+  return { ...p, problems: checkTest(p.kind, p.questions, p.outcomes) }
+}
+
+export async function createTest(userId: string, kind: TestKind) {
+  const tpl = TEST_TEMPLATES[kind]
+  let slug = slugify(`${kind === 'TRACK' ? 'track' : 'placement'}-${Date.now().toString(36).slice(-4)}`)
+  while (await prisma.testDef.findUnique({ where: { slug } })) slug = `${slug}-x`
+  const t = await prisma.testDef.create({ data: { kind, slug, titleEn: tpl.titleEn, titleAr: tpl.titleAr, introEn: tpl.introEn, introAr: tpl.introAr, questions: tpl.questions as object, outcomes: tpl.outcomes as object, settings: settingsSchema.parse(tpl.settings) as object, createdById: userId } })
+  return t.id
+}
+
+export const updateSchema = z.object({
+  titleEn: z.string().trim().max(160).optional(), titleAr: z.string().trim().min(2).max(160).optional(),
+  introEn: z.string().max(2000).nullish(), introAr: z.string().max(2000).nullish(),
+  slug: z.string().trim().min(3).max(60).regex(/^[a-z0-9-]+$/).optional(),
+  questions: z.array(questionSchema).max(60).optional(),
+  outcomes: z.array(outcomeSchema).max(12).optional(),
+  settings: settingsSchema.partial().optional(),
+})
+
+export async function updateTest(id: string, v: z.infer<typeof updateSchema>) {
+  const t = await getTest(id)
+  if (v.slug && v.slug !== t.slug && (await prisma.testDef.findUnique({ where: { slug: v.slug } }))) throw new TestError('INVALID', 'This link is taken · اللينك ده متاخد')
+  const ids = new Set<string>()
+  for (const q of v.questions ?? []) { if (ids.has(q.id)) throw new TestError('INVALID', 'Two questions have the same id · سؤالين ليهم نفس الرقم'); ids.add(q.id) }
+  await prisma.testDef.update({
+    where: { id },
+    data: {
+      ...(v.titleEn !== undefined ? { titleEn: v.titleEn } : {}), ...(v.titleAr !== undefined ? { titleAr: v.titleAr } : {}),
+      ...(v.introEn !== undefined ? { introEn: v.introEn } : {}), ...(v.introAr !== undefined ? { introAr: v.introAr } : {}),
+      ...(v.slug ? { slug: v.slug } : {}),
+      ...(v.questions ? { questions: v.questions as object } : {}), ...(v.outcomes ? { outcomes: v.outcomes as object } : {}),
+      ...(v.settings ? { settings: settingsSchema.parse({ ...t.settings, ...v.settings }) as object } : {}),
+    },
+  })
+  return getTest(id)
+}
+
+export async function setStatus(id: string, status: 'PUBLISHED' | 'CLOSED' | 'DRAFT') {
+  const t = await getTest(id)
+  if (status === 'PUBLISHED' && t.problems.length) throw new TestError('INVALID', `${t.problems[0].en} · ${t.problems[0].ar}`)
+  await prisma.testDef.update({ where: { id }, data: { status } })
+  return { status }
+}
+
+export async function deleteTest(id: string) {
+  if (await prisma.testAttempt.count({ where: { testId: id } })) throw new TestError('INVALID', 'People took it: close it instead · فيه ناس عملته: اقفله بدل ما تمسحه')
+  await prisma.testDef.delete({ where: { id } })
+}
+
+/** Who took it, their result, and how many got each result. */
+export async function testResults(id: string) {
+  const t = await getTest(id)
+  const rows = await prisma.testAttempt.findMany({ where: { testId: id }, orderBy: { createdAt: 'desc' }, take: 300 })
+  const byOutcome = t.outcomes.map((o) => ({ key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, count: rows.filter((r) => r.outcomeKey === o.key).length }))
+  return {
+    started: rows.length, finished: rows.filter((r) => r.finishedAt).length, byOutcome,
+    rows: rows.map((r) => ({ id: r.id, name: r.name, childName: r.childName, phone: r.phone, age: r.age, outcomeKey: r.outcomeKey, finishedAt: r.finishedAt, createdAt: r.createdAt, source: r.source, shareToken: r.finishedAt ? r.shareToken : null })),
+  }
+}
+
+// ── the family / child ───────────────────────────────────────────────────────
+
+async function liveTest(slug: string) {
+  const t = await prisma.testDef.findUnique({ where: { slug } })
+  if (!t || t.status !== 'PUBLISHED') throw new TestError('NOT_FOUND', 'This test is not open · الاختبار ده مش متاح', 404)
+  return parse(t)
+}
+
+export async function publicTest(slug: string) {
+  const t = await liveTest(slug)
+  return {
+    kind: t.kind, slug: t.slug, titleEn: t.titleEn, titleAr: t.titleAr, introEn: t.introEn, introAr: t.introAr,
+    settings: { answeredBy: t.settings.answeredBy, childFromAge: t.settings.childFromAge, minAge: t.settings.minAge ?? null, maxAge: t.settings.maxAge ?? null, askPhone: t.settings.askPhone },
+    count: Math.min(t.questions.length, t.settings.maxQuestions),
+  }
+}
+
+export const startSchema = z.object({
+  name: z.string().trim().max(120).nullish(), childName: z.string().trim().max(80).nullish(),
+  phone: z.string().trim().max(30).nullish(), age: z.number().int().min(2).max(90).nullish(),
+  source: z.string().trim().max(40).nullish(), website: z.string().max(200).optional(),
+})
+
+export async function startTest(slug: string, v: z.infer<typeof startSchema>, ctx: { ip?: string | null; guardianId?: string | null }) {
+  const t = await liveTest(slug)
+  const s = t.settings
+  if (v.age != null && ((s.minAge != null && v.age < s.minAge) || (s.maxAge != null && v.age > s.maxAge))) throw new TestError('AGE', `This test is for ages ${s.minAge ?? ''}–${s.maxAge ?? ''} · الاختبار ده لسن ${s.minAge ?? ''}–${s.maxAge ?? ''}`)
+  const phone = v.phone ? canonPhone(v.phone) : null
+  if (v.phone && !phone) throw new TestError('INVALID', 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
+  const token = randomBytes(15).toString('base64url')
+  const order = t.kind === 'TRACK' ? t.questions.slice(0, s.maxQuestions).map((q) => q.id) : []
+  await prisma.testAttempt.create({ data: { testId: t.id, name: v.name || null, childName: v.childName || null, phone, age: v.age ?? null, guardianId: ctx.guardianId ?? null, answers: {}, asked: order, source: v.source || null, ip: ctx.ip ?? null, shareToken: token } })
+  return { token, who: whoAnswers(s, v.age ?? null), ...(await nextFor(t, {}, order)) }
+}
+
+type LiveTest = Awaited<ReturnType<typeof liveTest>>
+async function nextFor(t: LiveTest, answers: Answers, order: string[]) {
+  if (t.kind === 'TRACK') return { questions: order.map((id) => stripQuestion(t.questions.find((q) => q.id === id)!)), question: null, done: false, step: 0, total: order.length }
+  const q = nextLevelQuestion(t.questions, t.settings, answers, t.questions.map((x) => x.id))
+  return { questions: null, question: q ? stripQuestion(q) : null, done: !q, step: Object.keys(answers).length + 1, total: Math.min(t.questions.length, t.settings.maxQuestions) }
+}
+
+async function attemptOf(token: string) {
+  const a = await prisma.testAttempt.findUnique({ where: { shareToken: token } })
+  if (!a) throw new TestError('NOT_FOUND', 'Not found · مش موجود', 404)
+  const t = await prisma.testDef.findUnique({ where: { id: a.testId } })
+  if (!t) throw new TestError('NOT_FOUND', 'Not found · مش موجود', 404)
+  return { a, t: parse(t) }
+}
+
+/** LEVEL: one answer at a time — only the question the engine asked is accepted; returns the next one or done. */
+export async function answerLevel(token: string, questionId: string, optionId: string) {
+  const { a, t } = await attemptOf(token)
+  if (a.finishedAt) throw new TestError('INVALID', 'Already finished · خلص قبل كده')
+  if (t.kind !== 'LEVEL') throw new TestError('INVALID', 'Send all answers at the end · ابعت الإجابات في الآخر')
+  const answers = { ...(a.answers as Answers) }
+  const expected = nextLevelQuestion(t.questions, t.settings, answers, t.questions.map((q) => q.id))
+  if (!expected || expected.id !== questionId) throw new TestError('INVALID', 'Not this question · مش السؤال ده')
+  if (!expected.options.some((o) => o.id === optionId)) throw new TestError('INVALID', 'Choose an answer · اختار إجابة')
+  answers[questionId] = optionId
+  const asked = [...((a.asked as string[]) ?? []), questionId]
+  await prisma.testAttempt.update({ where: { id: a.id }, data: { answers, asked } })
+  const next = await nextFor(t, answers, asked)
+  if (next.done) return { ...(await finish(a.id, t, answers)), done: true as const }
+  return next
+}
+
+/** TRACK: all answers at once; LEVEL: called when the engine says done. Grades, saves, tells the CRM. */
+export async function finishTrack(token: string, answers: Answers) {
+  const { a, t } = await attemptOf(token)
+  if (a.finishedAt) return resultOf(token)
+  if (t.kind !== 'TRACK') throw new TestError('INVALID', 'Answer one by one · جاوب سؤال سؤال')
+  const order = (a.asked as string[]) ?? []
+  const clean: Answers = {}
+  for (const id of order) {
+    const q = t.questions.find((x) => x.id === id)
+    if (q && q.options.some((o) => o.id === answers[id])) clean[id] = answers[id]
+  }
+  if (Object.keys(clean).length < order.length) throw new TestError('INVALID', 'Answer every question · جاوب كل الأسئلة')
+  return finish(a.id, t, clean)
+}
+
+async function finish(attemptId: string, t: LiveTest, answers: Answers) {
+  let outcome: TestOutcome | null
+  let scores: Record<string, number | null>
+  if (t.kind === 'TRACK') { const r = scoreTrack(t.questions, t.outcomes, answers); outcome = r.outcome; scores = r.scores }
+  else { const st = levelState(t.questions, t.settings, answers, t.questions.map((q) => q.id)); outcome = levelOutcome(t.outcomes, t.questions, st.passedLevel); scores = { passedLevel: st.passedLevel } }
+  const a = await prisma.testAttempt.update({ where: { id: attemptId }, data: { answers, scores: scores as object, outcomeKey: outcome?.key ?? null, finishedAt: new Date() } })
+  // the family's CRM file (6-4): the test moves the journey («chosen») and the 🔥
+  if (a.phone) {
+    try {
+      const { touchContact } = await import('@/lib/crm/engine')
+      await touchContact({ kind: 'FAMILY', name: a.name, phone: a.phone, guardianId: a.guardianId, source: a.source || `TEST:${t.slug}`, children: a.childName ? [{ firstName: a.childName }] : undefined, event: { kind: 'TEST_DONE', refType: 'TEST', refId: a.id, note: `${t.titleAr} → ${outcome?.titleAr ?? '—'}` } })
+    } catch (e) { console.warn('[TEST_CRM]', e) }
+  }
+  return resultOf(a.shareToken!)
+}
+
+/** The result card (also the share page /t/r/<token>): no answers, no phone — the outcome, the first name, the age. */
+export async function resultOf(token: string) {
+  const { a, t } = await attemptOf(token)
+  if (!a.finishedAt) throw new TestError('NOT_FINISHED', 'Not finished yet · لسه ماخلصش', 404)
+  const o = t.outcomes.find((x) => x.key === a.outcomeKey) ?? null
+  return {
+    done: true as const, token, kind: t.kind, slug: t.slug, testTitleEn: t.titleEn, testTitleAr: t.titleAr, resultMode: t.settings.resultMode,
+    childName: a.childName, age: a.age,
+    outcome: o ? { key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, textEn: o.textEn, textAr: o.textAr, imageUrl: o.imageUrl ?? null, emoji: o.emoji ?? null, courseSlug: o.courseSlug ?? null } : null,
+  }
+}
+
+/** S129: the best groups with seats for this age (+ the outcome's course), via the registration engine. */
+export async function resultSuggestions(token: string, campusId?: string | null) {
+  const r = await resultOf(token)
+  if (r.age == null) return { top: [] }
+  const { suggest } = await import('@/lib/register/engine')
+  const s = await suggest({ age: r.age, slug: r.outcome?.courseSlug ?? null, campusId: campusId ?? null }).catch(() => null)
+  return { top: s?.top ?? [], branches: s?.branches ?? [] }
+}
+
+/** The first published «choose a track» test (for «not sure? take the test» on the registration page). */
+export async function defaultTest(kind: TestKind) {
+  const t = await prisma.testDef.findFirst({ where: { kind, status: 'PUBLISHED' }, orderBy: { updatedAt: 'desc' }, select: { slug: true, titleEn: true, titleAr: true } })
+  return t
+}

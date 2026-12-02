@@ -4140,6 +4140,35 @@ check "«bring them back» opens the family file with a WINBACK tag and a task" 
 check "a parent cannot see deals, health or send offers" "$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/crm/deals)/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/crm/health)" "403/403"
 api PUT /api/crm/settings '{"bodyStages":[]}' >/dev/null
 
+echo "== 111p. Item 6 batch 6-6: tests engine — choose a track (points) + placement (adaptive), result card, CRM (owner 1/12)"
+TT1=$(api POST /api/tests '{"kind":"TRACK"}' | jq_ "d['data']['id']"); TS1=$(M "SELECT slug FROM TestDef WHERE id='$TT1'")
+check "a new track test starts from the sample; a draft is not open to the public" "$(api GET /api/tests/$TT1 | jq_ "(d['data']['kind'], len(d['data']['questions']), len(d['data']['outcomes']), d['data']['problems'])")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/public/tests/$TS1)" "('TRACK', 3, 3, [])/404"
+api POST /api/tests/$TT1/status '{"status":"PUBLISHED"}' >/dev/null
+check "published: the cover shows the count; the browser never gets points or right answers" "$(curl -s $B/api/public/tests/$TS1 | jq_ "(d['data']['count'], d['data']['settings']['askPhone'])")/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.1' -d '{"childName":"Peek","age":10}' $B/api/public/tests/$TS1/start | grep -c '\"points\"\|\"correct\"')" "(3, True)/0"
+TK1=$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.2' -d '{"childName":"Testkid","age":10,"name":"E2E Test Mom","phone":"01277770666","source":"e2e"}' $B/api/public/tests/$TS1/start | jq_ "d['data']['token']")
+TR1=$(curl -s -X PUT -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.2' -d '{"answers":{"q1":"a","q2":"a","q3":"a"}}' $B/api/public/tests/attempt/$TK1)
+check "track test: graded on the server — most points wins (robots); the try is saved" "$(echo "$TR1" | jq_ "(d['data']['outcome']['key'], d['data']['childName'])")/$(M "SELECT CONCAT(outcomeKey,'/',finishedAt IS NOT NULL) FROM TestAttempt WHERE shareToken='$TK1'")" "('robots', 'Testkid')/robots/1"
+check "missing answers are refused; a finished try answers with the same result" "$(curl -s -X PUT -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.3' -d '{"answers":{"q1":"a"}}' $B/api/public/tests/attempt/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.3' -d '{"childName":"Half","age":9}' $B/api/public/tests/$TS1/start | jq_ "d['data']['token']") | jq_ "d['error']['code']")/$(curl -s -X PUT -H 'Content-Type: application/json' -d '{"answers":{"q1":"b","q2":"b","q3":"b"}}' $B/api/public/tests/attempt/$TK1 | jq_ "d['data']['outcome']['key']")" "INVALID/robots"
+check "the share card has the result and the child's first name — never the mobile or the answers" "$(curl -s $B/api/public/tests/attempt/$TK1 | jq_ "(d['data']['outcome']['emoji'] is not None, 'phone' in d['data'], 'answers' in d['data'])")" "(True, False, False)"
+check "the result goes on the family's CRM file (journey «chosen», source = the test)" "$(M "SELECT CONCAT(stage,'/',(SELECT COUNT(*) FROM CrmEvent e WHERE e.contactId=c.id AND e.kind='TEST_DONE')) FROM CrmContact c WHERE phone='01277770666'")" "CHOSEN/1"
+check "the result page offers groups for the age; the registration page finds the published track test" "$(curl -s $B/api/public/tests/attempt/$TK1/suggest | jq_ "d['success'] and 'top' in d['data']")/$(curl -s "$B/api/public/tests/default?kind=TRACK" | jq_ "d['data']['slug']")" "True/$TS1"
+api PATCH /api/tests/$TT1 '{"settings":{"minAge":8,"maxAge":12}}' >/dev/null
+check "a child outside the test's ages is refused" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.4' -d '{"childName":"Tiny","age":5}' $B/api/public/tests/$TS1/start | jq_ "d['error']['code']")" "AGE"
+# placement: climbs while right, stops after 2 wrong
+TT2=$(api POST /api/tests '{"kind":"LEVEL"}' | jq_ "d['data']['id']"); TS2=$(M "SELECT slug FROM TestDef WHERE id='$TT2'"); api POST /api/tests/$TT2/status '{"status":"PUBLISHED"}' >/dev/null
+LV0=$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.5' -d '{"childName":"Levelkid","age":11}' $B/api/public/tests/$TS2/start)
+TK2=$(echo "$LV0" | jq_ "d['data']['token']")
+LA() { curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.5' -d "{\"questionId\":\"$1\",\"optionId\":\"$2\"}" $B/api/public/tests/attempt/$TK2; }
+check "placement: one question at a time, the easiest first; another question than the asked one is refused" "$(echo "$LV0" | jq_ "d['data']['question']['id']")/$(LA m1 b | jq_ "d['error']['code']")" "e1/INVALID"
+LA e1 a >/dev/null; N2=$(LA e2 b | jq_ "d['data']['question']['id']"); LA m1 a >/dev/null; LR=$(LA m2 b)
+check "placement: 2 right → the next level; 2 wrong → it stops early with the level passed" "$N2/$(echo "$LR" | jq_ "(d['data']['done'], d['data']['outcome']['key'])")/$(M "SELECT JSON_EXTRACT(scores,'\$.passedLevel') FROM TestAttempt WHERE shareToken='$TK2'")" "m1/(True, 'l2')/0"
+TT3=$(api POST /api/tests '{"kind":"LEVEL"}' | jq_ "d['data']['id']")
+api PATCH /api/tests/$TT3 '{"questions":[{"id":"x1","textAr":"سؤال","textEn":"Q","level":0,"options":[{"id":"a","textAr":"أ","textEn":"a"},{"id":"b","textAr":"ب","textEn":"b"}]}]}' >/dev/null
+check "a placement question with no right answer cannot be published" "$(api POST /api/tests/$TT3/status '{"status":"PUBLISHED"}' | jq_ "d['error']['code']")" "INVALID"
+check "who took it: started / finished / per result; a parent cannot open tests; a secretary reads but cannot make one" "$(api GET /api/tests/$TT1/results | jq_ "(d['data']['finished']>=1, [o['count'] for o in d['data']['byOutcome'] if o['key']=='robots'][0]>=1)")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/tests)/$(secapi GET /api/tests | jq_ "d['success']")/$(secapi POST /api/tests '{"kind":"TRACK"}' | jq_ "d['error']['code']")" "(True, True)/403/True/FORBIDDEN"
+check "a test somebody took cannot be deleted (close it instead)" "$(api DELETE /api/tests/$TT1 | jq_ "d['error']['code']")/$(api DELETE /api/tests/$TT3 | jq_ "d['success']")" "INVALID/True"
+api POST /api/tests/$TT1/status '{"status":"CLOSED"}' >/dev/null; api POST /api/tests/$TT2/status '{"status":"CLOSED"}' >/dev/null
+
 echo "== 111n. Item 6 batch 6-1-ب: registration in 3 screens — suggestions by age, visitor / family / branch desk (owner 1/12)"
 Y10=$(( $(cairo +%Y) - 10 )); Y9b=$(( $(cairo +%Y) - 9 )); Y4=$(( $(cairo +%Y) - 4 ))
 SG=$(curl -s "$B/api/public/register/suggest?dob=$Y10-02-10&slug=e2e-course")
@@ -4167,6 +4196,47 @@ api PUT /api/register/settings '{"holdWorkingHours":24,"texts":{"donePay":{"en":
 check "the registration sentences + hold hours are edited from the system; the website reads them; a parent cannot change them" "$(curl -s $B/api/public/register/settings | jq_ "(d['data']['holdWorkingHours'], d['data']['texts']['donePay']['en'], d['data']['texts']['payTitle']['en'], len(d['data']['texts']['donePay']['ar'])>20)")/$(curl -s -b "$RQPJ" -X PUT -H 'Content-Type: application/json' -d '{"holdWorkingHours":2}' $B/api/register/settings | jq_ "d['success']")" "(24, 'Pay within {hours} working hours.', 'Pay within {hours} working hours', True)/False"
 api PUT /api/register/settings '{"holdWorkingHours":48}' >/dev/null
 check "the course page button opens the 3-step registration for that course" "$(curl -s "$B/courses/e2e-course" | grep -o 'href="/register?course=e2e-course' | head -1)" 'href="/register?course=e2e-course'
+
+echo "== 111q. Item 6 batch 6-7: gift course for new families + first-session guarantee (owner 1/12)"
+# the family made by the registration (111n) gets its account link and signs in
+RGT=$(api POST /api/family-accounts/$RGG/link | jq_ "d['data']['link'].split('/')[-1]")
+curl -s -o /dev/null -X POST -H 'Content-Type: application/json' -d '{"password":"giftPass2026"}' $B/api/account/setup/$RGT
+RGJ=$(mktemp); login_jar 01277770222 giftPass2026 "$RGJ" 10.0.115.1
+rg() { curl -s -b "$RGJ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+api POST /api/recorded/courses "{\"levelId\":\"$OL\",\"oneTimePrice\":0,\"openToAll\":true,\"examRequired\":false,\"giftForProspects\":true,\"giftSeats\":2,\"giftRewardPercent\":10,\"giftRewardDays\":7,\"giftTestSlug\":\"$TS2\"}" >/dev/null
+check "gift: the course is saved as a gift for new families (seats, reward %, test link)" "$(M "SELECT CONCAT(giftForProspects,'/',giftSeats,'/',giftRewardPercent,'/',giftTestSlug='$TS2') FROM RecordedCourse WHERE levelId='$OL'")/$(curl -s $B/api/public/gifts | jq_ "[(g['seatsLeft'], g['rewardPercent']) for g in d['data'] if g['levelId']=='$OL']")" "1/2/10/1/[(2, 10)]"
+GKY=$(( $(cairo +%Y) - 9 ))
+rg POST /api/guardian-portal/family/members "{\"firstName\":\"Giftkid\",\"lastName\":\"Wizardtest\",\"dob\":\"$GKY-03-03\",\"gender\":\"MALE\"}" >/dev/null
+GKM=$(M "SELECT id FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Giftkid'")
+check "gift: a child not learning yet sees «a gift for Giftkid»; the children already booked do not" "$(rg GET /api/guardian-portal/gifts | jq_ "sorted(p['firstName'] for p in d['data'] if any(i['levelId']=='$OL' for i in p['items']))")" "['Giftkid']"
+GO=$(rg POST /api/guardian-portal/gifts "{\"person\":\"m:$GKM\",\"levelId\":\"$OL\"}")
+GKS=$(echo "$GO" | jq_ "d['data']['studentId']")
+check "gift: opening it makes the student (registration number) and enrolls him free — no invoice; a claim is kept" "$(M "SELECT registrationNumber LIKE 'TN/%' FROM Student WHERE id='$GKS'")/$(M "SELECT COUNT(*) FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.studentId='$GKS' AND c.levelId='$OL' AND c.kind='RECORDED'")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$GKS'")/$(M "SELECT CONCAT(source,'/',status) FROM GiftClaim WHERE studentId='$GKS'")" "1/1/0/ACCOUNT/OPEN"
+check "gift: a free gift course does not ask the family to accept fee rules (group rules gate)" "$(rg GET /api/guardian-portal/group-rules | jq_ "any(r['studentId']=='$GKS' for r in d['data'])")" "False"
+check "gift: a mobile with an account cannot ask from the website (sign in); a new visitor reserves → account + CRM + task" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.115.2' -d "{\"firstName\":\"Gmom\",\"lastName\":\"Webtest\",\"phone\":\"01277770222\",\"childName\":\"Gkid\",\"dob\":\"$GKY-01-01\",\"gender\":\"FEMALE\"}" $B/api/public/gifts/$OL | jq_ "d['error']['code']")/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.115.3' -d "{\"firstName\":\"Gmom\",\"lastName\":\"Webtest\",\"phone\":\"01277770777\",\"childName\":\"Gkid\",\"dob\":\"$GKY-01-01\",\"gender\":\"FEMALE\"}" $B/api/public/gifts/$OL | jq_ "d['success']")/$(M "SELECT CONCAT(g.signupSource,'/',c.source,'/',c.status) FROM GiftClaim c JOIN Guardian g ON g.id=c.guardianId WHERE g.phoneNumber='01277770777'")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact k ON k.id=t.contactId WHERE k.phone='01277770777'")" "HAS_ACCOUNT/True/WEBSITE/WEBSITE/REQUESTED/1"
+check "gift: the seats are counted — the next visitor finds it full; the page still shows it with 0 seats left" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.115.4' -d "{\"firstName\":\"Gmom\",\"lastName\":\"Webtest\",\"phone\":\"01277770888\",\"childName\":\"Gkid\",\"dob\":\"$GKY-01-01\",\"gender\":\"FEMALE\"}" $B/api/public/gifts/$OL | jq_ "d['error']['code']")/$(curl -s $B/api/public/gifts | jq_ "[g['seatsLeft'] for g in d['data'] if g['levelId']=='$OL']")" "FULL/[0]"
+api POST /api/recorded/courses "{\"levelId\":\"$OL\",\"oneTimePrice\":0,\"openToAll\":true,\"examRequired\":false}" >/dev/null
+# guarantee: off by default; on → the family answers after the first session
+RKS=$(M "SELECT studentId FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regkid'"); RSS=$(M "SELECT studentId FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regsis'")
+TCHX=$(M "SELECT id FROM Teacher LIMIT 1")
+for SID in $RKS $RSS; do
+  ENR=$(M "SELECT e.id FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.studentId='$SID' AND c.kind<>'RECORDED' ORDER BY e.createdAt DESC LIMIT 1")
+  M "UPDATE StudentEnrollment SET status='ACTIVE' WHERE id='$ENR'" >/dev/null
+  M "INSERT INTO EnrollmentAttendanceRecord (id, studentEnrollmentId, attendanceDate, status, markedByTeacherId, createdAt) VALUES (CONCAT('e2eg', SUBSTRING(MD5(RAND()),1,20)), '$ENR', '$(D 0)', 'PRESENT', '$TCHX', NOW())" >/dev/null
+done
+check "guarantee: OFF by default — no question for the family" "$(rg GET /api/guardian-portal/guarantee | jq_ "len(d['data']['items'])")" "0"
+api PUT /api/guarantee/settings '{"enabled":true,"staffDecides":true,"windowHours":48,"refundTo":"CHOICE"}' >/dev/null
+check "guarantee: ON → «How was the first session?» for both children" "$(rg GET /api/guardian-portal/guarantee | jq_ "sorted(i['firstName'] for i in d['data']['items'])")" "['Regkid', 'Regsis']"
+rg POST /api/guardian-portal/guarantee "{\"studentId\":\"$RSS\",\"answer\":\"HAPPY\"}" >/dev/null
+GA=$(rg POST /api/guardian-portal/guarantee "{\"studentId\":\"$RKS\",\"answer\":\"UNHAPPY\",\"refundTo\":\"WALLET\",\"note\":\"not for him\"}")
+check "guarantee: happy = done; not happy waits for staff (decided by staff); a second answer is refused" "$(M "SELECT status FROM GuaranteeAnswer WHERE studentId='$RSS'")/$(echo "$GA" | jq_ "d['data']['status']")/$(rg POST /api/guardian-portal/guarantee "{\"studentId\":\"$RKS\",\"answer\":\"HAPPY\"}" | jq_ "d['error']['code']")" "DONE/PENDING/CLOSED"
+GAID=$(M "SELECT id FROM GuaranteeAnswer WHERE studentId='$RKS'")
+check "guarantee: «your work today» shows it; a secretary cannot decide; the parent cannot open the staff list" "$(api GET /api/today | TK "t.get('guaranteeToDecide',0)>=1")/$(secapi POST /api/guarantee/$GAID '{"approve":true}' | jq_ "d['error']['code']")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/guarantee)" "True/FORBIDDEN/403"
+api POST /api/guarantee/$GAID '{"approve":true}' >/dev/null
+check "guarantee: approved → status refunded and the child leaves the group; the report counts it" "$(M "SELECT status FROM GuaranteeAnswer WHERE id='$GAID'")/$(M "SELECT COUNT(*) FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.studentId='$RKS' AND c.kind<>'RECORDED' AND e.status='ACTIVE'")/$(api GET /api/guarantee | jq_ "(d['data']['report']['happy']>=1, d['data']['report']['unhappy']>=1)")" "REFUNDED/0/(True, True)"
+check "guarantee: a branch exception switches it off there (the most specific wins)" "$(api PUT /api/guarantee/settings "{\"enabled\":true,\"rules\":[{\"scope\":\"CAMPUS\",\"id\":\"$ONP\",\"enabled\":false}]}" | jq_ "d['data']['rules'][0]['enabled']")" "False"
+api PUT /api/guarantee/settings '{"enabled":false,"rules":[]}' >/dev/null
+rm -f "$RGJ"
 
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)

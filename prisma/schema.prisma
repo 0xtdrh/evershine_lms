@@ -5801,6 +5801,15 @@ model RecordedCourse {
   /// the paid level suggested after it («liked it? book the full course»), shown from half way
   upsellLevelId     String?  @db.VarChar(40)
   /// families were told the course opened (once)
+  /// 6-7-أ (owner 1/12): the open course is ALSO a gift for new families (accounts not booked yet + website visitors)
+  giftForProspects  Boolean  @default(false)
+  /// S88: seats for new families (null = no limit)
+  giftSeats         Int?
+  /// S85: finishing gives a one-time code: N % off, valid N days
+  giftRewardPercent Int?
+  giftRewardDays    Int?
+  /// S89: a placement test link (/t/<slug>) shown at the end
+  giftTestSlug      String?  @db.VarChar(60)
   openAnnouncedAt   DateTime?
   /// S73 (owner 29/11): lessons open little by little for each student (lib/recorded/drip.ts); null = as before
   drip              Json?
@@ -6608,4 +6617,96 @@ model CrmQuote {
 
   @@index([contactId])
   @@index([status])
+}
+
+/// Item 6 batch 6-6 (owner 1/12): a «choose a track» or «placement (level)» test. Questions / outcomes / settings are JSON
+/// (lib/tests/rules.ts schemas). Content is written after the curriculum update; the engine works now.
+model TestDef {
+  id          String   @id @default(cuid())
+  /// TRACK | LEVEL
+  kind        String   @db.VarChar(6)
+  slug        String   @unique @db.VarChar(60)
+  titleEn     String   @db.VarChar(160)
+  titleAr     String   @db.VarChar(160)
+  introEn     String?  @db.Text
+  introAr     String?  @db.Text
+  /// DRAFT | PUBLISHED | CLOSED
+  status      String   @default("DRAFT") @db.VarChar(9)
+  questions   Json
+  outcomes    Json
+  settings    Json
+  createdById String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+}
+
+/// One try of a test: answers, scores, the result; a share link for the result card (S128).
+model TestAttempt {
+  id          String    @id @default(cuid())
+  testId      String    @db.VarChar(40)
+  name        String?   @db.VarChar(120)
+  childName   String?   @db.VarChar(80)
+  phone       String?   @db.VarChar(20)
+  age         Int?
+  guardianId  String?   @db.VarChar(40)
+  answers     Json
+  /// the question order shown (LEVEL: adaptive)
+  asked       Json
+  scores      Json?
+  outcomeKey  String?   @db.VarChar(30)
+  finishedAt  DateTime?
+  shareToken  String?   @unique @db.VarChar(40)
+  source      String?   @db.VarChar(40)
+  ip          String?   @db.VarChar(64)
+  createdAt   DateTime  @default(now())
+
+  @@index([testId, createdAt])
+  @@index([phone])
+}
+
+/// 6-7-أ: a new family took the gift course (one row per child per course) — seats, the reward code, the CRM journey.
+model GiftClaim {
+  id          String    @id @default(cuid())
+  levelId     String    @db.VarChar(40)
+  guardianId  String    @db.VarChar(40)
+  memberId    String?   @db.VarChar(40)
+  studentId   String?   @db.VarChar(40)
+  childName   String?   @db.VarChar(80)
+  /// ACCOUNT (opened from the family account) | WEBSITE (a visitor asked; staff send the account link)
+  source      String    @db.VarChar(8)
+  /// OPEN | REQUESTED
+  status      String    @default("OPEN") @db.VarChar(9)
+  rewardCode  String?   @db.VarChar(40)
+  rewardAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([levelId])
+  @@index([guardianId])
+}
+
+/// 6-7-ب (owner 1/12): the family's answer after the child's first session (once per child).
+model GuaranteeAnswer {
+  id             String    @id @default(cuid())
+  studentId      String    @unique @db.VarChar(40)
+  classSectionId String    @db.VarChar(40)
+  guardianId     String?   @db.VarChar(40)
+  /// HAPPY | CHANGE | UNHAPPY
+  answer         String    @db.VarChar(8)
+  /// CHANGE: TIME | GROUP | LEVEL | OTHER
+  wish           String?   @db.VarChar(6)
+  note           String?   @db.Text
+  /// the family's choice for the money back: WALLET | CASH
+  refundTo       String?   @db.VarChar(6)
+  /// DONE | PENDING | REFUNDED | REJECTED
+  status         String    @db.VarChar(9)
+  refundId       String?   @db.VarChar(40)
+  decidedById    String?   @db.VarChar(40)
+  decidedAt      DateTime?
+  decidedNote    String?   @db.Text
+  createdAt      DateTime  @default(now())
+
+  @@index([status])
+  @@index([classSectionId])
 }

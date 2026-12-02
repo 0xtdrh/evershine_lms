@@ -17,6 +17,8 @@ const schema = z.object({
   openMinAge: z.number().int().min(2).max(99).nullish(), openMaxAge: z.number().int().min(2).max(99).nullish(),
   openFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), openUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), upsellLevelId: z.string().max(40).nullish(),
   drip: z.unknown().optional(),
+  // 6-7-أ gift for new families
+  giftForProspects: z.boolean().optional(), giftSeats: z.number().int().min(1).max(100000).nullish(), giftRewardPercent: z.number().int().min(0).max(100).nullish(), giftRewardDays: z.number().int().min(1).max(60).nullish(), giftTestSlug: z.string().max(60).nullish(),
 })
 
 export async function GET() {

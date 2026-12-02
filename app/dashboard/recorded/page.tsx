@@ -181,7 +181,7 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
   const { data: enrolled } = useQuery({ queryKey: ['recorded'], queryFn: () => fetchApi<Row[]>('/api/recorded') })
   const countOf = (level: string) => (enrolled ?? []).filter((r) => r.level === level && r.state !== 'EXPIRED').length
   const { data: levels } = useQuery({ queryKey: ['levels-all'], queryFn: () => fetchApi<LevelRow[]>('/api/levels') })
-  const empty = { levelId: '', subscriptionPrice: '', subscriptionDays: '30', oneTimePrice: '', openMode: 'ALL', examRequired: true, autoReveal: false, videoDevices: '', openToAll: false, openCampusIds: [] as string[], openTrackIds: [] as string[], openMinAge: '', openMaxAge: '', openFrom: '', openUntil: '', upsellLevelId: '', drip: EMPTY_DRIP as DripForm }
+  const empty = { levelId: '', subscriptionPrice: '', subscriptionDays: '30', oneTimePrice: '', openMode: 'ALL', examRequired: true, autoReveal: false, videoDevices: '', openToAll: false, openCampusIds: [] as string[], openTrackIds: [] as string[], openMinAge: '', openMaxAge: '', openFrom: '', openUntil: '', upsellLevelId: '', drip: EMPTY_DRIP as DripForm, giftForProspects: false, giftSeats: '', giftRewardPercent: '', giftRewardDays: '7', giftTestSlug: '' }
   const { data: campuses } = useQuery({ queryKey: ['campuses-rec'], queryFn: () => fetchApi<Ref[]>('/api/campuses') })
   const { data: tracks } = useQuery({ queryKey: ['tracks-rec'], queryFn: () => fetchApi<Ref[]>('/api/tracks') })
   const [report, setReport] = useState<string | null>(null)
@@ -190,7 +190,7 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
   const [f, setF] = useState(empty)
   const n = (v: string) => (v === '' ? null : Number(v))
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: f.openToAll ? 0 : n(f.oneTimePrice), videoDevices: n(f.videoDevices), openMinAge: n(f.openMinAge), openMaxAge: n(f.openMaxAge), openFrom: f.openFrom || null, openUntil: f.openUntil || null, upsellLevelId: f.upsellLevelId || null, drip: dripPayload(f.drip), ...(f.openToAll && { subscriptionPrice: null }) }) }),
+    mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: f.openToAll ? 0 : n(f.oneTimePrice), videoDevices: n(f.videoDevices), openMinAge: n(f.openMinAge), openMaxAge: n(f.openMaxAge), openFrom: f.openFrom || null, openUntil: f.openUntil || null, upsellLevelId: f.upsellLevelId || null, drip: dripPayload(f.drip), giftForProspects: f.giftForProspects, giftSeats: n(f.giftSeats), giftRewardPercent: n(f.giftRewardPercent), giftRewardDays: n(f.giftRewardDays), giftTestSlug: f.giftTestSlug || null, ...(f.openToAll && { subscriptionPrice: null }) }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setF(empty); qc.invalidateQueries({ queryKey: ['recorded-courses'] }) }, onError: (e: Error) => notify.error(e.message),
   })
   return (
@@ -228,6 +228,17 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
                   <label className="space-y-1"><span className={lab}>{L('until (empty = always)', 'لحد (فاضي = على طول)')}</span><Input type="date" className="h-9" value={f.openUntil} onChange={(e) => setF({ ...f, openUntil: e.target.value })} /></label>
                   <label className="space-y-1"><span className={lab}>{L('Suggest after it (paid course)', 'اقترح بعده (كورس مدفوع)')}</span>
                     <select className={sel} value={f.upsellLevelId} onChange={(e) => setF({ ...f, upsellLevelId: e.target.value })}><option value="">—</option>{(levels ?? []).filter((l) => l.id !== f.levelId).map((l) => <option key={l.id} value={l.id}>{l.subject?.name} — {l.name}</option>)}</select></label>
+                </div>
+                <div className="space-y-2 rounded-lg border border-amber-200 bg-white p-2">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-amber-900"><input type="checkbox" checked={f.giftForProspects} onChange={(e) => setF({ ...f, giftForProspects: e.target.checked })} /> {L('Also a gift for NEW families (accounts not booked yet + website visitors)', 'هدية كمان للعائلات الجديدة (حسابات لسه ماحجزتش + زوار الموقع)')}</label>
+                  {f.giftForProspects && (
+                    <div className="flex flex-wrap items-end gap-2">
+                      <label className="space-y-1"><span className={lab}>{L('Seats (empty = no limit)', 'عدد الأماكن (فاضي = مفتوح)')}</span><Input type="number" min={1} className="h-9 w-24" value={f.giftSeats} onChange={(e) => setF({ ...f, giftSeats: e.target.value })} /></label>
+                      <label className="space-y-1"><span className={lab}>{L('Code after finishing (% off)', 'كود بعد ما يخلّص (% خصم)')}</span><Input type="number" min={0} max={100} className="h-9 w-20" value={f.giftRewardPercent} onChange={(e) => setF({ ...f, giftRewardPercent: e.target.value })} /></label>
+                      <label className="space-y-1"><span className={lab}>{L('valid days', 'صالح كام يوم')}</span><Input type="number" min={1} max={60} className="h-9 w-20" value={f.giftRewardDays} onChange={(e) => setF({ ...f, giftRewardDays: e.target.value })} /></label>
+                      <label className="space-y-1"><span className={lab}>{L('Placement test at the end (its link name)', 'اختبار مستوى في الآخر (اسم لينكه)')}</span><Input className="h-9 w-40" dir="ltr" value={f.giftTestSlug} onChange={(e) => setF({ ...f, giftTestSlug: e.target.value })} /></label>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

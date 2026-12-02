@@ -74,7 +74,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
 }
 
 /** The cards for one child: by age (a visitor) or by the family's own rules (a known child: opened courses, already learning). */
-export async function suggest(q: { dob?: string | null; guardianId?: string | null; person?: string | null; campusId?: string | null; slug?: string | null; partnerId?: string | null }) {
+export async function suggest(q: { dob?: string | null; age?: number | null; guardianId?: string | null; person?: string | null; campusId?: string | null; slug?: string | null; partnerId?: string | null }) {
   const today = cairoToday()
   let courses: PublicCourse[]
   let age: number | null = null
@@ -84,8 +84,8 @@ export async function suggest(q: { dob?: string | null; guardianId?: string | nu
     age = person.age
     courses = (await coursesFor(q.guardianId, person)).courses.filter((c) => canBook(c.fit))
   } else {
-    if (!q.dob) throw new RegisterError('INVALID', 'Choose the date of birth · اختار تاريخ الميلاد')
-    age = ageOn(q.dob, today)
+    if (!q.dob && q.age == null) throw new RegisterError('INVALID', 'Choose the date of birth · اختار تاريخ الميلاد')
+    age = q.dob ? ageOn(q.dob, today) : q.age!
     if (age < 2 || age > 90) throw new RegisterError('INVALID', 'Check the date of birth · راجع تاريخ الميلاد')
     courses = (await publicCatalog()).filter((c) => canBook(courseFit(c, age, [])))
   }

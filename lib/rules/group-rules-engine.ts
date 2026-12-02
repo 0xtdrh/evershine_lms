@@ -78,7 +78,8 @@ export async function pendingGroupRules(user: { id: string; role: string }) {
   const kids = await childrenOf(user.id)
   if (!kids.length) return []
   const enrollments = await prisma.studentEnrollment.findMany({
-    where: { studentId: { in: kids.map((k) => k.id) }, status: 'ACTIVE', classSection: { status: 'ACTIVE', isActive: true } },
+    // 6-7: a FREE recorded course (open course / gift: priceOverride 0) has no fees, seats or refund rules to accept
+    where: { studentId: { in: kids.map((k) => k.id) }, status: 'ACTIVE', classSection: { status: 'ACTIVE', isActive: true, OR: [{ kind: { not: 'RECORDED' } }, { priceOverride: null }, { priceOverride: { gt: 0 } }] } },
     select: { studentId: true, classSection: { select: { id: true, className: true, sectionName: true, campus: { select: { name: true } }, level: { select: { name: true, subject: { select: { name: true } } } } } } },
   })
   const accepted = await prisma.groupRulesAcceptance.findMany({ where: { userId: user.id, classSectionId: { in: enrollments.map((e) => e.classSection.id) } }, select: { classSectionId: true, studentId: true, rulesHash: true } })
