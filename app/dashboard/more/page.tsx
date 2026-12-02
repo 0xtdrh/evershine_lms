@@ -19,6 +19,7 @@ const ITEMS = [
   { href: '/dashboard/my-children?tab=family', icon: Users, en: 'My family & booking', ar: 'عيلتي والحجز' },
   { href: '/dashboard/my-children?tab=reports', icon: GraduationCap, en: 'Monthly reports', ar: 'التقارير الشهرية' },
   { href: '/dashboard/requests', icon: PauseCircle, en: 'Freeze, stop or change', ar: 'تجميد أو إيقاف أو تغيير' },
+  { href: '/dashboard/community', icon: Users, en: 'TechNova community', ar: 'مجتمع TechNova' },
   { href: '/dashboard/help', icon: CircleHelp, en: 'Help & FAQ', ar: 'مساعدة وأسئلة شائعة' },
   { href: '/dashboard/complaints', icon: MessageSquareWarning, en: 'Ask for help or complain', ar: 'طلب مساعدة أو شكوى' },
   { href: '/dashboard/my-rules', icon: FileText, en: 'My rules & policies', ar: 'قواعدي والسياسات' },

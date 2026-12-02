@@ -90,6 +90,10 @@ export const NOTIFICATION_EVENTS = [
   { key: 'GIFT_COURSE', label: 'Gift course', description: 'Item 6-7: a new family asked for the gift course, or a child finished it and got a discount code', audience: 'PARENT' },
   { key: 'BOOKING_NEW', label: 'New course booking', description: 'Office: a family booked a course from its account (or a booking waits for approval)', audience: 'STAFF' },
   { key: 'BOOKING_UPDATE', label: 'Booking update', description: 'Parent: the course booking was confirmed, is held until paid, expired or was not accepted', audience: 'PARENT' },
+  { key: 'COMMUNITY_REVIEW', label: 'Community: to review', description: 'S144: a student posted a project, a question or a reply in the community — the instructor / manager reviews it', audience: 'STAFF' },
+  { key: 'COMMUNITY_REPORT', label: 'Community: reported', description: 'S144: someone reported a post or a reply in the community', audience: 'STAFF' },
+  { key: 'COMMUNITY_UPDATE', label: 'Community: your post', description: 'S144: the child’s post was shared (or not), or a question got an answer (child + family)', audience: 'PARENT' },
+  { key: 'COMMUNITY_WIN', label: 'Community: challenge winner', description: 'S144: the child won a community challenge (stamp / discount)', audience: 'PARENT' },
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
 ] as const satisfies readonly EventDef[]
 

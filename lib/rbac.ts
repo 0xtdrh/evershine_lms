@@ -82,6 +82,8 @@ export type AcademicResource =
   | 'tests'
   // S142 support: the help page (questions and answers) — create / update / delete answers
   | 'help_center'
+  // S144: the safe community — read = see it; update = review what students write; create = challenges; approve = settings + any report
+  | 'community'
   | 'guarantee'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
@@ -241,6 +243,7 @@ const PERMISSIONS: PermissionMap = {
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     help_center: ['create', 'read', 'update', 'delete'],
+    community: ['create', 'read', 'update', 'delete', 'approve'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -331,6 +334,7 @@ const PERMISSIONS: PermissionMap = {
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     help_center: ['create', 'read', 'update', 'delete'],
+    community: ['create', 'read', 'update', 'delete', 'approve'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -422,6 +426,7 @@ const PERMISSIONS: PermissionMap = {
     crm: [],
     tests: ['read'],
     help_center: [],
+    community: ['create', 'read', 'update'],
     guarantee: [],
     lesson_display: ['read', 'update'],
     contact_logs: [],
@@ -512,6 +517,7 @@ const PERMISSIONS: PermissionMap = {
     crm: [],
     tests: [],
     help_center: [],
+    community: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -602,6 +608,7 @@ const PERMISSIONS: PermissionMap = {
     crm: [],
     tests: [],
     help_center: [],
+    community: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -694,6 +701,7 @@ const PERMISSIONS: PermissionMap = {
     crm: [],
     tests: [],
     help_center: [],
+    community: [],
     guarantee: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read'],
@@ -784,6 +792,7 @@ const PERMISSIONS: PermissionMap = {
     crm: [],
     tests: [],
     help_center: [],
+    community: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -878,6 +887,7 @@ const PERMISSIONS: PermissionMap = {
     crm: ['create', 'read', 'update'],
     tests: ['read'],
     help_center: ['read'],
+    community: ['read', 'update'], // owner 2/12: the secretary reviews too (later a dedicated person via the Permissions page)
     guarantee: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
@@ -973,6 +983,7 @@ const PERMISSIONS: PermissionMap = {
     crm: ['create', 'read', 'update', 'approve', 'export'],
     tests: ['read'],
     help_center: ['create', 'read', 'update'],
+    community: ['create', 'read', 'update'],
     guarantee: ['read', 'approve'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -1066,6 +1077,7 @@ const PERMISSIONS: PermissionMap = {
     crm: ['create', 'read', 'update', 'export'],
     tests: ['create', 'read', 'update'],
     help_center: [],
+    community: ['read'],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],

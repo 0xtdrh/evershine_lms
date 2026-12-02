@@ -6764,3 +6764,128 @@ model HelpArticle {
 
   @@index([isActive, category])
 }
+
+/// S144 (owner 2/12): a safe community for every TechNova child — per track, the whole company, and per place.
+/// No private messages, no faces (projects only), first name + initial. Everything a child writes waits for an instructor
+/// (projects, questions, replies) unless staff wrote it. scopeType COMPANY | TRACK | PLACE (scopeId = trackId / campusId).
+/// kind PROJECT | QUESTION | ENTRY (a challenge entry) · status PENDING | APPROVED | REJECTED | HIDDEN
+model CommunityPost {
+  id              String    @id @default(cuid())
+  kind            String    @db.VarChar(8)
+  scopeType       String    @db.VarChar(8)
+  scopeId         String?   @db.VarChar(40)
+  authorStudentId String    @db.VarChar(40)
+  title           String    @db.VarChar(120)
+  body            String?   @db.Text
+  link            String?   @db.VarChar(500)
+  /// a project shared from an approved homework hand-in (AssignmentSubmission id)
+  submissionId    String?   @db.VarChar(40)
+  challengeId     String?   @db.VarChar(40)
+  /// a question asked without the child's name
+  anonymous       Boolean   @default(false)
+  status          String    @default("PENDING") @db.VarChar(9)
+  reviewedById    String?   @db.VarChar(40)
+  reviewedAt      DateTime?
+  reviewNote      String?   @db.VarChar(300)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([scopeType, scopeId, status])
+  @@index([authorStudentId])
+  @@index([status, createdAt])
+  @@index([challengeId])
+}
+
+/// S144: a written reply (owner: the instructor or a classmate answers a question). A child's reply waits for an instructor.
+model CommunityReply {
+  id              String    @id @default(cuid())
+  postId          String    @db.VarChar(40)
+  authorUserId    String    @db.VarChar(40)
+  /// set when a student wrote it
+  authorStudentId String?   @db.VarChar(40)
+  /// STAFF | STUDENT
+  authorKind      String    @db.VarChar(7)
+  body            String    @db.Text
+  status          String    @default("PENDING") @db.VarChar(9)
+  reviewedById    String?   @db.VarChar(40)
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([postId, status])
+  @@index([status, createdAt])
+}
+
+/// S144: ready-made encouragement only (👏 🚀 💡 ⭐), one of each per person per post.
+model CommunityReaction {
+  id        String   @id @default(cuid())
+  postId    String   @db.VarChar(40)
+  userId    String   @db.VarChar(40)
+  emoji     String   @db.VarChar(8)
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId, emoji])
+  @@index([postId])
+}
+
+/// S144: «report» on a post or a reply. status OPEN | DONE
+model CommunityReport {
+  id           String    @id @default(cuid())
+  targetType   String    @db.VarChar(5)
+  targetId     String    @db.VarChar(40)
+  reporterId   String    @db.VarChar(40)
+  reason       String    @db.VarChar(300)
+  status       String    @default("OPEN") @db.VarChar(5)
+  handledById  String?   @db.VarChar(40)
+  handledAt    DateTime?
+  note         String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now())
+
+  @@unique([targetType, targetId, reporterId])
+  @@index([status])
+}
+
+/// S144: monthly challenges (coding / robot / design). Winners get a passport stamp and, if chosen, a discount (owner 2/12).
+/// status OPEN | JUDGING | DONE
+model CommunityChallenge {
+  id             String    @id @default(cuid())
+  titleEn        String    @db.VarChar(120)
+  titleAr        String    @db.VarChar(120)
+  bodyEn         String?   @db.Text
+  bodyAr         String?   @db.Text
+  scopeType      String    @db.VarChar(8)
+  scopeId        String?   @db.VarChar(40)
+  startsAt       DateTime
+  endsAt         DateTime
+  status         String    @default("OPEN") @db.VarChar(8)
+  stampId        String?   @db.VarChar(40)
+  discountTypeId String?   @db.VarChar(40)
+  createdById    String    @db.VarChar(40)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, endsAt])
+}
+
+/// S144: a challenge winner (the instructor picks them) and what they got.
+model CommunityWinner {
+  id                   String   @id @default(cuid())
+  challengeId          String   @db.VarChar(40)
+  postId               String   @db.VarChar(40)
+  studentId            String   @db.VarChar(40)
+  place                Int      @default(1)
+  stampGiven           Boolean  @default(false)
+  discountAssignmentId String?  @db.VarChar(40)
+  pickedById           String   @db.VarChar(40)
+  createdAt            DateTime @default(now())
+
+  @@unique([challengeId, studentId])
+}
+
+/// S144: a parent closes the community for a child (owner: no approval needed first, but the parent can close it).
+model CommunityBlock {
+  id          String   @id @default(cuid())
+  studentId   String   @unique @db.VarChar(40)
+  blockedById String   @db.VarChar(40)
+  reason      String?  @db.VarChar(300)
+  createdAt   DateTime @default(now())
+}

@@ -10,7 +10,7 @@ export const NAV_AR: Record<string, string> = {
   'Admissions': 'طلبات الالتحاق', 'Landing Leads': 'طلبات الموقع', 'Forms': 'الفورمات', 'Customer Follow-up': 'متابعة العملاء', 'Quick Registration': 'تسجيل سريع', 'First-Session Guarantee': 'ضمان أول حصة', 'Track & Placement Tests': 'اختبارات المسار والمستوى', 'Message Templates': 'قوالب الرسايل', 'Important Now': 'المهم دلوقتي', 'Website': 'الموقع', 'Website Visitors': 'زوار الموقع', 'Students': 'الطلاب', 'Waiting List': 'قائمة الانتظار',
   'Staff Directory': 'الموظفين', 'Fees': 'الفواتير', 'Accounting Hub': 'ملخص الحسابات', 'Fee Collection': 'التحصيل',
   'Discounts': 'الخصومات', 'Enrolment Codes': 'أكواد التسجيل', 'Family Accounts': 'حسابات العائلات', 'Refunds': 'الاسترداد', 'Expense Ledger': 'مصاريف التشغيل', 'Financial Reports': 'التقارير المالية',
-  'Wallet & Top-ups': 'المحفظة والشحن', 'Groups Financials': 'ماليات الجروبات', 'Leaves': 'الإجازات', 'Complaints': 'الدعم والشكاوى', 'Help & FAQ': 'مساعدة وأسئلة شائعة',
+  'Wallet & Top-ups': 'المحفظة والشحن', 'Groups Financials': 'ماليات الجروبات', 'Leaves': 'الإجازات', 'Complaints': 'الدعم والشكاوى', 'Help & FAQ': 'مساعدة وأسئلة شائعة', 'Community': 'المجتمع',
   'Referrals': 'الإحالات', 'Academic Queries': 'الاستفسارات الدراسية', 'Staff Salaries': 'رواتب الموظفين',
   'Attendance': 'الحضور', 'Attendance Report': 'تقرير الحضور', 'Staff Attendance': 'حضور الموظفين', 'Biometric Import': 'استيراد البصمة',
   'Exams': 'الامتحانات', 'Results': 'النتائج', 'Report Cards': 'الشهادات الدراسية', 'Certificates': 'الشهادات',
