@@ -12,6 +12,7 @@ import { getSessionReportSettings } from '@/lib/session-reports/engine'
 import type { QuizQuestion, QuizResult } from '@/lib/quizzes/rules'
 import { avgOf, avgPercent, homeworkStats, quizResults } from '@/lib/lms/analytics-calc'
 import { countedAttempts, skillScores, strongWeak, topPhrase, type SkillItem } from '@/lib/skills/calc'
+import { parseInteractive, skillPointsOf } from '@/lib/videos/interactive'
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -51,8 +52,18 @@ export async function studentSkills(studentId: string, groupIds: string[], subje
     const data = blocks.find((b) => b.id === s.blockId)?.data as { skillIds?: string[] } | null
     items.push({ skillIds: data?.skillIds?.length ? data.skillIds : sessionSkills(s.blockId), points: s.score ?? 0, max: s.maxScore ?? 0 })
   }
-  // L5: H5P activities count for the skills of their lesson
-  for (const a of acts) items.push({ skillIds: sessionSkills(a.blockId), points: a.score ?? 0, max: a.maxScore ?? 0 })
+  // L5: H5P activities count for the skills of their lesson. Item 7: an interactive video whose questions carry their own
+  // skills counts question by question (a question without skills = the lesson's skills).
+  const videoAnswers = acts.length ? await prisma.videoAnswer.findMany({ where: { studentId, classSectionId: { in: groupIds }, blockId: { in: acts.map((a) => a.blockId) } }, select: { blockId: true, itemId: true, correct: true, firstCorrect: true, points: true, maxPoints: true, tries: true, hintUsed: true } }) : []
+  for (const a of acts) {
+    const raw = blocks.find((b) => b.id === a.blockId)?.data as { interactive?: unknown } | null
+    const iv = raw?.interactive ? parseInteractive(raw.interactive) : null
+    if (iv && iv.items.some((i) => i.skillIds?.length)) {
+      for (const x of skillPointsOf(iv, videoAnswers.filter((v) => v.blockId === a.blockId))) items.push({ skillIds: x.skillIds.length ? x.skillIds : sessionSkills(a.blockId), points: x.points, max: x.max })
+      continue
+    }
+    items.push({ skillIds: sessionSkills(a.blockId), points: a.score ?? 0, max: a.maxScore ?? 0 })
+  }
   const scores = skillScores(items, skills)
   return { scores, ...strongWeak(scores) }
 }

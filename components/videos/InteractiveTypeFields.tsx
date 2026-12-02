@@ -12,6 +12,7 @@ import { CODE_LANGS, evaluate, formulaAnswer, formulaValues, type InteractiveIte
 import { ArrowDown, ArrowUp, Code2, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import { ArenaEditor } from '@/components/robot/RobotArena'
 import { HintFields } from '@/components/quizzes/QuizEngineFields'
+import { SkillPicker } from '@/components/curriculum/SkillPicker'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 const inp = 'h-10 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
@@ -233,7 +234,7 @@ export function HtmlField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
 }
 
 /** the fields of the chosen type + the hint (shown for every auto-graded type) */
-export function TypeFields({ i, patch }: { i: InteractiveItem; patch: Patch }) {
+export function TypeFields({ i, patch, subjectId }: { i: InteractiveItem; patch: Patch; subjectId?: string }) {
   return (
     <>
       {i.qtype !== 'ROBOT' && i.qtype !== 'HTML' && <CodeField i={i} patch={patch} />}
@@ -245,7 +246,9 @@ export function TypeFields({ i, patch }: { i: InteractiveItem; patch: Patch }) {
       {i.qtype === 'FORMULA' && <FormulaField i={i} patch={patch} />}
       {i.qtype === 'ROBOT' && <ArenaEditor value={i.robot} onChange={(robot) => patch({ robot })} />}
       {i.qtype === 'HTML' && <HtmlField i={i} patch={patch} />}
-      {i.qtype !== 'SHORT' && <HintFields text={i.hintAr || i.hintEn} off={i.hintOff} keep={i.hintKeepPct} onChange={(p) => patch({ ...(p.text !== undefined ? { hintAr: p.text, hintEn: '' } : {}), ...(p.off !== undefined ? { hintOff: p.off } : {}), ...(p.keep !== undefined ? { hintKeepPct: p.keep } : {}) })} />}
+      {/* item 7: the course skills this question measures (the skills chart counts it on them) */}
+      {i.qtype !== 'SHORT' && <SkillPicker subjectId={subjectId} value={i.skillIds} onChange={(skillIds) => patch({ skillIds })} />}
+      {i.qtype !== 'SHORT' && i.qtype !== 'BUILD' && <HintFields text={i.hintAr || i.hintEn} off={i.hintOff} keep={i.hintKeepPct} onChange={(p) => patch({ ...(p.text !== undefined ? { hintAr: p.text, hintEn: '' } : {}), ...(p.off !== undefined ? { hintOff: p.off } : {}), ...(p.keep !== undefined ? { hintKeepPct: p.keep } : {}) })} />}
     </>
   )
 }

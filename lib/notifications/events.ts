@@ -96,6 +96,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMMUNITY_WIN', label: 'Community: challenge winner', description: 'S144: the child won a community challenge (stamp / discount)', audience: 'PARENT' },
   { key: 'WORK_TASK', label: 'Tasks', description: 'S141: a task was given to you, a task you gave is done, or your task is late', audience: 'STAFF' },
   { key: 'WORK_TASK_LATE', label: 'Late tasks of the team', description: 'S141: managers (and the person who gave it): a task of someone in their place is late', audience: 'STAFF' },
+  { key: 'BUILD_PHOTO', label: '«Build it» photo to check', description: 'Item 7: a student sent the photo of a «build it on the kit» stop in a lesson video — the instructor approves it', audience: 'STAFF' },
+  { key: 'BUILD_PHOTO_REVIEWED', label: '«Build it» photo checked', description: 'Item 7: the instructor approved the build photo, or asks for a new one (child + family)', audience: 'PARENT' },
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
 ] as const satisfies readonly EventDef[]
 

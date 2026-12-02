@@ -146,7 +146,7 @@ export function BlockForm({ value, onChange, subjectId }: { value: BlockDraft; o
           {!!d.media && !d.protected && <p className="text-xs font-semibold text-amber-700">{L('This is an old unprotected file. Upload it again to protect it.', 'ده ملف قديم مش محمي. ارفعه تاني علشان يتحمى.')}</p>}
           <Input placeholder="https://www.youtube.com/watch?v=…" value={(d.url as string) ?? ''} onChange={(e) => set({ url: e.target.value || undefined, ...(e.target.value ? { protected: undefined } : {}) })} />
           {/* S75: questions / notes / chapters inside the video */}
-          <InteractiveEditor value={d.interactive} onChange={(v) => set({ interactive: v ?? undefined })} />
+          <InteractiveEditor value={d.interactive} onChange={(v) => set({ interactive: v ?? undefined })} subjectId={subjectId} />
         </>
       )}
       {value.type === 'FILE' && (

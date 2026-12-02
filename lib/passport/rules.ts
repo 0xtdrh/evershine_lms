@@ -35,6 +35,8 @@ export const AUTO_RULES: Record<string, { en: string; ar: string; threshold: boo
   LEVELS_COUNT: { en: 'Finished N levels', ar: 'خلّص N مستوى', threshold: true },
   HOMEWORK_COUNT: { en: 'Handed in N homework', ar: 'سلّم N واجب', threshold: true },
   PERFECT_QUIZ: { en: '100% in N quizzes', ar: '100% في N كويز', threshold: true },
+  // item 7 (owner 30/11 «ختم في الجواز للدرجة الكاملة»): interactive videos / HTML lessons / H5P with the full score
+  PERFECT_ACTIVITY: { en: 'Full score in N interactive activities (videos, lessons)', ar: 'الدرجة الكاملة في N نشاط تفاعلي (فيديو، درس)', threshold: true },
   CERTIFICATES: { en: 'Got N certificates', ar: 'خد N شهادة', threshold: true },
   RECORDED_DONE: { en: 'Finished N recorded courses', ar: 'خلّص N كورس مسجّل', threshold: true },
   EVENTS: { en: 'Took part in N events (event stamps)', ar: 'شارك في N فعالية (أختام فعاليات)', threshold: true },
@@ -105,6 +107,8 @@ export interface Facts {
   bestStreak?: number
   homeworkHandedIn?: number
   quizzesPerfect?: number
+  /** item 7: interactive activities (H5PResult) with the full score, never a flagged one */
+  activitiesPerfect?: number
   certificates?: number
   recordedFinished?: number
   eventStamps?: number
@@ -142,6 +146,7 @@ export function autoAwards(stamp: { rule: string | null; threshold: number | nul
     case 'LEVELS_COUNT': return once(n > 0 && f.levelsPassed.length >= n)
     case 'HOMEWORK_COUNT': return once(n > 0 && (f.homeworkHandedIn ?? 0) >= n)
     case 'PERFECT_QUIZ': return once((f.quizzesPerfect ?? 0) >= Math.max(1, n))
+    case 'PERFECT_ACTIVITY': return once((f.activitiesPerfect ?? 0) >= Math.max(1, n))
     case 'CERTIFICATES': return once((f.certificates ?? 0) >= Math.max(1, n))
     case 'RECORDED_DONE': return once((f.recordedFinished ?? 0) >= Math.max(1, n))
     case 'EVENTS': return once((f.eventStamps ?? 0) >= Math.max(1, n))
@@ -159,7 +164,7 @@ export function stampProgress(stamp: { rule: string | null; threshold: number | 
   const need = Math.max(1, stamp.threshold ?? 0)
   const value: Record<string, number | undefined> = {
     SESSIONS: f.sessions, STARS: f.stars, GALLERY: f.galleryProjects, QUIZ_MASTER: f.quizzesAbove90, STREAK: f.bestStreak,
-    LEVELS_COUNT: f.levelsPassed.length, HOMEWORK_COUNT: f.homeworkHandedIn, PERFECT_QUIZ: f.quizzesPerfect, CERTIFICATES: f.certificates,
+    LEVELS_COUNT: f.levelsPassed.length, HOMEWORK_COUNT: f.homeworkHandedIn, PERFECT_QUIZ: f.quizzesPerfect, PERFECT_ACTIVITY: f.activitiesPerfect, CERTIFICATES: f.certificates,
     RECORDED_DONE: f.recordedFinished, EVENTS: f.eventStamps, REFERRALS: f.referrals, COLLECTOR: f.stampsTaken,
   }
   if (!stamp.rule || !(stamp.rule in value) || !stamp.threshold) return null

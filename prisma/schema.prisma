@@ -6933,3 +6933,25 @@ model WorkTask {
   @@index([projectId])
   @@index([status, dueDate])
 }
+
+/// Item 7 (owner 30/11 «ابنيها على الكيت وصوّرها»): the photo a student sends for a «build it» stop in an interactive video.
+/// Kept on OUR server (small JPEG, made smaller in the browser; no Cloudinary needed). Seen only by the student, the family and
+/// staff of the group. status PENDING | APPROVED | REDO (the instructor asks for a new photo with a note).
+model BuildPhoto {
+  id             String    @id @default(cuid())
+  blockId        String    @db.VarChar(40)
+  classSectionId String    @db.VarChar(40)
+  studentId      String    @db.VarChar(40)
+  itemId         String    @db.VarChar(40)
+  mime           String    @db.VarChar(20)
+  data           Bytes     @db.MediumBlob
+  size           Int
+  status         String    @default("PENDING") @db.VarChar(8)
+  note           String?   @db.VarChar(300)
+  reviewedById   String?   @db.VarChar(40)
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([classSectionId, status])
+  @@index([studentId, blockId, itemId])
+}

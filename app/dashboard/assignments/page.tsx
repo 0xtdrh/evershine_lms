@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { GradeDialog } from '@/components/assignments/GradeDialog'
+import { BuildPhotosPanel } from '@/components/videos/BuildPhotosPanel'
 import { PolicyForm, lateLabel, type Policy } from '@/components/assignments/PolicyForm'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -57,6 +58,7 @@ export default function AssignmentsPage() {
   if (gErr) return <p className="text-sm text-slate-500">{L("You don't grade homework.", 'مش عندك واجبات تصححها.')}</p>
   return (
     <div className="space-y-5">
+      <BuildPhotosPanel />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ClipboardList className="h-7 w-7 text-violet-600" /> {L('Grade homework', 'تصحيح الواجبات')}</h1>

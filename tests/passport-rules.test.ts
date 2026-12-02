@@ -86,6 +86,8 @@ describe('newer automatic conditions (owner 28/11)', () => {
     expect(give('STREAK', 10, { bestStreak: 10 })).toBe(1)
     expect(give('HOMEWORK_COUNT', 10, { homeworkHandedIn: 10 })).toBe(1)
     expect(give('PERFECT_QUIZ', 1, { quizzesPerfect: 1 })).toBe(1)
+    expect(give('PERFECT_ACTIVITY', 3, { activitiesPerfect: 2 })).toBe(0)
+    expect(give('PERFECT_ACTIVITY', 3, { activitiesPerfect: 3 })).toBe(1)
     expect(give('CERTIFICATES', 2, { certificates: 1 })).toBe(0)
     expect(give('RECORDED_DONE', 1, { recordedFinished: 1 })).toBe(1)
     expect(give('EVENTS', 3, { eventStamps: 3 })).toBe(1)

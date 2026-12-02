@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { arenaSchema, checkArena, countCommands, parseProgram, predictedEnd, REASON_TEXT, runProgram } from '@/lib/robot/arena'
 
 export const ITEM_KINDS = ['QUESTION', 'NOTE', 'CHAPTER'] as const
-export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA', 'ROBOT', 'HTML'] as const
+export const QUESTION_TYPES = ['MCQ', 'MULTI', 'TF', 'FILL', 'SHORT', 'LINE', 'ORDER', 'MATCH', 'HOTSPOT', 'FORMULA', 'ROBOT', 'HTML', 'BUILD'] as const
 export const CODE_LANGS = ['python', 'arduino', 'cpp', 'javascript', 'html', 'text'] as const
 export const ON_WRONG = ['RETRY', 'REWIND', 'CONTINUE'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
@@ -83,6 +83,8 @@ export const itemSchema = z.object({
   hintAr: text(500),
   hintOff: z.boolean().default(false),
   hintKeepPct: z.number().min(0).max(100).nullable().default(null),
+  /** item 7 (owner 30/11 «الأسئلة مربوطة بالمهارات»): the course skills this question measures (empty = the lesson's skills) */
+  skillIds: z.array(z.string().min(1).max(40)).max(10).default([]),
   /** NOTE: an optional link */
   link: z.string().trim().max(1000).refine((u) => !u || u.startsWith('https://'), 'Link must start with https://').default(''),
 })
@@ -370,6 +372,11 @@ export function gradeItem(i: InteractiveItem, answer: Answer, pick: (en: string,
       }
       return done(!!raw.trim() && i.accepted.some((x) => x && normalizeAnswer(x) === normalizeAnswer(raw)), raw, i.accepted[0] ?? '')
     }
+    // item 7 (owner 30/11 «ابنيها على الكيت وصوّرها»): the answer is a photo; the instructor approves it later (correct null until then)
+    case 'BUILD': {
+      const a = typeof answer === 'string' ? answer : ''
+      return { correct: null, points: 0, max: i.points, answerText: a ? pick('photo sent', 'صورة اتبعتت') : '', rightText: '' }
+    }
     case 'SHORT':
     default: {
       const a = typeof answer === 'string' ? answer.slice(0, 2000) : ''
@@ -400,7 +407,8 @@ export function summarize(v: InteractiveVideo, answers: StoredAnswer[]) {
   const keep = (q: InteractiveItem) => ((q.hintKeepPct ?? v.hintKeepPct ?? 50) / 100)
   const score = Math.round(qs.reduce((s, q) => { const a = by.get(q.id); return s + (a?.firstCorrect && q.qtype !== 'SHORT' ? (a.hintUsed ? q.points * keep(q) : q.points) : 0) }, 0) * 100) / 100
   // «try again» and «go back» ask again until it is right; «go on» is settled by any answer
-  const settled = (q: InteractiveItem) => { const a = by.get(q.id); if (!a) return false; return q.qtype === 'SHORT' || q.onWrong === 'CONTINUE' || a.correct === true }
+  // item 7: a «build it» photo is settled once sent (the instructor's OK comes later; the student goes on)
+  const settled = (q: InteractiveItem) => { const a = by.get(q.id); if (!a) return false; return q.qtype === 'SHORT' || q.qtype === 'BUILD' || q.onWrong === 'CONTINUE' || a.correct === true }
   const required = qs.filter((q) => q.required)
   return {
     score, max,
@@ -411,6 +419,17 @@ export function summarize(v: InteractiveVideo, answers: StoredAnswer[]) {
     completed: required.every(settled),
     settledIds: qs.filter(settled).map((q) => q.id),
   }
+}
+
+/** Item 7: each question's points for the skills chart (same scoring as `summarize`: first try, hint keeps part).
+ *  Written answers (SHORT) carry no points. */
+export function skillPointsOf(v: InteractiveVideo, answers: StoredAnswer[]): { itemId: string; skillIds: string[]; points: number; max: number }[] {
+  const by = new Map(answers.filter((a) => a.tries > 0).map((a) => [a.itemId, a]))
+  return v.items.filter((q) => q.kind === 'QUESTION' && q.qtype !== 'SHORT' && q.points > 0).map((q) => {
+    const a = by.get(q.id)
+    const keep = (q.hintKeepPct ?? v.hintKeepPct ?? 50) / 100
+    return { itemId: q.id, skillIds: q.skillIds ?? [], points: a?.firstCorrect ? (a.hintUsed ? q.points * keep : q.points) : 0, max: q.points }
+  })
 }
 
 /** The required question a jump to `to` would skip (the first unsettled one before it), or null. */

@@ -155,7 +155,7 @@ export async function createProject(user: User, v: { title: string; description?
   const p = await prisma.workProject.create({ data: { title: v.title.trim().slice(0, 200), description: v.description?.trim() || null, templateKey: tpl?.key ?? null, ownerId, startDate: v.startDate, dueDate: due, status: 'ACTIVE', createdById: user.id }, select: { id: true } })
   if (tpl) {
     const list = tasksFromTemplate(tpl, v.startDate, people, ownerId)
-    await prisma.workTask.createMany({ data: list.map((x) => ({ projectId: p.id, title: x.titleAr, notes: x.titleEn, assigneeId: x.assigneeId, createdById: user.id, dueDate: x.dueDate, priority: x.priority, repeat: 'NONE', status: 'TODO', order: x.order })) })
+    await prisma.workTask.createMany({ data: list.map((x) => ({ projectId: p.id, title: x.titleAr, notes: null, assigneeId: x.assigneeId, createdById: user.id, dueDate: x.dueDate, priority: x.priority, repeat: 'NONE', status: 'TODO', order: x.order })) })
     const told = [...new Set(list.map((x) => x.assigneeId))].filter((id) => id !== user.id)
     await notifyUsers(told, 'WORK_TASK', { title: `New project: ${v.title}`, titleAr: `مشروع جديد: ${v.title}`, message: 'You have tasks in it — open «My tasks».', messageAr: 'ليك مهام فيه — افتح «مهامي».', relatedId: p.id })
   }

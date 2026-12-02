@@ -191,13 +191,15 @@ async function collectFacts(studentId: string, settings: PassportSettings): Prom
 
 /** owner 28/11: facts for the newer automatic conditions (streak, homework, perfect quizzes, certificates, recorded, events, collector). */
 async function extraFacts(studentId: string, attempts: { blockId: string; score: unknown; maxScore: unknown }[]) {
-  const [marks, handedIn, certs, recorded, events, taken] = await Promise.all([
+  const [marks, handedIn, certs, recorded, events, taken, acts] = await Promise.all([
     prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { studentId } }, select: { status: true, attendanceDate: true }, orderBy: { attendanceDate: 'asc' }, take: 2000 }),
     prisma.assignmentSubmission.count({ where: { studentId, submittedAt: { not: null } } }),
     prisma.certificate.count({ where: { studentId, status: 'VALID' } }),
     prisma.certificate.count({ where: { studentId, status: 'VALID', remarks: { startsWith: 'RECORDED:' } } }),
     prisma.studentStamp.count({ where: { studentId, source: 'EVENT' } }),
     prisma.studentStamp.count({ where: { studentId, stamp: { rule: { not: 'COLLECTOR' } } } }),
+    // item 7: interactive activities with the full score (a flagged score never counts)
+    prisma.h5PResult.findMany({ where: { studentId, flag: null, maxScore: { gt: 0 } }, select: { blockId: true, score: true, maxScore: true } }),
   ])
   const best = new Map<string, number>()
   for (const a of attempts) { const pc = pctOf(a.score as never, a.maxScore as never); if (pc != null) best.set(a.blockId, Math.max(best.get(a.blockId) ?? 0, pc)) }
@@ -205,6 +207,7 @@ async function extraFacts(studentId: string, attempts: { blockId: string; score:
     bestStreak: longestStreak(marks.map((m) => m.status)),
     homeworkHandedIn: handedIn,
     quizzesPerfect: [...best.values()].filter((x) => x >= 100).length,
+    activitiesPerfect: new Set(acts.filter((x) => (x.score ?? 0) >= (x.maxScore ?? 0)).map((x) => x.blockId)).size,
     certificates: certs,
     recordedFinished: recorded,
     eventStamps: events,

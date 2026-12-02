@@ -14,13 +14,14 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { blockedJump, clock, type StudentInteractive } from '@/lib/videos/interactive'
 import { CodeView, initialAnswer, QuestionInputs, type QItem } from './QuestionInputs'
+import { BuildStop, type BuildState } from './BuildStop'
 import { CheckCircle2, Lightbulb, ChevronDown, ExternalLink, ListChecks, Loader2, Play, RotateCcw, StickyNote, XCircle } from 'lucide-react'
 
 export interface VideoCtl { time(): number; duration(): number; paused(): boolean; play(): void; pause(): void; seek(t: number): void }
 type Item = StudentInteractive['items'][number] & QItem & { qtype?: string; options?: { id: string; textEn: string; textAr: string }[]; points?: number; onWrong?: string; link?: string; hasHint?: boolean; hintKeepPct?: number }
 type Reply = { correct: boolean | null; onWrong: string; rewindTo: number | null; explain: { en: string; ar: string } | null; right: { en: string; ar: string } | null; preview: boolean; summary: Summary | null }
 type Summary = { score: number; max: number; percent: number | null; answered: number; questions: number; rightFirst: number; completed: boolean; settledIds: string[] }
-type Mine = { summary: Summary | null; best: { percent: number | null } | null; answers: { itemId: string; at: number; question: { en: string; ar: string }; answer: { en: string; ar: string }; correct: boolean | null; firstCorrect: boolean; tries: number; right: { en: string; ar: string } | null; explain: { en: string; ar: string } | null }[] }
+type Mine = { builds?: BuildState[]; summary: Summary | null; best: { percent: number | null } | null; answers: { itemId: string; at: number; question: { en: string; ar: string }; answer: { en: string; ar: string }; correct: boolean | null; firstCorrect: boolean; tries: number; right: { en: string; ar: string } | null; explain: { en: string; ar: string } | null }[] }
 
 export function videoCtlOf(v: HTMLVideoElement | null): VideoCtl | null {
   if (!v) return null
@@ -46,7 +47,10 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
     if (!student || !groupId) return
     try {
       const m = await fetchApi<Mine>(`/api/videos/interactive?blockId=${blockId}&g=${groupId}`)
-      setMine(m); setSettled(new Set(m.summary?.settledIds ?? []))
+      setMine(m)
+      // item 7: a «build it» stop the instructor sent back («new photo») is asked again
+      const redo = new Set((m.builds ?? []).filter((b) => b.status === 'REDO').map((b) => b.itemId))
+      setSettled(new Set((m.summary?.settledIds ?? []).filter((id) => !redo.has(id))))
     } catch { /* not open: the lesson page shows why */ }
   }, [blockId, groupId, student])
   useEffect(() => { void loadMine() }, [loadMine])
@@ -128,7 +132,11 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {current.image && current.qtype !== 'HOTSPOT' && <img src={current.image} alt="" className="max-h-[30dvh] w-full rounded-lg object-contain" />}
               {current.code && current.qtype !== 'LINE' && <CodeView code={current.code} lang={current.codeLang} />}
-              {!reply ? (
+              {current.qtype === 'BUILD' ? (
+                <BuildStop itemId={current.id} blockId={blockId} groupId={groupId} student={student} state={mine?.builds?.find((b) => b.itemId === current.id) ?? null}
+                  onSent={(b) => { setSettled((x) => new Set(x).add(current.id)); setMine((m) => (m ? { ...m, builds: [b, ...(m.builds ?? []).filter((x) => x.itemId !== b.itemId)] } : m)) }}
+                  onGoOn={goOn} />
+              ) : !reply ? (
                 <>
                   <QuestionInputs i={current} answer={answer as never} setAnswer={(a) => setAnswer(a as never)} onEnter={() => void send()} ctx={{ blockId, groupId: student ? groupId : null }} />
                   {current.hasHint && (hint
@@ -208,6 +216,23 @@ function InteractivePanel({ items, settled, ctl, noSkip, showScore, mine, ended,
         <span className="text-emerald-700">{L(`${qs.filter((q) => settled.has(q.id)).length} answered`, `اتجاوب ${qs.filter((q) => settled.has(q.id)).length}`)}</span>
         {noSkip && <span>{L('No skipping past a question', 'مفيش تخطي لسؤال')}</span>}
       </p>
+      {/* item 7: the «build it» stops and where each photo stands */}
+      {student && items.some((i) => i.qtype === 'BUILD') && (
+        <div className="space-y-1 rounded-lg border border-slate-200 p-2 text-sm">
+          {items.filter((i) => i.qtype === 'BUILD').map((i) => {
+            const b = mine?.builds?.find((x) => x.itemId === i.id)
+            return (
+              <div key={i.id} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">🧱 {t(i.textEn, i.textAr)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${b?.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : b?.status === 'REDO' ? 'bg-amber-100 text-amber-800' : b ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-500'}`}>
+                  {b?.status === 'APPROVED' ? L('approved', 'اتوافق') : b?.status === 'REDO' ? L('send a new photo', 'ابعت صورة جديدة') : b ? L('waiting', 'مستني المدرب') : L('not sent', 'لسه')}
+                </span>
+                {(!b || b.status === 'REDO') && <button type="button" onClick={() => { if (ctl) { ctl.seek(Math.max(0, i.at - 0.5)); ctl.play() } }} className="min-h-8 rounded-full border border-indigo-200 px-2 text-[11px] font-semibold text-indigo-700">{L('Go to it', 'روح لها')}</button>}
+              </div>
+            )
+          })}
+        </div>
+      )}
       {chapters.length > 0 && (
         <div className="rounded-lg border border-slate-200">
           <button type="button" onClick={() => setOpen(!open)} className="flex min-h-10 w-full items-center justify-between px-3 text-sm font-semibold text-slate-700">{L('Chapters', 'الفصول')} ({chapters.length}) <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} /></button>

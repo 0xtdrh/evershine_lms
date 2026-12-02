@@ -64,3 +64,35 @@ describe('S75 interactive video', () => {
     expect(normalizeAnswer('إِسْم الـلوحة!')).toBe('اسم اللوحه')
   })
 })
+
+describe('item 7: question skills', () => {
+  it('each question gives its points (first try, hint keeps part) to its own skills; written answers carry none', async () => {
+    const { skillPointsOf, parseInteractive } = await import('@/lib/videos/interactive')
+    const iv = parseInteractive({ hintKeepPct: 50, items: [
+      { id: 'q1', at: 5, textAr: 'سؤال', qtype: 'TF', truth: true, points: 2, skillIds: ['s1'] },
+      { id: 'q2', at: 9, textAr: 'سؤال', qtype: 'TF', truth: false, points: 4, skillIds: ['s2'] },
+      { id: 'q3', at: 12, textAr: 'اكتب', qtype: 'SHORT', points: 1 },
+    ] })!
+    const out = skillPointsOf(iv, [
+      { itemId: 'q1', correct: true, firstCorrect: true, points: 2, maxPoints: 2, tries: 1 },
+      { itemId: 'q2', correct: true, firstCorrect: true, points: 2, maxPoints: 4, tries: 1, hintUsed: true },
+    ])
+    expect(out).toEqual([{ itemId: 'q1', skillIds: ['s1'], points: 2, max: 2 }, { itemId: 'q2', skillIds: ['s2'], points: 2, max: 4 }])
+  })
+})
+
+describe('item 7: «build it on the kit» stop', () => {
+  it('a photo is not graded at once (the instructor approves it); it is settled once sent so the video goes on', async () => {
+    const { gradeItem, parseInteractive, summarize, hasAnswer } = await import('@/lib/videos/interactive')
+    const iv = parseInteractive({ items: [{ id: 'b1', at: 30, textAr: 'ابني الدايرة وصوّرها', qtype: 'BUILD', points: 5 }, { id: 'q1', at: 40, textAr: 'سؤال', qtype: 'TF', truth: true, points: 1 }] })!
+    const b = iv.items[0]
+    expect(hasAnswer(b, 'photo')).toBe(true)
+    expect(gradeItem(b, 'photo')).toMatchObject({ correct: null, points: 0, max: 5 })
+    const sent = summarize(iv, [{ itemId: 'b1', correct: null, firstCorrect: false, points: 0, maxPoints: 5, tries: 1 }])
+    expect(sent.settledIds).toContain('b1')
+    expect(sent).toMatchObject({ score: 0, max: 6 })
+    const approved = summarize(iv, [{ itemId: 'b1', correct: true, firstCorrect: true, points: 5, maxPoints: 5, tries: 1 }, { itemId: 'q1', correct: true, firstCorrect: true, points: 1, maxPoints: 1, tries: 1 }])
+    expect(approved).toMatchObject({ score: 6, max: 6, completed: true })
+  })
+})
+

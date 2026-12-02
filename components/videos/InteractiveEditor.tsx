@@ -15,12 +15,13 @@ import { checkInteractive, clock, interactiveSchema, itemSchema, parseClock, typ
 import { BookmarkPlus, CheckCircle2, ChevronDown, Circle, ListChecks, Plus, StickyNote, Trash2 } from 'lucide-react'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
-const QTYPES: [QuestionType, string, string][] = [['MCQ', 'Choose one', 'اختيار واحد'], ['MULTI', 'Choose many', 'أكتر من إجابة صح'], ['TF', 'True / false', 'صح وغلط'], ['FILL', 'Fill the blank / code output', 'املا الفراغ / ناتج الكود'], ['ORDER', 'Put in order (code / steps)', 'رتّب (كود / خطوات)'], ['MATCH', 'Match pairs (wiring…)', 'وصّل (توصيل أسلاك…)'], ['HOTSPOT', 'Tap on the picture', 'دوس على المكان في الصورة'], ['FORMULA', 'Calculate (numbers per student)', 'احسب (أرقام لكل طالب)'], ['LINE', 'Find the wrong line', 'لاقي السطر الغلط'], ['ROBOT', 'Robot arena (program it / predict)', 'ساحة الروبوت (برمجه / توقّع)'], ['HTML', 'From an HTML file', 'من ملف HTML'], ['SHORT', 'Written answer', 'إجابة مكتوبة']]
+const QTYPES: [QuestionType, string, string][] = [['MCQ', 'Choose one', 'اختيار واحد'], ['MULTI', 'Choose many', 'أكتر من إجابة صح'], ['TF', 'True / false', 'صح وغلط'], ['FILL', 'Fill the blank / code output', 'املا الفراغ / ناتج الكود'], ['ORDER', 'Put in order (code / steps)', 'رتّب (كود / خطوات)'], ['MATCH', 'Match pairs (wiring…)', 'وصّل (توصيل أسلاك…)'], ['HOTSPOT', 'Tap on the picture', 'دوس على المكان في الصورة'], ['FORMULA', 'Calculate (numbers per student)', 'احسب (أرقام لكل طالب)'], ['LINE', 'Find the wrong line', 'لاقي السطر الغلط'], ['ROBOT', 'Robot arena (program it / predict)', 'ساحة الروبوت (برمجه / توقّع)'], ['HTML', 'From an HTML file', 'من ملف HTML'], ['BUILD', 'Build it on the kit + photo', 'ابنيها على الكيت وصوّرها'], ['SHORT', 'Written answer', 'إجابة مكتوبة']]
 /** first content when a type is chosen (so the editor never starts from an empty list) */
 const starter = (t: QuestionType, i: InteractiveItem): Partial<InteractiveItem> => ({
   qtype: t,
   ...(t === 'ORDER' && i.steps.length < 2 ? { steps: [{ id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }, { id: uid(), textEn: '', textAr: '' }] } : {}),
   ...(t === 'MATCH' && i.pairs.length < 2 ? { pairs: [0, 1].map(() => ({ id: uid(), rid: uid(), leftEn: '', leftAr: '', rightEn: '', rightAr: '' })) } : {}),
+  ...(t === 'BUILD' ? { onWrong: 'CONTINUE' as const } : {}),
   ...(t === 'FORMULA' && !i.vars.length ? { vars: [{ name: 'V', min: 3, max: 12, step: 1 }] } : {}),
   ...(t === 'ROBOT' && !i.robot ? { robot: arenaSchema.parse({ cols: 6, rows: 5, cells: { '5,4': 'GOAL', '2,1': 'WALL', '2,2': 'WALL', '2,3': 'WALL' }, start: { x: 0, y: 0, dir: 'E' } }) } : {}),
 })
@@ -41,7 +42,7 @@ function TimeInput({ value, onChange, label }: { value: number | null; onChange:
   )
 }
 
-export function InteractiveEditor({ value, onChange }: { value: unknown; onChange: (v: InteractiveVideo | null) => void }) {
+export function InteractiveEditor({ value, onChange, subjectId }: { value: unknown; onChange: (v: InteractiveVideo | null) => void; subjectId?: string }) {
   const iv: InteractiveVideo | null = value ? interactiveSchema.safeParse(value).data ?? (value as InteractiveVideo) : null
   const [open, setOpen] = useState<string | null>(null)
   if (!iv) {
@@ -119,7 +120,8 @@ export function InteractiveEditor({ value, onChange }: { value: unknown; onChang
                     </label>
                   )}
                   {/* S104 / S106: the general engines (code, order, match, picture, formula, wrong line) + the hint */}
-                  <TypeFields i={i} patch={(p) => patch(i.id, p)} />
+                  <TypeFields i={i} patch={(p) => patch(i.id, p)} subjectId={subjectId} />
+                  {i.qtype === 'BUILD' && <p className="text-xs text-slate-500">{L('The student builds it on the kit and sends a photo (kit only, no faces); the instructor approves it in «Homework → Build photos» and then the points count. The video goes on after sending.', 'الطالب بيبني على الكيت ويبعت صورة (الكيت بس، من غير وشوش)، والمدرب بيوافق عليها من «الواجبات ← صور البنا» وساعتها الدرجة بتتحسب. الفيديو بيكمل بعد ما يبعت.')}</p>}
                   {i.qtype === 'SHORT' && <p className="text-xs text-slate-500">{L('Not graded automatically: the instructor reads it in the results.', 'مش بتتصحح أوتوماتيك: المدرب بيقراها في النتايج.')}</p>}
                   <div className="grid grid-cols-2 gap-2">
                     {i.qtype !== 'SHORT' && <label className="block text-xs text-slate-600">{L('Points', 'الدرجة')}<input type="number" min={0} max={100} className={inp} value={i.points} onChange={(e) => patch(i.id, { points: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></label>}

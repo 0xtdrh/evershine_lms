@@ -146,6 +146,8 @@ export async function myAnswers(user: User, blockId: string, groupId: string | n
     ok: true as const,
     value: {
       summary: sum,
+      // item 7: the «build it» photos of this video (waiting / approved / send again + the instructor's note)
+      builds: (await prisma.buildPhoto.findMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId! }, select: { id: true, itemId: true, status: true, note: true }, orderBy: { createdAt: 'desc' } })).filter((b, n, all) => all.findIndex((x) => x.itemId === b.itemId) === n),
       best: best && best.maxScore ? { score: best.score, maxScore: best.maxScore, percent: best.score != null ? Math.round((best.score / best.maxScore) * 1000) / 10 : null } : null,
       // «my answers»: what he answered and whether it was right; the right answer + explanation once settled
       answers: w.block.iv.items.filter((i) => i.kind === 'QUESTION').flatMap((i) => {
@@ -165,6 +167,14 @@ export async function resetAnswers(user: User, blockId: string, groupId: string 
   const w = await who(user, blockId, groupId)
   if (!w.ok) return w
   if (!w.studentId) return { ok: true as const, value: null }
-  await prisma.videoAnswer.deleteMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId! } })
+  // item 7: a «build it» photo stays (the instructor already looked at it / will look at it)
+  const builds = w.block.iv.items.filter((i) => i.qtype === 'BUILD').map((i) => i.id)
+  await prisma.videoAnswer.deleteMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId!, ...(builds.length && { itemId: { notIn: builds } }) } })
   return { ok: true as const, value: null }
+}
+
+/** Item 7: the video's total again after an instructor approved / refused a «build it» photo. */
+export async function refreshVideoResult(blockId: string, studentId: string, groupId: string) {
+  const b = await loadVideo(blockId)
+  return b ? refreshResult(b.iv, b, studentId, groupId, true) : null
 }

@@ -52,6 +52,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   communityToReview: async (c) => (await import('@/lib/community/engine')).toReviewCount(c.user),
   workMine: async (c) => (await (await import('@/lib/work/engine')).todayCounts(c.user)).mine,
   workTeamLate: async (c) => (await (await import('@/lib/work/engine')).todayCounts(c.user)).teamLate,
+  buildPhotos: async (c) => ['TEACHER', 'SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(c.user.role) ? (await (await import('@/lib/videos/build-engine')).buildQueue(c.user)).length : 0,
   crmAtRisk: async (c) => (await (await import('@/lib/crm/bodies-engine')).familiesHealth(c.user, true)).counts.RISK,
   crmOffersAnswered: async (c) => prisma.crmQuote.count({ where: { status: { in: ['ACCEPTED', 'DECLINED'] }, decidedAt: { gte: new Date(Date.now() - 3 * 86_400_000) }, createdById: c.user.id } }),
   formAnswers: async (c) => (await import('@/lib/forms/engine')).openAnswersCount(c.user),
