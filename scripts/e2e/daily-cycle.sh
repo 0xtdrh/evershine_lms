@@ -4365,6 +4365,24 @@ check "daily limit per child (setting); the secretary cannot change the settings
 api PUT /api/community/settings '{}' >/dev/null
 check "«your work today»: things to review are counted for managers" "$(cs POST /api/community '{"kind":"QUESTION","scope":"COMPANY","title":"Why does my LED blink twice?"}' >/dev/null; api GET /api/today | jq_ "any(t['key']=='communityToReview' and t['count']>=1 for t in d['data']['tasks'])")" "True"
 rm -f "$CKJ" "$CPJ"
+echo "== 111v. S141 tasks & projects (owner 2/12): staff + instructors, give tasks, repeat, templates, late → manager"
+SECU=$(M "SELECT id FROM User WHERE email='sec@e2e.local'"); ADMU2=$(M "SELECT id FROM User WHERE email='admin@evershineacademy.edu.pk'")
+WT1=$(secapi POST /api/work/tasks "{\"title\":\"Call the families of group A\",\"dueDate\":\"$(D 0)\",\"priority\":\"HIGH\"}" | jq_ "d['data']['id']")
+check "anyone adds a task for himself; a secretary cannot give tasks to others or see the team" "$(M "SELECT CONCAT(status,'/',assigneeId='$SECU',priority) FROM WorkTask WHERE id='$WT1'")/$(secapi POST /api/work/tasks "{\"title\":\"For the admin\",\"assigneeId\":\"$ADMU2\"}" | jq_ "d['error']['code']")/$(secapi GET '/api/work/tasks?scope=TEAM' | jq_ "d['success']")" "TODO/1HIGH/FORBIDDEN/False"
+WT2=$(api POST /api/work/tasks "{\"title\":\"Prepare the robot kits\",\"assigneeId\":\"$SECU\",\"dueDate\":\"$(D 1)\"}" | jq_ "d['data']['id']")
+check "a manager gives a task: it is in the person's list and the person is told" "$(secapi GET /api/work/tasks | jq_ "any(t['id']=='$WT2' for t in d['data']['tasks'])")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$SECU' AND type='WORK_TASK' AND relatedId='$WT2'")" "True/1"
+check "the person marks it done → the manager is told; she cannot delete a task she did not make" "$(secapi PATCH /api/work/tasks/$WT2 '{"status":"DONE"}' | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$ADMU2' AND type='WORK_TASK' AND relatedId='$WT2'")/$(secapi DELETE /api/work/tasks/$WT2 | jq_ "d['success']")" "DONE/1/False"
+WT3=$(secapi POST /api/work/tasks "{\"title\":\"Open the cash box\",\"dueDate\":\"$(D 0)\",\"repeat\":\"DAILY\"}" | jq_ "d['data']['id']")
+secapi PATCH /api/work/tasks/$WT3 '{"status":"DONE"}' >/dev/null
+check "a daily task done → tomorrow's one is made by itself" "$(M "SELECT COUNT(*) FROM WorkTask WHERE title='Open the cash box' AND status='TODO' AND dueDate='$(D 1)' AND assigneeId='$SECU'")" "1"
+WP=$(api POST /api/work/projects "{\"title\":\"Robotics day\",\"templateKey\":\"EVENT\",\"startDate\":\"$(D 0)\",\"people\":{\"SECRETARY\":\"$SECU\"}}" | jq_ "d['data']['id']")
+check "a project from a template: its tasks with their dates; the chosen person gets hers; the secretary cannot make projects" "$(M "SELECT COUNT(*) FROM WorkTask WHERE projectId='$WP'")/$(M "SELECT CONCAT(dueDate,'/',assigneeId='$SECU') FROM WorkTask WHERE projectId='$WP' AND notes LIKE 'Call and confirm%'")/$(secapi POST /api/work/projects "{\"title\":\"x project\",\"startDate\":\"$(D 0)\"}" | jq_ "d['success']")" "6/$(D 14)/1/False"
+check "projects list: progress counted" "$(api GET /api/work/projects | jq_ "[(p['total'], p['done'], p['pct']) for p in d['data']['projects'] if p['id']=='$WP']")" "[(6, 0, 0)]"
+WT4=$(api POST /api/work/tasks "{\"title\":\"Send the monthly report\",\"assigneeId\":\"$SECU\",\"dueDate\":\"$(D -2)\"}" | jq_ "d['data']['id']")
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "late task: daily job tells the person and the manager once; it shows red on top of her list" "$(M "SELECT lateNotifiedAt IS NOT NULL FROM WorkTask WHERE id='$WT4'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND relatedId='$WT4'")/$(secapi GET /api/work/tasks | jq_ "(d['data']['tasks'][0]['id']=='$WT4', d['data']['tasks'][0]['late'])")" "1/1/(True, True)"
+check "the manager sees the team's late tasks; a parent cannot open tasks" "$(api GET '/api/work/tasks?scope=TEAM' | jq_ "any(t['id']=='$WT4' and t['late'] for t in d['data']['tasks'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$RQPJ" $B/api/work/tasks)" "True/403"
+check "«your work today»: her tasks for today and the late one are counted" "$(secapi GET /api/today | TK "t.get('workMine',0)>=2")" "True"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

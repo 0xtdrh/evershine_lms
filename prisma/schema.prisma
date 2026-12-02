@@ -6889,3 +6889,47 @@ model CommunityBlock {
   reason      String?  @db.VarChar(300)
   createdAt   DateTime @default(now())
 }
+
+/// S141 (owner 2/12): a project — name, owner, dates, status ACTIVE | DONE | CANCELLED; made empty or from a ready template
+/// (lib/work/rules.ts TEMPLATES). Dates are Cairo days «YYYY-MM-DD».
+model WorkProject {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  templateKey String?  @db.VarChar(30)
+  ownerId     String   @db.VarChar(40)
+  startDate   String?  @db.VarChar(10)
+  dueDate     String?  @db.VarChar(10)
+  status      String   @default("ACTIVE") @db.VarChar(9)
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, dueDate])
+  @@index([ownerId])
+}
+
+/// S141: a task for a staff member or an instructor (in a project or alone). status TODO | DOING | DONE ·
+/// priority LOW | NORMAL | HIGH | URGENT · repeat NONE | DAILY | WEEKLY | MONTHLY (the next one is made when this one is done).
+model WorkTask {
+  id             String    @id @default(cuid())
+  projectId      String?   @db.VarChar(40)
+  title          String    @db.VarChar(200)
+  notes          String?   @db.Text
+  assigneeId     String    @db.VarChar(40)
+  createdById    String    @db.VarChar(40)
+  dueDate        String?   @db.VarChar(10)
+  priority       String    @default("NORMAL") @db.VarChar(7)
+  status         String    @default("TODO") @db.VarChar(6)
+  repeat         String    @default("NONE") @db.VarChar(8)
+  order          Int       @default(0)
+  doneAt         DateTime?
+  doneById       String?   @db.VarChar(40)
+  lateNotifiedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([assigneeId, status])
+  @@index([projectId])
+  @@index([status, dueDate])
+}
