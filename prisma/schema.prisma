@@ -6710,3 +6710,24 @@ model GuaranteeAnswer {
   @@index([status])
   @@index([classSectionId])
 }
+
+/// Item 6 batch 6-8: how far a visitor went in the 3-step registration (one row per browser visit). A mobile typed at step 1
+/// with no finish → a CRM file + a task to call (daily / today). The report shows where people stop.
+model RegisterFunnel {
+  id          String    @id @default(cuid())
+  sid         String    @unique @db.VarChar(40)
+  /// 1 who? · 2 what and when? · 3 confirm · 4 done
+  step        Int       @default(1)
+  phone       String?   @db.VarChar(20)
+  name        String?   @db.VarChar(120)
+  source      String?   @db.VarChar(40)
+  /// PUBLIC | FAMILY | STAFF
+  mode        String    @default("PUBLIC") @db.VarChar(6)
+  finishedAt  DateTime?
+  followedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@index([finishedAt, followedAt])
+}

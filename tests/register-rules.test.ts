@@ -70,3 +70,20 @@ describe('6-1-ب editable sentences', () => {
     expect(DEFAULT_TEXTS.payTitle.ar).toContain('ساعة عمل')
   })
 })
+
+import { followUpDue, funnelCounts } from '@/lib/register/funnel'
+describe('6-8 registration funnel', () => {
+  it('counts who reached each step; finished counts as all steps', () => {
+    const d = new Date()
+    expect(funnelCounts([{ step: 1, finishedAt: null }, { step: 2, finishedAt: null }, { step: 3, finishedAt: null }, { step: 4, finishedAt: d }])).toEqual({ started: 4, step2: 3, step3: 2, done: 1, donePct: 25 })
+  })
+  it('follow up a stopped visitor with a mobile after an hour, within a week, once', () => {
+    const now = new Date('2026-12-02T12:00:00Z')
+    const r = { phone: '01012345678', finishedAt: null, followedAt: null, updatedAt: new Date('2026-12-02T10:00:00Z'), createdAt: new Date('2026-12-02T10:00:00Z') }
+    expect(followUpDue(r, now)).toBe(true)
+    expect(followUpDue({ ...r, updatedAt: new Date('2026-12-02T11:30:00Z') }, now)).toBe(false)
+    expect(followUpDue({ ...r, phone: null }, now)).toBe(false)
+    expect(followUpDue({ ...r, followedAt: now }, now)).toBe(false)
+    expect(followUpDue({ ...r, createdAt: new Date('2026-11-20T10:00:00Z') }, now)).toBe(false)
+  })
+})

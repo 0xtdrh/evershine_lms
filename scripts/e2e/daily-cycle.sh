@@ -4238,6 +4238,25 @@ check "guarantee: a branch exception switches it off there (the most specific wi
 api PUT /api/guarantee/settings '{"enabled":false,"rules":[]}' >/dev/null
 rm -f "$RGJ"
 
+echo "== 111r. Item 6 batch 6-8: registration funnel + follow-up, «complete your child's file», registration report"
+pg() { curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.116.1' -d "$1" $B/api/public/register/progress >/dev/null; }
+pg '{"sid":"e2efunnelstop01","step":1}'; pg '{"sid":"e2efunnelstop01","step":2,"phone":"01277770999","name":"Stopmom Funnel"}'
+check "funnel: each step reached is kept with the mobile typed (never goes back)" "$(pg '{"sid":"e2efunnelstop01","step":1}'; M "SELECT CONCAT(step,'/',phone,'/',finishedAt IS NULL) FROM RegisterFunnel WHERE sid='e2efunnelstop01'")" "2/01277770999/1"
+RGB2=$(echo "$RGB" | sed 's/01277770222/01277771000/; s/"agree": true/"agree": true, "sid": "e2efunneldone01"/')
+pg '{"sid":"e2efunneldone01","step":3,"phone":"01277771000"}'
+curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.116.2' --data-binary "$RGB2" "$B/api/public/register" >/dev/null
+check "funnel: a finished registration is marked done (step 4)" "$(M "SELECT CONCAT(step,'/',finishedAt IS NOT NULL) FROM RegisterFunnel WHERE sid='e2efunneldone01'")" "4/1"
+M "UPDATE RegisterFunnel SET createdAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR), updatedAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR) WHERE sid='e2efunnelstop01'" >/dev/null
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "funnel: the one who stopped gets a CRM file + a call task (once); the finished one does not" "$(M "SELECT CONCAT(COUNT(*),'/',(SELECT COUNT(*) FROM CrmTask t WHERE t.contactId=c.id)) FROM CrmContact c WHERE phone='01277770999'")/$(M "SELECT followedAt IS NOT NULL FROM RegisterFunnel WHERE sid='e2efunnelstop01'")/$(curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.phone='01277770999'")/$(M "SELECT followedAt IS NULL FROM RegisterFunnel WHERE sid='e2efunneldone01'")" "1/1/1/1/1"
+RGJ2=$(mktemp); login_jar 01277770222 giftPass2026 "$RGJ2" 10.0.116.3
+GAPS=$(curl -s -b "$RGJ2" $B/api/guardian-portal/profile-gaps)
+check "«complete your child's file»: children with no school / experience are listed" "$(echo "$GAPS" | jq_ "('s:$GKS' in [p['person'] for p in d['data']], all('school' in p['missing'] for p in d['data']))")" "(True, True)"
+curl -s -b "$RGJ2" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"s:$GKS\",\"school\":\"E2E Primary School\",\"experience\":\"Scratch at school\"}" $B/api/guardian-portal/profile-gaps >/dev/null
+check "«complete your child's file»: saved on the student; he leaves the list" "$(M "SELECT CONCAT(schoolName,'/',priorProgrammingExperience) FROM Student WHERE id='$GKS'")/$(curl -s -b "$RGJ2" $B/api/guardian-portal/profile-gaps | jq_ "'s:$GKS' in [p['person'] for p in d['data']]")" "E2E Primary School/Scratch at school/False"
+rm -f "$RGJ2"
+check "registration report: funnel, gifts, guarantee, tests counted; a parent cannot open it" "$(api GET '/api/reports/registration?days=30' | jq_ "(d['data']['funnel']['started']>=2, d['data']['funnel']['done']>=1, d['data']['gifts']['total']>=2, d['data']['guarantee']['total']>=2, len(d['data']['tests'])>=1)")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' "$B/api/reports/registration?days=30")" "(True, True, True, True, True)/403"
+
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

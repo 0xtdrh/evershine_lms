@@ -195,6 +195,7 @@ export async function register(actor: Actor, v: RegisterInput) {
     await touchContact({ kind: v.parent?.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber, guardianId: rolledBack ? null : guardianId, source: v.source || source, children: v.children.map((c) => ({ firstName: c.firstName })), event: { kind: 'FORM', refType: 'REGISTER', refId: rolledBack ? undefined : guardianId, note: none ? results.map((r) => r.error).filter(Boolean).join(' / ').slice(0, 500) : undefined }, byUserId: actor.kind === 'STAFF' ? actor.userId : null })
   } catch (e) { console.warn('[REGISTER_CRM]', e) }
 
+  if (!none) await (await import('./funnel')).markFinished(v.sid).catch(() => null)
   if (none) throw new RegisterError('NOT_BOOKED', results[0]?.error ?? 'Nothing was booked · محصلش حجز')
   return { guardianId, newAccount: made, pay: v.pay, holdHours: holdHours ?? null, results, people: keys }
 }

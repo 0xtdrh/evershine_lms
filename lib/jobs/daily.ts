@@ -75,6 +75,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('studentFreezes', async () => (await import('@/lib/student-requests/engine')).freezeSweep())
   await step('guarantee', async () => (await import('@/lib/guarantee/engine')).guaranteeDailyJob())
   await step('giftRewards', async () => (await import('@/lib/recorded/gift-engine')).giftRewards())
+  await step('registerFollowUp', async () => (await import('@/lib/register/funnel')).followUpUnfinished())
   await step('crm', async () => (await import('@/lib/crm/engine')).crmDailyJob())
   await step('bookings', async () => (await import('@/lib/bookings/engine')).syncBookings(true))
   await step('groupEntry', async () => (await import('@/lib/groups/entry')).releaseAllAwaiting())

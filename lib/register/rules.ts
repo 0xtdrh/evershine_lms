@@ -118,6 +118,8 @@ export const registerSchema = z.object({
   children: z.array(childSchema).min(1).max(6),
   choices: z.array(choiceSchema).min(1).max(6),
   pay: z.enum(['BRANCH', 'ACCOUNT']).default('BRANCH'),
+  /** 6-8: the browser visit of this registration (funnel) */
+  sid: z.string().max(40).nullish(),
   /** the branch desk: a family it already found by mobile */
   guardianId: z.string().max(40).nullish(),
   code: z.string().trim().max(40).nullish(),

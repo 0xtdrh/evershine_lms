@@ -73,6 +73,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const parentOk = mode === 'FAMILY' || (mode === 'STAFF' && family) || (parent.firstName.trim().length >= 2 && parent.lastName.trim().length >= 2 && parent.phone.replace(/\D/g, '').length >= 10)
   const step1Ok = parentOk && kids.length > 0 && kids.every(kidOk) && (mode !== 'STAFF' || looked)
 
+  // 6-8: the funnel — one id per visit; each step reached is told (the mobile too, so a stop can be followed up)
+  const [sid] = useState(() => (typeof window === 'undefined' ? '' : `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`))
+  const track = (n: number) => {
+    if (!sid) return
+    fetch('/api/public/register/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ sid, step: n, phone: mode === 'FAMILY' ? null : parent.phone || null, name: mode === 'FAMILY' ? null : `${parent.firstName} ${parent.lastName}`.trim() || null, source: typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('src') : null, mode }) }).catch(() => {})
+  }
+  useEffect(() => { track(1) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const loadCards = async (cid = campusId) => {
     setBusy(true); setErr(null)
     try {
@@ -88,6 +95,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
       setSug(res)
       setPick(res.map((r) => r.top[0] ?? null))
       setStep(2)
+      track(2)
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
   }
 
@@ -101,7 +109,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
         parent: mode === 'FAMILY' || (mode === 'STAFF' && family) ? undefined : { ...parent, email: parent.email || null, city: parent.city || null },
         children: kids.map((k) => (k.person ? { person: k.person } : { firstName: k.firstName.trim(), lastName: k.lastName.trim() || null, dob: kidDob(k), gender: k.gender })),
         choices: pick.map((c, i) => ({ child: i, slug: c!.slug, mode: c!.mode, groupId: c!.groupId, campusId: c!.campusId, plan: c!.plan ?? null })),
-        pay, code: code.trim() || null, agree: true, website: hp,
+        pay, code: code.trim() || null, agree: true, website: hp, sid,
         source: typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('src') : null,
       }
       const url = mode === 'PUBLIC' ? '/api/public/register' : '/api/register'
@@ -223,7 +231,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           ))}
           <div className="flex gap-2">
             <button type="button" onClick={() => setStep(1)} className="min-h-12 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700">{L('Back', 'رجوع')}</button>
-            <button type="button" disabled={pick.some((p) => !p)} onClick={() => setStep(3)} className="min-h-12 flex-1 rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{L('Next: confirm', 'التالي: التأكيد')}</button>
+            <button type="button" disabled={pick.some((p) => !p)} onClick={() => { setStep(3); track(3) }} className="min-h-12 flex-1 rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{L('Next: confirm', 'التالي: التأكيد')}</button>
           </div>
         </section>
       )}
