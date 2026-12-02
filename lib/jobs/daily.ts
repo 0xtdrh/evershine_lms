@@ -76,6 +76,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('guarantee', async () => (await import('@/lib/guarantee/engine')).guaranteeDailyJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())
+  await step('workAuto', async () => (await import('@/lib/work/auto-engine')).autoTasksSweep())
   await step('giftRewards', async () => (await import('@/lib/recorded/gift-engine')).giftRewards())
   await step('registerFollowUp', async () => (await import('@/lib/register/funnel')).followUpUnfinished())
   await step('crm', async () => (await import('@/lib/crm/engine')).crmDailyJob())

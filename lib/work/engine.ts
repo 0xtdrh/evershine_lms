@@ -11,6 +11,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { loadPlaces } from '@/lib/places/server'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
+import { blockedBy, cleanSteps, snoozeProblem, stepsDone, type Step } from './auto-rules'
 import { isLate, nextRepeat, projectProgress, sortTasks, tasksFromTemplate, templateByKey, type Priority, type Repeat, type TemplateRole } from './rules'
 
 export class WorkError extends Error {
@@ -67,20 +68,30 @@ export async function listTasks(user: User, q: { scope?: 'MINE' | 'GIVEN' | 'TEA
     ...(team ? (ids!.length ? { assigneeId: { in: ids! } } : {}) : q.projectId ? {} : q.scope === 'GIVEN' ? { createdById: user.id, assigneeId: { not: user.id } } : { assigneeId: user.id }),
   }
   if (q.projectId) await projectFor(user, q.projectId)
-  const rows = await prisma.workTask.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500 })
+  const rows = (await prisma.workTask.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500 }))
+    // S173: a postponed task is hidden from its person until its day (the team / the giver still see it)
+    .filter((r) => q.scope !== 'MINE' || !r.snoozedUntil || r.snoozedUntil <= today || r.status === 'DONE')
+  const depStatus = new Map((await prisma.workTask.findMany({ where: { id: { in: rows.map((r) => r.dependsOnId).filter((x): x is string => !!x) } }, select: { id: true, status: true, title: true } })).map((d) => [d.id, d]))
   const names = await staffNames([...new Set(rows.flatMap((r) => [r.assigneeId, r.createdById]))])
   const projects = new Map((await prisma.workProject.findMany({ where: { id: { in: rows.map((r) => r.projectId).filter((x): x is string => !!x) } }, select: { id: true, title: true } })).map((p) => [p.id, p.title]))
   return sortTasks(rows.map((r) => ({
     id: r.id, title: r.title, notes: r.notes, status: r.status, priority: r.priority, dueDate: r.dueDate, repeat: r.repeat, projectId: r.projectId, project: r.projectId ? projects.get(r.projectId) ?? null : null,
-    assigneeId: r.assigneeId, assignee: names.get(r.assigneeId) ?? '—', createdBy: names.get(r.createdById) ?? '—', mine: r.assigneeId === user.id, late: isLate(r, today), doneAt: r.doneAt,
+    assigneeId: r.assigneeId, assignee: names.get(r.assigneeId) ?? '—', createdBy: names.get(r.createdById) ?? '—', mine: r.assigneeId === user.id, late: isLate(r, today) || (!!r.deadlineAt && r.status !== 'DONE' && r.deadlineAt < new Date()), doneAt: r.doneAt,
+    autoKind: r.autoKind, href: r.href, escalation: r.escalation, autoClosed: !!r.autoClosedAt,
+    steps: cleanSteps(r.steps), stepsCount: stepsDone(cleanSteps(r.steps)), snoozedUntil: r.snoozedUntil, snoozeReason: r.snoozeReason,
+    dependsOn: r.dependsOnId ? { id: r.dependsOnId, title: depStatus.get(r.dependsOnId)?.title ?? '', done: depStatus.get(r.dependsOnId)?.status === 'DONE' } : null,
+    blocked: blockedBy(r, (id) => depStatus.get(id)?.status),
+    canManage: r.createdById === user.id || can(user, 'update'),
+    needsCheck: r.needsCheck, waitingCheck: r.needsCheck && r.status === 'DONE' && !r.checkedAt, checked: !!r.checkedAt, proof: r.proof, linkType: r.linkType, linkId: r.linkId,
   })), today)
 }
 
-export async function saveTask(user: User, id: string | null, v: { title: string; notes?: string | null; assigneeId?: string | null; dueDate?: string | null; priority?: Priority; repeat?: Repeat; projectId?: string | null }) {
+export async function saveTask(user: User, id: string | null, v: { title: string; notes?: string | null; assigneeId?: string | null; dueDate?: string | null; priority?: Priority; repeat?: Repeat; projectId?: string | null; needsCheck?: boolean; linkType?: string | null; linkId?: string | null }) {
   const assigneeId = v.assigneeId || user.id
   if (!(await mayAssignTo(user, assigneeId))) throw bad('FORBIDDEN', 'You can only give tasks to yourself', 'تقدر تدّي مهام لنفسك بس')
   if (v.projectId) await projectFor(user, v.projectId, true)
-  const data = { title: v.title.trim().slice(0, 200), notes: v.notes?.trim() || null, assigneeId, dueDate: v.dueDate || null, priority: v.priority ?? 'NORMAL', repeat: v.repeat ?? 'NONE', projectId: v.projectId || null }
+  const data = { title: v.title.trim().slice(0, 200), notes: v.notes?.trim() || null, assigneeId, dueDate: v.dueDate || null, priority: v.priority ?? 'NORMAL', repeat: v.repeat ?? 'NONE', projectId: v.projectId || null,
+    ...(v.needsCheck !== undefined && { needsCheck: !!v.needsCheck }), ...(v.linkType !== undefined && { linkType: v.linkType || null, linkId: v.linkType ? v.linkId ?? null : null }) }
   if (!id) {
     const t = await prisma.workTask.create({ data: { ...data, createdById: user.id, status: 'TODO' }, select: { id: true } })
     if (assigneeId !== user.id) await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: `${data.title}${data.dueDate ? ` — ${data.dueDate}` : ''}`, relatedId: t.id })
@@ -106,14 +117,71 @@ async function taskFor(user: User, id: string) {
 export async function setStatus(user: User, id: string, status: 'TODO' | 'DOING' | 'DONE') {
   const t = await taskFor(user, id)
   if (t.assigneeId !== user.id && t.createdById !== user.id && !can(user, 'update')) throw bad('FORBIDDEN', 'Not your task', 'دي مش مهمتك')
-  await prisma.workTask.update({ where: { id }, data: { status, doneAt: status === 'DONE' ? new Date() : null, doneById: status === 'DONE' ? user.id : null } })
+  // S158: a task waiting for another starts only when that one is done
+  if (status !== 'TODO' && t.dependsOnId) {
+    const dep = await prisma.workTask.findUnique({ where: { id: t.dependsOnId }, select: { status: true, title: true } })
+    if (dep && dep.status !== 'DONE') throw bad('INVALID', `Wait for «${dep.title}» first`, `استنى «${dep.title}» تخلص الأول`)
+  }
+  await prisma.workTask.update({ where: { id }, data: { status, doneAt: status === 'DONE' ? new Date() : null, doneById: status === 'DONE' ? user.id : null, ...(status !== 'DONE' && { checkedAt: null, checkedById: null }) } })
+  // S153: «the manager checks it» — the giver is asked to check
+  if (status === 'DONE' && t.needsCheck && t.createdById !== user.id) await notifyUsers([t.createdById], 'WORK_TASK', { title: 'A task to check', titleAr: 'مهمة مستنية تأكيدك', message: t.title, relatedId: id })
   let next: string | null = null
   if (status === 'DONE' && t.status !== 'DONE' && t.repeat !== 'NONE') {
     const due = nextRepeat(t.repeat as Repeat, t.dueDate, cairoToday())
     next = (await prisma.workTask.create({ data: { title: t.title, notes: t.notes, assigneeId: t.assigneeId, createdById: t.createdById, dueDate: due, priority: t.priority, repeat: t.repeat, projectId: t.projectId, status: 'TODO', order: t.order }, select: { id: true } })).id
   }
-  if (status === 'DONE' && t.createdById !== user.id) await notifyUsers([t.createdById], 'WORK_TASK', { title: 'Task done ✔', titleAr: 'مهمة خلصت ✔', message: t.title, relatedId: id })
+  if (status === 'DONE' && !t.needsCheck && t.createdById !== user.id) await notifyUsers([t.createdById], 'WORK_TASK', { title: 'Task done ✔', titleAr: 'مهمة خلصت ✔', message: t.title, relatedId: id })
   return { status, next }
+}
+
+/** S152 / S153 / S154 / S158 / S173: the details of a task — steps, proof, «the manager checks it», what it is about, waits for, postpone. */
+export async function updateDetails(user: User, id: string, v: {
+  steps?: unknown; stepToggle?: string; proof?: string | null; needsCheck?: boolean; dependsOnId?: string | null
+  linkType?: string | null; linkId?: string | null; snooze?: { until: string; reason: string } | null; check?: { ok: boolean; note?: string | null }
+}) {
+  const t = await taskFor(user, id)
+  const mine = t.assigneeId === user.id, giver = t.createdById === user.id || can(user, 'update')
+  const data: Record<string, unknown> = {}
+  if (v.steps !== undefined) { if (!giver && !mine) throw bad('FORBIDDEN', 'Not your task', 'دي مش مهمتك'); data.steps = cleanSteps(v.steps) as unknown as object }
+  if (v.stepToggle) data.steps = cleanSteps(t.steps).map((s: Step) => (s.id === v.stepToggle ? { ...s, done: !s.done } : s)) as unknown as object
+  if (v.proof !== undefined) { if (!mine) throw bad('FORBIDDEN', 'The person doing it adds the proof', 'اللي بيعمل المهمة هو اللي يضيف الإثبات'); data.proof = v.proof?.slice(0, 2000) || null }
+  if (v.needsCheck !== undefined) { if (!giver) throw bad('FORBIDDEN', 'The person who gave it decides', 'اللي إدّى المهمة هو اللي يقرر'); data.needsCheck = !!v.needsCheck }
+  if (v.dependsOnId !== undefined) {
+    if (!giver) throw bad('FORBIDDEN', 'The person who gave it decides', 'اللي إدّى المهمة هو اللي يقرر')
+    if (v.dependsOnId === id) throw bad('INVALID', 'A task cannot wait for itself', 'المهمة ماتستناش نفسها')
+    if (v.dependsOnId) await taskFor(user, v.dependsOnId)
+    data.dependsOnId = v.dependsOnId || null
+  }
+  if (v.linkType !== undefined) {
+    if (v.linkType && !['STUDENT', 'GROUP', 'INVOICE', 'FAMILY'].includes(v.linkType)) throw bad('INVALID', 'Unknown link', 'ربط مش معروف')
+    data.linkType = v.linkType || null; data.linkId = v.linkType ? v.linkId ?? null : null
+  }
+  if (v.snooze !== undefined) {
+    if (!mine && !giver) throw bad('FORBIDDEN', 'Not your task', 'دي مش مهمتك')
+    if (v.snooze) {
+      const p = snoozeProblem(v.snooze.until, v.snooze.reason, cairoToday())
+      if (p === 'REASON') throw bad('INVALID', 'Write why', 'اكتب السبب')
+      if (p) throw bad('INVALID', 'Pick a day within the next 14 days', 'اختار يوم في خلال 14 يوم')
+      data.snoozedUntil = v.snooze.until; data.snoozeReason = v.snooze.reason.trim().slice(0, 300); data.dueDate = v.snooze.until; data.lateNotifiedAt = null
+    } else { data.snoozedUntil = null; data.snoozeReason = null }
+  }
+  if (v.check) {
+    if (!giver) throw bad('FORBIDDEN', 'The person who gave it checks it', 'اللي إدّى المهمة هو اللي يأكدها')
+    if (t.status !== 'DONE') throw bad('INVALID', 'Not done yet', 'لسه ماخلصتش')
+    if (v.check.ok) { data.checkedAt = new Date(); data.checkedById = user.id }
+    else { data.status = 'TODO'; data.doneAt = null; data.checkedAt = null; data.notes = [t.notes, `↩ ${v.check.note ?? ''}`.trim()].filter(Boolean).join('\n').slice(0, 3000) }
+    await notifyUsers([t.assigneeId], 'WORK_TASK', v.check.ok ? { title: 'Your task was checked ✔', titleAr: 'المدير أكد مهمتك ✔', message: t.title, relatedId: id } : { title: 'A task came back to you', titleAr: 'مهمة رجعتلك', message: `${t.title}${v.check.note ? ` — ${v.check.note}` : ''}`, relatedId: id })
+  }
+  if (!Object.keys(data).length) return { ok: true }
+  await prisma.workTask.update({ where: { id }, data })
+  return { ok: true }
+}
+
+/** S165: who to give a task to — the people of the places with their open tasks (fewest first). */
+export async function peopleWithLoad(user: User) {
+  const list = await people(user)
+  const open = await prisma.workTask.groupBy({ by: ['assigneeId'], where: { assigneeId: { in: list.map((p) => p.id) }, status: { not: 'DONE' } }, _count: { _all: true } })
+  return list.map((p) => ({ ...p, open: open.find((o) => o.assigneeId === p.id)?._count._all ?? 0 }))
 }
 
 export async function deleteTask(user: User, id: string) {

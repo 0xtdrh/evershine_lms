@@ -6926,12 +6926,38 @@ model WorkTask {
   doneAt         DateTime?
   doneById       String?   @db.VarChar(40)
   lateNotifiedAt DateTime?
+  /// tasks development batch 1 (owner 3/12): an automatic task — its kind (lib/work/auto-rules.ts AUTO_KINDS) and the thing it is
+  /// about («KIND:ref», one task per thing; an index, not unique, so the host build never refuses it), the branch and the page it opens
+  autoKind       String?   @db.VarChar(24)
+  sourceKey      String?   @db.VarChar(120)
+  campusId       String?   @db.VarChar(40)
+  href           String?   @db.VarChar(300)
+  /// when it counts as late (the kind's hours) and how high it climbed: 0 the person, 1 the branch manager, 2 the owner (S172)
+  deadlineAt     DateTime?
+  escalation     Int       @default(0)
+  /// closed by the system because the thing was solved (S174)
+  autoClosedAt   DateTime?
+  /// S173 «postpone it»: hidden until this day, with the reason
+  snoozedUntil   String?   @db.VarChar(10)
+  snoozeReason   String?   @db.VarChar(300)
+  /// S152 steps [{id,text,done}] · S158 waits for another task · S153 proof + «the manager checks it»
+  steps          Json?
+  dependsOnId    String?   @db.VarChar(40)
+  needsCheck     Boolean   @default(false)
+  checkedById    String?   @db.VarChar(40)
+  checkedAt      DateTime?
+  proof          String?   @db.Text
+  /// S154 / S170: the task is about a student / family / group / invoice (opens it)
+  linkType       String?   @db.VarChar(10)
+  linkId         String?   @db.VarChar(40)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   @@index([assigneeId, status])
   @@index([projectId])
   @@index([status, dueDate])
+  @@index([sourceKey])
+  @@index([autoKind, status])
 }
 
 /// Item 7 (owner 30/11 «ابنيها على الكيت وصوّرها»): the photo a student sends for a «build it» stop in an interactive video.

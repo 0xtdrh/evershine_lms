@@ -1581,6 +1581,8 @@ check "item 7: approved → the points count in the video's result (3 / 3), «tr
 M "INSERT INTO PassportStamp (id, nameEn, nameAr, kind, rule, threshold, active, \`order\`, createdAt, updatedAt) VALUES ('e2e-perfect-act', 'Perfect activity', 'نشاط كامل', 'AUTO', 'PERFECT_ACTIVITY', 1, 1, 90, NOW(3), NOW(3))"
 check "item 7: the full score in an interactive activity gives the «full score» stamp (once)" "$(api GET /api/passport/$LK >/dev/null; api GET /api/passport/$LK >/dev/null; M "SELECT COUNT(*) FROM StudentStamp WHERE studentId='$LK' AND stampId='e2e-perfect-act'")" "1"
 M "UPDATE PassportStamp SET active=0 WHERE id='e2e-perfect-act'"
+check "item 7 (owner 3/12): who approves photos — by default the instructor, the branch manager and the admin; only Super Admin / Admin change it" "$(api GET /api/videos/interactive/build/settings | jq_ "d['data']['approvers']")/$(secapi PUT /api/videos/interactive/build/settings '{"approvers":["SECRETARY"]}' | jq_ "d['success']")/$(api PUT /api/videos/interactive/build/settings '{"approvers":["TEACHER","SECRETARY"]}' | jq_ "d['data']['approvers']")" "['TEACHER', 'BRANCH_MANAGER', 'ADMIN']/False/['TEACHER', 'SECRETARY']"
+api PUT /api/videos/interactive/build/settings '{"approvers":["TEACHER","BRANCH_MANAGER","ADMIN"]}' >/dev/null
 # S75 reports (owner 29/11 «للطالب وولي الأمر والإدارة»): the parent, the home news and the analytics see the video's result
 check "S75 reports: the parent sees the interactive video with its score and each answer; a student cannot read a classmate's" "$(curl -s -b "$LPJ" $B/api/guardian-portal/children/$LK/activities | jq_ "[(a['kind'], round(a['percent']), len(a['answers'])) for a in d['data'] if a['blockId']=='$IVB']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$LKJ" $B/api/guardian-portal/children/$LO/activities)" "[('VIDEO', 100, 3)]/403"
 check "S75 reports: the parent home news tells that the child finished it; the learning analytics count it for the group" "$(curl -s -b "$LPJ" $B/api/guardian-portal/home | jq_ "any(n['kind']=='ACTIVITY' and n['studentId']=='$LK' for n in d['data']['news'])")/$(api GET /api/lms/analytics | jq_ "[g.get('activitiesDone',0)>=1 for g in d['data']['groups'] if g['id']=='$LG']")" "True/[True]"
@@ -4400,6 +4402,48 @@ curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "late task: daily job tells the person and the manager once; it shows red on top of her list" "$(M "SELECT lateNotifiedAt IS NOT NULL FROM WorkTask WHERE id='$WT4'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND relatedId='$WT4'")/$(secapi GET /api/work/tasks | jq_ "(d['data']['tasks'][0]['id']=='$WT4', d['data']['tasks'][0]['late'])")" "1/1/(True, True)"
 check "the manager sees the team's late tasks; a parent cannot open tasks" "$(api GET '/api/work/tasks?scope=TEAM' | jq_ "any(t['id']=='$WT4' and t['late'] for t in d['data']['tasks'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$RQPJ" $B/api/work/tasks)" "True/403"
 check "«your work today»: her tasks for today and the late one are counted" "$(secapi GET /api/today | TK "t.get('workMine',0)>=2")" "True"
+echo "== 111w. Tasks development batch 1 (owner 3/12): automatic tasks — daily front-desk list, system events, closed when solved, climbing when late"
+check "automatic tasks: 13 kinds (5 daily + 8 events), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(13, True, 24)/False"
+M "DELETE FROM WorkTask WHERE autoKind IS NOT NULL"
+OVI=$(M "SELECT i.id FROM FeeInvoice i JOIN ClassSection cs ON cs.id=i.classSectionId JOIN Campus c ON c.id=cs.campusId WHERE i.status='ISSUED' AND c.isActive=1 ORDER BY i.createdAt LIMIT 1")
+OVS=$(M "SELECT studentId FROM FeeInvoice WHERE id='$OVI'")
+M "UPDATE FeeInvoice SET dueDate=DATE_SUB(UTC_DATE(), INTERVAL 10 DAY) WHERE id='$OVI'"
+api PUT /api/work/auto "{\"kinds\":{\"COLLECT_OVERDUE\":{\"on\":true,\"assignee\":{\"kind\":\"USER\",\"userId\":\"$SECU\"},\"hours\":8},\"INVOICE_LATE_7\":{\"on\":true,\"assignee\":{\"kind\":\"USER\",\"userId\":\"$SECU\"},\"hours\":24}},\"escalateAfterHours\":1}" >/dev/null
+AUT=$(api POST /api/work/auto)
+check "a late invoice → the branch's «follow up the late invoices» task and the «a week late» task, to the chosen person, with the page to open" "$(echo "$AUT" | jq_ "d['data']['made']>=2")/$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind='COLLECT_OVERDUE' AND assigneeId='$SECU' AND sourceKey LIKE 'COLLECT_OVERDUE:%:$(D 0)' AND href LIKE '/dashboard/fees%'")/$(M "SELECT CONCAT(assigneeId='$SECU','/',linkType) FROM WorkTask WHERE autoKind='INVOICE_LATE_7' AND linkId='$OVS'")" "True/1/1/STUDENT"
+AUTN=$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind IS NOT NULL")
+api POST /api/work/auto >/dev/null
+check "one task per thing: a second sweep makes no copies" "$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind IS NOT NULL")/$(M "SELECT COUNT(*)-COUNT(DISTINCT sourceKey) FROM WorkTask WHERE sourceKey IS NOT NULL")" "$AUTN/0"
+WLT=$(M "SELECT id FROM WorkTask WHERE autoKind='COLLECT_OVERDUE' AND status<>'DONE' LIMIT 1")
+M "UPDATE WorkTask SET deadlineAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 90 MINUTE) WHERE id='$WLT'"
+api POST /api/work/auto >/dev/null
+check "late → climbs to the branch manager (1 h setting), shown «with the manager» in her list" "$(M "SELECT escalation FROM WorkTask WHERE id='$WLT'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND relatedId='$WLT'")/$(secapi GET /api/work/tasks | jq_ "[(t['escalation'], t['late'], t['href'] is not None) for t in d['data']['tasks'] if t['id']=='$WLT']")" "1/1/[(1, True, True)]"
+M "UPDATE FeeInvoice SET dueDate=DATE_ADD(UTC_DATE(), INTERVAL 10 DAY) WHERE id='$OVI'"
+api POST /api/work/auto >/dev/null
+check "closed by itself when the thing is solved (the invoice is not late any more)" "$(M "SELECT CONCAT(status,'/',autoClosedAt IS NOT NULL) FROM WorkTask WHERE autoKind='INVOICE_LATE_7' AND linkId='$OVS'")" "DONE/1"
+api PUT /api/work/auto '{"kinds":{"CONFIRM_TOMORROW":{"on":false}}}' >/dev/null
+M "DELETE FROM WorkTask WHERE autoKind='CONFIRM_TOMORROW'"
+api POST /api/work/auto >/dev/null
+check "a kind switched off makes no tasks" "$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind='CONFIRM_TOMORROW'")" "0"
+api PUT /api/work/auto '{}' >/dev/null
+echo "== 111x. Tasks development batch 2 (owner 3/12): steps, the manager checks it, waits for, postpone, linked to a student, who is least busy"
+DT() { api PATCH /api/work/tasks/$1 "{\"details\":$2}"; }
+SDT() { secapi PATCH /api/work/tasks/$1 "{\"details\":$2}"; }
+T5=$(api POST /api/work/tasks "{\"title\":\"Call the family about the kit\",\"assigneeId\":\"$SECU\",\"needsCheck\":true,\"linkType\":\"STUDENT\",\"linkId\":\"$GKS\"}" | jq_ "d['data']['id']")
+DT $T5 '{"steps":[{"text":"Call"},{"text":"Write the answer"}]}' >/dev/null
+SDT $T5 "{\"stepToggle\":\"$(M "SELECT JSON_UNQUOTE(JSON_EXTRACT(steps,'\$[0].id')) FROM WorkTask WHERE id='$T5'")\"}" >/dev/null
+check "steps inside a task (the person ticks them), the task opens its student, people come with how busy they are" "$(secapi GET /api/work/tasks | jq_ "[(t['stepsCount']['done'], t['stepsCount']['total'], t['linkType'], t['linkId']=='$GKS') for t in d['data']['tasks'] if t['id']=='$T5']")/$(api GET /api/work/tasks | jq_ "all('open' in p for p in d['data']['people'])")" "[(1, 2, 'STUDENT', True)]/True"
+T6=$(api POST /api/work/tasks "{\"title\":\"Send the kit photo to the group\",\"assigneeId\":\"$SECU\"}" | jq_ "d['data']['id']")
+DT $T6 "{\"dependsOnId\":\"$T5\"}" >/dev/null
+check "«this one after that one»: it cannot start before the first is done; a task cannot wait for itself" "$(secapi PATCH /api/work/tasks/$T6 '{"status":"DONE"}' | jq_ "d['error']['code']")/$(DT $T6 "{\"dependsOnId\":\"$T6\"}" | jq_ "d['success']")" "INVALID/False"
+secapi PATCH /api/work/tasks/$T5 '{"status":"DONE"}' >/dev/null
+check "«the manager checks it»: done → waiting for the check, the manager is asked" "$(secapi GET /api/work/tasks | jq_ "[t['waitingCheck'] for t in d['data']['tasks'] if t['id']=='$T5']")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK' AND relatedId='$T5' AND userId='$ADMU2'")" "[True]/1"
+DT $T5 '{"check":{"ok":false,"note":"Call again tomorrow"}}' >/dev/null
+check "sent back with a note → open again for her, she is told; only the giver checks" "$(M "SELECT status FROM WorkTask WHERE id='$T5'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK' AND relatedId='$T5' AND userId='$SECU'")/$(SDT $T5 '{"check":{"ok":true}}' | jq_ "d['success']")" "TODO/1/False"
+secapi PATCH /api/work/tasks/$T5 '{"status":"DONE"}' >/dev/null; DT $T5 '{"check":{"ok":true}}' >/dev/null
+check "checked ✔ → the waiting task can start now" "$(secapi GET /api/work/tasks | jq_ "[t['checked'] for t in d['data']['tasks'] if t['id']=='$T5']")/$(secapi PATCH /api/work/tasks/$T6 '{"status":"DONE"}' | jq_ "d['data']['status']")" "[True]/DONE"
+T7=$(secapi POST /api/work/tasks "{\"title\":\"Follow up the new family\",\"dueDate\":\"$(D 0)\"}" | jq_ "d['data']['id']")
+check "«postpone it» needs a reason and a day within 14 days; postponed = hidden from her list until then (the date moves)" "$(SDT $T7 "{\"snooze\":{\"until\":\"$(D 3)\",\"reason\":\"\"}}" | jq_ "d['error']['code']")/$(SDT $T7 "{\"snooze\":{\"until\":\"$(D 30)\",\"reason\":\"no answer\"}}" | jq_ "d['error']['code']")/$(SDT $T7 "{\"snooze\":{\"until\":\"$(D 3)\",\"reason\":\"The family does not answer\"}}" | jq_ "d['success']")/$(secapi GET /api/work/tasks | jq_ "any(t['id']=='$T7' for t in d['data']['tasks'])")/$(M "SELECT dueDate FROM WorkTask WHERE id='$T7'")" "INVALID/INVALID/True/False/$(D 3)"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

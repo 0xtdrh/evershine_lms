@@ -9,6 +9,32 @@ import { L } from '@/lib/i18n/client'
 
 interface Row { id: string; student: string; group: string; lesson: string; task: string; points: number; createdAt: string }
 
+const ROLE_NAME: Record<string, [string, string]> = { TEACHER: ['The group’s instructor', 'مدرب الجروب'], BRANCH_MANAGER: ['Branch manager', 'مدير الفرع'], ADMIN: ['Admin', 'الأدمن'], SECRETARY: ['Secretary', 'السكرتيرة'] }
+
+/** Owner 3/12: who approves the photos (Super Admin / Admin change it). */
+function WhoApproves() {
+  const qc = useQueryClient()
+  const { data } = useQuery({ queryKey: ['build-settings'], queryFn: () => fetchApi<{ approvers: string[]; canEdit: boolean; roles: string[] }>('/api/videos/interactive/build/settings'), retry: false })
+  const save = useMutation({
+    mutationFn: (approvers: string[]) => fetchApi('/api/videos/interactive/build/settings', { method: 'PUT', body: JSON.stringify({ approvers }) }),
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['build-settings'] }); qc.invalidateQueries({ queryKey: ['build-photos'] }) },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  if (!data?.canEdit) return null
+  return (
+    <details className="rounded-xl border border-slate-200 bg-white p-2 text-sm">
+      <summary className="cursor-pointer font-semibold text-slate-700">⚙️ {L('Who approves «build it» photos', 'مين يوافق على صور «ابنيها»')}</summary>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {data.roles.map((r) => (
+          <label key={r} className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4" checked={data.approvers.includes(r)} disabled={save.isPending}
+            onChange={(e) => save.mutate(e.target.checked ? [...data.approvers, r] : data.approvers.filter((x) => x !== r))} />{L(ROLE_NAME[r]?.[0] ?? r, ROLE_NAME[r]?.[1] ?? r)}</label>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">{L('The Super Admin can always approve. The instructor sees his groups only; the others see the groups of their places.', 'السوبر أدمن يقدر دايمًا. المدرب بيشوف جروباته بس، والباقي جروبات أماكنهم.')}</p>
+    </details>
+  )
+}
+
 export function BuildPhotosPanel() {
   const qc = useQueryClient()
   const { data } = useQuery({ queryKey: ['build-photos'], queryFn: () => fetchApi<Row[]>('/api/videos/interactive/build'), retry: false })
@@ -19,9 +45,10 @@ export function BuildPhotosPanel() {
     onSuccess: (_r, v) => { notify.success(v.approve ? L('Approved — the points count', 'اتوافق — الدرجة اتحسبت') : L('Asked for a new photo', 'اتطلبت صورة جديدة')); qc.invalidateQueries({ queryKey: ['build-photos'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
-  if (!data?.length) return null
+  if (!data?.length) return <WhoApproves />
   return (
     <section id="build-photos" className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
+      <WhoApproves />
       <h2 className="font-bold text-amber-900">🧱 {L('«Build it» photos to check', 'صور البنا مستنياك')} ({data.length})</h2>
       <div className="grid gap-2 sm:grid-cols-2">
         {data.map((r) => (

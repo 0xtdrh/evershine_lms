@@ -55,7 +55,7 @@ export default function AssignmentsPage() {
   const queue = useMemo(() => (book?.cells ?? []).filter((c) => c.status === 'SUBMITTED' && (!column || c.blockId === column)).map((c) => c.id), [book, column])
   const col = book?.assignments.find((a) => a.blockId === column)
 
-  if (gErr) return <p className="text-sm text-slate-500">{L("You don't grade homework.", 'مش عندك واجبات تصححها.')}</p>
+  if (gErr) return <div className="space-y-3"><BuildPhotosPanel /><p className="text-sm text-slate-500">{L("You don't grade homework.", 'مش عندك واجبات تصححها.')}</p></div>
   return (
     <div className="space-y-5">
       <BuildPhotosPanel />

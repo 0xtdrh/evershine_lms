@@ -5,7 +5,7 @@
 import { NextRequest } from 'next/server'
 import { checkPermission } from '@/lib/rbac'
 import { createdResponse, successResponse } from '@/lib/api-response'
-import { listTasks, people, saveTask } from '@/lib/work/engine'
+import { listTasks, peopleWithLoad, saveTask } from '@/lib/work/engine'
 import { taskSchema } from '@/lib/work/schema'
 import { fail, worker } from '@/lib/work/http'
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams
     const scope = (['MINE', 'GIVEN', 'TEAM'].includes(sp.get('scope') ?? '') ? sp.get('scope') : 'MINE') as 'MINE' | 'GIVEN' | 'TEAM'
-    const [tasks, list] = await Promise.all([listTasks(user!, { scope, projectId: sp.get('projectId'), status: sp.get('status') }), people(user!)])
+    const [tasks, list] = await Promise.all([listTasks(user!, { scope, projectId: sp.get('projectId'), status: sp.get('status') }), peopleWithLoad(user!)])
     return successResponse({ tasks, people: list, canGive: checkPermission(user!.role as never, 'work_tasks', 'create'), canSeeTeam: checkPermission(user!.role as never, 'work_tasks', 'read') })
   } catch (e) { return fail(e) }
 }

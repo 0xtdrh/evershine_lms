@@ -1,0 +1,110 @@
+/**
+ * Tasks development (owner 3/12: «we'll do all of them») — pure rules.
+ *  S150 / S160 / S171  automatic tasks: the daily front-desk list + tasks made by what happens in the system
+ *  S172                each automatic kind has a time; late ones climb: the person → the branch manager → the owner
+ *  S174                an automatic task closes by itself when the thing is solved (the caller checks `stillNeeded`)
+ *  S173                «postpone it» with a reason (up to 14 days)
+ *  S152 / S158         steps inside a task (checklist) and «this one after that one»
+ *  S165                who to give it to: the qualified person with the fewest open tasks
+ * Tests: tests/work-auto.test.ts.
+ */
+
+export type Assignee = { kind: 'ROLE'; role: string } | { kind: 'USER'; userId: string }
+
+export interface AutoKind {
+  key: string
+  en: string; ar: string
+  /** DAILY = made every morning for each branch; EVENT = made when the thing happens (one per thing) */
+  when: 'DAILY' | 'EVENT'
+  /** who gets it by default (the owner can change it in the settings) */
+  role: string
+  /** hours to do it in (working day), before it counts as late */
+  hours: number
+  priority: 'NORMAL' | 'HIGH' | 'URGENT'
+  /** the page the task opens */
+  href: string
+}
+
+export const AUTO_KINDS: AutoKind[] = [
+  // S150 — the daily front-desk list (made each morning, one per branch)
+  { key: 'OPEN_CASH', when: 'DAILY', role: 'SECRETARY', hours: 2, priority: 'HIGH', en: 'Open and count the cash box', ar: 'افتح الخزنة واعمل الجرد', href: '/dashboard/treasury?tab=counts' },
+  { key: 'CALL_LATE_CONTACTS', when: 'DAILY', role: 'SECRETARY', hours: 4, priority: 'HIGH', en: 'Call the contacts nobody called in time', ar: 'كلّم العملاء اللي محدش كلّمهم في المعاد', href: '/dashboard/crm?late=1' },
+  { key: 'CONFIRM_TOMORROW', when: 'DAILY', role: 'SECRETARY', hours: 8, priority: 'NORMAL', en: 'Confirm tomorrow’s sessions with the families', ar: 'أكّد حصص بكرة مع العائلات', href: '/dashboard/schedule' },
+  { key: 'COLLECT_OVERDUE', when: 'DAILY', role: 'SECRETARY', hours: 8, priority: 'NORMAL', en: 'Follow up the late invoices', ar: 'تابع الفواتير المتأخرة', href: '/dashboard/fees?status=OVERDUE' },
+  { key: 'TODAY_REQUESTS', when: 'DAILY', role: 'SECRETARY', hours: 6, priority: 'NORMAL', en: 'Answer today’s family requests', ar: 'رد على طلبات العائلات النهارده', href: '/dashboard/student-requests' },
+  // S160 / S171 — made by what happens in the system
+  { key: 'GROUP_BELOW_MIN', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'A group close to its start still misses students', ar: 'جروب قرّب ميعاده وناقصه طلاب', href: '/dashboard/groups' },
+  { key: 'GROUP_SHRANK', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 48, priority: 'NORMAL', en: 'A running group lost students — merge or go on?', ar: 'جروب شغال الطلاب قلّوا فيه — ندمج ولا نكمّل؟', href: '/dashboard/groups' },
+  { key: 'RENEWAL_NO', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A family said «not continuing» — call them', ar: 'عيلة قالت «مش مكمّلين» — كلّمها', href: '/dashboard/renewals' },
+  { key: 'ABSENT_TWICE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student missed two sessions in a row — call the family', ar: 'طالب غاب حصتين ورا بعض — كلّم العيلة', href: '/dashboard/students' },
+  { key: 'COMPLAINT_LATE', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 4, priority: 'URGENT', en: 'A complaint passed its reply time', ar: 'شكوى عدّت ميعاد الرد', href: '/dashboard/complaints' },
+  { key: 'INVOICE_LATE_7', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'An invoice is a week late — call the family', ar: 'فاتورة متأخرة أسبوع — كلّم العيلة', href: '/dashboard/fees' },
+  { key: 'NO_SUBSTITUTE', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 4, priority: 'URGENT', en: 'An instructor is absent and no substitute accepted', ar: 'مدرب غايب ومفيش بديل وافق', href: '/dashboard/absence-requests' },
+  { key: 'CRM_NEW', when: 'EVENT', role: 'SECRETARY', hours: 4, priority: 'HIGH', en: 'A new contact — first call', ar: 'عميل جديد — أول مكالمة', href: '/dashboard/crm' },
+]
+export const autoKind = (key: string) => AUTO_KINDS.find((k) => k.key === key) ?? null
+
+export interface AutoSetting { on: boolean; assignee: Assignee; hours: number }
+export interface AutoSettings { kinds: Record<string, AutoSetting>; /** S172: hours late before it climbs one step */ escalateAfterHours: number }
+
+export function defaultAutoSettings(): AutoSettings {
+  return { kinds: Object.fromEntries(AUTO_KINDS.map((k) => [k.key, { on: true, assignee: { kind: 'ROLE', role: k.role }, hours: k.hours }])), escalateAfterHours: 24 }
+}
+
+export function mergeAutoSettings(raw: unknown): AutoSettings {
+  const base = defaultAutoSettings()
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { kinds?: Record<string, Partial<AutoSetting>>; escalateAfterHours?: unknown }
+  for (const k of AUTO_KINDS) {
+    const x = r.kinds?.[k.key]
+    if (!x) continue
+    const a = x.assignee as Assignee | undefined
+    const assignee: Assignee = a && a.kind === 'USER' && typeof a.userId === 'string' && a.userId ? { kind: 'USER', userId: a.userId } : a && a.kind === 'ROLE' && typeof a.role === 'string' && a.role ? { kind: 'ROLE', role: a.role } : base.kinds[k.key].assignee
+    const h = Math.round(Number(x.hours))
+    base.kinds[k.key] = { on: x.on !== false, assignee, hours: Number.isFinite(h) && h >= 1 ? Math.min(h, 240) : k.hours }
+  }
+  const e = Math.round(Number(r.escalateAfterHours))
+  base.escalateAfterHours = Number.isFinite(e) && e >= 1 ? Math.min(e, 240) : 24
+  return base
+}
+
+/** One automatic task per thing: «KIND:thing» (DAILY kinds: «KIND:branch:YYYY-MM-DD»). Never two for the same thing. */
+export const sourceKey = (kind: string, ref: string) => `${kind}:${ref}`.slice(0, 120)
+
+/**
+ * S172: how high a late task has climbed — 0 the person, 1 the branch manager, 2 the owner.
+ * Counted from its deadline in steps of `after` hours.
+ */
+export function escalationLevel(deadline: Date, now: Date, after: number): 0 | 1 | 2 {
+  const late = (now.getTime() - deadline.getTime()) / 3_600_000
+  if (late <= 0) return 0
+  return late >= after * 2 ? 2 : late >= after ? 1 : 0
+}
+
+/** S173: «postpone it» — a reason and a date within 14 days. */
+export function snoozeProblem(until: string, reason: string, today: string): string | null {
+  if (!reason || reason.trim().length < 3) return 'REASON'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= today) return 'DATE'
+  const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000
+  return days > 14 ? 'TOO_FAR' : null
+}
+
+/** S152: steps inside a task. */
+export interface Step { id: string; text: string; done: boolean }
+export function cleanSteps(raw: unknown): Step[] {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, 30).flatMap((x, i) => {
+    const o = x as Partial<Step>
+    const text = typeof o?.text === 'string' ? o.text.trim().slice(0, 200) : ''
+    return text ? [{ id: typeof o.id === 'string' && o.id ? o.id.slice(0, 20) : `s${i}`, text, done: !!o.done }] : []
+  })
+}
+export const stepsDone = (steps: Step[]) => ({ done: steps.filter((s) => s.done).length, total: steps.length })
+
+/** S158: a task waiting for another can start only when that one is done. */
+export const blockedBy = (task: { dependsOnId: string | null }, statusOf: (id: string) => string | undefined) =>
+  !!task.dependsOnId && statusOf(task.dependsOnId) !== 'DONE'
+
+/** S165: the best person for a task: qualified first, then the fewest open tasks, then the name. */
+export function suggestPeople<T extends { id: string; name: string; open: number; qualified?: boolean }>(people: T[], limit = 3): T[] {
+  return [...people].sort((a, b) => Number(!!b.qualified) - Number(!!a.qualified) || a.open - b.open || a.name.localeCompare(b.name)).slice(0, limit)
+}

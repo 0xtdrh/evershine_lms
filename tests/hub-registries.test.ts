@@ -38,6 +38,8 @@ describe('settings centre / reports centre / today (5-C)', () => {
       'app/api/crm/settings/route.ts': '/dashboard/crm',
       'app/api/support/settings/route.ts': '/dashboard/complaints',
       'app/api/community/settings/route.ts': '/dashboard/community',
+      'app/api/work/auto/route.ts': '/dashboard/work',
+      'app/api/videos/interactive/build/settings/route.ts': '/dashboard/assignments',
       'app/api/register/settings/route.ts': '/dashboard/register',
       'app/api/guarantee/settings/route.ts': '/dashboard/guarantee',
       'app/api/public/register/settings/route.ts': '/dashboard/register',

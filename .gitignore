@@ -18,7 +18,7 @@ node_modules/
 # ── 2. Build & Runtime Artifacts ──────────────────────────────────────────────
 .next/
 out/
-build/
+/build/
 dist/
 .vercel/
 *.tsbuildinfo

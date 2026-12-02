@@ -1,0 +1,160 @@
+/**
+ * Tasks development batch 1 (owner 3/12) — automatic tasks. Pure rules: ./auto-rules.ts.
+ *  S150  each morning, for each branch: the front-desk list (only what really has something: no late invoice = no task)
+ *  S160  tasks made by what happens in the system (one task per thing, `sourceKey`)
+ *  S171  a running group that lost students
+ *  S174  an automatic task closes by itself when the thing is solved
+ *  S172  late ones climb: the person → the branch manager → the owner (Super Admins)
+ * Runs from the daily job and (throttled) when «your work today» is opened. Never throws.
+ */
+import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
+import { getSetting, setSetting } from '@/lib/settings/app-settings'
+import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
+import { staffNames } from '@/lib/contacts/contact-log'
+import { AUTO_KINDS, autoKind, escalationLevel, mergeAutoSettings, sourceKey, suggestPeople, type AutoSetting, type AutoSettings } from './auto-rules'
+
+const KEY = 'work.auto'
+export const autoSettings = async (): Promise<AutoSettings & { shrinkBelow: number }> => {
+  const raw = await getSetting<Record<string, unknown>>(KEY, {})
+  const n = Math.round(Number(raw.shrinkBelow))
+  return { ...mergeAutoSettings(raw), shrinkBelow: Number.isFinite(n) && n >= 1 ? Math.min(n, 50) : 3 }
+}
+export const saveAutoSettings = (v: unknown, userId: string) => {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const n = Math.round(Number(r.shrinkBelow))
+  return setSetting(KEY, { ...mergeAutoSettings(v), shrinkBelow: Number.isFinite(n) && n >= 1 ? Math.min(n, 50) : 3 }, userId)
+}
+
+const day = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`)
+const addDays = (ymd: string, n: number) => { const d = day(ymd); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const PROFILE_CAMPUS = (role: string) => ({ SECRETARY: 'secretary', BRANCH_MANAGER: 'branchManager', ACCOUNTANT: 'accountant', ADMIN: 'admin', TEACHER: 'teacher', MARKETING: 'marketingStaff' } as Record<string, string>)[role]
+
+/** Who gets a task: a named person, or the person of that role in the branch with the fewest open tasks (S165). */
+async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<string | null> {
+  if (s.assignee.kind === 'USER') {
+    const u = await prisma.user.findUnique({ where: { id: s.assignee.userId }, select: { isActive: true } })
+    if (u?.isActive) return s.assignee.userId
+  }
+  const role = s.assignee.kind === 'ROLE' ? s.assignee.role : 'BRANCH_MANAGER'
+  const rel = PROFILE_CAMPUS(role)
+  const users = await prisma.user.findMany({ where: { isActive: true, role: role as never, ...(rel && campusId ? { [rel]: { campusId } } : {}) }, select: { id: true }, take: 50 })
+  let ids = users.map((u) => u.id)
+  if (!ids.length) ids = await managerUserIds(campusId)
+  if (!ids.length) return null
+  const open = await prisma.workTask.groupBy({ by: ['assigneeId'], where: { assigneeId: { in: ids }, status: { not: 'DONE' } }, _count: { _all: true } })
+  const names = await staffNames(ids)
+  return suggestPeople(ids.map((id) => ({ id, name: names.get(id) ?? id, open: open.find((o) => o.assigneeId === id)?._count._all ?? 0 })), 1)[0]?.id ?? null
+}
+
+/** Make one automatic task for a thing (never twice for the same thing while it is open or done today). */
+async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string } = {}) {
+  const k = autoKind(kind)
+  const s = settings.kinds[kind]
+  if (!k || !s?.on) return null
+  const key = sourceKey(kind, ref)
+  if (await prisma.workTask.findFirst({ where: { sourceKey: key }, select: { id: true } })) return null
+  const assigneeId = await assigneeFor(s, campusId)
+  if (!assigneeId) return null
+  const t = await prisma.workTask.create({
+    data: {
+      title: (extra.title ?? k.ar).slice(0, 200), notes: k.en, assigneeId, createdById: assigneeId, dueDate: cairoToday(), priority: k.priority, status: 'TODO', repeat: 'NONE',
+      autoKind: kind, sourceKey: key, campusId, href: extra.href ?? k.href, deadlineAt: new Date(Date.now() + s.hours * 3_600_000), linkType: extra.linkType ?? null, linkId: extra.linkId ?? null,
+    },
+    select: { id: true },
+  })
+  await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: (extra.title ?? k.ar).slice(0, 140), relatedId: t.id })
+  return t.id
+}
+
+/** S174: close the open automatic tasks of a kind whose thing is solved (refs no longer needed). */
+async function closeSolved(kind: string, stillNeeded: Set<string>, prefix = '') {
+  const open = await prisma.workTask.findMany({ where: { autoKind: kind, status: { not: 'DONE' }, ...(prefix ? { sourceKey: { startsWith: `${kind}:${prefix}` } } : {}) }, select: { id: true, sourceKey: true } })
+  const done = open.filter((t) => !stillNeeded.has(t.sourceKey ?? ''))
+  if (done.length) await prisma.workTask.updateMany({ where: { id: { in: done.map((t) => t.id) } }, data: { status: 'DONE', doneAt: new Date(), autoClosedAt: new Date() } })
+  return done.length
+}
+
+/** The whole sweep: make what is needed, close what is solved, climb what is late. */
+export async function autoTasksSweep() {
+  const out = { made: 0, closed: 0, escalated: 0 }
+  try {
+    const settings = await autoSettings()
+    const today = cairoToday(), tomorrow = addDays(today, 1)
+    const campuses = await prisma.campus.findMany({ where: { isActive: true }, select: { id: true, name: true } })
+    const need = new Map<string, Set<string>>()
+    const want = async (kind: string, ref: string, campusId: string | null, extra?: Parameters<typeof makeTask>[4]) => {
+      const set = need.get(kind) ?? new Set<string>(); set.add(sourceKey(kind, ref)); need.set(kind, set)
+      if (await makeTask(settings, kind, ref, campusId, extra)) out.made++
+    }
+
+    // ── S150: the daily front-desk list, per branch, only when there is something ──
+    const dow = day(tomorrow).getUTCDay()
+    for (const c of campuses) {
+      const cashBoxes = await prisma.moneyAccount.findMany({ where: { campusId: c.id, kind: 'CASH', isActive: true }, select: { id: true } })
+      const counted = cashBoxes.length ? await prisma.cashCount.count({ where: { accountId: { in: cashBoxes.map((a) => a.id) }, date: day(today) } }) : 0
+      if (cashBoxes.length && !counted) await want('OPEN_CASH', `${c.id}:${today}`, c.id)
+      const late = await prisma.crmContact.count({ where: { campusId: c.id, status: 'OPEN', firstContactAt: null, firstDueAt: { lt: new Date() } } })
+      if (late) await want('CALL_LATE_CONTACTS', `${c.id}:${today}`, c.id, { title: `${autoKind('CALL_LATE_CONTACTS')!.ar} (${late})` })
+      const groups = await prisma.classSection.findMany({ where: { campusId: c.id, status: 'ACTIVE' }, select: { scheduleSlots: true } })
+      const tomorrowGroups = groups.filter((g) => Array.isArray(g.scheduleSlots) && (g.scheduleSlots as { dayOfWeek?: number }[]).some((s) => s.dayOfWeek === dow)).length
+      if (tomorrowGroups) await want('CONFIRM_TOMORROW', `${c.id}:${today}`, c.id, { title: `${autoKind('CONFIRM_TOMORROW')!.ar} (${tomorrowGroups} ${tomorrowGroups === 1 ? 'جروب' : 'جروبات'})` })
+      const overdue = await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: day(today) }, OR: [{ classSection: { campusId: c.id } }, { classSectionId: null, student: { campusId: c.id } }] } })
+      if (overdue) await want('COLLECT_OVERDUE', `${c.id}:${today}`, c.id, { title: `${autoKind('COLLECT_OVERDUE')!.ar} (${overdue})` })
+      const campusStudents = (await prisma.student.findMany({ where: { campusId: c.id }, select: { id: true } })).map((x) => x.id)
+      const requests = campusStudents.length ? await prisma.studentRequest.count({ where: { status: 'PENDING', studentId: { in: campusStudents } } }) : 0
+      if (requests) await want('TODAY_REQUESTS', `${c.id}:${today}`, c.id, { title: `${autoKind('TODAY_REQUESTS')!.ar} (${requests})` })
+    }
+
+    // ── S160 / S171: tasks from what happens ──
+    const below = await prisma.classSection.findMany({ where: { startAlertedAt: { not: null }, startDate: null, cancelledAt: null, startConfirmedAt: null, status: 'ACTIVE' }, select: { id: true, campusId: true, className: true, sectionName: true } })
+    for (const g of below) await want('GROUP_BELOW_MIN', g.id, g.campusId, { title: `${autoKind('GROUP_BELOW_MIN')!.ar}: ${g.className} ${g.sectionName}`.trim(), href: `/dashboard/groups?group=${g.id}`, linkType: 'GROUP', linkId: g.id })
+    const running = await prisma.classSection.findMany({ where: { status: 'ACTIVE', startDate: { not: null }, kind: { not: 'RECORDED' } }, select: { id: true, campusId: true, className: true, sectionName: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } } })
+    for (const g of running.filter((x) => x._count.enrollments > 0 && x._count.enrollments < settings.shrinkBelow)) await want('GROUP_SHRANK', g.id, g.campusId, { title: `${autoKind('GROUP_SHRANK')!.ar}: ${g.className} ${g.sectionName} (${g._count.enrollments})`, href: `/dashboard/groups?group=${g.id}`, linkType: 'GROUP', linkId: g.id })
+    const renewNo = await prisma.renewalRequest.findMany({ where: { status: 'NO', respondedAt: { gte: new Date(Date.now() - 14 * 86_400_000) } }, select: { id: true, studentId: true } })
+    const renewStudents = new Map((await prisma.student.findMany({ where: { id: { in: renewNo.map((r) => r.studentId) } }, select: { id: true, firstName: true, lastName: true, campusId: true } })).map((x) => [x.id, x]))
+    for (const r of renewNo) { const st = renewStudents.get(r.studentId); if (st) await want('RENEWAL_NO', r.id, st.campusId, { title: `${autoKind('RENEWAL_NO')!.ar}: ${st.firstName} ${st.lastName}`, href: `/dashboard/students/${r.studentId}`, linkType: 'STUDENT', linkId: r.studentId }) }
+    const since = day(addDays(today, -21))
+    const recent = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: since }, studentEnrollment: { status: 'ACTIVE' } }, select: { studentEnrollmentId: true, status: true, attendanceDate: true, studentEnrollment: { select: { studentId: true, student: { select: { firstName: true, lastName: true, campusId: true } } } } }, orderBy: { attendanceDate: 'desc' }, take: 5000 })
+    const byEnr = new Map<string, typeof recent>()
+    for (const r of recent) byEnr.set(r.studentEnrollmentId, [...(byEnr.get(r.studentEnrollmentId) ?? []), r])
+    for (const [enr, rows] of byEnr) {
+      if (rows.length >= 2 && rows[0].status === 'ABSENT' && rows[1].status === 'ABSENT') {
+        const st = rows[0].studentEnrollment
+        await want('ABSENT_TWICE', `${enr}:${rows[0].attendanceDate.toISOString().slice(0, 10)}`, st.student.campusId, { title: `${autoKind('ABSENT_TWICE')!.ar}: ${st.student.firstName} ${st.student.lastName}`, href: `/dashboard/students/${st.studentId}`, linkType: 'STUDENT', linkId: st.studentId })
+      }
+    }
+    const lateComplaints = await prisma.complaint.findMany({ where: { escalatedAt: { not: null }, firstReplyAt: null, status: { in: ['NEW', 'PENDING', 'IN_PROGRESS'] } }, select: { id: true, number: true, campusId: true } })
+    for (const c of lateComplaints) await want('COMPLAINT_LATE', c.id, c.campusId, { title: `${autoKind('COMPLAINT_LATE')!.ar} ${c.number ?? ''}`.trim(), href: '/dashboard/complaints' })
+    const week = await prisma.feeInvoice.findMany({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: day(addDays(today, -7)) } }, select: { id: true, studentId: true, student: { select: { firstName: true, lastName: true, campusId: true } } }, take: 500 })
+    const perStudent = new Map<string, (typeof week)[number]>()
+    for (const i of week) if (!perStudent.has(i.studentId)) perStudent.set(i.studentId, i)
+    for (const i of perStudent.values()) await want('INVOICE_LATE_7', i.studentId, i.student.campusId, { title: `${autoKind('INVOICE_LATE_7')!.ar}: ${i.student.firstName} ${i.student.lastName}`, href: `/dashboard/students/${i.studentId}`, linkType: 'STUDENT', linkId: i.studentId })
+    const newContacts = await prisma.crmContact.findMany({ where: { status: 'OPEN', firstContactAt: null, createdAt: { gte: new Date(Date.now() - 3 * 86_400_000) }, kind: 'FAMILY' }, select: { id: true, name: true, campusId: true }, take: 300 })
+    for (const c of newContacts) await want('CRM_NEW', c.id, c.campusId, { title: `${autoKind('CRM_NEW')!.ar}: ${c.name ?? ''}`.trim(), href: `/dashboard/crm/${c.id}` })
+
+    // ── S174: close what is solved (the daily list: only today's, older ones close at the end of their day) ──
+    for (const k of AUTO_KINDS) out.closed += await closeSolved(k.key, need.get(k.key) ?? new Set())
+
+    // ── S172: late ones climb ──
+    const late = await prisma.workTask.findMany({ where: { autoKind: { not: null }, status: { not: 'DONE' }, deadlineAt: { lt: new Date() }, escalation: { lt: 2 } }, select: { id: true, title: true, deadlineAt: true, escalation: true, campusId: true, assigneeId: true } })
+    for (const t of late) {
+      const level = escalationLevel(t.deadlineAt!, new Date(), settings.escalateAfterHours)
+      if (level <= t.escalation) continue
+      await prisma.workTask.update({ where: { id: t.id }, data: { escalation: level } })
+      const who = (await staffNames([t.assigneeId])).get(t.assigneeId) ?? ''
+      const to = level === 1 ? await managerUserIds(t.campusId) : (await prisma.user.findMany({ where: { role: 'SUPER_ADMIN' as never, isActive: true }, select: { id: true } })).map((u) => u.id)
+      await notifyUsers(to.filter((x) => x !== t.assigneeId), 'WORK_TASK_LATE', { title: level === 1 ? `Late task: ${who}` : `Still late (to the owner): ${who}`, titleAr: level === 1 ? `مهمة متأخرة: ${who}` : `لسه متأخرة (للمالك): ${who}`, message: t.title, relatedId: t.id })
+      out.escalated++
+    }
+  } catch (e) { console.error('[WORK_AUTO]', e) }
+  return out
+}
+
+let last = 0
+/** From «your work today»: at most every 10 minutes. */
+export async function autoTasksThrottled() {
+  if (Date.now() - last < 10 * 60_000) return
+  last = Date.now()
+  await autoTasksSweep()
+}

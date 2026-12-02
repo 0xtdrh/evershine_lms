@@ -5,6 +5,9 @@
  * My tasks (list or board: to do / doing / done), tasks I gave, the team (managers), projects with ready templates.
  */
 import { useState } from 'react'
+import Link from 'next/link'
+import { AutoTasksPanel } from '@/components/work/AutoTasksPanel'
+import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -18,8 +21,8 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { Check, Plus, Repeat as RepeatIcon, Trash2 } from 'lucide-react'
 import type { ProjectTemplate } from '@/lib/work/rules'
 
-interface Task { id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
-interface TasksData { tasks: Task[]; people: { id: string; name: string; role: string }[]; canGive: boolean; canSeeTeam: boolean }
+interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
+interface TasksData { tasks: Task[]; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean }
 interface Project { id: string; title: string; description: string | null; status: string; startDate: string | null; dueDate: string | null; owner: string; template: ProjectTemplate | null; total: number; done: number; late: number; pct: number }
 
 const PRI: Record<string, [string, string, string]> = { URGENT: ['Urgent', 'عاجل', 'bg-rose-600 text-white'], HIGH: ['High', 'مهم', 'bg-amber-100 text-amber-800'], NORMAL: ['', '', ''], LOW: ['Low', 'مش مستعجل', 'bg-slate-100 text-slate-500'] }
@@ -40,7 +43,7 @@ function TaskForm({ people, canGive, projectId, onDone }: { people: TasksData['p
       <Input className="h-11" placeholder={L('What needs doing?', 'المطلوب إيه؟')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
       <textarea className="min-h-[60px] w-full rounded-md border border-slate-200 p-2" placeholder={L('Details (optional)', 'تفاصيل (اختياري)')} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
       <div className="grid grid-cols-2 gap-2">
-        {canGive && <select className={`${box} col-span-2`} value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: e.target.value })}><option value="">{L('For me', 'ليّا أنا')}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+        {canGive && <select className={`${box} col-span-2`} value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: e.target.value })}><option value="">{L('For me', 'ليّا أنا')}</option>{[...people].sort((a, b) => (a.open ?? 0) - (b.open ?? 0)).map((p, n) => <option key={p.id} value={p.id}>{p.name} ({p.open ?? 0} {L('open', 'مفتوحة')}){n === 0 ? ` · ${L('least busy', 'الأقل شغل')}` : ''}</option>)}</select>}
         <input type="date" className={box} value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
         <select className={box} value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{['URGENT', 'HIGH', 'NORMAL', 'LOW'].map((p) => <option key={p} value={p}>{p === 'NORMAL' ? L('Normal', 'عادي') : L(PRI[p][0], PRI[p][1])}</option>)}</select>
         <select className={`${box} col-span-2`} value={f.repeat} onChange={(e) => setF({ ...f, repeat: e.target.value })}>{[['NONE', 'Once', 'مرة واحدة'], ['DAILY', 'Every day', 'كل يوم'], ['WEEKLY', 'Every week', 'كل أسبوع'], ['MONTHLY', 'Every month', 'كل شهر']].map(([k, en, ar]) => <option key={k} value={k}>{L(en, ar)}</option>)}</select>
@@ -50,13 +53,14 @@ function TaskForm({ people, canGive, projectId, onDone }: { people: TasksData['p
   )
 }
 
-function TaskRow({ t, onMove, onDelete, showWho }: { t: Task; onMove: (s: string) => void; onDelete: () => void; showWho: boolean }) {
+function TaskRow({ t, onMove, onDelete, showWho, others }: { t: Task; onMove: (s: string) => void; onDelete: () => void; showWho: boolean; others: { id: string; title: string }[] }) {
   const next = t.status === 'TODO' ? 'DOING' : t.status === 'DOING' ? 'DONE' : 'TODO'
+  const [open, setOpen] = useState(false)
   return (
     <div className={`flex items-start gap-2 rounded-xl border bg-white p-2.5 text-sm ${t.late ? 'border-rose-300' : 'border-slate-200'} ${t.status === 'DONE' ? 'opacity-60' : ''}`}>
       <button type="button" onClick={() => onMove(t.status === 'DONE' ? 'TODO' : 'DONE')} aria-label={L('Done', 'خلصت')} className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${t.status === 'DONE' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'}`}>{t.status === 'DONE' && <Check className="h-4 w-4" />}</button>
       <div className="min-w-0 flex-1">
-        <p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{t.title}</p>
+        <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{t.title}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
           {t.dueDate && <span className={t.late ? 'font-bold text-rose-600' : ''}>{t.late ? L('late · ', 'متأخرة · ') : ''}{day(t.dueDate)}</span>}
           {PRI[t.priority]?.[0] && <span className={`rounded-full px-1.5 ${PRI[t.priority][2]}`}>{L(PRI[t.priority][0], PRI[t.priority][1])}</span>}
@@ -64,8 +68,14 @@ function TaskRow({ t, onMove, onDelete, showWho }: { t: Task; onMove: (s: string
           {t.project && <span>📁 {t.project}</span>}
           {showWho && <span>👤 {t.assignee}</span>}
           {t.status === 'DOING' && <span className="text-indigo-600">{L('doing', 'شغال')}</span>}
+          {t.autoKind && <span className="rounded-full bg-slate-100 px-1.5">⚙️ {L('automatic', 'تلقائية')}</span>}
+          {!!t.stepsCount?.total && <span>☑ {t.stepsCount.done}/{t.stepsCount.total}</span>}
+          {!!t.escalation && t.status !== 'DONE' && <span className="rounded-full bg-rose-100 px-1.5 text-rose-700">{t.escalation === 1 ? L('with the manager', 'عند المدير') : L('with the owner', 'عند المالك')}</span>}
+          {t.autoClosed && <span className="text-emerald-700">{L('closed by itself (solved)', 'اتقفلت لوحدها (اتحلّت)')}</span>}
         </p>
-        {t.notes && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.notes}</p>}
+        {t.notes && !t.autoKind && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.notes}</p>}
+        {open && <TaskDetails t={t} giver={!!t.canManage} others={others} />}
+        {t.href && t.status !== 'DONE' && <Link href={t.href} className="mt-1 inline-flex min-h-8 items-center rounded-full bg-indigo-50 px-2.5 text-[11px] font-semibold text-indigo-700">{L('Open', 'افتح')} ←</Link>}
       </div>
       <div className="flex shrink-0 flex-col gap-1">
         {t.status !== 'DONE' && <button type="button" onClick={() => onMove(next)} className="min-h-8 rounded-full border border-slate-200 px-2 text-[11px]">{next === 'DOING' ? L('Start', 'ابدأ') : L('Done', 'خلصت')}</button>}
@@ -85,7 +95,7 @@ function Tasks({ scope, projectId }: { scope: 'MINE' | 'GIVEN' | 'TEAM'; project
   const move = useMutation({ mutationFn: ({ id, status }: { id: string; status: string }) => fetchApi(`/api/work/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
   const del = useMutation({ mutationFn: (id: string) => fetchApi(`/api/work/tasks/${id}`, { method: 'DELETE' }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
-  const rows = (s: Task[]) => s.map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} onMove={(status) => move.mutate({ id: t.id, status })} onDelete={async () => { if (await ask(L('Delete this task?', 'تمسح المهمة دي؟'), { danger: true })) del.mutate(t.id) }} />)
+  const rows = (s: Task[]) => s.map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })} onDelete={async () => { if (await ask(L('Delete this task?', 'تمسح المهمة دي؟'), { danger: true })) del.mutate(t.id) }} />)
   const late = data.tasks.filter((t) => t.late).length
   return (
     <div className="space-y-2">
@@ -175,7 +185,7 @@ export default function WorkPage() {
   const [tab, setTab] = useUrlTab()
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
-  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')]]
+  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string]] : [])]
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <div><h1 className="text-xl font-bold text-slate-900">✅ {L('Tasks & projects', 'المهام والمشاريع')}</h1><p className="text-sm text-slate-500">{L('Your tasks, the ones you gave, and projects from ready templates. Late ones go to the manager.', 'مهامك، واللي إديتها لغيرك، والمشاريع من قوالب جاهزة. المتأخر بيروح للمدير.')}</p></div>
@@ -186,6 +196,7 @@ export default function WorkPage() {
       {t === 'given' && <Tasks scope="GIVEN" />}
       {t === 'team' && <Tasks scope="TEAM" />}
       {t === 'projects' && <Projects />}
+      {t === 'auto' && <AutoTasksPanel />}
     </div>
   )
 }

@@ -35,6 +35,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { invoiceStatusText } from '@/lib/i18n/labels'
+import { QuickTaskButton } from '@/components/work/QuickTaskButton'
 
 interface StudentDetail {
   id: string
@@ -247,6 +248,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
         <div className="flex flex-col items-end gap-2">
+          <QuickTaskButton linkType="STUDENT" linkId={student.id} label={`${student.firstName} ${student.lastName}: `} />
           {canEditStudent && (
             <>
               <StudentAdminToolbar

@@ -10,12 +10,34 @@ import { prisma } from '@/lib/prisma'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
-import { loadPlaces } from '@/lib/places/server'
+import { canSeeGroup, loadPlaces } from '@/lib/places/server'
+import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { answerItem, refreshVideoResult } from './interactive-engine'
 import { parseInteractive } from './interactive'
 
 export const BUILD_MAX_BYTES = 600 * 1024
+
+/** Owner 3/12: who approves a build photo — the group's instructor, and when he is away the branch manager or the admin;
+ *  a setting changes it (the secretary can be added). The Super Admin always can. */
+export const BUILD_APPROVER_ROLES = ['TEACHER', 'BRANCH_MANAGER', 'ADMIN', 'SECRETARY'] as const
+export interface BuildSettings { approvers: string[] }
+const BUILD_KEY = 'video.buildPhotos'
+export async function buildSettings(): Promise<BuildSettings> {
+  const raw = await getSetting<Partial<BuildSettings>>(BUILD_KEY, {})
+  const list = Array.isArray(raw.approvers) ? raw.approvers.filter((r): r is string => (BUILD_APPROVER_ROLES as readonly string[]).includes(r)) : null
+  return { approvers: list ?? ['TEACHER', 'BRANCH_MANAGER', 'ADMIN'] }
+}
+export const saveBuildSettings = (v: BuildSettings, userId: string) => setSetting(BUILD_KEY, { approvers: v.approvers.filter((r) => (BUILD_APPROVER_ROLES as readonly string[]).includes(r)) }, userId)
+
+/** May this person approve photos of this group? (role in the setting + the group is his / in his places) */
+export async function mayApproveBuild(user: User, groupId: string, s?: BuildSettings) {
+  if (user.role === 'SUPER_ADMIN') return true
+  const set = s ?? (await buildSettings())
+  if (!set.approvers.includes(user.role)) return false
+  if (user.role === 'SECRETARY') return canSeeGroup(user, groupId)
+  return canManageGroupLessons(user, groupId)
+}
 const MIMES = ['image/jpeg', 'image/png', 'image/webp']
 type User = { id: string; role: string; campusId?: string | null }
 type Fail = { ok: false; code: string; message: string }
@@ -66,7 +88,7 @@ export async function sendBuildPhoto(user: User, v: { groupId: string; blockId: 
 async function maySee(user: User, p: { studentId: string; classSectionId: string }) {
   if (user.role === 'STUDENT') return !!(await prisma.student.findFirst({ where: { userId: user.id, id: p.studentId }, select: { id: true } }))
   if (user.role === 'PARENT' || user.role === 'GUARDIAN') return (await getChildrenForGuardianUser(user.id, 'LEARNING')).some((c) => c.id === p.studentId)
-  return canManageGroupLessons(user, p.classSectionId)
+  return (await canManageGroupLessons(user, p.classSectionId)) || (await mayApproveBuild(user, p.classSectionId))
 }
 
 export async function buildPhotoFile(user: User, id: string) {
@@ -96,7 +118,9 @@ export async function buildQueue(user: User, status: 'PENDING' | 'ALL' = 'PENDIN
     prisma.curriculumBlock.findMany({ where: { id: { in: rows.map((r) => r.blockId) } }, select: { id: true, titleAr: true, titleEn: true, data: true } }),
   ])
   const ok: typeof rows = []
-  for (const r of rows) if (user.role === 'SUPER_ADMIN' || user.role === 'TEACHER' || (await canManageGroupLessons(user, r.classSectionId))) ok.push(r)
+  const set = await buildSettings()
+  if (user.role !== 'SUPER_ADMIN' && !set.approvers.includes(user.role)) return []
+  for (const r of rows) if (user.role === 'SUPER_ADMIN' || user.role === 'TEACHER' || (await mayApproveBuild(user, r.classSectionId, set))) ok.push(r)
   return ok.map((r) => {
     const b = blocks.find((x) => x.id === r.blockId)
     const item = parseInteractive((b?.data as { interactive?: unknown } | null)?.interactive)?.items.find((i) => i.id === r.itemId)
@@ -109,7 +133,7 @@ export async function buildQueue(user: User, status: 'PENDING' | 'ALL' = 'PENDIN
 export async function reviewBuildPhoto(user: User, id: string, approve: boolean, note?: string | null) {
   const p = await prisma.buildPhoto.findUnique({ where: { id }, select: { id: true, blockId: true, classSectionId: true, studentId: true, itemId: true, status: true } })
   if (!p || p.status !== 'PENDING') return fail('NOT_FOUND', 'Nothing to check', 'مفيش حاجة تتراجع')
-  if (!(await canManageGroupLessons(user, p.classSectionId))) return fail('FORBIDDEN', 'Not your group', 'ده مش جروبك')
+  if (!(await mayApproveBuild(user, p.classSectionId))) return fail('FORBIDDEN', 'You do not approve photos of this group', 'مش انت اللي بتوافق على صور الجروب ده')
   const found = await itemOf(p.blockId, p.itemId)
   if (!found) return fail('NOT_FOUND', 'The stop was removed from the video', 'الوقفة اتشالت من الفيديو')
   await prisma.buildPhoto.update({ where: { id }, data: { status: approve ? 'APPROVED' : 'REDO', note: note?.slice(0, 300) || null, reviewedById: user.id, reviewedAt: new Date() } })
