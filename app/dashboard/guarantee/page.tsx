@@ -78,6 +78,7 @@ function Settings() {
   const { data } = useQuery({ queryKey: ['guarantee-settings'], queryFn: () => fetchApi<GuaranteeSettings>('/api/guarantee/settings') })
   const { data: places } = useQuery({ queryKey: ['crm-options'], queryFn: () => fetchApi<{ campuses: { id: string; name: string }[] }>('/api/crm/options'), retry: false })
   const { data: groups } = useQuery({ queryKey: ['groups-min'], queryFn: () => fetchApi<{ id: string; className: string }[] | { data: { id: string; className: string }[] }>('/api/groups?status=ACTIVE&limit=300').catch(() => []), retry: false })
+  const { data: courses } = useQuery({ queryKey: ['courses-min'], queryFn: () => fetchApi<{ id: string; name: string }[]>('/api/academic-subjects').catch(() => []), retry: false })
   const groupList = Array.isArray(groups) ? groups : (groups as { data?: { id: string; className: string }[] } | undefined)?.data ?? []
   const [s, setS] = useState<GuaranteeSettings | null>(null)
   useEffect(() => { if (data) setS(data) }, [data])
@@ -103,10 +104,10 @@ function Settings() {
         <h2 className="font-bold text-slate-900">{L('Exceptions (the most specific wins: group > course > branch > company)', 'استثناءات (الأدق بيكسب: جروب > كورس > فرع > الشركة)')}</h2>
         {s.rules.map((r, i) => (
           <div key={i} className="grid grid-cols-[7rem_1fr_auto_auto] items-center gap-2">
-            <select aria-label={L('For', 'لـ')} className={inp} value={r.scope} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, scope: e.target.value as 'CAMPUS', id: '' } : x)) })}><option value="CAMPUS">{L('Branch', 'فرع')}</option><option value="GROUP">{L('Group', 'جروب')}</option><option value="COURSE">{L('Course id', 'كورس')}</option></select>
+            <select aria-label={L('For', 'لـ')} className={inp} value={r.scope} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, scope: e.target.value as 'CAMPUS', id: '' } : x)) })}><option value="CAMPUS">{L('Branch', 'فرع')}</option><option value="GROUP">{L('Group', 'جروب')}</option><option value="COURSE">{L('Course', 'كورس')}</option></select>
             {r.scope === 'CAMPUS' ? <select aria-label={L('Branch', 'الفرع')} className={inp} value={r.id} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })}><option value="">—</option>{places?.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
               : r.scope === 'GROUP' ? <select aria-label={L('Group', 'الجروب')} className={inp} value={r.id} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })}><option value="">—</option>{groupList.map((g) => <option key={g.id} value={g.id}>{g.className}</option>)}</select>
-                : <input aria-label={L('Course id', 'رقم الكورس')} className={inp} dir="ltr" value={r.id} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })} />}
+                : <select aria-label={L('Course', 'الكورس')} className={inp} value={r.id} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })}><option value="">—</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
             <label className="flex items-center gap-1 text-xs font-semibold"><input type="checkbox" className="h-5 w-5 accent-indigo-600" checked={r.enabled} onChange={(e) => setS({ ...s, rules: s.rules.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)) })} />{L('On', 'شغال')}</label>
             <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => setS({ ...s, rules: s.rules.filter((_, j) => j !== i) })} className="p-2 text-slate-400"><Trash2 className="h-4 w-4" /></button>
           </div>
