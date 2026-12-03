@@ -7072,6 +7072,9 @@ model LiveClass {
   startedAt         DateTime  @default(now())
   endedAt           DateTime?
   attendanceSavedAt DateTime?
+  /// S239 / S224 pilot: the instructor's one-tap opinion after the lesson (1 bad · 2 so-so · 3 good) + a note
+  feedback          Int?
+  feedbackNote      String?   @db.Text
 
   @@index([code])
   @@index([groupId])

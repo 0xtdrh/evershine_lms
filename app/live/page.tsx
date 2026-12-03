@@ -39,6 +39,7 @@ export default function LivePage() {
   const [poll, setPoll] = useState<Poll | null>(null)
   const [lesson, setLesson] = useState<{ title: string; steps: Block[] } | null>(null)
   const loadedVersion = useRef<number | null>(null)
+  const [offline, setOffline] = useState(false)
 
   // a signed-in student: join at once; else the code (or the code from ?c= / the QR)
   useEffect(() => {
@@ -63,12 +64,16 @@ export default function LivePage() {
     if (!token) return
     try {
       const p = await call<Poll>(`/api/live/poll?t=${encodeURIComponent(token)}&h=${document.hidden ? 1 : 0}&s=${poll?.step ?? ''}`)
-      setPoll(p)
+      setPoll(p); setOffline(false); setErr('')
       if (p.approved && !lesson) {
         const c = await call<{ title: string; steps: Block[] }>(`/api/live/content?t=${encodeURIComponent(token)}&k=student`)
         setLesson(c); loadedVersion.current = p.version
       }
-    } catch (e) { setErr((e as Error).message) }
+    } catch (e) {
+      // S181: the network dropped — keep the step on screen and try again
+      if (e instanceof TypeError || /fetch|network/i.test((e as Error).message)) setOffline(true)
+      else setErr((e as Error).message)
+    }
   }, [token, lesson, poll?.step])
 
   useEffect(() => {
@@ -115,6 +120,7 @@ export default function LivePage() {
       )}
       <div className="flex items-center justify-between text-xs text-slate-500"><span>{lesson?.title}</span><span>{(poll.step ?? 0) + 1} / {lesson?.steps.length ?? '…'}</span></div>
       {step ? <LiveStep block={step} /> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-500" />}
+      {offline && <p className="text-center text-xs text-amber-700">{L('Connection lost — trying again…', 'الاتصال فصل — بنحاول تاني…')}</p>}
       {err && <p className="text-center text-xs text-rose-600">{err}</p>}
     </div>
   )

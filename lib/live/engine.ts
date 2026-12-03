@@ -73,6 +73,7 @@ export async function liveForStaff(user: Who, id: string) {
   const now = new Date()
   const names = new Map(people.map((p) => [p.studentId, `${p.student.firstName} ${p.student.lastName}`]))
   return {
+    feedback: l.feedback, feedbackNote: l.feedbackNote,
     id: l.id, code: l.code, displayToken: l.displayToken, step: l.step, locked: l.locked, version: l.version, startedAt: l.startedAt, endedAt: l.endedAt, attendanceSavedAt: l.attendanceSavedAt,
     group: { id: l.groupId, name: `${group?.className ?? ''} ${group?.sectionName ?? ''}`.trim() },
     lesson: { number: session?.number ?? 0, title: session?.titleAr || session?.titleEn || '', notes: session?.instructorNotes ?? null },
@@ -85,14 +86,16 @@ export async function liveForStaff(user: Who, id: string) {
 }
 
 /** Remote buttons: step, lock, approve / refuse a name, end. Every change moves the version (the devices pick it up). */
-export async function controlLive(user: Who, id: string, v: { step?: number; locked?: boolean; approve?: string; refuse?: string; end?: boolean; attendanceSaved?: boolean }) {
+export async function controlLive(user: Who, id: string, v: { step?: number; locked?: boolean; approve?: string; refuse?: string; end?: boolean; attendanceSaved?: boolean; feedback?: number; feedbackNote?: string | null }) {
   const l = await ownLive(user, id)
-  if (l.endedAt && !v.attendanceSaved) fail('ENDED', 'The live lesson ended', 'الحصة المباشرة خلصت')
+  const afterEnd = v.attendanceSaved || v.feedback !== undefined
+  if (l.endedAt && !afterEnd) fail('ENDED', 'The live lesson ended', 'الحصة المباشرة خلصت')
   const data: Record<string, unknown> = {}
   if (v.step !== undefined) data.step = clampStep(v.step, (await stepsOf(l.sessionId)).length)
   if (v.locked !== undefined) data.locked = !!v.locked
   if (v.end) data.endedAt = new Date()
   if (v.attendanceSaved) data.attendanceSavedAt = new Date()
+  if (v.feedback !== undefined) { data.feedback = Math.min(3, Math.max(1, Math.round(v.feedback))); data.feedbackNote = v.feedbackNote?.trim().slice(0, 2000) || null }
   if (v.approve) await prisma.liveJoin.updateMany({ where: { liveId: id, approved: false, ...(v.approve === 'ALL' ? {} : { studentId: v.approve }) }, data: { approved: true } })
   if (v.refuse) await prisma.liveJoin.deleteMany({ where: { liveId: id, studentId: v.refuse, viaAccount: false } })
   await prisma.liveClass.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
@@ -182,4 +185,25 @@ export async function liveMedia(tok: string, kind: string, blockId: string) {
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { sessionId: true, audience: true, data: true } })
   if (!b || b.sessionId !== l?.sessionId || !visibleTo(b.audience, 'STUDENT')) fail('NOT_FOUND', 'File not found', 'الملف مش موجود')
   return (b!.data as { media?: { publicId?: string; resourceType?: 'image' | 'video' | 'raw'; format?: string } })?.media ?? null
+}
+
+/** S224 pilot: the recent live lessons of the person's places — group, instructor, who joined, attendance saved, the instructor's opinion. */
+export async function listLives(user: Who, days = 30) {
+  const { loadPlaces } = await import('@/lib/places/server')
+  const { groupWhere } = await import('@/lib/places/rules')
+  const p = await loadPlaces(user)
+  const groups = await prisma.classSection.findMany({ where: groupWhere(p), select: { id: true, className: true, sectionName: true } })
+  const gName = new Map(groups.map((g) => [g.id, `${g.className} ${g.sectionName}`.trim()]))
+  const lives = await prisma.liveClass.findMany({ where: { groupId: { in: groups.map((g) => g.id).concat('-') }, startedAt: { gte: new Date(Date.now() - Math.min(Math.max(days, 1), 365) * 86_400_000) } }, orderBy: { startedAt: 'desc' }, take: 300 })
+  const [joins, sessions, starters] = await Promise.all([
+    prisma.liveJoin.groupBy({ by: ['liveId'], where: { liveId: { in: lives.map((l) => l.id) }, approved: true }, _count: { _all: true } }),
+    prisma.curriculumSession.findMany({ where: { id: { in: lives.map((l) => l.sessionId) } }, select: { id: true, number: true, titleAr: true, titleEn: true } }),
+    (await import('@/lib/contacts/contact-log')).staffNames(lives.map((l) => l.startedById)),
+  ])
+  const sName = new Map(sessions.map((x) => [x.id, `${x.number}. ${x.titleAr || x.titleEn}`]))
+  return lives.map((l) => ({
+    id: l.id, group: gName.get(l.groupId) ?? '—', lesson: sName.get(l.sessionId) ?? '—', by: starters.get(l.startedById) ?? '—', startedAt: l.startedAt,
+    minutes: l.endedAt ? Math.round((l.endedAt.getTime() - l.startedAt.getTime()) / 60_000) : null, joined: joins.find((j) => j.liveId === l.id)?._count._all ?? 0,
+    attendanceSaved: !!l.attendanceSavedAt, feedback: l.feedback, feedbackNote: l.feedbackNote, open: !l.endedAt,
+  }))
 }

@@ -4541,10 +4541,15 @@ api PATCH /api/live/$LIV '{"attendanceSaved":true}' >/dev/null
 check "saved through the normal attendance (same rules)" "$(M "SELECT status FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$LENR' AND attendanceDate='$(D 0)'")/$(M "SELECT attendanceSavedAt IS NOT NULL FROM LiveClass WHERE id='$LIV'")" "PRESENT/1"
 api PATCH /api/live/$LIV '{"end":true}' >/dev/null
 check "end: devices see it ended, the remote refuses moves, the code no longer opens" "$(curl -s "$B/api/live/poll?t=$LT1" | jq_ "d['data']['ended']")/$(api PATCH /api/live/$LIV '{"step":0}' | jq_ "d['error']['code']")/$(curl -s $B/api/live/code/$LCODE | jq_ "d['error']['code']")" "True/ENDED/NOT_FOUND"
+check "after the lesson the instructor gives his one-tap opinion; the pilot list shows it with who joined; a secretary cannot open the list" "$(api PATCH /api/live/$LIV '{"feedback":3,"feedbackNote":"The kids loved it"}' | jq_ "d['success']")/$(api GET '/api/live?days=30' | jq_ "[(r['feedback'], r['joined']>=1, r['attendanceSaved'], r['open']) for r in d['data'] if r['id']=='$LIV']")/$(secapi GET '/api/live?days=30' | jq_ "d['success']")" "True/[(3, True, True, False)]/False"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'
 check "money balance: every rule holds on the whole e2e database" "$(echo "$MB" | tail -1)" "$(echo "$MB" | tail -1 | sed -E 's/[0-9]+ with problems/0 with problems/')"
+echo "== 113. REPORTS AGREE (owner 4/12, phase 3): the same number in different reports (scripts/security/report-agreement.ts)"
+RA=$(DATABASE_URL="$URL" npx tsx scripts/security/report-agreement.ts 2>&1)
+echo "$RA" | grep -E "^BAD" | sed 's/^/   /'
+check "month report / month close / P&L = business growth / owner board (income, refunds, expenses, salaries, profit, 12 months)" "$(echo "$RA" | tail -1 | sed -E 's/^[0-9]+ numbers compared, //')" "0 disagree"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 grep -E "⨯|Error:" /d/tn-e2e-app.log | grep -v webpackBuildWorker | head -5

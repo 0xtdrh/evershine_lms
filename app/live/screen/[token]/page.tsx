@@ -28,12 +28,17 @@ export default function LiveScreen() {
   const [qr, setQr] = useState('')
   const [err, setErr] = useState('')
   const [showCode, setShowCode] = useState(true)
+  const [offline, setOffline] = useState(false)
 
   useEffect(() => {
     let stop = false
     const t = token ? encodeURIComponent(token) : ''
-    get<{ title: string; number: number; steps: Block[] }>(`/api/live/content?t=${t}&k=screen`).then((c) => !stop && setLesson(c)).catch((e) => setErr(e.message))
-    const tick = () => get<Screen>(`/api/live/screen?d=${t}`).then((x) => { if (stop) return; setS((old) => { if (old && x.step !== old.step) setShowCode(false); return x }) }).catch((e) => setErr(e.message))
+    // S181: a lost connection never stops the screen — it keeps trying and carries on by itself
+    const net = (e: Error) => e instanceof TypeError || /fetch|network/i.test(e.message)
+    let haveLesson = false
+    const load = () => get<{ title: string; number: number; steps: Block[] }>(`/api/live/content?t=${t}&k=screen`).then((c) => { if (!stop) { haveLesson = true; setLesson(c) } }).catch((e) => (net(e) ? setOffline(true) : setErr(e.message)))
+    load()
+    const tick = () => get<Screen>(`/api/live/screen?d=${t}`).then((x) => { if (stop) return; setOffline(false); setErr(''); if (!haveLesson) load(); setS((old) => { if (old && x.step !== old.step) setShowCode(false); return x }) }).catch((e) => (net(e) ? setOffline(true) : setErr(e.message)))
     tick()
     const i = setInterval(tick, POLL_MS)
     return () => { stop = true; clearInterval(i) }
@@ -45,7 +50,7 @@ export default function LiveScreen() {
   }, [s?.code])
 
   if (err) return <div className="flex min-h-screen items-center justify-center bg-white p-8 text-xl text-rose-600">{err}</div>
-  if (!s || !lesson) return <div className="min-h-screen bg-white" />
+  if (!s || !lesson) return <div className="flex min-h-screen items-center justify-center bg-white text-lg text-amber-700">{offline ? L('Connection lost — trying again…', 'الاتصال فصل — بنحاول تاني…') : ''}</div>
   if (s.ended) return <div className="flex min-h-screen items-center justify-center bg-white text-3xl font-bold text-slate-800">{L('The live lesson ended', 'الحصة المباشرة خلصت')}</div>
   const step = lesson.steps[Math.min(s.step, lesson.steps.length - 1)]
   return (
@@ -63,6 +68,7 @@ export default function LiveScreen() {
           <p className="text-7xl font-black tracking-[0.3em] text-indigo-700">{s.code}</p>
         </div>
       ) : step ? <div className="mx-auto max-w-5xl text-xl"><LiveStep block={step} big /></div> : null}
+      {offline && <p className="fixed bottom-3 start-3 rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-800">{L('Connection lost — trying again…', 'الاتصال فصل — بنحاول تاني…')}</p>}
       <p className="mt-4 text-center text-sm text-slate-400">{s.step + 1} / {lesson.steps.length}</p>
     </div>
   )

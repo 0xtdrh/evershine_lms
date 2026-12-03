@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft, ArrowRight, Copy, Eye, EyeOff, MonitorUp } from 'lucide-react'
 
 interface Live {
+  feedback: number | null; feedbackNote: string | null
   id: string; code: string; displayToken: string; step: number; locked: boolean; endedAt: string | null; attendanceSavedAt: string | null
   group: { id: string; name: string }; lesson: { number: number; title: string; notes: string | null }
   steps: { id: string; type: string; titleEn: string | null; titleAr: string | null }[]
@@ -33,6 +34,19 @@ const STATE: Record<string, [string, string, string]> = {
   WAITING: ['Waiting', 'مستني', 'bg-sky-100 text-sky-800'],
 }
 const ST = ['PRESENT', 'LATE', 'ABSENT'] as const
+
+function Feedback({ id, given, note }: { id: string; given: number | null; note: string | null }) {
+  const qc = useQueryClient()
+  const [text, setText] = useState(note ?? '')
+  const send = useMutation({ mutationFn: (feedback: number) => fetchApi(`/api/live/${id}`, { method: 'PATCH', body: JSON.stringify({ feedback, feedbackNote: text || null }) }), onSuccess: () => { notify.success(L('Thank you!', 'شكرًا!')); qc.invalidateQueries({ queryKey: ['live', id] }) }, onError: (e: Error) => notify.error(e.message) })
+  return (
+    <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
+      <p className="font-semibold text-indigo-900">{L('How did the live lesson go?', 'الحصة المباشرة مشيت إزاي؟')}</p>
+      <textarea className="min-h-[60px] w-full rounded-md border border-slate-200 bg-white p-2" placeholder={L('What bothered you? (optional)', 'إيه اللي ضايقك؟ (اختياري)')} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="grid grid-cols-3 gap-2">{[[3, '😀', L('Good', 'كويسة')], [2, '😐', L('So-so', 'نص نص')], [1, '😞', L('Bad', 'وحشة')]].map(([v, e, t]) => <button key={String(v)} type="button" onClick={() => send.mutate(Number(v))} className={`min-h-14 rounded-xl border-2 text-sm ${given === v ? 'border-indigo-600 bg-white font-semibold' : 'border-transparent bg-white/70'}`}><span className="block text-2xl">{e}</span>{t}</button>)}</div>
+    </div>
+  )
+}
 
 export default function LiveRemote() {
   const { pick } = useI18n()
@@ -94,6 +108,7 @@ export default function LiveRemote() {
           <Button variant="outline" className="w-full text-rose-700" onClick={() => act.mutate({ end: true })}>{L('End the live lesson', 'إنهي الحصة المباشرة')}</Button>
         </>
       )}
+      {ended && <Feedback id={id} given={data.feedback} note={data.feedbackNote} />}
       <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
         <p className="font-semibold">{L('Attendance (from who joined — check and save)', 'الحضور (من اللي دخلوا — راجع واحفظ)')}</p>
         {data.attendance.map((a) => (

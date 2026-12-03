@@ -19,7 +19,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const { session, error } = await requireSession()
   if (error) return error
   try {
-    const v = z.object({ step: z.number().int().min(0).max(500).optional(), locked: z.boolean().optional(), approve: z.string().max(40).optional(), refuse: z.string().max(40).optional(), end: z.boolean().optional(), attendanceSaved: z.boolean().optional() }).parse(await request.json())
+    const v = z.object({ step: z.number().int().min(0).max(500).optional(), locked: z.boolean().optional(), approve: z.string().max(40).optional(), refuse: z.string().max(40).optional(), end: z.boolean().optional(), attendanceSaved: z.boolean().optional(), feedback: z.number().int().min(1).max(3).optional(), feedbackNote: z.string().max(2000).nullable().optional() }).parse(await request.json())
     return successResponse(await controlLive(who(session!), (await params).id, v))
   } catch (e) { return liveFail(e) }
 }
