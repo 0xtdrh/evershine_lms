@@ -4403,7 +4403,7 @@ check "late task: daily job tells the person and the manager once; it shows red 
 check "the manager sees the team's late tasks; a parent cannot open tasks" "$(api GET '/api/work/tasks?scope=TEAM' | jq_ "any(t['id']=='$WT4' and t['late'] for t in d['data']['tasks'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$RQPJ" $B/api/work/tasks)" "True/403"
 check "«your work today»: her tasks for today and the late one are counted" "$(secapi GET /api/today | TK "t.get('workMine',0)>=2")" "True"
 echo "== 111w. Tasks development batch 1 (owner 3/12): automatic tasks — daily front-desk list, system events, closed when solved, climbing when late"
-check "automatic tasks: 15 kinds (7 daily + 8 events), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(15, True, 24)/False"
+check "automatic tasks: 17 kinds (7 daily + 10 events), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(17, True, 24)/False"
 M "DELETE FROM WorkTask WHERE autoKind IS NOT NULL"
 OVI=$(M "SELECT i.id FROM FeeInvoice i JOIN ClassSection cs ON cs.id=i.classSectionId JOIN Campus c ON c.id=cs.campusId WHERE i.status='ISSUED' AND c.isActive=1 ORDER BY i.createdAt LIMIT 1")
 OVS=$(M "SELECT studentId FROM FeeInvoice WHERE id='$OVI'")
@@ -4486,6 +4486,34 @@ api PUT /api/work/auto '{"shiftLists":{"OPEN_BRANCH":["Open the door","Turn on t
 api POST /api/work/auto >/dev/null
 check "«open the branch» / «close the branch» each day per branch with steps; the owner's own list is used (empty lines dropped), close keeps the ready list" "$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='OPEN_BRANCH'")/$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='CLOSE_BRANCH'")/$(M "SELECT COUNT(*)>0 FROM WorkTask WHERE autoKind='OPEN_BRANCH'")" "2/5/1"
 api PUT /api/work/auto '{}' >/dev/null
+echo "== 111ab. Item 10 (owner 3/12): students who stopped opening their lessons (S82) + where students stop (S81)"
+M "UPDATE StudentEnrollment SET status='ACTIVE' WHERE studentId='$LK' AND classSectionId='$LG'"; M "UPDATE ClassSection SET status='ACTIVE' WHERE id='$LG'"
+LKU=$(M "SELECT userId FROM Student WHERE id='$LK'"); LGG=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01066660119'"); LGL=$(M "SELECT levelId FROM ClassSection WHERE id='$LG'")
+QUIET() { M "UPDATE UserActivityDay SET lastAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY), firstAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE userId='$LKU'"; M "UPDATE LessonView SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE studentId='$LK'"; M "UPDATE VideoWatch SET lastAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE studentId='$LK'"; M "UPDATE StudentEnrollment SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE studentId='$LK'"; }
+M "DELETE FROM Notification WHERE type IN ('PLATFORM_INACTIVE','PLATFORM_INACTIVE_LONG') AND relatedId='$LK'"; M "DELETE FROM WorkTask WHERE autoKind='PLATFORM_INACTIVE'"; M "DELETE FROM LessonView WHERE id='e2e-lv-111ab'"
+api PUT /api/learning-follow-up/settings '{}' >/dev/null; M "DELETE FROM LearningFollowUp"; QUIET 8
+api POST /api/learning-follow-up/run >/dev/null
+check "first look only remembers the step (8 quiet days = step 2) and sends nothing (no flood on the first run)" "$(M "SELECT stage FROM LearningFollowUp WHERE studentId='$LK'")/$(M "SELECT COUNT(*) FROM Notification WHERE type='PLATFORM_INACTIVE' AND relatedId='$LK'")" "2/0"
+M "UPDATE LearningFollowUp SET stage=0 WHERE studentId='$LK'"
+api POST /api/learning-follow-up/run >/dev/null
+LKN=$(M "SELECT COUNT(*) FROM Notification WHERE type='PLATFORM_INACTIVE' AND relatedId='$LK'")
+check "steps sent once: the student («we miss you, carry on where you stopped» + the last lesson) and the parent" "$(M "SELECT COUNT(*) FROM Notification WHERE type='PLATFORM_INACTIVE' AND relatedId='$LK' AND userId='$LKU' AND titleAr LIKE '%وحشتنا%'")/$(M "SELECT COUNT(*) FROM Notification WHERE type='PLATFORM_INACTIVE' AND relatedId='$LK' AND userId='$LGG'")/$(api POST /api/learning-follow-up/run >/dev/null; M "SELECT COUNT(*) FROM Notification WHERE type='PLATFORM_INACTIVE' AND relatedId='$LK'")" "1/1/$LKN"
+QUIET 11; api POST /api/learning-follow-up/run >/dev/null; api POST /api/work/auto >/dev/null
+check "day 10 → a task for the secretary «call the family», linked to the student" "$(M "SELECT stage FROM LearningFollowUp WHERE studentId='$LK'")/$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind='PLATFORM_INACTIVE' AND linkId='$LK' AND status<>'DONE'")" "3/1"
+check "the list: the student with his step; the secretary sees it, a parent cannot open it" "$(api GET /api/learning-follow-up | jq_ "[(r['stage'], r['days']>=11) for r in d['data']['list'] if r['studentId']=='$LK']")/$(secapi GET /api/learning-follow-up | jq_ "(d['success'], d['data']['canExits'], d['data']['canSettings'])")/$(c=$(curl -s -o /dev/null -w '%{http_code}' -b "$LPJ" $B/api/learning-follow-up); [ "$c" != 200 ] && echo refused)" "[(3, True)]/(True, False, False)/refused"
+QUIET 22; api POST /api/learning-follow-up/run >/dev/null
+check "day 21 → the branch manager is told" "$(M "SELECT stage FROM LearningFollowUp WHERE studentId='$LK'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='PLATFORM_INACTIVE_LONG' AND relatedId='$LK'")" "4/1"
+M "INSERT INTO LessonView (id,userId,studentId,classSectionId,sessionId,kind) VALUES ('e2e-lv-111ab','$LKU','$LK','$LG','$L1','SESSION')"
+api POST /api/learning-follow-up/run >/dev/null; api POST /api/work/auto >/dev/null
+check "the student opens a lesson again → starts from the beginning and the task closes by itself" "$(M "SELECT stage FROM LearningFollowUp WHERE studentId='$LK'")/$(M "SELECT CONCAT(status,'/',autoClosedAt IS NOT NULL) FROM WorkTask WHERE autoKind='PLATFORM_INACTIVE' AND linkId='$LK' ORDER BY createdAt DESC LIMIT 1")" "0/DONE/1"
+check "settings: the days stay in order; only managers change them" "$(api PUT /api/learning-follow-up/settings '{"days":[5,4,0,500]}' | jq_ "d['data']['days']")/$(secapi PUT /api/learning-follow-up/settings '{"days":[1,2,3,4]}' | jq_ "d['success']")" "[5, 6, 10, 21]/False"
+api PUT /api/learning-follow-up/settings '{}' >/dev/null
+check "where they stop: the level is offered; its lessons opened → finished; a secretary cannot open it" "$(api GET /api/learning-follow-up/exits | jq_ "any(l['id']=='$LGL' for l in d['data']['levels'])")/$(api GET "/api/learning-follow-up/exits?levelId=$LGL&days=30" | jq_ "[(l['number'], l['opened']>=1) for l in d['data']['lessons'] if l['id']=='$L1' or l['number']==1][:1]")/$(secapi GET /api/learning-follow-up/exits | jq_ "d['success']")" "True/[(1, True)]/False"
+LB=$(M "SELECT id FROM CurriculumBlock WHERE sessionId='$L1' AND audience<>'INSTRUCTOR' ORDER BY \`order\` LIMIT 1")
+check "the parts of one lesson: reached → finished → stopped %" "$(api GET "/api/learning-follow-up/exits?levelId=$LGL&days=30&session=1" | jq_ "(d['data']['parts']['session'], len(d['data']['parts']['rows'])>0, all('stopPct' in r for r in d['data']['parts']['rows']))")" "(1, True, True)"
+M "INSERT INTO VideoWatch (id,studentId,blockId,classSectionId,sessionId,durationSec,ranges,watchedSec,lastPosition) VALUES ('e2e-vw-111ab','$LK','$LB','$LG','$L1',180,'[[0,70]]',70,70)"
+check "a video minute by minute: watching per minute and where the one who left stopped" "$(api GET "/api/learning-follow-up/video?levelId=$LGL&blockId=$LB&days=30" | jq_ "(d['data']['minutes'], d['data']['watched'], d['data']['stopped'], d['data']['finished'])")" "(3, [1, 1, 0], [0, 1, 0], 0)"
+M "DELETE FROM VideoWatch WHERE id='e2e-vw-111ab'"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

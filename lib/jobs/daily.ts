@@ -76,6 +76,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('guarantee', async () => (await import('@/lib/guarantee/engine')).guaranteeDailyJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())
+  await step('learningFollowUp', async () => (await import('@/lib/followup/engine')).followUpSweep())
   await step('workAuto', async () => (await import('@/lib/work/auto-engine')).autoTasksSweep())
   await step('workReminders', async () => (await import('@/lib/work/extras-engine')).remindersJob())
   await step('workWeekly', async () => (await import('@/lib/work/extras-engine')).weeklySummary())

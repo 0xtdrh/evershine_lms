@@ -14,7 +14,7 @@ import { DEFAULT_PERMISSION_MATRIX, type AcademicResource, type Action } from '@
 import { motion, AnimatePresence } from 'framer-motion'
 import { notificationPanel, pulseRing, sidebarSlide, sidebarSlideRtl } from '@/lib/animations'
 import { PageTransition } from '@/components/shared/page-transition'
-import {
+import { UserX,
   LayoutDashboard,
   Gift,
   Settings2,
@@ -211,6 +211,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Wallet & Top-ups', href: '/dashboard/wallet', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['wallet', 'read']] },
   { name: 'Instructor Performance', href: '/dashboard/teacher-performance', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'] },
   { name: 'Passport & Stamps', href: '/dashboard/admin/passport', icon: BookMarked, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['passport', 'read']] }, // 2026-10-25: not instructors (they give stamps from the student page)
+  { name: 'Learning Follow-up', href: '/dashboard/learning-follow-up', icon: UserX, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['learning_followup', 'read']] },
   { name: 'Session Reports', href: '/dashboard/session-reports', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['session_reports', 'read']] },
   { name: 'Schools', href: '/dashboard/schools', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['students', 'read']] },
   { name: 'Incomplete Groups', href: '/dashboard/incomplete-groups', icon: UsersRound, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['class_sections', 'read']] },

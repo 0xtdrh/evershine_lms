@@ -147,6 +147,11 @@ export async function autoTasksSweep() {
     const newContacts = await prisma.crmContact.findMany({ where: { status: 'OPEN', firstContactAt: null, createdAt: { gte: new Date(Date.now() - 3 * 86_400_000) }, kind: 'FAMILY' }, select: { id: true, name: true, campusId: true }, take: 300 })
     for (const c of newContacts) await want('CRM_NEW', c.id, c.campusId, { title: `${autoKind('CRM_NEW')!.ar}: ${c.name ?? ''}`.trim(), href: `/dashboard/crm/${c.id}` })
 
+    // Item 10: students who stopped opening the lessons (step 3) + parts of lessons where many stop
+    const quiet = await (await import('@/lib/followup/engine')).quietForTasks()
+    for (const q of quiet) await want('PLATFORM_INACTIVE', `${q.studentId}:${q.lastActiveAt.toISOString().slice(0, 10)}`, q.campusId, { title: `${autoKind('PLATFORM_INACTIVE')!.ar}: ${q.name}`, href: `/dashboard/students/${q.studentId}`, linkType: 'STUDENT', linkId: q.studentId })
+    if (settings.kinds.EXIT_REVIEW?.on) for (const h of await (await import('@/lib/followup/exits-engine')).exitHotspots()) await want('EXIT_REVIEW', h.key, null, { title: `${autoKind('EXIT_REVIEW')!.ar}: ${h.title}`, href: h.href })
+
     // NO_SUBSTITUTE: an approved instructor absence in the next 3 days with a group and no confirmed substitute
     const soon = await prisma.teacherAbsence.findMany({ where: { status: 'APPROVED', date: { gte: day(today), lte: day(addDays(today, 3)) } }, select: { id: true, date: true, scope: true, classSectionId: true, teacherId: true, teacher: { select: { firstName: true, lastName: true, campusId: true } } } })
     for (const a of soon) {

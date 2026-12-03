@@ -7041,3 +7041,18 @@ model WorkMeeting {
 
   @@index([date])
 }
+
+/// Item 10 S82 (owner 3/12): a student with lessons who stopped opening the platform. One row per student;
+/// lastActiveAt = the newest activity seen, stage = the last step done for that activity (0 none, 1 student reminded,
+/// 2 parent told, 3 secretary task, 4 branch manager told). A newer activity starts again from 0.
+model LearningFollowUp {
+  id           String    @id @default(cuid())
+  studentId    String    @unique @db.VarChar(40)
+  campusId     String?   @db.VarChar(40)
+  lastActiveAt DateTime
+  stage        Int       @default(0)
+  stageAt      DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([stage])
+}

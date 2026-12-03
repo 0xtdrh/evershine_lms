@@ -99,6 +99,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'BUILD_PHOTO', label: '«Build it» photo to check', description: 'Item 7: a student sent the photo of a «build it on the kit» stop in a lesson video — the instructor approves it', audience: 'STAFF' },
   { key: 'BUILD_PHOTO_REVIEWED', label: '«Build it» photo checked', description: 'Item 7: the instructor approved the build photo, or asks for a new one (child + family)', audience: 'PARENT' },
   { key: 'WORK_WEEKLY', label: 'Weekly tasks summary', description: 'S167: on Saturday — tasks done, late now and projects at risk (the owner: the company; a branch manager: his places)', audience: 'STAFF' },
+  { key: 'PLATFORM_INACTIVE', label: 'Not opening the lessons', description: 'Item 10: a student with lessons stopped opening the platform — first the student («we miss you, carry on where you stopped»), then the parent (the days are in Learning follow-up)', audience: 'PARENT' },
+  { key: 'PLATFORM_INACTIVE_LONG', label: 'Long without lessons', description: 'Item 10: a student has not opened the lessons for a long time after the family and the secretary were told — the branch manager', audience: 'STAFF' },
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
 ] as const satisfies readonly EventDef[]
 
