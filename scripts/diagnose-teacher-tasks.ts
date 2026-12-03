@@ -5,7 +5,7 @@ async function main() {
   
   // Find teachers
   const teachers = await prisma.teacher.findMany({
-    select: { id: true, userId: true, user: { select: { name: true, role: true } } }
+    select: { id: true, userId: true, user: { select: { displayName: true, role: true } } }
   })
   console.log('Teachers found:', JSON.stringify(teachers, null, 2))
 

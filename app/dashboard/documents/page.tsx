@@ -32,6 +32,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 
 interface Student {
   id: string
+  nationality?: string | null
   firstName: string
   lastName: string
   fatherName: string

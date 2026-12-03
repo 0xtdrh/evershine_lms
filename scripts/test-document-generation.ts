@@ -79,7 +79,6 @@ async function runTests() {
       className: '10th Grade',
       rollNo: '2122',
       registrationNumber: 'ESA-2122',
-      cnicBForm: '42301-1234567-8',
       issueDate: '18 May 2026',
       validUntil: '18 May 2027',
       photo: PLACEHOLDER_PHOTO,

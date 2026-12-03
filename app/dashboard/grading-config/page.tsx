@@ -112,7 +112,7 @@ export default function GradingConfigPage() {
   })
 
   const saveMutation = useMutation({
-    mutationFn: (payload: { subjectId: string | null } & Record<string, number>) =>
+    mutationFn: (payload: { subjectId: string | null; [weight: string]: number | string | null }) =>
       fetchApi('/api/grading-config', { method: 'POST', body: JSON.stringify(payload) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['grading-config'] })

@@ -398,6 +398,7 @@ function EditExamForm({
 const defaultExamScope = (): AcademicScopeState => ({
   campusId: '',
   batchId: '',
+  houseId: '',
   shift: 'MORNING',
   classId: '',
 })

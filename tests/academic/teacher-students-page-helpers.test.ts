@@ -4,7 +4,7 @@ import {
   getClassOptionLabel,
   getStudentClassLabel,
   getStudentRollNumber,
-} from '@/app/dashboard/teacher/students/page'
+} from '@/lib/academic/teacher-students-helpers'
 
 describe('teacher students page helpers', () => {
   const currentClass = {

@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   if (existing) return errors.conflict('A track with this name already exists')
 
   const track = await prisma.$transaction(async (tx) => {
-    const newTrack = await tx.track.create({ data: parsed.data })
+    const newTrack = await tx.track.create({ data: parsed.data as never })
 
     await tx.auditLog.create({
       data: {

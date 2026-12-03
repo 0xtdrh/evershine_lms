@@ -402,8 +402,7 @@ export async function POST(req: NextRequest) {
       `Staff attendance successfully imported: ${resolvedRecords.length} record(s) upserted.`
     )
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Internal Server Error'
     console.error('[STAFF_ATTENDANCE_IMPORT]', err)
-    return errors.internal(msg)
+    return errors.internal()
   }
 }

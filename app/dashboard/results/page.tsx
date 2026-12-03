@@ -407,6 +407,7 @@ function EditResultDialog({
 const defaultResultsScope = (): AcademicScopeState => ({
   campusId: '',
   batchId: '',
+  houseId: '',
   shift: 'MORNING',
   classId: '',
 })

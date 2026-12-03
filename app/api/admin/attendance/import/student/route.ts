@@ -223,6 +223,6 @@ export async function POST(req: NextRequest) {
     )
   } catch (err: any) {
     console.error('[STUDENT_ATTENDANCE_IMPORT]', err)
-    return errors.internal(err.message || 'Internal Server Error')
+    return errors.internal()
   }
 }

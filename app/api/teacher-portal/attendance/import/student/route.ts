@@ -320,6 +320,6 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Internal Server Error'
     console.error('[TEACHER_STUDENT_ATTENDANCE_IMPORT]', err)
-    return errors.internal(msg)
+    return errors.internal()
   }
 }

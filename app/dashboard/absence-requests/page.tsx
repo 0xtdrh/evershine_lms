@@ -31,7 +31,7 @@ interface AbsenceRow {
   scope: 'FULL_DAY' | 'SINGLE_SESSION'
   reason: string
   isForceMajeure: boolean
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   requestedAt: string
   teacher: { id: string; firstName: string; lastName: string }
   classSection: { id: string; className: string; sectionName: string } | null

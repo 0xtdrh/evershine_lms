@@ -26,98 +26,9 @@ import {
 import { useSession } from 'next-auth/react'
 import { L, useI18n } from '@/lib/i18n/client'
 
+import { ENROLLMENT_STYLES, GENDER_ICON, Student, ClassRecord, appendTeacherStudentClassScope, getStudentClassLabel, getStudentRollNumber, getClassOptionLabel } from '@/lib/academic/teacher-students-helpers'
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Student {
-  id: string
-  registrationNumber: string
-  rollNumber: string | null
-  firstName: string
-  lastName: string
-  fatherName: string
-  gender: string
-  dateOfBirth: string
-  enrollmentStatus: string
-  profilePicture: string | null
-  phoneNumber: string
-  email: string | null
-  section: string | null
-  academicYear: string
-  campus: { id: string; name: string; code: string; city: string }
-  batch:  { id: string; name: string; code: string; academicYear: string }
-  class:  { id: string; name: string; section: string; grade: number } | null
-  house:  { id: string; name: string; color: string } | null
-  enrollments?: Array<{
-    id: string
-    rollNumber: string
-    status: string
-    classSection: {
-      id: string
-      className: string
-      sectionName: string
-      shift: { name: string; code: string } | null
-    }
-  }>
-}
-
-interface ClassRecord {
-  id: string
-  name: string
-  section: string
-  classSectionId: string | null
-  legacyClassId: string | null
-  batchId: string
-  campusId: string
-}
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const ENROLLMENT_STYLES: Record<string, string> = {
-  ACTIVE:     'bg-emerald-100 text-emerald-800 border-emerald-200',
-  SUSPENDED:  'bg-red-100 text-red-800 border-red-200',
-  GRADUATED:  'bg-indigo-100 text-indigo-800 border-indigo-200',
-  WITHDRAWN:  'bg-gray-100 text-gray-700 border-gray-200',
-  ON_LEAVE:   'bg-amber-100 text-amber-800 border-amber-200',
-}
-
-const GENDER_ICON: Record<string, string> = { MALE: '♂', FEMALE: '♀' }
-
-export function appendTeacherStudentClassScope(
-  params: URLSearchParams,
-  classFilter: string,
-  classes: ClassRecord[]
-) {
-  if (!classFilter) return
-
-  const selectedClass = classes.find((entry) => entry.id === classFilter)
-  if (selectedClass?.classSectionId) {
-    params.set('classSectionId', selectedClass.classSectionId)
-    return
-  }
-
-  params.set('classId', selectedClass?.legacyClassId ?? classFilter)
-}
-
-export function getStudentClassLabel(student: Student): string {
-  if (student.class?.name) return student.class.name
-
-  const section = student.enrollments?.[0]?.classSection
-  if (!section) return 'Unassigned'
-
-  const shift = section.shift?.name || section.shift?.code
-  return `${section.className} (${section.sectionName})${shift ? ` · ${shift}` : ''}`
-}
-
-export function getStudentRollNumber(student: Student): string | null {
-  return student.enrollments?.[0]?.rollNumber ?? student.rollNumber
-}
-
-export function getClassOptionLabel(classRecord: ClassRecord): string {
-  const sectionSuffix = `(${classRecord.section})`
-  return classRecord.name.trim().endsWith(sectionSuffix)
-    ? classRecord.name
-    : `${classRecord.name} ${sectionSuffix}`
-}
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 

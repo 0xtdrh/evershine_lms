@@ -301,7 +301,6 @@ export default function AttendancePage() {
         <AcademicScopeFilters
           hierarchy={hierarchy}
           showCampusBatch={!isTeacher}
-          showHouse={!isTeacher}
           showShift
           showClass
           requireCampusForClass={!isTeacher}

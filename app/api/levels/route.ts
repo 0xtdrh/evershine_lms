@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   if (orderTaken) return errors.conflict('This course already has a level with that order number')
 
   const level = await prisma.$transaction(async (tx) => {
-    const newLevel = await tx.level.create({ data: parsed.data })
+    const newLevel = await tx.level.create({ data: parsed.data as never })
 
     await tx.auditLog.create({
       data: {

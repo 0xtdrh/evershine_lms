@@ -90,6 +90,7 @@ export default function TimetablePage() {
   const [scope, setScope] = useState<AcademicScopeState>({
     campusId: '',
     batchId: '',
+    houseId: '',
     shift: 'MORNING',
     classId: '',
   })
