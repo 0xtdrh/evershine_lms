@@ -753,7 +753,7 @@ export default function DocumentsPage() {
           <Card className="rounded-xl border shadow-sm bg-white overflow-hidden">
             <CardHeader className="border-b bg-gray-50/50 py-2.5 sm:py-3.5 px-3 sm:px-4">
               <CardTitle className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-gray-400">
-                {isStudent ? 'My Documents' : 'Select Document Type'}
+                {isStudent ? L('My Documents', 'مستنداتي') : L('Select Document Type', 'اختار نوع المستند')}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-3 sm:pt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-2">
@@ -1173,7 +1173,7 @@ export default function DocumentsPage() {
                             <button
                               onClick={() => { setColorMode('bw'); try { localStorage.setItem('document_color_mode', 'bw') } catch(e){} }}
                               className={`text-[10px] sm:text-[11px] px-2 sm:px-3 py-1 rounded-lg border transition-all ${colorMode === 'bw' ? 'bg-white text-gray-900 border-gray-300 shadow-sm' : 'bg-gray-50 text-gray-600 border-gray-200'}`}>
-                              B&amp;W
+                              {L('B&W', 'أبيض وأسود')}
                             </button>
                           </div>
                         </div>
@@ -1467,7 +1467,7 @@ export default function DocumentsPage() {
                             </div>
                            </div>
                            <div className="mt-6 bg-white text-[#1e3a8a] px-6 py-2 rounded-full text-[13px] font-black uppercase tracking-widest shadow-lg leading-[1.2] border border-[#dbeafe]">
-                             Student
+                             {L('Student', 'طالب')}
                            </div>
                          </div>
                       </div>
@@ -1602,14 +1602,14 @@ export default function DocumentsPage() {
 
                       {/* Metadata Serial No */}
                       <div className="w-full flex justify-between items-center mt-4 text-[10px] font-bold text-gray-500">
-                        <span>Ref No: TN/BON/{selectedStudent.registrationNumber.split('/').pop()}/{new Date().getFullYear()}</span>
+                        <span>{L('Ref no.', 'رقم المرجع')}: TN/BON/{selectedStudent.registrationNumber.split('/').pop()}/{new Date().getFullYear()}</span>
                       </div>
 
                       {/* Document Title */}
                       <div className="w-full flex items-center justify-center mt-6 mb-6 px-6 text-center">
                         <div className="flex-1 h-px bg-gray-300" />
                         <h1 className="text-[32px] font-black uppercase tracking-[0.18em] text-[#0f172a] px-8 text-center leading-[1.1]">
-                          BONAFIDE CERTIFICATE
+                          {L('ENROLMENT CERTIFICATE', 'شهادة قيد')}
                         </h1>
                         <div className="flex-1 h-px bg-gray-300" />
                       </div>
@@ -1684,7 +1684,7 @@ export default function DocumentsPage() {
                         </p>
                         <p>
                           This certificate is issued at the request of the student for official verification and record purposes.{' '}
-                          We wish him/her the absolute best in all future academic pursuits.
+                          {L('We wish him/her the best in all future studies.', 'ونتمنى له كل التوفيق.')}
                         </p>
                         </>)}
                       </div>
@@ -1941,7 +1941,7 @@ export default function DocumentsPage() {
                         <div className="w-full text-center mt-5 mb-5 relative">
                           <div className="absolute inset-x-10 top-1/2 h-px bg-gray-200 -z-10" />
                           <h1 className="text-[30px] font-black uppercase tracking-[0.18em] text-[#0f172a] leading-tight bg-white px-8 inline-block">
-                            STUDENT PERFORMANCE &amp; CONDUCT CARD
+                            {L('STUDENT PERFORMANCE & CONDUCT CARD', 'بطاقة أداء وسلوك الطالب')}
                           </h1>
                         </div>
 
@@ -2130,7 +2130,7 @@ export default function DocumentsPage() {
                                   {overdueList.length === 0 ? (
                                     <tr>
                                       <td colSpan={5} className="px-3 py-4 text-center text-gray-400 font-bold border border-gray-300 bg-gray-50">
-                                        No overdue accounts found in this report.
+                                        {L('No late payers in this report.', 'مفيش متأخرين في الدفع في التقرير ده.')}
                                       </td>
                                     </tr>
                                   ) : (
@@ -2144,7 +2144,7 @@ export default function DocumentsPage() {
                                         <td className="px-3 py-1.5 font-black text-[#1e3a8a] border-r-2 border-gray-300 text-right">EGP {Number(item.dueAmount).toLocaleString('en-GB')}</td>
                                         <td className="px-3 py-1.5 text-right font-black">
                                           <span className="inline-block px-1.5 py-0.5 rounded text-[8px] tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
-                                            OVERDUE
+                                            {L('LATE', 'متأخر')}
                                           </span>
                                         </td>
                                       </tr>
@@ -2205,7 +2205,7 @@ export default function DocumentsPage() {
                                   {classList.length === 0 ? (
                                     <tr>
                                       <td colSpan={5} className="px-3 py-4 text-center text-gray-400 font-bold border border-gray-300 bg-gray-50">
-                                        No attendance data available in this report.
+                                        {L('No attendance data in this report.', 'مفيش بيانات حضور في التقرير ده.')}
                                       </td>
                                     </tr>
                                   ) : (
@@ -2272,7 +2272,7 @@ export default function DocumentsPage() {
                                   {classList.length === 0 ? (
                                     <tr>
                                       <td colSpan={5} className="px-3 py-4 text-center text-gray-400 font-bold border border-gray-300 bg-gray-50">
-                                        No performance data available in this report.
+                                        {L('No results in this report.', 'مفيش نتايج في التقرير ده.')}
                                       </td>
                                     </tr>
                                   ) : (
@@ -2579,14 +2579,14 @@ export default function DocumentsPage() {
 
                       {/* Metadata Serial No */}
                       <div className="w-full flex justify-between items-center mt-4 text-[10px] font-bold text-gray-500">
-                        <span>Ref No: TN/EXP/{selectedTeacher.employeeId}/{new Date().getFullYear()}</span>
+                        <span>{L('Ref no.', 'رقم المرجع')}: TN/EXP/{selectedTeacher.employeeId}/{new Date().getFullYear()}</span>
                       </div>
 
                       {/* Document Title */}
                       <div className="w-full flex items-center justify-center mt-6 mb-6 px-6 text-center">
                         <div className="flex-1 h-px bg-gray-300" />
                         <h1 className="text-[32px] font-black uppercase tracking-[0.18em] text-[#0f172a] px-8 text-center leading-[1.1]">
-                          EXPERIENCE CERTIFICATE
+                          {L('EXPERIENCE CERTIFICATE', 'شهادة خبرة')}
                         </h1>
                         <div className="flex-1 h-px bg-gray-300" />
                       </div>
@@ -2785,7 +2785,7 @@ export default function DocumentsPage() {
                       {/* Main Grid: Guardian Info */}
                       <div className="w-full border-2 border-[#1e3a8a] mt-2 bg-white">
                         <div className="bg-[#eff6ff] border-b-2 border-[#1e3a8a] px-3 py-1.5 text-[13px] font-black uppercase text-center text-[#1e3a8a]">
-                          Parent / Guardian Information
+                          {L('Parent information', 'بيانات ولي الأمر')}
                         </div>
                         <table className="w-full text-left text-[11.5px] font-medium" style={{ borderCollapse: 'collapse' }}>
                           <tbody>
@@ -2818,11 +2818,11 @@ export default function DocumentsPage() {
                       {/* Declaration */}
                       <div className="w-full border-2 border-[#1e3a8a] mt-2 bg-white relative mb-1 shrink-0 overflow-hidden flex-1" style={{ minHeight: '180px' }}>
                         <div className="bg-[#eff6ff] border-b-2 border-[#1e3a8a] px-3 py-1.5 text-[13px] font-black uppercase text-center text-[#1e3a8a]">
-                          Declaration & Undertaking
+                          {L('Declaration', 'إقرار')}
                         </div>
                         <div className="px-8 py-4 text-[11.5px] text-justify leading-relaxed font-medium">
                           <p>
-                            I solemnly declare that the information provided is accurate. I agree to abide by the rules, regulations, and disciplinary policies of TechNova. I commit to maintaining regular attendance and paying all dues on time.
+                            {L('I declare that the information given is correct. I agree to follow the rules and policies of TechNova, to attend regularly and to pay on time.', 'أقر بأن البيانات دي صحيحة، وأوافق على قواعد وسياسات TechNova، والالتزام بالحضور والدفع في المعاد.')}
                           </p>
                         </div>
                         
@@ -2870,7 +2870,7 @@ export default function DocumentsPage() {
                           </h1>
                           <p className="text-[11px] font-bold tracking-widest mt-2 uppercase text-gray-600">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
                           <div className="mt-2 text-[14px] font-black uppercase border border-[#065F46] inline-block px-5 py-1 bg-emerald-50 text-[#065F46]">
-                            Staff / Faculty Profile
+                            {L('Staff profile', 'ملف الموظف')}
                           </div>
                         </div>
                         <div className="w-24 h-32 shrink-0 border-2 border-[#065F46] p-1 flex items-center justify-center bg-gray-50">
@@ -2885,7 +2885,7 @@ export default function DocumentsPage() {
                       {/* Main Grid: Staff Info */}
                       <div className="w-full border-2 border-[#065F46] mt-2 bg-white">
                         <div className="bg-emerald-50 border-b-2 border-[#065F46] px-3 py-1.5 text-[13px] font-black uppercase text-center text-[#065F46]">
-                          Personal Information
+                          {L('Personal information', 'البيانات الشخصية')}
                         </div>
                         <table className="w-full text-left text-[12px] font-medium" style={{ borderCollapse: 'collapse' }}>
                           <tbody>
@@ -2926,7 +2926,7 @@ export default function DocumentsPage() {
                       {/* Main Grid: Professional Info */}
                       <div className="w-full border-2 border-[#065F46] mt-2 bg-white">
                         <div className="bg-emerald-50 border-b-2 border-[#065F46] px-3 py-1.5 text-[13px] font-black uppercase text-center text-[#065F46]">
-                          Professional Information
+                          {L('Work information', 'بيانات الشغل')}
                         </div>
                         <table className="w-full text-left text-[12px] font-medium" style={{ borderCollapse: 'collapse' }}>
                           <tbody>
@@ -2963,11 +2963,11 @@ export default function DocumentsPage() {
                       {/* Declaration */}
                       <div className="w-full border-2 border-[#065F46] mt-2 bg-white relative mb-1 shrink-0 overflow-hidden flex-1" style={{ minHeight: '180px' }}>
                         <div className="bg-emerald-50 border-b-2 border-[#065F46] px-3 py-1.5 text-[13px] font-black uppercase text-center text-[#065F46]">
-                          Staff Undertaking
+                          {L('Staff declaration', 'إقرار الموظف')}
                         </div>
                         <div className="p-5 py-4 text-[11px] text-justify leading-relaxed font-medium space-y-1">
                           <p>
-                            I declare that the particulars furnished in this profile are true and complete. I shall perform my duties with dedication, maintain confidentiality, and uphold the academic standards of TechNova.
+                            {L('I declare that the details in this profile are true and complete. I will do my work with dedication, keep information confidential and keep the standards of TechNova.', 'أقر بأن البيانات دي صحيحة وكاملة، وهأدّي شغلي بإخلاص وأحافظ على سرية المعلومات وعلى مستوى TechNova.')}
                           </p>
                         </div>
                         
@@ -3005,7 +3005,7 @@ export default function DocumentsPage() {
                   </div>
                   <p className="font-black text-base text-gray-600 mt-1">{L('Loading…', 'بيحمّل…')}</p>
                   <p className="text-xs text-gray-400 mt-2 text-center max-w-xs leading-relaxed">
-                    We are retrieving your student profile. Your document preview will appear automatically.
+                    {L('Loading your profile — the document will show by itself.', 'بنحمّل ملفك — المستند هيظهر لوحده.')}
                   </p>
                 </div>
               ) : (
@@ -3013,7 +3013,7 @@ export default function DocumentsPage() {
                   <FileText className="w-16 h-16 mb-4 text-gray-200" />
                   <p className="font-black text-lg uppercase tracking-tighter">{L('Preview', 'معاينة')}</p>
                   <p className="text-xs max-w-[280px] text-center mt-3 opacity-60 leading-relaxed">
-                    Search for a student and select a document type above to view and download high-resolution templates!
+                    {L('Pick a document type and a student above to see and download it.', 'اختار نوع المستند والطالب فوق علشان تشوفه وتنزّله.')}
                   </p>
                 </div>
               )
