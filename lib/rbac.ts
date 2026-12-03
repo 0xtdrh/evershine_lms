@@ -87,6 +87,7 @@ export type AcademicResource =
   // S141: tasks & projects — create = give tasks to others + make projects; read = see the team's tasks; update = change anyone's
   | 'work_tasks'
   | 'learning_followup'
+  | 'education_stats'
   | 'guarantee'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
@@ -249,6 +250,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update', 'delete', 'approve'],
     work_tasks: ['create', 'read', 'update'],
     learning_followup: ['read', 'update', 'approve', 'export'],
+    education_stats: ['read', 'update', 'export', 'approve'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -342,6 +344,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update', 'delete', 'approve'],
     work_tasks: ['create', 'read', 'update'],
     learning_followup: ['read', 'update', 'approve', 'export'],
+    education_stats: ['read', 'update', 'export', 'approve'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -436,6 +439,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update'],
     work_tasks: [],
     learning_followup: [],
+    education_stats: ['read'],
     guarantee: [],
     lesson_display: ['read', 'update'],
     contact_logs: [],
@@ -529,6 +533,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    education_stats: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -622,6 +627,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    education_stats: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -717,6 +723,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    education_stats: [],
     guarantee: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read'],
@@ -810,6 +817,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    education_stats: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],
@@ -907,6 +915,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['read', 'update'], // owner 2/12: the secretary reviews too (later a dedicated person via the Permissions page)
     work_tasks: [],
     learning_followup: ['read'],
+    education_stats: [],
     guarantee: ['read'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
@@ -1005,6 +1014,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update'],
     work_tasks: ['create', 'read', 'update'],
     learning_followup: ['read', 'approve'],
+    education_stats: ['read', 'export', 'approve'],
     guarantee: ['read', 'approve'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
@@ -1101,6 +1111,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['read'],
     work_tasks: [],
     learning_followup: [],
+    education_stats: [],
     guarantee: [],
     lesson_display: [],
     contact_logs: [],

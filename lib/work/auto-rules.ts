@@ -45,6 +45,8 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'NO_SUBSTITUTE', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 4, priority: 'URGENT', en: 'An instructor is absent and no substitute accepted', ar: 'مدرب غايب ومفيش بديل وافق', href: '/dashboard/absence-requests' },
   { key: 'CRM_NEW', when: 'EVENT', role: 'SECRETARY', hours: 4, priority: 'HIGH', en: 'A new contact — first call', ar: 'عميل جديد — أول مكالمة', href: '/dashboard/crm' },
   { key: 'PLATFORM_INACTIVE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student stopped opening the lessons — call the family', ar: 'طالب بطّل يدخل الدروس — كلّم العيلة', href: '/dashboard/learning-follow-up' },
+  { key: 'EDU_SUPPORT', when: 'EVENT', role: 'TEACHER', hours: 72, priority: 'NORMAL', en: 'A student needs support — follow him this month', ar: 'طالب محتاج دعم — تابعه الشهر ده', href: '/dashboard/education?tab=support' },
+  { key: 'EDU_ATTENDANCE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student needs support because of absences — call the family', ar: 'طالب محتاج دعم بسبب الغياب — كلّم العيلة', href: '/dashboard/education?tab=support' },
   { key: 'EXIT_REVIEW', when: 'EVENT', role: 'ADMIN', hours: 72, priority: 'NORMAL', en: 'Many students stop at one part of a lesson — review it', ar: 'طلاب كتير بيقفوا عند جزء في درس — راجعه', href: '/dashboard/learning-follow-up?tab=exits' },
 ]
 export const autoKind = (key: string) => AUTO_KINDS.find((k) => k.key === key) ?? null

@@ -52,13 +52,14 @@ async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<str
 }
 
 /** Make one automatic task for a thing (never twice for the same thing while it is open or done today). */
-async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[] } = {}) {
+async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[]; assigneeId?: string | null } = {}) {
   const k = autoKind(kind)
   const s = settings.kinds[kind]
   if (!k || !s?.on) return null
   const key = sourceKey(kind, ref)
   if (await prisma.workTask.findFirst({ where: { sourceKey: key }, select: { id: true } })) return null
-  const assigneeId = await assigneeFor(s, campusId)
+  // 10-ب: the group's own instructor when the caller knows him (a named person in the settings still wins)
+  const assigneeId = s.assignee.kind !== 'USER' && extra.assigneeId ? extra.assigneeId : await assigneeFor(s, campusId)
   if (!assigneeId) return null
   const t = await prisma.workTask.create({
     data: {
@@ -150,6 +151,14 @@ export async function autoTasksSweep() {
     // Item 10: students who stopped opening the lessons (step 3) + parts of lessons where many stop
     const quiet = await (await import('@/lib/followup/engine')).quietForTasks()
     for (const q of quiet) await want('PLATFORM_INACTIVE', `${q.studentId}:${q.lastActiveAt.toISOString().slice(0, 10)}`, q.campusId, { title: `${autoKind('PLATFORM_INACTIVE')!.ar}: ${q.name}`, href: `/dashboard/students/${q.studentId}`, linkType: 'STUDENT', linkId: q.studentId })
+    // 10-ب: «needs support» once a month — the instructor follows him; absences → the secretary calls the family
+    if (settings.kinds.EDU_SUPPORT?.on || settings.kinds.EDU_ATTENDANCE?.on) {
+      const ym = today.slice(0, 7)
+      for (const x of await (await import('@/lib/education/engine')).supportForTasks()) {
+        await want('EDU_SUPPORT', `${x.studentId}:${ym}`, x.campusId, { title: `${autoKind('EDU_SUPPORT')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId, assigneeId: x.teacherUserId })
+        if (x.attendance) await want('EDU_ATTENDANCE', `${x.studentId}:${ym}`, x.campusId, { title: `${autoKind('EDU_ATTENDANCE')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
+      }
+    }
     if (settings.kinds.EXIT_REVIEW?.on) for (const h of await (await import('@/lib/followup/exits-engine')).exitHotspots()) await want('EXIT_REVIEW', h.key, null, { title: `${autoKind('EXIT_REVIEW')!.ar}: ${h.title}`, href: h.href })
 
     // NO_SUBSTITUTE: an approved instructor absence in the next 3 days with a group and no confirmed substitute

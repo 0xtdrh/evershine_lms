@@ -8,6 +8,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChildHeader, type ChildTab } from '@/components/portal/ChildHeader'
 import { UpcomingSessionsCard } from '@/components/portal/UpcomingSessionsCard'
+import { ProgressTrendCard } from '@/components/portal/ProgressTrendCard'
 import { PortalIdCard } from '@/components/cards/PortalIdCard'
 import { FamilyAccountCard } from '@/components/portal/FamilyAccountCard'
 import { ChildExcusesCard } from '@/components/portal/ChildExcusesCard'
@@ -348,6 +349,7 @@ export default function MyChildrenPage() {
 
               <TabsContent value="overview" className="mt-4 space-y-4">
                 <div id="upcoming" className="scroll-mt-20"><UpcomingSessionsCard studentId={childId} /></div>
+                <ProgressTrendCard studentId={childId} />
                 <StudentWatchCard studentId={childId} />
                 {childId && <div id="id-card" className="scroll-mt-20"><PortalIdCard studentId={childId} /></div>}
                 {/* ── Premium Child Hero Card ─────────────────────────── */}

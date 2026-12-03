@@ -212,6 +212,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Instructor Performance', href: '/dashboard/teacher-performance', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'] },
   { name: 'Passport & Stamps', href: '/dashboard/admin/passport', icon: BookMarked, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['passport', 'read']] }, // 2026-10-25: not instructors (they give stamps from the student page)
   { name: 'Learning Follow-up', href: '/dashboard/learning-follow-up', icon: UserX, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['learning_followup', 'read']] },
+  { name: 'Education Stats', href: '/dashboard/education',   icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'], perm: [['education_stats', 'read']] },
   { name: 'Live Lessons',    href: '/dashboard/live',          icon: MonitorPlay,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['learning_followup', 'approve']] },
   { name: 'Session Reports', href: '/dashboard/session-reports', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['session_reports', 'read']] },
   { name: 'Schools', href: '/dashboard/schools', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['students', 'read']] },
