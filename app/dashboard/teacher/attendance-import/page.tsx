@@ -59,10 +59,10 @@ export default function TeacherAttendanceImportPage() {
     e.preventDefault()
     setIsDragOver(false)
     const dropped = e.dataTransfer.files[0]
-    if (dropped && (dropped.name.endsWith('.xlsx') || dropped.name.endsWith('.xls'))) {
+    if (dropped && dropped.name.toLowerCase().endsWith('.xlsx')) {
       selectFile(dropped)
     } else {
-      notify.error(L('Only Excel files (.xlsx or .xls) are accepted', 'ملفات Excel بس (.xlsx أو .xls)'))
+      notify.error(L('Only Excel files (.xlsx) are accepted', 'ملفات Excel بس (.xlsx)'))
     }
   }
 
@@ -241,7 +241,7 @@ export default function TeacherAttendanceImportPage() {
                 <input
                   id="teacher-attendance-file-input"
                   type="file"
-                  accept=".xlsx,.xls"
+                  accept=".xlsx"
                   onChange={handleFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   disabled={isUploading}

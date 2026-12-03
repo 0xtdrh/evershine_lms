@@ -29,7 +29,7 @@ import { resolveAttendanceMark } from '@/lib/teacher-attendance'
 import { createTeacherLateAssessment } from '@/lib/penalties/assessments'
 import type { Role, AttendanceStatus } from '@prisma/client'
 import type { SessionShift } from '@/lib/validation/shift'
-import * as XLSX from 'xlsx'
+import { sheetRows } from '@/lib/excel-read'
 import { cairoToday } from '@/lib/dates/cairo'
 
 // ── Date helpers ───────────────────────────────────────────────────────────────
@@ -84,14 +84,10 @@ export async function POST(req: NextRequest) {
     if (!file) return errors.badRequest('No file uploaded')
 
     const arrayBuffer = await file.arrayBuffer()
-    const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' })
-
-    // Prefer a sheet named "template" (case-insensitive), fall back to first sheet
-    const sheetName =
-      workbook.SheetNames.find((n) => n.toLowerCase() === 'template') ||
-      workbook.SheetNames[0]
-    const worksheet = workbook.Sheets[sheetName]
-    const jsonData = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 })
+    // phase 3 (4/12): read with ExcelJS — `xlsx` has an advisory with no fix for untrusted files; .xlsx only
+    const sheet = await sheetRows(arrayBuffer, 'template')
+    if (!sheet) return errors.badRequest('Upload the Excel template (.xlsx) · ارفع ملف الإكسل (.xlsx)')
+    const jsonData = sheet as unknown[][]
 
     if (jsonData.length === 0) {
       return errors.badRequest('The uploaded Excel file is empty')

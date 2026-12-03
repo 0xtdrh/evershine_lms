@@ -42,12 +42,12 @@ export default function AdminAttendanceImportPage() {
     e.preventDefault()
     setIsDragOver(false)
     const droppedFile = e.dataTransfer.files[0]
-    if (droppedFile && (droppedFile.name.endsWith('.xlsx') || droppedFile.name.endsWith('.xls'))) {
+    if (droppedFile && droppedFile.name.toLowerCase().endsWith('.xlsx')) {
       setFile(droppedFile)
       setValidationErrors([])
       setSuccessCount(null)
     } else {
-      notify.error('Please upload only Excel files (.xlsx or .xls)')
+      notify.error('Please upload an Excel file (.xlsx)')
     }
   }
 
@@ -189,7 +189,7 @@ export default function AdminAttendanceImportPage() {
               >
                 <input
                   type="file"
-                  accept=".xlsx, .xls"
+                  accept=".xlsx"
                   onChange={handleFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   disabled={isUploading}

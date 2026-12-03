@@ -4555,6 +4555,11 @@ M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id='$CXI'"
 CXE=$(M "SELECT ROUND(COALESCE(SUM(totalAmount),0),2) FROM FeeInvoice WHERE classSectionId='$CXG' AND status<>'CANCELLED'")
 check "a cancelled invoice (expired booking, «didn't pay to join») is not money expected — group money window = business growth rule" "$(api GET /api/groups/$CXG/financials | jq_ "'%.2f' % d['data']['totals']['expected']")" "$(python -c "print('%.2f' % float('$CXE'))")"
 M "UPDATE FeeInvoice SET status='$CXS' WHERE id='$CXI'"
+echo "== 112c. ATTENDANCE IMPORT reads Excel with ExcelJS (phase 3 4/12: the old xlsx library has an advisory with no fix)"
+IMPD=$(D -1); LKREG=$(M "SELECT registrationNumber FROM Student WHERE id='$LK'"); IMPX=$(mktemp --suffix=.xlsx)
+node -e "const E=require('exceljs');const w=new E.Workbook();const s=w.addWorksheet('Template');s.addRow(['Student ID','Class Section ID','Date (YYYY-MM-DD)','Status (PRESENT/ABSENT/LATE/EXCUSED)','Remarks']);s.addRow([process.argv[1],process.argv[2],new Date(process.argv[3]+'T00:00:00Z'),'LATE','e2e import']);w.xlsx.writeFile(process.argv[4])" "$LKREG" "$LG" "$IMPD" "$IMPX"
+IMPR=$(curl -s -b "$JAR" -F "file=@$IMPX" $B/api/teacher-portal/attendance/import/student)
+check "an Excel attendance sheet (a real date cell) is read and saved; a file that is not Excel is refused" "$(echo "$IMPR" | jq_ "d['success']")/$(M "SELECT r.status FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id=r.studentEnrollmentId WHERE e.studentId='$LK' AND e.classSectionId='$LG' AND r.attendanceDate='$IMPD'")/$(printf 'not excel' > $IMPX.txt; curl -s -b "$JAR" -F "file=@$IMPX.txt" $B/api/teacher-portal/attendance/import/student | jq_ "d['success']")" "True/LATE/False"
 echo "== 113. REPORTS AGREE (owner 4/12, phase 3): the same number in different reports (scripts/security/report-agreement.ts)"
 RA=$(DATABASE_URL="$URL" npx tsx scripts/security/report-agreement.ts 2>&1)
 echo "$RA" | grep -E "^BAD" | sed 's/^/   /'

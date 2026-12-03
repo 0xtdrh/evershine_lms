@@ -6,7 +6,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import type { Role, AttendanceStatus } from '@prisma/client'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
-import * as XLSX from 'xlsx'
+import { sheetRows } from '@/lib/excel-read'
 import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
 
 // Helper to convert excel serial date or string date into JS Date
@@ -38,11 +38,10 @@ export async function POST(req: NextRequest) {
     }
 
     const arrayBuffer = await file.arrayBuffer()
-    const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' })
-
-    const sheetName = workbook.SheetNames.find(name => name.toLowerCase() === 'template') || workbook.SheetNames[0]
-    const worksheet = workbook.Sheets[sheetName]
-    const jsonData = XLSX.utils.sheet_to_json<any>(worksheet, { header: 1 })
+    // phase 3 (4/12): read with ExcelJS — `xlsx` has an advisory with no fix for untrusted files; .xlsx only
+    const sheet = await sheetRows(arrayBuffer, 'template')
+    if (!sheet) return errors.badRequest('Upload the Excel template (.xlsx) · ارفع ملف الإكسل (.xlsx)')
+    const jsonData = sheet as any[]
 
     if (jsonData.length === 0) {
       return errors.badRequest('The uploaded file is empty')
