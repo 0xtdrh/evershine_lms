@@ -44,6 +44,15 @@ const MODE_AR: Record<string, string> = {
 /** Way of opening lessons, in the page language. */
 export const modeLabel = (m: string) => L(MODE_LABELS[m] ?? m, MODE_AR[m] ?? MODE_LABELS[m] ?? m)
 
+function StartLive({ groupId, sessionId }: { groupId: string; sessionId: string }) {
+  const start = useMutation({
+    mutationFn: () => fetchApi<{ id: string }>('/api/live', { method: 'POST', body: JSON.stringify({ groupId, sessionId }) }),
+    onSuccess: (r) => { window.location.href = `/dashboard/live/${r.id}` },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return <Button size="sm" className="gap-1" disabled={start.isPending} onClick={() => start.mutate()}>📽️ {L('Start the live lesson', 'ابدأ الحصة المباشرة')}</Button>
+}
+
 export function GroupLessonsPanel({ groupId }: { groupId: string }) {
   const { pick } = useI18n()
   const qc = useQueryClient()
@@ -120,6 +129,8 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
             <p className="font-semibold text-slate-800">{pick(today.titleEn, today.titleAr)}</p>
             {pick(today.objectivesEn, today.objectivesAr) && <Markdown text={pick(today.objectivesEn, today.objectivesAr)} />}
             <Link href={`/dashboard/curriculum/session/${today.id}`} className="mt-1 inline-flex items-center gap-1 text-xs text-indigo-600 underline"><ExternalLink className="h-3 w-3" /> {L('Full plan (instructor notes, content)', 'الخطة كاملة (ملاحظات المدرب والمحتوى)')}</Link>
+            {/* Item 8-أ (owner 3/12): the live classroom — projector + students' devices follow the instructor */}
+            <div className="mt-2"><StartLive groupId={groupId} sessionId={today.id} /></div>
           </div>
         )}
         <div className="space-y-1">

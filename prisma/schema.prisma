@@ -7056,3 +7056,42 @@ model LearningFollowUp {
 
   @@index([stage])
 }
+
+/// Item 8-أ (owner 3/12): a live lesson in the classroom. The instructor drives the step from his phone; the projector opens
+/// with displayToken (no sign-in); students join with `code` (shared device + name, the instructor approves) or their account.
+model LiveClass {
+  id                String    @id @default(cuid())
+  groupId           String    @db.VarChar(40)
+  sessionId         String    @db.VarChar(40)
+  code              String    @db.VarChar(6)
+  displayToken      String    @unique @db.VarChar(40)
+  step              Int       @default(0)
+  locked            Boolean   @default(false)
+  version           Int       @default(0)
+  startedById       String    @db.VarChar(40)
+  startedAt         DateTime  @default(now())
+  endedAt           DateTime?
+  attendanceSavedAt DateTime?
+
+  @@index([code])
+  @@index([groupId])
+}
+
+/// Item 8-أ: a device in a live lesson (one per student; a shared device holds its deviceKey). token = the device's secret.
+model LiveJoin {
+  id         String   @id @default(cuid())
+  liveId     String   @db.VarChar(40)
+  studentId  String   @db.VarChar(40)
+  deviceKey  String?  @db.VarChar(64)
+  token      String   @unique @db.VarChar(40)
+  viaAccount Boolean  @default(false)
+  approved   Boolean  @default(false)
+  late       Int      @default(0)
+  hidden     Boolean  @default(false)
+  step       Int?
+  joinedAt   DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@unique([liveId, studentId])
+  @@index([liveId])
+}

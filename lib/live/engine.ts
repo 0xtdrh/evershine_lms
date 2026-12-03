@@ -1,0 +1,185 @@
+/**
+ * Item 8-أ (owner 3/12) — the live classroom. Pure rules: ./rules.ts. Tables LiveClass, LiveJoin.
+ *  - the instructor (or a manager of the group) starts the live lesson from the group's lessons: a 6-digit code + a projector link
+ *    (no sign-in on the classroom computer: S177 / S231)
+ *  - a signed-in student joins at once (S82 own phone); a shared device joins with the code + his name and waits for the
+ *    instructor's OK (owner: nobody joins from home in a classmate's name)
+ *  - every device follows the instructor's step; «eyes on me» locks the screens; a wall shows who follows / is away / gone (S180)
+ *  - the content of the whole lesson is sent once (S233); the 3-second call is tiny (S225)
+ *  - attendance: joined = present (late after 5 minutes), the instructor confirms and saves through the normal attendance API
+ *  - the lesson comes only from the published curriculum (S200: the instructor cannot change it here)
+ */
+import { randomBytes } from 'crypto'
+import { prisma } from '@/lib/prisma'
+import { canManageGroupLessons } from '@/lib/lms/engine'
+import { visibleTo } from '@/lib/curriculum/blocks'
+import { attendanceFromLive, classCode, clampStep, deviceState, lateMinutes, liveSteps, nameFree, shortName } from './rules'
+
+type Who = { id: string; role: string; campusId?: string | null }
+export class LiveError extends Error { constructor(public code: string, message: string) { super(message) } }
+const fail = (code: string, en: string, ar: string) => { throw new LiveError(code, `${en} · ${ar}`) }
+const token = () => randomBytes(18).toString('base64url')
+const OPEN_HOURS = 6
+
+const openWhere = () => ({ endedAt: null, startedAt: { gte: new Date(Date.now() - OPEN_HOURS * 3_600_000) } })
+
+async function stepsOf(sessionId: string) {
+  const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId }, select: { id: true, order: true, type: true, audience: true, titleEn: true, titleAr: true, data: true } })
+  return liveSteps(blocks)
+}
+
+/** Start (or reopen) the live lesson of a group. */
+export async function startLive(user: Who, groupId: string, sessionId: string) {
+  if (!(await canManageGroupLessons(user, groupId))) fail('FORBIDDEN', 'Not your group', 'مش جروبك')
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { curriculumEditionId: true, levelId: true } })
+  const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true, editionId: true } })
+  const ed = s ? await prisma.curriculumEdition.findUnique({ where: { id: s.editionId }, select: { levelId: true, status: true } }) : null
+  if (!g || !s || !ed || ed.levelId !== g.levelId || !['PUBLISHED', 'ARCHIVED'].includes(ed.status)) fail('INVALID', 'This lesson is not in the group’s published curriculum', 'الدرس ده مش في منهج الجروب المنشور')
+  if (!(await stepsOf(sessionId)).length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
+  const open = await prisma.liveClass.findFirst({ where: { groupId, sessionId, ...openWhere() }, select: { id: true } })
+  if (open) return { id: open.id, reopened: true }
+  await prisma.liveClass.updateMany({ where: { groupId, endedAt: null }, data: { endedAt: new Date() } })
+  for (let i = 0; i < 6; i++) {
+    const code = classCode(Math.random)
+    if (await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true } })) continue
+    const l = await prisma.liveClass.create({ data: { groupId, sessionId, code, displayToken: token(), startedById: user.id } })
+    return { id: l.id, reopened: false }
+  }
+  fail('BUSY', 'Try again', 'جرّب تاني')
+}
+
+async function ownLive(user: Who, id: string) {
+  const l = await prisma.liveClass.findUnique({ where: { id } })
+  if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
+  if (!(await canManageGroupLessons(user, l!.groupId))) fail('FORBIDDEN', 'Not your group', 'مش جروبك')
+  return l!
+}
+
+async function roster(groupId: string) {
+  return prisma.studentEnrollment.findMany({ where: { classSectionId: groupId, status: 'ACTIVE' }, select: { id: true, studentId: true, student: { select: { firstName: true, lastName: true } } }, orderBy: { student: { firstName: 'asc' } } })
+}
+
+/** The instructor's remote: steps (with instructor notes), the wall of devices, waiting names, attendance draft. */
+export async function liveForStaff(user: Who, id: string) {
+  const l = await ownLive(user, id)
+  const [blocks, joins, people, session, group] = await Promise.all([
+    prisma.curriculumBlock.findMany({ where: { sessionId: l.sessionId }, select: { id: true, order: true, type: true, audience: true, titleEn: true, titleAr: true, data: true }, orderBy: { order: 'asc' } }),
+    prisma.liveJoin.findMany({ where: { liveId: id } }),
+    roster(l.groupId),
+    prisma.curriculumSession.findUnique({ where: { id: l.sessionId }, select: { number: true, titleAr: true, titleEn: true, instructorNotes: true } }),
+    prisma.classSection.findUnique({ where: { id: l.groupId }, select: { className: true, sectionName: true } }),
+  ])
+  const steps = liveSteps(blocks)
+  const now = new Date()
+  const names = new Map(people.map((p) => [p.studentId, `${p.student.firstName} ${p.student.lastName}`]))
+  return {
+    id: l.id, code: l.code, displayToken: l.displayToken, step: l.step, locked: l.locked, version: l.version, startedAt: l.startedAt, endedAt: l.endedAt, attendanceSavedAt: l.attendanceSavedAt,
+    group: { id: l.groupId, name: `${group?.className ?? ''} ${group?.sectionName ?? ''}`.trim() },
+    lesson: { number: session?.number ?? 0, title: session?.titleAr || session?.titleEn || '', notes: session?.instructorNotes ?? null },
+    steps: steps.map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn, titleAr: b.titleAr })),
+    // instructor-only parts are shown to him beside the step that follows them
+    notes: blocks.filter((b) => !visibleTo(b.audience, 'STUDENT')).map((b) => ({ id: b.id, order: b.order, titleEn: b.titleEn, titleAr: b.titleAr, data: b.data })),
+    joins: joins.map((j) => ({ studentId: j.studentId, name: names.get(j.studentId) ?? '—', viaAccount: j.viaAccount, approved: j.approved, late: j.late, state: deviceState(j, now, l.step) })),
+    attendance: attendanceFromLive(people.map((p) => ({ id: p.id, studentId: p.studentId })), joins.map((j) => ({ studentId: j.studentId, approved: j.approved, late: j.late }))).map((a) => ({ ...a, name: names.get(a.studentId) ?? '—' })),
+  }
+}
+
+/** Remote buttons: step, lock, approve / refuse a name, end. Every change moves the version (the devices pick it up). */
+export async function controlLive(user: Who, id: string, v: { step?: number; locked?: boolean; approve?: string; refuse?: string; end?: boolean; attendanceSaved?: boolean }) {
+  const l = await ownLive(user, id)
+  if (l.endedAt && !v.attendanceSaved) fail('ENDED', 'The live lesson ended', 'الحصة المباشرة خلصت')
+  const data: Record<string, unknown> = {}
+  if (v.step !== undefined) data.step = clampStep(v.step, (await stepsOf(l.sessionId)).length)
+  if (v.locked !== undefined) data.locked = !!v.locked
+  if (v.end) data.endedAt = new Date()
+  if (v.attendanceSaved) data.attendanceSavedAt = new Date()
+  if (v.approve) await prisma.liveJoin.updateMany({ where: { liveId: id, approved: false, ...(v.approve === 'ALL' ? {} : { studentId: v.approve }) }, data: { approved: true } })
+  if (v.refuse) await prisma.liveJoin.deleteMany({ where: { liveId: id, studentId: v.refuse, viaAccount: false } })
+  await prisma.liveClass.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
+  return { ok: true }
+}
+
+/** Public (shared device): the open class of a code and its names (first name + initial), which are taken. */
+export async function rosterByCode(code: string) {
+  const l = await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true, groupId: true } })
+  if (!l) fail('NOT_FOUND', 'No live lesson with this code now', 'مفيش حصة مباشرة بالكود ده دلوقتي')
+  const [people, joins] = await Promise.all([roster(l!.groupId), prisma.liveJoin.findMany({ where: { liveId: l!.id }, select: { studentId: true, deviceKey: true } })])
+  const taken = new Map(joins.map((j) => [j.studentId, j.deviceKey]))
+  return { names: people.map((p) => ({ studentId: p.studentId, name: shortName(p.student.firstName, p.student.lastName), taken: taken.has(p.studentId) && !!taken.get(p.studentId) })) }
+}
+
+/** Public: a shared device takes a name (waits for the instructor). */
+export async function joinByName(code: string, studentId: string, deviceKey: string) {
+  const l = await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true, groupId: true, startedAt: true } })
+  if (!l) fail('NOT_FOUND', 'No live lesson with this code now', 'مفيش حصة مباشرة بالكود ده دلوقتي')
+  if (!(await prisma.studentEnrollment.count({ where: { classSectionId: l!.groupId, studentId, status: 'ACTIVE' } }))) fail('NOT_IN_GROUP', 'Not in this group', 'مش في الجروب ده')
+  const had = await prisma.liveJoin.findUnique({ where: { liveId_studentId: { liveId: l!.id, studentId } } })
+  if (!nameFree(had, deviceKey)) fail('TAKEN', 'This name is already on another device — ask the instructor', 'الاسم ده داخل من جهاز تاني — كلّم المدرب')
+  if (had) return { token: had.token }
+  const now = new Date()
+  const j = await prisma.liveJoin.create({ data: { liveId: l!.id, studentId, deviceKey, token: token(), viaAccount: false, approved: false, late: lateMinutes(l!.startedAt, now), lastSeenAt: now } })
+  await prisma.liveClass.update({ where: { id: l!.id }, data: { version: { increment: 1 } } })
+  return { token: j.token }
+}
+
+/** A signed-in student: the open live lesson of one of his groups → joined at once. */
+export async function joinByAccount(studentId: string) {
+  const groups = (await prisma.studentEnrollment.findMany({ where: { studentId, status: 'ACTIVE' }, select: { classSectionId: true } })).map((e) => e.classSectionId)
+  const l = await prisma.liveClass.findFirst({ where: { groupId: { in: groups.length ? groups : ['-'] }, ...openWhere() }, orderBy: { startedAt: 'desc' }, select: { id: true, startedAt: true } })
+  if (!l) return null
+  const had = await prisma.liveJoin.findUnique({ where: { liveId_studentId: { liveId: l.id, studentId } } })
+  const now = new Date()
+  if (had) {
+    if (!had.approved || had.deviceKey) await prisma.liveJoin.update({ where: { id: had.id }, data: { approved: true, viaAccount: true, deviceKey: null } })
+    return { token: had.token }
+  }
+  const j = await prisma.liveJoin.create({ data: { liveId: l.id, studentId, token: token(), viaAccount: true, approved: true, late: lateMinutes(l.startedAt, now), lastSeenAt: now } })
+  await prisma.liveClass.update({ where: { id: l.id }, data: { version: { increment: 1 } } })
+  return { token: j.token }
+}
+
+/** The tiny 3-second call of a student device (also its heartbeat). */
+export async function pollStudent(tok: string, seen: { hidden?: boolean; step?: number | null }) {
+  const j = await prisma.liveJoin.findUnique({ where: { token: tok }, select: { id: true, approved: true, liveId: true, studentId: true } })
+  if (!j) fail('NOT_FOUND', 'Join again', 'ادخل تاني')
+  await prisma.liveJoin.update({ where: { id: j!.id }, data: { lastSeenAt: new Date(), hidden: !!seen.hidden, step: seen.step ?? null } })
+  const l = await prisma.liveClass.findUnique({ where: { id: j!.liveId }, select: { step: true, locked: true, version: true, endedAt: true } })
+  return { approved: j!.approved, step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt }
+}
+
+/** The projector's call. */
+export async function pollScreen(displayToken: string) {
+  const l = await prisma.liveClass.findUnique({ where: { displayToken }, select: { id: true, step: true, locked: true, version: true, endedAt: true, code: true } })
+  if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
+  const joined = await prisma.liveJoin.count({ where: { liveId: l!.id, approved: true } })
+  return { step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt, code: l!.code, joined }
+}
+
+/** The whole lesson once (S233): student parts with media through the live link. For a student (approved) or the projector. */
+export async function liveContent(tok: string, kind: 'student' | 'screen') {
+  const l = kind === 'screen'
+    ? await prisma.liveClass.findUnique({ where: { displayToken: tok } })
+    : await (async () => { const j = await prisma.liveJoin.findUnique({ where: { token: tok }, select: { approved: true, liveId: true } }); if (!j?.approved) fail('WAITING', 'Waiting for the instructor', 'مستني المدرب'); return prisma.liveClass.findUnique({ where: { id: j!.liveId } }) })()
+  if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
+  const [steps, session] = await Promise.all([stepsOf(l!.sessionId), prisma.curriculumSession.findUnique({ where: { id: l!.sessionId }, select: { titleAr: true, titleEn: true, number: true } })])
+  const q = `t=${encodeURIComponent(tok)}&k=${kind}`
+  return {
+    title: session?.titleAr || session?.titleEn || '', number: session?.number ?? 0,
+    steps: steps.map((b) => {
+      const d = (b.data ?? {}) as Record<string, unknown> & { media?: { publicId?: string } }
+      return { id: b.id, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr, data: { ...d, ...(d.media?.publicId ? { mediaUrl: `/api/live/media/${b.id}?${q}` } : {}) } }
+    }),
+  }
+}
+
+/** Media of a live step (checks the token and that the part is in the live lesson). */
+export async function liveMedia(tok: string, kind: string, blockId: string) {
+  const liveId = kind === 'screen'
+    ? (await prisma.liveClass.findUnique({ where: { displayToken: tok }, select: { id: true } }))?.id
+    : (await prisma.liveJoin.findFirst({ where: { token: tok, approved: true }, select: { liveId: true } }))?.liveId
+  if (!liveId) fail('FORBIDDEN', 'Not allowed', 'مش مسموح')
+  const l = await prisma.liveClass.findUnique({ where: { id: liveId! }, select: { sessionId: true, endedAt: true } })
+  const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { sessionId: true, audience: true, data: true } })
+  if (!b || b.sessionId !== l?.sessionId || !visibleTo(b.audience, 'STUDENT')) fail('NOT_FOUND', 'File not found', 'الملف مش موجود')
+  return (b!.data as { media?: { publicId?: string; resourceType?: 'image' | 'video' | 'raw'; format?: string } })?.media ?? null
+}

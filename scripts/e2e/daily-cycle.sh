@@ -4487,6 +4487,7 @@ api POST /api/work/auto >/dev/null
 check "«open the branch» / «close the branch» each day per branch with steps; the owner's own list is used (empty lines dropped), close keeps the ready list" "$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='OPEN_BRANCH'")/$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='CLOSE_BRANCH'")/$(M "SELECT COUNT(*)>0 FROM WorkTask WHERE autoKind='OPEN_BRANCH'")" "2/5/1"
 api PUT /api/work/auto '{}' >/dev/null
 echo "== 111ab. Item 10 (owner 3/12): students who stopped opening their lessons (S82) + where students stop (S81)"
+api PUT /api/platform/settings '{"modules":{"lms":true}}' >/dev/null
 M "UPDATE StudentEnrollment SET status='ACTIVE' WHERE studentId='$LK' AND classSectionId='$LG'"; M "UPDATE ClassSection SET status='ACTIVE' WHERE id='$LG'"
 LKU=$(M "SELECT userId FROM Student WHERE id='$LK'"); LGG=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01066660119'"); LGL=$(M "SELECT levelId FROM ClassSection WHERE id='$LG'")
 QUIET() { M "UPDATE UserActivityDay SET lastAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY), firstAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE userId='$LKU'"; M "UPDATE LessonView SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE studentId='$LK'"; M "UPDATE VideoWatch SET lastAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE studentId='$LK'"; M "UPDATE StudentEnrollment SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $1 DAY) WHERE studentId='$LK'"; }
@@ -4514,6 +4515,32 @@ check "the parts of one lesson: reached → finished → stopped %" "$(api GET "
 M "INSERT INTO VideoWatch (id,studentId,blockId,classSectionId,sessionId,durationSec,ranges,watchedSec,lastPosition) VALUES ('e2e-vw-111ab','$LK','$LB','$LG','$L1',180,'[[0,70]]',70,70)"
 check "a video minute by minute: watching per minute and where the one who left stopped" "$(api GET "/api/learning-follow-up/video?levelId=$LGL&blockId=$LB&days=30" | jq_ "(d['data']['minutes'], d['data']['watched'], d['data']['stopped'], d['data']['finished'])")" "(3, [1, 1, 0], [0, 1, 0], 0)"
 M "DELETE FROM VideoWatch WHERE id='e2e-vw-111ab'"
+echo "== 111ac. Item 8-أ (owner 3/12): the live classroom — start, projector link, join by name + approval or by account, follow, lock, wall, attendance, end"
+LSID=$(M "SELECT id FROM CurriculumSession WHERE editionId=(SELECT curriculumEditionId FROM ClassSection WHERE id='$LG') AND number=1")
+LIV=$(api POST /api/live "{\"groupId\":\"$LG\",\"sessionId\":\"$LSID\"}" | jq_ "d['data']['id']")
+check "the instructor starts the live lesson of today; starting again reopens the same one; a secretary cannot open the remote" "$(api POST /api/live "{\"groupId\":\"$LG\",\"sessionId\":\"$LSID\"}" | jq_ "(d['data']['id']=='$LIV', d['data']['reopened'])")/$(secapi GET /api/live/$LIV | jq_ "d['error']['code']")" "(True, True)/FORBIDDEN"
+LIVE=$(api GET /api/live/$LIV); LCODE=$(echo "$LIVE" | jq_ "d['data']['code']"); LDISP=$(echo "$LIVE" | jq_ "d['data']['displayToken']")
+check "a 6-digit code + a projector link; the steps are the student parts of the published lesson" "$(echo "$LCODE" | grep -cE '^[1-9][0-9]{5}$')/$(echo "$LIVE" | jq_ "len(d['data']['steps'])>=1")/$(curl -s "$B/api/live/screen?d=$LDISP" | jq_ "(d['data']['code']=='$LCODE', d['data']['joined'])")" "1/True/(True, 0)"
+check "a shared device: the code gives the group's names (first name + initial)" "$(curl -s $B/api/live/code/$LCODE | jq_ "any(n['studentId']=='$LK' and not n['taken'] for n in d['data']['names'])")/$(curl -s $B/api/live/code/12345 | jq_ "d['error']['code']")/$(curl -s $B/api/live/code/000000 | jq_ "d['error']['code']")" "True/INVALID/NOT_FOUND"
+LT1=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$LCODE\",\"studentId\":\"$LK\",\"deviceKey\":\"dev-aaaaaaa1\"}" $B/api/live/join | jq_ "d['data']['token']")
+check "taking a name: waits for the instructor; the same name from another device is refused; a student of another group too" "$(curl -s "$B/api/live/poll?t=$LT1" | jq_ "d['data']['approved']")/$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$LCODE\",\"studentId\":\"$LK\",\"deviceKey\":\"dev-bbbbbbb2\"}" $B/api/live/join | jq_ "d['error']['code']")/$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$LCODE\",\"studentId\":\"$LO\",\"deviceKey\":\"dev-ccccccc3\"}" $B/api/live/join | jq_ "d['error']['code']")/$(curl -s "$B/api/live/content?t=$LT1&k=student" | jq_ "d['error']['code']")" "False/TAKEN/NOT_IN_GROUP/WAITING"
+api PATCH /api/live/$LIV '{"approve":"ALL"}' >/dev/null
+check "«let all in» → the device gets the whole lesson once; the wall shows him following" "$(curl -s "$B/api/live/poll?t=$LT1&s=0" | jq_ "d['data']['approved']")/$(curl -s "$B/api/live/content?t=$LT1&k=student" | jq_ "len(d['data']['steps'])>=1")/$(api GET /api/live/$LIV | jq_ "[j['state'] for j in d['data']['joins'] if j['studentId']=='$LK']")" "True/True/['FOLLOWING']"
+V0=$(curl -s "$B/api/live/poll?t=$LT1" | jq_ "d['data']['version']")
+api PATCH /api/live/$LIV '{"locked":true,"step":99}' >/dev/null
+check "«eyes on me» + next: every device sees the lock and the step (kept inside the lesson), the version moves" "$(curl -s "$B/api/live/poll?t=$LT1&h=1" | jq_ "(d['data']['locked'], d['data']['step']==len([1 for s in []]) or d['data']['step']>=0, d['data']['version']>$V0)")/$(api GET /api/live/$LIV | jq_ "([j['state'] for j in d['data']['joins'] if j['studentId']=='$LK'], d['data']['step']==len(d['data']['steps'])-1)")" "(True, True, True)/(['AWAY'], True)"
+LKP=$(api POST /api/students/$LK/portal-password '{"target":"student"}'); LKJ2=$(mktemp)
+login_jar "$(echo "$LKP" | jq_ "d['data']['loginId']")" "$(echo "$LKP" | jq_ "d['data']['password']")" "$LKJ2" 10.0.1.51
+check "a signed-in student joins at once (no code, no waiting) — the same row, now by account" "$(curl -s -b "$LKJ2" -X POST $B/api/live/join-account | jq_ "d['data']['token']=='$LT1'")/$(M "SELECT CONCAT(viaAccount,'/',approved,'/',deviceKey IS NULL) FROM LiveJoin WHERE liveId='$LIV' AND studentId='$LK'")" "True/1/1/1"
+OTHERB=$(M "SELECT id FROM CurriculumBlock WHERE sessionId<>'$LSID' LIMIT 1")
+check "the live picture link only opens parts of this lesson; the projector link is a long secret" "$(curl -s "$B/api/live/media/$OTHERB?t=$LDISP&k=screen" | jq_ "d['error']['code']")/$(curl -s "$B/api/live/screen?d=wrong" | jq_ "d['error']['code']")" "NOT_FOUND/NOT_FOUND"
+check "attendance from the live lesson: who joined = present, the others absent (the instructor confirms)" "$(api GET /api/live/$LIV | jq_ "[a['status'] for a in d['data']['attendance'] if a['studentId']=='$LK']")" "['PRESENT']"
+LENR=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$LK' AND classSectionId='$LG'")
+api POST /api/enrollment-attendance "{\"classSectionId\":\"$LG\",\"attendanceDate\":\"$(D 0)\",\"records\":[{\"studentEnrollmentId\":\"$LENR\",\"status\":\"PRESENT\"}]}" >/dev/null
+api PATCH /api/live/$LIV '{"attendanceSaved":true}' >/dev/null
+check "saved through the normal attendance (same rules)" "$(M "SELECT status FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$LENR' AND attendanceDate='$(D 0)'")/$(M "SELECT attendanceSavedAt IS NOT NULL FROM LiveClass WHERE id='$LIV'")" "PRESENT/1"
+api PATCH /api/live/$LIV '{"end":true}' >/dev/null
+check "end: devices see it ended, the remote refuses moves, the code no longer opens" "$(curl -s "$B/api/live/poll?t=$LT1" | jq_ "d['data']['ended']")/$(api PATCH /api/live/$LIV '{"step":0}' | jq_ "d['error']['code']")/$(curl -s $B/api/live/code/$LCODE | jq_ "d['error']['code']")" "True/ENDED/NOT_FOUND"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

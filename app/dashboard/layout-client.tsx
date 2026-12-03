@@ -14,7 +14,7 @@ import { DEFAULT_PERMISSION_MATRIX, type AcademicResource, type Action } from '@
 import { motion, AnimatePresence } from 'framer-motion'
 import { notificationPanel, pulseRing, sidebarSlide, sidebarSlideRtl } from '@/lib/animations'
 import { PageTransition } from '@/components/shared/page-transition'
-import { UserX,
+import { MonitorPlay, UserX,
   LayoutDashboard,
   Gift,
   Settings2,
@@ -236,6 +236,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'My Profile',      href: '/dashboard/profile',      icon: UserRound,       roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'My Passport',     href: '/dashboard/passport',     icon: BookMarked,      roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'My Learning',     href: '/dashboard/learning',     icon: BookOpen,        roles: ['STUDENT', 'PARENT', 'GUARDIAN'], module: 'lms', match: ['/dashboard/learning', '/dashboard/my-lessons', '/dashboard/my-assignments', '/dashboard/my-quizzes', '/dashboard/gallery'] },
+  { name: 'Live Lesson',     href: '/live',                   icon: MonitorPlay,     roles: ['STUDENT'], module: 'lms' },
   { name: 'Family Home',     href: '/dashboard/parent-home',  icon: LayoutDashboard, roles: ['PARENT', 'GUARDIAN'] },
   { name: 'My Children',     href: '/dashboard/my-children',  icon: Users,           roles: ['PARENT', 'GUARDIAN'] },
   { name: 'My Requests',     href: '/dashboard/requests',     icon: PauseCircle,     roles: ['PARENT', 'GUARDIAN', 'STUDENT'] },

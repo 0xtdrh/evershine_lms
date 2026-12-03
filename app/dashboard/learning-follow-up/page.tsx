@@ -102,11 +102,11 @@ function ExitsTab() {
       {d && !d.lessons.length && <p className="py-6 text-center text-sm text-slate-500">{L('No lessons opened yet for this level.', 'لسه محدش فتح دروس المستوى ده.')}</p>}
       {d && d.lessons.length > 0 && (
         <section className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
-          <h2 className="font-bold text-slate-900">{L('Lessons: opened → finished', 'الدروس: فتحوا ← خلّصوا')}</h2>
+          <h2 className="text-sm font-bold text-slate-900">{L('Lessons: opened → finished', 'الدروس: فتحوا ← خلّصوا')}</h2>
           <p className="text-xs text-slate-500">{L('Tap a lesson to see its parts. Red = a big drop from the lesson before.', 'دوس على درس تشوف أجزاءه. الأحمر = نزول كبير عن الدرس اللي قبله.')}</p>
           {d.lessons.map((l) => (
             <button key={l.id} type="button" onClick={() => { setSession(session === l.number ? null : l.number); setVideo(null) }} className={`block w-full rounded-lg p-1.5 text-start ${session === l.number ? 'bg-indigo-50' : 'hover:bg-slate-50'}`}>
-              <div className="flex items-center justify-between gap-2 text-xs"><span className="truncate">{l.number}. {l.title}</span><span className={l.dropFromPrev !== null && l.dropFromPrev >= 25 ? 'font-semibold text-rose-600' : 'text-slate-500'}>{l.opened} → {l.done}{l.dropFromPrev ? ` (−${l.dropFromPrev}%)` : ''}</span></div>
+              <div className="flex items-center justify-between gap-2 text-xs"><span className="truncate">{l.number}. {l.title}</span><span className={l.dropFromPrev !== null && l.dropFromPrev >= 25 && (d.lessons.find((x) => x.number === l.number - 1)?.opened ?? 0) >= 5 ? 'font-semibold text-rose-600' : 'text-slate-500'}>{l.opened} → {l.done}{l.dropFromPrev ? ` (−${l.dropFromPrev}%)` : ''}</span></div>
               <div className="mt-1 flex gap-1"><Bar value={l.opened} max={max} tone="bg-indigo-400" /></div>
             </button>
           ))}
@@ -114,7 +114,7 @@ function ExitsTab() {
       )}
       {d?.parts && (
         <section className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
-          <h2 className="font-bold text-slate-900">{L('Parts of the lesson', 'أجزاء الدرس')}: {d.parts.title}</h2>
+          <h2 className="text-sm font-bold text-slate-900">{L('Parts of the lesson', 'أجزاء الدرس')}: {d.parts.title}</h2>
           {d.parts.rows.map((b) => (
             <div key={b.id} className={`rounded-lg p-2 ${b.flag ? 'bg-rose-50' : 'bg-slate-50'}`}>
               <div className="flex items-center justify-between gap-2 text-xs"><span className="truncate">{b.order}. {b.title} <span className="text-slate-400">({b.type})</span></span><span className={b.flag ? 'font-semibold text-rose-700' : 'text-slate-600'}>{b.reached} → {b.done}{b.stopPct !== null ? ` · ${L('stopped', 'وقفوا')} ${b.stopPct}%` : ''}</span></div>
