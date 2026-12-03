@@ -197,7 +197,7 @@ function Transfers({ accounts, ar, isSuper, canCreate, canApprove, onDone, statu
   const ownIds = new Set(accounts.map((a) => a.id))
   const create = useMutation({
     mutationFn: () => fetchApi<{ status: string }>('/api/treasury/transfers', { method: 'POST', body: JSON.stringify({ ...f, amount: Number(f.amount) }) }),
-    onSuccess: (r) => { notify.success(r.status === 'PENDING' ? L('Sent for approval', 'اتبعت للموافقة') : L('Transfer done', 'التحويل اتعمل')); setF({ fromAccountId: '', toAccountId: '', amount: '', note: '' }); onDone() },
+    onSuccess: (r) => { const to = targets.find((x) => x.id === f.toAccountId)?.name ?? ''; const amt = money(Number(f.amount), ar); notify.success(r.status === 'PENDING' ? L(`${amt} to ${to} — sent; another person must approve it before it moves`, `${amt} لـ ${to} — اتبعت؛ لازم شخص تاني يوافق قبل ما يتحرك`) : L(`${amt} moved to ${to}`, `${amt} اتحوّلت لـ ${to}`)); setF({ fromAccountId: '', toAccountId: '', amount: '', note: '' }); onDone() },
     onError: (e: Error) => notify.error(e.message),
   })
   const act = useMutation({
@@ -213,7 +213,7 @@ function Transfers({ accounts, ar, isSuper, canCreate, canApprove, onDone, statu
             <select className={sel} value={f.fromAccountId} onChange={(e) => setF({ ...f, fromAccountId: e.target.value })}><option value="">—</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({money(a.balance, ar)})</option>)}</select></label>
           <label className="space-y-1"><span className="block text-xs text-slate-500">{L('To', 'إلى')}</span>
             <select className={sel} value={f.toAccountId} onChange={(e) => setF({ ...f, toAccountId: e.target.value })}><option value="">—</option>{targets.filter((a) => a.id !== f.fromAccountId).map((a) => <option key={a.id} value={a.id}>{a.name}{a.company && !ownIds.has(a.id) ? ` · ${L('company — needs approval', 'الشركة — محتاج موافقة')}` : ''}</option>)}</select></label>
-          <label className="space-y-1"><span className="block text-xs text-slate-500">{L('Amount', 'المبلغ')}</span><Input type="number" className="h-9 w-32" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
+          <label className="space-y-1"><span className="block text-xs text-slate-500">{L('Amount', 'المبلغ')}</span><Input type="number" className="h-9 w-32" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />{(() => { const fr = accounts.find((x) => x.id === f.fromAccountId); return fr && fr.balance > 0 ? <button type="button" className="block text-[11px] text-indigo-700 underline" onClick={() => setF({ ...f, amount: String(fr.balance) })}>{L(`All of it (${money(fr.balance, ar)})`, `كل اللي فيها (${money(fr.balance, ar)})`)}</button> : null })()}</label>
           <label className="flex-1 space-y-1"><span className="block text-xs text-slate-500">{L('Note', 'ملاحظة')}</span><Input className="h-9" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={L('e.g. deposit to the bank', 'مثلاً: توريد للبنك')} /></label>
           <Button disabled={!f.fromAccountId || !f.toAccountId || !(Number(f.amount) > 0) || create.isPending} onClick={() => create.mutate()}>{L('Transfer', 'حوّل')}</Button>
         </CardContent></Card>
@@ -241,6 +241,8 @@ function Transfers({ accounts, ar, isSuper, canCreate, canApprove, onDone, statu
     </div>
   )
 }
+
+const COUNT_REASONS: [string, string][] = [['Water / small purchase', 'مياه / مشتريات صغيرة'], ['Petty expense not recorded', 'مصروف صغير ماتسجلش'], ['Change given', 'فكّة'], ['Shortage — unknown', 'عجز — مش معروف السبب'], ['Extra money — unknown', 'زيادة — مش معروف مصدرها']]
 
 function Counts({ ar, canCreate, canApprove, onDone, status }: { ar: boolean; canCreate: boolean; canApprove: boolean; onDone: () => void; status: (s: string) => React.ReactNode }) {
   const { data } = useQuery({ queryKey: ['treasury-counts'], queryFn: () => fetchApi<Count[]>('/api/treasury/counts') })
@@ -337,6 +339,7 @@ function Counts({ ar, canCreate, canApprove, onDone, status }: { ar: boolean; ca
                 </div>
               )}
               <label className="block space-y-1"><span className="block text-xs text-slate-500">{L('Note (if there is a difference)', 'ملاحظة (لو فيه فرق)')}</span><Input className="h-10 w-full" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+              {diff ? <div className="flex flex-wrap gap-1">{/* fixes 18/11 (K01): ready reasons for a difference */}{COUNT_REASONS.map(([en, arr]) => <button key={en} type="button" onClick={() => setF({ ...f, note: L(en, arr) })} className={`rounded-full border px-2.5 py-1 text-xs ${f.note === L(en, arr) ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-600'}`}>{L(en, arr)}</button>)}</div> : null}
               <div className="flex flex-wrap gap-2">
                 <Button disabled={f.counted === '' || create.isPending} onClick={close}>{L('Close the day', 'اقفل اليوم')}</Button>
                 {!blind && <Button asChild size="sm" variant="ghost"><a href={`/reports/cash-day?account=${f.accountId}`} target="_blank" rel="noreferrer">{L('Sheet of this box', 'كشف الخزنة دي')}</a></Button>}

@@ -179,6 +179,19 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
     if (d.closed) return { en: 'This lesson time has ended.', ar: 'وقت الدرس ده خلص.' }
     return d.opensOn ? { en: `Opens on ${d.opensOn}.`, ar: `بيتفتح يوم ${d.opensOn}.` } : { en: 'Opens later.', ar: 'بيتفتح بعدين.' }
   }
+  // fixes 15/11 (G): a locked lesson says WHEN it opens, not just «locked»
+  const waitLock = (i: number, num: number): { en: string; ar: string } | null => {
+    if (states[i].open) return null
+    if (overrides[num] === 'LOCKED') return { en: 'The instructor locked this lesson for now.', ar: 'المدرب قافل الدرس ده دلوقتي.' }
+    if (mode === 'MANUAL') return { en: 'The instructor opens it in class.', ar: 'المدرب هيفتحه في الحصة.' }
+    if (mode === 'PREVIOUS') return { en: 'Finish the lesson before it first.', ar: 'خلّص الدرس اللي قبله الأول.' }
+    const at = num > offset ? startsByNo[num - offset] : undefined
+    if (!at) return { en: 'Opens with its session in your group.', ar: 'بيتفتح مع حصته في الجروب.' }
+    const d = new Date(at)
+    const en = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'Africa/Cairo' })
+    const ar = d.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Africa/Cairo' })
+    return { en: `Opens with the session on ${en}.`, ar: `بيتفتح مع حصة ${ar}.` }
+  }
   return {
     ...base,
     access,
@@ -200,7 +213,7 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
         scheduledAt: s.number > offset ? startsByNo[s.number - offset] ?? null : null,
         override: overrides[s.number] ?? null,
         gate: gates.get(s.number)?.gate ?? null,
-        lockedReason: accessLock ?? dripLock(i) ?? (st.blockedBy != null ? gateMessage(st.blockedBy, gateMissing.get(st.blockedBy) ?? [], blocker?.gate ?? null) : null),
+        lockedReason: accessLock ?? dripLock(i) ?? (st.blockedBy != null ? gateMessage(st.blockedBy, gateMissing.get(st.blockedBy) ?? [], blocker?.gate ?? null) : waitLock(i, s.number)),
       }
     }),
   }

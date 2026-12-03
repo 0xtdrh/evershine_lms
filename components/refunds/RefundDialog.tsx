@@ -42,7 +42,7 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<'CASH' | 'WALLET'>('WALLET')
   const [payout, setPayout] = useState('Cash')
-  const [withdraw, setWithdraw] = useState(true)
+  const [withdraw, setWithdraw] = useState(false) // fixes 15/11 (I01): never ticked by itself
   const [reason, setReason] = useState('')
   useEffect(() => { if (s) setAmount(String(s.suggested)) }, [s])
 
@@ -106,12 +106,13 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
             <div className="space-y-1">
               <Label>{L('Amount to refund (max', 'المبلغ المسترد (أقصى')} {money(s.maxRefundable)})</Label>
               <Input type="number" min={0} max={s.maxRefundable} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              {n > s.maxRefundable && <p className="text-xs font-semibold text-rose-700">{L(`More than can be refunded — at most ${money(s.maxRefundable)}.`, `أكتر من المسموح يترجع — أقصى حاجة ${money(s.maxRefundable)}.`)}</p>}
             </div>
             <div className="space-y-1">
               <Label>{L('How', 'إزاي')}</Label>
               <div className="flex flex-wrap gap-4">
-                <label className="flex items-center gap-2"><input type="radio" checked={method === 'WALLET'} onChange={() => setMethod('WALLET')} /> {L('Credit in the student wallet', 'رصيد في محفظة الطالب')}</label>
-                <label className="flex items-center gap-2"><input type="radio" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> {L('Give the money back', 'رجّع الفلوس')}</label>
+                <label className={`flex items-center gap-2 rounded-lg border px-2 py-1 ${method === 'WALLET' ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-transparent'}`}><input type="radio" checked={method === 'WALLET'} onChange={() => setMethod('WALLET')} /> {L('Credit in the student wallet', 'رصيد في محفظة الطالب')}</label>
+                <label className={`flex items-center gap-2 rounded-lg border px-2 py-1 ${method === 'CASH' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-transparent'}`}><input type="radio" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> {L('Give the money back', 'رجّع الفلوس')}</label>
               </div>
             </div>
             {method === 'CASH' && (

@@ -13,8 +13,8 @@ import { L } from '@/lib/i18n/client'
 interface TransferRow {
   id: string
   createdAt: string
-  from: { label: string; course: string | null; level: string | null } | null
-  to: { label: string; course: string | null; level: string | null } | null
+  from: { label: string; course: string | null; level: string | null; campus?: string | null } | null
+  to: { label: string; course: string | null; level: string | null; campus?: string | null } | null
   sessionsCounted: number
   consumedAmount: number
   creditAmount: number
@@ -25,8 +25,8 @@ interface TransferRow {
   by: string | null
 }
 
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
-const name = (g: TransferRow['from']) => (g ? `${g.label}${g.course ? ` (${g.course}${g.level ? ` · ${g.level}` : ''})` : ''}` : '—')
+const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
+const name = (g: TransferRow['from']) => (g ? `${g.label}${g.course ? ` (${g.course}${g.level ? ` · ${g.level}` : ''})` : ''}${g.campus ? ` · ${g.campus}` : ''}` : '—')
 
 /** The student's current groups with a "Move" button, and every move made so far. */
 export function StudentTransferCard({ studentId, studentName, groups }: { studentId: string; studentName: string; groups: { id: string; name: string }[] }) {
@@ -78,10 +78,10 @@ export function StudentTransferCard({ studentId, studentName, groups }: { studen
               <div key={t.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
                 <p className="font-medium text-slate-800">{name(t.from)} → {name(t.to)}</p>
                 <p>
-                  {new Date(t.createdAt).toLocaleDateString('en-GB')} · {t.sessionsCounted} {L('session(s) kept (', 'حصة اتحسبت (')}{money(t.consumedAmount)})
-                  {t.creditAmount > 0 && ` · credit ${money(t.creditAmount)} → ${t.creditTo === 'NEW_INVOICE' ? `new invoice (${money(t.creditApplied)})` : 'wallet'}`}
-                  {t.cancelledAmount > 0 && ` · ${money(t.cancelledAmount)} cancelled`}
-                  {t.by && ` · by ${t.by}`}
+                  {new Date(t.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })} · {t.sessionsCounted} {L('session(s) kept (', 'حصة اتحسبت (')}{money(t.consumedAmount)})
+                  {t.creditAmount > 0 && ` · ${L('credit', 'رصيد')} ${money(t.creditAmount)} → ${t.creditTo === 'NEW_INVOICE' ? L(`new invoice (${money(t.creditApplied)})`, `الفاتورة الجديدة (${money(t.creditApplied)})`) : L('wallet', 'المحفظة')}`}
+                  {t.cancelledAmount > 0 && ` · ${money(t.cancelledAmount)} ${L('cancelled', 'اتلغى')}`}
+                  {t.by && ` · ${L('by', 'بواسطة')} ${t.by}`}
                 </p>
                 {t.reason && <p className="italic">{t.reason}</p>}
               </div>

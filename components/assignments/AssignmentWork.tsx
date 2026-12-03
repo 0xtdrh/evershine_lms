@@ -299,6 +299,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
       {kinds.length === 1 && kinds[0] === 'IN_CLASS' && !a.questions.length && <p className="text-sm text-slate-500">{t('hw.inClass')}</p>}
       {data.asParent && data.parentMaySubmit && editable && <p className="text-xs text-violet-700">{t('hw.parentHandIn')}</p>}
       {!data.canSubmit.ok && data.canSubmit.message && status !== 'GRADED' && <p className="text-xs text-rose-600">{data.canSubmit.message}</p>}
+      {editable && data.canSubmit.ok && data.canSubmit.late && <p className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">{L('The deadline has passed — you can still hand it in, but it will be marked late.', 'الميعاد عدّى — تقدر تسلّم، بس هيتعلّم «متأخر».')}</p>}
 
       {mayAct && !(kinds.length === 1 && kinds[0] === 'IN_CLASS' && !a.questions.length) && (
         <div className="flex flex-wrap items-center gap-2">

@@ -417,7 +417,7 @@ export async function gradeSubmission(user: { id: string; role: string; campusId
   let auto = s.autoScore ?? 0
   let autoDetail = s.autoDetail as Prisma.InputJsonValue | undefined
   if (input.autoOverride !== undefined && input.autoOverride !== null && input.autoOverride !== s.autoScore) {
-    if (!input.overrideReason?.trim()) return fail('INVALID', 'Write why the automatic score is changed')
+    if (!input.overrideReason?.trim()) return fail('INVALID', 'Write why the automatic score is changed / اكتب ليه غيّرت الدرجة التلقائية')
     const qmax = autoMax(data)
     if (input.autoOverride < 0 || input.autoOverride > qmax) return fail('INVALID', `Automatic points must be 0 to ${qmax}`)
     auto = input.autoOverride

@@ -111,7 +111,7 @@ export default function CurriculumLevelPage() {
   useEffect(() => {
     const mine = data?.editions.filter((e) => (e.variantId ?? '') === variant) ?? []
     if (data && (!selected || !mine.some((e) => e.id === selected))) {
-      setSelected(mine.find((e) => e.status === 'DRAFT' || e.status === 'IN_REVIEW')?.id ?? mine[0]?.id ?? null)
+      setSelected(mine.find((e) => e.status === 'PUBLISHED')?.id ?? mine.find((e) => e.status === 'DRAFT' || e.status === 'IN_REVIEW')?.id ?? mine[0]?.id ?? null) // fixes 15/11 (G): the live version first
     }
   }, [data, selected, variant])
   const { data: ed } = useQuery({ queryKey: ['curriculum-edition', selected], queryFn: () => fetchApi<EditionData>(`/api/curriculum/editions/${selected}`), enabled: !!selected })
@@ -158,6 +158,7 @@ export default function CurriculumLevelPage() {
             v{e.number} <span className={`ms-1 rounded-full border px-1.5 text-[10px] ${STATUS_STYLE[e.status]}`}>{t(`cur.status.${e.status}` as 'cur.status.DRAFT')}</span>
           </button>
         ))}
+        {cur?.status === 'PUBLISHED' && (() => { const nd = data.editions.find((e) => (e.variantId ?? '') === variant && (e.status === 'DRAFT' || e.status === 'IN_REVIEW')); return nd ? <button type="button" onClick={() => setSelected(nd.id)} className="rounded-lg bg-sky-50 px-3 py-1.5 text-xs text-sky-800 underline">{L(`There is a new version v${nd.number} being prepared — open it`, `فيه نسخة جديدة v${nd.number} بتتجهّز — افتحها`)}</button> : null })()}
         {can.edit && <Button size="sm" className="gap-1" onClick={() => setNewOpen(true)}><Plus className="h-4 w-4" /> {t('cur.newEdition')}</Button>}
         {can.edit && (
           <>
@@ -176,7 +177,7 @@ export default function CurriculumLevelPage() {
               <span>{L('Version', 'النسخة')} {cur.number} <span className={`ms-1 rounded-full border px-2 py-0.5 text-xs ${STATUS_STYLE[cur.status]}`}>{t(`cur.status.${cur.status}` as 'cur.status.DRAFT')}</span></span>
               <span className="flex flex-wrap gap-2">
                 {can.edit && cur.status === 'DRAFT' && <Button size="sm" variant="outline" onClick={() => act.mutate('submit')} disabled={act.isPending}>{t('cur.submitReview')}</Button>}
-                {can.approve && (cur.status === 'IN_REVIEW' || cur.status === 'DRAFT') && <Button size="sm" onClick={async () => { if ((await ask(L('Publish this version? New groups of this level will use it.', 'تنشر النسخة دي؟ الجروبات الجديدة في المستوى ده هتستخدمها.')))) act.mutate('publish') }} disabled={act.isPending}>{t('cur.publish')}</Button>}
+                {can.approve && (cur.status === 'IN_REVIEW' || cur.status === 'DRAFT') && <Button size="sm" onClick={async () => { const empty = ed?.sessions.filter((x) => !x.blockCount).map((x) => x.number) ?? []; const warn = empty.length ? L(` Note: ${empty.length} session(s) have no content yet (${empty.join(', ')}) — students will see «content coming soon».`, ` تنبيه: ${empty.length} حصة لسه من غير محتوى (${empty.join('، ')}) — الطالب هيشوف «المحتوى جاي قريب».`) : ''; if ((await ask(L('Publish this version? New groups of this level will use it.', 'تنشر النسخة دي؟ الجروبات الجديدة في المستوى ده هتستخدمها.') + warn))) act.mutate('publish') }} disabled={act.isPending}>{t('cur.publish')}</Button>}
                 {can.approve && cur.status === 'IN_REVIEW' && <Button size="sm" variant="outline" onClick={() => act.mutate('reject')} disabled={act.isPending}>{L('Back to draft', 'رجّعها مسودة')}</Button>}
                 {can.approve && cur.status === 'PUBLISHED' && <Button size="sm" variant="ghost" onClick={async () => { if ((await ask(L('Archive this version? Groups already using it keep reading it.', 'تأرشف النسخة دي؟ الجروبات اللي شغالة عليها هتفضل تقراها.')))) act.mutate('archive') }}>{L('Archive', 'أرشفة')}</Button>}
                 {can.edit && <Button size="sm" variant="ghost" className="gap-1" asChild><a href={`/api/curriculum/editions/${cur.id}/export`}><Download className="h-4 w-4" /> {L('Export', 'تصدير')}</a></Button>}

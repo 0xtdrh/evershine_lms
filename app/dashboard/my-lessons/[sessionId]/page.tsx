@@ -137,7 +137,7 @@ export default function LessonPage() {
             </div>
           )
         })}
-        {!data.blocks.length && <p className="text-sm text-slate-500">{t('common.none')}</p>}
+        {!data.blocks.length && <p className="rounded-xl bg-sky-50 p-4 text-center text-sm text-sky-800">{L('The content of this lesson is coming soon.', 'محتوى الدرس ده جاي قريب.')}</p>}
       </div>
 
       {stepped && (

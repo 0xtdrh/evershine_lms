@@ -540,10 +540,10 @@ export async function listTransfers(studentId: string) {
   const groupIds = [...new Set(rows.flatMap((r) => [r.fromClassSectionId, r.toClassSectionId]))]
   const userIds = [...new Set(rows.map((r) => r.createdById))]
   const [groups, users] = await Promise.all([
-    prisma.classSection.findMany({ where: { id: { in: groupIds } }, select: { id: true, className: true, sectionName: true, level: { select: { name: true, subject: { select: { name: true } } } } } }),
+    prisma.classSection.findMany({ where: { id: { in: groupIds } }, select: { id: true, className: true, sectionName: true, campus: { select: { name: true } }, level: { select: { name: true, subject: { select: { name: true } } } } } }),
     prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } }),
   ])
-  const g = new Map(groups.map((x) => [x.id, { label: `${x.className} ${x.sectionName}`.trim(), course: x.level?.subject?.name ?? null, level: x.level?.name ?? null }]))
+  const g = new Map(groups.map((x) => [x.id, { label: `${x.className} ${x.sectionName}`.trim(), course: x.level?.subject?.name ?? null, level: x.level?.name ?? null, campus: x.campus?.name ?? null }]))
   const u = new Map(users.map((x) => [x.id, x.email]))
   return rows.map((r) => ({
     id: r.id,

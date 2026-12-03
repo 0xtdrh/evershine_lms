@@ -34,6 +34,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     where: { id },
     include: {
       items: true,
+      // fixes 15/11 (I01): the printed invoice shows the address of the GROUP's branch
+      classSection: { select: { campus: { select: { name: true, address: true } } } },
       student: {
         select: {
           id: true,
@@ -42,7 +44,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           registrationNumber: true,
           rollNumber: true,
           dueAmount: true,
-          campus: { select: { id: true, name: true, code: true } },
+          campus: { select: { id: true, name: true, code: true, address: true } },
           batch: { select: { id: true, name: true } },
           class: { select: { id: true, name: true, grade: true } },
           enrollments: {

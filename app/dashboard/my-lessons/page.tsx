@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { useI18n } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Markdown } from '@/components/curriculum/BlockView'
 import { BookOpen, CheckCircle2, Loader2, Lock } from 'lucide-react'
@@ -46,7 +46,7 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
                     <span className="min-w-0">
                       <span className={`block font-semibold text-slate-800 ${kid ? 'text-lg' : 'text-sm'}`}>{title}</span>
                       <span className="block text-xs text-slate-500">
-                        {!s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : t('les.open')}
+                        {!s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : L('Content coming soon', 'المحتوى جاي قريب')}
                         {s.current ? ` · ${t('les.current')}` : ''}
                       </span>
                     </span>

@@ -51,7 +51,7 @@ interface StudentDetails {
   registrationNumber: string
   rollNumber?: string
   dueAmount: number
-  campus: { name: string; code: string }
+  campus: { name: string; code: string; address?: string | null }
   batch?: { name: string }
   class?: { name: string; grade: number }
   enrollments?: EnrollmentSection[]
@@ -59,6 +59,7 @@ interface StudentDetails {
 
 interface FeeInvoice {
   id: string
+  classSection?: { campus?: { name: string; address: string | null } | null } | null
   challanNumber: string
   studentId: string
   month: string
@@ -714,7 +715,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
             <div className="space-y-2 pb-3 border-b-2 border-dashed border-gray-400">
               <div className="text-center">
                 <h2 className="text-sm font-black uppercase tracking-wider text-blue-900">TechNova</h2>
-                <p className="text-[9px] text-gray-500 uppercase tracking-tight">El Kawthar, Hurghada, Egypt</p>
+                <p className="text-[9px] text-gray-500 tracking-tight">{invoice.classSection?.campus?.address || invoice.student.campus.address || invoice.classSection?.campus?.name || invoice.student.campus.name}</p>
                 <div className="mt-1 inline-block bg-blue-100 border border-blue-300 text-blue-800 text-[8px] font-black px-2 py-0.5 rounded">
                   {copyType}
                 </div>

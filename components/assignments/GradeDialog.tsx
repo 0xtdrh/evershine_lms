@@ -147,7 +147,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
       {!a?.questions.length && !!a?.autoMax && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {L('Automatic points', 'الدرجة التلقائية')} / {a.autoMax} <Input type="number" className="h-8 w-20" value={auto} onChange={(e) => setAuto(e.target.value)} />
-          {auto !== '' && Number(auto) !== s.autoScore && <Input className="h-8 flex-1" placeholder={L('Why the automatic score is changed (required)', 'ليه الدرجة التلقائية اتغيّرت (لازم)')} value={reason} onChange={(e) => setReason(e.target.value)} />}
+          {auto !== '' && Number(auto) !== s.autoScore && <span className="flex flex-1 flex-col gap-0.5"><Input className={`h-8 ${reason.trim() ? '' : 'border-rose-400 bg-rose-50'}`} placeholder={L('Why the automatic score is changed (required)', 'ليه الدرجة التلقائية اتغيّرت (لازم)')} value={reason} onChange={(e) => setReason(e.target.value)} />{!reason.trim() && <span className="text-[11px] font-semibold text-rose-700">{L('Write why you changed the automatic score.', 'اكتب ليه غيّرت الدرجة التلقائية.')}</span>}</span>}
         </div>
       )}
       {!!a?.questions.length && (
@@ -164,7 +164,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
           })}
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             {L('Automatic points (all)', 'الدرجة التلقائية (الكل)')} / {a.autoMax} <Input type="number" className="h-8 w-20" value={auto} onChange={(e) => setAuto(e.target.value)} />
-            {auto !== '' && Number(auto) !== s.autoScore && <Input className="h-8 flex-1" placeholder={L('Why the automatic score is changed (required)', 'ليه الدرجة التلقائية اتغيّرت (لازم)')} value={reason} onChange={(e) => setReason(e.target.value)} />}
+            {auto !== '' && Number(auto) !== s.autoScore && <span className="flex flex-1 flex-col gap-0.5"><Input className={`h-8 ${reason.trim() ? '' : 'border-rose-400 bg-rose-50'}`} placeholder={L('Why the automatic score is changed (required)', 'ليه الدرجة التلقائية اتغيّرت (لازم)')} value={reason} onChange={(e) => setReason(e.target.value)} />{!reason.trim() && <span className="text-[11px] font-semibold text-rose-700">{L('Write why you changed the automatic score.', 'اكتب ليه غيّرت الدرجة التلقائية.')}</span>}</span>}
           </div>
         </div>
       )}
