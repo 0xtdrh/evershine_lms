@@ -75,6 +75,7 @@ export async function GET(
   let totalExpected = 0
   let totalCollected = 0
   for (const inv of invoices) {
+    if (inv.status === 'CANCELLED') continue // phase 3 (4/12): a cancelled invoice is not money expected
     totalExpected += Number(inv.totalAmount)
     totalCollected += Number(inv.paidAmount) - Number(inv.refundedAmount) // net of refunds
   }

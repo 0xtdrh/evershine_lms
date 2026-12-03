@@ -344,7 +344,7 @@ export default function SalariesPage() {
                         </p>
                       </div>
                       <div className="space-y-1 text-right">
-                        <p className="text-slate-500">Academy Registrar Details:</p>
+                        <p className="text-slate-500">{L('Issued by:', 'صادر من:')}</p>
                         <p className="font-bold text-slate-800">
                           Main Branch Campus
                         </p>

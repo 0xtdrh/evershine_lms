@@ -23,6 +23,7 @@ import {
 import { notify } from '@/lib/notify'
 import { ArrowRightLeft, Loader2 } from 'lucide-react'
 import { campusLabel } from '@/lib/places/label'
+import { L, useI18n } from '@/lib/i18n/client'
 
 export type TransferEntityType = 'STUDENT' | 'TEACHER' | 'CLASS'
 
@@ -47,6 +48,7 @@ export function TransferEntityDialog({
   currentBatchId,
   onSuccess,
 }: TransferEntityDialogProps) {
+  useI18n()
   const queryClient = useQueryClient()
   const [targetCampusId, setTargetCampusId] = useState(currentCampusId ?? '')
   const [targetBatchId, setTargetBatchId] = useState(currentBatchId ?? '')
@@ -100,7 +102,7 @@ export function TransferEntityDialog({
         }),
       }),
     onSuccess: () => {
-      notify.success(`${entityLabel} transferred successfully`)
+      notify.success(L(`${entityLabel} transferred`, `${entityLabel} اتنقل`))
       queryClient.invalidateQueries({ queryKey: ['campus-students'] })
       queryClient.invalidateQueries({ queryKey: ['campus-teachers'] })
       queryClient.invalidateQueries({ queryKey: ['students'] })
@@ -111,7 +113,7 @@ export function TransferEntityDialog({
       onOpenChange(false)
     },
     onError: (err: Error) => {
-      notify.error('Transfer failed', { description: err.message })
+      notify.error(L('Transfer failed', 'النقل مانجحش'), { description: err.message })
     },
   })
 
@@ -121,17 +123,16 @@ export function TransferEntityDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="w-5 h-5 text-indigo-600" />
-            Transfer {entityType === 'STUDENT' ? 'Student' : entityType === 'TEACHER' ? 'Teacher' : 'Class'}
+            {entityType === 'STUDENT' ? L('Move the student to another branch', 'انقل الطالب لفرع تاني') : entityType === 'TEACHER' ? L('Move the instructor to another branch', 'انقل المدرب لفرع تاني') : L('Move the class to another branch', 'انقل الفصل لفرع تاني')}
           </DialogTitle>
           <DialogDescription>
-            Move <strong>{entityLabel}</strong> to another branch.
-            The user will receive an in-app notification when applicable.
+            <strong>{entityLabel}</strong> — {L('the person gets a notification when it applies.', 'الشخص بيوصله إشعار لو ينفع.')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label>Target branch</Label>
+            <Label>{L('Target branch', 'الفرع الجديد')}</Label>
             <Select
               value={targetCampusId || undefined}
               onValueChange={(v) => {
@@ -142,7 +143,7 @@ export function TransferEntityDialog({
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Select campus" />
+                <SelectValue placeholder={L('Pick a branch', 'اختار الفرع')} />
               </SelectTrigger>
               <SelectContent>
                 {campuses.map((c) => (
@@ -156,16 +157,16 @@ export function TransferEntityDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>{L('Cancel', 'إلغاء')}</Button>
           <Button
             onClick={() => mutation.mutate()}
             disabled={mutation.isPending || !targetCampusId}
             className="gap-2"
           >
             {mutation.isPending ? (
-              <><Loader2 className="w-4 h-4 animate-spin" /> Transferring…</>
+              <><Loader2 className="w-4 h-4 animate-spin" /> {L('Moving…', 'بينقل…')}</>
             ) : (
-              'Confirm transfer'
+              L('Confirm transfer', 'أكّد النقل')
             )}
           </Button>
         </DialogFooter>

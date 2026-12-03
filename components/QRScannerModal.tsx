@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Camera, CameraOff, Scan, AlertTriangle } from 'lucide-react'
 import { notify } from '@/lib/notify'
+import { L, useI18n } from '@/lib/i18n/client'
 
 interface Props {
   open: boolean
@@ -45,6 +46,7 @@ declare global {
 }
 
 export default function QRScannerModal({ open, onClose, onDetected }: Props) {
+  useI18n()
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const rafRef = useRef<number | null>(null)
@@ -86,11 +88,11 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
       scheduleScan()
     } catch (err: any) {
       if (err.name === 'NotAllowedError') {
-        setCameraError('Camera access denied. Please allow camera permission in your browser and try again.')
+        setCameraError(L('Camera access denied. Please allow camera permission in your browser and try again.', 'الكاميرا مقفولة. اسمح للمتصفح يستخدم الكاميرا وجرّب تاني.'))
       } else if (err.name === 'NotFoundError') {
-        setCameraError('No camera found on this device.')
+        setCameraError(L('No camera found on this device.', 'مفيش كاميرا على الجهاز ده.'))
       } else {
-        setCameraError(`Camera error: ${err.message}`)
+        setCameraError(`${L('Camera error', 'مشكلة في الكاميرا')}: ${err.message}`)
       }
     }
   }
@@ -170,10 +172,10 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Scan className="w-5 h-5 text-indigo-600" />
-            Camera QR / Barcode Scanner
+            {L('Camera QR / Barcode Scanner', 'قراءة الـ QR / الباركود بالكاميرا')}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Point the camera at a student ID card QR code or barcode to mark them present automatically.
+            {L('Point the camera at a student ID card QR code or barcode to mark them present automatically.', 'وجّه الكاميرا على QR أو باركود كارنيه الطالب علشان يتسجل حاضر لوحده.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -192,12 +194,12 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
             </div>
             {scanning && (
               <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse">
-                <Camera className="w-3.5 h-3.5" /> Scanning…
+                <Camera className="w-3.5 h-3.5" /> {L('Scanning…', 'بيقرا…')}
               </div>
             )}
             {lastScanned && (
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-green-600 text-white text-sm px-4 py-2 rounded-full font-medium shadow">
-                ✓ Detected: {lastScanned}
+                ✓ {L('Detected', 'اتقرا')}: {lastScanned}
               </div>
             )}
           </div>
@@ -208,9 +210,9 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
           <div className="mx-6 mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-amber-800">
-              <p className="font-semibold">Camera scanning not supported in this browser.</p>
+              <p className="font-semibold">{L('Camera scanning not supported in this browser.', 'المتصفح ده مش بيقرا بالكاميرا.')}</p>
               <p className="mt-1 text-xs text-amber-700">
-                This feature requires Google Chrome or Edge. Use the manual entry below instead.
+                {L('This feature requires Google Chrome or Edge. Use the manual entry below instead.', 'الميزة دي محتاجة Google Chrome أو Edge. اكتب الرقم تحت بدالها.')}
               </p>
             </div>
           </div>
@@ -221,7 +223,7 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
           <div className="mx-6 mb-4 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
             <CameraOff className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-red-800">
-              <p className="font-semibold">Camera unavailable</p>
+              <p className="font-semibold">{L('Camera unavailable', 'الكاميرا مش متاحة')}</p>
               <p className="mt-1 text-xs">{cameraError}</p>
             </div>
           </div>
@@ -231,17 +233,17 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
         <div className="px-6 pb-6 pt-3 space-y-3">
           <div className="border-t pt-4">
             <Label className="text-xs text-gray-500 uppercase tracking-wide">
-              Manual Entry (Registration No / Roll No)
+              {L('Manual Entry (Registration No / Roll No)', 'اكتب بإيدك (رقم القيد)')}
             </Label>
             <form onSubmit={handleManualSubmit} className="flex gap-2 mt-2">
               <Input
                 autoFocus={supported === false || !!cameraError}
-                placeholder="e.g. ES-2024-001 or scan with scanner gun…"
+                placeholder={L('e.g. TN/2026/0001 or scan with a scanner gun…', 'مثلاً TN/2026/0001 أو امسحه بجهاز الباركود…')}
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 className="text-sm"
               />
-              <Button type="submit" disabled={!manualCode.trim()}>Mark</Button>
+              <Button type="submit" disabled={!manualCode.trim()}>{L('Mark', 'سجّل')}</Button>
             </form>
           </div>
           <div className="flex justify-between items-center">
@@ -252,11 +254,11 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
                 className="text-xs gap-1.5"
                 onClick={() => { stopCamera(); startCamera() }}
               >
-                <Camera className="w-3.5 h-3.5" /> Restart Camera
+                <Camera className="w-3.5 h-3.5" /> {L('Restart Camera', 'شغّل الكاميرا تاني')}
               </Button>
             )}
             <Button variant="ghost" size="sm" className="ml-auto text-xs" onClick={handleClose}>
-              Close Scanner
+              {L('Close Scanner', 'اقفل القارئ')}
             </Button>
           </div>
         </div>

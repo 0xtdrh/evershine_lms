@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, Plus, Star, X } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { cairoToday } from '@/lib/dates/cairo'
 import type { ChildAnswer, ContactAnswer, FormField } from '@/lib/forms/rules'
 
 export type Prefill = { contact: ContactAnswer; children: ChildAnswer[] } | null
@@ -154,7 +155,7 @@ function ChildrenInput({ value, onChange, max, known }: { value: ChildAnswer[]; 
           </div>
           <input dir="auto" className={box} placeholder={L('First name', 'الاسم')} value={c.firstName ?? ''} onChange={(e) => setNew(i, { firstName: e.target.value })} />
           <label className="block text-sm text-slate-600">{L('Birth date', 'تاريخ الميلاد')}
-            <input type="date" className={box} value={c.dob ?? ''} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setNew(i, { dob: e.target.value })} />
+            <input type="date" className={box} value={c.dob ?? ''} max={cairoToday()} onChange={(e) => setNew(i, { dob: e.target.value })} />
           </label>
           <div className="grid grid-cols-2 gap-2">
             {(['MALE', 'FEMALE'] as const).map((g) => (

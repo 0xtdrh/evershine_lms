@@ -47,8 +47,10 @@ async function isPaidEnough(
   cycleNumber: number | null,
   partialCounts: boolean
 ): Promise<boolean> {
+  // phase 3 (4/12): never judge the payment by a cancelled invoice (an expired booking, «didn't pay to join»); newest first
   const invoice = await prisma.feeInvoice.findFirst({
-    where: { studentId, classSectionId, cycleNumber },
+    where: { studentId, classSectionId, cycleNumber, status: { not: 'CANCELLED' } },
+    orderBy: { createdAt: 'desc' },
   })
   if (!invoice) return false
   if (partialCounts) return Number(invoice.paidAmount) > 0

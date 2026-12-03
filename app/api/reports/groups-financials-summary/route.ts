@@ -38,7 +38,8 @@ export async function GET(_request: NextRequest) {
       subjectOfferings: activeYear
         ? { where: { academicYearId: activeYear.id, teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacherId: true } }
         : false,
-      invoices: { select: { totalAmount: true, paidAmount: true, refundedAmount: true } },
+      // phase 3 (4/12): a cancelled invoice is not money expected (same rule as business growth)
+      invoices: { where: { status: { not: 'CANCELLED' } }, select: { totalAmount: true, paidAmount: true, refundedAmount: true } },
     },
   })
 

@@ -81,7 +81,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
           <img src={d.mediaUrl} alt={title || ''} className={`rounded-lg border border-slate-100 ${full ? 'mx-auto max-h-[85vh]' : 'max-h-[480px] cursor-zoom-in'}`} onClick={full ? undefined : open} onContextMenu={noMenu} draggable={false} />
           {(d.captionEn || d.captionAr) && <figcaption className="text-xs text-slate-500">{pick(d.captionEn as string, d.captionAr as string)}</figcaption>}
         </figure>
-      ) : <p className="text-xs text-slate-400">Image not available</p>
+      ) : <p className="text-xs text-slate-400">{L('Image not available', 'الصورة مش متاحة')}</p>
       break
     case 'VIDEO': {
       const embed = d.url ? videoEmbedUrl(d.url as string) : null
@@ -94,7 +94,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
         <TrackedVideo src={d.mediaUrl as string} blockId={block.id} groupId={groupId} onContextMenu={noMenu} className={`rounded-lg bg-black ${fill ? 'h-full w-full' : 'w-full max-w-3xl'}`} />
       ) : embed ? (
         <div className={`overflow-hidden rounded-lg ${fill ? 'h-full w-full' : 'aspect-video w-full max-w-3xl'}`}><iframe src={embed} className="h-full w-full" allow="encrypted-media; fullscreen" allowFullScreen title={title || 'video'} /></div>
-      ) : <p className="text-xs text-slate-400">Video not available</p>
+      ) : <p className="text-xs text-slate-400">{L('Video not available', 'الفيديو مش متاح')}</p>
       break
     }
     case 'FILE': {
@@ -104,7 +104,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
         m?.format === 'pdf' && !d.downloadable
           ? <iframe src={`${d.mediaUrl}#toolbar=0`} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : 'h-[560px]'}`} title={name} />
           : <a href={d.mediaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><FileText className="h-4 w-4" /> {name}</a>
-      ) : <p className="text-xs text-slate-400">File not available</p>
+      ) : <p className="text-xs text-slate-400">{L('File not available', 'الملف مش متاح')}</p>
       break
     }
     case 'LINK':

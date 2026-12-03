@@ -113,7 +113,7 @@ export async function GET(
   }
   const attendancePct =
     attSummary.total > 0
-      ? Math.round(((attSummary.present + attSummary.late + attSummary.excused) / attSummary.total) * 100)
+      ? Math.round(((attSummary.present + attSummary.late) / attSummary.total) /* owner 24/10: excused counts as absent */ * 100)
       : null
 
   const results: Array<{

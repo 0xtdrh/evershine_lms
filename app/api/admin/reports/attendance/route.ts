@@ -97,10 +97,11 @@ export async function GET(request: NextRequest) {
     const absent = records.filter((r) => r.status === 'ABSENT').length
     const late = records.filter((r) => r.status === 'LATE').length
     const excused = records.filter((r) => r.status === 'EXCUSED').length
-    const attendanceRate = total > 0 ? Math.round((present / total) * 1000) / 10 : null
+    // phase 3 (4/12): one rule everywhere — PRESENT + LATE attended; ABSENT + EXCUSED not (owner 24/10)
+    const attendanceRate = total > 0 ? Math.round(((present + late) / total) * 1000) / 10 : null
 
     totalMarked += total
-    totalPresent += present
+    totalPresent += present + late
 
     let consecutiveUnexcusedAbsences = 0
     for (const r of records) {
@@ -159,7 +160,7 @@ export async function GET(request: NextRequest) {
     absent: g.absent,
     late: g.late,
     excused: g.excused,
-    attendanceRate: g.totalMarked > 0 ? Math.round((g.present / g.totalMarked) * 1000) / 10 : null,
+    attendanceRate: g.totalMarked > 0 ? Math.round(((g.present + g.late) / g.totalMarked) * 1000) / 10 : null,
   }))
 
   const atRiskStudents = students

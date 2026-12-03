@@ -40,7 +40,7 @@ export async function GET() {
 
   const attendancePct =
     summary.total > 0
-      ? Math.round(((summary.present + summary.late + summary.excused) / summary.total) * 100)
+      ? Math.round(((summary.present + summary.late) / summary.total) /* owner 24/10: excused counts as absent */ * 100)
       : null
 
   return successResponse({

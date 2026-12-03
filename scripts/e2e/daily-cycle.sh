@@ -4546,10 +4546,26 @@ echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scr
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'
 check "money balance: every rule holds on the whole e2e database" "$(echo "$MB" | tail -1)" "$(echo "$MB" | tail -1 | sed -E 's/[0-9]+ with problems/0 with problems/')"
+echo "== 112b. ONE ATTENDANCE RULE (owner 24/10, phase 3 4/12): present + late = attended; absent + excused = not — every screen"
+AYR=$(M "SELECT id FROM AcademicYear ORDER BY isActive DESC, startDate DESC LIMIT 1")
+ATTSQL=$(M "SELECT ROUND(SUM(r.status IN ('PRESENT','LATE'))/COUNT(*)*1000)/10 FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id=r.studentEnrollmentId WHERE e.status='ACTIVE' AND e.academicYearId='$AYR'")
+check "the attendance report's overall rate counts late as attended (same rule as business growth, parent home, passport…)" "$(api GET /api/admin/reports/attendance | jq_ "d['data']['overallRate']")" "$(python -c "print(float('$ATTSQL'))")"
+CXI=$(M "SELECT id FROM FeeInvoice WHERE classSectionId IS NOT NULL AND status<>'CANCELLED' AND paidAmount=0 ORDER BY createdAt DESC LIMIT 1"); CXG=$(M "SELECT classSectionId FROM FeeInvoice WHERE id='$CXI'"); CXS=$(M "SELECT status FROM FeeInvoice WHERE id='$CXI'")
+M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id='$CXI'"
+CXE=$(M "SELECT ROUND(COALESCE(SUM(totalAmount),0),2) FROM FeeInvoice WHERE classSectionId='$CXG' AND status<>'CANCELLED'")
+check "a cancelled invoice (expired booking, «didn't pay to join») is not money expected — group money window = business growth rule" "$(api GET /api/groups/$CXG/financials | jq_ "'%.2f' % d['data']['totals']['expected']")" "$(python -c "print('%.2f' % float('$CXE'))")"
+M "UPDATE FeeInvoice SET status='$CXS' WHERE id='$CXI'"
 echo "== 113. REPORTS AGREE (owner 4/12, phase 3): the same number in different reports (scripts/security/report-agreement.ts)"
 RA=$(DATABASE_URL="$URL" npx tsx scripts/security/report-agreement.ts 2>&1)
 echo "$RA" | grep -E "^BAD" | sed 's/^/   /'
 check "month report / month close / P&L = business growth / owner board (income, refunds, expenses, salaries, profit, 12 months)" "$(echo "$RA" | tail -1 | sed -E 's/^[0-9]+ numbers compared, //')" "0 disagree"
+echo "== 114. SECURITY PROBES (owner 4/12): read without sign-in · write as nobody / parent / student · another branch's ids"
+RP=$(npx tsx scripts/security/read-probe.ts "$B" 2>&1); echo "$RP" | grep -E "^(OPEN|CRASH)" | sed 's/^/   /'
+check "every page that shows data refuses a stranger (only the public ones answer) and nothing crashes" "$(echo "$RP" | tail -1 | sed -E 's/^[0-9]+ routes read without sign-in; //')" "0 to look at"
+WP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/write-probe.ts "$B" 2>&1); echo "$WP" | grep -E "^BAD" | sed 's/^/   /'
+check "every page that changes data refuses a stranger / parent / student outside their own area; money and accounts untouched" "$(echo "$WP" | tail -1 | sed -E 's/^[0-9]+ calls; //')" "0 answered 2xx / 5xx; money & account tables changed: none"
+PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" 2>&1); echo "$PP" | grep -E "^BAD" | sed 's/^/   /'
+check "a branch manager cannot open a student / group / invoice of another branch" "$(echo "$PP" | tail -1 | sed -E 's/^[0-9]+ routes opened by a branch manager with another branch.s ids; //')" "0 did not refuse"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 grep -E "⨯|Error:" /d/tn-e2e-app.log | grep -v webpackBuildWorker | head -5

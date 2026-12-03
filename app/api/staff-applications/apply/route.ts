@@ -138,6 +138,8 @@ export async function POST(request: NextRequest) {
         roles: ['SUPER_ADMIN', 'ADMIN'],
         title: '👤 New Staff Application',
         message: `${validated.fullName} applied for a ${validated.applicantType.toLowerCase().replace('_', ' ')} position (${validated.specialization}).`,
+        titleAr: '👤 طلب توظيف جديد',
+        messageAr: `${validated.fullName} قدّم على وظيفة (${validated.specialization}).`,
         type: 'STAFF_APP_SUBMITTED',
         relatedId: application.id,
       })

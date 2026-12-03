@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge'
 import { notify } from '@/lib/notify'
 import { Loader2, Upload, Trash2, Star, Palette, Type } from 'lucide-react'
+import { L, useI18n } from '@/lib/i18n/client'
 
 type FieldKey = 'studentName' | 'courseName' | 'levelName' | 'issueDate' | 'certificateId' | 'qrCode'
 
@@ -36,16 +37,18 @@ interface Template {
   isDefault: boolean
 }
 
-const FIELD_OPTIONS: { key: FieldKey; label: string; sample: string }[] = [
-  { key: 'studentName', label: 'Student Name', sample: 'Ahmed Mohamed' },
-  { key: 'courseName', label: 'Course Name', sample: 'Robotics — Level 2' },
-  { key: 'levelName', label: 'Level', sample: 'Level 2' },
-  { key: 'issueDate', label: 'Issue Date', sample: '12 September 2026' },
-  { key: 'certificateId', label: 'Certificate ID', sample: 'TN-CERT-2026-00001' },
-  { key: 'qrCode', label: 'QR Code', sample: '▦' },
+const FIELD_OPTIONS: { key: FieldKey; label: string; labelAr: string; sample: string }[] = [
+  { key: 'studentName', label: 'Student Name', labelAr: 'اسم الطالب', sample: 'Ahmed Mohamed' },
+  { key: 'courseName', label: 'Course Name', labelAr: 'اسم الكورس', sample: 'Robotics — Level 2' },
+  { key: 'levelName', label: 'Level', labelAr: 'المستوى', sample: 'Level 2' },
+  { key: 'issueDate', label: 'Issue Date', labelAr: 'تاريخ الإصدار', sample: '12 September 2026' },
+  { key: 'certificateId', label: 'Certificate ID', labelAr: 'رقم الشهادة', sample: 'TN-CERT-2026-00001' },
+  { key: 'qrCode', label: 'QR Code', labelAr: 'كود QR', sample: '▦' },
 ]
+const fieldName = (key: FieldKey) => { const o = FIELD_OPTIONS.find((x) => x.key === key); return o ? L(o.label, o.labelAr) : key }
 
 export default function CertificateTemplatesPage() {
+  useI18n()
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -68,7 +71,7 @@ export default function CertificateTemplatesPage() {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['certificate-templates'] })
-      notify.success('Certificate template saved')
+      notify.success(L('Certificate template saved', 'تصميم الشهادة اتحفظ'))
       setName('')
       setBackgroundBase64(null)
       setFields([])
@@ -77,7 +80,7 @@ export default function CertificateTemplatesPage() {
       if (err instanceof ApiError && err.fieldErrors.length > 0) {
         notify.error(err.fieldErrors.map((fe) => `${fe.field}: ${fe.message}`).join(' · '))
       } else {
-        notify.error(err instanceof Error ? err.message : 'Failed to save template')
+        notify.error(err instanceof Error ? err.message : L('Failed to save template', 'التصميم ماتحفظش'))
       }
     },
   })
@@ -86,7 +89,7 @@ export default function CertificateTemplatesPage() {
     mutationFn: (id: string) => fetchApi(`/api/certificate-templates/${id}`, { method: 'PATCH', body: JSON.stringify({ isDefault: true }) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['certificate-templates'] })
-      notify.success('Default template updated')
+      notify.success(L('Default template updated', 'التصميم الأساسي اتغيّر'))
     },
   })
 
@@ -94,9 +97,9 @@ export default function CertificateTemplatesPage() {
     mutationFn: (id: string) => fetchApi(`/api/certificate-templates/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['certificate-templates'] })
-      notify.success('Template deleted')
+      notify.success(L('Template deleted', 'التصميم اتمسح'))
     },
-    onError: () => notify.error('Cannot delete — this template is used by existing certificates'),
+    onError: () => notify.error(L('Cannot delete — this template is used by existing certificates', 'مينفعش يتمسح — فيه شهادات طالعة بالتصميم ده')),
   })
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -168,9 +171,9 @@ export default function CertificateTemplatesPage() {
     <div className="p-6 max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <Palette className="w-6 h-6 text-indigo-600" /> Certificate Designer
+          <Palette className="w-6 h-6 text-indigo-600" /> {L('Certificate Designer', 'تصميم الشهادات')}
         </h1>
-        <p className="text-sm text-slate-500 mt-1">Upload a certificate background, then click on the design to place each variable exactly where it should print.</p>
+        <p className="text-sm text-slate-500 mt-1">{L('Upload a certificate background, then click on the design to place each variable exactly where it should print.', 'ارفع خلفية الشهادة، وبعدين دوس على التصميم تحط كل بيان في مكانه بالظبط.')}</p>
       </div>
 
       {/* Existing templates */}
@@ -184,16 +187,16 @@ export default function CertificateTemplatesPage() {
               <CardContent className="p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold truncate">{t.name}</span>
-                  {t.isDefault && <Badge className="bg-indigo-100 text-indigo-800 border-0 text-[10px]">Default</Badge>}
+                  {t.isDefault && <Badge className="bg-indigo-100 text-indigo-800 border-0 text-[10px]">{L('Default', 'الأساسي')}</Badge>}
                 </div>
                 <div className="flex gap-2">
                   {!t.isDefault && (
                     <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => setDefaultMutation.mutate(t.id)}>
-                      <Star className="w-3 h-3" /> Set Default
+                      <Star className="w-3 h-3" /> {L('Set Default', 'خليه الأساسي')}
                     </Button>
                   )}
                   <Button size="sm" variant="ghost" className="gap-1 text-xs text-red-600" onClick={() => deleteMutation.mutate(t.id)}>
-                    <Trash2 className="w-3 h-3" /> Delete
+                    <Trash2 className="w-3 h-3" /> {L('Delete', 'امسح')}
                   </Button>
                 </div>
               </CardContent>
@@ -205,20 +208,20 @@ export default function CertificateTemplatesPage() {
       {/* Designer */}
       <Card className="border-t-4 border-t-indigo-500">
         <CardHeader>
-          <CardTitle className="text-base">New Template</CardTitle>
-          <CardDescription>Step 1: upload a background. Step 2: add each variable, then click on the image where it should appear.</CardDescription>
+          <CardTitle className="text-base">{L('New Template', 'تصميم جديد')}</CardTitle>
+          <CardDescription>{L('Step 1: upload a background. Step 2: add each variable, then click on the image where it should appear.', 'خطوة 1: ارفع الخلفية. خطوة 2: ضيف كل بيان ودوس على الصورة في المكان اللي يظهر فيه.')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label>Template Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Robotics Level Certificate 2026" />
+              <Label>{L('Template Name', 'اسم التصميم')}</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('e.g. Robotics Level Certificate 2026', 'مثلاً شهادة مستوى الروبوتات 2026')} />
             </div>
             <div className="space-y-1">
-              <Label>Background Image</Label>
+              <Label>{L('Background Image', 'صورة الخلفية')}</Label>
               <input ref={fileInputRef} type="file" accept="image/png, image/jpeg, image/gif" onChange={handleFileChange} className="hidden" />
               <Button variant="outline" size="sm" className="gap-2" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="w-4 h-4" /> {backgroundBase64 ? 'Change Image' : 'Upload Image'}
+                <Upload className="w-4 h-4" /> {backgroundBase64 ? L('Change Image', 'غيّر الصورة') : L('Upload Image', 'ارفع صورة')}
               </Button>
             </div>
           </div>
@@ -227,14 +230,14 @@ export default function CertificateTemplatesPage() {
             <>
               <div className="flex items-center gap-2">
                 <Select value={addingKey} onValueChange={(v) => setAddingKey(v as FieldKey)}>
-                  <SelectTrigger className="max-w-xs"><SelectValue placeholder="Add a variable..." /></SelectTrigger>
+                  <SelectTrigger className="max-w-xs"><SelectValue placeholder={L('Add a variable…', 'ضيف بيان…')} /></SelectTrigger>
                   <SelectContent>
                     {FIELD_OPTIONS.filter((o) => !usedKeys.has(o.key)).map((o) => (
-                      <SelectItem key={o.key} value={o.key}>{o.label}</SelectItem>
+                      <SelectItem key={o.key} value={o.key}>{L(o.label, o.labelAr)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" disabled={!addingKey} onClick={addField}>Add</Button>
+                <Button size="sm" variant="outline" disabled={!addingKey} onClick={addField}>{L('Add', 'ضيف')}</Button>
               </div>
 
               <div
@@ -243,7 +246,7 @@ export default function CertificateTemplatesPage() {
                 className="relative w-full rounded-lg overflow-hidden border-2 border-dashed border-indigo-300 cursor-crosshair select-none"
                 style={{ aspectRatio: '1.414 / 1' }}
               >
-                <img src={backgroundBase64} alt="Certificate background" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+                <img src={backgroundBase64} alt={L('Certificate background', 'خلفية الشهادة')} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
                 {fields.map((f) => (
                   <button
                     key={f.key}
@@ -262,26 +265,26 @@ export default function CertificateTemplatesPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-slate-500">Click a field's tag above (or in the list below) to select it, then click on the image to move it there — or use the arrow keys to nudge it (hold Shift for bigger steps).</p>
+              <p className="text-xs text-slate-500">{L('Click a field’s tag above (or in the list below) to select it, then click on the image to move it there — or use the arrow keys to nudge it (hold Shift for bigger steps).', 'دوس على البيان فوق (أو في القايمة تحت) تختاره، وبعدين دوس على الصورة تنقله — أو حرّكه بالأسهم (مع Shift خطوات أكبر).')}</p>
 
               {fields.length > 0 && (
                 <div className="space-y-2">
                   {fields.map((f) => (
                     <div key={f.key} className={`flex items-center gap-3 p-2 rounded-lg border ${selectedFieldKey === f.key ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200'}`}>
                       <button type="button" onClick={() => setSelectedFieldKey(f.key)} className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                        <Type className="w-3.5 h-3.5 text-slate-400" /> {f.label}
+                        <Type className="w-3.5 h-3.5 text-slate-400" /> {fieldName(f.key)}
                       </button>
                       <span className="text-xs text-slate-400">x:{f.x}% y:{f.y}%</span>
                       {selectedFieldKey === f.key && (
                         <div className="flex items-center gap-2 ml-auto">
-                          <Input type="number" value={f.fontSizePx} onChange={(e) => updateField(f.key, { fontSizePx: Number(e.target.value) })} className="w-16 h-7 text-xs" title="Font size (px)" />
+                          <Input type="number" value={f.fontSizePx} onChange={(e) => updateField(f.key, { fontSizePx: Number(e.target.value) })} className="w-16 h-7 text-xs" title={L('Font size (px)', 'حجم الخط (px)')} />
                           <input type="color" value={f.color} onChange={(e) => updateField(f.key, { color: e.target.value })} className="w-7 h-7 rounded cursor-pointer" />
                           <Select value={f.align} onValueChange={(v) => updateField(f.key, { align: v as 'left' | 'center' | 'right' })}>
                             <SelectTrigger className="w-24 h-7 text-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="left">Left</SelectItem>
-                              <SelectItem value="center">Center</SelectItem>
-                              <SelectItem value="right">Right</SelectItem>
+                              <SelectItem value="left">{L('Left', 'شمال')}</SelectItem>
+                              <SelectItem value="center">{L('Center', 'وسط')}</SelectItem>
+                              <SelectItem value="right">{L('Right', 'يمين')}</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -298,7 +301,7 @@ export default function CertificateTemplatesPage() {
                 className="gap-2"
               >
                 {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                Save Template
+                {L('Save Template', 'احفظ التصميم')}
               </Button>
             </>
           )}

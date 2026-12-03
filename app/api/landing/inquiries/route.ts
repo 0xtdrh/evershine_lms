@@ -68,6 +68,8 @@ export async function POST(request: NextRequest) {
         roles: ['SUPER_ADMIN', 'ADMIN'],
         title: '📥 New Landing Lead',
         message: `${validated.name} (${validated.phone}) submitted an inquiry: "${preview}"`,
+        titleAr: '📥 طلب جديد من الموقع',
+        messageAr: `${validated.name} (${validated.phone}) بعت طلب: «${preview}»`,
         type: 'LEAD_SUBMITTED',
         relatedId: inquiry.id,
       })

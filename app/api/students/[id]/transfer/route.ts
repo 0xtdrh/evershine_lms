@@ -29,6 +29,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const denied = requirePermission(role, 'group_transfers', 'read')
   if (denied) return denied
   const { id } = await params
+  // security probe 4/12: only a student of the person's places
+  if (!(await (await import('@/lib/places/server')).canSeeStudent(session.user, id))) return errors.forbidden()
 
   const sp = new URL(request.url).searchParams
   const from = sp.get('from')

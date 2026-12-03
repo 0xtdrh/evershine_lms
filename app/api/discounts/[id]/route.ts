@@ -76,6 +76,8 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
           userId: a.requestedById,
           title: action === 'approve' ? 'Discount approved' : 'Discount rejected',
           message: `${a.discountType.name}${reason ? ` — ${reason}` : ''}`,
+          titleAr: action === 'approve' ? 'الخصم اتوافق عليه' : 'الخصم اترفض',
+          messageAr: `${a.discountType.name}${reason ? ` — ${reason}` : ''}`,
           type: 'DISCOUNT_REQUEST',
           relatedId: id,
         },

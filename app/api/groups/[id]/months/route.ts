@@ -52,7 +52,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     prisma.studentEnrollment.findMany({ where: { classSectionId: { in: chain } }, select: { classSectionId: true, studentId: true, withdrawalReason: true, student: { select: { firstName: true, lastName: true } } } }), // the whole chain: the next month may be another instructor's
     prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { classSectionId: { in: allowed } } }, select: { status: true, attendanceDate: true, studentEnrollment: { select: { classSectionId: true } } } }),
     prisma.groupSessionLog.findMany({ where: { classSectionId: { in: allowed }, status: 'HELD' }, select: { classSectionId: true, sessionDate: true } }),
-    seeMoney ? prisma.feeInvoice.findMany({ where: { classSectionId: { in: allowed } }, select: { classSectionId: true, totalAmount: true, paidAmount: true, refundedAmount: true } }) : Promise.resolve([]),
+    seeMoney ? prisma.feeInvoice.findMany({ where: { classSectionId: { in: allowed }, status: { not: 'CANCELLED' } }, select: { classSectionId: true, totalAmount: true, paidAmount: true, refundedAmount: true } }) : Promise.resolve([]),
   ])
   const byId = new Map(groups.map((g) => [g.id, g]))
   const inMonth = (g: string) => enrolled.filter((e) => e.classSectionId === g)

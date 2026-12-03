@@ -54,7 +54,7 @@ const MONTHS = [
 const renderBankAccountsTable = (bankAccountsStr: string) => {
   const rows = paymentDetailsRowsFromSnapshot(bankAccountsStr)
   if (rows.length === 0) {
-    return <p className="text-[10px] text-gray-500 italic">Please deposit cash at the Accounts Office.</p>
+    return <p className="text-[10px] text-gray-500 italic">{L('Pay at the branch.', 'الدفع في الفرع.')}</p>
   }
 
   return (

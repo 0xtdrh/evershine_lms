@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client'
 
+import { cairoToday } from '@/lib/dates/cairo'
 import { CSSProperties, useState, useRef, useEffect, useMemo } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
@@ -152,7 +153,8 @@ function getAvatarDataUrl(firstName: string, lastName: string, bgColor: string) 
 }
 
 export default function DocumentsPage() {
-  useI18n() // re-render on a language switch
+  const { locale } = useI18n() // re-render on a language switch
+  const isAr = locale === 'ar'
   const { data: session, status } = useSession()
   const router = useRouter()
   const isAdmin = session?.user?.role === 'SUPER_ADMIN' || session?.user?.role === 'ADMIN' || session?.user?.role === 'BRANCH_MANAGER' || session?.user?.role === 'SECRETARY'
@@ -499,7 +501,7 @@ export default function DocumentsPage() {
       }
 
       const getReportRows = (): ReportRow[] => {
-        const isoDate = new Date().toISOString().split('T')[0];
+        const isoDate = cairoToday();
         if (!liveReport) {
           return [
             { label: 'Report Type', value: reportSubtype === 'fees' ? 'Fees Report' : reportSubtype === 'attendance' ? 'Attendance Report' : 'Performance Report' },
@@ -854,7 +856,7 @@ export default function DocumentsPage() {
                     : 'bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                 }`}
               >
-                <Briefcase className="w-4 h-4 sm:w-5 sm:h-5 mb-1" /> <span>Staff ID</span>
+                <Briefcase className="w-4 h-4 sm:w-5 sm:h-5 mb-1" /> <span>{L('Staff ID', 'كارنيه موظف')}</span>
               </button>
               <button
                 onClick={() => { setDocType('teacher_experience'); setSelectedStudent(null); setSelectedAdministrationUser(null); setSelectedTeacher(null); setTeacherSearch('') }}
@@ -1192,8 +1194,8 @@ export default function DocumentsPage() {
                     ) : (
                       <>
                         <Download className="w-4 h-4" />
-                        <span className="hidden sm:inline">Download Document PDF</span>
-                        <span className="inline sm:hidden">Download PDF</span>
+                        <span className="hidden sm:inline">{L('Download the document (PDF)', 'نزّل المستند (PDF)')}</span>
+                        <span className="inline sm:hidden">{L('Download PDF', 'نزّل PDF')}</span>
                       </>
                     )}
                   </Button>
@@ -1357,7 +1359,7 @@ export default function DocumentsPage() {
                   </div>
 
                   <div className="p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-[9px] leading-relaxed flex items-start gap-2">
-                    <span className="font-bold">⚠️ ADVISORY:</span>
+                    <span className="font-bold">{L('⚠️ Note:', '⚠️ ملحوظة:')}</span>
                     <span>{L('Contains sensitive details. Distribute responsibly and secure all backups under local IT compliance protocol.', 'فيه بيانات حساسة. وزّعه بحذر وأمّن النسخ.')}</span>
                   </div>
                 </div>
@@ -1402,14 +1404,14 @@ export default function DocumentsPage() {
                           </div>
                           <div className="flex flex-col w-[330px]">
                             <h2 className="text-[24px] font-black tracking-tight text-[#1e3a8a] leading-[1.2] m-0 uppercase whitespace-nowrap">TechNova</h2>
-                            <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-[#2563eb] leading-[1.2] mt-1 block whitespace-nowrap">Student Identity Card</span>
+                            <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-[#2563eb] leading-[1.2] mt-1 block whitespace-nowrap">{L('Student ID card', 'كارنيه طالب')}</span>
                           </div>
                         </div>
 
                         {/* Details Table (Html2canvas Safe) */}
                         <div className="flex flex-col gap-[12px] text-[14px] font-bold text-[#1f2937] relative z-10 flex-1 w-full">
                           <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Name</div>
+                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Name', 'الاسم')}</div>
                              <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudent.firstName} {selectedStudent.lastName}</div>
                           </div>
@@ -1419,17 +1421,17 @@ export default function DocumentsPage() {
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">TN-{new Date().getFullYear().toString().slice(-2)}-{selectedStudent.registrationNumber.slice(-4)}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Class</div>
+                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Course', 'الكورس')}</div>
                              <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudentClassSection}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Group</div>
+                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Group', 'الجروب')}</div>
                              <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudent.shift ? sessionShiftFormalLabel(selectedStudent.shift) : 'N/A'}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Session</div>
+                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Session', 'الحصة')}</div>
                              <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</div>
                           </div>
@@ -1438,14 +1440,14 @@ export default function DocumentsPage() {
                         {/* Footer Functional */}
                         <div className="mt-auto flex justify-between items-end relative z-10 w-full shrink-0">
                             <div className="block">
-                               <div className="text-[10px] text-[#6b7280] font-bold leading-[1.2] mb-1 block">Issued:</div>
+                               <div className="text-[10px] text-[#6b7280] font-bold leading-[1.2] mb-1 block">{L('Issued:', 'صدر:')}</div>
                                <div className="text-[13px] font-black text-[#1e3a8a] leading-[1.2] whitespace-nowrap block">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
                             </div>
                             <div className="block text-center">
                                 <div className="w-[130px] border-b-[2px] border-[#1e3a8a] pb-2 mx-auto mb-2">
-                                   <span className="font-serif italic text-[#1e3a8a] text-[13px] leading-[1.2] block">System Authorized</span>
+                                   <span className="font-serif italic text-[#1e3a8a] text-[13px] leading-[1.2] block">{L('Issued by the system', 'صادر من السيستم')}</span>
                                 </div>
-                                <span className="text-[9px] uppercase font-bold text-[#6b7280] tracking-widest leading-[1.2] block">Principal</span>
+                                <span className="text-[9px] uppercase font-bold text-[#6b7280] tracking-widest leading-[1.2] block">{L('Director', 'المدير')}</span>
                             </div>
                         </div>
                       </div>
@@ -1493,13 +1495,13 @@ export default function DocumentsPage() {
                               <img src={qrCodeDataUrl} alt="Attendance QR Code" className="w-full h-full object-contain" />
                             ) : (
                               <div className="w-full h-full bg-gray-50 flex items-center justify-center rounded-xl border border-dashed border-[#d1d5db]">
-                                <span className="text-[10px] text-[#9ca3af] font-medium text-center">Attendance QR unavailable</span>
+                                <span className="text-[10px] text-[#9ca3af] font-medium text-center">{L('Attendance QR not available', 'QR الحضور مش متاح')}</span>
                               </div>
                             )}
                           </div>
                           <div className="w-[160px] bg-[#1e3a8a] text-white px-4 py-2.5 rounded-lg text-center shadow-md border border-[#1e40af]">
-                            <span className="text-[10px] font-black tracking-[0.2em] uppercase block leading-[1.2]">Scan for Attendance</span>
-                            <span className="text-[8px] font-medium text-[#bfdbfe] mt-1 block opacity-90 leading-[1.2]">Student attendance credential</span>
+                            <span className="text-[10px] font-black tracking-[0.2em] uppercase block leading-[1.2]">{L('Scan for attendance', 'امسح للحضور')}</span>
+                            <span className="text-[8px] font-medium text-[#bfdbfe] mt-1 block opacity-90 leading-[1.2]">{L('Student attendance card', 'كارت حضور الطالب')}</span>
                           </div>
                       </div>
 
@@ -1510,24 +1512,24 @@ export default function DocumentsPage() {
                             {/* Information Table */}
                             <div className="block w-full pt-2">
                                 <div className="block w-full mb-6">
-                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Father's Name</div>
+                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Parent name', 'اسم ولي الأمر')}</div>
                                     <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-full break-words block">{selectedStudent.fatherName || 'Not Provided'}</div>
                                 </div>
                                 
                                 <div className="flex flex-row w-full gap-[30px] mb-6">
                                     <div className="block w-[160px]">
-                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Parent Contact</div>
+                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Parent mobile', 'موبايل ولي الأمر')}</div>
                                         <div className="text-[#0f172a] font-black text-[14px] leading-[1.2] w-full block">—</div>
                                     </div>
                                     <div className="block w-[160px]">
-                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Address</div>
-                                        <div className="text-[#0f172a] font-black text-[14px] leading-[1.2] w-full block">El Kawthar, Hurghada</div>
+                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Address', 'العنوان')}</div>
+                                        <div className="text-[#0f172a] font-black text-[14px] leading-[1.2] w-full block">{L('El Kawthar, Hurghada', 'الكوثر، الغردقة')}</div>
                                     </div>
                                 </div>
 
                                 <div className="block w-full">
-                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Residential Address</div>
-                                    <div className="text-[#0f172a] font-bold text-[13px] leading-[1.4] w-full break-words block">El Kawthar, Hurghada</div>
+                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Home address', 'عنوان السكن')}</div>
+                                    <div className="text-[#0f172a] font-bold text-[13px] leading-[1.4] w-full break-words block">{L('El Kawthar, Hurghada', 'الكوثر، الغردقة')}</div>
                                 </div>
                             </div>
                             
@@ -1536,7 +1538,7 @@ export default function DocumentsPage() {
                                 <div className="bg-[#eff6ff] border border-[#dbeafe] rounded-xl p-4 w-full">
                                     <div className="flex items-center mb-2">
                                         <div className="w-1.5 h-1.5 rounded-full bg-[#ef4444] mr-2" />
-                                        <div className="text-[11px] uppercase font-black tracking-widest text-[#1e3a8a] leading-[1.2]">Important Notice</div>
+                                        <div className="text-[11px] uppercase font-black tracking-widest text-[#1e3a8a] leading-[1.2]">{L('Important', 'مهم')}</div>
                                     </div>
                                     <p className="text-[10px] text-[#4b5563] leading-[1.5] font-medium m-0 p-0 w-full">
                                         This identity card is the property of <strong className="text-[#1f2937]">TechNova</strong>. It must be carried during academy hours and presented upon request. If found, please return it to the administration office immediately or contact the academy helpline.
@@ -1588,12 +1590,12 @@ export default function DocumentsPage() {
                           <AcademyLogo className="w-16 h-16 text-[#1e3a8a] shrink-0" />
                           <div>
                             <h2 className="text-[24px] font-black uppercase text-[#1e3a8a] leading-none tracking-tight">TECHNOVA</h2>
-                            <p className="text-[9.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1.5">STEM · Robotics · Programming</p>
-                            <p className="text-[8.5px] text-gray-600 mt-0.5">El Kawthar, Hurghada, Egypt</p>
+                            <p className="text-[9.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1.5">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
+                            <p className="text-[8.5px] text-gray-600 mt-0.5">{L('El Kawthar, Hurghada, Egypt', 'الكوثر، الغردقة، مصر')}</p>
                           </div>
                         </div>
                         <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
-                          <p>📍 El Kawthar, Hurghada</p>
+                          <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
                           <p className="mt-2 text-indigo-600 font-mono">Date: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                         </div>
                       </div>
@@ -1628,26 +1630,40 @@ export default function DocumentsPage() {
                         {/* Meta */}
                         <div className="flex flex-wrap text-[12px] leading-tight text-gray-800 flex-1 justify-between">
                           <div className="block w-[45%] mb-3">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Student Name</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Student name', 'اسم الطالب')}</span>
                             <span className="font-black text-gray-900 text-[14px] block">{selectedStudent.firstName} {selectedStudent.lastName}</span>
                           </div>
                           <div className="block w-[45%] mb-3">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Father Name</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Parent name', 'اسم ولي الأمر')}</span>
                             <span className="font-black text-gray-900 text-[14px] block">{selectedStudent.fatherName}</span>
                           </div>
                           <div className="block w-[45%]">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Group</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Group', 'الجروب')}</span>
                             <span className="font-black text-gray-900 text-[13px] block">{selectedStudentClassSection}</span>
                           </div>
                           <div className="block w-[45%]">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Roll / Reg ID</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Registration no.', 'رقم القيد')}</span>
                             <span className="font-bold text-gray-900 text-[13px] block">{selectedStudentRollNumber} / <span className="font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</span></span>
                           </div>
                         </div>
                       </div>
 
                       {/* Formal Text Paragraph */}
-                      <div className="w-full text-[13px] text-gray-800 space-y-4 leading-relaxed text-left mt-6 relative z-10 font-medium">
+                      <div className="w-full text-[13px] text-gray-800 space-y-4 leading-relaxed text-start mt-6 relative z-10 font-medium">
+                        {isAr ? (<>
+                        <p>
+                          نشهد بأن <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>، ولي أمره <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>، رقم القيد <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>، طالب في TechNova.
+                        </p>
+                        <p>
+                          الطالب حاليًا في جروب <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong> برقم قيد <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> للعام <strong className="font-black text-gray-900">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</strong>.
+                        </p>
+                        <p>
+                          وخلال فترة دراسته عندنا كان مجتهد ومنضبط وأخلاقه كويسة، وسلوكه ممتاز.
+                        </p>
+                        <p>
+                          الشهادة دي صادرة بناءً على طلب الطالب للتحقق الرسمي، ونتمنى له كل التوفيق في دراسته.
+                        </p>
+                        </>) : (<>
                         <p>
                           This is to certify that <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>,{' '}
                           son / daughter of Mr. <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>, registration number{' '}
@@ -1670,6 +1686,7 @@ export default function DocumentsPage() {
                           This certificate is issued at the request of the student for official verification and record purposes.{' '}
                           We wish him/her the absolute best in all future academic pursuits.
                         </p>
+                        </>)}
                       </div>
 
                       <div className="flex-1 min-h-[32px]" />
@@ -1677,9 +1694,9 @@ export default function DocumentsPage() {
                       <div className="w-full flex justify-between items-end mb-8 relative z-10">
                         <div className="block text-center">
                           <div className="w-48 border-b-2 border-gray-400 pb-2 mx-auto mb-2">
-                            <span className="font-black text-[13px] text-gray-900 block">Principal Signature</span>
+                            <span className="font-black text-[13px] text-gray-900 block">{L('Director signature', 'توقيع المدير')}</span>
                           </div>
-                          <span className="text-[10px] uppercase font-bold text-gray-600 tracking-widest block">Authorized Seal &amp; Signature</span>
+                          <span className="text-[10px] uppercase font-bold text-gray-600 tracking-widest block">{L('Seal & signature', 'الختم والتوقيع')}</span>
                         </div>
                       </div>
                     </div>
@@ -1722,9 +1739,9 @@ export default function DocumentsPage() {
                         <div className="flex-1 text-center">
                           <h1 className="text-[22px] font-black uppercase tracking-wide text-black leading-tight mb-1">{activeResultCardConfig.academyNameOverride || 'TECHNOVA'}</h1>
                           <div className="w-72 h-[2px] bg-black mx-auto mb-1" />
-                          <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-gray-600">STEM · Robotics · Programming</p>
-                          <p className="text-[8px] text-gray-500 mt-0.5">El Kawthar, Hurghada, Egypt</p>
-                          <p className="text-[8px] text-gray-500">TechNova · El Kawthar, Hurghada, Egypt</p>
+                          <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-gray-600">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
+                          <p className="text-[8px] text-gray-500 mt-0.5">{L('El Kawthar, Hurghada, Egypt', 'الكوثر، الغردقة، مصر')}</p>
+                          <p className="text-[8px] text-gray-500">{L('TechNova · El Kawthar, Hurghada, Egypt', 'TechNova · الكوثر، الغردقة، مصر')}</p>
                         </div>
                         <div className="w-20 shrink-0 text-right text-[8px] font-bold text-gray-600">
                           <p>{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
@@ -1741,16 +1758,16 @@ export default function DocumentsPage() {
                       {activeResultCardConfig.showStudentInfo && <div className="w-full flex items-stretch border border-black mb-3.5">
                         <div className="flex-1 p-2.5 text-[9px] space-y-1">
                           <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">Roll No:</span><span className="font-black underline">{selectedStudentRollNumber}</span></div>
-                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">Shift / Mode:</span><span className="font-bold underline uppercase">{getCanonicalStudentShift(selectedStudent)} / PHYSICAL</span></div>
+                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Reg. no.:', 'رقم القيد:')}</span><span className="font-black underline">{selectedStudentRollNumber}</span></div>
+                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Way:', 'طريقة الحضور:')}</span><span className="font-bold underline uppercase">{getCanonicalStudentShift(selectedStudent)} / PHYSICAL</span></div>
                             
-                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">Reg No:</span><span className="font-black underline font-mono text-[8.5px]">{selectedStudent.registrationNumber}</span></div>
+                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Reg. no.:', 'رقم القيد:')}</span><span className="font-black underline font-mono text-[8.5px]">{selectedStudent.registrationNumber}</span></div>
                             
-                            <div className="flex gap-1 col-span-2"><span className="font-bold uppercase w-24 shrink-0">Student Name:</span><span className="font-black underline">{selectedStudent.firstName} {selectedStudent.lastName}</span></div>
-                            <div className="flex gap-1 col-span-2"><span className="font-bold uppercase w-24 shrink-0">Father Name:</span><span className="font-black underline">{selectedStudent.fatherName || '—'}</span></div>
+                            <div className="flex gap-1 col-span-2"><span className="font-bold uppercase w-24 shrink-0">{L('Student name:', 'اسم الطالب:')}</span><span className="font-black underline">{selectedStudent.firstName} {selectedStudent.lastName}</span></div>
+                            <div className="flex gap-1 col-span-2"><span className="font-bold uppercase w-24 shrink-0">{L('Parent name:', 'اسم ولي الأمر:')}</span><span className="font-black underline">{selectedStudent.fatherName || '—'}</span></div>
                             
-                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">Class / Sec:</span><span className="font-black underline">{selectedStudentClassSection}</span></div>
-                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">Date of Issue:</span><span className="font-bold">{new Date().toLocaleDateString('en-GB')}</span></div>
+                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Group:', 'الجروب:')}</span><span className="font-black underline">{selectedStudentClassSection}</span></div>
+                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Issue date:', 'تاريخ الإصدار:')}</span><span className="font-bold">{new Date().toLocaleDateString('en-GB')}</span></div>
                           </div>
                         </div>
                         <div className="w-20 shrink-0 border-l border-black p-1 flex items-center justify-center bg-gray-50">
@@ -1765,17 +1782,17 @@ export default function DocumentsPage() {
                       <table className="w-full text-[9px]" style={{ borderCollapse: 'collapse', border: '1px solid black' }}>
                         <thead>
                           <tr style={{ background: '#1e3a8a', color: 'white' }}>
-                            {activeResultCardConfig.showSubjectNames && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'left', width: '38%' }}>Course</th>}
-                            {activeResultCardConfig.showTotalMarks && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>Total Marks</th>}
-                            {activeResultCardConfig.showObtainedMarks && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>Obtained Marks</th>}
+                            {activeResultCardConfig.showSubjectNames && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'left', width: '38%' }}>{L('Course', 'الكورس')}</th>}
+                            {activeResultCardConfig.showTotalMarks && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>{L('Total marks', 'الدرجة الكلية')}</th>}
+                            {activeResultCardConfig.showObtainedMarks && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>{L('Marks', 'الدرجة')}</th>}
                             {activeResultCardConfig.showPercentage && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>%</th>}
-                            {activeResultCardConfig.showGrade && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>Grade</th>}
-                            {activeResultCardConfig.showResultStatus && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>Result</th>}
+                            {activeResultCardConfig.showGrade && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>{L('Grade', 'التقدير')}</th>}
+                            {activeResultCardConfig.showResultStatus && <th style={{ border: '1px solid #1e3a8a', padding: '4px 6px', textAlign: 'center' }}>{L('Result', 'النتيجة')}</th>}
                           </tr>
                         </thead>
                         <tbody>
                           {subjectsToRender.length === 0 ? (
-                            <tr><td colSpan={6} style={{ border: '1px solid black', padding: '12px', textAlign: 'center', color: '#9ca3af', fontWeight: 'bold' }}>No exam results recorded for this student.</td></tr>
+                            <tr><td colSpan={6} style={{ border: '1px solid black', padding: '12px', textAlign: 'center', color: '#9ca3af', fontWeight: 'bold' }}>{L('No results for this student yet.', 'لسه مفيش نتايج للطالب ده.')}</td></tr>
                           ) : (
                             subjectsToRender.map((s: any, idx: number) => {
                                   const pct = s.total > 0 && s.obtained !== null ? Math.round((s.obtained / s.total) * 100) : 0
@@ -1792,7 +1809,7 @@ export default function DocumentsPage() {
                             })
                           )}
                           <tr style={{ background: '#eff6ff' }}>
-                            <td style={{ border: '1px solid black', padding: '4px 6px', fontWeight: '900', textTransform: 'uppercase', fontSize: '8.5px' }}>Total</td>
+                            <td style={{ border: '1px solid black', padding: '4px 6px', fontWeight: '900', textTransform: 'uppercase', fontSize: '8.5px' }}>{L('Total', 'الإجمالي')}</td>
                             {activeResultCardConfig.showTotalMarks && <td style={{ border: '1px solid black', padding: '4px 6px', textAlign: 'center', fontWeight: '900' }}>{totalPossible}</td>}
                             {activeResultCardConfig.showObtainedMarks && <td style={{ border: '1px solid black', padding: '4px 6px', textAlign: 'center', fontWeight: '900' }}>{totalObtained}</td>}
                             {activeResultCardConfig.showPercentage && <td style={{ border: '1px solid black', padding: '4px 6px', textAlign: 'center', fontWeight: '900' }}>{cumulativePercentage}%</td>}
@@ -1806,12 +1823,12 @@ export default function DocumentsPage() {
                       <div className="w-full mt-2 pb-1 border-b border-black text-[9px] flex justify-between items-center">
                         <div>
                           {activeResultCardConfig.showResultStatus && <>
-                            <span className="font-bold">Result Status: </span>
+                            <span className="font-bold">{L('Result: ', 'النتيجة: ')}</span>
                             <span className="font-black text-indigo-900">{cumulativePercentage}% &nbsp;|&nbsp; Grade: {activeTermResult?.grade || getOverallGrade(cumulativePercentage)} &nbsp;|&nbsp; {cumulativePercentage >= 40 ? 'PASS' : 'FAIL'}</span>
                           </>}
                         </div>
                         <div className="text-right">
-                          <span className="font-bold text-gray-500 uppercase">Term: </span>
+                          <span className="font-bold text-gray-500 uppercase">{L('Term: ', 'الفترة: ')}</span>
                           <span className="font-black text-indigo-700">{activeResultLabel}</span>
                         </div>
                       </div>
@@ -1819,11 +1836,11 @@ export default function DocumentsPage() {
                       {/* Performance Batch, Position & Remarks */}
                       <div className="w-full mt-2 grid grid-cols-2 gap-2 text-[9px]">
                         <div className="border border-black p-2 bg-gray-50 flex flex-col justify-center space-y-1">
-                          {activeResultPosition !== null && <div className="flex justify-between"><span className="font-bold">Class Position:</span><span className="font-black underline">{activeResultPosition}{activeResultPosition === 1 ? 'st' : activeResultPosition === 2 ? 'nd' : activeResultPosition === 3 ? 'rd' : 'th'}</span></div>}
-                          {activeResultCardConfig.showPerformanceBatch && <div className="flex justify-between"><span className="font-bold">Performance Batch:</span><span className="font-black text-blue-700 font-mono">{activeTermResult?.performanceBatch || '—'}</span></div>}
+                          {activeResultPosition !== null && <div className="flex justify-between"><span className="font-bold">{L('Position in the group:', 'الترتيب في الجروب:')}</span><span className="font-black underline">{activeResultPosition}{activeResultPosition === 1 ? 'st' : activeResultPosition === 2 ? 'nd' : activeResultPosition === 3 ? 'rd' : 'th'}</span></div>}
+                          {activeResultCardConfig.showPerformanceBatch && <div className="flex justify-between"><span className="font-bold">{L('Level badge:', 'شارة المستوى:')}</span><span className="font-black text-blue-700 font-mono">{activeTermResult?.performanceBatch || '—'}</span></div>}
                         </div>
                         {activeResultCardConfig.showTeacherRemarks && <div className="border border-black p-2 bg-gray-50 flex flex-col justify-between">
-                          <span className="font-bold block mb-0.5">Teacher's Remarks:</span>
+                          <span className="font-bold block mb-0.5">{L('Instructor\'s notes:', 'ملاحظات المدرب:')}</span>
                           <span className="italic font-medium text-gray-700 leading-tight block">{activeTermResult?.teacherRemarks || 'No remarks recorded.'}</span>
                         </div>}
                       </div>
@@ -1831,7 +1848,7 @@ export default function DocumentsPage() {
                       {/* Term Custom Fields */}
                       {activeResultCardConfig.showCustomFields && activeTermResult?.customFields && Array.isArray(activeTermResult.customFields) && (activeTermResult.customFields as any[]).length > 0 && (
                         <div className="w-full mt-2 border border-black p-2 bg-gray-50/50 text-[9px]">
-                          <span className="font-bold block mb-1">Additional Assessments & co-curricular metrics:</span>
+                          <span className="font-bold block mb-1">{L('Other assessments:', 'تقييمات تانية:')}</span>
                           <div className="grid grid-cols-3 gap-2">
                             {(activeTermResult.customFields as any[]).map((cf, idx) => (
                               <div key={idx} className="flex justify-between border-b border-gray-200 pb-0.5">
@@ -1850,27 +1867,27 @@ export default function DocumentsPage() {
                         <div className="w-full flex justify-between mb-4">
                           <div className="text-center" style={{ width: '44%' }}>
                             <div style={{ height: '22px', borderBottom: '1px solid black', marginBottom: '3px' }} />
-                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>Parent / Guardian</span>
+                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>{L('Parent', 'ولي الأمر')}</span>
                           </div>
                           <div className="text-center" style={{ width: '44%' }}>
                             <div style={{ height: '22px', borderBottom: '1px solid black', marginBottom: '3px' }} />
-                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>Class Teacher</span>
+                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>{L('Instructor', 'المدرب')}</span>
                           </div>
                         </div>
                         {/* Row 2 */}
                         <div className="w-full flex justify-between items-center">
                           <div className="text-center" style={{ width: '38%' }}>
                             <div style={{ height: '22px', borderBottom: '1px solid black', marginBottom: '3px' }} />
-                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>Controller of Exams</span>
+                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>{L('Academic manager', 'المدير الأكاديمي')}</span>
                           </div>
-                          <div style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#f9fafb', fontSize: '5px', fontWeight: '900', color: 'rgba(0,0,0,0.3)', textAlign: 'center', lineHeight: '1.3', flexShrink: 0 }}>OFFICIAL<br />SEAL</div>
+                          <div style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#f9fafb', fontSize: '5px', fontWeight: '900', color: 'rgba(0,0,0,0.3)', textAlign: 'center', lineHeight: '1.3', flexShrink: 0 }}>OFFICIAL<br />{L('SEAL', 'الختم')}</div>
                           <div className="text-center" style={{ width: '38%' }}>
                             <div style={{ height: '22px', borderBottom: '1px solid black', marginBottom: '3px' }} />
-                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>Principal</span>
+                            <span style={{ fontSize: '8px', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>{L('Director', 'المدير')}</span>
                           </div>
                         </div>
                         <div className="w-full flex justify-end" style={{ marginTop: '6px', paddingTop: '5px', borderTop: '1px solid #e5e7eb' }}>
-                          <p style={{ fontSize: '6.5px', color: '#9ca3af', textAlign: 'right', lineHeight: '1.4', fontStyle: 'italic' }}>This document is computer-generated by TechNova.</p>
+                          <p style={{ fontSize: '6.5px', color: '#9ca3af', textAlign: 'right', lineHeight: '1.4', fontStyle: 'italic' }}>{L('This document is generated by TechNova.', 'المستند ده صادر من TechNova.')}</p>
                         </div>
                       </div>
                     </div>
@@ -1910,12 +1927,12 @@ export default function DocumentsPage() {
                             <AcademyLogo className="w-16 h-16 text-[#1e3a8a] shrink-0" />
                             <div>
                               <h2 className="text-[24px] font-black uppercase text-[#1e3a8a] leading-none tracking-tight">TECHNOVA</h2>
-                              <p className="text-[9.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1.5">STEM · Robotics · Programming</p>
-                              <p className="text-[8.5px] text-gray-600 mt-0.5">El Kawthar, Hurghada, Egypt</p>
+                              <p className="text-[9.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1.5">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
+                              <p className="text-[8.5px] text-gray-600 mt-0.5">{L('El Kawthar, Hurghada, Egypt', 'الكوثر، الغردقة، مصر')}</p>
                             </div>
                           </div>
                           <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
-                            <p>📍 El Kawthar, Hurghada</p>
+                            <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
                             <p className="mt-2 text-indigo-600 font-mono">Date: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                           </div>
                         </div>
@@ -1942,15 +1959,15 @@ export default function DocumentsPage() {
                           </div>
                           <div className="flex flex-wrap text-[12px] leading-tight text-gray-800 flex-1 justify-between">
                             <div className="block w-[45%] mb-3">
-                              <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Student Name</span>
+                              <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Student name', 'اسم الطالب')}</span>
                               <span className="font-black text-gray-900 text-[14px] block">{selectedStudent.firstName} {selectedStudent.lastName}</span>
                             </div>
                             <div className="block w-[45%] mb-3">
-                              <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Roll No / Reg ID</span>
+                              <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Registration no.', 'رقم القيد')}</span>
                               <span className="font-bold text-gray-900 text-[13px] block">{selectedStudentRollNumber} / <span className="font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</span></span>
                             </div>
                             <div className="block w-[45%]">
-                              <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Group</span>
+                              <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Group', 'الجروب')}</span>
                               <span className="font-bold text-gray-900 text-[13px] block">{selectedStudentClassSection}</span>
                             </div>
                           </div>
@@ -1977,10 +1994,10 @@ export default function DocumentsPage() {
                           <table className="w-full text-left border-collapse border border-gray-300" style={{ borderCollapse: 'collapse' }}>
                             <thead>
                               <tr className="bg-[#1e3a8a] text-white border-b border-gray-300 text-[9px] uppercase font-black tracking-widest">
-                                <th className="px-4 py-2.5 border-r border-gray-300">Evaluation Metric</th>
-                                <th className="px-4 py-2.5 border-r border-gray-300">Score</th>
-                                <th className="px-4 py-2.5 border-r border-gray-300">Band</th>
-                                <th className="px-4 py-2.5 text-right">Remarks</th>
+                                <th className="px-4 py-2.5 border-r border-gray-300">{L('Area', 'المجال')}</th>
+                                <th className="px-4 py-2.5 border-r border-gray-300">{L('Score', 'الدرجة')}</th>
+                                <th className="px-4 py-2.5 border-r border-gray-300">{L('Level', 'المستوى')}</th>
+                                <th className="px-4 py-2.5 text-right">{L('Notes', 'ملاحظات')}</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200 text-[11px] text-gray-800 bg-white">
@@ -2003,7 +2020,7 @@ export default function DocumentsPage() {
 
                         {/* Remarks */}
                         <div className="w-full mt-6 border border-gray-200 rounded-xl p-4 bg-gray-50/80 shadow-sm relative z-10">
-                          <div className="text-[10px] font-black text-[#1e3a8a] uppercase tracking-widest mb-1.5 border-b border-gray-200 pb-1">Class Advisor Final Comments</div>
+                          <div className="text-[10px] font-black text-[#1e3a8a] uppercase tracking-widest mb-1.5 border-b border-gray-200 pb-1">{L('Instructor\'s final notes', 'ملاحظات المدرب الأخيرة')}</div>
                           <div className="text-[12px] text-gray-700 leading-relaxed font-medium">
                             <strong className="text-gray-900">{selectedStudent.firstName}</strong> exhibits exceptional dedication to academic pursuits and serves as a stellar role model for fellow peers. Their conduct is exemplary, displaying superior manners and responsibility in all academy environments. Highly recommended for continued advanced placements.
                           </div>
@@ -2015,9 +2032,9 @@ export default function DocumentsPage() {
                           {/* Signature block */}
                           <div className="block text-center">
                             <div className="w-48 border-b-2 border-gray-400 pb-2 mx-auto mb-2">
-                              <span className="font-black text-[13px] text-gray-900 block">Principal</span>
+                              <span className="font-black text-[13px] text-gray-900 block">{L('Director', 'المدير')}</span>
                             </div>
-                            <span className="text-[10px] uppercase font-bold text-gray-600 tracking-widest block">Academy Principal</span>
+                            <span className="text-[10px] uppercase font-bold text-gray-600 tracking-widest block">{L('Director', 'المدير')}</span>
                           </div>
                         </div>
 
@@ -2044,19 +2061,19 @@ export default function DocumentsPage() {
                           <AcademyLogo className="w-14 h-14 text-[#1e3a8a] shrink-0" />
                           <div>
                             <h2 className="text-[20px] font-black uppercase text-[#1e3a8a] leading-none tracking-tight">TECHNOVA</h2>
-                            <p className="text-[8.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1">STEM · Robotics · Programming</p>
-                            <p className="text-[7.5px] text-gray-600 mt-0.5">El Kawthar, Hurghada, Egypt</p>
+                            <p className="text-[8.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
+                            <p className="text-[7.5px] text-gray-600 mt-0.5">{L('El Kawthar, Hurghada, Egypt', 'الكوثر، الغردقة، مصر')}</p>
                           </div>
                         </div>
                         <div className="text-right text-[8px] text-gray-500 font-bold space-y-0.5">
-                          <p>📍 El Kawthar, Hurghada</p>
+                          <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
                         </div>
                       </div>
 
                       {/* Report Category */}
                       <div className="w-full flex justify-between items-center mt-3 text-[9px] font-bold text-gray-500 bg-gray-50 px-3 py-1.5 rounded border border-gray-200 shadow-sm">
-                        <span>Serial No: <strong className="text-[#1e3a8a] font-black">TN/REP/{reportSubtype.toUpperCase()}/{new Date().getFullYear()}</strong></span>
-                        <span>Run Date: <strong className="text-gray-800">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</strong></span>
+                        <span>{L('Serial no.: ', 'الرقم المسلسل: ')}<strong className="text-[#1e3a8a] font-black">TN/REP/{reportSubtype.toUpperCase()}/{new Date().getFullYear()}</strong></span>
+                        <span>{L('Date: ', 'التاريخ: ')}<strong className="text-gray-800">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</strong></span>
                       </div>
 
                       <div className="w-full text-center mt-3 mb-1">
@@ -2084,15 +2101,15 @@ export default function DocumentsPage() {
                             {/* Summary Block */}
                             <div className="flex flex-wrap justify-between gap-y-2">
                               <div className="border rounded-lg p-2.5 bg-indigo-50/50 border-indigo-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-indigo-950 tracking-widest">Total Outstanding</span>
+                                <span className="text-[8px] uppercase font-black text-indigo-950 tracking-widest">{L('Left to collect', 'لسه متحصّلش')}</span>
                                 <h3 className="text-[16px] font-black text-indigo-900 mt-0.5">{totalOutstandingVal}</h3>
                               </div>
                               <div className="border rounded-lg p-2.5 bg-emerald-50/50 border-emerald-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-emerald-950 tracking-widest">Total Collected</span>
+                                <span className="text-[8px] uppercase font-black text-emerald-950 tracking-widest">{L('Collected', 'اتحصّل')}</span>
                                 <h3 className="text-[16px] font-black text-emerald-900 mt-0.5">{totalCollectedVal}</h3>
                               </div>
                               <div className="border rounded-lg p-2.5 bg-rose-50/50 border-rose-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-rose-950 tracking-widest">Overdue Students</span>
+                                <span className="text-[8px] uppercase font-black text-rose-950 tracking-widest">{L('Students late paying', 'طلاب متأخرين في الدفع')}</span>
                                 <h3 className="text-[16px] font-black text-rose-900 mt-0.5">{overdueCountVal}</h3>
                               </div>
                             </div>
@@ -2102,11 +2119,11 @@ export default function DocumentsPage() {
                               <table className="w-full text-left border-collapse border border-gray-300" style={{ borderCollapse: 'collapse' }}>
                                 <thead>
                                   <tr className="bg-[#1e3a8a] text-white border-b border-gray-300 text-[8px] uppercase font-black tracking-widest">
-                                    <th className="px-3 py-2 border-r border-gray-300">Student Name</th>
-                                    <th className="px-3 py-2 border-r border-gray-300">Group</th>
-                                    <th className="px-3 py-2 border-r border-gray-300">Roll / Registration</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-right">Deficit Amount</th>
-                                    <th className="px-3 py-2 text-right">Status</th>
+                                    <th className="px-3 py-2 border-r border-gray-300">{L('Student name', 'اسم الطالب')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300">{L('Group', 'الجروب')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300">{L('Registration no.', 'رقم القيد')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-right">{L('Amount due', 'المبلغ المتبقي')}</th>
+                                    <th className="px-3 py-2 text-right">{L('Status', 'الحالة')}</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-200 text-[10px] text-gray-800 bg-white">
@@ -2159,15 +2176,15 @@ export default function DocumentsPage() {
                             {/* Summary Block */}
                             <div className="flex flex-wrap justify-between gap-y-2">
                               <div className="border rounded-lg p-2.5 bg-indigo-50/50 border-indigo-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-indigo-950 tracking-widest">Average Presence</span>
+                                <span className="text-[8px] uppercase font-black text-indigo-950 tracking-widest">{L('Average attendance', 'متوسط الحضور')}</span>
                                 <h3 className="text-[16px] font-black text-indigo-900 mt-0.5">{avgPresenceVal}</h3>
                               </div>
                               <div className="border rounded-lg p-2.5 bg-emerald-50/50 border-emerald-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-emerald-950 tracking-widest">Classes Marked</span>
+                                <span className="text-[8px] uppercase font-black text-emerald-950 tracking-widest">{L('Groups marked', 'جروبات اتسجل حضورها')}</span>
                                 <h3 className="text-[16px] font-black text-emerald-900 mt-0.5">{markedSectionsVal}</h3>
                               </div>
                               <div className="border rounded-lg p-2.5 bg-rose-50/50 border-rose-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-rose-950 tracking-widest">Severe Absentees</span>
+                                <span className="text-[8px] uppercase font-black text-rose-950 tracking-widest">{L('Many absences', 'غياب كتير')}</span>
                                 <h3 className="text-[16px] font-black text-rose-900 mt-0.5">{severeCountVal}</h3>
                               </div>
                             </div>
@@ -2177,11 +2194,11 @@ export default function DocumentsPage() {
                               <table className="w-full text-left border-collapse border border-gray-300" style={{ borderCollapse: 'collapse' }}>
                                 <thead>
                                   <tr className="bg-[#1e3a8a] text-white border-b border-gray-300 text-[8px] uppercase font-black tracking-widest">
-                                    <th className="px-3 py-2 border-r border-gray-300">Group</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-center">Total Students</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-center">Present Today</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-center">Absent Today</th>
-                                    <th className="px-3 py-2 text-right">Attendance Rate</th>
+                                    <th className="px-3 py-2 border-r border-gray-300">{L('Group', 'الجروب')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-center">{L('Students', 'الطلاب')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-center">{L('Present today', 'حاضر النهارده')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-center">{L('Absent today', 'غايب النهارده')}</th>
+                                    <th className="px-3 py-2 text-right">{L('Attendance %', 'نسبة الحضور')}</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-200 text-[10px] text-gray-800 bg-white">
@@ -2226,15 +2243,15 @@ export default function DocumentsPage() {
                             {/* Summary Block */}
                             <div className="flex flex-wrap justify-between gap-y-2">
                               <div className="border rounded-lg p-2.5 bg-indigo-50/50 border-indigo-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-indigo-950 tracking-widest">Average Percentage</span>
+                                <span className="text-[8px] uppercase font-black text-indigo-950 tracking-widest">{L('Average %', 'المتوسط %')}</span>
                                 <h3 className="text-[16px] font-black text-indigo-900 mt-0.5">{avgPctVal}</h3>
                               </div>
                               <div className="border rounded-lg p-2.5 bg-emerald-50/50 border-emerald-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-emerald-950 tracking-widest">Top Class</span>
+                                <span className="text-[8px] uppercase font-black text-emerald-950 tracking-widest">{L('Top group', 'أعلى جروب')}</span>
                                 <h3 className="text-[16px] font-black text-emerald-900 mt-0.5 break-words" title={topClassVal}>{topClassVal}</h3>
                               </div>
                               <div className="border rounded-lg p-2.5 bg-rose-50/50 border-rose-200 shadow-sm w-[32%]">
-                                <span className="text-[8px] uppercase font-black text-rose-950 tracking-widest">Struggling Accounts</span>
+                                <span className="text-[8px] uppercase font-black text-rose-950 tracking-widest">{L('Need support', 'محتاجين دعم')}</span>
                                 <h3 className="text-[16px] font-black text-rose-900 mt-0.5">{strugglingCountVal}</h3>
                               </div>
                             </div>
@@ -2244,11 +2261,11 @@ export default function DocumentsPage() {
                               <table className="w-full text-left border-collapse border border-gray-300" style={{ borderCollapse: 'collapse' }}>
                                 <thead>
                                   <tr className="bg-[#1e3a8a] text-white border-b border-gray-300 text-[8px] uppercase font-black tracking-widest">
-                                    <th className="px-3 py-2 border-r border-gray-300">Group</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-center">Run Exams</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-center">Highest Score</th>
-                                    <th className="px-3 py-2 border-r border-gray-300 text-center">Class Average</th>
-                                    <th className="px-3 py-2 text-right">Class Status</th>
+                                    <th className="px-3 py-2 border-r border-gray-300">{L('Group', 'الجروب')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-center">{L('Exams', 'الامتحانات')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-center">{L('Highest score', 'أعلى درجة')}</th>
+                                    <th className="px-3 py-2 border-r border-gray-300 text-center">{L('Group average', 'متوسط الجروب')}</th>
+                                    <th className="px-3 py-2 text-right">{L('Group status', 'حالة الجروب')}</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-200 text-[10px] text-gray-800 bg-white">
@@ -2290,15 +2307,15 @@ export default function DocumentsPage() {
                       {/* Bottom stamp and report provenance */}
                       <div className="w-full flex justify-between items-end mb-4 relative z-10">
                         <div className="text-[8px] text-gray-500 max-w-[200px] leading-relaxed">
-                          <p className="font-black text-gray-600 uppercase tracking-widest mb-0.5 border-b border-gray-300 pb-0.5 inline-block">TechNova Reports</p>
-                          <p>Automated document generated securely from live academic database records. Not valid without official seal.</p>
+                          <p className="font-black text-gray-600 uppercase tracking-widest mb-0.5 border-b border-gray-300 pb-0.5 inline-block">{L('TechNova reports', 'تقارير TechNova')}</p>
+                          <p>{L('Generated from TechNova records. Not valid without the seal.', 'صادر من سجلات TechNova. مش معتمد من غير الختم.')}</p>
                         </div>
 
                         <div className="flex flex-col items-center">
                           <div className="w-40 border-b border-gray-400 pb-1 flex items-end justify-center h-10">
-                            <span className="font-serif italic text-[11px] text-gray-400">System Audit Signed</span>
+                            <span className="font-serif italic text-[11px] text-gray-400">{L('Checked by the system', 'اتراجع من السيستم')}</span>
                           </div>
-                          <span className="text-[9px] uppercase font-bold text-gray-600 mt-1 tracking-widest">Superintendent Sign</span>
+                          <span className="text-[9px] uppercase font-bold text-gray-600 mt-1 tracking-widest">{L('Manager signature', 'توقيع المدير')}</span>
                         </div>
                       </div>
                     </div>
@@ -2309,8 +2326,8 @@ export default function DocumentsPage() {
                 {isAdministrationDoc && selectedAdministrationUser && (
                   <div className="flex flex-col items-center gap-3 shrink-0" data-document-page>
                     <div className="flex items-center gap-2 rounded-xl border border-red-100 bg-white p-1 shadow-sm">
-                      <button type="button" onClick={() => setAdministrationCardFace('front')} className={`rounded-lg px-4 py-1.5 text-[10px] font-black uppercase tracking-wider ${administrationCardFace === 'front' ? 'bg-red-700 text-white' : 'text-red-700 hover:bg-red-50'}`}>Front</button>
-                      <button type="button" onClick={() => setAdministrationCardFace('back')} className={`rounded-lg px-4 py-1.5 text-[10px] font-black uppercase tracking-wider ${administrationCardFace === 'back' ? 'bg-red-700 text-white' : 'text-red-700 hover:bg-red-50'}`}>Back</button>
+                      <button type="button" onClick={() => setAdministrationCardFace('front')} className={`rounded-lg px-4 py-1.5 text-[10px] font-black uppercase tracking-wider ${administrationCardFace === 'front' ? 'bg-red-700 text-white' : 'text-red-700 hover:bg-red-50'}`}>{L('Front', 'الوش')}</button>
+                      <button type="button" onClick={() => setAdministrationCardFace('back')} className={`rounded-lg px-4 py-1.5 text-[10px] font-black uppercase tracking-wider ${administrationCardFace === 'back' ? 'bg-red-700 text-white' : 'text-red-700 hover:bg-red-50'}`}>{L('Back', 'الضهر')}</button>
                     </div>
 
                     {administrationCardFace === 'front' ? (
@@ -2321,8 +2338,8 @@ export default function DocumentsPage() {
                             {administrationProfileDataUrl ? <img src={administrationProfileDataUrl} alt="Administration user" className="w-full h-full object-cover" /> : <span className="text-3xl font-black text-red-800">{selectedAdministrationUser.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>}
                           </div>
                           <div className="mt-5 w-[160px] bg-[#7f1d1d] text-white px-4 py-2.5 rounded-lg text-center shadow-md">
-                            <span className="text-[10px] font-black tracking-[0.18em] uppercase block">Official staff record</span>
-                            <span className="text-[8px] text-red-100 mt-1 block">No QR code issued</span>
+                            <span className="text-[10px] font-black tracking-[0.18em] uppercase block">{L('Official staff record', 'سجل موظف رسمي')}</span>
+                            <span className="text-[8px] text-red-100 mt-1 block">{L('No QR code', 'مفيش QR')}</span>
                           </div>
                         </div>
                         <div className="flex-1 p-8 bg-white flex flex-col">
@@ -2332,26 +2349,26 @@ export default function DocumentsPage() {
                             <p className="text-[12px] font-bold text-red-800 mt-1">{selectedAdministrationUser.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Account Manager'}</p>
                           </div>
                           <div className="grid grid-cols-2 gap-x-8 gap-y-5 text-[12px]">
-                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Email</p><p className="font-bold text-slate-900 break-all mt-1">{selectedAdministrationUser.email}</p></div>
-                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Employee ID</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.employeeId || selectedAdministrationUser.accountantProfile?.employeeId || '—'}</p></div>
-                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Department</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.department || 'Finance & Administration'}</p></div>
-                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Campus</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.campusName || selectedAdministrationUser.accountantProfile?.campusName || 'All Campuses'}</p></div>
+                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Email', 'الإيميل')}</p><p className="font-bold text-slate-900 break-all mt-1">{selectedAdministrationUser.email}</p></div>
+                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Employee no.', 'رقم الموظف')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.employeeId || selectedAdministrationUser.accountantProfile?.employeeId || '—'}</p></div>
+                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Department', 'القسم')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.department || 'Finance & Administration'}</p></div>
+                            <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Branch', 'الفرع')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.campusName || selectedAdministrationUser.accountantProfile?.campusName || 'All Campuses'}</p></div>
                           </div>
-                          <div className="mt-auto pt-5 border-t border-red-100 flex justify-between text-[9px] font-bold text-slate-500 uppercase tracking-widest"><span>Active account: {selectedAdministrationUser.isActive ? 'Yes' : 'No'}</span><span>Issued by academy administration</span></div>
+                          <div className="mt-auto pt-5 border-t border-red-100 flex justify-between text-[9px] font-bold text-slate-500 uppercase tracking-widest"><span>Active account: {selectedAdministrationUser.isActive ? 'Yes' : 'No'}</span><span>{L('Issued by TechNova administration', 'صادر من إدارة TechNova')}</span></div>
                         </div>
                       </div>
                     ) : (
                       <div className="w-[680px] h-[428px] bg-white rounded-[20px] shadow-lg relative border-[3px] border-red-200 overflow-hidden" style={{ fontFamily: 'Arial, sans-serif', color: '#111827', boxSizing: 'border-box' }}>
                         <div className="h-[70px] bg-[#7f1d1d] px-8 flex items-center justify-between text-white">
-                          <div><p className="text-[11px] font-black tracking-[0.2em] uppercase">Property of TechNova</p><p className="text-[10px] text-red-100 mt-1">Official administration directory card</p></div>
+                          <div><p className="text-[11px] font-black tracking-[0.2em] uppercase">Property of TechNova</p><p className="text-[10px] text-red-100 mt-1">{L('Official staff card', 'كارنيه موظف رسمي')}</p></div>
                           <span className="text-[26px] font-black tracking-[0.1em]">{selectedAdministrationUser.role === 'SUPER_ADMIN' ? 'SA' : 'AM'}</span>
                         </div>
                         <div className="p-8 grid grid-cols-2 gap-x-10 gap-y-5 text-[12px]">
-                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Name</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.name}</p></div>
-                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Role</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Account Manager'}</p></div>
-                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Employee ID</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.employeeId || selectedAdministrationUser.accountantProfile?.employeeId || '—'}</p></div>
-                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Campus</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.campusName || selectedAdministrationUser.accountantProfile?.campusName || 'All Campuses'}</p></div>
-                          <div className="col-span-2"><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Return instructions</p><p className="font-medium text-slate-700 mt-1 leading-relaxed">This card remains the property of TechNova. If found, return it to the administration office. It must be carried during academy hours.</p></div>
+                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Name', 'الاسم')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.name}</p></div>
+                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Role', 'الوظيفة')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.role === 'SUPER_ADMIN' ? 'Super Administrator' : 'Account Manager'}</p></div>
+                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Employee no.', 'رقم الموظف')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.employeeId || selectedAdministrationUser.accountantProfile?.employeeId || '—'}</p></div>
+                          <div><p className="text-[9px] uppercase tracking-wider font-black text-red-700">{L('Branch', 'الفرع')}</p><p className="font-bold text-slate-900 mt-1">{selectedAdministrationUser.adminProfile?.campusName || selectedAdministrationUser.accountantProfile?.campusName || 'All Campuses'}</p></div>
+                          <div className="col-span-2"><p className="text-[9px] uppercase tracking-wider font-black text-red-700">Return instructions</p><p className="font-medium text-slate-700 mt-1 leading-relaxed">{L('This card belongs to TechNova. If found, please return it to any TechNova branch. Carry it during work hours.', 'الكارنيه ده ملك TechNova. لو لقيته رجّعه لأي فرع. لازم يكون معاك وقت الشغل.')}</p></div>
                         </div>
                         <div className="absolute bottom-0 left-0 right-0 h-[48px] border-t border-red-100 px-8 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500"><span>Card status: {selectedAdministrationUser.isActive ? 'Active' : 'Inactive'}</span><span>Serial: {selectedAdministrationUser.id}</span></div>
                       </div>
@@ -2387,29 +2404,29 @@ export default function DocumentsPage() {
                           </div>
                           <div className="flex flex-col w-[330px]">
                             <h2 className="text-[24px] font-black tracking-tight text-[#064e3b] leading-[1.2] m-0 uppercase whitespace-nowrap">TechNova</h2>
-                            <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-[#047857] leading-[1.2] mt-1 block whitespace-nowrap">Staff Identity Card</span>
+                            <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-[#047857] leading-[1.2] mt-1 block whitespace-nowrap">{L('Staff ID card', 'كارنيه موظف')}</span>
                           </div>
                         </div>
 
                         {/* Details Table (Html2canvas Safe) */}
                         <div className="flex flex-col gap-[12px] text-[14px] font-bold text-[#1f2937] relative z-10 flex-1 w-full">
                           <div className="flex items-start">
-                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Name</div>
+                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Name', 'الاسم')}</div>
                              <div className="text-[#a7f3d0] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#064e3b] font-black text-[15px] leading-[1.2] w-[270px] break-words">{selectedTeacher.firstName} {selectedTeacher.lastName}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Designation</div>
+                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Job title', 'الوظيفة')}</div>
                              <div className="text-[#a7f3d0] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#064e3b] font-black text-[15px] leading-[1.2] w-[270px] break-words">{selectedTeacher.designation || 'Staff'}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Employee ID</div>
+                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Employee no.', 'رقم الموظف')}</div>
                              <div className="text-[#a7f3d0] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#064e3b] font-black text-[15px] leading-[1.2] w-[270px] break-words">{selectedTeacher.employeeId}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">Contact</div>
+                             <div className="w-[110px] text-[#047857] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Mobile', 'الموبايل')}</div>
                              <div className="text-[#a7f3d0] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#064e3b] font-black text-[15px] leading-[1.2] w-[270px] break-words">{selectedTeacher.phoneNumber || 'N/A'}</div>
                           </div>
@@ -2418,14 +2435,14 @@ export default function DocumentsPage() {
                         {/* Footer Functional */}
                         <div className="mt-auto flex justify-between items-end relative z-10 w-full shrink-0">
                             <div className="block">
-                               <div className="text-[10px] text-[#047857] font-bold leading-[1.2] mb-1 block">Issued:</div>
+                               <div className="text-[10px] text-[#047857] font-bold leading-[1.2] mb-1 block">{L('Issued:', 'صدر:')}</div>
                                <div className="text-[13px] font-black text-[#064e3b] leading-[1.2] whitespace-nowrap block">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
                             </div>
                             <div className="block text-center">
                                 <div className="w-[130px] border-b-[2px] border-[#047857] pb-2 mx-auto mb-2">
-                                   <span className="font-serif italic text-[#064e3b] text-[13px] leading-[1.2] block">System Authorized</span>
+                                   <span className="font-serif italic text-[#064e3b] text-[13px] leading-[1.2] block">{L('Issued by the system', 'صادر من السيستم')}</span>
                                 </div>
-                                <span className="text-[9px] uppercase font-bold text-[#6b7280] tracking-widest leading-[1.2] block">Director / Principal</span>
+                                <span className="text-[9px] uppercase font-bold text-[#6b7280] tracking-widest leading-[1.2] block">{L('Director', 'المدير')}</span>
                             </div>
                         </div>
                       </div>
@@ -2469,11 +2486,11 @@ export default function DocumentsPage() {
                           <div className="absolute top-0 left-0 w-full h-1.5 bg-[#047857]" />
                           
                           <div className="w-[130px] h-[130px] bg-white p-2.5 border-[3px] border-[#a7f3d0] rounded-2xl shadow-sm flex items-center justify-center relative mb-5">
-                            <span className="text-[10px] text-[#047857] font-semibold text-center leading-relaxed">No QR code<br />on staff cards</span>
+                            <span className="text-[10px] text-[#047857] font-semibold text-center leading-relaxed">{L('No QR code on staff cards', 'مفيش QR على كارنيه الموظف')}</span>
                           </div>
                           <div className="w-[160px] bg-[#064e3b] text-white px-4 py-2.5 rounded-lg text-center shadow-md border border-[#047857]">
-                            <span className="text-[10px] font-black tracking-[0.2em] uppercase block leading-[1.2]">STAFF RECORD</span>
-                            <span className="text-[8px] font-medium text-[#a7f3d0] mt-1 block opacity-90 leading-[1.2]">Issued by administration</span>
+                            <span className="text-[10px] font-black tracking-[0.2em] uppercase block leading-[1.2]">{L('STAFF RECORD', 'سجل موظف')}</span>
+                            <span className="text-[8px] font-medium text-[#a7f3d0] mt-1 block opacity-90 leading-[1.2]">{L('Issued by administration', 'صادر من الإدارة')}</span>
                           </div>
                       </div>
 
@@ -2484,23 +2501,23 @@ export default function DocumentsPage() {
                             {/* Information Table */}
                             <div className="block w-full pt-2">
                                 <div className="block w-full mb-6">
-                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Campus Allocation</div>
+                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Branch', 'الفرع')}</div>
                                     <div className="text-[#064e3b] font-black text-[15px] leading-[1.2] w-full break-words block">{selectedTeacher.campus?.name ?? 'TechNova Company'}</div>
                                 </div>
                                 
                                 <div className="flex flex-row w-full gap-[30px] mb-6">
                                     <div className="block w-[160px]">
-                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Emergency Contact</div>
+                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Emergency contact', 'للطوارئ')}</div>
                                         <div className="text-[#064e3b] font-black text-[14px] leading-[1.2] w-full block">{selectedTeacher.emergencyContact || '—'}</div>
                                     </div>
                                     <div className="block w-[160px]">
-                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">Academy HR Contact</div>
-                                        <div className="text-[#064e3b] font-black text-[14px] leading-[1.2] w-full block">El Kawthar, Hurghada</div>
+                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('TechNova HR', 'شؤون الموظفين TechNova')}</div>
+                                        <div className="text-[#064e3b] font-black text-[14px] leading-[1.2] w-full block">{L('El Kawthar, Hurghada', 'الكوثر، الغردقة')}</div>
                                     </div>
                                 </div>
 
                                 <div className="block w-full">
-                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">CNIC / Identity No</div>
+                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('National ID', 'الرقم القومي')}</div>
                                     <div className="text-[#064e3b] font-bold text-[13px] leading-[1.4] w-full break-words block font-mono">{selectedTeacher.cnic || '—'}</div>
                                 </div>
                             </div>
@@ -2510,7 +2527,7 @@ export default function DocumentsPage() {
                                 <div className="bg-[#ecfdf5] border border-[#a7f3d0] rounded-xl p-4 w-full">
                                     <div className="flex items-center mb-2">
                                         <div className="w-1.5 h-1.5 rounded-full bg-[#047857] mr-2" />
-                                        <div className="text-[11px] uppercase font-black tracking-widest text-[#064e3b] leading-[1.2]">Important Notice</div>
+                                        <div className="text-[11px] uppercase font-black tracking-widest text-[#064e3b] leading-[1.2]">{L('Important', 'مهم')}</div>
                                     </div>
                                     <p className="text-[10px] text-[#4b5563] leading-[1.5] font-medium m-0 p-0 w-full">
                                         This identity card is the property of <strong className="text-[#064e3b]">TechNova</strong>. It must be worn and visible at all times while on campus. If found by a third party, please return to the administration immediately.
@@ -2550,12 +2567,12 @@ export default function DocumentsPage() {
                           <AcademyLogo className="w-16 h-16 text-[#065F46] shrink-0" />
                           <div>
                             <h2 className="text-[24px] font-black uppercase text-[#065F46] leading-none tracking-tight">TECHNOVA</h2>
-                            <p className="text-[9.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1.5">STEM · Robotics · Programming</p>
-                            <p className="text-[8.5px] text-gray-600 mt-0.5">El Kawthar, Hurghada, Egypt</p>
+                            <p className="text-[9.5px] text-gray-500 uppercase tracking-[0.2em] font-black mt-1.5">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
+                            <p className="text-[8.5px] text-gray-600 mt-0.5">{L('El Kawthar, Hurghada, Egypt', 'الكوثر، الغردقة، مصر')}</p>
                           </div>
                         </div>
                         <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
-                          <p>📍 El Kawthar, Hurghada</p>
+                          <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
                           <p className="mt-2 text-emerald-700 font-mono">Date: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                         </div>
                       </div>
@@ -2590,26 +2607,46 @@ export default function DocumentsPage() {
                         {/* Meta */}
                         <div className="flex flex-wrap text-[12px] leading-tight text-gray-800 flex-1 justify-between">
                           <div className="block w-[45%] mb-3">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Staff Name</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Staff name', 'اسم الموظف')}</span>
                             <span className="font-black text-gray-900 text-[14px] block">{selectedTeacher.firstName} {selectedTeacher.lastName}</span>
                           </div>
                           <div className="block w-[45%] mb-3">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Employee ID</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Employee no.', 'رقم الموظف')}</span>
                             <span className="font-black text-[#065F46] text-[14px] block font-mono">{selectedTeacher.employeeId}</span>
                           </div>
                           <div className="block w-[45%]">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Designation</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Job title', 'الوظيفة')}</span>
                             <span className="font-black text-gray-900 text-[13px] block">{selectedTeacher.designation}</span>
                           </div>
                           <div className="block w-[45%]">
-                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">Department</span>
+                            <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Department', 'القسم')}</span>
                             <span className="font-bold text-gray-900 text-[13px] block">{selectedTeacher.specialization ?? 'Academic'}</span>
                           </div>
                         </div>
                       </div>
 
                       {/* Body */}
-                      <div className="w-full text-[13px] text-gray-800 space-y-4 leading-relaxed text-left relative z-10 font-medium">
+                      <div className="w-full text-[13px] text-gray-800 space-y-4 leading-relaxed text-start relative z-10 font-medium">
+                        {isAr ? (<>
+                        <p>
+                          نشهد بأن <strong className="font-black text-[#065F46] text-[14px] underline decoration-2 underline-offset-4 decoration-[#065F46]">{selectedTeacher.firstName} {selectedTeacher.lastName}</strong>، رقم الموظف <strong className="font-black text-gray-900">{selectedTeacher.employeeId}</strong>، عمل بوظيفة <strong className="font-black text-gray-900">{selectedTeacher.designation}</strong> في قسم <strong className="font-black text-gray-900">{selectedTeacher.specialization ?? 'التعليم'}</strong> في TechNova، {selectedTeacher.campus?.name ?? 'الشركة'}، من <strong className="font-black text-gray-900">{selectedTeacher.joiningDate ? new Date(selectedTeacher.joiningDate).toLocaleDateString('ar-EG-u-nu-latn', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'}</strong>
+                          {expEndDate ? ` لحد ${new Date(expEndDate).toLocaleDateString('ar-EG-u-nu-latn', { day: '2-digit', month: 'long', year: 'numeric' })}` : ' ولسه شغال في الوظيفة دي'}.
+                        </p>
+                        <p>
+                          وخلال الفترة دي قام <strong className="font-black text-gray-900">{selectedTeacher.firstName}</strong> بالمهام دي بجدية واحترافية:
+                        </p>
+                        <div className="pr-5 space-y-2">
+                          {expResponsibilities.split('\n').filter(r => r.trim()).slice(0, 6).map((r, i) => (
+                            <p key={i} className="text-[12px] flex items-start gap-2">
+                              <span className="text-[#065F46] mt-0.5 font-bold">•</span>
+                              <span className="flex-1">{r.trim()}</span>
+                            </p>
+                          ))}
+                        </div>
+                        <p>
+                          <strong className="font-black text-gray-900">{selectedTeacher.firstName} {selectedTeacher.lastName}</strong> أظهر التزام واحترافية وانضباط طول فترة شغله، ونتمنى له كل التوفيق.
+                        </p>
+                        </>) : (<>
                         <p>
                           This is to certify that <strong className="font-black text-[#065F46] text-[14px] underline decoration-2 underline-offset-4 decoration-[#065F46]">{selectedTeacher.firstName} {selectedTeacher.lastName}</strong>, holding Employee ID <strong className="font-black text-gray-900">{selectedTeacher.employeeId}</strong>, has served as <strong className="font-black text-gray-900">{selectedTeacher.designation}</strong> in the <strong className="font-black text-gray-900">{selectedTeacher.specialization ?? 'Academic'}</strong> Department at TechNova, {selectedTeacher.campus?.name ?? 'TechNova Company'}, since <strong className="font-black text-gray-900">{selectedTeacher.joiningDate ? new Date(selectedTeacher.joiningDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'}</strong>
                           {expEndDate ? ` to ${new Date(expEndDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}` : ' and is currently serving in this role'}.
@@ -2628,11 +2665,12 @@ export default function DocumentsPage() {
                         <p>
                           <strong className="font-black text-gray-900">{selectedTeacher.firstName} {selectedTeacher.lastName}</strong> has demonstrated excellent professional conduct, punctuality, and commitment throughout the period of service. We wish them the very best in all future endeavors.
                         </p>
+                        </>)}
                       </div>
                       
                       <div className="flex-1 min-h-[32px]" />
                       <p className="text-[10px] text-gray-400 text-center mb-6 font-bold uppercase tracking-widest">
-                          This certificate is issued on official request and is valid for verification purposes only.
+                          {L('This certificate is issued on request and is valid for verification only.', 'الشهادة دي صادرة بناءً على طلب، وصالحة للتحقق بس.')}
                       </p>
 
                       {/* Verification Block */}
@@ -2640,7 +2678,7 @@ export default function DocumentsPage() {
                         {/* HR block */}
                         <div className="block text-center">
                           <div className="w-40 border-b-2 border-gray-400 pb-2 mx-auto mb-2">
-                            <span className="font-black text-[13px] text-gray-900 block">HR Administrator</span>
+                            <span className="font-black text-[13px] text-gray-900 block">{L('HR', 'شؤون الموظفين')}</span>
                           </div>
                           <span className="text-[10px] uppercase font-bold text-gray-600 tracking-widest block">TechNova</span>
                         </div>
@@ -2648,7 +2686,7 @@ export default function DocumentsPage() {
                         {/* Seal / QR placeholder */}
                         <div className="flex flex-col items-center gap-1.5">
                            <div className="w-18 h-18 rounded-full border-[3px] border-[#065F46] flex flex-col items-center justify-center bg-emerald-50 shrink-0">
-                             <div className="text-[8px] font-black text-[#065F46] text-center leading-[1.2]">OFFICIAL<br />SEAL</div>
+                             <div className="text-[8px] font-black text-[#065F46] text-center leading-[1.2]">OFFICIAL<br />{L('SEAL', 'الختم')}</div>
                            </div>
                         </div>
 
@@ -2692,52 +2730,52 @@ export default function DocumentsPage() {
                         <div className="flex-1 text-center">
                           <h1 className="text-[22px] font-black uppercase tracking-wider text-[#1e3a8a] leading-tight mb-1.5">TECHNOVA</h1>
                           <div className="w-64 h-[2px] bg-[#1e3a8a] mx-auto"></div>
-                          <p className="text-[9px] font-bold tracking-widest mt-1.5 uppercase text-gray-600">STEM · Robotics · Programming</p>
-                          <div className="mt-1.5 text-[12px] font-black uppercase border border-[#1e3a8a] inline-block px-4 py-1 bg-[#eff6ff] text-[#1e3a8a]">Admission / Student Profile</div>
+                          <p className="text-[9px] font-bold tracking-widest mt-1.5 uppercase text-gray-600">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
+                          <div className="mt-1.5 text-[12px] font-black uppercase border border-[#1e3a8a] inline-block px-4 py-1 bg-[#eff6ff] text-[#1e3a8a]">{L('Student profile', 'ملف الطالب')}</div>
                         </div>
                         <div className="w-24 h-28 shrink-0 border-2 border-[#1e3a8a] p-1 flex items-center justify-center bg-[#eff6ff]">
                           {profilePictureDataUrl ? (
                             <img src={profilePictureDataUrl} alt="Photo" width={88} height={104} className="w-full h-full object-cover object-center shrink-0" style={{ objectFit: 'cover', objectPosition: 'center' }} />
                           ) : (
-                            <span className="text-[9px] text-gray-400 font-bold uppercase text-center leading-tight">Passport<br/>Photo</span>
+                            <span className="text-[9px] text-gray-400 font-bold uppercase text-center leading-tight">Passport<br/>{L('Photo', 'الصورة')}</span>
                           )}
                         </div>
                       </div>
 
                       <div className="w-full border-2 border-[#1e3a8a] bg-white">
-                        <div className="bg-[#eff6ff] border-b-2 border-[#1e3a8a] px-3 py-1 text-[12px] font-black uppercase text-center tracking-wide text-[#1e3a8a]">Student Information</div>
+                        <div className="bg-[#eff6ff] border-b-2 border-[#1e3a8a] px-3 py-1 text-[12px] font-black uppercase text-center tracking-wide text-[#1e3a8a]">{L('Student information', 'بيانات الطالب')}</div>
                         <table className="w-full text-left text-[11px]" style={{ borderCollapse: 'collapse' }}>
                           <tbody>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Registration No:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Registration no.:', 'رقم القيد:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2 font-mono font-black text-blue-900">{selectedStudent.registrationNumber}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Roll No:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Reg. no.:', 'رقم القيد:')}</td>
                               <td className="w-[22%] px-3 py-2 font-bold">{selectedStudentRollNumber}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Student Name:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Student name:', 'اسم الطالب:')}</td>
                               <td colSpan={3} className="px-3 py-2 font-bold text-gray-900">{selectedStudent.firstName} {selectedStudent.lastName}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Group:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Group:', 'الجروب:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2 font-bold">{selectedStudentClassSection}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Date of Birth:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Date of birth:', 'تاريخ الميلاد:')}</td>
                               <td className="w-[22%] px-3 py-2 font-bold">{selectedStudent.dateOfBirth ? new Date(selectedStudent.dateOfBirth).toLocaleDateString('en-GB') : '—'}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Gender:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Gender:', 'النوع:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2 font-bold">{selectedStudent.gender || '—'}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Blood Group:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Blood group:', 'فصيلة الدم:')}</td>
                               <td className="w-[22%] px-3 py-2 font-bold">{selectedStudent.bloodGroup || '—'}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Registration No:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Registration no.:', 'رقم القيد:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2 font-mono font-bold">{selectedStudent.registrationNumber}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Nationality:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Nationality:', 'الجنسية:')}</td>
                               <td className="w-[22%] px-3 py-2 font-bold">{selectedStudent.nationality || 'Egyptian'}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">Present Address:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Address:', 'العنوان:')}</td>
                               <td colSpan={3} className="px-3 py-2 font-bold">{selectedStudent.address || '—'}</td>
                             </tr>
                           </tbody>
@@ -2754,23 +2792,23 @@ export default function DocumentsPage() {
                             {selectedStudent.guardians && selectedStudent.guardians.length > 0 ? (
                               <>
                                 <tr className="border-b border-gray-400">
-                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">Guardian Name:</td>
+                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">{L('Parent name:', 'اسم ولي الأمر:')}</td>
                                   <td className="w-[22%] border-r border-gray-400 px-3 py-2.5 font-bold">{selectedStudent.guardians[0].firstName} {selectedStudent.guardians[0].lastName}</td>
-                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">Relationship:</td>
+                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">{L('Relationship:', 'صلة القرابة:')}</td>
                                   <td className="w-[22%] px-3 py-2.5 font-bold">{selectedStudent.guardians[0].relationship}</td>
                                 </tr>
                                 <tr className="border-b border-gray-400">
-                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">Contact No:</td>
+                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">{L('Mobile:', 'الموبايل:')}</td>
                                   <td colSpan={3} className="w-[22%] px-3 py-2.5 font-bold font-mono">{selectedStudent.guardians[0].phoneNumber}</td>
                                 </tr>
                                 <tr>
-                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">Father Occupation:</td>
+                                  <td className="w-[28%] border-r border-gray-400 px-3 py-2.5 font-bold uppercase">{L('Parent job:', 'وظيفة ولي الأمر:')}</td>
                                   <td colSpan={3} className="px-3 py-2.5 font-bold">{selectedStudent.fatherOccupation || '—'}</td>
                                 </tr>
                               </>
                             ) : (
                                 <tr>
-                                  <td colSpan={4} className="px-3 py-4 text-center font-bold text-gray-400">No guardian details on file.</td>
+                                  <td colSpan={4} className="px-3 py-4 text-center font-bold text-gray-400">{L('No parent details yet.', 'لسه مفيش بيانات ولي أمر.')}</td>
                                 </tr>
                             )}
                           </tbody>
@@ -2792,14 +2830,14 @@ export default function DocumentsPage() {
                         <div className="absolute bottom-6 left-0 right-0 px-12 flex justify-between items-end w-full">
                           <div className="block text-center" style={{ width: '38%' }}>
                             <div className="w-full border-b-[2px] border-[#1e3a8a] h-8 mb-2"></div>
-                            <span className="text-[11px] font-bold uppercase block">Signature of Parent / Guardian</span>
+                            <span className="text-[11px] font-bold uppercase block">{L('Parent signature', 'توقيع ولي الأمر')}</span>
                           </div>
                           <div style={{ width: '56px', height: '56px', borderRadius: '50%', border: '1.5px solid rgba(30,58,138,0.25)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#eff6ff', fontSize: '7px', fontWeight: '900', color: 'rgba(30,58,138,0.65)', textAlign: 'center', lineHeight: '1.3', flexShrink: 0 }}>
                             OFFICIAL<br />SEAL
                           </div>
                           <div className="block text-center" style={{ width: '38%' }}>
                             <div className="w-full border-b-[2px] border-[#1e3a8a] h-8 mb-2"></div>
-                            <span className="text-[11px] font-bold uppercase block">Principal / Administrator</span>
+                            <span className="text-[11px] font-bold uppercase block">{L('Director', 'المدير')}</span>
                           </div>
                         </div>
                       </div>
@@ -2830,7 +2868,7 @@ export default function DocumentsPage() {
                           <h1 className="text-[24px] font-black uppercase tracking-wider text-[#065F46] leading-tight border-b-2 border-[#065F46] inline-block pb-1 px-6">
                             TECHNOVA
                           </h1>
-                          <p className="text-[11px] font-bold tracking-widest mt-2 uppercase text-gray-600">STEM · Robotics · Programming</p>
+                          <p className="text-[11px] font-bold tracking-widest mt-2 uppercase text-gray-600">{L('STEM · Robotics · Programming', 'علوم · روبوتات · برمجة')}</p>
                           <div className="mt-2 text-[14px] font-black uppercase border border-[#065F46] inline-block px-5 py-1 bg-emerald-50 text-[#065F46]">
                             Staff / Faculty Profile
                           </div>
@@ -2839,7 +2877,7 @@ export default function DocumentsPage() {
                           {teacherProfileDataUrl ? (
                             <img src={teacherProfileDataUrl} alt="Photo" width={88} height={120} className="w-full h-full object-cover object-center shrink-0" style={{ objectFit: 'cover', objectPosition: 'center' }} />
                           ) : (
-                            <span className="text-[10px] text-gray-400 font-bold uppercase text-center">Photograph<br/>(Passport Size)</span>
+                            <span className="text-[10px] text-gray-400 font-bold uppercase text-center">Photograph<br/>{L('(passport size)', '(مقاس الباسبور)')}</span>
                           )}
                         </div>
                       </div>
@@ -2852,33 +2890,33 @@ export default function DocumentsPage() {
                         <table className="w-full text-left text-[12px] font-medium" style={{ borderCollapse: 'collapse' }}>
                           <tbody>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Employee ID:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Employee no.:', 'رقم الموظف:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2.5 font-mono font-black text-[#065F46]">{selectedTeacher.employeeId}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Joining Date:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Joined on:', 'تاريخ التعيين:')}</td>
                               <td className="w-[22%] px-3 py-2.5 font-bold">{new Date(selectedTeacher.joiningDate).toLocaleDateString('en-GB')}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Full Name:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Full name:', 'الاسم بالكامل:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold text-gray-900">{selectedTeacher.firstName} {selectedTeacher.lastName}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Gender:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Gender:', 'النوع:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2.5 font-bold">{selectedTeacher.gender || '—'}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Date of Birth:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Date of birth:', 'تاريخ الميلاد:')}</td>
                               <td className="w-[22%] px-3 py-2.5 font-bold">{selectedTeacher.dateOfBirth ? new Date(selectedTeacher.dateOfBirth).toLocaleDateString('en-GB') : '—'}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">CNIC No:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('National ID:', 'الرقم القومي:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2.5 font-mono font-black">{selectedTeacher.cnic || '—'}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Contact No:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Mobile:', 'الموبايل:')}</td>
                               <td className="w-[22%] px-3 py-2.5 font-bold font-mono">{selectedTeacher.phoneNumber}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Email Address:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Email:', 'الإيميل:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold">{selectedTeacher.email || '—'}</td>
                             </tr>
                             <tr>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Residential Address:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Address:', 'العنوان:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold">{selectedTeacher.address || '—'} {selectedTeacher.city ? `, ${selectedTeacher.city}` : ''}</td>
                             </tr>
                           </tbody>
@@ -2893,21 +2931,21 @@ export default function DocumentsPage() {
                         <table className="w-full text-left text-[12px] font-medium" style={{ borderCollapse: 'collapse' }}>
                           <tbody>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Designation:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Job title:', 'الوظيفة:')}</td>
                               <td className="w-[22%] border-r border-gray-300 px-3 py-2.5 font-bold">{selectedTeacher.designation}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Experience:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Experience:', 'الخبرة:')}</td>
                               <td className="w-[22%] px-3 py-2.5 font-bold">{selectedTeacher.experienceYears} Years</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Highest Qualification:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Qualification:', 'المؤهل:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold">{selectedTeacher.qualification}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Specialization:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Specialization:', 'التخصص:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold">{selectedTeacher.specialization || '—'}</td>
                             </tr>
                             <tr>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Assigned Classes:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Groups:', 'الجروبات:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold">
                                 {selectedTeacher.classes?.length
                                   ? selectedTeacher.classes.map((assignment) => `${assignment.class.name}${assignment.class.section ? ` - ${assignment.class.section}` : ''}`).join(', ')
@@ -2915,7 +2953,7 @@ export default function DocumentsPage() {
                               </td>
                             </tr>
                             <tr>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">Emergency Contact:</td>
+                              <td className="w-[28%] border-r border-gray-300 px-3 py-2.5 font-bold uppercase text-[#065F46]">{L('Emergency contact:', 'للطوارئ:')}</td>
                               <td colSpan={3} className="px-3 py-2.5 font-bold font-mono">{selectedTeacher.emergencyContact || '—'}</td>
                             </tr>
                           </tbody>
@@ -2936,13 +2974,13 @@ export default function DocumentsPage() {
                         {/* Signatures using Absolute Positioning for perfect html2canvas capture */}
                         <div className="absolute bottom-6 left-0 right-0 px-10 flex justify-between items-end w-full">
                           <div className="text-center w-48 border-t-2 border-[#065F46] pt-2">
-                            <span className="font-bold text-[11px] uppercase text-[#065F46]">Employee Signature</span>
+                            <span className="font-bold text-[11px] uppercase text-[#065F46]">{L('Employee signature', 'توقيع الموظف')}</span>
                           </div>
                           <div className="text-center w-48 border-t-2 border-[#065F46] pt-2 relative">
                             <div className="absolute -top-14 left-1/2 -translate-x-1/2 w-18 h-18 rounded-full border-[2px] border-[#065F46]/30 flex flex-col items-center justify-center bg-emerald-50 shrink-0">
-                               <div className="text-[7px] font-black text-[#065F46]/60 text-center leading-[1.2]">OFFICIAL<br />SEAL</div>
+                               <div className="text-[7px] font-black text-[#065F46]/60 text-center leading-[1.2]">OFFICIAL<br />{L('SEAL', 'الختم')}</div>
                             </div>
-                            <span className="font-bold text-[11px] uppercase text-[#065F46]">Director / Principal</span>
+                            <span className="font-bold text-[11px] uppercase text-[#065F46]">{L('Director', 'المدير')}</span>
                           </div>
                         </div>
                       </div>
@@ -2965,7 +3003,7 @@ export default function DocumentsPage() {
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
                   </div>
-                  <p className="font-black text-base text-gray-600 mt-1">Loading Your Documents…</p>
+                  <p className="font-black text-base text-gray-600 mt-1">{L('Loading…', 'بيحمّل…')}</p>
                   <p className="text-xs text-gray-400 mt-2 text-center max-w-xs leading-relaxed">
                     We are retrieving your student profile. Your document preview will appear automatically.
                   </p>
@@ -2973,7 +3011,7 @@ export default function DocumentsPage() {
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 py-36">
                   <FileText className="w-16 h-16 mb-4 text-gray-200" />
-                  <p className="font-black text-lg uppercase tracking-tighter">Document Hub Preview</p>
+                  <p className="font-black text-lg uppercase tracking-tighter">{L('Preview', 'معاينة')}</p>
                   <p className="text-xs max-w-[280px] text-center mt-3 opacity-60 leading-relaxed">
                     Search for a student and select a document type above to view and download high-resolution templates!
                   </p>

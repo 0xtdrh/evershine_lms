@@ -9,6 +9,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { L, useI18n } from '@/lib/i18n/client'
 
 /**
  * Shown when adding a student to a full group (server answered GROUP_FULL):
@@ -24,6 +25,7 @@ export function FullGroupDialog({
   onClose: () => void
   onDone?: () => void
 }) {
+  useI18n()
   const qc = useQueryClient()
   const { data: session } = useSession()
   const { data: perms } = useQuery({
@@ -40,26 +42,26 @@ export function FullGroupDialog({
         body: JSON.stringify({ studentId: target!.studentId, [mode]: true }),
       }),
     onSuccess: (r) => {
-      notify.success(r?.waitlisted ? `On the waiting list (#${r.position ?? '?'})` : 'Student added (over the limit)')
+      notify.success(r?.waitlisted ? L(`On the waiting list (#${r.position ?? '?'})`, `اتحط على قايمة الانتظار (رقم ${r.position ?? '?'})`) : L('Student added (over the limit)', 'الطالب اتضاف (فوق العدد)'))
       for (const k of ['group-detail', 'groups', 'waiting-list']) qc.invalidateQueries({ queryKey: [k] })
       onClose()
       onDone?.()
     },
-    onError: (e: Error) => notify.error(e.message || 'Could not do it'),
+    onError: (e: Error) => notify.error(e.message || L('Could not do it', 'مقدرناش نعملها')),
   })
   return (
     <AlertDialog open={!!target} onOpenChange={(o) => { if (!o) onClose() }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>This group is full</AlertDialogTitle>
+          <AlertDialogTitle>{L('This group is full', 'الجروب ده كامل')}</AlertDialogTitle>
           <AlertDialogDescription>{target?.message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-wrap gap-2">
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{L('Cancel', 'إلغاء')}</AlertDialogCancel>
           {canOverride && (
-            <Button variant="outline" disabled={send.isPending} onClick={() => send.mutate('override')}>Add anyway</Button>
+            <Button variant="outline" disabled={send.isPending} onClick={() => send.mutate('override')}>{L('Add anyway', 'ضيفه برضه')}</Button>
           )}
-          <Button disabled={send.isPending} onClick={() => send.mutate('waitlist')}>Put on this group&apos;s waiting list</Button>
+          <Button disabled={send.isPending} onClick={() => send.mutate('waitlist')}>{L('Put on this group’s waiting list', 'حطه على قايمة انتظار الجروب ده')}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

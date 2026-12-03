@@ -41,6 +41,12 @@ export async function GET(
   if (denied) return denied
 
   const { id } = await params
+  // security probe 4/12: only a group of the person's places (instructors: their groups and the ones they cover)
+  const user = { id: session.user.id, role: String(role), campusId: (session.user as { campusId?: string | null }).campusId ?? null }
+  const allowed = role === 'TEACHER'
+    ? await (await import('@/lib/lms/engine')).canManageGroupLessons(user, id)
+    : await (await import('@/lib/places/server')).canSeeGroup(user, id)
+  if (!allowed) return errors.forbidden()
   const group = await prisma.classSection.findUnique({
     where: { id },
     select: {

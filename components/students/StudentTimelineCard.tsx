@@ -5,6 +5,7 @@ import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { History } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { L, useI18n } from '@/lib/i18n/client'
 
 interface TimelineEntry {
   id: string
@@ -30,14 +31,15 @@ export function StudentTimelineCard({ studentId }: { studentId: string }) {
 
   const entries = Array.isArray(raw) ? raw : (raw as { data?: TimelineEntry[] })?.data ?? []
 
+  useI18n()
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center gap-2">
           <History className="w-4 h-4 text-gray-600" />
-          Activity timeline
+          {L('Activity timeline', 'سجل التغييرات')}
         </CardTitle>
-        <CardDescription className="text-xs">Recent admin actions on this student record.</CardDescription>
+        <CardDescription className="text-xs">{L('Recent admin actions on this student record.', 'آخر تغييرات الإدارة على ملف الطالب ده.')}</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -47,7 +49,7 @@ export function StudentTimelineCard({ studentId }: { studentId: string }) {
             ))}
           </div>
         ) : entries.length === 0 ? (
-          <p className="text-xs text-gray-500">No audit events yet.</p>
+          <p className="text-xs text-gray-500">{L('No audit events yet.', 'لسه مفيش تغييرات.')}</p>
         ) : (
           <ul className="space-y-2 max-h-56 overflow-y-auto">
             {entries.map((e) => (
@@ -56,7 +58,7 @@ export function StudentTimelineCard({ studentId }: { studentId: string }) {
                   {e.action} · {e.entityType}
                 </p>
                 <p className="text-gray-500">
-                  {new Date(e.timestamp).toLocaleString('en-GB')}
+                  {new Date(e.timestamp).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })}
                   {e.user && ` · ${e.user.role}`}
                 </p>
                 {formatChange(e.changes) && (

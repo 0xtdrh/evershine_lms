@@ -68,7 +68,7 @@ export default function CredentialManagementPage() {
       <div>
         <div className="flex items-center gap-2 mb-1 text-red-600">
           <ShieldAlert className="h-4 w-4" />
-          <p className="text-sm font-semibold uppercase tracking-[0.2em]">Security Ops</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em]">{L('Accounts & passwords', 'الحسابات وكلمات السر')}</p>
         </div>
         <h1 className="text-2xl font-black text-slate-900">{L('Credential Management', 'إدارة الحسابات')}</h1>
         <p className="text-sm text-slate-500">

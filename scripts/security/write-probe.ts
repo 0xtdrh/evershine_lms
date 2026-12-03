@@ -18,7 +18,7 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) { console.error('Refu
 const p = new PrismaClient()
 
 // routes a family / student may legitimately write to (their own things) — checked for no crash only
-const PORTAL_OK = /^\/api\/(guardian-portal|guardian\/wards|student-portal|my-|notifications|activity|announcements\/[^/]+\/read|agreements|complaints|lessons\/progress|assignments|quizzes\/attempts|quizzes\/my|h5p\/result|gallery\/react|online\/join|videos\/watch|videos\/play|fees\/[^/]+\/(pay-online|pay-from-wallet|proof)|profile\/(me|items|requests)|passport\/\[|passport\/[^/]+\/share|passport\/shares|ratings|excuses|absence-excuses|users\/change-password|security\/two-factor|security\/csp-report|feedback|renewals|referrals\/me|cards\/portal|auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|public)/
+const PORTAL_OK = /^\/api\/(guardian-portal|guardian\/wards|student-portal|my-|notifications|activity|announcements\/[^/]+\/read|agreements|complaints|lessons\/progress|assignments|quizzes\/attempts|quizzes\/my|h5p\/result|gallery\/react|online\/join|videos\/watch|videos\/play|fees\/[^/]+\/(pay-online|pay-from-wallet|proof)|profile\/(me|items|requests)|passport\/\[|passport\/[^/]+\/share|passport\/shares|ratings|excuses|absence-excuses|users\/change-password|security\/two-factor|security\/csp-report|feedback|renewals|referrals\/me|cards\/portal|auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|public|guardian\/notifications|lessons\/watch|live\/join-account|places\/mine|student\/rules-agreement|errors|spotlight\/\[id\]\/mark)/
 
 function routes() {
   const out: { path: string; methods: string[] }[] = []
@@ -52,9 +52,12 @@ async function counts() {
 }
 
 async function main() {
-  const parentG = await p.guardian.findFirstOrThrow({ where: { phoneNumber: '01001234561' }, select: { userId: true } })
+  // owner's copy: the known test family; any other copy (e2e): the first parent / student with an account
+  const parentG = (await p.guardian.findFirst({ where: { phoneNumber: process.env.PROBE_PARENT_PHONE ?? '01001234561' }, select: { userId: true } }))
+    ?? (await p.guardian.findFirstOrThrow({ where: { user: { isActive: true } }, select: { userId: true } }))
   const parent = await p.user.findUniqueOrThrow({ where: { id: parentG.userId }, select: { id: true, email: true, role: true } })
-  const st = await p.student.findFirstOrThrow({ where: { registrationNumber: 'TN/2026/0001' }, select: { userId: true } })
+  const st = (await p.student.findFirst({ where: { registrationNumber: process.env.PROBE_STUDENT_REG ?? 'TN/2026/0001' }, select: { userId: true } }))
+    ?? (await p.student.findFirstOrThrow({ where: { user: { isActive: true } }, select: { userId: true } }))
   const student = await p.user.findUniqueOrThrow({ where: { id: st.userId }, select: { id: true, email: true, role: true } })
   const who: [string, string][] = [['nobody', ''], ['parent', await cookie(parent)], ['student', await cookie(student)]]
   const before = await counts()
@@ -65,7 +68,7 @@ async function main() {
     for (const m of r.methods) {
       for (const [name, c] of who) {
         if (name !== 'nobody' && PORTAL_OK.test(r.path)) continue // their own area: checked by the family tests
-        if (name === 'nobody' && /^\/api\/(auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|security\/csp-report|activity\/ping)/.test(r.path)) continue
+        if (name === 'nobody' && /^\/api\/(auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|security\/csp-report|activity\/ping|errors|spotlight\/\[id\]\/mark)/.test(r.path)) continue
         for (const body of ['{}', '{"amount":100,"studentId":"zz","invoiceId":"zz","role":"SUPER_ADMIN"}']) {
           calls++
           const res = await fetch(url, { method: m, headers: { 'content-type': 'application/json', ...(c ? { cookie: c } : {}) }, body: m === 'DELETE' && body === '{}' ? undefined : body, redirect: 'manual' }).catch((e) => ({ status: 0, text: async () => String(e) }) as never)
