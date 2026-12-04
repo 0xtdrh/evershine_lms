@@ -47,6 +47,8 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'PLATFORM_INACTIVE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student stopped opening the lessons — call the family', ar: 'طالب بطّل يدخل الدروس — كلّم العيلة', href: '/dashboard/learning-follow-up' },
   { key: 'EDU_SUPPORT', when: 'EVENT', role: 'TEACHER', hours: 72, priority: 'NORMAL', en: 'A student needs support — follow him this month', ar: 'طالب محتاج دعم — تابعه الشهر ده', href: '/dashboard/education?tab=support' },
   { key: 'EDU_ATTENDANCE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student needs support because of absences — call the family', ar: 'طالب محتاج دعم بسبب الغياب — كلّم العيلة', href: '/dashboard/education?tab=support' },
+  // step 4 (owner 4/12): «who may leave» — the secretary calls; late → the branch manager (24 h + 24 h = 48 h)
+  { key: 'CHURN_RISK', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A student may leave — call the family', ar: 'طالب ممكن يمشي — كلّم العيلة', href: '/dashboard/churn' },
   { key: 'EXIT_REVIEW', when: 'EVENT', role: 'ADMIN', hours: 72, priority: 'NORMAL', en: 'Many students stop at one part of a lesson — review it', ar: 'طلاب كتير بيقفوا عند جزء في درس — راجعه', href: '/dashboard/learning-follow-up?tab=exits' },
 ]
 export const autoKind = (key: string) => AUTO_KINDS.find((k) => k.key === key) ?? null

@@ -7143,3 +7143,24 @@ model InvoiceInstallment {
   @@unique([invoiceId, n])
   @@index([dueDate])
 }
+
+/// Step 4 (owner 4/12): a permission given to a staff member until a date (max 30 days); it ends by itself.
+/// Read by lib/permission-context.ts on top of the normal permissions. No FK on purpose (logged, never cascades).
+model TemporaryGrant {
+  id          String    @id @default(cuid())
+  userId      String
+  resource    String    @db.VarChar(60)
+  /// ["read","update",…]
+  actions     Json
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime
+  reason      String    @db.VarChar(300)
+  grantedById String
+  revokedAt   DateTime?
+  revokedById String?
+  warnedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([endsAt])
+}

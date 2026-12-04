@@ -7,7 +7,7 @@
 import { prisma } from '@/lib/prisma'
 import { notifyUsers } from '@/lib/notifications/events'
 
-export type SecurityKind = 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE'
+export type SecurityKind = 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE' | 'TEMP_GRANT'
 
 const TEXT: Record<SecurityKind, { en: string; ar: string }> = {
   NEW_ADMIN: { en: 'A new admin account was made', ar: 'اتعمل حساب مدير جديد' },
@@ -22,6 +22,7 @@ const TEXT: Record<SecurityKind, { en: string; ar: string }> = {
   BACKUP_NEAR_LIMIT: { en: 'The backup is close to the storage limit', ar: 'النسخة الاحتياطية قربت من حد التخزين' },
   PAYMENT_VOID: { en: 'A payment was cancelled', ar: 'دفعة اتلغت' },
   MAINTENANCE: { en: 'Maintenance mode was switched', ar: 'وضع الصيانة اتغيّر' },
+  TEMP_GRANT: { en: 'A temporary permission was given', ar: 'اتدّت صلاحية مؤقتة' },
 }
 
 export async function securityAlert(kind: SecurityKind, detail: { actorId?: string | null; text?: string; textAr?: string } = {}) {

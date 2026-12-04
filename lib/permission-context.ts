@@ -58,6 +58,14 @@ export async function loadPermissionContext(user: { id: string; role: string }):
       primaryPlace(user.id),
     ])
     for (const o of own) ctx.user.set(`${o.resource}:${o.action}`, o.allowed)
+    // step 4 (owner 4/12): temporary permissions are added on top while they run (the 30 s cache keeps the end within 30 s)
+    try {
+      const now = new Date()
+      const grants = await prisma.temporaryGrant.findMany({ where: { userId: user.id, revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { resource: true, actions: true } })
+      for (const g of grants) for (const a of Array.isArray(g.actions) ? (g.actions as string[]) : []) ctx.user.set(`${g.resource}:${a}`, true)
+    } catch (e) {
+      console.error('[TEMP_GRANTS_LOAD_FAILED]', e)
+    }
     if (campusId) {
       const rows = await prisma.locationPermissionOverride.findMany({ where: { campusId, role: { in: [user.role, 'ALL'] } }, select: { role: true, resource: true, action: true, allowed: true } })
       // the setting for the person's role wins over the one for ALL roles

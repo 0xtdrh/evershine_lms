@@ -37,6 +37,7 @@ describe('settings centre / reports centre / today (5-C)', () => {
     const API_TO_CARD: Record<string, string> = {
       'app/api/crm/settings/route.ts': '/dashboard/crm',
       'app/api/installments/settings/route.ts': '/dashboard/admin/finance-settings',
+      'app/api/profitability/settings/route.ts': '/dashboard/profitability',
       'app/api/support/settings/route.ts': '/dashboard/complaints',
       'app/api/community/settings/route.ts': '/dashboard/community',
       'app/api/work/auto/route.ts': '/dashboard/work',

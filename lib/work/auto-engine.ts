@@ -159,6 +159,8 @@ export async function autoTasksSweep() {
         if (x.attendance) await want('EDU_ATTENDANCE', `${x.studentId}:${ym}`, x.campusId, { title: `${autoKind('EDU_ATTENDANCE')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
       }
     }
+    // step 4 (owner 4/12): high risk of leaving → the secretary calls the family (one task per student per 14 days)
+    if (settings.kinds.CHURN_RISK?.on) for (const x of await (await import('@/lib/churn/engine')).churnForTasks()) await want('CHURN_RISK', x.ref, x.campusId, { title: `${autoKind('CHURN_RISK')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
     if (settings.kinds.EXIT_REVIEW?.on) for (const h of await (await import('@/lib/followup/exits-engine')).exitHotspots()) await want('EXIT_REVIEW', h.key, null, { title: `${autoKind('EXIT_REVIEW')!.ar}: ${h.title}`, href: h.href })
 
     // NO_SUBSTITUTE: an approved instructor absence in the next 3 days with a group and no confirmed substitute

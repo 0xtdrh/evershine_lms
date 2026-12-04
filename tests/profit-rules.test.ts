@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { howText, profitability, rollup, whatIf, type Unit } from '@/lib/profit/rules'
+import { forecastNext, howText, profitability, rollup, whatIf, type Unit } from '@/lib/profit/rules'
 
 const U = (key: string, o: Partial<Unit>): Unit => ({ key, branchId: 'b1', income: 0, teacherPay: 0, partnerShare: 0, direct: [], hours: 0, students: 0, sessions: 0, ...o })
 
@@ -41,5 +41,22 @@ describe('profitability (step 4, owner 4/12)', () => {
   it('what if: more students or another price', () => {
     expect(whatIf(units[1], res.find((r) => r.key === 'g2')!, { students: 10 }).income).toBe(5000)
     expect(whatIf(units[0], g1, { price: 700 }).profit).toBe(7000 - 3600)
+  })
+})
+
+describe('forecastNext', () => {
+  it('nothing → null; flat → the same; rising → a bit more; never below 0 for positive series', () => {
+    expect(forecastNext([])).toBeNull()
+    expect(forecastNext([1000, 1000, 1000])).toBe(1000)
+    expect(forecastNext([1000, 2000, 3000])!).toBeGreaterThan(2000)
+    expect(forecastNext([3000, 1000, 0])).toBeGreaterThanOrEqual(0)
+    expect(forecastNext([-500, -800, -900])!).toBeLessThan(0)
+  })
+})
+
+describe('shares keep every unit when a basis is all zero', () => {
+  it('a branch with no hours splits its rent equally', () => {
+    const r = profitability({ units: [U('a', { income: 100 }), U('b', { income: 100 })], branchCosts: { b1: [{ label: 'Rent', amount: 1000 }] }, companyCosts: [] })
+    expect(r.map((x) => x.costs)).toEqual([500, 500])
   })
 })

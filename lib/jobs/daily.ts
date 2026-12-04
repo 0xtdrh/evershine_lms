@@ -86,6 +86,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // owner 5/12: welcome, «how was it?» and the day-7 summary for new families
   await step('firstWeek', async () => (await import('@/lib/first-week/engine')).firstWeekDailyJob())
   // batch B 5/12: instalment schedules, due dates follow the next part, reminders before each part
+  // step 4 (owner 4/12): tell people whose temporary permission ends within a day
+  await step('temporaryGrants', async () => (await import('@/lib/permissions/temporary')).temporaryGrantsJob())
   await step('installments', async () => (await import('@/lib/installments/engine')).installmentsDailyJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())

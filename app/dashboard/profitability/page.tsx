@@ -1,0 +1,251 @@
+'use client'
+
+/**
+ * Step 4 (owner 4/12): profitability of every group / branch / course / level / track / instructor / partner / teaching mode /
+ * age / day-time / customer source. Each row opens to show its costs by item name and how its share was worked out
+ * («6 h of 40 h = 15% of 8,000 = 1,200»). Branch managers see income only. Settings: how shared costs are split.
+ */
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { PieChart, Download, ChevronDown, ChevronUp, Settings2 } from 'lucide-react'
+import { fetchApi } from '@/lib/api-client'
+import { L, useI18n } from '@/lib/i18n/client'
+import { notify } from '@/lib/notify'
+import { AccessDenied } from '@/components/AccessDenied'
+import { howText, type Line } from '@/lib/profit/rules'
+
+type Row = { key: string; label: string; branch: string | null; kind?: string; count: number; income: number; costs: number; profit: number; margin: number | null; perStudent: number | null; perSession: number | null; breakEven: number | null; flag: 'LOSS' | 'LOW' | 'OK'; lines: Line[]; students: number; sessions: number; hours: number; pricePerStudent: number | null }
+type Settings = { methods: { branch: Basis; company: Basis }; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number }
+type Basis = 'HOURS' | 'INCOME' | 'STUDENTS'
+type Data = {
+  month: string; dim: string; companyMoney: boolean; canEdit: boolean; settings: Settings | null
+  totals: { income: number; costs?: number; teacherPay?: number; profit?: number; units: number; losing?: number }
+  rows: Row[]; decisions: { key: string; label: string; why: 'LOSS_TWICE' | 'LOSS' | 'LOW' }[]
+  trend: { months: { month: string; income: number; costs: number | null; profit: number | null }[]; forecast: { income: number | null; profit: number | null } } | null
+}
+
+const DIMS: [string, string, string][] = [
+  ['group', 'Groups', 'الجروبات'], ['branch', 'Branches', 'الفروع'], ['course', 'Courses', 'الكورسات'], ['level', 'Levels', 'المستويات'],
+  ['track', 'Tracks', 'المسارات'], ['instructor', 'Instructors', 'المدربين'], ['partner', 'Partners', 'الشركاء'], ['mode', 'Teaching mode', 'طريقة التدريس'],
+  ['age', 'Age', 'السن'], ['daytime', 'Day & time', 'اليوم والوقت'], ['source', 'Customer source', 'مصدر العميل'],
+]
+const KIND: Record<Line['kind'], [string, string]> = { TEACHER: ['Instructor pay', 'أجر المدرب'], PARTNER: ['Partner share', 'نصيب الشريك'], DIRECT: ['Direct', 'مباشر'], BRANCH: ['Branch share', 'من مصاريف الفرع'], COMPANY: ['Company share', 'من مصاريف الشركة'] }
+const MODE: Record<string, [string, string]> = { BRANCH: ['In branch', 'في الفرع'], ONLINE: ['Online', 'أونلاين'], HYBRID: ['Hybrid', 'مختلط'], RECORDED: ['Recorded', 'مسجّل'], ONE_TO_ONE: ['One-to-One', 'One-to-One'], FEES: ['Extra fees', 'رسوم إضافية'], PARTNER: ['Partner contract', 'عقد شريك'] }
+const DAYS: [string, string][] = [['Sun', 'الأحد'], ['Mon', 'الاتنين'], ['Tue', 'التلات'], ['Wed', 'الأربع'], ['Thu', 'الخميس'], ['Fri', 'الجمعة'], ['Sat', 'السبت']]
+const PART: Record<string, [string, string]> = { AM: ['morning', 'صباحي'], NOON: ['afternoon', 'ضهر'], PM: ['evening', 'مسائي'] }
+const BASIS: Record<Basis, [string, string]> = { HOURS: ['Room hours', 'ساعات القاعات'], INCOME: ['Income', 'الدخل'], STUDENTS: ['Students', 'عدد الطلاب'] }
+const FLAG: Record<Row['flag'], string> = { LOSS: 'border-rose-200 bg-rose-50', LOW: 'border-amber-200 bg-amber-50', OK: 'border-slate-200 bg-white' }
+
+const money = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: 0 }))
+
+function nameOf(dim: string, label: string) {
+  if (label === '—') return L('Not set', 'مش محدد')
+  if (dim === 'mode') return MODE[label] ? L(MODE[label][0], MODE[label][1]) : label
+  if (dim === 'daytime') {
+    const [d, p] = label.split(':')
+    const day = DAYS[Number(d)]
+    return day && PART[p] ? L(`${day[0]} ${PART[p][0]}`, `${day[1]} ${PART[p][1]}`) : label
+  }
+  if (dim === 'age') return L(`${label} years`, `${label} سنة`)
+  return label
+}
+
+export default function ProfitabilityPage() {
+  const { locale } = useI18n()
+  const lang = locale === 'ar' ? 'ar' : 'en'
+  const qc = useQueryClient()
+  const [month, setMonth] = useState('')
+  const [dim, setDim] = useState('group')
+  const [open, setOpen] = useState<string | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
+  const qs = `?dim=${dim}&lang=${lang}&trend=1${month ? `&month=${month}` : ''}`
+  const { data, error, isLoading } = useQuery({ queryKey: ['profitability', qs], queryFn: () => fetchApi<Data>(`/api/profitability${qs}`), retry: false })
+  if ((error as { status?: number } | null)?.status === 403) return <AccessDenied title={L('Profitability', 'الربحية')} message={L('You do not have access.', 'مالكش صلاحية.')} />
+  const cm = data?.companyMoney
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex-1">
+          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><PieChart className="h-5 w-5 text-indigo-600" /> {L('Profitability', 'الربحية')}</h1>
+          <p className="text-sm text-slate-500">{cm
+            ? L('Income − instructor pay − partner share − a share of the branch and company costs. Open a row to see every cost.', 'الدخل − أجر المدرب − نصيب الشريك − نصيبه من مصاريف الفرع والشركة. افتح أي سطر تشوف كل المصاريف.')
+            : L('Income of your branch by group, course and more.', 'دخل فرعك حسب الجروب والكورس وغيرهم.')}</p>
+        </div>
+        <input type="month" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)} className="min-h-10 rounded-xl border border-slate-200 px-2 text-sm" aria-label={L('Month', 'الشهر')} />
+        <a href={`/api/profitability${qs}&format=xlsx`} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Download className="h-4 w-4" /> Excel</a>
+        {data?.canEdit && <button type="button" onClick={() => setShowSettings((v) => !v)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Settings2 className="h-4 w-4" /> {L('How costs are split', 'طريقة توزيع المصاريف')}</button>}
+      </div>
+
+      {showSettings && data?.settings && <SettingsCard s={data.settings} onSaved={() => { setShowSettings(false); qc.invalidateQueries({ queryKey: ['profitability'] }) }} />}
+
+      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist">
+        {DIMS.map(([k, en, ar]) => (
+          <button key={k} type="button" role="tab" aria-selected={dim === k} onClick={() => { setDim(k); setOpen(null) }} className={`min-h-10 shrink-0 rounded-full border px-3 text-sm ${dim === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700'}`}>{L(en, ar)}</button>
+        ))}
+      </div>
+
+      {isLoading && <p className="text-sm text-slate-500">{L('Working it out…', 'بيحسب…')}</p>}
+
+      {data && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="profit-totals">
+          <Stat label={L('Income', 'الدخل')} value={money(data.totals.income)} />
+          {cm && <Stat label={L('Costs', 'المصاريف')} value={money(data.totals.costs)} />}
+          {cm && <Stat label={L('Profit', 'الربح')} value={money(data.totals.profit)} tone={(data.totals.profit ?? 0) < 0 ? 'text-rose-700' : 'text-emerald-700'} />}
+          {cm && <Stat label={L('Instructor pay of income', 'أجر المدربين من الدخل')} value={data.totals.income > 0 ? `${Math.round(((data.totals.teacherPay ?? 0) / data.totals.income) * 100)}%` : '—'} />}
+          {!cm && <Stat label={L('Groups / items', 'جروبات / بنود')} value={String(data.totals.units)} />}
+        </div>
+      )}
+
+      {data?.trend && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
+          <h2 className="mb-2 text-sm font-semibold text-slate-800">{L('Last 6 months', 'آخر 6 شهور')}</h2>
+          <div className="grid grid-cols-3 gap-1 sm:grid-cols-7" data-testid="profit-trend">
+            {data.trend.months.map((m) => (
+              <div key={m.month} className="rounded-xl bg-slate-50 p-2 text-center">
+                <p className="text-xs text-slate-500">{m.month}</p>
+                <p className="font-semibold text-slate-800">{money(cm ? m.profit : m.income)}</p>
+              </div>
+            ))}
+            <div className="rounded-xl border border-dashed border-indigo-300 p-2 text-center">
+              <p className="text-xs text-indigo-600">{L('Next month (guess)', 'الشهر الجاي (توقّع)')}</p>
+              <p className="font-semibold text-indigo-800">{money(cm ? data.trend.forecast.profit : data.trend.forecast.income)}</p>
+            </div>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">{cm ? L('Profit per month.', 'الربح كل شهر.') : L('Income per month.', 'الدخل كل شهر.')}</p>
+        </section>
+      )}
+
+      {cm && !!data?.decisions.length && (
+        <section className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm" data-testid="profit-decisions">
+          <h2 className="mb-1 text-sm font-semibold text-rose-900">{L('Needs a decision', 'محتاج قرار')}</h2>
+          <ul className="space-y-1">
+            {data.decisions.map((d) => (
+              <li key={d.key} className="text-rose-900">• {d.label} — {d.why === 'LOSS_TWICE' ? L('losing for 2 months in a row', 'بيخسر شهرين ورا بعض') : d.why === 'LOSS' ? L('losing this month', 'بيخسر الشهر ده') : L('margin under the limit', 'الهامش أقل من الحد')}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data && !data.rows.length && <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{L('Nothing in this month yet.', 'مفيش حاجة في الشهر ده لسه.')}</p>}
+
+      <div className="space-y-2" data-testid="profit-rows">
+        {data?.rows.map((r) => {
+          const isOpen = open === r.key
+          return (
+            <section key={r.key} className={`rounded-2xl border p-3 text-sm ${cm ? FLAG[r.flag] : 'border-slate-200 bg-white'}`}>
+              <button type="button" onClick={() => setOpen(isOpen ? null : r.key)} className="flex w-full items-center gap-2 text-start" aria-expanded={isOpen}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-slate-900">{dim === 'group' ? (r.kind === 'GROUP' ? r.label : r.label) : nameOf(dim, r.label)}</p>
+                  <p className="text-xs text-slate-500">
+                    {[r.branch, dim !== 'group' ? L(`${r.count} item(s)`, `${r.count} بند`) : null, r.students ? L(`${r.students} student(s)`, `${r.students} طالب`) : null, r.sessions ? L(`${r.sessions} session(s)`, `${r.sessions} حصة`) : null].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <div className="text-end">
+                  <p className="text-xs text-slate-500">{L('Income', 'الدخل')} {money(r.income)}</p>
+                  {cm && <p className={`font-bold ${r.profit < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{money(r.profit)}{r.margin != null ? ` · ${r.margin}%` : ''}</p>}
+                </div>
+                {cm && (isOpen ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />)}
+              </button>
+              {cm && isOpen && (
+                <div className="mt-2 space-y-2 border-t border-slate-200 pt-2" data-testid="profit-lines">
+                  {!r.lines.length && <p className="text-xs text-slate-500">{L('No costs.', 'مفيش مصاريف.')}</p>}
+                  <ul className="space-y-1">
+                    {r.lines.map((l, i) => (
+                      <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+                        {l.kind !== 'TEACHER' && l.kind !== 'PARTNER' && <span className="text-xs text-slate-500">{L(KIND[l.kind][0], KIND[l.kind][1])}</span>}
+                        <span className="flex-1 font-medium text-slate-800">{l.kind === 'TEACHER' || l.kind === 'PARTNER' ? L(KIND[l.kind][0], KIND[l.kind][1]) : l.label}</span>
+                        <span className="font-semibold text-slate-900">{money(l.amount)}</span>
+                        {l.how && <span className="w-full text-xs text-slate-500">{howText(l, lang)}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-slate-600">
+                    {L('Costs', 'المصاريف')} {money(r.costs)}
+                    {r.perStudent != null ? ` · ${L('profit per student', 'الربح لكل طالب')} ${money(r.perStudent)}` : ''}
+                    {r.perSession != null ? ` · ${L('per session', 'لكل حصة')} ${money(r.perSession)}` : ''}
+                    {r.income > 0 ? ` · ${L('instructor pay', 'أجر المدرب')} ${Math.round((r.lines.filter((l) => l.kind === 'TEACHER').reduce((a, l) => a + l.amount, 0) / r.income) * 100)}%` : ''}
+                  </p>
+                  {r.breakEven != null && <p className="text-xs font-semibold text-slate-700">{L(`Break-even: ${r.breakEven} student(s)`, `نقطة التعادل: ${r.breakEven} طالب`)}</p>}
+                  {dim === 'group' && r.kind === 'GROUP' && <WhatIf r={r} />}
+                </div>
+              )}
+            </section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-3">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className={`text-lg font-bold ${tone ?? 'text-slate-900'}`}>{value}</p>
+    </div>
+  )
+}
+
+/** «What if»: change the price or the number of students (costs stay the same). */
+function WhatIf({ r }: { r: Row }) {
+  const basePrice = r.pricePerStudent ?? (r.students > 0 ? Math.round(r.income / r.students) : 0)
+  const [students, setStudents] = useState(r.students)
+  const [price, setPrice] = useState(basePrice)
+  const income = students * price
+  const profit = income - r.costs
+  return (
+    <div className="rounded-xl bg-white/70 p-2" data-testid="profit-whatif">
+      <p className="mb-1 text-xs font-semibold text-slate-700">{L('What if…', 'لو…')}</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <label className="flex items-center gap-1">{L('Students', 'الطلاب')} <input type="number" min={0} value={students} onChange={(e) => setStudents(Math.max(0, Number(e.target.value) || 0))} className="h-9 w-16 rounded-lg border border-slate-200 px-1" /></label>
+        <label className="flex items-center gap-1">{L('Price', 'السعر')} <input type="number" min={0} value={price} onChange={(e) => setPrice(Math.max(0, Number(e.target.value) || 0))} className="h-9 w-20 rounded-lg border border-slate-200 px-1" /></label>
+        <span className={`font-bold ${profit < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{L('Profit', 'الربح')} {money(profit)}{income > 0 ? ` · ${Math.round((profit / income) * 100)}%` : ''}</span>
+      </div>
+    </div>
+  )
+}
+
+function SettingsCard({ s, onSaved }: { s: Settings; onSaved: () => void }) {
+  const [v, setV] = useState<Settings>(s)
+  const { data: campuses = [] } = useQuery({ queryKey: ['profit-campuses'], queryFn: () => fetchApi<{ id: string; name: string }[]>('/api/campuses') })
+  const { data: cats = [] } = useQuery({ queryKey: ['expense-categories'], queryFn: () => fetchApi<{ id: string; key: string; nameEn: string; nameAr: string }[]>('/api/expense-categories?all=1') })
+  const save = useMutation({
+    mutationFn: () => fetchApi('/api/profitability/settings', { method: 'PUT', body: JSON.stringify(v) }),
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); onSaved() },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
+  return (
+    <section className="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-sm" data-testid="profit-settings">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1"><span className="text-xs text-slate-600">{L('Branch costs (rent, power…) are split by', 'مصاريف الفرع (إيجار، كهربا…) تتوزع حسب')}</span>
+          <select value={v.methods.branch} onChange={(e) => setV({ ...v, methods: { ...v.methods, branch: e.target.value as Basis } })} className="min-h-10 w-full rounded-xl border border-slate-200 px-2">
+            {(Object.keys(BASIS) as Basis[]).map((b) => <option key={b} value={b}>{L(BASIS[b][0], BASIS[b][1])}</option>)}
+          </select></label>
+        <label className="space-y-1"><span className="text-xs text-slate-600">{L('Company costs (admin, ads…) are split by', 'مصاريف الشركة (الإدارة، الإعلانات…) تتوزع حسب')}</span>
+          <select value={v.methods.company} onChange={(e) => setV({ ...v, methods: { ...v.methods, company: e.target.value as Basis } })} className="min-h-10 w-full rounded-xl border border-slate-200 px-2">
+            {(Object.keys(BASIS) as Basis[]).map((b) => <option key={b} value={b}>{L(BASIS[b][0], BASIS[b][1])}</option>)}
+          </select></label>
+        <label className="space-y-1"><span className="text-xs text-slate-600">{L('Margin under this % is yellow', 'الهامش الأقل من النسبة دي يبقى أصفر')}</span>
+          <input type="number" min={0} max={90} value={v.lowMarginPct} onChange={(e) => setV({ ...v, lowMarginPct: Number(e.target.value) || 0 })} className="min-h-10 w-full rounded-xl border border-slate-200 px-2" /></label>
+        <label className="space-y-1"><span className="text-xs text-slate-600">{L('Session length when a group has none (minutes)', 'مدة الحصة لو الجروب مالوش مدة (دقيقة)')}</span>
+          <input type="number" min={15} max={600} value={v.defaultSessionMinutes} onChange={(e) => setV({ ...v, defaultSessionMinutes: Number(e.target.value) || 90 })} className="min-h-10 w-full rounded-xl border border-slate-200 px-2" /></label>
+      </div>
+      <div>
+        <p className="text-xs text-slate-600">{L('Head-office places — their expenses are company costs', 'أماكن الإدارة — مصاريفها تتحسب مصاريف شركة')}</p>
+        <div className="mt-1 flex flex-wrap gap-1">{campuses.map((c) => (
+          <button key={c.id} type="button" onClick={() => setV({ ...v, companyCampusIds: toggle(v.companyCampusIds, c.id) })} className={`min-h-9 rounded-full border px-3 text-xs ${v.companyCampusIds.includes(c.id) ? 'border-indigo-700 bg-indigo-700 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{c.name}</button>
+        ))}</div>
+      </div>
+      <div>
+        <p className="text-xs text-slate-600">{L('Expense items that are always company costs (ads, system…)', 'بنود مصاريف دايماً مصاريف شركة (إعلانات، سيستم…)')}</p>
+        <div className="mt-1 flex flex-wrap gap-1">{cats.map((c) => (
+          <button key={c.id} type="button" onClick={() => setV({ ...v, companyCategoryKeys: toggle(v.companyCategoryKeys, c.key) })} className={`min-h-9 rounded-full border px-3 text-xs ${v.companyCategoryKeys.includes(c.key) ? 'border-indigo-700 bg-indigo-700 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{L(c.nameEn, c.nameAr)}</button>
+        ))}</div>
+      </div>
+      <p className="text-xs text-slate-500">{L('Instructor pay and partner shares always go on their own group. A branch cost with no group that month goes to the company.', 'أجر المدرب ونصيب الشريك دايماً على الجروب نفسه. مصاريف فرع مالوش جروبات الشهر ده بتروح على الشركة.')}</p>
+      <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className="min-h-10 rounded-xl bg-indigo-700 px-4 text-sm font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
+    </section>
+  )
+}

@@ -133,3 +133,14 @@ export function howText(l: Line, lang: 'en' | 'ar'): string {
     ? `${l.how.mine} ${unit} من ${l.how.of} = ${l.how.pct}% من ${l.how.pool.toLocaleString('en-US')} = ${l.amount.toLocaleString('en-US')}`
     : `${l.how.mine} ${unit} of ${l.how.of} = ${l.how.pct}% of ${l.how.pool.toLocaleString('en-US')} = ${l.amount.toLocaleString('en-US')}`
 }
+
+/** Next month's guess from finished months: the last 3 months' average + half of the recent direction (never below 0 for income-like series when all are ≥ 0). */
+export function forecastNext(values: number[]): number | null {
+  const v = values.filter((x) => Number.isFinite(x))
+  if (!v.length) return null
+  const last3 = v.slice(-3)
+  const avg = last3.reduce((a, x) => a + x, 0) / last3.length
+  const slope = v.length >= 2 ? (v[v.length - 1] - v[Math.max(0, v.length - 4)]) / Math.min(3, v.length - 1) : 0
+  const out = avg + slope / 2
+  return r2(v.every((x) => x >= 0) ? Math.max(0, out) : out)
+}
