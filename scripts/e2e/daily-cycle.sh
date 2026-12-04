@@ -4722,6 +4722,16 @@ check "profitability settings: saved (rent by students, company by income); a wr
 check "profitability: after the change the rent lines say «students»" "$(api GET "/api/profitability?month=$YM&dim=group&lang=en" | jq_ "all(l['how']['basis']=='STUDENTS' for r in d['data']['rows'] for l in r['lines'] if l['kind']=='BRANCH')")" "True"
 api PUT /api/profitability/settings '{"methods":{"branch":"HOURS","company":"INCOME"},"lowMarginPct":15,"companyCampusIds":[],"companyCategoryKeys":[],"defaultSessionMinutes":90}' >/dev/null
 M "UPDATE Expense SET isDeleted=1 WHERE id='e2eprofitrent'"
+# rooms & seats (step 4 leftover)
+CPG=$(M "SELECT c.id FROM ClassSection c WHERE c.campusId='$CAMPUS' AND c.status='ACTIVE' AND c.isActive=1 AND c.kind<>'RECORDED' AND c.levelId IS NOT NULL ORDER BY c.createdAt DESC LIMIT 1")
+CPOLD=$(M "SELECT COALESCE(maxStudents,'NULL') FROM ClassSection WHERE id='$CPG'"); CPMODE=$(M "SELECT roomMode FROM Campus WHERE id='$CAMPUS'")
+CPN=$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$CPG' AND status='ACTIVE'")
+M "UPDATE ClassSection SET maxStudents=$((CPN+3)) WHERE id='$CPG'; UPDATE Campus SET roomMode='DAILY' WHERE id='$CAMPUS'; DELETE FROM RoomDayCount WHERE campusId='$CAMPUS'; INSERT INTO RoomDayCount (id,campusId,dayOfWeek,count) VALUES ('e2ecap0','$CAMPUS',0,2),('e2ecap1','$CAMPUS',1,2),('e2ecap2','$CAMPUS',2,2),('e2ecap3','$CAMPUS',3,2),('e2ecap4','$CAMPUS',4,2),('e2ecap5','$CAMPUS',5,2),('e2ecap6','$CAMPUS',6,2)"
+CPPRICE=$(M "SELECT ROUND(COALESCE(c.priceOverride, l.monthlyPrice, 0)) FROM ClassSection c LEFT JOIN Level l ON l.id=c.levelId WHERE c.id='$CPG'")
+CAP=$(api GET "/api/profitability/capacity?campusId=$CAMPUS")
+check "rooms & seats: open hours = rooms × working hours on working days; the % = booked ÷ open; the group shows its empty seats × price" "$(echo "$CAP" | jq_ "(d['data']['places'][0]['use']['openWeek']==2*(d['data']['workHours']['to']-d['data']['workHours']['from'])*len(set(d['data']['workHours']['days'])&{0,1,2,3,4,5,6}), abs(d['data']['places'][0]['use']['usePct']-d['data']['places'][0]['use']['bookedWeek']/d['data']['places'][0]['use']['openWeek']*100)<=1, [(g['seats'], g['empty'], round(g['missed'] or 0)) for g in d['data']['places'][0]['groups'] if g['groupId']=='$CPG'][0])")" "(True, True, ($((CPN+3)), 3, $((3*CPPRICE))))"
+check "rooms & seats: a branch manager sees his branch only; an instructor cannot" "$(curl -s -b "$BMJ" "$B/api/profitability/capacity" | jq_ "d['success'] and len(d['data']['places'])>=1")/$(curl -s -b "$KJ" "$B/api/profitability/capacity" | jq_ "d['success']")" "True/False"
+M "UPDATE ClassSection SET maxStudents=$CPOLD WHERE id='$CPG'; UPDATE Campus SET roomMode='$CPMODE' WHERE id='$CAMPUS'; DELETE FROM RoomDayCount WHERE id LIKE 'e2ecap%'"
 check "the new pages open (profitability, who may leave, temporary permissions)" "$(for p in profitability churn admin/temporary-permissions; do curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/$p; done)" "200200200"
 rm -f "$KJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"

@@ -27,7 +27,7 @@ type Data = {
 const DIMS: [string, string, string][] = [
   ['group', 'Groups', 'الجروبات'], ['branch', 'Branches', 'الفروع'], ['course', 'Courses', 'الكورسات'], ['level', 'Levels', 'المستويات'],
   ['track', 'Tracks', 'المسارات'], ['instructor', 'Instructors', 'المدربين'], ['partner', 'Partners', 'الشركاء'], ['mode', 'Teaching mode', 'طريقة التدريس'],
-  ['age', 'Age', 'السن'], ['daytime', 'Day & time', 'اليوم والوقت'], ['source', 'Customer source', 'مصدر العميل'],
+  ['age', 'Age', 'السن'], ['daytime', 'Day & time', 'اليوم والوقت'], ['source', 'Customer source', 'مصدر العميل'], ['capacity', 'Rooms & seats', 'القاعات والكراسي'],
 ]
 const KIND: Record<Line['kind'], [string, string]> = { TEACHER: ['Instructor pay', 'أجر المدرب'], PARTNER: ['Partner share', 'نصيب الشريك'], DIRECT: ['Direct', 'مباشر'], BRANCH: ['Branch share', 'من مصاريف الفرع'], COMPANY: ['Company share', 'من مصاريف الشركة'] }
 const MODE: Record<string, [string, string]> = { BRANCH: ['In branch', 'في الفرع'], ONLINE: ['Online', 'أونلاين'], HYBRID: ['Hybrid', 'مختلط'], RECORDED: ['Recorded', 'مسجّل'], ONE_TO_ONE: ['One-to-One', 'One-to-One'], FEES: ['Extra fees', 'رسوم إضافية'], PARTNER: ['Partner contract', 'عقد شريك'] }
@@ -59,7 +59,8 @@ export default function ProfitabilityPage() {
   const [open, setOpen] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const qs = `?dim=${dim}&lang=${lang}&trend=1${month ? `&month=${month}` : ''}`
-  const { data, error, isLoading } = useQuery({ queryKey: ['profitability', qs], queryFn: () => fetchApi<Data>(`/api/profitability${qs}`), retry: false })
+  const cap = dim === 'capacity'
+  const { data, error, isLoading } = useQuery({ queryKey: ['profitability', qs], queryFn: () => fetchApi<Data>(`/api/profitability${qs}`), retry: false, enabled: !cap })
   if ((error as { status?: number } | null)?.status === 403) return <AccessDenied title={L('Profitability', 'الربحية')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const cm = data?.companyMoney
 
@@ -68,12 +69,15 @@ export default function ProfitabilityPage() {
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex-1">
           <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><PieChart className="h-5 w-5 text-indigo-600" /> {L('Profitability', 'الربحية')}</h1>
-          <p className="text-sm text-slate-500">{cm
+          <p className="text-sm text-slate-500">{cap
+            ? L('How full the rooms and the groups are, and the income empty seats could still bring.', 'القاعات والجروبات مليانة قد إيه، والكراسي الفاضية ممكن تجيب كام.')
+            : cm
             ? L('Income − instructor pay − partner share − a share of the branch and company costs. Open a row to see every cost.', 'الدخل − أجر المدرب − نصيب الشريك − نصيبه من مصاريف الفرع والشركة. افتح أي سطر تشوف كل المصاريف.')
             : L('Income of your branch by group, course and more.', 'دخل فرعك حسب الجروب والكورس وغيرهم.')}</p>
+          <p className="text-xs text-slate-500">{L('Value of a student over his whole time and cost of a new student per ad source: ', 'قيمة الطالب على طول مدته وتكلفة الطالب الجديد لكل مصدر إعلان: ')}<a href="/dashboard/business-growth" className="font-semibold text-indigo-700 underline">{L('Business growth', 'تطور البزنس')}</a></p>
         </div>
-        <input type="month" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)} className="min-h-10 rounded-xl border border-slate-200 px-2 text-sm" aria-label={L('Month', 'الشهر')} />
-        <a href={`/api/profitability${qs}&format=xlsx`} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Download className="h-4 w-4" /> Excel</a>
+        {!cap && <><input type="month" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)} className="min-h-10 rounded-xl border border-slate-200 px-2 text-sm" aria-label={L('Month', 'الشهر')} />
+        <a href={`/api/profitability${qs}&format=xlsx`} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Download className="h-4 w-4" /> Excel</a></>}
         {data?.canEdit && <button type="button" onClick={() => setShowSettings((v) => !v)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Settings2 className="h-4 w-4" /> {L('How costs are split', 'طريقة توزيع المصاريف')}</button>}
       </div>
 
@@ -85,6 +89,7 @@ export default function ProfitabilityPage() {
         ))}
       </div>
 
+      {cap ? <CapacityView lang={lang} /> : (<>
       {isLoading && <p className="text-sm text-slate-500">{L('Working it out…', 'بيحسب…')}</p>}
 
       {data && (
@@ -174,6 +179,7 @@ export default function ProfitabilityPage() {
           )
         })}
       </div>
+      </>)}
     </div>
   )
 }
@@ -247,5 +253,69 @@ function SettingsCard({ s, onSaved }: { s: Settings; onSaved: () => void }) {
       <p className="text-xs text-slate-500">{L('Instructor pay and partner shares always go on their own group. A branch cost with no group that month goes to the company.', 'أجر المدرب ونصيب الشريك دايماً على الجروب نفسه. مصاريف فرع مالوش جروبات الشهر ده بتروح على الشركة.')}</p>
       <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className="min-h-10 rounded-xl bg-indigo-700 px-4 text-sm font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
     </section>
+  )
+}
+
+type Cap = {
+  workHours: { days: number[]; from: number; to: number }
+  places: {
+    id: string; name: string; roomMode: string
+    use: { open: number[]; booked: number[]; peak: number[]; rooms: number[]; openWeek: number; bookedWeek: number; usePct: number | null; fullDays: number[]; quietDays: number[] } | null
+    seats: { groups: number; unknown: number; seats: number; filled: number; empty: number; fillPct: number | null; missed: number }
+    groups: { groupId: string; label: string; seats: number | null; students: number; empty: number | null; fillPct: number | null; price: number | null; missed: number | null; weekly: number }[]
+  }[]
+}
+
+/** Rooms & seats: room hours booked of open, full / quiet days, empty seats and the income they could still bring. */
+function CapacityView({ lang }: { lang: 'en' | 'ar' }) {
+  const { data, isLoading } = useQuery({ queryKey: ['profit-capacity'], queryFn: () => fetchApi<Cap>('/api/profitability/capacity'), retry: false })
+  const day = (d: number) => (lang === 'ar' ? DAYS[d][1] : DAYS[d][0])
+  if (isLoading) return <p className="text-sm text-slate-500">{L('Working it out…', 'بيحسب…')}</p>
+  if (!data?.places.length) return <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{L('No running groups.', 'مفيش جروبات شغالة.')}</p>
+  return (
+    <div className="space-y-3" data-testid="capacity">
+      <p className="text-xs text-slate-500">{L(`Open hours = rooms × working hours (${data.workHours.from}:00–${data.workHours.to}:00, from the CRM setting). Rooms are set on each branch page.`, `الساعات المتاحة = عدد القاعات × ساعات العمل (${data.workHours.from}:00–${data.workHours.to}:00، من إعداد الـ CRM). القاعات بتتظبط من صفحة كل فرع.`)}</p>
+      {data.places.map((p) => (
+        <section key={p.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
+          <h2 className="text-sm font-bold text-slate-900">{p.name}</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat label={L('Rooms used', 'استغلال القاعات')} value={p.use?.usePct != null ? `${p.use.usePct}%` : '—'} />
+            <Stat label={L('Hours a week', 'ساعات في الأسبوع')} value={p.use ? `${p.use.bookedWeek} / ${p.use.openWeek}` : '—'} />
+            <Stat label={L('Seats filled', 'الكراسي المليانة')} value={p.seats.fillPct != null ? `${p.seats.fillPct}% (${p.seats.filled}/${p.seats.seats})` : '—'} />
+            <Stat label={L('Empty seats a month', 'الكراسي الفاضية في الشهر')} value={money(p.seats.missed)} tone="text-amber-700" />
+          </div>
+          {!p.use && <p className="text-xs text-amber-700">{L('Rooms are not set for this place — set them on the branch page to see the %.', 'القاعات مش متظبطة للمكان ده — ظبّطها من صفحة الفرع عشان تظهر النسبة.')}</p>}
+          {p.use && (
+            <div className="grid grid-cols-7 gap-1 text-center text-xs">
+              {[6, 0, 1, 2, 3, 4, 5].map((d) => {
+                const u = p.use!.open[d] > 0 ? Math.round((p.use!.booked[d] / p.use!.open[d]) * 100) : null
+                const full = p.use!.fullDays.includes(d)
+                return (
+                  <div key={d} className={`rounded-lg p-1 ${u == null ? 'bg-slate-50 text-slate-400' : full ? 'bg-rose-100 text-rose-800' : u < 30 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}`}>
+                    <p>{day(d)}</p><p className="font-bold">{u == null ? '—' : `${u}%`}</p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {p.use && (!!p.use.fullDays.length || !!p.use.quietDays.length) && (
+            <p className="text-xs text-slate-600">
+              {p.use.fullDays.length ? L(`Full at the busiest hour: ${p.use.fullDays.map(day).join(', ')}. `, `مليانة في أزحم ساعة: ${p.use.fullDays.map(day).join('، ')}. `) : ''}
+              {p.use.quietDays.length ? L(`Quiet (under 30%): ${p.use.quietDays.map(day).join(', ')} — room for new groups.`, `هادية (أقل من 30%): ${p.use.quietDays.map(day).join('، ')} — فيها مكان لجروبات جديدة.`) : ''}
+            </p>
+          )}
+          <ul className="divide-y divide-slate-100">
+            {p.groups.slice(0, 30).map((g) => (
+              <li key={g.groupId} className="flex items-center gap-2 py-1.5">
+                <span className="min-w-0 flex-1 truncate">{g.label}</span>
+                <span className="text-xs text-slate-500">{g.seats != null ? `${g.students}/${g.seats}` : L(`${g.students} · no limit`, `${g.students} · من غير حد`)}</span>
+                {g.missed ? <span className="text-xs font-semibold text-amber-700">{L(`${g.empty} empty · ${money(g.missed)}`, `${g.empty} فاضي · ${money(g.missed)}`)}</span> : null}
+              </li>
+            ))}
+          </ul>
+          {p.seats.unknown > 0 && <p className="text-xs text-slate-400">{L(`${p.seats.unknown} group(s) have no limit and no room — not counted in seats.`, `${p.seats.unknown} جروب مالهمش حد ولا قاعة — مش محسوبين في الكراسي.`)}</p>}
+        </section>
+      ))}
+    </div>
   )
 }
