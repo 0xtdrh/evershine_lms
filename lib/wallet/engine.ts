@@ -197,7 +197,7 @@ async function afterTopUp(studentId: string, topUpId: string, amount: number, us
   const bonus = opts.promo ? await applyPromo(studentId, amount, userId) : null
   const payments = await autoPay(studentId, { userId, preferInvoiceId: opts.preferInvoiceId })
   const t = await prisma.walletTopUp.findUnique({ where: { id: topUpId }, select: { topUpNumber: true } })
-  await logSystemContact({ studentId, channel: 'SYSTEM', direction: 'IN', reason: 'PAYMENT', summary: `Wallet top-up ${t?.topUpNumber ?? ''}: ${amount} EGP${payments.length ? `, paid ${payments.length} invoice(s) automatically` : ''}.` })
+  await logSystemContact({ studentId, channel: 'SYSTEM', direction: 'IN', reason: 'PAYMENT', summary: `Wallet top-up ${t?.topUpNumber ?? ''}: ${amount} EGP${payments.length ? `, paid ${payments.length} invoice(s) automatically` : ''}. · شحن المحفظة ${t?.topUpNumber ?? ''}: ${amount} جنيه${payments.length ? `، واتدفع منه ${payments.length} فاتورة تلقائي` : ''}.` })
   return { bonus, payments, balance: await walletBalance(studentId) }
 }
 
@@ -441,7 +441,7 @@ export async function lowBalanceAlerts(): Promise<{ checked: number; alerted: nu
       } catch (err) {
         console.error('[LOW_BALANCE_NOTIFY]', err)
       }
-      await logSystemContact({ studentId: e.studentId, guardianId: stu.guardians[0].id, channel: 'SYSTEM', reason: 'PAYMENT', summary: `Low wallet balance alert sent in the parent portal (${balance} EGP, next month ${price} EGP).` })
+      await logSystemContact({ studentId: e.studentId, guardianId: stu.guardians[0].id, channel: 'SYSTEM', reason: 'PAYMENT', summary: `Low wallet balance alert sent in the parent portal (${balance} EGP, next month ${price} EGP). · اتبعت تنبيه «رصيد المحفظة قليل» في بوابة ولي الأمر (الرصيد ${balance} جنيه، الشهر الجاي ${price} جنيه).` })
       alerted++
     }
   }

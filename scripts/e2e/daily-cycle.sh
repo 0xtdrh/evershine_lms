@@ -921,6 +921,7 @@ RD2=$(D -2) # kept: the run may pass midnight before the rating below
 sess $WB "$RD2" "$(rec $W1E LATE),$(rec $W2E ABSENT)" >/dev/null
 check "late switched on → parent notified" "$(NOTIF ATTENDANCE_LATE)" "1"
 check "absent twice in a row → staff alert + follow-up in the contact log" "$(M "SELECT COUNT(*) FROM Notification WHERE type='CONSECUTIVE_ABSENCE' AND relatedId='$W2'" | python -c "import sys;print(int(sys.stdin.read())>=1)")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$W2' AND reason='ABSENCE' AND followUpAt IS NOT NULL")" "True/1"
+check "the follow-up note is saved in English AND Arabic (owner 4/12: it showed in English on the Arabic screen)" "$(M "SELECT summary LIKE '%· غاب حصتين ورا بعض%' FROM ContactLog WHERE studentId='$W2' AND reason='ABSENCE' LIMIT 1")" "1"
 # 2) excuses
 WJ=$(mktemp); login_as 01066660099 Wallet2026A "$WJ" >/dev/null
 pget() { curl -s -b "$WJ" "$B$1"; }
@@ -4867,6 +4868,22 @@ M "UPDATE Guardian SET phoneNumber='$DFP' WHERE id='$DFG'"; M "UPDATE Student SE
 check "fixed → «check again» no longer lists them" "$(secapi GET '/api/data-health?desk=1&fresh=1' | jq_ "[x['id'] for c in d['data']['checks'] if c['key'] in ('guardianBadPhone','studentBadBirth') for x in c['items'] if x['id'] in ('$DFG','$DFS')]")" "[]"
 DSN=$(M "SELECT firstName FROM Student WHERE id='$DFS'")
 check "S338: typing a child that exists (same first name + the parent's phone) in the quick register warns before saving" "$(secapi POST /api/students/duplicates "{\"firstName\":\"$DSN\",\"lastName\":\"\",\"phones\":[\"$DFP\"]}" | jq_ "any(x['id']=='$DFS' for x in d['data'])")" "True"
+echo "== 111at. SCREENS BATCH 1 (owner 4/12): key numbers above the lists by job title / role (S366), «waiting for you» line (S369)"
+SNS=$(api GET /api/screens/students/numbers)
+SNACT=$(M "SELECT COUNT(*) FROM Student WHERE isActive=1 AND enrollmentStatus='ACTIVE'")
+check "students: the Super Admin sees active / may leave / new this month / late paying, and «active» = the database" "$(echo "$SNS" | jq_ "[x['key'] for x in d['data']]")/$(echo "$SNS" | jq_ "[x['value'] for x in d['data'] if x['key']=='ACTIVE'][0]")" "['ACTIVE', 'AT_RISK', 'NEW_MONTH', 'OVERDUE']/$SNACT"
+SNMS=$(TZ=Africa/Cairo date +%Y-%m-01)
+check "tapping «new this month» / «not in a group» filters the list to the same count" "$(api GET "/api/students?limit=1&createdFrom=$SNMS" | jq_ "d['pagination']['total']")/$(api GET '/api/students?limit=1&noGroup=1' | jq_ "d['pagination']['total']")" "$(echo "$SNS" | jq_ "[x['value'] for x in d['data'] if x['key']=='NEW_MONTH'][0]")/$(M "SELECT COUNT(*) FROM Student s WHERE s.isActive=1 AND s.enrollmentStatus='ACTIVE' AND NOT EXISTS (SELECT 1 FROM StudentEnrollment e WHERE e.studentId=s.id AND e.status='ACTIVE')")"
+check "the front desk gets its own numbers first (new this month, late paying, not in a group, active)" "$(secapi GET /api/screens/students/numbers | jq_ "[x['key'] for x in d['data']]")" "['NEW_MONTH', 'OVERDUE', 'NO_GROUP', 'ACTIVE']"
+check "groups / collection / tasks have their numbers; «running» = the database" "$(api GET /api/screens/groups/numbers | jq_ "[x['value'] for x in d['data'] if x['key']=='RUNNING'][0]")/$(api GET /api/screens/collection/numbers | jq_ "[x['key'] for x in d['data']]")/$(api GET /api/screens/tasks/numbers | jq_ "len(d['data'])")" "$(M "SELECT COUNT(*) FROM ClassSection WHERE isActive=1 AND kind='GROUP' AND status='ACTIVE' AND cancelledAt IS NULL AND startDate IS NOT NULL")/['TODAY', 'OVERDUE_INV', 'PROOFS', 'MONTH']/4"
+check "a parent and a stranger get no numbers; an unknown screen is not found" "$(papi GET /api/screens/students/numbers | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/screens/students/numbers)/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/api/screens/nope/numbers)" "False/401/404"
+SNT=$(api GET /api/job-titles | jq_ "[t['id'] for t in d['data'] if t['key']=='RECEPTION'][0]"); SNOLD=$(M "SELECT COALESCE(jobTitleId,'') FROM User WHERE id='$SECU'")
+check "S366: only the Super Admin picks a title's numbers; unknown numbers are dropped, at most 4" "$(secapi PUT /api/job-titles/screen-numbers "{\"titleId\":\"$SNT\",\"screen\":\"students\",\"keys\":[\"ACTIVE\"]}" | jq_ "d['success']")/$(api PUT /api/job-titles/screen-numbers "{\"titleId\":\"$SNT\",\"screen\":\"students\",\"keys\":[\"AT_RISK\",\"NOPE\",\"ACTIVE\"]}" | jq_ "d['data']['students']")" "False/['AT_RISK', 'ACTIVE']"
+api PUT /api/users/$SECU/job-title "{\"titleId\":\"$SNT\"}" >/dev/null
+check "the front desk on the «reception» title now sees the title's numbers (the title wins over the role)" "$(secapi GET /api/screens/students/numbers | jq_ "[x['key'] for x in d['data']]")" "['AT_RISK', 'ACTIVE']"
+api PUT /api/job-titles/screen-numbers "{\"titleId\":\"$SNT\",\"screen\":\"students\",\"keys\":[]}" >/dev/null
+check "«back to the base role» → the role's numbers again" "$(secapi GET /api/screens/students/numbers | jq_ "d['data'][0]['key']")/$(api GET /api/job-titles/screen-numbers | jq_ "'$SNT' in d['data']['titles']")" "NEW_MONTH/False"
+if [ -n "$SNOLD" ]; then M "UPDATE User SET jobTitleId='$SNOLD' WHERE id='$SECU'"; else M "UPDATE User SET jobTitleId=NULL WHERE id='$SECU'"; fi
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

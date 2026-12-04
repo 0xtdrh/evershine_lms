@@ -29,6 +29,23 @@ const KNOWN: Record<string, string> = {
   'Validation failed': 'البيانات فيها حاجة ناقصة أو غلط.',
 }
 
+/**
+ * Owner 4/12 («انجليزى ؟» on the follow-ups page): automatic contact-log notes that older code saved in English only.
+ * New ones are saved «English · عربي»; these patterns show the old rows in Arabic too.
+ */
+const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Absent two sessions in a row \(last: (.+), (\d{4}-\d{2}-\d{2})\)\. Please call the parent\.$/, (m) => `غاب حصتين ورا بعض (آخر حصة: ${m[1]}، ${m[2]}). كلّم ولي الأمر.`],
+  [/^Did not (confirm|read) the announcement "([\s\S]+)" — please call\.$/, (m) => `${m[1] === 'confirm' ? 'ماأكّدش' : 'ماقراش'} الإعلان «${m[2]}» — كلّمهم.`],
+  [/^Wallet top-up ?(\S*): ([\d.,]+) EGP(?:, paid (\d+) invoice\(s\) automatically)?\.$/, (m) => `شحن المحفظة ${m[1]}: ${m[2]} جنيه${m[3] ? `، واتدفع منه ${m[3]} فاتورة تلقائي` : ''}.`],
+  [/^Low wallet balance alert sent in the parent portal \(([\d.,-]+) EGP, next month ([\d.,]+) EGP\)\.$/, (m) => `اتبعت تنبيه «رصيد المحفظة قليل» في بوابة ولي الأمر (الرصيد ${m[1]} جنيه، الشهر الجاي ${m[2]} جنيه).`],
+  [/^Reply to the session report (\S+): ([\s\S]*)$/, (m) => `رد على تقرير حصة ${m[1]}: ${m[2]}`],
+]
+
+function fromPattern(msg: string): string | null {
+  for (const [re, ar] of PATTERNS) { const m = msg.match(re); if (m) return ar(m) }
+  return null
+}
+
 /** "<Entity> not found" → Arabic. */
 function notFound(msg: string): string | null {
   const m = msg.match(/^(.{1,60}) not found$/)
@@ -52,7 +69,7 @@ export function localizeMessage(msg: string | null | undefined, lang: Lang): str
   const side = pickSide(text, lang)
   if (side) return side
   if (lang !== 'ar' || ARABIC.test(text)) return text
-  return KNOWN[text] ?? notFound(text) ?? text
+  return KNOWN[text] ?? fromPattern(text) ?? notFound(text) ?? text
 }
 
 /** Language of the page in the browser (cookie set by the language switch); Arabic when no choice yet in an RTL page. */

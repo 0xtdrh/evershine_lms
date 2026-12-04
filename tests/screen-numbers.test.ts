@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest'
+import { pickNumbers, cleanSetting, cleanKeys, changePct, attentionFor, NUMBERS, COMPANY_DEFAULT, SCREENS } from '@/lib/screens/numbers'
+
+const all = () => true
+const noMoney = (n: string) => n !== 'money'
+
+describe('screens batch 1 — key numbers (S366)', () => {
+  it('role default, then the title’s own pick wins', () => {
+    expect(pickNumbers('students', { role: 'SECRETARY' }, { titles: {} }, all)).toEqual(['NEW_MONTH', 'OVERDUE', 'NO_GROUP', 'ACTIVE'])
+    expect(pickNumbers('students', { role: 'SECRETARY', jobTitleId: 't1' }, { titles: { t1: { students: ['AT_RISK', 'ACTIVE'] } } }, all)).toEqual(['AT_RISK', 'ACTIVE'])
+    // a title with no choice for this screen = the role's numbers
+    expect(pickNumbers('groups', { role: 'SECRETARY', jobTitleId: 't1' }, { titles: { t1: { students: ['ACTIVE'] } } }, all)).toEqual(['RUNNING', 'SOON', 'FULL', 'NO_TEACHER'])
+  })
+  it('a number the person may not see is dropped and the catalog fills the gap', () => {
+    const got = pickNumbers('students', { role: 'SECRETARY' }, { titles: {} }, noMoney)
+    expect(got).not.toContain('OVERDUE')
+    expect(got).toHaveLength(4)
+    expect(pickNumbers('collection', { role: 'SECRETARY' }, { titles: {} }, noMoney)).toEqual([])
+  })
+  it('unknown roles get the company default; never more than 4', () => {
+    for (const s of SCREENS) {
+      const got = pickNumbers(s, { role: 'MARKETING' }, { titles: {} }, all)
+      expect(got.slice(0, COMPANY_DEFAULT[s].length)).toEqual(COMPANY_DEFAULT[s])
+      expect(got.length).toBeLessThanOrEqual(4)
+    }
+  })
+  it('cleans the stored setting', () => {
+    expect(cleanKeys('students', ['ACTIVE', 'ACTIVE', 'NOPE', 3, 'OVERDUE', 'PARTIAL', 'AT_RISK', 'NO_GROUP'])).toEqual(['ACTIVE', 'OVERDUE', 'PARTIAL', 'AT_RISK'])
+    expect(cleanSetting({ titles: { a: { students: ['X'], groups: ['FULL'] }, b: { students: [] }, '': { tasks: ['LATE'] } } })).toEqual({ titles: { a: { groups: ['FULL'] } } })
+    expect(cleanSetting(null)).toEqual({ titles: {} })
+  })
+  it('change % and the attention line', () => {
+    expect(changePct(12, 10)).toBe(20)
+    expect(changePct(5, 0)).toBeNull()
+    expect(attentionFor('students', [{ key: 'deskFixList', count: 3 }, { key: 'followUps', count: 0 }])?.key).toBe('deskFixList')
+    expect(attentionFor('tasks', [{ key: 'proofs', count: 9 }])).toBeNull()
+  })
+  it('every default key exists in the catalog', () => {
+    for (const s of SCREENS) for (const k of COMPANY_DEFAULT[s]) expect(NUMBERS[s].some((n) => n.key === k)).toBe(true)
+  })
+})

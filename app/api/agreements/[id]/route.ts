@@ -63,8 +63,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const pending = st.rows.filter((r) => !r.acceptedAt).map((r) => r.userId)
   if (pending.length) {
     await prisma.notification.createMany({
-      data: pending.map((userId) => ({ userId, title: 'Please accept: ' + st.agreement.titleEn, message: 'Open the portal to read and accept it (اقرأ ووافق من البوابة).', type: 'AGREEMENT_REMINDER', relatedId: id })),
+      data: pending.map((userId) => ({ userId, title: 'Please accept: ' + st.agreement.titleEn, message: 'Open the portal to read and accept it.', titleAr: 'محتاجين موافقتك: ' + (st.agreement.titleAr || st.agreement.titleEn), messageAr: 'افتح البوابة واقرا الاتفاقية ووافق عليها.', type: 'AGREEMENT_REMINDER', relatedId: id })),
     })
   }
-  return successResponse({ reminded: pending.length }, `Reminder sent to ${pending.length}`)
+  return successResponse({ reminded: pending.length }, `Reminder sent to ${pending.length} · اتبعت تذكير لـ ${pending.length}`)
 }

@@ -4,7 +4,7 @@
  * S141 «Tasks & projects» (owner 2/12): for staff and instructors.
  * My tasks (list or board: to do / doing / done), tasks I gave, the team (managers), projects with ready templates.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AutoTasksPanel } from '@/components/work/AutoTasksPanel'
 import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
@@ -23,7 +23,11 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ask } from '@/components/ui/confirm-dialog'
-import { Check, Plus, Repeat as RepeatIcon, Trash2 } from 'lucide-react'
+import { Check, ListChecks, Plus, Repeat as RepeatIcon, Trash2, CalendarDays } from 'lucide-react'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import type { ProjectTemplate } from '@/lib/work/rules'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
@@ -90,9 +94,11 @@ function TaskRow({ t, onMove, onDelete, showWho, others }: { t: Task; onMove: (s
   )
 }
 
-function Tasks({ scope, projectId }: { scope: 'MINE' | 'GIVEN' | 'TEAM'; projectId?: string }) {
+function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'TEAM'; projectId?: string; addTick?: number }) {
   const qc = useQueryClient()
   const [adding, setAdding] = useState(false)
+  // the page header's «New task» (screens batch 1) opens the form here
+  useEffect(() => { if (addTick > 0) setAdding(true) }, [addTick])
   const [board, setBoard] = useState(false)
   const [line, setLine] = useState(false)
   const key = ['work', scope, projectId ?? '']
@@ -106,7 +112,8 @@ function Tasks({ scope, projectId }: { scope: 'MINE' | 'GIVEN' | 'TEAM'; project
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        {scope !== 'TEAM' && !adding && <Button size="sm" className="gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />{L('New task', 'مهمة جديدة')}</Button>}
+        {/* «My tasks» uses the page header's «New task» (screens batch 1) */}
+        {scope !== 'TEAM' && !adding && (scope !== 'MINE' || !!projectId) && <Button size="sm" className="gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />{L('New task', 'مهمة جديدة')}</Button>}
         {late > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">{late} {L('late', 'متأخرة')}</span>}
         {projectId && <button type="button" onClick={() => { setLine(!line); setBoard(false) }} className="ms-auto min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">{line ? L('List', 'قايمة') : L('Time line', 'خط زمني')}</button>}
         <button type="button" onClick={() => { setBoard(!board); setLine(false) }} className={`${projectId ? '' : 'ms-auto '}min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold`}>{board ? L('List', 'قايمة') : L('Board', 'لوحة')}</button>
@@ -197,14 +204,29 @@ export default function WorkPage() {
   const [tab, setTab] = useUrlTab()
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
+  const [addTick, setAddTick] = useState(0)
   const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <div><h1 className="text-xl font-bold text-slate-900">✅ {L('Tasks & projects', 'المهام والمشاريع')}</h1><p className="text-sm text-slate-500">{L('Your tasks, the ones you gave, and projects from ready templates. Late ones go to the manager.', 'مهامك، واللي إديتها لغيرك، والمشاريع من قوالب جاهزة. المتأخر بيروح للمدير.')}</p></div>
+    <PageFrame phoneBar width="max-w-3xl">
+      <PageHeader
+        icon={ListChecks}
+        title={L('Tasks & projects', 'المهام والمشاريع')}
+        help={L('Your tasks, the ones you gave, and projects from ready templates. Late ones go to the manager.', 'مهامك، واللي إديتها لغيرك، والمشاريع من قوالب جاهزة. المتأخر بيروح للمدير.')}
+        primary={{ label: L('New task', 'مهمة جديدة'), icon: Plus, onClick: () => { setTab('mine'); setAddTick((n) => n + 1) } }}
+        more={[{ label: L('My calendar', 'جدولي'), href: '/dashboard/schedule', icon: CalendarDays }]}
+      />
+      {/* S320 / S366: mine today / late open «My tasks», waiting on others opens «I gave» */}
+      <ScreenNumbers
+        screen="tasks"
+        pick={(n) => n.key === 'MINE_TODAY' || n.key === 'LATE' ? { active: t === 'mine', onClick: () => setTab('mine') }
+          : n.key === 'GIVEN_OPEN' && meta.data?.canGive ? { active: t === 'given', onClick: () => setTab('given') }
+          : undefined}
+      />
+      <AttentionLine screen="tasks" />
       <div className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 text-sm font-semibold">
         {tabs.map(([k, label]) => <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${t === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>)}
       </div>
-      {t === 'mine' && <Tasks scope="MINE" />}
+      {t === 'mine' && <Tasks scope="MINE" addTick={addTick} />}
       {t === 'given' && <Tasks scope="GIVEN" />}
       {t === 'team' && <Tasks scope="TEAM" />}
       {t === 'projects' && <Projects />}
@@ -212,6 +234,6 @@ export default function WorkPage() {
       {t === 'report' && <><PointsBoard /><TeamReport /></>}
       {t === 'templates' && <TemplatesManager />}
       {t === 'meetings' && <Meetings canCreate={!!meta.data?.canGive} people={meta.data?.people ?? []} />}
-    </div>
+    </PageFrame>
   )
 }

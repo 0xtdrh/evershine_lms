@@ -6,6 +6,7 @@
  * than an Admin (locked), and risky extras are flagged (S313 «least access»). Titles with people are closed, not deleted.
  */
 import { useMemo, useState } from 'react'
+import { TitleScreenNumbers } from '@/components/job-titles/TitleScreenNumbers'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Lock, RotateCcw, TriangleAlert, UserPlus, X } from 'lucide-react'
@@ -172,6 +173,8 @@ export default function JobTitlesPage() {
                   )}
                 </div>
               </div>
+
+              <TitleScreenNumbers titleId={t.id} />
 
               <div className="flex flex-wrap items-center gap-2">
                 <input className="h-10 min-w-[180px] flex-1 rounded-xl border border-slate-200 px-3 text-sm" placeholder={L('Search a part…', 'دوّر على جزء…')} value={q} onChange={(e) => setQ(e.target.value)} />

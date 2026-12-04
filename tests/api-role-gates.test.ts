@@ -36,6 +36,7 @@ const ALLOWED: Record<string, string> = {
   'referrals/mine': 'family own',
   'staff/me/guide-read': 'staff own',
   'student-enrollments/[id]/auto-enroll-subjects': 'old template tool',
+  'screens/[screen]/numbers': 'families never (staff screens); each screen then needs its list permission',
   'students': 'students never open the directory', 'students/[id]': 'student own record',
   'students/[id]/wallet': 'family own', 'students/[id]/wallet/statement': 'family own',
   'teachers/attendance': 'instructors never (staff attendance)',

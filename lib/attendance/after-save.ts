@@ -90,7 +90,7 @@ export async function afterAttendanceSaved(input: {
         guardianId: s.guardians[0]?.id ?? null,
         channel: 'SYSTEM',
         reason: 'ABSENCE',
-        summary: `Absent two sessions in a row (last: ${label}, ${day}). Please call the parent.`,
+        summary: `Absent two sessions in a row (last: ${label}, ${day}). Please call the parent. · غاب حصتين ورا بعض (آخر حصة: ${label}، ${day}). كلّم ولي الأمر.`,
         followUpAt: new Date(),
       })
     }

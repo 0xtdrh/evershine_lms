@@ -91,6 +91,8 @@ export async function GET(request: NextRequest) {
     houseId,
     shift,
     classSectionId,
+    createdFrom,
+    noGroup,
     includeEnrollments,
   } = parsed.data
 
@@ -119,6 +121,8 @@ export async function GET(request: NextRequest) {
         },
       },
     }),
+    ...(createdFrom && { createdAt: { gte: new Date(`${createdFrom}T00:00:00+02:00`) } }),
+    ...(noGroup && { enrollmentStatus: 'ACTIVE' as const, enrollments: { none: { status: 'ACTIVE' as const } } }),
     ...(search && {
       // WHY no mode: 'insensitive' — MySQL collation (utf8mb4_unicode_ci) handles
       // case-insensitive LIKE natively. mode: 'insensitive' is PostgreSQL-only and

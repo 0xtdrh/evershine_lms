@@ -23,11 +23,15 @@ import { notify } from '@/lib/notify'
 import { downloadStudentsMasterExcel } from '@/lib/excel'
 import { StudentQuickViewDialog } from '@/components/students/StudentQuickViewDialog'
 import type { SessionShift } from '@/lib/validation/shift'
-import { motion, AnimatePresence } from 'framer-motion'
-import { fadeUp, staggerContainer } from '@/lib/animations'
 import { EmptyState } from '@/components/shared/empty-state'
 import { L, useI18n } from '@/lib/i18n/client'
 import { campusLabel } from '@/lib/places/label'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
+import { StatusPill } from '@/components/ui/status-pill'
+import { cairoToday } from '@/lib/dates/cairo'
 
 interface ActiveEnrollment {
   id: string
@@ -58,21 +62,6 @@ interface Student {
   class?: { id: string; name: string; grade: number }
   house?: { id: string; name: string; color: string }
   activeEnrollments?: ActiveEnrollment[]
-}
-
-const FEE_STATUS_STYLES: Record<string, string> = {
-  PAID: 'bg-green-100 text-green-700 border-green-200',
-  PENDING: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-  PARTIALLY_PAID: 'bg-blue-100 text-blue-700 border-blue-200',
-  OVERDUE: 'bg-red-100 text-red-700 border-red-200',
-}
-
-const ENROLLMENT_STATUS_STYLES: Record<string, string> = {
-  ACTIVE: 'bg-green-100 text-green-700',
-  SUSPENDED: 'bg-red-100 text-red-700',
-  GRADUATED: 'bg-gray-100 text-gray-700',
-  WITHDRAWN: 'bg-gray-100 text-gray-500',
-  ON_LEAVE: 'bg-orange-100 text-orange-700',
 }
 
 function TableSkeleton() {
@@ -116,7 +105,7 @@ export default function StudentsListPage() {
   const canExport = canViewStudents
 
   // S110: the filters live in the link (search, branch, group, fee status, enrollment) — one FilterBar like every list
-  const [sf, setSf, resetSf] = useUrlFilters({ q: '', campus: '', group: '', fee: '', enrollment: '' })
+  const [sf, setSf, resetSf] = useUrlFilters({ q: '', campus: '', group: '', fee: '', enrollment: '', since: '', nogroup: '' })
   const search = sf.q, feeStatusFilter = sf.fee, enrollmentFilter = sf.enrollment, campusFilter = sf.campus, classSectionFilter = sf.group
   const batchFilter = ''
   const [page, setPage] = useState(1)
@@ -136,9 +125,11 @@ export default function StudentsListPage() {
   if (campusFilter) params.set('campusId', campusFilter)
   if (batchFilter) params.set('batchId', batchFilter)
   if (classSectionFilter) params.set('classSectionId', classSectionFilter)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(sf.since)) params.set('createdFrom', sf.since)
+  if (sf.nogroup === '1') params.set('noGroup', '1')
 
   const { data, isLoading } = useQuery({
-    queryKey: ['students', page, search, feeStatusFilter, enrollmentFilter, campusFilter, batchFilter, classSectionFilter],
+    queryKey: ['students', page, search, feeStatusFilter, enrollmentFilter, campusFilter, batchFilter, classSectionFilter, sf.since, sf.nogroup],
     queryFn: () => fetchPaginatedApi<Student>(`/api/students?${params.toString()}`),
     staleTime: 30_000,
     enabled: canViewStudents,
@@ -216,65 +207,44 @@ export default function StudentsListPage() {
     )
   }
 
+  const monthStart = `${cairoToday().slice(0, 7)}-01`
   return (
-    <motion.div 
-      initial="initial"
-      animate="animate"
-      variants={staggerContainer}
-      className="space-y-4 sm:space-y-6 max-w-7xl mx-auto p-3.5 sm:p-6"
-    >
-      <motion.div variants={fadeUp(0.1)} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 bg-white p-4 sm:p-5 rounded-2xl shadow-soft-lg border border-slate-200/60">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-            <div className="p-2 bg-blue-100 rounded-lg text-blue-600 shrink-0">
-              <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6" />
-            </div>
-            {L('Students Directory', 'دليل الطلاب')}
-          </h1>
-          <div className="mt-2 print:hidden"><DataExchangeButtons dataset="students" /></div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium sm:ml-11">
-            {pagination ? L(`${pagination.total.toLocaleString()} registered students`, `${pagination.total.toLocaleString()} طالب مسجّل`) : L('Loading…', 'بيحمّل…')}
-            <span className="mx-2 text-slate-300">•</span>
-            <Link href="/dashboard/admissions" className="text-blue-600 hover:text-blue-700 font-semibold hover:underline">
-              {L('View admissions queue', 'طلبات التسجيل')}
-            </Link>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-          {/* 2026-10-25: the old "Export Excel" button was removed — the shared Excel / PDF buttons above export the students */}
-          {canAdmit && (
-            <>
-              <Link href="/dashboard/admissions" className="flex-1 sm:flex-initial">
-                <Button variant="outline" size="sm" className="gap-2 w-full h-9 text-xs">
-                  <ClipboardList className="w-3.5 h-3.5" />
-                  {L('Queue', 'الطلبات')}
-                </Button>
-              </Link>
-              <Link href="/dashboard/students/import" className="flex-1 sm:flex-initial">
-                <Button variant="outline" size="sm" className="gap-2 w-full h-9 text-xs">
-                  <FileUp className="w-3.5 h-3.5" />
-                  {L('Import', 'استيراد')}
-                </Button>
-              </Link>
-              <Link href="/dashboard/students/admission" className="w-full sm:w-auto">
-                <Button className="gap-2 w-full h-9 text-xs">
-                  <Plus className="w-3.5 h-3.5" />
-                  {L('New Admission', 'تسجيل جديد')}
-                </Button>
-              </Link>
-            </>
-          )}
-        </div>
-      </motion.div>
+    <PageFrame phoneBar={canAdmit}>
+      <PageHeader
+        icon={GraduationCap}
+        title={L('Students', 'الطلاب')}
+        help={pagination ? L(`${pagination.total.toLocaleString()} students in this list · their groups, payments and contact`, `${pagination.total.toLocaleString()} طالب في القايمة دي · جروباتهم ودفعهم والتواصل`) : L('Students of your branches: groups, payments and contact', 'طلاب فروعك: جروباتهم ودفعهم والتواصل')}
+        primary={{ label: L('New student', 'طالب جديد'), href: '/dashboard/students/admission', icon: Plus, hidden: !canAdmit }}
+        more={[
+          { label: L('Admission requests', 'طلبات التسجيل'), href: '/dashboard/admissions', icon: ClipboardList },
+          { label: L('Import from Excel', 'استيراد من Excel'), href: '/dashboard/students/import', icon: FileUp, hidden: !canAdmit },
+          { label: L('Who may leave', 'مين ممكن يمشي'), href: '/dashboard/churn', icon: UserX },
+        ]}
+      />
+      {/* S320 / S366: numbers by job title (else role); tapping one filters the list */}
+      <ScreenNumbers
+        screen="students"
+        campusId={campusFilter || undefined}
+        pick={(n) => {
+          const toggle = (patch: Partial<typeof sf>, on: boolean) => ({ active: on, onClick: () => setF(on ? Object.fromEntries(Object.keys(patch).map((k) => [k, ''])) as Partial<typeof sf> : patch) })
+          if (n.key === 'ACTIVE') return toggle({ enrollment: 'ACTIVE' }, enrollmentFilter === 'ACTIVE' && !sf.nogroup)
+          if (n.key === 'OVERDUE') return toggle({ fee: 'OVERDUE' }, feeStatusFilter === 'OVERDUE')
+          if (n.key === 'PARTIAL') return toggle({ fee: 'PARTIALLY_PAID' }, feeStatusFilter === 'PARTIALLY_PAID')
+          if (n.key === 'NEW_MONTH') return toggle({ since: monthStart }, sf.since === monthStart)
+          if (n.key === 'NO_GROUP') return toggle({ nogroup: '1' }, sf.nogroup === '1')
+          if (n.key === 'AT_RISK') return { href: '/dashboard/churn' }
+          return undefined
+        }}
+      />
+      <AttentionLine screen="students" />
+      <div className="print:hidden"><DataExchangeButtons dataset="students" /></div>
 
-      <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
+      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
         <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-slate-50/50">
           <FilterBar
             search={{ value: search, onChange: handleSearch, placeholder: L('Search name, reg no, father…', 'دوّر بالاسم، رقم القيد، اسم الأب…') }}
+            // the numbers above are the quick filters now (active, late paying, paid part…); only «suspended» stays here
             quick={[
-              { key: 'overdue', tone: 'red', active: feeStatusFilter === 'OVERDUE', onClick: () => setF({ fee: feeStatusFilter === 'OVERDUE' ? '' : 'OVERDUE' }), label: L('Overdue fees', 'عليهم فلوس متأخرة') },
-              { key: 'partial', tone: 'amber', active: feeStatusFilter === 'PARTIALLY_PAID', onClick: () => setF({ fee: feeStatusFilter === 'PARTIALLY_PAID' ? '' : 'PARTIALLY_PAID' }), label: L('Paid part', 'دافعين جزء') },
-              { key: 'active', active: enrollmentFilter === 'ACTIVE', onClick: () => setF({ enrollment: enrollmentFilter === 'ACTIVE' ? '' : 'ACTIVE' }), label: L('Active', 'نشط') },
               { key: 'suspended', active: enrollmentFilter === 'SUSPENDED', onClick: () => setF({ enrollment: enrollmentFilter === 'SUSPENDED' ? '' : 'SUSPENDED' }), label: L('Suspended', 'موقوف') },
             ]}
             fields={[
@@ -287,7 +257,7 @@ export default function StudentsListPage() {
                 { value: 'ACTIVE', label: L('Active', 'نشط') }, { value: 'SUSPENDED', label: L('Suspended', 'موقوف') }, { value: 'GRADUATED', label: L('Graduated', 'اتخرّج') }, { value: 'WITHDRAWN', label: L('Withdrawn', 'انسحب') }, { value: 'ON_LEAVE', label: L('On leave', 'في إجازة') },
               ] },
             ]}
-            active={[campusFilter, classSectionFilter, feeStatusFilter, enrollmentFilter].filter(Boolean).length}
+            active={[campusFilter, classSectionFilter, feeStatusFilter, enrollmentFilter, sf.since, sf.nogroup].filter(Boolean).length}
             onReset={() => { resetSf(); setPage(1) }}
           />
         </div>
@@ -324,12 +294,8 @@ export default function StudentsListPage() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${ENROLLMENT_STATUS_STYLES[student.enrollmentStatus] ?? ''}`}>
-                      {enrollmentWord(student.enrollmentStatus)}
-                    </span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${FEE_STATUS_STYLES[student.feeStatus] ?? ''}`}>
-                      {feeWord(student.feeStatus)}
-                    </span>
+                    <StatusPill status={student.enrollmentStatus}>{enrollmentWord(student.enrollmentStatus)}</StatusPill>
+                    <StatusPill status={student.feeStatus}>{feeWord(student.feeStatus)}</StatusPill>
                   </div>
                 </div>
 
@@ -428,14 +394,10 @@ export default function StudentsListPage() {
                       <span className="font-bold text-blue-600 text-xs">{student.campus.code}</span>
                     </TableCell>
                     <TableCell>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ENROLLMENT_STATUS_STYLES[student.enrollmentStatus] ?? ''}`}>
-                        {enrollmentWord(student.enrollmentStatus)}
-                      </span>
+                      <StatusPill status={student.enrollmentStatus}>{enrollmentWord(student.enrollmentStatus)}</StatusPill>
                     </TableCell>
                     <TableCell>
-                      <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${FEE_STATUS_STYLES[student.feeStatus] ?? ''}`}>
-                        {feeWord(student.feeStatus)}
-                      </span>
+                      <StatusPill status={student.feeStatus}>{feeWord(student.feeStatus)}</StatusPill>
                     </TableCell>
                     <TableCell className="text-xs text-gray-500">
                       {student.lastContactAt ? (() => {
@@ -487,13 +449,13 @@ export default function StudentsListPage() {
             </div>
           </div>
         )}
-      </motion.div>
+      </div>
 
       <StudentQuickViewDialog
         studentId={selectedStudentId}
         onClose={() => setSelectedStudentId(null)}
         canEdit={canManage}
       />
-    </motion.div>
+    </PageFrame>
   )
 }

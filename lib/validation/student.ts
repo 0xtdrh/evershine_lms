@@ -161,6 +161,10 @@ export const studentQuerySchema = z.object({
   houseId: z.string().cuid().optional(),
   shift: sessionShiftSchema.optional(),
   classSectionId: z.string().cuid().optional(),
+  /** screens batch 1: «new this month» number — students added from this Cairo day */
+  createdFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** screens batch 1: «not in a group» number — active students with no active group */
+  noGroup: z.enum(['1']).optional(),
   includeEnrollments: z
     .enum(['true', 'false'])
     .optional()

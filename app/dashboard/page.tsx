@@ -255,8 +255,9 @@ export default function DashboardPage() {
     )
   }
 
+  const isStaffHome = !!role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <BirthdayBanner />
       {/* Header — S112/S113 (30/11): the title comes first on every home page */}
       <div>
@@ -274,12 +275,14 @@ export default function DashboardPage() {
           {new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Africa/Cairo' })}
         </p>
       </div>
+      {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
+      {isStaffHome && <TodayTasks />}
+      {isStaffHome && <RoleInsights />}
       {/* 6-3: «needed from you» cards (students, staff) */}
       {role !== 'PARENT' && role !== 'GUARDIAN' && <SpotlightCards />}
       {role && <AnnouncementFeed compact />}
-      {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && <TodayTasks />}
       {role && <AppCard compact />}
-      {role !== 'STUDENT' && <RoleInsights />}
+      {!isStaffHome && role !== 'STUDENT' && <RoleInsights />}
       <FollowUpsWidget />
       <StudentRatingCard />
       {role === 'STUDENT' && (

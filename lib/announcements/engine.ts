@@ -251,7 +251,7 @@ export async function followUpUnread(user: Who, id: string) {
   for (const o of open) {
     await logContact({
       studentId: o.studentId!, guardianId: guardians.get(o.userId) ?? null, channel: 'CALL', reason: 'OTHER',
-      summary: `Did not ${d.announcement.requireAck ? 'confirm' : 'read'} the announcement "${d.announcement.title}" — please call.`,
+      summary: `Did not ${d.announcement.requireAck ? 'confirm' : 'read'} the announcement "${d.announcement.title}" — please call. · ${d.announcement.requireAck ? 'ماأكّدش' : 'ماقراش'} الإعلان «${d.announcement.title}» — كلّمهم.`,
       followUpAt: new Date(), userId: user.id,
     })
     n++

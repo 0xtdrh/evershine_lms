@@ -1,6 +1,11 @@
 'use client'
 
 import { FilterBar } from '@/components/ui/filter-bar'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers, useScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
+import { StatusPill } from '@/components/ui/status-pill'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { ask } from '@/components/ui/confirm-dialog'
@@ -134,9 +139,10 @@ function toDateInputValue(d: string | null): string {
 
 
 function statusBadge(status: GroupSummary['displayStatus']) {
-  if (status === 'COMPLETED') return <Badge className="bg-slate-100 text-slate-600 border-slate-200">{L('Completed', 'خلص')}</Badge>
-  if (status === 'UPCOMING') return <Badge className="bg-amber-50 text-amber-700 border-amber-100">{L('Upcoming', 'جاي')}</Badge>
-  return <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100">{L('Active', 'شغال')}</Badge>
+  // S321: one colour per meaning — ended grey, coming blue, running green
+  if (status === 'COMPLETED') return <StatusPill tone="off">{L('Completed', 'خلص')}</StatusPill>
+  if (status === 'UPCOMING') return <StatusPill tone="new">{L('Upcoming', 'جاي')}</StatusPill>
+  return <StatusPill tone="good">{L('Active', 'شغال')}</StatusPill>
 }
 
 function apiErrorMessage(err: unknown, fallback: string): string {
@@ -199,6 +205,8 @@ export default function GroupsPage() {
     }
   }, [])
 
+  const numbersQ = useScreenNumbers('groups', gf.campus || undefined)
+  const numberIds = (key: string) => new Set(numbersQ.data?.find((n) => n.key === key)?.ids ?? [])
   const matchesExtra = useCallback((g: GroupSummary) => {
     const q = gf.q.trim().toLowerCase()
     if (q && ![g.label, g.course?.name, g.level?.name, g.teacher?.name, g.campus.name].some((x) => x?.toLowerCase().includes(q))) return false
@@ -210,8 +218,12 @@ export default function GroupsPage() {
     if (gf.quick === 'today' && !(g.scheduleSlots ?? []).some((sl) => sl.dayOfWeek === new Date(`${cairoToday()}T12:00:00Z`).getUTCDay())) return false
     if (gf.quick === 'noTeacher' && g.teacher) return false
     if (gf.quick === 'empty' && g.studentCount > 0) return false
+    // screens batch 1: the «below the minimum» / «full» numbers filter by the ids the server found
+    if (gf.quick === 'belowMin' && !numberIds('BELOW_MIN').has(g.id)) return false
+    if (gf.quick === 'full' && !numberIds('FULL').has(g.id)) return false
     return true
-  }, [gf])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gf, numbersQ.data])
   const filtered = useMemo(() => groups.filter((g) => g.displayStatus === filter && matchesExtra(g)), [groups, filter, matchesExtra])
   const uniq = <T extends { id: string; name: string }>(xs: (T | null | undefined)[]) => [...new Map(xs.filter((x): x is T => !!x).map((x) => [x.id, x])).values()].sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ value: x.id, label: x.name }))
   const counts = useMemo(() => ({
@@ -644,19 +656,33 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
   })
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">{L('Groups', 'الجروبات')}</h1>
-          <div className="mt-2 print:hidden"><DataExchangeButtons dataset="groups" /></div>
-          <CardDescription>{L('Full control — create, edit, staff, and manage every group here.', 'تحكم كامل — اعمل وعدّل وحدد المدربين وأدير كل جروب من هنا.')}</CardDescription>
-        </div>
-        {canCreateGroups && (
-          <Button className="gap-1.5" onClick={() => setCreateOpen(true)}>
-            <Plus className="w-4 h-4" /> {L('New group', 'جروب جديد')}
-          </Button>
-        )}
-      </div>
+    <PageFrame phoneBar={canCreateGroups} width="max-w-5xl">
+      <PageHeader
+        icon={Users}
+        title={L('Groups', 'الجروبات')}
+        help={L('Create groups, choose instructors, and follow each group here.', 'اعمل الجروبات، اختار المدربين، وتابع كل جروب من هنا.')}
+        primary={{ label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus, hidden: !canCreateGroups }}
+        more={[
+          { label: L('Groups calendar', 'جدول الجروبات'), href: '/dashboard/schedule', icon: Calendar },
+          { label: L('Group rules', 'سياسات الجروبات'), href: '/dashboard/group-policies', icon: CheckCircle2 },
+        ]}
+      />
+      {/* S320 / S366: tapping a number filters the groups below */}
+      <ScreenNumbers
+        screen="groups"
+        campusId={gf.campus || undefined}
+        pick={(n) => {
+          if (n.key === 'RUNNING') return { active: filter === 'ACTIVE' && !gf.quick, onClick: () => setGf({ status: 'ACTIVE', quick: '' }) }
+          if (n.key === 'SOON') return { active: filter === 'UPCOMING' && !gf.quick, onClick: () => setGf({ status: 'UPCOMING', quick: '' }) }
+          const q = n.key === 'NO_TEACHER' ? 'noTeacher' : n.key === 'BELOW_MIN' ? 'belowMin' : n.key === 'FULL' ? 'full' : ''
+          if (!q) return undefined
+          // below the minimum = not started yet; full / no instructor = running
+          const status = n.key === 'BELOW_MIN' ? 'UPCOMING' : filter
+          return { active: gf.quick === q, onClick: () => setGf(gf.quick === q ? { quick: '' } : { quick: q, status }) }
+        }}
+      />
+      <AttentionLine screen="groups" />
+      <div className="print:hidden"><DataExchangeButtons dataset="groups" /></div>
 
       <FilterBar
         search={{ value: gf.q, onChange: (q) => setGf({ q }), placeholder: L('Search group, course, instructor…', 'ابحث بالجروب أو الكورس أو المدرب…') }}
@@ -687,7 +713,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             }`}
           >
             {f === 'ACTIVE' ? L('Active', 'شغال') : f === 'UPCOMING' ? L('Upcoming', 'جاي') : L('Completed', 'خلص')}
-            <span className={filter === f ? 'text-indigo-100 ml-1.5' : 'text-slate-400 ml-1.5'}>{counts[f]}</span>
+            <span className={filter === f ? 'text-indigo-100 ms-1.5' : 'text-slate-400 ms-1.5'}>{counts[f]}</span>
           </button>
         ))}
       </div>
@@ -1461,6 +1487,6 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
           fromGroupId={selectedGroupId}
         />
       )}
-    </div>
+    </PageFrame>
   )
 }

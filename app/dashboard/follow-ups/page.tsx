@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { localizeMessage, browserLang } from '@/lib/i18n/api-messages'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -50,7 +51,7 @@ export default function FollowUpsPage() {
               <p className="text-xs text-slate-500">
                 {L('Follow-up', 'متابعة')} {new Date(r.followUpAt).toLocaleDateString('en-GB')} · {CHANNEL_LABEL[r.channel] ?? r.channel} · {REASON_LABEL[r.reason] ?? r.reason}{r.by ? ` · ${L('by', 'من')} ${r.by}` : ''}
               </p>
-              <p className="mt-0.5 text-slate-700">{r.summary}</p>
+              <p className="mt-0.5 text-slate-700">{localizeMessage(r.summary, browserLang())}</p>
               {r.guardian && <p className="text-xs text-slate-500">{r.guardian.name} · {r.guardian.phone}</p>}
             </div>
             <div className="flex gap-1.5">

@@ -2,6 +2,10 @@
 
 import { FoldSection } from '@/components/ui/fold-section'
 import { FilterBar } from '@/components/ui/filter-bar'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -101,13 +105,28 @@ export default function AccountantFeesPage() {
     return <AccessDenied title={L('Fee Collection Access', 'التحصيل')} message="Only finance staff can access this workspace." />
   }
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">{L('Finance', 'الفلوس')}</p>
-        <h1 className="text-2xl font-black text-slate-900">{L('Fee Collection Hub', 'التحصيل')}</h1>
-        <div className="mt-2 print:hidden"><DataExchangeButtons dataset="payments" /></div>
-        <p className="text-sm text-slate-500">{L('Issue invoices, track defaulters, and export payment reports.', 'اعمل فواتير، تابع المتأخرين، وصدّر تقارير المدفوعات.')}</p>
-      </div>
+    <PageFrame phoneBar>
+      <PageHeader
+        icon={CreditCard}
+        title={L('Fee collection', 'التحصيل')}
+        help={L('Issue invoices, check receipts, follow late payers and export the lists.', 'اعمل فواتير، راجع الإيصالات، تابع المتأخرين، وصدّر القوايم.')}
+        primary={{ label: L('Record a payment', 'سجّل دفعة'), href: '/dashboard/fees', icon: Plus }}
+        more={[
+          { label: L('Issue an invoice', 'فاتورة جديدة'), onClick: () => setUrlTab('invoice'), icon: CreditCard },
+          { label: L('Wallets & top-ups', 'المحافظ والشحن'), href: '/dashboard/wallet', icon: CheckCircle2 },
+        ]}
+      />
+      {/* S320 / S366: late invoices and receipts open their tab */}
+      <ScreenNumbers
+        screen="collection"
+        campusId={selectedCampusId || undefined}
+        pick={(n) => n.key === 'OVERDUE_INV' ? { active: urlTab === 'defaulters', onClick: () => setUrlTab('defaulters') }
+          : n.key === 'PROOFS' ? { active: urlTab === 'proofs', onClick: () => setUrlTab('proofs') }
+          : n.key === 'TODAY' || n.key === 'MONTH' ? { active: urlTab === 'paid', onClick: () => setUrlTab('paid') }
+          : undefined}
+      />
+      <AttentionLine screen="collection" />
+      <div className="print:hidden"><DataExchangeButtons dataset="payments" /></div>
       {/* S69 (owner 29/11): the 4 steps show on the first visit; after that they stay folded (the choice is remembered) */}
       <FoldSection id="collect-steps" firstTimeOnly openOnPhone title={L('Fee collection steps', 'خطوات التحصيل')} hint={L('Go in order: invoice, receipts check, then the exports.', 'امشي بالترتيب: الفاتورة، مراجعة الإيصالات، وبعدين التقارير.')}>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
@@ -158,7 +177,7 @@ export default function AccountantFeesPage() {
           canSelectCampus={canSelectCampus}
         /></TabsContent>
       </Tabs>
-    </div>
+    </PageFrame>
   )
 }
 
