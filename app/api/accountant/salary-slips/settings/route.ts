@@ -19,7 +19,7 @@ export async function PUT(req: Request) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  if (role !== 'SUPER_ADMIN' && role !== 'ADMIN') return errors.forbidden()
+  if (!checkPermission(role, 'salaries', 'approve')) return errors.forbidden()
   const parsed = z.object({ teacherSeesOwnSlips: z.boolean() }).safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   await saveSalarySettings({ teacherSeesOwnSlips: parsed.data.teacherSeesOwnSlips }, session.user.id)

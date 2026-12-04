@@ -24,7 +24,7 @@ const body = z.object({
 export async function PUT(request: Request) {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(session.user.role)) return errors.forbidden()
+  if (!checkPermission(session.user.role as never, 'platform_settings', 'update')) return errors.forbidden()
   const parsed = body.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const next = { ...(await getFeedbackSettings()), ...parsed.data }

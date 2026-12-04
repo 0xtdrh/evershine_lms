@@ -4,6 +4,7 @@
  * | { policy: {...} | null } (managers: this group's homework rules).
  */
 
+import { checkPermission } from '@/lib/rbac'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
@@ -27,7 +28,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   const g = await guard(id)
   if (g.err) return g.err
   const ps = await getPolicySettings()
-  return successResponse({ ...(await gradebook(id)), groupPolicy: ps.groups?.[id] ?? null, canChangePolicy: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(g.user!.role) })
+  return successResponse({ ...(await gradebook(id)), groupPolicy: ps.groups?.[id] ?? null, canChangePolicy: checkPermission(g.user!.role as never, 'class_sections', 'update') })
 }
 
 export async function PATCH(request: NextRequest, { params }: Ctx) {
@@ -44,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   if (!parsed.success) return errors.validation(parsed.error)
   const d = parsed.data as { blockId?: string; dueAt?: string | null; inClass?: string[]; fullMarks?: boolean; policy?: object | null }
   if ('policy' in d) {
-    if (!['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(g.user!.role)) return errors.forbidden('Only managers change homework rules')
+    if (!checkPermission(g.user!.role as never, 'class_sections', 'update')) return errors.forbidden('Only managers change homework rules')
     const ps = await getPolicySettings()
     const groups = { ...(ps.groups ?? {}) }
     if (d.policy) groups[id] = d.policy as never

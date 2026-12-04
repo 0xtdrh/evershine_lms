@@ -1,4 +1,5 @@
 /** Step 4 (owner 4/12): temporary permissions. GET = the list · POST { userId, resource, actions, endsAt, reason }. Super Admin / Admin. */
+import { checkPermission } from '@/lib/rbac'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -16,7 +17,7 @@ const schema = z.object({
 async function who() {
   const s = await auth()
   if (!s?.user) return { err: errors.unauthorized(), user: null }
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(s.user.role as string)) return { err: errors.forbidden(), user: null }
+  if (!checkPermission(s.user.role as never, 'account_management', 'update')) return { err: errors.forbidden(), user: null }
   return { err: null, user: { id: s.user.id as string, role: s.user.role as string } }
 }
 

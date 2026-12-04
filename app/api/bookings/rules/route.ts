@@ -4,6 +4,7 @@
  * DELETE /api/bookings/rules?id= — remove one.
  */
 
+import { checkPermission } from '@/lib/rbac'
 import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { prisma } from '@/lib/prisma'
@@ -35,7 +36,7 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const s = await staffSession('update')
   if (s.error) return s.error
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(s.user.role)) return errors.forbidden()
+  if (!checkPermission(s.user.role as never, 'platform_settings', 'update')) return errors.forbidden()
   const parsed = ruleSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const v = parsed.data
@@ -49,7 +50,7 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const s = await staffSession('update')
   if (s.error) return s.error
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(s.user.role)) return errors.forbidden()
+  if (!checkPermission(s.user.role as never, 'platform_settings', 'update')) return errors.forbidden()
   const r = await prisma.bookingRule.deleteMany({ where: { id: request.nextUrl.searchParams.get('id') ?? '' } })
   return r.count ? successResponse({ ok: true }) : errors.notFound('Rule')
 }

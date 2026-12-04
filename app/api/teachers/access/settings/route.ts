@@ -1,5 +1,6 @@
 /** Instructor access settings — GET (staff), PUT { finishedGroupDays } (Super Admin / Admin). */
 
+import { checkPermission } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
 import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
@@ -17,7 +18,7 @@ export async function PUT(req: Request) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  if (role !== 'SUPER_ADMIN' && role !== 'ADMIN') return errors.forbidden()
+  if (!checkPermission(role, 'platform_settings', 'update')) return errors.forbidden()
   const parsed = z.object({ finishedGroupDays: z.number().int().min(0).max(365) }).safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   await saveTeacherAccessSettings({ finishedGroupDays: parsed.data.finishedGroupDays }, session.user.id)

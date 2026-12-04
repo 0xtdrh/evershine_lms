@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     const o = await setLessonOverride(id, d.sessionNumber, d.action!, g.session!.user.id)
     if (!o.ok) return errors.notFound('Group')
   } else {
-    if (!['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(g.session!.user.role)) return errors.forbidden('Only managers change how lessons open')
+    if (!checkPermission(g.session!.user.role as never, 'class_sections', 'update')) return errors.forbidden('Only managers change how lessons open')
     const o = await setGroupMode(id, d.mode ?? null)
     if (!o.ok) return errors.badRequest(o.message!)
   }

@@ -4,6 +4,7 @@
  * DELETE /api/group-policies?id= — remove one.
  */
 
+import { checkPermission } from '@/lib/rbac'
 import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { errors, successResponse } from '@/lib/api-response'
@@ -38,7 +39,7 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(session.user.role)) return errors.forbidden()
+  if (!checkPermission(session.user.role as never, 'platform_settings', 'update')) return errors.forbidden()
   const parsed = policySchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const v = parsed.data
@@ -58,7 +59,7 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(session.user.role)) return errors.forbidden()
+  if (!checkPermission(session.user.role as never, 'platform_settings', 'update')) return errors.forbidden()
   const id = request.nextUrl.searchParams.get('id') ?? ''
   const row = await prisma.groupPolicy.findUnique({ where: { id } })
   if (!row) return errors.notFound('Rule')

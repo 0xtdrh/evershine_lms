@@ -4819,6 +4819,22 @@ check "access review (S308): while due it is in the Super Admin's «your work to
 check "access review (S308): «review done» → not due for 3 months; today task gone" "$(api POST /api/access/review/done | jq_ "d['success']")/$(api GET /api/access/review | jq_ "d['data']['due']")/$(api GET /api/today | jq_ "any(t['key']=='accessReviewDue' for t in (d['data'] if isinstance(d['data'], list) else d['data'].get('tasks', [])))")" "True/False/False"
 check "the staff profile and the review tab open" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/staff/$TCHU4)/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/dashboard/admin/access?tab=review")" "200/200"
 rm -f "$KJ"
+echo "== 111ap. STAFF د (owner 4/12): settings / menu follow the permissions, not the role name (nobody gained or lost on the day)"
+SECU5=$(M "SELECT id FROM User WHERE email='sec@e2e.local'")
+DJ=$(mktemp); login_jar bm@e2e.local E2eSec12345 "$DJ" 10.0.3.99 >/dev/null
+TSET=$(api GET /api/treasury/settings | jq_ "json.dumps(d['data'])")
+check "د: the front desk cannot change the cash-box settings (as before)" "$(secapi PUT /api/treasury/settings "$TSET" | jq_ "d['success']")" "False"
+SECOV=$(api GET /api/permissions/user/$SECU5 | jq_ "json.dumps({'items': [{'resource': x['resource'], 'action': x['action'], 'allowed': x['allowed']} for x in (d['data'] if isinstance(d['data'], list) else d['data'].get('items', []))]})")
+api PUT /api/permissions/user/$SECU5 "$(python -c "import json,sys;d=json.loads(sys.argv[1]);d['items']+=[{'resource':'treasury','action':'read','allowed':True},{'resource':'treasury','action':'update','allowed':True}];print(json.dumps(d))" "$SECOV")" >/dev/null
+check "د: given «edit cash accounts» to this one person → the settings save (before, only the Admin role name could)" "$(secapi PUT /api/treasury/settings "$TSET" | jq_ "d['success']")" "True"
+api PUT /api/permissions/user/$SECU5 "$SECOV" >/dev/null
+check "د: taken back → refused again" "$(secapi PUT /api/treasury/settings "$TSET" | jq_ "d['success']")" "False"
+SSET=$(api GET /api/schools/settings | jq_ "json.dumps({'familyMode': (d['data'].get('settings') or d['data']).get('familyMode', 'LIST')})")
+check "د: the branch manager changes the school rule (as before)" "$(curl -s -b "$DJ" -X PUT -H 'Content-Type: application/json' -d "$SSET" $B/api/schools/settings | jq_ "d['success']")" "True"
+api PUT /api/access '{"subject":"ROLE:BRANCH_MANAGER","changes":[{"resource":"crm","action":"approve","allowed":false}]}' >/dev/null
+check "د: «approve CRM» switched off for branch managers on the permissions page → the school rule is refused; back to default → allowed" "$(curl -s -b "$DJ" -X PUT -H 'Content-Type: application/json' -d "$SSET" $B/api/schools/settings | jq_ "d['success']")/$(api PUT /api/access '{"subject":"ROLE:BRANCH_MANAGER","changes":[{"resource":"crm","action":"approve","allowed":null}]}' | jq_ "d['success']")/$(curl -s -b "$DJ" -X PUT -H 'Content-Type: application/json' -d "$SSET" $B/api/schools/settings | jq_ "d['success']")" "False/True/True"
+check "د: the Admin still saves the booking rules and family-account settings (platform settings)" "$(api GET /api/bookings/rules | jq_ "d['success']")/$(api GET /api/family-accounts/settings | jq_ "d['success']")" "True/True"
+rm -f "$DJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

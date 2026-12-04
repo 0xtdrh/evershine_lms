@@ -1,5 +1,6 @@
 /** GET / PUT /api/treasury/settings — FIN-1: daily count required, after what hour, tolerance, transfers need approval. */
 
+import { checkPermission } from '@/lib/rbac'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
@@ -18,7 +19,7 @@ export async function GET() {
 async function PUT_(request: NextRequest) {
   const u = await treasuryUser('update')
   if ('error' in u) return u.error
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(u.user.role)) return errors.forbidden()
+  if (!checkPermission(u.user.role as never, 'treasury', 'update')) return errors.forbidden()
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   return successResponse(await saveTreasurySettings(parsed.data, u.user.id))
