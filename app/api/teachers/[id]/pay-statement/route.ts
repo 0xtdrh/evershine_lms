@@ -15,6 +15,7 @@ import { teacherSeesOwnSlips } from '@/lib/salaries/settings'
 import { teacherPayStatement } from '@/lib/teachers/pay-statement'
 import { hideStudentMoney } from '@/lib/teachers/pay-statement-calc'
 import { createBrandedWorkbook } from '@/lib/excel/report-generator'
+import { slipForMonth } from '@/lib/salaries/from-statement'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireSession()
@@ -42,7 +43,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!st) return errors.badRequest('Could not build the statement')
   if (sp.get('format') !== 'xlsx') {
     // Owner rule: an instructor sees HIS share only, never what a student paid (final test K05).
-    return successResponse(isFinance ? st : { ...st, groups: hideStudentMoney(st.groups) })
+    // owner 5/12: where the month's salary slip is (waiting / paid / from which cash box)
+    const slip = await slipForMonth(teacher.userId, month)
+    return successResponse(isFinance
+      ? { ...st, slip, canApprove: checkPermission(session.user.role, 'salaries', 'create') }
+      : { ...st, groups: hideStudentMoney(st.groups), slip: slip ? { ...slip, account: null } : null, canApprove: false })
   }
 
   // Excel: one row per paid thing, then the total

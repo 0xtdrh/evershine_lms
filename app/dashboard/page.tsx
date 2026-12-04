@@ -8,6 +8,7 @@ import { StudentPortalWalletCard } from '@/components/portal/StudentPortalWallet
 import { StudentRatingCard } from '@/components/portal/StudentRatingCard'
 import { RoleInsights } from '@/components/dashboard/RoleInsights'
 import { TodayTasks } from '@/components/dashboard/TodayTasks'
+import { AppCard } from '@/components/pwa/AppCard'
 import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
 import { AttendanceTimeline } from '@/components/attendance/AttendanceTimeline'
@@ -277,6 +278,7 @@ export default function DashboardPage() {
       {role !== 'PARENT' && role !== 'GUARDIAN' && <SpotlightCards />}
       {role && <AnnouncementFeed compact />}
       {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && <TodayTasks />}
+      {role && <AppCard compact />}
       {role !== 'STUDENT' && <RoleInsights />}
       <FollowUpsWidget />
       <StudentRatingCard />

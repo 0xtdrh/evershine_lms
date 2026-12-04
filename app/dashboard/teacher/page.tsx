@@ -1,5 +1,6 @@
 'use client'
 
+import { AppCard } from '@/components/pwa/AppCard'
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -120,6 +121,7 @@ export default function TeacherPortalIndexPage() {
   return (
     <div className="p-3.5 sm:p-6 max-w-6xl mx-auto space-y-4 sm:space-y-8">
       <BirthdayBanner />
+      <AppCard compact />
       {/* Header Banner — S113 (30/11): the welcome comes first; numbers and ratings after it */}
       <Card className="overflow-hidden rounded-2xl sm:rounded-[28px] bg-slate-950/95 text-white shadow-xl ring-1 ring-slate-900/10">
         <div className="p-5 sm:p-8 lg:p-10">

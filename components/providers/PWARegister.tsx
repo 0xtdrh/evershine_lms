@@ -2,6 +2,10 @@
 
 import { useEffect } from 'react'
 import { notify } from '@/lib/notify'
+import { catchInstallOffer } from '@/components/pwa/install'
+
+// step 2 (5/12): keep the browser's «install» offer from the first moment (the «download the app» buttons use it)
+if (typeof window !== 'undefined') catchInstallOffer()
 
 export function PWARegister() {
   useEffect(() => {

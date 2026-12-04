@@ -41,8 +41,15 @@ export async function morningSummary(force = false) {
         `Collected: ${pick('collection')?.value ?? '—'}`,
       ]
       cache.set(k, lines.join(' · '))
+      // owner 5/12: the Arabic text too (the bell shows it when the screen is Arabic)
+      cache.set(`${k}:ar`, [
+        `حصص النهارده: ${s?.value ?? 0}${s?.hintAr && !s.hint?.startsWith('all') ? ` (${s.hintAr})` : ''}`,
+        `فواتير متأخرة: ${pick('overdue')?.value ?? 0}`,
+        `مستنياك: ${pick('waiting')?.value ?? 0}`,
+        `المحصّل: ${pick('collection')?.value ?? '—'}`,
+      ].join(' · '))
     }
-    sent += await notifyUsers([u.id], 'MORNING_SUMMARY', { title: `Good morning — ${today}`, titleAr: `صباح الخير — ${today}`, message: cache.get(k)!, relatedId: null })
+    sent += await notifyUsers([u.id], 'MORNING_SUMMARY', { title: `Good morning — ${today}`, titleAr: `صباح الخير — ${today}`, message: cache.get(k)!, messageAr: cache.get(`${k}:ar`), relatedId: null })
   }
   await setSetting('jobs.daily.summaryDate', today)
   return { skipped: false, sent }
@@ -61,6 +68,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('walletAlerts', () => lowBalanceAlerts())
   await step('birthdays', () => runBirthdayJob())
   await step('morningSummary', () => morningSummary(opts.forceSummary))
+  // owner 5/12: the owner's WhatsApp summary (when switched on, owner board → «ملخص الصبح»)
+  await step('ownerSummary', async () => (await import('@/lib/owner-summary/engine')).sendOwnerSummary())
   await step('complaints', async () => (await import('@/lib/complaints/engine')).sweepComplaints(true))
   await step('assignments', async () => (await import('@/lib/assignments/engine')).assignmentReminders())
   await step('profileRecaps', async () => (await import('@/lib/profile/engine')).anniversaryRecaps())
@@ -74,6 +83,10 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('videos', async () => (await import('@/lib/videos/engine')).videoDailyJob())
   await step('studentFreezes', async () => (await import('@/lib/student-requests/engine')).freezeSweep())
   await step('guarantee', async () => (await import('@/lib/guarantee/engine')).guaranteeDailyJob())
+  // owner 5/12: welcome, «how was it?» and the day-7 summary for new families
+  await step('firstWeek', async () => (await import('@/lib/first-week/engine')).firstWeekDailyJob())
+  // batch B 5/12: instalment schedules, due dates follow the next part, reminders before each part
+  await step('installments', async () => (await import('@/lib/installments/engine')).installmentsDailyJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())
   await step('learningFollowUp', async () => (await import('@/lib/followup/engine')).followUpSweep())

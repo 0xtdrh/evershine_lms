@@ -22,6 +22,7 @@ import { notify } from '@/lib/notify'
 import { paymentDetailsRowsFromSnapshot } from '@/lib/fees/payment-details'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { useAfterPayment } from '@/lib/fees/use-after-payment'
+import { InstallmentsPanel } from '@/components/fees/InstallmentsPanel'
 import { InvoiceMoneyActions } from '@/components/refunds/InvoiceMoneyActions'
 import { PayOnlineButton } from '@/components/fees/PayOnlineButton'
 import { DateInput } from '@/components/ui/date-input'
@@ -250,7 +251,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
 
   const dueDateObj = parseSafeDate(invoice.dueDate)
   const dueDateDisplay = dueDateObj
-    ? dueDateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? dueDateObj.toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })
     : '—'
 
   // Resolve class + section + shift from the active enrollment (most specific) or fall back to student.class
@@ -263,7 +264,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
     enrolledClassName,
     enrolledSectionName,
     enrolledShiftName,
-  ].filter(Boolean).join(' — ') || 'Not Assigned'
+  ].filter(Boolean).join(' — ') || L('No group', 'من غير جروب')
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -577,6 +578,9 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         </div>
       </div>
 
+      {/* Batch B (owner 5/12): the instalment parts (only invoices of groups that allow instalments have them) */}
+      <InstallmentsPanel invoiceId={invoice.id} canEdit={can('fees', 'update') && !isStudentOrGuardian} />
+
       {/* Payment Proof Status Card (visible when proof has been uploaded) */}
       {(invoice.proofUrl || invoice.proofStatus) && (
         <div className="no-print bg-white rounded-2xl border shadow-sm p-5 space-y-4">
@@ -670,7 +674,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
             {invoice.payments!.map((pm) => (
               <div key={pm.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 px-3 py-2 text-sm">
                 <span>
-                  {new Date(pm.paymentDate).toLocaleDateString('en-GB')} · EGP {pm.amount.toLocaleString()} · {pm.paymentMethod}
+                  {new Date(pm.paymentDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })} · {L('EGP', 'ج.م')} {pm.amount.toLocaleString('en-US')} · {pm.paymentMethod}
                   {pm.status !== 'COMPLETED' && <span className="ml-1 text-xs text-red-600">({pm.status})</span>}
                 </span>
                 <Link href={`/receipts/${pm.id}`} className="text-sm font-medium text-blue-600 hover:underline">
@@ -717,7 +721,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 <h2 className="text-sm font-black uppercase tracking-wider text-blue-900">TechNova</h2>
                 <p className="text-[9px] text-gray-500 tracking-tight">{invoice.classSection?.campus?.address || invoice.student.campus.address || invoice.classSection?.campus?.name || invoice.student.campus.name}</p>
                 <div className="mt-1 inline-block bg-blue-100 border border-blue-300 text-blue-800 text-[8px] font-black px-2 py-0.5 rounded">
-                  {copyType}
+                  {copyType === 'BANK COPY' ? L('BANK COPY', 'نسخة البنك') : copyType === 'OFFICE COPY' ? L('OFFICE COPY', 'نسخة المكتب') : L('STUDENT COPY', 'نسخة الطالب')}
                 </div>
               </div>
             </div>
@@ -734,7 +738,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
               </div>
               <div className="space-y-0.5">
                 <p className="text-gray-500">{L('Issue Date:', 'تاريخ الفاتورة:')}</p>
-                <p className="font-bold text-gray-900">{new Date(invoice.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                <p className="font-bold text-gray-900">{new Date(invoice.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
               </div>
               <div className="space-y-0.5 text-right">
                 <p className="text-red-600 font-bold text-[9px]">{L('Due Date:', 'ميعاد الدفع:')}</p>

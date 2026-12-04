@@ -6,7 +6,7 @@ describe('user guide', () => {
   it('every link opens a real page', () => {
     for (const s of GUIDE) for (const st of s.steps) {
       if (!st.href) continue
-      const path = st.href.split('?')[0].replace(/^\/dashboard/, 'app/dashboard')
+      const path = `app${st.href.split(/[?#]/)[0]}`
       expect(existsSync(`${path}/page.tsx`), `${s.key}: ${st.title} → ${st.href}`).toBe(true)
     }
   })

@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowDown, ArrowUp, Landmark, Loader2, Plus, Receipt, Save, Trash2, Wallet } from 'lucide-react'
+import { InstallmentPlansCard } from '@/components/fees/InstallmentPlansCard'
 import { OnlinePaymentsCard } from '@/components/fees/OnlinePaymentsCard'
 import { L, useI18n } from '@/lib/i18n/client'
 
@@ -315,6 +316,7 @@ export default function FinanceSettingsPage() {
           </label>
         </CardContent>
       </Card>
+      <InstallmentPlansCard canEdit={canPerm('fees', 'update')} />
       {canTreasury && <AccountsManager />}
     </div>
   )

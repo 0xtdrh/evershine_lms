@@ -43,6 +43,7 @@ interface SalarySlip {
   notes: string | null
   status: string
   approvalStatus?: string
+  paidFrom?: string | null
   issuedById?: string | null
   approvedById?: string | null
   createdAt: string
@@ -361,10 +362,11 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
           <div className="min-w-0">
             <p className="font-black text-gray-900 text-sm truncate">{slip.employeeName}</p>
             <p className="text-[11px] text-gray-400">{roleWord(slip.designation ?? slip.employeeRole)} · {slip.month}</p>
+            {slip.status === 'PAID' && <p className="text-[11px] text-emerald-700">{slip.paidFrom ? L(`Paid from ${slip.paidFrom}`, `اتصرف من ${slip.paidFrom}`) : L('Paid — no cash box set for its payment method yet', 'اتصرف — لسه مفيش خزنة متحددة لطريقة الدفع')}</p>}
           </div>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
-          <Badge className={`text-xs font-bold border ${statusColor}`}>{slip.status === 'ISSUED' ? L('Issued', 'اتطلعت') : slip.status === 'CANCELLED' ? L('Cancelled', 'اتلغت') : slip.status}</Badge>
+          <Badge className={`text-xs font-bold border ${statusColor}`}>{slip.status === 'ISSUED' ? L('Issued', 'اتطلعت') : slip.status === 'CANCELLED' ? L('Cancelled', 'اتلغت') : slip.status === 'PAID' ? L('Paid', 'اتصرفت') : slip.status}</Badge>
           <Badge className="text-xs font-bold border border-amber-200 bg-amber-50 text-amber-700">{approvalWord(slip.approvalStatus ?? 'PENDING')}</Badge>
           <span className="text-sm font-black text-indigo-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString()}</span>
           {expanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}

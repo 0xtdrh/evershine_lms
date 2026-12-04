@@ -115,6 +115,8 @@ export async function createCycleInvoice(params: {
   // FIN-2: the extra fees / platform fee that are due go on their own invoice (instructor % pay stays on the price).
   const { chargeDueFees, getFeesSettings } = await import('@/lib/fees-extra/engine')
   const feesInvoiceId = await chargeDueFees(params.studentId, params.classSectionId, { issuedBy: params.issuedBy, academicYear: params.academicYearName })
+  // Batch B (owner 5/12): a group that allows instalments gets the parts schedule (company / level / group plan). Never throws.
+  await (await import('@/lib/installments/engine')).ensureSchedule(invoiceId)
   // Phase B (wallet-first): pay the new invoice(s) from the wallet straight away (fees or monthly price first: setting).
   const { autoPay } = await import('@/lib/wallet/engine')
   const payFirst = (await getFeesSettings()).payFirst

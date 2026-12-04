@@ -36,6 +36,7 @@ describe('settings centre / reports centre / today (5-C)', () => {
     // API folder → a piece of the card href that manages it. A NEW settings API must be added here AND get a card.
     const API_TO_CARD: Record<string, string> = {
       'app/api/crm/settings/route.ts': '/dashboard/crm',
+      'app/api/installments/settings/route.ts': '/dashboard/admin/finance-settings',
       'app/api/support/settings/route.ts': '/dashboard/complaints',
       'app/api/community/settings/route.ts': '/dashboard/community',
       'app/api/work/auto/route.ts': '/dashboard/work',

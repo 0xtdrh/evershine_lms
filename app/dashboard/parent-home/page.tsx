@@ -8,6 +8,9 @@
  * Everything that used to be on «أولادي» is still reachable: money → «الفلوس», referral / profile / guide → «المزيد».
  */
 
+import { AppCard } from '@/components/pwa/AppCard'
+import { FamilyInvoiceCard } from '@/components/portal/FamilyInvoiceCard'
+import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
 import { SpotlightCards } from '@/components/spotlight/SpotlightView'
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
 import { useState } from 'react'
@@ -201,8 +204,11 @@ export default function ParentHomePage() {
       {/* 6-3: «needed from you» cards made by staff (a form to fill, an important note) */}
       <SpotlightCards />
       {/* 6-7: first-session guarantee + the gift course for children not learning yet */}
+      <FamilyInvoiceCard />
       <GuaranteeCard />
+      <FirstWeekCard />
       <GiftCards />
+      <AppCard compact />
       <ProfileGapsCard />
 
       {data.needs.length > 0 && (

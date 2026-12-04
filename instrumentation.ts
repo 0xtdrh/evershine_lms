@@ -11,6 +11,10 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { watchConsoleErrors } = await import('./lib/errors/report')
     watchConsoleErrors()
+    // step 2 (owner 5/12): every notification also goes to the person's phones (Web Push) — Node server only
+    const { pushRows } = await import('./lib/push/engine')
+    const { setPushSender } = await import('./lib/push/auto')
+    setPushSender(pushRows as never)
   }
 }
 

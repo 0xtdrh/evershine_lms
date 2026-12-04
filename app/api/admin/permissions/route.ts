@@ -8,6 +8,7 @@
 
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
+import { securityAlert } from '@/lib/security/alerts'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -94,6 +95,7 @@ export async function POST(request: NextRequest) {
     request,
   })
 
+  await securityAlert('PERMISSIONS', { actorId: session.user.id, text: `${parsed.data.role} · ${parsed.data.resource}:${parsed.data.action} → ${parsed.data.isEnabled ? 'allowed' : 'blocked'}`, textAr: `${parsed.data.role} · ${parsed.data.resource}:${parsed.data.action} ← ${parsed.data.isEnabled ? 'مسموح' : 'ممنوع'}` })
   await reloadPermissionOverrides()
   return successResponse(updatedPermission, 'Permission override saved successfully.')
 }

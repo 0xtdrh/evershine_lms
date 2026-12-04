@@ -35,7 +35,10 @@ export default function GuidePage() {
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><BookOpenCheck className="h-7 w-7 text-indigo-600" /> {L('User guide', 'دليل الاستخدام')}</h1>
           <p className="mt-1 text-sm text-slate-500">{L('What to do in TechNova, step by step, for your role. The guide is written in Arabic.', 'تعمل إيه في TechNova خطوة بخطوة حسب دورك. دوس على أي خطوة تروح للشاشة بتاعتها.')}</p>
         </div>
-        <Button size="sm" variant="outline" className="print:hidden" onClick={() => window.print()}><Printer className="me-1 h-4 w-4" /> {L('Print', 'طباعة')}</Button>
+        <div className="flex gap-2 print:hidden">
+          {!['PARENT', 'GUARDIAN', 'STUDENT'].includes(role) && <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event('tn-show-tour'))}>{L('Show the tour again', 'اعرض الجولة تاني')}</Button>}
+          <Button size="sm" variant="outline" onClick={() => window.print()}><Printer className="me-1 h-4 w-4" /> {L('Print', 'طباعة')}</Button>
+        </div>
       </div>
       <Input className="max-w-md print:hidden" placeholder={L('Search the guide…', 'دوّر في الدليل…')} value={q} onChange={(e) => setQ(e.target.value)} />
       {all.length > 1 && !q && (

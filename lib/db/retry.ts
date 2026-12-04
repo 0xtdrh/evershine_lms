@@ -5,6 +5,8 @@
  * Pure helper: wrap the WHOLE transaction (`() => prisma.$transaction(...)`), never a part of it.
  */
 
+import { noteBusy } from '../month-close/refusal'
+
 export const isRetryableConflict = (err: unknown) => {
   const e = err as { code?: string; message?: string } | null
   return !!e && (e.code === 'P2034' || /deadlock|write conflict|Lock wait timeout/i.test(e.message ?? ''))
@@ -15,7 +17,8 @@ export async function withConflictRetry<T>(run: () => Promise<T>, tries = 4): Pr
     try {
       return await run()
     } catch (err) {
-      if (attempt >= tries || !isRetryableConflict(err)) throw err
+      if (!isRetryableConflict(err)) throw err
+      if (attempt >= tries) { noteBusy(); throw err }
       await new Promise((r) => setTimeout(r, 40 * attempt + Math.floor(Math.random() * 60)))
     }
   }

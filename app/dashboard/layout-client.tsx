@@ -87,6 +87,7 @@ import { MonitorPlay, UserX,
   Ban,
   PlayCircle,
   TrendingUp as TrendingUpIcon,
+  Search,
 } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
@@ -106,6 +107,7 @@ import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { HubTabs } from '@/components/layout/HubTabs'
 import { ActivityPing } from '@/components/layout/ActivityPing'
+import { StaffTour } from '@/components/onboarding/StaffTour'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 
 // ─── Role-gated nav items ─────────────────────────────────────────────────────
@@ -163,6 +165,8 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Fees',            href: '/dashboard/fees',         icon: CreditCard,      roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT', 'GUARDIAN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Accounting Hub',   href: '/dashboard/accountant',    icon: Wallet,          roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['fee_collection', 'read'], ['expenses', 'read'], ['profit_loss', 'read']] },
   { name: 'Fee Collection',  href: '/dashboard/accountant/fees', icon: CreditCard,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fee_collection', 'read']] },
+  { name: 'Reception',       href: '/dashboard/reception',      icon: Search,          roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['students', 'read']] },
+  { name: 'Family Invoice',  href: '/dashboard/family-invoice', icon: CreditCard,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Family Accounts', href: '/dashboard/family-accounts', icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['family_accounts', 'read']] },
   { name: 'Enrolment Codes', href: '/dashboard/enrolment-codes', icon: BadgePercent,    roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['discounts', 'read']] },
   { name: 'Discounts',       href: '/dashboard/discounts',    icon: BadgePercent,    roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['discounts', 'read'], ['discount_approvals', 'read'], ['discount_types', 'read']] },
@@ -189,6 +193,7 @@ const NAV_ITEMS: NavItem[] = [
   // links, but do not expose two competing Results entries to teachers.
   { name: 'Results',         href: '/dashboard/results',      icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'] },
   { name: 'Announcements',   href: '/dashboard/announcements',icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'GUARDIAN', 'PARENT', 'STUDENT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'ACCOUNTANT'] },
+  { name: 'Bulk WhatsApp',   href: '/dashboard/bulk-messages', icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['bulk_messages', 'read']] },
   { name: 'Calendar',        href: '/dashboard/calendar',     icon: CalendarDays },
   { name: 'My Courses',      href: '/dashboard/enrollment',   icon: BookOpen,        roles: ['STUDENT'] },
   { name: 'Timetable',       href: '/dashboard/timetable',    icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STUDENT', 'BRANCH_MANAGER', 'SECRETARY'] },
@@ -573,6 +578,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <AgreementsGate />
             {(role === 'PARENT' || role === 'GUARDIAN') && <GroupRulesGate />}
             <ActivityPing />
+            {role && <StaffTour role={role} />}
             <IdleSignOut />
             {/* 2026-10-24 (owner): the template's monthly questionnaire (CompulsoryFeedbackBlocker, English, wrong month) is
                 gone for students; the student's rating of each session + the instructor comes with lib/ratings (plan). */}

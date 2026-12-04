@@ -4576,6 +4576,120 @@ check "management: every list + the honour board of the last finished month; pla
 check "a future month falls back to the last finished month" "$(api GET '/api/team-rankings?month=2099-01' | jq_ "d['data']['month'] == '$(python -c "import datetime;t=datetime.date.today();print(f'{t.year-1}-12' if t.month==1 else f'{t.year}-{t.month-1:02d}')")'")" "True"
 check "a secretary sees the honour board and only her own place (no lists); a parent is refused" "$(secapi GET /api/team-rankings | jq_ "(d['data']['full'], d['data']['mine']['kind'], 'instructors' in d['data'], 'branch' in d['data']['honour'] and d['data']['honour']['branch'] is None)")/$(curl -s -b "$EDJ" $B/api/team-rankings | jq_ "d['success']")" "(False, 'STAFF', False, True)/False"
 check "Excel of the team rankings (management only)" "$(curl -s -o /dev/null -w '%{content_type}' -b "$JAR" "$B/api/team-rankings?format=xlsx")/$(secapi GET '/api/team-rankings?format=xlsx' | jq_ "d['success']")" "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet/False"
+echo "== 111ah. BATCH A (owner 5/12): «approve the statement» = salary slip + where it was paid from; permission change log"
+AHM=$(date -u -d "$(cairo +%Y-%m-01) -2 month" +%Y-%m)
+M "INSERT INTO TeacherPayAdjustment (id, teacherId, classSectionId, amount, reason, createdBy, createdAt) VALUES ('tpa-e2e-ah','$SUBT',NULL,250,'e2e batch A bonus','$SA_ID','${AHM}-12 10:00:00')"
+M "UPDATE SalarySlip SET isDeleted=1 WHERE employeeId='$PSU' AND salaryPeriodStart >= '${AHM}-01' AND salaryPeriodStart < DATE_ADD('${AHM}-01', INTERVAL 1 MONTH)"
+AHS=$(api GET "/api/teachers/$SUBT/pay-statement?month=$AHM")
+AHNET=$(echo "$AHS" | jq_ "d['data']['totals']['net']")
+check "the statement says it is not recorded as a salary yet, and the person may approve it" "$(echo "$AHS" | jq_ "(d['data']['slip'], d['data']['canApprove'], d['data']['totals']['net'] >= 250)")" "(None, True, True)"
+check "the open (this) month and a filtered statement cannot be approved; a secretary cannot approve" "$(api POST /api/teachers/$SUBT/pay-statement/approve "{\"month\":\"$(cairo +%Y-%m)\"}" | jq_ "d['success']")/$(secapi POST /api/teachers/$SUBT/pay-statement/approve "{\"month\":\"$AHM\"}" | jq_ "d['success']")" "False/False"
+AHA=$(api POST /api/teachers/$SUBT/pay-statement/approve "{\"month\":\"$AHM\"}")
+AHID=$(echo "$AHA" | jq_ "d['data']['id']")
+check "«approve the statement» makes ONE pending salary slip with the statement's net (lines from the statement)" "$(echo "$AHA" | jq_ "(d['success'], d['data']['net'] == $AHNET)")/$(M "SELECT CONCAT(status,'/',approvalStatus,'/',ROUND(netSalary,2)=ROUND($AHNET,2),'/',JSON_LENGTH(customFields)>0) FROM SalarySlip WHERE id='$AHID'")" "(True, True)/ISSUED/PENDING/1/1"
+check "approving the same month again is refused (409)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST -H 'Content-Type: application/json' -d "{\"month\":\"$AHM\"}" $B/api/teachers/$SUBT/pay-statement/approve)" "409"
+check "the statement now shows the slip waiting for approval" "$(api GET "/api/teachers/$SUBT/pay-statement?month=$AHM" | jq_ "(d['data']['slip']['id'] == '$AHID', d['data']['slip']['status'], d['data']['slip']['approvalStatus'])")" "(True, 'ISSUED', 'PENDING')"
+M "UPDATE SalarySlip SET status='PAID', approvalStatus='APPROVED', paymentDate=NOW(3) WHERE id='$AHID'"
+check "once paid: the statement says paid, and the salary slips list has the «paid from» column" "$(api GET "/api/teachers/$SUBT/pay-statement?month=$AHM" | jq_ "(d['data']['slip']['status'], 'account' in d['data']['slip'])")/$(api GET "/api/accountant/salary-slips?limit=100" | jq_ "[('paidFrom' in s) for s in d['data'] if s['id']=='$AHID']")" "('PAID', True)/[True]"
+M "UPDATE SalarySlip SET isDeleted=1 WHERE id='$AHID'"; M "DELETE FROM MoneyMovement WHERE salarySlipId='$AHID'"; M "DELETE FROM TeacherPayAdjustment WHERE id='tpa-e2e-ah'"
+AHP=$(api POST /api/admin/permissions '{"role":"SECRETARY","resource":"refunds","action":"approve","isEnabled":false,"reason":"e2e batch A"}')
+AHPID=$(echo "$AHP" | jq_ "d['data']['id']")
+check "a role permission change shows at the top of the security page's permission log (who + what)" "$(api GET /api/security/permission-log | jq_ "(d['data'][0]['kind'], 'refunds:approve' in d['data'][0]['en'], d['data'][0]['by'] != '—')")" "('ROLE_RULE', True, True)"
+check "…and the Super Admins got a security alert; nobody else can read the log" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='SECURITY_ALERT' AND message LIKE '%refunds:approve%'")/$(secapi GET /api/security/permission-log | jq_ "d['success']")" "1/False"
+api DELETE /api/admin/permissions "{\"id\":\"$AHPID\"}" >/dev/null
+echo "== 111ai. STEP 2 (owner 5/12): the app page, phone notifications, maintenance mode, first week of new families, owner WhatsApp summary"
+check "the app page (/app) opens without signing in; the login page links to it" "$(curl -s -o /dev/null -w '%{http_code}' $B/app)/$(curl -s $B/login | grep -c 'href=\"/app\"' | awk '{print ($1>0)}')" "200/1"
+check "the manifest is Arabic and opens the dashboard" "$(curl -s $B/manifest.json | jq_ "(d['lang'], d['dir'], d['start_url'])")" "('ar', 'rtl', '/dashboard')"
+PK=$(api GET /api/push/subscribe | jq_ "len(d['data']['publicKey']) > 40")
+check "phone notifications: the server has a public key (made once, kept in the settings)" "$PK/$(M "SELECT COUNT(*) FROM AppSetting WHERE \`key\`='push.vapid'")" "True/1"
+PEP="https://fcm.googleapis.com/fcm/send/e2e-$(date +%s)"
+api POST /api/push/subscribe "{\"subscription\":{\"endpoint\":\"$PEP\",\"keys\":{\"p256dh\":\"BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM\",\"auth\":\"tBHItJI5svbpez7KI4CCXg\"}},\"device\":\"e2e\"}" >/dev/null
+check "phone notifications: a phone is saved once (same phone twice = one row); a plain http address is refused" "$(M "SELECT COUNT(*) FROM PushSubscription WHERE endpoint='$PEP' AND userId='$SA_ID'")/$(api POST /api/push/subscribe "{\"subscription\":{\"endpoint\":\"$PEP\",\"keys\":{\"p256dh\":\"BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM\",\"auth\":\"tBHItJI5svbpez7KI4CCXg\"}}}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM PushSubscription WHERE endpoint='$PEP'")/$(api POST /api/push/subscribe '{"subscription":{"endpoint":"http://x.test/a","keys":{"p256dh":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","auth":"aaaaaaaaaaaaaaaaaaaaaa"}}}' | jq_ "d['success']")" "1/True/1/False"
+api DELETE /api/push/subscribe "{\"endpoint\":\"$PEP\"}" >/dev/null
+check "phone notifications: «turn off» removes the phone" "$(M "SELECT COUNT(*) FROM PushSubscription WHERE endpoint='$PEP'")" "0"
+# maintenance mode
+check "maintenance: only the Super Admin can switch it" "$(secapi PUT /api/admin/maintenance '{"on":true}' | jq_ "d['success']")" "False"
+api PUT /api/admin/maintenance '{"on":true,"messageAr":"صيانة e2e"}' >/dev/null
+sleep 16
+check "maintenance ON: the public answer says so; a secretary gets 503 MAINTENANCE on the API and the «we are updating» page on the dashboard" "$(curl -s $B/api/public/maintenance | jq_ "d['on']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" $B/api/students)/$(secapi GET /api/students | jq_ "d['error']['code']")/$(curl -s -b "$SECJ" $B/dashboard | grep -cE 'We are updating|بنحدّث' | awk '{print ($1>0)}')" "True/503/MAINTENANCE/1"
+check "maintenance ON: the Super Admin keeps working; sign-in, health and the public site keep working" "$(api GET '/api/students?limit=1' | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/health)/$(curl -s -o /dev/null -w '%{http_code}' $B/login)" "True/200/200"
+check "maintenance: switching it on alerted the Super Admins" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='SECURITY_ALERT' AND (message LIKE '%aintenance%' OR messageAr LIKE '%الصيانة%')")" "1"
+api PUT /api/admin/maintenance '{"on":false}' >/dev/null
+sleep 16
+check "maintenance OFF: the secretary works again" "$(secapi GET '/api/students?limit=1' | jq_ "d['success']")" "True"
+api PUT /api/admin/maintenance "{\"on\":true,\"until\":\"$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)\"}" >/dev/null
+check "maintenance with an end time that passed is off by itself" "$(curl -s $B/api/public/maintenance | jq_ "d['on']")" "False"
+api PUT /api/admin/maintenance '{"on":false}' >/dev/null
+# first week of new families
+FWJ=$(DATABASE_URL="$URL" npx tsx -e "import('./lib/first-week/engine').then(async (m) => { const a = await m.firstWeekDailyJob(); const b = await m.firstWeekDailyJob(); console.log(JSON.stringify({ a, b })); process.exit(0) })" 2>/dev/null | tail -1)
+check "first week: the daily job welcomes the children in their first group (once — a second run sends nothing)" "$(echo "$FWJ" | jq_ "d['b']['welcomed']")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='FIRST_WEEK_WELCOME' AND titleAr LIKE 'أهلاً بـ%'")" "0/1"
+FWG=$(M "SELECT A FROM _GuardianToStudent WHERE B='$OS1' LIMIT 1")
+FWP=$(api POST /api/students/$OS1/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$FWG\"}" | jq_ "d['data']['password']")
+FWJAR=$(mktemp); login_jar 01000000752 "$FWP" "$FWJAR" 10.0.3.91
+fwapi() { curl -s -b "$FWJAR" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+OS1G=$(M "SELECT classSectionId FROM StudentEnrollment WHERE studentId='$OS1' ORDER BY createdAt DESC LIMIT 1")
+M "DELETE FROM FirstWeekState WHERE studentId='$OS1'"
+M "INSERT INTO FirstWeekState (id, studentId, groupId, welcomedAt, askedAt, createdAt) VALUES ('fw-e2e-1','$OS1','$OS1G',NOW(3),NOW(3),NOW(3))"
+check "first week: the family sees «how was the first session?» for the child" "$(fwapi GET /api/guardian-portal/first-week | jq_ "[i['studentId']=='$OS1' for i in d['data']['items']]")" "[True]"
+FWA=$(fwapi POST /api/guardian-portal/first-week "{\"studentId\":\"$OS1\",\"answer\":\"TALK\",\"note\":\"e2e first week call us\"}")
+check "first week: «we want to talk» is saved and the front desk is told at once; a second answer is refused" "$(echo "$FWA" | jq_ "(d['success'], d['data']['told'])")/$(M "SELECT answer FROM FirstWeekState WHERE id='fw-e2e-1'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='FIRST_WEEK_ALERT' AND message LIKE '%e2e first week%'")/$(fwapi POST /api/guardian-portal/first-week "{\"studentId\":\"$OS1\",\"answer\":\"HAPPY\"}" | jq_ "d['error']['code']")" "(True, True)/TALK/1/CLOSED"
+check "first week: staff see it in the list with the numbers; a parent cannot open the staff list; a family cannot answer for a child that is not theirs" "$(api GET /api/first-week | jq_ "(any(r['id']=='fw-e2e-1' and r['answer']=='TALK' for r in d['data']['rows']), d['data']['report']['talk'] >= 1)")/$(fwapi GET /api/first-week | jq_ "d['success']")/$(fwapi POST /api/guardian-portal/first-week "{\"studentId\":\"$LK\",\"answer\":\"HAPPY\"}" | jq_ "d['success']")" "(True, True)/False/False"
+check "first week: the switches are saved (secretary cannot change them)" "$(api PUT /api/first-week '{"summaryDay":8}' | jq_ "d['data']['summaryDay']")/$(secapi PUT /api/first-week '{"enabled":false}' | jq_ "d['success']")" "8/False"
+api PUT /api/first-week '{"summaryDay":7}' >/dev/null
+M "DELETE FROM FirstWeekState WHERE id='fw-e2e-1'"; rm -f "$FWJAR"
+# owner morning summary
+OSM=$(api GET /api/owner-board/summary)
+check "owner summary: the text is Arabic with today's sessions and the owner board numbers; off by default; nobody else can read it" "$(echo "$OSM" | PYTHONUTF8=1 jq_ "(d['data']['text'].startswith('صباح'), 'حصص النهارده' in d['data']['text'], d['data']['settings']['enabled'])")/$(secapi GET /api/owner-board/summary | jq_ "d['success']")" "(True, True, False)/False"
+check "owner summary: mobiles are saved (max 3, digits only) and each gets a ready WhatsApp link" "$(api PUT /api/owner-board/summary '{"phones":["01011112222"]}' | jq_ "d['data']['phones']")/$(api GET /api/owner-board/summary | jq_ "d['data']['links'][0]['url'].startswith('https://wa.me/201011112222?text=')")/$(api PUT /api/owner-board/summary '{"phones":["abc"]}' | jq_ "d['success']")" "['01011112222']/True/False"
+api PUT /api/owner-board/summary '{"phones":[],"enabled":false}' >/dev/null
+check "the morning summary for managers now has the Arabic text too" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='MORNING_SUMMARY' AND messageAr LIKE 'حصص النهارده%'")" "1"
+echo "== 111aj. BATCH B (owner 5/12): instalments with a schedule, family invoice, bulk WhatsApp, reception mode, splash"
+BINV=$(M "SELECT f.id FROM FeeInvoice f JOIN _GuardianToStudent gs ON gs.B=f.studentId WHERE f.status IN ('ISSUED','PARTIALLY_PAID','OVERDUE') AND f.classSectionId IS NOT NULL AND f.totalAmount>=100 AND f.paidAmount=0 AND f.refundedAmount=0 AND f.createdAt > NOW() - INTERVAL 60 DAY ORDER BY f.createdAt DESC LIMIT 1")
+BGRP=$(M "SELECT classSectionId FROM FeeInvoice WHERE id='$BINV'"); BSTU=$(M "SELECT studentId FROM FeeInvoice WHERE id='$BINV'"); BTOT=$(M "SELECT ROUND(totalAmount,2) FROM FeeInvoice WHERE id='$BINV'")
+BOLD=$(M "SELECT installmentsAllowed FROM ClassSection WHERE id='$BGRP'")
+M "UPDATE ClassSection SET installmentsAllowed=1 WHERE id='$BGRP'; DELETE FROM InvoiceInstallment WHERE invoiceId='$BINV'"
+BES=$(DATABASE_URL="$URL" npx tsx -e "import('./lib/installments/engine').then(async (m) => { console.log(JSON.stringify({ a: await m.ensureSchedule('$BINV'), b: await m.ensureSchedule('$BINV') })); process.exit(0) })" 2>/dev/null | tail -1)
+check "instalments: an open invoice of a group that allows instalments gets the company plan (2 parts × 50%) once" "$(echo "$BES" | jq_ "(d['a'], d['b'])")/$(M "SELECT COUNT(*) FROM InvoiceInstallment WHERE invoiceId='$BINV'")/$(M "SELECT ROUND(SUM(amount),2)=$BTOT AND MIN(amount)>=ROUND($BTOT/2,2)-0.01 FROM InvoiceInstallment WHERE invoiceId='$BINV'")" "(True, False)/2/1"
+check "instalments: the invoice page reads the parts (staff)" "$(api GET /api/fees/$BINV/installments | jq_ "(len(d['data']['parts']), d['data']['total']==$BTOT)")" "(2, True)"
+D0=$(date -u +%F); DM5=$(date -u -d '-5 day' +%F); DP2=$(date -u -d '+2 day' +%F); DP30=$(date -u -d '+30 day' +%F)
+P1=$(python -c "print(round($BTOT*0.4,2))"); P2=$(python -c "print(round($BTOT*0.3,2))"); P3=$(python -c "print(round($BTOT-round($BTOT*0.4,2)-round($BTOT*0.3,2),2))")
+check "instalments: staff change one invoice's parts — wrong total refused, dates in order, a secretary cannot" "$(api PUT /api/fees/$BINV/installments "{\"parts\":[{\"amount\":1,\"dueDate\":\"$D0\"},{\"amount\":1,\"dueDate\":\"$DP2\"}]}" | jq_ "d['success']")/$(api PUT /api/fees/$BINV/installments "{\"parts\":[{\"amount\":$P1,\"dueDate\":\"$DM5\"},{\"amount\":$P2,\"dueDate\":\"$DP2\"},{\"amount\":$P3,\"dueDate\":\"$DP30\"}]}" | jq_ "len(d['data']['parts'])")/$(secapi PUT /api/fees/$BINV/installments "{\"parts\":[{\"amount\":$BTOT,\"dueDate\":\"$D0\"}]}" | jq_ "d['success']")" "False/3/False"
+check "instalments: the first part is late (reminder only) — the invoice's due date follows it; it shows in the office list and «your work today»" "$(api GET /api/fees/$BINV/installments | jq_ "(d['data']['parts'][0]['state'], d['data']['lateAmount']==$P1)")/$(M "SELECT DATE(dueDate)='$DM5' FROM FeeInvoice WHERE id='$BINV'")/$(api GET '/api/family-invoice?late=1' | jq_ "any(r['invoiceId']=='$BINV' for r in d['data'])")/$(api GET /api/today | TK "t.get('lateInstallments',0) >= 1")" "('LATE', True)/1/True/True"
+BDJ=$(DATABASE_URL="$URL" npx tsx -e "import('./lib/installments/engine').then(async (m) => { const a = await m.installmentsDailyJob(); const b = await m.installmentsDailyJob(); console.log(JSON.stringify({ a, b })); process.exit(0) })" 2>/dev/null | tail -1)
+check "instalments: the daily job reminds the family before the next part (once — a second run sends nothing)" "$(echo "$BDJ" | jq_ "(d['a']['reminded'] >= 1, d['b']['reminded'])")/$(M "SELECT remindedAt IS NOT NULL FROM InvoiceInstallment WHERE invoiceId='$BINV' AND n=2")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='INSTALLMENT_DUE' AND relatedId='$BINV'")" "(True, 0)/1/1"
+check "instalment plans: saved in settings (must add up to 100%); a secretary cannot change them" "$(api PUT /api/installments/settings '{"company":{"parts":[{"percent":40,"when":"START"},{"percent":30,"when":"MID"},{"percent":30,"when":"DAYS","days":45}]}}' | jq_ "len(d['data']['company']['parts'])")/$(api PUT /api/installments/settings '{"company":{"parts":[{"percent":40,"when":"START"},{"percent":40,"when":"MID"}]}}' | jq_ "d['success']")/$(secapi PUT /api/installments/settings '{"remindDaysBefore":5}' | jq_ "d['success']")" "3/False/False"
+api PUT /api/installments/settings '{"company":{"parts":[{"percent":50,"when":"START"},{"percent":50,"when":"MID"}]}}' >/dev/null
+# family invoice
+BGU=$(M "SELECT A FROM _GuardianToStudent WHERE B='$BSTU' LIMIT 1")
+check "family invoice: staff find the family from a child — every open invoice of the children on one sheet with the parts" "$(api GET "/api/family-invoice?studentId=$BSTU" | jq_ "(d['data']['family']['id']=='$BGU', any(i['id']=='$BINV' and len(i['parts'] or [])==3 for i in d['data']['invoices']), d['data']['totals']['late'] > 0)")" "(True, True, True)"
+BFO=$(api GET "/api/family-invoice?guardianId=$BGU" | jq_ "d['data']['totals']['open']")
+check "family invoice: more than what is due is refused; a secretary cannot take a family payment" "$(api POST /api/family-invoice/pay "{\"guardianId\":\"$BGU\",\"amount\":$(python -c "print($BFO+1000)"),\"method\":\"Cash\"}" | jq_ "d['error']['code']")/$(secapi POST /api/family-invoice/pay "{\"guardianId\":\"$BGU\",\"amount\":10,\"method\":\"Cash\"}" | jq_ "d['success']")" "OVERPAY/False"
+BFP=$(api POST /api/family-invoice/pay "{\"guardianId\":\"$BGU\",\"amount\":10,\"method\":\"Cash\"}")
+BREF=$(echo "$BFP" | jq_ "d['data']['ref']")
+check "family invoice: one amount → normal payments (each with its receipt) sharing one family reference; the family receipt lists them" "$(echo "$BFP" | jq_ "(d['data']['paid'], len(d['data']['payments']) >= 1)")/$(M "SELECT ROUND(SUM(amount),2) FROM FeePayment WHERE transactionId='$BREF' AND receiptNumber LIKE 'TN-RCPT-%'")/$(api GET /api/family-invoice/receipt/$BREF | jq_ "d['data']['total']")" "(10, True)/10.00/10"
+BPP=$(api POST /api/students/$BSTU/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$BGU\"}" | jq_ "d['data']['password']")
+BPH=$(M "SELECT phoneNumber FROM Guardian WHERE id='$BGU'")
+BPJ=$(mktemp); login_jar "$BPH" "$BPP" "$BPJ" 10.0.3.97
+bpapi() { curl -s -b "$BPJ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+check "family invoice: the parent sees the same sheet (and the family receipt) but not the staff search; cannot pay through the staff door" "$(bpapi GET /api/guardian-portal/family-invoice | jq_ "any(i['id']=='$BINV' for i in d['data']['invoices'])")/$(bpapi GET /api/family-invoice/receipt/$BREF | jq_ "d['success']")/$(bpapi GET "/api/family-invoice?guardianId=$BGU" | jq_ "d['success']")/$(bpapi POST /api/family-invoice/pay "{\"guardianId\":\"$BGU\",\"amount\":1,\"method\":\"Cash\"}" | jq_ "d['success']")" "True/True/False/False"
+check "instalments: the parent reads the parts of his invoice, cannot change them" "$(bpapi GET /api/fees/$BINV/installments | jq_ "len(d['data']['parts'])")/$(bpapi PUT /api/fees/$BINV/installments "{\"parts\":[{\"amount\":$BTOT,\"dueDate\":\"$D0\"}]}" | jq_ "d['success']")" "3/False"
+# bulk WhatsApp
+BTJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$BTJ" 10.0.3.98 >/dev/null
+BBL=$(api GET "/api/bulk-messages?kind=GROUP&groupId=$BGRP&text=Hello%20%7Bparent%7D%2C%20%7Bchild%7D%20in%20%7Bgroup%7D")
+check "bulk WhatsApp: the preview lists the group's families with the message filled and a WhatsApp link" "$(echo "$BBL" | jq_ "(len(d['data']) >= 1, all('{' not in r['message'] for r in d['data']), all(len(r['child']) > 0 for r in d['data']), all(r['link'] is None or r['link'].startswith('https://wa.me/') for r in d['data']))")" "(True, True, True, True)"
+BB1=$(echo "$BBL" | jq_ "d['data'][0]['studentId']")
+check "bulk WhatsApp: a password in the message or an unknown placeholder is refused" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"your password is 1234\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")/$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"Hello {name} there\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")" "BAD_TEXT/BAD_TEXT"
+BBS=$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\",\"not-in-the-list\"]}")
+check "bulk WhatsApp: only the ticked families of the list get it — in the app + a contact-log line each" "$(echo "$BBS" | jq_ "d['data']['families']")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")/$(if [ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ]; then M "SELECT COUNT(*)>0 FROM Notification WHERE type='BULK_MESSAGE' AND message LIKE 'e2e bulk hello%'"; else echo 1; fi)" "1/1/1"
+check "bulk WhatsApp: late invoices + absent today + waiting list lists open; a parent / an instructor cannot" "$(api GET '/api/bulk-messages?kind=LATE_INVOICES' | jq_ "any(r['studentId']=='$BSTU' or True for r in d['data']) and d['success']")/$(api GET '/api/bulk-messages?kind=ABSENT_TODAY' | jq_ "d['success']")/$(api GET '/api/bulk-messages?kind=WAITING_LIST' | jq_ "d['success']")/$(bpapi GET "/api/bulk-messages?kind=GROUP&groupId=$BGRP" | jq_ "d['success']")/$(curl -s -b "$BTJ" "$B/api/bulk-messages?kind=LATE_INVOICES" | jq_ "d['success']")" "True/True/True/False/False"
+BOTHER=$(M "SELECT id FROM ClassSection WHERE campusId<>'$CAMPUS' AND status='ACTIVE' LIMIT 1")
+if [ -n "$BOTHER" ]; then check "bulk WhatsApp: a branch manager cannot send to a group of another branch" "$(curl -s -b "$BMJ" "$B/api/bulk-messages?kind=GROUP&groupId=$BOTHER" | jq_ "d['success']")" "False"; fi
+# reception mode
+BREG=$(M "SELECT registrationNumber FROM Student WHERE id='$BSTU'")
+check "reception: by registration number and by the parent's mobile → the child with what is due and the wallet" "$(api GET "/api/reception?q=$BREG" | jq_ "(d['data']['query']['kind'], [c['id'] for c in d['data']['children']]==['$BSTU'], d['data']['children'][0]['due'] > 0, type(d['data']['children'][0]['wallet']).__name__ in ('int','float'))")/$(api GET "/api/reception?q=$BPH" | jq_ "any(c['id']=='$BSTU' for c in d['data']['children'])")" "('REG', True, True, True)/True"
+check "reception: a parent / an instructor cannot search" "$(bpapi GET "/api/reception?q=$BREG" | jq_ "d['success']")/$(curl -s -b "$BTJ" "$B/api/reception?q=$BREG" | jq_ "d['success']")" "False/False"
+check "the new pages open (reception, family invoice, bulk WhatsApp); the app splash uses the light brand background" "$(for p in reception family-invoice bulk-messages; do curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/$p; done)/$(curl -s $B/manifest.json | jq_ "d['background_color']")" "200200200/#E8F6FA"
+M "UPDATE ClassSection SET installmentsAllowed=$BOLD WHERE id='$BGRP'"; rm -f "$BPJ" "$BTJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

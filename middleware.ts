@@ -23,6 +23,7 @@ import { legacyGuard } from '@/lib/security/legacy'
 import { publicOrigin } from '@/lib/http/origin'
 import { canOpenSitePreview } from '@/lib/site/preview-access'
 import { isSitePath } from '@/lib/site/pages'
+import { exempt as maintenanceExempt } from '@/lib/maintenance/rules'
 
 // Instantiate a minimal Edge-compatible NextAuth instance using only authConfig.
 // providers: [] in authConfig means no provider is registered here — this instance
@@ -51,7 +52,18 @@ function getRoleHome(role?: string | null) {
   }
 }
 
-export default auth((req) => {
+// Step 2 (owner 5/12): maintenance mode — asked from the app itself, kept 15 s per instance (edge: no database here)
+let maintenance = { at: 0, on: false }
+async function maintenanceOn(origin: string): Promise<boolean> {
+  if (Date.now() - maintenance.at < 15_000) return maintenance.on
+  try {
+    const r = await fetch(`${origin}/api/public/maintenance`, { cache: 'no-store' })
+    maintenance = { at: Date.now(), on: r.ok ? !!(await r.json()).on : maintenance.on }
+  } catch { maintenance = { at: Date.now(), on: maintenance.on } }
+  return maintenance.on
+}
+
+export default auth(async (req) => {
   const { nextUrl, auth: session } = req
   // final test C14 (20/11): redirects use the address the visitor typed, not the server's bind address (0.0.0.0 behind a proxy)
   const origin = publicOrigin(req.headers, nextUrl.origin, process.env)
@@ -65,6 +77,12 @@ export default auth((req) => {
     if (size > BIG_BODY && !UPLOAD_ROUTES.some((r) => r.test(nextUrl.pathname))) {
       return Response.json({ success: false, error: { code: 'TOO_LARGE', message: 'The request is too large · الطلب كبير جدًا' } }, { status: 413 })
     }
+  }
+
+  // ── Step 2: maintenance mode — everyone but the Super Admin sees the «we are updating» page / a 503 ──
+  if (role !== 'SUPER_ADMIN' && !maintenanceExempt(nextUrl.pathname) && (await maintenanceOn(nextUrl.origin))) {
+    if (nextUrl.pathname.startsWith('/api/')) return Response.json({ success: false, error: { code: 'MAINTENANCE', message: 'We are updating the system, back soon · بنحدّث السيستم، راجعين قريب' } }, { status: 503 })
+    return NextResponse.rewrite(new URL('/maintenance', nextUrl.origin))
   }
 
   const isProtectedRoute = nextUrl.pathname.startsWith('/dashboard')

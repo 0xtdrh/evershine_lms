@@ -7098,3 +7098,48 @@ model LiveJoin {
   @@unique([liveId, studentId])
   @@index([liveId])
 }
+
+/// Step 2 (owner 5/12): a phone (browser) that switched TechNova notifications on (Web Push). One row per phone.
+model PushSubscription {
+  id           String    @id @default(cuid())
+  userId       String
+  endpointHash String    @unique @db.VarChar(64)
+  endpoint     String    @db.Text
+  p256dh       String    @db.VarChar(300)
+  auth         String    @db.VarChar(100)
+  device       String?   @db.VarChar(190)
+  lastOkAt     DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Step 2 (owner 5/12): a new family's first week — welcome sent, «how was the first session?» asked / answered, week summary sent.
+model FirstWeekState {
+  id           String    @id @default(cuid())
+  studentId    String    @unique
+  groupId      String?
+  welcomedAt   DateTime?
+  askedAt      DateTime?
+  answer       String?   @db.VarChar(10) // HAPPY | TALK | UNHAPPY
+  answerNote   String?   @db.VarChar(300)
+  answeredAt   DateTime?
+  summaryAt    DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+/// Batch B (owner 5/12): one row per instalment part of an invoice (groups that allow instalments). What is paid of each
+/// part is worked out from FeeInvoice.paidAmount (oldest part first), so the payment code is untouched. No FK on purpose.
+model InvoiceInstallment {
+  id          String    @id @default(cuid())
+  invoiceId   String
+  n           Int
+  amount      Decimal   @db.Decimal(10, 2)
+  dueDate     DateTime  @db.Date
+  remindedAt  DateTime?
+  editedById  String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([invoiceId, n])
+  @@index([dueDate])
+}

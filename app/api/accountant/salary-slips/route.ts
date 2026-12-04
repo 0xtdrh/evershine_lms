@@ -88,7 +88,10 @@ export async function GET(req: NextRequest) {
       prisma.salarySlip.count({ where }),
     ])
 
-    return paginatedResponse(slips, { page, limit, total })
+    // owner 5/12: which cash box / bank each paid slip left from (its money movement)
+    const mv = slips.length ? await prisma.moneyMovement.findMany({ where: { salarySlipId: { in: slips.map((x) => x.id) } }, select: { salarySlipId: true, account: { select: { name: true } } } }) : []
+    const acc = new Map(mv.map((m) => [m.salarySlipId, m.account?.name ?? null]))
+    return paginatedResponse(slips.map((x) => ({ ...x, paidFrom: acc.get(x.id) ?? null })), { page, limit, total })
   } catch (err) {
     console.error('[SALARY_SLIPS_GET]', err)
     return errors.internal()

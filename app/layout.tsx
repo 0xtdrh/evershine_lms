@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Providers } from "@/components/providers";
 import { SessionProvider } from "next-auth/react";
 import { PWARegister } from "@/components/providers/PWARegister";
+import { SplashScreen } from "@/components/pwa/SplashScreen";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 
 export const viewport: Viewport = {
@@ -150,6 +151,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <Providers>
             {children}
             <PWARegister />
+            <SplashScreen />
             <Toaster />
             <ConfirmHost />
           </Providers>

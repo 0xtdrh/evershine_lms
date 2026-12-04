@@ -15,7 +15,7 @@ const TTL = 30_000
 const cache = new Map<string, { at: number; places: Places }>()
 export const PLACE_COOKIE = 'tn_place'
 
-type Who = { id: string; role: string }
+export type Who = { id: string; role: string }
 
 /** The places a person may see (no header filter). */
 export async function loadPlaces(user: Who): Promise<Places> {

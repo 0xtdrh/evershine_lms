@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { ShieldCheck } from 'lucide-react'
+import { MaintenanceCard } from '@/components/settings/MaintenanceCard'
 
 interface Settings { twoFactorEnabled: boolean; twoFactorRoles: string[]; idleMinutes: number; roleChoices: string[] }
 interface CspRow { id: string; directive: string; blocked: string; page: string; count: number; lastAt: string }
@@ -43,6 +44,8 @@ export default function SecuritySettingsPage() {
   })
   // Phase 1 (28/11): system errors (server + screens), grouped
   const { data: errs } = useQuery({ queryKey: ['system-errors'], queryFn: () => fetchApi<{ open: number; rows: ErrRow[] }>('/api/errors') })
+  const { data: permLog } = useQuery({ queryKey: ['permission-log'], queryFn: () => fetchApi<{ id: string; at: string; by: string; kind: string; en: string; ar: string }[]>('/api/security/permission-log') })
+  const [permAll, setPermAll] = useState(false)
   const solve = useMutation({
     mutationFn: (body: { id: string; solved: true } | { allSolved: true }) => fetchApi('/api/errors', { method: 'PATCH', body: JSON.stringify(body) }),
     onSuccess: () => { notify.success(L('Marked solved', 'اتعلّم إنه اتحل')); qc.invalidateQueries({ queryKey: ['system-errors'] }) }, onError: (e: Error) => notify.error(e.message),
@@ -83,6 +86,21 @@ export default function SecuritySettingsPage() {
           </div>
         ))}
       </div>
+      <MaintenanceCard />
+      {permLog && (
+        <Card id="permission-log"><CardContent className="space-y-2 pt-4">
+          <h2 className="text-base font-semibold">{L('Permission changes', 'سجل تغيير الصلاحيات')}</h2>
+          <p className="text-xs text-slate-500">{L('Who changed which permission or role, and when. Super Admins are also told at once.', 'مين غيّر أنهي صلاحية أو دور وإمتى. السوبر أدمن بيتبلّغ كمان على طول.')}</p>
+          {permLog.length === 0 && <p className="text-sm text-slate-500">{L('No changes yet.', 'لسه مفيش تغييرات.')}</p>}
+          {(permAll ? permLog : permLog.slice(0, 8)).map((r) => (
+            <div key={r.id} className="rounded-lg border border-slate-200 p-2 text-sm">
+              <p className="font-medium">{L(r.en, r.ar)}</p>
+              <p className="text-xs text-slate-500">{({ ROLE_RULE: L('Role permissions', 'صلاحيات دور'), PERSON_RULE: L("A person's permissions", 'صلاحيات شخص'), PLACE_RULE: L("A place's permissions", 'صلاحيات فرع'), ROLE: L('Role changed', 'الدور اتغير') } as Record<string, string>)[r.kind]} · {r.by} · {new Date(r.at).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+            </div>
+          ))}
+          {permLog.length > 8 && <Button size="sm" variant="outline" onClick={() => setPermAll(!permAll)}>{permAll ? L('Less', 'أقل') : L(`Show all (${permLog.length})`, `اعرض الكل (${permLog.length})`)}</Button>}
+        </CardContent></Card>
+      )}
       {errs && (
         <Card id="errors"><CardContent className="space-y-3 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

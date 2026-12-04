@@ -1,0 +1,84 @@
+/**
+ * Batch B (owner 5/12) — one message to a list of families (server). Pure rules: ./rules.ts.
+ * `familyList` builds the list inside the person's places (branch manager / secretary = own places, admin = all);
+ * `sendBulk` re-builds the SAME list on the server and sends only to the families that were ticked in the preview.
+ */
+import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
+import { requestPlaces, canSeeGroup, type Who } from '@/lib/places/server'
+import { allowsCampus, groupWhere, invoiceWhere, studentWhere } from '@/lib/places/rules'
+import { whatsappLink } from '@/lib/messages/render'
+import { fillText, keepPicked, oneRowPerFamily, textProblems, type ListKind, type Row } from './rules'
+
+export class BulkError extends Error {
+  constructor(public code: string, message: string, public status = 400) { super(message) }
+}
+
+const OPEN = ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE']
+const studentSel = { id: true, firstName: true, lastName: true, guardians: { where: { isActive: true }, select: { id: true, firstName: true, phoneNumber: true }, take: 1 } } as const
+type S = { id: string; firstName: string; lastName: string; guardians: { id: string; firstName: string | null; phoneNumber: string }[] }
+const toRow = (s: S, extra: { group?: string | null; amount?: string | null } = {}): Row => ({ studentId: s.id, child: s.firstName, guardianId: s.guardians[0]?.id ?? null, parent: s.guardians[0]?.firstName ?? null, phone: s.guardians[0]?.phoneNumber ?? null, group: extra.group ?? null, amount: extra.amount ?? null })
+const staffName = async (id: string) => {
+  const { staffNames } = await import('@/lib/contacts/contact-log')
+  const n = (await staffNames([id])).get(id) ?? ''
+  return n.includes('@') || n === '—' ? '' : n.split(' ')[0]
+}
+
+export async function familyList(user: Who, q: { kind: ListKind; groupId?: string; campusId?: string }): Promise<Row[]> {
+  const places = await requestPlaces(user)
+  const sw = studentWhere(places)
+  let rows: Row[] = []
+  if (q.kind === 'GROUP') {
+    if (!q.groupId) throw new BulkError('GROUP_REQUIRED', 'Pick a group · اختار جروب')
+    if (!(await canSeeGroup(user, q.groupId))) throw new BulkError('FORBIDDEN', 'Not your group · الجروب مش عندك', 403)
+    const en = await prisma.studentEnrollment.findMany({ where: { classSectionId: q.groupId, status: 'ACTIVE' }, select: { classSection: { select: { className: true } }, student: { select: studentSel } } }) as unknown as { classSection: { className: string } | null; student: S }[]
+    rows = en.map((e) => toRow(e.student, { group: e.classSection?.className }))
+  } else if (q.kind === 'BRANCH') {
+    if (!q.campusId) throw new BulkError('BRANCH_REQUIRED', 'Pick a branch · اختار فرع')
+    if (!places.all && !allowsCampus(places, q.campusId)) throw new BulkError('FORBIDDEN', 'Not your branch · الفرع مش عندك', 403)
+    const st = await prisma.student.findMany({ where: { AND: [sw, { isActive: true, campusId: q.campusId, enrollments: { some: { status: 'ACTIVE' } } }] }, select: studentSel, take: 2000 }) as unknown as S[]
+    rows = st.map((s) => toRow(s))
+  } else if (q.kind === 'LATE_INVOICES') {
+    const today = new Date(`${cairoToday()}T00:00:00Z`)
+    const inv = await prisma.feeInvoice.findMany({ where: { AND: [invoiceWhere(places), { status: { in: OPEN as never[] }, dueDate: { lt: today } }] }, select: { totalAmount: true, paidAmount: true, student: { select: studentSel } }, orderBy: { dueDate: 'asc' }, take: 2000 }) as unknown as { totalAmount: unknown; paidAmount: unknown; student: S }[]
+    rows = inv.map((i) => toRow(i.student, { amount: `${Math.round((Number(i.totalAmount) - Number(i.paidAmount)) * 100) / 100}` }))
+  } else if (q.kind === 'ABSENT_TODAY') {
+    const day = new Date(`${cairoToday()}T00:00:00Z`)
+    const recs = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: day, status: 'ABSENT', studentEnrollment: { classSection: groupWhere(places) } } as never, select: { studentEnrollment: { select: { classSection: { select: { className: true } }, student: { select: studentSel } } } } }) as unknown as { studentEnrollment: { classSection: { className: string } | null; student: S } }[]
+    rows = recs.map((r) => toRow(r.studentEnrollment.student, { group: r.studentEnrollment.classSection?.className }))
+  } else if (q.kind === 'WAITING_LIST') {
+    const wl = await prisma.waitingListEntry.findMany({ where: { status: 'WAITING', ...(places.all ? {} : { campusId: { in: places.campusIds.length ? places.campusIds : ['__none__'] } }) } as never, select: { studentId: true }, take: 2000 })
+    const st = await prisma.student.findMany({ where: { id: { in: wl.map((w) => w.studentId).concat('-') } }, select: studentSel }) as unknown as S[]
+    rows = st.map((s) => toRow(s))
+  }
+  return oneRowPerFamily(rows).sort((a, b) => a.child.localeCompare(b.child, 'ar'))
+}
+
+/** Preview: the list + the message filled for each family + the wa.me link (for sending by hand now). */
+export async function previewBulk(user: Who, q: { kind: ListKind; groupId?: string; campusId?: string; text?: string }) {
+  const rows = await familyList(user, q)
+  const staff = await staffName(user.id)
+  return rows.map((r) => {
+    const msg = q.text ? fillText(q.text, { ...r, staff }) : ''
+    return { ...r, message: msg, link: q.text && r.phone ? whatsappLink(r.phone, msg) : null }
+  })
+}
+
+/** Send: the app message (event BULK_MESSAGE; WhatsApp too once the API is set) + a contact-log line per family. */
+export async function sendBulk(user: Who & { id: string }, v: { kind: ListKind; groupId?: string; campusId?: string; text: string; studentIds: string[] }) {
+  const bad = textProblems(v.text)
+  if (bad.length) throw new BulkError('BAD_TEXT', bad.includes('UNKNOWN_PLACEHOLDER') ? 'Only {parent} {child} {group} {amount} {staff} can be used · مسموح بس {parent} {child} {group} {amount} {staff}' : 'Never send passwords or password links · ممنوع تبعت باسورد أو لينك باسورد')
+  const rows = keepPicked(await familyList(user, v), v.studentIds)
+  if (!rows.length) throw new BulkError('EMPTY', 'Nobody to send to · مفيش حد يتبعتله')
+  const { notifyFamilies } = await import('@/lib/notifications/events')
+  const { logSystemContact } = await import('@/lib/contacts/contact-log')
+  const staff = await staffName(user.id)
+  let sent = 0
+  for (const r of rows) {
+    const msg = fillText(v.text, { ...r, staff })
+    const n = await notifyFamilies([r.studentId], 'BULK_MESSAGE', () => ({ title: 'Message from TechNova', titleAr: 'رسالة من TechNova', message: msg, messageAr: msg, relatedId: r.studentId }))
+    await logSystemContact({ studentId: r.studentId, guardianId: r.guardianId, channel: 'WHATSAPP', reason: v.kind === 'LATE_INVOICES' ? 'PAYMENT' : v.kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: `Bulk message (${v.kind}) · رسالة جماعية: ${msg}`, userId: user.id })
+    if (n > 0) sent++
+  }
+  return { families: rows.length, delivered: sent, links: rows.map((r) => ({ studentId: r.studentId, link: r.phone ? whatsappLink(r.phone, fillText(v.text, { ...r, staff })) : null })) }
+}

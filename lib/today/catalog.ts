@@ -12,7 +12,7 @@ export const TASK_KEYS = [
   // office / managers
   'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'buildPhotos', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
-  'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'birthdays',
+  'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
   'partnerStatements', 'partnerContracts', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
@@ -85,6 +85,7 @@ export const TASKS: TaskDef[] = [
   { key: 'renewalsUnanswered', en: 'Parents who did not answer "continuing?"', ar: 'أولياء أمور مردّوش على «مكمّل؟»', href: '/dashboard/renewals', perm: ['renewals', 'update'] },
   { key: 'waitingList', en: 'Students on the waiting list', ar: 'طلاب في قايمة الانتظار', href: '/dashboard/waiting-list', perm: ['waiting_list', 'read'], roles: OFFICE },
   { key: 'overdueInvoices', en: 'Overdue invoices', ar: 'فواتير متأخرة', href: '/dashboard/accountant/fees', perm: ['fees', 'read'], roles: [...MANAGERS, 'ACCOUNTANT', 'SECRETARY'] },
+  { key: 'lateInstallments', en: 'Instalment parts past their date (reminder only)', ar: 'أقساط عدّى معادها (تذكير بس)', href: '/dashboard/family-invoice?late=1', perm: ['fees', 'read'], roles: [...MANAGERS, 'ACCOUNTANT', 'SECRETARY'] },
   { key: 'partnerStatements', en: 'Partner statements waiting for approval', ar: 'كشوف حساب شركاء مستنية اعتماد', href: '/dashboard/partners', perm: ['partner_finance', 'approve'] },
   { key: 'partnerContracts', en: 'Partner contracts ending soon', ar: 'عقود شركاء قرّبت تخلص', href: '/dashboard/partners', perm: ['partners', 'read'] },
   { key: 'curriculumReview', en: 'Curriculum versions waiting for review', ar: 'نسخ منهج مستنية مراجعة', href: '/dashboard/curriculum', perm: ['curriculum', 'approve'] },

@@ -29,7 +29,7 @@ export default function GuaranteePage() {
   const qc = useQueryClient()
   const { can, ready } = useMyPermissions()
   const [tab, setTab] = useUrlTab()
-  const { data, isLoading } = useQuery({ queryKey: ['guarantee'], queryFn: () => fetchApi<Data>('/api/guarantee'), enabled: ready && can('guarantee', 'read') && tab !== 'settings' })
+  const { data, isLoading } = useQuery({ queryKey: ['guarantee'], queryFn: () => fetchApi<Data>('/api/guarantee'), enabled: ready && can('guarantee', 'read') && tab !== 'settings' && tab !== 'first-week' })
   const decide = useMutation({
     mutationFn: (v: { id: string; approve: boolean }) => fetchApi(`/api/guarantee/${v.id}`, { method: 'POST', body: JSON.stringify({ approve: v.approve }) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['guarantee'] }); notify.success(L('Saved', 'اتحفظ')) },
@@ -43,9 +43,9 @@ export default function GuaranteePage() {
         <p className="text-sm text-slate-500">{L('After the first session the family answers: happy / need a change / not happy (money back).', 'بعد أول حصة العيلة بترد: مبسوطين / محتاجين تغيير / مش مبسوطين (الفلوس ترجع).')}</p>
       </div>
       <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-        {[['', L('Answers', 'الردود')], ...(can('guarantee', 'update') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, t]) => <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 rounded-lg ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>)}
+        {[['', L('Answers', 'الردود')], ['first-week', L('First week', 'أول أسبوع')], ...(can('guarantee', 'update') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, t]) => <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 rounded-lg ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>)}
       </div>
-      {tab === 'settings' && can('guarantee', 'update') ? <Settings /> : isLoading || !data ? <PageSkeleton variant="list" rows={4} title={false} /> : (
+      {tab === 'first-week' ? <FirstWeek canEdit={can('guarantee', 'update')} /> : tab === 'settings' && can('guarantee', 'update') ? <Settings /> : isLoading || !data ? <PageSkeleton variant="list" rows={4} title={false} /> : (
         <>
           <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
             {[[L('Answers', 'ردود'), data.report.total], ['😊', data.report.happy], ['🙂', data.report.change], ['😕', data.report.unhappy], [L('Not happy %', 'نسبة مش مبسوطين'), `${data.report.unhappyPct}%`]].map(([k, v], i) => <div key={i} className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{k}</p><p className="text-lg font-bold">{v}</p></div>)}
@@ -115,6 +115,48 @@ function Settings() {
         <button type="button" onClick={() => setS({ ...s, rules: [...s.rules, { scope: 'CAMPUS', id: '', enabled: !s.enabled }] })} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-600"><Plus className="h-4 w-4" />{L('Add an exception', 'ضيف استثناء')}</button>
       </section>
       <button type="button" disabled={save.isPending || s.rules.some((r) => !r.id)} onClick={() => save.mutate()} className="min-h-12 w-full rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
+    </div>
+  )
+}
+
+/** Owner 5/12 — new families of the last 30 days: welcome, «how was it?», the day-7 summary, and the switches. */
+type FwRow = { id: string; name: string; group: string; welcomedAt: string | null; askedAt: string | null; answer: string | null; answerNote: string | null; summaryAt: string | null }
+type FwSettings = { enabled: boolean; welcome: boolean; ask: boolean; summary: boolean; summaryDay: number }
+const FW: Record<string, [string, string, string]> = { HAPPY: ['Happy', 'مبسوطين', '😊'], TALK: ['Want to talk', 'عايزين يتكلموا', '💬'], UNHAPPY: ['Not happy', 'مش مبسوطين', '😕'] }
+function FirstWeek({ canEdit }: { canEdit: boolean }) {
+  const qc = useQueryClient()
+  const { data, isLoading } = useQuery({ queryKey: ['first-week'], queryFn: () => fetchApi<{ settings: FwSettings; report: { families: number; asked: number; answered: number; happy: number; talk: number; unhappy: number; answerPct: number }; rows: FwRow[] }>('/api/first-week') })
+  const save = useMutation({
+    mutationFn: (b: Partial<FwSettings>) => fetchApi('/api/first-week', { method: 'PUT', body: JSON.stringify(b) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['first-week'] }); notify.success(L('Saved', 'اتحفظ')) },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
+  const s = data.settings
+  const sw: [keyof FwSettings, string][] = [['enabled', L('First week on', 'أول أسبوع شغال')], ['welcome', L('Welcome message', 'رسالة الترحيب')], ['ask', L('«How was it?» (when the guarantee is off)', '«كانت إزاي؟» (لما الضمان مقفول)')], ['summary', L('Week summary', 'ملخص الأسبوع')]]
+  return (
+    <div className="space-y-3" data-testid="first-week-tab">
+      <p className="text-sm text-slate-500">{L('A child in their first group ever: welcome + first session date, then «how was it?» the day after the first session, then a short summary after a week. «Want to talk» / «not happy» tell the front desk at once.', 'طفل في أول جروب ليه: ترحيب + معاد أول حصة، وبعد أول حصة بيوم «كانت إزاي؟»، وبعد أسبوع ملخص قصير. «عايزين نتكلم» / «مش مبسوطين» بتوصل للاستقبال على طول.')}</p>
+      <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+        {[[L('New families', 'عائلات جديدة'), data.report.families], [L('Answered', 'ردّوا'), `${data.report.answered}/${data.report.asked}`], ['😊', data.report.happy], ['💬', data.report.talk], ['😕', data.report.unhappy]].map(([k, v], i) => <div key={i} className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{k}</p><p className="text-lg font-bold">{v}</p></div>)}
+      </div>
+      {canEdit && (
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
+          {sw.map(([k, t]) => <label key={k} className="flex min-h-10 items-center gap-2 rounded-xl bg-slate-50 px-3"><input type="checkbox" checked={!!s[k]} disabled={save.isPending} onChange={(e) => save.mutate({ [k]: e.target.checked })} />{t}</label>)}
+          <label className="flex min-h-10 items-center gap-2 rounded-xl bg-slate-50 px-3">{L('Summary after (days)', 'الملخص بعد (يوم)')}<input type="number" min={3} max={14} className="w-16 rounded border border-slate-200 px-2" defaultValue={s.summaryDay} onBlur={(e) => { const n = Number(e.target.value); if (n >= 3 && n <= 14 && n !== s.summaryDay) save.mutate({ summaryDay: n }) }} /></label>
+        </div>
+      )}
+      {!data.rows.length ? <p className="py-10 text-center text-sm text-slate-400">{L('No new families in the last 30 days.', 'مفيش عائلات جديدة آخر 30 يوم.')}</p> : (
+        <div className="grid gap-2">
+          {data.rows.map((r) => (
+            <div key={r.id} className={`rounded-2xl border bg-white p-3 text-sm shadow-sm ${r.answer && r.answer !== 'HAPPY' ? 'border-amber-300' : 'border-slate-200'}`}>
+              <p className="flex flex-wrap items-center gap-2"><b className="text-slate-900">{r.name}</b><span className="text-xs text-slate-500">{r.group}</span>{r.answer && <span className="ms-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold">{FW[r.answer]?.[2]} {L(FW[r.answer]?.[0] ?? r.answer, FW[r.answer]?.[1] ?? r.answer)}</span>}</p>
+              <p className="mt-1 text-xs text-slate-500">{[r.welcomedAt && L('welcomed', 'اترحّب بيهم'), r.askedAt && L('asked', 'اتسألوا'), r.summaryAt && L('summary sent', 'الملخص اتبعت')].filter(Boolean).join(' · ') || L('waiting for the first step', 'مستني أول خطوة')}</p>
+              {r.answerNote && <p className="mt-1 whitespace-pre-line text-slate-700">{r.answerNote}</p>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

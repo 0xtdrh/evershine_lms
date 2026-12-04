@@ -6,15 +6,19 @@
  */
 
 import { use, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ask } from '@/components/ui/confirm-dialog'
 import { useSession } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
-import { FileSpreadsheet, Printer, ReceiptText } from 'lucide-react'
+import { BadgeCheck, FileSpreadsheet, Printer, ReceiptText } from 'lucide-react'
 import { cairoToday } from '@/lib/dates/cairo'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
+import type { StatementSlip } from '@/lib/salaries/from-statement'
+
+type Statement = PayStatement & { slip?: StatementSlip | null; canApprove?: boolean }
 
 const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const thisMonth = () => cairoToday().slice(0, 7)
@@ -31,9 +35,23 @@ function View({ id }: { id: string }) {
   const [groupId, setGroupId] = useState(sp?.get('groupId') || '')
   const qs = `month=${month}${campusId ? `&campusId=${campusId}` : ''}${groupId ? `&groupId=${groupId}` : ''}`
   const { data: all } = useQuery({ queryKey: ['pay-statement', id, month, 'all'], queryFn: () => fetchApi<PayStatement>(`/api/teachers/${id}/pay-statement?month=${month}`) })
-  const { data: st, error, isLoading } = useQuery({ queryKey: ['pay-statement', id, qs], queryFn: () => fetchApi<PayStatement>(`/api/teachers/${id}/pay-statement?${qs}`) })
+  const { data: st, error, isLoading } = useQuery({ queryKey: ['pay-statement', id, qs], queryFn: () => fetchApi<Statement>(`/api/teachers/${id}/pay-statement?${qs}`) })
   const places = useMemo(() => [...new Map((all?.groups ?? []).filter((g) => g.campusId).map((g) => [g.campusId!, g.place])).entries()], [all])
   const isFinance = !!session && session.user.role !== 'TEACHER'
+  const qc = useQueryClient()
+  const approve = useMutation({
+    mutationFn: () => fetchApi<{ id: string; net: number }>(`/api/teachers/${id}/pay-statement/approve`, { method: 'POST', body: JSON.stringify({ month }) }),
+    onSuccess: (r) => {
+      notify.success(L('The salary slip was made from the statement', 'القسيمة اتعملت من الكشف'), { description: L(`Net ${money(r.net)} — a second person approves and pays it from Salary slips.`, `الصافي ${money(r.net)} — شخص تاني يوافق ويصرفها من «قسائم المرتبات».`) })
+      qc.invalidateQueries({ queryKey: ['pay-statement', id] })
+    },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  const approveIt = async () => {
+    if (!st) return
+    const ok = await ask(L(`Record ${money(st.totals.net)} as ${st.teacher.name}'s salary for ${month}? It becomes a salary slip waiting for a second person's approval.`, `تسجّل ${money(st.totals.net)} مرتب ${st.teacher.name} عن ${month}؟ هتتعمل قسيمة مستنية موافقة شخص تاني.`), { yes: L('Approve the statement', 'اعتمد الكشف') })
+    if (ok) approve.mutate()
+  }
 
   const excel = async () => {
     try {
@@ -60,7 +78,7 @@ function View({ id }: { id: string }) {
         </select>
         <Button onClick={() => window.print()}><Printer className="me-2 h-4 w-4" />{L('Print / PDF', 'اطبع / PDF')}</Button>
         <Button variant="outline" onClick={excel}><FileSpreadsheet className="me-2 h-4 w-4" />Excel</Button>
-        {isFinance && st && (
+        {isFinance && st && !st.slip && (
           <Button variant="outline" onClick={() => { window.location.href = `/dashboard/accountant/salary-slips?statementTeacher=${st.teacher.userId}&statementMonth=${month}${campusId ? `&statementCampus=${campusId}` : ''}${groupId ? `&statementGroup=${groupId}` : ''}` }}>
             <ReceiptText className="me-2 h-4 w-4" />{L('Issue a slip from this statement', 'اطلع قسيمة من الكشف')}
           </Button>
@@ -69,6 +87,26 @@ function View({ id }: { id: string }) {
       </div>
       {error && <p className="text-center text-sm text-red-600">{(error as Error).message}</p>}
       {isLoading && <p className="text-center text-sm text-gray-500">{L('Loading…', 'بيحمّل…')}</p>}
+      {st && (st.slip || st.canApprove) && (
+        <div className="mx-auto mb-3 flex max-w-3xl flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-4 py-3 text-sm print:hidden" data-testid="statement-slip">
+          {st.slip ? (
+            <p className="flex items-center gap-2">
+              <BadgeCheck className={`h-5 w-5 ${st.slip.status === 'PAID' ? 'text-emerald-600' : 'text-amber-500'}`} />
+              {st.slip.approvalStatus === 'REJECTED' ? L('The salary slip was rejected', 'قسيمة المرتب اترفضت')
+                : st.slip.status === 'PAID' ? <>{L('Paid', 'اتصرف')} {money(st.slip.net)}{st.slip.paymentDate ? ` · ${new Date(st.slip.paymentDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })}` : ''}{isFinance && (st.slip.account ? <> · {L('from', 'من')} <b>{st.slip.account}</b></> : st.slip.notPlaced ? <> · <span className="text-amber-700">{L('no cash box set for its payment method', 'مفيش خزنة متحددة لطريقة الدفع بتاعتها')}</span></> : null)}</>
+                : <>{L('Salary slip made', 'القسيمة اتعملت')} ({money(st.slip.net)}) · <span className="text-amber-700">{L('waiting for approval and payment', 'مستنية الموافقة والصرف')}</span></>}
+            </p>
+          ) : (
+            <p className="text-slate-600">{L('This statement is not recorded as a salary yet.', 'الكشف ده لسه متسجّلش كمرتب.')}</p>
+          )}
+          {!st.slip && st.canApprove && (
+            campusId || groupId ? <span className="text-xs text-slate-500">{L('Clear the place / group filter to approve the whole month.', 'شيل فلتر الفرع / الجروب عشان تعتمد الشهر كله.')}</span>
+              : month >= thisMonth() ? <span className="text-xs text-slate-500">{L('You can approve it after the month ends.', 'تقدر تعتمده بعد ما الشهر يخلص.')}</span>
+                : st.totals.net > 0 ? <Button size="sm" onClick={approveIt} disabled={approve.isPending}><BadgeCheck className="me-2 h-4 w-4" />{L('Approve the statement', 'اعتمد الكشف')}</Button> : null
+          )}
+          {st.slip && isFinance && <a href="/dashboard/accountant/salary-slips" className="text-xs text-indigo-600 underline">{L('Salary slips', 'قسائم المرتبات')}</a>}
+        </div>
+      )}
       {st && (
         <div className="mx-auto max-w-3xl bg-white p-6 text-sm text-black shadow print:shadow-none" data-document-page>
           <div className="mb-4 flex items-center justify-between border-b-4 pb-3" style={{ borderColor: '#1B4F8A' }}>

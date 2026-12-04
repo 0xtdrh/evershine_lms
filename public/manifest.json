@@ -1,14 +1,14 @@
 {
-  "name": "TechNova Management",
+  "name": "TechNova",
   "short_name": "TechNova",
-  "description": "Integrated management platform for TechNova's branches, courses, students, and instructors",
+  "description": "تطبيق TechNova — الحضور والدروس والفلوس والإشعارات في مكان واحد",
   "categories": [
     "education",
     "productivity"
   ],
-  "start_url": "/",
+  "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#0f172a",
+  "background_color": "#E8F6FA",
   "theme_color": "#1d4ed8",
   "orientation": "portrait-primary",
   "icons": [
@@ -32,8 +32,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Sign In",
-      "short_name": "Login",
+      "name": "تسجيل الدخول",
+      "short_name": "دخول",
       "description": "Access your portal account",
       "url": "/login",
       "icons": [
@@ -44,8 +44,8 @@
       ]
     },
     {
-      "name": "Dashboard",
-      "short_name": "Dashboard",
+      "name": "الرئيسية",
+      "short_name": "الرئيسية",
       "description": "View your dashboard",
       "url": "/dashboard",
       "icons": [
@@ -55,5 +55,9 @@
         }
       ]
     }
-  ]
+  ],
+  "id": "/dashboard",
+  "lang": "ar",
+  "dir": "rtl",
+  "scope": "/"
 }
