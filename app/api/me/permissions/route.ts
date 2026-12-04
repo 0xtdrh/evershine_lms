@@ -1,5 +1,8 @@
 import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
+import { prisma } from '@/lib/prisma'
+import { getSetting } from '@/lib/settings/app-settings'
+import { cleanNavOrderSetting, hubOrder } from '@/lib/navigation/sections'
 import { DEFAULT_PERMISSION_MATRIX, getAllowedActions, normalizeRole, type AcademicResource, type Action } from '@/lib/rbac'
 
 export const dynamic = 'force-dynamic'
@@ -10,6 +13,7 @@ export const dynamic = 'force-dynamic'
  * Effective permissions of the logged-in user's role (static matrix + saved
  * Permissions-page overrides). Used by the sidebar to hide/show items.
  * The API routes enforce the same checks; this only drives the UI.
+ * Screens batch 2 (S316): also the order of the menu sections (job title > role).
  */
 export async function GET() {
   const session = await auth()
@@ -24,5 +28,7 @@ export async function GET() {
     permissions[resource] = getAllowedActions(role, resource)
   }
 
-  return successResponse({ role, permissions })
+  const me = await prisma.user.findUnique({ where: { id: session.user.id }, select: { jobTitleId: true } }).catch(() => null) as { jobTitleId: string | null } | null
+  const order = hubOrder(role, me?.jobTitleId ?? null, cleanNavOrderSetting(await getSetting('nav.order', { titles: {} }).catch(() => null)))
+  return successResponse({ role, permissions, hubOrder: order })
 }

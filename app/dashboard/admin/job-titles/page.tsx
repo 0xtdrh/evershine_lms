@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react'
 import { TitleScreenNumbers } from '@/components/job-titles/TitleScreenNumbers'
+import { TitleMenuOrder } from '@/components/job-titles/TitleMenuOrder'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Lock, RotateCcw, TriangleAlert, UserPlus, X } from 'lucide-react'
@@ -175,6 +176,7 @@ export default function JobTitlesPage() {
               </div>
 
               <TitleScreenNumbers titleId={t.id} />
+              <TitleMenuOrder titleId={t.id} />
 
               <div className="flex flex-wrap items-center gap-2">
                 <input className="h-10 min-w-[180px] flex-1 rounded-xl border border-slate-200 px-3 text-sm" placeholder={L('Search a part…', 'دوّر على جزء…')} value={q} onChange={(e) => setQ(e.target.value)} />

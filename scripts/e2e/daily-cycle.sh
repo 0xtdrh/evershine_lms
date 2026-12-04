@@ -4884,6 +4884,24 @@ check "the front desk on the «reception» title now sees the title's numbers (t
 api PUT /api/job-titles/screen-numbers "{\"titleId\":\"$SNT\",\"screen\":\"students\",\"keys\":[]}" >/dev/null
 check "«back to the base role» → the role's numbers again" "$(secapi GET /api/screens/students/numbers | jq_ "d['data'][0]['key']")/$(api GET /api/job-titles/screen-numbers | jq_ "'$SNT' in d['data']['titles']")" "NEW_MONTH/False"
 if [ -n "$SNOLD" ]; then M "UPDATE User SET jobTitleId='$SNOLD' WHERE id='$SECU'"; else M "UPDATE User SET jobTitleId=NULL WHERE id='$SECU'"; fi
+echo "== 111au. SCREENS BATCH 2 (owner 4/12): 8 menu sections in the job title's / role's order (S314/S316), old screens out of the menu (S317), search everything (S323)"
+check "the menu has 8 sections; the Super Admin gets the usual order, the front desk starts with students & groups then customers" "$(api GET /api/me/permissions | jq_ "','.join(d['data']['hubOrder'])")/$(secapi GET /api/me/permissions | jq_ "','.join(d['data']['hubOrder'][:3])")" "home,admissions,students,learning,money,staff,communication,admin/home,students,admissions"
+MOT=$(api GET /api/job-titles | jq_ "[t['id'] for t in d['data'] if t['key']=='RECEPTION'][0]"); MOOLD=$(M "SELECT COALESCE(jobTitleId,'') FROM User WHERE id='$SECU'")
+check "S316: only the Super Admin sets a title's menu order; an unknown section is refused" "$(secapi PUT /api/job-titles/menu-order "{\"titleId\":\"$MOT\",\"order\":[\"money\"]}" | jq_ "d['success']")/$(api PUT /api/job-titles/menu-order "{\"titleId\":\"$MOT\",\"order\":[\"nope\"]}" | jq_ "d['success']")/$(api PUT /api/job-titles/menu-order "{\"titleId\":\"$MOT\",\"order\":[\"communication\",\"money\"]}" | jq_ "','.join(d['data']['order'])")" "False/False/communication,money"
+api PUT /api/users/$SECU/job-title "{\"titleId\":\"$MOT\"}" >/dev/null
+check "the front desk on the «reception» title gets the title's order (home first, the rest after)" "$(secapi GET /api/me/permissions | jq_ "','.join(d['data']['hubOrder'])")" "home,communication,money,admissions,students,learning,staff,admin"
+api PUT /api/job-titles/menu-order "{\"titleId\":\"$MOT\",\"order\":[]}" >/dev/null
+check "«back to the base role» → the role's order again" "$(secapi GET /api/me/permissions | jq_ "d['data']['hubOrder'][1]")/$(api GET /api/job-titles/menu-order | jq_ "'$MOT' in d['data']['titles']")" "students/False"
+if [ -n "$MOOLD" ]; then M "UPDATE User SET jobTitleId='$MOOLD' WHERE id='$SECU'"; else M "UPDATE User SET jobTitleId=NULL WHERE id='$SECU'"; fi
+check "S317: the «old screens» page opens for the Super Admin (they are out of the menu, not deleted)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/admin/old-screens)" "200"
+SRS=$(M "SELECT id FROM Student WHERE isActive=1 ORDER BY createdAt DESC LIMIT 1"); SRR=$(M "SELECT registrationNumber FROM Student WHERE id='$SRS'")
+check "S323: a registration number finds the student (opens his page)" "$(api GET "/api/search?q=$(python -c "import urllib.parse;print(urllib.parse.quote('$SRR'))")" | jq_ "[h['href'] for h in d['data'] if h['kind']=='student'][:1]")" "['/dashboard/students/$SRS']"
+SRG=$(M "SELECT g.phoneNumber FROM Guardian g JOIN _GuardianToStudent gs ON gs.A=g.id JOIN Student s ON s.id=gs.B WHERE s.isActive=1 AND g.phoneNumber LIKE '01_________' LIMIT 1")
+check "a parent's mobile without the 0 (as Excel leaves it) finds the parent" "$(api GET "/api/search?q=${SRG:1}" | jq_ "any(h['kind']=='parent' and '$SRG' in h['sub'] for h in d['data'])")" "True"
+AUJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$AUJ" 10.0.3.94 >/dev/null
+SRI=$(M "SELECT challanNumber FROM FeeInvoice ORDER BY createdAt DESC LIMIT 1"); SRIL=$(echo "$SRI" | tr 'A-Z' 'a-z')
+check "an invoice number (small letters too) finds the invoice for money people; an instructor (no money rights) does not" "$(api GET "/api/search?q=$SRIL" | jq_ "[h['title'] for h in d['data'] if h['kind']=='invoice'][:1]")/$(curl -s -b "$AUJ" "$B/api/search?q=$SRIL" | jq_ "len([h for h in d['data'] if h['kind'] in ('invoice','receipt')])")" "['$SRI']/0"
+check "a parent cannot search; a stranger cannot; one letter = nothing" "$(papi GET '/api/search?q=ahmed' | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' "$B/api/search?q=ahmed")/$(api GET '/api/search?q=a' | jq_ "len(d['data'])")" "False/401/0"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

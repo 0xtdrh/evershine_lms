@@ -1,0 +1,78 @@
+/**
+ * S323 (screens batch 2, owner 4/12): «search everything» behind the 🔍 / Ctrl+K box. Students, parents, groups and invoices
+ * (receipts too), each only when the person may read that list and only inside their places (header place picker narrows).
+ * The menu's pages are matched in the browser (the person's own menu). At most PER_KIND of each.
+ */
+import { prisma } from '@/lib/prisma'
+import { checkPermission } from '@/lib/rbac'
+import { requestPlaces, studentWhere, groupWhere, invoiceWhere } from '@/lib/places/server'
+import { containsVariants, studentSearchOr } from '@/lib/students/name-search'
+import { PER_KIND, parseQuery } from './rules'
+
+type User = { id: string; role: string }
+export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt'; id: string; title: string; sub?: string; href: string }
+
+const can = (role: string, r: string, a = 'read') => checkPermission(role as never, r as never, a as never)
+
+export async function searchEverything(user: User, raw: string, campusId?: string | null): Promise<SearchHit[]> {
+  const q = parseQuery(raw)
+  if (!q) return []
+  const places = await requestPlaces(user, campusId)
+  const jobs: Promise<SearchHit[]>[] = []
+
+  if (can(user.role, 'students')) {
+    // a registration number TN/YYYY/NNNN starts like a document number: it is a student
+    const or = q.kind === 'DOC' ? [{ registrationNumber: { contains: q.text } }] : q.kind === 'PHONE'
+      ? [{ phoneNumber: { contains: q.phone! } }, { registrationNumber: { contains: q.text } }, { guardians: { some: { phoneNumber: { contains: q.phone! } } } }]
+      : studentSearchOr(q.text)
+    jobs.push(prisma.student.findMany({
+      where: { isActive: true, ...studentWhere(places), OR: or } as never,
+      select: { id: true, firstName: true, lastName: true, registrationNumber: true, enrollmentStatus: true },
+      orderBy: { createdAt: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as { id: string; firstName: string; lastName: string; registrationNumber: string; enrollmentStatus: string }[])
+      .map((s) => ({ kind: 'student' as const, id: s.id, title: `${s.firstName} ${s.lastName}`.trim(), sub: s.registrationNumber, href: `/dashboard/students/${s.id}` }))))
+  }
+
+  if ((can(user.role, 'guardians') || can(user.role, 'students')) && q.kind !== 'DOC') {
+    const or = q.kind === 'PHONE'
+      ? [{ phoneNumber: { contains: q.phone! } }]
+      : [...containsVariants('firstName', q.text), ...containsVariants('lastName', q.text),
+         ...(q.text.includes(' ') ? [{ AND: q.text.split(' ').map((w) => ({ OR: [...containsVariants('firstName', w), ...containsVariants('lastName', w)] })) }] : [])]
+    jobs.push(prisma.guardian.findMany({
+      where: { OR: or, students: { some: { isActive: true, ...studentWhere(places) } } } as never,
+      select: { id: true, firstName: true, lastName: true, phoneNumber: true, students: { where: { isActive: true, ...studentWhere(places) } as never, select: { id: true, firstName: true }, take: 3 } },
+      take: PER_KIND,
+    }).then((rows) => (rows as unknown as { id: string; firstName: string; lastName: string; phoneNumber: string; students: { id: string; firstName: string }[] }[])
+      .filter((g) => g.students.length)
+      .map((g) => ({ kind: 'parent' as const, id: g.id, title: `${g.firstName} ${g.lastName}`.trim(), sub: `${g.phoneNumber} · ${g.students.map((s) => s.firstName).join('، ')}`, href: `/dashboard/students/${g.students[0].id}` }))))
+  }
+
+  if (can(user.role, 'class_sections') && q.kind === 'TEXT') {
+    const words = q.text.split(' ')
+    jobs.push(prisma.classSection.findMany({
+      where: { isActive: true, ...groupWhere(places), AND: words.map((w) => ({ OR: [...containsVariants('className', w), { sectionName: { contains: w } }] })) } as never,
+      select: { id: true, className: true, sectionName: true, status: true, campus: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as unknown as { id: string; className: string; sectionName: string; status: string; campus: { name: string } | null }[])
+      .map((g) => ({ kind: 'group' as const, id: g.id, title: `${g.className} ${g.sectionName}`.trim(), sub: g.campus?.name, href: `/dashboard/groups?group=${g.id}` }))))
+  }
+
+  // invoices and receipts by their number — money, so only with fees:read (owner 4/12 suggestion)
+  if (can(user.role, 'fees') && q.kind !== 'PHONE' && /\d/.test(q.text)) {
+    const term = q.doc ?? q.text
+    jobs.push(prisma.feeInvoice.findMany({
+      where: { challanNumber: { contains: term }, ...invoiceWhere(places) } as never,
+      select: { id: true, challanNumber: true, status: true, totalAmount: true, student: { select: { firstName: true, lastName: true } } },
+      orderBy: { createdAt: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as unknown as { id: string; challanNumber: string; status: string; totalAmount: unknown; student: { firstName: string; lastName: string } | null }[])
+      .map((i) => ({ kind: 'invoice' as const, id: i.id, title: i.challanNumber, sub: `${i.student ? `${i.student.firstName} ${i.student.lastName}` : ''} · ${Number(i.totalAmount ?? 0).toLocaleString('en-US')}`, href: `/dashboard/fees/${i.id}` }))))
+    jobs.push(prisma.feePayment.findMany({
+      where: { receiptNumber: { contains: term }, invoice: invoiceWhere(places) } as never,
+      select: { id: true, receiptNumber: true, amount: true, invoice: { select: { student: { select: { firstName: true, lastName: true } } } } },
+      orderBy: { paymentDate: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as unknown as { id: string; receiptNumber: string | null; amount: unknown; invoice: { student: { firstName: string; lastName: string } | null } | null }[])
+      .map((p) => ({ kind: 'receipt' as const, id: p.id, title: p.receiptNumber ?? '', sub: `${p.invoice?.student ? `${p.invoice.student.firstName} ${p.invoice.student.lastName}` : ''} · ${Number(p.amount ?? 0).toLocaleString('en-US')}`, href: `/receipts/${p.id}` }))))
+  }
+
+  return (await Promise.all(jobs)).flat()
+}

@@ -1,70 +1,159 @@
 /**
- * Screen re-organisation (2026-10-16): the sidebar has ~13 entries ("hubs"); each opens its first page, and the pages
- * of a hub show as tabs on top of the page (components/layout/HubTabs.tsx). Keys = the English item names in
- * app/dashboard/layout-client.tsx. LEGACY = old template screens, Super Admin only ("Old screens") — not deleted.
- * A page may be in more than one hub (e.g. a report: in its own hub AND in Reports); hubOf = the first one.
+ * The menu. Screens batch 2 (owner 4/12, docs/design-screens-batch2.md): 8 sections ("hubs") instead of 12, by the WORK not by
+ * the table (S314); each opens its first page and the pages of a section show as tabs on top (components/layout/HubTabs.tsx,
+ * at most 8, the rest under «More»). A page lives in ONE section only (reports are also cards in the Reports centre).
+ * MERGES (S315): look-alike pages are ONE tab, their pages switch inside it. The order of the sections follows the job title
+ * (AppSetting `nav.order`, Super Admin) > the role (S316). Old template screens (LEGACY) are no longer in the menu at all
+ * (S317): Super Admin opens them from Settings → «Old screens». Keys = the English item names in app/dashboard/layout-client.tsx.
  * Pure, tested in tests/nav-sections.test.ts.
  */
 
-export const HUB_KEYS = ['home', 'admissions', 'students', 'groups', 'learning', 'certificates', 'staff', 'money', 'communication', 'places', 'reports', 'settings', 'legacy'] as const
+export const HUB_KEYS = ['home', 'admissions', 'students', 'learning', 'money', 'staff', 'communication', 'admin'] as const
 export type HubKey = (typeof HUB_KEYS)[number]
 
-/** Each hub and its pages, in tab order. */
+/** Each section and its pages, in tab order (the most used first: only 8 show as tabs). */
 export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = [
-  { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'Tasks & Projects', 'Owner Board', 'My Calendar', 'My Schedule', 'One-to-One Requests', 'My Substitutions', 'User Guide'] },
-  { key: 'admissions', en: 'Admissions', ar: 'التسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Track & Placement Tests', 'Admissions', 'Forms', 'Family Accounts', 'Landing Leads', 'Enrolment Codes'] },
-  { key: 'students', en: 'Students', ar: 'الطلاب', items: ['Students', 'Reception', 'Who May Leave', 'My Students', 'Waiting List', 'Follow-ups', 'Renewals', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Schools', 'Absence Excuses', 'Birthdays'] },
-  { key: 'groups', en: 'Groups', ar: 'الجروبات', items: ['Groups', 'One-to-One', 'Groups Schedule', 'Group Policies', 'Attendance', 'Student Attendance', 'Import Attendance', 'Holidays', 'Attendance Report', 'Incomplete Groups'] },
-  { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Recorded Courses', 'Protected Videos', 'Level Results', 'LMS Results', 'Passport & Stamps', 'Session Reports', 'Learning Follow-up', 'Education Stats', 'Live Lessons', 'Course Structure', 'Grading Weights'] },
-  { key: 'certificates', en: 'Certificates & documents', ar: 'الشهادات والمستندات', items: ['ID Cards', 'Certificate Designer', 'Certificate Reveal', 'Documents'] },
-  { key: 'staff', en: 'Instructors & staff', ar: 'المدربين والموظفين', items: ['All Staff', 'Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation'] },
-  { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Accounting Hub', 'Fees', 'Fee Collection', 'Family Invoice', 'Accounts & Cash', 'Fees & Charges', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Payment Cancels', 'Expense Ledger', 'Month Close', 'Financial Reports', 'Groups Financials'] },
-  { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'Bulk WhatsApp', 'Important Now', 'My Announcements', 'Complaints', 'Help & FAQ', 'Community', 'Referrals', 'Ratings'] },
-  { key: 'places', en: 'Branches & partners', ar: 'الفروع والشركاء', items: ['Campuses', 'Partners'] },
-  { key: 'reports', en: 'Reports', ar: 'التقارير', items: ['Reports Centre', 'Owner Board', 'Business Growth', 'Profitability', 'Website Visitors', 'Usage', 'Import & Export', 'Attendance Report', 'Groups Financials', 'Financial Reports', 'Month Close', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation', 'Ratings'] },
-  { key: 'settings', en: 'Settings', ar: 'الإعدادات', items: ['Settings Centre', 'Website', 'Import & Export', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Backups', 'Change Log', 'Data Health', 'Settings'] },
+  { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'Tasks & Projects', 'My Calendar', 'My Schedule', 'My Substitutions', 'One-to-One Requests', 'Owner Board', 'User Guide'] },
+  { key: 'admissions', en: 'Customers & registration', ar: 'العملاء والتسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Admissions', 'Family Accounts', 'Track & Placement Tests', 'Forms', 'Enrolment Codes', 'Landing Leads', 'Schools'] },
+  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'Import Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Waiting List', 'Renewals', 'Who May Leave', 'Follow-ups', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
+  { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Learning Follow-up', 'Education Stats', 'Course Structure', 'Grading Weights'] },
+  { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
+  { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation'] },
+  { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Complaints', 'Bulk WhatsApp', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
+  { key: 'admin', en: 'Management', ar: 'الإدارة', items: ['Reports Centre', 'Campuses', 'Partners', 'Business Growth', 'Profitability', 'Settings Centre', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Import & Export', 'Website', 'Website Visitors', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Backups', 'Change Log', 'Data Health', 'Usage', 'Settings'] },
 ]
 
-/** Old template screens (replaced by newer TechNova screens) — Super Admin only, never deleted here. */
-export const LEGACY_ITEMS = new Set([
-  'Admin Workspace', 'Role Assumptions', 'Classes (Legacy)', 'Class Attendance (Legacy)', 'Exams', 'Results', 'Report Cards', 'Promotions',
-  'Timetable', 'Academic Engine', 'Academic Queries', 'Calendar', 'My Courses', 'Staff Attendance', 'Biometric Import',
-  'Tasks & Marks', 'Daily Scores', 'Grade Entry', 'Student Targets', 'Exam Results', 'Monthly Monitoring', 'Student Leaves',
-])
+/** S315: look-alike pages = ONE tab; the first page the person may open leads, the others switch inside it. */
+export const MERGES: string[][] = [
+  ['All Staff', 'Staff Directory'],
+  ['Attendance', 'Student Attendance', 'Import Attendance'],
+  ['Level Results', 'LMS Results'],
+  ['Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management'],
+]
 
-export const LEGACY_HUB = { key: 'legacy' as HubKey, en: 'Old screens', ar: 'شاشات قديمة' }
+/** At most this many tabs on top of a page; the rest go under «More». */
+export const MAX_TABS = 8
+
+/** Old template screens (replaced by newer TechNova screens) — not in the menu; Super Admin opens them from Settings. */
+export const LEGACY_LINKS: { name: string; href: string }[] = [
+  { name: 'Admin Workspace', href: '/dashboard/admin' }, { name: 'Role Assumptions', href: '/dashboard/admin/role-assumptions' },
+  { name: 'Classes (Legacy)', href: '/dashboard/classes' }, { name: 'Class Attendance (Legacy)', href: '/dashboard/attendance/legacy' },
+  { name: 'Exams', href: '/dashboard/exams' }, { name: 'Results', href: '/dashboard/results' }, { name: 'Report Cards', href: '/dashboard/report-cards' },
+  { name: 'Promotions', href: '/dashboard/promotions' }, { name: 'Timetable', href: '/dashboard/timetable' }, { name: 'Academic Engine', href: '/dashboard/academic' },
+  { name: 'Academic Queries', href: '/dashboard/queries' }, { name: 'Calendar', href: '/dashboard/calendar' }, { name: 'My Courses', href: '/dashboard/enrollment' },
+  { name: 'Staff Attendance', href: '/dashboard/teachers/attendance' }, { name: 'Biometric Import', href: '/dashboard/admin/attendance-import' },
+  { name: 'Tasks & Marks', href: '/dashboard/teacher/tasks' }, { name: 'Daily Scores', href: '/dashboard/teacher/daily-scores' },
+  { name: 'Grade Entry', href: '/dashboard/teacher/grade-entry' }, { name: 'Student Targets', href: '/dashboard/teacher/targets' },
+  { name: 'Exam Results', href: '/dashboard/teacher/results' }, { name: 'Monthly Monitoring', href: '/dashboard/teacher/monthly-monitoring' },
+  { name: 'Student Leaves', href: '/dashboard/teacher/leaves' },
+]
+export const LEGACY_ITEMS = new Set(LEGACY_LINKS.map((l) => l.name))
 
 /** Portal pages (parents / students): they keep a short flat menu. */
 const PORTAL_ITEMS = new Set(['Family Home', 'More', 'My Requests', 'My Rules', 'User Guide', 'My Children', 'My Learning', 'Live Lesson', 'My Passport', 'My Profile', 'Certificates'])
 
-export function hubOf(name: string): HubKey {
+/** S316: the sections in the order each role works (home always first; any section not listed follows in the usual order). */
+export const ROLE_HUB_ORDER: Record<string, HubKey[]> = {
+  SECRETARY: ['home', 'students', 'admissions', 'communication', 'money'],
+  ACCOUNTANT: ['home', 'money', 'students', 'staff'],
+  TEACHER: ['home', 'students', 'learning', 'communication'],
+  BRANCH_MANAGER: ['home', 'students', 'admissions', 'money', 'staff', 'communication'],
+}
+
+export const isHubKey = (k: unknown): k is HubKey => typeof k === 'string' && (HUB_KEYS as readonly string[]).includes(k)
+
+/** A saved order cleaned: known keys, no repeats. */
+export function cleanOrder(v: unknown): HubKey[] {
+  return Array.isArray(v) ? [...new Set(v.filter(isHubKey))] : []
+}
+
+export interface NavOrderSetting { titles: Record<string, HubKey[]> }
+export function cleanNavOrderSetting(v: unknown): NavOrderSetting {
+  const titles: Record<string, HubKey[]> = {}
+  const raw = (v && typeof v === 'object' ? (v as { titles?: unknown }).titles : null) ?? {}
+  if (raw && typeof raw === 'object') for (const [id, o] of Object.entries(raw as Record<string, unknown>)) {
+    const c = cleanOrder(o)
+    if (c.length) titles[id] = c
+  }
+  return { titles }
+}
+
+/** The person's section order: job title > role > the usual order. Home first, everything else after the listed ones. */
+export function hubOrder(role: string, jobTitleId: string | null | undefined, setting?: NavOrderSetting | null): HubKey[] {
+  const picked = (jobTitleId && setting?.titles[jobTitleId]) || ROLE_HUB_ORDER[role] || []
+  const head = ['home' as HubKey, ...picked.filter((k) => k !== 'home')]
+  return [...head, ...HUB_KEYS.filter((k) => !head.includes(k))]
+}
+
+export function hubOf(name: string): HubKey | 'legacy' {
   if (LEGACY_ITEMS.has(name)) return 'legacy'
   return HUBS.find((h) => h.items.includes(name))?.key ?? 'home'
 }
 export const isKnownItem = (name: string) => LEGACY_ITEMS.has(name) || PORTAL_ITEMS.has(name) || HUBS.some((h) => h.items.includes(name))
 
-export function hubLabel(key: HubKey, ar: boolean) {
-  const h = key === 'legacy' ? LEGACY_HUB : HUBS.find((x) => x.key === key)!
+export function hubLabel(key: HubKey | 'legacy', ar: boolean) {
+  if (key === 'legacy') return ar ? 'شاشات قديمة' : 'Old screens'
+  const h = HUBS.find((x) => x.key === key)!
   return ar ? h.ar : h.en
 }
 
-/** The hubs a person sees, each with their visible pages in tab order; old screens only for Super Admin. */
-export function buildHubs<T extends { name: string }>(items: T[], role: string): { key: HubKey; items: T[] }[] {
-  const visible = items.filter((i) => !LEGACY_ITEMS.has(i.name) || role === 'SUPER_ADMIN')
-  const order = (key: HubKey, name: string) => (HUBS.find((h) => h.key === key)?.items.indexOf(name) ?? 99)
-  return [...HUB_KEYS]
-    .map((key) => ({
-      key,
-      items: visible
-        .filter((i) => (key === 'legacy' ? LEGACY_ITEMS.has(i.name) : !LEGACY_ITEMS.has(i.name) && (HUBS.find((h) => h.key === key)?.items.includes(i.name) || (key === 'home' && !HUBS.some((h) => h.items.includes(i.name))))))
-        .sort((a, b) => order(key, a.name) - order(key, b.name)),
-    }))
+export interface Hub<T> { key: HubKey; items: T[]; members: Record<string, T[]> }
+
+/**
+ * The sections a person sees, each with their visible pages in tab order. Old template screens never show here. Pages of a
+ * merge collapse into their first visible page (`members[lead]` = all of them, the lead first); two pages with the same
+ * link show once. `order` = hubOrder(...) (default: the usual order).
+ */
+export function buildHubs<T extends { name: string; href?: string }>(items: T[], _role: string, order: HubKey[] = [...HUB_KEYS]): Hub<T>[] {
+  const visible = items.filter((i) => !LEGACY_ITEMS.has(i.name))
+  const pos = (key: HubKey, name: string) => (HUBS.find((h) => h.key === key)?.items.indexOf(name) ?? 99)
+  const keys = [...order, ...HUB_KEYS.filter((k) => !order.includes(k))]
+  return keys
+    .map((key) => {
+      const hub = HUBS.find((h) => h.key === key)!
+      const mine = visible
+        .filter((i) => hub.items.includes(i.name) || (key === 'home' && !HUBS.some((h) => h.items.includes(i.name))))
+        .sort((a, b) => pos(key, a.name) - pos(key, b.name))
+      const members: Record<string, T[]> = {}
+      const out: T[] = []
+      const seenHref = new Set<string>()
+      for (const i of mine) {
+        const merge = MERGES.find((m) => m.includes(i.name))
+        const lead = merge ? out.find((o) => merge.includes(o.name)) : undefined
+        if (lead) {
+          if (!i.href || !members[lead.name].some((m) => m.href === i.href)) members[lead.name].push(i)
+          continue
+        }
+        if (i.href && seenHref.has(i.href)) continue
+        if (i.href) seenHref.add(i.href)
+        out.push(i)
+        members[i.name] = [i]
+      }
+      return { key, items: out, members }
+    })
     .filter((h) => h.items.length > 0)
 }
 
+/** S314: the tabs shown (≤ MAX_TABS; the open page always shows, taking the last place when it is far down) + the rest. */
+export function splitTabs<T>(items: T[], current: T | undefined, max = MAX_TABS): { shown: T[]; more: T[] } {
+  if (items.length <= max) return { shown: items, more: [] }
+  let shown = items.slice(0, max - 1)
+  const rest = items.slice(max - 1)
+  if (current && rest.includes(current)) shown = [...shown, current]
+  else shown = [...shown, rest[0]]
+  return { shown, more: items.filter((i) => !shown.includes(i)) }
+}
+
+/** S316: the last pages a person opened (newest first, at most `max`, no repeats). */
+export function pushRecent(list: string[], name: string, max = 5): string[] {
+  return [name, ...list.filter((n) => n !== name)].slice(0, max)
+}
+
 /** Menu search: matches the English or Arabic name (case-insensitive, Arabic letters normalised a little). */
+export function normalizeSearch(s: string) {
+  return s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim()
+}
 export function matchesSearch(q: string, en: string, ar: string): boolean {
-  const norm = (s: string) => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim()
-  const n = norm(q)
-  return !n || norm(en).includes(n) || norm(ar).includes(n)
+  const n = normalizeSearch(q)
+  return !n || normalizeSearch(en).includes(n) || normalizeSearch(ar).includes(n)
 }

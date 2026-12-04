@@ -42,7 +42,9 @@ const nextConfig: NextConfig = {
   // config exists; this empty config tells it that is intended.
   turbopack: {},
   webpack: (config, { dev }) => {
-    if (!dev && process.env.VERCEL) config.cache = false;
+    // 4/12: locally too — the on-disk cache had grown to 14 GB and the build ran out of memory loading it
+    // (three builds in a row died at ~9 GB). From scratch is a few minutes and stays well under the heap.
+    if (!dev) config.cache = false;
     return config;
   },
 

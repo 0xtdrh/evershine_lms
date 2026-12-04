@@ -8,6 +8,7 @@ import { StudentPortalWalletCard } from '@/components/portal/StudentPortalWallet
 import { StudentRatingCard } from '@/components/portal/StudentRatingCard'
 import { RoleInsights } from '@/components/dashboard/RoleInsights'
 import { TodayTasks } from '@/components/dashboard/TodayTasks'
+import { QuickActions } from '@/components/dashboard/QuickActions'
 import { AppCard } from '@/components/pwa/AppCard'
 import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
@@ -276,6 +277,7 @@ export default function DashboardPage() {
         </p>
       </div>
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
+      {isStaffHome && <QuickActions />}
       {isStaffHome && <TodayTasks />}
       {isStaffHome && <RoleInsights />}
       {/* 6-3: «needed from you» cards (students, staff) */}

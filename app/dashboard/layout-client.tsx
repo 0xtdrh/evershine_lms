@@ -106,6 +106,8 @@ import { AgreementsGate } from '@/components/agreements/AgreementsGate'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { HubTabs } from '@/components/layout/HubTabs'
+import { GlobalSearch } from '@/components/layout/GlobalSearch'
+import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
 import { PerfWatch } from '@/components/layout/PerfWatch'
 import { StaffTour } from '@/components/onboarding/StaffTour'
@@ -392,7 +394,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   const { data: myPermissions } = useQuery({
     queryKey: ['my-permissions', role],
-    queryFn: () => fetchApi<{ role: string; permissions: EffectivePermissions }>('/api/me/permissions'),
+    queryFn: () => fetchApi<{ role: string; permissions: EffectivePermissions; hubOrder?: HubKey[] }>('/api/me/permissions'),
     staleTime: 60_000,
     enabled: status === 'authenticated' && !!role,
   })
@@ -492,6 +494,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               locale={locale}
               isActive={isActive}
               badge={getBadgeCount}
+              order={myPermissions?.hubOrder}
             />
           </nav>
 
@@ -546,6 +549,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {!['STUDENT', 'PARENT', 'GUARDIAN'].includes(role ?? '') && <GlobalSearch items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav} locale={locale} />}
             {!['STUDENT', 'PARENT', 'GUARDIAN'].includes(role ?? '') && <PlaceSwitcher />}
             <LanguageSwitch />
             <ThemeToggle />
@@ -576,7 +580,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div className="flex-1 overflow-auto p-4 pb-24 sm:p-6 md:pb-6 relative bg-slate-50/50" style={{ paddingBottom: 'clamp(6rem, calc(6rem + env(safe-area-inset-bottom, 0px)), 8rem)' }}>
-          <HubTabs items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav} role={role} locale={locale} isActive={isActive} />
+          <HubTabs items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav} role={role} locale={locale} isActive={isActive} order={myPermissions?.hubOrder} />
           <SpotlightBar placement="DASH_BAR" />
           <SpotlightPopup />
           <PageTransition>
