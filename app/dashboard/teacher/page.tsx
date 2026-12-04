@@ -18,6 +18,10 @@ import { RoleInsights } from '@/components/dashboard/RoleInsights'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
 import { TeacherRatingsCard } from '@/components/dashboard/TeacherRatingsCard'
 import { L, useI18n } from '@/lib/i18n/client'
+import { TodaySessions } from '@/components/dashboard/TodaySessions'
+import { TodayTasks } from '@/components/dashboard/TodayTasks'
+import { HomeArranger, useHomeCards } from '@/components/dashboard/HomeArranger'
+import type { HomeCard } from '@/lib/home/cards'
 
 /** 2026-10-25: the template links (tasks & marks, exam results, daily PST scores, monthly monitoring) were replaced by the screens in use. */
 const TEACHER_QUICK_LINKS = [
@@ -117,11 +121,15 @@ export default function TeacherPortalIndexPage() {
   }, [session, router])
 
   const name = session?.user?.name?.split(' ')[0] ?? 'Teacher'
+  // S329 + S330 (screens batch 3-ب): «my sessions today» first, then the person's own order (CSS order; hidden = not rendered)
+  const { cards } = useHomeCards('TEACHER')
+  const show = (k: HomeCard) => cards.includes(k)
+  const ord = (k: HomeCard): React.CSSProperties => ({ order: 10 + cards.indexOf(k) })
 
   return (
-    <div className="p-3.5 sm:p-6 max-w-6xl mx-auto space-y-4 sm:space-y-8">
+    <div className="p-3.5 sm:p-6 max-w-6xl mx-auto flex flex-col gap-4 sm:gap-8">
       <BirthdayBanner />
-      <AppCard compact />
+      {show('app') && <div style={ord('app')}><AppCard compact /></div>}
       {/* Header Banner — S113 (30/11): the welcome comes first; numbers and ratings after it */}
       <Card className="overflow-hidden rounded-2xl sm:rounded-[28px] bg-slate-950/95 text-white shadow-xl ring-1 ring-slate-900/10">
         <div className="p-5 sm:p-8 lg:p-10">
@@ -145,11 +153,14 @@ export default function TeacherPortalIndexPage() {
         </div>
       </Card>
 
-      <RoleInsights />
-      <TeacherRatingsCard />
+      <div className="-mt-2 flex justify-end print:hidden sm:-mt-5"><HomeArranger role="TEACHER" /></div>
+      {show('sessions') && <div style={ord('sessions')}><TodaySessions teacher /></div>}
+      {show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}
+      {show('insights') && <div style={ord('insights')}><RoleInsights /></div>}
+      {show('ratings') && <div style={ord('ratings')}><TeacherRatingsCard /></div>}
 
       {/* Leave Status Alert */}
-      <Card className="rounded-2xl sm:rounded-[24px] border border-slate-200 bg-white/90 shadow-sm">
+      {show('excuses') && <div style={ord('excuses')}><Card className="rounded-2xl sm:rounded-[24px] border border-slate-200 bg-white/90 shadow-sm">
         <div className="p-4 sm:p-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[10px] sm:text-xs uppercase tracking-[0.25em] text-slate-500 font-semibold">{L('Absence excuses', 'أعذار الغياب')}</p>
@@ -162,11 +173,13 @@ export default function TeacherPortalIndexPage() {
         </div>
       </Card>
 
+      </div>}
+
       {/* My Shifts Summary Card */}
-      <MyShiftsSummary />
+      {show('shifts') && <div style={ord('shifts')}><MyShiftsSummary /></div>}
 
       {/* Quick Access Section */}
-      <div>
+      {show('links') && <div style={ord('links')}>
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] sm:tracking-[0.24em] text-slate-500">{L('Quick access', 'اختصارات')}</h2>
@@ -192,10 +205,10 @@ export default function TeacherPortalIndexPage() {
             </Link>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* Admin Disclaimer Banner */}
-      <Card className="rounded-2xl sm:rounded-[24px] border border-amber-100 bg-amber-50 p-4 sm:px-6 sm:py-5 text-amber-900 shadow-sm">
+      <Card style={{ order: 999 }} className="rounded-2xl sm:rounded-[24px] border border-amber-100 bg-amber-50 p-4 sm:px-6 sm:py-5 text-amber-900 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <p className="font-semibold text-xs sm:text-sm">{L('Reminder — Read-only student records', 'تذكير — بيانات الطلاب للعرض بس')}</p>

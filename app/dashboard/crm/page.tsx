@@ -9,7 +9,11 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Phone, MessageCircle, Clock } from 'lucide-react'
+import { Plus, Phone, MessageCircle, Clock, Contact } from 'lucide-react'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -49,14 +53,23 @@ export default function CrmPage() {
   const lateCount = data?.rows.filter((r) => r.step.key === 'LATE_FIRST').length ?? 0
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold text-slate-900">{L('Customer follow-up', 'متابعة العملاء')}</h1>
-          <p className="text-sm text-slate-500">{L('Who to talk to now — the most urgent first.', 'مين تكلّمه دلوقتي — الأهم الأول.')}</p>
-        </div>
-        {can('crm', 'create') && !tab && <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 font-semibold text-white max-sm:w-full max-sm:justify-center"><Plus className="h-4 w-4" />{L('New contact', 'عميل جديد')}</button>}
-      </div>
+    <PageFrame width="max-w-5xl" phoneBar={can('crm', 'create') && !tab}>
+      <PageHeader
+        icon={Contact}
+        title={L('Customer follow-up', 'متابعة العملاء')}
+        help={L('Who to talk to now — the most urgent first.', 'مين تكلّمه دلوقتي — الأهم الأول.')}
+        primary={{ label: L('New contact', 'عميل جديد'), onClick: () => setAdding(true), icon: Plus, hidden: !can('crm', 'create') || !!tab }}
+      />
+      {!tab && <>
+        <ScreenNumbers
+          screen="crm"
+          pick={(n) => n.key === 'CRM_LATE' ? { active: !!f.late, onClick: () => setF({ ...f, late: f.late ? '' : '1' }) }
+            : n.key === 'CRM_MINE' ? { active: f.owner === 'me', onClick: () => setF({ ...f, owner: f.owner === 'me' ? '' : 'me' }) }
+            : n.key === 'CRM_HOT' ? { active: f.heat === 'HOT', onClick: () => setF({ ...f, heat: f.heat === 'HOT' ? '' : 'HOT' }) }
+            : undefined}
+        />
+        <AttentionLine screen="crm" />
+      </>}
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex w-max min-w-full gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
           {[['', L('Contacts', 'العملاء')], ['deals', L('Deals', 'الصفقات')], ['risk', L('At risk', 'في خطر')], ['winback', L('Bring back', 'رجّعهم')], ['ambassadors', L('Ambassadors', 'السفراء')], ...(can('crm', 'approve') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, label]) => (
@@ -96,7 +109,7 @@ export default function CrmPage() {
         </>
       )}
       <NewContact open={adding} onClose={() => setAdding(false)} opts={opts} />
-    </div>
+    </PageFrame>
   )
 }
 

@@ -4,7 +4,8 @@
  * Order: job title's pick > role default > company default. A number the person may not see (money without fees:read…)
  * is dropped and the next allowed one takes its place, so a screen always shows up to 4.
  */
-export const SCREENS = ['students', 'groups', 'collection', 'tasks'] as const
+// batch 3 (owner 4/12): + attendance, invoices, waiting list, CRM, complaints
+export const SCREENS = ['students', 'groups', 'collection', 'tasks', 'attendance', 'invoices', 'waiting', 'crm', 'complaints'] as const
 export type Screen = (typeof SCREENS)[number]
 
 /** what a number needs: money = fees:read, risk = the «who may leave» list (office roles + students:read) */
@@ -40,6 +41,36 @@ export const NUMBERS: Record<Screen, NumberDef[]> = {
     { key: 'GIVEN_OPEN', en: 'Waiting on others', ar: 'مستنية غيري', need: 'none' },
     { key: 'DONE_WEEK', en: 'Done this week', ar: 'خلصت الأسبوع ده', need: 'none' },
   ],
+  attendance: [
+    { key: 'TODAY_SESSIONS', en: 'Sessions today', ar: 'حصص النهارده', need: 'none' },
+    { key: 'TAKEN_TODAY', en: 'Attendance taken today', ar: 'اتاخد حضورها النهارده', need: 'none' },
+    { key: 'MISSING_WEEK', en: 'Not taken (last 7 days)', ar: 'حضور ماتاخدش (آخر 7 أيام)', need: 'none' },
+    { key: 'ABSENT_TODAY', en: 'Absent today', ar: 'غايبين النهارده', need: 'none' },
+  ],
+  invoices: [
+    { key: 'OVERDUE_INV', en: 'Late invoices', ar: 'فواتير متأخرة', need: 'money' },
+    { key: 'UNPAID', en: 'Not paid', ar: 'مادفعتش', need: 'money' },
+    { key: 'PARTIAL_INV', en: 'Paid part', ar: 'مدفوع جزء', need: 'money' },
+    { key: 'PROOFS', en: 'Receipts to check', ar: 'إيصالات مستنية مراجعة', need: 'money' },
+  ],
+  waiting: [
+    { key: 'WAITING', en: 'Waiting', ar: 'مستنيين', need: 'none' },
+    { key: 'WAIT_LONG', en: 'Waiting over 2 weeks', ar: 'مستنيين أكتر من أسبوعين', need: 'none' },
+    { key: 'FOR_GROUP', en: 'Waiting for a full group', ar: 'مستنيين جروب مليان', need: 'none' },
+    { key: 'NEW_WEEK', en: 'New this week', ar: 'جداد الأسبوع ده', need: 'none' },
+  ],
+  crm: [
+    { key: 'CRM_LATE', en: 'Nobody called yet (late)', ar: 'ماحدش كلّمهم (متأخر)', need: 'none' },
+    { key: 'CRM_MINE', en: 'New for me', ar: 'جداد ليّا', need: 'none' },
+    { key: 'CRM_TASKS', en: 'My follow-ups due', ar: 'متابعاتي المستحقة', need: 'none' },
+    { key: 'CRM_HOT', en: 'Hot 🔥', ar: 'سخنين 🔥', need: 'none' },
+  ],
+  complaints: [
+    { key: 'C_OPEN', en: 'Open', ar: 'مفتوحة', need: 'none' },
+    { key: 'C_LATE', en: 'Past the deadline', ar: 'عدّت ميعادها', need: 'none' },
+    { key: 'C_MINE', en: 'Given to me', ar: 'معايا أنا', need: 'none' },
+    { key: 'C_RESOLVED_WEEK', en: 'Solved this week', ar: 'اتحلّت الأسبوع ده', need: 'none' },
+  ],
 }
 
 /** role defaults (owner 4/12): the secretary sees the late + new first, the manager «may leave» + active, the accountant money */
@@ -61,6 +92,11 @@ export const COMPANY_DEFAULT: Record<Screen, string[]> = {
   groups: ['RUNNING', 'SOON', 'BELOW_MIN', 'FULL'],
   collection: ['TODAY', 'OVERDUE_INV', 'PROOFS', 'MONTH'],
   tasks: ['MINE_TODAY', 'LATE', 'GIVEN_OPEN', 'DONE_WEEK'],
+  attendance: ['TODAY_SESSIONS', 'TAKEN_TODAY', 'MISSING_WEEK', 'ABSENT_TODAY'],
+  invoices: ['OVERDUE_INV', 'UNPAID', 'PARTIAL_INV', 'PROOFS'],
+  waiting: ['WAITING', 'WAIT_LONG', 'FOR_GROUP', 'NEW_WEEK'],
+  crm: ['CRM_LATE', 'CRM_MINE', 'CRM_TASKS', 'CRM_HOT'],
+  complaints: ['C_OPEN', 'C_LATE', 'C_MINE', 'C_RESOLVED_WEEK'],
 }
 
 export const MAX_NUMBERS = 4
@@ -122,6 +158,11 @@ export const ATTENTION: Record<Screen, string[]> = {
   groups: ['missingAttendance', 'groupsBelowMinimum', 'groupsToAdvance', 'noSubstitute', 'waitingList', 'renewalsUnanswered'],
   collection: ['proofs', 'overdueInvoices', 'lateInstallments', 'refunds', 'paymentVoids', 'topUps'],
   tasks: ['workMine', 'workTeamLate'],
+  attendance: ['missingAttendance', 'noSubstitute', 'excuses'],
+  invoices: ['proofs', 'overdueInvoices', 'lateInstallments'],
+  waiting: ['waitingList'],
+  crm: ['crmLate', 'crmMine', 'crmTasks'],
+  complaints: ['complaintsLate', 'complaintsMine'],
 }
 
 export function attentionFor(screen: Screen, tasks: { key: string; count: number }[]) {

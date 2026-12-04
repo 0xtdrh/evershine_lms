@@ -14,7 +14,7 @@ import { notify } from '@/lib/notify'
 type Def = { key: string; en: string; ar: string }
 type Data = { catalog: Record<string, Def[]>; screens: string[]; titles: Record<string, Record<string, string[]>> }
 
-const SCREEN_NAME: Record<string, [string, string]> = { students: ['Students', 'الطلاب'], groups: ['Groups', 'الجروبات'], collection: ['Fee collection', 'التحصيل'], tasks: ['Tasks', 'المهام'] }
+const SCREEN_NAME: Record<string, [string, string]> = { students: ['Students', 'الطلاب'], groups: ['Groups', 'الجروبات'], collection: ['Fee collection', 'التحصيل'], tasks: ['Tasks', 'المهام'], attendance: ['Attendance', 'الحضور'], invoices: ['Invoices', 'الفواتير'], waiting: ['Waiting list', 'قايمة الانتظار'], crm: ['Customer follow-up', 'متابعة العملاء'], complaints: ['Complaints', 'الشكاوى'] }
 
 export function TitleScreenNumbers({ titleId }: { titleId: string }) {
   const ar = useI18n().locale === 'ar'
@@ -32,7 +32,7 @@ export function TitleScreenNumbers({ titleId }: { titleId: string }) {
       <button type="button" className="flex w-full items-center justify-between text-start" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>
           <span className="block text-sm font-semibold text-slate-800">{L('Numbers at the top of the screens', 'الأرقام اللي فوق الشاشات')}</span>
-          <span className="block text-xs text-slate-500">{L('What people with this title see first on Students, Groups, Collection and Tasks. Nothing chosen = the base role’s numbers.', 'اللي أصحاب المسمّى ده يشوفوه الأول في الطلاب والجروبات والتحصيل والمهام. لو ماختارتش = أرقام الدور الأساسي.')}</span>
+          <span className="block text-xs text-slate-500">{L('What people with this title see first above each list. Nothing chosen = the base role’s numbers.', 'اللي أصحاب المسمّى ده يشوفوه الأول فوق كل قايمة. لو ماختارتش = أرقام الدور الأساسي.')}</span>
         </span>
         <span className="text-xs text-indigo-700">{open ? L('Hide', 'اقفل') : L('Choose', 'اختار')}</span>
       </button>

@@ -125,6 +125,8 @@ export default function TeacherAttendancePage() {
   const { data: session } = useSession()
   const qc = useQueryClient()
   const [classSectionId, setClassSectionId] = useState('')
+  // screens batch 3 (S329): «Take attendance» on the home page opens the group directly
+  useEffect(() => { const g = new URLSearchParams(window.location.search).get('classSectionId'); if (g) setClassSectionId(g) }, [])
   const [date,           setDate]           = useState(cairoToday())
   const [activeTab,      setActiveTab]      = useState<'manual' | 'qr'>('manual')
   const [statusMap,      setStatusMap]      = useState<Record<string, AttStatus>>({})

@@ -19,7 +19,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Hourglass, Loader2, UserPlus, ListPlus, X } from 'lucide-react'
+import { Hourglass, Loader2, UserPlus, ListPlus, X, UsersRound } from 'lucide-react'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { L, useI18n } from '@/lib/i18n/client'
 import { campusLabel } from '@/lib/places/label'
 
@@ -203,16 +207,16 @@ export default function WaitingListPage() {
   )
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <Hourglass className="h-6 w-6" /> {L('Waiting List', 'قايمة الانتظار')}
-          </h1>
-          <div className="mt-2 print:hidden"><DataExchangeButtons dataset="waitingList" /></div>
-          <p className="text-sm text-muted-foreground">{L('Students waiting for a group, per course and level.', 'الطلاب المستنيين جروب، لكل كورس ومستوى.')}</p>
-        </div>
-      </div>
+    <PageFrame>
+      <PageHeader
+        icon={Hourglass}
+        title={L('Waiting List', 'قايمة الانتظار')}
+        help={L('Students waiting for a group, per course and level.', 'الطلاب المستنيين جروب، لكل كورس ومستوى.')}
+        more={[{ label: L('Groups', 'الجروبات'), href: '/dashboard/groups', icon: UsersRound }]}
+      />
+      <ScreenNumbers screen="waiting" campusId={wf.campus || undefined} />
+      <AttentionLine screen="waiting" />
+      <div className="print:hidden"><DataExchangeButtons dataset="waitingList" /></div>
 
       <FilterBar
         search={{ value: wf.q, onChange: (q) => setWf({ q }), placeholder: L('Search name, reg. no. or phone…', 'ابحث بالاسم أو رقم التسجيل أو الموبايل…') }}
@@ -472,6 +476,6 @@ export default function WaitingListPage() {
         </DialogContent>
       </Dialog>
       <FullGroupDialog target={fullTarget} onClose={() => setFullTarget(null)} onDone={() => { setAddTo(null); setGroupId(''); refresh() }} />
-    </div>
+    </PageFrame>
   )
 }

@@ -23,8 +23,12 @@ import {
   Users, GraduationCap, DollarSign, AlertCircle,
   TrendingUp, CheckCircle, Calendar, UserPlus,
   CreditCard, ClipboardCheck, BookOpen, Award,
-  MapPin, School, Wallet, ReceiptText, Banknote, BarChart2
+  MapPin, School, Wallet, ReceiptText, Banknote, BarChart2, AlertOctagon
 } from 'lucide-react'
+import { TodaySessions } from '@/components/dashboard/TodaySessions'
+import { HomeNumbersCard } from '@/components/dashboard/HomeNumbersCard'
+import { HomeArranger, useHomeCards } from '@/components/dashboard/HomeArranger'
+import type { HomeCard } from '@/lib/home/cards'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -140,6 +144,7 @@ export default function DashboardPage() {
   }, [roleHomePath, router])
   const isFinanceStaff = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role || '')
   const isTeacher = role === 'TEACHER'
+  const { cards: homeCards } = useHomeCards(role ?? '')
 
   const { data, isLoading, error } = useQuery<DashboardData>({
     queryKey: ['dashboard-metrics'],
@@ -257,8 +262,12 @@ export default function DashboardPage() {
   }
 
   const isStaffHome = !!role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
+  // S329 + S330 (screens batch 3-ب): the staff home = the role's cards in the person's own order (CSS order keeps the JSX
+  // where it is); a hidden card is not rendered at all. Students keep their page as it was.
+  const show = (k: HomeCard) => !isStaffHome || homeCards.includes(k)
+  const ord = (k: HomeCard, after = 0): React.CSSProperties | undefined => (isStaffHome ? { order: 10 + homeCards.indexOf(k) * 2 + after } : undefined)
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <BirthdayBanner />
       {/* Header — S112/S113 (30/11): the title comes first on every home page */}
       <div>
@@ -276,16 +285,20 @@ export default function DashboardPage() {
           {new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Africa/Cairo' })}
         </p>
       </div>
+      {isStaffHome && <div className="-mt-3 flex justify-end print:hidden"><HomeArranger role={role!} /></div>}
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
-      {isStaffHome && <QuickActions />}
-      {isStaffHome && <TodayTasks />}
-      {isStaffHome && <RoleInsights />}
+      {isStaffHome && show('quick') && <div style={ord('quick')}><QuickActions /></div>}
+      {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}
+      {isStaffHome && show('sessions') && <div style={ord('sessions')}><TodaySessions /></div>}
+      {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href="/dashboard/accountant/fees" icon={Banknote} need={['fees', 'read']} /></div>}
+      {isStaffHome && show('complaints') && <div style={ord('complaints')}><HomeNumbersCard screen="complaints" title={['Open complaints', 'الشكاوى المفتوحة']} href="/dashboard/complaints" icon={AlertOctagon} need={['complaints', 'read']} /></div>}
+      {isStaffHome && show('insights') && <div style={ord('insights')}><RoleInsights /></div>}
       {/* 6-3: «needed from you» cards (students, staff) */}
-      {role !== 'PARENT' && role !== 'GUARDIAN' && <SpotlightCards />}
-      {role && <AnnouncementFeed compact />}
-      {role && <AppCard compact />}
+      {role !== 'PARENT' && role !== 'GUARDIAN' && show('spotlight') && <div style={ord('spotlight')}><SpotlightCards /></div>}
+      {role && show('announcements') && <div style={ord('announcements')}><AnnouncementFeed compact /></div>}
+      {role && show('app') && <div style={ord('app')}><AppCard compact /></div>}
       {!isStaffHome && role !== 'STUDENT' && <RoleInsights />}
-      <FollowUpsWidget />
+      {show('followups') && <div style={ord('followups')}><FollowUpsWidget /></div>}
       <StudentRatingCard />
       {role === 'STUDENT' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -441,7 +454,8 @@ export default function DashboardPage() {
       )}
 
       {/* Stat Cards - Show for Admin, Hide most for Student — S119: a section that folds on a phone */}
-      {role !== 'STUDENT' && (
+      {role !== 'STUDENT' && show('numbers') && (
+        <div style={ord('numbers')}>
         <FoldSection id="home-numbers" title={L('The numbers', 'الأرقام')} hint={L('Students, groups, money', 'الطلاب والجروبات والفلوس')}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
         {isLoading ? (
@@ -522,6 +536,7 @@ export default function DashboardPage() {
         )}
         </div>
         </FoldSection>
+        </div>
       )}
 
       {/* Student Specific Stats */}
@@ -563,7 +578,8 @@ export default function DashboardPage() {
       )}
 
       {/* Quick Actions */}
-      {quickActions.length > 0 && (
+      {quickActions.length > 0 && show('shortcuts') && (
+        <div style={ord('shortcuts')}>
         <FoldSection id="home-shortcuts" title={L('Quick Actions', 'اختصارات')} openOnPhone={role === 'STUDENT'}>
         <div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
@@ -580,10 +596,11 @@ export default function DashboardPage() {
           </div>
         </div>
         </FoldSection>
+        </div>
       )}
 
       {/* Lower panels */}
-      <div className="grid grid-cols-1 gap-6">
+      {show('numbers') && <div className="grid grid-cols-1 gap-6" style={ord('numbers', 1)}>
         {/* Today's Schedule (Teachers only) */}
         {role === 'TEACHER' ? (
           <Card className="shadow-md">
@@ -685,10 +702,11 @@ export default function DashboardPage() {
         ) : null}
 
         {/* 2026-10-24: the template "Upcoming Exams" card (legacy exams) was removed — quizzes live in the LMS */}
-      </div>
+      </div>}
 
       {/* Recent Activity Panel - Positioned at the End (staff only — 2026-10-24: students / parents saw technical names) */}
-      {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && (
+      {role && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && show('activity') && (
+      <div style={ord('activity')}>
       <FoldSection id="home-activity" title={L('Your recent activity', 'آخر حاجات عملتها')}>
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between gap-3 mb-4">
@@ -725,6 +743,7 @@ export default function DashboardPage() {
         </div>
       </div>
       </FoldSection>
+      </div>
       )}
     </div>
   )

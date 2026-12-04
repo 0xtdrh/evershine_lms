@@ -151,7 +151,7 @@ export async function refresh(id: string) {
 
 // ── staff: lists, one file, actions ─────────────────────────────────────────
 
-async function whereFor(user: User) {
+export async function whereFor(user: User) {
   const p = await loadPlaces(user)
   return p.all ? {} : { OR: [{ campusId: null }, { campusId: { in: p.campusIds } }, { ownerId: user.id }] }
 }

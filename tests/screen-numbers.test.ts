@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { pickNumbers, cleanSetting, cleanKeys, changePct, attentionFor, NUMBERS, COMPANY_DEFAULT, SCREENS } from '@/lib/screens/numbers'
+import { pickNumbers, cleanSetting, cleanKeys, changePct, attentionFor, NUMBERS, COMPANY_DEFAULT, SCREENS, ATTENTION } from '@/lib/screens/numbers'
+import { TASK_KEYS } from '@/lib/today/catalog'
 
 const all = () => true
 const noMoney = (n: string) => n !== 'money'
@@ -37,5 +38,16 @@ describe('screens batch 1 — key numbers (S366)', () => {
   })
   it('every default key exists in the catalog', () => {
     for (const s of SCREENS) for (const k of COMPANY_DEFAULT[s]) expect(NUMBERS[s].some((n) => n.key === k)).toBe(true)
+  })
+  it('batch 3: the five new screens have numbers, defaults and a real «waiting for you» line', () => {
+    for (const s of ['attendance', 'invoices', 'waiting', 'crm', 'complaints'] as const) {
+      expect(SCREENS).toContain(s)
+      expect(NUMBERS[s].length).toBeGreaterThanOrEqual(4)
+      expect(COMPANY_DEFAULT[s].length).toBeGreaterThan(0)
+    }
+    for (const s of SCREENS) for (const k of ATTENTION[s]) expect((TASK_KEYS as readonly string[]).includes(k), `${s}: ${k}`).toBe(true)
+    // invoice numbers are money: a person without money rights gets none
+    expect(pickNumbers('invoices', { role: 'SECRETARY' }, { titles: {} }, noMoney)).toEqual([])
+    expect(pickNumbers('crm', { role: 'SECRETARY' }, { titles: {} }, noMoney).length).toBeGreaterThan(0)
   })
 })

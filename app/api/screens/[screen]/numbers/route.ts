@@ -15,7 +15,11 @@ import { PORTAL_ROLES } from '@/lib/places/rules'
 
 export const dynamic = 'force-dynamic'
 
-const NEEDS: Record<Exclude<Screen, 'tasks'>, [string, string]> = { students: ['students', 'read'], groups: ['class_sections', 'read'], collection: ['fees', 'read'] }
+const NEEDS: Record<Exclude<Screen, 'tasks'>, [string, string]> = {
+  students: ['students', 'read'], groups: ['class_sections', 'read'], collection: ['fees', 'read'],
+  // batch 3: the same permission as each list
+  attendance: ['attendance', 'read'], invoices: ['fees', 'read'], waiting: ['students', 'read'], crm: ['crm', 'read'], complaints: ['complaints', 'read'],
+}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ screen: string }> }) {
   const { screen } = await params

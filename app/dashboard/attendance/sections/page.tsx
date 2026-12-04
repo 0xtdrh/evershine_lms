@@ -19,7 +19,10 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select'
 import { notify } from '@/lib/notify'
-import { Save, Loader2, Download, ClipboardCheck } from 'lucide-react'
+import { Save, Loader2, Download, ClipboardCheck, CalendarDays, FileCheck } from 'lucide-react'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
@@ -252,20 +255,18 @@ export default function SectionAttendancePage() {
   }
 
   return (
-    <motion.div initial="initial" animate="animate" variants={staggerContainer} className="space-y-6 max-w-7xl mx-auto">
-      <motion.div variants={fadeUp(0.1)} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-soft-lg border border-slate-200/60">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-            <div className="p-2 bg-emerald-100 rounded-lg text-emerald-600">
-              <ClipboardCheck className="w-6 h-6" />
-            </div>
-            {L('Attendance', 'الحضور')}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1 font-medium ms-11">
-            {L('Pick the group and the date, mark each student, then save.', 'اختار الجروب والتاريخ، علّم كل طالب، وبعدين احفظ.')}
-          </p>
-        </div>
-      </motion.div>
+    <motion.div initial="initial" animate="animate" variants={staggerContainer} className="space-y-4 max-w-7xl mx-auto">
+      <PageHeader
+        icon={ClipboardCheck}
+        title={L('Attendance', 'الحضور')}
+        help={L('Pick the group and the date, mark each student, then save.', 'اختار الجروب والتاريخ، علّم كل طالب، وبعدين احفظ.')}
+        more={[
+          { label: L('Groups schedule', 'جدول الجروبات'), href: '/dashboard/schedule', icon: CalendarDays },
+          { label: L('Absence excuses', 'أعذار الغياب'), href: '/dashboard/absence-excuses', icon: FileCheck },
+        ]}
+      />
+      <ScreenNumbers screen="attendance" />
+      <AttentionLine screen="attendance" />
 
       {!activeYear && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

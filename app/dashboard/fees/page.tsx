@@ -35,6 +35,9 @@ import { getCanonicalStudentClassSection, type EnrollmentRecord } from '@/lib/ac
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { useAfterPayment } from '@/lib/fees/use-after-payment'
 import { L, useI18n } from '@/lib/i18n/client'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 
 interface FeeInvoice {
   id: string
@@ -290,7 +293,34 @@ export default function FeesManagementPage() {
 
       {/* phase 2 (28/11): «الفلوس» for parents = the wallet first, then the invoices */}
       {(role === 'PARENT' || role === 'GUARDIAN') && <ParentWalletCard />}
-      {/* Header */}
+      {/* screens batch 3 (owner 4/12): staff get the one frame — header, key numbers, «waiting for you» line */}
+      {isAdmin ? (
+        <>
+          <PageHeader
+            icon={DollarSign}
+            title={L('Invoices', 'الفواتير')}
+            help={pagination ? `${pagination.total.toLocaleString()} ${L('invoices in this list', 'فاتورة في القايمة دي')}` : L('Every invoice of your branches', 'كل فواتير فروعك')}
+            primary={{ label: L('Generate invoice', 'عمل فاتورة'), href: '/dashboard/fees/generate', icon: Plus }}
+            more={[{ label: L('Fee collection', 'التحصيل'), href: '/dashboard/accountant/fees', icon: CreditCard }]}
+          />
+          <ScreenNumbers
+            screen="invoices"
+            pick={(n) => n.key === 'UNPAID' ? { active: statusFilter === 'ISSUED', onClick: () => setF({ status: statusFilter === 'ISSUED' ? '' : 'ISSUED' }) }
+              : n.key === 'PARTIAL_INV' ? { active: statusFilter === 'PARTIALLY_PAID', onClick: () => setF({ status: statusFilter === 'PARTIALLY_PAID' ? '' : 'PARTIALLY_PAID' }) }
+              : n.key === 'PROOFS' ? { active: proofStatusFilter === 'PENDING', onClick: () => setF({ proof: proofStatusFilter === 'PENDING' ? '' : 'PENDING' }) }
+              : n.key === 'OVERDUE_INV' ? { href: '/dashboard/accountant/fees?tab=defaulters' }
+              : undefined}
+          />
+          <AttentionLine screen="invoices" />
+          <div className="print:hidden"><DataExchangeButtons dataset="invoices" /></div>
+          {filterStudentId && (
+            <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 w-fit">
+              {L('Showing invoices for one student —', 'فواتير طالب واحد —')}{' '}
+              <Link href={`/dashboard/students/${filterStudentId}`} className="underline font-medium">{L('view profile', 'افتح ملفه')}</Link>
+            </p>
+          )}
+        </>
+      ) : (
       <motion.div variants={fadeUp(0.1)} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-soft-lg border border-slate-200/60">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
@@ -325,6 +355,7 @@ export default function FeesManagementPage() {
           </Link>
         )}
       </motion.div>
+      )}
 
       <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
         {/* Search + filter bar */}

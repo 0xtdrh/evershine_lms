@@ -10,6 +10,7 @@ import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { formatCurrency } from '@/lib/utils'
 import { TONES, type Tone } from './status-pill'
+import type { Screen } from '@/lib/screens/numbers'
 
 export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; active?: boolean; onClick?: () => void; href?: string; hint?: string }
 
@@ -52,9 +53,11 @@ const TONE_OF: Record<string, Tone> = {
   BELOW_MIN: 'wait', NO_TEACHER: 'bad', SOON: 'new',
   OVERDUE_INV: 'bad', PROOFS: 'wait',
   LATE: 'bad', MINE_TODAY: 'wait',
+  MISSING_WEEK: 'bad', ABSENT_TODAY: 'wait', UNPAID: 'wait', PARTIAL_INV: 'wait', WAIT_LONG: 'bad', FOR_GROUP: 'wait',
+  CRM_LATE: 'bad', CRM_MINE: 'wait', CRM_TASKS: 'wait', CRM_HOT: 'new', C_OPEN: 'wait', C_LATE: 'bad', C_MINE: 'wait',
 }
 
-export function useScreenNumbers(screen: 'students' | 'groups' | 'collection' | 'tasks', campusId?: string) {
+export function useScreenNumbers(screen: Screen, campusId?: string) {
   return useQuery({
     queryKey: ['screen-numbers', screen, campusId ?? ''],
     queryFn: () => fetchApi<ScreenNumber[]>(`/api/screens/${screen}/numbers${campusId ? `?campusId=${encodeURIComponent(campusId)}` : ''}`),
@@ -67,7 +70,7 @@ export function useScreenNumbers(screen: 'students' | 'groups' | 'collection' | 
  * a number with neither is shown only.
  */
 export function ScreenNumbers({ screen, campusId, pick }: {
-  screen: 'students' | 'groups' | 'collection' | 'tasks'
+  screen: Screen
   campusId?: string
   pick?: (n: ScreenNumber) => { active?: boolean; onClick?: () => void; href?: string } | undefined
 }) {

@@ -29,7 +29,11 @@ import { AnswerSuggestions } from '@/components/support/AnswerSuggestions'
 import { SupportSettingsCard } from '@/components/support/SupportSettingsCard'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { AlertOctagon, Loader2, MessageSquarePlus, Phone } from 'lucide-react'
+import { AlertOctagon, BookOpen, Loader2, MessageSquarePlus, Phone } from 'lucide-react'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface Row {
@@ -220,17 +224,25 @@ export default function ComplaintsPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['complaints'] })
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><AlertOctagon className="h-7 w-7 text-rose-600" /> {L('Support & complaints', 'الدعم والشكاوى')}</h1>
-          <p className="mt-1 text-sm text-slate-500">{portal ? L('Need help, have a problem, an idea, or a thank-you? Send it here and follow our reply.', 'محتاج مساعدة، أو عندك مشكلة أو فكرة أو شكر؟ ابعتها هنا وتابع ردنا.') : L('Every request goes to the secretaries and its responsible person, with a reply deadline; late ones go up.', 'كل طلب بيروح للسكرتارية والمسؤول عنه بميعاد رد، والمتأخر بيتصعّد.')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/dashboard/help" className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700">📖 {L('Help & FAQ', 'مساعدة وأسئلة شائعة')}</Link>
-          {portal && <Button className="gap-1.5" onClick={() => setShowForm(!showForm)}><MessageSquarePlus className="h-4 w-4" /> {L('New request', 'طلب جديد')}</Button>}
-        </div>
-      </div>
+    <PageFrame width="max-w-6xl" phoneBar={portal || can('complaints', 'create')}>
+      <PageHeader
+        icon={AlertOctagon}
+        title={L('Support & complaints', 'الدعم والشكاوى')}
+        help={portal ? L('Need help, have a problem, an idea, or a thank-you? Send it here and follow our reply.', 'محتاج مساعدة، أو عندك مشكلة أو فكرة أو شكر؟ ابعتها هنا وتابع ردنا.') : L('Every request goes to the secretaries and its responsible person, with a reply deadline; late ones go up.', 'كل طلب بيروح للسكرتارية والمسؤول عنه بميعاد رد، والمتأخر بيتصعّد.')}
+        primary={portal
+          ? { label: L('New request', 'طلب جديد'), onClick: () => setShowForm(!showForm), icon: MessageSquarePlus }
+          : { label: L('Record by phone', 'تسجيل من التليفون'), onClick: () => setUrlTab('phone'), icon: Phone, hidden: !can('complaints', 'create') }}
+        more={[{ label: L('Help & FAQ', 'مساعدة وأسئلة شائعة'), href: '/dashboard/help', icon: BookOpen }]}
+      />
+      {!portal && <>
+        <ScreenNumbers
+          screen="complaints"
+          pick={(n) => n.key === 'C_OPEN' ? { active: status === 'OPEN' && extra === 'all', onClick: () => { setUrlTab('queue'); setCf({ status: 'OPEN', extra: '' }) } }
+            : n.key === 'C_MINE' ? { active: extra === 'mine', onClick: () => { setUrlTab('queue'); setCf({ status: 'OPEN', extra: extra === 'mine' ? '' : 'mine' }) } }
+            : undefined}
+        />
+        <AttentionLine screen="complaints" />
+      </>}
 
       {portal ? (
         <>
@@ -273,6 +285,6 @@ export default function ComplaintsPage() {
           {open && <ComplaintThread id={open} staff={!portal} />}
         </DialogContent>
       </Dialog>
-    </div>
+    </PageFrame>
   )
 }
