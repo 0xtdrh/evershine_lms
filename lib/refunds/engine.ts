@@ -25,6 +25,7 @@ import { groupContext, type GroupContext } from '@/lib/discounts/engine'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { PaymentRefusedError, recordPayment } from '@/lib/fees/record-payment'
 import { notifySeatFreed } from '@/lib/groups/capacity'
+import { notifyFamilies } from '@/lib/notifications/events'
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -281,10 +282,21 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
           changes: { status: 'APPROVED', refundNumber, amount, method: r.method, invoiceId: r.invoiceId, withdrawStudent: r.withdrawStudent },
         },
       })
-      return { requestedById: r.requestedById, refundNumber, withdrewFrom: r.withdrawStudent && inv.classSectionId ? inv.classSectionId : null }
+      return { studentId: r.studentId, method: r.method, amount, requestedById: r.requestedById, refundNumber, withdrewFrom: r.withdrawStudent && inv.classSectionId ? inv.classSectionId : null }
     })
     if (out.requestedById !== userId) await notifyUser(out.requestedById, 'Refund approved', `Refund ${out.refundNumber} was approved`, refundId, { title: 'الاسترداد اتوافق عليه', message: `الاسترداد ${out.refundNumber} اتوافق عليه` })
     if (out.withdrewFrom) await notifySeatFreed(out.withdrewFrom)
+    // fixes 15/11 (I/J): the family hears that the money came back
+    {
+      const m = Number(out.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })
+      const toWallet = out.method === 'WALLET'
+      await notifyFamilies([out.studentId], 'REFUND_DONE', (st) => ({
+        title: 'Money refunded', titleAr: 'فلوس رجعت',
+        message: toWallet ? `${m} EGP for ${st.firstName} went back to the wallet (${out.refundNumber}).` : `${m} EGP for ${st.firstName} was given back (${out.refundNumber}).`,
+        messageAr: toWallet ? `رجع ${m} ج.م في محفظة ${st.firstName} (${out.refundNumber}).` : `اترجع ${m} ج.م لـ ${st.firstName} (${out.refundNumber}).`,
+        relatedId: refundId,
+      }))
+    }
     return { ok: true, refundId, status: 'APPROVED', refundNumber: out.refundNumber }
   } catch (err) {
     if (err instanceof RefundError) return { ok: false, status: err.status, message: err.message }

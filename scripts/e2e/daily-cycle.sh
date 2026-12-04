@@ -4570,6 +4570,12 @@ FXR=$(api POST /api/students/$LK/portal-password '{"target":"student"}'); FXJ=$(
 check "every closed lesson of the student says why / when it opens (never just «locked»)" "$(curl -s -b "$FXJ" $B/api/lessons/my | jq_ "all(s.get('lockedReason') for g in d['data']['groups'] for s in g['sessions'] if not s['open'])")" "True"
 FXI=$(M "SELECT id FROM FeeInvoice WHERE classSectionId IS NOT NULL ORDER BY createdAt DESC LIMIT 1")
 check "the invoice carries its group's branch (for the printed address)" "$(api GET /api/fees/$FXI | jq_ "d['data']['classSection']['campus']['name'] == '$(M "SELECT c.name FROM FeeInvoice f JOIN ClassSection g ON g.id=f.classSectionId JOIN Campus c ON c.id=g.campusId WHERE f.id='$FXI'")'")" "True"
+echo "== 111ag. TEAM RANKINGS + HONOUR BOARD (owner 4/12, S300–S303): instructors / staff / branches of the last month; staff see only their own place"
+TR=$(api GET /api/team-rankings)
+check "management: every list + the honour board of the last finished month; places go 1,2,3 by the overall mark" "$(echo "$TR" | jq_ "(d['data']['full'], sorted(d['data']['honour'].keys()), isinstance(d['data']['instructors'], list), isinstance(d['data']['branches'], list), all((a['score'] or -1) >= (b['score'] or -1) for a, b in zip(d['data']['instructors'], d['data']['instructors'][1:])), all(r['place'] is None or r['score'] is not None for r in d['data']['instructors']))")" "(True, ['branch', 'employee', 'instructor', 'month'], True, True, True, True)"
+check "a future month falls back to the last finished month" "$(api GET '/api/team-rankings?month=2099-01' | jq_ "d['data']['month'] == '$(python -c "import datetime;t=datetime.date.today();print(f'{t.year-1}-12' if t.month==1 else f'{t.year}-{t.month-1:02d}')")'")" "True"
+check "a secretary sees the honour board and only her own place (no lists); a parent is refused" "$(secapi GET /api/team-rankings | jq_ "(d['data']['full'], d['data']['mine']['kind'], 'instructors' in d['data'], 'branch' in d['data']['honour'] and d['data']['honour']['branch'] is None)")/$(curl -s -b "$EDJ" $B/api/team-rankings | jq_ "d['success']")" "(False, 'STAFF', False, True)/False"
+check "Excel of the team rankings (management only)" "$(curl -s -o /dev/null -w '%{content_type}' -b "$JAR" "$B/api/team-rankings?format=xlsx")/$(secapi GET '/api/team-rankings?format=xlsx' | jq_ "d['success']")" "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet/False"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'
@@ -4591,7 +4597,7 @@ check "an Excel attendance sheet (a real date cell) is read and saved; a file th
 echo "== 113. REPORTS AGREE (owner 4/12, phase 3): the same number in different reports (scripts/security/report-agreement.ts)"
 RA=$(DATABASE_URL="$URL" npx tsx scripts/security/report-agreement.ts 2>&1)
 echo "$RA" | grep -E "^BAD" | sed 's/^/   /'
-check "month report / month close / P&L = business growth / owner board (income, refunds, expenses, salaries, profit, 12 months)" "$(echo "$RA" | tail -1 | sed -E 's/^[0-9]+ numbers compared, //')" "0 disagree"
+check "month report / month close / P&L = business growth / owner board (income, refunds, expenses, salaries, profit, 12 months) + active / new students + attendance % = the attendance records" "$(echo "$RA" | tail -1 | sed -E 's/^[0-9]+ numbers compared, //')" "0 disagree"
 echo "== 114. SECURITY PROBES (owner 4/12): read without sign-in · write as nobody / parent / student · another branch's ids"
 RP=$(npx tsx scripts/security/read-probe.ts "$B" 2>&1); echo "$RP" | grep -E "^(OPEN|CRASH)" | sed 's/^/   /'
 check "every page that shows data refuses a stranger (only the public ones answer) and nothing crashes" "$(echo "$RP" | tail -1 | sed -E 's/^[0-9]+ routes read without sign-in; //')" "0 to look at"

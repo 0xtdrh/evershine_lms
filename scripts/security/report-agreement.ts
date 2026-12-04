@@ -7,6 +7,8 @@
  * Today: income, refunds, expenses, salaries and profit of the company month by month —
  *   month report / month close / P&L headline  (lib/month-close/report.ts monthTotals → lib/finance/pnl-totals.ts)
  *   business growth / owner board              (lib/business/engine.ts businessGrowth monthRows)
+ * Added 5/12: active students, new students and the attendance % of each month — business growth / owner board
+ *   against a plain count of the attendance records (present + late = attended, owner 24/10).
  */
 import { monthTotals } from '../../lib/month-close/report'
 import { businessGrowth } from '../../lib/business/engine'
@@ -26,6 +28,30 @@ async function main() {
     for (const [k, a, b] of pairs) {
       checked++
       if (!close(a, b)) { bad++; console.log(`BAD  ${r.ym} ${k}: month report ${a} ≠ business growth ${b}`) }
+    }
+  }
+  // 5/12: students — counted straight from the attendance records
+  const att = await prisma.$queryRaw<{ ym: string; active: bigint; n: bigint; p: bigint }[]>`
+    SELECT DATE_FORMAT(r.attendanceDate, '%Y-%m') AS ym, COUNT(DISTINCT e.studentId) AS active, COUNT(*) AS n, SUM(r.status IN ('PRESENT','LATE')) AS p
+    FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id = r.studentEnrollmentId
+    JOIN ClassSection c ON c.id = e.classSectionId JOIN Student s ON s.id = e.studentId
+    GROUP BY ym`
+  const firsts = await prisma.$queryRaw<{ ym: string; n: bigint }[]>`
+    SELECT f.ym, COUNT(*) AS n FROM (SELECT e.studentId, DATE_FORMAT(MIN(r.attendanceDate), '%Y-%m') AS ym
+      FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id = r.studentEnrollmentId
+      JOIN ClassSection c ON c.id = e.classSectionId JOIN Student s ON s.id = e.studentId GROUP BY e.studentId) f GROUP BY f.ym`
+  const byYm = new Map(att.map((x) => [x.ym, x]))
+  const newBy = new Map(firsts.map((x) => [x.ym, Number(x.n)]))
+  for (const r of g.monthRows as { ym: string; active: number; newStudents: number; attendancePct: number | null }[]) {
+    const x = byYm.get(r.ym)
+    const pctSql = x && Number(x.n) ? Math.round((Number(x.p) / Number(x.n)) * 100) : null
+    const pairs: [string, number | null, number | null][] = [
+      ['active students', x ? Number(x.active) : 0, r.active], ['new students', newBy.get(r.ym) ?? 0, r.newStudents],
+      ['attendance %', pctSql, r.attendancePct === null ? null : Math.round(r.attendancePct)],
+    ]
+    for (const [k, a, b] of pairs) {
+      checked++
+      if (!close(a, b)) { bad++; console.log(`BAD  ${r.ym} ${k}: attendance records ${a} ≠ business growth ${b}`) }
     }
   }
   console.log(`\n${checked} numbers compared, ${bad} disagree`)

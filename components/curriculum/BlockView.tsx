@@ -78,7 +78,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       body = d.mediaUrl ? (
         <figure className="space-y-1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={d.mediaUrl} alt={title || ''} className={`rounded-lg border border-slate-100 ${full ? 'mx-auto max-h-[85vh]' : 'max-h-[480px] cursor-zoom-in'}`} onClick={full ? undefined : open} onContextMenu={noMenu} draggable={false} />
+          <img loading="lazy" decoding="async" src={d.mediaUrl} alt={title || ''} className={`rounded-lg border border-slate-100 ${full ? 'mx-auto max-h-[85vh]' : 'max-h-[480px] cursor-zoom-in'}`} onClick={full ? undefined : open} onContextMenu={noMenu} draggable={false} />
           {(d.captionEn || d.captionAr) && <figcaption className="text-xs text-slate-500">{pick(d.captionEn as string, d.captionAr as string)}</figcaption>}
         </figure>
       ) : <p className="text-xs text-slate-400">{L('Image not available', 'الصورة مش متاحة')}</p>
@@ -93,7 +93,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       ) : d.mediaUrl ? (
         <TrackedVideo src={d.mediaUrl as string} blockId={block.id} groupId={groupId} onContextMenu={noMenu} className={`rounded-lg bg-black ${fill ? 'h-full w-full' : 'w-full max-w-3xl'}`} />
       ) : embed ? (
-        <div className={`overflow-hidden rounded-lg ${fill ? 'h-full w-full' : 'aspect-video w-full max-w-3xl'}`}><iframe src={embed} className="h-full w-full" allow="encrypted-media; fullscreen" allowFullScreen title={title || 'video'} /></div>
+        <div className={`overflow-hidden rounded-lg ${fill ? 'h-full w-full' : 'aspect-video w-full max-w-3xl'}`}><iframe loading="lazy" src={embed} className="h-full w-full" allow="encrypted-media; fullscreen" allowFullScreen title={title || 'video'} /></div>
       ) : <p className="text-xs text-slate-400">{L('Video not available', 'الفيديو مش متاح')}</p>
       break
     }
@@ -102,7 +102,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       const name = m?.originalName || title || 'File'
       body = d.mediaUrl ? (
         m?.format === 'pdf' && !d.downloadable
-          ? <iframe src={`${d.mediaUrl}#toolbar=0`} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : 'h-[560px]'}`} title={name} />
+          ? <iframe loading="lazy" src={`${d.mediaUrl}#toolbar=0`} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : 'h-[560px]'}`} title={name} />
           : <a href={d.mediaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><FileText className="h-4 w-4" /> {name}</a>
       ) : <p className="text-xs text-slate-400">{L('File not available', 'الملف مش متاح')}</p>
       break
@@ -114,7 +114,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       body = <pre dir="ltr" className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-slate-100"><code>{d.code as string}</code></pre>
       break
     case 'EMBED':
-      body = <iframe src={d.url as string} style={fill ? undefined : { height: Number(d.height) || 480 }} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : ''}`} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" allow="fullscreen" allowFullScreen title={title || 'embed'} />
+      body = <iframe loading="lazy" src={d.url as string} style={fill ? undefined : { height: Number(d.height) || 480 }} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : ''}`} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" allow="fullscreen" allowFullScreen title={title || 'embed'} />
       break
     case 'H5P':
       body = <H5PFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} />
@@ -129,7 +129,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
         <div className="space-y-2">
           {instructions && <Markdown text={instructions} />}
           {d.mode === 'INLINE' && d.embedUrl ? (
-            <iframe src={d.embedUrl as string} style={fill ? undefined : { height: Number(d.height) || 600 }} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : ''}`} sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals allow-downloads" allow="fullscreen; clipboard-write; usb; serial" allowFullScreen title={name} />
+            <iframe loading="lazy" src={d.embedUrl as string} style={fill ? undefined : { height: Number(d.height) || 600 }} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : ''}`} sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals allow-downloads" allow="fullscreen; clipboard-write; usb; serial" allowFullScreen title={name} />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
               <span className="text-sm text-slate-700">{L(`${name} opens in a new tab. When you finish, copy the link of your project and hand it in with the homework.`, `${name} بيتفتح في تاب جديد. لما تخلص انسخ لينك مشروعك وسلّمه مع الواجب.`)}</span>

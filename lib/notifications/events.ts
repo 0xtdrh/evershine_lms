@@ -39,6 +39,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'SESSION_REPORT', label: 'Session report', description: 'Parent and student: the report of each session (what was done, attendance, homework, quiz, instructor note)', audience: 'PARENT' },
   { key: 'PERFECT_ATTENDANCE', label: 'Perfect attendance', description: 'Parent and student: no absence in the whole month', audience: 'PARENT' },
   { key: 'FEEDBACK_REQUEST', label: 'Rate the month', description: 'Parent: please rate the sessions, the instructor and TechNova', audience: 'PARENT' },
+  { key: 'REFUND_DONE', label: 'Money refunded', description: 'Parent: a refund was approved (back to the wallet or given back)', audience: 'PARENT' },
   { key: 'WALLET_PAYMENT', label: 'Paid from the wallet', description: 'Parent: an invoice was paid automatically from the wallet (with the receipt)', audience: 'PARENT' },
   { key: 'LOW_BALANCE', label: 'Wallet balance low', description: 'Parent: the wallet is below the next month price', audience: 'PARENT' },
   { key: 'RENEWAL_REQUEST', label: 'Continuing next month?', description: 'Parent: please confirm if your child continues (renewals)', audience: 'PARENT' },

@@ -6,7 +6,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
 import { SessionDisplayCard } from '@/components/curriculum/SessionDisplayCard'
 import type { SessionGate } from '@/lib/lms/gate'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -135,9 +135,11 @@ export default function CurriculumSessionPage() {
   const router = useRouter()
   const { t, pick } = useI18n()
   const qc = useQueryClient()
-  const [mode, setMode] = useState<Mode>('INSTRUCTOR')
+  // fixes (owner 22/11): the page used to open read-only and flip to the edit form a moment later, so a fast tap /
+  // typing landed in the wrong field. The starting mode is now decided from the data before anything is drawn.
+  const [picked, setMode] = useState<Mode | null>(null)
   const [editing, setEditing] = useState<{ id: string | null; draft: BlockDraft } | null>(null)
-  const viewAs = mode === 'STUDENT' ? 'STUDENT' : 'INSTRUCTOR'
+  const viewAs = picked === 'STUDENT' ? 'STUDENT' : 'INSTRUCTOR'
   const key = ['curriculum-session', id, viewAs]
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<SessionData>(`/api/curriculum/sessions/${id}?as=${viewAs}`) })
   const { data: skills } = useQuery({
@@ -145,7 +147,7 @@ export default function CurriculumSessionPage() {
     queryFn: () => fetchApi<Skill[]>(`/api/curriculum/skills?subjectId=${data!.level!.subjectId}`),
     enabled: !!data?.level?.subjectId,
   })
-  useEffect(() => { if (data?.editable && mode === 'INSTRUCTOR' && !editing) setMode('edit') }, [data?.editable]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mode: Mode = picked ?? (data?.editable ? 'edit' : 'INSTRUCTOR')
   const refresh = () => qc.invalidateQueries({ queryKey: ['curriculum-session', id] })
 
   const saveBlock = useMutation({

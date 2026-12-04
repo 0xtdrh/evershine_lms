@@ -93,9 +93,16 @@ function RefundList({ status, canApprove }: { status: string; canApprove: boolea
     queryFn: () => fetchApi<RefundRow[]>(`/api/refunds${status === 'ALL' ? '' : `?status=${status}`}`),
   })
   const act = useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) =>
+    mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string; row?: RefundRow }) =>
       fetchApi(`/api/refunds/${id}`, { method: 'PATCH', body: JSON.stringify({ action, reason }) }),
-    onSuccess: (_r, v) => { notify.success(v.action === 'approve' ? 'Refund approved' : 'Refund rejected'); qc.invalidateQueries() },
+    onSuccess: (_r, v) => {
+      // fixes 15/11 (I/J): after credit to the wallet, offer to pay another invoice with it
+      if (v.action === 'approve' && v.row?.method === 'WALLET' && v.row.student) {
+        const sid = v.row.student.id
+        notify.success(L('Refund approved — the money is in the wallet', 'الاسترداد اتوافق عليه — الفلوس في المحفظة'), { description: L('The family was told. You can pay another invoice with it now.', 'ولي الأمر اتبلّغ. تقدر تدفع بيه فاتورة تانية دلوقتي.'), action: { label: L('Pay an invoice', 'ادفع فاتورة'), onClick: () => { window.location.href = `/dashboard/students/${sid}?tab=money` } }, duration: 10000 })
+      } else notify.success(v.action === 'approve' ? L('Refund approved', 'الاسترداد اتوافق عليه') : L('Refund rejected', 'الاسترداد اترفض'))
+      qc.invalidateQueries()
+    },
     onError: (err: Error) => notify.error(err.message || 'Could not save'),
   })
   return (
@@ -123,7 +130,7 @@ function RefundList({ status, canApprove }: { status: string; canApprove: boolea
               {r.status === 'APPROVED' && <Link href={`/refunds/${r.id}`} className="text-sm text-blue-600 hover:underline">{L('Receipt', 'الإيصال')}</Link>}
               {canApprove && r.status === 'PENDING' && (
                 <>
-                  <Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'approve' })} disabled={act.isPending}><Check className="mr-1 h-4 w-4" /> {L('Approve', 'موافقة')}</Button>
+                  <Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'approve', row: r })} disabled={act.isPending}><Check className="mr-1 h-4 w-4" /> {L('Approve', 'موافقة')}</Button>
                   <Button size="sm" variant="outline" onClick={() => act.mutate({ id: r.id, action: 'reject', reason: window.prompt('Reason (optional)') ?? undefined })} disabled={act.isPending}><X className="mr-1 h-4 w-4" /> {L('Reject', 'رفض')}</Button>
                 </>
               )}
