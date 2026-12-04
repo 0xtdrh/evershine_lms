@@ -107,6 +107,7 @@ import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { HubTabs } from '@/components/layout/HubTabs'
 import { ActivityPing } from '@/components/layout/ActivityPing'
+import { PerfWatch } from '@/components/layout/PerfWatch'
 import { StaffTour } from '@/components/onboarding/StaffTour'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 
@@ -583,6 +584,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <AgreementsGate />
             {(role === 'PARENT' || role === 'GUARDIAN') && <GroupRulesGate />}
             <ActivityPing />
+            <PerfWatch />
             {role && <StaffTour role={role} />}
             <IdleSignOut />
             {/* 2026-10-24 (owner): the template's monthly questionnaire (CompulsoryFeedbackBlocker, English, wrong month) is

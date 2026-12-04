@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react'
+import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -212,6 +213,7 @@ function NewAccount({ onDone }: { onDone: () => void }) {
             <input type="date" dir="ltr" className={input} value={k.dob} onChange={(e) => setKids(kids.map((x, j) => (j === i ? { ...x, dob: e.target.value } : x)))} />
             <select className={input} value={k.gender} onChange={(e) => setKids(kids.map((x, j) => (j === i ? { ...x, gender: e.target.value } : x)))}><option value="">—</option><option value="MALE">{L('Boy', 'ولد')}</option><option value="FEMALE">{L('Girl', 'بنت')}</option></select>
             <button type="button" onClick={() => setKids(kids.filter((_, j) => j !== i))} className="text-sm text-red-700">{L('Remove', 'شيل')}</button>
+            <div className="sm:col-span-5"><DuplicateHint firstName={k.firstName} lastName={k.lastName} dateOfBirth={k.dob || null} phones={[f.phone]} /></div>
           </div>
         ))}
         <button type="button" onClick={() => setKids([...kids, { firstName: '', lastName: f.lastName, dob: '', gender: '' }])} className={`${btn} border border-slate-300`}>+ {L('Add a child (optional)', 'ضيف ابن / بنت (اختياري)')}</button>

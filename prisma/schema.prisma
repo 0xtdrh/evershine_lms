@@ -7242,3 +7242,19 @@ model StaffDocument {
 
   @@index([userId])
 }
+
+/// S334 (owner 4/12): system health — speed of screens (PAGE) and requests (API) as people feel them.
+/// One row per Cairo day + kind + cleaned path (ids replaced by [id]); added up by POST /api/perf, read by the security page.
+model PerfStat {
+  id        String   @id @db.VarChar(191)
+  day       String   @db.VarChar(10)
+  kind      String   @db.VarChar(4)
+  path      String   @db.VarChar(191)
+  count     Int      @default(0)
+  totalMs   BigInt   @default(0)
+  maxMs     Int      @default(0)
+  slowCount Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@index([day])
+}

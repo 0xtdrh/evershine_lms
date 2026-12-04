@@ -1,6 +1,6 @@
 /**
  * POST /api/students/duplicates { firstName, lastName, dateOfBirth?, phones[] } — is this child maybe registered already?
- * Used by the admission form before saving (students:create). Rules: lib/students/duplicates.ts.
+ * Used by the admission form before saving (students:create) and, S338, while typing in the quick register / family accounts. Rules: lib/students/duplicates.ts.
  */
 
 import { z } from 'zod'
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
   const role = session.user.role as Role
-  if (!checkPermission(role, 'students', 'create') && !checkPermission(role, 'admissions', 'approve')) return errors.forbidden()
+  // S338: also the quick register at the branch desk and family accounts (family_accounts:create)
+  if (!checkPermission(role, 'students', 'create') && !checkPermission(role, 'admissions', 'approve') && !checkPermission(role, 'family_accounts', 'create')) return errors.forbidden()
   const parsed = body.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const d = parsed.data

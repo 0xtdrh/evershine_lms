@@ -16,7 +16,9 @@ param(
   [Parameter(Mandatory = $true)][string]$DumpFile,
   [string]$MysqlDir = 'D:\mysql',
   [switch]$CompareLive,
-  [int]$Port = 3399
+  [int]$Port = 3399,
+  # S335 (4/12): write the result as JSON (the app shows it + a today task when it is old or failed)
+  [string]$ResultFile = ''
 )
 
 # 'Continue': in Windows PowerShell 5.1, 'Stop' turns any native stderr line into a crash.
@@ -46,11 +48,15 @@ if ($DumpFile -like '*.gz') {
   $gz.CopyTo($out); $out.Close(); $gz.Close(); $in.Close()
 }
 
-# Manifest rows (in-app backups only)
+# Manifest rows: in-app backups carry «-- ROWCOUNT» lines; local daily backups (start-local) keep them in <name>.counts.txt
 $manifest = @{}
-Select-String -Path $sqlFile -Pattern '^-- ROWCOUNT (\S+) (\d+)$' | ForEach-Object {
-  $manifest[$_.Matches[0].Groups[1].Value.ToLower()] = [int64]$_.Matches[0].Groups[2].Value
+$countsFile = $DumpFile -replace '\.sql(\.gz)?$', '.counts.txt'
+if ($countsFile -ne $DumpFile -and (Test-Path $countsFile)) {
+  Get-Content $countsFile | ForEach-Object { if ($_ -match '^(\S+)\s+(\d+)$') { $manifest[$Matches[1].ToLower()] = [int64]$Matches[2] } }
 }
+if ($manifest.Count -eq 0) { Select-String -Path $sqlFile -Pattern '^-- ROWCOUNT (\S+) (\d+)$' | ForEach-Object {
+  $manifest[$_.Matches[0].Groups[1].Value.ToLower()] = [int64]$_.Matches[0].Groups[2].Value
+} }
 $lastLine = Get-Content $sqlFile -Tail 1
 Write-Host "Last line of dump: $lastLine"
 if ($lastLine -notmatch 'Dump completed') { Write-Host 'WARNING: dump does not end with "Dump completed" - it may be truncated.' -ForegroundColor Yellow }
@@ -139,12 +145,25 @@ try {
     Write-Host "Changed on Railway AFTER the backup was taken (normal, not a backup problem):" -ForegroundColor Yellow
     $changedSince | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
   }
+  if ($ResultFile) {
+    $res = [ordered]@{ checkedAt = (Get-Date).ToUniversalTime().ToString('o'); file = (Split-Path $DumpFile -Leaf); ok = ($broken.Count -eq 0 -and $restored.Count -gt 0)
+      tables = $restored.Count; rows = $totalRows; withManifest = $hasManifest; broken = @($broken | Select-Object -First 20) }
+    $res | ConvertTo-Json -Depth 3 | Set-Content -Encoding UTF8 $ResultFile
+  }
   if ($broken.Count -eq 0) { Write-Host 'RESULT: PASS - the backup restored completely.' -ForegroundColor Green }
   else {
     Write-Host "RESULT: FAIL - $($broken.Count) table(s) did not restore correctly:" -ForegroundColor Red
     $broken | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
     $global:LASTEXITCODE = 1
   }
+}
+catch {
+  # S335: a restore that stops half way is a failed check too (the app shows it)
+  if ($ResultFile) {
+    [ordered]@{ checkedAt = (Get-Date).ToUniversalTime().ToString('o'); file = (Split-Path $DumpFile -Leaf); ok = $false; tables = 0; rows = 0
+      withManifest = ($manifest.Count -gt 0); broken = @(); error = "$($_.Exception.Message)" } | ConvertTo-Json -Depth 3 | Set-Content -Encoding UTF8 $ResultFile
+  }
+  throw
 }
 finally {
   if ($server) {

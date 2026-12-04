@@ -13,6 +13,10 @@ export interface HealthItem { id: string; label: string; href: string }
 export interface HealthCheck { key: string; en: string; ar: string; fixEn: string; fixAr: string; severity: Severity; count: number; items: HealthItem[] }
 
 const SAMPLE = 50
+/** S337: a student's birth date outside these ages is shown as «looks wrong» (students are 4 years old to university / adults). */
+export const BIRTH_MIN_AGE = 3, BIRTH_MAX_AGE = 60
+/** S337: the problems the front desk fixes itself — its weekly «fix» list (today task deskFixList, page /dashboard/data-health?desk=1). */
+export const DESK_KEYS = ['studentNoGuardian', 'guardianBadPhone', 'studentTwoGroupsSameLevel', 'studentBadBirth', 'studentDuplicate', 'studentNoGroup', 'enrollmentInFinishedGroup', 'guardianNoStudent']
 const L_WEEK = 'أسبوع', L_MONTH = 'شهر'
 const sName = (s: { firstName: string; lastName: string; registrationNumber?: string | null }) => `${s.firstName} ${s.lastName}`.trim() + (s.registrationNumber ? ` (${s.registrationNumber})` : '')
 const gName = (g: { className: string; sectionName: string; campus?: { name: string } | null }) => `${g.className} ${g.sectionName}`.trim() + (g.campus ? ` — ${g.campus.name}` : '')
@@ -46,6 +50,36 @@ async function run(p: Places): Promise<HealthCheck[]> {
       for (const s of rows) if (items.length < SAMPLE) items.push({ id: s.id, label: `${sName(s)} · ${d.d}`, href: `/dashboard/students/${s.id}` })
     }
     add({ key: 'studentDuplicate', severity: 'MEDIUM', en: 'Possible duplicate students (same name and birth date)', ar: 'طلاب ممكن يكونوا متكررين (نفس الاسم وتاريخ الميلاد)', fixEn: 'Check if they are the same child; keep one and withdraw the other.', fixAr: 'اتأكد لو هما نفس الطفل؛ سيب واحد واعتبر التاني منسحب.' }, new Set(items.map((i) => i.id)).size, items)
+  }
+  // S337 (owner 4/12): the front desk's weekly «fix» list
+  {
+    const now = new Date()
+    const young = new Date(now); young.setFullYear(now.getFullYear() - BIRTH_MIN_AGE)
+    const old = new Date(now); old.setFullYear(now.getFullYear() - BIRTH_MAX_AGE)
+    const where = { ...activeStudent, OR: [{ dateOfBirth: { gt: young } }, { dateOfBirth: { lt: old } }] }
+    const [n, rows] = await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: { ...stuSel, dateOfBirth: true }, take: SAMPLE })])
+    add({ key: 'studentBadBirth', severity: 'MEDIUM', en: `Birth dates that look wrong (younger than ${BIRTH_MIN_AGE} or older than ${BIRTH_MAX_AGE})`, ar: `تواريخ ميلاد شكلها غلط (أصغر من ${BIRTH_MIN_AGE} سنين أو أكبر من ${BIRTH_MAX_AGE} سنة)`, fixEn: 'Open the student and correct the birth date (age groups, suggestions and birthdays use it).', fixAr: 'افتح الطالب وصحّح تاريخ الميلاد (الأعمار والاقتراحات وأعياد الميلاد بتعتمد عليه).' }, n, rows.map((s) => ({ id: s.id, label: `${sName(s)} · ${s.dateOfBirth.toISOString().slice(0, 10)}`, href: `/dashboard/students/${s.id}` })))
+  }
+  {
+    const where = { isActive: true, students: { some: activeStudent } }
+    const ids = (await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM Guardian WHERE isActive = 1 AND (phoneNumber NOT REGEXP '^\\\\+?[0-9]{10,15}$' OR (phoneNumber REGEXP '^01' AND CHAR_LENGTH(phoneNumber) <> 11)) LIMIT 1000`)).map((r) => r.id)
+    const rows = ids.length ? await prisma.guardian.findMany({ where: { ...where, id: { in: ids } }, select: { id: true, firstName: true, lastName: true, phoneNumber: true, students: { select: { id: true }, take: 1 } }, take: 500 }) : []
+    add({ key: 'guardianBadPhone', severity: 'HIGH', en: 'Parents whose phone number looks wrong or incomplete', ar: 'أولياء أمور رقم تليفونهم ناقص أو شكله غلط', fixEn: 'Call or ask the family and correct the number (it is their portal login and WhatsApp).', fixAr: 'كلّم الأسرة وصحّح الرقم (ده دخولهم للبوابة والواتساب).' }, rows.length, rows.slice(0, SAMPLE).map((g) => ({ id: g.id, label: `${g.firstName} ${g.lastName}`.trim() + ` · ${g.phoneNumber}`, href: g.students[0] ? `/dashboard/students/${g.students[0].id}` : '/dashboard/guardians' })))
+  }
+  if (p.all) {
+    // a parent account with no student and no child waiting to book (no place to limit it by: only for people who see every place)
+    const where = { isActive: true, students: { none: {} }, members: { none: {} } }
+    const [n, rows] = await Promise.all([prisma.guardian.count({ where }), prisma.guardian.findMany({ where, select: { id: true, firstName: true, lastName: true, phoneNumber: true }, take: SAMPLE })])
+    add({ key: 'guardianNoStudent', severity: 'LOW', en: 'Parents with no student and no child added', ar: 'أولياء أمور من غير طالب ولا طفل متضاف', fixEn: 'Link the parent to their child, or stop the account if it was made by mistake.', fixAr: 'اربط ولي الأمر بابنه، أو وقّف الحساب لو اتعمل بالغلط.' }, n, rows.map((g) => ({ id: g.id, label: `${g.firstName} ${g.lastName}`.trim() + ` · ${g.phoneNumber}`, href: '/dashboard/guardians' })))
+  }
+  {
+    const twice = await prisma.$queryRawUnsafe<{ studentId: string; levelId: string }[]>(
+      `SELECT e.studentId, c.levelId FROM StudentEnrollment e JOIN ClassSection c ON c.id = e.classSectionId
+       WHERE e.status = 'ACTIVE' AND c.status = 'ACTIVE' AND c.levelId IS NOT NULL GROUP BY e.studentId, c.levelId HAVING COUNT(*) > 1 LIMIT 500`)
+    const rows = twice.length ? await prisma.student.findMany({ where: { ...activeStudent, id: { in: twice.map((t) => t.studentId) } }, select: stuSel, take: SAMPLE }) : []
+    const n = twice.length ? await prisma.student.count({ where: { ...activeStudent, id: { in: twice.map((t) => t.studentId) } } }) : 0
+    add({ key: 'studentTwoGroupsSameLevel', severity: 'HIGH', en: 'Students in two active groups of the same level', ar: 'طلاب في جروبين شغالين لنفس المستوى', fixEn: 'Keep the right group and remove the student from the other (or the family pays twice).', fixAr: 'سيب الجروب الصح وشيل الطالب من التاني (وإلا الأسرة هتدفع مرتين).' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
   }
 
   // groups
@@ -129,4 +163,14 @@ export async function dataHealth(user: Who) {
   const order: Record<Severity, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 }
   checks.sort((a, b) => (a.count ? 0 : 1) - (b.count ? 0 : 1) || order[a.severity] - order[b.severity])
   return { checks, problems: checks.reduce((n, c) => n + (c.count ? 1 : 0), 0) }
+}
+
+/** S337: only the front desk's problems (kept 10 minutes per person: the full check is heavy). */
+export async function deskFixList(user: Who) {
+  const { cached } = await import('@/lib/cache/ttl')
+  return cached(`desk-fix:${user.id}`, 10 * 60_000, async () => {
+    const all = await run(await loadPlaces(user))
+    const checks = DESK_KEYS.map((k) => all.find((c) => c.key === k)).filter((c): c is HealthCheck => !!c)
+    return { checks, problems: checks.reduce((n, c) => n + (c.count ? 1 : 0), 0), items: checks.reduce((n, c) => n + c.count, 0) }
+  })
 }

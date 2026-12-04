@@ -72,9 +72,9 @@ if [ "${E2E_PROD:-}" = 1 ]; then
   if [ "${E2E_PREBUILT:-}" = 1 ] && [ -f .next/BUILD_ID ]; then echo "using the existing build (E2E_PREBUILT=1)"; else
   npx next build --webpack > /d/tn-e2e-build.log 2>&1 || { echo "build failed"; tail -20 /d/tn-e2e-build.log; exit 1; }
   fi
-  DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
+  DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
 else
-DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local NODE_OPTIONS="--max-old-space-size=6144" npx next dev -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
+DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144" npx next dev -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
 fi
 APP_PID=$!
 for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' $B/api/auth/csrf)" = "200" ] && break; sleep 3; done
@@ -4835,6 +4835,38 @@ api PUT /api/access '{"subject":"ROLE:BRANCH_MANAGER","changes":[{"resource":"cr
 check "د: «approve CRM» switched off for branch managers on the permissions page → the school rule is refused; back to default → allowed" "$(curl -s -b "$DJ" -X PUT -H 'Content-Type: application/json' -d "$SSET" $B/api/schools/settings | jq_ "d['success']")/$(api PUT /api/access '{"subject":"ROLE:BRANCH_MANAGER","changes":[{"resource":"crm","action":"approve","allowed":null}]}' | jq_ "d['success']")/$(curl -s -b "$DJ" -X PUT -H 'Content-Type: application/json' -d "$SSET" $B/api/schools/settings | jq_ "d['success']")" "False/True/True"
 check "د: the Admin still saves the booking rules and family-account settings (platform settings)" "$(api GET /api/bookings/rules | jq_ "d['success']")/$(api GET /api/family-accounts/settings | jq_ "d['success']")" "True/True"
 rm -f "$DJ"
+echo "== 111aq. S335 (owner 4/12): the weekly restore test of the newest backup — shown on the backups page + a today task when missing / old / failed"
+RCF=/d/tn-e2e-backup-check.json; rm -f "$RCF"
+RCS() { api GET /api/admin/backups/restore-check | jq_ "d['data']['state']"; }
+check "no restore test yet → NONE; the front desk cannot read it" "$(RCS)/$(secapi GET /api/admin/backups/restore-check | jq_ "d['success']")" "NONE/False"
+sleep 31
+check "no restore test yet → the Super Admin sees it in «your work today»" "$(api GET /api/today | TK "'backupCheckDue' in t")" "True"
+printf '\xef\xbb\xbf{"checkedAt":"%s","file":"local-x.sql.gz","ok":true,"tables":136,"rows":5000,"withManifest":true,"broken":[]}' "$(date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ)" > "$RCF"
+check "a passing check 2 days ago (file written by PowerShell with a BOM) → OK, 136 tables" "$(RCS)/$(api GET /api/admin/backups/restore-check | jq_ "d['data']['tables']")" "OK/136"
+printf '{"checkedAt":"%s","file":"local-x.sql.gz","ok":true,"tables":136,"rows":5000,"withManifest":true,"broken":[]}' "$(date -u -d '-10 days' +%Y-%m-%dT%H:%M:%SZ)" > "$RCF"
+check "a passing check 10 days ago → OLD" "$(RCS)" "OLD"
+printf '{"checkedAt":"%s","file":"local-x.sql.gz","ok":false,"tables":136,"rows":5000,"withManifest":true,"broken":["Student (restored=9 manifest=10 live=)"]}' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RCF"
+check "a table that came back short → FAILED with the table named" "$(RCS)/$(api GET /api/admin/backups/restore-check | jq_ "d['data']['broken'][0][:7]")" "FAILED/Student"
+rm -f "$RCF"
+echo "== 111ar. S334 (owner 4/12): system health — speed of screens and requests, measured in people's browsers"
+PERFB='{"samples":[{"kind":"API","path":"/api/e2e-perf/cm1234567890abcdefghij?x=1","ms":2000},{"kind":"API","path":"/api/e2e-perf/123","ms":1000},{"kind":"PAGE","path":"/dashboard/e2e-perf","ms":3500},{"kind":"PAGE","path":"/login","ms":10}]}'
+check "the Super Admin's browser sends a batch → 204; the front desk's too; a stranger's is ignored" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST -H 'Content-Type: application/json' -d "$PERFB" $B/api/perf)/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "$PERFB" $B/api/perf)/$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$PERFB" $B/api/perf)" "204/204/204"
+check "added into one row per day + path (ids cleaned, /login dropped): 4 requests, 2 screens" "$(M "SELECT CONCAT(COALESCE(SUM(CASE WHEN kind='API' AND path='/api/e2e-perf/[id]' THEN count END),0),'/',COALESCE(SUM(CASE WHEN kind='PAGE' AND path='/dashboard/e2e-perf' THEN count END),0),'/',SUM(path LIKE '/login%')) FROM PerfStat")" "4/2/0"
+api POST /api/perf "$PERFB" >/dev/null
+check "the security page lists the slowest: the slow request with its average and slow share; the front desk cannot read it" "$(api GET '/api/perf?days=1' | jq_ "[(r['avgMs'], r['slowPct'], r['count']) for r in d['data']['requests']['slowest'] if r['path']=='/api/e2e-perf/[id]']")/$(api GET '/api/perf?days=1' | jq_ "[r['avgMs'] for r in d['data']['pages']['slowest'] if r['path']=='/dashboard/e2e-perf']")/$(secapi GET /api/perf | jq_ "d['success']")" "[(1500, 50, 6)]/[3500]/False"
+M "DELETE FROM PerfStat WHERE path LIKE '%e2e-perf%'"
+echo "== 111as. S337 (owner 4/12): the front desk's weekly «fix the data» list (data health, front-desk problems only)"
+DFIDS=$(secapi GET '/api/students?limit=100&enrollmentStatus=ACTIVE' | jq_ "','.join(\"'\"+x['id']+\"'\" for x in d['data'])")
+DFG=$(M "SELECT g.id FROM Guardian g JOIN _GuardianToStudent gs ON gs.A=g.id WHERE g.isActive=1 AND gs.B IN ($DFIDS) LIMIT 1")
+DFP=$(M "SELECT phoneNumber FROM Guardian WHERE id='$DFG'"); DFS=$(M "SELECT B FROM _GuardianToStudent WHERE A='$DFG' AND B IN ($DFIDS) LIMIT 1"); DFD=$(M "SELECT dateOfBirth FROM Student WHERE id='$DFS'")
+M "UPDATE Guardian SET phoneNumber='0101' WHERE id='$DFG'"; M "UPDATE Student SET dateOfBirth=DATE_ADD(NOW(), INTERVAL 1 YEAR) WHERE id='$DFS'"
+DFR=$(secapi GET '/api/data-health?desk=1&fresh=1')
+check "the front desk opens its «fix» list (not the full data health): a wrong phone and a birth date in the future show, each with a link" "$(echo "$DFR" | jq_ "d['success']")/$(echo "$DFR" | jq_ "[c['count']>=1 for c in d['data']['checks'] if c['key'] in ('guardianBadPhone','studentBadBirth')]")/$(echo "$DFR" | jq_ "any(c['key'].startswith('money') or c['key']=='groupNoInstructor' for c in d['data']['checks'])")/$(secapi GET /api/data-health | jq_ "d['success']")" "True/[True, True]/False/False"
+check "the list is in the front desk's «your work today»" "$(secapi GET /api/today | TK "t.get('deskFixList',0)>=2")" "True"
+M "UPDATE Guardian SET phoneNumber='$DFP' WHERE id='$DFG'"; M "UPDATE Student SET dateOfBirth='$DFD' WHERE id='$DFS'"
+check "fixed → «check again» no longer lists them" "$(secapi GET '/api/data-health?desk=1&fresh=1' | jq_ "[x['id'] for c in d['data']['checks'] if c['key'] in ('guardianBadPhone','studentBadBirth') for x in c['items'] if x['id'] in ('$DFG','$DFS')]")" "[]"
+DSN=$(M "SELECT firstName FROM Student WHERE id='$DFS'")
+check "S338: typing a child that exists (same first name + the parent's phone) in the quick register warns before saving" "$(secapi POST /api/students/duplicates "{\"firstName\":\"$DSN\",\"lastName\":\"\",\"phones\":[\"$DFP\"]}" | jq_ "any(x['id']=='$DFS' for x in d['data'])")" "True"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

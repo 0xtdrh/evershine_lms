@@ -53,6 +53,8 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   workMine: async (c) => { await (await import('@/lib/work/auto-engine')).autoTasksThrottled(); return (await (await import('@/lib/work/engine')).todayCounts(c.user)).mine },
   workTeamLate: async (c) => (await (await import('@/lib/work/engine')).todayCounts(c.user)).teamLate,
   staffContractsEnding: async (c) => (checkPermission(c.user.role as never, 'account_management', 'update') ? (await import('@/lib/staff/hr-engine')).endingSoonCount(c.user) : 0),
+  deskFixList: async (c) => (await (await import('@/lib/health/checks')).deskFixList(c.user)).items,
+  backupCheckDue: async (c) => (c.user.role === 'SUPER_ADMIN' ? (await import('@/lib/backup/restore-check')).restoreCheckNeedsLook() : 0),
   accessReviewDue: async (c) => (c.user.role === 'SUPER_ADMIN' && (await (await import('@/lib/staff/hr-engine')).reviewIsDue()) ? 1 : 0),
   buildPhotos: async (c) => ['TEACHER', 'SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'].includes(c.user.role) ? (await (await import('@/lib/videos/build-engine')).buildQueue(c.user)).length : 0,
   crmAtRisk: async (c) => (await (await import('@/lib/crm/bodies-engine')).familiesHealth(c.user, true)).counts.RISK,

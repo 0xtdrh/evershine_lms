@@ -28,6 +28,7 @@ const ALLOWED: Record<string, string> = {
   'landing/inquiries/export': 'old template export',
   'lms/analytics': 'permission + no secretaries (owner rule)',
   'owner-board/summary': 'the owner\'s own board',
+  'perf': 'everyone sends speed numbers; reading them is a Super Admin system tool',
   'permissions/place/[campusId]': 'Super Admin only', 'permissions/user/[userId]': 'Super Admin only',
   'profitability/settings': 'permission + no branch manager',
   'ratings/overview': 'instructor own view', 'ratings/parent': 'family own', 'ratings/student': 'student own',

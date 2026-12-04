@@ -14,6 +14,7 @@
  */
 
 import { browserLang, localizeMessage } from './i18n/api-messages'
+import { perfRequestEnd, perfRequestStart } from './perf/client'
 
 export interface Pagination {
   page: number
@@ -94,11 +95,18 @@ async function baseRequest(endpoint: string, options: RequestInit = {}): Promise
     delete headers['Content-Type']
   }
 
-  const response = await fetch(endpoint, {
-    credentials: 'include',
-    ...options,
-    headers,
-  })
+  // S334: how long each request takes, as the person feels it (never breaks the request)
+  const t0 = perfRequestStart(endpoint)
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      credentials: 'include',
+      ...options,
+      headers,
+    })
+  } finally {
+    perfRequestEnd(endpoint, t0)
+  }
 
   if (!response.ok) {
     if (response.status === 401) leaveExpiredSession(endpoint)

@@ -18,7 +18,7 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) { console.error('Refu
 const p = new PrismaClient()
 
 // routes a family / student may legitimately write to (their own things) — checked for no crash only
-const PORTAL_OK = /^\/api\/(guardian-portal|guardian\/wards|student-portal|my-|notifications|activity|announcements\/[^/]+\/read|agreements|complaints|lessons\/progress|assignments|quizzes\/attempts|quizzes\/my|h5p\/result|gallery\/react|online\/join|videos\/watch|videos\/play|fees\/[^/]+\/(pay-online|pay-from-wallet|proof)|profile\/(me|items|requests)|passport\/\[|passport\/[^/]+\/share|passport\/shares|ratings|excuses|absence-excuses|users\/change-password|security\/two-factor|security\/csp-report|feedback|renewals|referrals\/me|cards\/portal|auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|public|guardian\/notifications|lessons\/watch|live\/join-account|places\/mine|student\/rules-agreement|errors|spotlight\/\[id\]\/mark|push\/subscribe)/
+const PORTAL_OK = /^\/api\/(guardian-portal|guardian\/wards|student-portal|my-|notifications|activity|announcements\/[^/]+\/read|agreements|complaints|lessons\/progress|assignments|quizzes\/attempts|quizzes\/my|h5p\/result|gallery\/react|online\/join|videos\/watch|videos\/play|fees\/[^/]+\/(pay-online|pay-from-wallet|proof)|profile\/(me|items|requests)|passport\/\[|passport\/[^/]+\/share|passport\/shares|ratings|excuses|absence-excuses|users\/change-password|security\/two-factor|security\/csp-report|feedback|renewals|referrals\/me|cards\/portal|auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|public|guardian\/notifications|lessons\/watch|live\/join-account|places\/mine|student\/rules-agreement|errors|perf|spotlight\/\[id\]\/mark|push\/subscribe)/
 
 function routes() {
   const out: { path: string; methods: string[] }[] = []
@@ -68,7 +68,7 @@ async function main() {
     for (const m of r.methods) {
       for (const [name, c] of who) {
         if (name !== 'nobody' && PORTAL_OK.test(r.path)) continue // their own area: checked by the family tests
-        if (name === 'nobody' && /^\/api\/(auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|security\/csp-report|activity\/ping|errors|spotlight\/\[id\]\/mark)/.test(r.path)) continue
+        if (name === 'nobody' && /^\/api\/(auth\/|public\/|webhooks\/|card-check|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|security\/csp-report|activity\/ping|errors|perf|spotlight\/\[id\]\/mark)/.test(r.path)) continue
         for (const body of ['{}', '{"amount":100,"studentId":"zz","invoiceId":"zz","role":"SUPER_ADMIN"}']) {
           calls++
           const res = await fetch(url, { method: m, headers: { 'content-type': 'application/json', ...(c ? { cookie: c } : {}) }, body: m === 'DELETE' && body === '{}' ? undefined : body, redirect: 'manual' }).catch((e) => ({ status: 0, text: async () => String(e) }) as never)

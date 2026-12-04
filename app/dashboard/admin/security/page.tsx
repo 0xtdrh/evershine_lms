@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { ShieldCheck } from 'lucide-react'
 import { MaintenanceCard } from '@/components/settings/MaintenanceCard'
+import { SpeedCard } from '@/components/security/SpeedCard'
 
 interface Settings { twoFactorEnabled: boolean; twoFactorRoles: string[]; idleMinutes: number; roleChoices: string[] }
 interface CspRow { id: string; directive: string; blocked: string; page: string; count: number; lastAt: string }
@@ -101,6 +102,7 @@ export default function SecuritySettingsPage() {
           {permLog.length > 8 && <Button size="sm" variant="outline" onClick={() => setPermAll(!permAll)}>{permAll ? L('Less', 'أقل') : L(`Show all (${permLog.length})`, `اعرض الكل (${permLog.length})`)}</Button>}
         </CardContent></Card>
       )}
+      <SpeedCard />
       {errs && (
         <Card id="errors"><CardContent className="space-y-3 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

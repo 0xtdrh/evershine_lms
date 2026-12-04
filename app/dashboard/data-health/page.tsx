@@ -3,6 +3,7 @@
 /** 2026-10-18 data health check — problems that cause wrong bills, missing lessons or lost parents, with links to fix. */
 
 import Link from 'next/link'
+import { useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -24,17 +25,25 @@ export default function DataHealthPage() {
   const { locale } = useI18n()
   const ar = locale === 'ar'
   const { can, ready, role } = useMyPermissions()
-  const { data, isLoading, refetch, isFetching } = useQuery({ queryKey: ['data-health'], queryFn: () => fetchApi<{ checks: Check[]; problems: number }>('/api/data-health'), enabled: ready && can('audit_logs', 'read') })
+  const fresh = useRef(false)
+  // S337: the front desk (no audit_logs) — or ?desk=1 — gets only its own «fix» list
+  const wantDesk = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('desk') === '1'
+  const desk = ready && (wantDesk || !can('audit_logs', 'read')) && can('students', 'update')
+  const { data, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ['data-health', desk],
+    queryFn: () => fetchApi<{ checks: Check[]; problems: number }>(desk ? `/api/data-health?desk=1${fresh.current ? '&fresh=1' : ''}` : '/api/data-health').finally(() => { fresh.current = false }),
+    enabled: ready && (desk || can('audit_logs', 'read')),
+  })
   if (role && !ready) return null
-  if (!can('audit_logs', 'read')) return <AccessDenied title={L('Data health', 'صحة البيانات')} message={L("You don't have access to the data health check.", 'مالكش صلاحية على فحص البيانات.')} />
+  if (!desk && !can('audit_logs', 'read')) return <AccessDenied title={L('Data health', 'صحة البيانات')} message={L("You don't have access to the data health check.", 'مالكش صلاحية على فحص البيانات.')} />
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><HeartPulse className="h-7 w-7 text-indigo-600" /> {L('Data health', 'صحة البيانات')}</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><HeartPulse className="h-7 w-7 text-indigo-600" /> {desk ? L('Fix the data', 'صلّح البيانات') : L('Data health', 'صحة البيانات')}</h1>
           <p className="mt-1 text-sm text-slate-500">{L('Problems in the data that cause wrong bills, missing lessons or lost parents. Open each one to fix it. Run it after entering the real data, then now and then.', 'مشاكل في البيانات بتعمل فواتير غلط أو دروس مش ظاهرة أو أولياء أمور مش واصلهم حاجة. افتح كل واحدة وصلّحها. شغّله بعد إدخال البيانات الحقيقية، وكل فترة.')}</p>
         </div>
-        <Button size="sm" variant="outline" disabled={isFetching} onClick={() => refetch()}>{isFetching ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <RefreshCw className="me-1 h-4 w-4" />}{L('Check again', 'افحص تاني')}</Button>
+        <Button size="sm" variant="outline" disabled={isFetching} onClick={() => { fresh.current = true; refetch() }}>{isFetching ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <RefreshCw className="me-1 h-4 w-4" />}{L('Check again', 'افحص تاني')}</Button>
       </div>
       {isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>

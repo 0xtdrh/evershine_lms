@@ -8,7 +8,8 @@ import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
-import { DatabaseBackup, Download, Loader2, RefreshCw } from 'lucide-react'
+import { DatabaseBackup, Download, Loader2, RefreshCw, ShieldCheck } from 'lucide-react'
+import type { RestoreCheck } from '@/lib/backup/restore-check'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface StoredBackup {
@@ -42,6 +43,13 @@ export default function BackupsPage() {
   const backupsQuery = useQuery({
     queryKey: ['admin-backups'],
     queryFn: () => fetchApi<{ backups: StoredBackup[]; keep: number }>('/api/admin/backups'),
+    enabled: isSuperAdmin,
+  })
+
+  // S335: the weekly restore test (only where the computer copy runs it)
+  const checkQuery = useQuery({
+    queryKey: ['admin-backups-restore-check'],
+    queryFn: () => fetchApi<RestoreCheck>('/api/admin/backups/restore-check'),
     enabled: isSuperAdmin,
   })
 
@@ -84,6 +92,8 @@ export default function BackupsPage() {
         </div>
       )}
 
+      {checkQuery.data && checkQuery.data.state !== 'NOT_SET' && <RestoreCheckCard c={checkQuery.data} />}
+
       <Card>
         <CardHeader>
           <CardTitle>{L('Stored backups', 'النسخ المحفوظة')}</CardTitle>
@@ -120,6 +130,30 @@ export default function BackupsPage() {
           )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function RestoreCheckCard({ c }: { c: RestoreCheck }) {
+  const tone = c.state === 'OK' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : c.state === 'FAILED' ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-900'
+  const head =
+    c.state === 'OK' ? L('The newest backup was restored and checked: complete', 'آخر نسخة اترجعت في نسخة تجربة واتراجعت: كاملة')
+      : c.state === 'FAILED' ? L('The last restore test FAILED: the backup may not be usable', 'آخر اختبار رجوع فشل: النسخة ممكن ماتنفعش')
+        : c.state === 'OLD' ? L('The restore test is older than 8 days', 'آخر اختبار رجوع أقدم من 8 أيام')
+          : L('No restore test yet (it runs in the background once a week when the system starts)', 'لسه مفيش اختبار رجوع (بيشتغل لوحده مرة في الأسبوع لما السيستم يفتح)')
+  return (
+    <div data-testid="restore-check" data-state={c.state} className={`rounded-md border p-3 text-sm ${tone}`}>
+      <p className="flex items-center gap-2 font-medium"><ShieldCheck className="h-4 w-4" /> {head}</p>
+      {c.checkedAt && (
+        <p className="mt-1 text-xs">
+          {L('Checked', 'اتعمل')} {dmyTime(c.checkedAt)} · {c.file} · {c.tables} {L('tables', 'جدول')} · {c.rows.toLocaleString('en')} {L('rows', 'صف')}
+          {!c.withManifest && L(' · no row counts to compare with', ' · مفيش عدد صفوف يتقارن بيه')}
+        </p>
+      )}
+      {c.error && <p className="mt-1 text-xs">{c.error}</p>}
+      {c.broken.length > 0 && (
+        <ul className="mt-1 list-disc ps-5 text-xs">{c.broken.map((b) => <li key={b} dir="ltr">{b}</li>)}</ul>
+      )}
     </div>
   )
 }

@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown, MapPin, Plus, Trash2, Users } from 'lucide-react'
+import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { fetchApi } from '@/lib/api-client'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { commonGroup, dobFrom, type Card } from '@/lib/register/rules'
@@ -189,6 +190,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                 </div>
                 {k.d && k.m && k.y && !kidDob(k) && <p className="mt-1 text-xs text-rose-600">{L('This day does not exist', 'اليوم ده مش موجود')}</p>}
               </div>
+              {mode === 'STAFF' && <DuplicateHint firstName={k.firstName} lastName={family ? family.name.split(' ').slice(1).join(' ') : parent.lastName} dateOfBirth={kidDob(k) ? String(kidDob(k)) : null} phones={[parent.phone]} />}
               <div className="grid grid-cols-2 gap-2">
                 {(['MALE', 'FEMALE'] as const).map((gd) => <button key={gd} type="button" aria-pressed={k.gender === gd} onClick={() => setKids(kids.map((x, j) => (j === i ? { ...x, gender: gd } : x)))} className={`min-h-12 rounded-xl border font-semibold ${k.gender === gd ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700'}`}>{gd === 'MALE' ? L('Boy', 'ولد') : L('Girl', 'بنت')}</button>)}
               </div>

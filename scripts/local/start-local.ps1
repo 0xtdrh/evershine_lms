@@ -109,7 +109,26 @@ try {
     & "$bin\mysqldump.exe" --no-defaults -h 127.0.0.1 -P $DbPort -u root --single-transaction --routines --default-character-set=utf8mb4 "--result-file=$tmp" $db
     $in = [IO.File]::OpenRead($tmp); $out = [IO.File]::Create($bk); $gz = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionLevel]::Optimal)
     $in.CopyTo($gz); $gz.Close(); $out.Close(); $in.Close(); Remove-Item $tmp
-    Get-ChildItem "D:\TechNovaBackups\$tag-2*.sql.gz" | Sort-Object Name -Descending | Select-Object -Skip 14 | Remove-Item
+    # S335 (4/12): exact rows per table, taken now (the app is not running yet, so nothing changes in between)
+    $tables = & "$bin\mysql.exe" --no-defaults -h 127.0.0.1 -P $DbPort -u root -B -N -e "SELECT table_name FROM information_schema.tables WHERE table_schema='$db' AND table_type='BASE TABLE' ORDER BY table_name"
+    $tables = @($tables | Where-Object { $_ -match '^[A-Za-z0-9_]+$' })
+    if ($tables.Count -gt 0) {
+      $countSql = ($tables | ForEach-Object { "SELECT '$_', COUNT(*) FROM ``$_``" }) -join ' UNION ALL '
+      & "$bin\mysql.exe" --no-defaults -h 127.0.0.1 -P $DbPort -u root -B -N $db -e $countSql | Set-Content -Encoding ascii ($bk -replace '\.sql\.gz$', '.counts.txt')
+    }
+    Get-ChildItem "D:\TechNovaBackups\$tag-2*.sql.gz" | Sort-Object Name -Descending | Select-Object -Skip 14 | ForEach-Object {
+      Remove-Item ($_.FullName -replace '\.sql\.gz$', '.counts.txt') -ErrorAction SilentlyContinue; Remove-Item $_.FullName
+    }
+  }
+
+  # ── 2-b. S335: once a week the newest backup is restored into a throw-away server and every table is counted ──────
+  $checkFile = "D:\TechNovaBackups\$tag-backup-check.json"
+  $env:BACKUP_CHECK_FILE = $checkFile
+  $lastCheck = if (Test-Path $checkFile) { (Get-Item $checkFile).LastWriteTime } else { [datetime]::MinValue }
+  if ((Test-Path $bk) -and ((Get-Date) - $lastCheck).TotalDays -ge 7) {
+    Say 'weekly backup check: restoring the newest backup into a test copy (in the background, a few minutes)'
+    Start-Process -WindowStyle Hidden -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+      (Join-Path $repo 'scripts\restore-test.ps1'), '-DumpFile', $bk, '-MysqlDir', $MysqlDir, '-ResultFile', $checkFile)
   }
 
   # ── 3. the Super Admin password ──────────────────────────────────────────────────────────────────────────
