@@ -10,7 +10,7 @@ import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export const TASK_KEYS = [
   // office / managers
-  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'buildPhotos', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
+  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'staffContractsEnding', 'accessReviewDue', 'buildPhotos', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
@@ -44,6 +44,8 @@ export const TASKS: TaskDef[] = [
   { key: 'communityToReview', en: 'Community: what students wrote, to review', ar: 'المجتمع: كتابة طلاب مستنية مراجعتك', href: '/dashboard/community?tab=review', perm: ['community', 'update'] },
   { key: 'workMine', en: 'Your tasks for today (and late ones)', ar: 'مهامك النهارده (والمتأخرة)', href: '/dashboard/work' },
   { key: 'workTeamLate', en: 'Late tasks of your team', ar: 'مهام متأخرة عند فريقك', href: '/dashboard/work?tab=team', urgent: true, perm: ['work_tasks', 'read'] },
+  { key: 'staffContractsEnding', en: 'Staff contracts / probation ending soon', ar: 'عقود أو فترات اختبار موظفين قرّبت تخلص', href: '/dashboard/staff', urgent: true, perm: ['users', 'read'] },
+  { key: 'accessReviewDue', en: 'The 3-monthly permissions review is due', ar: 'ميعاد مراجعة الصلاحيات (كل 3 شهور)', href: '/dashboard/admin/access?tab=review', roles: ['SUPER_ADMIN'] },
   { key: 'buildPhotos', en: '«Build it» photos to check', ar: 'صور «ابنيها» مستنية موافقتك', href: '/dashboard/assignments#build-photos' },
   { key: 'crmAtRisk', en: 'Families at risk of leaving', ar: 'عائلات في خطر نخسرها', href: '/dashboard/crm?tab=risk', urgent: false, perm: ['crm', 'approve'] },
   { key: 'crmOffersAnswered', en: 'Price offers answered — follow up', ar: 'عروض أسعار اترد عليها — كمّل', href: '/dashboard/crm?tab=deals', urgent: true, perm: ['crm', 'update'] },

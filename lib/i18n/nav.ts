@@ -4,7 +4,7 @@
  */
 
 export const NAV_AR: Record<string, string> = {
-  'Dashboard': 'الرئيسية', 'Admin Workspace': 'مساحة الإدارة', 'Permissions': 'الصلاحيات', 'Notifications': 'الإشعارات',
+  'Dashboard': 'الرئيسية', 'Admin Workspace': 'مساحة الإدارة', 'Permissions': 'الصلاحيات (تفصيلي)', 'Easy Permissions': 'الصلاحيات بسهولة', 'Notifications': 'الإشعارات',
   'Settings Centre': 'مركز الإعدادات', 'User Guide': 'دليل الاستخدام', 'Change Log': 'سجل التعديلات', 'Usage': 'الاستخدام', 'Data Health': 'صحة البيانات', 'Settings': 'الإعدادات', 'Platform': 'تشغيل الأنظمة', 'Agreements': 'الموافقات',
   'Role Assumptions': 'الدخول بدور آخر', 'Credential Management': 'إدارة الحسابات', 'Backups': 'النسخ الاحتياطي',
   'Admissions': 'طلبات الالتحاق', 'Landing Leads': 'طلبات الموقع', 'Forms': 'الفورمات', 'Customer Follow-up': 'متابعة العملاء', 'Quick Registration': 'تسجيل سريع', 'First-Session Guarantee': 'ضمان أول حصة', 'Track & Placement Tests': 'اختبارات المسار والمستوى', 'Message Templates': 'قوالب الرسايل', 'Important Now': 'المهم دلوقتي', 'Website': 'الموقع', 'Website Visitors': 'زوار الموقع', 'Students': 'الطلاب', 'Waiting List': 'قائمة الانتظار',

@@ -111,7 +111,7 @@ import { StaffTour } from '@/components/onboarding/StaffTour'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 
 // ─── Role-gated nav items ─────────────────────────────────────────────────────
-interface NavItem {
+export interface NavItem {
   name: string
   href: string
   icon: React.ComponentType<{ className?: string }>
@@ -125,10 +125,11 @@ interface NavItem {
   match?: string[]
 }
 
-const NAV_ITEMS: NavItem[] = [
+export const NAV_ITEMS: NavItem[] = [
   { name: 'Dashboard',       href: '/dashboard',              icon: LayoutDashboard },
   { name: 'User Guide',      href: '/dashboard/guide',        icon: BookOpen },
   { name: 'Admin Workspace', href: '/dashboard/admin',        icon: ShieldCheck,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'] },
+  { name: 'Easy Permissions', href: '/dashboard/admin/access',          icon: ShieldCheck,     roles: ['SUPER_ADMIN'] },
   { name: 'Permissions',     href: '/dashboard/admin/permissions',      icon: ShieldCheck,     roles: ['SUPER_ADMIN'] },
   { name: 'Temporary Permissions', href: '/dashboard/admin/temporary-permissions', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Website Visitors', href: '/dashboard/website-visitors',     icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'MARKETING'], perm: [['website', 'read']] },
@@ -259,7 +260,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'Settings',        href: '/dashboard/settings',     icon: Settings },
 ]
 
-const TEACHER_NAV_ITEMS: NavItem[] = [
+export const TEACHER_NAV_ITEMS: NavItem[] = [
   { name: 'My Students',        href: '/dashboard/teacher/students',          icon: Users },
   { name: 'Student Attendance', href: '/dashboard/teacher/attendance',        icon: ClipboardCheck },
   { name: 'Import Attendance',  href: '/dashboard/teacher/attendance-import', icon: UploadCloud },
@@ -286,7 +287,7 @@ type EffectivePermissions = Record<string, Action[]>
  *   item even if the role is not in `roles`.
  * Until /api/me/permissions has loaded, only the role list is used.
  */
-function isNavItemVisible(item: NavItem, role: string, effective?: EffectivePermissions): boolean {
+export function isNavItemVisible(item: NavItem, role: string, effective?: EffectivePermissions): boolean {
   const listed = !item.roles || item.roles.length === 0 || item.roles.includes(role)
   if (!item.perm || !effective) return listed
 

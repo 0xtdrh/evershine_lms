@@ -22,7 +22,7 @@ export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = 
   { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'Bulk WhatsApp', 'Important Now', 'My Announcements', 'Complaints', 'Help & FAQ', 'Community', 'Referrals', 'Ratings'] },
   { key: 'places', en: 'Branches & partners', ar: 'الفروع والشركاء', items: ['Campuses', 'Partners'] },
   { key: 'reports', en: 'Reports', ar: 'التقارير', items: ['Reports Centre', 'Owner Board', 'Business Growth', 'Profitability', 'Website Visitors', 'Usage', 'Import & Export', 'Attendance Report', 'Groups Financials', 'Financial Reports', 'Month Close', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation', 'Ratings'] },
-  { key: 'settings', en: 'Settings', ar: 'الإعدادات', items: ['Settings Centre', 'Website', 'Import & Export', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Backups', 'Change Log', 'Data Health', 'Settings'] },
+  { key: 'settings', en: 'Settings', ar: 'الإعدادات', items: ['Settings Centre', 'Website', 'Import & Export', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Backups', 'Change Log', 'Data Health', 'Settings'] },
 ]
 
 /** Old template screens (replaced by newer TechNova screens) — Super Admin only, never deleted here. */

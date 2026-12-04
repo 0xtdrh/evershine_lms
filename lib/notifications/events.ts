@@ -73,6 +73,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMPLAINT_NEW', label: 'New complaint', description: 'Complaint handlers: a new complaint, suggestion or praise', audience: 'STAFF' },
   { key: 'COMPLAINT_ESCALATED', label: 'Complaint escalated', description: 'Managers: no reply before the deadline, or the sender says it is not solved', audience: 'STAFF' },
   { key: 'CURRICULUM_REVIEW', label: 'Curriculum to review', description: 'Approvers: a curriculum version was sent for review', audience: 'STAFF' },
+  { key: 'STAFF_FILE', label: 'Staff file & onboarding', description: 'Managers: a staff contract or probation is about to end (S310); a new staff member: welcome + first-week tasks (S306)', audience: 'STAFF' },
   { key: 'PARTNER_CONTRACT_ENDING', label: 'Partner contract ending', description: 'People with partner access: a partner contract is about to end, or has ended (M1)', audience: 'STAFF' },
   { key: 'PARTNER_STATEMENT', label: 'Partner statement to approve', description: 'People who approve partner statements: a new statement is waiting (part 1-B)', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_PENDING', label: 'Announcement to approve', description: 'Approvers: an announcement waits for approval', audience: 'STAFF' },

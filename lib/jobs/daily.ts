@@ -90,6 +90,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('temporaryGrants', async () => (await import('@/lib/permissions/temporary')).temporaryGrantsJob())
   await step('installments', async () => (await import('@/lib/installments/engine')).installmentsDailyJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
+  await step('staffFile', async () => (await import('@/lib/staff/hr-engine')).staffFileDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())
   await step('learningFollowUp', async () => (await import('@/lib/followup/engine')).followUpSweep())
   await step('workAuto', async () => (await import('@/lib/work/auto-engine')).autoTasksSweep())

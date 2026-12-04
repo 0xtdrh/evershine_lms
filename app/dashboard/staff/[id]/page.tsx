@@ -17,6 +17,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { actionName, categoryName, resourceName, roleName } from '@/lib/admin/permission-labels'
 import { SOURCE_LABEL, type Source } from '@/lib/staff/rules'
+import { OnboardingPanel, StaffFilePanel } from '@/components/staff/StaffHrPanels'
 
 type Perm = { resource: string; category: string; actions: { action: string; allowed: boolean; from: Source }[] }
 type P = {
@@ -159,6 +160,13 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           </div>
         </section>
       </div>
+
+      {canAct && p.role !== 'SUPER_ADMIN' && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <OnboardingPanel userId={p.id} self={self} />
+          <StaffFilePanel userId={p.id} />
+        </div>
+      )}
 
       <section className="space-y-2" data-testid="staff-perms">
         <div className="flex flex-wrap items-center justify-between gap-2">

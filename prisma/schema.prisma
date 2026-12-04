@@ -7202,3 +7202,43 @@ model JobTitlePermission {
 
   @@unique([jobTitleId, resource, action])
 }
+
+/// S310 (owner 4/12): the staff file — hire date, contract, probation, job description; alerts before the contract /
+/// probation ends (keys in `alerted`, sent once). S306 onboarding marks. One row per staff account (plain string, no FK).
+model StaffFile {
+  id                  String    @id @default(cuid())
+  userId              String    @unique @db.VarChar(40)
+  hireDate            String?   @db.VarChar(10)
+  contractType        String?   @db.VarChar(12)
+  contractStart       String?   @db.VarChar(10)
+  contractEnd         String?   @db.VarChar(10)
+  probationEnd        String?   @db.VarChar(10)
+  jobDescription      String?   @db.Text
+  notes               String?   @db.Text
+  alerted             Json?
+  onboardingStartedAt DateTime?
+  onboardingById      String?   @db.VarChar(40)
+  guideReadAt         DateTime?
+  onboardingDoneAt    DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([contractEnd])
+  @@index([probationEnd])
+}
+
+/// S310: private papers of a staff member (ID card, contract…), kept in OUR database (never a public link);
+/// opened only through /api/staff/[id]/documents/[docId] by people who may see the staff file (logged).
+model StaffDocument {
+  id           String   @id @default(cuid())
+  userId       String   @db.VarChar(40)
+  kind         String   @db.VarChar(12)
+  fileName     String   @db.VarChar(200)
+  mime         String   @db.VarChar(60)
+  size         Int
+  data         Bytes    @db.MediumBlob
+  uploadedById String   @db.VarChar(40)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}

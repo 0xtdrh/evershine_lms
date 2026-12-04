@@ -14,7 +14,7 @@ export const AUDITED_MODELS = new Set([
   'Level', 'AcademicSubject', 'Track', 'User', 'DiscountAssignment', 'DiscountType', 'Refund', 'SalarySlip', 'MoneyAccount',
   'AccountRoute', 'FeeType', 'FeeRule', 'Holiday', 'PaymentMethod', 'PaymentAccount', 'AppSetting', 'RolePermission',
   'UserPermissionOverride', 'LocationPermissionOverride', 'Partner', 'PartnerDeal', 'CurriculumEdition', 'Agreement',
-  'GroupRule', 'WalletTopUp', 'MoneyTransfer', 'CashCount', 'Budget', 'ExpenseCategoryDef', 'JobTitle', 'JobTitlePermission',
+  'GroupRule', 'WalletTopUp', 'MoneyTransfer', 'CashCount', 'Budget', 'ExpenseCategoryDef', 'JobTitle', 'JobTitlePermission', 'TemporaryGrant', 'StaffFile',
 ])
 
 const SECRET = /password|token|secret|otp|hash/i

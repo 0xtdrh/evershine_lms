@@ -5,7 +5,7 @@
  * link to each screen. Content: lib/guide/content.ts (Arabic, with English technical words). Printable.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -27,6 +27,12 @@ export default function GuidePage() {
     .map((s) => ({ ...s, steps: q ? s.steps.filter((st) => matchesSearch(q, st.title, st.body)) : s.steps }))
     .filter((s) => s.steps.length)
   const current = open ?? (q ? null : all[0]?.key ?? null)
+  // S306: staying on the guide for 20 seconds counts as «read the guide» (one onboarding step; staff only).
+  useEffect(() => {
+    if (!role || ['PARENT', 'GUARDIAN', 'STUDENT'].includes(role)) return
+    const t = setTimeout(() => { fetch('/api/staff/me/guide-read', { method: 'POST' }).catch(() => undefined) }, 20_000)
+    return () => clearTimeout(t)
+  }, [role])
 
   return (
     <div className="space-y-5" dir="rtl">
