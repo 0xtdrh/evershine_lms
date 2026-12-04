@@ -127,6 +127,8 @@ export async function POST(request: NextRequest) {
           passwordHash,
           role: 'ACCOUNTANT',
           isActive: true,
+          // staff page (piece أ): the person changes the temporary password at the first sign-in
+          mustChangePassword: (body as { mustChangePassword?: unknown } | null)?.mustChangePassword === true,
         },
       })
 

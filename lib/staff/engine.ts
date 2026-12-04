@@ -1,0 +1,225 @@
+/**
+ * Staff overhaul piece أ (owner 4/12) — one «Staff» page for every staff role (server). Pure rules: ./rules.ts.
+ * Who: users:read sees the list (inside their places, like /api/users); account_management:update acts.
+ * S309 direct manager (User.managerUserId), S307 end of service (one button: stop, sign out, end temporary grants,
+ * hand open tasks / CRM / groups to a chosen person — history stays).
+ */
+import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
+import { DEFAULT_PERMISSION_MATRIX, rolePagePermission } from '@/lib/rbac'
+import { forgetPermissionContext } from '@/lib/permission-context'
+import { requestPlaces, canSeeUser, type Who } from '@/lib/places/server'
+import { userWhere } from '@/lib/places/rules'
+import { allResources } from '@/lib/job-titles/engine'
+import { ACTIONS } from '@/lib/job-titles/rules'
+import { RESOURCE_META } from '@/lib/admin/permission-labels'
+import { explain, managerProblem, matches, staffStatus, STAFF_ROLES, type EndService, type Layers } from './rules'
+
+export class StaffError extends Error {
+  constructor(public code: string, message: string, public status = 400) { super(message) }
+}
+
+const PROFILE = { select: { firstName: true, lastName: true, campusId: true, campus: { select: { id: true, name: true } } } }
+const userSelect = {
+  id: true, email: true, role: true, isActive: true, lastLogin: true, totpEnabledAt: true, jobTitleId: true, managerUserId: true,
+  allLocations: true, profilePictureUrl: true, createdAt: true, displayName: true,
+  admin: PROFILE, branchManager: PROFILE, secretary: PROFILE, marketingStaff: PROFILE, accountant: PROFILE,
+  teacher: { select: { id: true, firstName: true, lastName: true, campusId: true, phoneNumber: true, campus: { select: { id: true, name: true } } } },
+} as const
+
+type Row = Awaited<ReturnType<typeof loadUsers>>[number]
+async function loadUsers(where: Record<string, unknown>) {
+  return prisma.user.findMany({ where, select: userSelect, orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }], take: 1000 })
+}
+const profileOf = (u: Row) => u.admin ?? u.branchManager ?? u.secretary ?? u.marketingStaff ?? u.accountant ?? u.teacher ?? null
+const nameOf = (u: Row) => { const p = profileOf(u); return p ? `${p.firstName} ${p.lastName}`.trim() : u.displayName || u.email }
+
+async function onLeaveToday(ids: string[]) {
+  if (!ids.length) return new Set<string>()
+  const today = new Date(`${cairoToday()}T12:00:00Z`)
+  const rows = await prisma.leaveRequest.findMany({ where: { applicantId: { in: ids }, status: 'APPROVED', startDate: { lte: today }, endDate: { gte: new Date(`${cairoToday()}T00:00:00Z`) } }, select: { applicantId: true } })
+  return new Set(rows.map((r) => r.applicantId))
+}
+
+export async function staffList(user: Who & { role: string }, f: { q?: string; role?: string; titleId?: string; campusId?: string; status?: string }) {
+  const roles = user.role === 'SUPER_ADMIN' ? [...STAFF_ROLES] : STAFF_ROLES.filter((r) => r !== 'SUPER_ADMIN')
+  const where = { AND: [{ role: { in: f.role && (roles as string[]).includes(f.role) ? [f.role] : roles } }, userWhere(await requestPlaces(user), user.id), ...(f.titleId ? [{ jobTitleId: f.titleId }] : [])] }
+  const users = await loadUsers(where as never)
+  const ids = users.map((u) => u.id)
+  const [titles, extra, grants, leave] = await Promise.all([
+    prisma.jobTitle.findMany({ select: { id: true, nameEn: true, nameAr: true, color: true } }),
+    prisma.userPlaceAccess.findMany({ where: { userId: { in: ids } }, select: { userId: true, campusId: true } }),
+    prisma.temporaryGrant.findMany({ where: { userId: { in: ids }, revokedAt: null, startsAt: { lte: new Date() }, endsAt: { gt: new Date() } }, select: { userId: true } }),
+    onLeaveToday(ids),
+  ])
+  const campuses = new Map((await prisma.campus.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]))
+  const byId = new Map(users.map((u) => [u.id, u]))
+  const rows = users.map((u) => {
+    const p = profileOf(u)
+    const title = titles.find((t) => t.id === u.jobTitleId) ?? null
+    const places = [...new Set([p?.campusId, ...extra.filter((e) => e.userId === u.id).map((e) => e.campusId)].filter(Boolean) as string[])]
+    const manager = u.managerUserId ? byId.get(u.managerUserId) : null
+    return {
+      id: u.id, name: nameOf(u), email: u.email, role: u.role, title, photo: u.profilePictureUrl,
+      status: staffStatus(u.isActive, leave.has(u.id)), lastLogin: u.lastLogin, twoStep: !!u.totpEnabledAt,
+      allPlaces: u.allLocations, places: places.map((id) => ({ id, name: campuses.get(id) ?? id })),
+      temporaryGrants: grants.filter((g) => g.userId === u.id).length,
+      manager: manager ? { id: manager.id, name: nameOf(manager) } : u.managerUserId ? { id: u.managerUserId, name: '' } : null,
+      teacherId: u.teacher?.id ?? null, phone: u.teacher?.phoneNumber ?? null,
+    }
+  })
+  return rows.filter((r) =>
+    (!f.status || f.status === 'ALL' ? true : r.status === f.status) &&
+    (!f.campusId || r.allPlaces || r.places.some((p) => p.id === f.campusId)) &&
+    matches(f.q, [r.name, r.email, r.phone, r.title?.nameAr, r.title?.nameEn]))
+}
+
+/** Every permission of one person and where it comes from (same order as checkPermission). */
+export async function effectivePermissions(userId: string) {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: userSelect })
+  if (!u) return null
+  const p = profileOf(u)
+  const now = new Date()
+  const [own, grants, title, place] = await Promise.all([
+    prisma.userPermissionOverride.findMany({ where: { userId }, select: { resource: true, action: true, allowed: true } }),
+    prisma.temporaryGrant.findMany({ where: { userId, revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { resource: true, actions: true, endsAt: true } }),
+    u.jobTitleId ? prisma.jobTitle.findUnique({ where: { id: u.jobTitleId }, select: { isActive: true, baseRole: true, nameAr: true, nameEn: true, permissions: { select: { resource: true, action: true, allowed: true } } } }) : null,
+    p?.campusId ? prisma.locationPermissionOverride.findMany({ where: { campusId: p.campusId, role: { in: [u.role, 'ALL'] } }, select: { role: true, resource: true, action: true, allowed: true } }) : [],
+  ])
+  const placeMap = new Map<string, boolean>()
+  for (const r of place.filter((x) => x.role === 'ALL')) placeMap.set(`${r.resource}:${r.action}`, r.allowed)
+  for (const r of place.filter((x) => x.role !== 'ALL')) placeMap.set(`${r.resource}:${r.action}`, r.allowed)
+  const temporary = new Set<string>()
+  for (const g of grants) for (const a of Array.isArray(g.actions) ? (g.actions as string[]) : []) temporary.add(`${g.resource}:${a}`)
+  const titleOn = title && title.isActive && title.baseRole === u.role
+  const matrix = (DEFAULT_PERMISSION_MATRIX as Record<string, Record<string, string[]>>)[u.role] ?? {}
+  const layers: Layers = {
+    role: u.role, temporary,
+    person: new Map(own.map((o) => [`${o.resource}:${o.action}`, o.allowed])),
+    place: placeMap,
+    title: titleOn ? new Map(title!.permissions.map((r) => [`${r.resource}:${r.action}`, r.allowed])) : null,
+    rolePage: (r, a) => rolePagePermission(u.role, r, a),
+    code: (r, a) => (matrix[r] ?? []).includes(a),
+  }
+  const table = allResources().map((resource) => ({
+    resource, category: RESOURCE_META[resource]?.category ?? 'Other',
+    actions: ACTIONS.map((action) => ({ action, ...explain(layers, resource, action) })),
+  })).filter((r) => r.actions.some((a) => a.allowed || a.from !== 'CODE'))
+  return { role: u.role, title: titleOn ? { nameAr: title!.nameAr, nameEn: title!.nameEn } : null, titleIgnored: !!title && !titleOn, temporaryEnds: grants.map((g) => ({ resource: g.resource, endsAt: g.endsAt })), table }
+}
+
+/** One staff member: details + effective permissions + the last activity. */
+export async function staffProfile(viewer: Who, userId: string) {
+  if (!(await canSeeUser(viewer, userId))) throw new StaffError('NOT_FOUND', 'Not found · مش موجود', 404)
+  const list = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
+  if (!list || !(STAFF_ROLES as readonly string[]).includes(list.role)) throw new StaffError('NOT_FOUND', 'Not a staff account · مش حساب موظف', 404)
+  if (list.role === 'SUPER_ADMIN' && viewer.role !== 'SUPER_ADMIN') throw new StaffError('NOT_FOUND', 'Not found · مش موجود', 404)
+  const u = (await loadUsers({ id: userId }))[0]
+  const [perms, activity, reports, title] = await Promise.all([
+    effectivePermissions(userId),
+    prisma.auditLog.findMany({ where: { userId }, orderBy: { timestamp: 'desc' }, take: 30, select: { id: true, action: true, entityType: true, timestamp: true } }),
+    prisma.user.findMany({ where: { managerUserId: userId, isActive: true }, select: userSelect }),
+    u.jobTitleId ? prisma.jobTitle.findUnique({ where: { id: u.jobTitleId }, select: { id: true, nameEn: true, nameAr: true, color: true, isActive: true } }) : null,
+  ])
+  const manager = u.managerUserId ? (await loadUsers({ id: u.managerUserId }))[0] : null
+  const extra = await prisma.userPlaceAccess.findMany({ where: { userId }, select: { campusId: true } })
+  const p = profileOf(u)
+  const campuses = new Map((await prisma.campus.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]))
+  const leave = await onLeaveToday([userId])
+  const [openTasks, crmOwned, groups] = await Promise.all([
+    prisma.workTask.count({ where: { assigneeId: userId, status: { not: 'DONE' } } }),
+    prisma.crmContact.count({ where: { ownerId: userId } }),
+    u.teacher ? prisma.subjectOffering.count({ where: { teacherId: u.teacher.id, classSection: { status: 'ACTIVE' } } }) : 0,
+  ])
+  return {
+    id: u.id, name: nameOf(u), email: u.email, role: u.role, photo: u.profilePictureUrl, createdAt: u.createdAt,
+    status: staffStatus(u.isActive, leave.has(u.id)), lastLogin: u.lastLogin, twoStep: !!u.totpEnabledAt,
+    title, manager: manager ? { id: manager.id, name: nameOf(manager) } : null,
+    reports: reports.map((r) => ({ id: r.id, name: nameOf(r), role: r.role })),
+    primaryPlace: p?.campusId ? { id: p.campusId, name: campuses.get(p.campusId) ?? p.campusId } : null,
+    extraPlaces: extra.map((e) => ({ id: e.campusId, name: campuses.get(e.campusId) ?? e.campusId })), allPlaces: u.allLocations,
+    teacherId: u.teacher?.id ?? null, handover: { openTasks, crmOwned, groups },
+    permissions: perms, activity,
+  }
+}
+
+/** Activate / stop an account (stopping signs it out at once, like changing a password). */
+export async function setActive(viewer: Who, userId: string, active: boolean) {
+  await guardTarget(viewer, userId)
+  await prisma.user.update({ where: { id: userId }, data: { isActive: active, ...(active ? {} : { sessionsRevokedAt: new Date() }) } })
+  forgetPermissionContext(userId)
+  return { userId, active }
+}
+
+export async function signOutEverywhere(viewer: Who, userId: string) {
+  await guardTarget(viewer, userId)
+  await prisma.user.update({ where: { id: userId }, data: { sessionsRevokedAt: new Date() } })
+  return { userId, signedOut: true }
+}
+
+/** S309: set the direct manager (null = none). */
+export async function setManager(viewer: Who, userId: string, managerId: string | null) {
+  await guardTarget(viewer, userId)
+  if (managerId) {
+    const m = await prisma.user.findUnique({ where: { id: managerId }, select: { isActive: true, role: true } })
+    if (!m || !m.isActive || !(STAFF_ROLES as readonly string[]).includes(m.role)) throw new StaffError('BAD_MANAGER', 'The manager must be an active staff member · المدير لازم يكون موظف شغّال')
+    const all = await prisma.user.findMany({ where: { managerUserId: { not: null } }, select: { id: true, managerUserId: true } })
+    const problem = managerProblem(userId, managerId, new Map(all.map((x) => [x.id, x.managerUserId])))
+    if (problem) throw new StaffError(problem === 'SELF' ? 'SELF' : 'LOOP', problem === 'SELF' ? 'A person cannot manage himself · مينفعش يبقى مدير نفسه' : 'That makes a circle of managers · كده المديرين هيلفّوا على بعض')
+  }
+  await prisma.user.update({ where: { id: userId }, data: { managerUserId: managerId } })
+  return { userId, managerId }
+}
+
+/** The direct manager of a person (S309: escalations / approvals go there first), or null. */
+export async function directManagerOf(userId: string): Promise<string | null> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { managerUserId: true } })
+  if (!u?.managerUserId) return null
+  const m = await prisma.user.findUnique({ where: { id: u.managerUserId }, select: { isActive: true } })
+  return m?.isActive ? u.managerUserId : null
+}
+
+/** S307 end of service — one button. Nothing is deleted; the history stays with the person. */
+export async function endService(viewer: Who, userId: string, v: EndService) {
+  await guardTarget(viewer, userId)
+  let handTeacherId: string | null = null
+  if (v.handTo) {
+    if (v.handTo === userId) throw new StaffError('SELF', 'Pick someone else · اختار حد تاني')
+    const h = await prisma.user.findUnique({ where: { id: v.handTo }, select: { isActive: true, role: true, teacher: { select: { id: true } } } })
+    if (!h || !h.isActive || !(STAFF_ROLES as readonly string[]).includes(h.role)) throw new StaffError('BAD_HANDOVER', 'Hand over to an active staff member · سلّم لموظف شغّال')
+    if (!(await canSeeUser(viewer, v.handTo))) throw new StaffError('BAD_HANDOVER', 'Hand over to someone in your places · سلّم لحد في أماكنك')
+    handTeacherId = h.teacher?.id ?? null
+  }
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { teacher: { select: { id: true } } } })
+  const now = new Date()
+  const out = await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { isActive: false, sessionsRevokedAt: now } })
+    const grants = await tx.temporaryGrant.updateMany({ where: { userId, revokedAt: null, endsAt: { gt: now } }, data: { revokedAt: now } })
+    let tasks = 0, crm = 0, crmTasks = 0, groups = 0
+    if (v.handTo) {
+      if (v.moveTasks) tasks = (await tx.workTask.updateMany({ where: { assigneeId: userId, status: { not: 'DONE' } }, data: { assigneeId: v.handTo } })).count
+      if (v.moveCrm) {
+        crm = (await tx.crmContact.updateMany({ where: { ownerId: userId }, data: { ownerId: v.handTo } })).count
+        crmTasks = (await tx.crmTask.updateMany({ where: { assignedToId: userId, doneAt: null }, data: { assignedToId: v.handTo } })).count
+      }
+      if (v.moveGroups && me?.teacher && handTeacherId)
+        groups = (await tx.subjectOffering.updateMany({ where: { teacherId: me.teacher.id, classSection: { status: 'ACTIVE' } }, data: { teacherId: handTeacherId } })).count
+    }
+    // people who reported to him now report to his own manager (or nobody)
+    const mine = await tx.user.findUnique({ where: { id: userId }, select: { managerUserId: true } })
+    await tx.user.updateMany({ where: { managerUserId: userId }, data: { managerUserId: mine?.managerUserId ?? null } })
+    return { tasks, crm, crmTasks, groups, grants: grants.count }
+  })
+  await prisma.auditLog.create({ data: { userId: viewer.id, action: 'END_OF_SERVICE', entityType: 'User', entityId: userId, changes: { reason: v.reason, handTo: v.handTo, ...out } } }).catch(() => undefined)
+  forgetPermissionContext(userId)
+  return { userId, ...out }
+}
+
+/** A target must be a staff account inside the viewer's places; only a Super Admin acts on a Super Admin; never yourself. */
+async function guardTarget(viewer: Who, userId: string) {
+  if (userId === viewer.id) throw new StaffError('SELF', 'Not on your own account · مش على حسابك انت')
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
+  if (!u || !(STAFF_ROLES as readonly string[]).includes(u.role)) throw new StaffError('NOT_FOUND', 'Not a staff account · مش حساب موظف', 404)
+  if (u.role === 'SUPER_ADMIN' && viewer.role !== 'SUPER_ADMIN') throw new StaffError('FORBIDDEN', 'Only a Super Admin · للسوبر أدمن بس', 403)
+  if (!(await canSeeUser(viewer, userId))) throw new StaffError('NOT_FOUND', 'Not found · مش موجود', 404)
+}

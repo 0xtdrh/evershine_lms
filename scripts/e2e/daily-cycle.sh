@@ -4754,6 +4754,29 @@ check "job titles: a title with staff cannot change its base role or be closed; 
 check "job titles: the change log keeps title changes" "$(M "SELECT COUNT(*)>0 FROM AuditLog WHERE entityType IN ('JobTitle','JobTitlePermission')")" "1"
 check "the job titles page opens" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/admin/job-titles)" "200"
 rm -f "$KJ"
+echo "== 111am. STAFF أ (owner 4/12): one staff list, where each permission comes from, direct manager (S309), end of service (S307)"
+SECU=$(M "SELECT id FROM User WHERE email='sec@e2e.local'"); BMU=$(M "SELECT id FROM User WHERE email='bm@e2e.local'"); TCHU3=$(M "SELECT id FROM User WHERE email='tch@e2e.local'")
+KJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$KJ" 10.0.3.97 >/dev/null
+check "staff list: every staff role in one list (front desk, branch manager, instructor) — no students or parents; an instructor cannot open it" "$(api GET '/api/staff?status=ALL' | jq_ "(all(r['role'] in ('SUPER_ADMIN','ADMIN','BRANCH_MANAGER','SECRETARY','ACCOUNTANT','MARKETING','TEACHER') for r in d['data']), {'$SECU','$BMU','$TCHU3'} <= {r['id'] for r in d['data']})")/$(curl -s -b "$KJ" $B/api/staff | jq_ "d['success']")" "(True, True)/False"
+check "staff list: filters by role and search" "$(api GET '/api/staff?role=TEACHER&status=ALL' | jq_ "all(r['role']=='TEACHER' for r in d['data'])")/$(api GET '/api/staff?q=sec%40e2e&status=ALL' | jq_ "[r['id'] for r in d['data']]==['$SECU']")" "True/True"
+RECT2=$(api GET /api/job-titles | jq_ "[t['id'] for t in d['data'] if t['key']=='RECEPTION'][0]")
+api PUT /api/users/$SECU/job-title "{\"titleId\":\"$RECT2\"}" >/dev/null
+check "staff profile: discounts:create is refused and says «job title»; students:read comes from the role" "$(api GET /api/staff/$SECU | jq_ "([a for r in d['data']['permissions']['table'] if r['resource']=='discounts' for a in r['actions'] if a['action']=='create'][0]['from'], [a['allowed'] for r in d['data']['permissions']['table'] if r['resource']=='discounts' for a in r['actions'] if a['action']=='create'][0], [a['from'] for r in d['data']['permissions']['table'] if r['resource']=='students' for a in r['actions'] if a['action']=='read'][0] in ('CODE','ROLE_PAGE'))")" "('TITLE', False, True)"
+api PUT /api/users/$SECU/job-title '{"titleId":null}' >/dev/null
+check "direct manager (S309): set, not yourself, no circle" "$(api PUT /api/staff/$SECU/manager "{\"managerId\":\"$BMU\"}" | jq_ "d['success']")/$(api PUT /api/staff/$SECU/manager "{\"managerId\":\"$SECU\"}" | jq_ "d['error']['code']")/$(api PUT /api/staff/$BMU/manager "{\"managerId\":\"$SECU\"}" | jq_ "d['error']['code']")/$(api GET /api/staff/$BMU | jq_ "[r['id'] for r in d['data']['reports']]==['$SECU']")" "True/SELF/LOOP/True"
+api PUT /api/staff/$SECU/manager '{"managerId":null}' >/dev/null
+check "staff actions: the front desk cannot stop anyone; nobody acts on his own account" "$(secapi POST /api/staff/$BMU/actions '{"action":"stop"}' | jq_ "d['success']")/$(api POST /api/staff/$(M "SELECT id FROM User WHERE email=(SELECT email FROM User WHERE role='SUPER_ADMIN' AND isActive=1 ORDER BY createdAt LIMIT 1)")/actions '{"action":"stop"}' | jq_ "d['error']['code']")" "False/SELF"
+# end of service on a throw-away secretary with a task and a CRM contact
+EXU=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const u = await prisma.user.create({ data: { email: 'leaver@e2e.local', passwordHash: await hash('E2eLeaver12345'), role: 'SECRETARY', isActive: true, managerUserId: '$BMU' } }); await prisma.secretary.create({ data: { userId: u.id, firstName: 'Lea', lastName: 'Ver', campusId: process.env.E2E_CAMPUS ?? (await prisma.campus.findFirst())!.id, isActive: true } }); console.log(u.id); process.exit(0) })" 2>/dev/null | tail -1)
+M "INSERT INTO WorkTask (id,title,assigneeId,createdById,status,priority,createdAt,updatedAt) VALUES ('e2eleavetask','e2e leaver task','$EXU','$BMU','TODO','NORMAL',NOW(),NOW())"
+M "UPDATE CrmContact SET ownerId='$EXU' WHERE id=(SELECT id FROM (SELECT id FROM CrmContact ORDER BY createdAt LIMIT 1) x)"
+CRMID=$(M "SELECT id FROM CrmContact WHERE ownerId='$EXU' LIMIT 1")
+EXJ=$(mktemp); login_jar leaver@e2e.local E2eLeaver12345 "$EXJ" 10.0.3.96 >/dev/null
+check "end of service (S307): a reason is needed" "$(api POST /api/staff/$EXU/end-service "{\"reason\":\"\",\"handTo\":\"$SECU\"}" | jq_ "d['success']")" "False"
+check "end of service (S307): one button — stopped, signed out, task + CRM handed to the front desk, history kept" "$(api POST /api/staff/$EXU/end-service "{\"reason\":\"e2e resigned\",\"handTo\":\"$SECU\"}" | jq_ "(d['data']['tasks'], d['data']['crm'] >= (1 if '$CRMID' else 0))")/$(M "SELECT CONCAT(isActive, sessionsRevokedAt IS NOT NULL) FROM User WHERE id='$EXU'")/$(M "SELECT assigneeId='$SECU' FROM WorkTask WHERE id='e2eleavetask'")/$(curl -s -b "$EXJ" $B/api/staff | jq_ "d['success']")/$(M "SELECT COUNT(*)>0 FROM AuditLog WHERE action='END_OF_SERVICE' AND entityId='$EXU'")" "(1, True)/01/1/False/1"
+check "the staff pages open" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/staff)$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/staff/$SECU)" "200200"
+M "DELETE FROM WorkTask WHERE id='e2eleavetask'"
+rm -f "$KJ" "$EXJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

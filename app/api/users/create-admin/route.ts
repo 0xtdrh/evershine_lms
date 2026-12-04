@@ -107,6 +107,8 @@ export async function POST(request: NextRequest) {
           passwordHash,
           role,
           isActive: true,
+          // staff page (piece أ): the person changes the temporary password at the first sign-in
+          mustChangePassword: body?.mustChangePassword === true,
         },
       })
 
