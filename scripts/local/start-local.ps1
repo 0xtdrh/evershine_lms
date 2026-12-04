@@ -144,8 +144,8 @@ try {
   # ── 4. the app ────────────────────────────────────────────────────────────────────────────────────────────
   if ($Rebuild -or -not (Test-Path '.next\BUILD_ID')) {
     Say 'building the app (a few minutes)...'
-    # 29/11: the default 4 GB ran out of memory on this machine; the build gets 6 GB (as in the e2e)
-    if (-not $env:NODE_OPTIONS) { $env:NODE_OPTIONS = '--max-old-space-size=9216 --max-semi-space-size=16' }
+    # 29/11: the default 4 GB ran out of memory; 4/12: 9 GB ran out too, the build gets 11 GB
+    if (-not $env:NODE_OPTIONS) { $env:NODE_OPTIONS = '--max-old-space-size=11264 --max-semi-space-size=16' }
     npx next build --webpack
     if ($LASTEXITCODE -ne 0) { throw 'build failed' }
   }
