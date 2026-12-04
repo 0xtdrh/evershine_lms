@@ -1238,7 +1238,7 @@ export function setPermissionOverrides(rows: Array<{ role: Role; resource: strin
 // Applied only when the role being checked is the signed-in person's own role (a check about another role, e.g. "who
 // should get this notification", keeps the role rules). Super Admin is never affected.
 
-export interface PermissionContext { role: string; user: Map<string, boolean>; place: Map<string, boolean> }
+export interface PermissionContext { role: string; user: Map<string, boolean>; place: Map<string, boolean>; /** staff overhaul ب: the person's job title rows (below place, above the role) */ title?: Map<string, boolean> }
 let contextProvider: (() => PermissionContext | undefined) | null = null
 
 export function setPermissionContextProvider(fn: () => PermissionContext | undefined) {
@@ -1250,7 +1250,24 @@ function getContextOverride(role: Role, resource: string, action: Action): boole
   const ctx = contextProvider()
   if (!ctx || ctx.role !== role) return undefined
   const key = `${resource}:${action}`
-  return ctx.user.get(key) ?? ctx.place.get(key)
+  return ctx.user.get(key) ?? ctx.place.get(key) ?? ctx.title?.get(key)
+}
+
+/** The ROLE's own permission (Permissions page + code matrix), never the signed-in person's settings — for job titles. */
+export function rolePermission(role: Role | string | null | undefined, resource: string, action: string): boolean {
+  const r = normalizeRole(role)
+  if (!r) return false
+  if (r === 'SUPER_ADMIN') return true
+  const o = getOverride(r, resource, action as Action)
+  if (o !== undefined) return o
+  return ((PERMISSIONS[r] as Record<string, Action[]> | undefined)?.[resource] ?? []).includes(action as Action)
+}
+
+/** The Permissions page's own setting for a role (undefined = not set there, the code decides) — staff page «where from». */
+export function rolePagePermission(role: Role | string | null | undefined, resource: string, action: string): boolean | undefined {
+  const r = normalizeRole(role)
+  if (!r || r === 'SUPER_ADMIN') return undefined
+  return getOverride(r, resource, action as Action)
 }
 
 /**

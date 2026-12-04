@@ -4734,6 +4734,26 @@ check "rooms & seats: a branch manager sees his branch only; an instructor canno
 M "UPDATE ClassSection SET maxStudents=$CPOLD WHERE id='$CPG'; UPDATE Campus SET roomMode='$CPMODE' WHERE id='$CAMPUS'; DELETE FROM RoomDayCount WHERE id LIKE 'e2ecap%'"
 check "the new pages open (profitability, who may leave, temporary permissions)" "$(for p in profitability churn admin/temporary-permissions; do curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/$p; done)" "200200200"
 rm -f "$KJ"
+echo "== 111al. STAFF ب (owner 4/12): job titles on top of a base role (Super Admin only)"
+SECU=$(M "SELECT id FROM User WHERE email='sec@e2e.local'"); TCHU2=$(M "SELECT id FROM User WHERE email='tch@e2e.local'")
+KJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$KJ" 10.0.3.98 >/dev/null
+JT=$(api GET /api/job-titles)
+check "job titles: the 4 ready titles are made once (reception, curriculum supervisor, trainee instructor, operations manager)" "$(echo "$JT" | jq_ "sorted(t['key'] for t in d['data'] if t['key'])")/$(api GET /api/job-titles >/dev/null; M "SELECT COUNT(*) FROM JobTitle WHERE \`key\` IS NOT NULL")" "['CURRICULUM_SUPERVISOR', 'OPERATIONS_MANAGER', 'RECEPTION', 'TRAINEE_INSTRUCTOR']/4"
+check "job titles: only the Super Admin — the front desk and an instructor are refused" "$(secapi GET /api/job-titles | jq_ "d['success']")/$(curl -s -b "$KJ" $B/api/job-titles | jq_ "d['success']")/$(secapi PUT /api/users/$SECU/job-title '{"titleId":null}' | jq_ "d['success']")" "False/False/False"
+check "job titles: the operations manager has no money (salaries, P&L, treasury refused); nothing above an Admin" "$(api GET /api/job-titles/$(echo "$JT" | jq_ "[t['id'] for t in d['data'] if t['key']=='OPERATIONS_MANAGER'][0]") | jq_ "(all(not c['allowed'] for r in d['data']['table'] if r['resource'] in ('salaries','profit_loss','treasury') for c in r['actions']), any(c['allowed'] for r in d['data']['table'] if r['resource']=='students' for c in r['actions']))")" "(True, True)"
+NT=$(api POST /api/job-titles '{"nameEn":"E2E desk helper","nameAr":"مساعد مكتب e2e","baseRole":"SECRETARY","color":"#112233"}' | jq_ "d['data']['id']")
+check "job titles: a new title starts exactly like its base role (no changes)" "$(api GET /api/job-titles/$NT | jq_ "(d['data']['title']['baseRole'], all(c['from']=='ROLE' for r in d['data']['table'] for c in r['actions']))")" "('SECRETARY', True)"
+check "job titles: more than an Admin is refused (audit log delete); a sensitive extra is flagged ⚠" "$(api PUT /api/job-titles/$NT/permissions '{"changes":[{"resource":"audit_logs","action":"delete","allowed":true}]}' | jq_ "d['success']")/$(api PUT /api/job-titles/$NT/permissions '{"changes":[{"resource":"expenses","action":"create","allowed":true}]}' | jq_ "'expenses:create' in d['data']['risky']")" "False/True"
+check "job titles: «back to the base role» removes the title's own row" "$(api PUT /api/job-titles/$NT/permissions '{"changes":[{"resource":"expenses","action":"create","allowed":null}]}' | jq_ "(d['data']['risky'], any(c['from']=='TITLE' for r in d['data']['table'] for c in r['actions']))")/$(M "SELECT COUNT(*) FROM JobTitlePermission WHERE jobTitleId='$NT'")" "([], False)/0"
+check "job titles: an instructor cannot take a front-desk title (wrong base role)" "$(api PUT /api/users/$TCHU2/job-title "{\"titleId\":\"$NT\"}" | jq_ "d['error']['code']")" "WRONG_ROLE"
+check "job titles: before — the front desk may give a discount (refused only for a bad form)" "$(secapi POST /api/discounts '{}' | jq_ "d['error']['code']")" "VALIDATION_ERROR"
+RECT=$(echo "$JT" | jq_ "[t['id'] for t in d['data'] if t['key']=='RECEPTION'][0]")
+check "job titles: the secretary put on «receptionist» loses discounts at once; taken off → back" "$(api PUT /api/users/$SECU/job-title "{\"titleId\":\"$RECT\"}" | jq_ "d['success']")/$(secapi POST /api/discounts '{}' | jq_ "d['error']['code']")/$(api PUT /api/users/$SECU/job-title '{"titleId":null}' | jq_ "d['success']")/$(secapi POST /api/discounts '{}' | jq_ "d['error']['code']")" "True/FORBIDDEN/True/VALIDATION_ERROR"
+api PUT /api/users/$SECU/job-title "{\"titleId\":\"$NT\"}" >/dev/null
+check "job titles: a title with staff cannot change its base role or be closed; empty → closed, never used → deleted" "$(api PATCH /api/job-titles/$NT '{"nameEn":"E2E desk helper","nameAr":"مساعد مكتب e2e","baseRole":"ACCOUNTANT"}' | jq_ "d['error']['code']")/$(api DELETE /api/job-titles/$NT | jq_ "d['error']['code']")/$(api PUT /api/users/$SECU/job-title '{"titleId":null}' >/dev/null; api DELETE /api/job-titles/$NT | jq_ "d['data']")/$(api DELETE /api/job-titles/$(api POST /api/job-titles '{"nameEn":"E2E temp","nameAr":"مؤقت e2e","baseRole":"TEACHER"}' | jq_ "d['data']['id']") | jq_ "d['data']")" "HAS_PEOPLE/HAS_PEOPLE/{'deleted': True}/{'deleted': True}"
+check "job titles: the change log keeps title changes" "$(M "SELECT COUNT(*)>0 FROM AuditLog WHERE entityType IN ('JobTitle','JobTitlePermission')")" "1"
+check "the job titles page opens" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/admin/job-titles)" "200"
+rm -f "$KJ"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

@@ -276,6 +276,10 @@ model User {
   mustChangePassword     Boolean                  @default(false)
   // Sessions that signed in before this moment are rejected (set when the
   // password changes or is reset). See lib/session-guard.ts.
+  /// staff overhaul (owner 4/12): the job title (JobTitle id; plain string, no FK on purpose — old-table collation)
+  jobTitleId             String?                  @db.VarChar(40)
+  /// S309 (owner 4/12): the person's direct manager (User id)
+  managerUserId          String?                  @db.VarChar(40)
   sessionsRevokedAt      DateTime?
   /// security part 2: two-step sign-in (app secret sealed; spare codes as hashes; last code step used)
   totpSecret             String?                  @db.VarChar(255)
@@ -7163,4 +7167,38 @@ model TemporaryGrant {
 
   @@index([userId])
   @@index([endsAt])
+}
+
+/// Staff overhaul piece ب (owner 4/12): a job title on top of a base staff role (SUPER_ADMIN only makes them).
+/// Its permissions are the base role's, changed by JobTitlePermission rows (never above ADMIN).
+model JobTitle {
+  id          String   @id @default(cuid())
+  key         String?  @unique @db.VarChar(40)
+  nameEn      String   @db.VarChar(80)
+  nameAr      String   @db.VarChar(80)
+  baseRole    String   @db.VarChar(20)
+  color       String?  @db.VarChar(9)
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdById String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions JobTitlePermission[]
+
+  @@index([baseRole])
+}
+
+model JobTitlePermission {
+  id         String   @id @default(cuid())
+  jobTitleId String
+  resource   String   @db.VarChar(60)
+  action     String   @db.VarChar(10)
+  allowed    Boolean
+  updatedAt  DateTime @updatedAt
+
+  jobTitle JobTitle @relation(fields: [jobTitleId], references: [id], onDelete: Cascade)
+
+  @@unique([jobTitleId, resource, action])
 }

@@ -66,6 +66,19 @@ export async function loadPermissionContext(user: { id: string; role: string }):
     } catch (e) {
       console.error('[TEMP_GRANTS_LOAD_FAILED]', e)
     }
+    // staff overhaul ب (owner 4/12): the job title's rows, only while the title is active and sits on the person's role
+    try {
+      const u = await prisma.user.findUnique({ where: { id: user.id }, select: { jobTitleId: true } })
+      if (u?.jobTitleId) {
+        const t = await prisma.jobTitle.findUnique({ where: { id: u.jobTitleId }, select: { isActive: true, baseRole: true, permissions: { select: { resource: true, action: true, allowed: true } } } })
+        if (t?.isActive && t.baseRole === user.role) {
+          ctx.title = new Map()
+          for (const r of t.permissions) ctx.title.set(`${r.resource}:${r.action}`, r.allowed)
+        }
+      }
+    } catch (e) {
+      console.error('[JOB_TITLE_LOAD_FAILED]', e)
+    }
     if (campusId) {
       const rows = await prisma.locationPermissionOverride.findMany({ where: { campusId, role: { in: [user.role, 'ALL'] } }, select: { role: true, resource: true, action: true, allowed: true } })
       // the setting for the person's role wins over the one for ALL roles
