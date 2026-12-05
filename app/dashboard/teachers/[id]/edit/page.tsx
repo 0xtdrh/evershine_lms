@@ -12,6 +12,7 @@
  * the API's partial schema handles sparse updates correctly.
  */
 
+import { FormActionBar } from '@/components/ui/form-action-bar'
 import { ask } from '@/components/ui/confirm-dialog'
 import { TeacherPlacesCard } from '@/components/places/TeacherPlacesCard'
 import { useEffect, useState } from 'react'
@@ -950,7 +951,7 @@ export default function EditTeacherPage() {
         </Card>
 
         {/* ── Actions ─────────────────────────────────────────────────────── */}
-        <div className="flex items-center justify-between pb-10">
+        <FormActionBar>
           <Link href="/dashboard/teachers">
             <Button type="button" variant="outline" className="gap-2">
               <ArrowLeft className="w-4 h-4" />
@@ -965,7 +966,7 @@ export default function EditTeacherPage() {
             <Save className="w-4 h-4" />
             {isSaving ? L('Saving…', 'بيتحفظ…') : L('Save Changes', 'احفظ التعديلات')}
           </Button>
-        </div>
+        </FormActionBar>
       </form>
 
       {/* Administrative User Credentials Reset Card */}

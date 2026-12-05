@@ -13,6 +13,9 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type FilterValues = Record<string, string>
 
+/** S354: fired after a saved view rewrote the link's filters */
+export const FILTERS_EVENT = 'tn-filters'
+
 /** pure: the filters a link carries (unknown keys ignored, missing = default) */
 export function readFilters<T extends FilterValues>(search: string, defaults: T): T {
   const p = new URLSearchParams(search)
@@ -46,7 +49,12 @@ export function useUrlFilters<T extends FilterValues>(defaults: T): [T, (patch: 
   // defaults are a literal per page: keep the first one
   const [base] = useState(defaults)
   useEffect(() => {
-    try { setValues(readFilters(window.location.search, base)) } catch { /* ignore */ }
+    const read = () => { try { setValues(readFilters(window.location.search, base)) } catch { /* ignore */ } }
+    read()
+    // S354: a saved view (or the browser's back / forward) changed the link → read the filters again
+    window.addEventListener(FILTERS_EVENT, read)
+    window.addEventListener('popstate', read)
+    return () => { window.removeEventListener(FILTERS_EVENT, read); window.removeEventListener('popstate', read) }
   }, [base])
   const write = useCallback((next: T) => {
     try {

@@ -12,8 +12,8 @@
 
 :root {
   /* Font stacks */
-  --font-inter: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-manrope: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-inter: 'Inter', var(--font-arabic, 'Segoe UI'), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-manrope: 'Manrope', var(--font-arabic, 'Segoe UI'), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Semantic Colors */
   --background: 0 0% 100%;
@@ -192,6 +192,10 @@ html {
   html {
     @apply font-sans;
   }
+  /* S352: numbers line up in tables and key numbers (Latin digits, same width) */
+  table, [data-testid="key-numbers"] {
+    font-variant-numeric: tabular-nums;
+  }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-manrope);
     font-weight: 700;
@@ -204,6 +208,12 @@ html {
   h1 { font-size: clamp(1.875rem, 5vw, 3.052rem); font-weight: 800; }
   h2 { font-size: clamp(1.5rem, 4vw, 2.441rem); font-weight: 700; }
   h3 { font-size: clamp(1.25rem, 3vw, 1.953rem); font-weight: 700; }
+  /* owner 5/12 (phone/tablet screenshot): inside the dashboard a heading with no size of its own stays modest — the
+     big sizes above are for the public pages; a size class on the heading (text-xl …) still wins (utilities layer) */
+  .tn-dash h1 { font-size: 1.5rem; }
+  .tn-dash h2 { font-size: 1.25rem; }
+  .tn-dash h3 { font-size: 1.0625rem; }
+  .tn-dash :is(h4, h5, h6) { font-size: 1rem; }
   p { line-height: 1.6; }
 
   /* Landing page sections: allow headings to inherit color from parent */

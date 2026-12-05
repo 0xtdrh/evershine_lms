@@ -45,19 +45,20 @@ export function Breadcrumbs({ pathname, items, locale, title }: { pathname: stri
   }
   return (
     <nav aria-label={ar ? 'المسار' : 'Breadcrumb'} className="mt-1 text-sm text-slate-500">
-      <ol className="flex flex-wrap items-center gap-2">
-        <li className="flex items-center gap-2">
+      <ol className="flex flex-wrap items-center gap-2 max-xl:flex-nowrap">
+        {/* owner 5/12: on a phone only the page's name — the section's name on a details page (the full path wrapped to 3 lines and was cut) */}
+        <li className="flex items-center gap-2 max-xl:hidden">
           <Link href="/dashboard" className="hover:text-slate-900">{home}</Link>
           <Sep className="h-3.5 w-3.5 text-slate-400" />
         </li>
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1
           return (
-            <li key={c.href + i} className="flex min-w-0 items-center gap-2">
+            <li key={c.href + i} className={`flex min-w-0 items-center gap-2 ${i === 0 ? '' : 'max-xl:hidden'}`}>
               {last
-                ? <span className="truncate font-semibold text-slate-700" aria-current="page">{c.label}</span>
-                : <Link href={c.href} className="truncate hover:text-slate-900">{c.label}</Link>}
-              {!last && <Sep className="h-3.5 w-3.5 text-slate-400" />}
+                ? <span className="truncate font-semibold text-slate-700 max-xl:text-base max-xl:text-slate-900" aria-current="page">{c.label}</span>
+                : <Link href={c.href} className="truncate hover:text-slate-900 max-xl:text-base max-xl:font-semibold max-xl:text-slate-900">{c.label}</Link>}
+              {!last && <Sep className="h-3.5 w-3.5 text-slate-400 max-xl:hidden" />}
             </li>
           )
         })}

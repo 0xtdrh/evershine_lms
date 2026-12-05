@@ -51,7 +51,7 @@ export function HubTabs({ items, role, locale, isActive, order }: { items: SideI
     <div className="-mt-1 mb-4 print:hidden" data-testid="hub-tabs">
       {best.hub.items.length > 1 && (
         <nav className="flex items-end gap-1 border-b border-gray-200">
-          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {shown.map((i) => <Link key={i.name} href={i.href} data-tab={i.name} className={tabCls(i === best!.lead)}>{navLabel(i.name, locale)}</Link>)}
           </div>
           {more.length > 0 && (

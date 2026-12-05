@@ -1,5 +1,7 @@
 'use client'
 
+import { useFormDraft } from '@/hooks/use-form-draft'
+import { DraftBanner, FormActionBar, SaveStatus } from '@/components/ui/form-action-bar'
 import { GroupRulesPreview } from '@/components/rules/GroupRulesPreview'
 import { useEffect, useRef, useState } from 'react'
 import NextImage from 'next/image'
@@ -78,6 +80,7 @@ export default function AdmissionPage() {
     setValue,
     control,
     setError,
+    watch,
     formState: { errors },
   } = useForm<CreateStudentFormValues, unknown, CreateStudentInput>({
     resolver: zodResolver(createStudentSchema),
@@ -89,6 +92,8 @@ export default function AdmissionPage() {
     },
   })
 
+  // S360: the form keeps a draft on this device while it is filled (a lost connection never loses the work)
+  const draft = useFormDraft('student-admission', { watch, setValue }, { nationality: 'Egyptian', parentStatus: 'BOTH_ALIVE', totalFeeAmount: 0 })
   const selectedCampusId = useWatch({ control, name: 'campusId' })
   const selectedSectionId = useWatch({ control, name: 'classSectionId' })
   // Partners part 1-B2: "New admission" from a place / partner page → that place chosen
@@ -212,6 +217,7 @@ export default function AdmissionPage() {
       }
 
       queryClient.invalidateQueries({ queryKey: ['students'] })
+      draft.clear()
       router.push('/dashboard/students')
     } catch (err) {
       if (err instanceof ApiError) {
@@ -382,6 +388,7 @@ export default function AdmissionPage() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
+        <DraftBanner draft={draft} />
 
         {/* ── Personal Details ── */}
         <Card>
@@ -743,30 +750,22 @@ export default function AdmissionPage() {
           </CardContent>
         </Card>
 
-        {/* ── Submit ── */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-          <p className="text-xs text-muted-foreground order-2 sm:order-1">
-            {L('Fields marked', 'الخانات اللي عليها')} <span className="text-destructive font-bold">*</span> {L('are required. Student login credentials are auto-generated.', 'مطلوبة. بيانات دخول الطالب بتتعمل لوحدها.')}
-          </p>
-          <Button
-            type="submit"
-            disabled={isLoading}
-            size="lg"
-            className="w-full sm:w-auto order-1 sm:order-2 min-w-[220px]"
-          >
+        {/* ── Submit (S353: under the thumb on a phone; S360: the draft's state next to it) ── */}
+        <FormActionBar status={<SaveStatus draft={draft} hint={<>{L('Fields marked', 'الخانات اللي عليها')} <span className="text-destructive font-bold">*</span> {L('are required. Student login credentials are auto-generated.', 'مطلوبة. بيانات دخول الطالب بتتعمل لوحدها.')}</>} />}>
+          <Button type="submit" disabled={isLoading} size="lg" className="min-w-[220px]">
             {isLoading ? (
               <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                <Loader2 className="w-4 h-4 me-2 animate-spin" />
                 {L('Submitting admission…', 'بيسجّل…')}
               </>
             ) : (
               <>
-                <UserPlus className="w-4 h-4 mr-2" />
+                <UserPlus className="w-4 h-4 me-2" />
                 {L('Admit Student to Academy', 'سجّل الطالب')}
               </>
             )}
           </Button>
-        </div>
+        </FormActionBar>
       </form>
     </div>
   )

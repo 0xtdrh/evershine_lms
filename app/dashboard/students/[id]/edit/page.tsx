@@ -1,5 +1,6 @@
 'use client'
 
+import { FormActionBar } from '@/components/ui/form-action-bar'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
@@ -483,6 +484,13 @@ export default function EditStudentPage() {
             </CardContent>
           </Card>
         </div>
+        {/* S353: the save button also under the thumb at the end of the form (phone / tablet) */}
+        <FormActionBar>
+          <Button type="submit" className="gap-2 bg-blue-600 hover:bg-blue-700" disabled={updateMutation.isPending}>
+            {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {L('Save Changes', 'احفظ التعديلات')}
+          </Button>
+        </FormActionBar>
       </form>
 
       {/* Administrative User Credentials Reset Card */}

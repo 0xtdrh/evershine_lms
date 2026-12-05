@@ -37,7 +37,7 @@ export function PlaceSwitcher() {
   return (
     <label className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 md:flex" title={L('Place', 'المكان')}>
       <MapPin className="h-3.5 w-3.5 text-indigo-600" />
-      <select className="max-w-[11rem] bg-transparent text-xs outline-none" value={data.selected} onChange={(e) => choose(e.target.value)}>
+      <select className="max-w-[7rem] lg:max-w-[11rem] bg-transparent text-xs outline-none" value={data.selected} onChange={(e) => choose(e.target.value)}>
         <option value="ALL">{L('All my places', 'كل أماكني')}</option>
         {branches.length > 0 && <optgroup label={L('Branches', 'الفروع')}>{branches.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
         {[...byPartner.entries()].map(([k, g]) => (

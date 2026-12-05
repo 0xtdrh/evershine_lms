@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { Providers } from "@/components/providers";
@@ -7,6 +8,10 @@ import { SessionProvider } from "next-auth/react";
 import { PWARegister } from "@/components/providers/PWARegister";
 import { SplashScreen } from "@/components/pwa/SplashScreen";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
+
+// S352 (screens, owner 5/12): ONE clear Arabic font for every screen (served from our own site by next/font).
+// Latin letters stay Inter; Arabic letters fall to this font through --font-inter / --font-manrope (globals.css).
+const arabicFont = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-arabic" });
 
 export const viewport: Viewport = {
   themeColor: "#0F4C81",
@@ -114,7 +119,7 @@ export const revalidate = 0;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={cn("h-full")} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="en" className={cn("h-full", arabicFont.variable)} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/* Appearance (2026-10-16): the dark-mode colours the person chose, set before the page paints (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: "try{var p=localStorage.getItem('tn_palette');if(p==='dim'||p==='navy')document.documentElement.setAttribute('data-palette',p)}catch(e){}" }} />

@@ -107,6 +107,7 @@ import { ActivityPing } from '@/components/layout/ActivityPing'
 import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
+import { ListMemory } from '@/components/layout/ListMemory'
 // S333 (speed): pieces only some people use load on their own (parents / students / staff), not with every page
 const GuardianFeedbackModal = dynamic(() => import('@/components/feedback/GuardianFeedbackModal').then((m) => m.GuardianFeedbackModal), { ssr: false })
 const FeeOverdueModal = dynamic(() => import('@/components/student/FeeOverdueModal').then((m) => m.FeeOverdueModal), { ssr: false })
@@ -453,7 +454,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="tn-dash min-h-screen bg-gray-50 flex">
       {/* S333: plain CSS (no framer-motion in the frame of every page); still follows «reduce motion» */}
       {sidebarOpen && (
         <div
@@ -542,7 +543,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <LanguageSwitch />
             <ThemeToggle />
             <NotificationBell />
-            <div className="hidden sm:flex items-center gap-3 pl-3 border-l border-gray-200">
+            <div className="hidden sm:flex md:max-lg:hidden items-center gap-3 pl-3 border-l border-gray-200">
               <div className="text-right">
                 <p className="text-sm font-semibold text-gray-800 leading-tight">{birthdayToday && <span className="mr-1" title="Happy birthday!">🎂</span>}{session?.user?.name ?? session?.user?.email}</p>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${roleBadge.className}`}>
@@ -567,7 +568,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-4 pb-24 sm:p-6 md:pb-6 relative bg-slate-50/50" style={{ paddingBottom: 'clamp(6rem, calc(6rem + env(safe-area-inset-bottom, 0px)), 8rem)' }}>
+        <div id="tn-main-scroll" className="flex-1 overflow-auto p-4 pb-24 sm:p-6 md:pb-6 relative bg-slate-50/50" style={{ paddingBottom: 'clamp(6rem, calc(6rem + env(safe-area-inset-bottom, 0px)), 8rem)' }}>
           <HubTabs items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav} role={role} locale={locale} isActive={isActive} order={myPermissions?.hubOrder} />
           <SpotlightBar placement="DASH_BAR" />
           <SpotlightPopup />
@@ -576,6 +577,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <AgreementsGate />
             {(role === 'PARENT' || role === 'GUARDIAN') && <GroupRulesGate />}
             <ActivityPing />
+            <ListMemory />
             <PerfWatch />
             {role && <StaffTour role={role} />}
             <IdleSignOut />

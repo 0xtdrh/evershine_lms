@@ -4942,6 +4942,14 @@ check "its badge total = the counts route; its bell list = the notifications rou
 check "the pulse refuses a stranger" "$(curl -s -o /dev/null -w '%{http_code}' $B/api/me/pulse)" "401"
 check "the students screen arrives with the person's permissions (no second request before the list)" "$(curl -s -b "$JAR" $B/dashboard/students | grep -c 'hubOrder' | awk '{print ($1>0)?"yes":"no"}')" "yes"
 check "the permissions route still answers the same way (role + permissions + menu order)" "$(api GET /api/me/permissions | jq_ "'%s/%s/%s' % (d['data']['role'], 'students' in d['data']['permissions'], len(d['data']['hubOrder'])>0)")" "SUPER_ADMIN/True/True"
+echo "== 111az. SCREENS BATCH 5 (owner 5/12): saved filters (S354), the frame on 4 more screens, one Arabic font (S352)"
+SV1='{"views":[{"id":"e2eview01","name":"متأخرين","path":"/dashboard/fees","query":"?status=OVERDUE"},{"id":"bad","name":"x","path":"/receipts/1","query":""},{"id":"e2eview02","name":"script","path":"/dashboard/students","query":"?q=<b>"}]}'
+check "a saved filter is kept for the person; bad ones (outside the dashboard, odd links) are dropped" "$(api PUT /api/me/saved-views "$SV1" | jq_ "len(d['data']['views'])")/$(api GET /api/me/saved-views | jq_ "d['data']['views'][0]['query']")" "1/?status=OVERDUE"
+check "another person does not see it; a stranger is refused" "$(secapi GET /api/me/saved-views | jq_ "len(d['data']['views'])")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/me/saved-views)" "0/401"
+api PUT /api/me/saved-views '{"views":[]}' >/dev/null
+check "instructors, admissions, discounts and absence requests open in the new frame" "$(for u in /dashboard/teachers /dashboard/admissions /dashboard/discounts /dashboard/absence-requests /dashboard/students/admission; do curl -s -o /dev/null -w '%{http_code} ' -b "$JAR" $B$u; done)" "200 200 200 200 200 "
+FCSS=$(for c in $(curl -s -b "$JAR" $B/dashboard/students | grep -o '/_next/static/css/[^"]*\.css' | sort -u); do curl -s $B$c; done)
+check "the Arabic font is served from our own site (in our CSS, file under /_next/static/media)" "$(echo "$FCSS" | grep -c "IBM Plex Sans Arabic" | awk '{print ($1>0)?"yes":"no"}')/$(echo "$FCSS" | grep -o "@font-face{[^}]*IBM Plex Sans Arabic[^}]*}" | grep -c "/_next/static/media/" | awk '{print ($1>0)?"yes":"no"}')" "yes/yes"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

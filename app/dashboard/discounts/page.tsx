@@ -1,5 +1,7 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useEffect, useMemo, useState } from 'react'
@@ -97,11 +99,8 @@ export default function DiscountsPage() {
   if (!can.read && !can.types) return <AccessDenied />
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><BadgePercent className="h-6 w-6" /> {L('Discounts', 'الخصومات')}</h1>
-        <p className="text-sm text-muted-foreground">{L('Discount types, discounts given, approvals and the monthly report.', 'أنواع الخصومات، والخصومات المتطبّقة، والموافقات، والتقرير الشهري.')}</p>
-      </div>
+    <PageFrame>
+      <PageHeader icon={BadgePercent} title={L('Discounts', 'الخصومات')} help={L('Discount types, discounts given, approvals and the monthly report.', 'أنواع الخصومات، والخصومات المتطبّقة، والموافقات، والتقرير الشهري.')} />
       <Tabs value={urlTab ?? (can.approve ? 'requests' : 'given')} onValueChange={setUrlTab}>
         <TabsList className="flex-wrap">
           {can.approve && <TabsTrigger value="requests">{L('Requests', 'الطلبات')}</TabsTrigger>}
@@ -116,7 +115,7 @@ export default function DiscountsPage() {
         {can.read && <TabsContent value="report"><ReportTab /></TabsContent>}
         {can.rules && <TabsContent value="rules"><RulesTab canEdit={can.editRules} /></TabsContent>}
       </Tabs>
-    </div>
+    </PageFrame>
   )
 }
 

@@ -277,7 +277,7 @@ export default function DashboardPage() {
               <GraduationCap className="w-5 h-5" />
             </div>
           )}
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
             {role === 'STUDENT' ? L('Student Portal', 'بوابة الطالب') : L('Welcome back', 'أهلاً بيك')}{session?.user?.name ? `، ${session.user.name.split(' ')[0]}` : ''}
           </h1>
         </div>

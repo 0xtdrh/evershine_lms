@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { L } from '@/lib/i18n/client'
+import { SavedViews } from '@/components/ui/saved-views'
 
 export type FilterOption = { value: string; label: string }
 export type FilterField =
@@ -90,6 +91,8 @@ export function FilterBar({ search, quick = [], fields = [], active = 0, onReset
           )}
         </div>
       )}
+
+      <SavedViews anyOn={active > 0} />
 
       <BottomSheet open={sheet} onClose={() => setSheet(false)} title={L('Filters', 'فلاتر')}>
         <div className="space-y-3">

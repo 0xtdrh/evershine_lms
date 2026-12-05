@@ -1,5 +1,8 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { FilterBar } from '@/components/ui/filter-bar'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useState, useEffect } from 'react'
@@ -384,49 +387,18 @@ export default function AdmissionsDashboard() {
   }
 
   return (
-    <motion.div
-      initial="initial"
-      animate="animate"
-      variants={staggerContainer}
-      className="space-y-6 max-w-7xl mx-auto"
-    >
-      <motion.div variants={fadeUp(0.1)} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-soft-lg border border-slate-200/60">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-            <div className="p-2 bg-purple-100 rounded-lg text-purple-600">
-              <User className="w-6 h-6" />
-            </div>
-            {L('Admission Requests', 'طلبات التسجيل')}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1 font-medium ml-11">{L('Review online applications, place candidates in a branch, and generate student profiles.', 'راجع طلبات الأونلاين، وسكّن المتقدمين في فرع، واعمل ملفات الطلاب.')}</p>
-        </div>
-      </motion.div>
+    <PageFrame>
+      {/* screens (owner 5/12): the same frame as every list */}
+      <PageHeader icon={User} title={L('Admission Requests', 'طلبات التسجيل')} help={L('Review online applications, place candidates in a branch, and generate student profiles.', 'راجع طلبات الأونلاين، وسكّن المتقدمين في فرع، واعمل ملفات الطلاب.')} />
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: L('Search CNIC or Name...', 'دوّر بالرقم القومي أو الاسم...') }}
+        quick={(['PENDING', 'APPROVED', 'DECLINED'] as const).map((st) => ({
+          key: st, active: statusFilter === st, onClick: () => setStatusFilter(st),
+          label: st === 'PENDING' ? L('Pending Review', 'مستني مراجعة') : st === 'APPROVED' ? L('Approved', 'اتوافق') : L('Declined', 'اترفض'),
+        }))}
+      />
 
-      <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50">
-          <div className="flex flex-col sm:flex-row items-center gap-4 w-full">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder={L('Search CNIC or Name...', 'دوّر بالرقم القومي أو الاسم...')}
-                className="pl-9 bg-white border-slate-200"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[180px] bg-white border-slate-200">
-                <SelectValue placeholder={L('Status', 'الحالة')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PENDING">{L('Pending Review', 'مستني مراجعة')}</SelectItem>
-                <SelectItem value="APPROVED">{L('Approved', 'اتوافق')}</SelectItem>
-                <SelectItem value="DECLINED">{L('Declined', 'اترفض')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
+      <motion.div variants={fadeUp(0.2)} initial="initial" animate="animate" className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
         <div className="relative w-full overflow-x-auto min-h-[400px]">
           <Table>
               <TableHeader className="bg-gray-50">
@@ -800,6 +772,6 @@ export default function AdmissionsDashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </motion.div>
+    </PageFrame>
   )
 }

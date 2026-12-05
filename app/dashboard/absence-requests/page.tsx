@@ -1,5 +1,8 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { CalendarOff } from 'lucide-react'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
@@ -139,14 +142,9 @@ export default function AbsenceRequestsPage() {
   })
 
   return (
-    <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">{L('Absence Requests', 'طلبات غياب المدربين')}</h1>
-          <CardDescription>{L('Teacher absence requests awaiting a decision, and their outcomes.', 'طلبات غياب المدربين المستنية قرار، ونتيجتها.')}</CardDescription>
-        </div>
-        {can('teacher_absences', 'create') && <StaffAbsenceForm />}
-      </div>
+    <PageFrame width="max-w-3xl">
+      <PageHeader icon={CalendarOff} title={L('Absence Requests', 'طلبات غياب المدربين')} help={L('Teacher absence requests awaiting a decision, and their outcomes.', 'طلبات غياب المدربين المستنية قرار، ونتيجتها.')} />
+      {can('teacher_absences', 'create') && <div className="flex justify-end"><StaffAbsenceForm /></div>}
 
       <FilterBar
         search={{ value: f.q, onChange: (q) => setF({ q }), placeholder: L('Search by instructor…', 'ابحث باسم المدرب…') }}
@@ -312,6 +310,6 @@ export default function AbsenceRequestsPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </PageFrame>
   )
 }

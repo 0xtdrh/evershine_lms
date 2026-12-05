@@ -1,5 +1,7 @@
 'use client'
 
+import { useFormDraft } from '@/hooks/use-form-draft'
+import { DraftBanner, FormActionBar, SaveStatus } from '@/components/ui/form-action-bar'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { notify } from '@/lib/notify'
@@ -77,6 +79,8 @@ export default function NewTeacherPage() {
       customDesignation: '',
     }
   })
+  // S360: a draft on this device while the form is filled (the password is never kept)
+  const draft = useFormDraft('staff-new', { watch, setValue })
 
   const selectedCampusId = watch('campusId')
   const selectedBatchId = watch('batchId')
@@ -205,6 +209,7 @@ export default function NewTeacherPage() {
       })
       notify.success(L('Staff member added successfully!', 'الموظف اتضاف!'))
       queryClient.invalidateQueries({ queryKey: ['teachers'] })
+      draft.clear()
       router.push('/dashboard/teachers')
     } catch (err: any) {
       notify.error(L('Failed to add staff member', 'الموظف ماتضافش'), { description: err.message })
@@ -244,6 +249,7 @@ export default function NewTeacherPage() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
+        <DraftBanner draft={draft} />
         {/* Personal */}
         <Card>
           <CardHeader><CardTitle>{L('Personal Details', 'البيانات الشخصية')}</CardTitle></CardHeader>
@@ -560,11 +566,11 @@ export default function NewTeacherPage() {
           </CardContent>
         </Card>
 
-        <div className="flex justify-end pb-10">
-          <Button type="submit" disabled={isLoading} className="w-full sm:w-auto px-8">
+        <FormActionBar status={<SaveStatus draft={draft} />}>
+          <Button type="submit" disabled={isLoading} className="px-8">
             {isLoading ? L('Adding Staff Member...', 'بيضيف…') : L('Add Staff Member', 'ضيف الموظف')}
           </Button>
-        </div>
+        </FormActionBar>
       </form>
     </div>
   )

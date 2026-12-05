@@ -1,5 +1,7 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
 import { Thumb } from '@/components/ui/thumb'
 import { ask } from '@/components/ui/confirm-dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -110,52 +112,21 @@ export default function TeachersPage() {
   }
 
   return (
-    <motion.div 
-      initial="initial"
-      animate="animate"
-      variants={staggerContainer}
-      className="space-y-6 max-w-7xl mx-auto"
-    >
+    <PageFrame phoneBar={canAdd}>
+      {/* screens (owner 5/12): the same frame as every list — title, main action, the rest under «⋯» */}
+      <PageHeader
+        icon={Users}
+        title={L('Staff Directory', 'دليل المدربين')}
+        help={pagination ? L(`${pagination.total.toLocaleString()} staff members · their places, groups and pay`, `${pagination.total.toLocaleString()} موظف · أماكنهم وجروباتهم وحسابهم`) : undefined}
+        primary={{ label: L('Add instructor', 'ضيف مدرب'), href: '/dashboard/teachers/new', icon: Plus, hidden: !canAdd }}
+        more={[
+          { label: L('Add a secretary / branch manager / admin / marketing', 'ضيف سكرتارية / مدير فرع / إداري / تسويق'), href: '/dashboard/settings?tab=admins&add=1', hidden: role !== 'SUPER_ADMIN' },
+          { label: L('Add an accountant', 'ضيف محاسب'), href: '/dashboard/admin/credential-management#accountant', hidden: role !== 'SUPER_ADMIN' },
+          { label: L('All staff', 'كل الموظفين'), href: '/dashboard/staff' },
+        ]}
+      />
+      <div className="print:hidden"><DataExchangeButtons dataset="instructors" /></div>
       {(role === 'SUPER_ADMIN' || role === 'ADMIN') && <TeacherAccessSettings />}
-      <motion.div variants={fadeUp(0.1)} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-soft-lg border border-slate-200/60">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-            <div className="p-2 bg-indigo-100 rounded-lg text-indigo-600">
-              <Users className="w-6 h-6" />
-            </div>
-            {L('Staff Directory', 'دليل الموظفين')}
-          </h1>
-          <div className="mt-2 print:hidden"><DataExchangeButtons dataset="instructors" /></div>
-          <p className="text-sm text-slate-500 mt-1 font-medium ml-11">
-            {pagination ? L(`${pagination.total.toLocaleString()} staff members`, `${pagination.total.toLocaleString()} موظف`) : L('Loading...', 'بيحمّل…')}
-          </p>
-        </div>
-        {/* 2026-10-20 (live test): one place to add any staff — pick the job, it opens the right form */}
-        {canAdd && role !== 'SUPER_ADMIN' && (
-          <Link href="/dashboard/teachers/new">
-            <Button className="gap-2 bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-md hover:shadow-lg">
-              <Plus className="w-4 h-4" />
-              {L('Add instructor', 'ضيف مدرب')}
-            </Button>
-          </Link>
-        )}
-        {role === 'SUPER_ADMIN' && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="gap-2 bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-md hover:shadow-lg">
-                <Plus className="w-4 h-4" />
-                {L('Add Staff Member', 'ضيف موظف')}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64">
-              <DropdownMenuLabel>{L('What is the job?', 'الوظيفة إيه؟')}</DropdownMenuLabel>
-              <DropdownMenuItem asChild><Link href="/dashboard/teachers/new">{L('Instructor / other staff', 'مدرب (أو موظف تاني)')}</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link href="/dashboard/settings?tab=admins&add=1">{L('Secretary / branch manager / admin / marketing', 'سكرتارية / مدير فرع / إداري / تسويق')}</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link href="/dashboard/admin/credential-management#accountant">{L('Accountant', 'محاسب')}</Link></DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </motion.div>
 
       <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
         <div className="p-4 border-b border-slate-100 bg-slate-50/50">
@@ -295,7 +266,7 @@ export default function TeachersPage() {
         teacherId={selectedTeacherId} 
         onClose={() => setSelectedTeacherId(null)} 
       />
-    </motion.div>
+    </PageFrame>
   )
 }
 
