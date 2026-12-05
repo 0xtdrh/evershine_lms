@@ -50,4 +50,16 @@ describe('screens batch 1 — key numbers (S366)', () => {
     expect(pickNumbers('invoices', { role: 'SECRETARY' }, { titles: {} }, noMoney)).toEqual([])
     expect(pickNumbers('crm', { role: 'SECRETARY' }, { titles: {} }, noMoney).length).toBeGreaterThan(0)
   })
+  it('3-ج: ten more screens, every key unique on its screen, and the screen permission covers its money', () => {
+    const ten = ['renewals', 'wallet', 'refunds', 'expenses', 'treasury', 'staff', 'leaves', 'announcements', 'sessionReports', 'levelResults'] as const
+    for (const s of ten) {
+      expect(SCREENS).toContain(s)
+      expect(NUMBERS[s].length).toBeGreaterThanOrEqual(3)
+      expect(new Set(NUMBERS[s].map((n) => n.key)).size).toBe(NUMBERS[s].length)
+      expect(COMPANY_DEFAULT[s].length).toBeGreaterThan(0)
+      // no extra money gate here: the screen's own permission (wallet / refunds / expenses / treasury) already allows it
+      expect(pickNumbers(s, { role: 'SECRETARY' }, { titles: {} }, noMoney).length).toBeGreaterThan(0)
+    }
+    expect(SCREENS.length).toBe(19)
+  })
 })

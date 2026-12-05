@@ -1,5 +1,9 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -43,21 +47,21 @@ export default function WalletPage() {
   const canTopUp = !!p.wallet?.includes('create')
   const canApprove = !!p.wallet?.includes('approve')
   const canSettings = !!p.finance_settings?.includes('update')
-  const { data: summary } = useQuery({ queryKey: ['wallet-summary'], queryFn: () => fetchApi<{ prepaidTotal: number; pendingTopUps: number; pendingWithdrawals: number }>('/api/wallet/summary') })
-  const refresh = () => { for (const k of ['wallet-summary', 'wallet-topups', 'wallet-withdrawals', 'wallet']) qc.invalidateQueries({ queryKey: [k] }) }
+  const refresh = () => { for (const k of ['screen-numbers', 'wallet-topups', 'wallet-withdrawals', 'wallet']) qc.invalidateQueries({ queryKey: [k] }) }
+  const tab = urlTab ?? (canTopUp ? 'topup' : 'approve')
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Wallet className="h-5 w-5 text-indigo-600" /> {L('Wallet & top-ups', 'المحفظة والشحن')}</h1>
-        <p className="text-sm text-slate-500">{L('All money goes into the student’s wallet first; the wallet pays the invoices automatically, oldest first.', 'كل الفلوس بتدخل محفظة الطالب الأول، والمحفظة بتدفع الفواتير لوحدها، الأقدم الأول.')}</p>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{L('Prepaid money (all wallets)', 'فلوس مدفوعة مقدّم (كل المحافظ)')}</p><p className="text-lg font-bold text-indigo-700">{money(summary?.prepaidTotal ?? 0)}</p></CardContent></Card>
-        <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{L('Uploaded receipts to check', 'إيصالات مرفوعة للمراجعة')}</p><p className={`text-lg font-bold ${summary?.pendingTopUps ? 'text-amber-700' : 'text-slate-700'}`}>{summary?.pendingTopUps ?? 0}</p></CardContent></Card>
-        <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{L('Withdrawals to approve', 'سحب مستني موافقة')}</p><p className={`text-lg font-bold ${summary?.pendingWithdrawals ? 'text-amber-700' : 'text-slate-700'}`}>{summary?.pendingWithdrawals ?? 0}</p></CardContent></Card>
-      </div>
-      <Tabs value={urlTab ?? (canTopUp ? 'topup' : 'approve')} onValueChange={setUrlTab}>
+    <PageFrame phoneBar={canTopUp}>
+      <PageHeader
+        icon={Wallet}
+        title={L('Wallet & top-ups', 'المحفظة والشحن')}
+        help={L('All money goes into the student’s wallet first; the wallet pays the invoices automatically, oldest first.', 'كل الفلوس بتدخل محفظة الطالب الأول، والمحفظة بتدفع الفواتير لوحدها، الأقدم الأول.')}
+        primary={{ label: L('Top up a student', 'اشحن لطالب'), icon: Plus, onClick: () => setUrlTab('topup'), hidden: !canTopUp }}
+        more={[{ label: L('Refunds', 'المرتجعات'), href: '/dashboard/refunds' }, ...(canSettings ? [{ label: L('Settings', 'الإعدادات'), onClick: () => setUrlTab('settings') }] : [])]}
+      />
+      <ScreenNumbers screen="wallet" pick={(n) => n.key === 'W_TOPUPS' ? { active: tab === 'approve', onClick: () => setUrlTab('approve') } : n.key === 'W_WITHDRAW' ? { active: tab === 'withdrawals', onClick: () => setUrlTab('withdrawals') } : undefined} />
+      <AttentionLine screen="wallet" />
+      <Tabs value={tab} onValueChange={setUrlTab}>
         <TabsList>
           {canTopUp && <TabsTrigger value="topup">{L('Top up a student', 'اشحن لطالب')}</TabsTrigger>}
           <TabsTrigger value="approve">{L('Receipts to check', 'إيصالات للمراجعة')}</TabsTrigger>
@@ -69,7 +73,7 @@ export default function WalletPage() {
         <TabsContent value="withdrawals" className="mt-4"><WithdrawalsTab canApprove={canApprove} onDone={refresh} /></TabsContent>
         {canSettings && <TabsContent value="settings" className="mt-4"><SettingsTab /></TabsContent>}
       </Tabs>
-    </div>
+    </PageFrame>
   )
 }
 

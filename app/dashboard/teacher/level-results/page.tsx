@@ -1,5 +1,9 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -145,19 +149,20 @@ export default function LevelResultsPage() {
   })
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <GraduationCap className="w-6 h-6 text-indigo-600" /> {L('Level Results', 'نتايج المستوى')}
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">{L('Enter each component score — the final grade and pass/fail is calculated automatically.', 'اكتب درجة كل جزء — الدرجة النهائية والنجاح بيتحسبوا لوحدهم.')}</p>
-      </div>
+    <PageFrame width="max-w-6xl">
+      <PageHeader
+        icon={GraduationCap}
+        title={L('Level Results', 'نتايج المستوى')}
+        help={L('Enter each component score — the final grade and pass/fail is calculated automatically.', 'اكتب درجة كل جزء — الدرجة النهائية والنجاح بيتحسبوا لوحدهم.')}
+      />
+      <ScreenNumbers screen="levelResults" />
+      <AttentionLine screen="levelResults" />
 
       <Card>
         <CardContent className="pt-6">
           <Select value={selectedOfferingId} onValueChange={setSelectedOfferingId}>
             <SelectTrigger className="max-w-md">
-              <SelectValue placeholder={isLoadingOfferings ? 'Loading your courses...' : 'Select a course & group'} />
+              <SelectValue placeholder={isLoadingOfferings ? L('Loading…', 'بيحمّل…') : L('Choose a course & group', 'اختار الكورس والجروب')} />
             </SelectTrigger>
             <SelectContent>
               {offerings.map((o) => (
@@ -248,6 +253,6 @@ export default function LevelResultsPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </PageFrame>
   )
 }

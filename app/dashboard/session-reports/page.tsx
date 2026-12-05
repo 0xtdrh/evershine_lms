@@ -5,6 +5,10 @@
  * to review, sessions without attendance) and the settings. Secretaries read only; instructors see their groups.
  */
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { cairoToday } from '@/lib/dates/cairo'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
@@ -138,11 +142,16 @@ export default function SessionReportsPage() {
   const notDone = incomplete.length + (data?.noAttendance.length ?? 0)
 
   return (
-    <div className="space-y-4" dir={dir}>
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><FileText className="h-7 w-7 text-indigo-600" /> {L('Session reports', 'تقارير الحصص')}</h1>
-        <p className="mt-1 text-sm text-slate-500">{L('A report for every student after each session: what was done, attendance, homework, quiz and the instructor note. It is made when attendance is saved.', 'تقرير لكل طالب بعد كل حصة: عملنا إيه، والحضور، والواجب، والكويز، وكلمة المدرب. بيتعمل لما الحضور يتسجل.')}</p>
-      </div>
+    <PageFrame>
+      <div dir={dir} className="space-y-4">
+      <PageHeader
+        icon={FileText}
+        title={L('Session reports', 'تقارير الحصص')}
+        help={L('A report for every student after each session: what was done, attendance, homework, quiz and the instructor note. It is made when attendance is saved.', 'تقرير لكل طالب بعد كل حصة: عملنا إيه، والحضور، والواجب، والكويز، وكلمة المدرب. بيتعمل لما الحضور يتسجل.')}
+        more={canSettings ? [{ label: L('Settings', 'الإعدادات'), onClick: () => setUrlTab('settings') }] : []}
+      />
+      <ScreenNumbers screen="sessionReports" pick={(n) => n.key === 'SR_DRAFT' ? { active: status === 'DRAFT', onClick: () => { setStatus(status === 'DRAFT' ? 'ALL' : 'DRAFT'); setUrlTab('list') } } : n.key === 'SR_SENT_WEEK' ? { active: status === 'SENT', onClick: () => { setStatus(status === 'SENT' ? 'ALL' : 'SENT'); setUrlTab('list') } } : undefined} />
+      <AttentionLine screen="sessionReports" />
       <Tabs value={urlTab ?? 'list'} onValueChange={setUrlTab}>
         <TabsList>
           <TabsTrigger value="list">{L('Reports', 'التقارير')}</TabsTrigger>
@@ -214,6 +223,7 @@ export default function SessionReportsPage() {
 
         {canSettings && <TabsContent value="settings"><SettingsCard /></TabsContent>}
       </Tabs>
-    </div>
+      </div>
+    </PageFrame>
   )
 }

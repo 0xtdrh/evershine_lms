@@ -5,6 +5,10 @@
  * two-step, running temporary permissions. Filters: title, role, branch, status. «New staff» for office roles + accountant
  * (Super Admin); instructors are added from the instructors page (their profile has more fields).
  */
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -63,17 +67,16 @@ export default function StaffPage() {
   const formTitles = (titles ?? []).filter((t) => t.isActive && form && t.baseRole === form.role)
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Users className="h-5 w-5 text-indigo-600" /> {L('Staff', 'الموظفين')}</h1>
-          <p className="text-sm text-slate-500">{L('Everyone who works here, in one list. Open a person to see what they can do and why.', 'كل اللي بيشتغلوا هنا في قايمة واحدة. افتح أي موظف تشوف يقدر يعمل إيه وليه.')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {sa && <Link href="/dashboard/admin/job-titles" className="flex min-h-11 items-center rounded-xl border border-slate-200 px-3 text-sm">{L('Job titles', 'المسمّيات')}</Link>}
-          {sa && <button type="button" onClick={() => setForm(blank)} className="flex min-h-11 items-center gap-1 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white" data-testid="staff-new"><UserPlus className="h-4 w-4" />{L('New staff', 'موظف جديد')}</button>}
-        </div>
-      </div>
+    <PageFrame width="max-w-6xl" phoneBar={sa}>
+      <PageHeader
+        icon={Users}
+        title={L('Staff', 'الموظفين')}
+        help={L('Everyone who works here, in one list. Open a person to see what they can do and why.', 'كل اللي بيشتغلوا هنا في قايمة واحدة. افتح أي موظف تشوف يقدر يعمل إيه وليه.')}
+        primary={{ label: L('New staff', 'موظف جديد'), icon: UserPlus, hidden: !sa, onClick: () => setForm(blank) }}
+        more={sa ? [{ label: L('Job titles', 'المسمّيات'), href: '/dashboard/admin/job-titles' }, { label: L('Easy permissions', 'الصلاحيات السهلة'), href: '/dashboard/admin/access' }] : []}
+      />
+      <ScreenNumbers screen="staff" />
+      <AttentionLine screen="staff" />
 
       {form && (
         <section className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2" data-testid="staff-form">
@@ -158,6 +161,6 @@ export default function StaffPage() {
           </Link>
         ))}
       </div>
-    </div>
+    </PageFrame>
   )
 }

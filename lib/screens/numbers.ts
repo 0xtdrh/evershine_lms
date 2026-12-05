@@ -4,8 +4,9 @@
  * Order: job title's pick > role default > company default. A number the person may not see (money without fees:read…)
  * is dropped and the next allowed one takes its place, so a screen always shows up to 4.
  */
-// batch 3 (owner 4/12): + attendance, invoices, waiting list, CRM, complaints
-export const SCREENS = ['students', 'groups', 'collection', 'tasks', 'attendance', 'invoices', 'waiting', 'crm', 'complaints'] as const
+// batch 3 (owner 4/12): + attendance, invoices, waiting list, CRM, complaints; 3-ج (5/12): + 10 more
+export const SCREENS = ['students', 'groups', 'collection', 'tasks', 'attendance', 'invoices', 'waiting', 'crm', 'complaints',
+  'renewals', 'wallet', 'refunds', 'expenses', 'treasury', 'staff', 'leaves', 'announcements', 'sessionReports', 'levelResults'] as const
 export type Screen = (typeof SCREENS)[number]
 
 /** what a number needs: money = fees:read, risk = the «who may leave» list (office roles + students:read) */
@@ -71,6 +72,63 @@ export const NUMBERS: Record<Screen, NumberDef[]> = {
     { key: 'C_MINE', en: 'Given to me', ar: 'معايا أنا', need: 'none' },
     { key: 'C_RESOLVED_WEEK', en: 'Solved this week', ar: 'اتحلّت الأسبوع ده', need: 'none' },
   ],
+  // 3-ج (owner 5/12): the screen's own permission already covers its money (wallet / refunds / expenses / treasury)
+  renewals: [
+    { key: 'RN_WAITING', en: 'Not answered yet', ar: 'لسه مارّدوش', need: 'none' },
+    { key: 'RN_YES', en: 'Continuing', ar: 'مكمّلين', need: 'none' },
+    { key: 'RN_NO', en: 'Not continuing', ar: 'مش مكمّلين', need: 'none' },
+  ],
+  wallet: [
+    { key: 'W_PREPAID', en: 'Prepaid in wallets', ar: 'فلوس مقدّم في المحافظ', need: 'none' },
+    { key: 'W_TOPUPS', en: 'Receipts to check', ar: 'إيصالات للمراجعة', need: 'none' },
+    { key: 'W_WITHDRAW', en: 'Withdrawals to approve', ar: 'سحب مستني موافقة', need: 'none' },
+    { key: 'W_TODAY', en: 'Topped up today', ar: 'اتشحن النهارده', need: 'none' },
+  ],
+  refunds: [
+    { key: 'RF_PENDING', en: 'Waiting approval', ar: 'مستني موافقة', need: 'none' },
+    { key: 'RF_MONTH', en: 'Refunded this month', ar: 'اترجّع الشهر ده', need: 'none' },
+    { key: 'RF_COUNT_MONTH', en: 'Refunds this month', ar: 'عمليات الشهر ده', need: 'none' },
+    { key: 'RF_WALLET_MONTH', en: 'To wallets this month', ar: 'للمحافظ الشهر ده', need: 'none' },
+  ],
+  expenses: [
+    { key: 'EX_TODAY', en: 'Spent today', ar: 'اتصرف النهارده', need: 'none' },
+    { key: 'EX_MONTH', en: 'This month', ar: 'الشهر ده', need: 'none' },
+    { key: 'EX_COUNT_MONTH', en: 'Expenses this month', ar: 'عدد مصاريف الشهر', need: 'none' },
+    { key: 'EX_LAST_MONTH', en: 'Last month', ar: 'الشهر اللي فات', need: 'none' },
+  ],
+  treasury: [
+    { key: 'TR_TOTAL', en: 'All accounts', ar: 'كل الحسابات', need: 'none' },
+    { key: 'TR_TRANSFERS', en: 'Transfers to approve', ar: 'تحويلات مستنية موافقة', need: 'none' },
+    { key: 'TR_COUNTS', en: 'Cash counts to approve', ar: 'جرد مستني موافقة', need: 'none' },
+    { key: 'TR_NOT_PLACED', en: 'Money with no account', ar: 'فلوس من غير حساب', need: 'none' },
+  ],
+  staff: [
+    { key: 'ST_ALL', en: 'Staff', ar: 'الموظفين', need: 'none' },
+    { key: 'ST_TEACHERS', en: 'Instructors', ar: 'المدربين', need: 'none' },
+    { key: 'ST_NEW_MONTH', en: 'Joined this month', ar: 'جداد الشهر ده', need: 'none' },
+    { key: 'ST_STOPPED', en: 'Stopped accounts', ar: 'حسابات موقوفة', need: 'none' },
+  ],
+  leaves: [
+    { key: 'LV_PENDING', en: 'Waiting a decision', ar: 'مستنية قرار', need: 'none' },
+    { key: 'LV_TODAY', en: 'On leave today', ar: 'في إجازة النهارده', need: 'none' },
+    { key: 'LV_MONTH', en: 'Approved this month', ar: 'اتوافق عليها الشهر ده', need: 'none' },
+  ],
+  announcements: [
+    { key: 'AN_PENDING', en: 'Waiting approval', ar: 'مستنية موافقة', need: 'none' },
+    { key: 'AN_MONTH', en: 'Sent this month', ar: 'اتبعتت الشهر ده', need: 'none' },
+    { key: 'AN_ACK_WAIT', en: 'Not confirmed yet', ar: 'لسه ماأكّدوش القراية', need: 'none' },
+  ],
+  sessionReports: [
+    { key: 'SR_DRAFT', en: 'Not sent yet', ar: 'لسه ماتبعتتش', need: 'none' },
+    { key: 'SR_TODAY', en: 'Made today', ar: 'اتعملت النهارده', need: 'none' },
+    { key: 'SR_SENT_WEEK', en: 'Sent this week', ar: 'اتبعتت الأسبوع ده', need: 'none' },
+  ],
+  levelResults: [
+    { key: 'LR_MONTH', en: 'Results this month', ar: 'نتايج الشهر ده', need: 'none' },
+    { key: 'LR_PASSED', en: 'Passed this month', ar: 'نجحوا الشهر ده', need: 'none' },
+    { key: 'LR_FAILED', en: 'Did not pass', ar: 'مانجحوش', need: 'none' },
+    { key: 'LR_NO_NOTE', en: 'No instructor note', ar: 'من غير كلمة المدرب', need: 'none' },
+  ],
 }
 
 /** role defaults (owner 4/12): the secretary sees the late + new first, the manager «may leave» + active, the accountant money */
@@ -97,6 +155,16 @@ export const COMPANY_DEFAULT: Record<Screen, string[]> = {
   waiting: ['WAITING', 'WAIT_LONG', 'FOR_GROUP', 'NEW_WEEK'],
   crm: ['CRM_LATE', 'CRM_MINE', 'CRM_TASKS', 'CRM_HOT'],
   complaints: ['C_OPEN', 'C_LATE', 'C_MINE', 'C_RESOLVED_WEEK'],
+  renewals: ['RN_WAITING', 'RN_YES', 'RN_NO'],
+  wallet: ['W_PREPAID', 'W_TOPUPS', 'W_WITHDRAW', 'W_TODAY'],
+  refunds: ['RF_PENDING', 'RF_MONTH', 'RF_COUNT_MONTH', 'RF_WALLET_MONTH'],
+  expenses: ['EX_TODAY', 'EX_MONTH', 'EX_COUNT_MONTH', 'EX_LAST_MONTH'],
+  treasury: ['TR_TOTAL', 'TR_TRANSFERS', 'TR_COUNTS', 'TR_NOT_PLACED'],
+  staff: ['ST_ALL', 'ST_TEACHERS', 'ST_NEW_MONTH', 'ST_STOPPED'],
+  leaves: ['LV_PENDING', 'LV_TODAY', 'LV_MONTH'],
+  announcements: ['AN_PENDING', 'AN_MONTH', 'AN_ACK_WAIT'],
+  sessionReports: ['SR_DRAFT', 'SR_TODAY', 'SR_SENT_WEEK'],
+  levelResults: ['LR_MONTH', 'LR_PASSED', 'LR_FAILED', 'LR_NO_NOTE'],
 }
 
 export const MAX_NUMBERS = 4
@@ -163,6 +231,16 @@ export const ATTENTION: Record<Screen, string[]> = {
   waiting: ['waitingList'],
   crm: ['crmLate', 'crmMine', 'crmTasks'],
   complaints: ['complaintsLate', 'complaintsMine'],
+  renewals: ['renewalsUnanswered', 'groupsToAdvance'],
+  wallet: ['topUps', 'withdrawals'],
+  refunds: ['refunds'],
+  expenses: ['budgetOver'],
+  treasury: ['cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'bankNotReconciled'],
+  staff: ['staffContractsEnding', 'accessReviewDue'],
+  leaves: ['leaves'],
+  announcements: ['announcementsToApprove', 'announcementsToConfirm'],
+  sessionReports: ['reportsNotRated'],
+  levelResults: ['homeworkToGrade'],
 }
 
 export function attentionFor(screen: Screen, tasks: { key: string; count: number }[]) {

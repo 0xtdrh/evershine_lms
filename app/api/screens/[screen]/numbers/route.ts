@@ -15,10 +15,16 @@ import { PORTAL_ROLES } from '@/lib/places/rules'
 
 export const dynamic = 'force-dynamic'
 
-const NEEDS: Record<Exclude<Screen, 'tasks'>, [string, string]> = {
+// each screen: ANY of these permissions opens its numbers
+const NEEDS: Record<Exclude<Screen, 'tasks'>, [string, string] | [string, string][]> = {
   students: ['students', 'read'], groups: ['class_sections', 'read'], collection: ['fees', 'read'],
   // batch 3: the same permission as each list
   attendance: ['attendance', 'read'], invoices: ['fees', 'read'], waiting: ['students', 'read'], crm: ['crm', 'read'], complaints: ['complaints', 'read'],
+  // 3-ج (5/12)
+  renewals: ['renewals', 'read'], wallet: ['wallet', 'read'], refunds: ['refunds', 'read'], expenses: ['expenses', 'read'],
+  treasury: ['treasury', 'read'], staff: ['users', 'read'], leaves: ['leaves', 'approve'],
+  announcements: [['announcements', 'create'], ['announcements', 'approve']], sessionReports: ['session_reports', 'read'],
+  levelResults: ['grading_engine', 'read'],
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ screen: string }> }) {
@@ -34,8 +40,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ scre
     if (!s?.user) return errors.unauthorized()
     // staff screens only: families and students never get these numbers
     if (PORTAL_ROLES.includes(s.user.role as string)) return errors.forbidden()
-    const [res, act] = NEEDS[screen]
-    if (!checkPermission(s.user.role as never, res as never, act as never)) return errors.forbidden()
+    const need = NEEDS[screen]
+    const any = (Array.isArray(need[0]) ? need : [need]) as [string, string][]
+    // an instructor sees the results of their own groups (the level-results API's rule)
+    const ok = (screen === 'levelResults' && s.user.role === 'TEACHER') || any.some(([res, act]) => checkPermission(s.user.role as never, res as never, act as never))
+    if (!ok) return errors.forbidden()
     user = { id: s.user.id as string, role: s.user.role as string }
   }
   try {

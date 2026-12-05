@@ -55,6 +55,8 @@ const TONE_OF: Record<string, Tone> = {
   LATE: 'bad', MINE_TODAY: 'wait',
   MISSING_WEEK: 'bad', ABSENT_TODAY: 'wait', UNPAID: 'wait', PARTIAL_INV: 'wait', WAIT_LONG: 'bad', FOR_GROUP: 'wait',
   CRM_LATE: 'bad', CRM_MINE: 'wait', CRM_TASKS: 'wait', CRM_HOT: 'new', C_OPEN: 'wait', C_LATE: 'bad', C_MINE: 'wait',
+  RN_WAITING: 'wait', RN_NO: 'bad', W_TOPUPS: 'wait', W_WITHDRAW: 'wait', RF_PENDING: 'wait', TR_TRANSFERS: 'wait', TR_COUNTS: 'wait',
+  TR_NOT_PLACED: 'bad', ST_STOPPED: 'wait', LV_PENDING: 'wait', AN_PENDING: 'wait', AN_ACK_WAIT: 'wait', SR_DRAFT: 'wait', LR_FAILED: 'bad', LR_NO_NOTE: 'wait',
 }
 
 export function useScreenNumbers(screen: Screen, campusId?: string) {

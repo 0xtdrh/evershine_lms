@@ -1,5 +1,9 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -68,6 +72,7 @@ export default function RenewalsPage() {
   const [reason, setReason] = useState('PRICE')
   const [note, setNote] = useState('')
   const [before, setBefore] = useState<string>('')
+  const [showSettings, setShowSettings] = useState(false)
   // S110: filters in the link — search (student / group), answer, branch, course
   const [f, setF, resetF] = useUrlFilters({ q: '', answer: '', campus: '', course: '' })
   const allGroups = data?.groups ?? []
@@ -106,13 +111,19 @@ export default function RenewalsPage() {
     }).catch(() => undefined)
   }
 
+  const RN: Record<string, string> = { RN_WAITING: 'PENDING', RN_YES: 'YES', RN_NO: 'NO' }
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><RefreshCcw className="h-5 w-5 text-indigo-600" /> {L('Renewals', 'التجديدات')}</h1>
-          <p className="text-sm text-slate-500">{L('Parents are asked “continuing next month?”', 'أولياء الأمور بيتسألوا «مكمّلين الشهر الجاي؟»')} {data ? `${data.settings.sessionsBefore} ${L('session(s)', 'حصة')}` : ''} {L('before the last session. Their answers appear here and in “Advance cycle”.', 'قبل آخر حصة. ردودهم بتظهر هنا وفي «ترحيل الشهر».')}</p>
-        </div>
+    <PageFrame>
+      <PageHeader
+        icon={RefreshCcw}
+        title={L('Renewals', 'التجديدات')}
+        help={`${L('Parents are asked “continuing next month?”', 'أولياء الأمور بيتسألوا «مكمّلين الشهر الجاي؟»')} ${data ? `${data.settings.sessionsBefore} ${L('session(s)', 'حصة')}` : ''} ${L('before the last session. Their answers appear here and in “Advance cycle”.', 'قبل آخر حصة. ردودهم بتظهر هنا وفي «ترحيل الشهر».')}`}
+        more={[...(canSettings ? [{ label: showSettings ? L('Hide settings', 'اخفي الإعدادات') : L('Settings', 'الإعدادات'), onClick: () => setShowSettings((v) => !v) }] : []), { label: L('Groups', 'الجروبات'), href: '/dashboard/groups' }]}
+      />
+      <ScreenNumbers screen="renewals" pick={(n) => RN[n.key] ? { active: f.answer === RN[n.key], onClick: () => setF({ answer: f.answer === RN[n.key] ? '' : RN[n.key] }) } : undefined} />
+      <AttentionLine screen="renewals" />
+      {showSettings && (
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3" data-testid="renewal-settings">
         {canSettings && data && (
           <div className="flex items-end gap-2">
             <div className="space-y-1">
@@ -129,6 +140,7 @@ export default function RenewalsPage() {
           </label>
         )}
       </div>
+      )}
 
       {isLoading && <PageSkeleton variant="list" rows={6} title={false} />}
       <ApiErrorView error={error} />
@@ -236,6 +248,6 @@ export default function RenewalsPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageFrame>
   )
 }

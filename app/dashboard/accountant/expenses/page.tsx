@@ -1,5 +1,9 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -18,7 +22,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
-import { Download, Edit3, Trash2, TrendingUp } from 'lucide-react'
+import { Download, Edit3, Plus, Receipt, Trash2, TrendingUp } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -364,47 +368,17 @@ export default function AccountantExpensesPage() {
           </form>
         )}
       </Modal>
-      <div className="space-y-6 p-4 md:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-600">{L('Expenses', 'المصاريف')}</p>
-          <h1 className="text-2xl font-black text-slate-900">{L('Record and review campus expenses', 'سجّل وراجع مصاريف الفرع')}</h1>
-          <div className="mt-2 print:hidden"><DataExchangeButtons dataset="expenses" /></div>
-          <p className="text-sm text-slate-500">{L('This path uses the manual proof-style workflow: account managers record expenses directly, and they appear immediately in finance reports with approval set to true by default.', 'المصروف اللي بتسجله بيظهر على طول في التقارير المالية (متوافق عليه تلقائي).')}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            asChild
-            variant="outline"
-            className="border-teal-200 text-teal-700 hover:bg-teal-50"
-          >
-            <a href="/dashboard/accountant/reports" className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" /> {L('Financial Reports', 'التقارير المالية')}
-            </a>
-          </Button>
-        </div>
-      </div>
-
-      <Card className="border-teal-100 bg-white shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-base">{L('Expense ledger steps', 'خطوات المصاريف')}</CardTitle>
-          <CardDescription>{L('Record expenses once, then reuse the same ledger for filtering, P&L, and Excel exports.', 'سجّل المصروف مرة واحدة، وهيظهر في الفلترة والأرباح والخسائر والـ Excel.')}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-4">
-          {[
-            ['1', 'Choose campus', 'Global finance users select the campus; campus-scoped users are applied automatically.'],
-            ['2', 'Record expense', 'Enter title, category, amount, date, payment method/reference, and notes.'],
-            ['3', 'Review ledger', 'Filter by category and date range, then edit or soft-delete incorrect records.'],
-            ['4', 'Export and report', 'Download Excel or generate P&L after income, expenses, and payroll are complete.'],
-          ].map(([step, title, body]) => (
-            <div key={step} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-xs font-black text-white">{step}</span>
-              <p className="mt-3 text-sm font-bold text-slate-900">{title}</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">{body}</p>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <PageFrame phoneBar={canCreate}>
+      <PageHeader
+        icon={Receipt}
+        title={L('Expenses', 'المصاريف')}
+        help={L('An expense you record shows in the finance reports at once (approved automatically).', 'المصروف اللي بتسجله بيظهر على طول في التقارير المالية (متوافق عليه تلقائي).')}
+        primary={{ label: L('New expense', 'مصروف جديد'), icon: Plus, hidden: !canCreate, onClick: () => { const el = document.getElementById('title'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus() } }}
+        more={[{ label: L('Financial Reports', 'التقارير المالية'), href: '/dashboard/accountant/reports', icon: TrendingUp }, { label: L('Accounts & cash', 'الحسابات والخزنة'), href: '/dashboard/treasury' }]}
+      />
+      <ScreenNumbers screen="expenses" />
+      <AttentionLine screen="expenses" />
+      <div className="print:hidden"><DataExchangeButtons dataset="expenses" /></div>
 
       <div className={`grid gap-6 ${canCreate ? 'lg:grid-cols-[420px_1fr]' : ''}`}>
         {canCreate && <Card>
@@ -588,7 +562,7 @@ export default function AccountantExpensesPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </PageFrame>
     </>
   )
 }

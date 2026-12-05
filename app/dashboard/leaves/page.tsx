@@ -1,5 +1,9 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { FormEvent, useState } from 'react'
@@ -165,25 +169,18 @@ export default function LeavesPage() {
   const reviewTarget = leaves.find(l => l.id === reviewId)
 
   return (
-    <motion.div initial="initial" animate="animate" variants={staggerContainer} className="space-y-8 p-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <motion.div variants={fadeUp(0.1)} className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-indigo-800 p-8 shadow-xl">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(255,255,255,0.08),transparent)]" />
-        <div className="relative z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-semibold mb-4">
-            <CalendarDays className="w-3.5 h-3.5" />
-            {isAdmin ? 'Leave Request Management' : 'Leave Applications'}
-          </div>
-          <h1 className="text-3xl font-extrabold text-white tracking-tight">
-            {isAdmin ? 'Staff Leave Review Desk' : 'Apply for Leave'}
-          </h1>
-          <p className="mt-2 text-blue-100 max-w-2xl text-sm leading-relaxed">
-            {isAdmin
-              ? 'Review, approve, or reject leave requests from teaching staff and account managers. Each decision triggers an instant notification to the applicant.'
-              : 'Submit formal absence requests. All applications are reviewed by the administration and you will be notified of the decision.'}
-          </p>
-        </div>
-      </motion.div>
+    // same frame as every list screen (PageFrame classes; the motion wrapper keeps the entry animation)
+    <motion.div initial="initial" animate="animate" variants={staggerContainer} data-testid="page-frame" className="mx-auto max-w-7xl space-y-4 p-3.5 sm:p-6">
+      <PageHeader
+        icon={CalendarDays}
+        title={isAdmin ? L('Staff leaves', 'إجازات الموظفين') : L('My leaves', 'إجازاتي')}
+        help={isAdmin
+          ? L('Approve or reject the leave requests of the team. The person is told about your decision at once.', 'وافق أو ارفض طلبات إجازة الفريق. صاحب الطلب بيوصله القرار على طول.')
+          : L('Ask for a leave here. The management reviews it and you are told about the decision.', 'اطلب إجازتك من هنا. الإدارة بتراجعها وبيوصلك القرار.')}
+        more={isAdmin ? [{ label: L('Instructor absences', 'غياب المدربين'), href: '/dashboard/absence-requests' }, { label: L('Staff', 'الموظفين'), href: '/dashboard/staff' }] : []}
+      />
+      {isAdmin && <ScreenNumbers screen="leaves" />}
+      {isAdmin && <AttentionLine screen="leaves" />}
 
       {actionFeedback && (
         <Card className="border-l-4 border-emerald-500 bg-emerald-50/80 p-4 shadow-sm">
@@ -236,10 +233,11 @@ export default function LeavesPage() {
 
           {/* Admin: placeholder when no review active */}
           {isAdmin && !reviewId && (
-            <Card className="border border-slate-200 bg-slate-50/50 p-8 text-center shadow-sm">
+            // phones: hidden until a request is picked, so the waiting list comes first
+            <Card className="hidden border border-slate-200 bg-slate-50/50 p-8 text-center shadow-sm lg:block">
               <ShieldAlert className="w-12 h-12 text-slate-300 mx-auto mb-3" />
               <h3 className="font-bold text-slate-700">{L('Select a Request', 'اختار طلب')}</h3>
-              <p className="text-xs text-slate-500 mt-1">Click &ldquo;Evaluate&rdquo; on a pending request from the list to open the review panel here.</p>
+              <p className="text-xs text-slate-500 mt-1">{L('Press «Evaluate» on a waiting request to review it here.', 'دوس «راجع» على أي طلب مستني علشان تراجعه هنا.')}</p>
             </Card>
           )}
 
@@ -339,11 +337,11 @@ export default function LeavesPage() {
             </Card>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {!isAdmin && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-3xl border border-slate-200/80 bg-slate-50 p-4 shadow-sm">
               <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{L('Total Requests', 'كل الطلبات')}</p>
               <p className="mt-3 text-3xl font-semibold text-slate-900">{leaves.length}</p>
-              <p className="mt-2 text-xs text-slate-500">{isAdmin ? 'All leave requests in the system' : 'Your submitted leave applications'}</p>
+              <p className="mt-2 text-xs text-slate-500">{L('Your leave requests', 'طلبات إجازتك')}</p>
             </div>
             <div className="rounded-3xl border border-amber-200/80 bg-amber-50/80 p-4 shadow-sm">
               <p className="text-xs uppercase tracking-[0.24em] text-amber-700">{L('Pending', 'مستني')}</p>
@@ -360,26 +358,26 @@ export default function LeavesPage() {
               <p className="mt-3 text-3xl font-semibold text-rose-900">{myRejectedCount}</p>
               <p className="mt-2 text-xs text-rose-700">{L('Requests declined or withdrawn', 'طلبات اترفضت أو اتسحبت')}</p>
             </div>
-          </div>
+          </div>}
 
           {/* History / Own Requests */}
           <Card className="border border-slate-200/80 shadow-md">
             <CardHeader className="border-b border-slate-100 pb-4">
               <CardTitle className="text-lg font-bold flex items-center gap-2">
                 <Clock className="w-5 h-5 text-indigo-600" />
-                {isAdmin ? 'Reviewed Requests Log' : 'My Leave History'}
+                {isAdmin ? L('Decided requests', 'طلبات اتقرّر فيها') : L('My leave history', 'سجل إجازاتي')}
               </CardTitle>
               <p className="text-sm text-slate-500 mt-1">
                 {isAdmin
-                  ? `Showing ${sortedMyLeaves.length} reviewed request${sortedMyLeaves.length === 1 ? '' : 's'}.`
-                  : `Showing ${sortedMyLeaves.length} application${sortedMyLeaves.length === 1 ? '' : 's'} — ${myPendingCount} pending, ${myApprovedCount} approved, ${myRejectedCount} rejected.`}
+                  ? `${sortedMyLeaves.length} ${L('request(s)', 'طلب')}`
+                  : `${sortedMyLeaves.length} ${L('request(s)', 'طلب')} — ${myPendingCount} ${L('waiting', 'مستني')}، ${myApprovedCount} ${L('approved', 'اتوافق')}، ${myRejectedCount} ${L('rejected', 'اترفض')}`}
               </p>
             </CardHeader>
             <CardContent className="p-0">
               {isLoading ? (
                 <div className="py-10 flex items-center justify-center gap-2 text-slate-400"><Loader2 className="animate-spin w-5 h-5" /></div>
               ) : sortedMyLeaves.length === 0 ? (
-                <div className="py-14 text-center text-slate-400"><Inbox className="w-10 h-10 mx-auto mb-2 text-slate-300" /><p className="text-sm">{isAdmin ? 'No records yet' : 'You have not submitted any leave requests yet.'}</p></div>
+                <div className="py-14 text-center text-slate-400"><Inbox className="w-10 h-10 mx-auto mb-2 text-slate-300" /><p className="text-sm">{isAdmin ? L('Nothing yet', 'لسه مفيش') : L('You have not asked for a leave yet.', 'لسه ماطلبتش إجازة.')}</p></div>
               ) : (
                 <div className="divide-y divide-slate-100">
                   {sortedMyLeaves.map(r => {
@@ -413,7 +411,7 @@ export default function LeavesPage() {
                           </p>
                           {r.reviewedName && (
                             <p className="mt-1.5 text-indigo-700 flex items-center gap-1 border-t border-slate-200/50 pt-1.5">
-                              <User className="w-3 h-3" /> {r.reviewedName}: &ldquo;{r.remarks || 'No remarks'}&rdquo;
+                              <User className="w-3 h-3" /> {r.reviewedName}: &ldquo;{r.remarks || L('No remarks', 'من غير ملاحظات')}&rdquo;
                             </p>
                           )}
                           {!isAdmin && r.status === 'PENDING' && (

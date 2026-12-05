@@ -14,7 +14,9 @@ import { notify } from '@/lib/notify'
 type Def = { key: string; en: string; ar: string }
 type Data = { catalog: Record<string, Def[]>; screens: string[]; titles: Record<string, Record<string, string[]>> }
 
-const SCREEN_NAME: Record<string, [string, string]> = { students: ['Students', 'الطلاب'], groups: ['Groups', 'الجروبات'], collection: ['Fee collection', 'التحصيل'], tasks: ['Tasks', 'المهام'], attendance: ['Attendance', 'الحضور'], invoices: ['Invoices', 'الفواتير'], waiting: ['Waiting list', 'قايمة الانتظار'], crm: ['Customer follow-up', 'متابعة العملاء'], complaints: ['Complaints', 'الشكاوى'] }
+const SCREEN_NAME: Record<string, [string, string]> = { students: ['Students', 'الطلاب'], groups: ['Groups', 'الجروبات'], collection: ['Fee collection', 'التحصيل'], tasks: ['Tasks', 'المهام'], attendance: ['Attendance', 'الحضور'], invoices: ['Invoices', 'الفواتير'], waiting: ['Waiting list', 'قايمة الانتظار'], crm: ['Customer follow-up', 'متابعة العملاء'], complaints: ['Complaints', 'الشكاوى'],
+  renewals: ['Renewals', 'التجديدات'], wallet: ['Wallet', 'المحفظة'], refunds: ['Refunds', 'المرتجعات'], expenses: ['Expenses', 'المصاريف'], treasury: ['Accounts & cash', 'الحسابات والخزنة'],
+  staff: ['All staff', 'كل الموظفين'], leaves: ['Leaves', 'الإجازات'], announcements: ['Announcements', 'الإعلانات'], sessionReports: ['Session reports', 'تقارير الحصص'], levelResults: ['Level results', 'نتايج المستوى'] }
 
 export function TitleScreenNumbers({ titleId }: { titleId: string }) {
   const ar = useI18n().locale === 'ar'

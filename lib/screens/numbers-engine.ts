@@ -137,7 +137,10 @@ async function attendanceNumbers(keys: string[], user: User, places: Places) {
     const t = await getTeacherByUserId(user.id)
     ids = t ? await getTeacherClassSectionIds(t.id) : []
   } else {
-    ids = (await prisma.classSection.findMany({ where: { isActive: true, status: 'ACTIVE', ...groupWhere(places) } as never, select: { id: true }, take: 3000 })).map((g) => g.id)
+    // the calendar's rule: running groups + groups finished in the last week (a session held today in a group that moved
+    // to its next month today still counts)
+    const since = new Date(`${addDaysIso(today, -7)}T00:00:00Z`)
+    ids = (await prisma.classSection.findMany({ where: { isActive: true, OR: [{ status: 'ACTIVE' }, { status: 'COMPLETED', completedAt: { gte: since } }], ...groupWhere(places) } as never, select: { id: true }, take: 3000 })).map((g) => g.id)
   }
   const out: Record<string, Omit<NumberValue, 'key' | 'en' | 'ar'>> = {}
   if (!ids.length) { for (const k of keys) out[k] = { value: 0 }; return out }
@@ -205,6 +208,175 @@ async function complaintNumbers(keys: string[], user: User, places: Places) {
   return out
 }
 
+// ── 3-ج (owner 5/12): renewals, wallet, refunds, expenses, treasury, staff, leaves, announcements, session reports, results ──
+type Out = Record<string, Omit<NumberValue, 'key' | 'en' | 'ar'>>
+const inIds = (ids: string[] | null) => (ids ? { in: ids.length ? ids : ['__none__'] } : undefined)
+const sumOf = (r: { _sum: { amount: unknown } }) => Math.round(num(r._sum.amount) * 100) / 100
+
+async function studentScope(places: Places) {
+  if (places.all) return {}
+  const { visibleStudentIds } = await import('@/lib/places/server')
+  return { studentId: inIds(await visibleStudentIds(places)) }
+}
+
+async function renewalNumbers(keys: string[], places: Places) {
+  // the running groups of the person's places (the same list the renewals screen shows)
+  const groups = (await prisma.classSection.findMany({ where: { isActive: true, status: 'ACTIVE', ...groupWhere(places) } as never, select: { id: true }, take: 5000 })).map((g) => g.id)
+  const out: Out = {}
+  const map: Record<string, string> = { RN_WAITING: 'PENDING', RN_YES: 'YES', RN_NO: 'NO' }
+  await Promise.all(keys.map(async (k) => { out[k] = { value: await prisma.renewalRequest.count({ where: { status: map[k], classSectionId: inIds(groups) } as never }) } }))
+  return out
+}
+
+async function walletNumbers(keys: string[], places: Places) {
+  const p = periods()
+  const sc = await studentScope(places)
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'W_PREPAID') {
+      const { prepaidTotal } = await import('@/lib/wallet/engine')
+      out[k] = { value: await prepaidTotal(null, (sc as { studentId?: { in: string[] } }).studentId?.in ?? null), money: true }
+    }
+    if (k === 'W_TOPUPS') out[k] = { value: await prisma.walletTopUp.count({ where: { status: 'PENDING', ...sc } as never }) }
+    if (k === 'W_WITHDRAW') out[k] = { value: await prisma.walletWithdrawal.count({ where: { status: 'PENDING', ...sc } as never }) }
+    // money put in by the family today (not the automatic top-up a normal payment makes)
+    if (k === 'W_TODAY') out[k] = { value: sumOf(await prisma.walletTopUp.aggregate({ where: { status: 'APPROVED', source: { not: 'PAYMENT' }, approvedAt: { gte: p.dayStart }, ...sc } as never, _sum: { amount: true } }) as never), money: true }
+  }))
+  return out
+}
+
+async function refundNumbers(keys: string[], places: Places) {
+  const p = periods()
+  const sc = await studentScope(places)
+  const month = { status: 'APPROVED', approvedAt: { gte: p.monthStart }, ...sc }
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'RF_PENDING') out[k] = { value: await prisma.refund.count({ where: { status: 'PENDING', ...sc } as never }) }
+    if (k === 'RF_MONTH') {
+      const [now, before] = await Promise.all([
+        prisma.refund.aggregate({ where: month as never, _sum: { amount: true } }),
+        prisma.refund.aggregate({ where: { status: 'APPROVED', approvedAt: { gte: p.prevMonthStart, lt: p.prevSameEnd }, ...sc } as never, _sum: { amount: true } }),
+      ])
+      out[k] = { value: sumOf(now as never), money: true, change: changePct(sumOf(now as never), sumOf(before as never)) }
+    }
+    if (k === 'RF_COUNT_MONTH') out[k] = { value: await prisma.refund.count({ where: month as never }) }
+    if (k === 'RF_WALLET_MONTH') out[k] = { value: sumOf(await prisma.refund.aggregate({ where: { ...month, method: 'WALLET' } as never, _sum: { amount: true } }) as never), money: true }
+  }))
+  return out
+}
+
+async function expenseNumbers(keys: string[], places: Places) {
+  const p = periods()
+  const base = { isDeleted: false, ...campusWhere(places) }
+  const sum = async (from: Date, to?: Date) => sumOf(await prisma.expense.aggregate({ where: { ...base, date: { gte: from, ...(to ? { lt: to } : {}) } } as never, _sum: { amount: true } }) as never)
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'EX_TODAY') out[k] = { value: await sum(p.dayStart), money: true }
+    if (k === 'EX_MONTH') {
+      const [now, before] = await Promise.all([sum(p.monthStart), sum(p.prevMonthStart, p.prevSameEnd)])
+      out[k] = { value: now, money: true, change: changePct(now, before) }
+    }
+    if (k === 'EX_COUNT_MONTH') out[k] = { value: await prisma.expense.count({ where: { ...base, date: { gte: p.monthStart } } as never }) }
+    if (k === 'EX_LAST_MONTH') out[k] = { value: await sum(p.prevMonthStart, p.monthStart), money: true }
+  }))
+  return out
+}
+
+async function treasuryNumbers(keys: string[], user: User, places: Places) {
+  const accounts = (await prisma.moneyAccount.findMany({ where: places.all ? {} : { campusId: inIds(places.campusIds) } as never, select: { id: true } })).map((a) => a.id)
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'TR_TOTAL') {
+      const { accountsOverview } = await import('@/lib/treasury/engine')
+      const o = await accountsOverview(user as never)
+      out[k] = { value: Math.round(o.accounts.reduce((n, a) => n + a.balance, 0) * 100) / 100, money: true }
+    }
+    if (k === 'TR_TRANSFERS') out[k] = { value: await prisma.moneyTransfer.count({ where: { status: 'PENDING', fromAccountId: inIds(accounts) } as never }) }
+    if (k === 'TR_COUNTS') out[k] = { value: await prisma.cashCount.count({ where: { status: 'PENDING', accountId: inIds(accounts) } as never }) }
+    if (k === 'TR_NOT_PLACED') out[k] = { value: await prisma.moneyMovement.count({ where: { accountId: null, ...(places.all ? {} : { campusId: inIds(places.campusIds) }) } as never }) }
+  }))
+  return out
+}
+
+const PORTAL_ROLES = ['STUDENT', 'PARENT', 'GUARDIAN']
+async function staffNumbers(keys: string[], user: User) {
+  const p = periods()
+  const { visibleUserIds } = await import('@/lib/places/server')
+  const ids = await visibleUserIds(user as never)
+  const base = { role: { notIn: PORTAL_ROLES }, ...(ids ? { id: inIds(ids) } : {}) }
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'ST_ALL') out[k] = { value: await prisma.user.count({ where: { ...base, isActive: true } as never }) }
+    if (k === 'ST_TEACHERS') out[k] = { value: await prisma.user.count({ where: { ...base, isActive: true, role: 'TEACHER' } as never }) }
+    if (k === 'ST_NEW_MONTH') out[k] = { value: await prisma.user.count({ where: { ...base, createdAt: { gte: p.monthStart } } as never }) }
+    if (k === 'ST_STOPPED') out[k] = { value: await prisma.user.count({ where: { ...base, isActive: false } as never }) }
+  }))
+  return out
+}
+
+async function leaveNumbers(keys: string[]) {
+  const p = periods()
+  const day = new Date(`${p.today}T12:00:00Z`)
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'LV_PENDING') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'PENDING' } }) }
+    if (k === 'LV_TODAY') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { lte: day }, endDate: { gte: new Date(`${p.today}T00:00:00Z`) } } }) }
+    if (k === 'LV_MONTH') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { gte: p.monthStart } } }) }
+  }))
+  return out
+}
+
+async function announcementNumbers(keys: string[], user: User, places: Places) {
+  const p = periods()
+  // an instructor counts only what they sent; office roles count their places
+  const where = user.role === 'TEACHER' ? { createdBy: user.id } : places.all ? {} : { OR: [{ campusId: null }, { campusId: inIds(places.campusIds) }] }
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'AN_PENDING') out[k] = { value: await prisma.announcement.count({ where: { status: 'PENDING', isActive: true, ...where } as never }) }
+    if (k === 'AN_MONTH') out[k] = { value: await prisma.announcement.count({ where: { status: 'PUBLISHED', isActive: true, publishedAt: { gte: p.monthStart }, ...where } as never }) }
+    // people who still have to press «I read it» on what I sent
+    if (k === 'AN_ACK_WAIT') out[k] = { value: await prisma.announcementRecipient.count({ where: { ackAt: null, announcement: { requireAck: true, isActive: true, status: 'PUBLISHED', createdBy: user.id } } as never }) }
+  }))
+  return out
+}
+
+async function teacherGroupIds(user: User, places: Places) {
+  if (user.role === 'TEACHER') {
+    const { getTeacherByUserId, getTeacherClassSectionIds } = await import('@/lib/academic/teacher-scope')
+    const t = await getTeacherByUserId(user.id)
+    return t ? await getTeacherClassSectionIds(t.id) : []
+  }
+  if (places.all) return null
+  return (await prisma.classSection.findMany({ where: groupWhere(places) as never, select: { id: true }, take: 10000 })).map((g) => g.id)
+}
+
+async function sessionReportNumbers(keys: string[], user: User, places: Places) {
+  const p = periods()
+  const g = await teacherGroupIds(user, places)
+  const sc = g ? { classSectionId: inIds(g) } : {}
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'SR_DRAFT') out[k] = { value: await prisma.sessionReport.count({ where: { status: 'DRAFT', ...sc } as never }) }
+    if (k === 'SR_TODAY') out[k] = { value: await prisma.sessionReport.count({ where: { createdAt: { gte: p.dayStart }, ...sc } as never }) }
+    if (k === 'SR_SENT_WEEK') out[k] = { value: await prisma.sessionReport.count({ where: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) }, ...sc } as never }) }
+  }))
+  return out
+}
+
+async function levelResultNumbers(keys: string[], user: User, places: Places) {
+  const p = periods()
+  const g = await teacherGroupIds(user, places)
+  const sc = { computedAt: { gte: p.monthStart }, ...(g ? { studentEnrollment: { classSectionId: inIds(g) } } : {}) }
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'LR_MONTH') out[k] = { value: await prisma.studentLevelResult.count({ where: sc as never }) }
+    if (k === 'LR_PASSED') out[k] = { value: await prisma.studentLevelResult.count({ where: { ...sc, passed: true } as never }) }
+    if (k === 'LR_FAILED') out[k] = { value: await prisma.studentLevelResult.count({ where: { ...sc, passed: false } as never }) }
+    if (k === 'LR_NO_NOTE') out[k] = { value: await prisma.studentLevelResult.count({ where: { ...sc, OR: [{ instructorFeedback: null }, { instructorFeedback: '' }] } as never }) }
+  }))
+  return out
+}
+
 /** The person's numbers for a screen, in their order. */
 export async function screenNumbers(user: User, screen: Screen, campusId?: string | null): Promise<NumberValue[]> {
   const me = await prisma.user.findUnique({ where: { id: user.id }, select: { jobTitleId: true } }) as { jobTitleId: string | null } | null
@@ -221,6 +393,16 @@ export async function screenNumbers(user: User, screen: Screen, campusId?: strin
       : screen === 'waiting' ? await waitingNumbers(keys, places)
       : screen === 'crm' ? await crmNumbers(keys, user)
       : screen === 'complaints' ? await complaintNumbers(keys, user, places)
+      : screen === 'renewals' ? await renewalNumbers(keys, places)
+      : screen === 'wallet' ? await walletNumbers(keys, places)
+      : screen === 'refunds' ? await refundNumbers(keys, places)
+      : screen === 'expenses' ? await expenseNumbers(keys, places)
+      : screen === 'treasury' ? await treasuryNumbers(keys, user, places)
+      : screen === 'staff' ? await staffNumbers(keys, user)
+      : screen === 'leaves' ? await leaveNumbers(keys)
+      : screen === 'announcements' ? await announcementNumbers(keys, user, places)
+      : screen === 'sessionReports' ? await sessionReportNumbers(keys, user, places)
+      : screen === 'levelResults' ? await levelResultNumbers(keys, user, places)
       : await taskNumbers(keys, user)
     return keys.map((k) => {
       const d = NUMBERS[screen].find((n) => n.key === k)!

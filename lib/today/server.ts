@@ -116,7 +116,13 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     return (await c.occ()).reduce((s, g) => s + g.occurrences.filter((o) => o.date === y && o.status === 'MISSING').length, 0)
   },
   groupsToAdvance: async (c) => (await c.occ()).filter((g) => g.occurrences.some((o) => o.isLastOfCycle && o.status === 'HELD')).length,
-  renewalsUnanswered: async (c) => prisma.renewalRequest.count({ where: { status: 'PENDING', ...(await groupIn(c)) } }),
+  // only running groups, like the renewals screen (a finished group's old question can no longer be answered — 5/12)
+  renewalsUnanswered: async (c) => {
+    const asked = (await prisma.renewalRequest.findMany({ where: { status: 'PENDING' }, select: { classSectionId: true }, distinct: ['classSectionId'] })).map((r) => r.classSectionId)
+    const running = (await prisma.classSection.findMany({ where: { id: { in: asked }, status: 'ACTIVE', isActive: true }, select: { id: true } })).map((g) => g.id)
+    const mine = await c.groups()
+    return prisma.renewalRequest.count({ where: { status: 'PENDING', classSectionId: inIds(mine ? running.filter((id) => mine.includes(id)) : running) } })
+  },
   waitingList: async (c) => prisma.waitingListEntry.count({ where: { status: 'WAITING', ...campusWhere(c.places) } }),
   overdueInvoices: async (c) => prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: day(c.today) }, ...invoiceWhere(c.places) } }),
   lateInstallments: async (c) => (await import('@/lib/installments/engine')).lateInstallments(invoiceWhere(c.places)),

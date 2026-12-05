@@ -1,5 +1,9 @@
 'use client'
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
@@ -66,13 +70,18 @@ export default function RefundsPage() {
   }
   if (status === 'loading' || (status === 'authenticated' && !perms)) return null
   if (!can.read) return <AccessDenied />
+  const tab = urlTab ?? (can.approve ? 'requests' : 'all')
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><Undo2 className="h-6 w-6" /> {L('Refunds', 'الاسترداد')}</h1>
-        <p className="text-sm text-muted-foreground">{L('To refund, open the invoice and press “Refund”. Approvals, history and the rules are here.', 'علشان ترجّع فلوس افتح الفاتورة واضغط «استرداد». الموافقات والسجل والقواعد هنا.')}</p>
-      </div>
-      <Tabs value={urlTab ?? (can.approve ? 'requests' : 'all')} onValueChange={setUrlTab}>
+    <PageFrame>
+      <PageHeader
+        icon={Undo2}
+        title={L('Refunds', 'الاسترداد')}
+        help={L('To refund, open the invoice and press “Refund”. Approvals, history and the rules are here.', 'علشان ترجّع فلوس افتح الفاتورة واضغط «استرداد». الموافقات والسجل والقواعد هنا.')}
+        more={[{ label: L('Invoices', 'الفواتير'), href: '/dashboard/fees' }, { label: L('Wallet', 'المحفظة'), href: '/dashboard/wallet' }]}
+      />
+      <ScreenNumbers screen="refunds" pick={(n) => n.key === 'RF_PENDING' && can.approve ? { active: tab === 'requests', onClick: () => setUrlTab('requests') } : n.key === 'RF_COUNT_MONTH' ? { active: tab === 'all', onClick: () => setUrlTab('all') } : undefined} />
+      <AttentionLine screen="refunds" />
+      <Tabs value={tab} onValueChange={setUrlTab}>
         <TabsList>
           {can.approve && <TabsTrigger value="requests">{L('Requests', 'الطلبات')}</TabsTrigger>}
           <TabsTrigger value="all">{L('All refunds', 'كل عمليات الاسترداد')}</TabsTrigger>
@@ -82,7 +91,7 @@ export default function RefundsPage() {
         <TabsContent value="all"><RefundList status="ALL" canApprove={false} /></TabsContent>
         {can.rules && <TabsContent value="rules"><Rules canEdit={can.editRules} /></TabsContent>}
       </Tabs>
-    </div>
+    </PageFrame>
   )
 }
 

@@ -6,6 +6,10 @@
  * Tabs open from links (?tab=) — today's tasks, settings / reports centres.
  */
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
+import { AttentionLine } from '@/components/ui/attention-line'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -67,14 +71,19 @@ export default function TreasuryPage() {
     </div>
   )
 
+  const cur = tab ?? 'accounts'
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Landmark className="h-7 w-7 text-indigo-600" /> {L('Accounts & cash boxes', 'الحسابات والخزن')}</h1>
-        <div className="mt-2 print:hidden"><DataExchangeButtons dataset="movements" /></div>
-        <p className="mt-1 text-sm text-slate-500">{L('Where the money is now: every payment, expense, salary and refund is recorded on its account automatically.', 'الفلوس فين دلوقتي: كل دفعة ومصروف ومرتب واسترداد بيتسجل على حسابه لوحده.')}</p>
-      </div>
-      <Tabs value={tab ?? 'accounts'} onValueChange={setTab}>
+    <PageFrame>
+      <PageHeader
+        icon={Landmark}
+        title={L('Accounts & cash boxes', 'الحسابات والخزن')}
+        help={L('Where the money is now: every payment, expense, salary and refund is recorded on its account automatically.', 'الفلوس فين دلوقتي: كل دفعة ومصروف ومرتب واسترداد بيتسجل على حسابه لوحده.')}
+        more={[{ label: L('Expenses', 'المصاريف'), href: '/dashboard/accountant/expenses' }, { label: L('Month close', 'قفل الشهر'), href: '/dashboard/month-close' }]}
+      />
+      <ScreenNumbers screen="treasury" pick={(n) => n.key === 'TR_TRANSFERS' ? { active: cur === 'transfers', onClick: () => setTab('transfers') } : n.key === 'TR_COUNTS' ? { active: cur === 'counts', onClick: () => setTab('counts') } : n.key === 'TR_TOTAL' ? { active: cur === 'accounts', onClick: () => setTab('accounts') } : undefined} />
+      <AttentionLine screen="treasury" />
+      <div className="print:hidden"><DataExchangeButtons dataset="movements" /></div>
+      <Tabs value={cur} onValueChange={setTab}>
         <TabsList className="flex w-full justify-start overflow-x-auto">
           <TabsTrigger value="accounts">{L('Balances', 'الأرصدة')}</TabsTrigger>
           <TabsTrigger value="transfers">{L('Transfers', 'التحويلات')}</TabsTrigger>
@@ -135,7 +144,7 @@ export default function TreasuryPage() {
         {can('expenses', 'update') && <TabsContent value="categories" className="mt-4"><Categories /></TabsContent>}
         {['SUPER_ADMIN', 'ADMIN'].includes(role) && <TabsContent value="settings" className="mt-4"><TreasurySettingsCard /></TabsContent>}
       </Tabs>
-    </div>
+    </PageFrame>
   )
 }
 

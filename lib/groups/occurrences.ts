@@ -53,9 +53,13 @@ export async function occurrencesFor(
      GROUP BY e.classSectionId, d`
   const heldBy = new Map<string, string[]>()
   for (const r of heldRows) heldBy.set(r.g, [...(heldBy.get(r.g) ?? []), r.d])
+  // the groups calendar's rule (5/12): a class without names records its sessions in GroupSessionLog (held / cancelled)
+  const logs = await prisma.groupSessionLog.findMany({ where: { classSectionId: { in: ids } }, select: { classSectionId: true, sessionDate: true, status: true } })
+  for (const l of logs.filter((x) => x.status === 'HELD')) heldBy.set(l.classSectionId, [...new Set([...(heldBy.get(l.classSectionId) ?? []), toDay(l.sessionDate)])])
   const cancelledRows = await prisma.cancelledSession.findMany({ where: { classSectionId: { in: ids } }, select: { classSectionId: true, date: true } })
   const cancelledBy = new Map<string, string[]>()
   for (const c of cancelledRows) cancelledBy.set(c.classSectionId, [...(cancelledBy.get(c.classSectionId) ?? []), toDay(c.date)])
+  for (const l of logs.filter((x) => x.status !== 'HELD')) cancelledBy.set(l.classSectionId, [...(cancelledBy.get(l.classSectionId) ?? []), toDay(l.sessionDate)])
   const exceptions = await groupExceptions(groups.map((g) => ({ id: g.id, campusId: g.campusId })))
   const today = cairoToday()
 
