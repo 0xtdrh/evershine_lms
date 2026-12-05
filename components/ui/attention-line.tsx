@@ -5,9 +5,8 @@
  * belongs to this screen (lib/screens/numbers.ts ATTENTION) and has a count. Shares the home page's cache ('today-tasks').
  */
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
 import { BellRing, ChevronLeft, ChevronRight } from 'lucide-react'
-import { fetchApi } from '@/lib/api-client'
+import { useTodayTasks } from '@/hooks/use-pulse'
 import { useI18n } from '@/lib/i18n/client'
 import { attentionFor, type Screen } from '@/lib/screens/numbers'
 
@@ -15,7 +14,7 @@ interface Task { key: string; en: string; ar: string; href: string; urgent: bool
 
 export function AttentionLine({ screen }: { screen: Screen }) {
   const ar = useI18n().locale === 'ar'
-  const { data } = useQuery({ queryKey: ['today-tasks'], queryFn: () => fetchApi<{ tasks: Task[] }>('/api/today'), staleTime: 60_000 })
+  const { data } = useTodayTasks<Task>()
   const t = data ? attentionFor(screen, data.tasks) as Task | null : null
   if (!t) return null
   const Arrow = ar ? ChevronLeft : ChevronRight

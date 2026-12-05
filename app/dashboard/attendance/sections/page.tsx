@@ -1,5 +1,6 @@
 'use client'
 
+import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { SavedTick, useSavedFlash } from '@/components/ui/motion'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attendance/AttendanceNotice'
@@ -245,7 +246,7 @@ export default function SectionAttendancePage() {
     setPresence({}) // a02: a new date / group starts from what was saved
   }, [roster])
 
-  if (!permsReady) return null
+  if (!permsReady) return <ScreenSkeleton />
   if (!isAllowed) {
     return (
       <div className="p-8 text-center text-gray-500">

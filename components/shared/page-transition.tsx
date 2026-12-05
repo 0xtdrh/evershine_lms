@@ -1,25 +1,18 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+/**
+ * Batch 4 (S333, speed, owner 5/12): a light CSS fade-in for each new screen. The old framer-motion version waited
+ * for the previous screen's exit animation before showing the next one (every screen switch was slower) and pulled
+ * framer-motion into every page. Follows the device's «reduce motion» (motion-safe).
+ */
 import { usePathname } from 'next/navigation';
 import { ReactNode } from 'react';
-import { pageTransition } from '@/lib/animations';
 
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={pathname}
-        variants={pageTransition}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-        className="h-full w-full"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <div key={pathname} className="h-full w-full motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+      {children}
+    </div>
   );
 }

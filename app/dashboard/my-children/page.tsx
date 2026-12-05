@@ -1,5 +1,6 @@
 'use client'
 
+import { Thumb } from '@/components/ui/thumb'
 import { ActivitiesList } from '@/components/portal/ActivitiesList'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { cycleLabel, invoiceStatusText } from '@/lib/i18n/labels'
@@ -307,7 +308,7 @@ export default function MyChildrenPage() {
                 >
                   {c.profilePicture ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.profilePicture} alt={c.firstName} className="h-10 w-10 rounded-xl object-cover" />
+                    <Thumb src={c.profilePicture} size={40} alt={c.firstName} className="h-10 w-10 rounded-xl object-cover" />
                   ) : (
                     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black ${
                       isSelected ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600'
@@ -366,7 +367,7 @@ export default function MyChildrenPage() {
                         <div className="shrink-0">
                           {selectedChild?.profilePicture ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={selectedChild.profilePicture} alt={selectedChild.firstName} className="h-20 w-20 rounded-2xl object-cover ring-4 ring-white/20" />
+                            <Thumb src={selectedChild.profilePicture} size={80} alt={selectedChild.firstName} className="h-20 w-20 rounded-2xl object-cover ring-4 ring-white/20" />
                           ) : (
                             <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-700 text-2xl font-black text-white ring-4 ring-white/20">
                               {cInitials}

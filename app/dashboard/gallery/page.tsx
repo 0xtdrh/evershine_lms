@@ -2,6 +2,7 @@
 
 /** LMS L3 batch 2: projects gallery — approved student projects (first name only), emoji reactions only. Bilingual. */
 
+import { Thumb } from '@/components/ui/thumb'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -39,7 +40,7 @@ export default function GalleryPage() {
               <Card key={i.id} className={i.own ? 'border-amber-300' : ''}>
                 <CardContent className="space-y-2 pt-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {i.image ? <img src={i.image} alt={pick(i.titleEn, i.titleAr) || 'project'} className="h-48 w-full rounded-lg object-cover" />
+                  {i.image ? <Thumb src={i.image} size={400} alt={pick(i.titleEn, i.titleAr) || 'project'} className="h-48 w-full rounded-lg object-cover" />
                     : i.video ? <video src={i.video} controls controlsList="nodownload" className="h-48 w-full rounded-lg bg-black" />
                       : i.code ? <pre dir="ltr" className="h-48 overflow-hidden rounded-lg bg-slate-900 p-2 font-mono text-[10px] text-slate-100">{i.code}</pre>
                         : <div className="flex h-48 items-center justify-center rounded-lg bg-amber-50 text-4xl">🚀</div>}

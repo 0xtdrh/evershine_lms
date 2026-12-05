@@ -4935,6 +4935,13 @@ check "the ten screens open (Super Admin) and the instructor's level results ope
 echo "== 111ax. S322 (owner 5/12): one list for phone / tablet / computer on students + invoices"
 check "the students and invoices screens open for staff (the list now comes from one component)" "$(for u in /dashboard/students /dashboard/fees; do curl -s -o /dev/null -w '%{http_code} ' -b "$JAR" $B$u; done)" "200 200 "
 check "the lists behind them still answer (students page 1, invoices)" "$(api GET '/api/students?page=1&limit=20' | jq_ "d['success']")/$(api GET '/api/fees?page=1&limit=20' | jq_ "d['success']")" "True/True"
+echo "== 111ay. BATCH 4 SPEED S331-S333 (owner 5/12): one pulse every 2 min, permissions with the page, lighter frame"
+PU=$(api GET /api/me/pulse)
+check "the pulse gives the badges, the bell's last notifications and today's tasks in one answer" "$(echo "$PU" | jq_ "'%s/%s/%s' % (d['success'], isinstance(d['data']['counts']['total'], int), isinstance(d['data']['today']['tasks'], list))")" "True/True/True"
+check "its badge total = the counts route; its bell list = the notifications route; its tasks = /api/today" "$(echo "$PU" | jq_ "'%s/%s/%s' % (d['data']['counts']['total'], d['data']['notifications']['pagination']['total'], len(d['data']['today']['tasks']))")" "$(api GET /api/notifications/counts | jq_ "d['data']['total']")/$(api GET '/api/notifications?limit=20' | jq_ "d['pagination']['total']")/$(api GET /api/today | jq_ "len(d['data']['tasks'])")"
+check "the pulse refuses a stranger" "$(curl -s -o /dev/null -w '%{http_code}' $B/api/me/pulse)" "401"
+check "the students screen arrives with the person's permissions (no second request before the list)" "$(curl -s -b "$JAR" $B/dashboard/students | grep -c 'hubOrder' | awk '{print ($1>0)?"yes":"no"}')" "yes"
+check "the permissions route still answers the same way (role + permissions + menu order)" "$(api GET /api/me/permissions | jq_ "'%s/%s/%s' % (d['data']['role'], 'students' in d['data']['permissions'], len(d['data']['hubOrder'])>0)")" "SUPER_ADMIN/True/True"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

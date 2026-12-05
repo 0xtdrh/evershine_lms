@@ -1,5 +1,6 @@
 'use client'
 
+import { Thumb } from '@/components/ui/thumb'
 import { ask } from '@/components/ui/confirm-dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -209,7 +210,7 @@ export default function TeachersPage() {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         {t.profilePicture ? (
-                          <img src={t.profilePicture} alt={t.firstName} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
+                          <Thumb src={t.profilePicture} size={36} alt={t.firstName} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
                         ) : (
                           <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm flex-shrink-0">
                             {t.firstName[0]}{t.lastName[0]}

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { AlertTriangle, RefreshCcw } from 'lucide-react';
 
 // WHY: Chunk load errors happen when a new deployment invalidates JS bundles
@@ -64,9 +63,7 @@ export default function GlobalError({
     <html lang="en">
       <body className="min-h-screen bg-slate-50 text-slate-900">
         <main className="flex min-h-screen items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
+          <div
             className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-soft-xl"
           >
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-600">
@@ -98,7 +95,7 @@ export default function GlobalError({
               <RefreshCcw className="h-4 w-4" />
               {isChunk ? 'Reload now' : 'Try again'}
             </button>
-          </motion.div>
+          </div>
         </main>
       </body>
     </html>

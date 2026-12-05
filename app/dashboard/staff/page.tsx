@@ -5,6 +5,7 @@
  * two-step, running temporary permissions. Filters: title, role, branch, status. «New staff» for office roles + accountant
  * (Super Admin); instructors are added from the instructors page (their profile has more fields).
  */
+import { Thumb } from '@/components/ui/thumb'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -143,7 +144,7 @@ export default function StaffPage() {
         {list.map((r) => (
           <Link key={r.id} href={`/dashboard/staff/${r.id}`} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm hover:border-indigo-300">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-bold text-slate-600">
-              {r.photo ? <img src={r.photo} alt="" className="h-full w-full object-cover" /> : r.name.slice(0, 1)}
+              {r.photo ? <Thumb src={r.photo} size={56} alt="" className="h-full w-full object-cover" /> : r.name.slice(0, 1)}
             </div>
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">{r.name}

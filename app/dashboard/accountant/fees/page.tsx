@@ -1,5 +1,6 @@
 'use client'
 
+import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FoldSection } from '@/components/ui/fold-section'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { PageFrame } from '@/components/ui/page-frame'
@@ -100,7 +101,7 @@ export default function AccountantFeesPage() {
     if (userCampusId) setSelectedCampusId(userCampusId)
   }, [userCampusId])
 
-  if (status === 'loading') return null
+  if (status === 'loading') return <ScreenSkeleton />
   if (!['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role)) {
     return <AccessDenied title={L('Fee Collection Access', 'التحصيل')} message="Only finance staff can access this workspace." />
   }

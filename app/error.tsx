@@ -22,7 +22,6 @@
  */
 
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react'
 import Link from 'next/link'
 import { AcademyLogo } from '@/components/AcademyLogo'
@@ -93,63 +92,46 @@ export default function ErrorPage({
 
       <div className="relative w-full max-w-lg text-center space-y-6 bg-white p-10 rounded-[2rem] border border-slate-200 shadow-lg">
         {/* Status icon */}
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.45, ease: [0.68, -0.55, 0.265, 1.55] }}
+        <div
           className="mx-auto w-20 h-20 bg-amber-50 rounded-2xl flex items-center justify-center"
         >
           <AlertTriangle className="w-10 h-10 text-amber-500" />
-        </motion.div>
+        </div>
 
         {/* Heading */}
-        <motion.h1
-          initial={{ y: 16, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.1, duration: 0.4 }}
+        <h1
           className="text-2xl font-extrabold text-slate-900"
         >
           {isChunk ? 'Update Available' : 'Page Error'}
-        </motion.h1>
+        </h1>
 
         {/* Generic user message — never contains internal detail */}
-        <motion.p
-          initial={{ y: 16, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.15, duration: 0.4 }}
+        <p
           className="text-slate-500 leading-relaxed text-sm max-w-sm mx-auto"
         >
           {userMessage}
-        </motion.p>
+        </p>
 
         {/* Countdown pill (chunk errors only) */}
         {isChunk && countdown !== null && (
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+          <p
             className="rounded-2xl bg-blue-50 border border-blue-100 px-4 py-2.5 text-sm text-blue-700 font-semibold"
           >
             Reloading automatically in {countdown}s…
-          </motion.p>
+          </p>
         )}
 
         {/* Opaque digest reference for support — safe, contains no stack info */}
         {!isChunk && error.digest && (
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.35 }}
+          <p
             className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-400 font-mono"
           >
             Reference: {error.digest}
-          </motion.p>
+          </p>
         )}
 
         {/* Recovery actions */}
-        <motion.div
-          initial={{ y: 16, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.25, duration: 0.4 }}
+        <div
           className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2"
         >
           <button
@@ -167,7 +149,7 @@ export default function ErrorPage({
             <Home className="w-4 h-4" />
             Dashboard
           </Link>
-        </motion.div>
+        </div>
 
         {/* Academy brand mark */}
         <div className="pt-6 border-t border-slate-100">

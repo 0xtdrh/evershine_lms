@@ -7,6 +7,7 @@
  * The picture keeps its own colours in dark mode (keep-light).
  */
 
+import { Thumb } from '@/components/ui/thumb'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -200,7 +201,7 @@ export function JourneyCover({ name, photo, campus, journey }: { name: string; p
     <div className="keep-light flex flex-wrap items-center gap-4 rounded-3xl bg-[#102E52] p-4 text-white">
       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#FFC83D]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <Robot size={46} />}
+        {photo ? <Thumb src={photo} size={120} alt="" className="h-full w-full object-cover" /> : <Robot size={46} />}
       </div>
       <div className="min-w-0 flex-1">
         <p dir="auto" className="break-words text-2xl font-extrabold leading-tight">{name}</p>

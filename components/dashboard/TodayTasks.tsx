@@ -6,8 +6,7 @@
  */
 
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { useTodayTasks } from '@/hooks/use-pulse'
 import { L, useI18n } from '@/lib/i18n/client'
 import { CheckCircle2, ChevronLeft, ChevronRight, ListTodo } from 'lucide-react'
 
@@ -15,12 +14,7 @@ interface Task { key: string; en: string; ar: string; href: string; urgent: bool
 
 export function TodayTasks() {
   const ar = useI18n().locale === 'ar'
-  const { data, isLoading } = useQuery({
-    queryKey: ['today-tasks'],
-    queryFn: () => fetchApi<{ tasks: Task[] }>('/api/today'),
-    staleTime: 60_000,
-    refetchInterval: 2 * 60_000,
-  })
+  const { data, isLoading } = useTodayTasks<Task>()
   if (isLoading || !data) return null
   const tasks = data.tasks
   const Arrow = ar ? ChevronLeft : ChevronRight

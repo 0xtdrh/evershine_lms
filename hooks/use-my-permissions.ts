@@ -9,10 +9,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import type { AcademicResource, Action } from '@/lib/rbac'
+import { pageRole } from '@/components/layout/PageSeed'
 
 export function useMyPermissions() {
   const { data: session } = useSession()
-  const role = session?.user?.role ?? ''
+  // S331: until the session request answers, the role sent with the page (its permissions are already cached)
+  const role = session?.user?.role ?? pageRole() ?? ''
   const { data, isLoading } = useQuery({
     queryKey: ['my-permissions', role],
     queryFn: () => fetchApi<{ permissions: Record<string, string[]> }>('/api/me/permissions'),

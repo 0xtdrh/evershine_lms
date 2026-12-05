@@ -7,6 +7,7 @@
  * Staff with complaints permissions: the queue, phone complaints, the monthly report, settings.
  */
 
+import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -216,7 +217,7 @@ export default function ComplaintsPage() {
   const qc = useQueryClient()
   const qs = portal ? '' : `?status=${status}${kind !== 'all' ? `&kind=${kind}` : ''}${extra === 'mine' ? '&mine=1' : extra === 'overdue' ? '&overdue=1' : ''}`
   const { data, isLoading } = useQuery({ queryKey: ['complaints', qs], queryFn: () => fetchApi<ListData>(`/api/complaints${qs}`), enabled: portal || staffRead })
-  if (!role) return null
+  if (!role) return <ScreenSkeleton />
   if (!portal && !staffRead) return <AccessDenied title={L('Complaints', 'الشكاوى')} message={L("You don't have access to complaints.", 'مالكش صلاحية على الشكاوى.')} />
   const allRows = data?.complaints ?? []
   const cq = cf.q.trim().toLowerCase()

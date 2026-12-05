@@ -1,5 +1,6 @@
 'use client'
 
+import { pageRole } from '@/components/layout/PageSeed'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -159,10 +160,10 @@ export default function GroupsPage() {
   const router = useRouter()
   const { data: session } = useSession()
   const { data: myPerms } = useQuery({
-    queryKey: ['my-permissions', session?.user?.role],
+    queryKey: ['my-permissions', session?.user?.role ?? pageRole()], // S331: sent with the page
     queryFn: () => fetchApi<{ permissions: Record<string, string[]> }>('/api/me/permissions'),
     staleTime: 60_000,
-    enabled: !!session?.user?.role,
+    enabled: !!(session?.user?.role ?? pageRole()),
   })
   const canMoveStudents = !!myPerms?.permissions?.group_transfers?.includes('create')
   const canEditGroups = !!myPerms?.permissions?.class_sections?.includes('update')

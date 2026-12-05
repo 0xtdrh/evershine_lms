@@ -8,6 +8,7 @@
  * Everything that used to be on «أولادي» is still reachable: money → «الفلوس», referral / profile / guide → «المزيد».
  */
 
+import { Thumb } from '@/components/ui/thumb'
 import { AppCard } from '@/components/pwa/AppCard'
 import { FamilyInvoiceCard } from '@/components/portal/FamilyInvoiceCard'
 import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
@@ -125,7 +126,7 @@ function KidCard({ k, today, ar }: { k: Kid; today: string; ar: boolean }) {
       <div className="flex items-center gap-3">
         {k.photo
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={k.photo} alt="" className="h-11 w-11 rounded-full border-2 border-white/40 object-cover" />
+          ? <Thumb src={k.photo} size={44} alt="" className="h-11 w-11 rounded-full border-2 border-white/40 object-cover" />
           : <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1E7FA0] text-lg font-bold">{k.firstName.slice(0, 1)}</div>}
         <div className="min-w-0">
           <p className="truncate font-bold"><bdi>{k.firstName}</bdi>{k.age ? <span className="font-normal text-white/70"> · {L(`${k.age} yrs`, `${k.age} سنين`)}</span> : null}</p>

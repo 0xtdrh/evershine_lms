@@ -8,11 +8,10 @@ import { signOut, useSession } from 'next-auth/react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
+import { fetchApi } from '@/lib/api-client'
 import { DEFAULT_PERMISSION_MATRIX, type AcademicResource, type Action } from '@/lib/rbac'
-import { motion, AnimatePresence } from 'framer-motion'
-import { notificationPanel, pulseRing, sidebarSlide, sidebarSlideRtl } from '@/lib/animations'
 import { PageTransition } from '@/components/shared/page-transition'
 import { MonitorPlay, UserX,
   LayoutDashboard,
@@ -95,23 +94,25 @@ import { Breadcrumbs, pageItem } from '@/components/layout/Breadcrumbs'
 import { navLabel } from '@/lib/i18n/nav'
 import { MobileNav } from '@/components/layout/MobileNav'
 import { isAcademicEnginePrimary } from '@/lib/academic/config'
-import { GuardianFeedbackModal } from '@/components/feedback/GuardianFeedbackModal'
-import { FeeOverdueModal } from '@/components/student/FeeOverdueModal'
-import { getNotificationModuleForNavLabel, type NotificationCounts } from '@/lib/notifications/module-map'
+import { getNotificationModuleForNavLabel } from '@/lib/notifications/module-map'
 import { BirthdayCelebration, useBirthdayToday } from '@/components/birthdays/BirthdayCelebration'
-import { GroupRulesGate } from '@/components/agreements/GroupRulesGate'
 import { SpotlightBar, SpotlightPopup } from '@/components/spotlight/SpotlightView'
 import { PolicyLinks } from '@/components/policies/PolicyLinks'
 import { AgreementsGate } from '@/components/agreements/AgreementsGate'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { HubTabs } from '@/components/layout/HubTabs'
-import { GlobalSearch } from '@/components/layout/GlobalSearch'
 import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
+import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
-import { StaffTour } from '@/components/onboarding/StaffTour'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
+// S333 (speed): pieces only some people use load on their own (parents / students / staff), not with every page
+const GuardianFeedbackModal = dynamic(() => import('@/components/feedback/GuardianFeedbackModal').then((m) => m.GuardianFeedbackModal), { ssr: false })
+const FeeOverdueModal = dynamic(() => import('@/components/student/FeeOverdueModal').then((m) => m.FeeOverdueModal), { ssr: false })
+const GroupRulesGate = dynamic(() => import('@/components/agreements/GroupRulesGate').then((m) => m.GroupRulesGate), { ssr: false })
+const GlobalSearch = dynamic(() => import('@/components/layout/GlobalSearch').then((m) => m.GlobalSearch), { ssr: false })
+const StaffTour = dynamic(() => import('@/components/onboarding/StaffTour').then((m) => m.StaffTour), { ssr: false })
 
 // ─── Role-gated nav items ─────────────────────────────────────────────────────
 export interface NavItem {
@@ -385,12 +386,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     setSidebarOpen(false)
   }, [pathname, setSidebarOpen])
 
-  const { data: countsData } = useQuery({
-    queryKey: ['notification-counts'],
-    queryFn: () => fetchApi<NotificationCounts>('/api/notifications/counts'),
-    refetchInterval: 30000,
-    enabled: status === 'authenticated',
-  })
+  // S332: one request every 2 min (paused while the tab is hidden) feeds the badges, the bell and today's tasks
+  usePulseSync(status === 'authenticated')
+  const { data: countsData } = useBadgeCounts(status === 'authenticated')
 
   const { data: myPermissions } = useQuery({
     queryKey: ['my-permissions', role],
@@ -456,25 +454,16 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
-      <AnimatePresence>
-        {sidebarOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[60] md:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-      </AnimatePresence>
+      {/* S333: plain CSS (no framer-motion in the frame of every page); still follows «reduce motion» */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[60] md:hidden motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-      <AnimatePresence mode="wait">
-        <motion.aside
-          variants={locale === 'ar' ? sidebarSlideRtl : sidebarSlide}
-          initial={sidebarOpen ? "animate" : "initial"}
-          animate={sidebarOpen ? "animate" : "initial"}
-          className="fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] flex flex-col md:relative md:translate-x-0 md:!transform-none shadow-soft-lg md:shadow-none"
+      <aside
+          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] flex flex-col md:relative md:!translate-x-0 shadow-soft-lg md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
         >
           <div className="flex items-center justify-between h-16 px-5 border-b border-gray-100 flex-shrink-0">
             <Link href="/dashboard" className="flex items-center gap-3">
@@ -531,8 +520,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               {locale === 'ar' ? 'تسجيل الخروج' : 'Sign out'}
             </button>
           </div>
-        </motion.aside>
-      </AnimatePresence>
+      </aside>
 
       <main className="flex-1 flex flex-col min-w-0">
         <header className={`relative z-50 h-16 border-b flex items-center px-4 md:px-6 gap-4 flex-shrink-0 shadow-[0_1px_3px_0_rgba(0,0,0,0.04)] ${birthdayToday ? 'keep-light border-pink-200 bg-gradient-to-r from-pink-100 via-amber-50 to-pink-100' : 'border-gray-200/80 bg-white/95 backdrop-blur-sm'}`}>
@@ -621,17 +609,8 @@ function NotificationBell() {
   const [activeTab, setActiveTab] = useState<'inbox' | 'archive'>('inbox')
   const ref = useRef<HTMLDivElement>(null)
 
-  const { data } = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => fetchPaginatedApi<Notif>('/api/notifications?limit=20'),
-    refetchInterval: 30000,
-  })
-
-  const { data: countsData } = useQuery({
-    queryKey: ['notification-counts'],
-    queryFn: () => fetchApi<NotificationCounts>('/api/notifications/counts'),
-    refetchInterval: 30000,
-  })
+  const { data } = useBellNotifications<Notif>()
+  const { data: countsData } = useBadgeCounts()
 
   const notifications = data?.data ?? []
   const unreadNotifications = notifications.filter(n => !n.isRead)
@@ -835,24 +814,17 @@ function NotificationBell() {
       >
         <Bell className="w-5 h-5 text-gray-600" />
         {unreadCount > 0 && (
-          <motion.span
-            variants={pulseRing}
-            animate="animate"
+          <span
             className="absolute top-0.5 right-0.5 bg-red-500 text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center leading-none"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
-          </motion.span>
+          </span>
         )}
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            variants={notificationPanel}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="absolute right-0 top-full mt-2 w-96 sm:w-[440px] bg-white border border-slate-200 rounded-2xl shadow-xl z-[9999] overflow-hidden"
+      {open && (
+          <div
+            className="motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150 absolute right-0 top-full mt-2 w-96 sm:w-[440px] bg-white border border-slate-200 rounded-2xl shadow-xl z-[9999] overflow-hidden"
           >
             <div className="flex flex-col border-b border-slate-100 bg-slate-50/50">
               <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
@@ -924,14 +896,9 @@ function NotificationBell() {
                   </p>
                 </div>
               ) : (
-                <AnimatePresence initial={false}>
+                <>
                   {displayedNotifications.map(n => (
-                    <motion.div
-                      layout
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.2 }}
+                    <div
                       key={n.id}
                       className={`flex gap-3 px-4 py-3.5 transition-colors border-l-[3px] ${
                         n.isRead
@@ -974,14 +941,13 @@ function NotificationBell() {
                           </button>
                         )}
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
-                </AnimatePresence>
+                </>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </div>
   )
 }

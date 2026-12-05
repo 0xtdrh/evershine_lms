@@ -6,6 +6,7 @@
  * passport, ID card). Reads the same data as the parent home (one cached request).
  */
 
+import { Thumb } from '@/components/ui/thumb'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -39,7 +40,7 @@ export function ChildHeader({ studentId, onTab, tilesOnPhone = true }: { student
         <div className="flex items-center gap-3">
           {k.photo
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={k.photo} alt="" className="h-12 w-12 rounded-full border-2 border-white/40 object-cover" />
+            ? <Thumb src={k.photo} size={48} alt="" className="h-12 w-12 rounded-full border-2 border-white/40 object-cover" />
             : <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1E7FA0] text-xl font-bold">{k.firstName.slice(0, 1)}</div>}
           <div className="min-w-0">
             <p className="truncate text-lg font-bold"><bdi>{k.firstName}</bdi>{k.age ? <span className="text-sm font-normal text-white/70"> · {L(`${k.age} yrs`, `${k.age} سنين`)}</span> : null}</p>

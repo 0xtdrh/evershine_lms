@@ -1,5 +1,7 @@
 'use client'
 
+import { Thumb } from '@/components/ui/thumb'
+import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { ask } from '@/components/ui/confirm-dialog'
@@ -198,7 +200,7 @@ export default function StudentsListPage() {
     }
   }
 
-  if (status === 'loading' || (status === 'authenticated' && !permsReady)) return null
+  if (status === 'loading' || (status === 'authenticated' && !permsReady)) return <ScreenSkeleton />
   if (!canViewStudents) {
     return (
       <AccessDenied
@@ -276,7 +278,7 @@ export default function StudentsListPage() {
             { key: 'name', compact: true, header: L('Student', 'الطالب'), cell: (student) => (
               <div className="flex items-center gap-3">
                 {student.profilePicture ? (
-                  <img src={student.profilePicture} alt="" className="w-8 h-8 rounded-full object-cover" />
+                  <Thumb src={student.profilePicture} size={32} alt="" className="w-8 h-8 rounded-full object-cover" />
                 ) : (
                   <div className="w-8 h-8 shrink-0 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
                     {student.firstName[0]}{student.lastName[0]}
@@ -334,7 +336,7 @@ export default function StudentsListPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {student.profilePicture ? (
-                      <img src={student.profilePicture} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
+                      <Thumb src={student.profilePicture} size={40} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">
                         {student.firstName[0]}{student.lastName[0]}

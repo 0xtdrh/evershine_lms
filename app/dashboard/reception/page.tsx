@@ -5,6 +5,7 @@
  * scan the card), then each child with the next session, today's attendance, what is due and the wallet, and big buttons:
  * attendance, take money (family invoice), WhatsApp, new booking. Made for a tablet / phone.
  */
+import { Thumb } from '@/components/ui/thumb'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -64,7 +65,7 @@ export default function ReceptionPage() {
           return (
             <section key={c.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4" data-testid="reception-child">
               <div className="flex items-center gap-3">
-                {c.photo ? <img src={c.photo} alt="" className="h-14 w-14 rounded-full object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-xl font-bold text-slate-500">{c.name.slice(0, 1)}</div>}
+                {c.photo ? <Thumb src={c.photo} size={56} alt="" className="h-14 w-14 rounded-full object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-xl font-bold text-slate-500">{c.name.slice(0, 1)}</div>}
                 <div className="min-w-0 flex-1">
                   <Link href={`/dashboard/students/${c.id}`} className="block truncate text-lg font-bold text-slate-900">{c.name}</Link>
                   <p className="truncate text-xs text-slate-500">{[c.reg, c.parent?.name, c.parent?.phone].filter(Boolean).join(' · ')}</p>

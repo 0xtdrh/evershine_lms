@@ -1,5 +1,6 @@
 'use client'
 
+import { Thumb } from '@/components/ui/thumb'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
@@ -107,7 +108,7 @@ export function StudentQuickViewDialog({
             <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {student.profilePicture ? (
-                  <img src={student.profilePicture} alt="" className="h-20 w-20 rounded-3xl border border-slate-200 object-cover shadow-sm" />
+                  <Thumb src={student.profilePicture} size={80} alt="" className="h-20 w-20 rounded-3xl border border-slate-200 object-cover shadow-sm" />
                 ) : (
                   <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-100 to-sky-100 text-xl font-black text-indigo-700 shadow-sm">
                     {student.firstName[0]}{student.lastName[0]}

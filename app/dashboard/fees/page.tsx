@@ -1,5 +1,7 @@
 'use client'
 
+import { pageRole } from '@/components/layout/PageSeed'
+import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
@@ -213,7 +215,7 @@ const feeOverdue = (fee: FeeLike) => new Date(fee.dueDate) < new Date() && feeOp
 export default function FeesManagementPage() {
   const { data: session, status } = useSession()
   useI18n() // re-render on a language switch
-  const role = (session?.user?.role as string) || ''
+  const role = (session?.user?.role as string) || pageRole() || '' // S331: role sent with the page
   const isAdmin = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role)
   const ALLOWED_ROLES = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT', 'GUARDIAN']
   const canViewFees = ALLOWED_ROLES.includes(role)
@@ -268,7 +270,7 @@ export default function FeesManagementPage() {
   const filtered = invoices
 
   // Route guard: teachers have no fee management workflow
-  if (status === 'loading') return null
+  if (status === 'loading') return <ScreenSkeleton />
   if (!canViewFees) {
     return (
       <AccessDenied

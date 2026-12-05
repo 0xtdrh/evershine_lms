@@ -4,6 +4,7 @@
  * 6-3 «المهم دلوقتي»: how a Spotlight shows — a strip (dashboard / website), «needed from you» cards (home pages), a
  * one-time popup; a MANDATORY one (parents / students, with a form) stays on top until the form is answered.
  */
+import { Thumb } from '@/components/ui/thumb'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -99,7 +100,7 @@ export function SpotlightCards() {
           <div key={s.id} className={`relative space-y-2 rounded-2xl border p-4 ${TONE[s.tone]?.card ?? TONE.INDIGO.card}`}>
             {s.hideMode === 'CLICK' && <button type="button" aria-label={L('Close', 'اقفل')} onClick={() => { mark(s.id, 'CLOSE'); setHidden((h) => [...h, s.id]) }} className="absolute end-2 top-2 rounded-full p-1 text-slate-400 hover:text-slate-700"><X className="h-4 w-4" /></button>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {s.imageUrl && <img src={s.imageUrl} alt="" className="h-28 w-full rounded-xl object-cover" />}
+            {s.imageUrl && <Thumb src={s.imageUrl} size={420} alt="" className="h-28 w-full rounded-xl object-cover" />}
             <p className="pe-6 font-bold text-slate-900">{s.emoji ? `${s.emoji} ` : ''}{txt(s, 'title')}</p>
             {txt(s, 'text') && <p className="whitespace-pre-line text-sm text-slate-700">{txt(s, 'text')}</p>}
             <div className="flex flex-wrap items-center gap-2">
@@ -133,7 +134,7 @@ export function SpotlightPopup() {
     <div data-spotlight="" className="fixed inset-0 z-[140] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4 motion-safe:animate-in motion-safe:fade-in-0" role="dialog" aria-modal="true">
       <div className="w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-6 sm:rounded-3xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {s.imageUrl && <img src={s.imageUrl} alt="" className="h-36 w-full rounded-2xl object-cover" />}
+        {s.imageUrl && <Thumb src={s.imageUrl} size={420} alt="" className="h-36 w-full rounded-2xl object-cover" />}
         <p className="text-lg font-bold text-slate-900">{s.emoji ? `${s.emoji} ` : ''}{txt(s, 'title')}</p>
         {txt(s, 'text') && <p className="whitespace-pre-line text-slate-700">{txt(s, 'text')}</p>}
         {s.countdownTo && <Countdown to={s.countdownTo} />}

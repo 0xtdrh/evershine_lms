@@ -1,9 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
-import { getNotificationModuleForNavLabel, type NotificationCounts } from '@/lib/notifications/module-map'
+import { getNotificationModuleForNavLabel } from '@/lib/notifications/module-map'
+import { useBadgeCounts } from '@/hooks/use-pulse'
 import {
   BookOpen,
   CalendarClock,
@@ -78,11 +77,7 @@ export function MobileNav({ pathname, role }: { pathname: string; role: string }
   const navItems = ROLE_NAV_MAP[role] ?? defaultNav
   const { locale } = useI18n()
 
-  const { data: countsData } = useQuery({
-    queryKey: ['notification-counts'],
-    queryFn: () => fetchApi<NotificationCounts>('/api/notifications/counts'),
-    refetchInterval: 30000,
-  })
+  const { data: countsData } = useBadgeCounts()
 
   const getBadgeCount = (itemLabel: string) => {
     if (!countsData?.modules) return 0
