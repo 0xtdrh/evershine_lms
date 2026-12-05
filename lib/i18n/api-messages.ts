@@ -63,6 +63,79 @@ function pickSide(msg: string, lang: Lang): string | null {
   return (lang === 'ar' ? ar : en).join(' · ').trim()
 }
 
+/**
+ * S327 (screens, owner 5/12): the default form-check messages (zod) say WHAT TO DO, in Arabic.
+ */
+const FIELD_RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Required$/i, () => 'مطلوبة — اكتبها'],
+  [/^String must contain at least (\d+) character\(s\)$/, (m) => `اكتب ${m[1]} حروف على الأقل`],
+  [/^String must contain at most (\d+) character\(s\)$/, (m) => `أقصى حاجة ${m[1]} حرف — اختصر`],
+  [/^String must contain exactly (\d+) character\(s\)$/, (m) => `لازم ${m[1]} حرف بالظبط`],
+  [/^Invalid email$/i, () => 'الإيميل مش مظبوط (زي name@mail.com)'],
+  [/^Invalid url$/i, () => 'اللينك مش مظبوط (لازم يبدأ بـ https://)'],
+  [/^Invalid date$/i, () => 'التاريخ مش مظبوط — اختاره من النتيجة'],
+  [/^Expected number, received \w+$/, () => 'اكتب رقم'],
+  [/^Expected string, received null$/, () => 'مطلوبة — اكتبها'],
+  [/^Number must be greater than or equal to ([\d.-]+)$/, (m) => `أقل رقم مسموح ${m[1]}`],
+  [/^Number must be greater than ([\d.-]+)$/, (m) => `لازم يكون أكبر من ${m[1]}`],
+  [/^Number must be less than or equal to ([\d.-]+)$/, (m) => `أكبر رقم مسموح ${m[1]}`],
+  [/^Number must be less than ([\d.-]+)$/, (m) => `لازم يكون أصغر من ${m[1]}`],
+  [/^Expected integer, received float$/, () => 'اكتب رقم صحيح من غير كسور'],
+  [/^Invalid enum value\./, () => 'اختار واحدة من القايمة'],
+  [/^Invalid input$/i, () => 'القيمة دي مش مظبوطة'],
+  [/^Array must contain at least (\d+) element\(s\)$/, (m) => `اختار ${m[1]} على الأقل`],
+]
+
+/** S327: field names → what the person sees on the screen */
+const FIELD_NAMES: Record<string, [string, string]> = {
+  firstName: ['First name', 'الاسم الأول'], lastName: ['Last name', 'اسم العيلة'], name: ['Name', 'الاسم'], fullName: ['Full name', 'الاسم بالكامل'],
+  title: ['Title', 'العنوان'], phone: ['Phone', 'التليفون'], phoneNumber: ['Phone', 'التليفون'], mobile: ['Mobile', 'الموبايل'],
+  fatherPhone: ["Father's phone", 'تليفون الأب'], motherPhone: ["Mother's phone", 'تليفون الأم'], email: ['E-mail', 'الإيميل'],
+  password: ['Password', 'الباسورد'], newPassword: ['New password', 'الباسورد الجديد'], amount: ['Amount', 'المبلغ'], price: ['Price', 'السعر'],
+  date: ['Date', 'التاريخ'], dueDate: ['Due date', 'الميعاد'], startDate: ['Start date', 'تاريخ البداية'], endDate: ['End date', 'تاريخ النهاية'],
+  dateOfBirth: ['Date of birth', 'تاريخ الميلاد'], gender: ['Gender', 'النوع'], address: ['Address', 'العنوان'], notes: ['Notes', 'الملاحظات'],
+  reason: ['Reason', 'السبب'], description: ['Description', 'الوصف'], message: ['Message', 'الرسالة'], campusId: ['Branch', 'الفرع'],
+  levelId: ['Level', 'المستوى'], subjectId: ['Course', 'الكورس'], classSectionId: ['Group', 'الجروب'], teacherId: ['Instructor', 'المدرب'],
+  cnic: ['National ID', 'الرقم القومي'], nationalId: ['National ID', 'الرقم القومي'], method: ['Payment method', 'طريقة الدفع'],
+  maxStudents: ['Group size', 'عدد الطلاب'], time: ['Time', 'الميعاد'], category: ['Category', 'النوع'], categoryId: ['Category', 'النوع'],
+}
+
+export function fieldLabel(field: string, lang: Lang): string {
+  const last = field.split('.').filter((p) => !/^\d+$/.test(p)).pop() ?? field
+  const known = FIELD_NAMES[last]
+  if (known) return lang === 'ar' ? known[1] : known[0]
+  return last.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/Id$/, '').trim() || field
+}
+
+/** a form-check message in the screen language, with what to do */
+export function localizeFieldMessage(msg: string, lang: Lang): string {
+  const text = String(msg ?? '').trim()
+  if (lang !== 'ar' || ARABIC.test(text)) return localizeMessage(text, lang)
+  for (const [re, ar] of FIELD_RULES) { const m = text.match(re); if (m) return ar(m) }
+  return localizeMessage(text, lang)
+}
+
+/** S327: «check the fields in red: Name (…), Phone (…)» instead of «Validation failed» */
+export function validationSummary(fields: { field: string; message: string }[], lang: Lang): string {
+  const seen = new Set<string>()
+  const parts: string[] = []
+  for (const f of fields) {
+    const label = fieldLabel(f.field, lang)
+    if (seen.has(label)) continue
+    seen.add(label)
+    parts.push(f.message ? `${label} (${f.message})` : label)
+  }
+  const shown = parts.slice(0, 4).join(lang === 'ar' ? '، ' : ', ') + (parts.length > 4 ? (lang === 'ar' ? ` و${parts.length - 4} كمان` : ` and ${parts.length - 4} more`) : '')
+  return lang === 'ar' ? `راجع الخانات اللي باللون الأحمر: ${shown}` : `Check the fields in red: ${shown}`
+}
+
+/** S327: the network is down / weak — the request never reached us */
+export function networkMessage(lang: Lang): string {
+  return lang === 'ar'
+    ? 'النت فاصل أو ضعيف — اتأكد من النت وجرّب تاني. اللي كتبته لسه موجود.'
+    : 'No connection — check the internet and try again. What you typed is still here.'
+}
+
 export function localizeMessage(msg: string | null | undefined, lang: Lang): string {
   const text = String(msg ?? '').trim()
   if (!text) return text

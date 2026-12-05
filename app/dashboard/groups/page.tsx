@@ -1,5 +1,6 @@
 'use client'
 
+import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { pageRole } from '@/components/layout/PageSeed'
 import { FilterBar } from '@/components/ui/filter-bar'
@@ -723,7 +724,10 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       {isLoading ? (
         <PageSkeleton variant="cards" rows={6} title={false} />
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-slate-400 text-center py-16">{L('No groups here.', 'مفيش جروبات هنا.')}{[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean) && <button type="button" className="ms-2 text-indigo-600 underline" onClick={() => resetGf()}>{L('Clear the filters', 'امسح الفلاتر')}</button>}</p>
+        <ListEmpty icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
+          title={gf.status === 'COMPLETED' ? L('No finished groups yet', 'لسه مفيش جروبات خلصت') : L('No running groups yet', 'لسه مفيش جروبات شغالة')}
+          hint={L('Make a group (level, times, instructor), then add students to it.', 'اعمل جروب (المستوى والمواعيد والمدرب) وبعدين ضيف عليه الطلاب.')}
+          action={canCreateGroups && gf.status !== 'COMPLETED' ? { label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus } : null} />
       ) : (
         <div className="tn-stagger grid grid-cols-1 sm:grid-cols-2 gap-3">
           {filtered.map((g) => (

@@ -6,6 +6,7 @@
  * real data, the next step, the deadline for the first contact. Tab «Settings» (crm:approve): first-contact hours,
  * working hours, who gets new files.
  */
+import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -98,7 +99,10 @@ export default function CrmPage() {
             onReset={() => setF({ q: f.q, kind: '', status: '', heat: '', owner: '', stage: '', late: '' })}
           />
           {isLoading ? <PageSkeleton variant="list" rows={5} title={false} /> : !data?.rows.length ? (
-            <p className="py-10 text-center text-sm text-slate-400">{L('Nobody here. Forms, website requests and new accounts land here by themselves.', 'مفيش حد هنا. الفورمات وطلبات الموقع والحسابات الجديدة بتنزل هنا لوحدها.')}</p>
+            <ListEmpty icon={ICONS.crm} title={L('Nobody here yet', 'لسه مفيش حد هنا')} filtered={[f.kind, f.status, f.heat, f.owner, f.stage, f.late, f.q].some(Boolean)}
+              onClear={() => setF({ q: '', kind: '', status: '', heat: '', owner: '', stage: '', late: '' })}
+              hint={L('Forms, website requests and new accounts land here by themselves. A call or a visit? Add the person yourself.', 'الفورمات وطلبات الموقع والحسابات الجديدة بتنزل هنا لوحدها. حد اتصل أو زار؟ ضيفه بنفسك.')}
+              action={can('crm', 'create') ? { label: L('New contact', 'عميل جديد'), onClick: () => setAdding(true), icon: Plus } : null} />
           ) : (
             <>
               <p className="text-xs text-slate-500">{L(`${data.total} contacts`, `${data.total} عميل`)}</p>

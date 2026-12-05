@@ -5,6 +5,9 @@
  * two-step, running temporary permissions. Filters: title, role, branch, status. «New staff» for office roles + accountant
  * (Super Admin); instructors are added from the instructors page (their profile has more fields).
  */
+import { useUrlFilters } from '@/hooks/use-url-filters'
+import { FilterBar } from '@/components/ui/filter-bar'
+import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
 import { PageFrame } from '@/components/ui/page-frame'
@@ -42,7 +45,8 @@ export default function StaffPage() {
   const sa = session?.user?.role === 'SUPER_ADMIN'
   const { can, ready } = useMyPermissions()
   const allowed = sa || can('users', 'read')
-  const [f, setF] = useState({ q: '', role: '', titleId: '', campusId: '', status: 'ACTIVE' })
+  // S319: the same filter bar as every list; the choice lives in the link (saved filters, «back» keeps it)
+  const [f, setFv, resetF] = useUrlFilters({ q: '', role: '', titleId: '', campusId: '', status: 'ACTIVE' })
   const [form, setForm] = useState<typeof blank | null>(null)
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
   const { data: rows, isLoading } = useQuery({ queryKey: ['staff', qs], queryFn: () => fetchApi<S[]>(`/api/staff?${qs}`), enabled: allowed })
@@ -116,32 +120,24 @@ export default function StaffPage() {
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <input className="col-span-2 h-11 rounded-xl border border-slate-200 px-3 text-sm" placeholder={L('Search name, e-mail, mobile, title…', 'دوّر بالاسم أو الإيميل أو الموبايل أو المسمّى…')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-        <select className="h-11 rounded-xl border border-slate-200 px-2 text-sm" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-          <option value="">{L('Every role', 'كل الأدوار')}</option>
-          {ROLES.filter((r) => sa || r !== 'SUPER_ADMIN').map((r) => <option key={r} value={r}>{roleName(r, ar)}</option>)}
-        </select>
-        <select className="h-11 rounded-xl border border-slate-200 px-2 text-sm" value={f.campusId} onChange={(e) => setF({ ...f, campusId: e.target.value })}>
-          <option value="">{L('Every branch', 'كل الفروع')}</option>
-          {(campuses?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <select className="h-11 rounded-xl border border-slate-200 px-2 text-sm" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
-          <option value="ALL">{L('Every status', 'كل الحالات')}</option>
-          {(['ACTIVE', 'ON_LEAVE', 'STOPPED'] as const).map((s) => <option key={s} value={s}>{L(STATUS[s][0], STATUS[s][1])}</option>)}
-        </select>
-        {sa && (titles ?? []).length > 0 && (
-          <select className="h-11 rounded-xl border border-slate-200 px-2 text-sm sm:col-span-2" value={f.titleId} onChange={(e) => setF({ ...f, titleId: e.target.value })}>
-            <option value="">{L('Every title', 'كل المسمّيات')}</option>
-            {(titles ?? []).map((t) => <option key={t.id} value={t.id}>{ar ? t.nameAr : t.nameEn}</option>)}
-          </select>
-        )}
-      </div>
+      <FilterBar
+        search={{ value: f.q, onChange: (v) => setFv({ q: v }), placeholder: L('Search name, e-mail, mobile, title…', 'دوّر بالاسم أو الإيميل أو الموبايل أو المسمّى…') }}
+        quick={(['ACTIVE', 'ON_LEAVE', 'STOPPED'] as const).map((st) => ({ key: st, label: L(STATUS[st][0], STATUS[st][1]), active: f.status === st, onClick: () => setFv({ status: f.status === st ? 'ALL' : st }) }))}
+        fields={[
+          { key: 'role', label: L('Role', 'الدور'), value: f.role, onChange: (v) => setFv({ role: v }), allLabel: L('Every role', 'كل الأدوار'), options: ROLES.filter((r) => sa || r !== 'SUPER_ADMIN').map((r) => ({ value: r, label: roleName(r, ar) })) },
+          { key: 'campusId', label: L('Branch', 'الفرع'), value: f.campusId, onChange: (v) => setFv({ campusId: v }), allLabel: L('Every branch', 'كل الفروع'), options: (campuses?.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
+          ...(sa && (titles ?? []).length > 0 ? [{ key: 'titleId', label: L('Title', 'المسمّى'), value: f.titleId, onChange: (v: string) => setFv({ titleId: v }), allLabel: L('Every title', 'كل المسمّيات'), options: (titles ?? []).map((t) => ({ value: t.id, label: ar ? t.nameAr : t.nameEn })) }] : []),
+        ]}
+        active={[f.role, f.campusId, f.titleId].filter(Boolean).length + (f.status !== 'ACTIVE' ? 1 : 0)}
+        onReset={() => resetF()}
+      />
       <p className="text-xs text-slate-500">{L(`${counts.all} staff · ${counts.twoStep} with two-step sign-in · ${counts.temp} with a temporary permission`, `${counts.all} موظف · ${counts.twoStep} بالدخول بخطوتين · ${counts.temp} معاهم صلاحية مؤقتة`)}</p>
 
       <div className="space-y-2" data-testid="staff-list">
         {isLoading && <p className="py-6 text-center text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>}
-        {!isLoading && list.length === 0 && <p className="py-6 text-center text-sm text-slate-500">{L('Nobody matches.', 'مفيش حد بالمواصفات دي.')}</p>}
+        {!isLoading && list.length === 0 && <ListEmpty compact icon={ICONS.staff} title={L('Nobody here', 'مفيش حد هنا')} filtered={[f.q, f.role, f.titleId, f.campusId].some(Boolean) || f.status !== 'ACTIVE'}
+          onClear={() => resetF()}
+          hint={L('Add the first staff account.', 'ضيف أول حساب موظف.')} action={sa ? { label: L('New staff', 'موظف جديد'), onClick: () => setForm(blank), icon: UserPlus } : null} />}
         {list.map((r) => (
           <Link key={r.id} href={`/dashboard/staff/${r.id}`} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm hover:border-indigo-300">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-bold text-slate-600">

@@ -13,7 +13,8 @@
  * - ApiValidationError preserves the details array so callers can show inline field errors.
  */
 
-import { browserLang, localizeMessage } from './i18n/api-messages'
+import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
+import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
 
 export interface Pagination {
@@ -104,6 +105,10 @@ async function baseRequest(endpoint: string, options: RequestInit = {}): Promise
       ...options,
       headers,
     })
+  } catch (e) {
+    // S327: no connection — say what to do (an aborted request keeps its own error)
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new ApiError(networkMessage(browserLang()), 0, 'NETWORK')
   } finally {
     perfRequestEnd(endpoint, t0)
   }
@@ -140,7 +145,11 @@ async function baseRequest(endpoint: string, options: RequestInit = {}): Promise
 
     // final test 14/11: show the server's message in the screen language ("EN · AR" pairs, common English messages)
     const lang = browserLang()
-    throw new ApiError(localizeMessage(errorMessage, lang), response.status, code, fieldErrors.map((f) => ({ ...f, message: localizeMessage(f.message, lang) })))
+    const fields = fieldErrors.map((f) => ({ ...f, message: localizeFieldMessage(f.message, lang) }))
+    // S327: name the fields and say what to do; the screen colours them red (components/layout/FieldErrorMarker.tsx)
+    if (fields.length) announceFieldErrors(fields)
+    const message = code === 'VALIDATION_ERROR' && fields.length ? validationSummary(fields, lang) : localizeMessage(errorMessage, lang)
+    throw new ApiError(message, response.status, code, fields)
   }
 
   return response.json()

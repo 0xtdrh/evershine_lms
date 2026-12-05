@@ -1,5 +1,6 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -16,7 +17,7 @@ import {
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Plus, Search, ChevronLeft, ChevronRight, Users, Phone, Mail, Trash2, MapPin, FileText, UserX, MoreHorizontal } from 'lucide-react'
+import { Plus, ChevronLeft, ChevronRight, Users, Phone, Mail, Trash2, MapPin, FileText, UserX, MoreHorizontal } from 'lucide-react'
 import Link from 'next/link'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from 'next-auth/react'
@@ -131,16 +132,8 @@ export default function TeachersPage() {
 
       <motion.div variants={fadeUp(0.2)} className="bg-white rounded-2xl border border-slate-200/60 shadow-soft-md overflow-hidden flex flex-col">
         <div className="p-4 border-b border-slate-100 bg-slate-50/50">
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input
-              type="search"
-              placeholder={L('Search name, employee ID, specialization...', 'دوّر بالاسم، الرقم الوظيفي، التخصص...')}
-              className="pl-9 bg-white border-slate-200"
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-            />
-          </div>
+          {/* S319: the same filter bar as every list */}
+          <FilterBar search={{ value: search, onChange: (v) => { setSearch(v); setPage(1) }, placeholder: L('Search name, employee ID, specialization...', 'دوّر بالاسم، الرقم الوظيفي، التخصص...') }} />
         </div>
 
         <div className="relative w-full overflow-x-auto min-h-[400px]">

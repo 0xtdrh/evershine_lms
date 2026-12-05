@@ -7,6 +7,7 @@
  * Staff with complaints permissions: the queue, phone complaints, the monthly report, settings.
  */
 
+import { ListEmpty } from '@/components/ui/list-empty'
 import { InlineSelect } from '@/components/ui/inline-edit'
 import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
@@ -56,7 +57,10 @@ const KINDS = ['TECH', 'MONEY', 'ADMIN', 'COMPLAINT', 'SUGGESTION', 'PRAISE'] as
 const TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
 
 function RowList({ rows, onOpen, staff, onStatus }: { rows: Row[]; onOpen: (id: string) => void; staff: boolean; onStatus?: (id: string, status: string) => Promise<unknown> }) {
-  if (!rows.length) return <p className="py-8 text-center text-sm text-slate-500">{L('Nothing here.', 'مفيش حاجة هنا.')}</p>
+  // S328: an empty queue is good news; a family sees how to write to us
+  if (!rows.length) return staff
+    ? <ListEmpty good compact icon={ICONS.complaint} title={L('Nothing waiting here 👌', 'مفيش حاجة مستنية هنا 👌')} hint={L('Open the «All» chip to see older ones; a phone complaint is recorded from «Record by phone».', 'افتح «الكل» تشوف القديم، والشكوى اللي بالتليفون بتتسجل من «تسجيل من التليفون».')} />
+    : <ListEmpty compact icon={ICONS.complaint} title={L('No messages yet', 'لسه مفيش رسايل')} hint={L('A question, a problem or an idea? Write to us from «New message» — we answer here.', 'عندك سؤال أو مشكلة أو فكرة؟ ابعتلنا من «رسالة جديدة» وهنرد هنا.')} />
   return (
     <div className="space-y-2">
       {rows.map((r) => (

@@ -5,6 +5,7 @@
  * «didn't find your answer? send a request» (opens the request form with the right type). Staff with help_center rights
  * add / edit / hide answers here (the first version was written by Claude for the owner to review).
  */
+import { useUndo } from '@/hooks/use-undo'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -81,9 +82,9 @@ export default function HelpPage() {
   const count = (id: string, what: 'view' | 'yes' | 'no') => fetchApi(`/api/help/${id}/count`, { method: 'POST', body: JSON.stringify({ what }) }).catch(() => null)
   const remove = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/help/${id}`, { method: 'DELETE' }),
-    onSuccess: () => { notify.success(L('Deleted', 'اتمسحت')); qc.invalidateQueries({ queryKey: ['help'] }) },
-    onError: (e: Error) => notify.error(e.message),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['help'] }) },
   })
+  const undo = useUndo() // S326
   if (isLoading || !data) return <PageSkeleton variant="list" rows={6} />
   const cats = Object.keys(CATS).filter((c) => data.articles.some((a) => a.category === c))
   const canSend = data.kinds.length > 0
@@ -107,7 +108,7 @@ export default function HelpPage() {
 
       <div className="space-y-2 tn-stagger">
         {!list.length && <p className="py-6 text-center text-sm text-slate-500">{L('No answer matches. Send us a request and we will reply.', 'مفيش إجابة مناسبة. ابعتلنا طلب وهنرد عليك.')}</p>}
-        {list.map((a) => editing !== 'new' && editing?.id === a.id ? <Editor key={a.id} a={a} onDone={done} /> : (
+        {list.filter((a) => !undo.hidden(a.id)).map((a) => editing !== 'new' && editing?.id === a.id ? <Editor key={a.id} a={a} onDone={done} /> : (
           <div key={a.id} className={`rounded-2xl border bg-white ${a.isActive ? 'border-slate-200' : 'border-dashed border-slate-300 opacity-70'}`}>
             <button type="button" onClick={() => { const o = open === a.id ? null : a.id; setOpen(o); if (o) count(a.id, 'view') }} className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-start">
               <span className="font-medium text-slate-900">{CATS[a.category]?.[2]} {L(a.questionEn || a.questionAr, a.questionAr)}{!a.isActive && <span className="ms-2 text-xs text-slate-400">({L('hidden', 'مخفية')})</span>}</span>
@@ -132,7 +133,7 @@ export default function HelpPage() {
                   <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-slate-200 pt-2 text-xs text-slate-500">
                     <span>{L('For', 'لـ')}: {L(AUD[a.audience]?.[0] ?? a.audience, AUD[a.audience]?.[1] ?? a.audience)} · 👁 {a.views} · 👍 {a.helpful} · 👎 {a.notHelpful}</span>
                     <button type="button" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 hover:bg-slate-100" onClick={() => setEditing(a)}><Pencil className="h-3.5 w-3.5" /> {L('Edit', 'عدّل')}</button>
-                    <button type="button" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-rose-600 hover:bg-rose-50" onClick={async () => { if (await ask(L('Delete this answer?', 'تمسح الإجابة دي؟'), { danger: true })) remove.mutate(a.id) }}><Trash2 className="h-3.5 w-3.5" /> {L('Delete', 'امسح')}</button>
+                    <button type="button" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-rose-600 hover:bg-rose-50" onClick={() => undo.run(a.id, L('Answer deleted', 'الإجابة اتمسحت'), () => remove.mutateAsync(a.id))}><Trash2 className="h-3.5 w-3.5" /> {L('Delete', 'امسح')}</button>
                   </div>
                 )}
               </div>

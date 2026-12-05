@@ -1278,3 +1278,6 @@ html.dark[data-contrast="more"] {
   :is(.tn-press, .tn-press-all > button):not(:disabled) { transition: transform 0.12s ease; }
   :is(.tn-press, .tn-press-all > button):not(:disabled):active { transform: scale(0.97); }
 }
+
+/* S327 (owner 5/12): a field the server refused (components/layout/FieldErrorMarker.tsx) */
+[data-tn-invalid] { border-color: var(--color-rose-500) !important; box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-rose-500) 18%, transparent) !important; }

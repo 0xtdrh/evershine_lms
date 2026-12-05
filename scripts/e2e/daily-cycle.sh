@@ -4967,6 +4967,14 @@ if [ -n "$ICP" ]; then
   api PATCH /api/complaints/$ICP '{"status":"IN_PROGRESS"}' >/dev/null
   check "change in place: a complaint's stage changes from the list" "$(M "SELECT status FROM Complaint WHERE id='$ICP'")" "IN_PROGRESS"
 fi
+echo "== 111bb. SCREENS BATCH 7 (owner 5/12): undo (S326), red fields with what to do (S327), useful empty screens (S328), one filter bar (S319)"
+check "a refused form names the field it refuses (the screen turns it red)" "$(api POST /api/work/tasks '{"title":"","priority":"HIGH"}' | jq_ "d['error']['code']+'/'+str(any(x.get('field')=='title' for x in (d['error'].get('details') or [])))")" "VALIDATION_ERROR/True"
+check "the red-field style is in our CSS" "$(echo "$FCSS" | grep -c 'data-tn-invalid' | awk '{print ($1>0)?"yes":"no"}')" "yes"
+check "screens with the new empty state / filter bar open (staff, instructors, expenses, students, groups, tasks, CRM, complaints, help, question bank)" "$(for u in staff teachers accountant/expenses students groups work crm complaints help question-bank; do curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/dashboard/$u | grep -q 200 && printf y || printf n; done)" "yyyyyyyyyy"
+UTK=$(api POST /api/work/tasks "{\"title\":\"e2e undo\",\"dueDate\":\"$(D 0)\",\"priority\":\"LOW\"}" | jq_ "d['data']['id']")
+api DELETE /api/work/tasks/$UTK >/dev/null
+check "undo: the delete is still the same call once the «تراجع» time passes" "$(M "SELECT COUNT(*) FROM WorkTask WHERE id='$UTK'")" "0"
+check "staff list filters still answer from the link (status + role)" "$(api GET '/api/staff?status=ACTIVE&role=TEACHER' | jq_ "d['success']")" "True"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

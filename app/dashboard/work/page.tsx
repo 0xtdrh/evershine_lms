@@ -4,6 +4,8 @@
  * S141 «Tasks & projects» (owner 2/12): for staff and instructors.
  * My tasks (list or board: to do / doing / done), tasks I gave, the team (managers), projects with ready templates.
  */
+import { ListEmpty } from '@/components/ui/list-empty'
+import { useUndo } from '@/hooks/use-undo'
 import { InlineText } from '@/components/ui/inline-edit'
 import { ICONS } from '@/lib/ui/icons'
 import { useEffect, useState } from 'react'
@@ -111,10 +113,12 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<TasksData>(`/api/work/tasks?scope=${scope}${projectId ? `&projectId=${projectId}` : ''}`) })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['work'] }); qc.invalidateQueries({ queryKey: ['work-projects'] }) }
   const move = useMutation({ mutationFn: ({ id, status }: { id: string; status: string }) => fetchApi(`/api/work/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
-  const del = useMutation({ mutationFn: (id: string) => fetchApi(`/api/work/tasks/${id}`, { method: 'DELETE' }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
+  // S326: deleting a task = gone at once + «تراجع» for a few seconds (no «are you sure?»)
+  const undo = useUndo()
+  const del = (id: string) => undo.run(id, L('Task deleted', 'المهمة اتمسحت'), async () => { await fetchApi(`/api/work/tasks/${id}`, { method: 'DELETE' }); refresh() })
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
-  const rows = (s: Task[]) => s.map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })}
-    onDate={async (dueDate) => { await fetchApi(`/api/work/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ title: t.title, notes: t.notes, assigneeId: t.assigneeId, dueDate: dueDate || null, priority: t.priority, repeat: t.repeat, projectId: t.projectId }) }); refresh() }} onDelete={async () => { if (await ask(L('Delete this task?', 'تمسح المهمة دي؟'), { danger: true })) del.mutate(t.id) }} />)
+  const rows = (s: Task[]) => s.filter((t) => !undo.hidden(t.id)).map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })}
+    onDate={async (dueDate) => { await fetchApi(`/api/work/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ title: t.title, notes: t.notes, assigneeId: t.assigneeId, dueDate: dueDate || null, priority: t.priority, repeat: t.repeat, projectId: t.projectId }) }); refresh() }} onDelete={() => del(t.id)} />)
   const late = data.tasks.filter((t) => t.late).length
   return (
     <div className="space-y-2">
@@ -126,7 +130,9 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
         <button type="button" onClick={() => { setBoard(!board); setLine(false) }} className={`${projectId ? '' : 'ms-auto '}min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold`}>{board ? L('List', 'قايمة') : L('Board', 'لوحة')}</button>
       </div>
       {adding && <TaskForm people={data.people} canGive={data.canGive} projectId={projectId} onDone={() => { setAdding(false); refresh() }} />}
-      {!data.tasks.length ? <p className="py-6 text-center text-sm text-slate-500">{L('No tasks 👌', 'مفيش مهام 👌')}</p> : line ? (
+      {!data.tasks.length ? <ListEmpty good={scope === 'MINE'} compact icon={ICONS.task} title={scope === 'MINE' ? L('Nothing on your list 👌', 'مفيش مهام عليك 👌') : L('No tasks here yet', 'لسه مفيش مهام هنا')}
+        hint={scope === 'GIVEN' ? L('Give a task to someone in the team and follow it here.', 'ادّي مهمة لحد من الفريق وتابعها من هنا.') : L('Add a task for yourself, or start a project from a ready template.', 'ضيف مهمة لنفسك، أو ابدأ مشروع من قالب جاهز.')}
+        action={scope !== 'TEAM' ? { label: L('New task', 'مهمة جديدة'), onClick: () => setAdding(true), icon: Plus } : null} /> : line ? (
         <div className="space-y-2">{timeline(data.tasks).map((w) => <div key={w.week ?? 'none'} className="space-y-1.5"><p className="text-xs font-bold text-slate-500">{w.week ? `${L('Week of', 'أسبوع')} ${day(w.week)}` : L('No date', 'من غير ميعاد')}</p>{rows(w.tasks)}</div>)}</div>
       ) : board ? (
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">

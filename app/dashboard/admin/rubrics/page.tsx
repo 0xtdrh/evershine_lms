@@ -2,6 +2,7 @@
 
 /** LMS L3: rubric library — reusable grading tables (criteria × levels with points), for every course or one course. */
 
+import { useUndo } from '@/hooks/use-undo'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useState } from 'react'
@@ -100,6 +101,7 @@ export default function RubricsPage() {
   const courses = (tree?.tree ?? []).flatMap((t) => t.courses)
   const [edit, setEdit] = useState<ReturnType<typeof blank> | null>(null)
   const del = useMutation({ mutationFn: (id: string) => fetchApi(`/api/rubrics/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['rubrics'] }) })
+  const undo = useUndo() // S326
   if (!role) return null
   if (role && !permsReady) return null
   if (!allowed) return <AccessDenied title={L('Rubrics', 'جداول التصحيح')} message={L("You don't have access to rubrics.", 'مش عندك صلاحية لجداول التصحيح.')} />
@@ -114,14 +116,14 @@ export default function RubricsPage() {
       </div>
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <div className="grid gap-3 md:grid-cols-2">
-          {(data ?? []).map((r) => (
+          {(data ?? []).filter((r) => !undo.hidden(r.id)).map((r) => (
             <Card key={r.id}>
               <CardHeader className="pb-2"><CardTitle className="text-base">{r.nameEn} <span className="text-sm font-normal text-slate-400" dir="rtl">{r.nameAr}</span></CardTitle>
                 <p className="text-xs text-slate-500">{courses.find((c) => c.id === r.subjectId)?.name ?? L('Every course', 'كل الكورسات')} · {r.criteria.length} {L('lines', 'سطور')} · {r.maxPoints} {L('points', 'درجة')}{r.kidStars ? L(' · stars for kids', ' · نجوم للأطفال') : ''}</p></CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 {canEdit && <Button size="sm" variant="outline" onClick={() => setEdit({ ...r })}>{L('Edit', 'تعديل')}</Button>}
                 {canEdit && <Button size="sm" variant="outline" className="gap-1" onClick={() => setEdit({ ...r, id: '', nameEn: `${r.nameEn} (copy)` })}><Copy className="h-3 w-3" /> {L('Copy', 'نسخة')}</Button>}
-                {canDelete && <Button size="sm" variant="ghost" className="text-rose-600" onClick={async () => { if ((await ask(L('Remove this rubric from the library? Assignments that use it keep their copy.', 'تشيل الجدول ده من المكتبة؟ الواجبات اللي بتستخدمه بتفضل بنسختها.')))) del.mutate(r.id) }}><Trash2 className="h-4 w-4" /></Button>}
+                {canDelete && <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => undo.run(r.id, L('Rubric removed', 'الجدول اتشال'), () => del.mutateAsync(r.id))}><Trash2 className="h-4 w-4" /></Button>}
               </CardContent>
             </Card>
           ))}

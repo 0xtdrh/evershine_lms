@@ -1,5 +1,7 @@
 'use client'
 
+import { FilterBar } from '@/components/ui/filter-bar'
+import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -483,28 +485,18 @@ export default function AccountantExpensesPage() {
             <CardDescription>{L('Total recorded this month:', 'إجمالي الشهر ده:')} {formatCurrency(total)}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 border-b border-slate-200 pb-4">
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-2">
-                <Label htmlFor="filter-category">{L('Category', 'البند')}</Label>
-                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger id="filter-category"><SelectValue placeholder={L('All categories', 'كل البنود')} /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">{L('All categories', 'كل البنود')}</SelectItem>
-                    {activeCategories.map((c) => <SelectItem key={c.id} value={c.id}>{ar ? c.nameAr : c.nameEn}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="filter-start">{L('From', 'من')}</Label>
-                <DateInput id="filter-start" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="filter-end">{L('To', 'إلى')}</Label>
-                <DateInput id="filter-end" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-              </div>
-            </div>
+            {/* S319: the same filter bar as every list */}
+            <FilterBar
+              fields={[
+                { key: 'category', label: L('Category', 'البند'), value: categoryFilter, onChange: setCategoryFilter, allValue: 'ALL', allLabel: L('All categories', 'كل البنود'), options: activeCategories.map((c) => ({ value: c.id, label: ar ? c.nameAr : c.nameEn })) },
+                { key: 'start', kind: 'date', label: L('From', 'من'), value: startDate, onChange: setStartDate },
+                { key: 'end', kind: 'date', label: L('To', 'إلى'), value: endDate, onChange: setEndDate },
+              ]}
+              active={(categoryFilter !== 'ALL' ? 1 : 0) + (startDate ? 1 : 0) + (endDate ? 1 : 0)}
+              onReset={() => { setCategoryFilter('ALL'); setStartDate(''); setEndDate('') }}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">Filter the ledger instantly; export the current view to Excel for finance reporting.</p>
+              <p className="text-xs text-slate-500">{L('Export the current view to Excel for finance reporting.', 'صدّر اللي ظاهر قدامك لـ Excel.')}</p>
               {canExport && <Button variant="outline" onClick={exportExpenses} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50">
                 <Download className="h-4 w-4" /> {L('Export Excel', 'صدّر Excel')}
               </Button>}
@@ -514,7 +506,9 @@ export default function AccountantExpensesPage() {
             {isLoading ? (
               <p className="text-sm text-slate-500">{L('Loading expense ledger…', 'بيحمّل المصاريف…')}</p>
             ) : expenses.length === 0 ? (
-              <p className="text-sm text-slate-500">{L('No expense records yet in this campus ledger.', 'لسه مفيش مصاريف متسجلة.')}</p>
+              <ListEmpty compact icon={ICONS.expense} title={L('No expenses recorded yet', 'لسه مفيش مصاريف متسجلة')} filtered={categoryFilter !== 'ALL' || !!startDate || !!endDate}
+                onClear={() => { setCategoryFilter('ALL'); setStartDate(''); setEndDate('') }}
+                hint={canCreate ? L('Record the first one in «New expense» above — rent, tools, transport…', 'سجّل أول مصروف من «مصروف جديد» اللي فوق — إيجار، أدوات، مواصلات…') : L('Expenses recorded by the branch show here.', 'المصاريف اللي الفرع بيسجّلها بتظهر هنا.')} />
             ) : (
               expenses.map((item) => (
                 <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">

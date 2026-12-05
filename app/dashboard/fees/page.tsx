@@ -1,5 +1,6 @@
 'use client'
 
+import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { pageRole } from '@/components/layout/PageSeed'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
@@ -394,7 +395,9 @@ export default function FeesManagementPage() {
           loading={isLoading}
           rows={filtered}
           rowKey={(fee) => fee.id}
-          empty={<EmptyState icon={FileText} title={L('No invoices found', 'مفيش فواتير')} description={search || statusFilter ? L('Try changing the filters.', 'جرّب تغيّر الفلاتر.') : L('No invoices yet.', 'لسه مفيش فواتير.')} />}
+          empty={<ListEmpty icon={ICONS.invoice} title={L('No invoices yet', 'لسه مفيش فواتير')} filtered={Object.values(ff).some(Boolean)} onClear={() => { resetFf(); setPage(1) }}
+            hint={L('Invoices are made by themselves when a student joins a group. You can also make one by hand.', 'الفواتير بتتعمل لوحدها لما الطالب يدخل جروب، وتقدر تعمل واحدة بإيدك.')}
+            action={{ label: L('Generate invoice', 'عمل فاتورة'), href: '/dashboard/fees/generate', icon: Plus }} />}
           columns={[
             { key: 'no', header: L('Invoice no.', 'رقم الفاتورة'), className: 'font-mono text-xs text-slate-600', cell: (fee) => fee.challanNumber },
             { key: 'student', compact: true, header: L('Student', 'الطالب'), cell: (fee) => (

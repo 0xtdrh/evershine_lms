@@ -1,5 +1,6 @@
 'use client'
 
+import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
@@ -273,8 +274,9 @@ export default function StudentsListPage() {
           loading={isLoading}
           rows={students}
           rowKey={(s) => s.id}
-          empty={<EmptyState icon={UserX} title={L('No students found', 'مفيش طلاب')}
-            description={search || feeStatusFilter || enrollmentFilter ? L("Try adjusting your filters to find what you're looking for.", 'جرّب تغيّر الفلاتر.') : L('There are currently no students in the directory.', 'لسه مفيش طلاب.')} />}
+          empty={<ListEmpty icon={ICONS.student} title={L('No students yet', 'لسه مفيش طلاب')} filtered={Object.values(sf).some(Boolean)} onClear={() => resetSf()}
+            hint={L('Register the first student — or bring a list from Excel (Import).', 'سجّل أول طالب — أو هات القايمة من Excel (استيراد).')}
+            action={canAdmit ? { label: L('Register a student', 'سجّل طالب'), href: '/dashboard/students/admission', icon: Plus } : null} />}
           columns={[
             { key: 'name', compact: true, header: L('Student', 'الطالب'), cell: (student) => (
               <div className="flex items-center gap-3">
