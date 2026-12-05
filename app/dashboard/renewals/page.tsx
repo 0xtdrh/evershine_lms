@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -115,7 +116,7 @@ export default function RenewalsPage() {
   return (
     <PageFrame>
       <PageHeader
-        icon={RefreshCcw}
+        icon={ICONS.renewal}
         title={L('Renewals', 'التجديدات')}
         help={`${L('Parents are asked “continuing next month?”', 'أولياء الأمور بيتسألوا «مكمّلين الشهر الجاي؟»')} ${data ? `${data.settings.sessionsBefore} ${L('session(s)', 'حصة')}` : ''} ${L('before the last session. Their answers appear here and in “Advance cycle”.', 'قبل آخر حصة. ردودهم بتظهر هنا وفي «ترحيل الشهر».')}`}
         more={[...(canSettings ? [{ label: showSettings ? L('Hide settings', 'اخفي الإعدادات') : L('Settings', 'الإعدادات'), onClick: () => setShowSettings((v) => !v) }] : []), { label: L('Groups', 'الجروبات'), href: '/dashboard/groups' }]}

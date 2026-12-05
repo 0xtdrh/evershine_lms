@@ -39,6 +39,18 @@ export function allowedFor(role: string) {
     || (need === 'risk' && OFFICE.includes(role) && checkPermission(role as never, 'students', 'read'))
 }
 
+/** S363: this month so far against the same days of last month */
+async function monthPair(p: ReturnType<typeof periods>, count: (from: Date, to?: Date) => Promise<number>) {
+  const [now, before] = await Promise.all([count(p.monthStart), count(p.prevMonthStart, p.prevSameEnd)])
+  return { value: now, change: changePct(now, before) }
+}
+/** S363: the last 7 days against the 7 days before */
+async function weekPair(count: (from: Date, to?: Date) => Promise<number>) {
+  const since = new Date(Date.now() - 7 * DAY), before = new Date(Date.now() - 14 * DAY)
+  const [now, prev] = await Promise.all([count(since), count(before, since)])
+  return { value: now, change: changePct(now, prev) }
+}
+
 async function atRisk(user: User, places: Places, campusId: string | null) {
   return cached(`screen-risk:${user.id}:${campusId ?? ''}`, 10 * 60_000, async () => {
     const { churnRows } = await import('@/lib/churn/engine')
@@ -176,7 +188,7 @@ async function waitingNumbers(keys: string[], places: Places) {
     if (k === 'WAITING') out[k] = { value: await prisma.waitingListEntry.count({ where: base as never }) }
     if (k === 'WAIT_LONG') out[k] = { value: await prisma.waitingListEntry.count({ where: { ...base, createdAt: { lt: new Date(Date.now() - 14 * DAY) } } as never }) }
     if (k === 'FOR_GROUP') out[k] = { value: await prisma.waitingListEntry.count({ where: { ...base, classSectionId: { not: null } } as never }) }
-    if (k === 'NEW_WEEK') out[k] = { value: await prisma.waitingListEntry.count({ where: { ...base, createdAt: { gte: new Date(Date.now() - 7 * DAY) } } as never }) }
+    if (k === 'NEW_WEEK') out[k] = await weekPair((from, to) => prisma.waitingListEntry.count({ where: { ...base, createdAt: { gte: from, ...(to ? { lt: to } : {}) } } as never }))
   }))
   return out
 }
@@ -203,7 +215,7 @@ async function complaintNumbers(keys: string[], user: User, places: Places) {
     // the same rule as the today task «complaints past their deadline» (suggestions / praise have no deadline)
     if (k === 'C_LATE') out[k] = { value: await prisma.complaint.count({ where: { ...open, kind: { in: ['COMPLAINT', 'TECH', 'MONEY', 'ADMIN'] }, dueAt: { lt: new Date() } } as never }) }
     if (k === 'C_MINE') out[k] = { value: await prisma.complaint.count({ where: { ...open, assignedToId: user.id } as never }) }
-    if (k === 'C_RESOLVED_WEEK') out[k] = { value: await prisma.complaint.count({ where: { ...where, resolvedAt: { gte: new Date(Date.now() - 7 * DAY) } } as never }) }
+    if (k === 'C_RESOLVED_WEEK') out[k] = await weekPair((from, to) => prisma.complaint.count({ where: { ...where, resolvedAt: { gte: from, ...(to ? { lt: to } : {}) } } as never }))
   }))
   return out
 }
@@ -259,7 +271,7 @@ async function refundNumbers(keys: string[], places: Places) {
       ])
       out[k] = { value: sumOf(now as never), money: true, change: changePct(sumOf(now as never), sumOf(before as never)) }
     }
-    if (k === 'RF_COUNT_MONTH') out[k] = { value: await prisma.refund.count({ where: month as never }) }
+    if (k === 'RF_COUNT_MONTH') out[k] = await monthPair(p, (from, to) => prisma.refund.count({ where: { status: 'APPROVED', approvedAt: { gte: from, ...(to ? { lt: to } : {}) }, ...sc } as never }))
     if (k === 'RF_WALLET_MONTH') out[k] = { value: sumOf(await prisma.refund.aggregate({ where: { ...month, method: 'WALLET' } as never, _sum: { amount: true } }) as never), money: true }
   }))
   return out
@@ -276,7 +288,7 @@ async function expenseNumbers(keys: string[], places: Places) {
       const [now, before] = await Promise.all([sum(p.monthStart), sum(p.prevMonthStart, p.prevSameEnd)])
       out[k] = { value: now, money: true, change: changePct(now, before) }
     }
-    if (k === 'EX_COUNT_MONTH') out[k] = { value: await prisma.expense.count({ where: { ...base, date: { gte: p.monthStart } } as never }) }
+    if (k === 'EX_COUNT_MONTH') out[k] = await monthPair(p, (from, to) => prisma.expense.count({ where: { ...base, date: { gte: from, ...(to ? { lt: to } : {}) } } as never }))
     if (k === 'EX_LAST_MONTH') out[k] = { value: await sum(p.prevMonthStart, p.monthStart), money: true }
   }))
   return out
@@ -308,7 +320,7 @@ async function staffNumbers(keys: string[], user: User) {
   await Promise.all(keys.map(async (k) => {
     if (k === 'ST_ALL') out[k] = { value: await prisma.user.count({ where: { ...base, isActive: true } as never }) }
     if (k === 'ST_TEACHERS') out[k] = { value: await prisma.user.count({ where: { ...base, isActive: true, role: 'TEACHER' } as never }) }
-    if (k === 'ST_NEW_MONTH') out[k] = { value: await prisma.user.count({ where: { ...base, createdAt: { gte: p.monthStart } } as never }) }
+    if (k === 'ST_NEW_MONTH') out[k] = await monthPair(p, (from, to) => prisma.user.count({ where: { ...base, createdAt: { gte: from, ...(to ? { lt: to } : {}) } } as never }))
     if (k === 'ST_STOPPED') out[k] = { value: await prisma.user.count({ where: { ...base, isActive: false } as never }) }
   }))
   return out
@@ -333,7 +345,7 @@ async function announcementNumbers(keys: string[], user: User, places: Places) {
   const out: Out = {}
   await Promise.all(keys.map(async (k) => {
     if (k === 'AN_PENDING') out[k] = { value: await prisma.announcement.count({ where: { status: 'PENDING', isActive: true, ...where } as never }) }
-    if (k === 'AN_MONTH') out[k] = { value: await prisma.announcement.count({ where: { status: 'PUBLISHED', isActive: true, publishedAt: { gte: p.monthStart }, ...where } as never }) }
+    if (k === 'AN_MONTH') out[k] = await monthPair(p, (from, to) => prisma.announcement.count({ where: { status: 'PUBLISHED', isActive: true, publishedAt: { gte: from, ...(to ? { lt: to } : {}) }, ...where } as never }))
     // people who still have to press «I read it» on what I sent
     if (k === 'AN_ACK_WAIT') out[k] = { value: await prisma.announcementRecipient.count({ where: { ackAt: null, announcement: { requireAck: true, isActive: true, status: 'PUBLISHED', createdBy: user.id } } as never }) }
   }))
@@ -358,7 +370,7 @@ async function sessionReportNumbers(keys: string[], user: User, places: Places) 
   await Promise.all(keys.map(async (k) => {
     if (k === 'SR_DRAFT') out[k] = { value: await prisma.sessionReport.count({ where: { status: 'DRAFT', ...sc } as never }) }
     if (k === 'SR_TODAY') out[k] = { value: await prisma.sessionReport.count({ where: { createdAt: { gte: p.dayStart }, ...sc } as never }) }
-    if (k === 'SR_SENT_WEEK') out[k] = { value: await prisma.sessionReport.count({ where: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) }, ...sc } as never }) }
+    if (k === 'SR_SENT_WEEK') out[k] = await weekPair((from, to) => prisma.sessionReport.count({ where: { status: 'SENT', sentAt: { gte: from, ...(to ? { lt: to } : {}) }, ...sc } as never }))
   }))
   return out
 }

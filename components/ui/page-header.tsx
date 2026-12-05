@@ -2,7 +2,7 @@
 
 /**
  * S318 (screens batch 1): ONE page header for every screen — section icon + title + one-line help, the main action always in
- * the same place, the rest under «⋯ More». On a phone (< md) the main action also sits in a bar fixed at the bottom (S353).
+ * the same place, the rest under «⋯ More». S357: the icon sits in a tile of the section's colour (app/globals.css, ICONS in lib/ui/icons.ts). On a phone (< md) the main action also sits in a bar fixed at the bottom (S353).
  */
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
@@ -31,14 +31,14 @@ export function PageHeader({ icon: Icon, title, help, primary, more = [], childr
       ? <Link href={a.href} className={cls}>{inner}</Link>
       : <button type="button" onClick={a.onClick} className={cls}>{inner}</button>
   }
-  const mainCls = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700'
+  const mainCls = 'tn-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700'
   return (
     <>
       <header data-testid="page-header" className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {/* S322 (5/12): the title wraps instead of being cut when a tablet's sidebar leaves little room */}
           <h1 className="flex items-center gap-2 text-xl font-bold leading-tight text-slate-900 lg:text-2xl">
-            {Icon && <Icon className="h-6 w-6 shrink-0 text-indigo-600" />}<span className="min-w-0 break-words">{title}</span>{children}
+            {Icon && <span data-testid="page-icon" className="tn-hub-tile inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"><Icon className="h-5 w-5" /></span>}<span className="min-w-0 break-words">{title}</span>{children}
           </h1>
           {help && <p className="mt-1 text-sm text-slate-500">{help}</p>}
         </div>

@@ -10,9 +10,9 @@ import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { formatCurrency } from '@/lib/utils'
 import { TONES, type Tone } from './status-pill'
-import type { Screen } from '@/lib/screens/numbers'
+import { UP_IS_BAD, changeTone, type Screen } from '@/lib/screens/numbers'
 
-export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; active?: boolean; onClick?: () => void; href?: string; hint?: string }
+export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; upIsBad?: boolean; active?: boolean; onClick?: () => void; href?: string; hint?: string }
 
 export function KeyNumbers({ items, loading }: { items: KeyNumber[]; loading?: boolean }) {
   if (!loading && !items.length) return null
@@ -27,7 +27,7 @@ export function KeyNumbers({ items, loading }: { items: KeyNumber[]; loading?: b
             <span className={`mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xl font-bold md:text-2xl ${t.value}`}>
               {loading ? <span className="inline-block h-6 w-12 rounded bg-slate-200 motion-safe:animate-pulse" /> : (n.value ?? '—')}
               {!loading && n.change != null && n.change !== 0 && (
-                <span className={`text-xs font-medium ${n.change > 0 ? 'text-emerald-700' : 'text-rose-700'}`} title={L('Against the same days last month', 'مقارنة بنفس الأيام من الشهر اللي فات')}>
+                <span data-testid="number-change" className={`text-xs font-medium ${changeTone(n.change, n.upIsBad ?? UP_IS_BAD.has(n.key)) === 'good' ? 'text-emerald-700' : 'text-rose-700'}`} title={L('Against the same period before', 'مقارنة بنفس المدة اللي قبلها')}>
                   {n.change > 0 ? '↑' : '↓'} {Math.abs(n.change)}%
                 </span>
               )}

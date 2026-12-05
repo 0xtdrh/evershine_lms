@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FoldSection } from '@/components/ui/fold-section'
 import { FilterBar } from '@/components/ui/filter-bar'
@@ -108,7 +109,7 @@ export default function AccountantFeesPage() {
   return (
     <PageFrame phoneBar>
       <PageHeader
-        icon={CreditCard}
+        icon={ICONS.collection}
         title={L('Fee collection', 'التحصيل')}
         help={L('Issue invoices, check receipts, follow late payers and export the lists.', 'اعمل فواتير، راجع الإيصالات، تابع المتأخرين، وصدّر القوايم.')}
         primary={{ label: L('Record a payment', 'سجّل دفعة'), href: '/dashboard/fees', icon: Plus }}

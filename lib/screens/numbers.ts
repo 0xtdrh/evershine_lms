@@ -211,6 +211,15 @@ export function pickNumbers(screen: Screen, who: { role: string; jobTitleId?: st
   return [...new Set(out)].slice(0, MAX_NUMBERS)
 }
 
+/** S363: numbers where going UP is bad news (the arrow turns red when they rise, green when they fall) */
+export const UP_IS_BAD = new Set(['RF_MONTH', 'RF_COUNT_MONTH', 'EX_MONTH', 'EX_COUNT_MONTH'])
+
+/** S363: green / red / none for a change — red when it moves the wrong way */
+export function changeTone(change: number | null | undefined, upIsBad = false): 'good' | 'bad' | null {
+  if (change == null || change === 0) return null
+  return (change > 0) !== upIsBad ? 'good' : 'bad'
+}
+
 /** % change, rounded; null when there is nothing to compare with */
 export function changePct(now: number, before: number): number | null {
   if (!before) return null

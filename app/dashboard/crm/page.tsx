@@ -6,6 +6,7 @@
  * real data, the next step, the deadline for the first contact. Tab «Settings» (crm:approve): first-contact hours,
  * working hours, who gets new files.
  */
+import { ICONS } from '@/lib/ui/icons'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -55,7 +56,7 @@ export default function CrmPage() {
   return (
     <PageFrame width="max-w-5xl" phoneBar={can('crm', 'create') && !tab}>
       <PageHeader
-        icon={Contact}
+        icon={ICONS.crm}
         title={L('Customer follow-up', 'متابعة العملاء')}
         help={L('Who to talk to now — the most urgent first.', 'مين تكلّمه دلوقتي — الأهم الأول.')}
         primary={{ label: L('New contact', 'عميل جديد'), onClick: () => setAdding(true), icon: Plus, hidden: !can('crm', 'create') || !!tab }}

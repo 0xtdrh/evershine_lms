@@ -8,6 +8,7 @@
  * Small menus (the parent / student portal) stay a simple list.
  */
 
+import { HUB_ICON } from '@/lib/ui/icons'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -18,10 +19,6 @@ import { buildHubs, hubLabel, LEGACY_ITEMS, matchesSearch, pushRecent, type HubK
 
 export interface SideItem { name: string; href: string; icon: React.ComponentType<{ className?: string }>; match?: string[] }
 
-const HUB_ICON: Record<HubKey, React.ComponentType<{ className?: string }>> = {
-  home: LayoutDashboard, admissions: UserPlus, students: Users, learning: BookOpen, staff: GraduationCap,
-  money: Banknote, communication: MessageSquare, admin: Settings2,
-}
 
 const read = <T,>(key: string, fallback: T): T => {
   try {
@@ -130,7 +127,7 @@ export function SidebarNav({ items, role, userId, locale, isActive, badge, order
               const n = pages.reduce((s, i) => s + badge(i.name), 0)
               return (
                 <Link key={h.key} href={h.items[0].href} onClick={() => { try { sessionStorage.setItem('tn_hub', h.key) } catch { /* private window */ } window.dispatchEvent(new Event('tn-hub')) }} data-hub={h.key} className={linkCls(active)}>
-                  <span className="flex min-w-0 items-center gap-3"><Icon className={`h-4 w-4 flex-shrink-0 ${active ? 'text-blue-600' : ''}`} /><span className="truncate">{hubLabel(h.key, ar)}</span></span>
+                  <span className="flex min-w-0 items-center gap-3"><Icon className="h-4 w-4 flex-shrink-0" /><span className="truncate">{hubLabel(h.key, ar)}</span></span>
                   {count(n)}
                 </Link>
               )

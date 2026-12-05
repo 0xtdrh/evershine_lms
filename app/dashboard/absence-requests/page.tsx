@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { CalendarOff } from 'lucide-react'
@@ -143,7 +144,7 @@ export default function AbsenceRequestsPage() {
 
   return (
     <PageFrame width="max-w-3xl">
-      <PageHeader icon={CalendarOff} title={L('Absence Requests', 'طلبات غياب المدربين')} help={L('Teacher absence requests awaiting a decision, and their outcomes.', 'طلبات غياب المدربين المستنية قرار، ونتيجتها.')} />
+      <PageHeader icon={ICONS.absence} title={L('Absence Requests', 'طلبات غياب المدربين')} help={L('Teacher absence requests awaiting a decision, and their outcomes.', 'طلبات غياب المدربين المستنية قرار، ونتيجتها.')} />
       {can('teacher_absences', 'create') && <div className="flex justify-end"><StaffAbsenceForm /></div>}
 
       <FilterBar

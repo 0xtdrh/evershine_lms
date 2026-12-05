@@ -4,6 +4,8 @@
  * S141 «Tasks & projects» (owner 2/12): for staff and instructors.
  * My tasks (list or board: to do / doing / done), tasks I gave, the team (managers), projects with ready templates.
  */
+import { InlineText } from '@/components/ui/inline-edit'
+import { ICONS } from '@/lib/ui/icons'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AutoTasksPanel } from '@/components/work/AutoTasksPanel'
@@ -62,7 +64,7 @@ function TaskForm({ people, canGive, projectId, onDone }: { people: TasksData['p
   )
 }
 
-function TaskRow({ t, onMove, onDelete, showWho, others }: { t: Task; onMove: (s: string) => void; onDelete: () => void; showWho: boolean; others: { id: string; title: string }[] }) {
+function TaskRow({ t, onMove, onDelete, onDate, showWho, others }: { t: Task; onMove: (s: string) => void; onDelete: () => void; onDate: (d: string) => Promise<unknown>; showWho: boolean; others: { id: string; title: string }[] }) {
   const next = t.status === 'TODO' ? 'DOING' : t.status === 'DOING' ? 'DONE' : 'TODO'
   const [open, setOpen] = useState(false)
   return (
@@ -71,7 +73,11 @@ function TaskRow({ t, onMove, onDelete, showWho, others }: { t: Task; onMove: (s
       <div className="min-w-0 flex-1">
         <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{t.title}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
-          {t.dueDate && <span className={t.late ? 'font-bold text-rose-600' : ''}>{t.late ? L('late · ', 'متأخرة · ') : ''}{day(t.dueDate)}</span>}
+          {/* S355: whoever may change the task moves its date from the list */}
+          {t.canManage && !t.autoKind && t.status !== 'DONE'
+            ? <span className={t.late ? 'font-bold text-rose-600' : ''}>{t.late ? L('late · ', 'متأخرة · ') : ''}<InlineText type="date" label={L('Date', 'الميعاد')} value={t.dueDate ?? ''} placeholder={L('+ date', '+ ميعاد')} render={(v) => <span>{day(v)}</span>}
+                onSave={(v) => onDate(v)} /></span>
+            : t.dueDate && <span className={t.late ? 'font-bold text-rose-600' : ''}>{t.late ? L('late · ', 'متأخرة · ') : ''}{day(t.dueDate)}</span>}
           {PRI[t.priority]?.[0] && <span className={`rounded-full px-1.5 ${PRI[t.priority][2]}`}>{L(PRI[t.priority][0], PRI[t.priority][1])}</span>}
           {t.repeat !== 'NONE' && <RepeatIcon className="h-3 w-3" />}
           {t.project && <span>📁 {t.project}</span>}
@@ -107,7 +113,8 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
   const move = useMutation({ mutationFn: ({ id, status }: { id: string; status: string }) => fetchApi(`/api/work/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
   const del = useMutation({ mutationFn: (id: string) => fetchApi(`/api/work/tasks/${id}`, { method: 'DELETE' }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
-  const rows = (s: Task[]) => s.map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })} onDelete={async () => { if (await ask(L('Delete this task?', 'تمسح المهمة دي؟'), { danger: true })) del.mutate(t.id) }} />)
+  const rows = (s: Task[]) => s.map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })}
+    onDate={async (dueDate) => { await fetchApi(`/api/work/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ title: t.title, notes: t.notes, assigneeId: t.assigneeId, dueDate: dueDate || null, priority: t.priority, repeat: t.repeat, projectId: t.projectId }) }); refresh() }} onDelete={async () => { if (await ask(L('Delete this task?', 'تمسح المهمة دي؟'), { danger: true })) del.mutate(t.id) }} />)
   const late = data.tasks.filter((t) => t.late).length
   return (
     <div className="space-y-2">
@@ -209,7 +216,7 @@ export default function WorkPage() {
   return (
     <PageFrame phoneBar width="max-w-3xl">
       <PageHeader
-        icon={ListChecks}
+        icon={ICONS.task}
         title={L('Tasks & projects', 'المهام والمشاريع')}
         help={L('Your tasks, the ones you gave, and projects from ready templates. Late ones go to the manager.', 'مهامك، واللي إديتها لغيرك، والمشاريع من قوالب جاهزة. المتأخر بيروح للمدير.')}
         primary={{ label: L('New task', 'مهمة جديدة'), icon: Plus, onClick: () => { setTab('mine'); setAddTick((n) => n + 1) } }}

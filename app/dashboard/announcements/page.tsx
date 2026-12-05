@@ -6,6 +6,7 @@
  * Tabs open from links with ?tab= (today's tasks, settings / reports centres).
  */
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -34,7 +35,7 @@ export default function AnnouncementsPage() {
   return (
     <PageFrame width="max-w-6xl" phoneBar={canSend}>
       <PageHeader
-        icon={Megaphone}
+        icon={ICONS.announcement}
         title={L('Announcements', 'الإعلانات')}
         help={canSend
           ? L('Send to parents, students, instructors or staff — the whole company, a branch, a partner, a track, a course, a level, a group or chosen students.', 'ابعت لأولياء الأمور أو الطلاب أو المدربين أو الموظفين — الشركة كلها، فرع، شريك، تراك، كورس، مستوى، جروب، أو طلاب بالاسم.')

@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ask } from '@/components/ui/confirm-dialog'
@@ -100,7 +101,7 @@ export default function DiscountsPage() {
 
   return (
     <PageFrame>
-      <PageHeader icon={BadgePercent} title={L('Discounts', 'الخصومات')} help={L('Discount types, discounts given, approvals and the monthly report.', 'أنواع الخصومات، والخصومات المتطبّقة، والموافقات، والتقرير الشهري.')} />
+      <PageHeader icon={ICONS.discount} title={L('Discounts', 'الخصومات')} help={L('Discount types, discounts given, approvals and the monthly report.', 'أنواع الخصومات، والخصومات المتطبّقة، والموافقات، والتقرير الشهري.')} />
       <Tabs value={urlTab ?? (can.approve ? 'requests' : 'given')} onValueChange={setUrlTab}>
         <TabsList className="flex-wrap">
           {can.approve && <TabsTrigger value="requests">{L('Requests', 'الطلبات')}</TabsTrigger>}

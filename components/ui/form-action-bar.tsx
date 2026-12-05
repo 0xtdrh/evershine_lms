@@ -20,7 +20,7 @@ export function FormActionBar({ children, status }: { children: ReactNode; statu
       <div data-testid="form-action-bar"
         className="z-30 flex flex-col gap-2 border-t border-slate-200 bg-white/95 py-3 backdrop-blur max-lg:fixed max-lg:inset-x-0 max-lg:px-4 max-lg:shadow-[0_-4px_12px_-6px_rgba(15,23,42,0.15)] max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:max-lg:bottom-0 md:max-lg:start-64 sm:flex-row sm:items-center sm:justify-between">
         <div className="order-2 min-w-0 text-xs text-slate-500 sm:order-1">{status}</div>
-        <div className="order-1 flex gap-2 sm:order-2 [&>*]:flex-1 sm:[&>*]:flex-none">{children}</div>
+        <div className="tn-press-all order-1 flex gap-2 sm:order-2 [&>*]:flex-1 sm:[&>*]:flex-none">{children}</div>
       </div>
     </>
   )
@@ -34,7 +34,7 @@ export function SaveStatus({ draft, hint }: { draft: FormDraft; hint?: ReactNode
   const a = savedAgo(draft.savedAt, now)
   return (
     <span className="inline-flex items-center gap-1 text-emerald-700" data-testid="draft-saved">
-      <CheckCircle2 className="h-3.5 w-3.5" />{L('Draft saved on this device', 'المسودة اتحفظت على الجهاز ده')} · {ar ? a.ar : a.en}
+      <CheckCircle2 key={draft.savedAt} className="tn-pop h-3.5 w-3.5" />{L('Draft saved on this device', 'المسودة اتحفظت على الجهاز ده')} · {ar ? a.ar : a.en}
     </span>
   )
 }

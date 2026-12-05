@@ -4,6 +4,7 @@
  * S317 (screens batch 2, owner 4/12): the old template screens are out of the menu; Super Admin opens them from here
  * (Settings → Old screens). Nothing is deleted (owner 5/12: keep them, Super Admin only).
  */
+import { ICONS } from '@/lib/ui/icons'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { Archive } from 'lucide-react'
@@ -18,7 +19,7 @@ export default function OldScreensPage() {
   const role = useSession().data?.user?.role
   return (
     <PageFrame width="max-w-3xl">
-      <PageHeader icon={Archive} title={L('Old screens', 'الشاشات القديمة')}
+      <PageHeader icon={ICONS.archive} title={L('Old screens', 'الشاشات القديمة')}
         help={L('Template screens that newer TechNova screens replaced. Kept, not in the menu.', 'شاشات القالب القديم اللي اتعمل بدالها شاشات TechNova. موجودة، بس مش في القايمة.')} />
       {role && role !== 'SUPER_ADMIN' ? (
         <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">{L('For the Super Admin only.', 'للسوبر أدمن بس.')}</p>

@@ -1,5 +1,7 @@
 'use client'
 
+import { InlineText } from '@/components/ui/inline-edit'
+import { ICONS } from '@/lib/ui/icons'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -209,7 +211,7 @@ export default function WaitingListPage() {
   return (
     <PageFrame>
       <PageHeader
-        icon={Hourglass}
+        icon={ICONS.waiting}
         title={L('Waiting List', 'قايمة الانتظار')}
         help={L('Students waiting for a group, per course and level.', 'الطلاب المستنيين جروب، لكل كورس ومستوى.')}
         more={[{ label: L('Groups', 'الجروبات'), href: '/dashboard/groups', icon: UsersRound }]}
@@ -350,7 +352,11 @@ export default function WaitingListPage() {
                   <div className="min-w-0 space-y-1">
                     <StudentCell s={w.student} />
                     <p className="text-xs"><strong>{courseLevel(w.course, w.level)}</strong> · {w.student.campus.name} {L('· waiting', '· مستني من')} {days(w.daysWaiting)}{w.group && <> · <span className="font-semibold text-amber-700">{L('waiting for full group', 'مستني جروب مليان')} {w.group.label}</span></>}</p>
-                    {w.notes && <p className="text-xs text-muted-foreground">{w.notes}</p>}
+                    {/* S355: the note is changed right here */}
+                    {canCancelWish
+                      ? <div className="text-xs text-muted-foreground"><InlineText label={L('Note', 'ملاحظة')} value={w.notes ?? ''} placeholder={L('+ note', '+ ملاحظة')}
+                          onSave={async (v) => { await fetchApi(`/api/waiting-list/entries/${w.id}`, { method: 'PATCH', body: JSON.stringify({ notes: v }) }); queryClient.invalidateQueries({ queryKey: ['waiting-list'] }) }} /></div>
+                      : w.notes && <p className="text-xs text-muted-foreground">{w.notes}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canAddToGroup && <Button size="sm" variant="outline" onClick={() => { setAddTo({ student: w.student, preferCourseId: w.course.id, preferLevelId: w.level?.id }); setGroupId('') }}>

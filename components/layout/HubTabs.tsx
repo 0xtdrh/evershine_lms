@@ -45,10 +45,10 @@ export function HubTabs({ items, role, locale, isActive, order }: { items: SideI
   const sisters = best.hub.members[best.lead.name] ?? []
   if (best.hub.items.length < 2 && sisters.length < 2) return null
   const { shown, more } = splitTabs(best.hub.items, best.lead)
-  const tabCls = (on: boolean) => `-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${on ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800'}`
+  const tabCls = (on: boolean) => `-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${on ? 'tn-tab-on border-blue-600 font-semibold text-blue-700' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800'}`
   const ar = locale === 'ar'
   return (
-    <div className="-mt-1 mb-4 print:hidden" data-testid="hub-tabs">
+    <div className="-mt-1 mb-4 print:hidden" data-testid="hub-tabs" data-hub-tabs={best.hub.key}>
       {best.hub.items.length > 1 && (
         <nav className="flex items-end gap-1 border-b border-gray-200">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

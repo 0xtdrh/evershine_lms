@@ -5,6 +5,7 @@
  * to review, sessions without attendance) and the settings. Secretaries read only; instructors see their groups.
  */
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -145,7 +146,7 @@ export default function SessionReportsPage() {
     <PageFrame>
       <div dir={dir} className="space-y-4">
       <PageHeader
-        icon={FileText}
+        icon={ICONS.sessionReport}
         title={L('Session reports', 'تقارير الحصص')}
         help={L('A report for every student after each session: what was done, attendance, homework, quiz and the instructor note. It is made when attendance is saved.', 'تقرير لكل طالب بعد كل حصة: عملنا إيه، والحضور، والواجب، والكويز، وكلمة المدرب. بيتعمل لما الحضور يتسجل.')}
         more={canSettings ? [{ label: L('Settings', 'الإعدادات'), onClick: () => setUrlTab('settings') }] : []}

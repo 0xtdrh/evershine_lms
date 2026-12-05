@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { Thumb } from '@/components/ui/thumb'
@@ -115,7 +116,7 @@ export default function TeachersPage() {
     <PageFrame phoneBar={canAdd}>
       {/* screens (owner 5/12): the same frame as every list — title, main action, the rest under «⋯» */}
       <PageHeader
-        icon={Users}
+        icon={ICONS.instructor}
         title={L('Staff Directory', 'دليل المدربين')}
         help={pagination ? L(`${pagination.total.toLocaleString()} staff members · their places, groups and pay`, `${pagination.total.toLocaleString()} موظف · أماكنهم وجروباتهم وحسابهم`) : undefined}
         primary={{ label: L('Add instructor', 'ضيف مدرب'), href: '/dashboard/teachers/new', icon: Plus, hidden: !canAdd }}

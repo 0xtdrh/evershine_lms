@@ -4950,6 +4950,23 @@ api PUT /api/me/saved-views '{"views":[]}' >/dev/null
 check "instructors, admissions, discounts and absence requests open in the new frame" "$(for u in /dashboard/teachers /dashboard/admissions /dashboard/discounts /dashboard/absence-requests /dashboard/students/admission; do curl -s -o /dev/null -w '%{http_code} ' -b "$JAR" $B$u; done)" "200 200 200 200 200 "
 FCSS=$(for c in $(curl -s -b "$JAR" $B/dashboard/students | grep -o '/_next/static/css/[^"]*\.css' | sort -u); do curl -s $B$c; done)
 check "the Arabic font is served from our own site (in our CSS, file under /_next/static/media)" "$(echo "$FCSS" | grep -c "IBM Plex Sans Arabic" | awk '{print ($1>0)?"yes":"no"}')/$(echo "$FCSS" | grep -o "@font-face{[^}]*IBM Plex Sans Arabic[^}]*}" | grep -c "/_next/static/media/" | awk '{print ($1>0)?"yes":"no"}')" "yes/yes"
+echo "== 111ba. SCREENS BATCH 6 (owner 5/12): rows / letter size / contrast (S356 S359), section colours (S357), motion (S358), arrows (S363), change in place (S355)"
+check "the display choices (rows, letter size, contrast), section colours and the ✓ motion are in our CSS" "$(for r in 'data-density=.?compact' 'data-text=.?large' 'data-contrast=.?more' 'tn-hub-tile' 'data-hub-tabs=.?money' '@keyframes tn-pop'; do echo "$FCSS" | grep -qE "$r" && printf y || printf n; done)" "yyyyyy"
+check "the person's choices are put on the page before it paints (no jump)" "$(curl -s -b "$JAR" $B/dashboard/students | grep -c "tn_density" | awk '{print ($1>0)?"yes":"no"}')" "yes"
+check "week numbers now come with a comparison (waiting list «new this week», complaints «solved this week»)" "$(api GET /api/screens/waiting/numbers | jq_ "'change' in [n for n in d['data'] if n['key']=='NEW_WEEK'][0]")/$(api GET /api/screens/complaints/numbers | jq_ "'change' in [n for n in d['data'] if n['key']=='C_RESOLVED_WEEK'][0]")" "True/True"
+IWL=$(M "SELECT id FROM WaitingListEntry WHERE status='WAITING' ORDER BY createdAt LIMIT 1"); IWN=$(M "SELECT COALESCE(notes,'') FROM WaitingListEntry WHERE id='$IWL'")
+api PATCH /api/waiting-list/entries/$IWL '{"notes":"e2e inline note"}' >/dev/null
+check "change in place: a waiting-list note is saved from the list; a parent cannot" "$(M "SELECT notes FROM WaitingListEntry WHERE id='$IWL'")/$(papi PATCH /api/waiting-list/entries/$IWL '{"notes":"x"}' | jq_ "d['success']")" "e2e inline note/False"
+api PATCH /api/waiting-list/entries/$IWL "{\"notes\":\"$IWN\"}" >/dev/null
+ITK=$(api POST /api/work/tasks "{\"title\":\"e2e inline date\",\"dueDate\":\"$(D 0)\",\"priority\":\"HIGH\"}" | jq_ "d['data']['id']")
+api PATCH /api/work/tasks/$ITK "{\"title\":\"e2e inline date\",\"notes\":null,\"assigneeId\":null,\"dueDate\":\"$(D 3)\",\"priority\":\"HIGH\",\"repeat\":\"NONE\",\"projectId\":null}" >/dev/null
+check "change in place: a task's date moves from the list, the rest stays, the move is written in its log" "$(M "SELECT CONCAT(dueDate,'/',title,'/',priority) FROM WorkTask WHERE id='$ITK'")/$(M "SELECT COUNT(*) FROM WorkTaskLog WHERE taskId='$ITK' AND action='DATE'")" "$(D 3)/e2e inline date/HIGH/1"
+api DELETE /api/work/tasks/$ITK >/dev/null
+ICP=$(M "SELECT id FROM Complaint WHERE status='NEW' ORDER BY createdAt DESC LIMIT 1")
+if [ -n "$ICP" ]; then
+  api PATCH /api/complaints/$ICP '{"status":"IN_PROGRESS"}' >/dev/null
+  check "change in place: a complaint's stage changes from the list" "$(M "SELECT status FROM Complaint WHERE id='$ICP'")" "IN_PROGRESS"
+fi
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

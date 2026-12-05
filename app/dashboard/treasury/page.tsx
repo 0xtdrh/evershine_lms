@@ -6,6 +6,7 @@
  * Tabs open from links (?tab=) — today's tasks, settings / reports centres.
  */
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -75,7 +76,7 @@ export default function TreasuryPage() {
   return (
     <PageFrame>
       <PageHeader
-        icon={Landmark}
+        icon={ICONS.treasury}
         title={L('Accounts & cash boxes', 'الحسابات والخزن')}
         help={L('Where the money is now: every payment, expense, salary and refund is recorded on its account automatically.', 'الفلوس فين دلوقتي: كل دفعة ومصروف ومرتب واسترداد بيتسجل على حسابه لوحده.')}
         more={[{ label: L('Expenses', 'المصاريف'), href: '/dashboard/accountant/expenses' }, { label: L('Month close', 'قفل الشهر'), href: '/dashboard/month-close' }]}

@@ -1213,3 +1213,68 @@ section a:focus-visible {
   80% { transform: scale(1.06) rotate(-7deg); }
   100% { transform: scale(1) rotate(-6deg); }
 }
+
+/* ============================================================
+   S356 + S359 (screens, owner 5/12): the person's own display choices (lib/ui/display-prefs.ts, Settings → Appearance).
+   Not in a layer on purpose: they must beat the utility padding / colours.
+   ============================================================ */
+/* letter size: everything is in rem, so the whole screen grows */
+html[data-text="large"] { font-size: 106.25%; }
+html[data-text="larger"] { font-size: 112.5%; }
+
+/* rows: roomy for a finger on a tablet, compact for reading many rows */
+html[data-density="comfortable"] .tn-dash table :is(td, th) { padding-top: 0.9rem; padding-bottom: 0.9rem; }
+html[data-density="compact"] .tn-dash table :is(td, th) { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+html[data-density="compact"] .tn-dash table td { font-size: 0.8125rem; }
+html[data-density="compact"] .tn-dash [data-view="cards"] > * + * { margin-top: 0.375rem; }
+html[data-density="comfortable"] .tn-dash [data-view="cards"] > * + * { margin-top: 1.25rem; }
+
+/* contrast: grey text a step stronger (light: darker, dark: lighter) */
+html[data-contrast="more"]:not(.dark) {
+  --color-slate-400: oklch(44.6% 0.043 257.281); --color-slate-500: oklch(37.2% 0.044 257.287);
+  --color-gray-400: oklch(44.6% 0.03 256.802); --color-gray-500: oklch(37.3% 0.034 259.733);
+}
+html.dark[data-contrast="more"] {
+  --color-slate-400: oklch(74% 0.006 270); --color-slate-500: oklch(80% 0.006 270);
+  --color-gray-400: oklch(74% 0.006 270); --color-gray-500: oklch(80% 0.006 270);
+}
+
+/* ============================================================
+   S357 (screens, owner 5/12): each menu section has its own colour — the section icon in the menu, the open tab and the
+   icon tile of the page header (PageHeader). The page knows its section from the hub tabs (:has, no script).
+   ============================================================ */
+:root { --tn-hub: var(--color-indigo-600); }
+.dark { --tn-hub: var(--color-indigo-400); }
+[data-hub="home"], [data-hub-tabs="home"], .tn-dash:has([data-hub-tabs="home"]) { --tn-tone: var(--color-indigo-600); }
+.dark :is([data-hub="home"], [data-hub-tabs="home"]), .dark .tn-dash:has([data-hub-tabs="home"]) { --tn-tone: var(--color-indigo-400); }
+[data-hub="admissions"], [data-hub-tabs="admissions"], .tn-dash:has([data-hub-tabs="admissions"]) { --tn-tone: var(--color-sky-600); }
+.dark :is([data-hub="admissions"], [data-hub-tabs="admissions"]), .dark .tn-dash:has([data-hub-tabs="admissions"]) { --tn-tone: var(--color-sky-400); }
+[data-hub="students"], [data-hub-tabs="students"], .tn-dash:has([data-hub-tabs="students"]) { --tn-tone: var(--color-violet-600); }
+.dark :is([data-hub="students"], [data-hub-tabs="students"]), .dark .tn-dash:has([data-hub-tabs="students"]) { --tn-tone: var(--color-violet-400); }
+[data-hub="learning"], [data-hub-tabs="learning"], .tn-dash:has([data-hub-tabs="learning"]) { --tn-tone: var(--color-amber-600); }
+.dark :is([data-hub="learning"], [data-hub-tabs="learning"]), .dark .tn-dash:has([data-hub-tabs="learning"]) { --tn-tone: var(--color-amber-400); }
+[data-hub="money"], [data-hub-tabs="money"], .tn-dash:has([data-hub-tabs="money"]) { --tn-tone: var(--color-emerald-600); }
+.dark :is([data-hub="money"], [data-hub-tabs="money"]), .dark .tn-dash:has([data-hub-tabs="money"]) { --tn-tone: var(--color-emerald-400); }
+[data-hub="staff"], [data-hub-tabs="staff"], .tn-dash:has([data-hub-tabs="staff"]) { --tn-tone: var(--color-rose-600); }
+.dark :is([data-hub="staff"], [data-hub-tabs="staff"]), .dark .tn-dash:has([data-hub-tabs="staff"]) { --tn-tone: var(--color-rose-400); }
+[data-hub="communication"], [data-hub-tabs="communication"], .tn-dash:has([data-hub-tabs="communication"]) { --tn-tone: var(--color-teal-600); }
+.dark :is([data-hub="communication"], [data-hub-tabs="communication"]), .dark .tn-dash:has([data-hub-tabs="communication"]) { --tn-tone: var(--color-teal-400); }
+[data-hub="admin"], [data-hub-tabs="admin"], .tn-dash:has([data-hub-tabs="admin"]) { --tn-tone: var(--color-slate-600); }
+.dark :is([data-hub="admin"], [data-hub-tabs="admin"]), .dark .tn-dash:has([data-hub-tabs="admin"]) { --tn-tone: var(--color-slate-400); }
+.tn-dash:has([data-hub-tabs]) { --tn-hub: var(--tn-tone); }
+[data-hub] > span > svg:first-child { color: var(--tn-tone); }
+.tn-hub-tile { color: var(--tn-hub); background: color-mix(in oklab, var(--tn-hub) 12%, transparent); }
+[data-hub-tabs] .tn-tab-on { border-color: var(--tn-tone); color: var(--tn-tone); }
+
+/* ============================================================
+   S358 (screens, owner 5/12): only motion that says something — a ✓ that pops when something is saved (toasts, the
+   draft line), buttons that sink a little under the finger. The page fade + bottom sheets already exist. Everything stops
+   when the device asks for less motion (the REDUCED MOTION block above).
+   ============================================================ */
+@keyframes tn-pop { 0% { transform: scale(0.5); opacity: 0; } 60% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); } }
+.tn-pop { animation: tn-pop 0.35s ease-out both; }
+[data-sonner-toast][data-type="success"] [data-icon] { animation: tn-pop 0.4s ease-out both; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.tn-press, .tn-press-all > button):not(:disabled) { transition: transform 0.12s ease; }
+  :is(.tn-press, .tn-press-all > button):not(:disabled):active { transform: scale(0.97); }
+}

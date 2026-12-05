@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
@@ -214,7 +215,7 @@ export default function StudentsListPage() {
   return (
     <PageFrame phoneBar={canAdmit}>
       <PageHeader
-        icon={GraduationCap}
+        icon={ICONS.student}
         title={L('Students', 'الطلاب')}
         help={pagination ? L(`${pagination.total.toLocaleString()} students in this list · their groups, payments and contact`, `${pagination.total.toLocaleString()} طالب في القايمة دي · جروباتهم ودفعهم والتواصل`) : L('Students of your branches: groups, payments and contact', 'طلاب فروعك: جروباتهم ودفعهم والتواصل')}
         primary={{ label: L('New student', 'طالب جديد'), href: '/dashboard/students/admission', icon: Plus, hidden: !canAdmit }}

@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -172,7 +173,7 @@ export default function LeavesPage() {
     // same frame as every list screen (PageFrame classes; the motion wrapper keeps the entry animation)
     <motion.div initial="initial" animate="animate" variants={staggerContainer} data-testid="page-frame" className="mx-auto max-w-7xl space-y-4 p-3.5 sm:p-6">
       <PageHeader
-        icon={CalendarDays}
+        icon={ICONS.leave}
         title={isAdmin ? L('Staff leaves', 'إجازات الموظفين') : L('My leaves', 'إجازاتي')}
         help={isAdmin
           ? L('Approve or reject the leave requests of the team. The person is told about your decision at once.', 'وافق أو ارفض طلبات إجازة الفريق. صاحب الطلب بيوصله القرار على طول.')

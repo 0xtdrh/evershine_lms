@@ -5,6 +5,7 @@
  * two-step, running temporary permissions. Filters: title, role, branch, status. «New staff» for office roles + accountant
  * (Super Admin); instructors are added from the instructors page (their profile has more fields).
  */
+import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -70,7 +71,7 @@ export default function StaffPage() {
   return (
     <PageFrame width="max-w-6xl" phoneBar={sa}>
       <PageHeader
-        icon={Users}
+        icon={ICONS.staff}
         title={L('Staff', 'الموظفين')}
         help={L('Everyone who works here, in one list. Open a person to see what they can do and why.', 'كل اللي بيشتغلوا هنا في قايمة واحدة. افتح أي موظف تشوف يقدر يعمل إيه وليه.')}
         primary={{ label: L('New staff', 'موظف جديد'), icon: UserPlus, hidden: !sa, onClick: () => setForm(blank) }}

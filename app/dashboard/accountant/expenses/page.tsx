@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -370,7 +371,7 @@ export default function AccountantExpensesPage() {
       </Modal>
       <PageFrame phoneBar={canCreate}>
       <PageHeader
-        icon={Receipt}
+        icon={ICONS.expense}
         title={L('Expenses', 'المصاريف')}
         help={L('An expense you record shows in the finance reports at once (approved automatically).', 'المصروف اللي بتسجله بيظهر على طول في التقارير المالية (متوافق عليه تلقائي).')}
         primary={{ label: L('New expense', 'مصروف جديد'), icon: Plus, hidden: !canCreate, onClick: () => { const el = document.getElementById('title'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus() } }}

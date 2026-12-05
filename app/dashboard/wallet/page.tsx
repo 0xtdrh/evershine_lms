@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -53,7 +54,7 @@ export default function WalletPage() {
   return (
     <PageFrame phoneBar={canTopUp}>
       <PageHeader
-        icon={Wallet}
+        icon={ICONS.wallet}
         title={L('Wallet & top-ups', 'المحفظة والشحن')}
         help={L('All money goes into the student’s wallet first; the wallet pays the invoices automatically, oldest first.', 'كل الفلوس بتدخل محفظة الطالب الأول، والمحفظة بتدفع الفواتير لوحدها، الأقدم الأول.')}
         primary={{ label: L('Top up a student', 'اشحن لطالب'), icon: Plus, onClick: () => setUrlTab('topup'), hidden: !canTopUp }}

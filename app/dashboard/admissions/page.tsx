@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { FilterBar } from '@/components/ui/filter-bar'
@@ -389,7 +390,7 @@ export default function AdmissionsDashboard() {
   return (
     <PageFrame>
       {/* screens (owner 5/12): the same frame as every list */}
-      <PageHeader icon={User} title={L('Admission Requests', 'طلبات التسجيل')} help={L('Review online applications, place candidates in a branch, and generate student profiles.', 'راجع طلبات الأونلاين، وسكّن المتقدمين في فرع، واعمل ملفات الطلاب.')} />
+      <PageHeader icon={ICONS.admission} title={L('Admission Requests', 'طلبات التسجيل')} help={L('Review online applications, place candidates in a branch, and generate student profiles.', 'راجع طلبات الأونلاين، وسكّن المتقدمين في فرع، واعمل ملفات الطلاب.')} />
       <FilterBar
         search={{ value: search, onChange: setSearch, placeholder: L('Search CNIC or Name...', 'دوّر بالرقم القومي أو الاسم...') }}
         quick={(['PENDING', 'APPROVED', 'DECLINED'] as const).map((st) => ({

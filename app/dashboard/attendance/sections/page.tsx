@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { SavedTick, useSavedFlash } from '@/components/ui/motion'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -258,7 +259,7 @@ export default function SectionAttendancePage() {
   return (
     <motion.div initial="initial" animate="animate" variants={staggerContainer} className="space-y-4 max-w-7xl mx-auto">
       <PageHeader
-        icon={ClipboardCheck}
+        icon={ICONS.attendance}
         title={L('Attendance', 'الحضور')}
         help={L('Pick the group and the date, mark each student, then save.', 'اختار الجروب والتاريخ، علّم كل طالب، وبعدين احفظ.')}
         more={[

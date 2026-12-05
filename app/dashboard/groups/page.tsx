@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { pageRole } from '@/components/layout/PageSeed'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { PageFrame } from '@/components/ui/page-frame'
@@ -659,7 +660,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
   return (
     <PageFrame phoneBar={canCreateGroups} width="max-w-5xl">
       <PageHeader
-        icon={Users}
+        icon={ICONS.group}
         title={L('Groups', 'الجروبات')}
         help={L('Create groups, choose instructors, and follow each group here.', 'اعمل الجروبات، اختار المدربين، وتابع كل جروب من هنا.')}
         primary={{ label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus, hidden: !canCreateGroups }}

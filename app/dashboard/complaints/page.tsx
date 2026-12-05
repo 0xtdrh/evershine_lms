@@ -7,6 +7,8 @@
  * Staff with complaints permissions: the queue, phone complaints, the monthly report, settings.
  */
 
+import { InlineSelect } from '@/components/ui/inline-edit'
+import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
@@ -53,24 +55,28 @@ const STATUS_CLS: Record<string, string> = {
 const KINDS = ['TECH', 'MONEY', 'ADMIN', 'COMPLAINT', 'SUGGESTION', 'PRAISE'] as const
 const TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
 
-function RowList({ rows, onOpen, staff }: { rows: Row[]; onOpen: (id: string) => void; staff: boolean }) {
+function RowList({ rows, onOpen, staff, onStatus }: { rows: Row[]; onOpen: (id: string) => void; staff: boolean; onStatus?: (id: string, status: string) => Promise<unknown> }) {
   if (!rows.length) return <p className="py-8 text-center text-sm text-slate-500">{L('Nothing here.', 'مفيش حاجة هنا.')}</p>
   return (
     <div className="space-y-2">
       {rows.map((r) => (
-        <button key={r.id} type="button" onClick={() => onOpen(r.id)} className={`w-full rounded-lg border p-3 text-left text-sm transition hover:bg-slate-50 ${r.overdue ? 'border-rose-300' : 'border-slate-200'}`}>
+        <div key={r.id} role="button" tabIndex={0} data-row={r.id} onClick={() => onOpen(r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(r.id) } }} className={`w-full cursor-pointer rounded-lg border p-3 text-start text-sm transition hover:bg-slate-50 ${r.overdue ? 'border-rose-300' : 'border-slate-200'}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-slate-500">{r.number} · {KIND_LABEL[r.kind] ?? r.kind}{r.topic ? ` · ${TOPIC_LABEL[r.topic] ?? r.topic}` : ''} · {new Date(r.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</span>
             <span className="flex items-center gap-1.5">
               {staff && r.overdue && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">{L('LATE', 'متأخرة')}</span>}
               {staff && r.escalated && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">{L('escalated', 'متصعّدة')}</span>}
-              <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLS[r.status] ?? ''}`}>{STATUS_LABEL[r.status] ?? r.status}</span>
+              {/* S355: staff who handle complaints change the stage from the list */}
+              {onStatus
+                ? <InlineSelect label={L('Stage', 'المرحلة')} value={r.status} className={STATUS_CLS[r.status] ?? ''} onSave={(v) => onStatus(r.id, v)}
+                    options={['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((x) => ({ value: x, label: STATUS_LABEL[x] ?? x }))} />
+                : <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLS[r.status] ?? ''}`}>{STATUS_LABEL[r.status] ?? r.status}</span>}
             </span>
           </div>
           {staff && <p className="mt-0.5 font-medium text-slate-800">{r.sender}{r.student ? ` · ${r.student}` : ''}{r.group ? ` · ${r.group}` : ''}</p>}
           <p className="line-clamp-2 text-slate-700">{r.text}</p>
           <p className="mt-0.5 text-[11px] text-slate-400">{r.replies} {L(r.replies === 1 ? 'reply' : 'replies', 'رد')}{staff ? ` · ${r.assignedTo ? `${L('responsible', 'المسؤول')}: ${r.assignedTo}` : L('nobody responsible yet', 'لسه مفيش مسؤول')}` : ''}</p>
-        </button>
+        </div>
       ))}
     </div>
   )
@@ -227,7 +233,7 @@ export default function ComplaintsPage() {
   return (
     <PageFrame width="max-w-6xl" phoneBar={portal || can('complaints', 'create')}>
       <PageHeader
-        icon={AlertOctagon}
+        icon={ICONS.complaint}
         title={L('Support & complaints', 'الدعم والشكاوى')}
         help={portal ? L('Need help, have a problem, an idea, or a thank-you? Send it here and follow our reply.', 'محتاج مساعدة، أو عندك مشكلة أو فكرة أو شكر؟ ابعتها هنا وتابع ردنا.') : L('Every request goes to the secretaries and its responsible person, with a reply deadline; late ones go up.', 'كل طلب بيروح للسكرتارية والمسؤول عنه بميعاد رد، والمتأخر بيتصعّد.')}
         primary={portal
@@ -273,7 +279,8 @@ export default function ComplaintsPage() {
               active={[status !== 'OPEN' ? status : '', cf.kind, cf.extra].filter(Boolean).length}
               onReset={() => resetCf()}
             />
-            {isLoading ? <PageSkeleton variant="list" rows={6} title={false} /> : <RowList rows={rows} onOpen={setOpen} staff />}
+            {isLoading ? <PageSkeleton variant="list" rows={6} title={false} /> : <RowList rows={rows} onOpen={setOpen} staff
+              onStatus={can('complaints', 'update') ? async (id, status) => { await fetchApi(`/api/complaints/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); refresh() } : undefined} />}
           </TabsContent>
           <TabsContent value="phone" className="mt-4"><Card><CardContent className="pt-5"><NewMessageForm portal={false} onDone={refresh} /></CardContent></Card></TabsContent>
           <TabsContent value="report" className="mt-4"><ReportTab canEdit={can('complaints', 'export')} /></TabsContent>

@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -74,7 +75,7 @@ export default function RefundsPage() {
   return (
     <PageFrame>
       <PageHeader
-        icon={Undo2}
+        icon={ICONS.refund}
         title={L('Refunds', 'الاسترداد')}
         help={L('To refund, open the invoice and press “Refund”. Approvals, history and the rules are here.', 'علشان ترجّع فلوس افتح الفاتورة واضغط «استرداد». الموافقات والسجل والقواعد هنا.')}
         more={[{ label: L('Invoices', 'الفواتير'), href: '/dashboard/fees' }, { label: L('Wallet', 'المحفظة'), href: '/dashboard/wallet' }]}

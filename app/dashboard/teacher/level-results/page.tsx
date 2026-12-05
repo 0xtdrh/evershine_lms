@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -151,7 +152,7 @@ export default function LevelResultsPage() {
   return (
     <PageFrame width="max-w-6xl">
       <PageHeader
-        icon={GraduationCap}
+        icon={ICONS.results}
         title={L('Level Results', 'نتايج المستوى')}
         help={L('Enter each component score — the final grade and pass/fail is calculated automatically.', 'اكتب درجة كل جزء — الدرجة النهائية والنجاح بيتحسبوا لوحدهم.')}
       />

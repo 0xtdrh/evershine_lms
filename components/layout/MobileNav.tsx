@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { getNotificationModuleForNavLabel } from '@/lib/notifications/module-map'
 import { useBadgeCounts } from '@/hooks/use-pulse'
 import {
+  Banknote,
   BookOpen,
   CalendarClock,
   ClipboardCheck,
@@ -32,7 +33,7 @@ const home: NavItem = { href: '/dashboard', label: 'Home', ar: 'الرئيسية
 const settings: NavItem = { href: '/dashboard/settings', label: 'Settings', ar: 'الإعدادات', icon: Settings }
 const students: NavItem = { href: '/dashboard/students', label: 'Students', ar: 'الطلاب', icon: Users }
 const groups: NavItem = { href: '/dashboard/groups', label: 'Groups', ar: 'الجروبات', icon: UsersRound }
-const collection: NavItem = { href: '/dashboard/accountant/fees', label: 'Fee Collection', ar: 'التحصيل', icon: CreditCard }
+const collection: NavItem = { href: '/dashboard/accountant/fees', label: 'Fee Collection', ar: 'التحصيل', icon: Banknote }
 // phase 2 (owner 28/11): the parent's bar = home / children / money / messages / more
 const portal: NavItem[] = [
   { href: '/dashboard/parent-home', label: 'Home', ar: 'الرئيسية', icon: LayoutDashboard },

@@ -1,5 +1,6 @@
 'use client'
 
+import { ICONS } from '@/lib/ui/icons'
 import { pageRole } from '@/components/layout/PageSeed'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
@@ -306,7 +307,7 @@ export default function FeesManagementPage() {
       {isAdmin ? (
         <>
           <PageHeader
-            icon={DollarSign}
+            icon={ICONS.invoice}
             title={L('Invoices', 'الفواتير')}
             help={pagination ? `${pagination.total.toLocaleString()} ${L('invoices in this list', 'فاتورة في القايمة دي')}` : L('Every invoice of your branches', 'كل فواتير فروعك')}
             primary={{ label: L('Generate invoice', 'عمل فاتورة'), href: '/dashboard/fees/generate', icon: Plus }}

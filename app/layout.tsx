@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google"
+import { DISPLAY_PREFS_SCRIPT } from "@/lib/ui/display-prefs";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { Providers } from "@/components/providers";
@@ -123,6 +124,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         {/* Appearance (2026-10-16): the dark-mode colours the person chose, set before the page paints (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: "try{var p=localStorage.getItem('tn_palette');if(p==='dim'||p==='navy')document.documentElement.setAttribute('data-palette',p)}catch(e){}" }} />
+        {/* S356 + S359: rows density, letter size and contrast this person chose on this device (lib/ui/display-prefs.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: DISPLAY_PREFS_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
