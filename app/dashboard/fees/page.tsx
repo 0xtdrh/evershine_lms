@@ -29,6 +29,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { AccessDenied } from '@/components/AccessDenied'
 import { motion, AnimatePresence } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
+import { DataList } from '@/components/ui/data-list'
 import { EmptyState } from '@/components/shared/empty-state'
 import { PaymentProofUploadModal } from '@/components/fees/PaymentProofUploadModal'
 import { getCanonicalStudentClassSection, type EnrollmentRecord } from '@/lib/academic/record-formatters'
@@ -203,6 +204,12 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
 
 const STATUS_AR: Record<string, string> = { ISSUED: 'صادرة', PARTIALLY_PAID: 'مدفوعة جزئيًا', PAID: 'مدفوعة', OVERDUE: 'متأخرة', CANCELLED: 'ملغية' }
 
+type FeeLike = { status: string; totalAmount: unknown; paidAmount: unknown; dueDate: string | Date }
+/** a cancelled invoice owes nothing */
+const feeBalance = (fee: FeeLike) => fee.status === 'CANCELLED' ? 0 : Number(fee.totalAmount) - Number(fee.paidAmount)
+const feeOpen = (fee: FeeLike) => fee.status !== 'PAID' && fee.status !== 'CANCELLED'
+const feeOverdue = (fee: FeeLike) => new Date(fee.dueDate) < new Date() && feeOpen(fee)
+
 export default function FeesManagementPage() {
   const { data: session, status } = useSession()
   useI18n() // re-render on a language switch
@@ -376,21 +383,92 @@ export default function FeesManagementPage() {
           />
         </div>
 
-        {/* final test 14/11 (L02): on a phone each invoice is a card, with the amount and the pay button in view */}
-        <div className="space-y-3 md:hidden">
-          {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-xl" />)
-          ) : filtered.length === 0 ? (
-            <EmptyState icon={FileText} title={L('No invoices found', 'مفيش فواتير')} description={search || statusFilter ? L('Try changing the filters.', 'جرّب تغيّر الفلاتر.') : L('No invoices yet.', 'لسه مفيش فواتير.')} />
-          ) : (
-            filtered.map((fee) => {
-              const total = Number(fee.totalAmount)
-              const paid = Number(fee.paidAmount)
-              const balance = fee.status === 'CANCELLED' ? 0 : total - paid // a cancelled invoice owes nothing
-              const isOverdue = new Date(fee.dueDate) < new Date() && fee.status !== 'PAID' && fee.status !== 'CANCELLED'
-              const canPay = !isAdmin && fee.status !== 'PAID' && fee.status !== 'CANCELLED' && fee.proofStatus !== 'PENDING'
-              return (
-                <div key={fee.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        {/* S322: a card per invoice on a phone (final test 14/11 L02: amount + pay button in view), short table + side
+            panel on a tablet, full table on a computer */}
+        <div className="p-3 md:p-0">
+        <DataList
+          testId="invoices-list"
+          loading={isLoading}
+          rows={filtered}
+          rowKey={(fee) => fee.id}
+          empty={<EmptyState icon={FileText} title={L('No invoices found', 'مفيش فواتير')} description={search || statusFilter ? L('Try changing the filters.', 'جرّب تغيّر الفلاتر.') : L('No invoices yet.', 'لسه مفيش فواتير.')} />}
+          columns={[
+            { key: 'no', header: L('Invoice no.', 'رقم الفاتورة'), className: 'font-mono text-xs text-slate-600', cell: (fee) => fee.challanNumber },
+            { key: 'student', compact: true, header: L('Student', 'الطالب'), cell: (fee) => (
+              <Link href={`/dashboard/students/${fee.student.id}`} className="hover:underline">
+                <p className="font-medium text-sm text-gray-900">{fee.student.firstName} {fee.student.lastName}</p>
+                {/* one line inside the tablet table (the whole line is in the side panel) */}
+                <p className="text-xs text-gray-400 [[data-view=compact]_&]:max-w-[12rem] [[data-view=compact]_&]:truncate">{fee.student.registrationNumber} · {getCanonicalStudentClassSection({ ...fee.student, activeEnrollments: fee.student.enrollments })}</p>
+              </Link>
+            ) },
+            { key: 'month', header: L('Month', 'الشهر'), className: 'text-sm', cell: (fee) => L(fee.month, cycleLabel(fee.month, 'ar')) },
+            { key: 'total', header: L('Total', 'الإجمالي'), className: 'text-sm font-medium', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.totalAmount).toLocaleString()}` },
+            { key: 'paid', header: L('Paid', 'المدفوع'), className: 'text-sm text-green-700', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.paidAmount).toLocaleString()}` },
+            { key: 'balance', compact: true, header: L('Balance', 'الباقي'), cell: (fee) => {
+              const balance = feeBalance(fee)
+              return <span className={`text-sm font-medium ${balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>{balance > 0 ? `${L('EGP', 'ج.م')} ${balance.toLocaleString()}` : '—'}</span>
+            } },
+            { key: 'due', compact: true, header: L('Due date', 'ميعاد الدفع'), cell: (fee) => (
+              <span className={`text-xs ${feeOverdue(fee) ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
+                {new Date(fee.dueDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}
+                {feeOverdue(fee) && ' ⚠'}
+              </span>
+            ) },
+            { key: 'status', compact: true, header: L('Status', 'الحالة'), cell: (fee) => (
+              <>
+                <span className={`inline-flex text-xs px-2 py-0.5 rounded-full font-medium border ${STATUS_STYLES[fee.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                  {L(fee.status.replace('_', ' '), STATUS_AR[fee.status] ?? fee.status)}
+                </span>
+                {fee.proofStatus === 'PENDING' && (
+                  <span className="ms-1 inline-flex text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 font-bold whitespace-nowrap">
+                    {L('PROOF PENDING', 'الإيصال بيتراجع')}
+                  </span>
+                )}
+              </>
+            ) },
+            { key: 'actions', hideInPanel: true, align: 'end', header: L('Actions', 'إجراءات'), cell: (fee) => (
+              <div className="flex items-center justify-end gap-2">
+                {isAdmin && feeOpen(fee) && (
+                  <Button variant="outline" size="sm" className="gap-1.5 border-green-300 text-green-700 hover:bg-green-50 h-7 text-xs" onClick={() => setCollectInvoice(fee)}>
+                    <DollarSign className="w-3 h-3" /> {L('Collect', 'تحصيل')}
+                  </Button>
+                )}
+                {!isAdmin && feeOpen(fee) && fee.proofStatus !== 'PENDING' && (
+                  <Button variant="outline" size="sm" className="gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 h-7 text-xs font-bold" onClick={() => setUploadInvoice(fee)}>
+                    <UploadCloud className="w-3 h-3" /> {L('Pay', 'ادفع')}
+                  </Button>
+                )}
+                {!isAdmin && fee.proofStatus === 'PENDING' && (
+                  <Button variant="outline" size="sm" disabled className="gap-1.5 border-amber-300 text-amber-600 bg-amber-50 h-7 text-[10px] font-bold">
+                    <Loader2 className="w-3 h-3 animate-spin" /> {L('Pending', 'مستني')}
+                  </Button>
+                )}
+                <Link href={`/dashboard/fees/${fee.id}`}>
+                  <Button variant="ghost" size="sm" className="h-7 text-xs text-gray-500">{L('View', 'عرض')}</Button>
+                </Link>
+              </div>
+            ) },
+          ]}
+          panelTitle={(fee) => `${fee.student.firstName} ${fee.student.lastName} · ${fee.challanNumber}`}
+          panelActions={(fee) => (
+            <>
+              {isAdmin && feeOpen(fee) && (
+                <Button className="h-11 flex-1 gap-2 bg-green-600 text-white hover:bg-green-700" onClick={() => setCollectInvoice(fee)}><DollarSign className="h-4 w-4" /> {L('Collect', 'تحصيل')}</Button>
+              )}
+              {!isAdmin && feeOpen(fee) && fee.proofStatus !== 'PENDING' && (
+                <Button className="h-11 flex-1 gap-2" onClick={() => setUploadInvoice(fee)}><UploadCloud className="h-4 w-4" /> {L('Pay', 'ادفع')}</Button>
+              )}
+              <Link href={`/dashboard/fees/${fee.id}`} className="flex-1"><Button variant="outline" className="h-11 w-full">{L('Open the invoice', 'افتح الفاتورة')}</Button></Link>
+            </>
+          )}
+          card={(fee) => {
+            const total = Number(fee.totalAmount)
+            const paid = Number(fee.paidAmount)
+            const balance = feeBalance(fee)
+            const isOverdue = feeOverdue(fee)
+            const canPay = !isAdmin && feeOpen(fee) && fee.proofStatus !== 'PENDING'
+            return (
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold text-slate-900">{fee.student.firstName} {fee.student.lastName}</p>
@@ -417,7 +495,7 @@ export default function FeesManagementPage() {
                     {!isAdmin && fee.proofStatus === 'PENDING' && (
                       <Button variant="outline" disabled className="h-10 flex-1 gap-2 border-amber-300 bg-amber-50 text-amber-700"><Loader2 className="h-4 w-4 animate-spin" /> {L('Receipt being checked', 'الإيصال بيتراجع')}</Button>
                     )}
-                    {isAdmin && fee.status !== 'PAID' && fee.status !== 'CANCELLED' && (
+                    {isAdmin && feeOpen(fee) && (
                       <Button variant="outline" className="h-10 flex-1 gap-2 border-green-300 text-green-700" onClick={() => setCollectInvoice(fee)}><DollarSign className="h-4 w-4" /> {L('Collect', 'تحصيل')}</Button>
                     )}
                     <Link href={`/dashboard/fees/${fee.id}`} className={canPay || isAdmin ? '' : 'flex-1'}>
@@ -425,131 +503,9 @@ export default function FeesManagementPage() {
                     </Link>
                   </div>
                 </div>
-              )
-            })
-          )}
-        </div>
-
-        {/* Table */}
-        <div className="relative hidden w-full overflow-x-auto min-h-[400px] md:block">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gray-50">
-                <TableHead>{L('Invoice no.', 'رقم الفاتورة')}</TableHead>
-                <TableHead>{L('Student', 'الطالب')}</TableHead>
-                <TableHead>{L('Month', 'الشهر')}</TableHead>
-                <TableHead>{L('Total', 'الإجمالي')}</TableHead>
-                <TableHead>{L('Paid', 'المدفوع')}</TableHead>
-                <TableHead>{L('Balance', 'الباقي')}</TableHead>
-                <TableHead>{L('Due date', 'ميعاد الدفع')}</TableHead>
-                <TableHead>{L('Status', 'الحالة')}</TableHead>
-                <TableHead className="text-end">{L('Actions', 'إجراءات')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                Array.from({ length: 8 }).map((_, i) => (
-                  <TableRow key={i}>
-                    {Array.from({ length: 9 }).map((__, j) => (
-                      <TableCell key={j}><Skeleton className="h-4 w-16" /></TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : filtered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="h-64">
-                    <EmptyState 
-                      icon={FileText}
-                      title={L('No invoices found', 'مفيش فواتير')}
-                      description={search || statusFilter ? L('Try changing the filters.', 'جرّب تغيّر الفلاتر.') : L('No invoices yet.', 'لسه مفيش فواتير.')}
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filtered.map((fee) => {
-                  const total = Number(fee.totalAmount)
-                  const paid = Number(fee.paidAmount)
-                  const balance = fee.status === 'CANCELLED' ? 0 : total - paid // a cancelled invoice owes nothing
-                  const isOverdue = new Date(fee.dueDate) < new Date() && fee.status !== 'PAID' && fee.status !== 'CANCELLED'
-                  return (
-                    <TableRow key={fee.id} className="hover:bg-slate-50/80 transition-colors group">
-                      <TableCell className="font-mono text-xs text-slate-600">{fee.challanNumber}</TableCell>
-                      <TableCell>
-                        <Link href={`/dashboard/students/${fee.student.id}`} className="hover:underline">
-                          <p className="font-medium text-sm text-gray-900">
-                            {fee.student.firstName} {fee.student.lastName}
-                          </p>
-                          <p className="text-xs text-gray-400">{fee.student.registrationNumber} · {getCanonicalStudentClassSection({ ...fee.student, activeEnrollments: fee.student.enrollments })}</p>
-                        </Link>
-                      </TableCell>
-                      <TableCell className="text-sm">{L(fee.month, cycleLabel(fee.month, 'ar'))}</TableCell>
-                      <TableCell className="text-sm font-medium">{L('EGP', 'ج.م')} {total.toLocaleString()}</TableCell>
-                      <TableCell className="text-sm text-green-700">{L('EGP', 'ج.م')} {paid.toLocaleString()}</TableCell>
-                      <TableCell className={`text-sm font-medium ${balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>
-                        {balance > 0 ? `${L('EGP', 'ج.م')} ${balance.toLocaleString()}` : '—'}
-                      </TableCell>
-                      <TableCell className={`text-xs ${isOverdue ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
-                        {new Date(fee.dueDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}
-                        {isOverdue && ' ⚠'}
-                      </TableCell>
-                      <TableCell>
-                        <span className={`inline-flex text-xs px-2 py-0.5 rounded-full font-medium border ${STATUS_STYLES[fee.status] ?? 'bg-gray-100 text-gray-600'}`}>
-                          {L(fee.status.replace('_', ' '), STATUS_AR[fee.status] ?? fee.status)}
-                        </span>
-                        {fee.proofStatus === 'PENDING' && (
-                          <span className="ml-1 inline-flex text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 font-bold whitespace-nowrap">
-                            {L('PROOF PENDING', 'الإيصال بيتراجع')}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-end">
-                        <div className="flex items-center justify-end gap-2">
-                          {isAdmin && fee.status !== 'PAID' && fee.status !== 'CANCELLED' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="gap-1.5 border-green-300 text-green-700 hover:bg-green-50 h-7 text-xs"
-                              onClick={() => setCollectInvoice(fee)}
-                            >
-                              <DollarSign className="w-3 h-3" />
-                              {L('Collect', 'تحصيل')}
-                            </Button>
-                          )}
-                          {!isAdmin && fee.status !== 'PAID' && fee.status !== 'CANCELLED' && fee.proofStatus !== 'PENDING' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 h-7 text-xs font-bold"
-                              onClick={() => setUploadInvoice(fee)}
-                            >
-                              <UploadCloud className="w-3 h-3" />
-                              {L('Pay', 'ادفع')}
-                            </Button>
-                          )}
-                          {!isAdmin && fee.proofStatus === 'PENDING' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled
-                              className="gap-1.5 border-amber-300 text-amber-600 bg-amber-50 h-7 text-[10px] font-bold"
-                            >
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                              {L('Pending', 'مستني')}
-                            </Button>
-                          )}
-                          <Link href={`/dashboard/fees/${fee.id}`}>
-                            <Button variant="ghost" size="sm" className="h-7 text-xs text-gray-500">
-                              {L('View', 'عرض')}
-                            </Button>
-                          </Link>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
+            )
+          }}
+        />
         </div>
 
         {/* Pagination */}

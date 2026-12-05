@@ -26,6 +26,7 @@ import type { SessionShift } from '@/lib/validation/shift'
 import { EmptyState } from '@/components/shared/empty-state'
 import { L, useI18n } from '@/lib/i18n/client'
 import { campusLabel } from '@/lib/places/label'
+import { DataList } from '@/components/ui/data-list'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -262,23 +263,74 @@ export default function StudentsListPage() {
           />
         </div>
 
-        {/* Mobile View: Cards (< sm) */}
-        <div className="tn-stagger block sm:hidden divide-y divide-slate-100">
-          {isLoading ? (
-            <div className="p-4 space-y-3">
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-xl" />
-            </div>
-          ) : students.length === 0 ? (
-            <div className="p-8 text-center text-gray-400">
-              <UserX className="w-8 h-8 mx-auto text-gray-300 mb-2" />
-              <p className="text-sm font-medium">{L('No students found', 'مفيش طلاب')}</p>
-              <p className="text-xs text-gray-400 mt-1">{L('Try adjusting search or filters.', 'جرّب تغيّر البحث أو الفلاتر.')}</p>
-            </div>
-          ) : (
-            students.map((student) => (
-              <div key={student.id} className="p-3.5 space-y-2.5 hover:bg-slate-50 transition-colors">
+        {/* S322: cards on a phone, short table + side panel on a tablet, full table on a computer */}
+        <div className="p-3 md:p-0">
+        <DataList
+          testId="students-list"
+          loading={isLoading}
+          rows={students}
+          rowKey={(s) => s.id}
+          empty={<EmptyState icon={UserX} title={L('No students found', 'مفيش طلاب')}
+            description={search || feeStatusFilter || enrollmentFilter ? L("Try adjusting your filters to find what you're looking for.", 'جرّب تغيّر الفلاتر.') : L('There are currently no students in the directory.', 'لسه مفيش طلاب.')} />}
+          columns={[
+            { key: 'name', compact: true, header: L('Student', 'الطالب'), cell: (student) => (
+              <div className="flex items-center gap-3">
+                {student.profilePicture ? (
+                  <img src={student.profilePicture} alt="" className="w-8 h-8 rounded-full object-cover" />
+                ) : (
+                  <div className="w-8 h-8 shrink-0 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
+                    {student.firstName[0]}{student.lastName[0]}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="font-medium text-gray-900 truncate">{student.firstName} {student.lastName}</p>
+                  <p className="text-xs text-gray-400 truncate">{student.fatherName}</p>
+                </div>
+              </div>
+            ) },
+            { key: 'reg', header: L('Reg. #', 'رقم القيد'), className: 'font-mono text-xs', cell: (student) => student.registrationNumber },
+            { key: 'groups', compact: true, header: L('Groups', 'الجروبات'), cell: (student) => (
+              // one line only inside the tablet table (the whole name is in the side panel)
+              <div title={formatSections(student) || undefined} className="text-sm text-gray-800 [[data-view=compact]_&]:max-w-[11rem] [[data-view=compact]_&]:truncate">{formatSections(student) || <span className="text-gray-400 text-xs">{L('Unassigned', 'مش في جروب')}</span>}</div>
+            ) },
+            { key: 'campus', header: L('Campus', 'الفرع'), cell: (student) => <span className="font-bold text-blue-600 text-xs">{student.campus.code}</span> },
+            { key: 'status', compact: true, header: L('Status', 'الحالة'), cell: (student) => <StatusPill status={student.enrollmentStatus}>{enrollmentWord(student.enrollmentStatus)}</StatusPill> },
+            { key: 'fee', compact: true, header: L('Fee', 'الدفع'), cell: (student) => <StatusPill status={student.feeStatus}>{feeWord(student.feeStatus)}</StatusPill> },
+            { key: 'contact', header: L('Last contact', 'آخر تواصل'), className: 'text-xs text-gray-500', cell: (student) => student.lastContactAt ? (() => {
+              const days = Math.floor((Date.now() - new Date(student.lastContactAt).getTime()) / 86_400_000)
+              return <span className={days > 30 ? 'text-amber-700' : ''}>{days === 0 ? L('today', 'النهارده') : `${L('', 'من')} ${days} ${L('day(s) ago', 'يوم')}`.trim()}</span>
+            })() : <span className="text-gray-300">{L('never', 'ولا مرة')}</span> },
+            { key: 'actions', hideInPanel: true, align: 'end', header: L('Actions', 'إجراءات'), cell: (student) => (
+              <div className="flex justify-end gap-1">
+                <Button variant="ghost" size="sm" className="text-blue-600 text-xs" onClick={() => setSelectedStudentId(student.id)}>
+                  {L('View →', 'عرض ←')}
+                </Button>
+                <Link href={`/dashboard/students/${student.id}`}>
+                  <Button variant="ghost" size="sm" className="text-xs">{L('Profile', 'الملف')}</Button>
+                </Link>
+                {canManage && student.enrollmentStatus !== 'SUSPENDED' && (
+                  <Button variant="ghost" size="sm" className="text-red-600 p-2 h-8 w-8" aria-label={L('Suspend', 'إيقاف')}
+                    disabled={suspendingId === student.id} onClick={() => handleSuspend(student)}>
+                    <UserX className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+              </div>
+            ) },
+          ]}
+          panelTitle={(student) => `${student.firstName} ${student.lastName}`}
+          panelActions={(student) => (
+            <>
+              <Link href={`/dashboard/students/${student.id}`} className="flex-1"><Button className="h-11 w-full">{L('Open profile', 'افتح الملف')}</Button></Link>
+              <Button variant="outline" className="h-11 flex-1" onClick={() => setSelectedStudentId(student.id)}>{L('Quick View', 'نظرة سريعة')}</Button>
+              {canManage && student.enrollmentStatus !== 'SUSPENDED' && (
+                <Button variant="outline" className="h-11 gap-1 border-red-200 text-red-600" disabled={suspendingId === student.id} onClick={() => handleSuspend(student)}>
+                  <UserX className="h-4 w-4" /> {L('Suspend', 'إيقاف')}
+                </Button>
+              )}
+            </>
+          )}
+          card={(student) => (
+              <div className="rounded-xl border border-slate-100 bg-white p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {student.profilePicture ? (
@@ -307,7 +359,7 @@ export default function StudentsListPage() {
                   <div>
                     <span className="text-gray-400 text-[10px] block uppercase">{L('Class / Section', 'الجروب')}</span>
                     <span className="font-medium text-gray-800 truncate block">
-                      {formatSections(student) || 'Unassigned'}
+                      {formatSections(student) || L('Unassigned', 'مش في جروب')}
                     </span>
                   </div>
                   <div>
@@ -317,120 +369,22 @@ export default function StudentsListPage() {
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-1">
-                  <Button variant="outline" size="sm" className="h-8 text-xs text-blue-600 border-blue-200" onClick={() => setSelectedStudentId(student.id)}>
+                  <Button variant="outline" size="sm" className="h-9 text-xs text-blue-600 border-blue-200" onClick={() => setSelectedStudentId(student.id)}>
                     {L('Quick View', 'نظرة سريعة')}
                   </Button>
                   <Link href={`/dashboard/students/${student.id}`}>
-                    <Button variant="outline" size="sm" className="h-8 text-xs">{L('Profile', 'الملف')}</Button>
+                    <Button variant="outline" size="sm" className="h-9 text-xs">{L('Profile', 'الملف')}</Button>
                   </Link>
                   {canManage && student.enrollmentStatus !== 'SUSPENDED' && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-red-600 h-8 w-8 p-0"
-                      disabled={suspendingId === student.id}
-                      onClick={() => handleSuspend(student)}
-                    >
+                    <Button variant="ghost" size="sm" className="text-red-600 h-9 w-9 p-0" aria-label={L('Suspend', 'إيقاف')}
+                      disabled={suspendingId === student.id} onClick={() => handleSuspend(student)}>
                       <UserX className="w-4 h-4" />
                     </Button>
                   )}
                 </div>
               </div>
-            ))
           )}
-        </div>
-
-        {/* Desktop View: Table (>= sm) */}
-        <div className="hidden sm:block relative w-full overflow-x-auto min-h-[400px]">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gray-50">
-                <TableHead>{L('Student', 'الطالب')}</TableHead>
-                <TableHead>{L('Reg. #', 'رقم القيد')}</TableHead>
-                <TableHead>{L('Groups', 'الجروبات')}</TableHead>
-                <TableHead>{L('Campus', 'الفرع')}</TableHead>
-                <TableHead>{L('Status', 'الحالة')}</TableHead>
-                <TableHead>{L('Fee', 'الدفع')}</TableHead>
-                <TableHead>{L('Last contact', 'آخر تواصل')}</TableHead>
-                <TableHead className="text-right">{L('Actions', 'إجراءات')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableSkeleton />
-              ) : students.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="h-64">
-                    <EmptyState 
-                      icon={UserX}
-                      title={L('No students found', 'مفيش طلاب')}
-                      description={search || feeStatusFilter || enrollmentFilter ? L("Try adjusting your filters to find what you're looking for.", 'جرّب تغيّر الفلاتر.') : L('There are currently no students in the directory.', 'لسه مفيش طلاب.')}
-                    />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                students.map((student) => (
-                  <TableRow key={student.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        {student.profilePicture ? (
-                          <img src={student.profilePicture} alt="" className="w-8 h-8 rounded-full object-cover" />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
-                            {student.firstName[0]}{student.lastName[0]}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-medium text-gray-900 truncate">{student.firstName} {student.lastName}</p>
-                          <p className="text-xs text-gray-400 truncate">{student.fatherName}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{student.registrationNumber}</TableCell>
-                    <TableCell>
-                      <div className="text-sm text-gray-800">{formatSections(student) || <span className="text-gray-400 text-xs">{L('Unassigned', 'مش في جروب')}</span>}</div>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      <span className="font-bold text-blue-600 text-xs">{student.campus.code}</span>
-                    </TableCell>
-                    <TableCell>
-                      <StatusPill status={student.enrollmentStatus}>{enrollmentWord(student.enrollmentStatus)}</StatusPill>
-                    </TableCell>
-                    <TableCell>
-                      <StatusPill status={student.feeStatus}>{feeWord(student.feeStatus)}</StatusPill>
-                    </TableCell>
-                    <TableCell className="text-xs text-gray-500">
-                      {student.lastContactAt ? (() => {
-                        const days = Math.floor((Date.now() - new Date(student.lastContactAt).getTime()) / 86_400_000)
-                        return <span className={days > 30 ? 'text-amber-700' : ''}>{days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`}</span>
-                      })() : <span className="text-gray-300">{L('never', 'ولا مرة')}</span>}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="sm" className="text-blue-600 text-xs" onClick={() => setSelectedStudentId(student.id)}>
-                          {L('View →', 'عرض ←')}
-                        </Button>
-                        <Link href={`/dashboard/students/${student.id}`}>
-                          <Button variant="ghost" size="sm" className="text-xs hidden sm:inline-flex">{L('Profile', 'الملف')}</Button>
-                        </Link>
-                        {canManage && student.enrollmentStatus !== 'SUSPENDED' && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-red-600 p-2 h-8 w-8"
-                            disabled={suspendingId === student.id}
-                            onClick={() => handleSuspend(student)}
-                          >
-                            <UserX className="w-3.5 h-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+        />
         </div>
 
         {pagination && pagination.totalPages > 1 && (

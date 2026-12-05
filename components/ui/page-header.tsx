@@ -36,8 +36,9 @@ export function PageHeader({ icon: Icon, title, help, primary, more = [], childr
     <>
       <header data-testid="page-header" className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 md:text-2xl">
-            {Icon && <Icon className="h-6 w-6 shrink-0 text-indigo-600" />}<span className="truncate">{title}</span>{children}
+          {/* S322 (5/12): the title wraps instead of being cut when a tablet's sidebar leaves little room */}
+          <h1 className="flex items-center gap-2 text-xl font-bold leading-tight text-slate-900 lg:text-2xl">
+            {Icon && <Icon className="h-6 w-6 shrink-0 text-indigo-600" />}<span className="min-w-0 break-words">{title}</span>{children}
           </h1>
           {help && <p className="mt-1 text-sm text-slate-500">{help}</p>}
         </div>
@@ -45,7 +46,7 @@ export function PageHeader({ icon: Icon, title, help, primary, more = [], childr
           {extra.length > 0 && (
             <div className="relative">
               <button type="button" aria-label={L('More', 'المزيد')} aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700">
-                <MoreHorizontal className="h-4 w-4" /><span className="hidden sm:inline">{L('More', 'المزيد')}</span>
+                <MoreHorizontal className="h-4 w-4" /><span className="hidden xl:inline">{L('More', 'المزيد')}</span>
               </button>
               {open && (
                 <div role="menu" onClick={() => setOpen(false)} className="absolute end-0 z-30 mt-1 min-w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
