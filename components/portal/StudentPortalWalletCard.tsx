@@ -33,3 +33,19 @@ export function StudentPortalWalletCard() {
     </Card>
   )
 }
+
+/** owner 7/12: on the student's «Fees» page — the parent hid the invoices (the list is empty on purpose). */
+export function StudentInvoicesHiddenNote() {
+  const { data: session } = useSession()
+  const { data } = useQuery({
+    queryKey: ['student-portal-wallet'],
+    queryFn: () => fetchApi<{ hidden: boolean; invoices?: boolean }>('/api/student-portal/wallet'),
+    enabled: session?.user?.role === 'STUDENT',
+  })
+  if (session?.user?.role !== 'STUDENT' || data?.invoices !== false) return null
+  return (
+    <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+      🔒 {L('Your parent follows the invoices — ask them if you need anything.', 'الفواتير مع ولي أمرك — لو محتاج حاجة اسأله.')}
+    </p>
+  )
+}

@@ -1431,6 +1431,19 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 <Plus className="w-3.5 h-3.5" /> {L('Add time slot', 'ضيف ميعاد')}
               </Button>
             </div>
+            {(() => {
+              // S6: the same check as data health (groupScheduleVsLevel), shown BEFORE saving
+              const lv = detail?.level && detail.level.id === editForm.levelId ? detail.level : null
+              if (!lv || lv.pricingType === 'FULL_LEVEL' || !scheduleSlots.length) return null
+              const perMonth = Math.max(1, Math.round(lv.numberOfSessions / Math.max(1, lv.numberOfMonths)))
+              if (Math.abs(scheduleSlots.length * 4.33 - perMonth) <= 1.5) return null
+              return (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                  ⚠️ {L(`${scheduleSlots.length} session(s) a week ≈ ${Math.round(scheduleSlots.length * 4.33)} a month, but the level counts ${perMonth} a month — the month would close at the wrong time.`, `${scheduleSlots.length} حصة في الأسبوع ≈ ${Math.round(scheduleSlots.length * 4.33)} في الشهر، والمستوى بيحسب ${perMonth} حصة في الشهر — الشهر هيقفل في وقت غلط.`)}{' '}
+                  <a href="/dashboard/course-config" target="_blank" rel="noreferrer" className="font-semibold underline">{L('Open the levels', 'افتح المستويات')}</a>
+                </div>
+              )
+            })()}
 
             <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <Checkbox

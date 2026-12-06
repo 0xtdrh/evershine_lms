@@ -102,6 +102,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'REGISTER_WELCOME', label: 'Welcome card', description: 'Parent: the booking is confirmed — first session, place + map, what to bring (registration د5; WhatsApp too when connected)', audience: 'PARENT' },
   { key: 'REGISTER_RESUME', label: 'Finish your registration', description: 'Parent: started registering a child a day ago and did not finish — once, with the link (registration د6 S417; WhatsApp too when connected)', audience: 'PARENT' },
   { key: 'SEAT_OFFER', label: 'A seat is free for you', description: 'Parent: first in the queue of a full group — the seat waits for them for some hours, then goes to the next family (registration د6 S421; WhatsApp too)', audience: 'PARENT' },
+  { key: 'SCHEDULE_PERIOD', label: 'Temporary times', description: 'Parent and student: the group times for a period (sent days before + the day before), and «back to the normal times» after it (1-ج)', audience: 'PARENT' },
   { key: 'COMMUNITY_REVIEW', label: 'Community: to review', description: 'S144: a student posted a project, a question or a reply in the community — the instructor / manager reviews it', audience: 'STAFF' },
   { key: 'COMMUNITY_REPORT', label: 'Community: reported', description: 'S144: someone reported a post or a reply in the community', audience: 'STAFF' },
   { key: 'COMMUNITY_UPDATE', label: 'Community: your post', description: 'S144: the child’s post was shared (or not), or a question got an answer (child + family)', audience: 'PARENT' },

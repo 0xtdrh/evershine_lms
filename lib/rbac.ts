@@ -104,6 +104,8 @@ export type AcademicResource =
   | 'group_start'
   | 'video_protection'
   | 'holidays'
+  // 1-ج temporary times for a period (Ramadan)
+  | 'schedule_periods'
   // Phase B: wallet (create = top up, approve = approve proof top-ups and withdrawals)
   | 'wallet'
   // Phase C (docs/design-phase-c.md)
@@ -267,6 +269,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: ['read', 'update', 'approve', 'delete'],
     video_protection: ['read', 'update'],
     holidays: ['create', 'read', 'delete'],
+    schedule_periods: ['create', 'read', 'update', 'delete'],
     wallet: ['create', 'read', 'approve'],
     absence_excuses: ['create', 'read', 'update', 'approve'],
     ratings: ['read'],
@@ -363,6 +366,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: ['read', 'update', 'approve', 'delete'],
     video_protection: ['read', 'update'],
     holidays: ['create', 'read', 'delete'],
+    schedule_periods: ['create', 'read', 'update', 'delete'],
     wallet: ['create', 'read', 'approve'],
     absence_excuses: ['create', 'read', 'update', 'approve'],
     ratings: ['read'],
@@ -460,6 +464,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: [],
     video_protection: [],
     holidays: [],
+    schedule_periods: [],
     wallet: [],
     absence_excuses: ['read'],
     ratings: [],
@@ -556,6 +561,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: [],
     video_protection: [],
     holidays: [],
+    schedule_periods: [],
     wallet: [],
     absence_excuses: [],
     ratings: [],
@@ -652,6 +658,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: [],
     video_protection: [],
     holidays: [],
+    schedule_periods: [],
     wallet: [],
     absence_excuses: [],
     ratings: [],
@@ -750,6 +757,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: ['read'],
     video_protection: [],
     holidays: ['read'],
+    schedule_periods: [],
     wallet: ['create', 'read', 'approve'],
     absence_excuses: [],
     ratings: [],
@@ -846,6 +854,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: [],
     video_protection: [],
     holidays: [],
+    schedule_periods: [],
     wallet: [],
     absence_excuses: [],
     ratings: [],
@@ -946,6 +955,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: ['read'],
     video_protection: [],
     holidays: ['read'],
+    schedule_periods: ['read'],
     wallet: ['create', 'read'],
     absence_excuses: ['create', 'read', 'approve'],
     ratings: [],
@@ -1047,6 +1057,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: ['read', 'update', 'delete'],
     video_protection: [],
     holidays: ['create', 'read', 'delete'],
+    schedule_periods: ['read'],
     wallet: ['create', 'read', 'approve'],
     absence_excuses: ['create', 'read', 'update', 'approve'],
     ratings: ['read'],
@@ -1146,6 +1157,7 @@ const PERMISSIONS: PermissionMap = {
     group_start: [],
     video_protection: [],
     holidays: [],
+    schedule_periods: [],
     wallet: [],
     absence_excuses: [],
     ratings: [],

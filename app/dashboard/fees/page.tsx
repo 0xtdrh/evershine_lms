@@ -7,6 +7,7 @@ import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
+import { StudentInvoicesHiddenNote } from '@/components/portal/StudentPortalWalletCard'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useEffect } from 'react'
@@ -304,6 +305,7 @@ export default function FeesManagementPage() {
 
       {/* phase 2 (28/11): «الفلوس» for parents = the wallet first, then the invoices */}
       {(role === 'PARENT' || role === 'GUARDIAN') && <ParentWalletCard />}
+      {role === 'STUDENT' && <StudentInvoicesHiddenNote />}
       {/* screens batch 3 (owner 4/12): staff get the one frame — header, key numbers, «waiting for you» line */}
       {isAdmin ? (
         <>

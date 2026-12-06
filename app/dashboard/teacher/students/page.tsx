@@ -26,11 +26,18 @@ import {
 import { useSession } from 'next-auth/react'
 import { L, useI18n } from '@/lib/i18n/client'
 
-import { ENROLLMENT_STYLES, GENDER_ICON, Student, ClassRecord, appendTeacherStudentClassScope, getStudentClassLabel, getStudentRollNumber, getClassOptionLabel } from '@/lib/academic/teacher-students-helpers'
+import { ENROLLMENT_STYLES, GENDER_ICON, Student, ClassRecord, appendTeacherStudentClassScope, getStudentClassLabel, getClassOptionLabel } from '@/lib/academic/teacher-students-helpers'
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
+
+/** S46: enrolment status in plain words (was the raw enum, e.g. «ON LEAVE»). */
+const STATUS_WORDS: Record<string, [string, string]> = {
+  ACTIVE: ['Active', 'نشط'], SUSPENDED: ['Suspended', 'موقوف'], GRADUATED: ['Graduated', 'اتخرّج'],
+  WITHDRAWN: ['Left', 'خرج'], ON_LEAVE: ['On leave', 'إجازة'], EXPELLED: ['Expelled', 'مفصول'],
+}
+const statusLabel = (s: string) => (STATUS_WORDS[s] ? L(STATUS_WORDS[s][0], STATUS_WORDS[s][1]) : s.replace(/_/g, ' '))
 
 function TableSkeleton() {
   return (
@@ -102,7 +109,7 @@ function RequestAdminDialog({ student, open, onClose }: RequestDialogProps) {
         {student && (
           <div className="py-1 px-3 bg-gray-50 rounded-lg border text-sm space-y-0.5">
             <p className="font-semibold text-gray-900">{student.firstName} {student.lastName}</p>
-            <p className="text-gray-500 text-xs">{student.registrationNumber} · {getStudentClassLabel(student)} · {student.campus.code}</p>
+            <p className="text-gray-500 text-xs">{student.registrationNumber} · {getStudentClassLabel(student)} · {student.campus.name}</p>
           </div>
         )}
 
@@ -187,7 +194,7 @@ function StudentDetailDialog({ student, open, onClose, onRequestAction }: Studen
                 <span
                   className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ENROLLMENT_STYLES[student.enrollmentStatus] ?? 'bg-gray-100 text-gray-600'}`}
                 >
-                  {student.enrollmentStatus.replace('_', ' ')}
+                  {statusLabel(student.enrollmentStatus)}
                 </span>
                 <span className="text-xs text-gray-400">{GENDER_ICON[student.gender]} {student.gender}</span>
               </div>
@@ -197,7 +204,6 @@ function StudentDetailDialog({ student, open, onClose, onRequestAction }: Studen
           {/* Grid: Academic & Campus Info */}
           <div className="grid grid-cols-2 gap-3 text-sm">
             <InfoRow icon={<Hash className="w-3.5 h-3.5" />} label={L('Reg. No', 'رقم القيد')} value={student.registrationNumber} mono />
-            <InfoRow icon={<Hash className="w-3.5 h-3.5" />} label={L('Roll No', 'رقم الجلوس')} value={getStudentRollNumber(student) ?? '—'} mono />
             <InfoRow icon={<GraduationCap className="w-3.5 h-3.5" />} label={L('Class', 'الجروب')} value={getStudentClassLabel(student)} />
             <InfoRow icon={<Building2 className="w-3.5 h-3.5" />} label={L('Campus', 'الفرع')} value={`${student.campus.name} — ${student.campus.city}`} />
           </div>
@@ -495,19 +501,14 @@ export default function TeacherMyStudentsPage() {
                       ENROLLMENT_STYLES[student.enrollmentStatus] ?? 'bg-gray-100 text-gray-600'
                     }`}
                   >
-                    {student.enrollmentStatus.replace('_', ' ')}
+                    {statusLabel(student.enrollmentStatus)}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 text-xs bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
                   <div className="min-w-0">
-                    <span className="text-gray-400 text-[10px] block uppercase">{L('Reg / Roll', 'القيد / الجلوس')}</span>
+                    <span className="text-gray-400 text-[10px] block uppercase">{L('Reg. No', 'رقم القيد')}</span>
                     <span className="font-mono text-gray-800 font-medium break-all leading-tight block">{student.registrationNumber}</span>
-                    {getStudentRollNumber(student) && (
-                      <span className="text-gray-400 block break-all leading-tight">
-                        {L('Roll #', 'رقم الجلوس')}{getStudentRollNumber(student)}
-                      </span>
-                    )}
                   </div>
                   <div className="min-w-0">
                     <span className="text-gray-400 text-[10px] block uppercase">{L('Class', 'الجروب')}</span>
@@ -517,7 +518,7 @@ export default function TeacherMyStudentsPage() {
                   </div>
                   <div className="min-w-0">
                     <span className="text-gray-400 text-[10px] block uppercase">{L('Campus', 'الفرع')}</span>
-                    <span className="font-semibold text-indigo-600">{student.campus.code}</span>
+                    <span className="font-semibold text-indigo-600">{student.campus.name}</span>
                   </div>
                 </div>
 
@@ -558,7 +559,7 @@ export default function TeacherMyStudentsPage() {
             <TableHeader>
               <TableRow className="bg-gray-50 text-xs uppercase tracking-wide">
                 <TableHead className="py-3">{L('Student', 'الطالب')}</TableHead>
-                <TableHead>{L('Roll / Reg No.', 'الجلوس / القيد')}</TableHead>
+                <TableHead>{L('Reg. No', 'رقم القيد')}</TableHead>
                 <TableHead>{L('Class', 'الجروب')}</TableHead>
                 <TableHead>{L('Campus', 'الفرع')}</TableHead>
                 <TableHead>{L('Status', 'الحالة')}</TableHead>
@@ -615,9 +616,6 @@ export default function TeacherMyStudentsPage() {
                     {/* Roll / Reg */}
                     <TableCell>
                       <p className="font-mono text-xs text-gray-600">{student.registrationNumber}</p>
-                      {getStudentRollNumber(student) && (
-                        <p className="text-[10px] text-gray-400">{L('Roll #', 'رقم الجلوس')}{getStudentRollNumber(student)}</p>
-                      )}
                     </TableCell>
 
                     {/* Class */}
@@ -632,7 +630,7 @@ export default function TeacherMyStudentsPage() {
                       <div className="flex items-center gap-1.5">
                         <MapPin className="w-3 h-3 text-gray-400 shrink-0" />
                         <div>
-                          <p className="text-xs font-semibold text-indigo-600">{student.campus.code}</p>
+                          <p className="text-xs font-semibold text-indigo-600">{student.campus.name}</p>
                           <p className="text-[10px] text-gray-400">{student.campus.city}</p>
                         </div>
                       </div>
@@ -645,7 +643,7 @@ export default function TeacherMyStudentsPage() {
                           ENROLLMENT_STYLES[student.enrollmentStatus] ?? 'bg-gray-100 text-gray-600'
                         }`}
                       >
-                        {student.enrollmentStatus.replace('_', ' ')}
+                        {statusLabel(student.enrollmentStatus)}
                       </span>
                     </TableCell>
 

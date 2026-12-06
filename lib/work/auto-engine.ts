@@ -111,8 +111,10 @@ export async function autoTasksSweep() {
       if (cashBoxes.length && !counted) await want('OPEN_CASH', `${c.id}:${today}`, c.id)
       const late = await prisma.crmContact.count({ where: { campusId: c.id, status: 'OPEN', firstContactAt: null, firstDueAt: { lt: new Date() } } })
       if (late) await want('CALL_LATE_CONTACTS', `${c.id}:${today}`, c.id, { title: `${autoKind('CALL_LATE_CONTACTS')!.ar} (${late})` })
-      const groups = await prisma.classSection.findMany({ where: { campusId: c.id, status: 'ACTIVE' }, select: { scheduleSlots: true } })
-      const tomorrowGroups = groups.filter((g) => Array.isArray(g.scheduleSlots) && (g.scheduleSlots as { dayOfWeek?: number }[]).some((s) => s.dayOfWeek === dow)).length
+      const groups = await prisma.classSection.findMany({ where: { campusId: c.id, status: 'ACTIVE' }, select: { id: true, campusId: true, scheduleSlots: true } })
+      // 1-ج: tomorrow's times (a temporary period's times inside it)
+      const times = await (await import('@/lib/groups/calendar-exceptions')).slotsOnDate(groups, tomorrow)
+      const tomorrowGroups = groups.filter((g) => (times.get(g.id) ?? []).some((s) => s.dayOfWeek === dow)).length
       if (tomorrowGroups) await want('CONFIRM_TOMORROW', `${c.id}:${today}`, c.id, { title: `${autoKind('CONFIRM_TOMORROW')!.ar} (${tomorrowGroups} ${tomorrowGroups === 1 ? 'جروب' : 'جروبات'})` })
       const overdue = await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: day(today) }, OR: [{ classSection: { campusId: c.id } }, { classSectionId: null, student: { campusId: c.id } }] } })
       if (overdue) await want('COLLECT_OVERDUE', `${c.id}:${today}`, c.id, { title: `${autoKind('COLLECT_OVERDUE')!.ar} (${overdue})` })

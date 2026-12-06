@@ -100,6 +100,7 @@ export async function studentUpcomingSessions(studentId: string, opts: { days?: 
       branchHolidayDates: exceptions.get(g.id)?.branchHolidays ?? [],
           onlineHolidayDates: exceptions.get(g.id)?.onlineHolidays ?? [],
       modeOverrides: exceptions.get(g.id)?.modeOverrides ?? {},
+      periods: exceptions.get(g.id)?.periods ?? [],
       extras: exceptions.get(g.id)?.extras ?? [],
     }, today, to, today)
     for (const o of occ) {

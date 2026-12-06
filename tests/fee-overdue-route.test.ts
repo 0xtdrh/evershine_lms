@@ -11,6 +11,8 @@ const { mockAuth, mockPrisma, mockGetChildrenForGuardianUser } = vi.hoisted(() =
 
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
+// owner 7/12: the parent's invoices switch (lib/family/student-money.ts) — shown here
+vi.mock('@/lib/family/student-money', () => ({ studentMoneyView: vi.fn(async () => ({ studentId: 'student-1', invoices: true, wallet: true, hasFamilyAccount: true })) }))
 vi.mock('@/lib/academic/guardian', () => ({
   getChildrenForGuardianUser: mockGetChildrenForGuardianUser,
 }))

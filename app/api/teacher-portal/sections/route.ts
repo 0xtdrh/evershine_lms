@@ -47,11 +47,14 @@ export async function GET() {
         batch: { select: { name: true } },
         // final test F01 (28/11): the attendance screen picks today's group by itself
         scheduleSlots: true,
+        campusId: true,
       },
       orderBy: [{ grade: 'asc' }, { sectionName: 'asc' }],
     })
 
-    return successResponse(sections.map((s) => ({ ...s, coveringDates: coverDays.get(s.id) ?? null })))
+    // 1-ج: today's times (inside a temporary period = the period's times), so «today's group» is right in Ramadan too
+    const todayTimes = await (await import('@/lib/groups/calendar-exceptions')).slotsOnDate(sections, today)
+    return successResponse(sections.map((s) => ({ ...s, scheduleSlots: todayTimes.get(s.id) ?? s.scheduleSlots, coveringDates: coverDays.get(s.id) ?? null })))
   } catch (err) {
     console.error('[TEACHER_SECTIONS_GET]', err)
     return errors.internal()

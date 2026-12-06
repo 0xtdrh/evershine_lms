@@ -16,7 +16,7 @@ const SAMPLE = 50
 /** S337: a student's birth date outside these ages is shown as «looks wrong» (students are 4 years old to university / adults). */
 export const BIRTH_MIN_AGE = 3, BIRTH_MAX_AGE = 60
 /** S337: the problems the front desk fixes itself — its weekly «fix» list (today task deskFixList, page /dashboard/data-health?desk=1). */
-export const DESK_KEYS = ['studentNoGuardian', 'guardianBadPhone', 'studentTwoGroupsSameLevel', 'studentBadBirth', 'studentDuplicate', 'studentNoGroup', 'enrollmentInFinishedGroup', 'guardianNoStudent']
+export const DESK_KEYS = ['studentNoGuardian', 'guardianBadPhone', 'studentTwoGroupsSameLevel', 'studentBadBirth', 'studentDuplicate', 'studentNoGroup', 'enrollmentInFinishedGroup', 'guardianNoStudent', 'studentJoinedAfterFirstSession']
 const L_WEEK = 'أسبوع', L_MONTH = 'شهر'
 const sName = (s: { firstName: string; lastName: string; registrationNumber?: string | null }) => `${s.firstName} ${s.lastName}`.trim() + (s.registrationNumber ? ` (${s.registrationNumber})` : '')
 const gName = (g: { className: string; sectionName: string; campus?: { name: string } | null }) => `${g.className} ${g.sectionName}`.trim() + (g.campus ? ` — ${g.campus.name}` : '')
@@ -80,6 +80,17 @@ async function run(p: Places): Promise<HealthCheck[]> {
     const rows = twice.length ? await prisma.student.findMany({ where: { ...activeStudent, id: { in: twice.map((t) => t.studentId) } }, select: stuSel, take: SAMPLE }) : []
     const n = twice.length ? await prisma.student.count({ where: { ...activeStudent, id: { in: twice.map((t) => t.studentId) } } }) : 0
     add({ key: 'studentTwoGroupsSameLevel', severity: 'HIGH', en: 'Students in two active groups of the same level', ar: 'طلاب في جروبين شغالين لنفس المستوى', fixEn: 'Keep the right group and remove the student from the other (or the family pays twice).', fixAr: 'سيب الجروب الصح وشيل الطالب من التاني (وإلا الأسرة هتدفع مرتين).' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
+  }
+  // S51: the join date is after the student's first attended session (seen on a real student: joined 13/11, first session 24/10)
+  {
+    const late = await prisma.$queryRawUnsafe<{ id: string; joined: string; first: string }[]>(
+      `SELECT s.id, DATE_FORMAT(DATE(s.admissionDate + INTERVAL 2 HOUR), '%Y-%m-%d') joined, DATE_FORMAT(MIN(r.attendanceDate), '%Y-%m-%d') first
+       FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id = r.studentEnrollmentId JOIN Student s ON s.id = e.studentId
+       WHERE s.enrollmentStatus = 'ACTIVE' GROUP BY s.id, s.admissionDate HAVING DATE(s.admissionDate + INTERVAL 2 HOUR) > MIN(r.attendanceDate) LIMIT 500`)
+    const when = new Map(late.map((r) => [r.id, r]))
+    const where = { ...activeStudent, id: { in: late.map((r) => r.id) } }
+    const [n, rows] = late.length ? await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: stuSel, take: SAMPLE })]) : [0, []]
+    add({ key: 'studentJoinedAfterFirstSession', severity: 'LOW', en: 'Students whose join date is after their first session', ar: 'طلاب تاريخ انضمامهم بعد أول حصة حضروها', fixEn: 'Open the student and correct the join date (reports of new students per month use it).', fixAr: 'افتح الطالب وصحّح تاريخ الانضمام (تقارير الطلاب الجداد كل شهر بتعتمد عليه).' }, n, rows.map((s) => ({ id: s.id, label: `${sName(s)} · ${when.get(s.id)?.joined} > ${when.get(s.id)?.first}`, href: `/dashboard/students/${s.id}` })))
   }
 
   // groups

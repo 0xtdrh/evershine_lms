@@ -81,7 +81,9 @@ function leaveExpiredSession(endpoint: string) {
   if (leavingExpiredSession || typeof window === 'undefined') return
   if (endpoint.startsWith('/api/auth') || !window.location.pathname.startsWith('/dashboard')) return
   leavingExpiredSession = true
-  import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: '/login?expired=1' })).catch(() => { window.location.href = '/login?expired=1' })
+  // S55: back to the same page after signing in again
+  const to = `/login?expired=1&callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`
+  import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
 }
 
 async function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> {

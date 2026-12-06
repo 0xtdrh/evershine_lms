@@ -16,7 +16,10 @@ async function mayRead(user: { id?: string; role?: string }, invoiceId: string) 
     const g = await guardianOfUser(user.id as string)
     return !!g && !!(await prisma.feeInvoice.findFirst({ where: { id: invoiceId, student: { guardians: { some: { id: g.id } } } }, select: { id: true } }))
   }
-  if (role === 'STUDENT') return !!(await prisma.feeInvoice.findFirst({ where: { id: invoiceId, student: { userId: user.id } }, select: { id: true } }))
+  if (role === 'STUDENT') {
+    const view = await (await import('@/lib/family/student-money')).studentMoneyView(user.id)
+    return !!view?.invoices && !!(await prisma.feeInvoice.findFirst({ where: { id: invoiceId, studentId: view.studentId }, select: { id: true } }))
+  }
   return checkPermission(role as never, 'fees', 'read') && (await canSeeInvoice(user as never, invoiceId))
 }
 

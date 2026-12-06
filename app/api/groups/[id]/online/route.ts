@@ -9,6 +9,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { cleanMeetingUrl } from '@/lib/online/rules'
+import { sessionModeOn } from '@/lib/delivery/session-modes'
 
 async function guard(id: string) {
   const { session, error } = await requireSession()
@@ -23,10 +24,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params
   const g = await guard(id)
   if (g.err) return g.err
-  const row = await prisma.classSection.findUnique({ where: { id }, select: { onlineMeetingUrl: true } })
+  const row = await prisma.classSection.findUnique({ where: { id }, select: { onlineMeetingUrl: true, deliveryMode: true, scheduleSlots: true } })
   const date = new URL(req.url).searchParams.get('date')
   const day = date && DAY.test(date) ? await prisma.sessionMeetingLink.findUnique({ where: { classSectionId_date: { classSectionId: id, date: new Date(`${date}T00:00:00Z`) } }, select: { url: true } }) : null
-  return successResponse({ url: row?.onlineMeetingUrl ?? null, sessionUrl: day?.url ?? null })
+  // S30: a branch group does not need the link on screen — only an online / hybrid group, an online session that day,
+  // or a student who attends online (the screen keeps a small «online link» button for the rest). Old rule kept (lib/online/engine):
+  // a group with a link and no way set on its times IS an online class, so its link stays shown.
+  const hasWays = Array.isArray(row?.scheduleSlots) && (row!.scheduleSlots as { mode?: string }[]).some((x) => x.mode && x.mode !== 'BRANCH')
+  const okDay = !!date && DAY.test(date)
+  const needed = !!day || (row?.deliveryMode ?? 'PHYSICAL') !== 'PHYSICAL' || (!!row?.onlineMeetingUrl && !hasWays)
+    || (okDay && (await sessionModeOn(id, date!)) !== 'BRANCH')
+    || (okDay && (await prisma.studentSessionMode.count({ where: { classSectionId: id, date: new Date(`${date}T00:00:00Z`), mode: 'ONLINE' } })) > 0)
+    || (await prisma.studentEnrollment.count({ where: { classSectionId: id, status: 'ACTIVE', deliveryMode: { not: 'PHYSICAL' } } })) > 0
+  return successResponse({ url: row?.onlineMeetingUrl ?? null, sessionUrl: day?.url ?? null, needed })
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {

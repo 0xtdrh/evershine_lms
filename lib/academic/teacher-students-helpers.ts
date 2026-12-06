@@ -74,10 +74,9 @@ export function getStudentClassLabel(student: Student): string {
   if (student.class?.name) return student.class.name
 
   const section = student.enrollments?.[0]?.classSection
-  if (!section) return 'Unassigned'
-
-  const shift = section.shift?.name || section.shift?.code
-  return `${section.className} (${section.sectionName})${shift ? ` · ${shift}` : ''}`
+  // S46: session shifts are switched off — the group name is enough; no group = a dash (not the English «Unassigned»)
+  if (!section) return '—'
+  return `${section.className} (${section.sectionName})`
 }
 
 export function getStudentRollNumber(student: Student): string | null {

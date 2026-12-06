@@ -304,6 +304,8 @@ export default function AccountantExpensesPage() {
       <Modal open={showEditModal} onClose={closeEditModal} title={L('Edit expense record', 'عدّل المصروف')} size="lg">
         {editingExpense && (
           <form className="space-y-4" onSubmit={handleEditSubmit}>
+            {/* S29: say what else changes; the change log keeps the old and the new amount */}
+            <p className="rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-xs text-sky-900">ℹ️ {L('Changing the amount or date also changes the cash box / account movement of this expense. The old and new values stay in the change log.', 'تغيير المبلغ أو التاريخ بيعدّل حركة الخزنة / الحساب بتاعة المصروف ده كمان. القديم والجديد بيفضلوا في سجل التعديلات.')}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="edit-title">{L('Title', 'البيان')}</Label>

@@ -31,6 +31,9 @@ function normalizeFolderPath(folder: string) {
   return folder.replace(/^\/+|\/+$/g, '').trim()
 }
 
+/** S57: true when the three Cloudinary keys exist (the e2e copy and a fresh install have none). */
+export const isCloudinaryConfigured = () => !!(cloudName && apiKey && apiSecret)
+
 function getRequiredCloudinaryConfig() {
   const missing = [
     !cloudName && 'CLOUDINARY_CLOUD_NAME',

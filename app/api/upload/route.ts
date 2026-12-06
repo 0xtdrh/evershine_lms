@@ -6,8 +6,8 @@
 
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
-import { errors, successResponse } from '@/lib/api-response'
-import { generateUploadSignature, getBaseUploadFolder } from '@/lib/cloudinary'
+import { errorResponse, errors, successResponse } from '@/lib/api-response'
+import { generateUploadSignature, getBaseUploadFolder, isCloudinaryConfigured } from '@/lib/cloudinary'
 
 const PORTAL_ROLES = new Set(['STUDENT', 'PARENT', 'GUARDIAN'])
 
@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
   if (PORTAL_ROLES.has(role) && !portalFolders.includes(folderParam)) return errors.forbidden()
   if (!allowedFolders.includes(folderParam)) return errors.badRequest('Unknown upload folder')
   const folder = `${baseFolder}/${folderParam}`
+  // S57: no storage keys = a clear «not available» (503) instead of a logged server error
+  if (!isCloudinaryConfigured()) return errorResponse('UPLOAD_UNAVAILABLE', 'Uploading files is not available right now — الرفع مش متاح دلوقتي', 503)
 
   try {
     const sig = generateUploadSignature(folder)

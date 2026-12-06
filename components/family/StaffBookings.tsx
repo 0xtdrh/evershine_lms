@@ -16,7 +16,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 type Row = {
   id: string; status: string; statusText: { en: string; ar: string }; mode: string; code: string | null; course: { en: string; ar: string }; level: string | null; who: string; registrationNumber: string | null
   family: { firstName: string; lastName: string; phoneNumber: string } | null; group: { name: string; campus: string } | null
-  invoice: { number: string; total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; createdAt: string
+  invoice: { number: string; total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; createdAt: string; attended?: number
 }
 type Rule = { id: string; scopeType: string; scopeId: string | null; confirm: string; holdHours: number | null }
 type Opt = { id: string; name: string }
@@ -55,7 +55,7 @@ export function StaffBookings({ canUpdate }: { canUpdate: boolean }) {
                 <td className="p-2">{ar ? b.course.ar : b.course.en}{b.level ? <span className="block text-xs text-slate-500">{b.level}</span> : null}{b.code ? <span className="block text-xs text-violet-700" dir="ltr">{b.code}</span> : null}</td>
                 <td className="p-2">{ar ? WAY[b.mode]?.[1] : WAY[b.mode]?.[0]}{b.group ? <span className="block text-xs text-slate-500">{b.group.name} · {b.group.campus}</span> : null}</td>
                 <td className="p-2">{b.invoice ? <><span dir="ltr">{b.invoice.number}</span><span className="block text-xs text-slate-500">{b.invoice.paid} / {b.invoice.total}{b.invoice.proofStatus === 'PENDING' ? ` · ${L('receipt to check', 'إيصال للمراجعة')}` : ''}</span></> : '—'}</td>
-                <td className="p-2">{ar ? b.statusText.ar : b.statusText.en}{b.status === 'HOLD' && b.holdUntil ? <span className="block text-xs text-amber-700">{L('until', 'لحد')} {new Date(b.holdUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> : null}</td>
+                <td className="p-2">{ar ? b.statusText.ar : b.statusText.en}{(b.attended ?? 0) > 0 && b.invoice && b.invoice.paid < b.invoice.total ? <span className="mt-0.5 block w-fit rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">⚠️ {L(`Not paid · attended ${b.attended}`, `مادفعش وبيحضر · ${b.attended} حصة`)}</span> : null}{b.status === 'HOLD' && b.holdUntil ? <span className="block text-xs text-amber-700">{L('until', 'لحد')} {new Date(b.holdUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> : null}</td>
                 <td className="p-2 whitespace-nowrap">
                   <a href={`/reports/booking/${b.id}`} target="_blank" rel="noopener noreferrer" className="me-1 text-xs text-blue-700 underline">{L('Summary', 'الملخص')}</a>
                   {canUpdate && b.status === 'REVIEW' ? <><button type="button" onClick={() => void act(b.id, 'APPROVE')} className="me-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white">{L('Approve', 'وافق')}</button><button type="button" onClick={() => void act(b.id, 'REJECT')} className="rounded-lg border border-slate-300 px-2 py-1 text-xs">{L('Reject', 'ارفض')}</button></> : null}

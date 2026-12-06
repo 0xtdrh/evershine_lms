@@ -37,14 +37,18 @@ export interface ReceiptData {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** Can this user see this payment's receipt? Staff with fee access, or the student / their parent. */
-export async function canViewReceipt(user: { id: string; role: string }, studentId: string): Promise<boolean> {
+/**
+ * Can this user see this student's money (a receipt, an invoice payment, the wallet)? Staff with fee access, or the student /
+ * their parent. `area` picks which of the parent's two switches applies to the student (owner 7/12).
+ */
+export async function canViewReceipt(user: { id: string; role: string }, studentId: string, area: 'INVOICES' | 'WALLET' = 'INVOICES'): Promise<boolean> {
   const role = user.role
   if (checkPermission(role as never, 'fees', 'read') && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)) return true
   if (checkPermission(role as never, 'fee_collection', 'read')) return true
   if (role === 'STUDENT') {
-    const s = await prisma.student.findUnique({ where: { userId: user.id }, select: { id: true } })
-    return s?.id === studentId
+    // owner 7/12: the receipt follows the parent's invoices switch (no family account = always)
+    const view = await (await import('@/lib/family/student-money')).studentMoneyView(user.id)
+    return !!view && view.studentId === studentId && (area === 'WALLET' ? view.wallet : view.invoices)
   }
   if (role === 'PARENT' || role === 'GUARDIAN') {
     const linked = await prisma.student.findFirst({

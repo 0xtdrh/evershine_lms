@@ -55,7 +55,7 @@ describe('teacher students page helpers', () => {
       ],
     } as Parameters<typeof getStudentClassLabel>[0]
 
-    expect(getStudentClassLabel(student)).toBe('Class 11 (A) · Morning Shift')
+    expect(getStudentClassLabel(student)).toBe('Class 11 (A)')
     expect(getStudentRollNumber(student)).toBe('section-roll')
   })
 

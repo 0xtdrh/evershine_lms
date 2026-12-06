@@ -884,6 +884,19 @@ check "online top-up refused while Paymob is not connected" "$(curl -s -o /dev/n
 ppost PATCH /api/guardian-portal/wallet/visibility "{\"studentId\":\"$W2\",\"visible\":false}" >/dev/null
 check "parent hides the wallet from one child" "$(M "SELECT walletVisibleToStudent FROM Student WHERE id='$W2'")" "0"
 check "account statement: closing = balance" "$(api GET /api/students/$W2/wallet/statement | jq_ "d['data']['closing']")" "$(bal $W2)"
+# owner 7/12: the parent also chooses if the child sees the INVOICES; a student with no (active) family account sees both
+WSL=$(api POST /api/students/$W2/portal-password '{"target":"student"}'); WSJ=$(mktemp)
+login_jar "$(echo "$WSL" | jq_ "d['data']['loginId']")" "$(echo "$WSL" | jq_ "d['data']['password']")" "$WSJ" 10.0.116.1
+sget() { curl -s -b "$WSJ" "$B$1"; }
+WINV=$(M "SELECT id FROM FeeInvoice WHERE studentId='$W2' ORDER BY createdAt LIMIT 1")
+check "owner 7/12: the child sees its invoices by default; the wallet the parent hid stays hidden" "$(sget /api/student-portal/wallet | jq_ "(d['data']['hidden'], d['data']['invoices'])")/$(sget "/api/fees?limit=50" | jq_ "len(d['data'])>0")" "(True, True)/True"
+check "the parent hides the invoices from that child (its own switch, the wallet switch untouched)" "$(ppost PATCH /api/guardian-portal/wallet/visibility "{\"studentId\":\"$W2\",\"visible\":false,\"what\":\"INVOICES\"}" | jq_ "d['success']")/$(M "SELECT CONCAT(invoicesVisibleToStudent,'/',walletVisibleToStudent) FROM Student WHERE id='$W2'")/$(pget /api/guardian-portal/wallet | jq_ "[w['invoicesVisibleToStudent'] for w in d['data']['wallets'] if w['studentId']=='$W2']")" "True/0/0/[False]"
+check "hidden invoices: the list is empty, one invoice / its receipts / its overdue note are refused, the page says why" "$(sget "/api/fees?limit=50" | jq_ "len(d['data'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$WSJ" $B/api/fees/$WINV)/$(curl -s -b "$WSJ" $B/api/student/fees/overdue | jq_ "d['overdueCount']")/$(sget /api/student-portal/wallet | jq_ "d['data']['invoices']")" "0/403/0/False"
+M "UPDATE User SET isActive=0 WHERE id='$GW'"
+check "a child with NO active family account always sees the invoices and the wallet (nobody else could look after them)" "$(sget /api/student-portal/wallet | jq_ "(d['data']['hidden'], d['data']['invoices'])")/$(sget "/api/fees?limit=50" | jq_ "len(d['data'])>0")" "(False, True)/True"
+M "UPDATE User SET isActive=1 WHERE id='$GW'"
+ppost PATCH /api/guardian-portal/wallet/visibility "{\"studentId\":\"$W2\",\"visible\":true,\"what\":\"INVOICES\"}" >/dev/null
+rm -f "$WSJ"
 rm -f "$WJ"
 # 10) prepaid total + low-balance alert (cron)
 check "prepaid money shown (sum of wallets)" "$(api GET /api/wallet/summary | jq_ "d['data']['prepaidTotal'] >= 1500")" "True"
@@ -5146,6 +5159,42 @@ PLA e1 a >/dev/null; PLA e2 b >/dev/null; PLA m1 a >/dev/null; PLR2=$(PLA m2 b)
 check "a level result different from the child's group: a task for the team, the group is not changed" "$(echo "$PLR2" | jq_ "d['data']['outcome']['key']")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.guardianId='$PFG' AND t.title LIKE '%نتيجة مستوى%'")/$(M "SELECT COUNT(*) FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.studentId='$ENS' AND e.status='ACTIVE' AND c.levelId='$ENL'")" "l2/1/1"
 check "the register + test pages open with a child and a way back (signed-in family)" "$(curl -s -b "$FJ4" -o /dev/null -w '%{http_code}' "$B/register?kids=s:$PSB")/$(curl -s -o /dev/null -w '%{http_code}' "$B/t/$TS1?person=s:$PSB&back=%2Fregister")" "200/200"
 api POST /api/tests/$TT1/status '{"status":"CLOSED"}' >/dev/null; api POST /api/tests/$TT2/status '{"status":"CLOSED"}' >/dev/null
+echo "== 111bg. RAMADAN TIMES 1-ج (owner 7/12): a temporary period — the sessions follow it, families are told, then everything goes back"
+RG=$(mkgroup "E2E Ramadan Grp" "$LV101")
+M "UPDATE ClassSection SET scheduleSlots='$EVERYDAY' WHERE id='$RG'"
+RGS=$(mkstu Ramkid 01055501701 Ramdad 01055501702); api POST /api/groups/$RG/students "{\"studentId\":\"$RGS\"}" >/dev/null
+M "UPDATE StudentEnrollment SET status='ACTIVE' WHERE classSectionId='$RG' AND studentId='$RGS'"
+RGU=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01055501702'")
+D3=$(D 3)
+check "a secretary cannot make a period (read only)" "$(secapi POST /api/schedule-periods "{\"name\":\"x\",\"fromDate\":\"$D3\",\"toDate\":\"$(D 20)\"}" | jq_ "d['success']")" "False"
+RP0=$(api POST /api/schedule-periods "{\"name\":\"E2E Ramadan\",\"fromDate\":\"$D3\",\"toDate\":\"$(D 20)\",\"noticeDays\":5}"); RPI=$(echo "$RP0" | jq_ "d['data']['id']")
+check "a company period is made; its page lists the group on its normal times (not set yet); «your work today» asks for the missing times" "$(echo "$RP0" | jq_ "d['success']")/$(api GET /api/schedule-periods/$RPI | jq_ "[(g['decided'], len(g['normal'])) for g in d['data']['groups'] if g['id']=='$RG']")/$(api GET /api/today | jq_ "sum(t['count'] for t in d['data']['tasks'] if t['key']=='periodTimesMissing') > 0")" "True/[(False, 7)]/True"
+RPT='[{"dayOfWeek":0,"time":"21:15"},{"dayOfWeek":1,"time":"21:15"},{"dayOfWeek":2,"time":"21:15"},{"dayOfWeek":3,"time":"21:15"},{"dayOfWeek":4,"time":"21:15"},{"dayOfWeek":5,"time":"21:15"},{"dayOfWeek":6,"time":"21:15"}]'
+check "the group's period times are saved" "$(api PUT /api/schedule-periods/$RPI/times "{\"rows\":[{\"classSectionId\":\"$RG\",\"off\":false,\"slots\":$RPT}]}" | jq_ "[(g['decided'], g['slots'][0]['time']) for g in d['data']['groups'] if g['id']=='$RG']")" "[(True, '21:15')]"
+RTIMES() { api GET "/api/groups/schedule?from=$(D 0)&to=$(D 6)" | jq_ "'%s/%s' % (sorted(set(s['time'] for s in d['data']['sessions'] if s['groupId']=='$RG' and s['date']<'$D3')), sorted(set(s['time'] for s in d['data']['sessions'] if s['groupId']=='$RG' and s['date']>='$D3')))"; }
+check "the calendar: normal times before the period, the period times inside it (same session numbers)" "$(RTIMES)" "['16:00']/['21:15']"
+check "a group outside the person's places / the period cannot be set (another id → refused)" "$(api PUT /api/schedule-periods/$RPI/times '{"rows":[{"classSectionId":"nope","off":true,"slots":[]}]}' | jq_ "d['success']")" "False"
+check "«tell the families now»: the family gets the period times (9:15 PM) and when the normal times return" "$(api POST /api/schedule-periods/$RPI/notify | jq_ "d['data']['groups']")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$RGU' AND type='SCHEDULE_PERIOD' AND messageAr LIKE '%9:15%'")" "1/1"
+check "cancel the period: the calendar is back on the normal times, the told family gets «cancelled»" "$(api DELETE /api/schedule-periods/$RPI | jq_ "d['success']")/$(RTIMES)/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$RGU' AND type='SCHEDULE_PERIOD'")" "True/['16:00']/['16:00']/2"
+# a period that just ended → «back to the normal times» once, from the daily job
+RP2=$(api POST /api/schedule-periods "{\"name\":\"E2E Ramadan 2\",\"fromDate\":\"$D3\",\"toDate\":\"$(D 20)\"}" | jq_ "d['data']['id']")
+api PUT /api/schedule-periods/$RP2/times "{\"rows\":[{\"classSectionId\":\"$RG\",\"off\":true,\"slots\":[]}]}" >/dev/null
+check "«no sessions in the period» = no sessions of the group inside it" "$(RTIMES)" "['16:00']/[]"
+M "UPDATE SchedulePeriod SET fromDate='$(D -10)', toDate='$(D -1)', noticeSentAt=UTC_TIMESTAMP(), dayBeforeSentAt=UTC_TIMESTAMP() WHERE id='$RP2'"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "after the period the daily job tells the family «back to the normal times» once (two runs)" "$(M "SELECT endSentAt IS NOT NULL FROM SchedulePeriod WHERE id='$RP2'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$RGU' AND type='SCHEDULE_PERIOD' AND title='Back to the normal times'")" "1/1"
+check "the period page opens" "$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' $B/dashboard/schedule-periods)" "200"
+api DELETE /api/schedule-periods/$RP2 >/dev/null
+echo "== 111bh. STEP 7 small items (owner 7/12): places for staff only, upload not set up, join date check, online link only when online, «not paid but attending»"
+S23J=$(mktemp); login_jar 01277770222 giftPass2026 "$S23J" 10.0.118.1
+check "S23 a family account gets no place picker (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$S23J" $B/api/places/mine)/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/api/places/mine)" "403/200"
+check "S57 upload without storage keys answers «not available» (503)" "$(curl -s -b "$JAR" "$B/api/upload?folder=students" | jq_ "d['error']['code']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/upload?folder=students")" "UPLOAD_UNAVAILABLE/503"
+check "S51 data health lists the join-date check (desk list too)" "$(api GET /api/data-health | jq_ "any(c['key']=='studentJoinedAfterFirstSession' for c in d['data']['checks'])")" "True"
+check "S30 the online group needs its link on screen" "$(api GET "/api/groups/$LG/online?date=$TODAY" | jq_ "d['data']['needed']")" "True"
+BRG=$(mkgroup "E2E Branch Only" "$CL")
+check "S30 a branch group with no online student does not" "$(api GET "/api/groups/$BRG/online?date=$TODAY" | jq_ "d['data']['needed']")" "False"
+check "S8 staff bookings carry the sessions attended" "$(api GET /api/bookings | jq_ "all('attended' in r for r in d['data'])")" "True"
+check "1-ج a cancelled period answers 404 (the screen says so)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/api/schedule-periods/$(M "SELECT id FROM SchedulePeriod WHERE status='CANCELLED' LIMIT 1"))" "404"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

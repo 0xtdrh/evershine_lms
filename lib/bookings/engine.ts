@@ -558,6 +558,15 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
     if (s) starts.set(id, { state: s.state, expectedStartDate: s.expectedStartDate, firstSession: s.firstSession })
   }
   const waitingIds = rows.map((r) => r.waitingEntryId).filter(Boolean) as string[]
+  // S8: sessions attended in the booked group (staff spot «not paid but attending»)
+  const pairs = rows.filter((r) => r.studentId && r.classSectionId)
+  const enrols = pairs.length ? await prisma.studentEnrollment.findMany({ where: { studentId: { in: pairs.map((r) => r.studentId!) }, classSectionId: { in: pairs.map((r) => r.classSectionId!) } }, select: { id: true, studentId: true, classSectionId: true } }) : []
+  const present = enrols.length ? await prisma.enrollmentAttendanceRecord.groupBy({ by: ['studentEnrollmentId'], where: { studentEnrollmentId: { in: enrols.map((e) => e.id) }, status: { in: ['PRESENT', 'LATE'] } }, _count: { _all: true } }) : []
+  const attended = new Map<string, number>()
+  for (const e of enrols) {
+    const n = present.find((x) => x.studentEnrollmentId === e.id)?._count._all ?? 0
+    attended.set(`${e.studentId}|${e.classSectionId}`, (attended.get(`${e.studentId}|${e.classSectionId}`) ?? 0) + n)
+  }
   const offers = new Map((waitingIds.length ? await prisma.waitingListEntry.findMany({ where: { id: { in: waitingIds }, status: 'WAITING', offerUntil: { gt: new Date() } }, select: { id: true, offerUntil: true } }) : []).map((e) => [e.id, e.offerUntil]))
   return rows.map((b) => {
     const l = listings.find((x) => x.slug === b.listingSlug)
@@ -577,6 +586,7 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
       start: b.classSectionId ? starts.get(b.classSectionId) ?? null : null,
       // د6 S421: a freed seat waiting for this family (until)
       offerUntil: offers.get(b.waitingEntryId ?? '') ?? null,
+      attended: attended.get(`${b.studentId}|${b.classSectionId}`) ?? 0,
     }
   })
 }

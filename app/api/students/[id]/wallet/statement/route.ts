@@ -21,13 +21,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!session?.user) return errors.unauthorized()
   const { id } = await params
   const role = session.user.role as Role
-  const allowed = checkPermission(role, 'wallet', 'read') || checkPermission(role, 'refunds', 'read') || (await canViewReceipt({ id: session.user.id, role: session.user.role }, id))
+  const allowed = checkPermission(role, 'wallet', 'read') || checkPermission(role, 'refunds', 'read') || (await canViewReceipt({ id: session.user.id, role: session.user.role }, id, 'WALLET'))
   if (!allowed) return errors.forbidden()
   // M0: staff see wallets of students of their places
   if (!['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && !(await canSeeStudent(session.user, id))) return errors.forbidden()
-  const student = await prisma.student.findUnique({ where: { id }, select: { firstName: true, lastName: true, registrationNumber: true, walletVisibleToStudent: true, campus: { select: { name: true } } } })
+  const student = await prisma.student.findUnique({ where: { id }, select: { firstName: true, lastName: true, registrationNumber: true, campus: { select: { name: true } } } })
   if (!student) return errors.notFound('Student')
-  if (role === 'STUDENT' && !student.walletVisibleToStudent) return errors.forbidden()
 
   const sp = new URL(request.url).searchParams
   const today = cairoToday()

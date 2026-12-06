@@ -17,7 +17,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { cyclesInLevel, sessionsPerCycle } from './cycle-rules'
-import { cleanSlots, upcomingSessions } from './schedule-calendar'
+import { cleanSlots, hasAnyTimes, upcomingSessions } from './schedule-calendar'
 import { groupExceptions, type GroupExceptions } from './calendar-exceptions'
 
 export interface GroupForEstimate {
@@ -59,7 +59,7 @@ export interface EndFacts {
   exceptions: GroupExceptions
 }
 
-const NO_EXCEPTIONS: GroupExceptions = { holidays: [], extras: [], branchHolidays: [], onlineHolidays: [], modeOverrides: {} }
+const NO_EXCEPTIONS: GroupExceptions = { holidays: [], extras: [], branchHolidays: [], onlineHolidays: [], modeOverrides: {}, periods: [] }
 
 /**
  * Load-test 22/11: the Groups list ran ~6 queries PER group (993 for 160 groups). This loads the same facts for every
@@ -120,11 +120,11 @@ export function projectEnds(group: GroupForEstimate, f: EndFacts, today: string 
   const remainingThisCycle = Math.max(0, per - done)
   const cyclesAfterThis = Math.max(0, totalCycles - group.currentCycleNumber)
   const slots = cleanSlots(group.scheduleSlots)
-  if (slots.length > 0) {
-    const { holidays, extras, branchHolidays, onlineHolidays, modeOverrides } = f.exceptions
+  if (hasAnyTimes(slots, f.exceptions.periods)) {
+    const { holidays, extras, branchHolidays, onlineHolidays, modeOverrides, periods } = f.exceptions
     const nth = (n: number) => {
       if (n <= 0) return null
-      const list = upcomingSessions({ slots, from: today, count: n, holidays, extras, branchHolidays, onlineHolidays, modeOverrides })
+      const list = upcomingSessions({ slots, from: today, count: n, holidays, extras, branchHolidays, onlineHolidays, modeOverrides, periods })
       return list.length === n ? list[n - 1].date : null
     }
     const cycleEnd = remainingThisCycle > 0 ? nth(remainingThisCycle) : null

@@ -13,10 +13,9 @@ export async function GET() {
     }
 
     const students = role === 'STUDENT'
-      ? await prisma.student.findUnique({
-          where: { userId: session.user.id },
-          select: { id: true, firstName: true, lastName: true },
-        }).then((student) => student ? [student] : [])
+      ? await (await import('@/lib/family/student-money')).studentMoneyView(session.user.id).then((v) => v?.invoices
+          ? prisma.student.findUnique({ where: { id: v.studentId }, select: { id: true, firstName: true, lastName: true } }).then((student) => student ? [student] : [])
+          : [])
       : await getChildrenForGuardianUser(session.user.id, 'MONEY')
 
     if (students.length === 0) {

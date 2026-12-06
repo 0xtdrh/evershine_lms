@@ -84,8 +84,10 @@ export async function studentModesOn(groupId: string, date: string): Promise<Map
 export async function sessionModeOn(groupId: string, date: string): Promise<Mode> {
   const o = await prisma.sessionModeOverride.findUnique({ where: { classSectionId_date: { classSectionId: groupId, date: day(date) } }, select: { mode: true } })
   if (o) return o.mode as Mode
-  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { scheduleSlots: true } })
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, campusId: true, scheduleSlots: true } })
   const wd = day(date).getUTCDay()
-  const slot = (Array.isArray(g?.scheduleSlots) ? (g!.scheduleSlots as { dayOfWeek: number; mode?: Mode }[]) : []).find((s) => s.dayOfWeek === wd)
+  // 1-ج: inside a temporary period the period's times (and their way) apply
+  const slots = g ? (await (await import('@/lib/groups/calendar-exceptions')).slotsOnDate([g], date)).get(g.id) ?? [] : []
+  const slot = slots.find((s) => s.dayOfWeek === wd)
   return slot?.mode ?? 'BRANCH'
 }

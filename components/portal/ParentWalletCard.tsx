@@ -15,7 +15,7 @@ import { WalletLedger, type LedgerRow } from '@/components/wallet/WalletLedger'
 import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 
-interface ChildWallet { studentId: string; name: string; balance: number; visibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
+interface ChildWallet { studentId: string; name: string; balance: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
 interface Data { wallets: ChildWallet[]; online: { enabled: boolean; feePercent: number; feeFixed: number }; accounts: { label: string; accountNumber?: string | null; accountName?: string | null; kind?: string }[]; payoutMethods: string[] }
 type Mode = { kind: 'topup' | 'transfer' | 'withdraw'; child: ChildWallet } | null
 
@@ -37,7 +37,7 @@ export function ParentWalletCard() {
   const fee = data && way === 'ONLINE' && Number(amount) > 0 ? Math.round(((Number(amount) * data.online.feePercent) / 100 + data.online.feeFixed) * 100) / 100 : 0
 
   const visibility = useMutation({
-    mutationFn: ({ studentId, visible }: { studentId: string; visible: boolean }) => fetchApi('/api/guardian-portal/wallet/visibility', { method: 'PATCH', body: JSON.stringify({ studentId, visible }) }),
+    mutationFn: ({ studentId, visible, what = 'WALLET' }: { studentId: string; visible: boolean; what?: 'WALLET' | 'INVOICES' }) => fetchApi('/api/guardian-portal/wallet/visibility', { method: 'PATCH', body: JSON.stringify({ studentId, visible, what }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() },
   })
   const send = useMutation({
@@ -96,6 +96,10 @@ export function ParentWalletCard() {
             <label className="flex items-center gap-2 text-xs text-slate-600">
               <input type="checkbox" checked={c.visibleToStudent} onChange={(e) => visibility.mutate({ studentId: c.studentId, visible: e.target.checked })} />
               {L(`${c.name.split(' ')[0]} can see this wallet in their own portal`, `المحفظة دي ظاهرة لـ ${c.name.split(' ')[0]} في البوابة`)}
+            </label>
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              <input type="checkbox" checked={c.invoicesVisibleToStudent} onChange={(e) => visibility.mutate({ studentId: c.studentId, visible: e.target.checked, what: 'INVOICES' })} />
+              {L(`${c.name.split(' ')[0]} can see the invoices in their own portal`, `الفواتير ظاهرة لـ ${c.name.split(' ')[0]} في البوابة`)}
             </label>
             {c.pendingTopUps.map((t) => <p key={t.id} className="text-xs text-amber-700">{L('Top-up of', 'شحن بمبلغ')} {money(t.amount)} {L('waiting to be checked.', 'مستني المراجعة.')}</p>)}
             <WalletLedger rows={c.transactions} max={6} />

@@ -24,9 +24,10 @@ export async function GET() {
     getWalletSettings(),
     publicPaymentAccounts(),
     listPaymentMethods(true),
-    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, walletVisibleToStudent: true } }),
+    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, walletVisibleToStudent: true, invoicesVisibleToStudent: true } }),
   ])
   const visible = new Map(flags.map((f) => [f.id, f.walletVisibleToStudent]))
+  const invoicesVisible = new Map(flags.map((f) => [f.id, f.invoicesVisibleToStudent]))
   const wallets = await Promise.all(children.map(async (c) => {
     const [balance, tx, pending, min, canWithdraw] = await Promise.all([
       walletBalance(c.id),
@@ -40,6 +41,7 @@ export async function GET() {
       name: `${c.firstName} ${c.lastName}`,
       balance,
       visibleToStudent: visible.get(c.id) ?? true,
+      invoicesVisibleToStudent: invoicesVisible.get(c.id) ?? true,
       minimumTopUp: min,
       withdrawalAllowed: canWithdraw,
       pendingTopUps: pending.map((p) => ({ ...p, amount: Number(p.amount) })),

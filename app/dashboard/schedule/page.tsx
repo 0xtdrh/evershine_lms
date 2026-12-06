@@ -12,7 +12,8 @@ import { AcademyLogo } from '@/components/AcademyLogo'
 import { Input } from '@/components/ui/input'
 import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Loader2, Printer, X } from 'lucide-react'
+import { CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Loader2, Printer, X } from 'lucide-react'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DateInput } from '@/components/ui/date-input'
 import { CalendarTasks } from '@/components/work/CalendarTasks'
 
@@ -87,6 +88,7 @@ export default function GroupsSchedulePage() {
   useI18n() // re-render on a language switch
   const isTeacher = auth?.user?.role === 'TEACHER'
   const canAddHoliday = HOLIDAY_ROLES.includes(auth?.user?.role ?? '')
+  const { can } = useMyPermissions()
   const [holidayOpen, setHolidayOpen] = useState(false)
   const [view, setView] = useState<'week' | 'month'>('week')
   const [anchor, setAnchor] = useState(() => iso(new Date()))
@@ -187,6 +189,8 @@ export default function GroupsSchedulePage() {
             ))}
           </div>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => window.print()}><Printer className="h-4 w-4" /> {L('Print', 'طباعة')}</Button>
+          {/* 1-ج: temporary times (Ramadan) */}
+          {can('schedule_periods', 'read') && <Link href="/dashboard/schedule-periods"><Button variant="outline" size="sm" className="gap-1.5"><CalendarClock className="h-4 w-4" /> {L('Temporary times', 'مواعيد مؤقتة')}</Button></Link>}
           {canAddHoliday && (
             <Button size="sm" className="gap-1.5" onClick={() => setHolidayOpen(true)}><CalendarOff className="h-4 w-4" /> {L('Add holiday', 'إضافة إجازة')}</Button>
           )}

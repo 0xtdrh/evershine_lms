@@ -42,11 +42,9 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
 
   // Verify ownership
   if (session.user.role === 'STUDENT') {
-    const student = await prisma.student.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    })
-    if (student?.id !== invoice.studentId) return errors.forbidden()
+    // owner 7/12: invoices hidden by the parent are hidden here too
+    const view = await (await import('@/lib/family/student-money')).studentMoneyView(session.user.id)
+    if (!view?.invoices || view.studentId !== invoice.studentId) return errors.forbidden()
   } else {
     const linked = await prisma.student.findFirst({
       where: {

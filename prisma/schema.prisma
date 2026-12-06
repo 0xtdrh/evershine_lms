@@ -559,6 +559,8 @@ model Student {
   houseId                String?
   /// Phase B: the parent chooses if the child sees the wallet in the student portal
   walletVisibleToStudent Boolean           @default(true)
+  /// owner 7/12: the parent chooses if the child sees the invoices in the student portal (no family account = always)
+  invoicesVisibleToStudent Boolean         @default(true)
   /// Foundations (2026-10-09): staff-only exception — do not use this child in marketing (agreed offline with the parent)
   noMarketing            Boolean           @default(false)
   admissionDate          DateTime          @default(now())
@@ -7350,4 +7352,42 @@ model RegisterFeedback {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// 1-ج (owner 7/12): «temporary times for a period» (Ramadan). Inside [fromDate, toDate] a group runs on its period times
+/// (SchedulePeriodSlot) instead of `scheduleSlots`; after it, everything goes back by itself. campusId null = the whole company.
+model SchedulePeriod {
+  id               String    @id @default(cuid())
+  name             String    @db.VarChar(80)
+  /// YYYY-MM-DD (Cairo days), both included
+  fromDate         String    @db.VarChar(10)
+  toDate           String    @db.VarChar(10)
+  campusId         String?   @db.VarChar(40)
+  /// ACTIVE | CANCELLED
+  status           String    @default("ACTIVE") @db.VarChar(12)
+  /// days before the start when families are told (and once more the day before)
+  noticeDays       Int       @default(5)
+  noticeSentAt     DateTime?
+  dayBeforeSentAt  DateTime?
+  endSentAt        DateTime?
+  createdById      String?   @db.VarChar(40)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  slots            SchedulePeriodSlot[]
+
+  @@index([status, toDate])
+}
+
+/// One group's times inside a period: `slots` = the same shape as ClassSection.scheduleSlots; off = no sessions in the period.
+model SchedulePeriodSlot {
+  id             String         @id @default(cuid())
+  periodId       String         @db.VarChar(40)
+  classSectionId String         @db.VarChar(40)
+  slots          Json?
+  off            Boolean        @default(false)
+  updatedAt      DateTime       @updatedAt
+  period         SchedulePeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@unique([periodId, classSectionId])
+  @@index([classSectionId])
 }

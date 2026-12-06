@@ -2,11 +2,12 @@
  * Holidays (branch or company-wide) and extra sessions for groups, as plain
  * YYYY-MM-DD strings for the calendar maths (lib/groups/schedule-calendar.ts).
  * Phase A, docs/design-phase-a.md.
+ * 1-ج (owner 7/12): + temporary periods (Ramadan) — a group with times in an ACTIVE period runs on them inside it.
  */
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { toDay, type ExtraSlot } from './schedule-calendar'
+import { cleanSlots, toDay, weeklySlotsOn, type ExtraSlot, type PeriodTimes, type Slot } from './schedule-calendar'
 import type { Mode } from '@/lib/delivery/modes'
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -20,6 +21,8 @@ export interface GroupExceptions {
   onlineHolidays: string[]
   /** a02: one-off way of a session on a date (SessionModeOverride) */
   modeOverrides: Record<string, Mode>
+  /** 1-ج: temporary periods with this group's times (branch periods first, so they win over company ones) */
+  periods: PeriodTimes[]
 }
 
 export async function groupExceptions(
@@ -37,6 +40,13 @@ export async function groupExceptions(
     db.extraSession.findMany({ where: { ...dateRange, classSectionId: { in: groups.map((g) => g.id) } }, select: { classSectionId: true, date: true, time: true } }),
     db.sessionModeOverride.findMany({ where: { ...dateRange, classSectionId: { in: groups.map((g) => g.id) } }, select: { classSectionId: true, date: true, mode: true } }).catch(() => []),
   ])
+  const periodRows = await db.schedulePeriodSlot.findMany({
+    where: {
+      classSectionId: { in: groups.map((g) => g.id) },
+      period: { status: 'ACTIVE', ...(to && { fromDate: { lte: toDay(to) } }), ...(from && { toDate: { gte: toDay(from) } }) },
+    },
+    select: { classSectionId: true, slots: true, off: true, period: { select: { fromDate: true, toDate: true, campusId: true } } },
+  }).catch(() => [])
   const kinds = new Map((await db.classSection.findMany({ where: { id: { in: groups.map((g) => g.id) } }, select: { id: true, kind: true } })).map((g) => [g.id, g.kind]))
   for (const g of groups) {
     const mine = holidays.filter((h) => !h.campusId || h.campusId === g.campusId)
@@ -57,6 +67,10 @@ export async function groupExceptions(
       branchHolidays: [...off].filter(([, o]) => o.branch && !o.online).map(([d]) => d),
       onlineHolidays: [...off].filter(([, o]) => o.online && !o.branch).map(([d]) => d),
       modeOverrides: Object.fromEntries(overrides.filter((o) => o.classSectionId === g.id).map((o) => [toDay(o.date), o.mode as Mode])),
+      periods: periodRows
+        .filter((r) => r.classSectionId === g.id && (!r.period.campusId || r.period.campusId === g.campusId))
+        .sort((a, b) => Number(!a.period.campusId) - Number(!b.period.campusId))
+        .map((r) => ({ from: r.period.fromDate, to: r.period.toDate, slots: r.off ? null : cleanSlots(r.slots) })),
     })
   }
   return out
@@ -64,7 +78,17 @@ export async function groupExceptions(
 
 export async function exceptionsForGroup(classSectionId: string, db: Db = prisma): Promise<GroupExceptions> {
   const g = await db.classSection.findUnique({ where: { id: classSectionId }, select: { id: true, campusId: true } })
-  const none: GroupExceptions = { holidays: [], extras: [], branchHolidays: [], onlineHolidays: [], modeOverrides: {} }
+  const none: GroupExceptions = { holidays: [], extras: [], branchHolidays: [], onlineHolidays: [], modeOverrides: {}, periods: [] }
   if (!g) return none
   return (await groupExceptions([g], undefined, undefined, db)).get(g.id) ?? none
+}
+
+/**
+ * 1-ج: each group's weekly times that apply on one date (period times inside a temporary period, else the normal ones).
+ * For screens that pick «today's / tomorrow's sessions» by weekday instead of the full session maths.
+ */
+export async function slotsOnDate(groups: { id: string; campusId: string; scheduleSlots: unknown }[], date: string, db: Db = prisma): Promise<Map<string, Slot[]>> {
+  const d = new Date(`${date}T00:00:00.000Z`)
+  const ex = await groupExceptions(groups.map((g) => ({ id: g.id, campusId: g.campusId })), d, d, db)
+  return new Map(groups.map((g) => [g.id, weeklySlotsOn(cleanSlots(g.scheduleSlots), ex.get(g.id)?.periods, date)]))
 }

@@ -25,6 +25,9 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
+// 1-ج: today's times inside a temporary period (none here)
+vi.mock('@/lib/groups/calendar-exceptions', () => ({ slotsOnDate: vi.fn(async () => new Map()) }))
+
 vi.mock('@/lib/academic/teacher-scope', () => ({
   getTeacherClassSectionIds: getTeacherClassSectionIdsMock,
   // 2026-10-25: groups covered as a substitute (none here)

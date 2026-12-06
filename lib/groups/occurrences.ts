@@ -87,6 +87,7 @@ export async function occurrencesFor(
           branchHolidayDates: exceptions.get(g.id)?.branchHolidays ?? [],
           onlineHolidayDates: exceptions.get(g.id)?.onlineHolidays ?? [],
           modeOverrides: exceptions.get(g.id)?.modeOverrides ?? {},
+          periods: exceptions.get(g.id)?.periods ?? [],
           extras: exceptions.get(g.id)?.extras ?? [],
         },
         from, to, today

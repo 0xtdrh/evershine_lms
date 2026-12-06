@@ -46,11 +46,9 @@ export async function GET(request: NextRequest) {
 
   // WHY: Students and Parents only see their own fee records securely, bypassing client-provided filters
   if (session.user.role === 'STUDENT') {
-    const student = await prisma.student.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    })
-    where.studentId = student?.id ?? 'NO_STUDENT'
+    // owner 7/12: the parent may hide the invoices from the child (no family account = always shown)
+    const view = await (await import('@/lib/family/student-money')).studentMoneyView(session.user.id)
+    where.studentId = view?.invoices ? view.studentId : 'NO_STUDENT'
   } else if (['PARENT', 'GUARDIAN'].includes(session.user.role)) {
     const children = await prisma.student.findMany({
       where: {

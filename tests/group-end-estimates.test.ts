@@ -14,7 +14,7 @@ vi.mock('@/lib/groups/calendar-exceptions', () => ({ groupExceptions: vi.fn(asyn
 import { estimateGroupEndsMany, projectEnds, type EndFacts } from '@/lib/groups/end-estimates'
 
 const monthlyLevel = { numberOfSessions: 8, numberOfMonths: 2, pricingType: 'MONTHLY' } // 4 sessions per cycle, 2 cycles
-const none: EndFacts['exceptions'] = { holidays: [], extras: [], branchHolidays: [], onlineHolidays: [], modeOverrides: {} }
+const none: EndFacts['exceptions'] = { holidays: [], extras: [], branchHolidays: [], onlineHolidays: [], modeOverrides: {}, periods: [] }
 const facts = (dates: string[], firstLog: string | null = null): EndFacts => ({ attendanceDates: dates.map((d) => new Date(`${d}T00:00:00Z`)), firstLog: firstLog ? new Date(firstLog) : null, exceptions: none })
 
 beforeEach(() => {

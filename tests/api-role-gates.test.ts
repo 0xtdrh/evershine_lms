@@ -19,6 +19,7 @@ const ALLOWED: Record<string, string> = {
   'campuses/online': 'Super Admin system tool',
   'churn': 'permission + office roles',
   'contact-logs': 'families never',
+  'places/mine': 'S23: the header place picker — families and students have no places (every staff role keeps it)',
   'dashboard/lead-counts': 'home card of the admins',
   'errors': 'Super Admin system tool',
   'feedback/student/pending': 'student own', 'feedback/student/submit': 'student own',

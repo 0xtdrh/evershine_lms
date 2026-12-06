@@ -19,6 +19,7 @@
  * Extra sessions (ExtraSession, e.g. making up a holiday) count like normal ones.
  * a02 (2026-10-31): every session has a way (BRANCH / ONLINE / RECORDED): the slot's mode, or a one-off change for that
  * date (SessionModeOverride); a BRANCH holiday (not company-wide) does not stop online / recorded sessions.
+ * 1-ج (owner 7/12): inside a temporary period (Ramadan) a group runs on the period's weekly times (`periods`), then goes back.
  */
 
 import type { Mode } from '@/lib/delivery/modes'
@@ -26,6 +27,16 @@ import type { Mode } from '@/lib/delivery/modes'
 export interface Slot { dayOfWeek: number; time: string; mode?: Mode; /** a02 batch 3: the room of a BRANCH session (FIXED places) */ roomId?: string }
 export type OccurrenceStatus = 'HELD' | 'MISSING' | 'SCHEDULED' | 'NOT_STARTED' | 'CANCELLED' | 'HOLIDAY'
 export interface ExtraSlot { date: string; time: string }
+/** 1-ج: a temporary period for a group; slots null = no sessions in the period (a holiday for this group). */
+export interface PeriodTimes { from: string; to: string; slots: Slot[] | null }
+
+/** The weekly times that apply on date `d` (YYYY-MM-DD): the first period covering it, else the normal ones. */
+export function weeklySlotsOn(base: Slot[], periods: PeriodTimes[] | undefined, d: string): Slot[] {
+  const p = periods?.find((x) => x.from <= d && d <= x.to)
+  return p ? (p.slots ?? []) : base
+}
+/** Does the group have any weekly times at all (normal or in a period)? */
+export const hasAnyTimes = (base: Slot[], periods?: PeriodTimes[]) => base.length > 0 || !!periods?.some((p) => p.slots?.length)
 
 export interface GroupForCalendar {
   id: string
@@ -46,6 +57,8 @@ export interface GroupForCalendar {
   onlineHolidayDates?: string[]
   /** a02: a session taught another way on that date */
   modeOverrides?: Record<string, Mode>
+  /** 1-ج: temporary periods (Ramadan) */
+  periods?: PeriodTimes[]
 }
 
 export interface Occurrence {
@@ -90,7 +103,7 @@ export function buildOccurrences(g: GroupForCalendar, from: string, to: string, 
   const offOn = (d: string, s: { mode?: Mode; extra: boolean }) => !s.extra && holidays.has(d) && !(branchOnly.has(d) && modeOf(d, s) !== 'BRANCH') && !(onlineOnly.has(d) && modeOf(d, s) !== 'ONLINE')
   type DaySlot = Slot & { extra: boolean }
   const extraOn = (d: string): DaySlot[] => (g.extras ?? []).filter((e) => e.date === d).map((e) => ({ dayOfWeek: weekday(d), time: e.time, extra: true }))
-  const weeklyOn = (d: string): DaySlot[] => g.slots.filter((s) => s.dayOfWeek === weekday(d)).map((s) => ({ ...s, extra: false }))
+  const weeklyOn = (d: string): DaySlot[] => weeklySlotsOn(g.slots, g.periods, d).filter((s) => s.dayOfWeek === weekday(d)).map((s) => ({ ...s, extra: false }))
   const slotsOn = (d: string): DaySlot[] => {
     const all = [...weeklyOn(d), ...extraOn(d)]
     return all.filter((s, i) => all.findIndex((x) => x.time === s.time) === i).sort((a, b) => a.time.localeCompare(b.time))
@@ -98,7 +111,7 @@ export function buildOccurrences(g: GroupForCalendar, from: string, to: string, 
 
   // Upcoming sessions from today, numbered after what was held.
   const projected = new Map<string, number>() // `${date}|${time}` -> number
-  if (!g.completed && (g.slots.length || (g.extras ?? []).length)) {
+  if (!g.completed && (hasAnyTimes(g.slots, g.periods) || (g.extras ?? []).length)) {
     let n = g.cycleStart ? held.length + 1 : 1 // held dates are all today or earlier
     for (let d = today, guard = 0; n <= per && d <= to && guard < 400; d = addDays(d, 1), guard++) {
       if (heldNo.has(d) || cancelled.has(d)) continue
@@ -175,6 +188,8 @@ export function upcomingSessions(opts: {
   branchHolidays?: Iterable<string>
   onlineHolidays?: Iterable<string>
   modeOverrides?: Record<string, Mode>
+  /** 1-ج: temporary periods (Ramadan) */
+  periods?: PeriodTimes[]
 }): (ExtraSlot & { mode: Mode })[] {
   const holidays = new Set(opts.holidays ?? [])
   const branchOnly = new Set(opts.branchHolidays ?? [])
@@ -185,7 +200,7 @@ export function upcomingSessions(opts: {
   if (opts.count <= 0) return out
   for (let d = opts.from, guard = 0; out.length < opts.count && guard < (opts.maxDays ?? 800); d = addDays(d, 1), guard++) {
     if (skip.has(d)) continue
-    const weekly = opts.slots
+    const weekly = weeklySlotsOn(opts.slots, opts.periods, d)
       .filter((s) => s.dayOfWeek === weekday(d))
       .filter((s) => !holidays.has(d) || (branchOnly.has(d) && modeOf(d, s.mode) !== 'BRANCH') || (onlineOnly.has(d) && modeOf(d, s.mode) !== 'ONLINE'))
       .map((s) => ({ time: s.time, mode: modeOf(d, s.mode) }))

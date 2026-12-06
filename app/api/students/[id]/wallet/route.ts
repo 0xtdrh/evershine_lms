@@ -22,14 +22,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { id } = await params
   const role = session.user.role as Role
   const staff = checkPermission(role, 'wallet', 'read') || checkPermission(role, 'refunds', 'read')
-  const allowed = staff || (await canViewReceipt({ id: session.user.id, role: session.user.role }, id))
+  const allowed = staff || (await canViewReceipt({ id: session.user.id, role: session.user.role }, id, 'WALLET'))
   if (!allowed) return errors.forbidden()
   // M0: staff see wallets of students of their places
   if (!['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && !(await canSeeStudent(session.user, id))) return errors.forbidden()
-  if (role === 'STUDENT') {
-    const s = await prisma.student.findUnique({ where: { id }, select: { walletVisibleToStudent: true } })
-    if (!s?.walletVisibleToStudent) return successResponse({ hidden: true, balance: 0, transactions: [] })
-  }
   const [balance, transactions] = await Promise.all([
     walletBalance(id),
     prisma.walletTransaction.findMany({ where: { studentId: id }, orderBy: { createdAt: 'desc' }, take: 100 }),
