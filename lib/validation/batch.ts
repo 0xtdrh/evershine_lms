@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import { webUrl } from '@/lib/validation/web-url'
 import { sessionShiftSchema } from './shift'
+import { validPlace } from '@/lib/places/egypt'
 
 export const createCampusSchema = z.object({
   name: z.string().min(3).trim(),
@@ -26,7 +27,12 @@ export const updateCampusSchema = createCampusSchema.partial().extend({
   maxStudents: z.number().int().min(0).max(100000).nullable().optional(),
   managerUserId: z.preprocess((v) => (v === '' ? null : v), z.string().min(1).nullable().optional()),
   profileNotes: z.preprocess((v) => (v === '' ? null : v), z.string().max(5000).nullable().optional()),
-})
+  /** Registration د1 (owner 6/12): a partner place any family may book (shown by city in /register) */
+  openToPublic: z.boolean().optional(),
+  /** Registration د1 (owner 6/12): the branch's governorate + city keys (lib/places/egypt.ts) */
+  governorate: z.preprocess((v) => (v === '' ? null : v), z.string().max(40).nullable().optional()),
+  city: z.preprocess((v) => (v === '' ? null : v), z.string().max(60).nullable().optional()),
+}).refine((v) => (v.city == null && v.governorate == null) || validPlace(v.governorate, v.city), { message: 'Choose the governorate and a city inside it · اختار المحافظة ومدينة فيها', path: ['city'] })
 
 export const createBatchSchema = z.object({
   name: z.string().min(2).trim(),

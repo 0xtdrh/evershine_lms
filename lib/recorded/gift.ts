@@ -7,6 +7,7 @@
  *  S89: a placement test link at the end (6-6). S86: «invite a friend» = the family's referral link.
  * Tests: tests/gift-rules.test.ts.
  */
+import { cairoNextMidnight } from '../dates/cairo'
 
 export type GiftCourse = {
   openToAll: boolean; isActive: boolean; giftForProspects: boolean
@@ -43,7 +44,7 @@ export const seatsLeft = (c: { giftSeats: number | null }, used: number) => (c.g
 export function giftEndsAt(openUntil: Date | string | null): string | null {
   if (!openUntil) return null
   const d = new Date(openUntil)
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - 2 * 3_600_000).toISOString() // midnight Cairo (UTC+2)
+  return cairoNextMidnight(d.toISOString().slice(0, 10)).toISOString() // midnight Cairo (summer time included)
 }
 
 /** The reward code after finishing: percent clamped 1–100, valid N days (YYYY-MM-DD, Cairo day). */

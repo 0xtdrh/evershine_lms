@@ -27,17 +27,38 @@ export async function saveVideoSettings(v: Partial<VideoSettings>, userId: strin
 
 // ── the key, sealed at rest ─────────────────────────────────────────────────────────────────────────────────
 
-const sealKey = () => crypto.createHash('sha256').update(`video-key:${process.env.VIDEO_KEY_SECRET?.trim() || signingSecret()}`).digest()
+// Owner 6/12: the video key has its OWN secret (VIDEO_KEY_SECRET) so changing the sign-in secret never breaks a video.
+// Keys sealed earlier with the sign-in secret (or an old VIDEO_KEY_SECRET listed in VIDEO_KEY_SECRET_OLD, comma-separated)
+// still open, and are sealed again with the current secret the first time they are used.
+const derive = (secret: string) => crypto.createHash('sha256').update(`video-key:${secret}`).digest()
+const currentSecret = () => process.env.VIDEO_KEY_SECRET?.trim() || signingSecret()
+const sealKey = () => derive(currentSecret())
+function oldKeys(): Buffer[] {
+  const cur = currentSecret()
+  const list = [...(process.env.VIDEO_KEY_SECRET_OLD ?? '').split(','), process.env.AUTH_SECRET ?? '', process.env.NEXTAUTH_SECRET ?? '']
+    .map((x) => x.trim()).filter((x) => x && x !== cur)
+  return [...new Set(list)].map(derive)
+}
+/** SEPARATE = VIDEO_KEY_SECRET is set (safe to change the sign-in secret); SHARED = videos depend on the sign-in secret. */
+export const videoKeyStatus = (): 'SEPARATE' | 'SHARED' => (process.env.VIDEO_KEY_SECRET?.trim() ? 'SEPARATE' : 'SHARED')
 export function seal(key: Buffer): string {
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', sealKey(), iv)
   const out = Buffer.concat([c.update(key), c.final()])
   return [iv, c.getAuthTag(), out].map((b) => b.toString('base64')).join('.')
 }
-export function unseal(sealed: string): Buffer {
+function openWith(k: Buffer, sealed: string): Buffer {
   const [iv, tag, out] = sealed.split('.').map((s) => Buffer.from(s, 'base64'))
-  const d = crypto.createDecipheriv('aes-256-gcm', sealKey(), iv); d.setAuthTag(tag)
+  const d = crypto.createDecipheriv('aes-256-gcm', k, iv); d.setAuthTag(tag)
   return Buffer.concat([d.update(out), d.final()])
 }
+/** The key and whether it was opened with an OLD secret (then the caller seals it again). */
+export function unsealAny(sealed: string): { key: Buffer; old: boolean } {
+  try { return { key: openWith(sealKey(), sealed), old: false } } catch (first) {
+    for (const k of oldKeys()) { try { return { key: openWith(k, sealed), old: true } } catch { /* next */ } }
+    throw first
+  }
+}
+export const unseal = (sealed: string): Buffer => unsealAny(sealed).key
 const hash = (token: string) => crypto.createHash('sha256').update(token).digest('hex')
 
 // ── where the pieces live (the provider can change; `local` is for the e2e copy only) ──────────────────────
@@ -151,7 +172,9 @@ export async function keyFor(token: string, userId: string, recheck: (s: { stude
   const v = await prisma.protectedVideo.findUnique({ where: { id: s.videoId }, select: { keySealed: true } })
   if (!v) throw new VideoError('Video not found', 404)
   await prisma.videoViewing.update({ where: { id: s.id }, data: { keyFetches: { increment: 1 } } })
-  return unseal(v.keySealed)
+  const { key, old } = unsealAny(v.keySealed)
+  if (old) await prisma.protectedVideo.update({ where: { id: s.videoId }, data: { keySealed: seal(key) } }).catch(() => null) // move it to the current secret
+  return key
 }
 
 export async function heartbeat(token: string, userId: string) {

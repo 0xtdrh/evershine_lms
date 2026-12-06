@@ -17,11 +17,16 @@ import { accountByPhone, addMember, coursesFor, familyOf, staffCreateAccount } f
 import { ageOn, canBook, courseFit } from '@/lib/accounts/rules'
 import { canonPhone } from '@/lib/forms/rules'
 import { BookingError, book, courseLevels } from '@/lib/bookings/engine'
+import { branchesFor, cityKeyFromText, cityLabel, cityOf } from '@/lib/places/egypt'
 import { branchHoldHours, nextSessionOf, rankCards, topCards, type Card, type RegisterInput, type Slot } from './rules'
 
 export class RegisterError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
 }
+
+/** Owner 6/12: a partner place switched «open to the public» is offered like a branch (by city); others only by their link. */
+const OPEN_PARTNER_PLACE = { kind: 'PARTNER', openToPublic: true }
+const OPEN_PARTNER_GROUP = { campus: { isActive: true, ...OPEN_PARTNER_PLACE } }
 
 type Actor = { kind: 'PUBLIC' } | { kind: 'FAMILY'; guardianId: string } | { kind: 'STAFF'; userId: string }
 
@@ -37,7 +42,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
     const groups = await prisma.classSection.findMany({
       where: {
         levelId: level.id, status: 'ACTIVE', isActive: true, kind: 'GROUP',
-        OR: [{ campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } }, ...(partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId } }] : [])],
+        OR: [{ campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } }, OPEN_PARTNER_GROUP, ...(partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId } }] : [])],
       },
       select: { id: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, priceOverride: true, campus: { select: { id: true, name: true, kind: true } } },
       take: 40,
@@ -50,7 +55,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
       const startDate = g.startDate ? g.startDate.toISOString().slice(0, 10) : null
       out.push({
         ...base, key: `${c.slug}:${g.id}`, mode: online ? 'ONLINE' : 'BRANCH', groupId: g.id, groupName: [g.className, g.sectionName].filter(Boolean).join(' '),
-        campusId: g.campus.id, campusName: g.campus.name, slots, startDate, nextSession: nextSessionOf(slots, startDate, today),
+        campusId: g.campus.id, campusName: g.campus.name, ...(g.campus.kind === 'PARTNER' ? { partnerPlace: true } : {}), slots, startDate, nextSession: nextSessionOf(slots, startDate, today),
         free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride),
       })
     }
@@ -74,7 +79,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
 }
 
 /** The cards for one child: by age (a visitor) or by the family's own rules (a known child: opened courses, already learning). */
-export async function suggest(q: { dob?: string | null; age?: number | null; guardianId?: string | null; person?: string | null; campusId?: string | null; slug?: string | null; partnerId?: string | null }) {
+export async function suggest(q: { dob?: string | null; age?: number | null; guardianId?: string | null; person?: string | null; campusId?: string | null; slug?: string | null; partnerId?: string | null; byCity?: boolean; showAll?: boolean }) {
   const today = cairoToday()
   let courses: PublicCourse[]
   let age: number | null = null
@@ -90,13 +95,30 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
     courses = (await publicCatalog()).filter((c) => canBook(courseFit(c, age, [])))
   }
   if (q.slug) courses = courses.filter((c) => c.slug === q.slug)
-  const all = rankCards((await Promise.all(courses.map((c) => cardsForCourse(c, q.partnerId ?? null, today)))).flat(), { campusId: q.campusId })
+  // TechNova branches first, then partner places open to the public (owner 6/12)
+  const branches = await prisma.campus.findMany({ where: { isActive: true, OR: [{ kind: 'MAIN' }, OPEN_PARTNER_PLACE] }, select: { id: true, name: true, kind: true, governorate: true, city: true }, orderBy: [{ kind: 'asc' }, { name: 'asc' }] })
+  // Registration د1 (owner 6/12): a family sees the branches of its city; no branch there = online / recorded only
+  // (+ «tell me when you open here»). A partner-link family keeps its partner's places; staff at the desk see everything.
+  let area: { city: string | null; covered: boolean; branchIds: string[] } | null = null
+  // (no branch has its city set yet = the feature is not set up: every branch shows, as before)
+  if (q.byCity && q.guardianId && !q.partnerId && branches.some((b) => b.city)) {
+    const g = await prisma.guardian.findUnique({ where: { id: q.guardianId }, select: { city: true } })
+    // an old account with no city (or a city not in the list) sees every branch, as before
+    const key = cityOf(g?.city) ? g!.city! : cityKeyFromText(g?.city)
+    if (key) {
+      const { inCity, covered } = branchesFor(branches, key)
+      area = { city: key, covered, branchIds: inCity.map((b) => b.id) }
+    }
+  }
+  let all = rankCards((await Promise.all(courses.map((c) => cardsForCourse(c, q.partnerId ?? null, today)))).flat(), { campusId: q.campusId || area?.branchIds[0] || null })
+  if (area && !q.showAll) all = all.filter((c) => c.mode !== 'BRANCH' || (area!.covered && area!.branchIds.includes(c.campusId ?? '')))
   return {
     age,
     top: topCards(all),
     all,
     courses: courses.map((c) => ({ slug: c.slug, title: c.title, minAge: c.minAge, maxAge: c.maxAge })),
-    branches: await prisma.campus.findMany({ where: { isActive: true, kind: 'MAIN' }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    branches: area && !q.showAll ? branches.filter((b) => area!.branchIds.includes(b.id)) : branches,
+    area,
   }
 }
 
@@ -217,3 +239,51 @@ export async function saveRegisterSettings(userId: string, patch: { holdWorkingH
   await setSetting(SETTINGS_KEY, next, userId)
   return next
 }
+
+
+// ── Registration د1 (owner 6/12): «tell me when you open here» + the quick «we call you» ─────────────
+
+/** Add a tag to the CRM file (kept as a set). */
+async function tagContact(contactId: string | null, tag: string) {
+  if (!contactId) return
+  const c = await prisma.crmContact.findUnique({ where: { id: contactId }, select: { tags: true } })
+  const tags = Array.from(new Set([...(Array.isArray(c?.tags) ? (c!.tags as string[]) : []), tag]))
+  await prisma.crmContact.update({ where: { id: contactId }, data: { tags } })
+}
+
+/** A family whose city has no branch asks to be told when one opens: tag WAIT_CITY:<city> (counted per city in the CRM). */
+export async function notifyWhenOpen(guardianId: string) {
+  const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { firstName: true, lastName: true, phoneNumber: true, city: true } })
+  if (!g) throw new RegisterError('NOT_FOUND', 'Family not found', 404)
+  if (!g.city) throw new RegisterError('NO_CITY', 'Add your city first · اكتب مدينتك الأول')
+  const { touchContact } = await import('@/lib/crm/engine')
+  const id = await touchContact({ name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber, guardianId, source: 'REGISTER', event: { kind: 'NOTE', refType: 'WAIT_CITY', note: `Wants a branch in ${cityLabel(g.city, false)} · عايز فرع في ${cityLabel(g.city, true)}` } })
+  await tagContact(id, `WAIT_CITY:${g.city}`)
+  return { ok: true, city: g.city }
+}
+
+/** The quick registration: name + mobile + city (+ child's age) → CRM file + a call from the secretary in working hours. */
+export async function quickCallback(v: QuickInput) {
+  const phone = canonPhone(v.phone)
+  if (!phone) throw new RegisterError('BAD_PHONE', 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
+  const { touchContact, crmSettings } = await import('@/lib/crm/engine')
+  const before = await prisma.crmContact.findUnique({ where: { phone }, select: { id: true, ownerId: true, firstDueAt: true } })
+  const branches = await prisma.campus.findMany({ where: { isActive: true, kind: 'MAIN' }, select: { id: true, governorate: true, city: true } })
+  const { inCity, covered } = branchesFor(branches, v.city)
+  const where = cityLabel(v.city, true) || v.city
+  const note = [`طلب مكالمة · Call-back request`, `${where}${v.childAge ? ` · سن الطفل ${v.childAge}` : ''}`, v.note?.trim() || null].filter(Boolean).join(' — ').slice(0, 500)
+  const id = await touchContact({ kind: v.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: v.name.trim(), phone, campusId: inCity[0]?.id ?? null, source: v.source || 'CALLBACK', event: { kind: 'FORM', refType: 'CALLBACK', note } })
+  if (!covered) await tagContact(id, `WAIT_CITY:${v.city}`)
+  // an old file gets the request too: the owner of the file is told now and must call within the first-contact time
+  if (before && id) {
+    const s = await crmSettings()
+    const { addWorkingHours } = await import('@/lib/crm/journey')
+    await prisma.crmContact.update({ where: { id }, data: { firstDueAt: addWorkingHours(new Date(), s.firstContactHours, s.workHours) } }).catch(() => null)
+    if (before.ownerId) {
+      const { notifyUsers } = await import('@/lib/notifications/events')
+      await notifyUsers([before.ownerId], 'CRM_LEAD', { title: `Call-back request: ${v.name}`, message: 'They asked us to call them', titleAr: `طلب مكالمة: ${v.name}`, messageAr: 'طلبوا إننا نكلمهم', relatedId: id }).catch(() => null)
+    }
+  }
+  return { ok: true, covered }
+}
+export type QuickInput = { name: string; phone: string; governorate: string; city: string; childAge?: number | null; who?: 'PARENT' | 'SELF'; note?: string | null; source?: string | null }

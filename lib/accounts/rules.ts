@@ -5,8 +5,12 @@
 
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/site/request-rules'
+import { validPlace } from '@/lib/places/egypt'
 
+/** Old limit (before 6/12) — a student may now sign up alone at any age; kept for old imports. */
 export const MIN_SELF_AGE = 18
+/** د2 (owner 5/12): a student under this age who signs up alone → a task for the secretary to call. */
+export const YOUNG_SELF_AGE = 12
 
 /** AppSetting `accounts.settings`. */
 export const accountsSettingsSchema = z.object({
@@ -44,6 +48,8 @@ export const signupAccountSchema = z
     relationship: z.string().max(20).optional().nullable(),
     country: z.string().trim().min(2).max(60).default('Egypt'),
     city: z.string().trim().min(2).max(60),
+    /** Registration د1 (owner 6/12): governorate key; with it `city` is a city key (lib/places/egypt.ts) */
+    governorate: z.string().trim().max(40).optional().nullable(),
     /** SELF: the account holder's own birthday + gender (becomes the first member) */
     dob: day.optional().nullable(),
     gender: z.enum(['MALE', 'FEMALE']).optional().nullable(),
@@ -55,6 +61,7 @@ export const signupAccountSchema = z
     website: z.string().max(0).optional().or(z.literal('')),
   })
   .superRefine((v, ctx) => {
+    if (v.governorate && !validPlace(v.governorate, v.city)) ctx.addIssue({ code: 'custom', path: ['city'], message: 'Choose a city inside the governorate · اختار مدينة في المحافظة' })
     if (v.who === 'SELF' && (!v.dob || !v.gender)) ctx.addIssue({ code: 'custom', path: ['dob'], message: 'Birthday and gender are needed · تاريخ الميلاد والنوع مطلوبين' })
     const digits = v.phone.replace(/\D/g, '')
     if (digits && v.password.replace(/\D/g, '') === digits) ctx.addIssue({ code: 'custom', path: ['password'], message: 'Do not use your phone number as the password · متستخدمش رقم الموبايل كباسورد' })
@@ -69,6 +76,7 @@ export const staffAccountSchema = z.object({
   relationship: z.string().max(20).optional().nullable(),
   country: z.string().trim().max(60).optional().nullable(),
   city: z.string().trim().max(60).optional().nullable(),
+  governorate: z.string().trim().max(40).optional().nullable(),
   members: z.array(memberSchema).max(8).default([]),
 })
 export type StaffAccountInput = z.infer<typeof staffAccountSchema>

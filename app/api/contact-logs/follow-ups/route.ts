@@ -9,15 +9,12 @@ import { prisma } from '@/lib/prisma'
 import { successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { staffNames } from '@/lib/contacts/contact-log'
+import { cairoToday, cairoMidnight, cairoNextMidnight } from '@/lib/dates/cairo'
 
 /** Start of "today" in Egypt (UTC+2/+3) as a UTC instant. */
 function egyptDayBounds(now = new Date()) {
-  const local = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' }))
-  const offset = local.getTime() - now.getTime()
-  const startLocal = new Date(local)
-  startLocal.setHours(0, 0, 0, 0)
-  const start = new Date(startLocal.getTime() - offset)
-  return { start, end: new Date(start.getTime() + 86_400_000) }
+  const today = cairoToday(now)
+  return { start: cairoMidnight(today), end: cairoNextMidnight(today) }
 }
 
 export async function GET() {

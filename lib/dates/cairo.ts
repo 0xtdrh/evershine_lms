@@ -16,6 +16,55 @@ export function cairoYmd(at: Date = new Date()): Ymd {
 export const ymdKey = (v: Ymd) => `${v.y}-${String(v.m).padStart(2, '0')}-${String(v.d).padStart(2, '0')}`
 export const cairoToday = (at: Date = new Date()) => ymdKey(cairoYmd(at))
 
+/**
+ * SUMMER TIME (owner 6/12): Egypt brought summer time back in 2023 (last Friday of April → last Thursday of October,
+ * UTC+3; otherwise UTC+2). Never write «+02:00» or «2 * 3_600_000» for Cairo — use these.
+ */
+const HOUR = 3_600_000
+let offsetFmt: Intl.DateTimeFormat | null = null
+/** Hours Cairo is ahead of UTC at an instant (2 in winter, 3 in summer time). */
+export function cairoOffsetHours(at: Date | number = new Date()): number {
+  offsetFmt ??= new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', timeZoneName: 'shortOffset' })
+  const v = offsetFmt.formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
+  const m = v.match(/GMT([+-]\d+)(?::(\d+))?/)
+  return m ? Number(m[1]) + (m[2] ? Number(m[2]) / 60 : 0) : 2
+}
+
+/** The UTC instant a Cairo day («YYYY-MM-DD») starts (on the spring switch day midnight does not exist: 01:00 then). */
+export function cairoMidnight(day: string): Date {
+  const utc = Date.parse(`${day}T00:00:00Z`)
+  for (const h of [3, 2]) {
+    const t = utc - h * HOUR
+    if (cairoToday(new Date(t)) === day) return new Date(t)
+  }
+  return new Date(utc - 2 * HOUR)
+}
+
+/** The UTC instant a Cairo month («YYYY-MM») starts. */
+export const cairoMonthStart = (ym: string) => cairoMidnight(`${ym}-01`)
+
+/** The next Cairo day start after `day` (= the end of `day`). */
+export function cairoNextMidnight(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number)
+  return cairoMidnight(ymdKey(addDays({ y, m, d }, 1)))
+}
+
+/** Summer-time periods [from, to) as UTC instants, years from..to (worked out from the time-zone data, not hard-coded). */
+export function cairoSummerPeriods(fromYear = 2023, toYear = new Date().getUTCFullYear() + 5): Array<[Date, Date]> {
+  const out: Array<[Date, Date]> = []
+  const flip = (a: number, b: number) => { // first instant in (a, b] with a different offset than a
+    const oa = cairoOffsetHours(a)
+    while (b - a > 60_000) { const mid = Math.floor((a + b) / 2); if (cairoOffsetHours(mid) === oa) a = mid; else b = mid }
+    return Math.floor(b / 60_000) * 60_000 // switches happen on a whole minute
+  }
+  for (let y = fromYear; y <= toYear; y++) {
+    const jan = Date.UTC(y, 0, 15), jul = Date.UTC(y, 6, 15), dec = Date.UTC(y, 11, 15)
+    if (cairoOffsetHours(jul) <= cairoOffsetHours(jan)) continue // no summer time that year
+    out.push([new Date(flip(jan, jul)), new Date(flip(jul, dec))])
+  }
+  return out
+}
+
 export function isLeapYear(y: number) {
   return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
 }

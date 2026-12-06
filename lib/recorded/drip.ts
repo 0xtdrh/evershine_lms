@@ -8,6 +8,7 @@
  *   aheadIfDone: a student who finished the previous lesson may open the next one at once
  *   closeAfterDays: a lesson closes N days after it opened · notify: tell the family when a lesson opens
  */
+import { cairoMidnight } from '../dates/cairo'
 
 export type DripMode = 'NONE' | 'EVERY_DAYS' | 'WEEKDAYS' | 'PER_WEEK' | 'DATES'
 export interface DripConfig {
@@ -86,9 +87,9 @@ export function dripDays(c: DripConfig, startDay: string, total: number, holiday
   return out
 }
 
-/** When a day opens at the release hour (Cairo = UTC+2). */
+/** When a day opens at the release hour (Cairo time, summer time included). */
 export function openMoment(day: string, releaseHour = 0): number {
-  return Date.parse(`${day}T00:00:00Z`) + (releaseHour - 2) * 3_600_000
+  return cairoMidnight(day).getTime() + releaseHour * 3_600_000
 }
 
 export interface DripState { open: boolean; opensOn: string | null; closed: boolean }

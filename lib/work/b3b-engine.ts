@@ -7,7 +7,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, cairoMonthStart } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { loadPlaces } from '@/lib/places/server'
 import { staffNames } from '@/lib/contacts/contact-log'
@@ -125,7 +125,7 @@ export async function points(user: User, days = 30) {
   const ids = await visibleIds(user)
   const who = ids && ids.length ? { assigneeId: { in: ids } } : {}
   const since = new Date(Date.now() - days * 86_400_000)
-  const today = cairoToday(), thisMonth = new Date(`${today.slice(0, 7)}-01T00:00:00+02:00`)
+  const today = cairoToday(), thisMonth = cairoMonthStart(today.slice(0, 7))
   const lastMonth = new Date(thisMonth); lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1)
   const pick = { assigneeId: true, status: true, dueDate: true, doneAt: true, deadlineAt: true, autoKind: true, campusId: true, createdAt: true, priority: true } as const
   const [recent, prev] = await Promise.all([

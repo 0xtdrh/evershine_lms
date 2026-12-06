@@ -4,6 +4,7 @@
  * says what the staff member should do now; the first contact is due 2 WORKING hours after a family arrives.
  * Tests: tests/crm-journey.test.ts.
  */
+import { cairoOffsetHours } from '../dates/cairo'
 
 // ── the journey (it follows real events) ────────────────────────────────────
 
@@ -75,13 +76,12 @@ export function interest(events: JourneyEvent[], now: Date): { score: number; he
 /** days 0 = Sunday … 6 = Saturday; hours in Cairo time. Default: Saturday–Thursday 10:00–20:00, Friday off. */
 export type WorkHours = { days: number[]; from: number; to: number }
 export const DEFAULT_HOURS: WorkHours = { days: [6, 0, 1, 2, 3, 4], from: 10, to: 20 }
-const CAIRO_OFFSET_H = 2 // Egypt: UTC+2 (the e2e and the server both use Cairo days elsewhere)
 
 /** `start` + N working hours (only the time inside working hours counts). */
 export function addWorkingHours(start: Date, hours: number, wh: WorkHours = DEFAULT_HOURS): Date {
   let left = hours * 60
   // walk in Cairo local time, minute by minute in blocks
-  let t = new Date(start.getTime() + CAIRO_OFFSET_H * 3_600_000)
+  let t = new Date(start.getTime() + cairoOffsetHours(start) * 3_600_000)
   for (let guard = 0; guard < 24 * 60 && left > 0; guard++) {
     const day = t.getUTCDay(), h = t.getUTCHours() + t.getUTCMinutes() / 60
     if (!wh.days.includes(day) || h >= wh.to) { // jump to the next day's opening
@@ -94,7 +94,8 @@ export function addWorkingHours(start: Date, hours: number, wh: WorkHours = DEFA
     t = new Date(t.getTime() + take * 60_000)
     left -= take
   }
-  return new Date(t.getTime() - CAIRO_OFFSET_H * 3_600_000)
+  const back = new Date(t.getTime() - 2 * 3_600_000) // local wall time → UTC with the offset of that moment
+  return new Date(t.getTime() - cairoOffsetHours(back) * 3_600_000)
 }
 
 // ── «the next step» ─────────────────────────────────────────────────────────

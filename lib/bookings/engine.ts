@@ -86,6 +86,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
       levelId: level.id, status: 'ACTIVE', isActive: true, kind: 'GROUP',
       OR: [
         { campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } },
+        { campus: { isActive: true, kind: 'PARTNER', openToPublic: true } }, // owner 6/12: open partner places
         ...(guardian.partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId: guardian.partnerId } }] : []),
         ...(linkGroup ? [{ id: linkGroup.id }] : []),
       ],
@@ -103,7 +104,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     }
   }))
   const branches = await prisma.campus.findMany({
-    where: { isActive: true, OR: [{ kind: 'MAIN' }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : []), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' } },
+    where: { isActive: true, OR: [{ kind: 'MAIN' }, { kind: 'PARTNER', openToPublic: true }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : []), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' } },
     select: { id: true, name: true }, orderBy: { name: 'asc' },
   })
   const settings = await (await import('@/lib/accounts/engine')).getAccountsSettings()
@@ -224,6 +225,8 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
     await tx.familyMember.update({ where: { id: m.id }, data: { studentId: s.id } })
     return s
   })
+  // د2 (owner 5/12): the child's sign-in name, shown to the family
+  await (await import('@/lib/accounts/username-engine')).ensureUsername(student.userId, student.firstName).catch((e) => console.warn('[BOOKING] username', e))
   // X02: the other parent of this family account follows the new child too
   await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
   // the friend's invite code typed at sign-up: linked to the first student (before the first invoice → the welcome discount applies)

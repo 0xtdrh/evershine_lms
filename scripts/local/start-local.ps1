@@ -153,6 +153,10 @@ try {
   if (-not (Test-Path $secretFile)) { [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 } | ForEach-Object { [byte]$_ })) | Set-Content -Encoding ascii $secretFile }
   $secret = (Get-Content $secretFile -Raw).Trim()
   $env:AUTH_SECRET = $secret; $env:NEXTAUTH_SECRET = $secret
+  # owner 6/12: protected videos get their OWN secret (changing the sign-in secret must never break a video; old keys still open)
+  $videoFile = Join-Path $Home_ 'video-secret.txt'
+  if (-not (Test-Path $videoFile)) { $vb = New-Object byte[] 48; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($vb); [Convert]::ToBase64String($vb) | Set-Content -Encoding ascii $videoFile }
+  $env:VIDEO_KEY_SECRET = (Get-Content $videoFile -Raw).Trim()
   $env:NEXTAUTH_URL = "http://localhost:$Port"; $env:AUTH_TRUST_HOST = 'true'
   $env:CRON_SECRET = 'local-cron'; $env:VIDEO_STORAGE = 'local'
   $cl = Join-Path $Home_ 'cloudinary.env'

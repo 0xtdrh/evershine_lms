@@ -15,6 +15,7 @@ import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { BookMarked, CalendarClock, ClipboardCheck, FileText, IdCard, PauseCircle, PencilLine, School } from 'lucide-react'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface Kid {
   id: string; firstName: string; photo: string | null; age: number | null; course: string | null; level: string | null
@@ -43,7 +44,7 @@ export function ChildHeader({ studentId, onTab, tilesOnPhone = true }: { student
             ? <Thumb src={k.photo} size={48} alt="" className="h-12 w-12 rounded-full border-2 border-white/40 object-cover" />
             : <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1E7FA0] text-xl font-bold">{k.firstName.slice(0, 1)}</div>}
           <div className="min-w-0">
-            <p className="truncate text-lg font-bold"><bdi>{k.firstName}</bdi>{k.age ? <span className="text-sm font-normal text-white/70"> · {L(`${k.age} yrs`, `${k.age} سنين`)}</span> : null}</p>
+            <p className="truncate text-lg font-bold"><bdi>{k.firstName}</bdi>{k.age ? <span className="text-sm font-normal text-white/70"> · {L(`${k.age} yrs`, arCount(k.age, AR_NOUN.year))}</span> : null}</p>
             <p className="truncate text-xs text-[#3CC4DA]">
               {k.course ? `${k.course}${k.level ? ` · ${k.level}` : ''}` : L('No group yet', 'لسه مفيش جروب')}
               {k.month?.of && k.month.of > 1 ? ` · ${L(`month ${k.month.now} of ${k.month.of}`, `الشهر ${k.month.now} من ${k.month.of}`)}` : ''}

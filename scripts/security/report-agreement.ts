@@ -12,6 +12,7 @@
  */
 import { monthTotals } from '../../lib/month-close/report'
 import { businessGrowth } from '../../lib/business/engine'
+import { pct } from '../../lib/business/calc'
 import { ALL_PLACES } from '../../lib/places/rules'
 import { prisma } from '../../lib/prisma'
 
@@ -44,10 +45,11 @@ async function main() {
   const newBy = new Map(firsts.map((x) => [x.ym, Number(x.n)]))
   for (const r of g.monthRows as { ym: string; active: number; newStudents: number; attendancePct: number | null }[]) {
     const x = byYm.get(r.ym)
-    const pctSql = x && Number(x.n) ? Math.round((Number(x.p) / Number(x.n)) * 100) : null
+    // the same rounding as business growth (one decimal) — rounding twice turned 81.48 → 81.5 → 82 (6/12)
+    const pctSql = x && Number(x.n) ? pct(Number(x.p), Number(x.n)) : null
     const pairs: [string, number | null, number | null][] = [
       ['active students', x ? Number(x.active) : 0, r.active], ['new students', newBy.get(r.ym) ?? 0, r.newStudents],
-      ['attendance %', pctSql, r.attendancePct === null ? null : Math.round(r.attendancePct)],
+      ['attendance %', pctSql, r.attendancePct],
     ]
     for (const [k, a, b] of pairs) {
       checked++

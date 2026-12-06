@@ -4,7 +4,7 @@
  *
  * Who: RBAC `business_growth` (Super Admin, Admin; branch manager = his places only, never company profit / salaries).
  * Places: rows follow the group's place (else the student's place), the same rule as invoices (`invoiceWhere`).
- * Months: payments / refunds / complaints use Cairo months (UTC+2); attendance dates are plain dates.
+ * Months: payments / refunds / complaints use Cairo months (UTC+2, summer UTC+3); attendance dates are plain dates.
  */
 
 import { Prisma } from '@prisma/client'
@@ -12,13 +12,14 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import type { Places } from '@/lib/places/server'
 import { cairoToday, ageOn, cairoYmd } from '@/lib/dates/cairo'
+import { cairoSqlMonth } from '@/lib/dates/cairo-sql'
 import {
   ageBand, attention, change, continuation, monthList, newAndStopped, nps, pct, r2, stayAndValue, targetState, ymAdd,
   TARGET_METRICS, type MonthRow, type StudentSpan, type TargetMetric, type Ym,
 } from './calc'
 
 const num = (v: unknown) => Number(v ?? 0)
-const CAIRO = (col: Prisma.Sql) => Prisma.sql`DATE_FORMAT(CONVERT_TZ(${col}, '+00:00', '+02:00'), '%Y-%m')`
+const CAIRO = (col: string) => Prisma.raw(cairoSqlMonth(col)) // Cairo month, summer time included (owner 6/12)
 
 export const canSeeBusiness = (role: string) => checkPermission(role, 'business_growth', 'read')
 /** Company profit, salaries and the company-wide usage numbers: only for people who see every place (and not a branch manager). */
@@ -98,12 +99,12 @@ export async function businessGrowth(user: { id: string; role: string }, places:
 
   // ── money ──
   const pay = await prisma.$queryRaw<{ studentId: string; g: string | null; ym: string; amt: number }[]>`
-    SELECT p.studentId, i.classSectionId AS g, ${CAIRO(Prisma.sql`p.paymentDate`)} AS ym, SUM(p.amount) AS amt
+    SELECT p.studentId, i.classSectionId AS g, ${CAIRO('p.paymentDate')} AS ym, SUM(p.amount) AS amt
     FROM FeePayment p JOIN FeeInvoice i ON i.id = p.invoiceId LEFT JOIN ClassSection c ON c.id = i.classSectionId JOIN Student s ON s.id = p.studentId
     WHERE p.status = 'COMPLETED' AND p.paymentDate >= ${fromDt} ${inPlaces(places, gPlace)}
     GROUP BY p.studentId, i.classSectionId, ym`
   const ref = await prisma.$queryRaw<{ studentId: string; g: string | null; ym: string; amt: number }[]>`
-    SELECT f.studentId, i.classSectionId AS g, ${CAIRO(Prisma.sql`f.approvedAt`)} AS ym, SUM(f.amount) AS amt
+    SELECT f.studentId, i.classSectionId AS g, ${CAIRO('f.approvedAt')} AS ym, SUM(f.amount) AS amt
     FROM Refund f JOIN FeeInvoice i ON i.id = f.invoiceId LEFT JOIN ClassSection c ON c.id = i.classSectionId JOIN Student s ON s.id = f.studentId
     WHERE f.status = 'APPROVED' AND f.approvedAt >= ${fromDt} ${inPlaces(places, gPlace)}
     GROUP BY f.studentId, i.classSectionId, ym`
@@ -114,7 +115,7 @@ export async function businessGrowth(user: { id: string; role: string }, places:
     SELECT f.studentId, SUM(f.amount) AS amt FROM Refund f JOIN FeeInvoice i ON i.id = f.invoiceId LEFT JOIN ClassSection c ON c.id = i.classSectionId JOIN Student s ON s.id = f.studentId
     WHERE f.status = 'APPROVED' ${inPlaces(places, gPlace)} GROUP BY f.studentId`
   const inv = await prisma.$queryRaw<{ g: string | null; ym: string; total: number; paid: number; refunded: number }[]>`
-    SELECT i.classSectionId AS g, ${CAIRO(Prisma.sql`i.createdAt`)} AS ym, SUM(i.totalAmount) AS total, SUM(i.paidAmount) AS paid, SUM(i.refundedAmount) AS refunded
+    SELECT i.classSectionId AS g, ${CAIRO('i.createdAt')} AS ym, SUM(i.totalAmount) AS total, SUM(i.paidAmount) AS paid, SUM(i.refundedAmount) AS refunded
     FROM FeeInvoice i LEFT JOIN ClassSection c ON c.id = i.classSectionId JOIN Student s ON s.id = i.studentId
     WHERE i.createdAt >= ${fromDt} AND i.status <> 'CANCELLED' ${inPlaces(places, gPlace)}
     GROUP BY i.classSectionId, ym`
@@ -145,20 +146,20 @@ export async function businessGrowth(user: { id: string; role: string }, places:
     SELECT f.classSectionId AS g, DATE_FORMAT(f.sessionDate, '%Y-%m') AS ym, COUNT(*) AS n, SUM(f.rating) AS total FROM SessionFeedback f JOIN ClassSection c ON c.id = f.classSectionId
     WHERE f.sessionDate >= ${fromDt} ${inPlaces(places, Prisma.sql`c.campusId`)} GROUP BY f.classSectionId, ym`
   const surveys = await prisma.$queryRaw<{ ym: string; recommend: number }[]>`
-    SELECT ${CAIRO(Prisma.sql`v.createdAt`)} AS ym, v.recommend FROM ParentSurvey v JOIN ClassSection c ON c.id = v.classSectionId
+    SELECT ${CAIRO('v.createdAt')} AS ym, v.recommend FROM ParentSurvey v JOIN ClassSection c ON c.id = v.classSectionId
     WHERE v.recommend IS NOT NULL AND v.createdAt >= ${fromDt} ${inPlaces(places, Prisma.sql`c.campusId`)}`
   const complaints = await prisma.$queryRaw<{ ym: string; n: bigint }[]>`
-    SELECT ${CAIRO(Prisma.sql`createdAt`)} AS ym, COUNT(*) AS n FROM Complaint WHERE createdAt >= ${fromDt} ${places.all ? Prisma.empty : inPlaces(places, Prisma.sql`campusId`)} GROUP BY ym`
+    SELECT ${CAIRO('createdAt')} AS ym, COUNT(*) AS n FROM Complaint WHERE createdAt >= ${fromDt} ${places.all ? Prisma.empty : inPlaces(places, Prisma.sql`campusId`)} GROUP BY ym`
   const requests = await prisma.$queryRaw<{ ym: string; n: bigint; approved: bigint }[]>`
-    SELECT ${CAIRO(Prisma.sql`createdAt`)} AS ym, COUNT(*) AS n, SUM(status = 'APPROVED') AS approved FROM AdmissionRequest
+    SELECT ${CAIRO('createdAt')} AS ym, COUNT(*) AS n, SUM(status = 'APPROVED') AS approved FROM AdmissionRequest
     WHERE createdAt >= ${fromDt} ${places.all ? Prisma.empty : inPlaces(places, Prisma.sql`preferredCampusId`)} GROUP BY ym`
   const inquiries = places.all ? await prisma.$queryRaw<{ ym: string; n: bigint }[]>`
-    SELECT ${CAIRO(Prisma.sql`createdAt`)} AS ym, COUNT(*) AS n FROM LandingInquiry WHERE createdAt >= ${fromDt} GROUP BY ym` : []
+    SELECT ${CAIRO('createdAt')} AS ym, COUNT(*) AS n FROM LandingInquiry WHERE createdAt >= ${fromDt} GROUP BY ym` : []
   const referrals = await prisma.$queryRaw<{ ym: string; n: bigint; rewarded: bigint }[]>`
-    SELECT ${CAIRO(Prisma.sql`r.createdAt`)} AS ym, COUNT(*) AS n, SUM(r.status = 'REWARDED') AS rewarded FROM Referral r JOIN Student s ON s.id = r.referredStudentId
+    SELECT ${CAIRO('r.createdAt')} AS ym, COUNT(*) AS n, SUM(r.status = 'REWARDED') AS rewarded FROM Referral r JOIN Student s ON s.id = r.referredStudentId
     WHERE r.createdAt >= ${fromDt} ${inPlaces(places, Prisma.sql`s.campusId`)} GROUP BY ym`
   const views = await prisma.$queryRaw<{ ym: string; n: bigint }[]>`
-    SELECT ${CAIRO(Prisma.sql`v.createdAt`)} AS ym, COUNT(*) AS n FROM LessonView v LEFT JOIN ClassSection c ON c.id = v.classSectionId
+    SELECT ${CAIRO('v.createdAt')} AS ym, COUNT(*) AS n FROM LessonView v LEFT JOIN ClassSection c ON c.id = v.classSectionId
     WHERE v.createdAt >= ${fromDt} ${places.all ? Prisma.empty : inPlaces(places, Prisma.sql`c.campusId`)} GROUP BY ym`
   const usage = companyMoney ? await prisma.$queryRaw<{ ym: string; role: string | null; n: bigint }[]>`
     SELECT DATE_FORMAT(day, '%Y-%m') AS ym, role, COUNT(DISTINCT userId) AS n FROM UserActivityDay WHERE day >= ${fromDt} GROUP BY ym, role` : []

@@ -87,6 +87,11 @@ export function SpotlightBar({ placement = 'DASH_BAR' }: { placement?: 'DASH_BAR
 }
 
 /** «Needed from you» cards (parent / student / staff home). */
+/** How many «needed from you» cards the person has (same query as SpotlightCards, shared cache). */
+export function useSpotlightCardCount(): number {
+  return useSpots('CARD').data?.length ?? 0
+}
+
 export function SpotlightCards() {
   const { data } = useSpots('CARD')
   const [hidden, setHidden] = useState<string[]>([])

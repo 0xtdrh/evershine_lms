@@ -7,7 +7,7 @@
 import { prisma } from '@/lib/prisma'
 import { cached } from '@/lib/cache/ttl'
 import { checkPermission } from '@/lib/rbac'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, cairoMidnight, cairoMonthStart } from '@/lib/dates/cairo'
 import { getSetting } from '@/lib/settings/app-settings'
 import { requestPlaces, studentWhere, groupWhere, invoiceWhere, type Places } from '@/lib/places/server'
 import { campusWhere } from '@/lib/places/rules'
@@ -20,14 +20,14 @@ const OFFICE = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY']
 const DAY = 86_400_000
 const num = (v: unknown) => Number(v ?? 0) || 0
 
-/** Cairo month / day starts as UTC instants (Cairo = UTC+2, like the business-growth engine) */
+/** Cairo month / day starts as UTC instants (summer time included, owner 6/12) */
 function periods() {
   const today = cairoToday()
-  const dayStart = new Date(`${today}T00:00:00+02:00`)
+  const dayStart = cairoMidnight(today)
   const [y, m] = today.split('-').map(Number)
-  const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00+02:00`)
+  const monthStart = cairoMonthStart(today.slice(0, 7))
   const prevYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
-  const prevMonthStart = new Date(`${prevYm}-01T00:00:00+02:00`)
+  const prevMonthStart = cairoMonthStart(prevYm)
   // «the same days of last month»: last month's start + as long as this month has run (never past this month's start)
   const prevSameEnd = new Date(Math.min(prevMonthStart.getTime() + (Date.now() - monthStart.getTime()), monthStart.getTime()))
   return { today, dayStart, monthStart, prevMonthStart, prevSameEnd }

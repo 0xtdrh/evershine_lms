@@ -27,6 +27,7 @@ import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { isProfileImageDataUrl, uploadProfileImageToCloudinary } from '@/lib/cloudinary'
 import { hash } from '@node-rs/argon2'
 import type { Role } from '@prisma/client'
+import { cairoMidnight } from '@/lib/dates/cairo'
 
 const ARGON2_OPTIONS = {
   memoryCost: 65536,
@@ -121,7 +122,7 @@ export async function GET(request: NextRequest) {
         },
       },
     }),
-    ...(createdFrom && { createdAt: { gte: new Date(`${createdFrom}T00:00:00+02:00`) } }),
+    ...(createdFrom && { createdAt: { gte: cairoMidnight(createdFrom) } }),
     ...(noGroup && { enrollmentStatus: 'ACTIVE' as const, enrollments: { none: { status: 'ACTIVE' as const } } }),
     ...(search && {
       // WHY no mode: 'insensitive' — MySQL collation (utf8mb4_unicode_ci) handles

@@ -63,7 +63,9 @@ export async function createAccount(v: SignupAccountInput) {
   const phone = canonicalPhone(v.phone)
   if (!phone) throw new AccountError('BAD_PHONE', 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
   if (await accountByPhone(phone)) throw new AccountError('ACCOUNT_EXISTS', 'This number already has an account: sign in or reset the password · الرقم ده عليه حساب: ادخل أو غيّر الباسورد')
-  if (v.who === 'SELF' && ageOn(v.dob!, cairoToday()) < 18) throw new AccountError('TOO_YOUNG', 'Signing up alone is from age 18; a parent makes the account · التسجيل لوحدك من سن 18، والأصغر ولي أمره يعمل الحساب')
+  // د2 (owner 5/12): a student may sign up alone at any age; under YOUNG_SELF_AGE the secretary is told to call (route)
+  const selfAge = v.who === 'SELF' ? ageOn(v.dob!, cairoToday()) : null
+  if (selfAge != null && (selfAge < 3 || selfAge > 90)) throw new AccountError('TOO_YOUNG', 'Check the date of birth · راجع تاريخ الميلاد')
   const loginEmail = await freeLoginEmail(v.email, phone)
   const partner = v.partnerCode ? await (await import('@/lib/partners/join')).partnerByJoinCode(v.partnerCode) : null
   if (v.partnerCode && !partner) throw new AccountError('BAD_PARTNER', 'This partner code is not active · كود الشريك ده مش شغال')
@@ -73,13 +75,13 @@ export async function createAccount(v: SignupAccountInput) {
     const guardian = await tx.guardian.create({
       data: {
         userId: user.id, firstName: v.firstName, lastName: v.lastName, phoneNumber: phone, email: v.email || null,
-        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: partner ? 'PARTNER' : 'WEBSITE', partnerId: partner?.id ?? null, referredBy: v.referral?.trim() || null, selfAccount: v.who === 'SELF', country: v.country, city: v.city,
+        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: partner ? 'PARTNER' : 'WEBSITE', partnerId: partner?.id ?? null, referredBy: v.referral?.trim() || null, selfAccount: v.who === 'SELF', country: v.country, city: v.city, governorate: v.governorate || null,
       },
     })
     if (v.who === 'SELF') {
       await tx.familyMember.create({ data: { guardianId: guardian.id, firstName: v.firstName, lastName: v.lastName, dateOfBirth: new Date(`${v.dob}T00:00:00Z`), gender: v.gender!, isSelf: true } })
     }
-    return { guardianId: guardian.id, userId: user.id, phone }
+    return { guardianId: guardian.id, userId: user.id, phone, selfAge }
   })
 }
 
@@ -97,7 +99,7 @@ export async function staffCreateAccount(staffId: string | null, v: StaffAccount
     const g = await tx.guardian.create({
       data: {
         userId: user.id, firstName: v.firstName, lastName: v.lastName, phoneNumber: phone, email: v.email || null,
-        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: source, selfAccount: v.who === 'SELF', country: v.country || 'Egypt', city: v.city || null,
+        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: source, selfAccount: v.who === 'SELF', country: v.country || 'Egypt', city: v.city || null, governorate: v.governorate || null,
       },
     })
     for (const m of v.members) await tx.familyMember.create({ data: memberData(g.id, m) })

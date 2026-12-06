@@ -12,7 +12,7 @@ import { Thumb } from '@/components/ui/thumb'
 import { AppCard } from '@/components/pwa/AppCard'
 import { FamilyInvoiceCard } from '@/components/portal/FamilyInvoiceCard'
 import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
-import { SpotlightCards } from '@/components/spotlight/SpotlightView'
+import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/SpotlightView'
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -29,6 +29,7 @@ import { FamilyAccountCard } from '@/components/portal/FamilyAccountCard'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
 import { SecondParentCard } from '@/components/portal/SecondParentCard'
 import { Bell, CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, Megaphone, Receipt, RefreshCw, Star } from 'lucide-react'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 type Need =
   | { kind: 'INVOICE'; id: string; studentId: string; child: string; amount: number; dueDate: string; late: boolean; daysLeft: number }
@@ -129,7 +130,7 @@ function KidCard({ k, today, ar }: { k: Kid; today: string; ar: boolean }) {
           ? <Thumb src={k.photo} size={44} alt="" className="h-11 w-11 rounded-full border-2 border-white/40 object-cover" />
           : <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1E7FA0] text-lg font-bold">{k.firstName.slice(0, 1)}</div>}
         <div className="min-w-0">
-          <p className="truncate font-bold"><bdi>{k.firstName}</bdi>{k.age ? <span className="font-normal text-white/70"> · {L(`${k.age} yrs`, `${k.age} سنين`)}</span> : null}</p>
+          <p className="truncate font-bold"><bdi>{k.firstName}</bdi>{k.age ? <span className="font-normal text-white/70"> · {L(`${k.age} yrs`, arCount(k.age, AR_NOUN.year))}</span> : null}</p>
           <p className="truncate text-xs text-[#3CC4DA]">{k.course ? `${k.course}${k.level ? ` · ${k.level}` : ''}` : L('No group yet', 'لسه مفيش جروب')}</p>
         </div>
         {k.needs > 0 && <span className="ms-auto rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold">{k.needs}</span>}
@@ -182,6 +183,7 @@ export default function ParentHomePage() {
   const [sheet, setSheet] = useState<'RENEWAL' | 'RATING' | null>(null)
   const qc = useQueryClient()
   const [allNeeds, setAllNeeds] = useState(false)
+  const spotCards = useSpotlightCardCount() // «needed from you» cards (a form to fill) count too: never «all done» above them
   const closeSheet = () => { setSheet(null); qc.invalidateQueries({ queryKey: ['parent-home'] }) }
   const hour = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }))
   const hello = hour < 12 ? L('Good morning', 'صباح الخير') : L('Good evening', 'مساء الخير')
@@ -196,7 +198,7 @@ export default function ParentHomePage() {
       <div>
         <p className="text-sm text-slate-500">{hello}{first ? `، ${first}` : ''}</p>
         <h1 className="text-xl font-bold text-slate-900">
-          {data.needs.length ? L(`${data.needs.length} thing(s) need your answer`, data.needs.length === 1 ? 'حاجة واحدة محتاجة ردك' : `${data.needs.length} حاجات محتاجة ردك`) : L('All done — nothing waiting for you', 'كله تمام — مفيش حاجة مستنياك')}
+          {(() => { const n = data.needs.length + spotCards; return n ? L(`${n} thing(s) need your answer`, n === 1 ? 'حاجة واحدة محتاجة ردك' : n === 2 ? 'حاجتين محتاجين ردك' : `${n} حاجات محتاجة ردك`) : L('All done — nothing waiting for you', 'كله تمام — مفيش حاجة مستنياك') })()}
         </h1>
       </div>
 

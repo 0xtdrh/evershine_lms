@@ -10,6 +10,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces } from '@/lib/places/server'
 import { DEFAULT_GUARANTEE, flowFor, guaranteeOn, guaranteeReport, guaranteeSettingsSchema, inWindow, refundMethod, type GuaranteeAnswer, type GuaranteeSettings } from './rules'
+import { cairoMidnight } from '@/lib/dates/cairo'
 
 export class GuaranteeError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -44,7 +45,7 @@ async function questionFor(studentId: string, s: GuaranteeSettings, now = new Da
   if (!guaranteeOn(s, { groupId: g.id, courseId: g.level?.subjectId ?? null, campusId: g.campusId })) return null
   // the session day ends in Cairo at 22:00 UTC: the window starts at the end of the session's day (safe for the family)
   const day = new Date(f.attendanceDate)
-  const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - 2 * 3_600_000)
+  const start = cairoMidnight(day.toISOString().slice(0, 10))
   if (!inWindow(start, now, s.windowHours + 24)) return null
   return { groupId: g.id, groupName: g.className, sessionDate: f.attendanceDate.toISOString().slice(0, 10), until: new Date(start.getTime() + (s.windowHours + 24) * 3_600_000).toISOString() }
 }

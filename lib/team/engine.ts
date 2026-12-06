@@ -9,7 +9,7 @@
  * Management (team_rankings:read) sees everything; anyone else on the staff sees only their own place. Pure maths: rules.ts.
  */
 import { prisma } from '@/lib/prisma'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, cairoMonthStart } from '@/lib/dates/cairo'
 import { checkPermission } from '@/lib/rbac'
 import { ALL_PLACES } from '@/lib/places/rules'
 import { performanceTable } from '@/lib/teachers/performance'
@@ -51,10 +51,10 @@ const STAFF_ROLES = ['ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARK
 const PORTAL = ['PARENT', 'STUDENT', 'GUARDIAN']
 
 export function monthRange(ym: string) {
-  const from = new Date(`${ym}-01T00:00:00+02:00`)
+  const from = cairoMonthStart(ym)
   const [y, m] = ym.split('-').map(Number)
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
-  return { from, to: new Date(new Date(`${next}-01T00:00:00+02:00`).getTime() - 1) }
+  return { from, to: new Date(cairoMonthStart(next).getTime() - 1) }
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10

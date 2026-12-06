@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { successResponse } from '@/lib/api-response'
 import { familyOf, getAccountsSettings } from '@/lib/accounts/engine'
 import { familySession } from '@/lib/accounts/portal'
+import { ensureUsername } from '@/lib/accounts/username-engine'
+import { familyPaths } from '@/lib/tests/path'
 
 export async function GET() {
   const f = await familySession()
@@ -12,8 +14,14 @@ export async function GET() {
     familyOf(f.guardian.id), getAccountsSettings(),
     prisma.user.findUnique({ where: { id: f.session.user.id }, select: { emailVerified: true } }),
   ])
+  // د2 (owner 5/12): each child who is a student signs in with a username — shown here (made the first time if missing)
+  const studs = await prisma.student.findMany({ where: { id: { in: people.map((p) => p.studentId).filter(Boolean) as string[] } }, select: { id: true, userId: true, firstName: true } })
+  const login = new Map<string, string>()
+  for (const s of studs) if (s.userId) login.set(s.id, await ensureUsername(s.userId, s.firstName).catch(() => ''))
+  // د3: each child's «discover your path» / level result
+  const paths = await familyPaths(f.guardian.id, people).catch(() => new Map())
   return successResponse({
     account: { ...f.guardian, emailVerified: !!user?.emailVerified },
-    people, settings: { unsuitable: settings.unsuitable, emailCheck: settings.emailCheck },
+    people: people.map((p) => ({ ...p, username: (p.studentId && login.get(p.studentId)) || null, path: paths.get(p.key) ?? null })), settings: { unsuitable: settings.unsuitable, emailCheck: settings.emailCheck },
   })
 }

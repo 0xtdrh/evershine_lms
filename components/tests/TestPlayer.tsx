@@ -3,6 +3,8 @@
 /**
  * 6-6: taking a test on the phone — cover → who (child's name, age, parent's mobile) → one question per screen with big
  * buttons → the result card (share it: S128) + the best groups with seats (S129) + «register».
+ * د3 (owner 5/12): opened from the registration with ?person=<child>&back=<registration page> by a signed-in family →
+ * no «who» screen (the account knows the child), the result is kept on the child, and «continue registration» goes back.
  */
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -10,12 +12,20 @@ import { Share2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import type { Card } from '@/lib/register/rules'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 type Q = { id: string; textEn: string; textAr: string; imageUrl: string | null; options: { id: string; textEn: string; textAr: string; imageUrl: string | null }[] }
 type Cover = { kind: 'TRACK' | 'LEVEL'; slug: string; titleEn: string; titleAr: string; introEn: string | null; introAr: string | null; settings: { answeredBy: string; childFromAge: number; minAge: number | null; maxAge: number | null; askPhone: boolean }; count: number }
-export type Result = { done: true; token: string; kind: string; slug: string; testTitleEn: string; testTitleAr: string; resultMode: string; childName: string | null; age: number | null; outcome: { key: string; titleEn: string; titleAr: string; textEn: string; textAr: string; imageUrl: string | null; emoji: string | null; courseSlug: string | null } | null }
+export type Result = { done: true; token: string; kind: string; slug: string; testTitleEn: string; testTitleAr: string; resultMode: string; childName: string | null; age: number | null; outcome: { key: string; titleEn: string; titleAr: string; textEn: string; textAr: string; imageUrl: string | null; emoji: string | null; courseSlug: string | null } | null; refCode?: string | null; forChild?: boolean }
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
 const tx = (en: string | null | undefined, ar: string | null | undefined) => L(en || ar || '', ar || en || '')
+/** d3: only a page of this site may be the «back» link (never another site). */
+export const safeBack = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') && !v.includes('\\') ? v.slice(0, 400) : null)
+function urlParams() {
+  if (typeof window === 'undefined') return { person: null, back: null, src: null }
+  const q = new URLSearchParams(window.location.search)
+  return { person: q.get('person'), back: safeBack(q.get('back')), src: q.get('src') }
+}
 
 export function TestPlayer({ cover }: { cover: Cover }) {
   const { locale } = useI18n()
@@ -32,11 +42,13 @@ export function TestPlayer({ cover }: { cover: Cover }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
+  const [ctx] = useState(urlParams)
   const start = async () => {
     setBusy(true); setErr(null)
     try {
-      const src = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('src') : null
-      const r = await fetchApi<{ token: string; who: 'PARENT' | 'CHILD'; questions: Q[] | null; question: Q | null; total: number }>(`/api/public/tests/${cover.slug}/start`, { method: 'POST', body: JSON.stringify({ childName: who.childName || null, age: who.age ? Number(who.age) : null, name: who.name || null, phone: who.phone || null, source: src }) })
+      const src = ctx.src
+      const body = ctx.person ? { person: ctx.person, source: src } : { childName: who.childName || null, age: who.age ? Number(who.age) : null, name: who.name || null, phone: who.phone || null, source: src }
+      const r = await fetchApi<{ token: string; who: 'PARENT' | 'CHILD'; questions: Q[] | null; question: Q | null; total: number }>(`/api/public/tests/${cover.slug}/start`, { method: 'POST', body: JSON.stringify(body) })
       setToken(r.token); setHint(r.who)
       setQuestions(r.questions ?? (r.question ? [r.question] : [])); setI(0); setStep({ n: 1, total: r.total }); setStage('Q')
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
@@ -62,7 +74,7 @@ export function TestPlayer({ cover }: { cover: Cover }) {
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
   }
 
-  if (stage === 'DONE' && result) return <ResultCard r={result} showSuggestions />
+  if (stage === 'DONE' && result) return <ResultCard r={result} showSuggestions back={ctx.back} />
   const q = questions[i]
   const ageOk = !who.age || ((cover.settings.minAge == null || Number(who.age) >= cover.settings.minAge) && (cover.settings.maxAge == null || Number(who.age) <= cover.settings.maxAge))
   const canStart = who.childName.trim().length >= 2 && !!who.age && ageOk && (!cover.settings.askPhone || who.phone.replace(/\D/g, '').length >= 10)
@@ -75,14 +87,16 @@ export function TestPlayer({ cover }: { cover: Cover }) {
           <h1 className="text-2xl font-bold text-slate-900">{tx(cover.titleEn, cover.titleAr)}</h1>
           {(cover.introEn || cover.introAr) && <p className="whitespace-pre-line text-slate-600">{tx(cover.introEn, cover.introAr)}</p>}
           <p className="text-sm text-slate-500">{L(`${cover.count} questions · about ${Math.max(1, Math.round(cover.count / 3))} min`, `${cover.count} سؤال · حوالي ${Math.max(1, Math.round(cover.count / 3))} دقيقة`)}</p>
-          <button type="button" onClick={() => setStage('WHO')} className="min-h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold text-white active:scale-[0.98]">{L('Start', 'يلا نبدأ')}</button>
+          {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
+          <button type="button" disabled={busy} onClick={() => (ctx.person ? start() : setStage('WHO'))} className="min-h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold text-white active:scale-[0.98] disabled:opacity-60">{busy ? '…' : L('Start', 'يلا نبدأ')}</button>
+          {ctx.back && <Link href={ctx.back} className="block text-sm font-semibold text-slate-500">{L('Skip: I know what I want', 'تخطّى: أنا عارف عايز إيه')}</Link>}
         </section>
       )}
       {stage === 'WHO' && (
         <section className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
           <label className="block space-y-1 text-sm font-medium text-slate-700">{L("Child's first name", 'اسم الطفل')}<input className={inp} value={who.childName} onChange={(e) => setWho({ ...who, childName: e.target.value })} /></label>
           <label className="block space-y-1 text-sm font-medium text-slate-700">{L('Age', 'السن')}
-            <select className={inp} value={who.age} onChange={(e) => setWho({ ...who, age: e.target.value })}><option value="">—</option>{Array.from({ length: 30 }, (_, n) => n + 4).map((a) => <option key={a} value={a}>{L(`${a} years`, `${a} سنة`)}</option>)}</select>
+            <select className={inp} value={who.age} onChange={(e) => setWho({ ...who, age: e.target.value })}><option value="">—</option>{Array.from({ length: 30 }, (_, n) => n + 4).map((a) => <option key={a} value={a}>{L(`${a} years`, arCount(a, AR_NOUN.year))}</option>)}</select>
           </label>
           {!ageOk && <p className="text-sm text-rose-600">{L(`This test is for ages ${cover.settings.minAge ?? ''}–${cover.settings.maxAge ?? ''}.`, `الاختبار ده لسن ${cover.settings.minAge ?? ''}–${cover.settings.maxAge ?? ''}.`)}</p>}
           {cover.settings.askPhone && <>
@@ -120,7 +134,7 @@ export function TestPlayer({ cover }: { cover: Cover }) {
   )
 }
 
-export function ResultCard({ r, showSuggestions }: { r: Result; showSuggestions?: boolean }) {
+export function ResultCard({ r, showSuggestions, back }: { r: Result; showSuggestions?: boolean; back?: string | null }) {
   useI18n()
   const [cards, setCards] = useState<Card[] | null>(null)
   useEffect(() => {
@@ -130,7 +144,10 @@ export function ResultCard({ r, showSuggestions }: { r: Result; showSuggestions?
   const o = r.outcome
   const share = async () => {
     const url = `${window.location.origin}/t/r/${r.token}`
-    const text = L(`${r.childName ?? 'My child'}: ${o?.titleEn ?? ''} ${o?.emoji ?? ''} — TechNova`, `${r.childName ?? 'ابني'}: ${o?.titleAr ?? ''} ${o?.emoji ?? ''} — TechNova`)
+    const code = r.refCode ? L(`
+Register with my code ${r.refCode}`, `
+سجّل بالكود بتاعي ${r.refCode}`) : ''
+    const text = L(`${r.childName ?? 'My child'}: ${o?.titleEn ?? ''} ${o?.emoji ?? ''} — TechNova`, `${r.childName ?? 'ابني'}: ${o?.titleAr ?? ''} ${o?.emoji ?? ''} — TechNova`) + code
     try { if (navigator.share) { await navigator.share({ title: 'TechNova', text, url }); return } } catch { /* closed */ }
     window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener')
   }
@@ -150,8 +167,10 @@ export function ResultCard({ r, showSuggestions }: { r: Result; showSuggestions?
       </section>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={share} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white font-semibold text-slate-800"><Share2 className="h-5 w-5" />{L('Share', 'شارك')}</button>
-        <Link href={registerHref} className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-emerald-600 font-bold text-white">{L('Register now', 'سجّل دلوقتي')}</Link>
+        <Link href={back ?? registerHref} className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-emerald-600 font-bold text-white">{back ? L('Continue registration', 'كمّل التسجيل') : L('Register now', 'سجّل دلوقتي')}</Link>
       </div>
+      {r.forChild && <p className="text-center text-xs text-slate-500">{L("Saved on the child's file — the registration shows this course first.", 'اتحفظت على ملف الطفل — التسجيل هيعرض الكورس ده الأول.')}</p>}
+      {r.refCode && showSuggestions && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-900">{L('Friends who register with your code: ', 'صحابك اللي يسجّلوا بالكود بتاعك: ')}<b dir="ltr">{r.refCode}</b></p>}
       {showSuggestions && cards && cards.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold text-slate-900">{L('Best groups with seats now', 'أنسب جروبات فيها مكان دلوقتي')}</h2>

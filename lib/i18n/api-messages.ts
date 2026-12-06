@@ -26,6 +26,7 @@ const KNOWN: Record<string, string> = {
   'Invalid payment proof format. Only JPG, PNG, and PDF are accepted.': 'نوع الملف مش مقبول. ابعت صورة JPG أو PNG أو ملف PDF بس.',
   'The proof must be uploaded through the system': 'ارفع الإيصال من هنا (مش لينك من مكان تاني).',
   'Cannot upload proof for a paid invoice': 'الفاتورة دي مدفوعة خلاص.',
+  'You can only open your own branch': 'تقدر تفتح فروعك بس.',
   'Validation failed': 'البيانات فيها حاجة ناقصة أو غلط.',
 }
 

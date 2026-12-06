@@ -5,6 +5,8 @@ describe('Arabic counts', () => {
   it('1 / 2 / 3-10 / 11+', () => {
     expect(arCount(1, AR_NOUN.student)).toBe('1 طالب')
     expect(arCount(2, AR_NOUN.student)).toBe('2 طالبين')
+    expect(arCount(10, AR_NOUN.year)).toBe('10 سنين') // a child's age (owner 6/12: «10 سنة» was wrong)
+    expect(arCount(14, AR_NOUN.year)).toBe('14 سنة')
     expect(arCount(6, AR_NOUN.student)).toBe('6 طلاب')
     expect(arCount(10, AR_NOUN.session)).toBe('10 حصص')
     expect(arCount(11, AR_NOUN.student)).toBe('11 طالب')

@@ -20,6 +20,8 @@ export type Card = {
   slug: string; title: { en: string; ar: string }; levelId: string; levelName: string; course: string; perMonth: boolean
   mode: 'BRANCH' | 'ONLINE' | 'RECORDED'
   groupId: string | null; groupName: string | null; campusId: string | null; campusName: string | null
+  /** a partner's place open to the public (owner 6/12) — the card says so */
+  partnerPlace?: boolean
   slots: Slot[]; startDate: string | null; nextSession: string | null
   free: number | null; full: boolean; price: number | null
   plan?: 'ONE_TIME' | 'SUBSCRIPTION' | null; days?: number | null

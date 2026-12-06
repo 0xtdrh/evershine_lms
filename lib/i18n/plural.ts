@@ -14,6 +14,7 @@ export const AR_NOUN = {
   invoice: { one: 'فاتورة', two: 'فاتورتين', few: 'فواتير' },
   room: { one: 'قاعة', two: 'قاعتين', few: 'قاعات' },
   hour: { one: 'ساعة', two: 'ساعتين', few: 'ساعات' },
+  year: { one: 'سنة', two: 'سنتين', few: 'سنين' },
 } satisfies Record<string, ArNoun>
 
 /** "6 طلاب", "2 طالبين", "12 طالب", "1 طالب" (the number is part of the text). */

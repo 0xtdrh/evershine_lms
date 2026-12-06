@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Six phases 1-A: the family makes its account (parent, or a student of 18+ alone). Ready at once: the page signs in with
+ * Six phases 1-A: the family makes its account (parent, or a student alone — any age since د2 6/12; under 12 the secretary calls). Ready at once: the page signs in with
  * the phone + password and opens "My children", where the family adds its children and sees the courses that suit them.
  * API POST /api/public/account. A phone that already has an account is sent to sign in / reset the password.
  */
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { L, useI18n } from '@/lib/i18n/client'
+import { GOVERNORATES, governorate } from '@/lib/places/egypt'
 
 type Who = 'PARENT' | 'SELF'
 
@@ -24,7 +25,7 @@ export default function SignupPage() {
   const bi = (m: string) => (m.includes(' · ') ? m.split(' · ')[locale === 'ar' ? 1 : 0] : m)
   const router = useRouter()
   const [who, setWho] = useState<Who>('PARENT')
-  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', password2: '', relationship: '', country: 'Egypt', city: '', dob: '', gender: '', website: '' })
+  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', password: '', password2: '', relationship: '', country: 'Egypt', city: '', governorate: '', dob: '', gender: '', website: '' })
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -48,7 +49,7 @@ export default function SignupPage() {
     if (!agree) return setErr(L('Please accept the terms', 'لازم توافق على الشروط'))
     setBusy(true)
     try {
-      const body = { who, firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email || null, password: f.password, relationship: who === 'PARENT' ? f.relationship || null : null, country: f.country, city: f.city, dob: who === 'SELF' ? f.dob : null, gender: who === 'SELF' ? f.gender || null : null, agree: true, website: f.website, partnerCode: partner?.code ?? null, referral: referral.trim() || null }
+      const body = { who, firstName: f.firstName, lastName: f.lastName, phone: f.phone, email: f.email || null, password: f.password, relationship: who === 'PARENT' ? f.relationship || null : null, country: f.country, city: f.city, governorate: f.governorate && f.governorate !== 'abroad' ? f.governorate : null, dob: who === 'SELF' ? f.dob : null, gender: who === 'SELF' ? f.gender || null : null, agree: true, website: f.website, partnerCode: partner?.code ?? null, referral: referral.trim() || null }
       const r = await fetch('/api/public/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => null)
       if (r.status === 429) return setErr(L('Too many tries. Try again later.', 'محاولات كتير. جرّب كمان شوية.'))
@@ -64,6 +65,8 @@ export default function SignupPage() {
       try {
         const cb = new URLSearchParams(window.location.search).get('callbackUrl')
         if (cb && cb.startsWith('/dashboard/my-children')) next = `${cb}${cb.includes('?') ? '&' : '?'}welcome=1`
+        // Registration د1 (owner 6/12): the account first, then straight back to the registration step the family was going to
+        else if (cb && /^\/register(\?|$)/.test(cb)) next = cb
       } catch { /* ignore */ }
       router.push(res?.ok ? next : '/login')
     } catch {
@@ -84,10 +87,11 @@ export default function SignupPage() {
   return (
     <AuthLayout pageType="signup">
       <form onSubmit={submit} className="space-y-4" noValidate>
+        <p className="rounded-2xl bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-800">{L('One minute · no payment now', 'دقيقة واحدة · من غير دفع دلوقتي')}</p>
         {partner ? <p className="rounded-2xl bg-violet-50 p-3 text-sm text-violet-900">{L(`You are signing up through ${partner.name}.`, `انت بتسجّل عن طريق ${partner.name}.`)}</p> : null}
         <div className="flex gap-2">
           {choice('PARENT', L('I am a parent', 'أنا ولي أمر'), L('For my child(ren)', 'لابني أو ولادي'))}
-          {choice('SELF', L('I am the student', 'أنا الطالب'), L('Age 18 or more', 'من سن 18'))}
+          {choice('SELF', L('I am the student', 'أنا الطالب'), L('Any age · with your own mobile', 'أي سن · بموبايلك انت'))}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label htmlFor="fn">{L('First name', 'الاسم الأول')}</Label><Input id="fn" value={f.firstName} onChange={set('firstName')} autoComplete="given-name" required /></div>
@@ -105,10 +109,22 @@ export default function SignupPage() {
           <div><Label htmlFor="rel">{L('You are the child’s…', 'انت بالنسبة للطفل…')}</Label>
             <select id="rel" value={f.relationship} onChange={set('relationship')} className="h-10 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm"><option value="">—</option><option value="Father">{L('Father', 'الأب')}</option><option value="Mother">{L('Mother', 'الأم')}</option><option value="Other">{L('Other', 'تاني')}</option></select></div>
         )}
+        {/* Registration د1 (owner 6/12): governorate → city from the list (the family sees the branches of its city) */}
         <div className="grid grid-cols-2 gap-3">
-          <div><Label htmlFor="co">{L('Country', 'الدولة')}</Label><Input id="co" value={f.country} onChange={set('country')} autoComplete="country-name" /></div>
-          <div><Label htmlFor="ci">{L('City', 'المدينة')}</Label><Input id="ci" value={f.city} onChange={set('city')} autoComplete="address-level2" required /></div>
+          <div><Label htmlFor="gov">{L('Governorate', 'المحافظة')}</Label>
+            <select id="gov" value={f.governorate} onChange={(e) => setF({ ...f, governorate: e.target.value, city: '', country: e.target.value === 'abroad' ? '' : 'Egypt' })} className="h-10 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm" required>
+              <option value="">—</option>{GOVERNORATES.map((g) => <option key={g.key} value={g.key}>{L(g.en, g.ar)}</option>)}<option value="abroad">{L('Outside Egypt', 'برّه مصر')}</option>
+            </select></div>
+          {f.governorate === 'abroad' ? (
+            <div><Label htmlFor="co">{L('Country', 'الدولة')}</Label><Input id="co" value={f.country} onChange={set('country')} autoComplete="country-name" required /></div>
+          ) : (
+            <div><Label htmlFor="ci">{L('City', 'المدينة')}</Label>
+              <select id="ci" value={f.city} onChange={set('city')} disabled={!f.governorate} className="h-10 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm disabled:opacity-50" required>
+                <option value="">—</option>{(governorate(f.governorate)?.cities ?? []).map((x) => <option key={x.key} value={x.key}>{L(x.en, x.ar)}</option>)}
+              </select></div>
+          )}
         </div>
+        {f.governorate === 'abroad' && <div><Label htmlFor="ci2">{L('City', 'المدينة')}</Label><Input id="ci2" value={f.city} onChange={set('city')} autoComplete="address-level2" required /></div>}
         <div className="grid grid-cols-2 gap-3">
           <div><Label htmlFor="pw">{L('Password (8+)', 'الباسورد (8 أو أكتر)')}</Label><Input id="pw" type="password" value={f.password} onChange={set('password')} autoComplete="new-password" required /></div>
           <div><Label htmlFor="pw2">{L('Again', 'تاني')}</Label><Input id="pw2" type="password" value={f.password2} onChange={set('password2')} autoComplete="new-password" required /></div>

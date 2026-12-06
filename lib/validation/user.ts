@@ -14,7 +14,7 @@ export const loginSchema = z.object({
     .trim()
     .min(3, 'Enter your email or phone number')
     // email, phone (parents) or a student's registration number (TN/2026/0001)
-    .refine((v) => v.includes('@') ? z.string().email().safeParse(v).success : /^[+\d][\d\s\-()]{6,}$/.test(toLatinDigits(v)) || /^tn[\s/\-._]?\d{4}[\s/\-._]?\d{1,6}$/i.test(v) || /^[a-z]+\d{4,6}$/i.test(v), 'Enter a valid email, phone number or registration number'),
+    .refine((v) => v.includes('@') ? z.string().email().safeParse(v).success : /^[+\d][\d\s\-()]{6,}$/.test(toLatinDigits(v)) || /^tn[\s/\-._]?\d{4}[\s/\-._]?\d{1,6}$/i.test(v) || /^[a-z]+\d{4,6}$/i.test(v) || /^[a-z]{2,12}\.tn\d{2,6}$/i.test(v.trim()), 'Enter a valid email, phone number, username or registration number'),
   password: z
     .string({ required_error: 'Password is required' })
     .min(6, 'Password must be at least 6 characters'),

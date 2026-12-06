@@ -19,6 +19,7 @@ function View({ token }: { token: string }) {
         {error && !data && <p className="rounded-3xl bg-white p-8 text-center text-slate-600">{L('Not found.', 'مش موجود.')}</p>}
         {data && <>
           <ResultCard r={data} />
+          {data.refCode && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-900">{L('Registering? Give this code: ', 'هتسجّل؟ قول الكود ده: ')}<b dir="ltr">{data.refCode}</b></p>}
           <Link href={`/t/${data.slug}?src=share`} className="flex min-h-12 items-center justify-center rounded-2xl border-2 border-indigo-200 bg-white font-bold text-indigo-700">{L('Take the test for your child too', 'اعمل الاختبار لابنك انت كمان')}</Link>
         </>}
       </div>

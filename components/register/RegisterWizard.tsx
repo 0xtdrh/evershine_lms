@@ -11,12 +11,16 @@ import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { fetchApi } from '@/lib/api-client'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { commonGroup, dobFrom, type Card } from '@/lib/register/rules'
+import { cityLabel } from '@/lib/places/egypt'
 import { useRegisterTexts } from './useRegisterTexts'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { PATH_MIN_AGE } from '@/lib/tests/rules'
 
 type Mode = 'PUBLIC' | 'FAMILY' | 'STAFF'
-type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null }
+type Path = { token: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null }
+type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
 type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
-type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[] }
+type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
 type Done = { newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; status?: string; error?: string }[] }
 
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
@@ -47,6 +51,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const [pick, setPick] = useState<(Card | null)[]>([])
   const [more, setMore] = useState<number | null>(null)
   const [together, setTogether] = useState(true)
+  // Registration د1: the family's city has no branch → online first; «show the branches anyway» / «tell me when you open»
+  const [showAll, setShowAll] = useState(false)
+  const [told, setTold] = useState(false)
+  // د3 «discover your path» (8+): skipped per child («I know what I want»); a path course with no group open → all courses
+  const [skipPath, setSkipPath] = useState<string[]>([])
+  const [pathOff, setPathOff] = useState<boolean[]>([])
+  const [resume, setResume] = useState(false)
   // screen 3
   const [pay, setPay] = useState<'BRANCH' | 'ACCOUNT'>('BRANCH')
   const [code, setCode] = useState('')
@@ -57,7 +68,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   // a signed-in family sees its children at once
   useEffect(() => {
     if (mode !== 'FAMILY') return
-    fetchApi<{ guardianId: string; people: Person[] }>('/api/register/family').then((f) => { setFamily(f); setKids(f.people.length ? [] : [{ ...EMPTY_KID }]) }).catch(() => {})
+    fetchApi<{ guardianId: string; people: Person[] }>('/api/register/family').then((f) => {
+      setFamily(f)
+      // د3: back from «discover your path» (?kids=<keys>) → the same children, straight to «what and when?»
+      const back = new URLSearchParams(window.location.search).get('kids')?.split(',').filter((k) => f.people.some((p) => p.key === k)) ?? []
+      setKids(back.length ? back.map((k) => ({ ...EMPTY_KID, person: k })) : f.people.length ? [] : [{ ...EMPTY_KID }])
+      if (back.length) setResume(true)
+    }).catch(() => {})
   }, [mode])
 
   const lookUp = async () => {
@@ -81,23 +98,42 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
     fetch('/api/public/register/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ sid, step: n, phone: mode === 'FAMILY' ? null : parent.phone || null, name: mode === 'FAMILY' ? null : `${parent.firstName} ${parent.lastName}`.trim() || null, source: typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('src') : null, mode }) }).catch(() => {})
   }
   useEffect(() => { track(1) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const loadCards = async (cid = campusId) => {
+  const pathOf = (k: Kid) => (k.person ? family?.people.find((p) => p.key === k.person)?.path ?? null : null)
+  const loadCards = async (cid = campusId, all = showAll) => {
     setBusy(true); setErr(null)
     try {
       const base = mode === 'PUBLIC' ? '/api/public/register/suggest' : '/api/register/suggest'
-      const res = await Promise.all(kids.map((k) => {
+      const one = (k: Kid, kslug: string | null) => {
         const q = new URLSearchParams()
         if (k.person) q.set('person', k.person); else q.set('dob', kidDob(k)!)
         if (family?.guardianId && mode === 'STAFF') q.set('guardianId', family.guardianId)
         if (cid) q.set('campusId', cid)
-        if (slug) q.set('slug', slug)
+        if (kslug) q.set('slug', kslug)
+        if (all) q.set('all', '1')
         return fetchApi<Suggest>(`${base}?${q}`)
+      }
+      const off: boolean[] = []
+      const res = await Promise.all(kids.map(async (k, i) => {
+        // د3: the child's path result picks the course when the page did not (owner: the result is used as it is)
+        const fromPath = !slug ? pathOf(k)?.courseSlug ?? null : null
+        const r = await one(k, slug ?? fromPath)
+        if (fromPath && !r.all.length) { off[i] = true; return one(k, null) }
+        return r
       }))
+      setPathOff(off)
       setSug(res)
       setPick(res.map((r) => r.top[0] ?? null))
       setStep(2)
       track(2)
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
+  }
+
+  useEffect(() => { if (resume && kids.length && kids.every((k) => k.person)) { setResume(false); loadCards() } }, [resume, kids]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pathHref = (person: string) => {
+    if (!trackTest || typeof window === 'undefined') return '#'
+    const here = new URLSearchParams(window.location.search)
+    here.set('kids', kids.map((k) => k.person).filter(Boolean).join(','))
+    return `/t/${trackTest.slug}?src=register&person=${encodeURIComponent(person)}&back=${encodeURIComponent(`${window.location.pathname}?${here}`)}`
   }
 
   const shared = useMemo(() => (sug.length > 1 ? commonGroup(sug.map((s) => s.all)) : null), [sug])
@@ -170,7 +206,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                   <button key={p.key} type="button" aria-pressed={on} onClick={() => setKids(on ? kids.filter((k) => k.person !== p.key) : [...kids, { ...EMPTY_KID, person: p.key }])} className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 text-start ${on ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
                     <span className={`grid h-6 w-6 place-items-center rounded-md border ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-4 w-4" />}</span>
                     <span className="flex-1 font-semibold text-slate-800">{p.firstName} {p.lastName}</span>
-                    {p.age != null && <span className="text-sm text-slate-500">{L(`${p.age} years`, `${p.age} سنة`)}</span>}
+                    {p.age != null && <span className="text-sm text-slate-500">{L(`${p.age} years`, arCount(p.age, AR_NOUN.year))}</span>}
                   </button>
                 )
               })}
@@ -205,6 +241,16 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
 
       {step === 2 && (
         <section className="space-y-4">
+          {sug[0]?.area && !sug[0].area.covered && !showAll && (
+            <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+              <p className="font-bold">{L(`We have no branch in ${cityLabel(sug[0].area.city, false)} yet`, `لسه مفيش فرع لينا في ${cityLabel(sug[0].area.city, true)}`)}</p>
+              <p>{L('These are the ways that work for you from home (online / recorded).', 'دي الطرق اللي تنفعك من البيت (أونلاين / مسجّل).')}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={told} onClick={async () => { try { await fetchApi('/api/register/notify-city', { method: 'POST' }); setTold(true) } catch (e) { setErr(bi((e as Error).message)) } }} className="min-h-11 rounded-xl bg-sky-700 px-4 font-semibold text-white disabled:opacity-60">{told ? L('Done — we will tell you ✓', 'تمام — هنبلّغك ✓') : L('Tell me when you open here', 'بلّغني لما تفتحوا عندنا')}</button>
+                <button type="button" onClick={() => { setShowAll(true); loadCards(campusId, true) }} className="min-h-11 rounded-xl border border-sky-300 px-4 font-semibold text-sky-800">{L('Show your branches anyway', 'اعرض فروعكم برضه')}</button>
+              </div>
+            </div>
+          )}
           {sug[0]?.branches.length > 0 && (
             <label className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-700"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{L('Nearest branch', 'أقرب فرع')}
               <select className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-2" value={campusId} onChange={(e) => { setCampusId(e.target.value); loadCards(e.target.value) }}><option value="">{L('Any', 'أي فرع')}</option>{sug[0].branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -217,10 +263,29 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
               <span className={`grid h-6 w-6 place-items-center rounded-md border ${together ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}`}>{together && <Check className="h-4 w-4" />}</span>
             </button>
           )}
-          {trackTest && mode !== 'STAFF' && <Link href={`/t/${trackTest.slug}?src=register`} className="flex min-h-12 items-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800">🧭 {L('Not sure which course? Take the short test', 'مش عارف تختار؟ اعمل الاختبار القصير')}</Link>}
+          {trackTest && (mode === 'PUBLIC' || (mode === 'FAMILY' && kids.some((k) => !k.person))) && <Link href={`/t/${trackTest.slug}?src=register`} className="flex min-h-12 items-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800">🧭 {L('Not sure which course? Take the short test', 'مش عارف تختار؟ اعمل الاختبار القصير')}</Link>}
           {sug.map((s, i) => (
             <div key={i} className="space-y-2">
-              <h2 className="font-bold text-slate-900">{kidName(i)}{s.age != null ? <span className="font-normal text-slate-500"> · {L(`${s.age} years`, `${s.age} سنة`)}</span> : null}</h2>
+              <h2 className="font-bold text-slate-900">{kidName(i)}{s.age != null ? <span className="font-normal text-slate-500"> · {L(`${s.age} years`, arCount(s.age, AR_NOUN.year))}</span> : null}</h2>
+              {mode === 'FAMILY' && trackTest && kids[i]?.person && s.age != null && s.age >= PATH_MIN_AGE && (() => {
+                const pth = pathOf(kids[i]); const person = kids[i].person!
+                if (pth) return (
+                  <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900">
+                    <span className="flex-1">🧭 {L(`${kidName(i)}'s path: `, `مسار ${kidName(i)}: `)}<b>{L(pth.titleEn || pth.titleAr, pth.titleAr || pth.titleEn)} {pth.emoji ?? ''}</b>{pathOff[i] ? <span className="block text-xs text-violet-700">{L('No group of this course is open now — all the choices are below.', 'مفيش جروب للكورس ده مفتوح دلوقتي — كل الاختيارات تحت.')}</span> : null}</span>
+                    <Link href={pathHref(person)} className="text-xs font-semibold text-violet-700 underline">{L('Take it again', 'اعمله تاني')}</Link>
+                  </div>
+                )
+                if (skipPath.includes(person)) return null
+                return (
+                  <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-3">
+                    <p className="text-sm text-indigo-900"><b>{L(`Not sure what suits ${kidName(i)}?`, `مش متأكد إيه اللي يناسب ${kidName(i)}؟`)}</b> {L('A few fun questions with Nova — the result chooses the course.', 'كام سؤال لطيف مع نوفا — والنتيجة بتختار الكورس.')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Link href={pathHref(person)} className="inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white">🧭 {L(`Discover ${kidName(i)}'s path`, `اكتشف مسار ${kidName(i)}`)}</Link>
+                      <button type="button" onClick={() => setSkipPath([...skipPath, person])} className="min-h-11 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-semibold text-indigo-800">{L('I know what I want', 'أنا عارف عايز إيه')}</button>
+                    </div>
+                  </div>
+                )
+              })()}
               {!s.all.length ? (
                 <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{L('No course is open for this age right now. Send the request and we will call you.', 'مفيش كورس مفتوح للسن ده دلوقتي. كلّمنا وهنرتّب لك.')}</p>
               ) : (
@@ -287,7 +352,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
 function modeText(c: Card) {
   if (c.mode === 'RECORDED') return `🎬 ${L('Recorded', 'مسجّل')}${c.days ? ` · ${L(`${c.days} days`, `${c.days} يوم`)}` : ''}`
   const days = c.slots.map((s) => `${dayName(s.dayOfWeek)} ${to12(s.time)}`).join(' · ')
-  return `${c.mode === 'ONLINE' ? `💻 ${L('Live online', 'أونلاين لايف')}` : `🏫 ${c.campusName}`}${c.groupName ? ` · ${c.groupName}` : ''}${days ? ` · ${days}` : ''}`
+  return `${c.mode === 'ONLINE' ? `💻 ${L('Live online', 'أونلاين لايف')}` : `🏫 ${c.campusName}${c.partnerPlace ? ` (${L('partner place', 'مكان شريك')})` : ''}`}${c.groupName ? ` · ${c.groupName}` : ''}${days ? ` · ${days}` : ''}`
 }
 
 function CardView({ c, on, onPick }: { c: Card; on: boolean; onPick: () => void }) {

@@ -12,7 +12,7 @@
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, cairoMidnight } from '@/lib/dates/cairo'
 import { loadPlaces } from '@/lib/places/server'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
@@ -145,7 +145,7 @@ export async function feed(user: User, q: { scope?: string | null; kind?: string
 
 // ── writing ─────────────────────────────────────────────────────────────────
 
-const startOfToday = () => new Date(`${cairoToday()}T00:00:00+02:00`)
+const startOfToday = () => cairoMidnight(cairoToday())
 
 function checkChildText(...texts: (string | null | undefined)[]) {
   const problems = [...new Set(texts.flatMap((t) => textProblems(t ?? '')))]

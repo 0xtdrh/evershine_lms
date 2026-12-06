@@ -15,7 +15,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   if (parsed.data.website) return errors.badRequest('Bad request')
   // a signed-in family: the try goes on its file
   const s = await auth().catch(() => null)
-  let guardianId: string | null = null
-  if (s?.user && ['PARENT', 'GUARDIAN'].includes(s.user.role as string)) guardianId = (await (await import('@/lib/accounts/engine')).guardianOfUser(s.user.id as string))?.id ?? null
-  try { return createdResponse(await startTest((await params).slug, parsed.data as never, { ip: ip === 'unknown' ? null : ip, guardianId })) } catch (e) { return fail(e) }
+  // د3: a family (or a student: his family, for himself) takes it FOR one child → kept on the child
+  const fam = s?.user ? await (await import('@/lib/tests/path')).testFamilyOf({ id: s.user.id as string, role: s.user.role as string }) : null
+  const v = fam?.ownKey && !parsed.data.person ? { ...parsed.data, person: fam.ownKey } : parsed.data
+  if (fam?.ownKey && v.person !== fam.ownKey) return errors.forbidden('A student takes it for himself · الطالب يعمله لنفسه بس')
+  try { return createdResponse(await startTest((await params).slug, v as never, { ip: ip === 'unknown' ? null : ip, guardianId: fam?.guardianId ?? null })) } catch (e) { return fail(e) }
 }

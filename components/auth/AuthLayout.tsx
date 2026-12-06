@@ -31,7 +31,7 @@ import { L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 
 interface AuthLayoutProps {
   children: React.ReactNode
-  pageType: 'login' | 'forgot-password' | 'reset-password' | 'change-password' | 'signup' | 'account-setup'
+  pageType: 'login' | 'forgot-password' | 'reset-password' | 'change-password' | 'signup' | 'account-setup' | 'parent-link'
 }
 
 /** 2026-10-24: titles in the screen language (were English only). */
@@ -59,6 +59,11 @@ const PAGE = () => ({
   'account-setup': {
     title:    L('Choose your password', 'اختار الباسورد بتاعك'),
     sub:      L('TechNova made your family account. Choose a password to open it.', 'TechNova عملتلك حساب العيلة. اختار باسورد علشان تفتحه.'),
+    back:     null,
+  },
+  'parent-link': {
+    title:    L('Follow your child at TechNova', 'تابع ابنك في TechNova'),
+    sub:      L('Your child asked you to follow and pay for the courses.', 'ابنك طلب منك تتابع وتدفع الكورسات.'),
     back:     null,
   },
   'change-password': {

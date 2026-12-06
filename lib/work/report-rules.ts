@@ -7,13 +7,14 @@
  *  S155  which tasks get a reminder (due tomorrow, not reminded yet)
  * Tests: tests/work-report.test.ts.
  */
+import { cairoToday } from '../dates/cairo'
 
 export interface ReportTask {
   assigneeId: string; status: string; dueDate: string | null; doneAt: Date | null; deadlineAt: Date | null
   autoKind: string | null; campusId: string | null; createdAt: Date
 }
 
-const cairoDay = (d: Date) => new Date(d.getTime() + 2 * 3_600_000).toISOString().slice(0, 10)
+const cairoDay = (d: Date) => cairoToday(d)
 
 /** Done on time: before the deadline (automatic tasks) or on / before the due day. Done with no date = on time. */
 export function doneOnTime(t: ReportTask): boolean | null {

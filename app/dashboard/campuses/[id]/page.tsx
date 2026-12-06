@@ -20,11 +20,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ArrowLeft, Building2, Loader2, MapPin, Phone, MessageCircle, Clock, Users, Pencil } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { safeHref } from '@/lib/validation/web-url'
+import { GOVERNORATES, cityLabel, governorate } from '@/lib/places/egypt'
 
 interface Profile {
   campus: {
     id: string; name: string; code: string; address: string; phone: string; email: string
     mapUrl: string | null; whatsapp: string | null; workingHours: string | null; roomsCount: number | null
+    governorate?: string | null; city?: string | null; kind?: string; openToPublic?: boolean
     maxStudents: number | null; managerUserId: string | null; profileNotes: string | null; isActive: boolean; manager: string | null; principalName?: string | null
   }
   team: {
@@ -58,7 +60,7 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
     setForm({
       address: c.address, phone: c.phone, email: c.email, mapUrl: c.mapUrl ?? '', whatsapp: c.whatsapp ?? '', workingHours: c.workingHours ?? '',
       roomsCount: c.roomsCount == null ? '' : String(c.roomsCount), maxStudents: c.maxStudents == null ? '' : String(c.maxStudents),
-      managerUserId: c.managerUserId ?? '', profileNotes: c.profileNotes ?? '',
+      managerUserId: c.managerUserId ?? '', profileNotes: c.profileNotes ?? '', governorate: c.governorate ?? '', city: c.city ?? '', openToPublic: c.openToPublic ? '1' : '',
     })
   }, [data])
   const save = useMutation({
@@ -68,6 +70,8 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
         address: form.address, phone: form.phone, email: form.email,
         mapUrl: form.mapUrl, whatsapp: form.whatsapp, workingHours: form.workingHours, profileNotes: form.profileNotes,
         managerUserId: form.managerUserId,
+        governorate: form.governorate || null, city: form.city || null,
+        ...(data?.campus.kind === 'PARTNER' ? { openToPublic: form.openToPublic === '1' } : {}),
         roomsCount: form.roomsCount ? Number(form.roomsCount) : null,
         maxStudents: form.maxStudents ? Number(form.maxStudents) : null,
       }),
@@ -110,8 +114,9 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
         <CardContent className="text-sm">
           {!editing ? (
             <div className="grid gap-2 md:grid-cols-2">
-              <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-slate-400" /> {c.address}{c.mapUrl && <a href={safeHref(c.mapUrl)} target="_blank" rel="noreferrer" className="ml-1 text-indigo-600 underline">{L('map', 'الخريطة')}</a>}</p>
+              <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-slate-400" /> {c.address}{c.city ? ` · ${cityLabel(c.city, ar)}` : ''}{c.mapUrl && <a href={safeHref(c.mapUrl)} target="_blank" rel="noreferrer" className="ml-1 text-indigo-600 underline">{L('map', 'الخريطة')}</a>}</p>
               <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" /> {c.phone} · {c.email}</p>
+              {c.kind === 'PARTNER' && <p className="flex items-center gap-2"><Users className="h-4 w-4 text-slate-400" /> {c.openToPublic ? L('Open to the public: shown in registration for its city', 'مفتوح للجمهور: بيظهر في التسجيل لعائلات مدينته') : L('Only through its own link', 'التسجيل من اللينك الخاص بيه بس')}</p>}
               <p className="flex items-center gap-2"><MessageCircle className="h-4 w-4 text-slate-400" /> {c.whatsapp ?? '—'}</p>
               <p className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 text-slate-400" /> <span className="whitespace-pre-wrap">{c.workingHours ?? '—'}</span></p>
               <p className="flex items-center gap-2"><Users className="h-4 w-4 text-slate-400" /> {c.roomsCount ?? '—'} {L('rooms · up to', 'قاعة · لحد')} {c.maxStudents ?? '—'} {L('students', 'طالب')}</p>
@@ -125,6 +130,21 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
               <div className="space-y-1"><Label>{L('Email', 'الإيميل')}</Label><Input {...f('email')} /></div>
               <div className="space-y-1"><Label>WhatsApp</Label><Input {...f('whatsapp')} placeholder="01xxxxxxxxx" /></div>
               <div className="space-y-1"><Label>{L('Map link', 'لينك الخريطة')}</Label><Input {...f('mapUrl')} placeholder="https://maps.google.com/..." /></div>
+              <div className="space-y-1"><Label htmlFor="br-gov">{L('Governorate', 'المحافظة')}</Label>
+                <select id="br-gov" className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" value={form.governorate ?? ''} onChange={(e) => setForm({ ...form, governorate: e.target.value, city: '' })}>
+                  <option value="">—</option>{GOVERNORATES.map((g) => <option key={g.key} value={g.key}>{L(g.en, g.ar)}</option>)}
+                </select></div>
+              <div className="space-y-1"><Label htmlFor="br-city">{L('City (families of this city see this branch)', 'المدينة (عائلات المدينة دي هتشوف الفرع ده)')}</Label>
+                <select id="br-city" className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" value={form.city ?? ''} disabled={!form.governorate} onChange={(e) => setForm({ ...form, city: e.target.value })}>
+                  <option value="">—</option>{(governorate(form.governorate)?.cities ?? []).map((x) => <option key={x.key} value={x.key}>{L(x.en, x.ar)}</option>)}
+                </select></div>
+              {c.kind === 'PARTNER' && (
+                <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 md:col-span-2">
+                  <input type="checkbox" className="mt-1 h-4 w-4" checked={form.openToPublic === '1'} onChange={(e) => setForm({ ...form, openToPublic: e.target.checked ? '1' : '' })} />
+                  <span><span className="block font-semibold">{L('Open to the public', 'مفتوح للجمهور')}</span>
+                  <span className="block text-xs text-slate-500">{L('Any family of this city sees its groups in registration. Off = only through the place’s own link (a school for its own students).', 'أي عيلة من المدينة دي هتشوف جروباته في التسجيل. مقفول = التسجيل من اللينك الخاص بالمكان بس (زي مدرسة لطلابها).')}</span></span>
+                </label>
+              )}
               <div className="space-y-1"><Label>{L('Rooms', 'القاعات')}</Label><Input type="number" min={0} {...f('roomsCount')} /></div>
               <div className="space-y-1"><Label>{L('Most students', 'أقصى عدد طلاب')}</Label><Input type="number" min={0} {...f('maxStudents')} /></div>
               <div className="space-y-1 md:col-span-2">

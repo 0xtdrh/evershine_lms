@@ -15,6 +15,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { toLatinDigits } from '@/lib/digits'
+import { isUsername } from '@/lib/accounts/username'
 
 export { toLatinDigits }
 
@@ -65,6 +66,8 @@ export function loginNameParts(identifier: string): { name: string; num: string 
 
 export async function resolveLoginEmail(identifier: string): Promise<string | null> {
   const value = identifier.trim()
+  // د2 (owner 5/12): a child's username («ahmed.tn24»)
+  if (isUsername(value)) return (await import('@/lib/accounts/username-engine')).emailOfUsername(value)
   const reg = registrationFromLogin(value)
   if (reg) {
     const student = await prisma.student.findFirst({ where: { registrationNumber: reg }, select: { user: { select: { email: true } } } })

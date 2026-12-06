@@ -7,6 +7,8 @@
 import { prisma } from '@/lib/prisma'
 import { SOURCES } from '@/lib/site/visit-rules'
 import { adSources, firstSourcePerStudent } from './ad-calc'
+import { cairoSqlMonth } from '@/lib/dates/cairo-sql'
+import { Prisma } from '@prisma/client'
 
 const tally = (rows: { source: string; n: bigint | number }[]) => Object.fromEntries(rows.map((r) => [r.source, Number(r.n)]))
 
@@ -14,10 +16,10 @@ export async function adSourcesFor(ym: string) {
   const [spendRows, visits, requests, newRows, matches] = await Promise.all([
     prisma.marketingSpend.findMany({ where: { ym } }),
     prisma.$queryRaw<{ source: string; n: bigint }[]>`
-      SELECT source, COUNT(*) AS n FROM SiteVisit WHERE DATE_FORMAT(CONVERT_TZ(startedAt, '+00:00', '+02:00'), '%Y-%m') = ${ym} GROUP BY source`,
+      SELECT source, COUNT(*) AS n FROM SiteVisit WHERE ${Prisma.raw(cairoSqlMonth('startedAt'))} = ${ym} GROUP BY source`,
     prisma.$queryRaw<{ source: string; n: bigint }[]>`
       SELECT v.source AS source, COUNT(*) AS n FROM LandingInquiry li JOIN SiteVisit v ON v.sessionId = li.visitSessionId
-      WHERE DATE_FORMAT(CONVERT_TZ(li.createdAt, '+00:00', '+02:00'), '%Y-%m') = ${ym} GROUP BY v.source`,
+      WHERE ${Prisma.raw(cairoSqlMonth('li.createdAt'))} = ${ym} GROUP BY v.source`,
     prisma.$queryRaw<{ n: bigint }[]>`
       SELECT COUNT(*) AS n FROM (SELECT e.studentId, MIN(r.attendanceDate) AS f FROM EnrollmentAttendanceRecord r
         JOIN StudentEnrollment e ON e.id = r.studentEnrollmentId GROUP BY e.studentId) t WHERE DATE_FORMAT(t.f, '%Y-%m') = ${ym}`,

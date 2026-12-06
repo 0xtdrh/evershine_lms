@@ -123,17 +123,30 @@ export const startSchema = z.object({
   name: z.string().trim().max(120).nullish(), childName: z.string().trim().max(80).nullish(),
   phone: z.string().trim().max(30).nullish(), age: z.number().int().min(2).max(90).nullish(),
   source: z.string().trim().max(40).nullish(), website: z.string().max(200).optional(),
+  /** د3: a signed-in family takes it FOR one of its children (the result is kept on the child) */
+  person: z.string().trim().max(60).nullish(),
 })
 
 export async function startTest(slug: string, v: z.infer<typeof startSchema>, ctx: { ip?: string | null; guardianId?: string | null }) {
   const t = await liveTest(slug)
   const s = t.settings
+  // د3: for one child of the signed-in family — the name, the age and the family's mobile come from the account
+  let personKey: string | null = null
+  if (v.person) {
+    if (!ctx.guardianId) throw new TestError('INVALID', 'Sign in first · ادخل على حسابك الأول', 403)
+    const { familyPerson } = await import('./path')
+    const p = await familyPerson(ctx.guardianId, v.person)
+    if (!p) throw new TestError('INVALID', 'This child is not in your family · الطفل ده مش في عيلتك', 403)
+    personKey = p.key
+    v = { ...v, childName: v.childName || p.firstName, age: v.age ?? p.age ?? null }
+    if (!v.phone) v = { ...v, phone: (await prisma.guardian.findUnique({ where: { id: ctx.guardianId }, select: { phoneNumber: true } }))?.phoneNumber ?? null }
+  }
   if (v.age != null && ((s.minAge != null && v.age < s.minAge) || (s.maxAge != null && v.age > s.maxAge))) throw new TestError('AGE', `This test is for ages ${s.minAge ?? ''}–${s.maxAge ?? ''} · الاختبار ده لسن ${s.minAge ?? ''}–${s.maxAge ?? ''}`)
   const phone = v.phone ? canonPhone(v.phone) : null
   if (v.phone && !phone) throw new TestError('INVALID', 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
   const token = randomBytes(15).toString('base64url')
   const order = t.kind === 'TRACK' ? t.questions.slice(0, s.maxQuestions).map((q) => q.id) : []
-  await prisma.testAttempt.create({ data: { testId: t.id, name: v.name || null, childName: v.childName || null, phone, age: v.age ?? null, guardianId: ctx.guardianId ?? null, answers: {}, asked: order, source: v.source || null, ip: ctx.ip ?? null, shareToken: token } })
+  await prisma.testAttempt.create({ data: { testId: t.id, name: v.name || null, childName: v.childName || null, phone, age: v.age ?? null, guardianId: ctx.guardianId ?? null, personKey, answers: {}, asked: order, source: v.source || null, ip: ctx.ip ?? null, shareToken: token } })
   return { token, who: whoAnswers(s, v.age ?? null), ...(await nextFor(t, {}, order)) }
 }
 
@@ -197,6 +210,8 @@ async function finish(attemptId: string, t: LiveTest, answers: Answers) {
       await touchContact({ kind: 'FAMILY', name: a.name, phone: a.phone, guardianId: a.guardianId, source: a.source || `TEST:${t.slug}`, children: a.childName ? [{ firstName: a.childName }] : undefined, event: { kind: 'TEST_DONE', refType: 'TEST', refId: a.id, note: `${t.titleAr} → ${outcome?.titleAr ?? '—'}` } })
     } catch (e) { console.warn('[TEST_CRM]', e) }
   }
+  // د3: a level result that differs from the child's group → the team is told (never moved by itself)
+  if (t.kind === 'LEVEL' && a.personKey) await (await import('./path')).checkLevelResult(a, t.titleAr, outcome).catch((e) => console.warn('[PATH_LEVEL]', e))
   return resultOf(a.shareToken!)
 }
 
@@ -205,7 +220,15 @@ export async function resultOf(token: string) {
   const { a, t } = await attemptOf(token)
   if (!a.finishedAt) throw new TestError('NOT_FINISHED', 'Not finished yet · لسه ماخلصش', 404)
   const o = t.outcomes.find((x) => x.key === a.outcomeKey) ?? null
+  // S428: the family's referral code goes on the shared card (friends register with it)
+  let refCode: string | null = null
+  if (a.guardianId) {
+    const ref = await import('@/lib/referrals/engine')
+    const rs = await ref.getReferralSettings().catch(() => null) // only while referrals give something (a reward or a welcome discount)
+    if (rs && (rs.rewardEnabled || rs.welcomeEnabled)) refCode = await ref.ensureReferralCode(a.guardianId).catch(() => null)
+  }
   return {
+    refCode, forChild: !!a.personKey,
     done: true as const, token, kind: t.kind, slug: t.slug, testTitleEn: t.titleEn, testTitleAr: t.titleAr, resultMode: t.settings.resultMode,
     childName: a.childName, age: a.age,
     outcome: o ? { key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, textEn: o.textEn, textAr: o.textAr, imageUrl: o.imageUrl ?? null, emoji: o.emoji ?? null, courseSlug: o.courseSlug ?? null } : null,

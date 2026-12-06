@@ -21,7 +21,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (denied) return denied
   const { id } = await params
   // M0: only branches among the person's places
-  if (!allowsCampus(await loadPlaces(session.user), id)) return errors.forbidden('You can only open your own branch')
+  if (!allowsCampus(await loadPlaces(session.user), id)) return errors.forbidden('You can only open your own branch · تقدر تفتح فروعك بس')
 
   const campus = await prisma.campus.findUnique({ where: { id } })
   if (!campus) return errors.notFound('Branch')
@@ -52,6 +52,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       id: campus.id, name: campus.name, code: campus.code, address: campus.address, phone: campus.phone, email: campus.email,
       mapUrl: campus.mapUrl, whatsapp: campus.whatsapp, workingHours: campus.workingHours, roomsCount: campus.roomsCount,
       maxStudents: campus.maxStudents, managerUserId: campus.managerUserId, profileNotes: campus.profileNotes, isActive: campus.isActive,
+      governorate: campus.governorate ?? null, city: campus.city ?? null, kind: campus.kind, openToPublic: !!campus.openToPublic,
       manager: (campus.managerUserId && admins.find((a) => a.userId === campus.managerUserId)?.name) || manager?.displayName || manager?.email || null,
       principalName: campus.principalName || null,
     },

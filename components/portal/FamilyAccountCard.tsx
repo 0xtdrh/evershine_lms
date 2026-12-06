@@ -16,8 +16,13 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { ageText } from '@/lib/site/courses'
 import { BookCourseDialog } from './BookCourseDialog'
 import { DeviceCheck } from './DeviceCheck'
+import { ChildLogin } from './ChildLogin'
+import { ParentLinkCard } from './ParentLinkCard'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import Link from 'next/link'
 
-type Person = { key: string; memberId: string | null; studentId: string | null; firstName: string; lastName: string; dob: string | null; age: number | null; gender: string | null; isSelf: boolean; registrationNumber: string | null }
+type Person = { key: string; memberId: string | null; studentId: string | null; firstName: string; lastName: string; dob: string | null; age: number | null; gender: string | null; isSelf: boolean; registrationNumber: string | null; username?: string | null; path?: { track: PathRes | null; level: PathRes | null } | null }
+type PathRes = { token: string; slug: string; titleEn: string; titleAr: string; emoji: string | null }
 type Family = { account: { firstName: string; email: string | null; emailVerified: boolean; selfAccount: boolean }; people: Person[]; settings: { unsuitable: string; emailCheck: boolean } }
 type MyBooking = { id: string; status: string; statusText: { en: string; ar: string }; mode: string; course: { en: string; ar: string }; who: string; level: string | null; group: { name: string; campus: string } | null; invoice: { total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; start?: { state: string; expectedStartDate: string | null; firstSession: string | null } | null }
 type Course = { slug: string; title: { en: string; ar: string }; summary: { en: string; ar: string }; imageUrl: string | null; color: string | null; minAge: number | null; maxAge: number | null; trackName: string | null; levels: number; modes: { online: boolean; recorded: boolean; branch: boolean }; price: { online: number | null; onlinePer: string; recorded: number | null }; fit: string; fitText: { en: string; ar: string }; bookable: boolean }
@@ -123,7 +128,7 @@ export function FamilyAccountCard() {
           {people.map((p) => (
             <span key={p.key} className={`inline-flex items-center gap-1 rounded-full border-2 ${current?.key === p.key ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}>
               <button type="button" role="tab" aria-selected={current?.key === p.key} onClick={() => setSel(p.key)} className="px-3 py-1.5 text-sm font-medium text-slate-900">
-                {p.firstName}{p.age != null ? <span className="text-slate-500"> · {L(`${p.age} y`, `${p.age} سنة`)}</span> : null}
+                {p.firstName}{p.age != null ? <span className="text-slate-500"> · {L(`${p.age} y`, arCount(p.age, AR_NOUN.year))}</span> : null}
                 {p.registrationNumber ? <span className="ms-1 text-xs text-emerald-700">✓</span> : null}
               </button>
               {p.memberId && !p.studentId ? <button type="button" onClick={() => void remove(p)} aria-label={L(`Remove ${p.firstName}`, `شيل ${p.firstName}`)} className="pe-2 text-slate-400 hover:text-red-600"><X className="h-4 w-4" /></button> : null}
@@ -131,6 +136,10 @@ export function FamilyAccountCard() {
           ))}
         </div>
       ) : !adding ? <p className="text-sm text-slate-600">{L('No one added yet. Start with “Add a child”.', 'لسه مفيش حد. ابدأ بـ «ضيف ابن / بنت».')}</p> : null}
+
+      {data?.account.selfAccount ? <ParentLinkCard studentName={data.account.firstName} /> : null}
+      {current?.username && !data?.account.selfAccount ? <ChildLogin person={current.key} firstName={current.firstName} username={current.username} /> : null}
+      {current ? <PathResults person={current} /> : null}
 
       {current ? (
         <div>
@@ -225,6 +234,21 @@ function EmailConfirm({ email }: { email: string | null }) {
       ) : (
         <div className="mt-2 flex flex-wrap gap-2"><input dir="ltr" inputMode="numeric" maxLength={6} className={`${input} max-w-[10rem]`} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" /><button type="button" onClick={() => void check()} className="rounded-xl bg-amber-600 px-3 py-2 font-semibold text-white">{L('Confirm', 'أكّد')}</button></div>
       )}
+    </div>
+  )
+}
+
+/** د3: the child's «discover your path» / level result (kept on the child; opens the shared card). */
+function PathResults({ person }: { person: Person }) {
+  const rows = [person.path?.track, person.path?.level].filter(Boolean) as PathRes[]
+  if (!rows.length) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {rows.map((r) => (
+        <Link key={r.token} href={`/t/r/${r.token}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 text-sm text-violet-900">
+          {r.emoji ?? '🧭'} <b>{L(r.titleEn || r.titleAr, r.titleAr || r.titleEn)}</b>
+        </Link>
+      ))}
     </div>
   )
 }

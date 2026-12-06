@@ -149,3 +149,26 @@ export function checkTest(kind: TestKind, questions: TestQuestion[], outcomes: T
   }
   return out
 }
+
+// ── Registration د3 «discover your path» (owner 5/12) ───────────────────────
+
+/** From this age the registration offers «discover your path» (optional: «I know what I want» skips it). */
+export const PATH_MIN_AGE = 8
+
+/** A family person's key: «m:<memberId>» before the child is a student, «s:<studentId>» after — a try saved on
+ *  either key belongs to the same child. */
+export function personKeysOf(p: { key: string; memberId?: string | null; studentId?: string | null }): string[] {
+  return [...new Set([p.key, p.memberId ? `m:${p.memberId}` : null, p.studentId ? `s:${p.studentId}` : null].filter(Boolean) as string[])]
+}
+
+/** The newest finished try of each kind for one child (tries are given newest first or in any order). */
+export function latestPath<T extends { kind: string; personKey: string | null; finishedAt: Date | string | null }>(tries: T[], keys: string[]): { TRACK: T | null; LEVEL: T | null } {
+  const mine = tries.filter((t) => t.finishedAt && t.personKey && keys.includes(t.personKey))
+    .sort((a, b) => new Date(b.finishedAt!).getTime() - new Date(a.finishedAt!).getTime())
+  return { TRACK: mine.find((t) => t.kind === 'TRACK') ?? null, LEVEL: mine.find((t) => t.kind === 'LEVEL') ?? null }
+}
+
+/** A level test said one level but the child already learns at another → the team is told (never moved by itself). */
+export function levelDiffers(resultLevelId: string | null | undefined, groupLevelIds: string[]): boolean {
+  return !!resultLevelId && groupLevelIds.length > 0 && !groupLevelIds.includes(resultLevelId)
+}

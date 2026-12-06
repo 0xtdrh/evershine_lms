@@ -20,7 +20,7 @@ import { toLatinDigits } from '@/lib/digits'
 const loginSchema = z.object({
   // Email, a parent's phone number, or a student's registration number (resolved server-side, lib/portal-login.ts)
   email:    z.string().trim().min(3, 'Enter your email, phone or registration number · اكتب الإيميل أو التليفون أو رقم القيد')
-    .refine((v) => v.includes('@') ? z.string().email().safeParse(v).success : /^[+\d][\d\s\-()]{6,}$/.test(toLatinDigits(v)) || /^tn[\s/\-._]?\d{4}[\s/\-._]?\d{1,6}$/i.test(v) || /^[a-z]+\d{4,6}$/i.test(v), 'Enter a valid email, phone or registration number · اكتب بيانات دخول صحيحة'),
+    .refine((v) => v.includes('@') ? z.string().email().safeParse(v).success : /^[+\d][\d\s\-()]{6,}$/.test(toLatinDigits(v)) || /^tn[\s/\-._]?\d{4}[\s/\-._]?\d{1,6}$/i.test(v) || /^[a-z]+\d{4,6}$/i.test(v) || /^[a-z]{2,12}\.tn\d{2,6}$/i.test(v.trim()), 'Enter a valid email, phone or registration number · اكتب بيانات دخول صحيحة'),
   password: z.string().min(8, 'Password must be at least 8 characters · الباسورد 8 حروف على الأقل'),
 })
 type LoginForm = z.infer<typeof loginSchema>
@@ -162,14 +162,14 @@ export default function LoginPage() {
 
         {/* ── Email ── */}
         <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-sm font-semibold text-slate-700">{L('Email, phone or registration no.', 'الإيميل أو التليفون أو رقم القيد أو اسم الدخول')}</Label>
+          <Label htmlFor="email" className="text-sm font-semibold text-slate-700">{L('Mobile, username or e-mail', 'الموبايل أو اسم الدخول أو الإيميل')}</Label>
           <div className="relative">
             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" aria-hidden />
             <Input
               id="email"
               type="text"
               inputMode="email"
-              placeholder="you@example.com · 01xxxxxxxxx · youssef0001"
+              placeholder="01xxxxxxxxx · ahmed.tn24"
               autoComplete="username"
               aria-required="true"
               aria-invalid={!!errors.email}

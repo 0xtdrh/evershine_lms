@@ -7,6 +7,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client'
+import { cairoSqlMonth } from '../dates/cairo-sql'
 
 export interface MoneyRule { key: string; en: string; ar: string; sql: string }
 
@@ -70,7 +71,7 @@ export const MONEY_RULES: MoneyRule[] = [
   { key: "movement_positive", en: "every cash-box movement amount is above zero", ar: "كل حركة خزنة مبلغها أكبر من صفر",
     sql: "SELECT id, kind, amount FROM MoneyMovement WHERE amount <= 0 AND kind <> 'ADJUST'" },
   { key: "closed_month_untouched", en: "nothing was written into a CLOSED month after it was closed (payments, expenses, refunds)", ar: "الشهر المقفول ماحدش كتب فيه بعد ما اتقفل (دفعات، مصاريف، استردادات)",
-    sql: "SELECT l.ym, 'payment' what, p.receiptNumber ref FROM MonthLock l JOIN FeePayment p ON DATE_FORMAT(CONVERT_TZ(p.paymentDate,'+00:00','+02:00'),'%Y-%m')=l.ym AND p.createdAt > l.lockedAt AND (l.scopeKey='ALL') WHERE l.status='LOCKED' UNION ALL SELECT l.ym, 'expense', e.title FROM MonthLock l JOIN Expense e ON DATE_FORMAT(CONVERT_TZ(e.date,'+00:00','+02:00'),'%Y-%m')=l.ym AND e.createdAt > l.lockedAt AND (l.scopeKey='ALL' OR l.scopeKey=e.campusId) WHERE l.status='LOCKED' UNION ALL SELECT l.ym, 'refund', r.refundNumber FROM MonthLock l JOIN Refund r ON r.approvedAt IS NOT NULL AND DATE_FORMAT(CONVERT_TZ(r.approvedAt,'+00:00','+02:00'),'%Y-%m')=l.ym AND r.approvedAt > l.lockedAt AND l.scopeKey='ALL' WHERE l.status='LOCKED'" },
+    sql: `SELECT l.ym, 'payment' what, p.receiptNumber ref FROM MonthLock l JOIN FeePayment p ON ${cairoSqlMonth('p.paymentDate')}=l.ym AND p.createdAt > l.lockedAt AND (l.scopeKey='ALL') WHERE l.status='LOCKED' UNION ALL SELECT l.ym, 'expense', e.title FROM MonthLock l JOIN Expense e ON ${cairoSqlMonth('e.date')}=l.ym AND e.createdAt > l.lockedAt AND (l.scopeKey='ALL' OR l.scopeKey=e.campusId) WHERE l.status='LOCKED' UNION ALL SELECT l.ym, 'refund', r.refundNumber FROM MonthLock l JOIN Refund r ON r.approvedAt IS NOT NULL AND ${cairoSqlMonth('r.approvedAt')}=l.ym AND r.approvedAt > l.lockedAt AND l.scopeKey='ALL' WHERE l.status='LOCKED'` },
   { key: "partner_statement_paid", en: "a partner statement is never paid beyond what it says is due", ar: "كشف الشريك مايتدفعش أكتر من المستحق",
     sql: "SELECT s.number, s.totalDue, SUM(CASE WHEN p.direction='PARTNER_TO_TECHNOVA' THEN p.amount ELSE -p.amount END) paid FROM PartnerStatement s JOIN PartnerStatementPayment p ON p.statementId=s.id GROUP BY s.id HAVING ABS(paid) - ABS(s.totalDue) >= 0.01" },
   { key: "withdrawal_numbers_unique", en: "withdrawal numbers are unique", ar: "أرقام السحب مش متكررة",

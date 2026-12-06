@@ -1,3 +1,4 @@
+import { cairoToday } from '../dates/cairo'
 /** Parent home — pure parts (tests/parent-home.test.ts). */
 
 export type Need =
@@ -12,7 +13,7 @@ const DAY = 86_400_000
 export function invoiceNeed(inv: { id: string; studentId: string; total: number; paid: number; dueDate: Date }, today: string, child: string): Need | null {
   const left = Math.round((inv.total - inv.paid) * 100) / 100
   if (!(left > 0)) return null
-  const due = new Date(inv.dueDate.getTime() + 2 * 3_600_000).toISOString().slice(0, 10) // Cairo day of the due date
+  const due = cairoToday(inv.dueDate) // Cairo day of the due date (summer time included)
   const daysLeft = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY)
   if (daysLeft > 7) return null
   return { kind: 'INVOICE', id: inv.id, studentId: inv.studentId, child, amount: left, dueDate: due, late: daysLeft < 0, daysLeft }

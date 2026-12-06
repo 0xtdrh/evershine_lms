@@ -2,14 +2,15 @@
 
 /**
  * 6-1-ب (owner 1/12): the fast registration for the website — 3 screens (who? → what and when? → confirm).
- * A signed-in family registers its own children (no parent fields); a visitor makes the family account here (no password
- * link on the page: staff call first). ?course=<listing slug> opens one course, ?src= is the campaign source.
+ * A signed-in family registers its own children (no parent fields). Registration د1 (owner 6/12): a visitor makes the
+ * account first (/signup, then back here with the same link) or asks for a call (RegisterStart). ?course=<listing slug> opens one course, ?src= is the campaign source.
  */
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { SpotlightBar } from '@/components/spotlight/SpotlightView'
 import { RegisterWizard } from '@/components/register/RegisterWizard'
+import { RegisterStart } from '@/components/register/RegisterStart'
 import { useRegisterTexts } from '@/components/register/useRegisterTexts'
 
 function View() {
@@ -34,8 +35,9 @@ function View() {
           <h1 className="text-2xl font-bold text-slate-900">{t('title')}</h1>
           <p className="text-slate-600">{t('subtitle')}</p>
         </header>
-        {mode && <RegisterWizard mode={mode} slug={slug} />}
-        {mode === 'PUBLIC' && <p className="text-center text-sm text-slate-500">{L('Already have a family account? ', 'عندك حساب عيلة؟ ')}<Link href="/login?callbackUrl=%2Fregister" className="font-semibold text-indigo-700">{L('Sign in', 'ادخل')}</Link></p>}
+        {/* Registration د1 (owner 6/12): a visitor makes the account first (or asks for a call); the 3 screens are for signed-in families */}
+        {mode === 'PUBLIC' && <RegisterStart />}
+        {mode === 'FAMILY' && <RegisterWizard mode={mode} slug={slug} />}
       </div>
     </div>
   )

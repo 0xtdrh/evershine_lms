@@ -10,6 +10,8 @@ import { signupAccountSchema } from '@/lib/accounts/rules'
 import { createAccount, getAccountsSettings, sendEmailCode } from '@/lib/accounts/engine'
 import { accountError } from '@/lib/accounts/http'
 import { passwordProblem } from '@/lib/security/password-policy'
+import { YOUNG_SELF_AGE } from '@/lib/accounts/rules'
+import { prisma } from '@/lib/prisma'
 
 export async function POST(request: NextRequest) {
   // Final test 14/11 (B05): typing mistakes used to count — 5 tries an hour per network, failed ones included, locked
@@ -35,7 +37,14 @@ export async function POST(request: NextRequest) {
     const r = await createAccount(v)
     await countHit(`account-signup:ip:${ip}`)
     // 6-4: a new family account opens (or updates) its CRM file
-    try { await (await import('@/lib/crm/engine')).touchContact({ kind: v.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${v.firstName} ${v.lastName}`, phone: r.phone, email: v.email || null, guardianId: r.guardianId, source: v.partnerCode ? 'PARTNER' : 'SIGNUP', event: { kind: 'FORM', refType: 'SIGNUP', refId: r.guardianId } }) } catch (e) { console.warn('[SIGNUP_CRM]', e) }
+    try {
+      const cid = await (await import('@/lib/crm/engine')).touchContact({ kind: v.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${v.firstName} ${v.lastName}`, phone: r.phone, email: v.email || null, guardianId: r.guardianId, source: v.partnerCode ? 'PARTNER' : 'SIGNUP', event: { kind: 'FORM', refType: 'SIGNUP', refId: r.guardianId } })
+      // د2 (owner 5/12): a young student signed up alone → the secretary calls the student / the family
+      if (cid && r.selfAge != null && r.selfAge < YOUNG_SELF_AGE) {
+        const owner = (await prisma.crmContact.findUnique({ where: { id: cid }, select: { ownerId: true } }))?.ownerId ?? null
+        await prisma.crmTask.create({ data: { contactId: cid, assignedToId: owner, title: `A student aged ${r.selfAge} made an account alone — call to check and reach the family · طالب عنده ${r.selfAge} سنة عمل حساب لوحده — كلّمه واتأكد ووصل لأهله`, dueAt: new Date(Date.now() + 2 * 3_600_000) } })
+      }
+    } catch (e) { console.warn('[SIGNUP_CRM]', e) }
     let emailSent = false
     if (settings.emailCheck && v.email) emailSent = await sendEmailCode(r.userId, v.email).catch(() => false)
     return createdResponse({ ok: true, phone: r.phone, emailSent }, 'Created')
