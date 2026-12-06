@@ -63,6 +63,9 @@ export function moveTimes(slots: Slot[], rule: MoveRule): { slots: Slot[]; moved
   return { slots: out.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.time.localeCompare(b.time)), moved, skipped }
 }
 
+/** The end of a session that starts at `time` and lasts `minutes` (shown next to each time; past midnight wraps). */
+export const endTime = (time: string, minutes: number) => toTime((toMin(time) + Math.max(0, Math.round(minutes))) % (24 * 60))
+
 /** Same instructor, same weekday + time, inside the period → a clash (shown before saving). */
 export function timeClashes(rows: { groupId: string; teacherId: string | null; slots: Slot[] }[]): { teacherId: string; dayOfWeek: number; time: string; groupIds: string[] }[] {
   const seen = new Map<string, string[]>()

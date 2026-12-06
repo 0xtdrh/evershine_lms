@@ -93,7 +93,7 @@ export async function periodDetail(user: Who, id: string) {
     prisma.classSection.findMany({
       where: { isActive: true, status: 'ACTIVE', kind: { not: 'RECORDED' }, ...(p.campusId && { campusId: p.campusId }), ...groupWhere(pl) },
       select: {
-        id: true, className: true, sectionName: true, scheduleSlots: true, campus: { select: { id: true, name: true } }, level: { select: { subjectId: true } },
+        id: true, className: true, sectionName: true, scheduleSlots: true, sessionMinutes: true, campus: { select: { id: true, name: true } }, level: { select: { subjectId: true } },
         subjectOfferings: { select: { subjectId: true, academicYearId: true, teacherId: true, createdAt: true, teacher: { select: { id: true, firstName: true, lastName: true } } } },
         _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },
       },
@@ -102,12 +102,15 @@ export async function periodDetail(user: Who, id: string) {
     prisma.schedulePeriodSlot.findMany({ where: { periodId: id } }),
   ])
   const mine = new Map(set.map((s) => [s.classSectionId, s]))
+  // the session length (group, else the company default) → the screen shows «until HH:MM» next to each time
+  const { getRoomsSettings } = await import('@/lib/rooms/engine')
+  const defaultMinutes = (await getRoomsSettings()).sessionMinutes
   const rows = groups.map((g) => {
     const normal = cleanSlots(g.scheduleSlots)
     const t = pickGroupInstructorOffering(g.subjectOfferings, g.level?.subjectId, year)?.teacher ?? null
     const s = mine.get(g.id)
     return {
-      id: g.id, name: `${g.className} ${g.sectionName}`.trim(), campus: g.campus, students: g._count.enrollments,
+      id: g.id, name: `${g.className} ${g.sectionName}`.trim(), campus: g.campus, students: g._count.enrollments, minutes: g.sessionMinutes ?? defaultMinutes,
       teacher: t ? { id: t.id, name: `${t.firstName} ${t.lastName}` } : null,
       online: normal.length > 0 && normal.every((x) => x.mode === 'ONLINE'),
       normal, decided: !!s, off: !!s?.off, slots: s ? (s.off ? [] : cleanSlots(s.slots)) : normal,

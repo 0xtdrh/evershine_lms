@@ -67,3 +67,12 @@ describe('1-ج clashes, period form, family messages', () => {
     expect(noticeStep(p, '2027-03-20')).toBeNull() // too late to say it
   })
 })
+
+describe('endTime (owner 7/12: show «until» next to each time)', () => {
+  it('adds the session length, wraps past midnight', async () => {
+    const { endTime } = await import('@/lib/periods/rules')
+    expect(endTime('20:00', 90)).toBe('21:30')
+    expect(endTime('16:45', 60)).toBe('17:45')
+    expect(endTime('23:30', 90)).toBe('01:00')
+  })
+})

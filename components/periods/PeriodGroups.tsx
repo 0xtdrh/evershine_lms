@@ -10,18 +10,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
-import { moveTimes, type MoveRule } from '@/lib/periods/rules'
+import { endTime, moveTimes, type MoveRule } from '@/lib/periods/rules'
 import type { Slot } from '@/lib/groups/schedule-calendar'
 import { Plus, Trash2, Undo2, Wand2 } from 'lucide-react'
 
 export interface PeriodGroup {
-  id: string; name: string; campus: { id: string; name: string }; students: number; teacher: { id: string; name: string } | null
+  id: string; name: string; campus: { id: string; name: string }; students: number; minutes: number; teacher: { id: string; name: string } | null
   online: boolean; normal: Slot[]; decided: boolean; off: boolean; slots: Slot[]
 }
 export interface Clash { teacherId: string; dayOfWeek: number; time: string; groupIds: string[] }
 type Draft = Record<string, { off: boolean; slots: Slot[] }>
 
-const text = (s: Slot[]) => s.map((x) => `${dayName(x.dayOfWeek)} ${x.time}`).join('، ')
+const text = (s: Slot[], minutes: number) => s.map((x) => `${dayName(x.dayOfWeek)} ${x.time}–${endTime(x.time, minutes)}`).join('، ')
 
 export function PeriodGroups({ groups, clashes, canEdit, saving, onSave, onClear }: {
   groups: PeriodGroup[]; clashes: Clash[]; canEdit: boolean; saving: boolean
@@ -106,7 +106,7 @@ export function PeriodGroups({ groups, clashes, canEdit, saving, onSave, onClear
                 </div>
                 {dirty ? <StatusPill tone="wait">{L('Not saved', 'مش محفوظ')}</StatusPill> : g.decided ? <StatusPill tone="good">{c.off ? L('No sessions', 'مفيش حصص') : L('Set', 'اتحددت')}</StatusPill> : <StatusPill tone="neutral">{L('Normal times', 'مواعيده العادية')}</StatusPill>}
               </div>
-              <p className="text-xs text-slate-500">{L('Normal', 'العادي')}: {text(g.normal) || '—'}</p>
+              <p className="text-xs text-slate-500">{L('Normal', 'العادي')}: {text(g.normal, g.minutes) || '—'} · {L(`session ${g.minutes} min`, `الحصة ${g.minutes} دقيقة`)}</p>
               {canEdit ? (
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={c.off} onChange={(e) => set(g.id, { off: e.target.checked, slots: c.slots })} /> {L('No sessions in this period', 'مفيش حصص في الفترة دي')}</label>
@@ -116,6 +116,7 @@ export function PeriodGroups({ groups, clashes, canEdit, saving, onSave, onClear
                         {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
                       </select>
                       <Input aria-label={L('Time', 'الساعة')} type="time" className="h-9 w-32" value={s.time} onChange={(e) => set(g.id, { off: false, slots: c.slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)) })} />
+                      <span className="text-xs text-slate-500">{L('until', 'لحد')} <span dir="ltr">{endTime(s.time, g.minutes)}</span></span>
                       <button type="button" aria-label={L('Remove', 'شيل')} className="p-2 text-rose-500" onClick={() => set(g.id, { off: false, slots: c.slots.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
                     </div>
                   ))}
@@ -125,7 +126,7 @@ export function PeriodGroups({ groups, clashes, canEdit, saving, onSave, onClear
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-slate-800">{L('In the period', 'في الفترة')}: {c.off ? L('no sessions', 'مفيش حصص') : text(c.slots) || '—'}</p>
+                <p className="text-sm text-slate-800">{L('In the period', 'في الفترة')}: {c.off ? L('no sessions', 'مفيش حصص') : text(c.slots, g.minutes) || '—'}</p>
               )}
             </li>
           )
