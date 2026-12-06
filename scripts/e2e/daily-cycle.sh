@@ -5195,6 +5195,11 @@ BRG=$(mkgroup "E2E Branch Only" "$CL")
 check "S30 a branch group with no online student does not" "$(api GET "/api/groups/$BRG/online?date=$TODAY" | jq_ "d['data']['needed']")" "False"
 check "S8 staff bookings carry the sessions attended" "$(api GET /api/bookings | jq_ "all('attended' in r for r in d['data'])")" "True"
 check "1-ج a cancelled period answers 404 (the screen says so)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" $B/api/schedule-periods/$(M "SELECT id FROM SchedulePeriod WHERE status='CANCELLED' LIMIT 1"))" "404"
+EPID=$(api POST /api/schedule-periods "{\"name\":\"E2E Edit Period\",\"fromDate\":\"$(date -d '+40 days' +%F)\",\"toDate\":\"$(date -d '+50 days' +%F)\"}" | jq_ "d['data']['id']")
+M "UPDATE SchedulePeriod SET noticeSentAt=NOW() WHERE id='$EPID'" >/dev/null
+EPR=$(api PATCH /api/schedule-periods/$EPID "{\"name\":\"E2E Edit Period 2\",\"fromDate\":\"$(date -d '+45 days' +%F)\",\"toDate\":\"$(date -d '+60 days' +%F)\",\"noticeDays\":7}")
+check "1-ج «edit the period»: new name / dates / notice days saved, and new dates = families told again; an end before the start is refused" "$(M "SELECT CONCAT(name,'/',toDate='$(date -d '+60 days' +%F)','/',noticeDays,'/',noticeSentAt IS NULL) FROM SchedulePeriod WHERE id='$EPID'")/$(api PATCH /api/schedule-periods/$EPID "{\"name\":\"x2\",\"fromDate\":\"$(date -d '+45 days' +%F)\",\"toDate\":\"$(date -d '+44 days' +%F)\"}" | jq_ "d['success']")" "E2E Edit Period 2/1/7/1/False"
+api DELETE /api/schedule-periods/$EPID >/dev/null
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'

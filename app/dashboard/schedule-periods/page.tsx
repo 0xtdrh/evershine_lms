@@ -24,7 +24,7 @@ import { PeriodGroups, type Clash, type PeriodGroup } from '@/components/periods
 import { campusLabel } from '@/lib/places/label'
 import { L, useI18n } from '@/lib/i18n/client'
 import type { Slot } from '@/lib/groups/schedule-calendar'
-import { ArrowRight, Bell, CalendarClock, Loader2, Plus, XCircle } from 'lucide-react'
+import { ArrowRight, Bell, CalendarClock, Loader2, Pencil, Plus, XCircle } from 'lucide-react'
 
 interface Period { id: string; name: string; fromDate: string; toDate: string; campusId: string | null; campusName: string | null; noticeDays: number; noticeSentAt: string | null; groups: number; decided: number }
 interface Detail { period: Period; groups: PeriodGroup[]; clashes: Clash[]; missing: number }
@@ -82,6 +82,35 @@ function SchedulePeriodsPage() {
   )
 }
 
+/** Change the name, dates or notice days of a period (the place stays). New dates = the families are told again. */
+function EditPeriod({ period, onClose, onSaved }: { period: Period; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({ name: period.name, fromDate: period.fromDate, toDate: period.toDate, noticeDays: String(period.noticeDays) })
+  const moved = f.fromDate !== period.fromDate || f.toDate !== period.toDate
+  const save = useMutation({
+    mutationFn: () => fetchApi(`/api/schedule-periods/${period.id}`, { method: 'PATCH', body: JSON.stringify({ name: f.name, fromDate: f.fromDate, toDate: f.toDate, noticeDays: Number(f.noticeDays) || period.noticeDays }) }),
+    onSuccess: () => { notify.success(L('Period saved', 'الفترة اتحفظت')); onSaved() },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{L('Edit the period', 'عدّل الفترة')}</DialogTitle></DialogHeader>
+        <div className="space-y-3 text-sm">
+          <label className="block space-y-1">{L('Name', 'الاسم')}<Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">{L('From', 'من')}<DateInput value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value })} /></label>
+            <label className="space-y-1">{L('To', 'لحد')}<DateInput value={f.toDate} onChange={(e) => setF({ ...f, toDate: e.target.value })} /></label>
+          </div>
+          <label className="block space-y-1">{L('Tell the families … days before (and again the day before)', 'بلّغ الأهالي قبلها بـ … أيام (ومرة تانية قبلها بيوم)')}<Input type="number" inputMode="numeric" min={1} max={30} value={f.noticeDays} onChange={(e) => setF({ ...f, noticeDays: e.target.value })} /></label>
+          <p className="text-xs text-slate-500">{L('A period is 3 months at most. The group times you set stay as they are.', 'الفترة 3 شهور بالكتير. مواعيد الجروبات اللي حددتها بتفضل زي ما هي.')}</p>
+          {moved && <p className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">ℹ️ {L('New dates: the families will be told again with the new dates (before it and the day before).', 'تواريخ جديدة: الأهالي هيتبلّغوا تاني بالتواريخ الجديدة (قبلها وقبلها بيوم).')}</p>}
+          <Button className="w-full" disabled={save.isPending || f.name.trim().length < 2 || !f.fromDate || !f.toDate || f.toDate < f.fromDate} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function NewPeriod({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
   const { role } = useMyPermissions()
   const { data: campuses = [] } = useQuery({ queryKey: ['campuses'], queryFn: () => fetchApi<Campus[]>('/api/campuses') })
@@ -119,6 +148,7 @@ function PeriodView({ id, onBack, onChanged }: { id: string; onBack: () => void;
   const qc = useQueryClient()
   const { can } = useMyPermissions()
   const key = ['schedule-period', id]
+  const [editing, setEditing] = useState(false)
   const { data, isLoading, isError } = useQuery({ queryKey: key, queryFn: () => fetchApi<Detail>(`/api/schedule-periods/${id}`), retry: false })
   const after = (d?: Detail) => { if (d) qc.setQueryData(key, d); else qc.invalidateQueries({ queryKey: key }); onChanged() }
   const save = useMutation({
@@ -157,11 +187,13 @@ function PeriodView({ id, onBack, onChanged }: { id: string; onBack: () => void;
         <p className="text-xs text-slate-500">{L(`A group without period times keeps its normal times. Families are told ${p.noticeDays} days before and the day before; after the period they get «back to the normal times».`, `الجروب اللي ملوش مواعيد في الفترة بيفضل على مواعيده العادية. الأهالي بيتبلّغوا قبلها بـ ${p.noticeDays} أيام وقبلها بيوم، وبعد الفترة بيوصلهم «رجعنا للمواعيد العادية».`)}</p>
         {can('schedule_periods', 'update') && (
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> {L('Edit the period', 'عدّل الفترة')}</Button>
             <Button size="sm" className="gap-1" disabled={tell.isPending} onClick={() => tell.mutate()}><Bell className="h-4 w-4" /> {p.noticeSentAt ? L('Tell the families again', 'بلّغ الأهالي تاني') : L('Tell the families now', 'بلّغ الأهالي دلوقتي')}</Button>
             {can('schedule_periods', 'delete') && <Button size="sm" variant="ghost" className="gap-1 text-rose-600" disabled={cancel.isPending} onClick={async () => { if (await ask(L('Cancel this period? Every group keeps its normal times.', 'تلغي الفترة دي؟ كل الجروبات هتفضل على مواعيدها العادية.'), { danger: true })) cancel.mutate() }}><XCircle className="h-4 w-4" /> {L('Cancel the period', 'الغي الفترة')}</Button>}
           </div>
         )}
       </section>
+      {editing && <EditPeriod period={p} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); after() }} />}
       {data.groups.length === 0
         ? <ListEmpty icon={CalendarClock} title={L('No running groups in this place', 'مفيش جروبات شغّالة في المكان ده')} />
         : <PeriodGroups groups={data.groups} clashes={data.clashes} canEdit={can('schedule_periods', 'update')} saving={save.isPending} onSave={(rows) => save.mutateAsync(rows)} onClear={(g) => clear.mutate(g)} />}
