@@ -53,8 +53,12 @@ const STAFF = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER']
 const EVENT_STAFF = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER']
 
 /** Ready-made stamps (owner 2026-10-12); the admin can edit or switch any of them off. */
+/** The WELCOME stamp's look before د5 — replaced once by the ticket only while the admin never changed it. */
+export const OLD_WELCOME_LOOK = { nameEn: 'Welcome to TechNova', icon: '🛬' }
+
 export const BUILTIN_STAMPS: BuiltinStamp[] = [
-  { code: 'WELCOME', nameEn: 'Welcome to TechNova', nameAr: 'أهلاً بيك في TechNova', kind: 'AUTO', rule: 'WELCOME', shape: 'ROUND', color: '#0ea5e9', icon: '🛬' },
+  // registration د5 S429 (owner 6/12): «🎫 boarding pass», given the day the booking is confirmed
+  { code: 'WELCOME', nameEn: 'Boarding pass to TechNova', nameAr: 'تذكرة دخول TechNova', kind: 'AUTO', rule: 'WELCOME', shape: 'ROUND', color: '#7c3aed', icon: '🎫' },
   { code: 'LEVEL_PASSED', nameEn: 'Level completed', nameAr: 'خلّص مستوى', kind: 'AUTO', rule: 'LEVEL_PASSED', shape: 'ROUND', color: '#4f46e5', icon: '🎯', repeatable: true },
   { code: 'TRACK_GRADUATE', nameEn: 'Track graduate', nameAr: 'خريج Track', kind: 'AUTO', rule: 'TRACK_GRADUATE', shape: 'HEX', color: '#d4a017', icon: '🏆', repeatable: true },
   { code: 'PERFECT_MONTH', nameEn: 'Perfect month', nameAr: 'شهر حضور كامل', kind: 'AUTO', rule: 'PERFECT_MONTH', shape: 'ROUND', color: '#16a34a', icon: '📅', repeatable: true },

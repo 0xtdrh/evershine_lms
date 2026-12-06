@@ -24,7 +24,7 @@ import Link from 'next/link'
 type Person = { key: string; memberId: string | null; studentId: string | null; firstName: string; lastName: string; dob: string | null; age: number | null; gender: string | null; isSelf: boolean; registrationNumber: string | null; username?: string | null; path?: { track: PathRes | null; level: PathRes | null } | null }
 type PathRes = { token: string; slug: string; titleEn: string; titleAr: string; emoji: string | null }
 type Family = { account: { firstName: string; email: string | null; emailVerified: boolean; selfAccount: boolean }; people: Person[]; settings: { unsuitable: string; emailCheck: boolean } }
-type MyBooking = { id: string; status: string; statusText: { en: string; ar: string }; mode: string; course: { en: string; ar: string }; who: string; level: string | null; group: { name: string; campus: string } | null; invoice: { total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; start?: { state: string; expectedStartDate: string | null; firstSession: string | null } | null }
+type MyBooking = { id: string; status: string; statusText: { en: string; ar: string }; mode: string; course: { en: string; ar: string }; who: string; level: string | null; group: { name: string; campus: string } | null; invoice: { total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; start?: { state: string; expectedStartDate: string | null; firstSession: string | null } | null; offerUntil?: string | null }
 type Course = { slug: string; title: { en: string; ar: string }; summary: { en: string; ar: string }; imageUrl: string | null; color: string | null; minAge: number | null; maxAge: number | null; trackName: string | null; levels: number; modes: { online: boolean; recorded: boolean; branch: boolean }; price: { online: number | null; onlinePer: string; recorded: number | null }; fit: string; fitText: { en: string; ar: string }; bookable: boolean }
 
 const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm'
@@ -77,6 +77,11 @@ export function FamilyAccountCard() {
     } finally {
       setBusy(false)
     }
+  }
+  // د6 S421: a freed seat offered from the queue — the family takes it (then pays like any booking)
+  const takeSeat = async (id: string) => {
+    try { await fetchApi(`/api/guardian-portal/family/bookings/${id}`, { method: 'POST', body: JSON.stringify({ action: 'TAKE_SEAT' }) }); notify.success(L('The seat is yours — pay to confirm it', 'المكان بقى بتاعك — ادفع علشان يتأكد')) } catch (e) { notify.error((e as Error).message) }
+    void qc.invalidateQueries({ queryKey: ['family-bookings'] }); void qc.invalidateQueries({ queryKey: ['family'] })
   }
   const cancelBooking = async (id: string) => {
     if (!(await ask(L('Cancel this booking?', 'تلغي الحجز ده؟')))) return
@@ -192,6 +197,13 @@ export function FamilyAccountCard() {
                 {['HOLD', 'CONFIRMED'].includes(b.status) && b.start?.state === 'WAITING_COUNT' ? <p className="mt-1 text-amber-800">{L('The group waits to be complete', 'الجروب مستني اكتمال العدد')}{b.start.expectedStartDate ? ` · ${L('expected start', 'البداية المتوقعة')} ${new Date(`${b.start.expectedStartDate}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' })}` : ''}</p> : null}
                 {['HOLD', 'CONFIRMED'].includes(b.status) && b.start?.state === 'READY' && b.start.firstSession ? <p className="mt-1 text-emerald-800">{L('Starts', 'هيبدأ')} {new Date(`${b.start.firstSession}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' })}</p> : null}
                 {b.status === 'HOLD' && b.holdUntil ? <p className="mt-1 text-amber-800">{L('Pay before', 'ادفع قبل')} {new Date(b.holdUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{b.invoice ? ` · ${b.invoice.total - b.invoice.paid} ${L('EGP', 'ج.م')}` : ''}{b.invoice?.proofStatus === 'PENDING' ? ` · ${L('receipt being checked', 'الإيصال بيتراجع')}` : ''}</p> : null}
+                {b.status === 'WAITING' && b.offerUntil ? (
+                  <div className="mt-2 space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3">
+                    <p className="font-semibold text-emerald-900">🎉 {L('A seat is free for you!', 'فضي مكان ليك!')}</p>
+                    <p className="text-emerald-800">{L('It waits for you until', 'مستنيك لحد')} {new Date(b.offerUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', hour: 'numeric', minute: '2-digit' })} — {L('then it goes to the next family.', 'بعدها بيروح للعيلة اللي بعدك.')}</p>
+                    <button type="button" onClick={() => void takeSeat(b.id)} className="min-h-11 w-full rounded-xl bg-emerald-600 px-3 font-semibold text-white">{L('Take the seat', 'احجز المكان')}</button>
+                  </div>
+                ) : null}
                 {b.reason && ['EXPIRED', 'CANCELLED', 'REJECTED'].includes(b.status) ? <p className="mt-1 text-slate-500">{b.reason.includes(' · ') ? b.reason.split(' · ')[ar ? 1 : 0] : b.reason}</p> : null}
                 <div className="mt-2 flex gap-2">
                   {b.status === 'HOLD' ? <a href="/dashboard/fees" className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white">{L('Pay', 'ادفع')}</a> : null}

@@ -11,19 +11,24 @@ import { Check, ChevronDown, MapPin, Plus, Share2, Trash2, Users } from 'lucide-
 import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { fetchApi } from '@/lib/api-client'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
-import { commonGroup, dobFrom, payChoices, REASON_TEXT, seatsLeftText, type Card } from '@/lib/register/rules'
+import { commonGroup, dobFrom, hasSeat, payChoices, REASON_TEXT, seatsLeftText, type Card } from '@/lib/register/rules'
 import { BAND_TEXT, BANDS, type Band } from '@/lib/register/wish'
 import { cityLabel } from '@/lib/places/egypt'
 import { useRegisterTexts } from './useRegisterTexts'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { PATH_MIN_AGE } from '@/lib/tests/rules'
+import { GiftCards } from '@/components/portal/FamilyOffers'
+import { StepHelp } from './StepHelp'
+import { StepHeader } from './StepHeader'
+import type { TextKey } from '@/lib/register/settings'
+import { RegisterFeedback, WelcomeCards } from './WelcomeCards'
 
 type Mode = 'FAMILY' | 'STAFF'
 type Path = { token: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null }
 type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
 type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
 type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
-type Done = { newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; status?: string; error?: string }[]; refCode?: string | null }
+type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[]; refCode?: string | null }
 
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
 const EMPTY_KID: Kid = { firstName: '', lastName: '', d: '', m: '', y: '', gender: '' }
@@ -162,6 +167,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
     const k = kids[i]
     return k?.person ? family?.people.find((p) => p.key === k.person)?.firstName ?? '' : k?.firstName ?? ''
   }
+  const bookedIds = (done?.results ?? []).filter((r) => r.ok && r.bookingId).map((r) => r.bookingId!)
+  /** S433 «another child?»: back to «who?» with the family's children fresh (the one just booked is now a sibling there). */
+  const anotherChild = async () => {
+    setDone(null); setPick([]); setSug([]); setKids([{ ...EMPTY_KID }]); setAgree(false); setCode(''); setReferredBy(''); setErr(null)
+    if (mode === 'FAMILY') await fetchApi<{ guardianId: string; people: Person[] }>('/api/register/family').then(setFamily).catch(() => {})
+    setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const total = pick.reduce((s, c) => s + (c?.price ?? 0), 0)
   // S432: «pay at the branch» only when every pick is a branch group (the desk is always at the branch)
   const choices = payChoices(mode, pick.filter(Boolean) as Card[])
@@ -169,15 +181,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-4">
-      {step < 4 && (
-        <ol className="flex items-center gap-2 text-xs font-semibold" aria-label={L('Steps', 'الخطوات')}>
-          {[L('Who?', 'مين؟'), L('What and when?', 'إيه وإمتى؟'), L('Confirm', 'تأكيد')].map((t, i) => (
-            <li key={i} className={`flex flex-1 items-center gap-1.5 rounded-full px-3 py-2 ${step === i + 1 ? 'bg-indigo-600 text-white' : step > i + 1 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>
-              <span className="grid h-5 w-5 place-items-center rounded-full bg-white/25">{step > i + 1 ? <Check className="h-3 w-3" /> : i + 1}</span>{t}
-            </li>
-          ))}
-        </ol>
-      )}
+      <StepHeader step={step} nothingFits={step === 2 && sug.length > 0 && sug.every((x) => !x.all.length)} line={t(`nova${Math.min(step, 4)}` as TextKey)} />
       {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
 
       {step === 1 && (
@@ -337,16 +341,26 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
         </section>
       )}
 
+      {step <= 3 && <StepHelp step={step} family={mode === 'FAMILY'} />}
+
       {step === 4 && done && (
         <section className="space-y-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-center motion-safe:animate-in motion-safe:zoom-in-95">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-white"><Check className="h-8 w-8" /></div>
-          <h2 className="text-xl font-bold text-emerald-900">{L('Registered!', 'اتسجّل!')}</h2>
+          <h2 className="text-xl font-bold text-emerald-900">✅ {L('Registered!', 'اتسجّل!')}</h2>
           <ul className="space-y-1 text-sm text-emerald-900">
             {done.results.map((r, i) => <li key={i}>{kidName(r.child)}: {r.ok ? (r.status === 'REVIEW' || r.status === 'PLACEMENT' ? L('waiting for TechNova to confirm', 'مستني تأكيد TechNova') : L('seat held', 'المكان محجوز')) : <span className="text-rose-700">{bi(r.error ?? '')}</span>}</li>)}
           </ul>
           {done.pay === 'BRANCH' && <p className="text-sm text-emerald-900">{t('donePay')}</p>}
+          {/* د5 (owner 6/12): welcome card (S420) → was it easy? (S434) → share / gift → another child (S433) */}
+          <WelcomeCards ids={bookedIds} guardianId={mode === 'STAFF' ? done.guardianId : undefined} phone={mode === 'STAFF' ? parent.phone || null : null} />
+          {bookedIds[0] && <RegisterFeedback bookingId={bookedIds[0]} />}
           {mode === 'FAMILY' && <ShareWithFriend group={pick.find((c) => c?.groupId && !c.waiting) ?? null} refCode={done.refCode ?? null} />}
-          {mode === 'FAMILY' && <Link href="/dashboard/my-children" className="inline-flex min-h-12 items-center rounded-xl bg-emerald-600 px-5 font-bold text-white">{L('My children', 'أولادي')}</Link>}
+          {mode === 'FAMILY' && <GiftCards />}
+          {mode === 'FAMILY' && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link href="/dashboard/my-children" className="inline-flex min-h-12 items-center rounded-xl bg-emerald-600 px-5 font-bold text-white">{L('My children', 'أولادي')}</Link>
+              <button type="button" onClick={anotherChild} className="min-h-12 rounded-xl border border-emerald-300 bg-white px-5 font-semibold text-emerald-800">➕ {L('Register another child', 'سجّل ابن تاني')}</button>
+            </div>
+          )}
           {mode === 'STAFF' && <div className="flex flex-wrap justify-center gap-2"><Link href="/dashboard/family-accounts?tab=bookings" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-4 font-bold text-white">{L('Bookings', 'الحجوزات')}</Link><button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-4 font-semibold text-emerald-800">{L('Register another family', 'سجّل عيلة تانية')}</button></div>}
         </section>
       )}
@@ -376,7 +390,7 @@ ${url}`)}`, '_blank', 'noopener')
 }
 
 /** A group (not recorded) with a free seat. */
-const hasGroupSeat = (c: Card) => c.mode !== 'RECORDED' && !c.waiting && !c.full && (c.free == null || c.free > 0)
+const hasGroupSeat = (c: Card) => c.mode !== 'RECORDED' && hasSeat(c)
 
 /** S425 (د4): no group with a seat for this child → «when suits you?» (days + time of day); a group at that time is announced. */
 function WishBox({ person, name, courses, campusId }: { person: string; name: string; courses: { slug: string; title: { en: string; ar: string } }[]; campusId: string | null }) {
@@ -423,8 +437,9 @@ function modeText(c: Card) {
 
 function CardView({ c, on, onPick }: { c: Card; on: boolean; onPick: () => void }) {
   const seats = seatsLeftText(c.free)
+  const full = !c.waiting && !hasSeat(c) // only in «other choices»: shown so the family knows it exists, never picked
   return (
-    <button type="button" aria-pressed={on} onClick={onPick} className={`w-full space-y-1.5 rounded-2xl border-2 bg-white p-4 text-start transition active:scale-[0.99] ${on ? 'border-indigo-600 shadow-md' : 'border-slate-200'}`}>
+    <button type="button" aria-pressed={on} disabled={full} onClick={onPick} className={`w-full space-y-1.5 rounded-2xl border-2 bg-white p-4 text-start transition active:scale-[0.99] disabled:opacity-60 ${on ? 'border-indigo-600 shadow-md' : 'border-slate-200'}`}>
       <div className="flex items-start gap-2">
         <span className="min-w-0 flex-1 font-bold text-slate-900">{L(c.title.en, c.title.ar)}<span className="block text-xs font-normal text-slate-500">{c.course} · {c.levelName}</span></span>
         <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-4 w-4" />}</span>
@@ -443,6 +458,7 @@ function CardView({ c, on, onPick }: { c: Card; on: boolean; onPick: () => void 
         {c.reason && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">✓ {L(REASON_TEXT[c.reason].en, REASON_TEXT[c.reason].ar)}</span>}
         {!c.nextSession && !c.waiting && c.mode !== 'RECORDED' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{L('Start date: we will call you', 'ميعاد البداية: هنكلّمك')}</span>}
         {c.nextSession && !c.waiting && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{L('Starts', 'يبدأ')} {fmtDay(c.nextSession)}</span>}
+        {full && <span className="rounded-full bg-slate-200 px-2 py-0.5 font-semibold text-slate-700">{L('Full', 'كامل')}</span>}
         {c.waiting ? <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">{L('Full — waiting list', 'كامل — قائمة انتظار')}</span>
           : seats ? <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">{L(seats.en, seats.ar)}</span> : null}
         {c.price != null && <span className="ms-auto text-sm font-bold text-slate-900">{money(c.price)}<span className="text-xs font-normal text-slate-500">{c.mode === 'RECORDED' ? '' : c.perMonth ? L(' / month', ' / شهر') : L(' / level', ' / مستوى')}</span></span>}

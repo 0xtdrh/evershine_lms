@@ -3749,6 +3749,9 @@ model WaitingListEntry {
   placedAt             DateTime?
   /// Phase A: waiting for this specific (full) group; null = any group of the course/level
   classSectionId       String?
+  /// د6 S421: a freed seat offered to this (first) family until offerUntil; the seat counts as taken for others meanwhile
+  offeredAt            DateTime?
+  offerUntil           DateTime?
   createdById          String
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
@@ -6196,6 +6199,8 @@ model CourseBooking {
   code           String?   @db.VarChar(40)
   /// Six phases 1-C: where the booking came from: GROUP_LINK (a group's booking link / QR), PARTNER, null = the account
   source         String?   @db.VarChar(20)
+  /// د7 «where did they come from»: the website button / campaign (`?src=`) that brought this registration
+  campaign       String?   @db.VarChar(40)
   status         String    @db.VarChar(12)
   holdUntil      DateTime?
   /// Six phases E: reminders already sent to the family for this hold (1 = a day before, 2 = 3 hours before)
@@ -6206,6 +6211,8 @@ model CourseBooking {
   decidedById    String?
   decidedAt      DateTime?
   confirmedAt    DateTime?
+  /// Registration د5 S420: when the welcome card was sent (once, on the first confirmation)
+  welcomedAt     DateTime?
   createdById    String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -6744,6 +6751,12 @@ model RegisterFunnel {
   mode        String    @default("PUBLIC") @db.VarChar(6)
   finishedAt  DateTime?
   followedAt  DateTime?
+  /// د6: the signed-in family (the mobile + name come from the account, not the browser)
+  guardianId  String?   @db.VarChar(40)
+  /// د6 S417: «finish your registration» sent (once)
+  remindedAt  DateTime?
+  /// د6: when the last step was reached (updatedAt also moves when the team follows up, so it is not «the last step»)
+  stepAt      DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -7322,4 +7335,19 @@ model ScheduleWish {
 
   @@index([levelId, status])
   @@index([guardianId, status])
+}
+
+/// Registration د5 S434 (owner 6/12): «was registering easy?» — one answer per registration (its first booking); 1–2 open a CRM call task.
+model RegisterFeedback {
+  id         String   @id @default(cuid())
+  bookingId  String   @unique @db.VarChar(40)
+  guardianId String   @db.VarChar(40)
+  userId     String   @db.VarChar(40)
+  /// REGISTER (the family) | BRANCH_DESK (asked by the desk)
+  source     String   @db.VarChar(20)
+  score      Int
+  note       String?  @db.VarChar(500)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
 }

@@ -16,7 +16,8 @@ export type SupportKind = (typeof SUPPORT_KINDS)[number]
 export const DEADLINE_KINDS: readonly SupportKind[] = ['TECH', 'MONEY', 'ADMIN', 'COMPLAINT']
 export const hasDeadline = (kind: string) => (DEADLINE_KINDS as readonly string[]).includes(kind)
 
-export const HELP_CATEGORIES = ['ACCOUNT', 'PAYMENT', 'ATTENDANCE', 'LESSONS', 'SCHEDULE', 'TECH', 'OTHER'] as const
+/** REGISTER (د6 S435): the answers shown beside the registration steps (built-in keys REG<step>_… = that step; others = every step). */
+export const HELP_CATEGORIES = ['ACCOUNT', 'PAYMENT', 'ATTENDANCE', 'LESSONS', 'SCHEDULE', 'TECH', 'REGISTER', 'OTHER'] as const
 export type HelpCategory = (typeof HELP_CATEGORIES)[number]
 export const HELP_AUDIENCES = ['ALL', 'PARENT', 'STUDENT'] as const
 export type HelpAudience = (typeof HELP_AUDIENCES)[number]

@@ -14,6 +14,7 @@ import { FamilyInvoiceCard } from '@/components/portal/FamilyInvoiceCard'
 import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
 import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/SpotlightView'
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
+import { WelcomeCards } from '@/components/register/WelcomeCards'
 import { useState } from 'react'
 import Link from 'next/link'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -203,6 +204,8 @@ export default function ParentHomePage() {
       </div>
 
       <BirthdayBanner />
+      {/* registration د5 S420: until the child's first session — when, where, what to bring, add to calendar */}
+      <WelcomeCards />
       {data.children.map((k) => <JoinOnlineCard key={k.id} studentId={k.id} childName={k.firstName} />)}
       {/* 6-3: «needed from you» cards made by staff (a form to fill, an important note) */}
       <SpotlightCards />

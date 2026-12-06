@@ -20,8 +20,8 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 type Db = Prisma.TransactionClient | typeof prisma
 
-/** count = seats taken (in + waiting to pay); awaiting = of those, still waiting to pay (final test 14/11: shown apart) */
-export interface Seats { max: number | null; count: number; free: number | null; full: boolean; waiting: number; awaiting?: number }
+/** count = seats taken (in + waiting to pay + offered to the queue, د6); awaiting = of those, still waiting to pay (final test 14/11: shown apart) */
+export interface Seats { max: number | null; count: number; free: number | null; full: boolean; waiting: number; awaiting?: number; offers?: number }
 
 export async function groupSeats(classSectionId: string, db: Db = prisma): Promise<Seats> {
   const [g, byStatus, waiting] = await Promise.all([
@@ -30,12 +30,14 @@ export async function groupSeats(classSectionId: string, db: Db = prisma): Promi
     db.studentEnrollment.groupBy({ by: ['status'], where: { classSectionId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, _count: { _all: true } }),
     db.waitingListEntry.count({ where: { classSectionId, status: 'WAITING' } }),
   ])
+  // د6 S421: a seat offered to the first family in the queue is taken until the offer ends
+  const offers = waiting ? await db.waitingListEntry.count({ where: { classSectionId, status: 'WAITING', offerUntil: { gt: new Date() } } }) : 0
   const awaiting = byStatus.find((r) => r.status === 'AWAITING_PAYMENT')?._count._all ?? 0
-  const count = byStatus.reduce((n, r) => n + r._count._all, 0)
+  const count = byStatus.reduce((n, r) => n + r._count._all, 0) + offers
   // a02 batch 3: never more students than the smallest room the group uses
   const max = seatLimit(g?.maxStudents ?? null, g ? await groupRoomCapacities(g.scheduleSlots) : [])
   const free = max == null ? null : Math.max(0, max - count)
-  return { max, count, free, full: max != null && count >= max, waiting, awaiting }
+  return { max, count, free, full: max != null && count >= max, waiting, awaiting, offers }
 }
 
 /**
@@ -80,9 +82,11 @@ export async function queuePosition(entryId: string): Promise<number | null> {
   return before + 1
 }
 
-/** A seat freed up: tell staff of that branch if someone is waiting. Never throws. */
+/** A seat freed up: offer it to the queue (د6), then tell staff of that branch if someone is still waiting. Never throws. */
 export async function notifySeatFreed(classSectionId: string) {
   try {
+    // د6 S421: the first family in the queue gets the seat offered first (then the staff only hear about what is left)
+    await (await import('@/lib/register/follow-engine')).offerFreedSeats(classSectionId)
     const seats = await groupSeats(classSectionId)
     if (!seats.waiting || seats.full) return
     const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { className: true, sectionName: true, campusId: true } })

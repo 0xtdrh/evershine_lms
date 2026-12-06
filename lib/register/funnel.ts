@@ -25,15 +25,16 @@ export function followUpDue(r: { phone: string | null; finishedAt: Date | null; 
 
 // ── server ───────────────────────────────────────────────────────────────────
 
-export async function trackStep(sid: string, step: number, v: { phone?: string | null; name?: string | null; source?: string | null; mode?: string | null }) {
+/** `guardianId` (د6): a signed-in family — the route fills phone + name from the account, never from the browser. */
+export async function trackStep(sid: string, step: number, v: { phone?: string | null; name?: string | null; source?: string | null; mode?: string | null; guardianId?: string | null }) {
   const phone = v.phone ? canonPhone(v.phone) : null
   const cur = await prisma.registerFunnel.findUnique({ where: { sid } })
   if (!cur) {
-    await prisma.registerFunnel.create({ data: { sid, step: Math.max(1, Math.min(3, step)), phone, name: v.name?.slice(0, 120) || null, source: v.source?.slice(0, 40) || null, mode: (v.mode ?? 'PUBLIC').slice(0, 6) } })
+    await prisma.registerFunnel.create({ data: { sid, step: Math.max(1, Math.min(3, step)), phone, name: v.name?.slice(0, 120) || null, source: v.source?.slice(0, 40) || null, mode: (v.mode ?? 'PUBLIC').slice(0, 6), guardianId: v.guardianId ?? null, stepAt: new Date() } })
     return
   }
   if (cur.finishedAt) return
-  await prisma.registerFunnel.update({ where: { sid }, data: { step: Math.max(cur.step, Math.min(3, step)), ...(phone ? { phone } : {}), ...(v.name ? { name: v.name.slice(0, 120) } : {}) } })
+  await prisma.registerFunnel.update({ where: { sid }, data: { step: Math.max(cur.step, Math.min(3, step)), stepAt: new Date(), ...(phone ? { phone } : {}), ...(v.name ? { name: v.name.slice(0, 120) } : {}) } })
 }
 
 export async function markFinished(sid: string | null | undefined) {

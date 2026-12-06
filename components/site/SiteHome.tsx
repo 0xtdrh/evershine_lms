@@ -293,7 +293,7 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{dark ? <path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /> : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}</svg>
             </button>
             <a href="/login" className="tns-btn ghost sm hide-sm">{locale === 'ar' ? 'دخول' : 'Sign in'}</a>
-            <a href="/signup" className="tns-btn ghost sm hide-sm">{locale === 'ar' ? 'اعمل حساب' : 'Sign up'}</a>
+            <a href="/register?src=header" className="tns-btn brand sm hide-sm" onClick={() => track('CTA', 'register:header')}>{locale === 'ar' ? 'سجّل ابنك' : 'Register your child'}</a>
             <button type="button" className="tns-btn primary sm hide-sm" onClick={() => setForm({ kind: 'CONTACT', page: 'header' })}>{locale === 'ar' ? 'تواصل معانا' : 'Contact us'}</button>
             <button type="button" className="tns-icon-btn tns-burger" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={locale === 'ar' ? 'القائمة' : 'Menu'}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={menu ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
@@ -305,6 +305,9 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
             <a href="/login" className="tns-btn ghost sm" style={{ flex: 1 }}>{locale === 'ar' ? 'دخول' : 'Sign in'}</a>
             <a href="/signup" className="tns-btn ghost sm" style={{ flex: 1 }}>{locale === 'ar' ? 'اعمل حساب' : 'Sign up'}</a>
+          </div>
+          <div style={{ display: 'flex', marginTop: 10 }}>
+            <a href="/register?src=menu" className="tns-btn brand" style={{ flex: 1 }} onClick={() => track('CTA', 'register:menu')}>{locale === 'ar' ? 'سجّل ابنك' : 'Register your child'}</a>
             <button type="button" className="tns-btn primary sm" style={{ flex: 1 }} onClick={() => { setMenu(false); setForm({ kind: 'CONTACT', page: 'menu' }) }}>{locale === 'ar' ? 'تواصل معانا' : 'Contact us'}</button>
           </div>
         </div>
@@ -674,7 +677,10 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                 <h3 style={{ fontSize: 23 }}>{t(C.education.families.title)}</h3>
                 <p>{t(C.education.families.text)}</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>{C.education.ages.map((a) => <span key={a} className="tns-chip en"><span className="tns-num">{a}</span></span>)}</div>
-                <a className="more flip" href={C.education.families.href}>{t(C.education.families.cta!)} {arr}</a>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginTop: 16 }}>
+                  <a className="tns-btn brand sm" href="/register?src=families" onClick={() => track('CTA', 'register:families')}>{locale === 'ar' ? 'سجّل ابنك' : 'Register your child'}</a>
+                  <a className="more flip" style={{ marginTop: 0 }} href={C.education.families.href}>{t(C.education.families.cta!)} {arr}</a>
+                </div>
               </div>
               <div id="schools" className="tns-card tns-reveal">
                 <span className="tns-tag">{t(C.education.schools.tag!)}</span>
@@ -871,7 +877,7 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
             </div>
             <div><h4>{locale === 'ar' ? 'استكشف' : 'Explore'}</h4>{nav.slice(0, 4).map((n) => <a key={n.href} href={n.href}>{t(n.label)}</a>)}</div>
             <div><h4>{locale === 'ar' ? 'اكتشف' : 'Discover'}</h4>{nav.slice(4).map((n) => <a key={n.href} href={n.href}>{t(n.label)}</a>)}<a href="/verify">{locale === 'ar' ? 'تأكّد من شهادة' : 'Check a certificate'}</a></div>
-            <div><h4>{locale === 'ar' ? 'تواصل' : 'Connect'}</h4><a href="#contact" onClick={(e) => { e.preventDefault(); setForm({ kind: 'CONTACT', page: 'footer' }) }}>{locale === 'ar' ? 'تواصل معانا' : 'Contact us'}</a><a href="#partners">{locale === 'ar' ? 'الشراكات' : 'Partnerships'}</a><a href="/admissions/apply">{locale === 'ar' ? 'التقديم أونلاين' : 'Apply online'}</a></div>
+            <div><h4>{locale === 'ar' ? 'تواصل' : 'Connect'}</h4><a href="/register?src=footer" onClick={() => track('CTA', 'register:footer')}>{locale === 'ar' ? 'سجّل ابنك' : 'Register your child'}</a><a href="#contact" onClick={(e) => { e.preventDefault(); setForm({ kind: 'CONTACT', page: 'footer' }) }}>{locale === 'ar' ? 'تواصل معانا' : 'Contact us'}</a><a href="#partners">{locale === 'ar' ? 'الشراكات' : 'Partnerships'}</a><a href="/admissions/apply">{locale === 'ar' ? 'التقديم أونلاين' : 'Apply online'}</a></div>
           </div>
           {(['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin'] as const).some((k) => C.contact[k]) ? (
             <div className="tns-social" aria-label={locale === 'ar' ? 'تابعنا' : 'Follow us'}>

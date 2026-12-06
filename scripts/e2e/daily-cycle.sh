@@ -1632,7 +1632,7 @@ rm -f "$LKJ"
 
 echo "== 39. P1 passport: number, automatic / manual / event stamps, track graduation, share link, printing, who sees what"
 PV=$(api GET /api/passport/$LK)
-check "passport number TN-PASS-<join year>-NNNN, welcome stamp, ready-made stamps created" "$(echo "$PV" | jq_ "(__import__('re').match(r'^TN-PASS-\d{4}-\d{4}$', d['data']['passport']['number']) is not None, any(s['nameEn']=='Welcome to TechNova' for s in d['data']['stamps']))")/$(M "SELECT COUNT(*) >= 24 FROM PassportStamp WHERE code IS NOT NULL")" "(True, True)/1"
+check "passport number TN-PASS-<join year>-NNNN, welcome stamp, ready-made stamps created" "$(echo "$PV" | jq_ "(__import__('re').match(r'^TN-PASS-\d{4}-\d{4}$', d['data']['passport']['number']) is not None, any(s['nameEn']=='Boarding pass to TechNova' for s in d['data']['stamps']))")/$(M "SELECT COUNT(*) >= 24 FROM PassportStamp WHERE code IS NOT NULL")" "(True, True)/1"
 PN=$(mkstu PassNew 01066660131 Hala 01066660132)
 check "a student's first check is silent (welcome stamp, no notification)" "$(api GET /api/passport/$PN | jq_ "len(d['data']['stamps'])")/$(M "SELECT COUNT(*) FROM Notification WHERE type='PASSPORT_STAMP' AND relatedId='$PN'")" "1/0"
 check "secretary cannot add stamps to the library" "$(secapi POST /api/passport/stamps '{"nameEn":"X","kind":"MANUAL","givers":["TEACHER"]}' | jq_ "d['success']")" "False"
@@ -3616,6 +3616,10 @@ check "the same child cannot book the same course twice (already learning it)" "
 BI1=$(M "SELECT invoiceId FROM CourseBooking WHERE id='$BK1ID'")
 pay $BI1 $(M "SELECT CAST(totalAmount - paidAmount AS DECIMAL(10,0)) FROM FeeInvoice WHERE id='$BI1'") >/dev/null
 check "paid → the booking is confirmed (the family sees it at once)" "$(f3 GET /api/guardian-portal/family/bookings | jq_ "[b['status'] for b in d['data'] if b['id']=='$BK1ID']")" "['CONFIRMED']"
+# registration د5 (owner 6/12): confirmed → the passport's first stamp «🎫 boarding pass» + the welcome card once
+check "د5: the confirmed booking gives the «🎫 boarding pass» stamp and the welcome card once (notification; WhatsApp when connected)" "$(M "SELECT welcomedAt IS NOT NULL FROM CourseBooking WHERE id='$BK1ID'")/$(M "SELECT CONCAT(p.icon='🎫','/',COUNT(*)) FROM StudentStamp s JOIN PassportStamp p ON p.id=s.stampId WHERE s.studentId='$FS1' AND p.code='WELCOME'")/$(M "SELECT COUNT(*) FROM Notification WHERE relatedId='$BK1ID' AND message LIKE '%TechNova%' AND titleAr LIKE '%أهلاً%'")" "1/1/1/1"
+WC1=$(f3 GET "/api/register/welcome?ids=$BK1ID")
+check "د5 welcome card: the online group says «online», what to bring comes from the register settings; no time yet → no calendar file" "$(echo "$WC1" | jq_ "[(c['online'], len(c['bring']['ar'])>10, c['confirmed']) for c in d['data']]")/$(curl -s -b "$FJ3" -o /dev/null -w '%{http_code}' $B/api/register/welcome/$BK1ID)" "[(True, True, True)]/409"
 # C05/D08 (23/11): the first payment cancelled by mistake → the booking is held again until paid; paying again confirms it
 BP1=$(M "SELECT id FROM FeePayment WHERE invoiceId='$BI1' AND status='COMPLETED' ORDER BY createdAt DESC LIMIT 1")
 BV1=$(api POST /api/payment-voids "{\"paymentId\":\"$BP1\",\"reason\":\"C05 saved on the wrong child\"}" | jq_ "d['data']['id']")
@@ -3624,6 +3628,7 @@ check "C05: the receipt of a confirmed booking is cancelled → the booking is h
 check "C05: the void list shows the person's name, not the e-mail" "$(api GET '/api/payment-voids?status=ALL' | jq_ "[('@' in (r['requestedBy'] or '')) for r in d['data'] if r['id']=='$BV1'][0]")" "False"
 pay $BI1 $(M "SELECT CAST(totalAmount - paidAmount AS DECIMAL(10,0)) FROM FeeInvoice WHERE id='$BI1'") >/dev/null
 check "C05: paid again → confirmed again" "$(f3 GET /api/guardian-portal/family/bookings | jq_ "[b['status'] for b in d['data'] if b['id']=='$BK1ID']")" "['CONFIRMED']"
+check "د5: paid again after a cancelled receipt → still ONE welcome card (never twice)" "$(M "SELECT COUNT(*) FROM Notification WHERE relatedId='$BK1ID' AND message LIKE '%TechNova%' AND titleAr LIKE '%أهلاً%'")" "1"
 rm -f "$VAJ"
 Y9=$(( $(cairo +%Y) - 9 ))
 FM3=$(f3 POST /api/guardian-portal/family/members "{\"firstName\":\"Midone\",\"lastName\":\"Accounttest\",\"dob\":\"$Y9-02-02\",\"gender\":\"MALE\"}" | jq_ "d['data']['id']")
@@ -4275,6 +4280,48 @@ check "S425: a wish that fits a group with a seat (same level, day, time) is mat
 RWK=$(M "SELECT id FROM ScheduleWish WHERE guardianId='$RGG' AND personKey='m:$WKM' AND status='OPEN'")
 check "S425: the team closes a wanted time (handled by phone); a parent cannot" "$(curl -s -b "$RGJ" -X DELETE -o /dev/null -w '%{http_code}' $B/api/register/wishes/$RWK)/$(secapi DELETE /api/register/wishes/$RWK | jq_ "d['success']")/$(M "SELECT status FROM ScheduleWish WHERE id='$RWK'")" "403/True/CLOSED"
 M "UPDATE ClassSection SET scheduleSlots=$( [ -n "$G0S" ] && echo "'$G0S'" || echo NULL ) WHERE id='$G0'" >/dev/null
+# registration د5: the welcome card with a time (calendar file), «was registering easy?», the desk view
+RGB1=$(M "SELECT id FROM CourseBooking WHERE guardianId='$RGG' AND classSectionId='$G0' ORDER BY createdAt LIMIT 1")
+if [ -n "$RGB1" ]; then
+  M "UPDATE ClassSection SET scheduleSlots='[{\"dayOfWeek\":3,\"time\":\"18:00\"}]' WHERE id='$G0'" >/dev/null
+  check "د5 calendar file: the first session in UTC with a reminder; another family cannot download it" "$(curl -s -b "$RGJ" $B/api/register/welcome/$RGB1 | grep -c 'DTSTART:.*T160000Z\|DTSTART:.*T150000Z\|TRIGGER:-PT2H')/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' $B/api/register/welcome/$RGB1)" "2/404"
+  check "د5 welcome card: first session + place, and the desk sees the same card for the family" "$(rg GET "/api/register/welcome?ids=$RGB1" | jq_ "[(c['firstSession']['time'], c['online'], 'TechNova' in c['text']['ar']) for c in d['data']]")/$(secapi GET "/api/register/welcome?guardianId=$RGG&ids=$RGB1" | jq_ "len(d['data'])")" "[('18:00', False, True)]/1"
+  M "UPDATE ClassSection SET scheduleSlots=$( [ -n "$G0S" ] && echo "'$G0S'" || echo NULL ) WHERE id='$G0'" >/dev/null
+  check "د5 «was registering easy?»: 2/5 is saved once and opens a call task; a score of 7 is refused; another family cannot answer" "$(rg POST /api/register/feedback "{\"bookingId\":\"$RGB1\",\"score\":2,\"note\":\"e2e hard\"}" | jq_ "d['data']['saved']")/$(rg POST /api/register/feedback "{\"bookingId\":\"$RGB1\",\"score\":5}" | jq_ "d['data']['saved']")/$(rg POST /api/register/feedback "{\"bookingId\":\"$RGB1\",\"score\":7}" | jq_ "d['success']")/$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d "{\"bookingId\":\"$RGB1\",\"score\":5}" $B/api/register/feedback | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.guardianId='$RGG' AND t.title LIKE '%(2/5)%'")" "True/False/False/NOT_FOUND/1"
+  check "د5: the team sees the average + the low answers; a parent cannot" "$(secapi GET /api/register/feedback | jq_ "(d['data']['count']>=1, d['data']['low']>=1)")/$(rg GET /api/register/feedback | jq_ "d['success']")" "(True, True)/False"
+else echo "   (د5: no registration booking in G0 — checks skipped)"; fi
+# registration د6 (6/12): «help me choose», the family is tracked by its account, «finish your registration» once, the queue moves by itself, where people stop, ready answers
+check "د6 «help me choose»: a call task for the family (once a day — the second press is «we already have it»); the desk cannot press it" "$(rg POST /api/register/help-me '{"step":2}' | jq_ "d['data']['asked']")/$(rg POST /api/register/help-me '{"step":1}' | jq_ "d['data']['asked']")/$(secapi POST /api/register/help-me '{"step":2}' | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.guardianId='$RGG' AND t.title LIKE '%ساعد العيلة تختار%'")" "True/False/FAMILY_ONLY/1"
+rg POST /api/public/register/progress '{"sid":"e2ed6family0001","step":2,"phone":"01000000001","name":"Fake Name","mode":"PUBLIC"}' >/dev/null
+check "د6: a signed-in family is tracked by its ACCOUNT (mobile + name from the account, mode FAMILY) — what the browser sends is ignored" "$(M "SELECT CONCAT(mode,'/',guardianId='$RGG','/',phone<>'01000000001','/',name<>'Fake Name') FROM RegisterFunnel WHERE sid='e2ed6family0001'")" "FAMILY/1/1/1"
+M "UPDATE RegisterFunnel SET stepAt=UTC_TIMESTAMP() - INTERVAL 25 HOUR, createdAt=UTC_TIMESTAMP() WHERE sid='e2ed6family0001'" >/dev/null
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S417 «finish your registration»: a day after the family stopped it is told ONCE (two daily runs), with the /register link" "$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$RGG' AND n.type='REGISTER_RESUME'")/$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$RGG' AND n.type='REGISTER_RESUME' AND n.messageAr LIKE '%/register%'")/$(M "SELECT remindedAt IS NOT NULL FROM RegisterFunnel WHERE sid='e2ed6family0001'")" "1/1/1"
+check "S422 where people stop: the report counts the family way in (started + the reminder); S435: the 6 ready answers of the registration section" "$(api GET '/api/reports/registration?days=30' | jq_ "(d['data']['stops']['FAMILY']['started']>=1, d['data']['stops']['FAMILY']['reminded']>=1)")/$(rg GET /api/help | jq_ "len([a for a in d['data']['articles'] if a['category']=='REGISTER' and (a['key'] or '').startswith('REG')])")" "(True, True)/6"
+# S421: G0 is made full, Wishkid books it from the family account → waits in the queue; a seat frees → offered to the family first
+G0MAX=$(M "SELECT IFNULL(maxStudents,'') FROM ClassSection WHERE id='$G0'")
+G0N=$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$G0' AND status IN ('ACTIVE','AWAITING_PAYMENT')")
+M "UPDATE ClassSection SET maxStudents=$G0N WHERE id='$G0'" >/dev/null
+G0M=$(echo "$SG" | jq_ "d['data']['top'][0]['mode']")
+rg POST /api/register "{\"children\":[{\"person\":\"m:$WKM\"}],\"choices\":[{\"child\":0,\"slug\":\"e2e-course\",\"mode\":\"$G0M\",\"groupId\":\"$G0\"}],\"pay\":\"BRANCH\",\"agree\":true,\"source\":\"header\"}" >/dev/null
+WB=$(M "SELECT id FROM CourseBooking WHERE guardianId='$RGG' AND memberId='$WKM' AND status='WAITING' ORDER BY createdAt DESC LIMIT 1")
+if [ -n "$WB" ]; then
+  api PUT /api/register/settings '{"offerHours":12}' >/dev/null
+  api PATCH /api/groups/$G0 "{\"maxStudents\":$((G0N + 1))}" >/dev/null
+  WE=$(M "SELECT waitingEntryId FROM CourseBooking WHERE id='$WB'")
+  check "S421: a freed seat is offered to the first family in the queue (12 h from the setting), told ONCE, and shown on its booking" "$(M "SELECT CONCAT(offeredAt IS NOT NULL,'/',ROUND(TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), offerUntil)/60)) FROM WaitingListEntry WHERE id='$WE'")/$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$RGG' AND n.type='SEAT_OFFER'")/$(rg GET /api/guardian-portal/family/bookings | jq_ "[b['offerUntil'] is not None for b in d['data'] if b['id']=='$WB']")" "1/12/1/[True]"
+  check "د7 «where did they come from»: the website button mark (?src=header) is kept on the booking and counted in the registration report" "$(M "SELECT campaign FROM CourseBooking WHERE id='$WB'")/$(api GET '/api/reports/registration?days=30' | jq_ "any(x['key']=='header' for x in d['data']['bookings']['byCampaign'])")" "header/True"
+  check "S421: while offered, the seat is taken for everyone else (the group counts as full)" "$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE classSectionId='$G0' AND status='WAITING' AND offerUntil > UTC_TIMESTAMP()")" "1"
+  check "S421: another family cannot take it; the family takes it → a normal held booking (invoice + time to pay); a second press is refused" "$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"action":"TAKE_SEAT"}' $B/api/guardian-portal/family/bookings/$WB | jq_ "d['success']")/$(rg POST /api/guardian-portal/family/bookings/$WB '{"action":"TAKE_SEAT"}' | jq_ "(d['data']['status'], d['data']['group']['id']=='$G0')")/$(M "SELECT status FROM WaitingListEntry WHERE id='$WE'")/$(rg POST /api/guardian-portal/family/bookings/$WB '{"action":"TAKE_SEAT"}' | jq_ "d['error']['code']")" "False/('HOLD', True)/CANCELLED/NO_OFFER"
+  rg DELETE /api/guardian-portal/family/bookings/$WB >/dev/null
+  api PUT /api/register/settings '{"offerHours":24}' >/dev/null
+else echo "   (S421: the family booking did not wait in the queue — offer checks skipped)"; fi
+M "UPDATE ClassSection SET maxStudents=$( [ -n "$G0MAX" ] && echo "$G0MAX" || echo NULL ) WHERE id='$G0'" >/dev/null
+# registration د7 (6/12): Nova's sentences are editable, the website buttons open the registration with their mark, the mark reaches the booking + report
+api PUT /api/register/settings '{"texts":{"nova1":{"en":"Hi from e2e","ar":"أهلاً من e2e"}}}' >/dev/null
+check "د7 S424: Nova's sentence per step is edited from register settings (the website reads it); her pictures are served" "$(curl -s $B/api/public/register/settings | jq_ "(d['data']['texts']['nova1']['ar'], len(d['data']['texts']['nova4']['ar'])>10)")/$(for p in pointing thinking explaining celebrating oops; do curl -s -o /dev/null -w '%{http_code}' $B/brand/nova/$p.webp | grep -q 200 && printf y || printf n; done)" "('أهلاً من e2e', True)/yyyyy"
+api PUT /api/register/settings '{"texts":{"nova1":{"en":"","ar":""}}}' >/dev/null
+check "د7: the website header, phone menu and footer open the registration with their mark (?src=)" "$(curl -s $B/courses | grep -o 'register?src=[a-z]*' | sort -u | tr '\n' ' ')" "register?src=footer register?src=header register?src=menu "
 # guarantee: off by default; on → the family answers after the first session
 RKS=$(M "SELECT studentId FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regkid'"); RSS=$(M "SELECT studentId FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regsis'")
 TCHX=$(M "SELECT id FROM Teacher LIMIT 1")

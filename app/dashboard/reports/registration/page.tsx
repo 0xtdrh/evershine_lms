@@ -8,11 +8,13 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
+import type { StepStats } from '@/lib/register/follow'
 
 type R = {
   funnel: { started: number; step2: number; step3: number; done: number; donePct: number }
   funnelBySource: { key: string; count: number }[]
-  bookings: { total: number; confirmed: number; bySource: { key: string; count: number }[] }
+  stops?: Record<string, StepStats>
+  bookings: { total: number; confirmed: number; bySource: { key: string; count: number }[]; byCampaign?: { key: string; count: number }[] }
   forms: number; website: number
   tests: { id: string; titleEn: string; titleAr: string; started: number; finished: number }[]
   gifts: { total: number; fromAccounts: number; fromWebsite: number; finished: number }
@@ -21,6 +23,9 @@ type R = {
 }
 const SRC: Record<string, [string, string]> = { REGISTER: ['Website registration', 'التسجيل من الموقع'], BRANCH_DESK: ['Branch desk', 'التسجيل في الفرع'], ACCOUNT: ['From the family account', 'من حساب العيلة'], GROUP_LINK: ['Group link', 'لينك جروب'], PARTNER: ['Partner', 'شريك'], DIRECT: ['Direct', 'مباشر'] }
 const src = (k: string) => (SRC[k] ? L(SRC[k][0], SRC[k][1]) : k)
+/** د7: the website buttons that open the registration with ?src= (anything else = a campaign name, shown as it is). */
+const BTN: Record<string, [string, string]> = { header: ['Website header «Register»', 'زرار «سجّل» في أعلى الموقع'], menu: ['Phone menu', 'قايمة الموبايل'], footer: ['Website footer', 'آخر الموقع'], families: ['«For my child» card', 'كارت «لابني/لبنتي»'], course: ['A course page', 'صفحة كورس'], register: ['Inside the registration', 'من جوّه التسجيل'] }
+const btn = (k: string) => (BTN[k] ? L(BTN[k][0], BTN[k][1]) : k)
 
 function Tile({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold text-slate-900">{value}</p>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div>
@@ -33,7 +38,6 @@ export default function RegistrationReportPage() {
   const { data, isLoading } = useQuery({ queryKey: ['reg-report', days], queryFn: () => fetchApi<R>(`/api/reports/registration?days=${days}`), enabled: ready && can('crm', 'read') })
   if (ready && !can('crm', 'read')) return <AccessDenied title={L('Registration report', 'تقرير التسجيل')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const f = data?.funnel
-  const bar = (n: number) => (f?.started ? Math.round((n / f.started) * 100) : 0)
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -42,16 +46,8 @@ export default function RegistrationReportPage() {
       </div>
       {isLoading || !data || !f ? <PageSkeleton variant="list" rows={4} title={false} /> : (
         <>
-          <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-            <h2 className="font-bold text-slate-900">{L('The 3 steps on the website — where people stop', 'الـ 3 خطوات على الموقع — الناس بتقف فين')}</h2>
-            {([[L('Opened the page', 'فتحوا الصفحة'), f.started], [L('Reached «what and when?»', 'وصلوا «إيه وإمتى؟»'), f.step2], [L('Reached «confirm»', 'وصلوا «التأكيد»'), f.step3], [L('Registered', 'سجّلوا'), f.done]] as const).map(([k, n]) => (
-              <div key={k} className="space-y-1">
-                <p className="flex justify-between text-sm"><span>{k}</span><b>{n} <span className="font-normal text-slate-500">({bar(n)}%)</span></b></p>
-                <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${bar(n)}%` }} /></div>
-              </div>
-            ))}
-            <p className="text-xs text-slate-500">{L('Visitors who typed a mobile and stopped get a CRM file and a call task after an hour.', 'اللي كتب موبايله ووقف بيتعمله ملف في متابعة العملاء ومهمة اتصال بعد ساعة.')}</p>
-          </section>
+          {Object.entries(data.stops ?? {}).filter(([, st]) => st.started > 0).map(([mode, st]) => <StopsCard key={mode} mode={mode} st={st} />)}
+          {!Object.values(data.stops ?? {}).some((st) => st.started > 0) && <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-400">{L('Nobody started registering in these days.', 'محدش بدأ تسجيل في الأيام دي.')}</p>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Tile label={L('Bookings', 'حجوزات')} value={data.bookings.total} sub={L(`${data.bookings.confirmed} confirmed`, `${data.bookings.confirmed} اتأكدت`)} />
             <Tile label={L('Form answers', 'ردود فورمات')} value={data.forms} />
@@ -61,6 +57,10 @@ export default function RegistrationReportPage() {
           <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="font-bold text-slate-900">{L('Bookings by where they came from', 'الحجوزات حسب جت منين')}</h2>
             {!data.bookings.bySource.length ? <p className="text-sm text-slate-400">—</p> : data.bookings.bySource.map((s) => <p key={s.key} className="flex justify-between text-sm"><span>{src(s.key)}</span><b>{s.count}</b></p>)}
+          </section>
+          <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+            <h2 className="font-bold text-slate-900">{L('Which button brought them (website / campaigns)', 'أنهي زرار جابهم (الموقع / الحملات)')}</h2>
+            {!data.bookings.byCampaign?.length ? <p className="text-sm text-slate-400">{L('No booking came with a button mark yet (links with ?src=…).', 'لسه مفيش حجز جه من زرار متعلّم (لينكات فيها ?src=…).')}</p> : data.bookings.byCampaign.map((s) => <p key={s.key} className="flex justify-between text-sm"><span>{btn(s.key)}</span><b>{s.count}</b></p>)}
           </section>
           <div className="grid gap-2 sm:grid-cols-2">
             <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
@@ -81,5 +81,32 @@ export default function RegistrationReportPage() {
         </>
       )}
     </div>
+  )
+}
+
+const WAY: Record<string, { en: string; ar: string; noteEn: string; noteAr: string }> = {
+  FAMILY: { en: 'From the family account', ar: 'من حساب العيلة', noteEn: 'Families who stopped get a call task after an hour and «finish your registration» once after a day.', noteAr: 'اللي وقف بتتعمله مهمة اتصال بعد ساعة، و«كمّل تسجيلك» مرة واحدة بعد يوم.' },
+  STAFF: { en: 'Branch desk', ar: 'مكتب الفرع', noteEn: 'Registrations the team started at the branch.', noteAr: 'التسجيلات اللي الفريق بدأها في الفرع.' },
+  PUBLIC: { en: 'Website (before accounts)', ar: 'الموقع (قبل الحسابات)', noteEn: 'The old public page (closed since 6/12).', noteAr: 'الصفحة العامة القديمة (اتقفلت 6/12).' },
+}
+
+/** د6 S422: one way in — how many reached each step, where the others stopped, and what «finish your registration» brought back. */
+function StopsCard({ mode, st }: { mode: string; st: StepStats }) {
+  const w = WAY[mode] ?? { en: mode, ar: mode, noteEn: '', noteAr: '' }
+  const bar = (n: number) => (st.started ? Math.round((n / st.started) * 100) : 0)
+  const stepName = [L('«who?»', '«مين؟»'), L('«what and when?»', '«إيه وإمتى؟»'), L('«confirm»', '«التأكيد»')]
+  return (
+    <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+      <h2 className="font-bold text-slate-900">{L('Where people stop', 'الناس بتقف فين')} — {L(w.en, w.ar)}</h2>
+      {([[L('Started', 'بدأوا'), st.started], [L('Reached «what and when?»', 'وصلوا «إيه وإمتى؟»'), st.step2], [L('Reached «confirm»', 'وصلوا «التأكيد»'), st.step3], [L('Registered', 'سجّلوا'), st.done]] as const).map(([k, n]) => (
+        <div key={k} className="space-y-1">
+          <p className="flex justify-between text-sm"><span>{k}</span><b>{n} <span className="font-normal text-slate-500">({bar(n)}%)</span></b></p>
+          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${bar(n)}%` }} /></div>
+        </div>
+      ))}
+      {st.stoppedAt.some(Boolean) && <p className="text-sm text-slate-700">{L('Stopped at', 'وقفوا عند')}: {st.stoppedAt.map((n, i) => (n ? `${stepName[i]} ${n}` : null)).filter(Boolean).join(' · ')}</p>}
+      {st.reminded > 0 && <p className="text-sm text-slate-700">{L(`«Finish your registration» sent ${st.reminded} · came back and registered ${st.doneAfterReminder}`, `«كمّل تسجيلك» اتبعتت ${st.reminded} · رجعوا وسجّلوا ${st.doneAfterReminder}`)}</p>}
+      <p className="text-xs text-slate-500">{L(w.noteEn, w.noteAr)}</p>
+    </section>
   )
 }

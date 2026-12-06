@@ -31,6 +31,10 @@ describe('6-1-ب registration rules', () => {
     expect(topCards([a1, a2, b1]).map((c) => c.key)).toEqual(['a1', 'b1', 'a2'])
     const w = card({ key: 'w', waiting: true, full: true, free: 0 })
     expect(topCards([w]).map((c) => c.key)).toEqual(['w'])
+    // a full group is never a ready card (seen 6/12: full groups were offered and picked)
+    const f1 = card({ key: 'f1', full: true, free: 0 }), f2 = card({ key: 'f2', slug: 'b', full: true, free: 0 })
+    expect(topCards([f1, f2, { ...f1, key: 'fw', waiting: true }]).map((c) => c.key)).toEqual(['fw'])
+    expect(topCards([f1, b1]).map((c) => c.key)).toEqual(['b1'])
   })
 
   it('brothers and sisters: the same group only when it has seats for all', () => {

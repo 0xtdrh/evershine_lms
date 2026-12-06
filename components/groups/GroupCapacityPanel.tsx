@@ -9,8 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Users, Hourglass, ArrowRight } from 'lucide-react'
 import { L, dayName } from '@/lib/i18n/client'
 
-export interface Seats { max: number | null; count: number; free: number | null; full: boolean; waiting: number; awaiting?: number }
-export interface WaitingRow { id: string; position: number; since: string; notes: string | null; student: { id: string; name: string; registrationNumber: string } }
+export interface Seats { max: number | null; count: number; free: number | null; full: boolean; waiting: number; awaiting?: number; offers?: number }
+export interface WaitingRow { id: string; position: number; since: string; notes: string | null; offerUntil?: string | null; student: { id: string; name: string; registrationNumber: string } }
 interface AvailableGroup { id: string; label: string; campus: { id: string; name: string }; scheduleSlots: { dayOfWeek: number; time: string }[] | null; teacher: string | null; count: number; max: number | null; free: number | null }
 
 const slots = (s: AvailableGroup['scheduleSlots']) => (Array.isArray(s) && s.length ? s.map((x) => `${dayName(x.dayOfWeek)} ${x.time}`).join('، ') : L('no schedule yet', 'لسه مفيش مواعيد'))
@@ -58,7 +58,7 @@ export function GroupCapacityPanel({
       <div className="flex flex-wrap items-center gap-2">
         <Users className="h-4 w-4 text-indigo-600" />
         <span className="font-medium text-slate-700">
-          {seats.count - (seats.awaiting ?? 0)}{seats.max != null ? `/${seats.max}` : ''} {L('students', 'طالب')}{seats.awaiting ? ` · +${seats.awaiting} ${L('waiting to pay', 'مستني الدفع')}` : ''}
+          {seats.count - (seats.awaiting ?? 0) - (seats.offers ?? 0)}{seats.max != null ? `/${seats.max}` : ''} {L('students', 'طالب')}{seats.awaiting ? ` · +${seats.awaiting} ${L('waiting to pay', 'مستني الدفع')}` : ''}{seats.offers ? ` · +${seats.offers} ${L('seat offered to the queue', 'مكان معروض على الطابور')}` : ''}
           {seats.full && <span className="ml-1.5 rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600">{L('Full', 'مليان')}</span>}
           {seats.waiting > 0 && <span className="ml-1.5 text-amber-700">· {seats.waiting} {L('waiting', 'مستني')}</span>}
         </span>
@@ -77,7 +77,9 @@ export function GroupCapacityPanel({
           {waiting.map((w) => (
             <div key={w.id} className="rounded-lg border border-amber-100 bg-amber-50/50 px-2.5 py-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-800">#{w.position} {w.student.name} <span className="text-xs text-slate-400">{w.student.registrationNumber} {L('· since', '· من')} {new Date(w.since).toLocaleDateString('en-GB')}</span></span>
+                <span className="text-slate-800">#{w.position} {w.student.name} <span className="text-xs text-slate-400">{w.student.registrationNumber} {L('· since', '· من')} {new Date(w.since).toLocaleDateString('en-GB')}</span>
+                  {w.offerUntil && <span className="ms-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">{L('seat offered until', 'المكان معروض عليه لحد')} {new Date(w.offerUntil).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
+                </span>
                 <span className="flex gap-1.5">
                   {!seats.full && (
                     <Button size="sm" className="h-6 text-[11px]" disabled={place.isPending} onClick={() => place.mutate({ studentId: w.student.id, toGroupId: groupId })}>{L('Add here', 'ضيف هنا')}</Button>

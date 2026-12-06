@@ -15,6 +15,7 @@ import { useUrlTab } from '@/hooks/use-url-tab'
 import { AccessDenied } from '@/components/AccessDenied'
 import { RegisterWizard } from '@/components/register/RegisterWizard'
 import { InstructorPhotos } from '@/components/register/InstructorPhotos'
+import { RegisterFeedbackSummary } from '@/components/register/WelcomeCards'
 import { DEFAULT_TEXTS, TEXT_KEYS, TEXT_LABEL, fillText, type RegisterSettings } from '@/lib/register/settings'
 
 export default function DeskRegisterPage() {
@@ -62,6 +63,10 @@ function SettingsPanel() {
           <input type="number" min={1} max={240} className={`${inp} h-11`} value={s.holdWorkingHours} onChange={(e) => setS({ ...s, holdWorkingHours: Number(e.target.value) })} />
         </label>
         <p className="text-xs text-slate-500">{L('Working hours = the CRM working days and hours (Friday off by default). Write {hours} in a sentence and it shows this number.', 'ساعات العمل = أيام وساعات العمل في إعدادات متابعة العملاء (الجمعة إجازة). اكتب {hours} في أي جملة وهتظهر بالرقم ده.')}</p>
+        <label className="block space-y-1 pt-2 text-sm font-semibold text-slate-700">{L('A freed seat waits for the first in the queue (hours)', 'المكان اللي فضي يستنى أول واحد في الطابور (ساعات)')}
+          <input type="number" min={1} max={72} className={`${inp} h-11`} value={s.offerHours} onChange={(e) => setS({ ...s, offerHours: Number(e.target.value) })} />
+        </label>
+        <p className="text-xs text-slate-500">{L('After that, the seat is offered to the next family by itself.', 'بعدها المكان بيتعرض على العيلة اللي بعدها لوحده.')}</p>
       </section>
       {TEXT_KEYS.map((k) => (
         <section key={k} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
@@ -76,6 +81,7 @@ function SettingsPanel() {
       ))}
       <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className="min-h-12 w-full rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
       <InstructorPhotos />
+      <RegisterFeedbackSummary />
     </div>
   )
 }

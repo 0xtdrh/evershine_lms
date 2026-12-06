@@ -99,6 +99,9 @@ export const NOTIFICATION_EVENTS = [
   { key: 'BOOKING_NEW', label: 'New course booking', description: 'Office: a family booked a course from its account (or a booking waits for approval)', audience: 'STAFF' },
   { key: 'BOOKING_UPDATE', label: 'Booking update', description: 'Parent: the course booking was confirmed, is held until paid, expired or was not accepted', audience: 'PARENT' },
   { key: 'SCHEDULE_WISH', label: 'A group at your time', description: 'Parent: a group opened on the days / time the family asked for (registration «when suits you?»)', audience: 'PARENT' },
+  { key: 'REGISTER_WELCOME', label: 'Welcome card', description: 'Parent: the booking is confirmed — first session, place + map, what to bring (registration د5; WhatsApp too when connected)', audience: 'PARENT' },
+  { key: 'REGISTER_RESUME', label: 'Finish your registration', description: 'Parent: started registering a child a day ago and did not finish — once, with the link (registration د6 S417; WhatsApp too when connected)', audience: 'PARENT' },
+  { key: 'SEAT_OFFER', label: 'A seat is free for you', description: 'Parent: first in the queue of a full group — the seat waits for them for some hours, then goes to the next family (registration د6 S421; WhatsApp too)', audience: 'PARENT' },
   { key: 'COMMUNITY_REVIEW', label: 'Community: to review', description: 'S144: a student posted a project, a question or a reply in the community — the instructor / manager reviews it', audience: 'STAFF' },
   { key: 'COMMUNITY_REPORT', label: 'Community: reported', description: 'S144: someone reported a post or a reply in the community', audience: 'STAFF' },
   { key: 'COMMUNITY_UPDATE', label: 'Community: your post', description: 'S144: the child’s post was shared (or not), or a question got an answer (child + family)', audience: 'PARENT' },
@@ -152,6 +155,21 @@ export async function notifyUsers(userIds: (string | null | undefined)[], key: E
   } catch (err) {
     console.error('[NOTIFY_USERS]', key, err)
     return 0
+  }
+}
+
+/** One family account (no student needed yet, e.g. a child still being registered): in-app + WhatsApp when configured. */
+export async function notifyGuardian(guardianId: string, key: EventKey, c: NotifyContent): Promise<boolean> {
+  try {
+    if (!(await isEventOn(key))) return false
+    const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
+    if (!g?.userId || g.isActive === false) return false
+    await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
+    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? `${c.titleAr}\n${c.messageAr ?? ''}` : `${c.title}\n${c.message}`)
+    return true
+  } catch (err) {
+    console.error('[NOTIFY_GUARDIAN]', key, err)
+    return false
   }
 }
 

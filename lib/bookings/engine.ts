@@ -134,7 +134,7 @@ export async function onlineCampusId() {
   return (await prisma.campus.findFirst({ where: { kind: 'ONLINE', isActive: true }, select: { id: true } }))?.id ?? null
 }
 
-export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?: number; source?: string } = {}) {
+export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?: number; source?: string; campaign?: string | null } = {}) {
   const opts = await bookingOptions(guardian, v.person, v.slug, v.code, v.link)
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null
@@ -183,6 +183,7 @@ export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
       campusId, classSectionId: groupId, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
       source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
+      campaign: extra.campaign?.trim().slice(0, 40) || null,
     },
   })
   if (code) {
@@ -243,6 +244,25 @@ export async function place(bookingId: string, actorId: string, holdHours?: numb
   const b = await prisma.courseBooking.findUnique({ where: { id: bookingId }, select: { classSectionId: true, mode: true } })
   if (b?.classSectionId && b.mode !== 'RECORDED') return withSeatLock(b.classSectionId, () => placeUnlocked(bookingId, actorId, holdHours))
   return placeUnlocked(bookingId, actorId, holdHours)
+}
+
+/**
+ * د6 S421: the family takes the seat offered to it from the queue. Inside the group's seat lock: the offer is checked and
+ * closed, the waiting booking becomes a normal held booking, and it is placed (invoice + time to pay) like any booking.
+ */
+export async function takeQueueOffer(guardianId: string, bookingId: string, actorId: string) {
+  const b = await prisma.courseBooking.findUnique({ where: { id: bookingId } })
+  if (!b || b.guardianId !== guardianId) throw new BookingError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
+  const e = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { id: true, status: true, classSectionId: true, offerUntil: true } }) : null
+  if (b.status !== 'WAITING' || !e?.classSectionId || e.status !== 'WAITING' || !e.offerUntil || e.offerUntil <= new Date()) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
+  const groupId = e.classSectionId
+  await withSeatLock(groupId, async () => {
+    const took = await prisma.waitingListEntry.updateMany({ where: { id: e.id, status: 'WAITING', offerUntil: { gt: new Date() } }, data: { status: 'CANCELLED', offerUntil: null, notes: 'Took the offered seat from the family account · خد المكان المعروض من حساب العيلة' } })
+    if (!took.count) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
+    await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'HOLD', waitingEntryId: null, classSectionId: groupId } })
+    await placeUnlocked(b.id, actorId)
+  })
+  return bookingView(b.id)
 }
 
 /** Places a booking: the student, the code, the group (or waiting list / recorded course), the first invoice, the hold. */
@@ -537,6 +557,8 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
     const s = await groupStart(id).catch(() => null)
     if (s) starts.set(id, { state: s.state, expectedStartDate: s.expectedStartDate, firstSession: s.firstSession })
   }
+  const waitingIds = rows.map((r) => r.waitingEntryId).filter(Boolean) as string[]
+  const offers = new Map((waitingIds.length ? await prisma.waitingListEntry.findMany({ where: { id: { in: waitingIds }, status: 'WAITING', offerUntil: { gt: new Date() } }, select: { id: true, offerUntil: true } }) : []).map((e) => [e.id, e.offerUntil]))
   return rows.map((b) => {
     const l = listings.find((x) => x.slug === b.listingSlug)
     const g = groups.find((x) => x.id === b.classSectionId)
@@ -553,6 +575,8 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
       invoice: inv ? { id: inv.id, number: inv.challanNumber, total: Number(inv.totalAmount), paid: Number(inv.paidAmount), status: inv.status, proofStatus: inv.proofStatus } : null,
       holdUntil: b.holdUntil, reason: b.reason, createdAt: b.createdAt, confirmedAt: b.confirmedAt, campusId: b.campusId,
       start: b.classSectionId ? starts.get(b.classSectionId) ?? null : null,
+      // د6 S421: a freed seat waiting for this family (until)
+      offerUntil: offers.get(b.waitingEntryId ?? '') ?? null,
     }
   })
 }
@@ -618,4 +642,6 @@ async function tellFamily(bookingId: string) {
       titleAr: `${v.course.ar} — ${v.who}: ${v.statusText.ar}`, messageAr: v.status === 'HOLD' ? 'ادفع أول فاتورة علشان المكان يتأكد.' : half(v.reason, 'ar') ?? v.statusText.ar, relatedId: bookingId,
     })
   } catch (e) { console.warn('[BOOKING_NOTIFY]', e) }
+  // registration د5: confirmed → the passport's first stamp + the welcome card (once; never throws)
+  await (await import('@/lib/register/welcome-engine')).onConfirmed(bookingId)
 }

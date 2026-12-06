@@ -26,7 +26,7 @@ import { groupAssignments } from '@/lib/assignments/engine'
 import { homeworkStats } from '@/lib/lms/analytics-calc'
 import { normalizeCardCode } from '@/lib/cards/rules'
 import {
-  BUILTIN_STAMPS, autoAwards, canGive, eventOpen, longestStreak, nextStamp, passportPrefix, shareExpiry, tracksGraduated, type Facts,
+  BUILTIN_STAMPS, OLD_WELCOME_LOOK, autoAwards, canGive, eventOpen, longestStreak, nextStamp, passportPrefix, shareExpiry, tracksGraduated, type Facts,
 } from './rules'
 import { cairoToday } from '@/lib/dates/cairo'
 import { staffNames } from '@/lib/contacts/contact-log'
@@ -74,8 +74,15 @@ export const savePassportSettings = (v: PassportSettings, userId: string) => set
 
 // ───────────────────────── stamps library ─────────────────────────
 
+let welcomeLookChecked = false
 /** Creates the ready-made stamps that are missing (never overwrites the admin's edits). */
 export async function ensureBuiltinStamps() {
+  // د5 S429: the old «🛬 Welcome» becomes the «🎫 boarding pass» once — only while the admin never edited it
+  if (!welcomeLookChecked) {
+    welcomeLookChecked = true
+    const w = BUILTIN_STAMPS.find((b) => b.code === 'WELCOME')!
+    await prisma.passportStamp.updateMany({ where: { code: 'WELCOME', nameEn: OLD_WELCOME_LOOK.nameEn, icon: OLD_WELCOME_LOOK.icon }, data: { nameEn: w.nameEn, nameAr: w.nameAr, icon: w.icon, color: w.color } }).catch(() => undefined)
+  }
   if ((await prisma.passportStamp.count({ where: { code: { not: null } } })) >= BUILTIN_STAMPS.length) return
   const have = new Set((await prisma.passportStamp.findMany({ where: { code: { not: null } }, select: { code: true } })).map((s) => s.code))
   for (const [i, b] of BUILTIN_STAMPS.entries()) {

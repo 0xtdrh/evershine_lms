@@ -104,7 +104,7 @@ export async function GET(
     prisma.waitingListEntry.findMany({
       where: { classSectionId: id, status: 'WAITING' },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, createdAt: true, notes: true, student: { select: { id: true, firstName: true, lastName: true, registrationNumber: true } } },
+      select: { id: true, createdAt: true, notes: true, offerUntil: true, student: { select: { id: true, firstName: true, lastName: true, registrationNumber: true } } },
     }),
     prisma.renewalRequest.findMany({ where: { classSectionId: id }, select: { studentId: true, status: true, reason: true, respondedVia: true, respondedAt: true } }),
     prisma.extraSession.findMany({ where: { classSectionId: id }, orderBy: { date: 'asc' }, select: { id: true, date: true, time: true, reason: true } }),
@@ -129,6 +129,8 @@ export async function GET(
       position: i + 1,
       since: w.createdAt,
       notes: w.notes,
+      // د6 S421: the freed seat is offered to this family until …
+      offerUntil: w.offerUntil && w.offerUntil > new Date() ? w.offerUntil : null,
       student: { id: w.student.id, name: `${w.student.firstName} ${w.student.lastName}`, registrationNumber: w.student.registrationNumber },
     })),
     renewals,

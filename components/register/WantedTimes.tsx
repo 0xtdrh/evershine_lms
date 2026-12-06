@@ -18,7 +18,6 @@ export type WantedTimesData = { list: Wish[]; ideas: Idea[] }
 export const useWantedTimes = () => useQuery({ queryKey: ['register-wishes'], queryFn: () => fetchApi<WantedTimesData>('/api/register/wishes') })
 
 const CHILD = { one: 'طفل', two: 'طفلين', few: 'أطفال' }
-const REQUEST = { one: 'طلب', two: 'طلبين', few: 'طلبات' }
 
 export function WantedTimes({ canClose }: { canClose: boolean }) {
   const qc = useQueryClient()
@@ -54,7 +53,7 @@ export function WantedTimes({ canClose }: { canClose: boolean }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-slate-500">{L(`${data.list.length} open`, `${arCount(data.list.length, REQUEST)} مفتوحة`)}</p>
+      <p className="text-xs text-slate-500">{L('Open requests: ', 'الطلبات المفتوحة: ')}{data.list.length}</p>
     </div>
   )
 }

@@ -212,7 +212,7 @@ export async function register(actor: Actor, v: RegisterInput) {
   const results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[] = []
   for (const ch of v.choices) {
     try {
-      const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source })
+      const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source, campaign: v.source ?? null })
       const row = b as unknown as { id?: string; status?: string }
       results.push({ child: ch.child, ok: true, bookingId: row?.id, status: row?.status })
     } catch (e) {
@@ -245,11 +245,11 @@ export async function registerSettings() {
   const { mergeSettings, DEFAULT_REGISTER_SETTINGS } = await import('./settings')
   return mergeSettings(await getSetting(SETTINGS_KEY, DEFAULT_REGISTER_SETTINGS))
 }
-export async function saveRegisterSettings(userId: string, patch: { holdWorkingHours?: number; texts?: Partial<Record<string, { en: string; ar: string }>> }) {
+export async function saveRegisterSettings(userId: string, patch: { holdWorkingHours?: number; offerHours?: number; texts?: Partial<Record<string, { en: string; ar: string }>> }) {
   const { setSetting } = await import('@/lib/settings/app-settings')
   const { mergeSettings } = await import('./settings')
   const cur = await registerSettings()
-  const next = mergeSettings({ holdWorkingHours: patch.holdWorkingHours ?? cur.holdWorkingHours, texts: { ...cur.texts, ...(patch.texts ?? {}) } as never })
+  const next = mergeSettings({ holdWorkingHours: patch.holdWorkingHours ?? cur.holdWorkingHours, offerHours: patch.offerHours ?? cur.offerHours, texts: { ...cur.texts, ...(patch.texts ?? {}) } as never })
   await setSetting(SETTINGS_KEY, next, userId)
   return next
 }

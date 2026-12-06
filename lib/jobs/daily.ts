@@ -98,6 +98,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('workWeekly', async () => (await import('@/lib/work/extras-engine')).weeklySummary())
   await step('giftRewards', async () => (await import('@/lib/recorded/gift-engine')).giftRewards())
   await step('registerFollowUp', async () => (await import('@/lib/register/funnel')).followUpUnfinished())
+  // د6: «finish your registration» (S417) + seat offers that ended go to the next family in the queue (S421)
+  await step('registerFollow', async () => (await import('@/lib/register/follow-engine')).followDaily())
   await step('crm', async () => (await import('@/lib/crm/engine')).crmDailyJob())
   await step('bookings', async () => (await import('@/lib/bookings/engine')).syncBookings(true))
   await step('scheduleWishes', async () => (await import('@/lib/register/wish-engine')).matchWishes())

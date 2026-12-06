@@ -49,6 +49,9 @@ export function nextSessionOf(slots: Slot[], startDate: string | null, today: st
 
 const MODE_ORDER: Record<Card['mode'], number> = { BRANCH: 0, ONLINE: 1, RECORDED: 2 }
 
+/** A card someone can really take now: recorded, or a group that is not full (a waiting-list card is not a seat). */
+export const hasSeat = (c: Pick<Card, 'mode' | 'full' | 'free' | 'waiting'>) => !c.waiting && (c.mode === 'RECORDED' || (!c.full && (c.free == null || c.free > 0)))
+
 /** Owner order: has a seat → branch (the chosen one when given) → online → recorded → the soonest → the cheapest. */
 export function rankCards(cards: Card[], prefs: { campusId?: string | null } = {}): Card[] {
   const seat = (c: Card) => (c.mode === 'RECORDED' || (!c.full && (c.free == null || c.free > 0)) ? 0 : 1)
@@ -58,11 +61,12 @@ export function rankCards(cards: Card[], prefs: { campusId?: string | null } = {
     (a.nextSession ?? '9999').localeCompare(b.nextSession ?? '9999') || (a.price ?? 1e9) - (b.price ?? 1e9))
 }
 
-/** The 3 ready cards: the best per course first (so three different courses when there are), then more of the best course. */
+/** The 3 ready cards (only cards with a seat): the best per course first (so three different courses when there are), then more of
+ *  the best course; nothing with a seat → the waiting-list card. A full group is never offered as ready. */
 export function topCards(ranked: Card[], n = 3): Card[] {
   const out: Card[] = []
-  for (const c of ranked) if (out.length < n && !out.some((x) => x.slug === c.slug) && !c.waiting) out.push(c)
-  for (const c of ranked) if (out.length < n && !out.includes(c) && !c.waiting) out.push(c)
+  for (const c of ranked) if (out.length < n && !out.some((x) => x.slug === c.slug) && hasSeat(c)) out.push(c)
+  for (const c of ranked) if (out.length < n && !out.includes(c) && hasSeat(c)) out.push(c)
   if (!out.length) { const w = ranked.find((c) => c.waiting); if (w) out.push(w) }
   return out
 }
@@ -151,8 +155,6 @@ export const REASON_TEXT: Record<CardReason, { en: string; ar: string }> = {
   FROM_HOME: { en: 'From home', ar: 'من البيت' },
   ANY_TIME: { en: 'Any time you like', ar: 'في الوقت اللي يناسبك' },
 }
-
-const hasSeat = (c: Card) => !c.waiting && (c.mode === 'RECORDED' || (!c.full && (c.free == null || c.free > 0)))
 
 /** One honest reason per card (the first that is true): a sibling learns in it → the family's branch → the soonest start → online → recorded. */
 export function cardReason(c: Card, ctx: { siblingGroupIds?: string[]; campusId?: string | null; soonest?: string | null }): CardReason | null {
