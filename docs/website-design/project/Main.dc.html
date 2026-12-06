@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TechNova — الرئيسية</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+/* VOICE families first, serious tech company behind it
+   IDEA a TechNova lab: real kids building, Nova guiding, one system around the child
+   PICTURE real class reel in a phone frame + Nova; later the parent app mock-up
+   COLOUR brand navy #0B3B5B, teal #1F7E9F, sky #38D5EC; light = white / night = #071A2B
+   TYPE IBM Plex Sans Arabic + Space Grotesk
+   LAYOUT laptop: text right, reel left; phone: text, reel, buttons */
+body{margin:0}
+.tn{--bg:#FFFFFF;--alt:#F2F8FB;--card:#FFFFFF;--ink:#0B1B2B;--muted:#4A6272;--line:#E1ECF2;--brand:#0B3B5B;--teal:#1F7E9F;--sky:#38D5EC;--chip:#E7F4F8;--heroA:#E9F7FB;--heroB:#FFFFFF;--heroInk:#0B1B2B;--heroMuted:#3E5A6C;--shadow:0 14px 34px rgba(11,59,91,.12);
+font-family:'IBM Plex Sans Arabic',sans-serif;color:var(--ink);background:var(--bg);container-type:inline-size;overflow-x:clip;transition:background .4s,color .4s}
+.tn.dark{--bg:#071A2B;--alt:#0A2236;--card:#0D2A41;--ink:#E8F2F7;--muted:#9DB7C6;--line:#173A55;--brand:#0F3E60;--teal:#5CC8E0;--chip:#103550;--heroA:#0F4A70;--heroB:#071A2B;--heroInk:#FFFFFF;--heroMuted:#C2D8E3;--shadow:0 14px 34px rgba(0,0,0,.35)}
+.tn *{box-sizing:border-box;min-width:0}
+.tn a{color:var(--teal);text-decoration:none}
+.en{font-family:'Space Grotesk',sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px}
+.muted{color:var(--muted)}
+.lg-d{display:none}.tn.dark .lg-d{display:block}.tn.dark .lg-l{display:none}
+@keyframes up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes float{50%{transform:translateY(-14px)}}
+@keyframes wave{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(56,213,236,.55)}100%{box-shadow:0 0 0 20px rgba(56,213,236,0)}}
+@keyframes words{0%,22%{transform:translateY(0)}25%,47%{transform:translateY(-25%)}50%,72%{transform:translateY(-50%)}75%,97%{transform:translateY(-75%)}100%{transform:translateY(0)}}
+@keyframes dash{to{stroke-dashoffset:-40}}
+@keyframes glow{50%{opacity:.4}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.u1{animation:up .8s ease both}.u2{animation:up .8s .15s ease both}.u3{animation:up .8s .3s ease both}.u4{animation:up .8s .45s ease both}.u5{animation:up 1s .3s ease both}
+.fl{animation:float 5s ease-in-out infinite}
+.wv{transform-origin:50% 90%;animation:wave 3.5s ease-in-out infinite}
+.cta{animation:pulse 2.2s infinite}
+.pop{animation:pop .35s ease both}
+.lift{transition:transform .25s,box-shadow .25s,border-color .25s}.lift:hover{transform:translateY(-6px);box-shadow:var(--shadow);border-color:var(--sky)}
+.nav a{color:var(--ink)!important;font-weight:500;padding:6px 2px;border-bottom:2px solid transparent;transition:border-color .2s}.nav a:hover{border-color:var(--sky)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:15px 26px;border-radius:14px;font-weight:700;font-size:17px;white-space:nowrap;transition:transform .2s;border:0;cursor:pointer;font-family:inherit}.btn:hover{transform:translateY(-2px)}
+.b-main{background:var(--sky);color:#071A2B!important}
+.b-ghost{background:transparent;color:var(--heroInk)!important;border:1px solid color-mix(in srgb,var(--heroInk) 30%,transparent)}
+.chipbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;border-radius:12px;font-family:inherit;font-size:15px;cursor:pointer;transition:all .2s}
+.chipbtn.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.flow{stroke-dasharray:8 12;animation:dash 1.6s linear infinite}
+@supports (animation-timeline:view()){.rv{animation:up linear both;animation-timeline:view();animation-range:entry 0% entry 40%}}
+.h1{font-size:clamp(34px,5cqi,60px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em}
+.h2{font-size:clamp(28px,3.6cqi,42px);line-height:1.2;margin:0;font-weight:700}
+.kick{color:var(--teal);font-weight:700;font-size:15px;margin-bottom:6px}
+.sec{padding-block:clamp(64px,8cqi,110px)}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center}
+.doors{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:18px}
+.train{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;align-items:stretch}
+.path{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.progs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(150px,auto);gap:16px}
+.b-app{grid-column:span 2;grid-row:span 2}
+.b-wide{grid-column:span 2}
+.gal{columns:4 220px;column-gap:14px}
+.gal>*{break-inside:avoid;margin-bottom:14px}
+.schools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.partners{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.branch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:stretch}
+@container (max-width:1000px){.doors{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.doors>a:first-child{grid-column:1/-1}.progs,.schools{grid-template-columns:repeat(3,minmax(0,1fr))}.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.partners{grid-template-columns:repeat(2,minmax(0,1fr))}.train,.path{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:760px){.hero,.branch{grid-template-columns:minmax(0,1fr)}.nav{display:none!important}.progs,.schools{grid-template-columns:repeat(2,minmax(0,1fr))}.hidephone{display:none!important}.wrap{padding-inline:16px}.gal{columns:2 140px}}
+@container (max-width:480px){.bento{grid-template-columns:minmax(0,1fr)}.b-app,.b-wide{grid-column:auto;grid-row:auto}.partners,.doors{grid-template-columns:minmax(0,1fr)}.logo{height:38px!important}}
+@media (prefers-reduced-motion:reduce){.tn *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{rootCls}}" dir="rtl">
+
+<header style="position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)">
+<div class="wrap" style="padding-block:10px;display:flex;align-items:center;gap:20px;justify-content:space-between">
+<a href="#" aria-label="TechNova"><img class="logo lg-l" src="./assets/logo.png" alt="TechNova" style="height:48px"><img class="logo lg-d" src="./assets/logo-white.png" alt="TechNova" style="height:48px"></a>
+<nav class="nav" aria-label="القايمة" style="display:flex;gap:24px;font-size:15px"><a href="#train">التدريب</a><a href="#path">البرامج</a><a href="#schools">للمدارس</a><a href="#partners">الشركاء</a><a href="#gallery">المعرض</a><a href="#">عن TechNova</a></nav>
+<div style="display:flex;gap:8px;align-items:center;position:relative">
+<button onClick="{{toggleTheme}}" aria-label="فاتح / داكن" title="فاتح / داكن" style="width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:17px">{{themeIcon}}</button>
+<a href="#" class="en hidephone" style="color:var(--muted);font-size:14px;font-weight:700;padding:0 6px">EN</a>
+<button onClick="{{toggleAcc}}" aria-expanded="{{accOpen}}" style="color:var(--ink);background:var(--card);border:1px solid var(--line);padding:9px 14px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">تابع ابنك · دخول ▾</button>
+<sc-if value="{{accOpen}}" hint-placeholder-val="{{ false }}">
+<div class="pop" style="position:absolute;top:50px;left:0;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:8px;width:250px;z-index:30">
+<a href="#" style="display:block;padding:12px 14px;border-radius:12px;color:var(--ink)"><b>دخول</b><div style="font-size:13px" class="muted">عندي حساب: أهالي · طلاب · فريق</div></a>
+<a href="#" style="display:block;padding:12px 14px;border-radius:12px;color:var(--ink);background:var(--chip)"><b>حساب جديد للعيلة</b><div style="font-size:13px" class="muted">اعمل حساب وضيف ولادك</div></a>
+</div>
+</sc-if>
+<a href="#path" class="hidephone" style="background:var(--brand);color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;font-size:14px">سجّل ابنك</a>
+</div></div></header>
+
+<section style="background:radial-gradient(1100px 620px at 12% 30%,var(--heroA) 0%,var(--heroB) 62%);color:var(--heroInk);position:relative;overflow:hidden">
+<svg aria-hidden="true" viewBox="0 0 1440 700" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;opacity:.45">
+<g stroke="#38D5EC" stroke-width="1.6" fill="none"><path class="flow" d="M0 600 H260 L320 540 H520"/><path class="flow" d="M1440 120 H1180 L1120 180 H960"/><path class="flow" d="M1440 520 H1260 L1200 580 H1040 L1000 620"/><path class="flow" d="M0 90 H180 L240 150 H330"/></g>
+<g fill="#38D5EC"><circle cx="520" cy="540" r="4"/><circle cx="960" cy="180" r="4"/><circle cx="330" cy="150" r="4"/><circle cx="1000" cy="620" r="4"/></g>
+</svg>
+<div class="wrap hero" style="padding-block:60px 120px;position:relative">
+<div>
+<div class="u1" style="display:inline-flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--sky) 14%,transparent);border:1px solid color-mix(in srgb,var(--sky) 45%,transparent);color:var(--heroInk);border-radius:999px;padding:6px 14px;font-size:14px">شركة تكنولوجيا في الغردقة · من 4 سنين للجامعة</div>
+<h1 class="h1 u2" style="margin-top:20px">ابنك يتعلم التكنولوجيا<br>ويبنيها بإيده</h1>
+<div class="u3" style="font-size:clamp(22px,2.6cqi,30px);font-weight:700;height:1.6em;overflow:hidden;color:var(--teal);margin:12px 0 18px;line-height:1.6em"><div style="animation:words 10s infinite"><div>هنا بيبرمج لعبة.</div><div>هنا بيبني روبوت.</div><div>هنا بيصمم تطبيق.</div><div>هنا بيدرّب ذكاء اصطناعي.</div></div></div>
+<p class="u3" style="font-size:18px;line-height:1.9;color:var(--heroMuted);margin:0 0 28px;max-width:560px">برمجة وروبوتكس وذكاء اصطناعي بمنهج بنصممه إحنا، ومنظومة كاملة تتابع منها ابنك خطوة بخطوة.</p>
+<div class="u4" style="display:flex;flex-wrap:wrap;gap:12px"><a href="#path" class="btn b-main cta">اكتشف مسار ابنك</a><a href="#train" class="btn b-ghost">التدريب بيتم إزاي؟</a></div>
+</div>
+<div class="u5" style="position:relative;display:flex;justify-content:center;padding-bottom:10px">
+<div style="position:absolute;width:80%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(56,213,236,.38),transparent 65%);top:6%;animation:glow 4s ease-in-out infinite"></div>
+<div style="position:relative;width:min(300px,72%);aspect-ratio:9/16;border-radius:34px;padding:10px;background:#0B1B2B;border:1px solid rgba(56,213,236,.5);box-shadow:0 30px 70px rgba(0,0,0,.35);transform:rotate(-3deg)">
+<video src="./assets/hero-reel.mp4" poster="./assets/hero-poster.jpg" autoplay="" muted="" loop="" playsinline="" style="width:100%;height:100%;object-fit:cover;border-radius:26px;display:block;background:#0B3B5B"></video>
+<button onClick="{{toggleSound}}" style="position:absolute;bottom:22px;right:22px;background:rgba(7,26,43,.8);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:8px 14px;font-size:13px;font-family:inherit;cursor:pointer">{{soundLabel}}</button>
+<div style="position:absolute;top:22px;right:-10px;background:#fff;color:#0B3B5B;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.25)">● من حصصنا</div>
+</div>
+<img class="fl" src="./assets/nova-explaining.webp" alt="نوفا، روبوت TechNova" style="position:absolute;left:-2%;bottom:-30px;width:min(190px,40%);filter:drop-shadow(0 18px 24px rgba(0,0,0,.3))">
+</div>
+</div></section>
+
+<section class="wrap" style="margin-top:-64px;position:relative;z-index:2">
+<div class="doors">
+<a href="#path" class="lift card" style="padding:26px;color:var(--ink);box-shadow:var(--shadow);display:flex;gap:18px;align-items:center">
+<div style="flex:1"><div class="kick">للأهالي والطلاب</div><div style="font-size:24px;font-weight:700;margin:4px 0 6px">تعليم التكنولوجيا</div><div class="muted" style="line-height:1.8">برمجة وروبوتكس و AI من 4 سنين للجامعة، في فرعنا وعند شركائنا وأونلاين.</div><div style="margin-top:10px;color:var(--teal);font-weight:700">اكتشف مسار ابنك ←</div></div>
+<img src="./assets/nova-pointing.webp" alt="" style="width:96px;flex:none">
+</a>
+<a href="#schools" class="lift card" style="padding:24px;color:var(--ink);box-shadow:var(--shadow)"><div class="kick">للمدارس</div><div style="font-size:21px;font-weight:700;margin:4px 0 6px">برامج STEM للمدارس</div><div class="muted" style="line-height:1.8;font-size:15px">منهج ومعامل ومسابقات وتدريب مدرسين.</div><div style="margin-top:10px;color:var(--teal);font-weight:700">اطلب عرض للمدرسة ←</div></a>
+<a href="#" class="lift" style="background:#0B3B5B;border-radius:22px;padding:24px;color:#fff;box-shadow:var(--shadow);border:1px solid #0B3B5B;position:relative;overflow:hidden"><div class="en" style="color:#38D5EC;font-weight:700;font-size:15px;margin-bottom:6px">TechNova Solutions</div><div style="font-size:21px;font-weight:700;margin:4px 0 6px">للفنادق والشركات</div><div style="color:#C8DCE6;line-height:1.8;font-size:15px">نوادي أطفال للفنادق، وأنظمة ومواقع وتطبيقات و AI.</div><div style="margin-top:10px;color:#38D5EC;font-weight:700">اطلب عرض ←</div><img src="./assets/nova-screwdriver.webp" alt="" style="position:absolute;left:-10px;bottom:-14px;width:84px"></a>
+</div></section>
+
+<section id="train" class="wrap sec">
+<div class="rv" style="margin-bottom:30px;max-width:720px"><div class="kick">من أول الحصة لآخر المستوى</div><h2 class="h2">التدريب بيتم إزاي؟</h2><p class="muted" style="margin:10px 0 0;font-size:17px">اضغط على أي مرحلة تشوف بيحصل فيها إيه، وإنت كولي أمر بتشوف إيه.</p></div>
+<div class="train">
+<div style="display:flex;flex-direction:column;gap:10px;position:relative">
+<sc-for list="{{stages}}" as="st" hint-placeholder-count="6">
+<button onClick="{{st.pick}}" style="display:flex;gap:14px;align-items:center;text-align:right;padding:14px 16px;border-radius:16px;border:1px solid {{st.border}};background:{{st.bg}};color:{{st.ink}};cursor:pointer;font-family:inherit;transition:all .25s">
+<span class="en" style="width:38px;height:38px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:{{st.numBg}};color:{{st.numInk}}">{{st.n}}</span>
+<span style="flex:1"><b style="display:block;font-size:17px">{{st.title}}</b><span style="font-size:14px;opacity:.8">{{st.short}}</span></span>
+<span style="opacity:.6">←</span>
+</button>
+</sc-for>
+</div>
+<div class="card pop" style="padding:0;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)">
+<div style="background:linear-gradient(150deg,#0B3B5B,#1F7E9F);min-height:250px;display:flex;align-items:flex-end;justify-content:space-between;padding:24px 24px 0;gap:16px;position:relative;overflow:hidden">
+<svg aria-hidden="true" viewBox="0 0 400 260" style="position:absolute;inset:0;width:100%;height:100%;opacity:.25"><circle cx="330" cy="60" r="120" fill="none" stroke="#38D5EC" stroke-width="2" stroke-dasharray="6 10"/><circle cx="330" cy="60" r="70" fill="none" stroke="#38D5EC" stroke-width="2"/></svg>
+<div style="color:#fff;padding-bottom:24px;position:relative"><div class="en" style="color:#38D5EC;font-weight:700">المرحلة {{cur.n}} من 6</div><div style="font-size:30px;font-weight:700;margin-top:4px">{{cur.title}}</div></div>
+<img class="fl" src="{{cur.img}}" alt="نوفا" style="height:220px;position:relative">
+</div>
+<div style="padding:24px;display:flex;flex-direction:column;gap:14px;flex:1">
+<p style="margin:0;font-size:17px;line-height:1.9">{{cur.text}}</p>
+<div style="background:var(--chip);border-radius:14px;padding:14px 16px"><b style="color:var(--teal)">إنت بتشوف من موبايلك:</b> {{cur.parent}}</div>
+<div style="display:flex;justify-content:space-between;gap:10px;margin-top:auto"><button onClick="{{prevStage}}" class="chipbtn">→ اللي قبلها</button><button onClick="{{nextStage}}" class="chipbtn on">اللي بعدها ←</button></div>
+</div>
+</div>
+</div></section>
+
+<section id="path" style="background:var(--alt)">
+<div class="wrap sec">
+<div class="rv" style="margin-bottom:28px;max-width:720px"><div class="kick">مش السن بس</div><h2 class="h2">اكتشف مسار ابنك</h2><p class="muted" style="margin:10px 0 0;font-size:17px">3 أسئلة في دقيقة: سنه، وبيحب إيه، واتعلم قبل كده ولا لأ. وبعدها نقولك البرنامج والمستوى المناسبين.</p></div>
+<div class="path">
+<div class="card" style="padding:24px;display:flex;flex-direction:column;gap:20px">
+<div><b style="display:block;margin-bottom:10px">1. ابنك عنده كام سنة؟</b><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{qAge}}" as="o" hint-placeholder-count="5"><button onClick="{{o.pick}}" class="{{o.cls}}">{{o.label}}</button></sc-for></div></div>
+<div><b style="display:block;margin-bottom:10px">2. بيحب إيه أكتر؟</b><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{qLike}}" as="o" hint-placeholder-count="4"><button onClick="{{o.pick}}" class="{{o.cls}}">{{o.label}}</button></sc-for></div></div>
+<div><b style="display:block;margin-bottom:10px">3. اتعلم برمجة أو روبوتكس قبل كده؟</b><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{qBefore}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" class="{{o.cls}}">{{o.label}}</button></sc-for></div></div>
+</div>
+<div class="pop" style="border-radius:22px;padding:26px;background:linear-gradient(155deg,#0B3B5B,#071A2B);color:#fff;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden">
+<img src="./assets/nova-celebrating.webp" alt="" style="position:absolute;left:12px;bottom:12px;width:120px;opacity:.95">
+<div style="color:#38D5EC;font-weight:700">المسار المقترح</div>
+<div class="en" style="font-size:34px;font-weight:700;line-height:1.1">{{res.prog}}</div>
+<div style="font-size:18px;font-weight:700">{{res.track}}</div>
+<div style="color:#C8DCE6;line-height:1.8;max-width:78%">{{res.text}}</div>
+<div style="color:#C8DCE6;font-size:14px;max-width:78%">{{res.level}}</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:10px"><a href="#" class="btn b-main" style="padding:13px 22px;font-size:16px">احجز مكانه</a><a href="#" class="btn" style="padding:13px 22px;font-size:16px;color:#fff;border:1px solid rgba(255,255,255,.35)">اتكلم مع حد</a></div>
+</div>
+</div>
+<div style="margin-top:26px"><b style="display:block;margin-bottom:12px">كل البرامج</b>
+<div class="progs">
+<sc-for list="{{progs}}" as="p" hint-placeholder-count="5">
+<a href="#" class="lift card" style="overflow:hidden;color:var(--ink);display:flex;flex-direction:column">
+<div style="background:{{p.bg}};color:#fff;padding:14px 16px"><div style="font-size:13px;opacity:.85">سن</div><div class="en" style="font-size:26px;font-weight:700;line-height:1.1">{{p.age}}</div></div>
+<div style="padding:12px 16px 16px"><div class="en" style="color:var(--teal);font-weight:700">{{p.name}}</div><div class="muted" style="font-size:14px;line-height:1.7">{{p.text}}</div></div>
+</a>
+</sc-for>
+</div></div>
+</div></section>
+
+<section id="system" class="wrap sec">
+<div class="rv" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:30px"><div style="max-width:720px"><div class="kick">ليه الأهالي بيختارونا</div><h2 class="h2">مش بس حصة… منظومة كاملة حوالين ابنك</h2><p class="muted" style="margin:10px 0 0;font-size:17px">منهج، ومدربين، ومنصة دروس، وتطبيق للأهل، كلهم متوصلين ببعض. كل حاجة بتحصل مع ابنك بتوصلك.</p></div></div>
+<div class="bento">
+<div class="b-app" style="border-radius:24px;background:linear-gradient(160deg,#0B3B5B,#071A2B);padding:24px;display:flex;gap:20px;align-items:center;justify-content:center;flex-wrap:wrap;position:relative;overflow:hidden">
+<div style="position:absolute;width:420px;height:420px;border:1px dashed rgba(56,213,236,.35);border-radius:50%;animation:orbit 40s linear infinite"></div>
+<div style="width:250px;border-radius:32px;background:#F5F8FA;padding:10px;box-shadow:0 30px 60px rgba(0,0,0,.4);position:relative;color:#0B1B2B">
+<div style="background:#fff;border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:13px">
+<div style="display:flex;justify-content:space-between;color:#4A6272;font-size:11px"><span>9:41</span><span>TechNova</span></div>
+<b style="font-size:16px">أهلاً، ولي أمر يوسف 👋</b>
+<div style="background:#0B3B5B;color:#fff;border-radius:14px;padding:10px"><div style="opacity:.8;font-size:11px">الحصة الجاية</div><b>الخميس 5:00 · Nova Builders</b></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div style="background:#E7F4F8;border-radius:12px;padding:8px"><div style="font-size:11px;color:#4A6272">الحضور</div><b class="en" style="font-size:18px">92%</b></div><div style="background:#E9F6F3;border-radius:12px;padding:8px"><div style="font-size:11px;color:#4A6272">الواجبات</div><b class="en" style="font-size:18px">7/8</b></div></div>
+<div style="border:1px solid #E1ECF2;border-radius:12px;padding:8px"><div style="font-size:11px;color:#4A6272">تقرير آخر حصة</div>«ركّب حساس المسافة وبرمج الروبوت يقف قبل الحيطة. ممتاز!»</div>
+<div style="display:flex;justify-content:space-between;border:1px solid #E1ECF2;border-radius:12px;padding:8px"><span>فاتورة ديسمبر</span><b style="color:#1F7E9F">مدفوعة ✓</b></div>
+</div></div>
+<div style="color:#fff;max-width:230px;position:relative"><div style="color:#38D5EC;font-weight:700">تطبيق الأهل</div><div style="font-size:24px;font-weight:700;margin:6px 0">ابنك قدامك في أي وقت</div><div style="color:#C8DCE6;line-height:1.8;font-size:15px">الحصص والحضور والتقارير والفواتير والشهادات في مكان واحد.</div><div style="font-size:12px;color:#7FA6B8;margin-top:8px">البيانات في الصورة مثال.</div></div>
+</div>
+<sc-for list="{{sys}}" as="x" hint-placeholder-count="5">
+<div class="lift card rv {{x.span}}" style="padding:20px;display:flex;flex-direction:column;gap:6px"><div style="width:42px;height:42px;border-radius:12px;background:var(--chip);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700">{{x.i}}</div><b style="font-size:18px">{{x.a}}</b><span class="muted" style="font-size:15px;line-height:1.7">{{x.b}}</span></div>
+</sc-for>
+<a href="#" class="lift b-wide" style="border-radius:22px;background:linear-gradient(120deg,#1F7E9F,#0B3B5B);color:#fff;padding:22px;display:flex;align-items:center;gap:18px;min-height:150px">
+<span style="width:64px;height:64px;flex:none;border-radius:50%;background:#38D5EC;color:#071A2B;display:flex;align-items:center;justify-content:center;font-size:24px" class="cta">▶</span>
+<span><b style="display:block;font-size:20px">شوف المنظومة في دقيقة</b><span style="color:#C8DCE6;font-size:15px">فيديو قصير بيلفّ بيك على النظام من شاشة ولي الأمر. (هيتسجّل)</span></span>
+</a>
+</div></section>
+
+<section id="gallery" style="background:var(--alt)">
+<div class="wrap sec">
+<div class="rv" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:22px"><div><div class="kick">المعرض</div><h2 class="h2">من جوّه TechNova</h2><p class="muted" style="margin:10px 0 0;font-size:17px">صور وفيديوهات حقيقية من حصصنا ومشاريع طلابنا وفعالياتنا.</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{galTabs}}" as="t" hint-placeholder-count="4"><button onClick="{{t.pick}}" class="{{t.cls}}">{{t.label}}</button></sc-for></div></div>
+<sc-if value="{{galEmpty}}" hint-placeholder-val="{{ false }}">
+<div class="card pop" style="padding:40px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px"><img src="./assets/nova-oops.webp" alt="" style="width:110px"><b style="font-size:19px">لسه مفيش صور هنا</b><span class="muted">الصور بتتضاف من شاشة «الموقع» في النظام، والقسم ده بيستخبى من الموقع لحد ما يبقى فيه حاجة.</span></div>
+</sc-if>
+<div class="gal">
+<sc-for list="{{galItems}}" as="g" hint-placeholder-count="7">
+<button onClick="{{g.open}}" class="lift pop" style="display:block;width:100%;padding:0;border:0;border-radius:18px;overflow:hidden;cursor:zoom-in;position:relative;background:#0B3B5B">
+<img src="{{g.src}}" alt="{{g.cap}}" loading="lazy" style="width:100%;display:block;aspect-ratio:{{g.ratio}};object-fit:cover">
+<span style="position:absolute;inset:auto 0 0 0;padding:28px 14px 12px;background:linear-gradient(transparent,rgba(7,26,43,.85));color:#fff;font-size:14px;text-align:right">{{g.cap}}</span>
+<span style="position:absolute;top:10px;right:10px;background:rgba(7,26,43,.7);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px">{{g.tag}}</span>
+</button>
+</sc-for>
+</div>
+<div style="text-align:center;margin-top:10px"><a href="#" style="font-weight:700">افتح المعرض كله ←</a></div>
+</div></section>
+<sc-if value="{{lbOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeLb}}" style="position:fixed;inset:0;z-index:50;background:rgba(3,12,20,.88);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out">
+<div class="pop" style="max-width:860px;width:100%"><img src="{{lbSrc}}" alt="" style="width:100%;max-height:78vh;object-fit:contain;border-radius:18px;display:block"><div style="color:#fff;margin-top:12px;display:flex;justify-content:space-between"><span>{{lbCap}}</span><span style="opacity:.7">اضغط في أي مكان للقفل ✕</span></div></div>
+</div>
+</sc-if>
+
+<section id="schools" style="background:#0B3B5B;color:#fff;position:relative;overflow:hidden">
+<div class="wrap sec">
+<div class="rv" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:30px"><div><div style="color:#38D5EC;font-weight:700">للمدارس</div><h2 class="h2" style="margin-top:6px">خلّي مدرستك مدرسة تكنولوجيا</h2><p style="color:#C8DCE6;margin:10px 0 0;font-size:17px;max-width:620px">5 برامج تختار منهم اللي يناسب مدرستك، وإحنا بنجهّز ونشغّل ونتابع.</p></div><a href="#" class="btn b-main">اطلب عرض للمدرسة</a></div>
+<div class="schools">
+<sc-for list="{{schools}}" as="sc" hint-placeholder-count="5"><a href="#" class="lift rv" style="background:rgba(255,255,255,.06);border:1px solid rgba(56,213,236,.3);border-radius:18px;padding:20px;color:#fff;display:flex;flex-direction:column;gap:6px"><div class="en" style="font-size:22px;font-weight:700;color:#38D5EC">{{sc.name}}</div><div style="font-weight:700">{{sc.ar}}</div><div style="color:#C8DCE6;font-size:15px;line-height:1.7">{{sc.text}}</div></a></sc-for>
+</div></div></section>
+
+<section id="partners" class="wrap sec">
+<div class="rv" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:26px"><div><div class="kick">الشركاء</div><h2 class="h2">بنعلّم كمان عند شركائنا</h2><p class="muted" style="margin:10px 0 0;font-size:17px">6 أماكن شريكة في الغردقة وسفاجا والقصير، بنفس المنهج ونفس المتابعة.</p></div><a href="#" class="btn" style="border:1px solid var(--line);color:var(--ink)">انضم كشريك</a></div>
+<div class="partners">
+<sc-for list="{{partners}}" as="pt" hint-placeholder-count="6">
+<div class="lift card rv" style="padding:18px;display:flex;gap:14px;align-items:center"><div class="en" style="width:52px;height:52px;flex:none;border-radius:14px;background:var(--chip);color:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px">{{pt.ini}}</div><div><b style="display:block">{{pt.name}}</b><span class="muted" style="font-size:14px">{{pt.city}}</span></div></div>
+</sc-for>
+<a href="#" class="lift" style="border-radius:22px;border:2px dashed var(--line);padding:18px;display:flex;flex-direction:column;justify-content:center;color:var(--ink)"><b>عندك مكان؟</b><span class="muted" style="font-size:14px">نادي، أو حضانة، أو مدرسة… كلّمنا.</span></a>
+</div>
+<div class="muted" style="font-size:13px;margin-top:10px">أسماء الشركاء هنا مثال، والحقيقية بتيجي من النظام بشعاراتهم لو وافقوا.</div>
+</section>
+
+<section id="branch" style="background:var(--alt)">
+<div class="wrap sec">
+<div class="rv" style="margin-bottom:26px"><div class="kick">فروعنا</div><h2 class="h2">زورنا أو كلّمنا</h2></div>
+<div class="branch">
+<div class="card" style="padding:26px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:12px;align-items:center"><span style="width:14px;height:14px;border-radius:50%;background:#38D5EC" class="cta"></span><b style="font-size:22px">فرع TechNova الرئيسي</b></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px">
+<div style="background:var(--chip);border-radius:14px;padding:14px"><div class="muted" style="font-size:13px">العنوان</div><b>الكوثر · الغردقة</b></div>
+<div style="background:var(--chip);border-radius:14px;padding:14px"><div class="muted" style="font-size:13px">تليفون وواتساب</div><b class="en" style="direction:ltr;display:block;text-align:right;font-size:19px">01233344758</b></div>
+<div style="background:var(--chip);border-radius:14px;padding:14px"><div class="muted" style="font-size:13px">مواعيد العمل</div><b>10 ص – 10 م</b> <span class="muted" style="font-size:12px">(مثال)</span></div>
+<div style="background:var(--chip);border-radius:14px;padding:14px"><div class="muted" style="font-size:13px">الرد</div><b>خلال ساعة في المواعيد</b></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><a href="#" class="btn b-main" style="padding:13px 22px;font-size:16px">افتح الخريطة</a><a href="#" class="btn" style="padding:13px 22px;font-size:16px;border:1px solid var(--line);color:var(--ink)">عايز حد يكلمني</a></div>
+<div class="muted" style="font-size:14px">لما نفتح فروع جديدة بتظهر هنا لوحدها.</div>
+</div>
+<div style="border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#CFEFF6,#9FD8E6);min-height:340px;position:relative">
+<svg aria-hidden="true" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+<path d="M400 0 H260 C240 70 270 110 230 170 C200 220 220 270 180 340 H400Z" fill="#2E9DBE" opacity=".55"/>
+<path d="M260 0 C240 70 270 110 230 170 C200 220 220 270 180 340" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>
+<g stroke="#fff" stroke-width="6" opacity=".7"><path d="M40 60 L210 140"/><path d="M90 300 L200 120"/></g>
+<circle cx="208" cy="132" r="22" fill="none" stroke="#0B3B5B" stroke-width="2" opacity=".5"/><circle cx="208" cy="132" r="10" fill="#0B3B5B"/>
+<text x="186" y="120" text-anchor="end" font-family="IBM Plex Sans Arabic" font-size="16" font-weight="700" fill="#0B3B5B" style="paint-order:stroke;stroke:#E8F7FB;stroke-width:4px">TechNova · الكوثر</text>
+<text x="330" y="230" text-anchor="middle" font-family="IBM Plex Sans Arabic" font-size="15" fill="#fff">البحر الأحمر</text>
+</svg>
+</div>
+</div></div></section>
+
+<section style="background:linear-gradient(120deg,#071A2B,#0B3B5B);color:#fff;overflow:hidden">
+<div class="wrap" style="padding-block:72px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:30px">
+<div class="rv" style="flex:1 1 420px">
+<h2 class="h2">جاهز تبدأ؟</h2>
+<p style="color:#C8DCE6;margin:12px 0 26px;font-size:18px">اكتشف مسار ابنك في دقيقة، وسجّله في دقيقتين.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px"><a href="#path" class="btn b-main cta">اكتشف مسار ابنك</a><a href="#" class="btn" style="border:1px solid rgba(255,255,255,.35);color:#fff">اسأل على واتساب</a></div>
+</div>
+<img class="wv" src="./assets/nova-celebrating.webp" alt="" style="width:min(230px,50%);filter:drop-shadow(0 18px 26px rgba(0,0,0,.35))">
+</div></section>
+
+<footer style="background:#051321;color:#8FB2C3;font-size:14px">
+<div class="wrap" style="padding-block:40px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px">
+<div><img src="./assets/logo-white.png" alt="TechNova" style="height:56px;display:block;margin-bottom:12px"><div style="line-height:1.8">بنعلّم التكنولوجيا… وبنبنيها.<br>الكوثر، الغردقة · <span class="en">01233344758</span></div></div>
+<div style="display:flex;flex-direction:column;gap:8px"><b style="color:#fff">التعليم</b><a href="#path" style="color:#8FB2C3">اكتشف مسار ابنك</a><a href="#" style="color:#8FB2C3">الكورسات</a><a href="#" style="color:#8FB2C3">ركن الأطفال</a></div>
+<div style="display:flex;flex-direction:column;gap:8px"><b style="color:#fff">الشركة</b><a href="#" style="color:#8FB2C3">عن TechNova</a><a href="#schools" style="color:#8FB2C3">للمدارس</a><a href="#" style="color:#8FB2C3">TechNova Solutions</a><a href="#partners" style="color:#8FB2C3">الشركاء</a><a href="#" style="color:#8FB2C3">الوظايف</a></div>
+<div style="display:flex;flex-direction:column;gap:8px"><b style="color:#fff">مساعدة</b><a href="#" style="color:#8FB2C3">الأسئلة الشائعة</a><a href="#" style="color:#8FB2C3">اتأكد من شهادة</a><a href="#" style="color:#8FB2C3">السياسات</a></div>
+</div>
+<div class="wrap" style="padding-block:14px 26px;border-top:1px solid #12304A;color:#5F8597">© TechNova</div>
+</footer>
+<a href="#" class="hidephone" aria-label="واتساب" style="position:fixed;left:22px;bottom:22px;z-index:25;background:#25D366;color:#fff;border-radius:999px;padding:13px 18px;font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.25)">واتساب</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":6900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { acc: false, sound: false, dark: false, stage: 0, age: 1, like: 1, before: 0, gal: 0, lb: -1 }; }
+  renderVals() {
+    const S = this.state, set = (o) => this.setState(o);
+    const stages = [
+      { n: '1', title: 'قبل الحصة', short: 'المدرب جاهز بخطة الحصة', img: './assets/nova-pointing.webp', text: 'المدرب بيحضّر الحصة من خطة جاهزة في المنهج، والكيتات والأجهزة متجهزة. الحصة ليها هدف واضح ومشروع صغير يتعمل فيها.', parent: 'ميعاد الحصة وتذكير قبلها.' },
+      { n: '2', title: 'الفكرة', short: 'شرح بلعبة أو قصة', img: './assets/nova-thinking.webp', text: 'بنبدأ بسؤال أو لعبة أو قصة مناسبة لسنه، علشان يفهم الفكرة قبل ما يلمس أي حاجة. ويتوقّع هيحصل إيه قبل ما يجرّب.', parent: 'الحضور أول ما الحصة تبدأ.' },
+      { n: '3', title: 'البناء بالإيد', short: 'كل طالب بيبني ويبرمج', img: './assets/nova-screwdriver.webp', text: 'في فرق صغيرة، كل طالب بيركّب ويبرمج بنفسه على الكيت أو الكمبيوتر. ولو حاجة مشتغلتش، بيتعلم يدوّر على الغلط ويصلحه.', parent: 'صور من الشغل في تقرير الحصة.' },
+      { n: '4', title: 'العرض والتحدي', short: 'يعرض ويجرّب تحدي', img: './assets/nova-explaining.webp', text: 'كل فريق بيعرض اللي عمله، ويجرّب تحدي صغير عليه. كده بيتعلم يشرح أفكاره قدام الناس.', parent: 'تقييم المدرب للحصة.' },
+      { n: '5', title: 'بعد الحصة', short: 'تقرير ليك وواجب على المنصة', img: './assets/nova-pointing.webp', text: 'بيوصلك تقرير الحصة، وابنك بيلاقي الدرس والواجب والكويز على المنصة يراجع ويكمل في البيت.', parent: 'التقرير، والواجب، ودرجة الكويز.' },
+      { n: '6', title: 'آخر المستوى', short: 'مشروع وشهادة وختم', img: './assets/nova-celebrating.webp', text: 'في آخر كل مستوى ابنك بيقدّم مشروع شغال بيشرحه بنفسه، وياخد شهادة وختم في جواز سفره، وينتقل للمستوى اللي بعده.', parent: 'تقرير المستوى والشهادة والمستوى الجاي.' },
+    ];
+    const ages = ['4–7', '8–10', '11–14', '15+', 'جامعة'];
+    const likes = ['ألعاب وقصص', 'تركيب وفك', 'كمبيوتر وألعاب فيديو', 'اختراعات وأفكار'];
+    const befores = ['لأ، أول مرة', 'شوية', 'أيوه، كتير'];
+    const progNames = ['Nova Explorers', 'Nova Builders', 'Nova Engineer', 'Nova Innovators', 'Nova Pro'];
+    const tracks = ['برمجة بالصور والقصص', 'روبوتكس وإلكترونيات', 'برمجة وتصميم ألعاب', 'ذكاء اصطناعي و IoT'];
+    const chips = (arr, key) => arr.map((label, i) => ({ label, cls: 'chipbtn' + (S[key] === i ? ' on' : ''), pick: () => set({ [key]: i }) }));
+    const photos = [
+      { src: './assets/class-3.jpg', cap: 'بيبرمجوا ويفكّروا', tag: 'حصص', ratio: '4/3', c: 1 },
+      { src: './assets/hero-poster.jpg', cap: 'حصة روبوتكس', tag: 'حصص', ratio: '3/4', c: 1 },
+      { src: './assets/class-2.jpg', cap: 'بيوصّلوا الدواير بإيديهم', tag: 'حصص', ratio: '4/3', c: 1 },
+      { src: './assets/class-5.jpg', cap: 'بيجرّبوا ويغلطوا ويصلّحوا', tag: 'حصص', ratio: '1/1', c: 1 },
+      { src: './assets/class-6.jpg', cap: 'شغل فريق', tag: 'حصص', ratio: '4/3', c: 1 },
+      { src: './assets/class-4.jpg', cap: 'أول برنامج', tag: 'حصص', ratio: '3/4', c: 1 },
+      { src: './assets/class-7.jpg', cap: 'ولما المشروع يشتغل…', tag: 'حصص', ratio: '4/3', c: 1 },
+    ];
+    const tabs = ['الكل', 'الحصص', 'مشاريع الطلاب', 'الفعاليات'];
+    const shown = photos.filter(p => S.gal === 0 || p.c === S.gal);
+    const cur = stages[S.stage];
+    const lb = S.lb >= 0 ? shown[S.lb] : null;
+    return {
+      rootCls: 'tn' + (S.dark ? ' dark' : ''),
+      themeIcon: S.dark ? '☀' : '☾',
+      toggleTheme: () => set({ dark: !S.dark }),
+      accOpen: S.acc,
+      toggleAcc: () => set({ acc: !S.acc }),
+      soundLabel: S.sound ? '🔇 اكتم الصوت' : '🔊 شغّل بالصوت',
+      toggleSound: (e) => {
+        const v = e && e.currentTarget && e.currentTarget.parentNode.querySelector('video');
+        const on = !S.sound;
+        if (v) { v.muted = !on; if (on) v.currentTime = 0; v.play && v.play().catch(() => {}); }
+        set({ sound: on });
+      },
+      stages: stages.map((st, i) => {
+        const on = i === S.stage;
+        return { ...st, pick: () => set({ stage: i }), bg: on ? 'var(--brand)' : 'var(--card)', ink: on ? '#fff' : 'var(--ink)', border: on ? 'var(--brand)' : 'var(--line)', numBg: on ? '#38D5EC' : 'var(--chip)', numInk: on ? '#071A2B' : 'var(--teal)' };
+      }),
+      cur,
+      prevStage: () => set({ stage: (S.stage + 5) % 6 }),
+      nextStage: () => set({ stage: (S.stage + 1) % 6 }),
+      qAge: chips(ages, 'age'), qLike: chips(likes, 'like'), qBefore: chips(befores, 'before'),
+      res: {
+        prog: progNames[S.age],
+        track: tracks[S.like],
+        text: S.age === 0 ? 'يتعلم بالصور والألعاب والكيتات الكبيرة، من غير ما يحتاج يقرا كتير.' : S.age === 4 ? 'مشاريع حقيقية ومهارات بيطلبها سوق العمل.' : 'هيبني مشاريع بإيده في كل مستوى، ويعرضها في الآخر.',
+        level: S.before === 0 ? 'يبدأ من المستوى الأول.' : 'ممكن يبدأ من مستوى أعلى بعد جلسة قصيرة نعرف فيها هو وصل لفين.',
+      },
+      progs: [
+        { age: '4–7', bg: '#38A9C9', name: 'Nova Explorers', text: 'يكتشف ويركّب ويبرمج بالصور.' },
+        { age: '8–10', bg: '#1F7E9F', name: 'Nova Builders', text: 'أول روبوت وأول برنامج بالبلوكات.' },
+        { age: '11–14', bg: '#16617F', name: 'Nova Engineer', text: 'من البلوكات للكود الحقيقي.' },
+        { age: '15+', bg: '#0B3B5B', name: 'Nova Innovators', text: 'مشاريع AI و IoT حقيقية.' },
+        { age: 'جامعة', bg: '#071A2B', name: 'Nova Pro', text: 'مشاريع ومهارات سوق العمل. (الاسم يتأكد)' },
+      ],
+      sys: [
+        { i: '▤', a: 'منهج بنصممه إحنا', b: 'لكل مستوى خطة ومشاريع، بمرجعية معايير عالمية.', span: '' },
+        { i: '▶', a: 'منصة دروس وواجبات', b: 'الدرس والفيديو والواجب والكويز بعد كل حصة.', span: '' },
+        { i: '✎', a: 'تقرير بعد كل حصة', b: 'عمل إيه، واتعلم إيه، وصور من شغله.', span: '' },
+        { i: '★', a: 'جواز سفر وختم', b: 'كل مستوى بيخلص بختم وشهادة تقدر تتأكد منها أونلاين.', span: '' },
+        { i: '◎', a: 'أمان ودعم', b: 'إشراف واستلام وتسليم، وبنرد عليك خلال ساعة في مواعيد العمل.', span: 'b-wide' },
+      ],
+      galTabs: tabs.map((label, i) => ({ label, cls: 'chipbtn' + (S.gal === i ? ' on' : ''), pick: () => set({ gal: i, lb: -1 }) })),
+      galItems: shown.map((p, i) => ({ ...p, open: () => set({ lb: i }) })),
+      galEmpty: shown.length === 0,
+      lbOpen: !!lb, lbSrc: lb ? lb.src : '', lbCap: lb ? lb.cap : '',
+      closeLb: () => set({ lb: -1 }),
+      schools: [
+        { name: 'Core', ar: 'منهج في الجدول', text: 'حصص تكنولوجيا أسبوعية بمنهجنا ومدربينا.' },
+        { name: 'Labs', ar: 'معمل في المدرسة', text: 'نجهّز معمل روبوتكس وبرمجة ونشغّله.' },
+        { name: 'Champions', ar: 'فريق المسابقات', text: 'نجهّز فريق المدرسة للمسابقات.' },
+        { name: 'Fest', ar: 'يوم تكنولوجيا', text: 'فعالية في المدرسة للطلاب والأهالي.' },
+        { name: 'Educators', ar: 'تدريب المدرسين', text: 'ندرّب مدرسين المدرسة يعلّموا STEM.' },
+      ],
+      partners: [
+        { ini: 'P1', name: 'مكان شريك', city: 'الغردقة' }, { ini: 'P2', name: 'مكان شريك', city: 'الغردقة' }, { ini: 'P3', name: 'مكان شريك', city: 'الغردقة' },
+        { ini: 'P4', name: 'مكان شريك', city: 'الغردقة' }, { ini: 'P5', name: 'مكان شريك', city: 'سفاجا' }, { ini: 'P6', name: 'مكان شريك', city: 'القصير' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

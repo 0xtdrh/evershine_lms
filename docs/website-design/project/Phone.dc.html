@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>TechNova — الرئيسية على الموبايل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F7E9F;text-decoration:none}a:hover{color:#0B3B5B}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;position:relative;font-family:'IBM Plex Sans Arabic',sans-serif;background:#F5F8FA">
+<dc-import name="Main" hint-size="390px,14900px"></dc-import>
+<div style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #E3EDF2;box-shadow:0 -6px 20px rgba(11,59,91,.08)">
+<a href="#" style="flex:1;text-align:center;background:#0B3B5B;color:#fff;padding:13px;border-radius:12px;font-weight:700">سجّل ابنك</a>
+<a href="#" style="flex:1;text-align:center;border:1px solid #1F7E9F;color:#0B3B5B;padding:13px;border-radius:12px;font-weight:600">واتساب</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":15000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
