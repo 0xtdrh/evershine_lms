@@ -7295,3 +7295,31 @@ model ParentLinkRequest {
   @@index([fromGuardianId])
   @@index([phone])
 }
+
+/// Registration د4 S425 «when suits you?» (owner 6/12): a family whose child has no group with a seat says which days +
+/// time of day suit them. Plain ids (no FK) like the other registration tables. One OPEN wish per child + level.
+model ScheduleWish {
+  id             String    @id @default(cuid())
+  guardianId     String    @db.VarChar(40)
+  /// m:<memberId> | s:<studentId>
+  personKey      String    @db.VarChar(60)
+  childName      String    @db.VarChar(80)
+  levelId        String    @db.VarChar(40)
+  courseSlug     String    @db.VarChar(120)
+  /// the wished branch; null = any branch / online
+  campusId       String?   @db.VarChar(40)
+  /// [0..6] (0 = Sunday)
+  days           Json
+  /// MORNING | AFTERNOON | EVENING
+  band           String    @db.VarChar(12)
+  /// OPEN | MATCHED | CLOSED
+  status         String    @default("OPEN") @db.VarChar(10)
+  matchedGroupId String?   @db.VarChar(40)
+  matchedAt      DateTime?
+  closedById     String?   @db.VarChar(40)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([levelId, status])
+  @@index([guardianId, status])
+}

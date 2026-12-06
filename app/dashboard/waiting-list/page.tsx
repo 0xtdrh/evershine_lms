@@ -28,6 +28,7 @@ import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
 import { L, useI18n } from '@/lib/i18n/client'
 import { campusLabel } from '@/lib/places/label'
+import { WantedTimes, useWantedTimes } from '@/components/register/WantedTimes'
 
 // ── Types (match lib/waiting-list/build.ts) ─────────────────────────────────
 interface Ref { id: string; name: string }
@@ -78,6 +79,7 @@ export default function WaitingListPage() {
   const canAddToGroup = can('class_sections', 'update') // POST /api/groups/[id]/students
   const canWish = can('waiting_list', 'create')
   const canCancelWish = can('waiting_list', 'update')
+  const wanted = useWantedTimes() // S425: days + time families asked for
   const queryClient = useQueryClient()
 
   // S110: filters in the link — search, branch, course, waiting a long time
@@ -243,6 +245,7 @@ export default function WaitingListPage() {
             <TabsTrigger value="none">{L('Not in a group (', 'مش في جروب (')}{data.notInGroup.length})</TabsTrigger>
             <TabsTrigger value="finished">{L('Finished, didn’t continue', 'خلّص ومكمّلش')} ({data.finished.length})</TabsTrigger>
             <TabsTrigger value="wishes">{L('Recorded wishes (', 'رغبات متسجلة (')}{data.wishes.length})</TabsTrigger>
+            <TabsTrigger value="times">{L('Wanted times (', 'مواعيد مطلوبة (')}{wanted.data?.list.length ?? 0})</TabsTrigger>
           </TabsList>
 
           {/* ── By course & level ─────────────────────────────────── */}
@@ -369,6 +372,11 @@ export default function WaitingListPage() {
                 </div>
               ))}
             </div>
+          </TabsContent>
+
+          {/* S425: families whose child found no seat told us the days + time that suit them */}
+          <TabsContent value="times" className="mt-4">
+            <WantedTimes canClose={canCancelWish} />
           </TabsContent>
         </Tabs>
       )}

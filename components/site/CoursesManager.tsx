@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
-import { SECTION_KEYS, SECTION_LABEL, slugFrom, type SectionKey, type Sections } from '@/lib/site/courses'
+import { SECTION_LABEL, SITE_SECTION_KEYS, slugFrom, type SectionKey, type Sections } from '@/lib/site/courses'
 
 type Bi = { en: string; ar: string }
 interface Listing { slug: string; show: boolean; soldAlone: boolean; sortOrder: number; titleEn: string | null; titleAr: string | null; summaryEn: string | null; summaryAr: string | null; imageUrl: string | null; introVideoUrl: string | null; sections: Sections | null }
@@ -68,8 +68,9 @@ export function CoursesManager({ canEdit }: { canEdit: boolean }) {
 
       <details className="rounded-xl border border-slate-200 bg-white p-4">
         <summary className="cursor-pointer text-sm font-bold text-slate-800">{L('Company defaults for course pages', 'الإعدادات العامة لصفحات الكورسات')}</summary>
+        <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{L('Prices, group times and the instructor are never shown on the website — only inside the family account (owner 6/12).', 'السعر ومواعيد الجروبات والمدرب مابيظهروش على الموقع خالص — جوّه حساب العيلة بس (قرار 6/12).')}</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {SECTION_KEYS.map((k) => (
+          {SITE_SECTION_KEYS.map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" disabled={!canEdit || busy} checked={defaults[k]} onChange={(e) => void put({ settings: { sections: { ...defaults, [k]: e.target.checked } } }, L('Saved', 'اتحفظ'))} />{lab(k)}
             </label>
@@ -97,7 +98,7 @@ export function CoursesManager({ canEdit }: { canEdit: boolean }) {
 
           <div className="space-y-3">
             <p className="text-sm font-bold text-slate-800">{L('Page sections', 'أقسام الصفحة')}</p>
-            {SECTION_KEYS.map((k) => {
+            {SITE_SECTION_KEYS.map((k) => {
               const s = sec(k)
               const val = s.show === true ? 'on' : s.show === false ? 'off' : 'default'
               return (
@@ -120,13 +121,6 @@ export function CoursesManager({ canEdit }: { canEdit: boolean }) {
                     )
                   })() : null}
                   {k === 'preview' ? <input className={input} dir="ltr" placeholder={L('Free lesson video link (YouTube / mp4)', 'لينك فيديو الدرس المجاني (يوتيوب / mp4)')} value={(s as { videoUrl?: string | null }).videoUrl ?? ''} onChange={(e) => setSec('preview', { videoUrl: e.target.value })} /> : null}
-                  {k === 'instructor' ? (
-                    <div className="space-y-2">
-                      <BiRow v={(s as { name?: Bi }).name ?? { en: '', ar: '' }} onChange={(v) => setSec('instructor', { name: v })} />
-                      <BiRow v={(s as { bio?: Bi }).bio ?? { en: '', ar: '' }} onChange={(v) => setSec('instructor', { bio: v })} />
-                      <input className={input} dir="ltr" placeholder={L('Photo link', 'لينك الصورة')} value={(s as { photoUrl?: string | null }).photoUrl ?? ''} onChange={(e) => setSec('instructor', { photoUrl: e.target.value })} />
-                    </div>
-                  ) : null}
                   {k === 'faq' ? (() => {
                     const items = ((s as { items?: { q: Bi; a: Bi }[] }).items ?? [])
                     return (

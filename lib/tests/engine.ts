@@ -221,12 +221,7 @@ export async function resultOf(token: string) {
   if (!a.finishedAt) throw new TestError('NOT_FINISHED', 'Not finished yet · لسه ماخلصش', 404)
   const o = t.outcomes.find((x) => x.key === a.outcomeKey) ?? null
   // S428: the family's referral code goes on the shared card (friends register with it)
-  let refCode: string | null = null
-  if (a.guardianId) {
-    const ref = await import('@/lib/referrals/engine')
-    const rs = await ref.getReferralSettings().catch(() => null) // only while referrals give something (a reward or a welcome discount)
-    if (rs && (rs.rewardEnabled || rs.welcomeEnabled)) refCode = await ref.ensureReferralCode(a.guardianId).catch(() => null)
-  }
+  const refCode = a.guardianId ? await (await import('@/lib/referrals/engine')).shareableReferralCode(a.guardianId) : null
   return {
     refCode, forChild: !!a.personKey,
     done: true as const, token, kind: t.kind, slug: t.slug, testTitleEn: t.titleEn, testTitleAr: t.titleAr, resultMode: t.settings.resultMode,

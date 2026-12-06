@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // Standalone output bundles node_modules into .next/standalone,
   // required for Hostinger and other non-Vercel Node.js hosts.
   output: "standalone",
+  // the e2e copy builds into its own folder (NEXT_DIST_DIR=.next-e2e) so the owner's local copy (.next) keeps running (6/12).
+  // Not set on Vercel / start-local = the usual .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
 
   // Hostinger keeps another package-lock.json above the checked-out build
   // directory. Pin tracing to this app so standalone/server.js is emitted in

@@ -66,10 +66,12 @@ EOF
 SA_EMAIL=$(DATABASE_URL="$URL" npx tsx scripts/e2e/.tmp-sa.ts); rm -f scripts/e2e/.tmp-sa.ts
 # E2E_PROD=1: build once and run `next start` (steadier and lighter than the dev server, which can run out of memory
 # compiling routes on demand on a busy machine). Default: `next dev`.
+# the e2e app builds / runs from its own folder, so the owner's local copy on :3000 (.next) is never touched (6/12)
+export NEXT_DIST_DIR="${NEXT_DIST_DIR:-.next-e2e}"
 if [ "${E2E_PROD:-}" = 1 ]; then
   echo "building the app (E2E_PROD=1)…"
   # E2E_PREBUILT=1: reuse a fresh `next build --webpack` made just before (on a busy machine the build alone needs all the memory).
-  if [ "${E2E_PREBUILT:-}" = 1 ] && [ -f .next/BUILD_ID ]; then echo "using the existing build (E2E_PREBUILT=1)"; else
+  if [ "${E2E_PREBUILT:-}" = 1 ] && [ -f "$NEXT_DIST_DIR/BUILD_ID" ]; then echo "using the existing build (E2E_PREBUILT=1)"; else
   npx next build --webpack > /d/tn-e2e-build.log 2>&1 || { echo "build failed"; tail -20 /d/tn-e2e-build.log; exit 1; }
   fi
   DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
@@ -4177,7 +4179,7 @@ check "track test: graded on the server — most points wins (robots); the try i
 check "missing answers are refused; a finished try answers with the same result" "$(curl -s -X PUT -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.3' -d '{"answers":{"q1":"a"}}' $B/api/public/tests/attempt/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.3' -d '{"childName":"Half","age":9}' $B/api/public/tests/$TS1/start | jq_ "d['data']['token']") | jq_ "d['error']['code']")/$(curl -s -X PUT -H 'Content-Type: application/json' -d '{"answers":{"q1":"b","q2":"b","q3":"b"}}' $B/api/public/tests/attempt/$TK1 | jq_ "d['data']['outcome']['key']")" "INVALID/robots"
 check "the share card has the result and the child's first name — never the mobile or the answers" "$(curl -s $B/api/public/tests/attempt/$TK1 | jq_ "(d['data']['outcome']['emoji'] is not None, 'phone' in d['data'], 'answers' in d['data'])")" "(True, False, False)"
 check "the result goes on the family's CRM file (journey «chosen», source = the test)" "$(M "SELECT CONCAT(stage,'/',(SELECT COUNT(*) FROM CrmEvent e WHERE e.contactId=c.id AND e.kind='TEST_DONE')) FROM CrmContact c WHERE phone='01277770666'")" "CHOSEN/1"
-check "the result page offers groups for the age; the registration page finds the published track test" "$(curl -s $B/api/public/tests/attempt/$TK1/suggest | jq_ "d['success'] and 'top' in d['data']")/$(curl -s "$B/api/public/tests/default?kind=TRACK" | jq_ "d['data']['slug']")" "True/$TS1"
+check "the result page offers groups for the age only when signed in (د4: a visitor gets none — «sign in»); the registration page finds the published track test" "$(curl -s $B/api/public/tests/attempt/$TK1/suggest | jq_ "(len(d['data']['top']), d['data'].get('signIn'))")/$(secapi GET /api/public/tests/attempt/$TK1/suggest | jq_ "d['success'] and 'top' in d['data'] and not d['data'].get('signIn')")/$(curl -s "$B/api/public/tests/default?kind=TRACK" | jq_ "d['data']['slug']")" "(0, True)/True/$TS1"
 api PATCH /api/tests/$TT1 '{"settings":{"minAge":8,"maxAge":12}}' >/dev/null
 check "a child outside the test's ages is refused" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.4' -d '{"childName":"Tiny","age":5}' $B/api/public/tests/$TS1/start | jq_ "d['error']['code']")" "AGE"
 # placement: climbs while right, stops after 2 wrong
@@ -4197,31 +4199,45 @@ api POST /api/tests/$TT1/status '{"status":"CLOSED"}' >/dev/null; api POST /api/
 
 echo "== 111n. Item 6 batch 6-1-ب: registration in 3 screens — suggestions by age, visitor / family / branch desk (owner 1/12)"
 Y10=$(( $(cairo +%Y) - 10 )); Y9b=$(( $(cairo +%Y) - 9 )); Y4=$(( $(cairo +%Y) - 4 ))
-SG=$(curl -s "$B/api/public/register/suggest?dob=$Y10-02-10&slug=e2e-course")
+SG=$(secapi GET "/api/register/suggest?dob=$Y10-02-10&slug=e2e-course")
 check "suggestions for a 10-year-old: the open course with its group, ranked, at most 3 ready cards, branches listed" "$(echo "$SG" | jq_ "(d['success'], len(d['data']['top'])>=1 and len(d['data']['top'])<=3, all(c['slug']=='e2e-course' for c in d['data']['all']), d['data']['age'], 'branches' in d['data'])")" "(True, True, True, 10, True)"
-check "a 4-year-old gets no card for an 8-12 course; a day that does not exist is refused" "$(curl -s "$B/api/public/register/suggest?dob=$Y4-02-10&slug=e2e-course" | jq_ "len(d['data']['all'])")/$(curl -s "$B/api/public/register/suggest?dob=2099-13-45" | jq_ "d['success']")" "0/False"
+check "a 4-year-old gets no card for an 8-12 course; a day that does not exist is refused" "$(secapi GET "/api/register/suggest?dob=$Y4-02-10&slug=e2e-course" | jq_ "len(d['data']['all'])")/$(secapi GET "/api/register/suggest?dob=2099-13-45" | jq_ "d['success']")" "0/False"
 RGB=$(echo "$SG" | PYTHONIOENCODING=utf-8 python -X utf8 -c "
 import sys,json; d=json.load(sys.stdin)['data']; c=d['top'][0]
 ch=lambda i:{'child':i,'slug':c['slug'],'mode':c['mode'],'groupId':c['groupId'],'campusId':c['campusId'],'plan':c.get('plan')}
 print(json.dumps({'parent':{'firstName':'Regmom','lastName':'Wizardtest','phone':'01277770222'},'children':[{'firstName':'Regkid','dob':'$Y10-02-10','gender':'MALE'},{'firstName':'Regsis','dob':'$Y9b-06-01','gender':'FEMALE'}],'choices':[ch(0),ch(1)],'pay':'BRANCH','agree':True}))")
-RG1=$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.1' --data-binary "$RGB" "$B/api/public/register")
+RG1=$(secapi POST /api/register "$RGB")
 RGG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01277770222'")
-check "a visitor registers 2 children: a WEBSITE family account, 2 children, 2 bookings marked REGISTER" "$(echo "$RG1" | jq_ "(d['success'], d['data']['newAccount'], [r['ok'] for r in d['data']['results']])")/$(M "SELECT CONCAT(signupSource,'/',(SELECT COUNT(*) FROM FamilyMember WHERE guardianId='$RGG'),'/',(SELECT COUNT(*) FROM CourseBooking WHERE guardianId='$RGG' AND source='REGISTER'))  FROM Guardian WHERE id='$RGG'")" "(True, True, [True, True])/WEBSITE/2/2"
+check "the branch desk registers a new family with 2 children: a STAFF family account, 2 children, 2 bookings marked BRANCH_DESK" "$(echo "$RG1" | jq_ "(d['success'], d['data']['newAccount'], [r['ok'] for r in d['data']['results']])")/$(M "SELECT CONCAT(signupSource,'/',(SELECT COUNT(*) FROM FamilyMember WHERE guardianId='$RGG'),'/',(SELECT COUNT(*) FROM CourseBooking WHERE guardianId='$RGG' AND source='BRANCH_DESK'))  FROM Guardian WHERE id='$RGG'")" "(True, True, [True, True])/STAFF/2/2"
 check "security: the answer carries no password link or token (staff call first and send it)" "$(echo "$RG1" | grep -c -i 'setup\|token')" "0"
 check "«pay at the branch»: a held seat lasts at least 48 hours (48 working hours)" "$(M "SELECT COUNT(*) FROM CourseBooking WHERE guardianId='$RGG' AND (status<>'HOLD' OR holdUntil >= DATE_ADD(NOW(), INTERVAL 47 HOUR))")" "2"
-check "the same mobile again from the website must sign in (no booking on someone else's account)" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.2' --data-binary "$RGB" "$B/api/public/register" | jq_ "d['error']['code']")" "HAS_ACCOUNT"
+check "d4 (owner 6/12, «ولا حاجة و حتى الأسعار»): a visitor gets no groups / prices — the old public suggest + register links are closed" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/public/register/suggest?dob=$Y10-02-10&slug=e2e-course")/$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data-binary "$RGB" "$B/api/public/register")" "404/404"
 check "the registration opens the family's CRM file (source REGISTER)" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(guardianId='$RGG')) FROM CrmContact WHERE phone='01277770222'")" "1/1"
-check "a bot that fills the hidden box gets «ok» and nothing is made" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.3' --data-binary "$(echo "$RGB" | sed 's/01277770222/01277770333/; s/"agree": true/"agree": true, "website": "x"/')" "$B/api/public/register" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01277770333'")" "True/0"
-check "a visitor cannot name an existing child or family" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.4' -d '{"children":[{"person":"m:x"}],"choices":[{"child":0,"slug":"e2e-course","mode":"ONLINE"}],"agree":true,"guardianId":"x"}' "$B/api/public/register" | jq_ "d['success']")" "False"
 check "the branch desk finds the family by mobile with its children; a parent sees only its own family" "$(secapi GET "/api/register/family?phone=01277770222" | jq_ "sorted(p['firstName'] for p in d['data']['people'])")/$(curl -s -b "$RQPJ" "$B/api/register/family?phone=01277770222" | jq_ "d['data']['guardianId']!='$RGG'")" "['Regkid', 'Regsis']/True"
 RGK=$(M "SELECT id FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regkid'")
 check "the desk booking the same course again for that child is refused (already booked)" "$(secapi POST /api/register "{\"guardianId\":\"$RGG\",\"children\":[{\"person\":\"m:$RGK\"}],\"choices\":[{\"child\":0,\"slug\":\"e2e-course\",\"mode\":\"$(echo "$SG" | jq_ "d['data']['top'][0]['mode']")\",\"groupId\":\"$(echo "$SG" | jq_ "d['data']['top'][0]['groupId']")\"}],\"agree\":true}" | jq_ "d['error']['code']")" "NOT_BOOKED"
+RREF=$(echo "$RGB" | sed 's/01277770222/01277770555/; s/"agree": true/"agree": true, "referredBy": "01099999999"/')
+check "S419 «someone recommended us?»: a code / mobile nobody has is refused before anything is booked" "$(secapi POST /api/register "$RREF" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM CourseBooking b JOIN Guardian g ON g.id=b.guardianId WHERE g.phoneNumber='01277770555'")" "BAD_REFERRAL/0"
+check "S419: a real referrer (mobile) is kept on the new family and linked when the child becomes a student" "$(secapi POST /api/register "$(echo "$RREF" | sed 's/01099999999/01277770222/')" | jq_ "d['success']")/$(M "SELECT referredBy IS NOT NULL AND referredBy<>'' FROM Guardian WHERE phoneNumber='01277770555'")" "True/1"
 RBAD=$(echo "$RGB" | sed 's/01277770222/01277770444/; s/"pay": "BRANCH"/"pay": "BRANCH", "code": "NO-SUCH-CODE-77"/')
-check "nothing booked (a bad code) on a brand-new account: the account is taken back so the family can retry; the CRM file stays" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.112.5' --data-binary "$RBAD" "$B/api/public/register" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01277770444'")/$(M "SELECT COUNT(*) FROM CrmContact WHERE phone='01277770444' AND guardianId IS NULL")" "NOT_BOOKED/0/1"
+check "nothing booked (a bad code) on a brand-new account: the account is KEPT (registration د1) and the CRM file is linked to it" "$(secapi POST /api/register "$RBAD" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01277770444'")/$(M "SELECT COUNT(*) FROM CrmContact WHERE phone='01277770444' AND guardianId IS NULL")" "NOT_BOOKED/1/0"
 api PUT /api/register/settings '{"holdWorkingHours":24,"texts":{"donePay":{"en":"Pay within {hours} working hours.","ar":"ادفع خلال {hours} ساعة عمل يا فندم."}}}' >/dev/null
 check "the registration sentences + hold hours are edited from the system; the website reads them; a parent cannot change them" "$(curl -s $B/api/public/register/settings | jq_ "(d['data']['holdWorkingHours'], d['data']['texts']['donePay']['en'], d['data']['texts']['payTitle']['en'], len(d['data']['texts']['donePay']['ar'])>20)")/$(curl -s -b "$RQPJ" -X PUT -H 'Content-Type: application/json' -d '{"holdWorkingHours":2}' $B/api/register/settings | jq_ "d['success']")" "(24, 'Pay within {hours} working hours.', 'Pay within {hours} working hours', True)/False"
 api PUT /api/register/settings '{"holdWorkingHours":48}' >/dev/null
 check "the course page button opens the 3-step registration for that course" "$(curl -s "$B/courses/e2e-course" | grep -o 'href="/register?course=e2e-course' | head -1)" 'href="/register?course=e2e-course'
+CPG=$(curl -s "$B/courses/e2e-course")
+check "د4 (owner 6/12): the public course page shows no price, no group times and no instructor — «times and prices inside your account»" "$(echo "$CPG" | grep -q 'class="tns-groups"' && echo groups)/$(echo "$CPG" | grep -q '\\"online\\":[1-9]\|"online":[1-9]' && echo price)/$(echo "$CPG" | grep -q 'جوّه حسابك' && echo hint)" "//hint"
+SGC=$(secapi GET "/api/register/suggest?dob=$Y10-02-10&slug=e2e-course&campusId=$(echo "$SG" | jq_ "d['data']['top'][0]['campusId']")")
+check "د4: each ready card says why it is offered — a card in the chosen branch says «in your branch»; no reason is made up (groups with no times get none)" "$(echo "$SG" | jq_ "all('reason' in c for c in d['data']['top'])")/$(echo "$SGC" | jq_ "d['data']['top'][0]['reason']")" "True/MY_BRANCH"
+G0=$(echo "$SG" | jq_ "d['data']['top'][0]['groupId']")
+TID=$(M "SELECT t.id FROM SubjectOffering o JOIN Teacher t ON t.id=o.teacherId WHERE o.classSectionId='$G0' AND t.isActive=1 LIMIT 1")
+if [ -n "$TID" ]; then
+  TFN=$(M "SELECT SUBSTRING_INDEX(TRIM(firstName),' ',1) FROM Teacher WHERE id='$TID'"); TPIC=$(M "SELECT IFNULL(profilePicture,'') FROM Teacher WHERE id='$TID'")
+  check "S426 «meet your instructor»: the desk card shows the instructor's FIRST name only, no photo until it is switched on" "$(echo "$SG" | jq_ "((d['data']['top'][0].get('instructor') or {}).get('firstName'), (d['data']['top'][0].get('instructor') or {}).get('photoUrl'))")" "('$TFN', None)"
+  M "UPDATE Teacher SET profilePicture='https://res.cloudinary.com/e2e/image/upload/teacher.jpg' WHERE id='$TID'" >/dev/null
+  check "S426: the photo shows only for an instructor switched on in register settings; a parent cannot switch it" "$(api PUT /api/register/instructors "{\"photoTeacherIds\":[\"$TID\"]}" | jq_ "d['success']")/$(secapi GET "/api/register/suggest?dob=$Y10-02-10&slug=e2e-course" | jq_ "[c['instructor']['photoUrl'] for c in d['data']['top'] if c['groupId']=='$G0' and c.get('instructor')][0]")/$(curl -s -b "$RQPJ" -X PUT -H 'Content-Type: application/json' -d '{"photoTeacherIds":[]}' $B/api/register/instructors | jq_ "d['success']")" "True/https://res.cloudinary.com/e2e/image/upload/teacher.jpg/False"
+  api PUT /api/register/instructors '{"photoTeacherIds":[]}' >/dev/null; M "UPDATE Teacher SET profilePicture=$( [ -n "$TPIC" ] && echo "'$TPIC'" || echo NULL ) WHERE id='$TID'" >/dev/null
+else echo "   (S426: the e2e group has no instructor — instructor checks skipped)"; fi
 
 echo "== 111q. Item 6 batch 6-7: gift course for new families + first-session guarantee (owner 1/12)"
 # the family made by the registration (111n) gets its account link and signs in
@@ -4242,6 +4258,23 @@ check "gift: a free gift course does not ask the family to accept fee rules (gro
 check "gift: a mobile with an account cannot ask from the website (sign in); a new visitor reserves → account + CRM + task" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.115.2' -d "{\"firstName\":\"Gmom\",\"lastName\":\"Webtest\",\"phone\":\"01277770222\",\"childName\":\"Gkid\",\"dob\":\"$GKY-01-01\",\"gender\":\"FEMALE\"}" $B/api/public/gifts/$OL | jq_ "d['error']['code']")/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.115.3' -d "{\"firstName\":\"Gmom\",\"lastName\":\"Webtest\",\"phone\":\"01277770777\",\"childName\":\"Gkid\",\"dob\":\"$GKY-01-01\",\"gender\":\"FEMALE\"}" $B/api/public/gifts/$OL | jq_ "d['success']")/$(M "SELECT CONCAT(g.signupSource,'/',c.source,'/',c.status) FROM GiftClaim c JOIN Guardian g ON g.id=c.guardianId WHERE g.phoneNumber='01277770777'")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact k ON k.id=t.contactId WHERE k.phone='01277770777'")" "HAS_ACCOUNT/True/WEBSITE/WEBSITE/REQUESTED/1"
 check "gift: the seats are counted — the next visitor finds it full; the page still shows it with 0 seats left" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.115.4' -d "{\"firstName\":\"Gmom\",\"lastName\":\"Webtest\",\"phone\":\"01277770888\",\"childName\":\"Gkid\",\"dob\":\"$GKY-01-01\",\"gender\":\"FEMALE\"}" $B/api/public/gifts/$OL | jq_ "d['error']['code']")/$(curl -s $B/api/public/gifts | jq_ "[g['seatsLeft'] for g in d['data'] if g['levelId']=='$OL']")" "FULL/[0]"
 api POST /api/recorded/courses "{\"levelId\":\"$OL\",\"oneTimePrice\":0,\"openToAll\":true,\"examRequired\":false}" >/dev/null
+# S425 «when suits you?» (owner 6/12): a signed-in family asks for days + time; staff see them; a fitting group tells the family once
+# the e2e groups have no times: give G0 one (Wednesday 18:00) for these checks, put it back after
+G0S=$(M "SELECT IFNULL(scheduleSlots,'') FROM ClassSection WHERE id='$G0'")
+M "UPDATE ClassSection SET scheduleSlots='[{\"dayOfWeek\":3,\"time\":\"18:00\"}]' WHERE id='$G0'" >/dev/null
+G0D=3; G0B=EVENING; OTHERB=MORNING
+# Giftkid is a student now (key s:); a second child not learning yet (key m:)
+rg POST /api/guardian-portal/family/members "{\"firstName\":\"Wishkid\",\"lastName\":\"Wizardtest\",\"dob\":\"$GKY-05-05\",\"gender\":\"FEMALE\"}" >/dev/null
+WKM=$(M "SELECT id FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Wishkid'")
+check "S425: a family asks for days + a time for one child → one OPEN wish (asking again updates it, never two)" "$(rg POST /api/register/wish "{\"person\":\"s:$GKS\",\"slug\":\"e2e-course\",\"days\":[5],\"band\":\"$OTHERB\"}" | jq_ "d['data']['status']")/$(rg POST /api/register/wish "{\"person\":\"s:$GKS\",\"slug\":\"e2e-course\",\"days\":[5,6],\"band\":\"$OTHERB\"}" | jq_ "d['data']['days']")/$(M "SELECT COUNT(*) FROM ScheduleWish WHERE guardianId='$RGG' AND personKey='s:$GKS'")" "OPEN/[5, 6]/1"
+check "S425: a child of another family / a bad time is refused; staff cannot ask in a family's name" "$(rg POST /api/register/wish "{\"person\":\"m:nope\",\"slug\":\"e2e-course\",\"days\":[5],\"band\":\"$OTHERB\"}" | jq_ "d['error']['code']")/$(rg POST /api/register/wish "{\"person\":\"s:$GKS\",\"slug\":\"e2e-course\",\"days\":[9],\"band\":\"NIGHT\"}" | jq_ "d['success']")/$(secapi POST /api/register/wish "{\"person\":\"s:$GKS\",\"slug\":\"e2e-course\",\"days\":[5],\"band\":\"$OTHERB\"}" | jq_ "d['error']['code']")" "NOT_FOUND/False/FORBIDDEN"
+rg POST /api/register/wish "{\"person\":\"m:$WKM\",\"slug\":\"e2e-course\",\"days\":[5],\"band\":\"$OTHERB\"}" >/dev/null
+WL=$(secapi GET /api/register/wishes)
+check "S425 staff «wanted times»: each wish with the family's mobile + an idea «2 children want this level on day 5 at that time»; a parent cannot read the list" "$(echo "$WL" | jq_ "(sum(1 for w in d['data']['list'] if w['family'] and w['family']['phone']=='01277770222'), any(x['day']==5 and x['count']>=2 and x['band']=='$OTHERB' for x in d['data']['ideas']))")/$(rg GET /api/register/wishes | jq_ "d['success']")" "(2, True)/False"
+check "S425: a wish that fits a group with a seat (same level, day, time) is matched at once and the family is told ONCE" "$(rg POST /api/register/wish "{\"person\":\"s:$GKS\",\"slug\":\"e2e-course\",\"days\":[$G0D],\"band\":\"$G0B\"}" | jq_ "(d['data']['status'], d['data']['matchedGroupId']=='$G0')")/$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$RGG' AND n.relatedId='$G0' AND n.titleAr LIKE '%الميعاد%'")/$(curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$RGG' AND n.relatedId='$G0' AND n.titleAr LIKE '%الميعاد%'")" "('MATCHED', True)/1/1"
+RWK=$(M "SELECT id FROM ScheduleWish WHERE guardianId='$RGG' AND personKey='m:$WKM' AND status='OPEN'")
+check "S425: the team closes a wanted time (handled by phone); a parent cannot" "$(curl -s -b "$RGJ" -X DELETE -o /dev/null -w '%{http_code}' $B/api/register/wishes/$RWK)/$(secapi DELETE /api/register/wishes/$RWK | jq_ "d['success']")/$(M "SELECT status FROM ScheduleWish WHERE id='$RWK'")" "403/True/CLOSED"
+M "UPDATE ClassSection SET scheduleSlots=$( [ -n "$G0S" ] && echo "'$G0S'" || echo NULL ) WHERE id='$G0'" >/dev/null
 # guarantee: off by default; on → the family answers after the first session
 RKS=$(M "SELECT studentId FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regkid'"); RSS=$(M "SELECT studentId FROM FamilyMember WHERE guardianId='$RGG' AND firstName='Regsis'")
 TCHX=$(M "SELECT id FROM Teacher LIMIT 1")
@@ -4270,7 +4303,7 @@ pg '{"sid":"e2efunnelstop01","step":1}'; pg '{"sid":"e2efunnelstop01","step":2,"
 check "funnel: each step reached is kept with the mobile typed (never goes back)" "$(pg '{"sid":"e2efunnelstop01","step":1}'; M "SELECT CONCAT(step,'/',phone,'/',finishedAt IS NULL) FROM RegisterFunnel WHERE sid='e2efunnelstop01'")" "2/01277770999/1"
 RGB2=$(echo "$RGB" | sed 's/01277770222/01277771000/; s/"agree": true/"agree": true, "sid": "e2efunneldone01"/')
 pg '{"sid":"e2efunneldone01","step":3,"phone":"01277771000"}'
-curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.116.2' --data-binary "$RGB2" "$B/api/public/register" >/dev/null
+secapi POST /api/register "$RGB2" >/dev/null
 check "funnel: a finished registration is marked done (step 4)" "$(M "SELECT CONCAT(step,'/',finishedAt IS NOT NULL) FROM RegisterFunnel WHERE sid='e2efunneldone01'")" "4/1"
 M "UPDATE RegisterFunnel SET createdAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR), updatedAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR) WHERE sid='e2efunnelstop01'" >/dev/null
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
@@ -4976,7 +5009,7 @@ api DELETE /api/work/tasks/$UTK >/dev/null
 check "undo: the delete is still the same call once the «تراجع» time passes" "$(M "SELECT COUNT(*) FROM WorkTask WHERE id='$UTK'")" "0"
 check "staff list filters still answer from the link (status + role)" "$(api GET '/api/staff?status=ACTIVE&role=TEACHER' | jq_ "d['success']")" "True"
 echo "== 111bc. REGISTRATION د1 (owner 6/12): account first, governorate → city → the branches there (else online), «tell me when you open», quick «we call you»"
-SGC=$(curl -s "$B/api/public/register/suggest?dob=$Y10-02-10&slug=e2e-course")
+SGC=$(secapi GET "/api/register/suggest?dob=$Y10-02-10&slug=e2e-course")
 HC=$(echo "$SGC" | jq_ "([c['campusId'] for c in d['data']['all'] if c['mode']=='BRANCH']+[''])[0]")
 [ -z "$HC" ] && HC=$(M "SELECT id FROM Campus WHERE kind='MAIN' AND isActive=1 ORDER BY createdAt LIMIT 1")
 check "a branch gets its governorate + city from the list; a city outside the governorate is refused" "$(api PATCH /api/campuses/$HC '{"governorate":"red-sea","city":"hurghada"}' | jq_ "d['success']")/$(api GET /api/campuses/$HC/profile | jq_ "d['data']['campus']['city']")/$(api PATCH /api/campuses/$HC '{"governorate":"red-sea","city":"maadi"}' | jq_ "d['success']")" "True/hurghada/False"

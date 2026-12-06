@@ -448,8 +448,10 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                   <div style={{ marginTop: 14 }}>
                     <h3 style={{ margin: 0 }}>{locale === 'ar' ? 'لايف أونلاين' : 'Live online'}</h3>
                     {c.on.price && c.price.online != null ? <p style={{ margin: '4px 0 0', fontWeight: 700, color: 'var(--text)' }}>{money(c.price.online)} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>/ {c.price.onlinePer === 'MONTH' ? (locale === 'ar' ? 'شهر' : 'month') : (locale === 'ar' ? 'المستوى' : 'level')}</span></p> : null}
+                    {c.onlineGroups.length ? <>
                     <ul className="tns-groups">{c.onlineGroups.map((g) => <li key={g.id}><span>{g.slots.map((x) => `${days[x.dayOfWeek]} ${x.time}`).join(' · ') || g.name}</span><b>{g.free == null ? '' : g.free > 0 ? `${g.free} ${locale === 'ar' ? 'أماكن' : 'seats'}` : (locale === 'ar' ? 'كامل' : 'Full')}</b></li>)}</ul>
                     <p style={{ fontSize: 12, margin: '6px 0 0' }}>{locale === 'ar' ? 'المواعيد بتوقيت القاهرة' : 'Times are Cairo time'}</p>
+                    </> : null}
                   </div>
                 ) : null}
                 {c.modes.recorded ? (
@@ -460,6 +462,7 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                   </div>
                 ) : null}
                 {!c.modes.online && !c.modes.recorded ? <p>{locale === 'ar' ? 'المواعيد الجديدة هتنزل قريب.' : 'New dates are coming soon.'}</p> : null}
+                {!c.on.price && (c.modes.online || c.modes.recorded || c.modes.branch) ? <p style={{ fontSize: 13, margin: '16px 0 0' }}>{locale === 'ar' ? 'المواعيد والأسعار بتظهر جوّه حسابك — اعمله في دقيقة، أو سيب رقمك ونكلّمك.' : 'Times and prices show inside your account — make it in a minute, or leave your number and we call you.'}</p> : null}
                 {c.modes.online || c.modes.recorded || c.modes.branch ? <a className="tns-btn brand" style={{ marginTop: 20, width: '100%' }} href={`/register?course=${encodeURIComponent(c.slug)}&src=course`} onClick={() => track('CTA', `course:${c.slug}:book`)}>{locale === 'ar' ? 'سجّل دلوقتي' : 'Sign up now'}</a>
                   : <button type="button" className="tns-btn brand" style={{ marginTop: 20, width: '100%' }} onClick={() => setForm({ kind: 'CONTACT', page: `course:${c.slug}`, topic: t(c.title).slice(0, 80) })}>{locale === 'ar' ? 'سجّل اهتمامك' : 'Register your interest'}</button>}
                 {wa ? <a className="tns-btn ghost" style={{ marginTop: 10, width: '100%' }} href={wa} target="_blank" rel="noopener noreferrer" onClick={() => track('WHATSAPP', `course:${c.slug}`)}>{locale === 'ar' ? 'اسأل على الواتساب' : 'Ask on WhatsApp'}</a> : null}

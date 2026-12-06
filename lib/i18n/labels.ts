@@ -26,3 +26,9 @@ export function cycleLabel(text: string | null | undefined, lang: 'en' | 'ar'): 
   if (lang === 'en') return t
   return t.replace(/\bMonth\s+(\d+)\b/gi, 'الشهر $1').replace(/\bLevel\s+(\d+)\b/g, 'المستوى $1')
 }
+
+/** Weekday names (0 = Sunday), Egyptian spelling — one list for the server and the screens (dayName in lib/i18n/client). */
+export const WEEKDAY = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  ar: ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'],
+} as const

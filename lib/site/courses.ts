@@ -93,6 +93,22 @@ export function fromPrice(p: { online: number | null; recorded: number | null },
   return all.length ? Math.min(...all) : null
 }
 
+/**
+ * Registration د4 (owner 6/12: «ولا حاجة و حتى الأسعار» / prices «تختفى»): the public website shows NO price, NO group
+ * times / seats and nothing about the instructor — they are seen inside the family account only. Applied before the
+ * course data leaves the server (SitePage), so nothing reaches the page HTML.
+ */
+/** Sections the website never shows (inside the account only). */
+export const ACCOUNT_ONLY_SECTIONS: readonly SectionKey[] = ['price', 'instructor']
+/** The sections the course page can still switch on / off. */
+export const SITE_SECTION_KEYS = SECTION_KEYS.filter((k) => !ACCOUNT_ONLY_SECTIONS.includes(k))
+
+export function forVisitors<T extends { price: { online: number | null; recorded: number | null; recordedDays: number | null }; onlineGroups: unknown[]; on: Record<SectionKey, boolean>; sections: Sections }>(c: T): T {
+  const { instructor: _drop, ...sections } = c.sections
+  void _drop
+  return { ...c, price: { ...c.price, online: null, recorded: null, recordedDays: null }, onlineGroups: [], on: { ...c.on, price: false, instructor: false }, sections }
+}
+
 /** The age bands of the filter (from the TechNova programmes). */
 export const AGE_BANDS: { key: string; min: number; max: number | null; en: string; ar: string }[] = [
   { key: '4-7', min: 4, max: 7, en: '4–7', ar: '4–7' },

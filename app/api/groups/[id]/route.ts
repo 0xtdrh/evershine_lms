@@ -309,6 +309,10 @@ export async function PATCH(
   })
 
   if (parsed.data.maxStudents !== undefined) await notifySeatFreed(id)
+  if (parsed.data.scheduleSlots !== undefined || parsed.data.maxStudents !== undefined || parsed.data.levelId) {
+    // S425: families waiting for this level at these days / time hear about it at once (never blocks the save)
+    await (await import('@/lib/register/wish-engine')).matchWishes({ groupId: id }).catch((e) => console.warn('[WISH_MATCH]', e))
+  }
   return successResponse(group)
 }
 

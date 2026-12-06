@@ -11,7 +11,7 @@ import Link from 'next/link'
 import { Share2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
-import type { Card } from '@/lib/register/rules'
+import { seatsLeftText, type Card } from '@/lib/register/rules'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 type Q = { id: string; textEn: string; textAr: string; imageUrl: string | null; options: { id: string; textEn: string; textAr: string; imageUrl: string | null }[] }
@@ -137,9 +137,10 @@ export function TestPlayer({ cover }: { cover: Cover }) {
 export function ResultCard({ r, showSuggestions, back }: { r: Result; showSuggestions?: boolean; back?: string | null }) {
   useI18n()
   const [cards, setCards] = useState<Card[] | null>(null)
+  const [signIn, setSignIn] = useState(false)
   useEffect(() => {
     if (!showSuggestions) return
-    fetchApi<{ top: Card[] }>(`/api/public/tests/attempt/${r.token}/suggest`).then((x) => setCards(x.top)).catch(() => setCards([]))
+    fetchApi<{ top: Card[]; signIn?: boolean }>(`/api/public/tests/attempt/${r.token}/suggest`).then((x) => { setCards(x.top); setSignIn(!!x.signIn) }).catch(() => setCards([]))
   }, [r.token, showSuggestions])
   const o = r.outcome
   const share = async () => {
@@ -171,6 +172,7 @@ Register with my code ${r.refCode}`, `
       </div>
       {r.forChild && <p className="text-center text-xs text-slate-500">{L("Saved on the child's file — the registration shows this course first.", 'اتحفظت على ملف الطفل — التسجيل هيعرض الكورس ده الأول.')}</p>}
       {r.refCode && showSuggestions && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-900">{L('Friends who register with your code: ', 'صحابك اللي يسجّلوا بالكود بتاعك: ')}<b dir="ltr">{r.refCode}</b></p>}
+      {showSuggestions && signIn && <p className="rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-center text-sm text-indigo-900">{L('Times and prices show inside your account — «Register now» makes it in a minute.', 'المواعيد والأسعار بتظهر جوّه حسابك — «سجّل دلوقتي» بيعمله في دقيقة.')}</p>}
       {showSuggestions && cards && cards.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold text-slate-900">{L('Best groups with seats now', 'أنسب جروبات فيها مكان دلوقتي')}</h2>
@@ -178,7 +180,7 @@ Register with my code ${r.refCode}`, `
             <Link key={c.key} href={`/register?course=${encodeURIComponent(c.slug)}&src=test`} className="block rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
               <p className="font-bold text-slate-900">{tx(c.title.en, c.title.ar)}</p>
               <p className="text-slate-600">{c.mode === 'ONLINE' ? `💻 ${L('Live online', 'أونلاين لايف')}` : c.mode === 'RECORDED' ? `🎬 ${L('Recorded', 'مسجّل')}` : `🏫 ${c.campusName}`}{c.groupName ? ` · ${c.groupName}` : ''}</p>
-              {c.free != null && c.free > 0 && c.free <= 3 && <p className="text-xs font-semibold text-rose-600">{L(`${c.free} seats left`, `فاضل ${c.free} أماكن`)}</p>}
+              {(() => { const st = seatsLeftText(c.free); return st ? <p className="text-xs font-semibold text-rose-600">{L(st.en, st.ar)}</p> : null })()}
             </Link>
           ))}
         </section>

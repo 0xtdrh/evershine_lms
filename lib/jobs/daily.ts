@@ -100,6 +100,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('registerFollowUp', async () => (await import('@/lib/register/funnel')).followUpUnfinished())
   await step('crm', async () => (await import('@/lib/crm/engine')).crmDailyJob())
   await step('bookings', async () => (await import('@/lib/bookings/engine')).syncBookings(true))
+  await step('scheduleWishes', async () => (await import('@/lib/register/wish-engine')).matchWishes())
   await step('groupEntry', async () => (await import('@/lib/groups/entry')).releaseAllAwaiting())
   await step('groupStart', async () => (await import('@/lib/groups/start')).startAlerts())
   await step('nextMonth', async () => (await import('@/lib/groups/start')).nextMonthDeadlines())

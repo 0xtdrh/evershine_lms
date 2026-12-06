@@ -2,7 +2,8 @@
 
 /**
  * 6-1-ب: the branch desk — the same 3 screens; the mobile first (a known family shows its children). RBAC family_accounts:create.
- * Tab «Settings» (family_accounts:update): the seat-hold hours + every sentence of the registration page (owner 1/12).
+ * Tab «Settings» (family_accounts:update): the seat-hold hours + every sentence of the registration page (owner 1/12)
+ * + which instructors show their photo on the group card (d4 S426, owner 6/12).
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,6 +14,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { AccessDenied } from '@/components/AccessDenied'
 import { RegisterWizard } from '@/components/register/RegisterWizard'
+import { InstructorPhotos } from '@/components/register/InstructorPhotos'
 import { DEFAULT_TEXTS, TEXT_KEYS, TEXT_LABEL, fillText, type RegisterSettings } from '@/lib/register/settings'
 
 export default function DeskRegisterPage() {
@@ -73,6 +75,7 @@ function SettingsPanel() {
         </section>
       ))}
       <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className="min-h-12 w-full rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
+      <InstructorPhotos />
     </div>
   )
 }

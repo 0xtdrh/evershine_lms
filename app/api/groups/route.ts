@@ -176,5 +176,8 @@ export async function POST(request: NextRequest) {
     },
   })
 
+  // S425: families waiting for this level at these days / time hear about it at once (never blocks the save)
+  await (await import('@/lib/register/wish-engine')).matchWishes({ groupId: group.id }).catch((e) => console.warn('[WISH_MATCH]', e))
+
   return createdResponse(group, 'Group created successfully')
 }

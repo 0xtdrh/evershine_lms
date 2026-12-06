@@ -50,6 +50,13 @@ export async function ensureReferralCode(guardianId: string): Promise<string | n
 
 const digits = (s: string) => s.replace(/\D/g, '')
 
+/** The family's code to share — only while referrals give something (a reward or a welcome discount); else null. Never throws. */
+export async function shareableReferralCode(guardianId: string): Promise<string | null> {
+  const rs = await getReferralSettings().catch(() => null)
+  if (!rs || !(rs.rewardEnabled || rs.welcomeEnabled)) return null
+  return ensureReferralCode(guardianId).catch(() => null)
+}
+
 /** Referrer by code (any case) or by the parent's phone number. */
 export async function findReferrer(codeOrPhone: string) {
   const v = codeOrPhone.trim()

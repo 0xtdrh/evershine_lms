@@ -27,6 +27,12 @@ export type Card = {
   plan?: 'ONE_TIME' | 'SUBSCRIPTION' | null; days?: number | null
   /** no seat anywhere for this course: join the waiting list of the soonest group */
   waiting?: boolean
+  /** d4 (owner 6/12): why this card is offered — one short tag (cardReason) */
+  reason?: CardReason | null
+  /** S426: first name (+ photo when switched on) — only for a signed-in family / the desk, never a visitor */
+  instructor?: { firstName: string; photoUrl: string | null } | null
+  /** S432: the group takes the fee in parts (ClassSection.installmentsAllowed) */
+  installments?: boolean
 }
 
 /** The first session on or after today (YYYY-MM-DD), from the weekly slots and the group's start day. */
@@ -127,10 +133,58 @@ export const registerSchema = z.object({
   code: z.string().trim().max(40).nullish(),
   source: z.string().trim().max(40).nullish(),
   agree: z.literal(true),
-  /** bots fill this hidden box */
-  website: z.string().max(200).optional(),
+  /** S419 (د4): «someone recommended us?» — a TN-REF code or the referrer's mobile; linked when the child becomes a student */
+  referredBy: z.string().trim().max(40).nullish(),
 }).superRefine((v, ctx) => {
   v.choices.forEach((c, i) => { if (c.child >= v.children.length) ctx.addIssue({ code: 'custom', path: ['choices', i], message: 'Which child? · أنهي طفل؟' }) })
   v.children.forEach((_, i) => { if (!v.choices.some((c) => c.child === i)) ctx.addIssue({ code: 'custom', path: ['children', i], message: 'Choose a course for each child · اختار كورس لكل طفل' }) })
 })
 export type RegisterInput = z.infer<typeof registerSchema>
+
+// ── d4 (owner 6/12): «why this one?» + real seat numbers ─────────────────────
+
+export type CardReason = 'SIBLING' | 'MY_BRANCH' | 'SOONEST' | 'FROM_HOME' | 'ANY_TIME'
+export const REASON_TEXT: Record<CardReason, { en: string; ar: string }> = {
+  SIBLING: { en: 'Same group as the brother / sister', ar: 'نفس جروب أخوه' },
+  MY_BRANCH: { en: 'In your branch', ar: 'في فرعك' },
+  SOONEST: { en: 'Soonest start', ar: 'أقرب ميعاد' },
+  FROM_HOME: { en: 'From home', ar: 'من البيت' },
+  ANY_TIME: { en: 'Any time you like', ar: 'في الوقت اللي يناسبك' },
+}
+
+const hasSeat = (c: Card) => !c.waiting && (c.mode === 'RECORDED' || (!c.full && (c.free == null || c.free > 0)))
+
+/** One honest reason per card (the first that is true): a sibling learns in it → the family's branch → the soonest start → online → recorded. */
+export function cardReason(c: Card, ctx: { siblingGroupIds?: string[]; campusId?: string | null; soonest?: string | null }): CardReason | null {
+  if (!hasSeat(c)) return null
+  if (c.groupId && ctx.siblingGroupIds?.includes(c.groupId)) return 'SIBLING'
+  if (c.mode === 'BRANCH' && ctx.campusId && c.campusId === ctx.campusId) return 'MY_BRANCH'
+  if (c.mode !== 'RECORDED' && c.nextSession && ctx.soonest && c.nextSession === ctx.soonest) return 'SOONEST'
+  if (c.mode === 'ONLINE') return 'FROM_HOME'
+  if (c.mode === 'RECORDED') return 'ANY_TIME'
+  return null
+}
+
+/** Puts the reasons on the cards; «soonest» = the earliest start among the cards that have a seat. */
+export function withReasons(cards: Card[], ctx: { siblingGroupIds?: string[]; campusId?: string | null }): Card[] {
+  const soonest = cards.filter((c) => hasSeat(c) && c.mode !== 'RECORDED' && c.nextSession).map((c) => c.nextSession!).sort()[0] ?? null
+  return cards.map((c) => ({ ...c, reason: cardReason(c, { ...ctx, soonest }) }))
+}
+
+/** S431: a seat count is shown only when it is real and small (1–3), with the right Arabic form; otherwise nothing. */
+export function seatsLeftText(free: number | null): { en: string; ar: string } | null {
+  if (free == null || free < 1 || free > 3) return null
+  if (free === 1) return { en: '1 seat left', ar: 'فاضل مكان واحد' }
+  if (free === 2) return { en: '2 seats left', ar: 'فاضل مكانين' }
+  return { en: '3 seats left', ar: 'فاضل 3 أماكن' }
+}
+
+// ── S432 (owner 6/12): how a family may pay depends on what it picked ───────
+
+export type PayChoice = 'BRANCH' | 'ACCOUNT'
+/** A family pays from its account (wallet / invoice) always; «pay at the branch» only when every pick is a branch group.
+ *  The desk is at the branch: always BRANCH. */
+export function payChoices(who: 'FAMILY' | 'STAFF', picks: Pick<Card, 'mode'>[]): PayChoice[] {
+  if (who === 'STAFF') return ['BRANCH']
+  return picks.length && picks.every((c) => c.mode === 'BRANCH') ? ['BRANCH', 'ACCOUNT'] : ['ACCOUNT']
+}

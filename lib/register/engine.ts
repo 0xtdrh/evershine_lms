@@ -2,10 +2,11 @@
  * Item 6 batch 6-1-ب (owner 1/12): the fast registration (3 screens) on top of the family booking engine.
  *  - suggest(): the ready cards for one child (age → suitable courses → their first level → groups with seats / online /
  *    recorded), ranked by the owner's order (lib/register/rules.ts).
- *  - register(): website visitor (makes the family account WITHOUT showing a password link — staff call first and send it,
- *    owner security rule 1/12), a signed-in family, or staff at the branch desk. Then each choice is a normal booking
- *    (lib/bookings/engine.ts book()), so codes, holds, seat locks, waiting list, invoices and the wallet all apply.
- *    «Pay at the branch» holds the seat 48 working hours.
+ *  - register(): a signed-in family or staff at the branch desk (a new family made there never sees a password link,
+ *    owner security rule 1/12). Each choice is a normal booking (lib/bookings/engine.ts book()), so codes, holds, seat
+ *    locks, waiting list, invoices and the wallet all apply. «Pay at the branch» holds the seat 48 working hours.
+ *  - د4 (owner 6/12): visitors never reach here (no groups / prices without an account); cards carry a reason, real seat
+ *    numbers, the instructor's first name (S426), installments (S432); «someone recommended us?» (S419).
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -18,7 +19,8 @@ import { ageOn, canBook, courseFit } from '@/lib/accounts/rules'
 import { canonPhone } from '@/lib/forms/rules'
 import { BookingError, book, courseLevels } from '@/lib/bookings/engine'
 import { branchesFor, cityKeyFromText, cityLabel, cityOf } from '@/lib/places/egypt'
-import { branchHoldHours, nextSessionOf, rankCards, topCards, type Card, type RegisterInput, type Slot } from './rules'
+import { groupInstructors } from './instructors'
+import { branchHoldHours, nextSessionOf, payChoices, rankCards, topCards, withReasons, type Card, type RegisterInput, type Slot } from './rules'
 
 export class RegisterError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -28,7 +30,8 @@ export class RegisterError extends Error {
 const OPEN_PARTNER_PLACE = { kind: 'PARTNER', openToPublic: true }
 const OPEN_PARTNER_GROUP = { campus: { isActive: true, ...OPEN_PARTNER_PLACE } }
 
-type Actor = { kind: 'PUBLIC' } | { kind: 'FAMILY'; guardianId: string } | { kind: 'STAFF'; userId: string }
+/** d4 (owner 6/12): only a signed-in family or the branch desk registers — a visitor makes an account first or asks for a call. */
+type Actor = { kind: 'FAMILY'; guardianId: string } | { kind: 'STAFF'; userId: string }
 
 // ── screen 2: the cards ──────────────────────────────────────────────────────
 
@@ -44,7 +47,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
         levelId: level.id, status: 'ACTIVE', isActive: true, kind: 'GROUP',
         OR: [{ campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } }, OPEN_PARTNER_GROUP, ...(partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId } }] : [])],
       },
-      select: { id: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, priceOverride: true, campus: { select: { id: true, name: true, kind: true } } },
+      select: { id: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, priceOverride: true, installmentsAllowed: true, campus: { select: { id: true, name: true, kind: true } } },
       take: 40,
     })
     for (const g of groups) {
@@ -56,7 +59,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
       out.push({
         ...base, key: `${c.slug}:${g.id}`, mode: online ? 'ONLINE' : 'BRANCH', groupId: g.id, groupName: [g.className, g.sectionName].filter(Boolean).join(' '),
         campusId: g.campus.id, campusName: g.campus.name, ...(g.campus.kind === 'PARTNER' ? { partnerPlace: true } : {}), slots, startDate, nextSession: nextSessionOf(slots, startDate, today),
-        free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride),
+        free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed,
       })
     }
   }
@@ -112,6 +115,10 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
   }
   let all = rankCards((await Promise.all(courses.map((c) => cardsForCourse(c, q.partnerId ?? null, today)))).flat(), { campusId: q.campusId || area?.branchIds[0] || null })
   if (area && !q.showAll) all = all.filter((c) => c.mode !== 'BRANCH' || (area!.covered && area!.branchIds.includes(c.campusId ?? '')))
+  all = withReasons(all, { siblingGroupIds: q.guardianId && q.person ? await siblingGroups(q.guardianId, q.person) : [], campusId: q.campusId || area?.branchIds[0] || null })
+  // S426: the instructor's first name (+ photo when allowed) — suggest() is only reached signed in (family / desk / a family's test result)
+  const teachers = await groupInstructors([...new Set(all.map((c) => c.groupId).filter(Boolean) as string[])])
+  all = all.map((c) => ({ ...c, instructor: c.groupId ? teachers.get(c.groupId) ?? null : null }))
   return {
     age,
     top: topCards(all),
@@ -120,6 +127,14 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
     branches: area && !q.showAll ? branches.filter((b) => area!.branchIds.includes(b.id)) : branches,
     area,
   }
+}
+
+/** d4: the groups the person's brothers and sisters learn in now (for the «same group as his brother» reason). */
+async function siblingGroups(guardianId: string, personKey: string): Promise<string[]> {
+  const ids = (await familyOf(guardianId)).filter((p) => p.key !== personKey && p.studentId).map((p) => p.studentId!)
+  if (!ids.length) return []
+  const rows = await prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'ACTIVE' }, select: { classSectionId: true } })
+  return [...new Set(rows.map((r) => r.classSectionId).filter(Boolean) as string[])]
 }
 
 // ── screen 3: register ───────────────────────────────────────────────────────
@@ -136,6 +151,15 @@ export async function familyByPhone(phone: string) {
   return { guardianId: g.id, name: `${g.firstName} ${g.lastName}`, people: people.map((x) => ({ key: x.key, firstName: x.firstName, lastName: x.lastName, age: x.age, registrationNumber: x.registrationNumber })) }
 }
 
+/** S419: the referrer (code or mobile) must exist and not be this family; an existing referrer is never replaced. */
+async function keepReferrer(guardianId: string, codeOrPhone: string) {
+  const { findReferrer } = await import('@/lib/referrals/engine')
+  const ref = await findReferrer(codeOrPhone)
+  if (!ref) throw new RegisterError('BAD_REFERRAL', 'No family with this referral code or mobile — check it or leave it empty · مالقيناش عيلة بالكود أو الموبايل ده — راجعه أو سيبه فاضي')
+  if (ref.id === guardianId) throw new RegisterError('BAD_REFERRAL', 'You cannot recommend yourself · ماينفعش ترشّح نفسك')
+  await prisma.guardian.updateMany({ where: { id: guardianId, OR: [{ referredBy: null }, { referredBy: '' }] }, data: { referredBy: ref.referralCode ?? codeOrPhone.trim() } })
+}
+
 export async function register(actor: Actor, v: RegisterInput) {
   // 1. the family
   let guardianId: string
@@ -147,15 +171,11 @@ export async function register(actor: Actor, v: RegisterInput) {
     const phone = canonPhone(v.parent.phone)
     if (!phone) throw new RegisterError('BAD_PHONE', 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
     const old = await accountByPhone(phone)
-    if (old && actor.kind === 'PUBLIC') {
-      // privacy: a typed mobile proves nothing — the family signs in to book on its own account
-      throw new RegisterError('HAS_ACCOUNT', 'This mobile already has a family account: sign in to register · الموبايل ده عليه حساب عيلة: ادخل بحسابك علشان تسجّل', 409)
-    }
     if (old) guardianId = old.id
     else {
       const acc = await staffCreateAccount(actor.kind === 'STAFF' ? actor.userId : null, {
         who: v.parent.who, firstName: v.parent.firstName, lastName: v.parent.lastName, phone, email: v.parent.email || null, city: v.parent.city || null, members: [],
-      } as never, actor.kind === 'STAFF' ? 'STAFF' : 'WEBSITE')
+      } as never, 'STAFF')
       guardianId = acc.guardianId
       made = true
     }
@@ -180,6 +200,12 @@ export async function register(actor: Actor, v: RegisterInput) {
     keys.push(`m:${m.id}`)
   }
 
+  // S419: «someone recommended us?» — kept on the family (the first referrer stays); studentFor() links it when a child becomes a student
+  if (v.referredBy) await keepReferrer(guardianId, v.referredBy)
+
+  // S432: a family pays at the branch only when every choice is a branch group (the desk is always at the branch)
+  if (v.pay === 'BRANCH' && !payChoices(actor.kind, v.choices.map((c) => ({ mode: c.mode! }))).includes('BRANCH')) throw new RegisterError('INVALID', 'Online / recorded courses are paid from the account · الأونلاين والمسجّل بيتدفعوا من الحساب')
+
   // 3. one normal booking per choice
   const holdHours = v.pay === 'BRANCH' ? branchHoldHours(new Date(), (await registerSettings()).holdWorkingHours, (await (await import('@/lib/crm/engine')).crmSettings()).workHours) : undefined
   const source = actor.kind === 'STAFF' ? 'BRANCH_DESK' : 'REGISTER'
@@ -194,32 +220,20 @@ export async function register(actor: Actor, v: RegisterInput) {
     }
   }
 
-  // nothing booked on an account made just now: take the account back (else the family could never retry from the
-  // website — «this mobile has an account» — with no password); the CRM file below stays so staff call them
+  // nothing booked: the account stays (registration د1, owner 6/12 — «الحساب مايتمسحش»); the CRM file below follows it up
   const none = !results.some((r) => r.ok)
-  let rolledBack = false
-  if (none && made && !(await prisma.student.count({ where: { guardians: { some: { id: guardianId } } } }))) {
-    try {
-      await prisma.$transaction([
-        prisma.courseBooking.deleteMany({ where: { guardianId } }),
-        prisma.familyMember.deleteMany({ where: { guardianId } }),
-        prisma.accountSetupLink.deleteMany({ where: { guardianId } }),
-        prisma.guardian.delete({ where: { id: guardianId } }),
-        prisma.user.delete({ where: { id: g.userId } }),
-      ])
-      rolledBack = true
-    } catch (e) { console.warn('[REGISTER_ROLLBACK]', e) }
-  }
 
   // 4. the CRM file of this mobile (6-4) — the journey follows the bookings by itself
   try {
     const { touchContact } = await import('@/lib/crm/engine')
-    await touchContact({ kind: v.parent?.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber, guardianId: rolledBack ? null : guardianId, source: v.source || source, children: v.children.map((c) => ({ firstName: c.firstName })), event: { kind: 'FORM', refType: 'REGISTER', refId: rolledBack ? undefined : guardianId, note: none ? results.map((r) => r.error).filter(Boolean).join(' / ').slice(0, 500) : undefined }, byUserId: actor.kind === 'STAFF' ? actor.userId : null })
+    await touchContact({ kind: v.parent?.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber, guardianId, source: v.source || source, children: v.children.map((c) => ({ firstName: c.firstName })), event: { kind: 'FORM', refType: 'REGISTER', refId: guardianId, note: none ? results.map((r) => r.error).filter(Boolean).join(' / ').slice(0, 500) : undefined }, byUserId: actor.kind === 'STAFF' ? actor.userId : null })
   } catch (e) { console.warn('[REGISTER_CRM]', e) }
 
   if (!none) await (await import('./funnel')).markFinished(v.sid).catch(() => null)
   if (none) throw new RegisterError('NOT_BOOKED', results[0]?.error ?? 'Nothing was booked · محصلش حجز')
-  return { guardianId, newAccount: made, pay: v.pay, holdHours: holdHours ?? null, results, people: keys }
+  // S427 «register with a friend»: the family's referral code to share (only while referrals give something)
+  const refCode = actor.kind === 'FAMILY' ? await (await import('@/lib/referrals/engine')).shareableReferralCode(guardianId) : null
+  return { guardianId, newAccount: made, pay: v.pay, holdHours: holdHours ?? null, results, people: keys, refCode }
 }
 
 

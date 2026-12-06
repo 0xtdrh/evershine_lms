@@ -12,6 +12,7 @@ import { getSiteContent } from '@/lib/site/content-store'
 import { publicItems } from '@/lib/site/items-store'
 import { activeBanner, campaignBySlug } from '@/lib/site/campaigns-store'
 import { publicCatalog } from '@/lib/site/courses-store'
+import { forVisitors } from '@/lib/site/courses'
 import { redirect } from 'next/navigation'
 import { canOpenSitePreview } from '@/lib/site/preview-access'
 import { PAGE_PATH, PAGE_TITLE, SITE_HOME, SITE_LIVE, siteUrl, slugify, type SitePage as Page } from '@/lib/site/pages'
@@ -71,9 +72,10 @@ export async function SitePage({ page, slug, id, open, certificate }: { page: Pa
   const [stats, content, items, banner] = await Promise.all([siteStats(), getSiteContent(), publicItems(), activeBanner()])
   let detail: SiteDetail | undefined = certificate ? { certificate } : undefined
   let courses: Awaited<ReturnType<typeof publicCatalog>> = []
-  if (page === 'courses') courses = await publicCatalog()
+  // registration د4 (owner 6/12): no price, group times or instructor on the public site
+  if (page === 'courses') courses = (await publicCatalog()).map(forVisitors)
   if (page === 'course') {
-    courses = slug ? await publicCatalog({ slug }) : []
+    courses = slug ? (await publicCatalog({ slug })).map(forVisitors) : []
     if (!courses.length) notFound()
   }
   if (page === 'campaign') {

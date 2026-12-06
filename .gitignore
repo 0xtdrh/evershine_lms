@@ -17,6 +17,7 @@ node_modules/
 
 # ── 2. Build & Runtime Artifacts ──────────────────────────────────────────────
 .next/
+.next-e2e/
 out/
 /build/
 dist/
