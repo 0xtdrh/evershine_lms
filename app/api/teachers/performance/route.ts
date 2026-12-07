@@ -11,9 +11,10 @@ import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { performanceScope, performanceTable, teacherPerformance } from '@/lib/teachers/performance'
+import { isDay } from '@/lib/http/query'
 
 const DAY = 86_400_000
-const parseDay = (s: string | null, end: boolean) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z`) : null)
+const parseDay = (s: string | null, end: boolean) => (isDay(s) ? new Date(`${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z`) : null)
 
 export async function GET(req: Request) {
   const { session, error } = await requireSession()

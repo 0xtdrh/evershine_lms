@@ -165,9 +165,10 @@ export async function POST(
 
     // Use Prisma Transaction
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Mark Request as Approved
-      await tx.admissionRequest.update({
-        where: { id },
+      // 1. Mark Request as Approved — only if it is STILL pending (night hunt 7/12: two clicks on «approve» at the same
+      // moment both passed the check above and made the student twice)
+      const claimed = await tx.admissionRequest.updateMany({
+        where: { id, status: 'PENDING' },
         data: {
           status: 'APPROVED',
           reviewedBy: session.user.id,
@@ -176,6 +177,7 @@ export async function POST(
           totalAcademicFee,
         }
       })
+      if (claimed.count !== 1) throw new AlreadyHandled()
 
       // 2. Create User
       let studentEmailToUse = request.email || `${regNumber.replace(/\//g, '').toLowerCase()}@students.technova.local`
@@ -422,6 +424,7 @@ export async function POST(
       message: 'Admission approved and student profile created successfully'
     })
   } catch (error) {
+    if (error instanceof AlreadyHandled) return NextResponse.json({ success: false, error: 'Request is already processed · الطلب ده اتعمل قبل كده' }, { status: 409 })
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         {
@@ -442,3 +445,5 @@ export async function POST(
     return NextResponse.json({ success: false, error: 'Failed to approve admission' }, { status: 500 })
   }
 }
+
+class AlreadyHandled extends Error {}

@@ -1,4 +1,6 @@
 'use client'
+import { askText } from '@/components/ui/confirm-dialog'
+import { L } from '@/lib/i18n/client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -327,11 +329,11 @@ function ClassResultSheetInner() {
                 variant="outline"
                 size="sm"
                 className="h-8 gap-1 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                onClick={() => {
+                onClick={async () => {
                   const colId = `custom_marks_${Date.now()}`
-                  const label = prompt('Enter custom marks column name (e.g. Oral Exam, Practical, Assignment):')
+                  const label = await askText(L('Name of the new marks column (e.g. Oral Exam, Practical)', 'اسم عمود الدرجات الجديد (مثلاً: شفوي، عملي)'), { min: 1 })
                   if (!label?.trim()) return
-                  const maxMarks = parseInt(prompt('Enter total marks for this custom column:', '50') || '50') || 50
+                  const maxMarks = parseInt((await askText(L('Total marks for this column', 'الدرجة النهائية للعمود ده'), { value: '50', number: true })) || '50') || 50
                   setCustomColumns((prev) => [...prev, { id: colId, label: label.trim(), totalMarks: maxMarks, type: 'MARKS' }])
                 }}
               >
@@ -341,9 +343,9 @@ function ClassResultSheetInner() {
                 variant="outline"
                 size="sm"
                 className="h-8 gap-1 border-slate-300 text-slate-700 hover:bg-slate-50"
-                onClick={() => {
+                onClick={async () => {
                   const colId = `custom_field_${Date.now()}`
-                  const label = prompt('Enter custom field column name (e.g. Conduct, Discipline, Remarks):')
+                  const label = await askText(L('Name of the new column (e.g. Conduct, Remarks)', 'اسم العمود الجديد (مثلاً: السلوك، ملاحظات)'), { min: 1 })
                   if (!label?.trim()) return
                   setCustomColumns((prev) => [...prev, { id: colId, label: label.trim(), totalMarks: 0, type: 'TEXT' }])
                 }}

@@ -11,6 +11,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse, paginatedResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
 import { containsVariants } from '@/lib/students/name-search'
+import { qEnum } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -31,9 +32,10 @@ export async function GET(request: NextRequest) {
 
   if (roleParam) {
     if (roleParam.includes(',')) {
-      where.role = { in: roleParam.split(',') as Role[] }
+      // only real roles: an unknown one in the address used to crash the list (night hunt 7/12)
+      where.role = { in: roleParam.split(',').filter((r) => qEnum('Role', r)) as Role[] }
     } else {
-      where.role = roleParam as Role
+      where.role = { in: [qEnum('Role', roleParam)].filter(Boolean) as Role[] } // unknown role → nobody
     }
   }
 

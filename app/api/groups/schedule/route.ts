@@ -64,7 +64,8 @@ export async function GET(request: NextRequest) {
     where: {
       isActive: true,
       levelId: { not: null },
-      OR: [{ status: 'ACTIVE' }, { status: 'COMPLETED', completedAt: { gte: fromD } }],
+      // a day earlier: a group finished just after midnight Cairo time is still «yesterday» in UTC (night hunt 7/12)
+      OR: [{ status: 'ACTIVE' }, { status: 'COMPLETED', completedAt: { gte: new Date(fromD.getTime() - 86_400_000) } }],
       ...(places ? groupWhere(places) : {}),
     },
     select: {

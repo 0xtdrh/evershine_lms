@@ -23,7 +23,7 @@ export async function PATCH(
   const existing = await prisma.feePolicy.findUnique({ where: { id } })
   if (!existing) return errors.notFound('Fee policy')
 
-  const parsed = patchSchema.safeParse(await request.json())
+  const parsed = patchSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const nextCampusId = parsed.data.campusId !== undefined ? parsed.data.campusId ?? null : existing.campusId

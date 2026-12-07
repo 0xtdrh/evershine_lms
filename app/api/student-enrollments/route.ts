@@ -6,6 +6,7 @@ import { createStudentEnrollmentSchema } from '@/lib/validation/academic'
 import { createYearEnrollmentForStudent } from '@/lib/academic/enrollment'
 import { assertAcademicYearEditable } from '@/lib/academic/engine'
 import type { Role } from '@prisma/client'
+import { qFieldEnum } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const { session, error } = await requireSession()
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   const studentId = searchParams.get('studentId')
   const academicYearId = searchParams.get('academicYearId')
   const classSectionId = searchParams.get('classSectionId')
-  const status = searchParams.get('status') ?? 'ACTIVE'
+  const status = searchParams.has('status') ? qFieldEnum('StudentEnrollment', 'status', searchParams.get('status')) : 'ACTIVE'
 
   const enrollments = await prisma.studentEnrollment.findMany({
     where: {

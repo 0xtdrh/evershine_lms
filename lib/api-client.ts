@@ -86,7 +86,26 @@ function leaveExpiredSession(endpoint: string) {
   import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
 }
 
-async function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+/**
+ * night hunt 7/12 (S477): a double click sends the SAME change twice at the same moment (two payments, two bookings…). While
+ * one identical change (same method, address and text body) is still on its way, the second click gets the first one's
+ * answer instead of sending again. Reads (GET) and file uploads are never merged; a change sent again AFTER the answer is
+ * a new change as usual.
+ */
+const inFlight = new Map<string, Promise<any>>()
+
+function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+  const method = (options.method ?? 'GET').toUpperCase()
+  if (method === 'GET' || method === 'HEAD' || (options.body != null && typeof options.body !== 'string')) return sendRequest(endpoint, options)
+  const key = `${method} ${endpoint} ${options.body ?? ''}`
+  const running = inFlight.get(key)
+  if (running) return running
+  const p = sendRequest(endpoint, options).finally(() => inFlight.delete(key))
+  inFlight.set(key, p)
+  return p
+}
+
+async function sendRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
   const headers = {
     'Accept': 'application/json',
     ...options.headers,

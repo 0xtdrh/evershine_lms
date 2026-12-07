@@ -22,6 +22,7 @@ import { dispatchToRoleUsers } from '@/lib/notifications/dispatch'
 import { ZodError } from 'zod'
 import type { Role } from '@prisma/client'
 import { HOUR, MINUTE, rateLimit, requestIp } from '@/lib/rate-limit-db'
+import { qFieldEnum, qInt } from '@/lib/http/query'
 
 // ── POST — Public submission ──────────────────────────────────────────────────
 
@@ -100,9 +101,9 @@ export async function GET(request: NextRequest) {
   if (!checkPermission(role, 'admissions', 'read')) return errors.forbidden()
 
   const { searchParams } = new URL(request.url)
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
-  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)))
-  const status = searchParams.get('status') || undefined
+  const page = qInt(searchParams.get('page'), 1)
+  const limit = qInt(searchParams.get('limit'), 20, 1, 100)
+  const status = qFieldEnum('LandingInquiry', 'status', searchParams.get('status'))
   const q = searchParams.get('q') || undefined
 
   const where: Record<string, unknown> = {}

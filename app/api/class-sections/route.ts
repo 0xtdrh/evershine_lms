@@ -7,6 +7,7 @@ import { resolveBatchId } from '@/lib/batches/default-batch'
 import { resolveShiftId } from '@/lib/shifts/default-shift'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import type { Prisma, Role } from '@prisma/client'
+import { qFieldEnum } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const { session, error } = await requireSession()
@@ -38,8 +39,8 @@ export async function GET(request: NextRequest) {
       ...(scopedCampus && { campusId: scopedCampus }),
       ...(searchParams.get('batchId') && { batchId: searchParams.get('batchId')! }),
       ...(searchParams.get('shiftId') && { shiftId: searchParams.get('shiftId')! }),
-      ...(searchParams.get('deliveryMode') && {
-        deliveryMode: searchParams.get('deliveryMode') as 'PHYSICAL' | 'ONLINE' | 'HYBRID',
+      ...(qFieldEnum('ClassSection', 'deliveryMode', searchParams.get('deliveryMode')) && {
+        deliveryMode: qFieldEnum<'PHYSICAL' | 'ONLINE' | 'HYBRID'>('ClassSection', 'deliveryMode', searchParams.get('deliveryMode')),
       }),
     },
     include: {

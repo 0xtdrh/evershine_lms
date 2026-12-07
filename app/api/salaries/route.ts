@@ -1,3 +1,4 @@
+import { oneAtATime } from '@/lib/db/one-at-a-time'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -196,4 +197,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withMonthLock(oneAtATime('salary-slip', POST_))

@@ -1,3 +1,4 @@
+import { oneAtATime } from '@/lib/db/one-at-a-time'
 /**
  * POST /api/teachers/[id]/pay-statement/approve { month: "YYYY-MM" } — owner 5/12 «اعتمد الكشف»: the full-month pay
  * statement becomes a PENDING salary slip (salaries:create; only instructors of the person's places). A second person
@@ -36,4 +37,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   }
 }
 
-export const POST = withMonthLock(POST_)
+export const POST = withMonthLock(oneAtATime('salary-slip', POST_))

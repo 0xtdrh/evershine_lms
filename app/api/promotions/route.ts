@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'promotions', 'create')
   if (denied) return denied
 
-  const parsed = promotionBatchSchema.safeParse(await request.json())
+  const parsed = promotionBatchSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const fromYear = await prisma.academicYear.findUnique({

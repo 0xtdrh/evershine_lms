@@ -1,4 +1,5 @@
 'use client'
+import { notify } from '@/lib/notify'
 
 /**
  * P1: printable passport (branch staff only, outside the dashboard). ?kind=BOOKLET (A6 booklet) | PASSPORT_PDF (A4) |
@@ -49,7 +50,7 @@ function PrintView({ studentId }: { studentId: string }) {
       const r = await fetchApi<{ copyNo: number }>(`/api/passport/${studentId}/prints`, { method: 'POST', body: JSON.stringify({ kind }) })
       setCopy(r.copyNo)
       setTimeout(() => window.print(), 300)
-    } catch (e) { alert((e as Error).message) } finally { setBusy(false) }
+    } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
   }
   if (error) return <p className="p-6 text-sm text-red-600">{(error as Error).message}</p>
   if (!d) return <p className="p-6 text-sm text-gray-500">{L('Loading…', 'جاري التحميل…')}</p>

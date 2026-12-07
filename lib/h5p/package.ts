@@ -28,7 +28,7 @@ export async function loadPackage(publicId: string): Promise<{ ok: boolean; file
   const res = await fetch(curriculumMediaUrl(publicId, 'raw'))
   if (!res.ok) return { ok: false, message: 'The activity file could not be read' }
   const buf = new Uint8Array(await res.arrayBuffer())
-  if (buf.byteLength > MAX_H5P_BYTES) return { ok: false, message: 'The activity file is too big' }
+  if (buf.byteLength > MAX_H5P_BYTES) return { ok: false, message: 'The activity file is too big · ملف النشاط كبير' }
   let raw: Record<string, Uint8Array>
   try { raw = unzipSync(buf) } catch { return { ok: false, message: 'This is not a valid .h5p file' } }
   const files: Files = new Map()
@@ -37,7 +37,7 @@ export async function loadPackage(publicId: string): Promise<{ ok: boolean; file
     const p = safePath(name)
     if (!p || name.endsWith('/')) continue
     total += data.byteLength
-    if (total > MAX_UNPACKED) return { ok: false, message: 'The activity is too big' }
+    if (total > MAX_UNPACKED) return { ok: false, message: 'The activity is too big · النشاط كبير' }
     files.set(p, data)
   }
   if (!files.has('h5p.json')) return { ok: false, message: 'This is not a valid .h5p file (h5p.json missing)' }

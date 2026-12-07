@@ -10,9 +10,11 @@ import { errors, successResponse } from '@/lib/api-response'
 import { prisma } from '@/lib/prisma'
 import { visibleUserIds } from '@/lib/places/server'
 import { AUDITED_MODELS } from '@/lib/audit/auto'
+import { isDay } from '@/lib/http/query'
 
 export const dynamic = 'force-dynamic'
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+// a REAL day only: «2026-99-99» passed the old pattern and crashed the page (night hunt 7/12)
+const DATE = { test: isDay }
 const PAGE = 50
 
 export async function GET(request: NextRequest) {

@@ -1,4 +1,5 @@
 'use client'
+import { askText } from '@/components/ui/confirm-dialog'
 
 /**
  * Six phases 1-B: staff side of course bookings — the list (approve / reject / cancel) and the confirm rules
@@ -31,8 +32,8 @@ export function StaffBookings({ canUpdate }: { canUpdate: boolean }) {
   const [status, setStatus] = useState('')
   const list = useQuery({ queryKey: ['staff-bookings', status], queryFn: () => fetchApi<Row[]>(`/api/bookings${status ? `?status=${status}` : ''}`) })
   const act = async (id: string, action: 'APPROVE' | 'REJECT' | 'CANCEL') => {
-    const reason = action === 'APPROVE' ? null : prompt(L('Reason (the family sees it)', 'السبب (العيلة بتشوفه)')) ?? undefined
-    if (reason === undefined) return
+    const reason = action === 'APPROVE' ? null : await askText(L('Reason (the family sees it)', 'السبب (العيلة بتشوفه)'), { danger: true })
+    if (action !== 'APPROVE' && reason === null) return
     try { await fetchApi(`/api/bookings/${id}`, { method: 'POST', body: JSON.stringify({ action, reason }) }); notify.success(L('Done', 'تم')); void qc.invalidateQueries({ queryKey: ['staff-bookings'] }) } catch (e) { notify.error((e as Error).message) }
   }
   return (

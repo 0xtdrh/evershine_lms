@@ -34,7 +34,7 @@ export async function occurrencesFor(
     where: {
       isActive: true,
       levelId: { not: null },
-      ...(where.groupIds ? { id: { in: where.groupIds } } : { OR: [{ status: 'ACTIVE' }, { status: 'COMPLETED', completedAt: { gte: fromD } }] }),
+      ...(where.groupIds ? { id: { in: where.groupIds } } : { OR: [{ status: 'ACTIVE' }, { status: 'COMPLETED', completedAt: { gte: new Date(fromD.getTime() - 86_400_000) } }] }),
       ...(where.campusId && { campusId: where.campusId }),
     },
     select: {

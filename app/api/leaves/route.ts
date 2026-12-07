@@ -95,6 +95,10 @@ export async function POST(request: NextRequest) {
     return errors.validation(new ZodError([{ code: ZodIssueCode.custom, path: ['endDate'], message: 'End date must be after start date' }]))
   }
 
+  // night hunt 7/12: the same days asked twice (a double click) made two requests to approve
+  const overlap = await prisma.leaveRequest.findFirst({ where: { applicantId: session.user.id, onBehalfOfStudentId: null, status: { in: ['PENDING', 'APPROVED'] }, startDate: { lte: end }, endDate: { gte: start } }, select: { id: true } })
+  if (overlap) return errors.conflict('You already have a leave request on these days · عندك طلب إجازة في الأيام دي بالفعل')
+
   const leave = await prisma.$transaction(async (tx) => {
     const newLeave = await tx.leaveRequest.create({
       data: {

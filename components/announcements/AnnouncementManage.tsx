@@ -5,7 +5,7 @@
  * approval, one announcement's recipients (follow up who did not read), and the announcement settings.
  */
 
-import { ask } from '@/components/ui/confirm-dialog'
+import { ask, askText } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -76,7 +76,7 @@ export function AnnouncementList({ tab, canApprove }: { tab: 'sent' | 'pending';
                 <>
                   <Button size="sm" className="h-7 gap-1 bg-emerald-600 text-xs hover:bg-emerald-700" disabled={act.isPending} onClick={() => act.mutate({ id: r.id, action: 'approve' })}><CheckCircle2 className="h-3.5 w-3.5" />{L('Approve & send', 'وافق وابعت')}</Button>
                   <Button size="sm" variant="outline" className="h-7 gap-1 text-xs text-rose-600" disabled={act.isPending}
-                    onClick={() => { const reason = window.prompt(L('Why not? (the sender sees it)', 'ليه لأ؟ (صاحب الإعلان هيشوف السبب)')) ?? ''; act.mutate({ id: r.id, action: 'reject', reason }) }}>
+                    onClick={async () => { const reason = await askText(L('Why not? (the sender sees it)', 'ليه لأ؟ (صاحب الإعلان هيشوف السبب)'), { yes: L('Reject', 'ارفض'), danger: true }); if (reason !== null) act.mutate({ id: r.id, action: 'reject', reason }) }}>
                     <XCircle className="h-3.5 w-3.5" />{L('Not approve', 'مش موافق')}
                   </Button>
                 </>

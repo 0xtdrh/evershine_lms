@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'subject_offerings', 'create')
   if (denied) return denied
 
-  const parsed = createSubjectSchema.safeParse(await request.json())
+  const parsed = createSubjectSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   if (parsed.data.trackId) {

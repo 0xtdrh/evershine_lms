@@ -1,3 +1,4 @@
+import { withNamedLock } from '@/lib/db/named-lock'
 /**
  * Six phases 1-B (2026-11-13): a family books a course from its account (server only).
  *
@@ -134,7 +135,17 @@ export async function onlineCampusId() {
   return (await prisma.campus.findFirst({ where: { kind: 'ONLINE', isActive: true }, select: { id: true } }))?.id ?? null
 }
 
+/**
+ * night hunt 7/12: a double tap on «confirm» ran two bookings at once — both passed «is there an open booking?» and the
+ * family got two held seats and two invoices. One booking at a time per family.
+ */
 export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?: number; source?: string; campaign?: string | null } = {}) {
+  return withNamedLock(`tn-book:${guardian.id}`, () => bookOnce(guardian, v, extra), () => {
+    throw new BookingError('BUSY', 'One moment — the last booking is still being saved · لحظة، الحجز اللي قبله لسه بيتسجّل', 409)
+  })
+}
+
+async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: number; source?: string; campaign?: string | null }) {
   const opts = await bookingOptions(guardian, v.person, v.slug, v.code, v.link)
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null

@@ -4,9 +4,11 @@ import { NextRequest } from 'next/server'
 import { successResponse } from '@/lib/api-response'
 import { treasuryError, treasuryUser } from '@/lib/treasury/http'
 import { movements } from '@/lib/treasury/engine'
+import { isDay } from '@/lib/http/query'
 
 export const dynamic = 'force-dynamic'
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+// a REAL day only: «2026-99-99» passed the old pattern and crashed the page (night hunt 7/12)
+const DATE = { test: isDay }
 
 export async function GET(request: NextRequest) {
   const u = await treasuryUser('read')

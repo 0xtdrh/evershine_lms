@@ -12,6 +12,7 @@ import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { errors, paginatedResponse } from '@/lib/api-response'
 import type { Role, Prisma } from '@prisma/client'
+import { qFieldEnum, qInt } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -21,10 +22,10 @@ export async function GET(request: NextRequest) {
   if (!checkPermission(role, 'staff_applications', 'read')) return errors.forbidden()
 
   const { searchParams } = new URL(request.url)
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
-  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)))
-  const status = searchParams.get('status') || undefined
-  const applicantType = searchParams.get('applicantType') || undefined
+  const page = qInt(searchParams.get('page'), 1)
+  const limit = qInt(searchParams.get('limit'), 20, 1, 100)
+  const status = qFieldEnum('StaffApplicationRequest', 'status', searchParams.get('status'))
+  const applicantType = qFieldEnum('StaffApplicationRequest', 'applicantType', searchParams.get('applicantType'))
   const q = searchParams.get('q') || undefined
 
   const where: Prisma.StaffApplicationRequestWhereInput = {}

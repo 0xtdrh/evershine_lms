@@ -71,7 +71,7 @@ async function POST_(request: NextRequest) {
   if (!child) return errors.forbidden()
   if (!Number.isFinite(amount) || amount <= 0) return errors.badRequest('Enter a valid amount')
   if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function') return errors.badRequest('Attach the transfer receipt')
-  if (file.size > MAX) return errors.badRequest('The receipt is too large. Maximum 4 MB.')
+  if (file.size > MAX) return errors.badRequest('The receipt is too large. Maximum 4 MB. · صورة الإيصال كبيرة — 4 ميجا بالكتير.')
   let proofUrl: string
   try {
     proofUrl = await uploadPaymentProofToCloudinary(Buffer.from(await file.arrayBuffer()), `topup-${studentId}-${Date.now()}`)

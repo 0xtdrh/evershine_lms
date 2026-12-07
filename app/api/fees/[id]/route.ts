@@ -253,6 +253,14 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
   await prisma.$transaction(async (tx) => {
     // Delete line items first
     await tx.feeItem.deleteMany({ where: { invoiceId: id } })
+    // night hunt 7/12: rows that only point at this invoice by id used to stay behind — a one-time discount stayed «used»,
+    // a platform fee stayed «charged» (so it was never charged again) and the instalment plan pointed at nothing.
+    for (const d of await tx.invoiceDiscount.findMany({ where: { invoiceId: id, assignmentId: { not: null } }, select: { assignmentId: true } })) {
+      await tx.discountAssignment.updateMany({ where: { id: d.assignmentId!, timesUsed: { gt: 0 } }, data: { timesUsed: { decrement: 1 } } })
+    }
+    await tx.invoiceDiscount.deleteMany({ where: { invoiceId: id } })
+    await tx.studentFeeCharge.deleteMany({ where: { invoiceId: id } })
+    await tx.invoiceInstallment.deleteMany({ where: { invoiceId: id } })
 
     // Delete invoice itself
     await tx.feeInvoice.delete({ where: { id } })

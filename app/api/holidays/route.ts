@@ -77,7 +77,10 @@ export async function POST(request: NextRequest) {
     if (campusId ? !allowsCampus(pl, campusId) : !pl.all) return errors.forbidden('You can only add holidays for your own branch')
   }
 
-  const end = d.toDate && d.toDate >= d.date ? d.toDate : d.date
+  // a range that ends before it starts, or a very long one, used to be cut quietly (one day / 60 days) — say so instead
+  if (d.toDate && d.toDate < d.date) return errors.badRequest('The last day is before the first day · آخر يوم قبل أول يوم')
+  const end = d.toDate || d.date
+  if ((day(end).getTime() - day(d.date).getTime()) / 86_400_000 >= 60) return errors.badRequest('At most 60 days at a time · 60 يوم بالكتير في المرة — لفترة أطول استخدم «المواعيد المؤقتة» أو أضفها على مرتين')
   const days: string[] = []
   for (let x = day(d.date); x <= day(end) && days.length < 60; x = new Date(x.getTime() + 86_400_000)) days.push(x.toISOString().slice(0, 10))
   const existing = await prisma.holiday.findMany({ where: { date: { in: days.map(day) }, campusId }, select: { date: true } })

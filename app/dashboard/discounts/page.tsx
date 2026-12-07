@@ -3,7 +3,7 @@
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
-import { ask } from '@/components/ui/confirm-dialog'
+import { ask, askText } from '@/components/ui/confirm-dialog'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useEffect, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -162,9 +162,9 @@ function Requests() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  const reason = window.prompt('Reason for rejecting (optional)') ?? undefined
-                  act.mutate({ id: a.id, action: 'reject', reason })
+                onClick={async () => {
+                  const reason = await askText(L('Reject this discount? The reason (optional):', 'ترفض الخصم ده؟ السبب (اختياري):'), { yes: L('Reject', 'ارفض'), danger: true })
+                  if (reason !== null) act.mutate({ id: a.id, action: 'reject', reason: reason || undefined })
                 }}
                 disabled={act.isPending}
               >

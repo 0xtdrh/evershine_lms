@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'teachers', 'update')
   if (denied) return denied
 
-  const parsed = createFeedbackQuestionSchema.safeParse(await request.json())
+  const parsed = createFeedbackQuestionSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const maxOrder = await prisma.feedbackQuestion.aggregate({ _max: { orderIndex: true } })

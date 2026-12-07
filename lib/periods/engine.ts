@@ -61,14 +61,29 @@ async function periodFor(user: Who, id: string) {
   return p
 }
 
+/**
+ * Two ACTIVE periods of the SAME scope (both company, or the same branch) may not share a day: the families would get two sets
+ * of messages and a group two sets of times. A branch period inside a company one is allowed on purpose (the branch wins).
+ */
+async function assertNoOverlap(campusId: string | null, fromDate: string, toDate: string, exceptId?: string) {
+  const other = await prisma.schedulePeriod.findFirst({
+    where: { status: 'ACTIVE', campusId, fromDate: { lte: toDate }, toDate: { gte: fromDate }, ...(exceptId && { id: { not: exceptId } }) },
+    select: { name: true, fromDate: true, toDate: true },
+  })
+  if (other) throw new PeriodError('OVERLAP', `These dates overlap «${other.name}» (${other.fromDate} → ${other.toDate}) · التواريخ دي داخلة في «${other.name}» (${other.fromDate} ← ${other.toDate}) — غيّر التواريخ أو عدّل الفترة دي`, 409)
+}
+
 export async function createPeriod(user: Who, v: PeriodInput) {
   await assertScope(user, v.campusId ?? null)
   if (v.toDate! < cairoToday()) throw new PeriodError('PAST', 'The period is already over')
+  await assertNoOverlap(v.campusId ?? null, v.fromDate!, v.toDate!)
   return prisma.schedulePeriod.create({ data: { name: v.name!, fromDate: v.fromDate!, toDate: v.toDate!, campusId: v.campusId ?? null, noticeDays: v.noticeDays ?? 5, createdById: user.id } })
 }
 
 export async function updatePeriod(user: Who, id: string, v: PeriodInput) {
   const p = await periodFor(user, id)
+  if (v.toDate! < cairoToday()) throw new PeriodError('PAST', 'The new dates are already over · التواريخ الجديدة عدّت خلاص')
+  await assertNoOverlap(p.campusId, v.fromDate!, v.toDate!, id)
   // a new start date → the families are told again
   const moved = p.fromDate !== v.fromDate || p.toDate !== v.toDate
   return prisma.schedulePeriod.update({ where: { id }, data: { name: v.name!, fromDate: v.fromDate!, toDate: v.toDate!, noticeDays: v.noticeDays ?? p.noticeDays, ...(moved && { noticeSentAt: null, dayBeforeSentAt: null, endSentAt: null }) } })
@@ -78,7 +93,8 @@ export async function updatePeriod(user: Who, id: string, v: PeriodInput) {
 export async function cancelPeriod(user: Who, id: string) {
   const p = await periodFor(user, id)
   await prisma.schedulePeriod.update({ where: { id }, data: { status: 'CANCELLED' } })
-  if (p.noticeSentAt || p.dayBeforeSentAt) {
+  // a period that is already over is only taken off the list — telling families «cancelled» after it ended would confuse them
+  if ((p.noticeSentAt || p.dayBeforeSentAt) && p.toDate >= cairoToday()) {
     const rows = await prisma.schedulePeriodSlot.findMany({ where: { periodId: id }, select: { classSectionId: true } })
     await tellGroups(p, rows.map((r) => r.classSectionId), 'CANCELLED')
   }

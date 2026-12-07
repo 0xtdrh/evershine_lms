@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'academic_years', 'create')
   if (denied) return denied
 
-  const parsed = yearRolloverSchema.safeParse(await request.json())
+  const parsed = yearRolloverSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const fromYear = await prisma.academicYear.findUnique({ where: { id: parsed.data.fromYearId } })

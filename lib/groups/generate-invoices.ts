@@ -1,5 +1,6 @@
 import { cyclePrice } from '@/lib/pricing/group-price'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { createCycleInvoice } from './sync-progress'
 
@@ -24,6 +25,14 @@ export async function generateMissingCycleInvoices(
   actingUserId: string,
   onlyForStudentId?: string
 ): Promise<GenerateInvoicesResult> {
+  // «is there an invoice already?» then «make one» — two runs at once (a double click, adding a student while the group is
+  // being billed) both saw «none» and billed the student twice. One run per group at a time.
+  return withNamedLock(`tn-billing:${classSectionId}`, () => billGroup(classSectionId, actingUserId, onlyForStudentId), () => {
+    throw new Error('This group is being billed right now, please try again · فواتير الجروب بتتعمل دلوقتي، جرّب تاني')
+  }, 60)
+}
+
+async function billGroup(classSectionId: string, actingUserId: string, onlyForStudentId?: string): Promise<GenerateInvoicesResult> {
   const group = await prisma.classSection.findUnique({
     where: { id: classSectionId },
     include: {

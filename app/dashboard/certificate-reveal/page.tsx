@@ -1,5 +1,7 @@
 'use client'
 
+import { askText } from '@/components/ui/confirm-dialog'
+
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, ApiError } from '@/lib/api-client'
@@ -173,9 +175,9 @@ export default function CertificateRevealPage() {
 
   const handleDownload = async () => {
     if (selectedIds.size === 0) return
-    const label = window.prompt(
-      'Name this print batch (saved in history so you can see what was printed and when):',
-      `Ceremony ${new Date().getFullYear()}`
+    const label = await askText(
+      L('Name this print batch (saved in history so you can see what was printed and when):', 'اسم دفعة الطباعة دي (بتتحفظ في السجل علشان تعرف اتطبع إيه وإمتى):'),
+      { value: `Ceremony ${new Date().getFullYear()}`, min: 1, yes: L('Print', 'اطبع') }
     )
     if (!label) return
 

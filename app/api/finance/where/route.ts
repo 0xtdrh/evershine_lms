@@ -5,9 +5,11 @@ import { auth } from '@/lib/auth'
 import { normalizeRole } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { canSeeFinance, whereMoney } from '@/lib/finance/engine'
+import { isDay } from '@/lib/http/query'
 
 export const dynamic = 'force-dynamic'
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+// a REAL day only: «2026-99-99» passed the old pattern and crashed the page (night hunt 7/12)
+const DATE = { test: isDay }
 
 export async function GET(request: NextRequest) {
   const session = await auth()

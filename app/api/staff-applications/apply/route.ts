@@ -37,7 +37,7 @@ async function savePdfDocument(base64Data: string): Promise<string> {
 
   // 5 MB limit
   if (buffer.length > 5 * 1024 * 1024) {
-    throw new Error('CV file too large. Maximum allowed size is 5 MB.')
+    throw new Error('CV file too large. Maximum allowed size is 5 MB. · ملف السيرة الذاتية كبير — 5 ميجا بالكتير.')
   }
 
   // Private file (no public URL); was public/uploads before (personal data).

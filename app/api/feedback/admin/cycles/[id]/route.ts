@@ -19,7 +19,7 @@ export async function PATCH(
   if (denied) return denied
 
   const { id } = await params
-  const parsed = patchSchema.safeParse(await request.json())
+  const parsed = patchSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const existing = await prisma.monthlyFeedbackCycle.findUnique({

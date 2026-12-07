@@ -39,14 +39,21 @@ async function probe(who: string, c: string, path: string): Promise<Hit> {
 }
 
 async function main() {
-  // family A (the prober) and family B (the target), by the phones in D:\TechNova-Tests\accounts.md
-  const gA = await p.guardian.findFirstOrThrow({ where: { phoneNumber: '01001234561' }, select: { userId: true } })
-  const gB = await p.guardian.findFirstOrThrow({ where: { phoneNumber: '01112345672' }, select: { id: true, userId: true, students: { select: { id: true, userId: true } } } })
+  // family A (the prober) and family B (the target): the owner's test accounts (D:\TechNova-Tests\accounts.md) when they exist,
+  // else any two families with an active account and a child (S3, owner 7/12: so the e2e copy can run it too)
+  const fam = { userId: true, id: true, students: { select: { id: true, userId: true } } } as const
+  const withKid = { user: { isActive: true }, students: { some: { enrollmentStatus: 'ACTIVE' as const } } }
+  const gA = (await p.guardian.findFirst({ where: { phoneNumber: '01001234561' }, select: fam }))
+    ?? await p.guardian.findFirstOrThrow({ where: withKid, select: fam, orderBy: { createdAt: 'asc' } })
+  const gB = (await p.guardian.findFirst({ where: { phoneNumber: '01112345672' }, select: fam }))
+    ?? await p.guardian.findFirstOrThrow({ where: { user: { isActive: true }, id: { not: gA.id }, students: { some: { enrollmentStatus: 'ACTIVE', id: { notIn: gA.students.map((k) => k.id) } } } }, select: fam, orderBy: { createdAt: 'desc' } })
   const userA = await p.user.findUniqueOrThrow({ where: { id: gA.userId }, select: { id: true, email: true, role: true } })
-  const kidB = gB.students[0]
-  const studentA = await p.student.findFirstOrThrow({ where: { registrationNumber: 'TN/2026/0001' }, select: { userId: true } })
+  const kidB = gB.students.find((k) => !gA.students.some((a) => a.id === k.id)) ?? gB.students[0]
+  const studentA = (await p.student.findFirst({ where: { registrationNumber: 'TN/2026/0001' }, select: { userId: true } }))
+    ?? await p.student.findFirstOrThrow({ where: { id: { in: gA.students.map((k) => k.id) } }, select: { userId: true } })
   const studentUserA = await p.user.findUniqueOrThrow({ where: { id: studentA.userId }, select: { id: true, email: true, role: true } })
-  const teacherU = await p.user.findFirstOrThrow({ where: { email: 'ahmed.youssef@technova-egypt.com' }, select: { id: true, email: true, role: true } })
+  const teacherU = (await p.user.findFirst({ where: { email: 'ahmed.youssef@technova-egypt.com' }, select: { id: true, email: true, role: true } }))
+    ?? await p.user.findFirstOrThrow({ where: { role: 'TEACHER', isActive: true, teacher: { isNot: null } }, select: { id: true, email: true, role: true } })
   const teacher = await p.teacher.findFirstOrThrow({ where: { userId: teacherU.id }, select: { id: true } })
 
   const invB = await p.feeInvoice.findFirst({ where: { studentId: kidB.id }, select: { id: true } })
@@ -56,8 +63,22 @@ async function main() {
   const cmpB = await p.complaint.findFirst({ where: { NOT: { complainantId: userA.id } }, select: { id: true } }).catch(() => null)
   const topB = await p.walletTopUp.findFirst({ where: { studentId: kidB.id }, select: { id: true } }).catch(() => null)
   // a group the instructor does NOT teach
-  const otherGroup = await p.classSection.findFirst({ where: { status: 'ACTIVE', subjectOfferings: { none: { teacherId: teacher.id } } }, select: { id: true } })
-  const otherKid = otherGroup ? await p.studentEnrollment.findFirst({ where: { classSectionId: otherGroup.id, status: 'ACTIVE' }, select: { studentId: true } }) : null
+  // (not one he covers as a substitute or was given by name either — he may open those on purpose)
+  const given = (await p.userGroupAccess.findMany({ where: { userId: teacherU.id }, select: { classSectionId: true } })).map((g) => g.classSectionId)
+  const otherGroup = await p.classSection.findFirst({
+    where: {
+      status: 'ACTIVE', id: { notIn: given.length ? given : ['__none__'] },
+      subjectOfferings: { none: { teacherId: teacher.id } },
+      substituteAssignments: { none: { substituteTeacherId: teacher.id, status: { in: ['CONFIRMED', 'PENDING_SUBSTITUTE_APPROVAL'] } } },
+    },
+    select: { id: true },
+  })
+  const his = [...given,
+    ...(await p.subjectOffering.findMany({ where: { teacherId: teacher.id }, select: { classSectionId: true } })).map((o) => o.classSectionId),
+    ...(await p.substituteAssignment.findMany({ where: { substituteTeacherId: teacher.id }, select: { classSectionId: true } })).map((o) => o.classSectionId),
+  ].filter((x): x is string => !!x)
+  // a student of that group who is NOT also in one of his own groups
+  const otherKid = otherGroup ? await p.studentEnrollment.findFirst({ where: { classSectionId: otherGroup.id, status: 'ACTIVE', student: { enrollments: { none: { classSectionId: { in: his.length ? his : ['__none__'] } } } } }, select: { studentId: true } }) : null
 
   const s = kidB.id
   const kidPaths = [
@@ -93,7 +114,8 @@ async function main() {
     hits.push(await probe('parent A', cA, path))
 
   // staff roles asking for what their role must not see (money, salaries, permissions, backups, other places)
-  const secU = await p.user.findFirstOrThrow({ where: { email: 'nourhan@technova-egypt.com' }, select: { id: true, email: true, role: true } })
+  const secU = (await p.user.findFirst({ where: { email: 'nourhan@technova-egypt.com' }, select: { id: true, email: true, role: true } }))
+    ?? await p.user.findFirstOrThrow({ where: { role: 'SECRETARY', isActive: true }, select: { id: true, email: true, role: true } })
   const cSec = await cookie(secU)
   const adminOnly = ['/api/admin/backups', '/api/audit-logs?limit=5', '/api/permissions/matrix', '/api/business-growth', '/api/salary-slips?limit=5', '/api/treasury', '/api/finance/cashflow', '/api/month-close', '/api/security/settings', '/api/admin/login-locks', '/api/data/payments/export', '/api/users?limit=5']
   for (const path of adminOnly) hits.push(await probe('instructor', cT, path))

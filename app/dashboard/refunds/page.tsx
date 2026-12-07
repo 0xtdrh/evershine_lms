@@ -1,5 +1,7 @@
 'use client'
 
+import { askText } from '@/components/ui/confirm-dialog'
+
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -141,7 +143,7 @@ function RefundList({ status, canApprove }: { status: string; canApprove: boolea
               {canApprove && r.status === 'PENDING' && (
                 <>
                   <Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'approve', row: r })} disabled={act.isPending}><Check className="mr-1 h-4 w-4" /> {L('Approve', 'موافقة')}</Button>
-                  <Button size="sm" variant="outline" onClick={() => act.mutate({ id: r.id, action: 'reject', reason: window.prompt('Reason (optional)') ?? undefined })} disabled={act.isPending}><X className="mr-1 h-4 w-4" /> {L('Reject', 'رفض')}</Button>
+                  <Button size="sm" variant="outline" onClick={async () => { const reason = await askText(L('Reject this refund? The reason (optional):', 'ترفض الاسترداد ده؟ السبب (اختياري):'), { yes: L('Reject', 'ارفض'), danger: true }); if (reason !== null) act.mutate({ id: r.id, action: 'reject', reason: reason || undefined }) }} disabled={act.isPending}><X className="mr-1 h-4 w-4" /> {L('Reject', 'رفض')}</Button>
                 </>
               )}
             </div>

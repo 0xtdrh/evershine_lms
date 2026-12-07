@@ -127,14 +127,18 @@ export async function setStatus(user: User, id: string, status: 'TODO' | 'DOING'
     const dep = await prisma.workTask.findUnique({ where: { id: t.dependsOnId }, select: { status: true, title: true } })
     if (dep && dep.status !== 'DONE') throw bad('INVALID', `Wait for «${dep.title}» first`, `استنى «${dep.title}» تخلص الأول`)
   }
-  await prisma.workTask.update({ where: { id }, data: { status, doneAt: status === 'DONE' ? new Date() : null, doneById: status === 'DONE' ? user.id : null, ...(status !== 'DONE' && { checkedAt: null, checkedById: null }) } })
+  // night hunt 7/12: two taps on «done» both moved it (and made the next repeat twice) — only the tap that really changes it counts
+  const moved = await prisma.workTask.updateMany({ where: { id, status: { not: status } }, data: { status, doneAt: status === 'DONE' ? new Date() : null, doneById: status === 'DONE' ? user.id : null, ...(status !== 'DONE' && { checkedAt: null, checkedById: null }) } })
+  if (moved.count === 0) return { status, next: null }
   await logTask(id, user.id, status, null)
   // S153: «the manager checks it» — the giver is asked to check
   if (status === 'DONE' && t.needsCheck && t.createdById !== user.id) await notifyUsers([t.createdById], 'WORK_TASK', { title: 'A task to check', titleAr: 'مهمة مستنية تأكيدك', message: t.title, relatedId: id })
   let next: string | null = null
   if (status === 'DONE' && t.status !== 'DONE' && t.repeat !== 'NONE') {
     const due = nextRepeat(t.repeat as Repeat, t.dueDate, cairoToday())
-    next = (await prisma.workTask.create({ data: { title: t.title, notes: t.notes, assigneeId: t.assigneeId, createdById: t.createdById, dueDate: due, priority: t.priority, repeat: t.repeat, projectId: t.projectId, status: 'TODO', order: t.order }, select: { id: true } })).id
+    // done → back → done again must not make a second «next» of the same task
+    const already = await prisma.workTask.findFirst({ where: { title: t.title, assigneeId: t.assigneeId, repeat: t.repeat, dueDate: due, status: { not: 'DONE' }, projectId: t.projectId }, select: { id: true } })
+    next = already ? already.id : (await prisma.workTask.create({ data: { title: t.title, notes: t.notes, assigneeId: t.assigneeId, createdById: t.createdById, dueDate: due, priority: t.priority, repeat: t.repeat, projectId: t.projectId, status: 'TODO', order: t.order }, select: { id: true } })).id
   }
   if (status === 'DONE' && !t.needsCheck && t.createdById !== user.id) await notifyUsers([t.createdById], 'WORK_TASK', { title: 'Task done ✔', titleAr: 'مهمة خلصت ✔', message: t.title, relatedId: id })
   return { status, next }

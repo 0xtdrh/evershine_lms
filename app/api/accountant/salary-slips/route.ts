@@ -1,3 +1,4 @@
+import { oneAtATime } from '@/lib/db/one-at-a-time'
 /**
  * GET  /api/accountant/salary-slips
  *   ?employeeId&month&status&page&limit
@@ -18,6 +19,7 @@ import { teacherSeesOwnSlips } from '@/lib/salaries/settings'
 import { errors, successResponse, paginatedResponse, createdResponse } from '@/lib/api-response'
 import { dispatchNotification } from '@/lib/notifications/dispatch'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { qInt } from '@/lib/http/query'
 
 const customFieldSchema = z.object({
   label: z.string().min(1, 'Label required'),
@@ -58,8 +60,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const month = searchParams.get('month')
     const status = searchParams.get('status')
-    const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'))
-    const limit = Math.max(1, Math.min(100, parseInt(searchParams.get('limit') ?? '20')))
+    const page = qInt(searchParams.get('page'), 1)
+    const limit = qInt(searchParams.get('limit'), 20, 1, 100)
 
     // SECURITY: teachers can only see their own slips — ignore any employeeId param
     const employeeId = isTeacher
@@ -247,4 +249,4 @@ async function POST_(req: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withMonthLock(oneAtATime('salary-slip', POST_))

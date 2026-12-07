@@ -19,6 +19,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, paginatedResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import type { CertificateType, Prisma, Role } from '@prisma/client'
+import { qInt } from '@/lib/http/query'
 
 const teacherDocumentTypeSchema = z.enum([
   'TEACHER_ID_CARD',
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
   const teacherId = searchParams.get('teacherId')
   const type = searchParams.get('type')
   const page = Math.max(1, Number(searchParams.get('page') ?? '1'))
-  const limit = Math.min(50, Math.max(1, Number(searchParams.get('limit') ?? '20')))
+  const limit = qInt(searchParams.get('limit'), 20, 1, 50)
 
   const parsedType = type ? teacherDocumentTypeSchema.safeParse(type) : null
   if (type && !parsedType?.success) {

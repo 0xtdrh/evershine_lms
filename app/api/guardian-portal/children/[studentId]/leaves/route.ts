@@ -118,6 +118,10 @@ export async function POST(
   })
   if (!student) return errors.notFound('Student')
 
+  // night hunt 7/12: the same days asked twice for the same child (a double click) made two requests
+  const overlap = await prisma.leaveRequest.findFirst({ where: { onBehalfOfStudentId: studentId, status: { in: ['PENDING', 'APPROVED'] }, startDate: { lte: end }, endDate: { gte: start } }, select: { id: true } })
+  if (overlap) return errors.conflict('There is already a leave request for this child on these days · فيه طلب إجازة للطفل ده في الأيام دي بالفعل')
+
   const leave = await prisma.$transaction(async (tx) => {
     const newLeave = await tx.leaveRequest.create({
       data: {

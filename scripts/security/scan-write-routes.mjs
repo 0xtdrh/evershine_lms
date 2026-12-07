@@ -17,7 +17,7 @@ const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); st
 walk(ROOT)
 
 const MONEY = /(fee|pay|invoice|refund|wallet|topup|withdraw|treasury|expense|salar|discount|partner-statement|partner_statement|month-close|budget|penalt|void|cash|online|paymob|price|codes|bookings)/i
-const PUBLIC_OK = /(api\/public|api\/auth|webhooks|card-check|verify|health|version|logo|security\/csp-report|passport\/public|h5p\/\[blockId\]\/f|videos\/p\/|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|cron\/)/
+const PUBLIC_OK = /(api\/public|api\/auth|webhooks|card-check|verify|health|version|logo|security\/csp-report|passport\/public|h5p\/\[blockId\]\/f|videos\/p\/|account\/setup|admissions\/apply|staff-applications\/apply|landing\/inquiries|cron\/|api\/register|spotlight\/\[id\]\/mark)/
 
 const rows = []
 for (const f of files) {
@@ -27,7 +27,10 @@ for (const f of files) {
   const path = f.replace(/\\/g, '/')
   const reexport = /^export \{ [A-Z, ]+ \} from/m.test(s) && s.split('\n').filter((l) => l.trim()).length < 4
   const auth = /[a-zA-Z]+(User|Admin|Staff)\(|requireSuperAdmin|requireSession|requirePermission|requireAuth|auth\(\)|getServerSession|verifyCron|CRON_SECRET|hmac|HMAC|token|guard\(|withAuth|requireStaff|requirePortal|session/i.test(s)
+    // module gates (lib/<module>/http.ts: worker / staff / signedIn / …Gate / …Viewer) and retired template routes (always 404)
+    || /await (worker|staff|signedIn|gate|who|exchangeContext|[a-z]+Gate|[a-zA-Z]*Viewer)\(|Endpoint deprecated/.test(s)
   const perm = /[a-zA-Z]+(User|Admin|Staff)\(|requireSuperAdmin|requirePermission|checkPermission|canSee|hasPermission|useMyPermissions|can\(|allowsCampus|permissionFor|effectivePermission|isSuperAdmin|role\s*(===|!==|in)|\.includes\(session\.user\.role|ROLES|countOnly|guard\(/.test(s)
+    || /await (staff|[a-z]+Gate)\(\s*'(read|create|update|delete|approve|export)'|Endpoint deprecated/.test(s)
   const zod = /z\.object|safeParse|\.parse\(/.test(s)
   const money = MONEY.test(path)
   const monthLock = /withMonthLock|closedMonthMessage|MonthLocked/.test(s)

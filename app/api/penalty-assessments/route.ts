@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
+import { qFieldEnum, qInt } from '@/lib/http/query'
 
 const financeRoles: Role[] = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT']
 
@@ -15,8 +16,8 @@ export async function GET(request: NextRequest) {
     return errors.forbidden()
   }
   const params = new URL(request.url).searchParams
-  const status = params.get('status') as 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAIVED' | 'POSTED' | 'REVERSED' | null
-  const type = params.get('type') as 'STUDENT_ABSENCE' | 'STUDENT_LEAVE' | 'TEACHER_LATE' | 'TEACHER_LEAVE' | null
+  const status = qFieldEnum<'PENDING' | 'APPROVED' | 'REJECTED' | 'WAIVED' | 'POSTED' | 'REVERSED'>('PenaltyAssessment', 'status', params.get('status'))
+  const type = qFieldEnum<'STUDENT_ABSENCE' | 'STUDENT_LEAVE' | 'TEACHER_LATE' | 'TEACHER_LEAVE'>('PenaltyAssessment', 'type', params.get('type'))
   const assessments = await prisma.penaltyAssessment.findMany({
     where: { ...(status ? { status } : {}), ...(type ? { type } : {}) },
     include: {
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
       salarySlip: { select: { month: true, status: true } },
     },
     orderBy: { createdAt: 'desc' },
-    take: Math.min(Number(params.get('limit') ?? 100), 200),
+    take: qInt(params.get('limit'), 100, 1, 200),
   })
   return successResponse(assessments)
 }

@@ -1,4 +1,5 @@
 'use client'
+import { notify } from '@/lib/notify'
 
 import { PAGE_TITLE_EVENT } from '@/hooks/use-page-title'
 import { roleName } from '@/lib/i18n/roles'
@@ -337,7 +338,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const u = new URL(window.location.href)
     if (u.searchParams.get('denied') !== 'old-screen') return
-    alert(L('That old screen is closed for your account. Use the menu to find the new one, or ask the Super Admin.', 'الشاشة القديمة دي مقفولة على حسابك. دوّر على الجديدة من القايمة، أو كلّم المدير العام.'))
+    notify.info(L('That old screen is closed for your account. Use the menu to find the new one, or ask the Super Admin.', 'الشاشة القديمة دي مقفولة على حسابك. دوّر على الجديدة من القايمة، أو كلّم المدير العام.'))
     u.searchParams.delete('denied')
     window.history.replaceState(null, '', u.pathname + (u.search ? u.search : ''))
   }, [])

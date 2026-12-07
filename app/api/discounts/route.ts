@@ -105,7 +105,8 @@ async function POST_(request: NextRequest) {
   if (type.approvalMode !== 'MANAGER' && !canGive && !canApprove) return errors.forbidden()
   const status = type.approvalMode === 'STAFF_WITH_APPROVAL' && !canApprove ? 'PENDING' : 'ACTIVE'
 
-  // Value
+  // Value — a typed 0 gives nothing and only clutters the student's list (night hunt 7/12)
+  if (d.value != null && d.value <= 0) return errors.badRequest('The discount must be more than 0 · قيمة الخصم لازم تكون أكبر من صفر')
   let value = Number(type.value)
   if (type.editableValue && d.value != null) {
     const max = type.maxValue != null ? Number(type.maxValue) : type.valueType === 'PERCENT' ? 100 : Infinity
@@ -134,6 +135,18 @@ async function POST_(request: NextRequest) {
   if (d.trackId) {
     const track = await prisma.track.findUnique({ where: { id: d.trackId }, select: { id: true } })
     if (!track) return errors.notFound('Track')
+  }
+
+  // night hunt 7/12: the same discount given twice to the same target (a double click, or two staff) stacked on every invoice.
+  // A one-time / first-month discount that was already USED may be given again; anything else is refused while it is on.
+  const same = await prisma.discountAssignment.findFirst({
+    where: { discountTypeId: type.id, studentId: d.studentId ?? null, classSectionId: d.classSectionId ?? null, trackId: d.trackId ?? null, status: { in: ['ACTIVE', 'PENDING'] } },
+    select: { status: true, timesUsed: true },
+  })
+  if (same && (type.duration === 'EVERY_CYCLE' || same.timesUsed === 0)) {
+    return errors.conflict(same.status === 'PENDING'
+      ? 'This discount is already waiting for approval for the same student / group · الخصم ده مستني موافقة لنفس الطالب / الجروب'
+      : 'This discount is already given to the same student / group · الخصم ده متدي بالفعل لنفس الطالب / الجروب')
   }
 
   const assignment = await prisma.discountAssignment.create({

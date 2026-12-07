@@ -7,6 +7,7 @@ import {
   approveSubjectEnrollmentSchema,
 } from '@/lib/validation/academic'
 import type { Role } from '@prisma/client'
+import { qFieldEnum } from '@/lib/http/query'
 
 /** GET — list subject enrollments (filter by studentEnrollmentId or status) */
 export async function GET(request: NextRequest) {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const studentEnrollmentId = searchParams.get('studentEnrollmentId')
-  const status = searchParams.get('status')
+  const status = qFieldEnum('SubjectEnrollment', 'status', searchParams.get('status'))
 
   const rows = await prisma.subjectEnrollment.findMany({
     where: {
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'subject_enrollments', 'create')
   if (denied) return denied
 
-  const parsed = subjectEnrollmentRequestSchema.safeParse(await request.json())
+  const parsed = subjectEnrollmentRequestSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const enrollment = await prisma.studentEnrollment.findUnique({
@@ -113,7 +114,7 @@ export async function PATCH(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'subject_enrollments', 'update')
   if (denied) return denied
 
-  const parsed = approveSubjectEnrollmentSchema.safeParse(await request.json())
+  const parsed = approveSubjectEnrollmentSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const status = parsed.data.approve ? 'APPROVED' : 'REJECTED'

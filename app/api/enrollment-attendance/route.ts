@@ -1,3 +1,4 @@
+import { cairoToday } from '@/lib/dates/cairo'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -16,6 +17,7 @@ import { syncGroupProgress } from '@/lib/groups/sync-progress'
 import { applyExcuses, afterAttendanceSaved } from '@/lib/attendance/after-save'
 import { afterAttendanceForReport } from '@/lib/session-reports/engine'
 import { cycleFullRefusal, groupAttendanceAccess } from '@/lib/attendance/access'
+import { qDay, qInt } from '@/lib/http/query'
 
 const ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const
 
@@ -43,6 +45,11 @@ async function assertCanMarkGroup(
   // A closed cycle takes no NEW sessions (corrections of its own past dates are fine).
   if (group.status === 'COMPLETED' && attendanceDate && group.completedAt && new Date(attendanceDate) > group.completedAt) {
     return errors.conflict("This group's cycle is closed. Record attendance in the group of the next cycle · الشهر ده اتقفل. سجّل الحضور في جروب الشهر الجاي")
+  }
+  // night hunt 7/12: a session that has not happened yet cannot be marked (tomorrow picked by mistake counted a held session,
+  // started the group, moved its end date and its pay). Cairo's today is the last day allowed.
+  if (attendanceDate && attendanceDate.slice(0, 10) > cairoToday()) {
+    return errorResponse('FUTURE_DATE', 'This day has not come yet · اليوم ده لسه ماجاش — الحضور بيتسجّل يوم الحصة أو بعدها', 400)
   }
   // F12: the month's sessions are all held → no new session date until the group moves to the next month
   if (attendanceDate) {
@@ -73,10 +80,10 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const classSectionId = searchParams.get('classSectionId')
-  const date = searchParams.get('date')
+  const date = qDay(searchParams.get('date')) ? searchParams.get('date') : null
   const studentEnrollmentId = searchParams.get('studentEnrollmentId')
   const studentId = searchParams.get('studentId')
-  const limit = Math.min(Number(searchParams.get('limit') ?? 60), 200)
+  const limit = qInt(searchParams.get('limit'), 60, 1, 200)
 
   // SECURITY: teachers only read their own groups; branch-scoped staff only
   // their branch (this used to return any group's attendance to any teacher).

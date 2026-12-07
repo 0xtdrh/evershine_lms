@@ -4,7 +4,7 @@ import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { FilterBar } from '@/components/ui/filter-bar'
-import { ask } from '@/components/ui/confirm-dialog'
+import { ask, askText } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useState, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
@@ -647,8 +647,8 @@ export default function AdmissionsDashboard() {
 
                 <div className="flex justify-between pt-4 border-t border-slate-200">
                   <Button variant="outline" className={`text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 ${canDecline ? '' : 'invisible'}`}
-                    onClick={() => {
-                      const reason = prompt('Reason for declining this application (Optional):')
+                    onClick={async () => {
+                      const reason = await askText(L('Decline this application? The reason (optional):', 'ترفض الطلب ده؟ السبب (اختياري):'), { yes: L('Decline', 'ارفض'), danger: true })
                       if (reason !== null) {
                         declineMutation.mutate({ id: selectedRequest.id, reason })
                       }

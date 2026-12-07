@@ -14,6 +14,7 @@ import { errors } from '@/lib/api-response'
 import { createBrandedWorkbook, workbookToBuffer, generateExcelFilename } from '@/lib/excel/report-generator'
 import type { ColumnDef } from '@/lib/excel/report-generator'
 import type { Role, Prisma } from '@prisma/client'
+import { qFieldEnum } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -23,8 +24,8 @@ export async function GET(request: NextRequest) {
   if (!checkPermission(role, 'staff_applications', 'export')) return errors.forbidden()
 
   const { searchParams } = new URL(request.url)
-  const status = searchParams.get('status') || undefined
-  const type = searchParams.get('type') || undefined
+  const status = qFieldEnum('StaffApplicationRequest', 'status', searchParams.get('status'))
+  const type = qFieldEnum('StaffApplicationRequest', 'applicantType', searchParams.get('type'))
 
   const where: Prisma.StaffApplicationRequestWhereInput = {}
   if (status && status !== 'ALL') where.status = status as Prisma.EnumStaffApplicationStatusFilter

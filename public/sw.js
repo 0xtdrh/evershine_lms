@@ -109,6 +109,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Other sites (Google fonts, Cloudinary, jsDelivr…) go straight from the page: the worker never answers for them, so the
+  // page's own CSP rules apply and nothing of another site is cached here (night hunt 7/12).
+  if (requestUrl.origin !== self.location.origin) {
+    return;
+  }
+
   // Let Next.js build assets use normal browser/CDN HTTP caching.
   // This prevents a service worker from serving chunks from a previous build.
   if (requestUrl.pathname.startsWith('/_next/')) {

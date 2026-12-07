@@ -186,7 +186,7 @@ export async function listContacts(user: User, q: { q?: string; kind?: string; s
     ],
   }
   const [rows, total] = await Promise.all([
-    prisma.crmContact.findMany({ where, orderBy: [{ score: 'desc' }, { createdAt: 'asc' }], take: Math.min(200, q.take ?? 60), skip: q.skip ?? 0 }),
+    prisma.crmContact.findMany({ where, orderBy: [{ score: 'desc' }, { createdAt: 'asc' }], take: Math.min(200, Math.max(1, Math.floor(q.take ?? 60) || 60)), skip: Math.max(0, Math.floor(q.skip ?? 0) || 0) }),
     prisma.crmContact.count({ where }),
   ])
   const owners = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId).filter((x): x is string => !!x))] } }, select: { id: true, displayName: true, email: true } })

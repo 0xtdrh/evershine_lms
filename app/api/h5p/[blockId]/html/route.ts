@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ bloc
     // S84: the file lives gzip-compressed in the database (LessonHtmlFile); never a direct link
     const f = await prisma.lessonHtmlFile.findUnique({ where: { id: a.publicId }, select: { gz: true, bytes: true, sha256: true } })
     if (!f) return page('The file was not found. Upload it again.', 404)
-    if (f.bytes > MAX_HTML_BYTES) return page('The file is too big (10 MB at most).', 413)
+    if (f.bytes > MAX_HTML_BYTES) return page('The file is too big (10 MB at most). · الملف كبير (10 ميجا بالكتير).', 413)
     html = gunzipSync(Buffer.from(f.gz)).toString('utf8')
     version = f.sha256.slice(0, 16) // S92: a new upload = a new version (saved progress of the old one is offered to the file)
   } catch {

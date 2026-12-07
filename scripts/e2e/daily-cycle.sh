@@ -25,6 +25,7 @@ URL="mysql://root@127.0.0.1:${DB_PORT}/e2e"
 B="http://localhost:${APP_PORT}"
 JAR="$(mktemp)"
 SECRET="e2e-local-only-$(date +%s)-secret-value"
+printf '%s' "$SECRET" > /d/tn-e2e-secret.txt
 PASS=0; FAIL=0
 M() { "$MYSQL_DIR/bin/mysql.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root --default-character-set=utf8mb4 -B -N e2e -e "$1" | tr -d '\r'; }
 ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
@@ -778,6 +779,7 @@ check "portal 'next sessions': the makeup session is marked" "$(api GET /api/stu
 HID=$(M "SELECT id FROM Holiday WHERE name='E2E holiday' LIMIT 1")
 api DELETE /api/holidays/$HID >/dev/null
 check "holiday removed -> the day is a normal session again" "$(api GET "/api/groups/schedule?from=$(D 1)&to=$(D 1)" | jq_ "any(s['status']=='HOLIDAY' for s in d['data']['sessions'] if s['groupId']=='$PH')")" "False"
+check "a holiday range that ends before it starts, or is longer than 60 days, is refused (it used to be cut quietly)" "$(api POST /api/holidays "{\"date\":\"$(D 50)\",\"toDate\":\"$(D 45)\",\"name\":\"x bad\"}" | jq_ "d['success']")/$(api POST /api/holidays "{\"date\":\"$(D 50)\",\"toDate\":\"$(D 120)\",\"name\":\"x long\"}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM Holiday WHERE name IN ('x bad','x long')")" "False/False/0"
 
 # E) renewals: reminder, parent answers in the portal, early discount, churn reasons
 api PUT /api/renewals/settings '{"sessionsBefore":2}' >/dev/null
@@ -946,6 +948,7 @@ check "no rule = accepted automatically" "$(ppost POST /api/guardian-portal/excu
 check "the attendance sheet shows the excuse" "$(api GET "/api/enrollment-attendance/roster?classSectionId=$WB&date=$(D 0)" | jq_ "[e['excuse']['status'] for e in d['data']['enrollments'] if e['studentEnrollmentId']=='$W1E'][0]")" "APPROVED"
 sess $WB "$(D 0)" "$(rec $W1E ABSENT),$(rec $W2E PRESENT)" >/dev/null
 check "absent with an approved excuse is saved as EXCUSED" "$(M "SELECT status FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$W1E' AND attendanceDate='$(D 0)'")" "EXCUSED"
+check "night hunt 7/12: attendance for a day that has not come yet is refused (FUTURE_DATE), nothing saved" "$(sess $WB "$(D 2)" "$(rec $W1E PRESENT)" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$W1E' AND attendanceDate='$(D 2)'")" "FUTURE_DATE/0"
 check "too late: 5 days after the session refused" "$(ppost POST /api/guardian-portal/excuses "{\"studentId\":\"$W1\",\"classSectionId\":\"$WB\",\"sessionDate\":\"$(D -5)\",\"reason\":\"late\"}" | jq_ "d['success']")" "False"
 check "parent cannot excuse another family's child" "$(ppost POST /api/guardian-portal/excuses "{\"studentId\":\"$W3\",\"classSectionId\":\"$WB\",\"sessionDate\":\"$(D 1)\",\"reason\":\"x\"}" | jq_ "d['success']")" "False"
 check "secretary cannot change excuse settings" "$(secapi PUT /api/absence-excuses/rules '{"rules":[]}' | jq_ "d['success']")" "False"
@@ -999,6 +1002,7 @@ check "birthday certificate data for the parent" "$(curl -s -o /dev/null -w '%{h
 check "manager dashboard numbers" "$(api GET /api/dashboard/insights | jq_ "[m['key'] for m in d['data']['metrics']][:4]")" "['income', 'collection', 'students', 'renewal']"
 check "secretary dashboard numbers" "$(secapi GET /api/dashboard/insights | jq_ "d['data']['metrics'][0]['key']")" "followups"
 check "morning summary sent once a day to the managers" "$(echo "$DAILY" | jq_ "d['morningSummary']['sent']>=1")/$(M "SELECT COUNT(*) FROM Notification WHERE type='MORNING_SUMMARY' AND userId='$SA_ID'")" "True/1"
+check "S1 (owner 7/12): the nightly money check runs every money rule and finds nothing broken" "$(echo "$DAILY" | jq_ "(d['moneyCheck']['rules'] > 5, d['moneyCheck']['broken'], d['moneyCheck']['failed'])")" "(True, 0, 0)"
 # 8) holiday → families told
 HOL=$(api POST /api/holidays "{\"date\":\"$(D 3)\",\"name\":\"E2E day off\",\"campusId\":\"$CAMPUS\"}")
 check "holiday on a session day → families told" "$(NOTIF HOLIDAY | python -c "import sys;print(int(sys.stdin.read())>=1)")" "True"
@@ -1796,6 +1800,7 @@ M "UPDATE Teacher SET campusId='$CALTC' WHERE id='$CALT'"
 TCHID=$CALT
 SABS=$(secapi POST /api/teacher-absences "{\"teacherId\":\"$TCHID\",\"date\":\"$(D 25)\",\"scope\":\"FULL_DAY\",\"reason\":\"called in sick (e2e)\"}")
 check "the secretary records an absence for an instructor of her place (from the screen)" "$(echo "$SABS" | jq_ "d['success'] or (d.get('error') or {}).get('message')")" "True"
+check "night hunt 7/12: the same instructor absence for the same day cannot be recorded twice" "$(secapi POST /api/teacher-absences "{\"teacherId\":\"$TCHID\",\"date\":\"$(D 25)\",\"scope\":\"FULL_DAY\",\"reason\":\"again (e2e)\"}" | jq_ "d['success']")" "False"
 M "DELETE FROM TeacherAbsence WHERE id='$(echo "$SABS" | jq_ "d['data']['id']")'"
 api POST /api/users/create-admin "{\"firstName\":\"Main\",\"lastName\":\"Admin\",\"email\":\"m0admin@e2e.local\",\"password\":\"E2eAdm12345\",\"role\":\"ADMIN\",\"campusId\":\"$CAMPUS\"}" >/dev/null
 api POST /api/users/create-admin "{\"firstName\":\"Other\",\"lastName\":\"Sec\",\"email\":\"m0secb@e2e.local\",\"password\":\"E2eSecB12345\",\"role\":\"SECRETARY\",\"campusId\":\"$PB\"}" >/dev/null
@@ -2166,7 +2171,15 @@ check "the monthly invoice itself is unchanged (price only)" "$(M "SELECT COUNT(
 check "an exempt student (exception) is not charged" "$(M "SELECT COUNT(*) FROM StudentFeeCharge WHERE studentId='$FS2' AND feeTypeId='$FPL'")" "0"
 api POST /api/groups/$FG/generate-invoices "{\"studentId\":\"$FS1\"}" >/dev/null
 check "never twice for the same month" "$(M "SELECT COUNT(*) FROM StudentFeeCharge WHERE studentId='$FS1' AND feeTypeId='$FPL'")" "1"
+M "UPDATE FeeInvoice SET status='CANCELLED' WHERE studentId='$FS2' AND classSectionId='$FG'"
+api POST /api/groups/$FG/generate-invoices "{\"studentId\":\"$FS2\"}" >/dev/null & BP1=$!
+api POST /api/groups/$FG/generate-invoices "{\"studentId\":\"$FS2\"}" >/dev/null & BP2=$!
+api POST /api/groups/$FG/generate-invoices "{\"studentId\":\"$FS2\"}" >/dev/null & BP3=$!
+wait $BP1 $BP2 $BP3
+check "night hunt 7/12: three «make the invoices» at the same moment bill the student ONCE (a double click used to bill twice)" "$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$FS2' AND classSectionId='$FG' AND status<>'CANCELLED'")" "1"
 check "an optional fee added by hand (kit, once) — and refused the second time" "$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(api GET /api/students/$FS2/fees | jq_ "len(d['data'])")" "True/False/1"
+M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id=(SELECT invoiceId FROM StudentFeeCharge WHERE studentId='$FS2' AND feeTypeId='$FKIT')"
+check "night hunt 7/12: a fee whose invoice was cancelled can be charged again (it used to count as charged for good)" "$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM StudentFeeCharge WHERE studentId='$FS2' AND feeTypeId='$FKIT'")" "True/1"
 M "UPDATE FeeInvoice SET dueDate = DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE id='$FINV'"
 check "unpaid platform fee past its due date → this student cannot move to the next month" "$(api GET /api/groups/$FG | jq_ "('$FS1' in d['data']['feeBlocked'], '$FS2' in d['data']['feeBlocked'])")" "(True, False)"
 api PUT /api/fee-types/settings '{"payFirst":"FEES"}' >/dev/null
@@ -2805,7 +2818,9 @@ check "…a clash with his other sessions is refused" "$(api PATCH /api/one-to-o
 check "staff change the instructor" "$(api PATCH /api/one-to-one/$RG "{\"teacherId\":\"$EW\"}" | jq_ "d['success']")/$(M "SELECT teacherId='$EW' FROM SubjectOffering WHERE classSectionId='$RG'")" "True/1"
 check "a released time: a new one is set and the note closes" "$(api PATCH /api/one-to-one/$ODB '{"slots":[{"dayOfWeek":4,"time":"05:30","mode":"BRANCH"}]}' | jq_ "d['success']")/$(M "SELECT JSON_LENGTH(scheduleSlots) FROM ClassSection WHERE id='$ODB'")/$(M "SELECT state FROM OneToOneEvent WHERE classSectionId='$ODB' AND kind='RELEASE'")" "True/1/DONE"
 api POST /api/one-to-one/prices "{\"levelId\":\"$CVL\",\"plan\":\"PACKAGE\",\"sessions\":3,\"price\":750,\"minutes\":60}" >/dev/null
-BK() { api POST /api/one-to-one "{\"studentIds\":[\"$OS3\"],\"campusId\":\"$CAMPUS\",\"levelId\":\"$CVL\",\"plan\":\"PACKAGE\",\"sessions\":3,\"slots\":[{\"dayOfWeek\":1,\"time\":\"$1\",\"mode\":\"BRANCH\"}],\"teacherId\":\"$CALT\"}"; }
+# a weekday 3 days from today: «E2E Lessons D» is moved to the CURRENT time, so a fixed Monday 03:00 clashed when the run passed Monday ~02:00 (8/12)
+BKD=$(python -c "import datetime;print(datetime.date.fromisoformat('$(D 3)').isoweekday() % 7)")
+BK() { api POST /api/one-to-one "{\"studentIds\":[\"$OS3\"],\"campusId\":\"$CAMPUS\",\"levelId\":\"$CVL\",\"plan\":\"PACKAGE\",\"sessions\":3,\"slots\":[{\"dayOfWeek\":$BKD,\"time\":\"$1\",\"mode\":\"BRANCH\"}],\"teacherId\":\"$CALT\"}"; }
 SH1=$(BK 03:00 | jq_ "d['data']['groupId']")
 check "a 60-minute One-to-One: stored with its length" "$(M "SELECT sessionMinutes FROM ClassSection WHERE id='$SH1'")" "60"
 check "…an hour later is free (not the company's 90 minutes)" "$(BK 04:00 | jq_ "d['success']")" "True"
@@ -3277,7 +3292,12 @@ check "an instructor cannot run the check" "$(curl -s -o /dev/null -w '%{http_co
 curl -s -o /dev/null -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.8.88' -d '{"firstName":"Dupkid","lastName":"E2e","fullNameAr":"طفل مكرر","fatherName":"Dparent","dateOfBirth":"2015-01-01","gender":"MALE","address":"Sheraton street, Hurghada","city":"Hurghada","phoneNumber":"01000000889","emergencyContact":"01000000882","guardianFirstName":"Dparent","guardianLastName":"E2e","guardianPhoneNumber":"01000000882","guardianRelationship":"Father","preferredCampusId":"","preferredShift":"","deliveryMode":"PHYSICAL","termsAccepted":true}' $B/api/admissions/apply
 DAR=$(M "SELECT id FROM AdmissionRequest WHERE firstName='Dupkid' AND status='PENDING' LIMIT 1")
 check "approving an online application for a child already registered asks first" "$(api POST /api/admissions/$DAR/approve "{\"campusId\":\"$CAMPUS\"}" | jq_ "d['error']['code']")/$(M "SELECT status FROM AdmissionRequest WHERE id='$DAR'")" "DUPLICATE_SUSPECT/PENDING"
-check "…and approves it when staff say it is another child" "$(api POST /api/admissions/$DAR/approve "{\"campusId\":\"$CAMPUS\",\"confirmNotDuplicate\":true}" | jq_ "d['success']")/$(M "SELECT status FROM AdmissionRequest WHERE id='$DAR'")" "True/APPROVED"
+DA1=$(mktemp); DA2=$(mktemp)
+api POST /api/admissions/$DAR/approve "{\"campusId\":\"$CAMPUS\",\"confirmNotDuplicate\":true}" > "$DA1" & DP1=$!
+api POST /api/admissions/$DAR/approve "{\"campusId\":\"$CAMPUS\",\"confirmNotDuplicate\":true}" > "$DA2" & DP2=$!
+wait $DP1 $DP2
+check "…and approves it when staff say it is another child — ONCE, even with two clicks at the same moment (night hunt 7/12)" "$( (cat "$DA1"; echo; cat "$DA2"; echo) | python -c "import sys,json;print(sorted(json.loads(l)['success'] for l in sys.stdin if l.strip()))")/$(M "SELECT status FROM AdmissionRequest WHERE id='$DAR'")" "[False, True]/APPROVED"
+rm -f "$DA1" "$DA2"
 echo "== 89. Months of a group: every billing cycle opens from the group window (b03, 2026-11-08)"
 MA=$(M "SELECT l.classSectionId FROM GroupCycleLog l JOIN FeeInvoice i ON i.classSectionId=l.classSectionId WHERE l.newClassSectionId IS NOT NULL ORDER BY l.completedAt DESC LIMIT 1")
 MB=$(M "SELECT newClassSectionId FROM GroupCycleLog WHERE classSectionId='$MA' AND newClassSectionId IS NOT NULL ORDER BY completedAt DESC LIMIT 1")
@@ -4494,6 +4514,10 @@ check "the person marks it done → the manager is told; she cannot delete a tas
 WT3=$(secapi POST /api/work/tasks "{\"title\":\"Open the cash box\",\"dueDate\":\"$(D 0)\",\"repeat\":\"DAILY\"}" | jq_ "d['data']['id']")
 secapi PATCH /api/work/tasks/$WT3 '{"status":"DONE"}' >/dev/null
 check "a daily task done → tomorrow's one is made by itself" "$(M "SELECT COUNT(*) FROM WorkTask WHERE title='Open the cash box' AND status='TODO' AND dueDate='$(D 1)' AND assigneeId='$SECU'")" "1"
+secapi PATCH /api/work/tasks/$WT3 '{"status":"DONE"}' >/dev/null
+secapi PATCH /api/work/tasks/$WT3 '{"status":"TODO"}' >/dev/null
+secapi PATCH /api/work/tasks/$WT3 '{"status":"DONE"}' >/dev/null
+check "night hunt 7/12: done again, or done → back → done, never makes a second «tomorrow» task" "$(M "SELECT COUNT(*) FROM WorkTask WHERE title='Open the cash box' AND status='TODO' AND dueDate='$(D 1)' AND assigneeId='$SECU'")" "1"
 WP=$(api POST /api/work/projects "{\"title\":\"Robotics day\",\"templateKey\":\"EVENT\",\"startDate\":\"$(D 0)\",\"people\":{\"SECRETARY\":\"$SECU\"}}" | jq_ "d['data']['id']")
 check "a project from a template: its tasks with their dates; the chosen person gets hers; the secretary cannot make projects" "$(M "SELECT COUNT(*) FROM WorkTask WHERE projectId='$WP'")/$(M "SELECT CONCAT(dueDate,'/',assigneeId='$SECU') FROM WorkTask WHERE projectId='$WP' AND \`order\`=3")/$(secapi POST /api/work/projects "{\"title\":\"x project\",\"startDate\":\"$(D 0)\"}" | jq_ "d['success']")" "6/$(D 14)/1/False"
 check "projects list: progress counted" "$(api GET /api/work/projects | jq_ "[(p['total'], p['done'], p['pct']) for p in d['data']['projects'] if p['id']=='$WP']")" "[(6, 0, 0)]"
@@ -5200,6 +5224,13 @@ EPID=$(api POST /api/schedule-periods "{\"name\":\"E2E Edit Period\",\"fromDate\
 M "UPDATE SchedulePeriod SET noticeSentAt=NOW() WHERE id='$EPID'" >/dev/null
 EPR=$(api PATCH /api/schedule-periods/$EPID "{\"name\":\"E2E Edit Period 2\",\"fromDate\":\"$(date -d '+45 days' +%F)\",\"toDate\":\"$(date -d '+60 days' +%F)\",\"noticeDays\":7}")
 check "1-ج «edit the period»: new name / dates / notice days saved, and new dates = families told again; an end before the start is refused" "$(M "SELECT CONCAT(name,'/',toDate='$(date -d '+60 days' +%F)','/',noticeDays,'/',noticeSentAt IS NULL) FROM SchedulePeriod WHERE id='$EPID'")/$(api PATCH /api/schedule-periods/$EPID "{\"name\":\"x2\",\"fromDate\":\"$(date -d '+45 days' +%F)\",\"toDate\":\"$(date -d '+44 days' +%F)\"}" | jq_ "d['success']")" "E2E Edit Period 2/1/7/1/False"
+FX=$(date -d '+50 days' +%F); FY=$(date -d '+55 days' +%F)
+OVR=$(api POST /api/schedule-periods "{\"name\":\"E2E Overlap\",\"fromDate\":\"$FX\",\"toDate\":\"$FY\"}")
+OKP=$(api POST /api/schedule-periods "{\"name\":\"E2E After\",\"fromDate\":\"$(date -d '+70 days' +%F)\",\"toDate\":\"$(date -d '+75 days' +%F)\"}")
+OKI=$(echo "$OKP" | jq_ "d['data']['id']")
+check "temporary times: a second company period on the same days is refused (409 OVERLAP); other days are fine; moving it onto the first one is refused too" "$(echo "$OVR" | jq_ "d['success'], d.get('error',{}).get('code')")/$(echo "$OKP" | jq_ "d['success']")/$(api PATCH /api/schedule-periods/$OKI "{\"name\":\"E2E After\",\"fromDate\":\"$FX\",\"toDate\":\"$FY\"}" | jq_ "d['success']")" "False OVERLAP/True/False"
+check "temporary times: a period cannot be moved to days that are already over" "$(api PATCH /api/schedule-periods/$OKI "{\"name\":\"E2E After\",\"fromDate\":\"$(D -20)\",\"toDate\":\"$(D -10)\"}" | jq_ "d['success']")" "False"
+api DELETE /api/schedule-periods/$OKI >/dev/null
 api DELETE /api/schedule-periods/$EPID >/dev/null
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
@@ -5226,10 +5257,20 @@ check "month report / month close / P&L = business growth / owner board (income,
 echo "== 114. SECURITY PROBES (owner 4/12): read without sign-in · write as nobody / parent / student · another branch's ids"
 RP=$(npx tsx scripts/security/read-probe.ts "$B" 2>&1); echo "$RP" | grep -E "^(OPEN|CRASH)" | sed 's/^/   /'
 check "every page that shows data refuses a stranger (only the public ones answer) and nothing crashes" "$(echo "$RP" | tail -1 | sed -E 's/^[0-9]+ routes read without sign-in; //')" "0 to look at"
-WP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/write-probe.ts "$B" 2>&1); echo "$WP" | grep -E "^BAD" | sed 's/^/   /'
+WP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/write-probe.ts "$B" 2>&1; echo "exit=$?"); echo "$WP" > /d/tn-e2e-write-probe.txt; echo "$WP" | grep -q "calls;" || { echo "   (write probe ended without a result: $(echo "$WP" | tail -1) — trying once more)"; WP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/write-probe.ts "$B" 2>&1; echo "exit=$?"); echo "$WP" >> /d/tn-e2e-write-probe.txt; }; echo "$WP" | grep -E "^BAD|Error|error" | head -5 | sed 's/^/   /'
 check "every page that changes data refuses a stranger / parent / student outside their own area; money and accounts untouched" "$(echo "$WP" | grep -E "[0-9]+ calls;" | tail -1 | sed -E 's/^[0-9]+ calls; //')" "0 answered 2xx / 5xx; money & account tables changed: none"
 PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" 2>&1); echo "$PP" | grep -E "^BAD" | sed 's/^/   /'
 check "a branch manager cannot open a student / group / invoice of another branch" "$(echo "$PP" | tail -1 | sed -E 's/^[0-9]+ routes opened by a branch manager with another branch.s ids; //')" "0 did not refuse"
+PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/param-probe.ts "$B" 2>&1)
+echo "$PP" | grep "^CRASH" | sed 's/^/   /'
+check "night hunt 7/12: every page that shows data survives nonsense in the address (page -3, limit abc, date 2026-99-99…) — no crash" "$(echo "$PP" | tail -1 | grep -o '[0-9]* crashed')" "0 crashed"
+IP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/idor-probe.ts "$B" 2>&1); echo "$IP" | grep -E "^LEAK|Error" | sed 's/^/   /'
+check "S3 (owner 7/12): a parent / student / instructor / secretary changing the id in the address gets nobody else's data" "$(echo "$IP" | grep -E "[0-9]+ checks," | tail -1 | sed -E 's/^[0-9]+ checks, //')" "0 possible leaks"
+echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
+MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
+check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
+MF=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-fuzz.ts "$B" 80 7 2>&1); echo "$MF" | grep -E "^(CRASH|BROKEN)|Error" | sed 's/^/   /'
+check "80 random money steps at the same moment: no crash, every money rule still holds" "$(echo "$MF" | grep -E "random steps;" | tail -1 | sed -E 's/^[0-9]+ random steps; //' | sed -E 's/ of [0-9]+ money rules broken/ rules broken/')" "0 crashes; 0 rules broken"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 grep -E "⨯|Error:" /d/tn-e2e-app.log | grep -v webpackBuildWorker | head -5

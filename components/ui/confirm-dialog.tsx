@@ -10,10 +10,12 @@
  * Words like delete / remove / cancel / stop make the yes button red. Never throws; without the host it falls back to window.confirm.
  */
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 export interface AskOptions { yes?: string; no?: string; danger?: boolean; title?: string }
-interface Pending { message: string; opts: AskOptions; resolve: (ok: boolean) => void }
+/** askText: a box to write in (placeholder, a starting value, at least `min` letters before «yes» works, a number box) */
+export interface AskTextOptions extends AskOptions { placeholder?: string; value?: string; min?: number; number?: boolean }
+interface Pending { message: string; opts: AskTextOptions; text?: boolean; resolve: (ok: boolean, text?: string) => void }
 
 let current: Pending | null = null
 let mounted = 0
@@ -33,11 +35,25 @@ export function ask(message: string, opts: AskOptions = {}): Promise<boolean> {
   })
 }
 
-function answer(ok: boolean) {
+/**
+ * night hunt 7/12: the same window with a box to write in — instead of the browser's window.prompt(), which the app's
+ * built-in browser and installed phone apps block (the button then did nothing). Resolves the text, or null for «no».
+ */
+export function askText(message: string, opts: AskTextOptions = {}): Promise<string | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null)
+  if (!mounted) return Promise.resolve(window.prompt(message, opts.value ?? ''))
+  if (current) current.resolve(false)
+  return new Promise<string | null>((resolve) => {
+    current = { message, opts, text: true, resolve: (ok, text) => resolve(ok ? (text ?? '').trim() : null) }
+    emit()
+  })
+}
+
+function answer(ok: boolean, text?: string) {
   const p = current
   current = null
   emit()
-  p?.resolve(ok)
+  p?.resolve(ok, text)
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
@@ -45,14 +61,19 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 export function ConfirmHost() {
   const p = useSyncExternalStore(subscribe, () => current, () => null)
   const yesRef = useRef<HTMLButtonElement>(null)
+  const boxRef = useRef<HTMLInputElement>(null)
+  const [text, setText] = useState('')
+  const short = !!p?.text && text.trim().length < (p.opts.min ?? 0)
 
   useEffect(() => { mounted++; return () => { mounted--; if (current) answer(false) } }, [])
   useEffect(() => {
     if (!p) return
-    yesRef.current?.focus()
+    setText(p.opts.value ?? '')
+    if (p.text) setTimeout(() => boxRef.current?.focus(), 30)
+    else yesRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); answer(false) }
-      if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); answer(true) }
+      if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); yesRef.current?.click() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -76,11 +97,18 @@ export function ConfirmHost() {
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
         {p.opts.title && <p className="mb-1 text-base font-bold text-slate-900">{p.opts.title}</p>}
         <p id="tn-confirm-msg" className="whitespace-pre-line text-[15px] leading-relaxed text-slate-700">{p.message}</p>
+        {p.text && (
+          <input
+            ref={boxRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={p.opts.placeholder}
+            type={p.opts.number ? 'number' : 'text'} inputMode={p.opts.number ? 'numeric' : undefined} aria-labelledby="tn-confirm-msg"
+            className="mt-3 h-11 w-full rounded-xl border border-slate-300 px-3 text-[15px] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
+        )}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={() => answer(false)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98]">{no}</button>
           <button
-            ref={yesRef} type="button" onClick={() => answer(true)}
-            className={`min-h-11 rounded-xl px-4 text-sm font-bold text-white shadow active:scale-[0.98] ${danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+            ref={yesRef} type="button" disabled={short} onClick={() => { if (!short) answer(true, text) }}
+            className={`min-h-11 rounded-xl px-4 text-sm font-bold text-white shadow active:scale-[0.98] disabled:opacity-50 ${danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}
           >{yes}</button>
         </div>
       </div>

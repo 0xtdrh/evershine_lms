@@ -205,28 +205,37 @@ export async function POST(request: NextRequest) {
     const alreadyHasCertificate = await prisma.certificate.findUnique({ where: { levelResultId: result.id } })
     if (!alreadyHasCertificate) {
       const subject = await prisma.academicSubject.findUnique({ where: { id: data.subjectId }, select: { name: true } })
-      const certificateNumber = await generateCertificateNumber()
+      // night hunt 7/12: two saves at the same moment (a double click on «save») both found no certificate; the second
+      // then hit the unique levelResultId / number and the whole save answered 500. Now: the same result keeps ONE
+      // certificate, and a clash on the number just takes the next one.
       const base = process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'
-      const qrCodeUrl = await QRCode.toDataURL(`${base}/verify/${certificateNumber}`, {
-        errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2,
-      })
       const defaultTemplate = await prisma.certificateTemplate.findFirst({ where: { isDefault: true } })
-
-      await prisma.certificate.create({
-        data: {
-          studentId: enrollment.studentId,
-          type: 'COMPLETION',
-          title: `${subject?.name ?? 'Course'} — Level Completion`,
-          issuedBy: session.user.id,
-          certificateNumber,
-          qrCodeUrl,
-          subjectId: data.subjectId,
-          levelResultId: result.id,
-          templateId: defaultTemplate?.id,
-          isRevealed: false, // Hidden until the reveal ceremony
-        },
-      })
-      certificateIssued = true
+      for (let attempt = 0; attempt < 3 && !certificateIssued; attempt++) {
+        const certificateNumber = await generateCertificateNumber()
+        const qrCodeUrl = await QRCode.toDataURL(`${base}/verify/${certificateNumber}`, {
+          errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2,
+        })
+        try {
+          await prisma.certificate.create({
+            data: {
+              studentId: enrollment.studentId,
+              type: 'COMPLETION',
+              title: `${subject?.name ?? 'Course'} — Level Completion`,
+              issuedBy: session.user.id,
+              certificateNumber,
+              qrCodeUrl,
+              subjectId: data.subjectId,
+              levelResultId: result.id,
+              templateId: defaultTemplate?.id,
+              isRevealed: false, // Hidden until the reveal ceremony
+            },
+          })
+          certificateIssued = true
+        } catch (e) {
+          if ((e as { code?: string }).code !== 'P2002') throw e
+          if (await prisma.certificate.findUnique({ where: { levelResultId: result.id }, select: { id: true } })) break
+        }
+      }
     }
   }
 

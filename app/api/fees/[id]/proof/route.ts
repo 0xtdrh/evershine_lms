@@ -76,7 +76,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
       return errors.validation({ errors: [{ path: ['file'], message: 'Payment proof file is required' }] } as never)
     }
     if (file.size > MAX_PROOF_SIZE) {
-      return errors.validation({ errors: [{ path: ['file'], message: 'Payment proof too large. Maximum allowed size is 4 MB.' }] } as never)
+      return errors.validation({ errors: [{ path: ['file'], message: 'Payment proof too large. Maximum allowed size is 4 MB. · صورة الإيصال كبيرة — 4 ميجا بالكتير.' }] } as never)
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())

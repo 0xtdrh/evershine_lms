@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'class_sections', 'create')
   if (denied) return denied
 
-  const parsed = createElectiveGroupSchema.safeParse(await request.json())
+  const parsed = createElectiveGroupSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const data: Prisma.ElectiveGroupUncheckedCreateInput = {

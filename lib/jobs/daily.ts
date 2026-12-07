@@ -117,5 +117,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('dripLessons', async () => (await import('@/lib/recorded/drip-job')).dripDailyJob())
   await step('websiteIps', async () => (await import('@/lib/site/analytics')).wipeOldVisitorIps())
   await step('monthClose', async () => (await import('@/lib/month-close/engine')).autoCloseLastMonth())
+  // S1 (owner 7/12): the money rules every night; any broken rule → a security alert to every Super Admin
+  await step('moneyCheck', async () => (await import('@/lib/health/money-check')).nightlyMoneyCheck())
   return out
 }

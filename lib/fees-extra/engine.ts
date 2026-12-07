@@ -80,7 +80,7 @@ export async function chargeDueFees(studentId: string, classSectionId: string, o
       if (r.mode !== 'REQUIRED' || r.amount <= 0) continue
       const key = periodKey(r.frequency, { date: at, levelId: ctx.LEVEL })
       if (!key) continue
-      const done = await prisma.studentFeeCharge.findUnique({ where: { feeTypeId_studentId_periodKey: { feeTypeId: t.id, studentId, periodKey: key } } })
+      const done = await liveCharge(t.id, studentId, key)
       if (done) continue
       lines.push({ feeTypeId: t.id, name: t.nameAr ? `${t.nameEn} / ${t.nameAr}` : t.nameEn, amount: r.amount, periodKey: key, onUnpaid: r.onUnpaid })
     }
@@ -92,6 +92,20 @@ export async function chargeDueFees(studentId: string, classSectionId: string, o
   }
 }
 
+/**
+ * The charge of this fee for this period — unless its invoice was CANCELLED (a cancelled booking, a student taken off before
+ * paying): then the old charge row is removed so the fee is charged again when he comes back (night hunt 7/12, same rule as
+ * the tuition invoice, final test C10).
+ */
+async function liveCharge(feeTypeId: string, studentId: string, periodKey: string) {
+  const c = await prisma.studentFeeCharge.findUnique({ where: { feeTypeId_studentId_periodKey: { feeTypeId, studentId, periodKey } } })
+  if (!c) return null
+  const inv = await prisma.feeInvoice.findUnique({ where: { id: c.invoiceId }, select: { status: true } })
+  if (inv && inv.status !== 'CANCELLED') return c
+  await prisma.studentFeeCharge.delete({ where: { id: c.id } }).catch(() => undefined)
+  return null
+}
+
 /** Staff add a fee to one student by hand (an optional fee, a kit, a certificate…). */
 export async function addFee(user: { id: string }, studentId: string, feeTypeId: string, amount?: number | null) {
   const t = await prisma.feeType.findUnique({ where: { id: feeTypeId }, include: { rules: true } })
@@ -101,7 +115,7 @@ export async function addFee(user: { id: string }, studentId: string, feeTypeId:
   const ctx = await feeContext(studentId, student.enrollments[0]?.classSectionId ?? null)
   const r = resolveFee({ amount: num(t.amount), frequency: t.frequency as FeeFrequency, defaultMode: t.defaultMode, onUnpaid: t.onUnpaid }, t.rules.map((x) => ({ ...x, amount: x.amount === null ? null : num(x.amount) })), ctx)
   const key = periodKey(r.frequency, { date: new Date(), levelId: ctx.LEVEL }) ?? `M:${Date.now().toString(36)}`
-  if (await prisma.studentFeeCharge.findUnique({ where: { feeTypeId_studentId_periodKey: { feeTypeId: t.id, studentId, periodKey: key } } })) throw new FeeError('Already charged for this period')
+  if (await liveCharge(t.id, studentId, key)) throw new FeeError('Already charged for this period')
   const id = await createFeesInvoice(studentId, [{ feeTypeId: t.id, name: `${t.nameEn} / ${t.nameAr}`, amount: amount ?? r.amount, periodKey: key, onUnpaid: r.onUnpaid }], { issuedBy: user.id, levelId: ctx.LEVEL, academicYear: student.academicYear, label: `Fee — ${t.nameEn}` })
   if (!id) throw new FeeError('Nothing to charge')
   const { autoPay } = await import('@/lib/wallet/engine')

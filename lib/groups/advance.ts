@@ -9,6 +9,7 @@ import { cyclePrice } from '@/lib/pricing/group-price'
 import { canSeeGroup } from '@/lib/places/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { onCycleClosed } from '@/lib/groups/cycle-closed'
 import { errors, errorResponse, successResponse } from '@/lib/api-response'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -33,7 +34,17 @@ export const bodySchema = z.object({
 
 export interface AdvanceActor { id: string; role: string; campusId?: string | null; system?: boolean }
 
+/**
+ * Night hunt 7/12: a double click (or the button + the daily auto-advance at the same moment) ran the whole close twice → two
+ * «next» groups and two invoices per student. One run at a time per group (a MySQL named lock on its own connection, like
+ * withSeatLock); the second run waits, then finds the group COMPLETED and gets the normal 409.
+ */
 export async function advanceGroupCycle(actor: AdvanceActor, id: string, body: unknown) {
+  return withNamedLock(`tn-advance:${id}`, () => advanceOnce(actor, id, body),
+    () => errors.conflict('This group is being closed right now, please wait · الجروب بيتقفل دلوقتي، استنى شوية'))
+}
+
+async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   const group = await prisma.classSection.findUnique({
     where: { id },
     include: { level: { include: { subject: true } } },

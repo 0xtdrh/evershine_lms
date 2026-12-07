@@ -19,6 +19,7 @@ import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import { canSeeTeacher } from '@/lib/places/server'
 import { getTeacherSessionsOnDate, combineDateAndTime } from '@/lib/teachers/schedule'
 import type { Role } from '@prisma/client'
+import { qFieldEnum } from '@/lib/http/query'
 
 const bodySchema = z.object({
   date: z.string().min(1),
@@ -83,6 +84,16 @@ export async function POST(request: NextRequest) {
     return errors.conflict('Absence requests need at least 6 hours notice before the session — use the force-majeure option for a genuine emergency')
   }
 
+  // night hunt 7/12: the same absence recorded twice (instructor + front desk, or a double click) = two substitutes / two deductions
+  const twice = await prisma.teacherAbsence.findFirst({
+    where: {
+      teacherId, date, status: { in: ['PENDING', 'APPROVED'] },
+      ...(parsed.data.scope === 'SINGLE_SESSION' ? { OR: [{ scope: 'FULL_DAY' }, { classSectionId: parsed.data.classSectionId }] } : {}),
+    },
+    select: { id: true },
+  })
+  if (twice) return errors.conflict('This absence is already recorded for that day · الغياب ده متسجّل لليوم ده بالفعل')
+
   const absence = await prisma.teacherAbsence.create({
     data: {
       teacherId,
@@ -129,7 +140,7 @@ export async function GET(request: NextRequest) {
   if (error || !session) return error!
   const role = session.user.role as Role
 
-  const status = request.nextUrl.searchParams.get('status')
+  const status = qFieldEnum('TeacherAbsence', 'status', request.nextUrl.searchParams.get('status'))
   const teacherIdParam = request.nextUrl.searchParams.get('teacherId')
 
   let teacherFilter: string | undefined

@@ -338,7 +338,8 @@ export async function DELETE(
   const { id } = await params
   const existing = await prisma.classSection.findUnique({
     where: { id },
-    include: { _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } },
+    // AWAITING_PAYMENT = a family holding a seat until it pays: deleting the group under it left the booking pointing nowhere
+    include: { _count: { select: { enrollments: { where: { status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } } } } } },
   })
   if (!existing) return errors.notFound('Group')
 
@@ -346,7 +347,7 @@ export async function DELETE(
   if (!(await canSeeGroup(session.user, id))) return errors.forbidden()
 
   if (existing._count.enrollments > 0) {
-    return errors.conflict('This group still has active students — remove or transfer them before deleting it')
+    return errors.conflict('This group still has students (or families holding a seat) — remove or transfer them before deleting it · الجروب لسه فيه طلاب (أو عائلات حاجزة مكان) — شيلهم أو انقلهم الأول')
   }
 
   await prisma.classSection.update({ where: { id }, data: { isActive: false } })

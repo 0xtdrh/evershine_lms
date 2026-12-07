@@ -12,9 +12,11 @@ import { prisma } from '@/lib/prisma'
 import { visibleUserIds } from '@/lib/places/server'
 import { summarize } from '@/lib/activity/usage'
 import { cairoToday } from '@/lib/dates/cairo'
+import { isDay } from '@/lib/http/query'
 
 export const dynamic = 'force-dynamic'
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+// a REAL day only: «2026-99-99» passed the old pattern and crashed the page (night hunt 7/12)
+const DATE = { test: isDay }
 const ROLE_GROUPS: Record<string, string[]> = {
   STUDENT: ['STUDENT'], PARENT: ['PARENT', 'GUARDIAN'], TEACHER: ['TEACHER'],
   STAFF: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'],

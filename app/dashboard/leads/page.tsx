@@ -1,4 +1,5 @@
 'use client'
+import { askText } from '@/components/ui/confirm-dialog'
 
 /**
  * Landing Page Leads Hub — Unified management for all three landing page data tracks:
@@ -491,8 +492,8 @@ function StaffTable({ searchQuery, statusFilter, page, setPage }: {
                       <>
                         {!['APPROVED', 'DECLINED'].includes(app.status) && (
                           <button
-                            onClick={() => {
-                              const reason = prompt('Enter decline reason:')
+                            onClick={async () => {
+                              const reason = await askText(L('Decline: the reason', 'الرفض: السبب'), { min: 1, danger: true })
                               if (reason) handleReview(app.id, 'decline', { reason })
                             }}
                             className="p-1.5 rounded-md hover:bg-red-50 text-red-500 transition-colors"
@@ -503,8 +504,8 @@ function StaffTable({ searchQuery, statusFilter, page, setPage }: {
                         )}
                         {!['APPROVED', 'DECLINED'].includes(app.status) && (
                           <button
-                            onClick={() => {
-                              const date = prompt('Enter interview date (YYYY-MM-DD):')
+                            onClick={async () => {
+                              const date = await askText(L('Interview date (YYYY-MM-DD)', 'ميعاد المقابلة (سنة-شهر-يوم)'), { min: 10, placeholder: '2026-12-31' })
                               if (date) handleReview(app.id, 'schedule_interview', { interviewDate: date })
                             }}
                             className="p-1.5 rounded-md hover:bg-purple-50 text-purple-500 transition-colors"

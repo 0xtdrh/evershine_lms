@@ -15,6 +15,7 @@ import { errors } from '@/lib/api-response'
 import { createBrandedWorkbook, workbookToBuffer, generateExcelFilename } from '@/lib/excel/report-generator'
 import type { ColumnDef } from '@/lib/excel/report-generator'
 import type { Role } from '@prisma/client'
+import { qDate, qFieldEnum } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -24,9 +25,9 @@ export async function GET(request: NextRequest) {
   if (!['SUPER_ADMIN', 'ADMIN'].includes(role)) return errors.forbidden()
 
   const { searchParams } = new URL(request.url)
-  const status = searchParams.get('status') || undefined
-  const from = searchParams.get('from') || undefined
-  const to = searchParams.get('to') || undefined
+  const status = qFieldEnum('LandingInquiry', 'status', searchParams.get('status'))
+  const from = qDate(searchParams.get('from')) ? searchParams.get('from')! : undefined
+  const to = qDate(searchParams.get('to')) ? searchParams.get('to')! : undefined
 
   // Build filter
   const where: Record<string, unknown> = {}

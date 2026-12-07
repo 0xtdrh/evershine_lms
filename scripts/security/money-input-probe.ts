@@ -29,7 +29,8 @@ async function main() {
   const account2 = account ? await p.moneyAccount.findFirst({ where: { id: { not: account.id } }, select: { id: true } }).catch(() => null) : null
   const discountType = await p.discountType.findFirst({ select: { id: true } }).catch(() => null)
 
-  const cases: { name: string; method: string; path: string; body: (a: unknown) => unknown }[] = [
+  // `fine` = amounts that are RIGHT for that action (a cash box may be counted empty; no value = the discount type's own value)
+  const cases: { name: string; method: string; path: string; body: (a: unknown) => unknown; fine?: unknown[] }[] = [
     { name: 'record a payment', method: 'POST', path: `/api/fees/${unpaid.id}/payments`, body: (a) => ({ amount: a, paymentMethod: 'Cash' }) },
     { name: 'staff wallet top-up', method: 'POST', path: '/api/wallet/topups', body: (a) => ({ studentId: unpaid.studentId, amount: a, method: 'Cash' }) },
     { name: 'wallet withdrawal', method: 'POST', path: '/api/wallet/withdrawals', body: (a) => ({ studentId: unpaid.studentId, amount: a, payoutMethod: 'Cash' }) },
@@ -38,14 +39,14 @@ async function main() {
     ...(paid ? [{ name: 'refund', method: 'POST', path: '/api/refunds', body: (a: unknown) => ({ invoiceId: paid.id, amount: a, method: 'WALLET' }) }] : []),
     { name: 'expense', method: 'POST', path: '/api/accountant/expenses', body: (a) => ({ title: 'probe', amount: a, date: new Date().toISOString().slice(0, 10), category: 'MISCELLANEOUS', paymentSource: 'Cash' }) },
     ...(account && account2 ? [{ name: 'money transfer between accounts', method: 'POST', path: '/api/treasury/transfers', body: (a: unknown) => ({ fromAccountId: account.id, toAccountId: account2.id, amount: a }) }] : []),
-    ...(account ? [{ name: 'cash count', method: 'POST', path: '/api/treasury/counts', body: (a: unknown) => ({ accountId: account.id, counted: a }) }] : []),
-    ...(discountType ? [{ name: 'discount on a student', method: 'POST', path: '/api/discounts', body: (a: unknown) => ({ discountTypeId: discountType.id, scope: 'STUDENT', studentId: unpaid.studentId, value: a }) }] : []),
+    ...(account ? [{ name: 'cash count', method: 'POST', path: '/api/treasury/counts', body: (a: unknown) => ({ accountId: account.id, counted: a }), fine: [0] }] : []),
+    ...(discountType ? [{ name: 'discount on a student', method: 'POST', path: '/api/discounts', body: (a: unknown) => ({ discountTypeId: discountType.id, scope: 'STUDENT', studentId: unpaid.studentId, value: a }), fine: [null, Number.NaN] }] : []),
   ]
   const before = await counts()
   const bad: string[] = []
   let n = 0
   for (const c of cases) {
-    for (const a of BAD_AMOUNTS) {
+    for (const a of BAD_AMOUNTS.filter((x) => !(c.fine ?? []).some((f) => Object.is(f, x)))) {
       n++
       const res = await fetch(BASE + c.path, { method: c.method, headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(c.body(a)) })
       const s = res.status

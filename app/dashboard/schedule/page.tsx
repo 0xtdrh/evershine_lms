@@ -388,8 +388,9 @@ function AddHolidayDialog({ campuses, onClose }: { campuses: { id: string; name:
     if (name.trim().length < 2) return notify.error(L('Write the holiday name', 'اكتب اسم الإجازة'))
     setSaving(true)
     try {
-      await fetchApi('/api/holidays', { method: 'POST', body: JSON.stringify({ date, toDate: toDate || undefined, name: name.trim(), campusId }) })
-      notify.success(L('Holiday added. Sessions on it move to the next day.', 'الإجازة اتضافت، والحصص اللي فيها اتأجلت لليوم اللي بعده.'))
+      const r = await fetchApi<{ added: number; skipped: number }>('/api/holidays', { method: 'POST', body: JSON.stringify({ date, toDate: toDate || undefined, name: name.trim(), campusId }) })
+      if (r && r.added === 0) notify.info(L('These days are already holidays — nothing new was added.', 'الأيام دي إجازة أصلاً — مفيش حاجة جديدة اتضافت.'))
+      else notify.success(L('Holiday added. Sessions on it move to the next day.', 'الإجازة اتضافت، والحصص اللي فيها اتأجلت لليوم اللي بعده.'))
       await qc.invalidateQueries({ queryKey: ['groups-schedule'] })
       onClose()
     } catch (e) {

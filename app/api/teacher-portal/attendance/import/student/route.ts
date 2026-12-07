@@ -1,3 +1,4 @@
+import { cairoToday } from '@/lib/dates/cairo'
 /**
  * POST /api/teacher-portal/attendance/import/student
  *
@@ -206,6 +207,8 @@ export async function POST(req: NextRequest) {
           `Invalid Date format: "${rawDate}". Expected YYYY-MM-DD (e.g. 2026-07-13).`
         )
       }
+      // night hunt 7/12: a day that has not come yet (a typo in the sheet) would count as a held session
+      if (parsedDate && parsedDate.toISOString().slice(0, 10) > cairoToday()) errorList.push(`The day ${parsedDate.toISOString().slice(0, 10)} has not come yet · اليوم ده لسه ماجاش`)
 
       const normalizedStatus = String(rawStatus ?? '').toUpperCase().trim()
       if (rawStatus && !validStatuses.has(normalizedStatus)) {

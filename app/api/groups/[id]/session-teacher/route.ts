@@ -15,6 +15,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import type { Role } from '@prisma/client'
+import { isDay } from '@/lib/http/query'
 
 const bodySchema = z.object({
   date: z.string().min(1),
@@ -33,7 +34,7 @@ export async function GET(
 
   const { id } = await params
   const date = request.nextUrl.searchParams.get('date')
-  if (!date) return errors.validation({ errors: [{ path: ['date'], message: 'date is required' }] } as never)
+  if (!isDay(date)) return errors.validation({ errors: [{ path: ['date'], message: 'date is required' }] } as never)
 
   const record = await prisma.enrollmentAttendanceRecord.findFirst({
     where: { studentEnrollment: { classSectionId: id }, attendanceDate: new Date(date) },

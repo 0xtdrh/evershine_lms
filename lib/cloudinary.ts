@@ -229,7 +229,7 @@ export async function uploadProfileImageToCloudinary(
 
   // 5 MB limit on decoded bytes
   if (buffer.length > 5 * 1024 * 1024) {
-    throw new Error('Image too large. Maximum allowed size is 5 MB.')
+    throw new Error('Image too large. Maximum allowed size is 5 MB. · الصورة كبيرة — 5 ميجا بالكتير.')
   }
 
   return uploadBufferToCloudinary({
@@ -247,7 +247,7 @@ export async function uploadPaymentProofToCloudinary(buffer: Buffer, publicId: s
   }
 
   if (buffer.length > 4 * 1024 * 1024) {
-    throw new Error('Payment proof too large. Maximum allowed size is 4 MB.')
+    throw new Error('Payment proof too large. Maximum allowed size is 4 MB. · صورة الإيصال كبيرة — 4 ميجا بالكتير.')
   }
 
   return uploadBufferToCloudinary({

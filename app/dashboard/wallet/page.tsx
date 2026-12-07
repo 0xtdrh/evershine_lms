@@ -1,5 +1,7 @@
 'use client'
 
+import { askText } from '@/components/ui/confirm-dialog'
+
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -177,7 +179,7 @@ function ApproveTab({ canApprove, onDone }: { canApprove: boolean; onDone: () =>
               {canApprove && (
                 <>
                   <Button size="sm" className="h-7 gap-1 text-xs" disabled={act.isPending} onClick={() => act.mutate({ id: t.id, action: 'approve' })}><Check className="h-3.5 w-3.5" /> {L('Approve', 'موافقة')}</Button>
-                  <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={act.isPending} onClick={() => { const reason = window.prompt('Why is it rejected?') ?? undefined; act.mutate({ id: t.id, action: 'reject', reason }) }}><X className="h-3.5 w-3.5" /> {L('Reject', 'رفض')}</Button>
+                  <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={act.isPending} onClick={async () => { const reason = await askText(L('Reject this receipt? Why (the family sees it):', 'ترفض الإيصال ده؟ ليه (العيلة هتشوفه):'), { yes: L('Reject', 'ارفض'), danger: true }); if (reason !== null) act.mutate({ id: t.id, action: 'reject', reason: reason || undefined }) }}><X className="h-3.5 w-3.5" /> {L('Reject', 'رفض')}</Button>
                 </>
               )}
             </span>
@@ -213,7 +215,7 @@ function WithdrawalsTab({ canApprove, onDone }: { canApprove: boolean; onDone: (
             {canApprove && w.status === 'PENDING' && (
               <span className="flex gap-1.5">
                 <Button size="sm" className="h-7 text-xs" disabled={act.isPending} onClick={() => act.mutate({ id: w.id, action: 'approve' })}>{L('Approve', 'موافقة')}</Button>
-                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={act.isPending} onClick={() => { const reason = window.prompt('Why is it rejected?') ?? undefined; act.mutate({ id: w.id, action: 'reject', reason }) }}>{L('Reject', 'رفض')}</Button>
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={act.isPending} onClick={async () => { const reason = await askText(L('Reject this withdrawal? Why (the family sees it):', 'ترفض السحب ده؟ ليه (العيلة هتشوفه):'), { yes: L('Reject', 'ارفض'), danger: true }); if (reason !== null) act.mutate({ id: w.id, action: 'reject', reason: reason || undefined }) }}>{L('Reject', 'رفض')}</Button>
               </span>
             )}
           </div>

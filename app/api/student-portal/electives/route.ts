@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   if (!session?.user) return errors.unauthorized()
   if (session.user.role !== 'STUDENT') return errors.forbidden()
 
-  const parsed = subjectEnrollmentRequestSchema.safeParse(await request.json())
+  const parsed = subjectEnrollmentRequestSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
 
   const student = await prisma.student.findUnique({ where: { userId: session.user.id } })

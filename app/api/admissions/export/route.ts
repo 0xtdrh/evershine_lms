@@ -14,6 +14,7 @@ import { createBrandedWorkbook, workbookToBuffer, generateExcelFilename } from '
 import type { ColumnDef } from '@/lib/excel/report-generator'
 import type { Role } from '@prisma/client'
 import { checkPermission, CAMPUS_SCOPED_ROLES } from '@/lib/rbac'
+import { qFieldEnum } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   if (!checkPermission(role, 'admissions', 'export')) return errors.forbidden()
 
   const { searchParams } = new URL(request.url)
-  const status = searchParams.get('status') || undefined
+  const status = qFieldEnum('AdmissionRequest', 'status', searchParams.get('status'))
 
   const where: Record<string, unknown> = {}
   if (status && status !== 'ALL') where.status = status

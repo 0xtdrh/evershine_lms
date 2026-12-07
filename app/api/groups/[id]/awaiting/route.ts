@@ -21,7 +21,8 @@ export async function GET(_r: NextRequest, { params }: P) {
   const denied = requirePermission(session.user.role as Role, 'group_entry', 'read')
   if (denied) return denied
   const { id } = await params
-  if (!(await canSeeGroup(session.user, id))) return errors.notFound('Group')
+  // an all-places person «sees» any id, so a deleted / mistyped group must be refused here (it crashed in policyForGroup)
+  if (!(await canSeeGroup(session.user, id)) || !(await prisma.classSection.count({ where: { id } }))) return errors.notFound('Group')
   const rows = await prisma.studentEnrollment.findMany({ where: { classSectionId: id, status: 'AWAITING_PAYMENT' }, select: { studentId: true, student: { select: { firstName: true, lastName: true, registrationNumber: true } } } })
   const invoices = await prisma.feeInvoice.findMany({ where: { classSectionId: id, studentId: { in: rows.map((r) => r.studentId) }, status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'desc' }, select: { studentId: true, challanNumber: true, totalAmount: true, paidAmount: true, proofStatus: true } })
   const p = await policyForGroup(id)

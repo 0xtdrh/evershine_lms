@@ -1,3 +1,4 @@
+import { cairoToday } from '@/lib/dates/cairo'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -126,6 +127,8 @@ export async function POST(req: NextRequest) {
       if (rawDate && !parsedDate) {
         errorsList.push(`Invalid Date format: "${rawDate}". Use YYYY-MM-DD.`)
       }
+      // night hunt 7/12: a day that has not come yet (a typo in the sheet) would count as a held session
+      if (parsedDate && parsedDate.toISOString().slice(0, 10) > cairoToday()) errorsList.push(`The day ${parsedDate.toISOString().slice(0, 10)} has not come yet · اليوم ده لسه ماجاش`)
 
       const normalizedStatus = String(rawStatus).toUpperCase().trim() as AttendanceStatus
       const validStatuses = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']
