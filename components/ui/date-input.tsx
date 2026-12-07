@@ -83,7 +83,9 @@ export const DateInput = React.forwardRef<HTMLInputElement, Props>(function Date
   }
 
   return (
-    <div className={cn('relative items-center', /(^|\s)(max-)?w-/.test(className ?? '') ? 'inline-flex' : 'flex w-full')} style={style}>
+    // dir="ltr" on the frame too: the box is left-to-right, so the calendar button must sit on the same side as the box's
+    // padding — on an Arabic page it sat on the digits. «w-full» is not a fixed width: the box fills the line (UX pass 8/12).
+    <div dir="ltr" className={cn('relative items-center', /(^|\s)(max-)?w-(?!full\b)/.test(className ?? '') ? 'inline-flex' : 'flex w-full')} style={style}>
       <input
         id={id}
         type="text"
@@ -162,7 +164,7 @@ export const DateTimeInput = React.forwardRef<HTMLInputElement, Props>(function 
   }
   const blur = (e: React.FocusEvent<HTMLInputElement>) => onBlur?.({ ...e, target: native.current ?? e.target } as React.FocusEvent<HTMLInputElement>)
   return (
-    <div className={cn('relative items-center gap-1', /(^|\s)(max-)?w-/.test(className ?? '') ? 'inline-flex' : 'flex w-full', className)} style={style}>
+    <div className={cn('relative items-center gap-1', /(^|\s)(max-)?w-(?!full\b)/.test(className ?? '') ? 'inline-flex' : 'flex w-full', className)} style={style}>
       <input
         id={id} type="text" inputMode="numeric" autoComplete="off" dir="ltr" disabled={disabled} placeholder="dd/mm/yyyy" value={text}
         onChange={(e) => {

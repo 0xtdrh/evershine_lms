@@ -69,9 +69,9 @@ export default function FamilyAccountsPage() {
         <h1 className="text-2xl font-bold text-slate-900">{L('Family accounts & bookings', 'حسابات العائلات والحجوزات')}</h1>
         <p className="mt-1 text-sm text-slate-600">{L('Families make an account on the website (or you make it for a family at the branch), add their children and see the courses that suit them.', 'العائلات بتعمل حساب من الموقع (أو انت تعمله لعيلة جت الفرع)، وتضيف ولادها وتشوف الكورسات المناسبة.')}</p>
       </div>
-      <div className="flex gap-2 border-b border-slate-200" role="tablist">
+      <div className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-200" role="tablist">
         {[['accounts', L('Accounts', 'الحسابات')], ['bookings', L('Bookings', 'الحجوزات')], ...(can('family_accounts', 'create') ? [['new', L('New account', 'حساب جديد')]] : []), ...(isAdmin ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={current === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${current === k ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600'}`}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={current === k} onClick={() => setTab(k)} className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${current === k ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600'}`}>{label}</button>
         ))}
       </div>
 

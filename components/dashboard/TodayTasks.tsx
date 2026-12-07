@@ -24,10 +24,10 @@ export function TodayTasks() {
       {!tasks.length ? (
         <p className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />{L('Nothing waiting for you. Great!', 'مفيش حاجة مستنياك. عظيم!')}</p>
       ) : (
-        <div className="tn-stagger grid gap-1.5 sm:grid-cols-2">
+        <div className="tn-stagger grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {tasks.map((t) => (
             <Link key={t.key} href={t.href}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm transition hover:shadow-sm ${t.urgent ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-slate-200 text-slate-700'}`}>
+              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm transition hover:shadow-sm ${t.urgent ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-slate-200 text-slate-700'}`}>
               <span className="flex min-w-0 items-center gap-2">
                 <span className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-xs font-bold ${t.urgent ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}`}>{t.count > 99 ? '99+' : t.count}</span>
                 <span className="truncate">{ar ? t.ar : t.en}</span>

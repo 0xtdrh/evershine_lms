@@ -892,7 +892,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   <GraduationCap className="w-4 h-4 text-indigo-600" />
                   {L('Students (', 'الطلاب (')}{detail.enrollments.filter((e) => e.status === 'ACTIVE').length}{detail.maxStudents ? `/${detail.maxStudents}` : ''})
                 </p>
-                <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 max-h-56 overflow-y-auto mb-2">
+                <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 sm:max-h-56 sm:overflow-y-auto mb-2">
                   {detail.enrollments.filter((e) => e.status === 'ACTIVE').length === 0 ? (
                     <p className="text-sm text-slate-400 text-center py-4">{L('No students enrolled yet.', 'لسه مفيش طلاب.')}</p>
                   ) : (
