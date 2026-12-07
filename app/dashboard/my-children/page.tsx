@@ -29,7 +29,7 @@ import { Badge } from '@/components/ui/badge'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Users, ClipboardCheck, BarChart2, Calendar, CreditCard, Loader2, Download, Plus, Send, BookOpen, Clock, Upload, Trophy, Award, ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { downloadPdf } from '@/lib/pdf'
+// S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import { notify } from '@/lib/notify'
 import Link from 'next/link'
 import { FeePaymentDialog } from '@/components/features/guardian/FeePaymentDialog'
@@ -515,7 +515,7 @@ export default function MyChildrenPage() {
                       }
                       setDownloadingId(sessionResult.termResultId)
                       try {
-                        await downloadPdf({
+                        await (await import('@/lib/pdf')).downloadPdf({
                           element: el,
                           filename: `${academic.student.firstName}_${sessionResult.examSessionLabel.replace(/\s+/g, '_')}-ReportCard`,
                           orientation: 'portrait',

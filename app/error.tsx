@@ -25,6 +25,9 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, RefreshCcw, Home } from 'lucide-react'
 import Link from 'next/link'
 import { AcademyLogo } from '@/components/AcademyLogo'
+import { databaseUp } from '@/lib/db/health-client'
+import { readLastSessions, type LastSessions } from '@/lib/db/last-seen'
+import { L } from '@/lib/i18n/client'
 
 // WHY: Chunk errors are a deployment artifact, not an application bug.
 // The only correct resolution is a hard reload — not a React reset().
@@ -47,6 +50,20 @@ export default function ErrorPage({
 }) {
   const [countdown, setCountdown] = useState<number | null>(null)
   const isChunk = isChunkError(error)
+  // S336: the database is down → a calm page + the last sessions seen on this device, and it comes back by itself
+  const [dbDown, setDbDown] = useState(false)
+  const [last, setLast] = useState<LastSessions | null>(null)
+  useEffect(() => {
+    if (isChunk) return
+    let stop = false
+    void databaseUp().then((up) => { if (!stop && !up) { setDbDown(true); setLast(readLastSessions()) } })
+    return () => { stop = true }
+  }, [isChunk])
+  useEffect(() => {
+    if (!dbDown) return
+    const t = window.setInterval(async () => { if (await databaseUp()) window.location.reload() }, 20_000)
+    return () => window.clearInterval(t)
+  }, [dbDown])
 
   useEffect(() => {
     // Preserve full error detail in server/browser logs for operators.
@@ -80,8 +97,36 @@ export default function ErrorPage({
 
   // User-visible message: generic only — no internal path or module reference.
   const userMessage = isChunk
-    ? 'The page needs to reload to load the latest version. This happens automatically after an update.'
-    : 'We could not load this page safely. Please try again, or return to the dashboard.'
+    ? L('The page needs to reload to load the latest version. This happens automatically after an update.', 'الصفحة محتاجة تتحمّل تاني علشان النسخة الجديدة. ده بيحصل لوحده بعد أي تحديث.')
+    : L('We could not load this page safely. Please try again, or return to the dashboard.', 'ماقدرناش نفتح الصفحة دي. جرّب تاني أو ارجع للرئيسية.')
+
+  if (dbDown) return (
+    <div className="min-h-[60vh] flex items-center justify-center p-4" data-testid="db-down-page">
+      <div className="w-full max-w-lg space-y-4 rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-lg">
+        <AcademyLogo variant="compact" className="mx-auto h-10 w-10" />
+        <h1 className="text-xl font-extrabold text-slate-900">{L('The system is not available right now', 'السيستم مش متاح دلوقتي')}</h1>
+        <p className="text-sm leading-relaxed text-slate-500">
+          {L('Nothing was lost. The page opens again by itself as soon as the system is back (we check every 20 seconds).',
+            'مفيش حاجة ضاعت. الصفحة هتفتح لوحدها أول ما السيستم يرجع (بنجرّب كل 20 ثانية).')}
+        </p>
+        {last && last.sessions.length > 0 && (
+          <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3 text-start" data-testid="db-down-last-sessions">
+            <p className="mb-2 text-xs font-semibold text-slate-600">
+              {L(`Today's sessions (last seen at ${last.savedAt})`, `حصص النهارده (آخر تحديث الساعة ${last.savedAt})`)}
+            </p>
+            <ul className="space-y-1 text-sm">
+              {last.sessions.map((x, i) => (
+                <li key={i} className="flex gap-3"><span className="w-12 shrink-0 font-mono font-bold text-slate-700" dir="ltr">{x.time}</span><span className="min-w-0 truncate" dir="auto">{x.label}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <button onClick={() => window.location.reload()} className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white">
+          <RefreshCcw className="h-4 w-4" />{L('Try now', 'جرّب دلوقتي')}
+        </button>
+      </div>
+    </div>
+  )
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-4 bg-slate-50/50">
@@ -102,7 +147,7 @@ export default function ErrorPage({
         <h1
           className="text-2xl font-extrabold text-slate-900"
         >
-          {isChunk ? 'Update Available' : 'Page Error'}
+          {isChunk ? L('Update available', 'فيه تحديث') : L('Page error', 'حصلت مشكلة في الصفحة')}
         </h1>
 
         {/* Generic user message — never contains internal detail */}
@@ -117,7 +162,7 @@ export default function ErrorPage({
           <p
             className="rounded-2xl bg-blue-50 border border-blue-100 px-4 py-2.5 text-sm text-blue-700 font-semibold"
           >
-            Reloading automatically in {countdown}s…
+            {L(`Reloading automatically in ${countdown}s…`, `هتتحمّل تاني لوحدها بعد ${countdown} ثانية…`)}
           </p>
         )}
 
@@ -126,7 +171,7 @@ export default function ErrorPage({
           <p
             className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-400 font-mono"
           >
-            Reference: {error.digest}
+            {L('Reference', 'رقم المرجع')}: {error.digest}
           </p>
         )}
 
@@ -139,7 +184,7 @@ export default function ErrorPage({
             className="group flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-all active:scale-95 shadow-md"
           >
             <RefreshCcw className="w-4 h-4 transition-transform group-hover:rotate-180 duration-500" />
-            {isChunk ? 'Reload now' : 'Try again'}
+            {isChunk ? L('Reload now', 'حمّل دلوقتي') : L('Try again', 'جرّب تاني')}
           </button>
 
           <Link
@@ -147,7 +192,7 @@ export default function ErrorPage({
             className="group flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-2.5 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all active:scale-95 shadow-sm"
           >
             <Home className="w-4 h-4" />
-            Dashboard
+            {L('Dashboard', 'الرئيسية')}
           </Link>
         </div>
 

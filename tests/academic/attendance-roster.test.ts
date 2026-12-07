@@ -23,7 +23,7 @@ vi.mock('@/lib/prisma', () => ({
     subjectOffering: { findFirst: subjectOfferingFindFirst },
     classSection: { findUnique: classSectionFindUnique, findFirst: vi.fn() },
     class: { findUnique: vi.fn() },
-    student: { findMany: vi.fn() },
+    student: { findMany: vi.fn(async () => []) },
     enrollmentAttendanceRecord: { findMany: enrollmentAttendanceRecordFindMany },
     academicYear: { findUnique: vi.fn() },
     // 2026-10-25: a substitute may open the group on the day he covers it (none here)

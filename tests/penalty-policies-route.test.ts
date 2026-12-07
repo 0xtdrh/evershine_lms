@@ -26,6 +26,7 @@ vi.mock('@/lib/academic/api-helpers', () => ({
   requirePermission: mockRequirePermission,
 }))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
+vi.mock('@/lib/places/server', () => ({ loadPlaces: async () => ({ all: true, campusIds: [], groupIds: [], primary: null }) }))
 
 import { POST as createFeePolicy } from '../app/api/fee-penalties/route'
 import { PATCH as updateFeePolicy } from '../app/api/fee-penalties/[id]/route'

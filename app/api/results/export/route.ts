@@ -5,6 +5,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errors } from '@/lib/api-response'
 import ExcelJS from 'exceljs'
 import type { Role } from '@prisma/client'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 /** Export results as Excel or PDF */
 export async function POST(request: NextRequest) {
@@ -114,6 +115,7 @@ export async function POST(request: NextRequest) {
       worksheet.getCell(`A${summaryRow + 4}`).value = 'Lowest Marks:'
       worksheet.getCell(`B${summaryRow + 4}`).value = minMarks
 
+      await logSensitive(session.user.id, 'EXPORT', null, 'results · exam ' + examId) // step 8: every export is recorded
       const buffer = await workbook.xlsx.writeBuffer()
       const bytes = Buffer.from(buffer)
       const responseBody = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)

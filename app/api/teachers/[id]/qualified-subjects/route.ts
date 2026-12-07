@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import type { Role } from '@prisma/client'
+import { canSeeTeacher } from '@/lib/places/server'
 
 const bodySchema = z.object({
   trackId: z.string().min(1).optional(),
@@ -30,6 +31,7 @@ export async function GET(
   if (denied) return denied
 
   const { id } = await params
+  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
   const rows = await prisma.teacherQualifiedSubject.findMany({
     where: { teacherId: id },
     include: {
@@ -53,6 +55,7 @@ export async function POST(
   if (denied) return denied
 
   const { id } = await params
+  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
   const teacher = await prisma.teacher.findUnique({ where: { id }, select: { id: true } })
   if (!teacher) return errors.notFound('Teacher')
 
@@ -96,6 +99,8 @@ export async function DELETE(request: NextRequest) {
   const rowId = request.nextUrl.searchParams.get('rowId')
   if (!rowId) return errors.validation({ errors: [{ path: ['rowId'], message: 'rowId is required' }] } as never)
 
+  const row = await prisma.teacherQualifiedSubject.findUnique({ where: { id: rowId }, select: { teacherId: true } })
+  if (!row || !(await canSeeTeacher(session.user as never, row.teacherId))) return errors.notFound('Row')
   await prisma.teacherQualifiedSubject.delete({ where: { id: rowId } })
   return successResponse({ id: rowId, deleted: true })
 }

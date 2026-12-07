@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
@@ -32,7 +33,8 @@ export async function GET(
     },
   })
 
-  return successResponse(guardians)
+  // step 8: the front desk sees the number hidden until «show the number» (logged)
+  return successResponse(phonesHidden(session.user.role) ? guardians.map((g) => ({ ...g, phoneNumber: maskPhone(g.phoneNumber) ?? '' })) : guardians)
 }
 
 export async function POST(

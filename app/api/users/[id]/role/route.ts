@@ -93,8 +93,13 @@ export async function PATCH(
     }
 
     // Security Gate: ADMINs cannot modify SUPER_ADMIN users, nor suspend other administrators (ADMIN/SUPER_ADMIN)
-    if (session.user.role === 'ADMIN') {
+    if (session.user.role !== 'SUPER_ADMIN') {
       const userRole = user.role as unknown as string
+      // nobody but the Super Admin hands out a role above his own, or touches his own role
+      const RANK: Record<string, number> = { SUPER_ADMIN: 3, ADMIN: 2 }
+      if (role !== undefined && (RANK[role] ?? 1) > (RANK[session.user.role] ?? 1)) return errors.forbidden('You cannot give a role above your own · مينفعش تدّي دور أعلى من دورك')
+      if (userId === session.user.id && role !== undefined && role !== userRole) return errors.forbidden('You cannot change your own role · مينفعش تغيّر دورك بنفسك')
+      if (session.user.role !== 'ADMIN' && (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN')) return errors.forbidden('Only the management changes management accounts · حسابات الإدارة للإدارة بس')
       if (userRole === 'SUPER_ADMIN') {
         return errors.forbidden('Administrators cannot modify Super Administrator profiles.')
       }

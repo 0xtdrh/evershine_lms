@@ -42,6 +42,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+  // step 8: a hidden number («010•••••678») is never a new phone
+  if (parsed.data.phoneNumber.includes('•')) return errors.badRequest('Write the full new number · اكتب الرقم الجديد كامل')
 
   const result = await changeGuardianPhone(id, parsed.data.phoneNumber, session.user.id)
   if ('message' in result) {

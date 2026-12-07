@@ -17,6 +17,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronLeft, Minus, RefreshCw, Target } f
 import type { OwnerBoard } from '@/lib/owner-board/engine'
 import { useSession } from 'next-auth/react'
 import { OwnerSummaryCard } from '@/components/owner-board/OwnerSummaryCard'
+import { LaunchWatchCard } from '@/components/owner-board/LaunchWatchCard'
 import type { Tile } from '@/lib/owner-board/calc'
 
 type Data = OwnerBoard & { all: boolean; branches: { id: string; name: string }[]; canPickAll: boolean; canEditTargets: boolean }
@@ -131,6 +132,7 @@ export default function OwnerBoardPage() {
         </section>
       )}
       {session?.user?.role === 'SUPER_ADMIN' && <OwnerSummaryCard />}
+      {data.canEditTargets && <LaunchWatchCard />}
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/dashboard/business-growth" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-3 font-medium text-slate-700">📈 {L('Business growth (month by month)', 'تطور البزنس (شهر بشهر)')}</Link>
         {data.canEditTargets && <Link href="/dashboard/business-growth#targets" className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-3 font-medium text-slate-700">🎯 {L('Set the targets', 'حدد الأهداف')}</Link>}

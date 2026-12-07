@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { canSeeStudent } from '@/lib/places/server'
 import { notifyFamilies } from '@/lib/notifications/events'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
@@ -27,6 +28,7 @@ export async function PATCH(
   const { id } = await params
   const existing = await prisma.certificate.findUnique({ where: { id } })
   if (!existing) return errors.notFound('Certificate')
+  if (existing.studentId && !(await canSeeStudent(session.user as never, existing.studentId))) return errors.notFound('Certificate')
 
   let body: unknown
   try {

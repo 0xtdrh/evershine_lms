@@ -6,12 +6,14 @@
  * staff: their places (GET /api/groups/schedule, the same maths as the calendar). Nothing allowed → nothing shown.
  */
 import Link from 'next/link'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, CheckCircle2, ClipboardCheck } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { cairoToday } from '@/lib/dates/cairo'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
+import { saveLastSessions } from '@/lib/db/last-seen'
 
 type S = { groupId: string; date: string; time: string; status: string; sessionNumber: number | null; totalSessions: number; teacherName: string | null; substitute: { name: string; confirmed: boolean } | null; teacherAbsent: boolean }
 type G = { id: string; label: string; studentCount: number; campus?: { name: string } | null }
@@ -29,6 +31,12 @@ export function TodaySessions({ teacher = false }: { teacher?: boolean }) {
     enabled: allowed,
     staleTime: 60_000,
   })
+  // S336: kept on this device for the «system not available» page (time + group name only)
+  useEffect(() => {
+    if (!q.data) return
+    const names = new Map(q.data.groups.map((g) => [g.id, g.label]))
+    saveLastSessions(q.data.sessions.filter((s) => s.date === day && s.status !== 'CANCELLED' && s.status !== 'HOLIDAY').map((s) => ({ time: s.time, label: names.get(s.groupId) ?? '—' })))
+  }, [q.data, day])
   if (!allowed || q.isError) return null
   const groups = new Map((q.data?.groups ?? []).map((g) => [g.id, g]))
   const sessions = (q.data?.sessions ?? []).filter((s) => s.date === day)

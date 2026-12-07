@@ -50,8 +50,9 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hash(password, ARGON2_OPTIONS)
 
-    await prisma.user.update({
-      where: { id: user.id },
+    // hunt 8/12: only while the link is still there — two taps at the same moment change the password once
+    const claimed = await prisma.user.updateMany({
+      where: { id: user.id, resetToken: user.resetToken },
       data: {
         passwordHash,
         resetToken: null,
@@ -59,6 +60,9 @@ export async function POST(request: NextRequest) {
         sessionsRevokedAt: new Date(), // sign out every old session
       },
     })
+    if (claimed.count !== 1) {
+      return errors.validation({ errors: [{ path: ['token'], message: 'Reset token is invalid or has expired' }] } as never)
+    }
 
     return successResponse({ message: 'Password reset successfully. You can now sign in with your new password.' })
   } catch (err) {

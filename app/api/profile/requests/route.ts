@@ -20,7 +20,7 @@ export async function GET() {
     const requests = await prisma.profileChangeRequest.findMany({
       where: { status: 'PENDING' },
       orderBy: { createdAt: 'desc' },
-      include: { user: true, requestedBy: true },
+      include: { user: { select: { id: true, email: true, displayName: true, role: true, isActive: true } }, requestedBy: { select: { id: true, email: true, displayName: true, role: true, isActive: true } } },
     })
 
     return NextResponse.json({ success: true, data: requests })

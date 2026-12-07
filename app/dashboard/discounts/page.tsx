@@ -405,9 +405,9 @@ function ReportTab() {
     <div>
       <p className="mb-1 text-sm font-semibold">{title}</p>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">—</p> : rows.map((r) => (
-        <div key={r.name} className="flex justify-between border-b py-1 text-sm">
-          <span>{r.name} <span className="text-xs text-muted-foreground">({r.count})</span></span>
-          <span className="font-mono">{r.amount.toLocaleString()} {L('EGP', 'ج.م')}</span>
+        <div key={r.name} className="flex items-baseline justify-between gap-2 border-b py-1 text-sm">
+          <span className="min-w-0 break-words" dir="auto">{r.name.includes(' · ') ? L(r.name.split(' · ')[0], r.name.split(' · ')[1]) : r.name} <span className="text-xs text-muted-foreground">({r.count})</span></span>
+          <span className="shrink-0 tabular-nums">{r.amount.toLocaleString('en-US')} {L('EGP', 'ج.م')}</span>
         </div>
       ))}
     </div>
@@ -426,9 +426,9 @@ function ReportTab() {
           <>
             <p className="text-lg font-semibold">{L('Total:', 'الإجمالي:')} {data?.total.toLocaleString() ?? 0} {L('EGP', 'ج.م')}</p>
             <div className="grid gap-4 md:grid-cols-3">
-              {table('By type', data?.byType)}
-              {table('By group', data?.byGroup)}
-              {table('Given by', data?.byStaff)}
+              {table(L('By type', 'حسب النوع'), data?.byType)}
+              {table(L('By group', 'حسب الجروب'), data?.byGroup)}
+              {table(L('Given by', 'مين اداه'), data?.byStaff)}
             </div>
           </>
         )}

@@ -12,6 +12,7 @@
 import { NextRequest } from 'next/server'
 import { notifySeatFreed } from '@/lib/groups/capacity'
 import { prisma } from '@/lib/prisma'
+import { canSeeStudent } from '@/lib/places/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { deliveryModeSchema } from '@/lib/validation/academic'
@@ -48,6 +49,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   })
 
   if (!enrollment) return errors.notFound('Student enrollment')
+  if (!(await canSeeStudent(session.user as never, enrollment.studentId))) return errors.notFound('Student enrollment')
 
   return successResponse(enrollment)
 }
@@ -65,6 +67,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     include: { academicYear: true },
   })
   if (!existing) return errors.notFound('Student enrollment')
+  if (!(await canSeeStudent(session.user as never, existing.studentId))) return errors.notFound('Student enrollment')
 
   // Guard: Cannot edit enrollment in a locked academic year
   if (existing.academicYear.isLocked) {
@@ -136,6 +139,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     },
   })
   if (!existing) return errors.notFound('Student enrollment')
+  if (!(await canSeeStudent(session.user as never, existing.studentId))) return errors.notFound('Student enrollment')
 
   // Guard: Cannot remove enrollment from a locked year
   if (existing.academicYear.isLocked) {

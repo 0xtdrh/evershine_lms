@@ -160,8 +160,11 @@ export async function decideRequest(user: User, id: string, d: { action: 'CONFIR
   if (r.status !== 'PENDING') return fail(409, 'This request is already decided · الطلب ده اتقرر خلاص')
   if (!checkPermission(user.role as Role, 'student_requests', 'update')) return fail(403, 'You cannot decide requests · مش من صلاحيتك تقرر الطلبات')
   const base = { decidedById: user.id, decidedAt: new Date(), decisionNote: d.note?.slice(0, 500) || null }
+  if (d.action === 'REJECT' && !d.note?.trim()) return fail(400, 'Write why · اكتب السبب')
+  // hunt 8/12: two taps at the same moment — only the first one decides (a stop / freeze is never carried out twice)
+  const claimed = await prisma.studentRequest.updateMany({ where: { id, status: 'PENDING', decidedAt: null }, data: base })
+  if (claimed.count !== 1) return fail(409, 'This request is already decided · الطلب ده اتقرر خلاص')
   if (d.action === 'KEEP' || d.action === 'REJECT') {
-    if (d.action === 'REJECT' && !d.note?.trim()) return fail(400, 'Write why · اكتب السبب')
     await prisma.studentRequest.update({ where: { id }, data: { status: d.action === 'KEEP' ? 'KEPT' : 'REJECTED', ...base } })
     await tellFamily(r.studentId, d.action === 'KEEP' ? 'Glad you are staying with us' : 'Your request was not accepted', d.action === 'KEEP' ? 'مبسوطين إنكم مكمّلين معانا' : 'طلبك ماتقبلش', d.note ?? '', id)
     return { ok: true, value: { status: d.action === 'KEEP' ? 'KEPT' : 'REJECTED' } }
@@ -189,11 +192,13 @@ export async function approveRequest(user: User, id: string, d: { approve: boole
   if (r.status !== 'APPROVAL') return fail(409, 'This request is not waiting for approval · الطلب ده مش مستني موافقة')
   if (!checkPermission(user.role as Role, 'student_requests', 'approve')) return fail(403, 'Only a manager approves this · المدير بس اللي يوافق على ده')
   if (!d.approve) {
-    await prisma.studentRequest.update({ where: { id }, data: { status: 'REJECTED', approvedById: user.id, approvedAt: new Date(), decisionNote: d.note?.slice(0, 500) || r.decisionNote } })
+    const no = await prisma.studentRequest.updateMany({ where: { id, status: 'APPROVAL', approvedAt: null }, data: { status: 'REJECTED', approvedById: user.id, approvedAt: new Date(), decisionNote: d.note?.slice(0, 500) || r.decisionNote } })
+    if (no.count !== 1) return fail(409, 'This request is not waiting for approval · الطلب ده مش مستني موافقة')
     await tellFamily(r.studentId, 'Your request was not accepted', 'طلبك ماتقبلش', d.note ?? '', id)
     return { ok: true, value: { status: 'REJECTED' } }
   }
-  await prisma.studentRequest.update({ where: { id }, data: { approvedById: user.id, approvedAt: new Date() } })
+  const claimed = await prisma.studentRequest.updateMany({ where: { id, status: 'APPROVAL', approvedAt: null }, data: { approvedById: user.id, approvedAt: new Date() } })
+  if (claimed.count !== 1) return fail(409, 'This request is not waiting for approval · الطلب ده مش مستني موافقة')
   return carryOut(user, id, ctx)
 }
 

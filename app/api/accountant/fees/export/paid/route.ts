@@ -3,6 +3,7 @@
  * Streams an Excel export of PAID invoices.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { invoiceWhere, narrow } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest, NextResponse } from 'next/server'
@@ -63,6 +64,7 @@ export async function GET(request: NextRequest) {
   const bytes = Buffer.from(buffer)
   const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'fees paid') // step 8: «who saw what»
   return new NextResponse(body, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

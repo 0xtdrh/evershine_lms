@@ -34,9 +34,10 @@ async function checkDatabase(): Promise<Check> {
     await prisma.$queryRaw`SELECT 1`
     return { ok: true }
   } catch (error) {
+    // S336: public page — never show the database address or driver text outside development
     return {
       ok: false,
-      detail: error instanceof Error ? error.message : 'Database check failed',
+      detail: process.env.NODE_ENV === 'development' && error instanceof Error ? error.message : 'Database not reachable',
     }
   }
 }

@@ -135,10 +135,12 @@ export async function useSetupLink(token: string, password: string) {
   const g = await prisma.guardian.findUnique({ where: { id: row.guardianId }, select: { userId: true, phoneNumber: true } })
   if (!g) throw new AccountError('NOT_FOUND', 'Account not found')
   const passwordHash = await hash(password, ARGON2_OPTIONS)
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: g.userId }, data: { passwordHash, mustChangePassword: false, sessionsRevokedAt: new Date(), isActive: true } }),
-    prisma.accountSetupLink.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
-  ])
+  await prisma.$transaction(async (tx) => {
+    // hunt 8/12: claim the link first — two taps at the same moment can no longer both set a password
+    const claimed = await tx.accountSetupLink.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } })
+    if (claimed.count !== 1) throw new AccountError('LINK_BAD', 'This link has expired or was used. Ask TechNova for a new one · اللينك ده انتهى أو اتستخدم. اطلب لينك جديد')
+    await tx.user.update({ where: { id: g.userId }, data: { passwordHash, mustChangePassword: false, sessionsRevokedAt: new Date(), isActive: true } })
+  })
   return { phone: g.phoneNumber }
 }
 
@@ -220,14 +222,15 @@ export async function sendEmailCode(userId: string, email: string) {
 export async function checkEmailCode(userId: string, code: string) {
   const row = await prisma.emailCheck.findFirst({ where: { userId, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } })
   if (!row || row.attempts >= 5) return false
-  if (row.codeHash !== sha(`${userId}:${code.trim()}`)) {
-    await prisma.emailCheck.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } })
-    return false
-  }
-  await prisma.$transaction([
-    prisma.emailCheck.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
-    prisma.user.update({ where: { id: userId }, data: { emailVerified: true, emailVerifiedAt: new Date() } }),
-    prisma.guardian.updateMany({ where: { userId }, data: { email: row.email } }),
-  ])
-  return true
+  // hunt 8/12: count the try BEFORE comparing (many guesses at the same moment can no longer pass the 5-try limit)
+  const counted = await prisma.emailCheck.updateMany({ where: { id: row.id, usedAt: null, attempts: { lt: 5 } }, data: { attempts: { increment: 1 } } })
+  if (counted.count !== 1) return false
+  if (row.codeHash !== sha(`${userId}:${code.trim()}`)) return false
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.emailCheck.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } })
+    if (claimed.count !== 1) return false
+    await tx.user.update({ where: { id: userId }, data: { emailVerified: true, emailVerifiedAt: new Date() } })
+    await tx.guardian.updateMany({ where: { userId }, data: { email: row.email } })
+    return true
+  })
 }

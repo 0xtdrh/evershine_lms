@@ -262,7 +262,8 @@ export async function rejectTopUp(topUpId: string, userId: string, reason?: stri
   const t = await prisma.walletTopUp.findUnique({ where: { id: topUpId } })
   if (!t) return { ok: false, status: 404, message: 'Top-up not found' }
   if (t.status !== 'PENDING') return { ok: false, status: 409, message: 'This top-up was already handled' }
-  await prisma.walletTopUp.update({ where: { id: topUpId }, data: { status: 'REJECTED', rejectedReason: reason ?? null, approvedById: userId, approvedAt: new Date() } })
+  const rej = await prisma.walletTopUp.updateMany({ where: { id: topUpId, status: 'PENDING' }, data: { status: 'REJECTED', rejectedReason: reason ?? null, approvedById: userId, approvedAt: new Date() } })
+  if (rej.count !== 1) return { ok: false, status: 409, message: 'This top-up was already handled' }
   await notifyParents(t.studentId, 'Top-up not accepted', `Your top-up of ${Number(t.amount)} EGP was not accepted${reason ? `: ${reason}` : ''}.`, topUpId, { title: 'الشحن ماتقبلش', message: `شحن ${Number(t.amount)} ج.م ماتقبلش${reason ? `: ${reason}` : ''}.` })
   return { ok: true }
 }
@@ -330,7 +331,8 @@ export async function decideWithdrawal(id: string, userId: string, approve: bool
   if (!w) return { ok: false, status: 404, message: 'Request not found' }
   if (w.status !== 'PENDING') return { ok: false, status: 409, message: 'This request was already handled' }
   if (!approve) {
-    await prisma.walletWithdrawal.update({ where: { id }, data: { status: 'REJECTED', rejectedReason: reason ?? null, approvedById: userId, approvedAt: new Date() } })
+    const rej = await prisma.walletWithdrawal.updateMany({ where: { id: id, status: 'PENDING' }, data: { status: 'REJECTED', rejectedReason: reason ?? null, approvedById: userId, approvedAt: new Date() } })
+    if (rej.count !== 1) return { ok: false, status: 409, message: 'This request was already handled' }
     await notifyParents(w.studentId, 'Withdrawal not approved', reason ?? '', id, { title: 'السحب ماتوافقش عليه', message: reason ?? '' })
     return { ok: true, withdrawalNumber: null }
   }

@@ -30,7 +30,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const admin = await prisma.admin.update({
       where: { id },
       data: parsed.data,
-      include: { campus: true, user: true },
+      include: { campus: true, user: { select: { id: true, email: true, displayName: true, role: true, isActive: true } } },
     })
 
     return successResponse({ admin, message: 'Admin updated' })

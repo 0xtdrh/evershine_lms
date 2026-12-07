@@ -5,6 +5,7 @@ import { currentActorId, runWithActor } from './audit/actor'
 import { withPoolLimits } from './db-url'
 import { withCacheFlush } from './cache/flush-on-write'
 import { withPushOnNotify } from './push/auto'
+import { isDbDownError, noteDbDown } from './db/down'
 
 // WHY singleton: Next.js hot reload creates new module instances on each change.
 // Without this, development exhausts the MySQL connection pool.
@@ -48,7 +49,15 @@ function createPrismaClient(): PrismaClient {
   // a03 (2026-10-26): nothing dated in a closed month can be added / changed / deleted (lib/month-close/guard.ts)
   // load test 22/11: any real write forgets the short caches of busy screens (lib/cache/flush-on-write.ts)
   // step 2 (5/12): every notification written also goes to the person's phones (lib/push/auto.ts, in the background)
-  const audited = withPushOnNotify(withCacheFlush(withAutoAudit(withMonthGuard(base), currentActorId)))
+  // S336: «cannot reach the database» is noted, so the API answers 503 «the system is not available» (lib/db/down.ts)
+  const watched = base.$extends({
+    query: {
+      async $allOperations({ args, query }) {
+        try { return await query(args) } catch (e) { if (isDbDownError(e)) noteDbDown(); throw e }
+      },
+    },
+  }) as unknown as PrismaClient
+  const audited = withPushOnNotify(withCacheFlush(withAutoAudit(withMonthGuard(watched), currentActorId)))
   // keep "who is acting" inside interactive transactions (Prisma runs the callback outside the request context).
   // Done on the client itself, because modules loaded later read globalThis.prisma directly (not the lazy proxy).
   return new Proxy(audited, {

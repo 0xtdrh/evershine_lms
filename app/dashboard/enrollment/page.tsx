@@ -13,7 +13,7 @@ import { notify } from '@/lib/notify'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BookOpen, Calendar, CheckCircle2, Clock, Loader2, ClipboardCheck, BarChart2, Download, Target, TrendingUp, ArrowUpRight, Star, AlertTriangle, Trophy, Award, GraduationCap, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState as useLocalState } from 'react'
-import { downloadPdf } from '@/lib/pdf'
+// S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import ResultReportCard, { type ReportCardResult, type ReportCardStudent } from '@/components/academic/ResultReportCard'
 import { TaskMarksPanel, type TaskResultItem } from '@/components/academic/TaskMarksPanel'
 import { MonthlyMonitoringGrid } from '@/components/academic/MonthlyMonitoringGrid'
@@ -401,7 +401,7 @@ function ResultsTabContent({
     }
     setDownloadingId(sessionResult.termResultId)
     try {
-      await downloadPdf({
+      await (await import('@/lib/pdf')).downloadPdf({
         element: el,
         filename: `${(student?.firstName ?? 'Student').replace(/\s+/g, '_')}-${sessionResult.examSessionLabel.replace(/\s+/g, '_')}-ReportCard`,
         orientation: 'portrait',

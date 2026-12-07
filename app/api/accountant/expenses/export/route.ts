@@ -3,6 +3,7 @@
  * Streams an Excel export of expenses based on query filters.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { expenseCategoryNamer } from '@/lib/treasury/expense-category'
 import { campusWhere, narrow } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
@@ -99,6 +100,7 @@ export async function GET(request: NextRequest) {
   const workbookBuffer = await workbook.xlsx.writeBuffer()
   const payload = new Uint8Array(workbookBuffer).buffer
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'expenses') // step 8: «who saw what»
   return new NextResponse(payload, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

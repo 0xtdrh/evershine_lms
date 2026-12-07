@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { loadPlaces } from '@/lib/places/server'
 import { createTeacherPenaltyPolicySchema } from '@/lib/validation/academic'
 import type { Role } from '@prisma/client'
 import { z } from 'zod'
@@ -27,6 +28,8 @@ export async function PATCH(
   if (!parsed.success) return errors.validation(parsed.error)
 
   const nextCampusId = parsed.data.campusId !== undefined ? parsed.data.campusId ?? null : existing.campusId
+  const mine = await loadPlaces({ id: session.user.id, role: session.user.role as string })
+  if (!mine.all && [existing.campusId, nextCampusId].some((c) => !c || !mine.campusIds.includes(c))) return errors.forbidden('Only your own branch · فرعك بس')
   const nextIsActive = parsed.data.isActive !== undefined ? parsed.data.isActive : existing.isActive
   if (nextIsActive) {
     const duplicate = await prisma.teacherPenaltyPolicy.findFirst({

@@ -14,6 +14,7 @@
  */
 
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
+import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
 import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
 
@@ -169,10 +170,14 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
     const fields = fieldErrors.map((f) => ({ ...f, message: localizeFieldMessage(f.message, lang) }))
     // S327: name the fields and say what to do; the screen colours them red (components/layout/FieldErrorMarker.tsx)
     if (fields.length) announceFieldErrors(fields)
+    // S336: the database is down — the banner (components/layout/DbDownBanner.tsx) shows it and waits for it to come back
+    if ((code === 'DB_UNAVAILABLE' || code === 'DATABASE_UNAVAILABLE') && typeof window !== 'undefined') window.dispatchEvent(new Event(DB_DOWN_EVENT))
+    else if (response.status >= 500) checkDatabaseAfterError()
     const message = code === 'VALIDATION_ERROR' && fields.length ? validationSummary(fields, lang) : localizeMessage(errorMessage, lang)
     throw new ApiError(message, response.status, code, fields)
   }
 
+  noteRequestWorked() // S336: the database answers again → the «not available» bar goes away at once
   return response.json()
 }
 

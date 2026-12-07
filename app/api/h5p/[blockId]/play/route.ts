@@ -51,5 +51,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ bloc
   }).catch(function (e) { el.innerHTML = '<p class="err">The activity could not start.</p>'; send({ type: 'error', message: String(e && e.message || e) }) });
 })();
 </script></body></html>`
-  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN' } })
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': 'sandbox allow-scripts allow-popups allow-forms' } })
 }

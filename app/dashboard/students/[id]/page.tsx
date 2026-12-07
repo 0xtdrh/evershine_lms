@@ -2,7 +2,7 @@
 
 import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
-import { use } from 'react'
+import { use, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { useSession } from 'next-auth/react'
@@ -21,6 +21,8 @@ import { GuardianAccessPanel } from '@/components/students/GuardianAccessPanel'
 import { StudentCertificatesPanel } from '@/components/students/StudentCertificatesPanel'
 import { StudentTimelineCard } from '@/components/students/StudentTimelineCard'
 import { StudentAdminToolbar } from '@/components/students/StudentAdminToolbar'
+import { SensitivePhone } from '@/components/students/SensitivePhone'
+import { MedicalNoteCard } from '@/components/students/MedicalNoteCard'
 import { StudentPortalAccessCard } from '@/components/students/StudentPortalAccessCard'
 import { StudentDiscountsCard } from '@/components/students/StudentDiscountsCard'
 import { StudentWalletCard } from '@/components/students/StudentWalletCard'
@@ -44,6 +46,7 @@ interface StudentDetail {
   fullNameAr: string
   fullNameEn?: string
   fatherName: string
+  hasMedical?: boolean
   registrationNumber: string
   admissionNumber?: string
   dateOfBirth: string
@@ -138,6 +141,15 @@ const ATTENDANCE_TEXT: Record<string, [string, string]> = {
 const pickText = (m: Record<string, [string, string]>, k: string) => (m[k] ? L(m[k][0], m[k][1]) : k.replace('_', ' '))
 const shortDate = (d: string) => new Date(d).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' })
 const longDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }) : null)
+
+function PhoneRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col sm:flex-row sm:gap-4">
+      <dt className="text-xs font-semibold text-gray-400 tracking-wider w-36 flex-shrink-0 pt-0.5">{label}</dt>
+      <dd className="text-sm text-gray-900 font-medium">{children}</dd>
+    </div>
+  )
+}
 
 function InfoRow({ label, value }: { label: string; value?: string | null }) {
   if (!value || !String(value).trim()) return null // owner 21/11: an empty detail is not shown
@@ -531,6 +543,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
             </TabsContent>
 
             <TabsContent value="info" className="space-y-4 pt-3">
+              <MedicalNoteCard studentId={student.id} hasMedical={student.hasMedical} />
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm text-gray-600">{L('Personal Information', 'البيانات الشخصية')}</CardTitle>
@@ -566,8 +579,9 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 </CardHeader>
                 <CardContent>
                   <dl className="space-y-3">
-                    <InfoRow label={L('Phone', 'التليفون')} value={student.phoneNumber} />
-                    <InfoRow label={L('Emergency', 'رقم الطوارئ')} value={student.emergencyContact} />
+                    {/* step 8: phones may arrive hidden for the front desk — «show the number» is logged */}
+                    <PhoneRow label={L('Phone', 'التليفون')}><SensitivePhone studentId={student.id} who="student" value={student.phoneNumber} /></PhoneRow>
+                    <PhoneRow label={L('Emergency', 'رقم الطوارئ')}><SensitivePhone studentId={student.id} who="emergency" value={student.emergencyContact} /></PhoneRow>
                     <InfoRow label={L('Email', 'الإيميل')} value={student.email} />
                     <InfoRow label={L('Address', 'العنوان')} value={student.address} />
                     <InfoRow label={L('City', 'المدينة')} value={student.city} />

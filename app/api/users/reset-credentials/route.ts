@@ -58,7 +58,10 @@ export async function POST(request: NextRequest) {
   if (!(await canSeeUser(session.user, userId))) return errors.forbidden()
 
   // Security Gate: ADMINs cannot reset credentials of a SUPER_ADMIN
-  if (session.user.role === 'ADMIN' && user.role === 'SUPER_ADMIN') {
+  if (session.user.role !== 'SUPER_ADMIN' && session.user.role !== 'ADMIN' && user.role === 'ADMIN' && userId !== session.user.id) {
+    return errors.forbidden('Only the management changes management sign-ins · حسابات الإدارة للإدارة بس')
+  }
+  if (session.user.role !== 'SUPER_ADMIN' && user.role === 'SUPER_ADMIN') {
     return errors.forbidden('Administrators cannot modify Super Administrator credentials.')
   }
 

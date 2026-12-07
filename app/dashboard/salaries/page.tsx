@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { notify } from '@/lib/notify'
-import { downloadPdf } from '@/lib/pdf'
+// S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { 
   Banknote, 
@@ -202,7 +202,7 @@ export default function SalariesPage() {
       
       const fileBaseName = `${selectedSlip.employeeName.replace(/\s+/g, '_')}_Salary_Slip_${selectedSlip.month.replace(/\s+/g, '_')}`
 
-      await downloadPdf({
+      await (await import('@/lib/pdf')).downloadPdf({
         element: printContainerRef.current,
         filename: fileBaseName,
         orientation: 'portrait',

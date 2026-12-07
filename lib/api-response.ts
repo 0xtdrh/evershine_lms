@@ -10,6 +10,7 @@ import { routeFromStack } from './errors/rules'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { BUSY_MESSAGE, takeRecentBusy, takeRecentRefusal } from './month-close/refusal'
+import { DB_DOWN_MESSAGE, dbDownRecently } from './db/down'
 
 // ─── Response Types ──────────────────────────────────────────────────────────
 
@@ -142,6 +143,8 @@ export const errors = {
     const locked = takeRecentRefusal()
     if (locked) return errorResponse('MONTH_LOCKED', locked.message, 409)
     if (takeRecentBusy()) return errorResponse('BUSY', BUSY_MESSAGE, 409)
+    // S336: the database is down — say so (503, the screens show a banner and wait), never «unexpected error»
+    if (dbDownRecently()) return errorResponse('DB_UNAVAILABLE', DB_DOWN_MESSAGE, 503)
     // Phase 1 (28/11): tell the Super Admin (route from the stack, the real error from the last console.error); never blocks
     if (typeof window === 'undefined' && process.env.NEXT_RUNTIME !== 'edge' && !process.env.VITEST) {
       const stackRoute = routeFromStack(new Error().stack)

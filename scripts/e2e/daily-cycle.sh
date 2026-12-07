@@ -76,10 +76,13 @@ if [ "${E2E_PROD:-}" = 1 ]; then
   npx next build --webpack > /d/tn-e2e-build.log 2>&1 || { echo "build failed"; tail -20 /d/tn-e2e-build.log; exit 1; }
   fi
   DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
+  # 8/12: the app vanished twice mid-run with no error — note when it ends, to find out who stops it
+  APP_PID=$!
+  ( P=$APP_PID; while kill -0 $P 2>/dev/null; do sleep 5; done; echo "== APP ENDED $(date +%H:%M:%S) ==" >> /d/tn-e2e-app-ended.txt ) &
 else
 DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144" npx next dev -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
 fi
-APP_PID=$!
+APP_PID=${APP_PID:-$!}
 for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' $B/api/auth/csrf)" = "200" ] && break; sleep 3; done
 tok=$(curl -s -c "$JAR" -b "$JAR" $B/api/auth/csrf | jq_ "d['csrfToken']")
 curl -s -o /dev/null -c "$JAR" -b "$JAR" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$tok" --data-urlencode "email=$SA_EMAIL" --data-urlencode "password=E2eAdmin123" --data-urlencode "callbackUrl=$B/dashboard"
@@ -488,6 +491,7 @@ check "unused type is really deleted" "$(api DELETE /api/discount-types/$T_OLD |
 REP=$(api GET "/api/discounts/report?from=$TODAY&to=$TODAY")
 check "report total = sum of discount lines" "$(echo "$REP" | jq_ "d['data']['total']")" "$(M "SELECT CAST(ROUND(SUM(d.amount),2) AS DOUBLE) FROM InvoiceDiscount d JOIN FeeInvoice f ON f.id=d.invoiceId WHERE f.status<>'CANCELLED'")"
 check "report splits by type" "$(echo "$REP" | jq_ "len(d['data']['byType'])>=4")" "True"
+check "report review 8/12: «given by» shows the staff name, never an e-mail" "$(echo "$REP" | jq_ "sum('@' in r['name'] for r in d['data']['byStaff'])")" "0"
 check "student absence fines switched off" "$(grep -c 'STUDENT_ABSENCE_PENALTIES_ENABLED = false' lib/penalties/assessments.ts)" "1"
 echo "== 18. one payment path + receipts + printer settings"
 check "only ONE place in the code creates payments" "$(grep -rl 'feePayment.create' app lib | wc -l | tr -d ' ')" "1"
@@ -3265,7 +3269,7 @@ check "the invoice can be paid again normally" "$(pay "$VI" "$VAMT" | jq_ "d['su
 VP2=$(M "SELECT id FROM FeePayment WHERE invoiceId='$VI' AND status='COMPLETED' ORDER BY createdAt DESC LIMIT 1")
 M "UPDATE FeePayment SET source='ONLINE' WHERE id='$VP2'"
 check "an online payment cannot be cancelled (refund it)" "$(api POST /api/payment-voids "{\"paymentId\":\"$VP2\",\"reason\":\"wrong student here\"}" | jq_ "d['error']['code']")" "ONLINE"
-M "UPDATE FeePayment SET source='STAFF', createdAt=NOW() - INTERVAL 8 DAY WHERE id='$VP2'"
+M "UPDATE FeePayment SET source='STAFF', createdAt=UTC_TIMESTAMP() - INTERVAL 8 DAY WHERE id='$VP2'"
 check "after 7 days it cannot be cancelled (refund it)" "$(api POST /api/payment-voids "{\"paymentId\":\"$VP2\",\"reason\":\"wrong student here\"}" | jq_ "d['error']['code']")" "TOO_OLD"
 check "the days are a setting (approvers only)" "$(secapi PUT /api/payment-voids/settings '{"maxDays":10}' | jq_ "d['success']")/$(api PUT /api/payment-voids/settings '{"maxDays":10}' | jq_ "d['data']['maxDays']")/$(api POST /api/payment-voids "{\"paymentId\":\"$VP2\",\"reason\":\"wrong student here\"}" | jq_ "d['data']['state']")" "False/10/PENDING"
 VID2=$(M "SELECT id FROM PaymentVoid WHERE paymentId='$VP2' AND status='PENDING'")
@@ -3273,7 +3277,7 @@ check "refused: the payment stays, the person who asked is told" "$(vadm PATCH /
 VR3=$(api POST /api/payment-voids "{\"paymentId\":\"$VP2\",\"reason\":\"asked again by mistake\"}" | jq_ "d['data']['id']")
 check "the person who asked can withdraw a request" "$(api PATCH /api/payment-voids/$VR3 '{"action":"reject"}' | jq_ "d['data']['state']")/$(M "SELECT status FROM FeePayment WHERE id='$VP2'")" "REJECTED/COMPLETED"
 api PUT /api/payment-voids/settings '{"maxDays":7}' >/dev/null
-M "UPDATE FeePayment SET createdAt=NOW() WHERE id='$VP2'"
+M "UPDATE FeePayment SET createdAt=UTC_TIMESTAMP() WHERE id='$VP2'"
 rm -f "$VAJ"
 echo "== 88. Duplicate-student warning: the same child is not registered twice by mistake (2026-11-07)"
 DK=$(mkstu Dupkid 01000000881 Dparent 01000000882)
@@ -4924,6 +4928,8 @@ DOCF=$(mktemp); printf '\x89PNG\r\n\x1a\ne2e-id-card-bytes' > "$DOCF"
 DOCID=$(curl -s -b "$JAR" -X POST -H 'Content-Type: image/png' -H 'x-kind: ID_CARD' -H 'x-file-name: id%20card.png' --data-binary @"$DOCF" $B/api/staff/$TCHU4/documents | jq_ "d['data']['id']")
 check "papers (S310): an ID card photo is kept in our DB, opens with the same bytes, the opening is logged; a text file is refused" "$(curl -s -b "$JAR" $B/api/staff/$TCHU4/documents/$DOCID | wc -c | tr -d ' ')/$(M "SELECT COUNT(*) FROM AuditLog WHERE entityType='StaffDocument' AND action='READ' AND entityId='$DOCID'")/$(curl -s -b "$JAR" -X POST -H 'Content-Type: text/plain' -H 'x-kind: OTHER' --data-binary 'hello' $B/api/staff/$TCHU4/documents | jq_ "d['error']['code']")/$(secapi GET /api/staff/$TCHU4/documents/$DOCID | jq_ "d['success']")" "$(wc -c < "$DOCF" | tr -d ' ')/1/BAD_TYPE/False"
 check "papers (S310): removed" "$(api DELETE /api/staff/$TCHU4/documents/$DOCID | jq_ "d['data']['deleted']")/$(M "SELECT COUNT(*) FROM StaffDocument WHERE id='$DOCID'")" "1/0"
+check "security review 2: a page renamed as a PNG photo is refused (the first bytes must match)" "$(curl -s -b "$JAR" -X POST -H 'Content-Type: image/png' -H 'x-kind: OTHER' -H 'x-file-name: x.png' --data-binary '<html><script>alert(1)</script>' $B/api/staff/$TCHU4/documents | jq_ "d['error']['code']")" "BAD_TYPE"
+check "security review 2: no page sends the database client (Prisma) to the browser" "$(grep -rl 'PrismaClient' .next-e2e/static/chunks 2>/dev/null | wc -l | tr -d ' ')" "0"
 rm -f "$DOCF"
 NF0=$(M "SELECT COUNT(*) FROM Notification WHERE type='STAFF_FILE'")
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
@@ -5232,6 +5238,14 @@ check "temporary times: a second company period on the same days is refused (409
 check "temporary times: a period cannot be moved to days that are already over" "$(api PATCH /api/schedule-periods/$OKI "{\"name\":\"E2E After\",\"fromDate\":\"$(D -20)\",\"toDate\":\"$(D -10)\"}" | jq_ "d['success']")" "False"
 api DELETE /api/schedule-periods/$OKI >/dev/null
 api DELETE /api/schedule-periods/$EPID >/dev/null
+echo "== 111bi. S446 LAUNCH WEEK (pre-launch): the owner board shows the last 24 hours hour by hour"
+LWQ="SELECT COUNT(*) FROM FeePayment WHERE status='COMPLETED' AND createdAt >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 23 HOUR) - INTERVAL MINUTE(UTC_TIMESTAMP()) MINUTE - INTERVAL SECOND(UTC_TIMESTAMP()) SECOND AND createdAt <= UTC_TIMESTAMP()"
+LWP1=$(M "$LWQ"); LW=$(api GET /api/owner-board/launch); LWP2=$(M "$LWQ")
+check "S446: launch week answers 24 Cairo hours, totals and alerts for the Super Admin" "$(echo "$LW" | jq_ "len(d['data']['rows']), sorted(d['data']['totals'].keys()), type(d['data']['alerts']).__name__")" "24 ['bookings', 'complaints', 'errors', 'money', 'payments'] list"
+LWA=$(echo "$LW" | jq_ "d['data']['totals']['payments']")
+check "S446: the payments of the last 24 hours match the database (counted just before and just after)" "$([ "$LWA" -ge "$LWP1" ] && [ "$LWA" -le "$LWP2" ] && echo yes || echo "$LWP1<=$LWA<=$LWP2 no")" "yes"
+LWJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$LWJ" 10.0.4.46 >/dev/null
+check "S446: an instructor cannot open the launch week numbers (company-wide, owner / admin only)" "$(code_with "$LWJ" /api/owner-board/launch)" "403"
 echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scripts/security/money-balance.ts)"
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'
@@ -5266,11 +5280,87 @@ echo "$PP" | grep "^CRASH" | sed 's/^/   /'
 check "night hunt 7/12: every page that shows data survives nonsense in the address (page -3, limit abc, date 2026-99-99…) — no crash" "$(echo "$PP" | tail -1 | grep -o '[0-9]* crashed')" "0 crashed"
 IP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/idor-probe.ts "$B" 2>&1); echo "$IP" | grep -E "^LEAK|Error" | sed 's/^/   /'
 check "S3 (owner 7/12): a parent / student / instructor / secretary changing the id in the address gets nobody else's data" "$(echo "$IP" | grep -E "[0-9]+ checks," | tail -1 | sed -E 's/^[0-9]+ checks, //')" "0 possible leaks"
+echo "== 117. Step 8: sensitive child data — medical note, hidden parent phones, «who saw what» (owner 8/12)"
+TCHGROUPS="SELECT o.classSectionId FROM SubjectOffering o JOIN Teacher t ON t.id=o.teacherId JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local'"
+MST=$(M "SELECT e.studentId FROM StudentEnrollment e WHERE e.status='ACTIVE' AND e.classSectionId IN ($TCHGROUPS) LIMIT 1")
+OTHER=$(M "SELECT id FROM Student WHERE id NOT IN (SELECT e.studentId FROM StudentEnrollment e WHERE e.classSectionId IN ($TCHGROUPS)) LIMIT 1")
+SECU=$(M "SELECT id FROM User WHERE email='sec@e2e.local'"); TCHUID=$(M "SELECT id FROM User WHERE email='tch@e2e.local'")
+M "UPDATE Student SET medicalNotes='Peanut allergy', fatherPhoneNumber='01011112222' WHERE id='$MST'"
+check "step 8: the profile never carries the medical note (only «there is one»); the Super Admin sees the full number" "$(api GET /api/students/$MST | jq_ "('medicalNotes' in d['data'], d['data']['hasMedical'], d['data']['fatherPhoneNumber'])")" "(False, True, '01011112222')"
+check "step 8: the front desk sees the parent phone hidden and cannot open the medical note" "$(secapi GET /api/students/$MST | jq_ "(not d['data']['fatherPhoneNumber'][3:8].isdigit(), d['data']['fatherPhoneNumber'].endswith('222'))")/$(secapi GET /api/students/$MST/medical | jq_ "d['success']")" "(True, True)/False"
+check "step 8: «show the number» gives the full number and is recorded (which number, never the value)" "$(secapi GET "/api/students/$MST/phones?who=father" | jq_ "d['data']['fatherPhoneNumber']")/$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='PHONE' AND viewerId='$SECU' AND studentId='$MST' AND detail='father'")" "01011112222/1"
+TJ2=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ2" 10.0.117.3
+check "step 8: the instructor reads the medical note of his own student (recorded); not of a child he does not teach" "$(tchapi GET /api/students/$MST/medical | jq_ "d['data']['medicalNotes']")/$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='MEDICAL' AND viewerId='$TCHUID' AND studentId='$MST'")/$(tchapi GET /api/students/$OTHER/medical | jq_ "d['success']")" "Peanut allergy/1/False"
+printf '%s' '{"fatherPhoneNumber":"010\u2022\u2022\u2022\u2022\u2022222","medicalNotes":""}' | curl -s -b "$SECJ" -X PATCH -H 'Content-Type: application/json' --data-binary @- "$B/api/students/$MST" >/dev/null
+check "step 8: saving the edit form with a hidden number keeps the real one, and the front desk cannot wipe the medical note" "$(M "SELECT CONCAT(fatherPhoneNumber,'/',medicalNotes) FROM Student WHERE id='$MST'")" "01011112222/Peanut allergy"
+check "step 8: the edit form gets the real numbers (recorded) and a lock instead of the medical note for the front desk" "$(secapi GET "/api/students/$MST?edit=1" | jq_ "(d['data']['fatherPhoneNumber'], d['data']['medicalNotes'], d['data']['medicalLocked'])")/$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='PHONE' AND viewerId='$SECU' AND detail='edit form'")" "('01011112222', None, True)/1"
+check "step 8: a guardian's number cannot be changed to a hidden one" "$(printf '%s' '{"phoneNumber":"010\u2022\u2022\u2022\u2022\u2022222"}' | curl -s -b "$JAR" -X PATCH -H 'Content-Type: application/json' --data-binary @- "$B/api/guardians/$(M "SELECT id FROM Guardian LIMIT 1")/phone" | jq_ "d['success']")" "False"
+api GET "/api/data/students/export?format=json" >/dev/null
+check "step 8: an export is recorded (no daily limit)" "$(M "SELECT COUNT(*)>0 FROM SensitiveView WHERE kind='EXPORT' AND detail LIKE 'students%'")" "1"
+check "step 8: «who saw what» lists names for the Super Admin only" "$(api GET "/api/admin/sensitive-log?kind=MEDICAL" | jq_ "(d['data']['counts'].get('MEDICAL',0)>=1, all(r['viewer']!='—' for r in d['data']['rows']))")/$(secapi GET /api/admin/sensitive-log | jq_ "d['success']")" "(True, True)/False"
+api GET /api/agreements >/dev/null
+check "step 8: the photo paragraph (inside + website + social media) is in the privacy policy draft" "$(M "SELECT COUNT(*) FROM Agreement WHERE \`key\`='privacy-policy' AND bodyEn LIKE '%social media%'")" "1"
+M "UPDATE AdmissionRequest SET medicalNotes='Asthma' ORDER BY createdAt DESC LIMIT 1"
+check "step 8: an online application shows the front desk only that there is a medical note" "$(secapi GET "/api/admissions?limit=100" | jq_ "[(r['medicalNotes'], r.get('medicalHidden')) for r in d['data'] if r.get('medicalHidden')][:1]")/$(api GET "/api/admissions?limit=100" | jq_ "len([r for r in d['data'] if r.get('medicalNotes')=='Asthma'])")" "[(None, True)]/1"
+check "step 8: the attendance list shows only a ⚕️ mark (never the note)" "$(api GET "/api/enrollment-attendance/roster?classSectionId=$(M "SELECT e.classSectionId FROM StudentEnrollment e WHERE e.studentId='$MST' AND e.status='ACTIVE' LIMIT 1")&date=$(D 0)" | jq_ "[ (e['hasMedical'], 'medicalNotes' in e['student']) for e in d['data']['enrollments'] if e['hasMedical'] ][:1]")" "[(True, False)]"
+read GST GPH <<< "$(M "SELECT gs.B, g.phoneNumber FROM _GuardianToStudent gs JOIN Guardian g ON g.id=gs.A JOIN Student s ON s.id=gs.B WHERE s.isActive=1 AND g.phoneNumber REGEXP '^01[0-9]{9}$' LIMIT 1")"
+check "step 8: the contact card on the student page shows the front desk a hidden parent number (the Super Admin sees it)" "$(secapi GET /api/students/$GST/contacts | jq_ "len(d['data']['guardians'])>0 and all(not g['phone'][3:8].isdigit() for g in d['data']['guardians'])")/$(api GET /api/students/$GST/contacts | jq_ "any(g['phone']=='$GPH' for g in d['data']['guardians'])")" "True/True"
+check "step 8: quick search shows the front desk a hidden parent number" "$(secapi GET "/api/search?q=${GPH:0:8}" | jq_ "all(not h['sub'][3:8].isdigit() for h in d['data'] if h['kind']=='parent') and any(h['kind']=='parent' for h in d['data'])")" "True"
+BEFORE=$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='EXPORT'")
+api GET /api/exports/students >/dev/null; api GET "/api/education/rankings?kind=TOP&format=xlsx" >/dev/null
+check "step 8: the students list export and the rankings Excel are recorded" "$(( $(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='EXPORT'") - BEFORE ))" "2"
+echo "== 118. Hunt 8/12: one-time links and codes stay one-time when tapped at the same moment"
+RTOK="race$(date +%s%N)"; RGU=$(M "SELECT g.id FROM Guardian g JOIN User u ON u.id=g.userId WHERE u.isActive=1 ORDER BY u.createdAt ASC LIMIT 1")  # the oldest family of the backup: no e2e login uses it
+M "INSERT INTO AccountSetupLink (id, guardianId, tokenHash, expiresAt, createdAt) VALUES ('race-$RTOK', '$RGU', SHA2('$RTOK', 256), DATE_ADD(NOW(), INTERVAL 1 DAY), NOW())"
+RPIDS=""; for i in 1 2 3 4 5; do curl -s -X POST -H 'Content-Type: application/json' -d '{"password":"RaceCheck2026x"}' "$B/api/account/setup/$RTOK" > "/tmp/race-$RTOK-$i.json" & RPIDS="$RPIDS $!"; done; wait $RPIDS
+check "a password link tapped 5 times at the same moment sets the password once" "$(cat /tmp/race-$RTOK-*.json | grep -c '"success":true')" "1"
+echo "== 119. Hunt 8/12 (d12 run): places + management gates on staff changes, safe account rows, one decision per discount"
+CAMPUS2=$(M "SELECT id FROM Campus WHERE isActive=1 AND id<>'$CAMPUS' ORDER BY createdAt LIMIT 1")
+SAU=$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' AND isActive=1 ORDER BY createdAt LIMIT 1"); BMU9=$(M "SELECT id FROM User WHERE email='bm@e2e.local'"); SECU9=$(M "SELECT id FROM User WHERE email='sec@e2e.local'")
+BM9=$(mktemp); login_jar bm@e2e.local E2eSec12345 "$BM9" 10.0.119.1
+bm9() { curl -s -b "$BM9" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+UNTIL=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%S.000Z)
+api POST /api/permissions/temporary "{\"userId\":\"$BMU9\",\"resource\":\"users\",\"actions\":[\"update\"],\"endsAt\":\"$UNTIL\",\"reason\":\"e2e 119\"}" >/dev/null
+api POST /api/permissions/temporary "{\"userId\":\"$BMU9\",\"resource\":\"account_management\",\"actions\":[\"update\"],\"endsAt\":\"$UNTIL\",\"reason\":\"e2e 119\"}" >/dev/null
+sleep 2
+check "a branch manager given users:update cannot make himself «all places», nor give it to someone else" "$(bm9 PUT /api/users/$BMU9/places '{"allLocations":true,"campusIds":[],"groupIds":[]}' | jq_ "d['success']")/$(bm9 PUT /api/users/$SECU9/places '{"allLocations":true,"campusIds":[],"groupIds":[]}' | jq_ "d['success']")/$(M "SELECT allLocations FROM User WHERE id='$BMU9'")/$(M "SELECT COUNT(*) FROM TemporaryGrant WHERE userId='$BMU9' AND revokedAt IS NULL AND endsAt>UTC_TIMESTAMP()")" "False/False/0/2"
+check "…and given account_management:update he cannot reset the Super Admin's sign-in or make himself Admin" "$(bm9 POST /api/users/reset-credentials "{\"userId\":\"$SAU\",\"newPassword\":\"Takeover2026x\"}" | jq_ "d['success']")/$(bm9 PATCH /api/users/$BMU9/role '{"role":"ADMIN"}' | jq_ "d['success']")/$(M "SELECT role FROM User WHERE id='$BMU9'")" "False/False/BRANCH_MANAGER"
+M "UPDATE TemporaryGrant SET revokedAt=NOW(3) WHERE userId='$BMU9' AND revokedAt IS NULL"
+T2=$(M "SELECT t.id FROM Teacher t WHERE t.campusId='$CAMPUS2' LIMIT 1"); T1=$(M "SELECT t.id FROM Teacher t JOIN User u ON u.id=t.userId WHERE t.campusId='$CAMPUS' AND u.allLocations=0 LIMIT 1")
+EMPTY_TP='{"allLocations":false,"campusIds":[],"pay":[],"employment":[]}'
+check "an instructor of another place: the branch manager cannot open or change his places / pay" "$( [ -z "$T2" ] && echo skip || echo "$(bm9 GET /api/teachers/$T2/places | jq_ "d['success']")/$(bm9 PUT /api/teachers/$T2/places "$EMPTY_TP" | jq_ "d['success']")")" "$( [ -z "$T2" ] && echo skip || echo False/False)"
+check "his own instructor: no «all places» and no place outside his own" "$( [ -z "$T1" ] && echo skip || echo "$(bm9 PUT /api/teachers/$T1/places '{"allLocations":true,"campusIds":[],"pay":[],"employment":[]}' | jq_ "d['success']")/$(bm9 PUT /api/teachers/$T1/places "{\"allLocations\":false,\"campusIds\":[\"$CAMPUS2\"],\"pay\":[],\"employment\":[]}" | jq_ "d['success']")")" "$( [ -z "$T1" ] && echo skip || echo False/False)"
+E2=$(M "SELECT e.id FROM StudentEnrollment e JOIN Student s ON s.id=e.studentId WHERE s.campusId='$CAMPUS2' LIMIT 1")
+check "an enrolment of another place cannot be opened by the branch manager (404)" "$( [ -z "$E2" ] && echo skip || bm9 GET /api/student-enrollments/$E2 | jq_ "d['success']")" "$( [ -z "$E2" ] && echo skip || echo False)"
+check "lateness policy: only for his own branch (not the company, not another branch)" "$(bm9 POST /api/teacher-penalties '{"campusId":null,"lateThreshold":3,"penaltyType":"FIXED","penaltyValue":10}' | jq_ "d['success']")/$(bm9 POST /api/teacher-penalties "{\"campusId\":\"$CAMPUS2\",\"lateThreshold\":3,\"penaltyType\":\"FIXED\",\"penaltyValue\":10}" | jq_ "d['success']")" "False/False"
+C2=$(M "SELECT c.id FROM Certificate c JOIN Student s ON s.id=c.studentId WHERE s.campusId='$CAMPUS2' LIMIT 1")
+check "a certificate of another place cannot be shown / hidden by the branch manager" "$( [ -z "$C2" ] && echo skip || bm9 PATCH /api/certificates/$C2/reveal '{"isRevealed":true}' | jq_ "d['success']")" "$( [ -z "$C2" ] && echo skip || echo False)"
+M "INSERT INTO ProfileChangeRequest (id, userId, requestedById, requestedField, proposedValue, status, createdAt, updatedAt) VALUES ('e2e-pcr-119', '$SECU9', '$SECU9', 'displayName', 'X', 'PENDING', NOW(3), NOW(3))" 2>/dev/null
+check "profile change requests never send a password hash or two-step secret to the browser" "$(api GET /api/profile/requests | grep -c 'passwordHash\|totpSecret')" "0"
+check "the old /api/admins (no screen uses it) is Super Admin only" "$(bm9 GET /api/admins | jq_ "d.get('success')")" "False"
+SECJ9=$(mktemp); login_jar sec@e2e.local E2eSec12345 "$SECJ9" 10.0.119.2
+RS9=$(mkstu Race9 01066669119 '' '')  # a fresh student: «Solo» already has this discount from section 7
+R9=$(curl -s -b "$SECJ9" -X POST -H 'Content-Type: application/json' -d "{\"discountTypeId\":\"$T_APPR\",\"studentId\":\"$RS9\",\"reason\":\"race 119\"}" $B/api/discounts); A9=$(echo "$R9" | jq_ "d['data']['assignment']['id']")
+DPIDS=""; for i in 1 2 3 4; do api PATCH /api/discounts/$A9 '{"action":"approve"}' > "/tmp/disc-$A9-$i.json" & DPIDS="$DPIDS $!"; done; wait $DPIDS
+check "a discount approved 4 times at the same moment is decided once" "$(cat /tmp/disc-$A9-*.json | grep -c '"success":true')/$(M "SELECT status FROM DiscountAssignment WHERE id='$A9'")" "1/ACTIVE"
+api PATCH /api/discounts/$A9 '{"action":"end"}' >/dev/null
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
 MF=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-fuzz.ts "$B" 80 7 2>&1); echo "$MF" | grep -E "^(CRASH|BROKEN)|Error" | sed 's/^/   /'
 check "80 random money steps at the same moment: no crash, every money rule still holds" "$(echo "$MF" | grep -E "random steps;" | tail -1 | sed -E 's/^[0-9]+ random steps; //' | sed -E 's/ of [0-9]+ money rules broken/ rules broken/')" "0 crashes; 0 rules broken"
+echo "== 116. S336 THE DATABASE STOPS (pre-launch): calm «system not available» answers, then it comes back by itself (last: it stops the test database)"
+"$MYSQL_DIR/bin/mysqladmin.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root shutdown >/dev/null 2>&1; sleep 4
+HC=$(curl -s -o /d/tn-e2e-health.txt -w '%{http_code}' "$B/api/health"); HJ=$(cat /d/tn-e2e-health.txt)
+check "S336: /api/health says the database is down (503) without its address or driver text" "$HC/$(echo "$HJ" | jq_ "d['data']['checks']['database']['ok']")/$(echo "$HJ" | jq_ "d['data']['checks']['database']['detail']")" "503/False/Database not reachable"
+DC=$(curl -s -o /d/tn-e2e-dbdown.txt -w '%{http_code}' -b "$JAR" "$B/api/owner-board"); DJ=$(cat /d/tn-e2e-dbdown.txt)
+check "S336: a signed-in screen asking for data gets 503 DB_UNAVAILABLE «السيستم مش متاح» (not «unexpected error»)" "$DC/$(echo "$DJ" | jq_ "d['error']['code']")" "503/DB_UNAVAILABLE"
+check "S336: a page with no error handling still fails (5xx), and the screens then ask /api/health and show the bar (lib/api-client.ts)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/holidays?from=2026-01-01&to=2026-01-31" | cut -c1)/$(grep -c 'checkDatabaseAfterError()' lib/api-client.ts)" "5/1"
+("$MYSQL_DIR/bin/mysqld.exe" --no-defaults --basedir="$MYSQL_DIR" --datadir="$DATA_DIR" --port=$DB_PORT --bind-address=127.0.0.1 --mysqlx=OFF --lower-case-table-names=2 --max-allowed-packet=256M >/dev/null 2>&1 &)
+for i in $(seq 1 40); do "$MYSQL_DIR/bin/mysqladmin.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root ping >/dev/null 2>&1 && break; sleep 1; done
+for i in $(seq 1 20); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/health")" = 200 ] && break; sleep 2; done
+check "S336: when the database is back the same screen answers again without restarting the app" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/holidays?from=2026-01-01&to=2026-01-31")" "200"
+check "S336: the «system not available» bar and page are wired (banner in the dashboard frame, error page, home sessions kept)" "$(grep -c DbDownBanner app/dashboard/layout-client.tsx)/$(grep -c db-down-page app/error.tsx)/$(grep -c saveLastSessions components/dashboard/TodaySessions.tsx)" "2/1/2"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 grep -E "⨯|Error:" /d/tn-e2e-app.log | grep -v webpackBuildWorker | head -5

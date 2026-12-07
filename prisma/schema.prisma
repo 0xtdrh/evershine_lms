@@ -7391,3 +7391,20 @@ model SchedulePeriodSlot {
   @@unique([periodId, classSectionId])
   @@index([classSectionId])
 }
+
+/// Step 8 / S339 (owner 8/12): «who saw what» — one row each time someone opens something sensitive:
+/// MEDICAL (a child's medical note), PHONE (a parent's full number), EXPORT (a list with phones or money), PAYMENTS
+/// (a student's payments page). Read by Super Admin on /dashboard/admin/sensitive-log. Never blocks the action.
+model SensitiveView {
+  id        String   @id @default(cuid())
+  viewerId  String   @db.VarChar(40)
+  kind      String   @db.VarChar(10)
+  studentId String?  @db.VarChar(40)
+  /// short note: which list / which phone (father / mother / guardian), never the value itself
+  detail    String?  @db.VarChar(160)
+  at        DateTime @default(now())
+
+  @@index([at])
+  @@index([viewerId, at])
+  @@index([studentId, at])
+}

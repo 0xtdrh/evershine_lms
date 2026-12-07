@@ -24,7 +24,8 @@ import { AccessDenied } from '@/components/AccessDenied'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
-import { downloadStudentsMasterExcel } from '@/lib/excel'
+// S445: the Excel library (~130 KB) loads only when «Export» is pressed, not with the page
+type StudentRows = Parameters<typeof import('@/lib/excel').downloadStudentsMasterExcel>[0]
 import { StudentQuickViewDialog } from '@/components/students/StudentQuickViewDialog'
 import type { SessionShift } from '@/lib/validation/shift'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -178,7 +179,8 @@ export default function StudentsListPage() {
       if (campusFilter) exportParams.set('campusId', campusFilter)
       const res = await fetchApi<unknown[]>(`/api/exports/students?${exportParams}`)
       const rows = Array.isArray(res) ? res : (res as { data?: unknown[] })?.data ?? []
-      downloadStudentsMasterExcel(rows as Parameters<typeof downloadStudentsMasterExcel>[0])
+      const { downloadStudentsMasterExcel } = await import('@/lib/excel')
+      downloadStudentsMasterExcel(rows as StudentRows)
       notify.success(L('Student register exported', 'سجل الطلاب اتصدّر'))
     } catch (err: unknown) {
       notify.error(err instanceof Error ? err.message : 'Export failed')

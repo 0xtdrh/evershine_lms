@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
+import { canSeeStudent } from '@/lib/places/server'
 
 export async function DELETE(
   _request: NextRequest,
@@ -14,6 +15,7 @@ export async function DELETE(
   if (!checkPermission(session.user.role as Role, 'students', 'update')) return errors.forbidden()
 
   const { id: studentId, guardianId } = await params
+  if (!(await canSeeStudent(session.user, studentId))) return errors.notFound('Guardian link')
 
   const link = await prisma.student.findFirst({
     where: { id: studentId, guardians: { some: { id: guardianId } } },

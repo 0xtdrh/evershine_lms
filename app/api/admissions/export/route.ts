@@ -5,6 +5,7 @@
  * Query: status, campusId, batchId
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { campusWhere, requestPlaces } from '@/lib/places/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -136,6 +137,7 @@ export async function GET(request: NextRequest) {
   const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
   const filename = generateExcelFilename('admissions')
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'online applications') // step 8: «who saw what»
   return new NextResponse(body, {
     status: 200,
     headers: {

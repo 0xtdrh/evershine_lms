@@ -16,6 +16,7 @@ import { createBrandedWorkbook, workbookToBuffer, generateExcelFilename } from '
 import type { ColumnDef } from '@/lib/excel/report-generator'
 import type { Role } from '@prisma/client'
 import { qDate, qFieldEnum } from '@/lib/http/query'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -123,6 +124,7 @@ export async function GET(request: NextRequest) {
   const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
   const filename = generateExcelFilename('inquiries')
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'website inquiries') // step 8: every export is recorded
   return new NextResponse(body, {
     status: 200,
     headers: {

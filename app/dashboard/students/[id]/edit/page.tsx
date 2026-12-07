@@ -45,6 +45,7 @@ interface StudentEditSource {
   regularSchoolGrade?: string
   priorProgrammingExperience?: string
   medicalNotes?: string
+  medicalLocked?: boolean
   rollNumber?: string
   section?: string
   academicYear: string
@@ -70,8 +71,8 @@ export default function EditStudentPage() {
   const [isResetting, setIsResetting] = useState(false)
 
   const { data: studentRaw, isLoading } = useQuery({
-    queryKey: ['student', id],
-    queryFn: () => fetchApi<StudentEditSource>(`/api/students/${id}`)
+    queryKey: ['student-edit', id], // step 8: own cache — the profile copy has hidden phones
+    queryFn: () => fetchApi<StudentEditSource>(`/api/students/${id}?edit=1`)
   })
   const student = (studentRaw as { data?: StudentEditSource })?.data ?? studentRaw
 
@@ -128,7 +129,7 @@ export default function EditStudentPage() {
       // A linked parent's login number follows the edited phone; if it could not
       // be moved (e.g. number already used by another parent), say so.
       for (const warning of result?.phoneWarnings ?? []) notify.error(warning)
-      queryClient.invalidateQueries({ queryKey: ['student', id] })
+      queryClient.invalidateQueries({ queryKey: ['student', id] }); queryClient.invalidateQueries({ queryKey: ['student-edit', id] })
       router.push(`/dashboard/students/${id}`)
     },
     onError: (err: any) => {
@@ -411,7 +412,9 @@ export default function EditStudentPage() {
               </div>
               <div className="space-y-2">
                 <Label>{L('Medical Notes (optional)', 'ملاحظات طبية (اختياري)')}</Label>
-                <Input name="medicalNotes" value={formData.medicalNotes} onChange={handleChange} />
+                {student?.medicalLocked
+                  ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">🔒 {L('There is a medical note. Only management and the child’s instructor can open or change it.', 'فيه ملاحظة طبية. الإدارة ومدرب الطفل بس اللي يقدروا يفتحوها أو يعدّلوها.')}</p>
+                  : <Input name="medicalNotes" value={formData.medicalNotes} onChange={handleChange} />}
               </div>
             </CardContent>
           </Card>

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { loadPlaces } from '@/lib/places/server'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { createTeacherPenaltyPolicySchema } from '@/lib/validation/academic'
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return errors.validation(parsed.error)
 
   const campusId = parsed.data.campusId ?? null
+  const mine = await loadPlaces({ id: session.user.id, role: session.user.role as string })
+  if (!mine.all && (!campusId || !mine.campusIds.includes(campusId))) return errors.forbidden('Only your own branch · فرعك بس')
   const duplicate = await prisma.teacherPenaltyPolicy.findFirst({
     where: { campusId, isActive: true },
     select: { id: true },

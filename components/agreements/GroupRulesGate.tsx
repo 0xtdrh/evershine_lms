@@ -71,14 +71,15 @@ export function GroupRulesGate() {
             <input type="checkbox" className="h-4 w-4" disabled={!read} checked={ticked} onChange={(e) => setTicked(e.target.checked)} />
             {pick('I have read the group rules and I accept them', 'قريت قواعد الجروب وموافق عليها')}
           </label>
-          <Button className="w-full" disabled={!ticked || accept.isPending} onClick={() => accept.mutate(current)}>
-            {accept.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{pick('Accept', 'موافق')}
-          </Button>
+          {/* S12: with 2+ groups that share these rules, «accept for all» is the main button and «this group only» the second */}
           {same.length > 1 && (
-            <Button variant="outline" className="w-full" disabled={!ticked || accept.isPending || acceptSame.isPending} onClick={() => acceptSame.mutate(same)}>
+            <Button className="w-full" disabled={!ticked || accept.isPending || acceptSame.isPending} onClick={() => acceptSame.mutate(same)}>
               {acceptSame.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{pick(`Accept for all ${same.length} groups with these same rules`, `موافق على كل الجروبات اللي ليها نفس القواعد (${same.length})`)}
             </Button>
           )}
+          <Button variant={same.length > 1 ? 'outline' : 'default'} className="w-full" disabled={!ticked || accept.isPending || acceptSame.isPending} onClick={() => accept.mutate(current)}>
+            {accept.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{same.length > 1 ? pick('Accept for this group only', 'موافق على الجروب ده بس') : pick('Accept', 'موافق')}
+          </Button>
         </div>
       </div>
     </div>

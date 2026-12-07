@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FileText, Download, Search, CheckCircle, Cake, Award, Grid, User, Sparkles, Loader2, FileSpreadsheet, Database, Users, Briefcase, GraduationCap, CircleDollarSign } from 'lucide-react'
 import { downloadPdf, generateTeacherIDCard, generateExperienceLetter, generateAdministrationDirectoryCard } from '@/lib/pdf'
-import { downloadReportAsExcel, downloadStudentsMasterExcel, downloadTeachersMasterExcel, downloadStaffMasterExcel, downloadFeesMasterExcel } from '@/lib/excel'
+// S445: the Excel library loads only when an export is pressed (import() below)
 import { notify } from '@/lib/notify'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AcademyLogo } from '@/components/AcademyLogo'
@@ -683,6 +683,7 @@ export default function DocumentsPage() {
         return
       }
 
+      const { downloadStudentsMasterExcel, downloadTeachersMasterExcel, downloadStaffMasterExcel, downloadFeesMasterExcel } = await import('@/lib/excel')
       if (type === 'students') {
         downloadStudentsMasterExcel(data)
       } else if (type === 'teachers') {

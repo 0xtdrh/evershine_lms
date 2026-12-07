@@ -5,8 +5,10 @@ import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attend
 import { L, useI18n } from '@/lib/i18n/client'
 import { PresenceInputs, type Presence } from '@/components/attendance/PresenceInputs'
 import { useState, useEffect } from 'react'
-import { GroupLessonsPanel } from '@/components/lms/GroupLessonsPanel'
-import { SessionReportPanel } from '@/components/session-reports/SessionReportPanel'
+import dynamic from 'next/dynamic'
+// S445: the lessons and session-report panels (markdown reader etc.) load after the attendance list, not with it
+const GroupLessonsPanel = dynamic(() => import('@/components/lms/GroupLessonsPanel').then((m) => m.GroupLessonsPanel), { ssr: false })
+const SessionReportPanel = dynamic(() => import('@/components/session-reports/SessionReportPanel').then((m) => m.SessionReportPanel), { ssr: false })
 import { OnlineLinkField } from '@/components/online/OnlineLinkField'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
+import { MedicalMark } from '@/components/students/MedicalMark'
 
 /* ─── Types ────────────────────────────────────────────────────── */
 type AttStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
@@ -30,10 +33,11 @@ type AttStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 interface RosterRow {
   studentEnrollmentId: string
   rollNumber: string
-  student: { firstName: string; lastName: string; registrationNumber?: string | null }
+  student: { id: string; firstName: string; lastName: string; registrationNumber?: string | null }
   todayStatus: AttStatus | null
   excuse?: { status: string; reason: string; kind?: string | null } | null
   onlineJoinedAt?: string | null
+  hasMedical?: boolean
   /** a02: this student attends this session another way (e.g. ONLINE while travelling) */
   attendsAs?: string | null
   recordedWatchPercent?: number | null
@@ -478,6 +482,7 @@ export default function TeacherAttendancePage() {
                               <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
                                 value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
                                 onChange={(v) => setPresence({ ...presence, [row.studentEnrollmentId]: v })} />
+                      {row.hasMedical && <MedicalMark studentId={row.student.id} />}
                       {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>}
                               {row.excuse && (
                                 <p className={`mt-1 text-xs ${row.excuse.status === 'APPROVED' ? 'text-indigo-700' : 'text-amber-700'}`}>

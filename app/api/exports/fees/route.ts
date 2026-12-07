@@ -18,6 +18,7 @@ import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { getCanonicalStudentClassSection } from '@/lib/academic/record-formatters'
 import { paymentAccountsSnapshot } from '@/lib/fees/payment-settings'
 import { effectivePaidAmount } from '@/lib/fees/reporting'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -132,5 +133,6 @@ export async function GET(request: NextRequest) {
     }
   })
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'invoices list · ' + formattedInvoices.length + ' rows') // step 8: every export is recorded
   return successResponse(formattedInvoices)
 }

@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from 'next-auth/react'
 import { AccessDenied } from '@/components/AccessDenied'
 import { notify } from '@/lib/notify'
-import { generateTeacherProfile } from '@/lib/pdf'
+// S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import { motion } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -278,7 +278,7 @@ function TeacherDetailsDialog({ teacherId, onClose }: { teacherId: string | null
     if (!teacher) return
     setExportingPdf(true)
     try {
-      await generateTeacherProfile({
+      await (await import('@/lib/pdf')).generateTeacherProfile({
         employeeId: teacher.employeeId,
         firstName: teacher.firstName,
         lastName: teacher.lastName,

@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Users, Plus, Loader2, Unlink, Pencil, Check, X } from 'lucide-react'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
+import { SensitivePhone } from '@/components/students/SensitivePhone'
 
 // final test X02: the relationship was a free English text box ("Father"); it is a choice now (the stored value stays English)
 const REL_OPTIONS: [string, string, string][] = [['Father', 'Father', 'أب'], ['Mother', 'Mother', 'أم'], ['Guardian', 'Other guardian', 'ولي أمر تاني'], ['Other', 'Other', 'قريب']]
@@ -135,10 +136,10 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
                 </div>
               ) : (
                 <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
-                  {relText(g.relationship)} · {g.phoneNumber}
+                  {relText(g.relationship)} · <SensitivePhone studentId={studentId} who="guardian" guardianId={g.id} value={g.phoneNumber} />
                   {canManage && (
                     <button type="button" title={L('Change phone (also the portal login number)', 'غيّر التليفون (وده كمان رقم دخول البوابة)')}
-                      className="text-gray-400 hover:text-gray-700" onClick={() => setEditing({ id: g.id, phone: g.phoneNumber })}>
+                      className="text-gray-400 hover:text-gray-700" onClick={() => setEditing({ id: g.id, phone: g.phoneNumber.includes('•') ? '' : g.phoneNumber })}>
                       <Pencil className="h-3 w-3" />
                     </button>
                   )}

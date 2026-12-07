@@ -8,6 +8,7 @@ import { checkPermission } from '@/lib/rbac'
 import { requestPlaces, studentWhere, groupWhere, invoiceWhere } from '@/lib/places/server'
 import { containsVariants, studentSearchOr } from '@/lib/students/name-search'
 import { PER_KIND, parseQuery } from './rules'
+import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 
 type User = { id: string; role: string }
 export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt'; id: string; title: string; sub?: string; href: string }
@@ -44,7 +45,7 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
       take: PER_KIND,
     }).then((rows) => (rows as unknown as { id: string; firstName: string; lastName: string; phoneNumber: string; students: { id: string; firstName: string }[] }[])
       .filter((g) => g.students.length)
-      .map((g) => ({ kind: 'parent' as const, id: g.id, title: `${g.firstName} ${g.lastName}`.trim(), sub: `${g.phoneNumber} · ${g.students.map((s) => s.firstName).join('، ')}`, href: `/dashboard/students/${g.students[0].id}` }))))
+      .map((g) => ({ kind: 'parent' as const, id: g.id, title: `${g.firstName} ${g.lastName}`.trim(), sub: `${phonesHidden(user.role) ? maskPhone(g.phoneNumber) : g.phoneNumber} · ${g.students.map((s) => s.firstName).join('، ')}`, href: `/dashboard/students/${g.students[0].id}` }))))
   }
 
   if (can(user.role, 'class_sections') && q.kind === 'TEXT') {

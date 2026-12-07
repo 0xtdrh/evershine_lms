@@ -20,7 +20,7 @@ export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = 
   { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
   { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation'] },
   { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Complaints', 'Bulk WhatsApp', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
-  { key: 'admin', en: 'Management', ar: 'الإدارة', items: ['Reports Centre', 'Campuses', 'Partners', 'Business Growth', 'Profitability', 'Settings Centre', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Import & Export', 'Website', 'Website Visitors', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Backups', 'Change Log', 'Data Health', 'Usage', 'Settings'] },
+  { key: 'admin', en: 'Management', ar: 'الإدارة', items: ['Reports Centre', 'Campuses', 'Partners', 'Business Growth', 'Profitability', 'Settings Centre', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Import & Export', 'Website', 'Website Visitors', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Backups', 'Change Log', 'Who Saw What', 'Data Health', 'Usage', 'Settings'] },
 ]
 
 /** S315: look-alike pages = ONE tab; the first page the person may open leads, the others switch inside it. */

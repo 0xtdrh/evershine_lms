@@ -63,6 +63,12 @@ export async function familyGifts(guardianId: string) {
 
 /** S72: the family opens the gift for a child: the child becomes a student (first time) and is enrolled free. */
 export async function openGift(guardianId: string, personKey: string, levelId: string) {
+  // hunt 8/12: two taps at the same moment = one enrolment and one gift counted
+  const { withNamedLock } = await import('@/lib/db/named-lock')
+  return withNamedLock(`gift:${guardianId}:${levelId}`, () => openGiftNow(guardianId, personKey, levelId), () => { throw new RecordedError('Opening… try again in a moment · بيتفتح… جرّب كمان شوية', 409, 'BUSY') })
+}
+
+async function openGiftNow(guardianId: string, personKey: string, levelId: string) {
   const { familyOf } = await import('@/lib/accounts/engine')
   const person = (await familyOf(guardianId)).find((p) => p.key === personKey)
   if (!person) throw new RecordedError('Not in your family · مش في عيلتك', 404, 'NOT_FOUND')

@@ -11,7 +11,7 @@ import { DEFAULT_PERMISSION_MATRIX as M } from '@/lib/rbac'
 /** Role-only on purpose. Anything else limited by role must carry `perm`. */
 const ROLE_ONLY: Record<string, string> = {
   // Super Admin only — the owner's security decision (who changes permissions / passwords / backups)
-  'Easy Permissions': 'Super Admin only', 'Permissions': 'Super Admin only', 'Credential Management': 'Super Admin only', 'Backups': 'Super Admin only',
+  'Easy Permissions': 'Super Admin only', 'Permissions': 'Super Admin only', 'Credential Management': 'Super Admin only', 'Backups': 'Super Admin only', 'Who Saw What': 'Super Admin only (step 8 log)',
   // everyone gets their own part inside (the page itself limits what each person sees)
   'Tasks & Projects': 'own tasks for every staff member', 'Community': 'own scope for every role', 'Complaints': 'own complaints for families',
   'Team Rankings': 'own place for every staff member',

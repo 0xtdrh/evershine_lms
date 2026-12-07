@@ -6,6 +6,7 @@ import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { groupAttendanceAccess } from '@/lib/attendance/access'
 import type { Role } from '@prisma/client'
 import ExcelJS from 'exceljs'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 /** Export attendance as Excel file */
 export async function POST(request: NextRequest) {
@@ -224,6 +225,7 @@ export async function POST(request: NextRequest) {
     worksheet.getRow(summaryStart + 8).font = { italic: true }
     worksheet.views = [{ state: 'frozen', xSplit: 0, ySplit: 5 }]
 
+    await logSensitive(session.user.id, 'EXPORT', null, 'attendance · group ' + classSectionId) // step 8: every export is recorded
     const buffer = await workbook.xlsx.writeBuffer()
 
     // Return file

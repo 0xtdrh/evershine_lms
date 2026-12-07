@@ -15,6 +15,8 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => {
     user: {
       findUnique: vi.fn(),
     },
+    $queryRaw: vi.fn(async () => [{ ok: 1 }]),
+    $executeRaw: vi.fn(async () => 0),
     $transaction: vi.fn(async (ops: Array<Promise<unknown>> | ((tx: unknown) => Promise<unknown>)) => {
       if (Array.isArray(ops)) return Promise.all(ops)
       return ops(mockPrisma)

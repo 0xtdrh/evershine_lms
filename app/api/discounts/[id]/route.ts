@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { canSeeGroup, canSeeStudent } from '@/lib/places/server'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { logAudit } from '@/lib/audit-logger'
@@ -36,6 +37,7 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
 
   const a = await prisma.discountAssignment.findUnique({ where: { id }, include: { discountType: true } })
   if (!a) return errors.notFound('Discount')
+  if (a.studentId ? !(await canSeeStudent(session.user as never, a.studentId)) : a.classSectionId ? !(await canSeeGroup(session.user as never, a.classSectionId)) : false) return errors.notFound('Discount')
 
   if (action === 'approve' || action === 'reject') {
     if (!canApproveDiscounts(role)) return errors.forbidden('Only a manager can approve discounts')
@@ -46,8 +48,8 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   const now = new Date()
-  const updated = await prisma.discountAssignment.update({
-    where: { id },
+  const claimed = await prisma.discountAssignment.updateMany({
+    where: { id, status: { in: action === 'end' ? (['ACTIVE', 'PENDING'] as const).slice() : (['PENDING'] as const).slice() } },
     data:
       action === 'approve'
         ? { status: 'ACTIVE', approvedById: session.user.id, approvedAt: now }
@@ -55,6 +57,8 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
           ? { status: 'REJECTED', rejectedReason: reason ?? null, approvedById: session.user.id, approvedAt: now }
           : { status: 'ENDED', endedAt: now, endedById: session.user.id },
   })
+  if (claimed.count !== 1) return errors.conflict('This request was already handled · الطلب ده اتعامل معاه خلاص')
+  const updated = (await prisma.discountAssignment.findUnique({ where: { id } }))!
 
   try {
     await logAudit({

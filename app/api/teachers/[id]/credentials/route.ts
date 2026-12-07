@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import type { Role } from '@prisma/client'
+import { canSeeTeacher } from '@/lib/places/server'
 
 const bodySchema = z.object({
   type: z.enum(['QUALIFICATION', 'TRAINING', 'CERTIFICATE']),
@@ -30,6 +31,7 @@ export async function GET(
   if (denied) return denied
 
   const { id } = await params
+  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
   const rows = await prisma.teacherCredential.findMany({
     where: { teacherId: id },
     orderBy: { createdAt: 'desc' },
@@ -48,6 +50,7 @@ export async function POST(
   if (denied) return denied
 
   const { id } = await params
+  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
   const teacher = await prisma.teacher.findUnique({ where: { id }, select: { id: true } })
   if (!teacher) return errors.notFound('Teacher')
 
@@ -83,6 +86,8 @@ export async function DELETE(request: NextRequest) {
   const rowId = request.nextUrl.searchParams.get('rowId')
   if (!rowId) return errors.validation({ errors: [{ path: ['rowId'], message: 'rowId is required' }] } as never)
 
+  const row = await prisma.teacherCredential.findUnique({ where: { id: rowId }, select: { teacherId: true } })
+  if (!row || !(await canSeeTeacher(session.user as never, row.teacherId))) return errors.notFound('Row')
   await prisma.teacherCredential.delete({ where: { id: rowId } })
   return successResponse({ id: rowId, deleted: true })
 }

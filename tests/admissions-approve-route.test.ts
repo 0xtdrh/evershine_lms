@@ -8,7 +8,7 @@ const { mockAuth, mockHash, mockSendApprovalNotification, mockGetActiveAcademicY
   const mockGetActiveAcademicYear = vi.fn()
   const mockCreateYearEnrollmentForStudent = vi.fn()
   const mockTx = {
-    admissionRequest: { update: vi.fn() },
+    admissionRequest: { update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })) },
     user: { findUnique: vi.fn(), create: vi.fn() },
     guardian: { findUnique: vi.fn(), create: vi.fn() },
     student: { create: vi.fn() },

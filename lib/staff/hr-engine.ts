@@ -14,7 +14,7 @@ import { isRisky, riskyExtras } from '@/lib/job-titles/rules'
 import { rolePermission } from '@/lib/rbac'
 import { directManagerOf, StaffError } from './engine'
 import { STAFF_ROLES } from './rules'
-import { DOC_KINDS, DOC_MAX_BYTES, DOC_TYPES, fileAlerts, firstWeekTasks, onboardingSteps, reviewDue, unused, type StaffFileInput } from './hr-rules'
+import { bytesMatchType, DOC_KINDS, DOC_MAX_BYTES, DOC_TYPES, fileAlerts, firstWeekTasks, onboardingSteps, reviewDue, unused, type StaffFileInput } from './hr-rules'
 
 const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
@@ -51,6 +51,7 @@ export async function addDocument(viewer: Who, userId: string, d: { kind: string
   if (!(DOC_KINDS as readonly string[]).includes(d.kind)) throw new StaffError('BAD_KIND', 'Unknown paper kind · نوع ورقة مش معروف')
   if (!DOC_TYPES.includes(d.mime)) throw new StaffError('BAD_TYPE', 'Only a photo (JPG / PNG / WEBP) or a PDF · صورة أو PDF بس')
   if (!d.bytes.length || d.bytes.length > DOC_MAX_BYTES) throw new StaffError('TOO_BIG', 'The file must be under 3 MB · الملف لازم يكون أقل من 3 ميجا')
+  if (!bytesMatchType(d.mime, d.bytes)) throw new StaffError('BAD_TYPE', 'The file is not really a photo or a PDF · الملف مش صورة أو PDF فعلاً')
   const doc = await prisma.staffDocument.create({ data: { userId, kind: d.kind, fileName: d.fileName.slice(0, 200), mime: d.mime, size: d.bytes.length, data: d.bytes, uploadedById: viewer.id }, select: { id: true } })
   await prisma.auditLog.create({ data: { userId: viewer.id, action: 'CREATE', entityType: 'StaffDocument', entityId: doc.id, changes: { staff: userId, kind: d.kind, fileName: d.fileName } } }).catch(() => undefined)
   return doc

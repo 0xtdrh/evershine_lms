@@ -4,6 +4,7 @@ import { successResponse } from '@/lib/api-response'
 import { listResponses } from '@/lib/forms/engine'
 import { fail, staff } from '@/lib/forms/http'
 import type { Answers, FormField } from '@/lib/forms/rules'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sp = req.nextUrl.searchParams
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     for (const r of data.rows) ws.addRow([new Date(r.createdAt).toISOString().slice(0, 16).replace('T', ' '), r.status, r.name ?? '', r.phone ?? '', r.source ?? '', ...fields.map((f) => show(f, (r.answers as Answers)[f.id]))])
     ws.getRow(1).font = { bold: true }
+    await logSensitive(user!.id, 'EXPORT', null, 'form answers · ' + (await params).id) // step 8: every export is recorded
     const buf = await wb.xlsx.writeBuffer()
     return new NextResponse(buf as ArrayBuffer, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="form-answers.xlsx"' } })
   } catch (e) { return fail(e) }

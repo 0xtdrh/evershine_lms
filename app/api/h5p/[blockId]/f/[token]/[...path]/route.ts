@@ -23,6 +23,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ blockId
   const file = pkg.files!.get(p)
   if (!file) return new Response('Not found', { status: 404, headers: cors })
   return new Response(Buffer.from(file), {
-    headers: { ...cors, 'Content-Type': contentTypeOf(p), 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' },
+    headers: { ...cors, 'Content-Type': contentTypeOf(p), 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox allow-scripts' },
   })
 }

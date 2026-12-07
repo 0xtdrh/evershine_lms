@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 
@@ -39,9 +40,8 @@ export async function GET(request: NextRequest) {
   const inv = new Map(invoices.map((i) => [i.id, i]))
   if (!places.all) lines.splice(0, lines.length, ...lines.filter((l) => inv.has(l.invoiceId)))
   const staffIds = [...new Set(lines.map((l) => l.assignment?.requestedById).filter(Boolean))] as string[]
-  const staff = new Map(
-    (await prisma.user.findMany({ where: { id: { in: staffIds } }, select: { id: true, email: true, displayName: true } })).map((u) => [u.id, u.displayName || u.email])
-  )
+  // review 8/12: the staff member's name (it showed the e-mail)
+  const staff = await staffNames(staffIds)
 
   const add = (m: Map<string, { name: string; amount: number; count: number }>, key: string, name: string, amount: number) => {
     const cur = m.get(key) ?? { name, amount: 0, count: 0 }
@@ -60,9 +60,9 @@ export async function GET(request: NextRequest) {
     total += amount
     add(byType, l.discountTypeId, l.label, amount)
     const g = i.classSection
-    add(byGroup, g?.id ?? 'none', g ? `${g.className} ${g.sectionName}`.trim() : 'Other invoices', amount)
+    add(byGroup, g?.id ?? 'none', g ? `${g.className} ${g.sectionName}`.trim() : 'Other invoices · فواتير تانية', amount)
     const sid = l.assignment?.requestedById
-    add(byStaff, sid ?? 'auto', sid ? staff.get(sid) ?? 'Unknown' : 'Automatic', amount)
+    add(byStaff, sid ?? 'auto', sid ? staff.get(sid) ?? '—' : 'Automatic · تلقائي', amount)
   }
   const list = (m: Map<string, { name: string; amount: number; count: number }>) => [...m.values()].sort((a, b) => b.amount - a.amount)
   return successResponse({

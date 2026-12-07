@@ -90,6 +90,9 @@ export async function GET(request: NextRequest) {
   const recordedIds = enrollments.filter((e) => (studentModes.get(e.studentId) ?? sessionMode) === 'RECORDED').map((e) => e.studentId)
   const watched = await (await import('@/lib/attendance/recorded-watch')).recordedWatchOn(classSectionId, dateStr, recordedIds)
 
+  // step 8: only a ⚕️ mark beside the name (the note itself opens from the student page, logged)
+  const medical = new Set((await prisma.student.findMany({ where: { id: { in: enrollments.map((e) => e.studentId) }, NOT: [{ medicalNotes: null }, { medicalNotes: '' }] }, select: { id: true } })).map((x) => x.id))
+
   // Calculate attendance statistics for this session
   let present = 0
   let absent = 0
@@ -125,6 +128,7 @@ export async function GET(request: NextRequest) {
       todayDetail: Array.isArray(e.attendanceRecords) ? (e.attendanceRecords[0] as { presenceDetail?: string | null } | undefined)?.presenceDetail ?? null : null,
       todayMinutes: Array.isArray(e.attendanceRecords) ? (e.attendanceRecords[0] as { minutes?: number | null } | undefined)?.minutes ?? null : null,
       isWithdrawn: e.isWithdrawn,
+      hasMedical: medical.has(e.studentId),
       excuse: excuses.get(e.studentId) ? { status: excuses.get(e.studentId)!.status, reason: excuses.get(e.studentId)!.reason, kind: excuses.get(e.studentId)!.kind ?? null } : null,
       onlineJoinedAt: joins.get(e.studentId) ?? null,
       attendsAs: studentModes.get(e.studentId) ?? null,

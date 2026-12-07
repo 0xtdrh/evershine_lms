@@ -9,6 +9,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { exchangeContext, fileResponse, logExchange, stamp } from '@/lib/data-exchange/http'
 import { exportRows } from '@/lib/data-exchange/datasets'
 import { exportWorkbook, toBuffer } from '@/lib/data-exchange/excel'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -28,6 +29,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const rows = await exportRows(ctx.d.key, ctx.user, filters)
   const format = sp.get('format') === 'json' ? 'json' : 'xlsx'
   const lang = sp.get('lang') === 'en' ? 'en' : 'ar'
+  // step 8 (owner 8/12): no daily limit, but every list that leaves the system is in «who saw what» (names, phones, money)
+  await logSensitive(ctx.user.id, 'EXPORT', null, `${ctx.d.key} · ${rows.length} rows · ${format === 'json' ? 'print' : 'excel'}`)
   await logExchange(ctx.user, ctx.d, 'EXPORT', { format: format === 'json' ? (sp.get('for') === 'pdf' ? 'pdf' : 'json') : 'xlsx', rows: rows.length })
   if (format === 'json') return successResponse({ rows, count: rows.length, filters })
   const subtitle = [filters.from && `from ${filters.from}`, filters.to && `to ${filters.to}`, filters.status].filter(Boolean).join(' · ') || undefined

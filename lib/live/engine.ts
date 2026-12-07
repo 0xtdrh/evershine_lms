@@ -9,7 +9,7 @@
  *  - attendance: joined = present (late after 5 minutes), the instructor confirms and saves through the normal attendance API
  *  - the lesson comes only from the published curriculum (S200: the instructor cannot change it here)
  */
-import { randomBytes } from 'crypto'
+import { randomBytes, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { visibleTo } from '@/lib/curriculum/blocks'
@@ -40,7 +40,7 @@ export async function startLive(user: Who, groupId: string, sessionId: string) {
   if (open) return { id: open.id, reopened: true }
   await prisma.liveClass.updateMany({ where: { groupId, endedAt: null }, data: { endedAt: new Date() } })
   for (let i = 0; i < 6; i++) {
-    const code = classCode(Math.random)
+    const code = classCode(() => randomInt(0, 1_000_000) / 1_000_000) // security review 2: crypto, not Math.random
     if (await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true } })) continue
     const l = await prisma.liveClass.create({ data: { groupId, sessionId, code, displayToken: token(), startedById: user.id } })
     return { id: l.id, reopened: false }

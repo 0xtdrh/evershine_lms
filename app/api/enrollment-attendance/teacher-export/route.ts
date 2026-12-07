@@ -7,6 +7,7 @@ import { groupAttendanceAccess } from '@/lib/attendance/access'
 import { getOrSyncSectionEnrollments } from '@/lib/academic/roster-helper'
 import type { Role } from '@prisma/client'
 import ExcelJS from 'exceljs'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 /**
  * Export teacher's daily attendance as Excel
@@ -179,6 +180,7 @@ export async function POST(request: NextRequest) {
       worksheet.getCell(`B${summaryRow + idx + 1}`).value = metric.value
     })
 
+    await logSensitive(session.user.id, 'EXPORT', null, 'attendance (instructor) · group ' + classSectionId) // step 8: every export is recorded
     const buffer = await workbook.xlsx.writeBuffer()
     const bytes = Buffer.from(buffer)
     const responseBody = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)

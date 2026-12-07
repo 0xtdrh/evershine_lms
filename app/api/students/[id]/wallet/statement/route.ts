@@ -3,6 +3,7 @@
  * (opening balance, every movement with its document number, closing balance). Phase B.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { canSeeStudent } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
@@ -58,6 +59,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       detail: r.type === 'PAYMENT' && p ? `${p.invoice.challanNumber} · ${p.invoice.month}` : r.type === 'TOPUP' && t ? t.method : r.note,
     }
   })
+  // step 8: a staff member opening a child's money statement is in «who saw what» (the family itself is not logged)
+  if (!['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)) await logSensitive(session.user.id, 'PAYMENTS', id, 'wallet statement')
   return successResponse({
     company: { companyName: company.companyName, companyPhone: company.companyPhone, companyAddress: company.companyAddress },
     student: { name: `${student.firstName} ${student.lastName}`, registrationNumber: student.registrationNumber, campus: student.campus.name },

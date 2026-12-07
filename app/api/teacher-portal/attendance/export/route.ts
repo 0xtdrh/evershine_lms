@@ -5,6 +5,7 @@ import { errors } from '@/lib/api-response'
 import * as XLSX from 'xlsx'
 import { z } from 'zod'
 import { sessionShiftSchema } from '@/lib/validation/shift'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 const exportQuerySchema = z.object({
   classId: z.string().cuid('Invalid class ID'),
@@ -230,6 +231,7 @@ export async function GET(req: NextRequest) {
     filename = `Attendance_${cleanClassName}_${formattedDate}.xlsx`
   }
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'attendance (teacher portal)') // step 8: every export is recorded
   return new Response(buffer, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

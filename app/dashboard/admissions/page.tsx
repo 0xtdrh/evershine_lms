@@ -64,7 +64,8 @@ interface AdmissionRequest {
   priorProgrammingExperience?: string
 
   passportPhotoUrl?: string
-  medicalNotes?: string
+  medicalNotes?: string | null
+  medicalHidden?: boolean
   hasSiblingAtAcademy: boolean
   siblingName?: string
   siblingClass?: string
@@ -618,7 +619,7 @@ export default function AdmissionsDashboard() {
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('Medical & Additional', 'بيانات طبية وإضافية')}</h4>
                       <dl className="space-y-1 text-sm">
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Blood Group', 'فصيلة الدم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.bloodGroup || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Medical Notes', 'ملاحظات طبية')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.medicalNotes || 'None'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Medical Notes', 'ملاحظات طبية')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.medicalHidden ? L('🔒 There is a note — management only', '🔒 فيه ملاحظة — للإدارة بس') : selectedRequest.medicalNotes || L('None', 'مفيش')}</dd></div>
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Sibling at Academy', 'أخ / أخت عندنا')}</dt><dd className="font-medium text-slate-900">{selectedRequest.hasSiblingAtAcademy ? 'Yes' : 'No'}</dd></div>
                         {selectedRequest.hasSiblingAtAcademy && selectedRequest.siblingName && (
                           <div className="mt-1 bg-blue-50 p-2 rounded border border-blue-100 text-blue-700 text-xs">

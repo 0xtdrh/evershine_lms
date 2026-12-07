@@ -147,7 +147,7 @@ export function buildFamilyRules(i: FamilyRulesInput): Section[] {
   // ── privacy ────────────────────────────────────────────────────────────
   sec('privacy', '🔒', 'Privacy and photos', 'الخصوصية والصور', [
     { en: 'Your child\'s files, photos and homework are private: only you, the student and his / her instructors see them.', ar: 'ملفات ابنك وصوره وواجباته خاصة: انت والطالب ومدربينه بس اللي بيشوفوها.' },
-    { en: 'Photos are used for marketing only with your consent (media consent), and you can take it back.', ar: 'الصور بتتستخدم في التسويق بموافقتك بس (موافقة الصور)، وتقدر تلغيها.' },
+    { en: 'Photos and videos of sessions are used inside TechNova and on our website and social media (part of the privacy policy). If you do not want your child shown online, tell the branch and it is respected everywhere.', ar: 'صور وفيديوهات الحصص بتتستخدم جوه TechNova وعلى الموقع والسوشيال (جزء من سياسة الخصوصية). مش عايز ابنك يظهر أونلاين؟ بلّغ الفرع وهيتحترم في كل مكان.' },
     { en: 'Instructors never see what you paid.', ar: 'المدربين مش بيشوفوا انت دفعت كام.' },
   ])
   return s

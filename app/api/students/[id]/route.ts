@@ -15,9 +15,11 @@ import { syncGuardianPhonesAfterStudentEdit } from '@/lib/students/guardian-phon
 import { enrollmentInclude } from '@/lib/students/enrollment-sync'
 import { isProfileImageDataUrl, sanitizeCloudinaryError, uploadProfileImageToCloudinary } from '@/lib/cloudinary'
 import type { Role } from '@prisma/client'
+import { maskPhone, maskStudentPhones, phonesHidden } from '@/lib/sensitive/rules'
+import { canReadMedical, logSensitive } from '@/lib/sensitive/engine'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth()
@@ -71,7 +73,24 @@ export async function GET(
     if (own?.id !== id) return errors.forbidden()
   }
 
-  return successResponse(seesFees(session.user.role) ? student : withoutFeeFields(student))
+  // Step 8 (owner 8/12): the medical note never travels with the profile (its own logged card: /medical) and parent
+  // phones are hidden for the front desk (logged «show the number»: /phones). ?edit=1 (students:update) = the edit form,
+  // which needs the real values to save them back: one PHONE row is logged; the medical note only for who may read it.
+  const role = session.user.role as string
+  const { medicalNotes, ...rest } = student
+  const forEdit = request.nextUrl.searchParams.get('edit') === '1' && checkPermission(role as Role, 'students', 'update')
+  const medicalOk = forEdit && !!medicalNotes && (await canReadMedical(session.user as never, id))
+  if (forEdit && phonesHidden(role)) await logSensitive(session.user.id, 'PHONE', id, 'edit form')
+  if (medicalOk) await logSensitive(session.user.id, 'MEDICAL', id, 'edit form')
+  const shaped = {
+    ...(forEdit || !phonesHidden(role) ? rest : {
+      ...maskStudentPhones(rest),
+      guardians: (rest.guardians ?? []).map((g) => ({ ...g, phoneNumber: maskPhone(g.phoneNumber) ?? '' })),
+    }),
+    hasMedical: !!medicalNotes?.trim(),
+    ...(forEdit && { medicalNotes: medicalOk ? medicalNotes : null, medicalLocked: !!medicalNotes && !medicalOk }),
+  }
+  return successResponse(seesFees(session.user.role) ? shaped : withoutFeeFields(shaped))
 }
 
 export async function PATCH(
@@ -112,6 +131,10 @@ export async function PATCH(
   } = parsed.data
 
   const safeData: Record<string, unknown> = { ...rest }
+  // Step 8: a hidden number («010•••••678») sent back is never saved over the real one, and a medical note can only be
+  // changed by someone who may read it (otherwise an empty box would wipe it)
+  for (const f of ['phoneNumber', 'fatherPhoneNumber', 'motherPhoneNumber', 'emergencyContact']) if (typeof safeData[f] === 'string' && (safeData[f] as string).includes('•')) delete safeData[f]
+  if ('medicalNotes' in safeData && !(await canReadMedical(session.user as never, id))) delete safeData.medicalNotes
   if (safeData.email === '') safeData.email = null
 
   const submittedProfilePicture = typeof safeData.profilePicture === 'string' ? safeData.profilePicture : null

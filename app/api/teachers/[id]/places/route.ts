@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { checkPermission } from '@/lib/rbac'
-import { forgetPlaces } from '@/lib/places/server'
+import { canSeeTeacher, forgetPlaces, loadPlaces } from '@/lib/places/server'
 import { periodsProblem } from '@/lib/teachers/employment'
 
 const money = z.number().min(0).max(1_000_000).nullable()
@@ -26,6 +26,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (error || !session) return error!
   if (!checkPermission(session.user.role as Role, 'teachers', 'read')) return errors.forbidden()
   const { id } = await params
+  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
   const t = await prisma.teacher.findUnique({ where: { id }, select: { campusId: true, userId: true, user: { select: { allLocations: true } } } })
   if (!t) return errors.notFound('Instructor')
   const [extra, pay, employment] = await Promise.all([
@@ -46,12 +47,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (error || !session) return error!
   if (!checkPermission(session.user.role as Role, 'teachers', 'update')) return errors.forbidden()
   const { id } = await params
+  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
   const t = await prisma.teacher.findUnique({ where: { id }, select: { userId: true } })
   if (!t) return errors.notFound('Instructor')
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const d = parsed.data as z.infer<typeof body> & { campusIds: string[]; pay: { campusId: string; fixed: number | null; percent: number | null; perSession: number | null; onlineFixed?: number | null; onlinePercent?: number | null; onlinePerSession?: number | null; oneToOnePerSession?: number | null }[]; employment: { employer: string; partnerName?: string | null; kind: string; fromDate: string; toDate?: string | null; note?: string | null }[] }
   const periods = d.employment.map((e) => ({ employer: e.employer, kind: e.kind, fromDate: new Date(e.fromDate), toDate: e.toDate ? new Date(e.toDate) : null }))
+  if (session.user.role !== 'SUPER_ADMIN') {
+    const mine = await loadPlaces({ id: session.user.id, role: session.user.role as string })
+    if (!mine.all) {
+      // what the instructor already has may stay; only new «all places» / new outside places are refused
+      const [had, hadPay, hadAll] = await Promise.all([
+        prisma.userPlaceAccess.findMany({ where: { userId: t.userId }, select: { campusId: true } }),
+        prisma.teacherPlacePay.findMany({ where: { teacherId: id }, select: { campusId: true } }),
+        prisma.user.findUnique({ where: { id: t.userId }, select: { allLocations: true } }),
+      ])
+      const ok = new Set([...mine.campusIds, ...had.map((x) => x.campusId), ...hadPay.map((x) => x.campusId)])
+      if (d.allLocations && !hadAll?.allLocations) return errors.forbidden('Only the Super Admin gives «all places» · «كل الأماكن» للسوبر أدمن بس')
+      if ([...d.campusIds, ...d.pay.map((p) => p.campusId)].some((c) => !ok.has(c))) return errors.forbidden('A place outside yours · مكان برّه أماكنك')
+    }
+  }
   const problem = periodsProblem(periods)
   if (problem) return errors.badRequest(problem)
   const campuses = new Set((await prisma.campus.findMany({ where: { id: { in: [...d.campusIds, ...d.pay.map((p) => p.campusId)] } }, select: { id: true } })).map((c) => c.id))

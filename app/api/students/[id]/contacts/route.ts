@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { staffNames } from '@/lib/contacts/contact-log'
+import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireSession()
@@ -26,7 +27,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const names = await staffNames(rows.map((r) => r.createdById ?? ''))
   const G = new Map(student.guardians.map((g) => [g.id, `${g.firstName} ${g.lastName}`.trim()]))
   return successResponse({
-    guardians: student.guardians.map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber })),
+    guardians: student.guardians.map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), phone: phonesHidden(role) ? maskPhone(g.phoneNumber) : g.phoneNumber })), // step 8: the number itself = «show the number» above,
     logs: rows.map((r) => ({
       id: r.id,
       channel: r.channel,

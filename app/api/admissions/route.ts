@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { checkPermission, CAMPUS_SCOPED_ROLES } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
 import { qFieldEnum } from '@/lib/http/query'
+import { mayReadMedical } from '@/lib/sensitive/rules'
 
 export async function GET(req: Request) {
   try {
@@ -46,7 +47,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       success: true,
-      data: requests,
+      // step 8: the front desk sees that there is a medical note, never the note itself
+      data: mayReadMedical(role) ? requests : requests.map((r) => ({ ...r, medicalNotes: null, medicalHidden: !!r.medicalNotes?.trim() })),
       pagination: {
         total,
         page,

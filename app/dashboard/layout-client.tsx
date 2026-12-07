@@ -107,6 +107,7 @@ import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
 import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
+import { DbDownBanner } from '@/components/layout/DbDownBanner'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 import { ListMemory } from '@/components/layout/ListMemory'
 // S333 (speed): pieces only some people use load on their own (parents / students / staff), not with every page
@@ -162,6 +163,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Data Health',     href: '/dashboard/data-health',            icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
   { name: 'Usage',           href: '/dashboard/usage',                  icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
   { name: 'Change Log',      href: '/dashboard/audit',                  icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
+  { name: 'Who Saw What',    href: '/dashboard/admin/sensitive-log',    icon: DatabaseBackup,  roles: ['SUPER_ADMIN'] },
   { name: 'Track & Placement Tests', href: '/dashboard/tests',     icon: ListChecks,      roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['tests', 'read']] },
   { name: 'Quick Registration', href: '/dashboard/register',     icon: UserCheck,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['family_accounts', 'create']] },
   { name: 'Customer Follow-up', href: '/dashboard/crm',          icon: PhoneCall,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['crm', 'read']] },
@@ -355,7 +357,14 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const item = pageItem(pathname, [...NAV_ITEMS, ...TEACHER_NAV_ITEMS])
     const name = pageTitle || (pathname === '/dashboard' ? (locale === 'ar' ? 'الرئيسية' : 'Home') : item ? navLabel(item.name, locale) : null)
-    if (!name) return
+    // S486: a page that is not in the menu takes its own heading (never the old «Dashboard | TechNova Management»)
+    if (!name) {
+      const t = setTimeout(() => {
+        const h = document.querySelector('main h1')?.textContent?.trim()
+        document.title = h ? `${h.slice(0, 60)} | TechNova` : 'TechNova'
+      }, 900)
+      return () => clearTimeout(t)
+    }
     const t = setTimeout(() => { document.title = `${name} | TechNova` }, 50)
     return () => clearTimeout(t)
   }, [pathname, locale, pageTitle])
@@ -580,6 +589,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <ActivityPing />
             <ListMemory />
             <PerfWatch />
+            <DbDownBanner />
             {role && <StaffTour role={role} />}
             <IdleSignOut />
             {/* 2026-10-24 (owner): the template's monthly questionnaire (CompulsoryFeedbackBlocker, English, wrong month) is

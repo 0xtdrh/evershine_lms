@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { generateAcademicReportCard } from '@/lib/pdf'
+// S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -74,7 +74,7 @@ export default function ReportCardsPage() {
     const key = enrollmentId ?? card.registrationNumber
     setDownloadingId(key)
     try {
-      await generateAcademicReportCard({
+      await (await import('@/lib/pdf')).generateAcademicReportCard({
         studentName: card.studentName,
         className: card.className,
         rollNo: card.rollNo,

@@ -5,8 +5,9 @@
  *    period during which a previous acceptance still counts).
  *  - Mandatory, active agreements block the portal until accepted (AgreementsGate).
  *  - Proof: who, which version, when, IP and device (AgreementAcceptance).
- *  - Media consent is ONE mandatory text (no per-child choice). The staff-only Student.noMarketing flag covers rare
- *    exceptions agreed offline.
+ *  - Media consent is ONE mandatory text (no per-child choice). Step 8 (owner 8/12): it is a paragraph INSIDE the privacy
+ *    policy (inside TechNova + website + social media); the old separate «media-consent» draft stays off. A parent who
+ *    refuses tells the branch → the staff-only Student.noMarketing flag (gallery, community, website respect it).
  * Draft texts are created switched OFF: the owner reviews them (ideally with a lawyer) and switches them on.
  * Server-only.
  */
@@ -89,8 +90,8 @@ const DRAFTS: { key: string; audience: AgreementAudience; titleEn: string; title
   {
     key: 'privacy-policy', audience: 'PARENT', sortOrder: 2, isPublic: true,
     titleEn: 'Privacy policy', titleAr: 'سياسة الخصوصية',
-    bodyEn: 'DRAFT — to be reviewed by a lawyer (Egypt Personal Data Protection Law No. 151 of 2020).\n\nTechNova collects the data needed to teach your child and run the service (names, contact details, attendance, results, payments). Data is stored securely, used only by TechNova staff who need it, never sold, and shared only with service providers we use (e.g. hosting, payments, messaging) under their protection rules. You can ask to see or correct your data at any time.',
-    bodyAr: 'مسودة — يراجعها محامٍ (قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020).\n\nتجمع TechNova البيانات اللازمة لتعليم ابنك وتشغيل الخدمة (الأسماء، وبيانات التواصل، والحضور، والنتائج، والمدفوعات). البيانات محفوظة بأمان، ولا يستخدمها إلا موظفو TechNova المحتاجون لها، ولا تُباع أبدًا، ولا تُشارك إلا مع مقدمي الخدمات الذين نستخدمهم (مثل الاستضافة والدفع والرسائل) وفق قواعد حمايتهم. يمكنك طلب الاطلاع على بياناتك أو تصحيحها في أي وقت.',
+    bodyEn: 'DRAFT — to be reviewed by a lawyer (Egypt Personal Data Protection Law No. 151 of 2020).\n\nTechNova collects the data needed to teach your child and run the service (names, contact details, attendance, results, payments). Data is stored securely, used only by TechNova staff who need it, never sold, and shared only with service providers we use (e.g. hosting, payments, messaging) under their protection rules. You can ask to see or correct your data at any time.\n\nPhotos and videos: TechNova may photograph and film sessions, activities and events your child takes part in, and use these photos, videos and your child\'s projects inside TechNova (the passport, galleries, reports) and on the TechNova website and social media. If you do not want your child shown on the website or social media, tell the branch: it is marked on your child\'s file and respected everywhere.',
+    bodyAr: 'مسودة — يراجعها محامٍ (قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020).\n\nتجمع TechNova البيانات اللازمة لتعليم ابنك وتشغيل الخدمة (الأسماء، وبيانات التواصل، والحضور، والنتائج، والمدفوعات). البيانات محفوظة بأمان، ولا يستخدمها إلا موظفو TechNova المحتاجون لها، ولا تُباع أبدًا، ولا تُشارك إلا مع مقدمي الخدمات الذين نستخدمهم (مثل الاستضافة والدفع والرسائل) وفق قواعد حمايتهم. يمكنك طلب الاطلاع على بياناتك أو تصحيحها في أي وقت.\n\nالصور والفيديوهات: تقوم TechNova بتصوير الحصص والأنشطة والفعاليات التي يشارك فيها ابنك/ابنتك صورًا وفيديو، واستخدام هذه الصور والفيديوهات ومشاريع ابنك/ابنتك داخل TechNova (الجواز والمعارض والتقارير) وعلى موقع TechNova ووسائل التواصل الاجتماعي. لو مش عايز ابنك/ابنتك يظهر على الموقع أو السوشيال، بلّغ الفرع: هيتعلّم على ملفه ويتحترم في كل مكان.',
   },
   {
     key: 'media-consent', audience: 'PARENT', sortOrder: 3,
@@ -142,4 +143,11 @@ export async function ensureDraftAgreements(userId: string) {
   const existing = new Set((await prisma.agreement.findMany({ select: { key: true } })).map((a) => a.key))
   const todo = DRAFTS.filter((d) => !existing.has(d.key))
   if (todo.length) await prisma.agreement.createMany({ data: todo.map((d) => ({ ...d, isActive: false, mandatory: true, updatedById: userId })), skipDuplicates: true })
+  // step 8 (owner 8/12): photo consent lives INSIDE the privacy policy. A privacy draft nobody edited yet (still the old
+  // text, still off) gets the new text once; an edited or switched-on one is never touched.
+  const privacy = DRAFTS.find((d) => d.key === 'privacy-policy')!
+  await prisma.agreement.updateMany({ where: { key: 'privacy-policy', isActive: false, bodyAr: OLD_PRIVACY_AR }, data: { bodyEn: privacy.bodyEn, bodyAr: privacy.bodyAr } })
 }
+
+/** The privacy draft before step 8 (no photo paragraph) — only used to recognise an unedited draft. */
+const OLD_PRIVACY_AR = 'مسودة — يراجعها محامٍ (قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020).\n\nتجمع TechNova البيانات اللازمة لتعليم ابنك وتشغيل الخدمة (الأسماء، وبيانات التواصل، والحضور، والنتائج، والمدفوعات). البيانات محفوظة بأمان، ولا يستخدمها إلا موظفو TechNova المحتاجون لها، ولا تُباع أبدًا، ولا تُشارك إلا مع مقدمي الخدمات الذين نستخدمهم (مثل الاستضافة والدفع والرسائل) وفق قواعد حمايتهم. يمكنك طلب الاطلاع على بياناتك أو تصحيحها في أي وقت.'

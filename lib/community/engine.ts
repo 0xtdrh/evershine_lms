@@ -213,6 +213,7 @@ export async function reply(user: User, postId: string, body: string) {
     if ((await prisma.communityReply.count({ where: { authorStudentId: c.id, createdAt: { gte: startOfToday() } } })) >= s.repliesPerDay) throw bad('LIMIT', `${s.repliesPerDay} replies a day at most`, `أقصى حاجة ${s.repliesPerDay} رد في اليوم`)
     authorStudentId = c.id
   } else if (!staff) throw bad('FORBIDDEN', 'No access', 'مالكش صلاحية')
+  else if (!(await viewer(user)).scopes.some((x) => scopeKey(x) === scopeKey(scope))) throw bad('FORBIDDEN', 'Not your community', 'ده مش مجتمعك') // security review 2
   const status = needsReview('REPLY', staff, s) ? 'PENDING' : 'APPROVED'
   const r = await prisma.communityReply.create({ data: { postId, authorUserId: user.id, authorStudentId, authorKind: staff ? 'STAFF' : 'STUDENT', body: text.slice(0, 2000), status, ...(status === 'APPROVED' && staff && { reviewedById: user.id, reviewedAt: new Date() }) } })
   if (status === 'PENDING') {
@@ -237,8 +238,10 @@ export async function react(user: User, postId: string, emoji: string) {
 export async function report(user: User, targetType: 'POST' | 'REPLY', targetId: string, reason: string) {
   const v = await viewer(user)
   if (v.kind === 'NONE') throw bad('FORBIDDEN', 'No access', 'مالكش صلاحية')
-  const t = targetType === 'POST' ? await prisma.communityPost.findUnique({ where: { id: targetId }, select: { authorStudentId: true } }) : await prisma.communityReply.findUnique({ where: { id: targetId }, select: { authorStudentId: true, authorUserId: true } })
-  if (!t) throw bad('NOT_FOUND', 'Not found', 'مش موجود')
+  const t = targetType === 'POST' ? await prisma.communityPost.findUnique({ where: { id: targetId }, select: { authorStudentId: true } }) : await prisma.communityReply.findUnique({ where: { id: targetId }, select: { authorStudentId: true, authorUserId: true, postId: true } })
+  // security review 2: only something inside the person's own communities can be reported
+  const post = t ? await prisma.communityPost.findUnique({ where: { id: 'postId' in t ? String(t.postId) : targetId }, select: { scopeType: true, scopeId: true } }) : null
+  if (!t || !post || !v.scopes.some((x) => scopeKey(x) === scopeKey({ type: post.scopeType as Scope['type'], id: post.scopeId }))) throw bad('NOT_FOUND', 'Not found', 'مش موجود')
   try { await prisma.communityReport.create({ data: { targetType, targetId, reporterId: user.id, reason: reason.trim().slice(0, 300) || '—' } }) } catch { return { already: true } }
   const author = t.authorStudentId
   await notifyUsers(author ? await moderatorsOf(author) : await usersWithPermission('community', 'update', null), 'COMMUNITY_REPORT', {

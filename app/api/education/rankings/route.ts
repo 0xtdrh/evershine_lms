@@ -11,6 +11,7 @@ import { RANK_KINDS, rank, type RankKind } from '@/lib/education/rankings'
 import { eduUser } from '@/lib/education/http'
 import { loadPlaces, onePlace } from '@/lib/places/server'
 import { starsOf } from '@/lib/education/star'
+import { logSensitive } from '@/lib/sensitive/engine'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       ws.addRow(['#', 'Student / الطالب', 'Reg / القيد', 'Group / الجروب', 'Branch / الفرع', 'Value / القيمة', 'Score / الدرجة', 'Before / قبل', 'Attendance %', 'Homework %', 'Quizzes %', 'Rating', 'Streak', 'Stamps'])
       for (const r of list) ws.addRow([r.place, r.name, (r as { reg?: string }).reg ?? '', r.group, r.campus, r.value, r.score, r.before, r.parts.attendance, r.parts.homework, r.parts.quiz, r.parts.rating, r.streak, r.stamps])
       ws.getRow(1).font = { bold: true }
+      await logSensitive(user!.id, 'EXPORT', null, 'student rankings · ' + kind) // step 8: every export is recorded
       const buf = await wb.xlsx.writeBuffer()
       return new NextResponse(buf as ArrayBuffer, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="ranking-${kind.toLowerCase()}.xlsx"` } })
     }

@@ -16,12 +16,15 @@ import {
   ShieldAlert, CheckCircle, XCircle, Info, AlertTriangle,
   Filter, RotateCcw,
 } from 'lucide-react'
-import { ACADEMIC_RESOURCES } from '@/lib/admin/permission-manager'
 import { DEFAULT_PERMISSION_MATRIX } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
 
 import { RESOURCE_META, resourceName, resourceDesc, categoryName, roleName as roleLabel, actionName } from '@/lib/admin/permission-labels'
 import { L, useI18n } from '@/lib/i18n/client'
+
+// security review 2: the same list as lib/admin/permission-manager, made here — importing that file pulled the whole
+// database client (Prisma, ~150 KB) into the browser
+const ACADEMIC_RESOURCES = Object.keys(DEFAULT_PERMISSION_MATRIX.SUPER_ADMIN)
 
 const CATEGORY_COLORS: Record<string, string> = {
   People:     'bg-blue-100 text-blue-800',

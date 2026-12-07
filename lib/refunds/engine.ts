@@ -308,7 +308,8 @@ export async function rejectRefund(refundId: string, userId: string, reason?: st
   const r = await prisma.refund.findUnique({ where: { id: refundId } })
   if (!r) return { ok: false, status: 404, message: 'Refund not found' }
   if (r.status !== 'PENDING') return { ok: false, status: 409, message: 'This refund was already handled' }
-  await prisma.refund.update({ where: { id: refundId }, data: { status: 'REJECTED', approvedById: userId, approvedAt: new Date(), rejectedReason: reason ?? null } })
+  const rej = await prisma.refund.updateMany({ where: { id: refundId, status: 'PENDING' }, data: { status: 'REJECTED', approvedById: userId, approvedAt: new Date(), rejectedReason: reason ?? null } })
+  if (rej.count !== 1) return { ok: false, status: 409, message: 'This refund was already handled' }
   await prisma.auditLog.create({ data: { userId, action: 'UPDATE', entityType: 'Refund', entityId: refundId, changes: { status: 'REJECTED', reason } } })
   if (r.requestedById !== userId) await notifyUser(r.requestedById, 'Refund rejected', reason ?? '', refundId, { title: 'الاسترداد اترفض', message: reason ?? '' })
   return { ok: true, refundId, status: 'REJECTED', refundNumber: null }

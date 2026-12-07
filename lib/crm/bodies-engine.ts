@@ -151,7 +151,9 @@ export async function decideQuote(token: string, v: { answer: 'ACCEPT' | 'DECLIN
   if (['ACCEPTED', 'DECLINED'].includes(q.status)) throw new CrmError('INVALID', 'Already answered · اترد عليه قبل كده')
   if (quoteExpired(q.validUntil, new Date())) throw new CrmError('INVALID', 'This offer has expired: ask us for a new one · العرض ده انتهى: اطلب عرض جديد')
   const status = v.answer === 'ACCEPT' ? 'ACCEPTED' : 'DECLINED'
-  await prisma.crmQuote.update({ where: { id: q.id }, data: { status, decidedAt: new Date(), decidedName: v.name.slice(0, 120), decidedNote: v.note ?? null } })
+  // hunt 8/12: the first answer wins (accept + decline at the same moment can no longer overwrite each other)
+  const won = await prisma.crmQuote.updateMany({ where: { id: q.id, status: { notIn: ['ACCEPTED', 'DECLINED'] } }, data: { status, decidedAt: new Date(), decidedName: v.name.slice(0, 120), decidedNote: v.note ?? null } })
+  if (won.count !== 1) throw new CrmError('INVALID', 'Already answered · اترد عليه قبل كده')
   await prisma.crmEvent.create({ data: { contactId: q.contactId, kind: v.answer === 'ACCEPT' ? 'REPLY' : 'NOTE', note: `${v.answer === 'ACCEPT' ? '✅' : '✖️'} ${q.number} — ${v.name}${v.note ? `: ${v.note}` : ''}`.slice(0, 1000), refType: 'QUOTE', refId: q.id } })
   const c = await prisma.crmContact.findUnique({ where: { id: q.contactId }, select: { name: true, orgName: true, ownerId: true } })
   if (c?.ownerId) await notifyUsers([c.ownerId], 'CRM_LEAD', { title: `Offer ${status === 'ACCEPTED' ? 'accepted' : 'declined'}: ${c.orgName || c.name}`, message: q.number, titleAr: `العرض ${status === 'ACCEPTED' ? 'اتقبل' : 'اترفض'}: ${c.orgName || c.name}`, messageAr: q.number, relatedId: q.contactId })

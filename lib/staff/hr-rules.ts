@@ -19,6 +19,18 @@ export const DOC_AR: Record<(typeof DOC_KINDS)[number], string> = { ID_CARD: 'ص
 export const DOC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 export const DOC_MAX_BYTES = 3 * 1024 * 1024
 
+/** Security review 2: the file's first bytes must match the type it claims (a page renamed «.png» is refused). */
+export function bytesMatchType(mime: string, b: Uint8Array): boolean {
+  const at = (i: number, ...xs: number[]) => xs.every((x, k) => b[i + k] === x)
+  switch (mime) {
+    case 'image/jpeg': return at(0, 0xff, 0xd8, 0xff)
+    case 'image/png': return at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+    case 'image/webp': return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)
+    case 'application/pdf': return at(0, 0x25, 0x50, 0x44, 0x46, 0x2d)
+    default: return false
+  }
+}
+
 /** Days from `today` to `date` (both YYYY-MM-DD); negative = past. */
 export function daysUntil(date: string, today: string): number {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
