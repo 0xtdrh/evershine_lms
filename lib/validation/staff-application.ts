@@ -30,7 +30,7 @@ export const staffApplicationSchema = z.object({
   // Contact
   phone: z
     .string()
-    .regex(/^(\+92|0)[0-9]{10}$/, 'Enter a valid Pakistani phone number'),
+    .regex(/^(\+92|0)[0-9]{10}$/, 'Enter a valid mobile number · اكتب رقم موبايل صحيح'),
   email: z.string().email('Enter a valid email address'),
 
   // Professional profile
@@ -89,11 +89,11 @@ export type StaffReviewInput = z.infer<typeof staffReviewSchema>
 
 // ── Inquiry submission schema (used by POST /api/landing/inquiries) ──────────
 export const inquirySchema = z.object({
-  name: z.string().min(2, 'Name is required'),
+  name: z.string().min(2, 'Name is required').max(120, 'Name too long'),
   phone: z
     .string()
-    .regex(/^(\+92|0)[0-9]{10}$/, 'Enter a valid Pakistani phone number'),
-  email: z.string().email('Enter a valid email').optional().or(z.literal('')),
+    .regex(/^(\+92|0)[0-9]{10}$/, 'Enter a valid mobile number · اكتب رقم موبايل صحيح'),
+  email: z.string().max(150).email('Enter a valid email').optional().or(z.literal('')),
   message: z
     .string()
     .min(10, 'Message must be at least 10 characters')

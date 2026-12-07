@@ -15,6 +15,7 @@ import { PAYMOB_METHOD, verifyPaymobHmac, type PaymobTransaction } from '@/lib/p
 import { recordPayment } from '@/lib/fees/record-payment'
 import { onlineTopUpPaid } from '@/lib/wallet/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withNamedLock } from '@/lib/db/named-lock'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -36,6 +37,13 @@ async function POST_(request: NextRequest) {
   }
 
   const txnId = String(t.id)
+  // hunt 8/12: Paymob may send the same notification twice at the same moment; both saw «not processed» and a top-up was
+  // credited twice. One notification per order at a time; the second then finds it processed.
+  const key = `tn-paymob:${String(t.order?.merchant_order_id ?? t.order?.id ?? txnId).slice(0, 48)}`
+  return withNamedLock(key, () => applyTransaction(t, txnId), () => NextResponse.json({ error: 'Busy, retry later' }, { status: 503 }), 20)
+}
+
+async function applyTransaction(t: PaymobTransaction, txnId: string) {
   const already = await prisma.onlinePayment.findUnique({ where: { providerTxnId: txnId } })
   if (already) return ok('already processed')
 

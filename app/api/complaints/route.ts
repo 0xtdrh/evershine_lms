@@ -97,8 +97,8 @@ export async function POST(request: NextRequest) {
     const mine = await senderStudents(user)
     const studentId = d.studentId ?? (mine.length === 1 ? mine[0].id : null)
     if (studentId && !mine.some((s) => s.id === studentId)) return errors.forbidden('You can only write about your own child')
-    if (d.classSectionId && studentId) {
-      const ok = await prisma.studentEnrollment.count({ where: { studentId, classSectionId: d.classSectionId } })
+    if (d.classSectionId) {
+      const ok = await prisma.studentEnrollment.count({ where: { studentId: studentId ? studentId : { in: mine.map((s) => s.id) }, classSectionId: d.classSectionId } })
       if (!ok) return errors.badRequest('The student is not in that group')
     }
     const r = await createComplaint({

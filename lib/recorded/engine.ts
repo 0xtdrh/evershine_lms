@@ -152,7 +152,8 @@ async function renewGroup(g: Awaited<ReturnType<typeof oneGroup>>, actorId: stri
   if (!studentId || !days) throw new RecordedError('This course cannot be renewed', 409)
   const period = (now.accessPeriod ?? 1) + 1
   const year = await getActiveAcademicYear()
-  await prisma.classSection.update({ where: { id: groupId }, data: { accessPeriod: period, accessDays: days, priceOverride: price, ...(price <= 0 && { accessApplied: period, accessEndsAt: extendAccess(g.accessEndsAt, new Date(), days) }) } })
+  const claimed = await prisma.classSection.updateMany({ where: { id: groupId, accessPeriod: now.accessPeriod }, data: { accessPeriod: period, accessDays: days, priceOverride: price, ...(price <= 0 && { accessApplied: period, accessEndsAt: extendAccess(g.accessEndsAt, new Date(), days) }) } })
+  if (claimed.count !== 1) throw new RecordedError('Already renewed · اتجدد خلاص', 409)
   if (price > 0) await bill(groupId, studentId, g.levelId!, period, price, year?.name ?? String(new Date().getFullYear()), actorId, `${g.level?.subject?.name ?? ''} — ${g.level?.name ?? ''} (recorded, ${period})`)
   return { period, price }
 }

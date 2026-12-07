@@ -27,7 +27,8 @@ export const clampStep = (step: number, count: number) => (count <= 0 ? 0 : Math
 export const shortName = (first: string, last: string) => `${first.trim()}${last.trim() ? ` ${last.trim()[0]}.` : ''}`
 
 /** Can this device take this name? (one device per name; the same device may come back) */
-export function nameFree(existing: { deviceKey: string | null } | null, deviceKey: string): boolean {
+export function nameFree(existing: { deviceKey: string | null; viaAccount?: boolean } | null, deviceKey: string): boolean {
+  if (existing?.viaAccount) return false // joined from the student's own account
   return !existing || !existing.deviceKey || existing.deviceKey === deviceKey
 }
 

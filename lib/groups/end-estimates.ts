@@ -45,8 +45,13 @@ export interface GroupEndEstimate {
 const day = (d: Date) => d.toISOString().slice(0, 10)
 
 function addMonths(d: Date, months: number) {
+  // hunt 8/12: 31 Jan + 1 month gave 3 March — stay on the last day of a shorter month
   const x = new Date(d)
+  const day = x.getUTCDate()
+  x.setUTCDate(1)
   x.setUTCMonth(x.getUTCMonth() + months)
+  const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()
+  x.setUTCDate(Math.min(day, last))
   return x
 }
 

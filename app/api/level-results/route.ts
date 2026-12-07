@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { notifyFamilies } from '@/lib/notifications/events'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
+import { canSeeGroup } from '@/lib/places/server'
 import { getTeacherByUserId, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
 import { resolveGradingConfig, computeFinalScore } from '@/lib/grading/compute-score'
 import { generateCertificateNumber } from '@/lib/certificates/generate-number'
@@ -43,6 +44,9 @@ export async function GET(request: NextRequest) {
     })
     if (!allowedViaSection && !allowedViaOffering) return errors.forbidden('Not assigned to this class section')
   } else if (!checkPermission(role, 'grading_engine', 'read')) {
+    return errors.forbidden()
+  } else if (!(await canSeeGroup(session.user as never, classSectionId))) {
+    // hunt 8/12: a branch manager / one-place admin read (and changed) another place's level results
     return errors.forbidden()
   }
 
@@ -142,6 +146,8 @@ export async function POST(request: NextRequest) {
     })
     if (!allowedViaSection && !allowedViaOffering) return errors.forbidden('Not assigned to this class section')
   } else if (!checkPermission(role, 'grading_engine', 'update')) {
+    return errors.forbidden()
+  } else if (!(await canSeeGroup(session.user as never, enrollment.classSectionId))) {
     return errors.forbidden()
   }
 

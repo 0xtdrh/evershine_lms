@@ -176,7 +176,7 @@ export default function AdmissionPage() {
         const found = await fetchApi<typeof dupes>('/api/students/duplicates', {
           method: 'POST',
           body: JSON.stringify({ firstName: data.firstName, lastName: data.lastName, dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString() : null, phones: [data.guardianPhone, data.phoneNumber, data.emergencyContact, (data as { fatherPhoneNumber?: string }).fatherPhoneNumber].filter(Boolean) }),
-        })
+        }).catch(() => [] as typeof dupes)
         if (found.length) {
           setDupes(found)
           setTimeout(() => document.getElementById('duplicate-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)

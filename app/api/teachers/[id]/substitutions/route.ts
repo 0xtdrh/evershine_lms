@@ -29,6 +29,7 @@ export async function GET(
   } else {
     const denied = requirePermission(role, 'teacher_absences', 'read')
     if (denied) return denied
+    if (!(await (await import('@/lib/places/server')).canSeeTeacher(session.user as never, id))) return errors.forbidden()
   }
 
   const substituteRows = await prisma.substituteAssignment.findMany({

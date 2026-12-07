@@ -50,7 +50,10 @@ export const staffBaseCode = (employeeOrId: string) => `${STAFF_PREFIX}${employe
 
 export function validUntil(issuedAt: Date, months: number): Date {
   const d = new Date(issuedAt)
+  const day = d.getUTCDate()
+  d.setUTCDate(1)
   d.setUTCMonth(d.getUTCMonth() + Math.max(1, months))
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()))
   return d
 }
 

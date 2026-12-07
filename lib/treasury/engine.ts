@@ -7,6 +7,7 @@
 
 import { movementNote } from './salary-note'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { loadPlaces } from '@/lib/places/server'
@@ -192,6 +193,10 @@ async function companyApprovers(exclude: string) {
 }
 
 export async function createTransfer(user: Who, input: { fromAccountId: string; toAccountId: string; amount: number; date?: string | null; note?: string | null }) {
+  return withNamedLock(`tn-box:${input.fromAccountId}`, () => createTransferOnce(user, input), () => { throw new TreasuryError('This account is being used right now, try again · الحساب ده بيتحرك دلوقتي، جرّب تاني') }, 20)
+}
+
+async function createTransferOnce(user: Who, input: { fromAccountId: string; toAccountId: string; amount: number; date?: string | null; note?: string | null }) {
   if (!checkPermission(user.role, 'treasury', 'create')) throw new TreasuryError('You cannot move money')
   if (input.fromAccountId === input.toAccountId) throw new TreasuryError('Choose two different accounts')
   if (!(input.amount > 0)) throw new TreasuryError('The amount must be more than 0')
@@ -239,8 +244,19 @@ export async function decideTransfer(user: Who, id: string, action: 'approve' | 
     if (t.createdById === user.id && user.role !== 'SUPER_ADMIN') throw new TreasuryError('Another person must approve your transfer')
   }
   const status = action === 'approve' ? 'APPROVED' : action === 'reject' ? 'REJECTED' : 'CANCELLED'
-  const upd = await prisma.moneyTransfer.updateMany({ where: { id, status: 'PENDING' }, data: { status, approvedById: user.id, approvedAt: new Date() } })
-  if (upd.count && status === 'APPROVED') await postTransfer(id)
+  const decide = async () => {
+    if (status === 'APPROVED') {
+      const from = await prisma.moneyAccount.findUnique({ where: { id: t.fromAccountId }, select: { kind: true } })
+      if (from?.kind === 'CASH') {
+        await syncMovements(true)
+        if ((await accountBalance(t.fromAccountId)) + 0.001 < Number(t.amount)) throw new TreasuryError('There is not that much in this cash box now · الخزنة مافيهاش المبلغ ده دلوقتي')
+      }
+    }
+    const upd = await prisma.moneyTransfer.updateMany({ where: { id, status: 'PENDING' }, data: { status, approvedById: user.id, approvedAt: new Date() } })
+    if (upd.count && status === 'APPROVED') await postTransfer(id)
+  }
+  if (status !== 'APPROVED') return decide()
+  await withNamedLock(`tn-box:${t.fromAccountId}`, decide, () => { throw new TreasuryError('This account is being used right now, try again · الحساب ده بيتحرك دلوقتي، جرّب تاني') }, 20)
 }
 
 export async function listTransfers(user: Who) {
@@ -254,6 +270,10 @@ export async function listTransfers(user: Who) {
 // ── end-of-day cash count ───────────────────────────────────────────────────────────────────────────────────
 
 export async function createCount(user: Who, input: { accountId: string; counted: number; note?: string | null }) {
+  return withNamedLock(`tn-box:${input.accountId}`, () => createCountOnce(user, input), () => { throw new TreasuryError('This account is being used right now, try again · الحساب ده بيتحرك دلوقتي، جرّب تاني') }, 20)
+}
+
+async function createCountOnce(user: Who, input: { accountId: string; counted: number; note?: string | null }) {
   if (!checkPermission(user.role, 'treasury', 'create') && !checkPermission(user.role, 'cash_count', 'create')) throw new TreasuryError('You cannot count cash')
   const acc = await assertAccount(user, input.accountId)
   if (!(input.counted >= 0)) throw new TreasuryError('Write the amount you counted')

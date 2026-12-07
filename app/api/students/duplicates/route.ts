@@ -9,6 +9,7 @@ import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { findDuplicateStudents } from '@/lib/students/duplicates-server'
+import { HOUR, rateLimit } from '@/lib/rate-limit-db'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   if (!checkPermission(role, 'students', 'create') && !checkPermission(role, 'admissions', 'approve') && !checkPermission(role, 'family_accounts', 'create')) return errors.forbidden()
   const parsed = body.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+  const limited = await rateLimit(`dup-check:${session.user.id}`, 400, HOUR)
+  if (!limited.ok) return errors.rateLimited(limited.resetAt)
   const d = parsed.data
   return successResponse(await findDuplicateStudents({ firstName: d.firstName ?? '', lastName: d.lastName ?? '', dateOfBirth: d.dateOfBirth ?? null, phones: d.phones ?? [] }))
 }

@@ -16,7 +16,7 @@ describe('item 8-أ live classroom — pure rules', () => {
   it('names on the projector: first name + initial; one device per name', () => {
     expect(shortName('Youssef', 'Ali')).toBe('Youssef A.')
     expect(shortName('Mona', '')).toBe('Mona')
-    expect([nameFree(null, 'd1'), nameFree({ deviceKey: 'd1' }, 'd1'), nameFree({ deviceKey: 'd2' }, 'd1'), nameFree({ deviceKey: null }, 'd1')]).toEqual([true, true, false, true])
+    expect([nameFree(null, 'd1'), nameFree({ deviceKey: 'd1' }, 'd1'), nameFree({ deviceKey: 'd2' }, 'd1'), nameFree({ deviceKey: null }, 'd1'), nameFree({ deviceKey: null, viaAccount: true }, 'd1')]).toEqual([true, true, false, true, false])
   })
   it('late minutes after a 5-minute grace', () => {
     const s = new Date('2026-12-03T16:00:00Z')

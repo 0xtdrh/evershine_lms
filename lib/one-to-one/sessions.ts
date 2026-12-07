@@ -6,6 +6,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
@@ -68,6 +69,10 @@ async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, oldDate: 
 
 /** Move one coming session. Parents always within the rules; staff may override them (it then does not use up the parent's postponements). */
 export async function postpone(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }) {
+  return withNamedLock(`tn-o2o:${groupId}`, () => postponeOnce(actorId, groupId, i), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
+}
+
+async function postponeOnce(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }) {
   const g = await groupOf(groupId)
   const s = (await upcomingOf([groupId])).get(groupId)?.find((x) => x.date === i.date)
   if (!s) throw new OneToOneError('This session is not one of the coming sessions · الحصة دي مش من الحصص الجاية', 409)
@@ -109,6 +114,11 @@ async function openEvent(id: string) {
 
 /** Family or staff answer an apology: a new date now (it never counts against the family), or ask the staff for a substitute. */
 export async function answerApology(actorId: string, id: string, i: { choice: 'POSTPONE' | 'SUBSTITUTE'; newDate?: string; newTime?: string }) {
+  const e0 = await openEvent(id)
+  return withNamedLock(`tn-o2o:${e0.classSectionId}`, () => answerOnce(actorId, id, i), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
+}
+
+async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' | 'SUBSTITUTE'; newDate?: string; newTime?: string }) {
   const e = await openEvent(id)
   if (e.kind !== 'APOLOGY' || e.state !== 'OPEN') throw new OneToOneError('This was already answered · ده اترد عليه', 409)
   const g = await groupOf(e.classSectionId)

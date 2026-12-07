@@ -10,6 +10,7 @@
 
 import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { checkPermission } from '@/lib/rbac'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -94,6 +95,10 @@ export async function suggestGroups(levelId: string, studentPos: number, exceptG
 export interface NewRequest { studentId: string; classSectionId?: string | null; kind: Kind; reason: string; note?: string | null; timing: 'CYCLE_END' | 'NOW'; returnDate?: string | null; wantedMode?: string | null; targetGroupId?: string | null }
 
 export async function createRequest(user: User, input: NewRequest): Promise<Outcome<{ id: string; exceptions: string[] }>> {
+  return withNamedLock(`tn-sreq:${input.studentId}`, () => createOnce(user, input), () => fail(409, 'A request is being sent right now · فيه طلب بيتبعت دلوقتي'), 20)
+}
+
+async function createOnce(user: User, input: NewRequest): Promise<Outcome<{ id: string; exceptions: string[] }>> {
   const role = await requesterRole(user, input.studentId)
   if (!role) return fail(403, 'Only the parent (or an adult student) can send this request · ولي الأمر بس (أو الطالب الكبير) يقدر يبعت الطلب ده')
   const set = await getRequestSettings()

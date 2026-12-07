@@ -2,6 +2,7 @@
 
 import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { cairoToday } from '@/lib/dates/cairo'
 import { checkCode, makeCode, normalizeCode, type BatchInput } from './codes'
 import type { CodeTarget } from '@/lib/bookings/rules'
@@ -59,7 +60,12 @@ export async function lookupCode(raw: string, listing: string | null, phone: str
 }
 
 /** Records one use (inside the sign-up). Refuses when the code ran out meanwhile. */
-export async function useCode(codeId: string, phone: string, admissionRequestId: string | null) {
+export async function useCode(codeId: string, phone: string, admissionRequestId: string | null): Promise<boolean> {
+  return withNamedLock(`tn-code:${codeId}:${phone}`, () => useOnce(codeId, phone, admissionRequestId), () => false, 20)
+}
+
+async function useOnce(codeId: string, phone: string, admissionRequestId: string | null) {
+  if (await prisma.enrolmentCodeUse.count({ where: { codeId, phone } })) return false
   const updated = await prisma.enrolmentCode.updateMany({
     where: { id: codeId, isActive: true, OR: [{ maxUses: null }, { uses: { lt: prisma.enrolmentCode.fields.maxUses } }] },
     data: { uses: { increment: 1 } },

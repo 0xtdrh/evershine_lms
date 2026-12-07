@@ -206,8 +206,16 @@ export async function POST(
         if (existingGuardian) {
           guardianId = existingGuardian.id
         } else {
-          const targetEmail = request.guardianEmail || `guardian_${guardianPhone}@technova.local`
+          let targetEmail = request.guardianEmail || `guardian_${guardianPhone}@technova.local`
           let guardianUser = await tx.user.findUnique({ where: { email: targetEmail } })
+          if (guardianUser && (!['GUARDIAN', 'PARENT'].includes(guardianUser.role) || (await tx.guardian.findUnique({ where: { userId: guardianUser.id }, select: { id: true } })))) {
+            targetEmail = `guardian_${guardianPhone}@technova.local`
+            guardianUser = await tx.user.findUnique({ where: { email: targetEmail } })
+            if (guardianUser && (await tx.guardian.findUnique({ where: { userId: guardianUser.id }, select: { id: true } }))) {
+              targetEmail = `guardian_${guardianPhone}_${Date.now()}@technova.local`
+              guardianUser = null
+            }
+          }
 
           if (!guardianUser) {
             guardianUser = await tx.user.create({

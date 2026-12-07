@@ -18,6 +18,7 @@ import QRCode from 'qrcode'
 import type { Prisma, Role } from '@prisma/client'
 import { z } from 'zod'
 import { webUrl } from '@/lib/validation/web-url'
+import { canSeeStudent } from '@/lib/places/server'
 
 const createDocumentSchema = z.object({
   studentId: z.string().cuid(),
@@ -53,7 +54,7 @@ async function assertStudentDocumentAccess(sessionUser: { id: string; role: stri
     return !!guardian && guardian.students.length > 0
   }
 
-  return true
+  return canSeeStudent(sessionUser as never, studentId)
 }
 
 export async function GET(request: NextRequest) {
@@ -92,6 +93,7 @@ export async function POST(request: NextRequest) {
 
   const student = await prisma.student.findUnique({ where: { id: data.studentId }, select: { id: true } })
   if (!student) return errors.notFound('Student')
+  if (!(await canSeeStudent(session.user as never, student.id))) return errors.forbidden('This student is not in your places · الطالب ده مش في أماكنك')
 
   const certificateNumber = await generateCertificateNumber(prisma)
   const verifyUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'}/verify/${certificateNumber}`

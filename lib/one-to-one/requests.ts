@@ -5,6 +5,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { getOneToOneSettings, saveOneToOneSettings } from './settings'
 import { loadPlaces, requestPlaces, allowsCampus } from '@/lib/places/server'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
@@ -167,7 +168,13 @@ async function advance(id: string, settings?: OneToOneSettings) {
 
 /** Book it with this instructor and tell the family. */
 async function finish(id: string, teacherId: string, actorId: string, opts: { force?: boolean; teacherRate?: number | null } = {}) {
+  const busy = () => { throw new OneToOneError('Being booked right now, try again · بيتحجز دلوقتي، جرّب تاني', 409, 'BUSY') }
+  return withNamedLock(`tn-o2o-t:${teacherId}`, () => withNamedLock(`tn-o2o-r:${id}`, () => finishOnce(id, teacherId, actorId, opts), busy, 20), busy, 20)
+}
+
+async function finishOnce(id: string, teacherId: string, actorId: string, opts: { force?: boolean; teacherRate?: number | null } = {}) {
   const r = await prisma.oneToOneRequest.findUniqueOrThrow({ where: { id } })
+  if (r.state !== 'OFFERED' && r.state !== 'NO_TEACHER') throw new OneToOneError('This request is closed · الطلب ده اتقفل', 409, 'OFFER_GONE')
   const ids = await studentIdsOf(r)
   const made = await createOneToOne({
     studentIds: ids, campusId: r.campusId, levelId: r.levelId, plan: r.plan as Plan, sessions: r.sessions, teacherId, teacherRate: opts.teacherRate,
@@ -221,7 +228,7 @@ export async function answerOffer(userId: string, id: string, accept: boolean) {
   if (r.expiresAt && r.expiresAt < new Date()) { await sweepOffers(); throw new OneToOneError('The time to answer has passed · وقت الرد عدّى', 409, 'OFFER_GONE') }
   if (accept) {
     try { await finish(id, t.id, userId); return { booked: true } } catch (e) {
-      if (!(e instanceof OneToOneError)) throw e
+      if (!(e instanceof OneToOneError) || e.code === 'OFFER_GONE' || e.code === 'BUSY') throw e
       // he is no longer free, or the room went: pass it on and say why
       await prisma.oneToOneRequest.update({ where: { id }, data: { tried: [...triedOf(r.tried), t.id], teacherId: null, expiresAt: null } })
       await advance(id)

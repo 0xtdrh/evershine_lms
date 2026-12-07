@@ -10,64 +10,64 @@ import { rateLimit } from '@/lib/rate-limit-db'
 
 const applySchema = z.object({
   // ── Section 1: Student Identity ──────────────────────────────────────────
-  firstName:    z.string().min(2, 'First name must be at least 2 characters'),
-  lastName:     z.string().min(2, 'Last name must be at least 2 characters'),
-  fullNameAr:   z.string().min(5, 'Full Arabic name is required'),
-  fullNameEn:   z.string().optional(),
-  fatherName:   z.string().min(2, "Father's name is required"),
-  motherName:   z.string().optional(),
-  dateOfBirth:  z.string().min(1, 'Date of birth is required').refine((v) => !Number.isNaN(new Date(v).getTime()), 'Invalid date of birth'),
+  firstName:    z.string().max(150).min(2, 'First name must be at least 2 characters'),
+  lastName:     z.string().max(150).min(2, 'Last name must be at least 2 characters'),
+  fullNameAr:   z.string().max(150).min(5, 'Full Arabic name is required'),
+  fullNameEn:   z.string().max(150).optional(),
+  fatherName:   z.string().max(150).min(2, "Father's name is required"),
+  motherName:   z.string().max(150).optional(),
+  dateOfBirth:  z.string().min(1, 'Date of birth is required').max(30).refine((v) => { const t = new Date(v).getTime(); if (Number.isNaN(t)) return false; const age = (Date.now() - t) / (365.25 * 86400000); return age >= 2 && age <= 80 }, 'Invalid date of birth · تاريخ الميلاد مش صحيح'),
   gender:       z.nativeEnum(Gender),
-  bloodGroup:   z.string().optional(),
-  nationality:  z.string().default('Egyptian'),
+  bloodGroup:   z.string().max(150).optional(),
+  nationality:  z.string().max(150).default('Egyptian'),
 
   // ── Section 2: Contact & Address ─────────────────────────────────────────
-  address:          z.string().min(5, 'Full address is required'),
-  city:             z.string().min(2, 'City is required'),
-  phoneNumber:      z.string().min(10, 'Valid phone number is required'),
-  emergencyContact: z.string().min(10, 'Emergency contact is required'),
-  email:            z.string().email('Invalid email').optional().or(z.literal('')),
+  address:          z.string().max(300).min(5, 'Full address is required'),
+  city:             z.string().max(150).min(2, 'City is required'),
+  phoneNumber:      z.string().max(150).min(10, 'Valid phone number is required'),
+  emergencyContact: z.string().max(150).min(10, 'Emergency contact is required'),
+  email:            z.string().max(150).email('Invalid email').optional().or(z.literal('')),
 
   // ── Section 3: Guardian / Parent Details ─────────────────────────────────
   // 2026-10-23 (live test): optional — a required photo made parents drop the form; staff can add it later
-  passportPhotoBase64:  z.string().optional(),
-  guardianFirstName:    z.string().min(2, 'Guardian first name is required'),
-  guardianLastName:     z.string().min(1, 'Guardian last name is required'),
-  guardianPhoneNumber:  z.string().min(10, 'Guardian phone is required'),
-  guardianEmail:        z.string().email().optional().or(z.literal('')),
-  guardianRelationship: z.string().min(2, 'Relationship is required'),
-  fatherPhoneNumber:    z.string().optional(),
-  fatherOccupation:     z.string().optional(),
-  motherPhoneNumber:    z.string().optional(),
-  motherOccupation:     z.string().optional(),
+  passportPhotoBase64:  z.string().max(3_500_000).optional(),
+  guardianFirstName:    z.string().max(150).min(2, 'Guardian first name is required'),
+  guardianLastName:     z.string().max(150).min(1, 'Guardian last name is required'),
+  guardianPhoneNumber:  z.string().max(150).min(10, 'Guardian phone is required'),
+  guardianEmail:        z.string().max(150).email().optional().or(z.literal('')),
+  guardianRelationship: z.string().max(150).min(2, 'Relationship is required'),
+  fatherPhoneNumber:    z.string().max(150).optional(),
+  fatherOccupation:     z.string().max(150).optional(),
+  motherPhoneNumber:    z.string().max(150).optional(),
+  motherOccupation:     z.string().max(150).optional(),
   parentStatus: z.enum(['BOTH_ALIVE', 'FATHER_DECEASED', 'MOTHER_DECEASED', 'BOTH_DECEASED', 'DIVORCED']).default('BOTH_ALIVE'),
 
   // ── Section 4: School & Prior Background ──────────────────────────────────
-  preferredCampusId: z.string().optional(),
-  preferredBatchId: z.string().optional(),
-  schoolName:                 z.string().optional(),
-  regularSchoolGrade:         z.string().optional(),
-  priorProgrammingExperience: z.string().optional(),
+  preferredCampusId: z.string().max(150).optional(),
+  preferredBatchId: z.string().max(150).optional(),
+  schoolName:                 z.string().max(150).optional(),
+  regularSchoolGrade:         z.string().max(150).optional(),
+  priorProgrammingExperience: z.string().max(150).optional(),
 
   // ── Section 5: Documents & Medical ───────────────────────────────────────
-  medicalNotes:        z.string().optional(),  // Optional, never required
+  medicalNotes:        z.string().max(150).optional(),  // Optional, never required
   hasSiblingAtAcademy: z.boolean().default(false),
-  siblingName:         z.string().optional(),
-  siblingClass:        z.string().optional(),
+  siblingName:         z.string().max(150).optional(),
+  siblingClass:        z.string().max(150).optional(),
 
   // ── Section 6: Academic Preference ───────────────────────────────────────
   preferredShift:  z.enum(['MORNING', 'EVENING', 'NIGHT', '']).optional().or(z.literal('')),
   deliveryMode:    z.enum(['PHYSICAL', 'ONLINE', 'HYBRID']).default('PHYSICAL'),
 
   // ── Referral ─────────────────────────────────────────────────────────────
-  sourceOfInfo:    z.string().optional(),
-  referralCode:    z.string().trim().max(40).optional(),
+  sourceOfInfo:    z.string().max(150).optional(),
+  referralCode:    z.string().max(150).trim().max(40).optional(),
 
   // ── Declaration ──────────────────────────────────────────────────────────
   // WHY: Terms acceptance is a hard server-side requirement, not just UI.
   // The API rejects any submission where termsAccepted !== true.
   // Anti-spam honeypot: hidden in the page, only bots fill it.
-  website: z.string().optional(),
+  website: z.string().max(200).optional(),
 
   termsAccepted: z.literal(true, {
     errorMap: () => ({ message: 'You must accept the Terms & Conditions to proceed.' })

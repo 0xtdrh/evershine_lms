@@ -76,6 +76,10 @@ export async function GET(request: NextRequest) {
         }
       }
 
+      if (!isPortalRole && role !== 'TEACHER' && !(await (await import('@/lib/places/server')).canSeeStudent(session.user as never, studentId))) {
+        return errors.forbidden('This student is not in your places')
+      }
+
       const card = await AcademicUpgradesService.getStudentTermResults(
         studentId,
         examSessionId ?? undefined,

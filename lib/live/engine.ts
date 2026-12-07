@@ -106,8 +106,8 @@ export async function controlLive(user: Who, id: string, v: { step?: number; loc
 export async function rosterByCode(code: string) {
   const l = await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true, groupId: true } })
   if (!l) fail('NOT_FOUND', 'No live lesson with this code now', 'مفيش حصة مباشرة بالكود ده دلوقتي')
-  const [people, joins] = await Promise.all([roster(l!.groupId), prisma.liveJoin.findMany({ where: { liveId: l!.id }, select: { studentId: true, deviceKey: true } })])
-  const taken = new Map(joins.map((j) => [j.studentId, j.deviceKey]))
+  const [people, joins] = await Promise.all([roster(l!.groupId), prisma.liveJoin.findMany({ where: { liveId: l!.id }, select: { studentId: true, deviceKey: true, viaAccount: true } })])
+  const taken = new Map(joins.map((j) => [j.studentId, j.viaAccount ? 'account' : j.deviceKey]))
   return { names: people.map((p) => ({ studentId: p.studentId, name: shortName(p.student.firstName, p.student.lastName), taken: taken.has(p.studentId) && !!taken.get(p.studentId) })) }
 }
 
