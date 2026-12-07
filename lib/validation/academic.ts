@@ -39,8 +39,8 @@ export const createAcademicYearSchema = z.object({
 export const createShiftSchema = z.object({
   code: sessionShiftSchema,
   name: z.string().min(2).max(50),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   lateGraceMinutes: z.number().int().min(0).max(120).default(15),
 })
 
@@ -200,9 +200,9 @@ export const createFeePolicySchema = z.object({
   penaltyValue: z.number().min(0),
   maxPenalty: z.number().min(0).optional().nullable(),
   allowedLeavesPerMonth: z.number().int().min(0).default(1),
-  leavePenaltyAmount: z.number().min(0).default(0),
+  leavePenaltyAmount: z.number().min(0).max(1_000_000).default(0),
   allowedAbsencesPerMonth: z.number().int().min(0).default(3),
-  absencePenaltyAmount: z.number().min(0).default(0),
+  absencePenaltyAmount: z.number().min(0).max(1_000_000).default(0),
 })
 
 export const createTeacherPenaltyPolicySchema = z.object({
@@ -212,7 +212,7 @@ export const createTeacherPenaltyPolicySchema = z.object({
   penaltyValue: z.number().min(0),
   repeatMultiplier: z.number().min(1).optional().nullable(),
   allowedLeavesPerMonth: z.number().int().min(0).default(1),
-  leavePenaltyAmount: z.number().min(0).default(0),
+  leavePenaltyAmount: z.number().min(0).max(1_000_000).default(0),
   lateGraceMinutes: z.number().int().min(0).max(180).default(25),
   freeLatePasses: z.number().int().min(0).default(0),
 })

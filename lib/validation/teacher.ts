@@ -48,7 +48,7 @@ export const createTeacherSchema = z.object({
   experienceYears: z.number().int().min(0).default(0),
   joiningDate: z.string().datetime({ message: 'joiningDate must be an ISO datetime string' }),
   designation: z.string().min(2, 'Designation is required').trim(),
-  monthlySalary: z.number().min(0).optional(),
+  monthlySalary: z.number().min(0).max(1_000_000).optional(),
 
   // Contact
   phoneNumber: z.string().regex(phoneRegex, 'Invalid phone number format').trim(),
@@ -88,17 +88,17 @@ export const updateTeacherSchema = createTeacherSchema
   .extend({
     // Default group-pay rule (see Teacher.default* fields) — all optional,
     // combinable, and only used when a specific group has no override.
-    defaultFixedAmount: z.number().min(0).optional().nullable(),
+    defaultFixedAmount: z.number().min(0).max(1_000_000).optional().nullable(),
     defaultPercentOfStudentPayment: z.number().min(0).max(100).optional().nullable(),
-    defaultPerSessionAmount: z.number().min(0).optional().nullable(),
+    defaultPerSessionAmount: z.number().min(0).max(1_000_000).optional().nullable(),
     // a02 M1 batch 6: the same parts for online (empty = the amount above)
-    defaultOnlineFixedAmount: z.number().min(0).optional().nullable(),
+    defaultOnlineFixedAmount: z.number().min(0).max(1_000_000).optional().nullable(),
     defaultOnlinePercent: z.number().min(0).max(100).optional().nullable(),
-    defaultOnlinePerSessionAmount: z.number().min(0).optional().nullable(),
+    defaultOnlinePerSessionAmount: z.number().min(0).max(1_000_000).optional().nullable(),
     // a02 M3: per session in One-to-One (empty = the normal rate)
     defaultOneToOnePerSession: z.number().min(0).optional().nullable(),
     // 2026-10-20 (live test): an empty "monthly salary" means none — the pay page sends null
-    monthlySalary: z.number().min(0).optional().nullable(),
+    monthlySalary: z.number().min(0).max(1_000_000).optional().nullable(),
   })
   .extend({
     isActive: z.boolean().optional(),

@@ -70,6 +70,10 @@ async function POST_(request: NextRequest) {
   const child = children.find((c) => c.id === studentId)
   if (!child) return errors.forbidden()
   if (!Number.isFinite(amount) || amount <= 0) return errors.badRequest('Enter a valid amount')
+  if (amount > 1_000_000) return errors.badRequest('The amount is too large · المبلغ كبير قوي — راجع الرقم')
+  if ((await prisma.walletTopUp.count({ where: { studentId, status: 'PENDING' } })) >= 5) {
+    return errors.conflict('5 receipts are already waiting to be checked for this child · فيه 5 إيصالات مستنية المراجعة للطفل ده')
+  }
   if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function') return errors.badRequest('Attach the transfer receipt')
   if (file.size > MAX) return errors.badRequest('The receipt is too large. Maximum 4 MB. · صورة الإيصال كبيرة — 4 ميجا بالكتير.')
   let proofUrl: string

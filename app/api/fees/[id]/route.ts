@@ -242,12 +242,13 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
 
   const invoice = await prisma.feeInvoice.findUnique({
     where: { id },
-    select: { id: true, status: true, studentId: true, classSectionId: true, createdAt: true, totalAmount: true, student: { select: { dueAmount: true } } },
+    select: { id: true, status: true, studentId: true, classSectionId: true, createdAt: true, totalAmount: true, paidAmount: true, refundedAmount: true, student: { select: { dueAmount: true } } },
   })
 
   if (!invoice) return errors.notFound('Fee Invoice')
-  if (invoice.status === 'PAID' || invoice.status === 'PARTIALLY_PAID') {
-    return errors.conflict('Cannot delete an invoice that has active payments')
+  const paidRows = await prisma.feePayment.count({ where: { invoiceId: id } })
+  if (invoice.status === 'PAID' || invoice.status === 'PARTIALLY_PAID' || Number(invoice.paidAmount) > 0 || Number(invoice.refundedAmount) > 0 || paidRows > 0) {
+    return errors.conflict('Cannot delete an invoice that has payments · الفاتورة دي عليها فلوس، مابتتمسحش (ألغيها أو اعمل استرداد)')
   }
   const closed = await closedMonthMessage('FeeInvoice', invoice)
   if (closed) return errors.monthLocked(closed)

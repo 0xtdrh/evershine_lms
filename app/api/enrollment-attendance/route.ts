@@ -16,7 +16,7 @@ import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
 import { syncGroupProgress } from '@/lib/groups/sync-progress'
 import { applyExcuses, afterAttendanceSaved } from '@/lib/attendance/after-save'
 import { afterAttendanceForReport } from '@/lib/session-reports/engine'
-import { cycleFullRefusal, groupAttendanceAccess } from '@/lib/attendance/access'
+import { markRefusal } from '@/lib/attendance/access'
 import { qDay, qInt } from '@/lib/http/query'
 
 const ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const
@@ -31,32 +31,8 @@ async function assertCanMarkGroup(
   activeYearId?: string,
   attendanceDate?: string
 ) {
-  const group = await prisma.classSection.findUnique({
-    where: { id: classSectionId },
-    select: { campusId: true, status: true, completedAt: true },
-  })
-  if (!group) return errors.notFound('Group')
-  // who may touch this group first (one rule for every attendance route: lib/attendance/access.ts)
-  const noAccess = await groupAttendanceAccess(session.user, classSectionId, attendanceDate, activeYearId)
-  if (noAccess) return noAccess
-  // six phases E2: a group waiting for its minimum (or cancelled) takes no attendance yet
-  const blocked = await (await import('@/lib/groups/start')).attendanceBlock(classSectionId)
-  if (blocked) return errorResponse('GROUP_NOT_READY', blocked, 409)
-  // A closed cycle takes no NEW sessions (corrections of its own past dates are fine).
-  if (group.status === 'COMPLETED' && attendanceDate && group.completedAt && new Date(attendanceDate) > group.completedAt) {
-    return errors.conflict("This group's cycle is closed. Record attendance in the group of the next cycle · الشهر ده اتقفل. سجّل الحضور في جروب الشهر الجاي")
-  }
-  // night hunt 7/12: a session that has not happened yet cannot be marked (tomorrow picked by mistake counted a held session,
-  // started the group, moved its end date and its pay). Cairo's today is the last day allowed.
-  if (attendanceDate && attendanceDate.slice(0, 10) > cairoToday()) {
-    return errorResponse('FUTURE_DATE', 'This day has not come yet · اليوم ده لسه ماجاش — الحضور بيتسجّل يوم الحصة أو بعدها', 400)
-  }
-  // F12: the month's sessions are all held → no new session date until the group moves to the next month
-  if (attendanceDate) {
-    const full = await cycleFullRefusal(classSectionId, attendanceDate)
-    if (full) return full
-  }
-  return null
+  // one rule for every way attendance is written (screen + Excel import): lib/attendance/access.ts markRefusal
+  return markRefusal(session.user as never, classSectionId, activeYearId, attendanceDate)
 }
 
 /**

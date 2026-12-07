@@ -9,6 +9,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { errorResponse, errors } from '@/lib/api-response'
 import { canSeeGroup } from '@/lib/places/server'
 import { getTeacherByUserId, teacherCanAccessClassSection, teacherCoversSectionOn } from '@/lib/academic/teacher-scope'
@@ -59,9 +60,48 @@ export async function cycleFullMessage(classSectionId: string, date: string): Pr
   return `This month's ${per} sessions are done (${held.length} of ${per}). Staff move the group to the next month first, then attendance opens again · حصص الشهر ده خلصت (${held.length} من ${per}). الإدارة تنقل الجروب للشهر الجاي الأول، وبعدها الحضور يتفتح`
 }
 
+/** hunt 8/12: "EN · AR" when `date` is a NEW session before the group's current month began (corrections are fine). */
+export async function earlierMonthMessage(classSectionId: string, date: string): Promise<string | null> {
+  const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { kind: true, status: true, currentCycleStartDate: true, startDate: true, currentCycleNumber: true } })
+  // only a NEXT month's group: its earlier days belong to the previous group (a first month may record past sessions)
+  if (!g || g.kind !== 'GROUP' || g.status !== 'ACTIVE' || (g.currentCycleNumber ?? 1) <= 1) return null
+  const cycleStart = await resolveCycleStart(classSectionId, g.currentCycleStartDate, g.startDate)
+  const day = date.slice(0, 10)
+  if (!cycleStart || day >= cycleStart.toISOString().slice(0, 10)) return null
+  const at = new Date(`${day}T00:00:00.000Z`)
+  const [rec, log] = await Promise.all([
+    prisma.enrollmentAttendanceRecord.findFirst({ where: { attendanceDate: at, studentEnrollment: { classSectionId } }, select: { id: true } }),
+    prisma.groupSessionLog.findFirst({ where: { classSectionId, sessionDate: at }, select: { id: true } }),
+  ])
+  if (rec || log) return null
+  const from = cycleStart.toISOString().slice(0, 10)
+  return `This group's month started on ${from}: a new session before that belongs to the previous month's group · شهر الجروب ده بدأ ${from}: حصة جديدة قبل كده بتتسجّل في جروب الشهر اللي فات`
+}
+
 export async function cycleFullRefusal(classSectionId: string, date: string) {
-  const msg = await cycleFullMessage(classSectionId, date)
+  const msg = (await cycleFullMessage(classSectionId, date)) ?? (await earlierMonthMessage(classSectionId, date))
   return msg ? errorResponse('CYCLE_FULL', msg, 409) : null
+}
+
+/**
+ * Every check before a group's session is marked (one rule for the attendance screen and the Excel import):
+ * who may touch the group, group waiting for its minimum, closed cycle, a day that did not come yet, the month's
+ * sessions done / an earlier month. null = allowed.
+ */
+export async function markRefusal(user: SessionUser, classSectionId: string, activeYearId?: string, attendanceDate?: string) {
+  const group = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { status: true, completedAt: true } })
+  if (!group) return errors.notFound('Group')
+  const noAccess = await groupAttendanceAccess(user, classSectionId, attendanceDate, activeYearId)
+  if (noAccess) return noAccess
+  const blocked = await (await import('@/lib/groups/start')).attendanceBlock(classSectionId)
+  if (blocked) return errorResponse('GROUP_NOT_READY', blocked, 409)
+  if (group.status === 'COMPLETED' && attendanceDate && group.completedAt && new Date(attendanceDate) > group.completedAt) {
+    return errors.conflict("This group's cycle is closed. Record attendance in the group of the next cycle · الشهر ده اتقفل. سجّل الحضور في جروب الشهر الجاي")
+  }
+  if (attendanceDate && attendanceDate.slice(0, 10) > cairoToday()) {
+    return errorResponse('FUTURE_DATE', 'This day has not come yet · اليوم ده لسه ماجاش — الحضور بيتسجّل يوم الحصة أو بعدها', 400)
+  }
+  return attendanceDate ? cycleFullRefusal(classSectionId, attendanceDate) : null
 }
 
 /**

@@ -17,13 +17,13 @@ import type { Role } from '@prisma/client'
 import { findGroupInstructorOffering } from '@/lib/groups/instructor'
 
 const bodySchema = z.object({
-  fixedAmount: z.number().min(0).optional().nullable(),
+  fixedAmount: z.number().min(0).max(1_000_000).optional().nullable(),
   percentOfStudentPayment: z.number().min(0).max(100).optional().nullable(),
-  perSessionAmount: z.number().min(0).optional().nullable(),
+  perSessionAmount: z.number().min(0).max(1_000_000).optional().nullable(),
   // a02 M1 batch 6: online parts (empty = the amount above)
-  onlineFixedAmount: z.number().min(0).optional().nullable(),
+  onlineFixedAmount: z.number().min(0).max(1_000_000).optional().nullable(),
   onlinePercent: z.number().min(0).max(100).optional().nullable(),
-  onlinePerSessionAmount: z.number().min(0).optional().nullable(),
+  onlinePerSessionAmount: z.number().min(0).max(1_000_000).optional().nullable(),
 })
 
 export async function PATCH(

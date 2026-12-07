@@ -1013,7 +1013,7 @@ const PERMISSIONS: PermissionMap = {
     teacher_absences: ['create', 'read', 'update', 'approve', 'export'],
     fee_collection: [],
     salaries: [],
-    profit_loss: ['create', 'read'],
+    profit_loss: [], // owner 8/12: shows salaries + profit — given from the Permissions page when wanted
     financial_reports: [],
     attendance_import: [],
     student_transfers: [],

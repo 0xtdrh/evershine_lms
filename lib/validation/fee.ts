@@ -32,7 +32,7 @@ export const generateChallanSchema = z.object({
     .min(1, 'At least one fee item is required')
     .max(20, 'Maximum 20 fee items per challan'),
   discount: z.number().min(0).default(0),
-  lateFee: z.number().min(0).default(0),
+  lateFee: z.number().min(0).max(1_000_000).default(0),
   notes: z.string().max(500).optional(),
 })
 
@@ -46,7 +46,7 @@ export const updateChallanSchema = z.object({
   dueDate: generateChallanSchema.shape.dueDate.optional(),
   items: generateChallanSchema.shape.items.optional(),
   discount: z.number().min(0).optional(),
-  lateFee: z.number().min(0).optional(),
+  lateFee: z.number().min(0).max(1_000_000).optional(),
   notes: z.string().max(500).nullable().optional(),
   status: z.enum(['ISSUED', 'CANCELLED']).optional(),
 })

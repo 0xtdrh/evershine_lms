@@ -5,6 +5,7 @@
  * Permissions: treasury read / create (transfer, count) / approve / update (accounts, routes). Server-only.
  */
 
+import { movementNote } from './salary-note'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -150,7 +151,7 @@ export async function movements(user: Who, opts: { accountId?: string | null; un
   else if (opts.accountId) { await assertAccount(user, opts.accountId); where = { accountId: opts.accountId } }
   else where = { account: await visibleAccountWhere(user) }
   const rows = await prisma.moneyMovement.findMany({ where: { ...where, ...range }, orderBy: { date: 'desc' }, take: 1000, include: { account: { select: { name: true } } } })
-  return rows.map((m) => ({ id: m.id, date: m.date, direction: m.direction, amount: num(m.amount), kind: m.kind, method: m.method, note: m.note, account: m.account?.name ?? null, campusId: m.campusId }))
+  return rows.map((m) => ({ id: m.id, date: m.date, direction: m.direction, amount: num(m.amount), kind: m.kind, method: m.method, note: movementNote(user.role, m.kind, m.note), account: m.account?.name ?? null, campusId: m.campusId }))
 }
 
 // ── transfers ───────────────────────────────────────────────────────────────────────────────────────────────

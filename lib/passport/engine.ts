@@ -7,6 +7,7 @@
  * - Printing (booklet, passport PDF, transcript) is staff only and logged with a copy number; families only look.
  */
 
+import { withNamedLock } from '@/lib/db/named-lock'
 import { canSeeStudent } from '@/lib/places/server'
 import { randomBytes } from 'crypto'
 import QRCode from 'qrcode'
@@ -225,6 +226,10 @@ async function extraFacts(studentId: string, attempts: { blockId: string; score:
 // ───────────────────────── awarding ─────────────────────────
 
 async function graduationCertificate(studentId: string, trackId: string, trackName: string) {
+  await withNamedLock(`tn-grad:${studentId}:${trackId}`, () => graduationOnce(studentId, trackId, trackName), () => undefined, 30)
+}
+
+async function graduationOnce(studentId: string, trackId: string, trackName: string) {
   const tag = `TRACK_GRADUATION:${trackId}`
   if (await prisma.certificate.findFirst({ where: { studentId, remarks: tag } })) return
   const certificateNumber = await generateCertificateNumber()

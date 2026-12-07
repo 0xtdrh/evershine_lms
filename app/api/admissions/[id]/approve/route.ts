@@ -37,9 +37,9 @@ const approveSchema = z.object({
   houseId: optionalCuid,
   // optional since 2026-10-23: empty = the registration number (same as the normal admission form)
   rollNumber: z.string().trim().max(20, 'Roll number must be 20 characters or fewer').optional(),
-  admissionFee: z.coerce.number().min(0).default(0),
-  courseFee: z.coerce.number().min(0).default(0),
-  totalAcademicFee: z.coerce.number().min(0).default(0),
+  admissionFee: z.coerce.number().min(0).max(1_000_000).default(0),
+  courseFee: z.coerce.number().min(0).max(1_000_000).default(0),
+  totalAcademicFee: z.coerce.number().min(0).max(1_000_000).default(0),
   shift: z.enum(['MORNING', 'EVENING', 'NIGHT']).default('MORNING'),
   deliveryMode: z.enum(['PHYSICAL', 'ONLINE', 'HYBRID']).default('PHYSICAL'),
 })

@@ -147,10 +147,12 @@ export async function decide(user: Who, id: string, action: 'approve' | 'reject'
     // the approver must be allowed to reach that scope too
     const problem = await scopeProblem(user, a.scopeType as ScopeType, (a.scopeIds as string[] | null) ?? [])
     if (problem && user.role !== 'SUPER_ADMIN') throw new AnnouncementError(problem)
-    await prisma.announcement.update({ where: { id }, data: { status: 'PUBLISHED', approvedById: user.id, approvedAt: new Date(), ...(a.publishedAt < new Date() && { publishedAt: new Date() }) } })
+    const won = await prisma.announcement.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'PUBLISHED', approvedById: user.id, approvedAt: new Date(), ...(a.publishedAt < new Date() && { publishedAt: new Date() }) } })
+    if (won.count !== 1) throw new AnnouncementError('Already decided · اتقرر خلاص')
     await deliver(id)
   } else {
-    await prisma.announcement.update({ where: { id }, data: { status: 'REJECTED', approvedById: user.id, approvedAt: new Date(), rejectedReason: reason?.slice(0, 300) || null } })
+    const won = await prisma.announcement.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'REJECTED', approvedById: user.id, approvedAt: new Date(), rejectedReason: reason?.slice(0, 300) || null } })
+    if (won.count !== 1) throw new AnnouncementError('Already decided · اتقرر خلاص')
   }
   await notifyUsers([a.createdBy], 'ANNOUNCEMENT_DECIDED', action === 'approve'
     ? { title: 'Your announcement was approved', message: a.title, titleAr: 'إعلانك اتوافق عليه', messageAr: a.titleAr ?? a.title, relatedId: id }

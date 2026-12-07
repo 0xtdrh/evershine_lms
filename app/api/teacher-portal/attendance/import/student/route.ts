@@ -34,6 +34,8 @@ import {
 import type { Role, AttendanceStatus } from '@prisma/client'
 import { sheetRows } from '@/lib/excel-read'
 import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
+import { markRefusal } from '@/lib/attendance/access'
+import { syncGroupProgress } from '@/lib/groups/sync-progress'
 
 // ── Date helper ────────────────────────────────────────────────────────────────
 
@@ -251,6 +253,26 @@ export async function POST(req: NextRequest) {
       })
     }
 
+    // hunt 8/12: the same checks as the attendance screen for every group + day in the file (month's sessions done,
+    // approved absence, group not started, closed cycle, places) — the import used to skip them all
+    if (rowErrors.length === 0) {
+      const secOf = new Map((await prisma.studentEnrollment.findMany({ where: { id: { in: [...new Set(parsedRecords.map((r) => r.studentEnrollmentId))] } }, select: { id: true, classSectionId: true } })).map((e) => [e.id, e.classSectionId]))
+      const pairs = new Map<string, { sid: string; day: string; row: number }>()
+      parsedRecords.forEach((r, i) => {
+        const sid = secOf.get(r.studentEnrollmentId) ?? ''
+        const day = r.attendanceDate.toISOString().slice(0, 10)
+        if (sid && !pairs.has(`${sid}|${day}`)) pairs.set(`${sid}|${day}`, { sid, day, row: i + 2 })
+      })
+      for (const p of pairs.values()) {
+        const refused = await markRefusal(session.user as never, p.sid, activeYear.id, p.day)
+        if (refused) {
+          const body = await refused.clone().json().catch(() => null) as { error?: string | { message?: string }; message?: string } | null
+          const why = typeof body?.error === 'string' ? body.error : body?.error?.message ?? body?.message ?? 'Not allowed'
+          rowErrors.push({ row: p.row, errors: [`${p.day}: ${why}`] })
+        }
+      }
+    }
+
     // ── Abort on validation failure ───────────────────────────────────────
     if (rowErrors.length > 0) {
       await prisma.attendanceImportLog.create({
@@ -312,6 +334,10 @@ export async function POST(req: NextRequest) {
         },
       })
     })
+
+    // start date / end estimate / payment warning follow the new sessions (like the attendance screen)
+    const touched = new Set((await prisma.studentEnrollment.findMany({ where: { id: { in: [...new Set(parsedRecords.map((r) => r.studentEnrollmentId))] } }, select: { classSectionId: true } })).map((e) => e.classSectionId))
+    for (const sid of touched) await syncGroupProgress(sid, session.user.id).catch((e) => console.error('[ATT_IMPORT_SYNC]', e))
 
     return successResponse(
       { count: parsedRecords.length },

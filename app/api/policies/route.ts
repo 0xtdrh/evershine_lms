@@ -17,7 +17,7 @@ const feePolicySchema = z.object({
   penaltyValue: z.number().min(0).default(0),
   maxPenalty: z.number().min(0).optional().nullable(),
   allowedLeavesPerMonth: z.number().int().min(0).default(1),
-  leavePenaltyAmount: z.number().min(0).default(0),
+  leavePenaltyAmount: z.number().min(0).max(1_000_000).default(0),
   isActive: z.boolean().default(true),
 })
 
@@ -28,7 +28,7 @@ const teacherPolicySchema = z.object({
   penaltyValue: z.number().min(0).default(0),
   repeatMultiplier: z.number().min(0).optional().nullable(),
   allowedLeavesPerMonth: z.number().int().min(0).default(1),
-  leavePenaltyAmount: z.number().min(0).default(0),
+  leavePenaltyAmount: z.number().min(0).max(1_000_000).default(0),
   isActive: z.boolean().default(true),
 })
 

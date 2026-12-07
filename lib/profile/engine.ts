@@ -219,14 +219,16 @@ export async function decide(user: User, what: 'THANKS' | 'UPLOAD', id: string, 
     const t = await prisma.thankNote.findUnique({ where: { id } })
     if (!t || t.status !== 'PENDING') return fail('NOT_FOUND', 'Note not found')
     if (!(await canManageGroupLessons(user, t.classSectionId))) return fail('FORBIDDEN', 'Not your group')
-    await prisma.thankNote.update({ where: { id }, data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: user.id, decidedAt: new Date() } })
+    const won = await prisma.thankNote.updateMany({ where: { id, status: 'PENDING' }, data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: user.id, decidedAt: new Date() } })
+    if (won.count !== 1) return fail('NOT_FOUND', 'Note not found')
     if (approve) await notifyFamilies([t.toStudentId], 'PROFILE_UPDATE', (s) => ({ title: 'A thank-you note', titleAr: 'رسالة شكر', message: `${s.firstName} got a thank-you note from a classmate.`, messageAr: `${s.firstName} جاله رسالة شكر من زميل.`, relatedId: t.toStudentId }), { includeStudent: true })
     return { ok: true }
   }
   const u = await prisma.projectUpload.findUnique({ where: { id } })
   if (!u || u.status !== 'PENDING') return fail('NOT_FOUND', 'Upload not found')
   if (!(u.classSectionId ? await canManageGroupLessons(user, u.classSectionId) : await canManageStudent(user, u.studentId)) || user.role === 'SECRETARY') return fail('FORBIDDEN', 'Not your student')
-  await prisma.projectUpload.update({ where: { id }, data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: user.id, decidedAt: new Date() } })
+  const won = await prisma.projectUpload.updateMany({ where: { id, status: 'PENDING' }, data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: user.id, decidedAt: new Date() } })
+  if (won.count !== 1) return fail('NOT_FOUND', 'Upload not found')
   return { ok: true }
 }
 

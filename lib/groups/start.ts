@@ -125,7 +125,8 @@ export async function startAnyway(groupId: string) {
   const s = await groupStart(groupId)
   if (s.state !== 'WAITING_COUNT') throw new StartError('NOT_WAITING', 'The group is not waiting for its minimum · الجروب مش مستني العدد', 409)
   if (!s.startAnywayAllowed) throw new StartError('NOT_ALLOWED', 'Starting below the minimum is switched off (group policies) · البداية تحت الحد الأدنى مقفولة (سياسة الجروبات)', 403)
-  await prisma.classSection.update({ where: { id: groupId }, data: { startForced: true, startConfirmedAt: new Date() } })
+  const claim = await prisma.classSection.updateMany({ where: { id: groupId, startConfirmedAt: null, cancelledAt: null }, data: { startForced: true, startConfirmedAt: new Date() } })
+  if (claim.count !== 1) throw new StartError('NOT_WAITING', 'The group already started or was cancelled · الجروب بدأ أو اتلغى', 409)
   const after = await groupStart(groupId)
   await tellStart(after, 'FORCED')
   return after
@@ -142,6 +143,8 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
   const s = await groupStart(groupId)
   if (s.state === 'STARTED') throw new StartError('STARTED', 'A group that started is closed with the normal steps, not cancelled · الجروب اللي بدأ بيتقفل بالطريقة العادية مش بيتلغي', 409)
   if (s.state === 'CANCELLED') throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
+  const claim = await prisma.classSection.updateMany({ where: { id: groupId, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: reason, cancelledById: staff.id } })
+  if (claim.count !== 1) throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { levelId: true, campusId: true, className: true, level: { select: { subjectId: true } } } })
   const holders = await seatHolders(groupId)
   const result: { studentId: string; refunded: number; action: string; toGroup: string | null }[] = []

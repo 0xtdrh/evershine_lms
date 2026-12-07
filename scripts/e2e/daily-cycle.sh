@@ -912,9 +912,10 @@ for k in 1 2 3; do (api POST /api/wallet/withdrawals "{\"studentId\":\"$W3\",\"a
 for id in $(M "SELECT id FROM WalletWithdrawal WHERE studentId='$W3' AND status='PENDING' AND reason='race test'"); do (api PATCH /api/wallet/withdrawals/$id '{"action":"approve"}' > /dev/null &); done; sleep 10
 check "money (S20): three requests of more than half the wallet at the same moment → only one request is even accepted, one approved, never below zero" "$(M "SELECT COUNT(*) FROM WalletWithdrawal WHERE studentId='$W3' AND reason='race test'")/$(M "SELECT COUNT(*) FROM WalletWithdrawal WHERE studentId='$W3' AND status='APPROVED' AND reason='race test'")/$(M "SELECT SUM(amount) >= 0 FROM WalletTransaction WHERE studentId='$W3'")" "1/1/1"
 for id in $(M "SELECT id FROM WalletWithdrawal WHERE studentId='$W3' AND status='PENDING' AND reason='race test'"); do api PATCH /api/wallet/withdrawals/$id '{"action":"reject","reason":"race test"}' >/dev/null; done
-B1=$(bal $W1)
+WAIT1=$(M "SELECT CAST(COALESCE(SUM(amount),0) AS DECIMAL(10,2)) FROM WalletWithdrawal WHERE studentId='$W1' AND status='PENDING'")
+B1=$(python -c "print(round($(bal $W1)-$WAIT1,2))")
 for k in 1 2 3; do (api POST /api/students/$W1/wallet/transfer "{\"toStudentId\":\"$W2\",\"amount\":$B1}" > /d/tn-e2e-tr$k.txt &); done; sleep 8
-check "money: three transfers of the whole wallet at the same moment → one goes through, the wallet ends at 0 (not below)" "$(M "SELECT CAST(SUM(amount) AS DECIMAL(10,2)) FROM WalletTransaction WHERE studentId='$W1'")" "0.00"
+check "money: three transfers of the whole wallet at the same moment → one goes through, the wallet ends at what is waiting for a withdrawal (not below)" "$(M "SELECT CAST(SUM(amount) AS DECIMAL(10,2)) FROM WalletTransaction WHERE studentId='$W1'")" "$WAIT1"
 M "UPDATE ClassSection SET scheduleSlots='$EVERYDAY' WHERE id='$WB'"
 W4=$(mkstu WalletLow 01066660094 Sara 01066660095); api POST /api/groups/$WB/students "{\"studentId\":\"$W4\"}" >/dev/null
 W4E=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W4' AND classSectionId='$WB'")
@@ -5479,6 +5480,34 @@ check "a class without names cannot record tomorrow's session as held" "$( [ -z 
 YM3=$(M "SELECT DATE_FORMAT(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','+02:00'),'%Y-%m')")
 check "the month report hides salaries and profit from the branch manager (the Excel opens)" "$(curl -s -b "$BM0" "$B/api/month-close/report?ym=$YM3&campusId=$CAMPUS&live=1" | jq_ "(d['success'], d['data']['report'].get('payHidden'), d['data']['report']['totals']['profit'], d['data']['report']['salaries']['total'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$BM0" "$B/api/month-close/report?ym=$YM3&campusId=$CAMPUS&live=1&format=xlsx")" "(True, True, 0, 0)/200"
 check "the Super Admin still gets salaries and profit in the month report" "$(api GET "/api/month-close/report?ym=$YM3&campusId=$CAMPUS&live=1" | jq_ "(d['success'], d['data']['report'].get('payHidden'))")" "(True, None)"
+echo "== 124. Owner 8/12: P&L + salary names in the cash box are a permission (salaries:read / profit_loss)"
+check "a branch manager has no P&L by default (it shows salaries + profit)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$BM0" "$B/api/accountant/profit-loss")" "403"
+check "the branch manager's cash-box movements never name who got a salary" "$(curl -s -b "$BM0" "$B/api/treasury/movements" | PYTHONUTF8=1 jq_ "(d['success'], all(m['note']=='Salaries · مرتبات' for m in d['data'] if m['kind']=='SALARY'))")" "(True, True)"
+check "the Super Admin still sees who was paid" "$(api GET /api/treasury/movements | jq_ "(d['success'], all(m['note']!='Salaries · مرتبات' for m in d['data'] if m['kind']=='SALARY'))")" "(True, True)"
+# a new session before the group's current month began (an earlier month) is refused; nothing saved
+GP4=$(M "SELECT c.id FROM ClassSection c WHERE c.status='ACTIVE' AND c.kind='GROUP' AND COALESCE(c.currentCycleStartDate,c.startDate) IS NOT NULL AND EXISTS (SELECT 1 FROM StudentEnrollment e WHERE e.classSectionId=c.id AND e.status='ACTIVE') ORDER BY c.createdAt LIMIT 1")
+EN4=$(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$GP4' AND status='ACTIVE' LIMIT 1")
+CN4=$(M "SELECT currentCycleNumber FROM ClassSection WHERE id='$GP4'"); [ -n "$GP4" ] && M "UPDATE ClassSection SET currentCycleNumber=2 WHERE id='$GP4'"
+OLD4=$(M "SELECT DATE_FORMAT(DATE_SUB(DATE(COALESCE(currentCycleStartDate,startDate)), INTERVAL 40 DAY),'%Y-%m-%d') FROM ClassSection WHERE id='$GP4'")
+check "a new session dated in an earlier month of the group is refused (it added paid sessions to old months)" "$( [ -z "$EN4" ] && echo skip || echo "$(api POST /api/enrollment-attendance "{\"classSectionId\":\"$GP4\",\"attendanceDate\":\"$OLD4\",\"records\":[{\"studentEnrollmentId\":\"$EN4\",\"status\":\"PRESENT\"}]}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$EN4' AND attendanceDate='$OLD4'")")" "$( [ -z "$EN4" ] && echo skip || echo False/0)"
+[ -n "$GP4" ] && M "UPDATE ClassSection SET currentCycleNumber=${CN4:-1} WHERE id='$GP4'"
+# an invoice with money on it is never deleted, whatever its status says (old overdue jobs marked part-paid ones OVERDUE)
+INV4=$(M "SELECT id FROM FeeInvoice WHERE status='PARTIALLY_PAID' AND paidAmount>0 AND refundedAmount=0 ORDER BY createdAt DESC LIMIT 1")
+[ -n "$INV4" ] && M "UPDATE FeeInvoice SET status='OVERDUE' WHERE id='$INV4'"
+check "a part-paid invoice marked OVERDUE cannot be deleted (its payments stay)" "$( [ -z "$INV4" ] && echo skip || echo "$(api DELETE /api/fees/$INV4 | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE id='$INV4'")")" "$( [ -z "$INV4" ] && echo skip || echo False/1)"
+[ -n "$INV4" ] && M "UPDATE FeeInvoice SET status='PARTIALLY_PAID' WHERE id='$INV4'"
+check "a group schedule with an impossible time (99:99 / text) is refused" "$(api PATCH /api/groups/$GP4 '{"scheduleSlots":[{"dayOfWeek":1,"time":"99:99"}]}' | jq_ "d['success']")/$(api PATCH /api/groups/$GP4 '{"scheduleSlots":[{"dayOfWeek":1,"time":"abc"}]}' | jq_ "d['success']")" "False/False"
+check "an extra session at 25:00 is refused" "$(api POST /api/groups/$GP4/extra-sessions "{\"date\":\"$(D 30)\",\"time\":\"25:00\"}" | jq_ "d['success']")" "False"
+check "a staff leave of 5 years (typo year) is refused, nothing saved" "$(secapi POST /api/leaves '{"leaveType":"CASUAL","startDate":"2030-01-01","endDate":"2035-01-01","reason":"e2e 124 long leave"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM LeaveRequest WHERE reason='e2e 124 long leave'")" "False/0"
+# the OLD public card check no longer gives a child's name / father / photo to anyone (registration numbers are easy to guess)
+REG4=$(M "SELECT registrationNumber FROM Student WHERE isActive=1 AND registrationNumber IS NOT NULL LIMIT 1")
+check "the old public /api/verify answers only valid or not — no name, father, photo or branch" "$(curl -s -H 'X-Forwarded-For: 10.0.124.1' "$B/api/verify?id=$(python -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$REG4")" | jq_ "(d['success'], 'student' in d['data'], 'isValid' in d['data']['verification'])")" "(True, False, True)"
+# a student with money in the wallet is not suspended (the family would lose sight of it)
+SW4=$(M "SELECT s.id FROM Student s WHERE s.isActive=1 AND NOT EXISTS (SELECT 1 FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.studentId=s.id AND e.status IN ('ACTIVE','AWAITING_PAYMENT') AND c.status='ACTIVE' AND c.isActive=1) ORDER BY s.createdAt DESC LIMIT 1")
+[ -n "$SW4" ] && M "INSERT INTO WalletTransaction (id, studentId, amount, type, note, createdById, createdAt) VALUES ('e2e124wallet', '$SW4', 50, 'ADJUSTMENT', 'e2e 124', 'e2e', NOW(3))"
+check "a student with money in the wallet cannot be suspended (give it back or move it first)" "$( [ -z "$SW4" ] && echo skip || echo "$(api DELETE /api/students/$SW4 | jq_ "d['error']['code']")/$(M "SELECT isActive FROM Student WHERE id='$SW4'")")" "$( [ -z "$SW4" ] && echo skip || echo WALLET_NOT_EMPTY/1)"
+M "DELETE FROM WalletTransaction WHERE id='e2e124wallet'"
+check "a money transfer dated in a year that did not come is refused" "$(api POST /api/treasury/transfers "{\"fromAccountId\":\"$TBOX\",\"toAccountId\":\"$TBOX\",\"amount\":1,\"date\":\"2999-01-01\"}" | jq_ "d['success']")" "False"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

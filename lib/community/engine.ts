@@ -303,7 +303,8 @@ export async function decide(user: User, targetType: 'POST' | 'REPLY', id: strin
     const p = await prisma.communityPost.findUnique({ where: { id } })
     if (!p || p.status !== 'PENDING') throw bad('NOT_FOUND', 'Nothing to review', 'مفيش حاجة تتراجع')
     if (!(await mayReview(user, p.authorStudentId))) throw bad('FORBIDDEN', 'Not your student', 'ده مش طالبك')
-    await prisma.communityPost.update({ where: { id }, data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: user.id, reviewedAt: new Date(), reviewNote: note?.slice(0, 300) || null } })
+    const won = await prisma.communityPost.updateMany({ where: { id, status: 'PENDING' }, data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: user.id, reviewedAt: new Date(), reviewNote: note?.slice(0, 300) || null } })
+    if (won.count !== 1) throw bad('NOT_FOUND', 'Nothing to review', 'مفيش حاجة تتراجع')
     await notifyFamilies([p.authorStudentId], 'COMMUNITY_UPDATE', (st) => approve
       ? { title: 'Shared in the community 🎉', titleAr: 'اتنشر في المجتمع 🎉', message: `${st.firstName}: «${p.title.slice(0, 80)}» is now in the community.`, messageAr: `${st.firstName}: «${p.title.slice(0, 80)}» اتنشر في المجتمع.`, relatedId: id }
       : { title: 'Not shared this time', titleAr: 'مااتنشرش المرة دي', message: `«${p.title.slice(0, 80)}»${note ? `: ${note}` : ''}`, messageAr: `«${p.title.slice(0, 80)}»${note ? `: ${note}` : ''}`, relatedId: id }, { includeStudent: true })
@@ -312,7 +313,8 @@ export async function decide(user: User, targetType: 'POST' | 'REPLY', id: strin
   const r = await prisma.communityReply.findUnique({ where: { id } })
   if (!r || r.status !== 'PENDING') throw bad('NOT_FOUND', 'Nothing to review', 'مفيش حاجة تتراجع')
   if (!(await mayReview(user, r.authorStudentId))) throw bad('FORBIDDEN', 'Not your student', 'ده مش طالبك')
-  await prisma.communityReply.update({ where: { id }, data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: user.id, reviewedAt: new Date() } })
+  const won = await prisma.communityReply.updateMany({ where: { id, status: 'PENDING' }, data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: user.id, reviewedAt: new Date() } })
+  if (won.count !== 1) throw bad('NOT_FOUND', 'Nothing to review', 'مفيش حاجة تتراجع')
   if (approve) {
     const p = await prisma.communityPost.findUnique({ where: { id: r.postId }, select: { authorStudentId: true, title: true } })
     if (p && p.authorStudentId !== r.authorStudentId) await notifyFamilies([p.authorStudentId], 'COMMUNITY_UPDATE', (st) => ({ title: 'A classmate answered your question', titleAr: 'زميلك رد على سؤالك', message: `${st.firstName}: «${p.title.slice(0, 80)}»`, relatedId: r.postId }), { includeStudent: true })
@@ -380,6 +382,8 @@ export async function pickWinners(user: User, challengeId: string, picks: { post
   const entries = await prisma.communityPost.findMany({ where: { id: { in: picks.map((p) => p.postId) }, challengeId, status: 'APPROVED' } })
   if (entries.length !== new Set(picks.map((p) => p.postId)).size) throw bad('INVALID', 'Pick from the approved entries of this challenge', 'اختار من المشاركات المنشورة في التحدي ده')
   if (user.role === 'TEACHER') for (const e of entries) if (!(await mayReview(user, e.authorStudentId))) throw bad('FORBIDDEN', 'An instructor picks among his own students', 'المدرب بيختار من طلابه بس')
+  const claim = await prisma.communityChallenge.updateMany({ where: { id: challengeId, status: { not: 'DONE' } }, data: { status: 'DONE' } })
+  if (claim.count !== 1) throw bad('CLOSED', 'Winners were already picked', 'الفايزين اتختاروا خلاص')
   const stamp = c.stampId ? await prisma.passportStamp.findUnique({ where: { id: c.stampId } }) : null
   const dtype = c.discountTypeId ? await prisma.discountType.findUnique({ where: { id: c.discountTypeId } }) : null
   let given = 0
@@ -389,21 +393,22 @@ export async function pickWinners(user: User, challengeId: string, picks: { post
     if (stamp && (await ensurePassport(e.authorStudentId))) {
       try { await prisma.studentStamp.create({ data: { stampId: stamp.id, studentId: e.authorStudentId, refKey: `CH:${c.id}`.slice(0, 80), source: 'MANUAL', awardedById: user.id, note: c.titleAr.slice(0, 300) } }); stampGiven = true } catch { stampGiven = true /* had it */ }
     }
-    if (dtype?.isActive) {
+    let winnerId: string | null = null
+    try {
+      winnerId = (await prisma.communityWinner.create({ data: { challengeId, postId: e.id, studentId: e.authorStudentId, place: Math.max(1, Math.min(10, Math.round(pick.place))), stampGiven, discountAssignmentId, pickedById: user.id }, select: { id: true } })).id
+      given++
+    } catch { continue /* the same child twice: one prize, one message */ }
+    if (dtype?.isActive && winnerId) {
       const a = await prisma.discountAssignment.create({ data: { discountTypeId: dtype.id, studentId: e.authorStudentId, value: dtype.value, status: 'ACTIVE', reason: `Community challenge: ${c.titleEn}`.slice(0, 500), requestedById: user.id, approvedById: user.id, approvedAt: new Date() } })
       discountAssignmentId = a.id
+      await prisma.communityWinner.update({ where: { id: winnerId }, data: { discountAssignmentId } })
     }
-    try {
-      await prisma.communityWinner.create({ data: { challengeId, postId: e.id, studentId: e.authorStudentId, place: Math.max(1, Math.min(10, Math.round(pick.place))), stampGiven, discountAssignmentId, pickedById: user.id } })
-      given++
-    } catch { /* the same child twice */ }
     await notifyFamilies([e.authorStudentId], 'COMMUNITY_WIN', (st) => ({
       title: `${st.firstName} won a TechNova challenge! 🏆`, titleAr: `${st.firstName} كسب تحدي TechNova! 🏆`,
       message: `«${c.titleEn}»${stamp ? ' — a new stamp in the passport' : ''}${dtype ? ' — and a discount on the next invoice' : ''}.`,
       messageAr: `«${c.titleAr}»${stamp ? ' — ختم جديد في الجواز' : ''}${dtype ? ' — وخصم على الفاتورة الجاية' : ''}.`, relatedId: e.id,
     }), { includeStudent: true })
   }
-  await prisma.communityChallenge.update({ where: { id: challengeId }, data: { status: 'DONE' } })
   return { winners: given }
 }
 

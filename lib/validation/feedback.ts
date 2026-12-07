@@ -30,11 +30,11 @@ export const updateShiftTimesSchema = z
     name: z.string().min(2).max(50).optional(),
     startTime: z
       .string()
-      .regex(/^\d{2}:\d{2}$/, 'Use HH:mm format, e.g. 09:00')
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm format, e.g. 09:00')
       .optional(),
     endTime: z
       .string()
-      .regex(/^\d{2}:\d{2}$/, 'Use HH:mm format, e.g. 13:00')
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm format, e.g. 13:00')
       .optional(),
     lateGraceMinutes: z.number().int().min(0).max(120).optional(),
   })

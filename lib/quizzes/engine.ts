@@ -11,6 +11,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { canManageGroupLessons, studentLessonAccess, studentLessonGroups, groupLessons } from '@/lib/lms/engine'
 import {
@@ -157,6 +158,10 @@ export async function studentQuiz(studentId: string, groupId: string, blockId: s
 
 /** Starts (or resumes) an attempt: freezes the questions and the deadline. */
 export async function startAttempt(studentId: string, groupId: string, blockId: string, meta: { ip?: string | null; userAgent?: string | null }): Promise<Outcome<{ attemptId: string }>> {
+  return withNamedLock(`tn-quiz:${studentId}:${blockId}`, () => startOnce(studentId, groupId, blockId, meta), () => fail('BUSY', 'Starting… try again · بيبدأ… جرّب تاني'), 20)
+}
+
+async function startOnce(studentId: string, groupId: string, blockId: string, meta: { ip?: string | null; userAgent?: string | null }): Promise<Outcome<{ attemptId: string }>> {
   const c = await context(studentId, groupId, blockId)
   if ('err' in c && c.err) return c.err
   const ctx = c as Exclude<typeof c, { err: unknown }>
@@ -219,7 +224,9 @@ export async function saveAttempt(studentId: string, attemptId: string, answers:
     const done = await finalize(a)
     return fail('TIME_UP', `Time is up — your answers were handed in${done.score !== null ? ` (${done.score}/${done.maxScore})` : ''}`)
   }
-  const saved = await prisma.quizAttempt.update({ where: { id: a.id }, data: { answers: clean as unknown as Prisma.InputJsonValue } })
+  const put = await prisma.quizAttempt.updateMany({ where: { id: a.id, status: 'IN_PROGRESS' }, data: { answers: clean as unknown as Prisma.InputJsonValue } })
+  if (put.count !== 1) return fail('LOCKED', 'This try is already handed in')
+  const saved = await prisma.quizAttempt.findUniqueOrThrow({ where: { id: a.id } })
   if (!submit) return { ok: true, value: { status: 'IN_PROGRESS', score: null } }
   const done = await finalize(saved)
   try {

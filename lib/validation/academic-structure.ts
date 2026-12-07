@@ -29,8 +29,8 @@ export const createLevelSchema = z.object({
   numberOfMonths: z.number().int().min(1, 'Must be at least 1 month'),
   numberOfSessions: z.number().int().min(1, 'Must be at least 1 session'),
   pricingType: levelPricingTypeEnum,
-  monthlyPrice: z.number().min(0).optional().nullable(),
-  fullLevelPrice: z.number().min(0).optional().nullable(),
+  monthlyPrice: z.number().min(0).max(1_000_000).optional().nullable(),
+  fullLevelPrice: z.number().min(0).max(1_000_000).optional().nullable(),
 }).refine(
   (data) => data.pricingType !== 'MONTHLY' || (data.monthlyPrice != null && data.monthlyPrice > 0),
   { message: 'A monthly price is required for monthly pricing', path: ['monthlyPrice'] }
@@ -45,7 +45,7 @@ export const updateLevelSchema = z.object({
   numberOfMonths: z.number().int().min(1).optional(),
   numberOfSessions: z.number().int().min(1).optional(),
   pricingType: levelPricingTypeEnum.optional(),
-  monthlyPrice: z.number().min(0).optional().nullable(),
-  fullLevelPrice: z.number().min(0).optional().nullable(),
+  monthlyPrice: z.number().min(0).max(1_000_000).optional().nullable(),
+  fullLevelPrice: z.number().min(0).max(1_000_000).optional().nullable(),
   isActive: z.boolean().optional(),
 })

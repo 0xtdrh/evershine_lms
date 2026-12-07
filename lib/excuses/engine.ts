@@ -108,10 +108,11 @@ export async function decideExcuse(input: { id: string; action: 'approve' | 'rej
   if (!e) return { ok: false, code: 404, message: 'Excuse not found' }
   if (e.status !== 'PENDING') return { ok: false, code: 409, message: 'This excuse was already decided' }
   const status = input.action === 'approve' ? 'APPROVED' : 'REJECTED'
-  await prisma.absenceExcuse.update({
-    where: { id: e.id },
+  const won = await prisma.absenceExcuse.updateMany({
+    where: { id: e.id, status: 'PENDING' },
     data: { status, decidedById: input.userId, decidedAt: new Date(), decisionNote: input.note?.slice(0, 500) ?? null },
   })
+  if (won.count !== 1) return { ok: false, code: 409, message: 'This excuse was already decided' }
   if (status === 'APPROVED') await applyToAttendance(e)
   const d = day(e.sessionDate)
   await notifyFamilies([e.studentId], 'EXCUSE_DECIDED', (s) => ({
@@ -134,7 +135,8 @@ export async function cancelExcuse(id: string, userId: string): Promise<ExcuseOu
   if (!e) return { ok: false, code: 404, message: 'Excuse not found' }
   const future = day(e.sessionDate) > cairoToday()
   if (!(e.status === 'PENDING' || (e.status === 'APPROVED' && future))) return { ok: false, code: 409, message: 'This excuse can no longer be withdrawn' }
-  await prisma.absenceExcuse.update({ where: { id }, data: { status: 'CANCELLED', decidedById: userId, decidedAt: new Date() } })
+  const won = await prisma.absenceExcuse.updateMany({ where: { id, status: e.status }, data: { status: 'CANCELLED', decidedById: userId, decidedAt: new Date() } })
+  if (won.count !== 1) return { ok: false, code: 409, message: 'This excuse can no longer be withdrawn' }
   return { ok: true, id, status: 'CANCELLED' }
 }
 

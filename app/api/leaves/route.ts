@@ -94,6 +94,10 @@ export async function POST(request: NextRequest) {
   if (end < start) {
     return errors.validation(new ZodError([{ code: ZodIssueCode.custom, path: ['endDate'], message: 'End date must be after start date' }]))
   }
+  const DAY_MS = 86_400_000
+  if (start.getTime() < Date.now() - 62 * DAY_MS || end.getTime() > Date.now() + 366 * DAY_MS || end.getTime() - start.getTime() > 120 * DAY_MS) {
+    return errors.badRequest('A leave is up to 120 days, from two months back to a year ahead · الإجازة لحد 120 يوم، من شهرين فاتوا لحد سنة قدام')
+  }
 
   // night hunt 7/12: the same days asked twice (a double click) made two requests to approve
   const overlap = await prisma.leaveRequest.findFirst({ where: { applicantId: session.user.id, onBehalfOfStudentId: null, status: { in: ['PENDING', 'APPROVED'] }, startDate: { lte: end }, endDate: { gte: start } }, select: { id: true } })

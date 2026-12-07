@@ -49,7 +49,7 @@ export async function accountByPhone(phone: string) {
 }
 
 export class AccountError extends Error {
-  constructor(public code: 'ACCOUNT_EXISTS' | 'EMAIL_USED' | 'BAD_PHONE' | 'BAD_PARTNER' | 'TOO_YOUNG' | 'NOT_FOUND' | 'LINK_BAD' | 'ENROLLED', message: string) { super(message) }
+  constructor(public code: 'ACCOUNT_EXISTS' | 'EMAIL_USED' | 'BAD_PHONE' | 'BAD_PARTNER' | 'TOO_YOUNG' | 'NOT_FOUND' | 'LINK_BAD' | 'ENROLLED' | 'HAS_BOOKING', message: string) { super(message) }
 }
 
 async function freeLoginEmail(email: string | null | undefined, phone: string) {
@@ -161,12 +161,17 @@ export async function addMember(guardianId: string, m: MemberInput) {
 export async function updateMember(guardianId: string, id: string, m: MemberInput) {
   const row = await prisma.familyMember.findFirst({ where: { id, guardianId } })
   if (!row) throw new AccountError('NOT_FOUND', 'Not found')
+  if (row.studentId) throw new AccountError('ENROLLED', 'Already registered: ask TechNova to change the details · متسجل بالفعل: كلّم TechNova تعدّل البيانات')
+  if (ageOn(m.dob, cairoToday()) < 2 || ageOn(m.dob, cairoToday()) > 90) throw new AccountError('TOO_YOUNG', 'Check the date of birth · راجع تاريخ الميلاد')
   return prisma.familyMember.update({ where: { id }, data: memberData(guardianId, m) })
 }
 export async function removeMember(guardianId: string, id: string) {
   const row = await prisma.familyMember.findFirst({ where: { id, guardianId } })
   if (!row) throw new AccountError('NOT_FOUND', 'Not found')
   if (row.studentId) throw new AccountError('ENROLLED', 'Already registered: ask TechNova · متسجل بالفعل: كلّم TechNova')
+  if (await prisma.courseBooking.count({ where: { memberId: id, status: { in: ['REVIEW', 'PLACEMENT', 'HOLD', 'WAITING', 'CONFIRMED'] } } })) {
+    throw new AccountError('HAS_BOOKING', 'This child has an open booking: cancel it first · الطفل ده عليه حجز مفتوح: الغيه الأول')
+  }
   await prisma.familyMember.delete({ where: { id } })
 }
 

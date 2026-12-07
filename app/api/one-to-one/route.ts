@@ -20,7 +20,7 @@ const schema = z.object({
   levelId: z.string().min(1),
   plan: z.enum(PLANS),
   sessions: z.number().int().min(1).max(200).nullish(),
-  slots: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^\d{2}:\d{2}$/), mode: z.enum(MODES).optional(), roomId: z.string().min(1).nullish() })).min(1).max(7),
+  slots: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), mode: z.enum(MODES).optional(), roomId: z.string().min(1).nullish() })).min(1).max(7),
   teacherId: z.string().min(1),
   payment: z.enum(['FULL', 'INSTALLMENTS']).optional(),
   teacherRate: z.number().min(0).nullish(),

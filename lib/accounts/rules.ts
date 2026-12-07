@@ -29,7 +29,7 @@ export type AccountsSettings = z.infer<typeof accountsSettingsSchema>
 export const DEFAULT_ACCOUNTS_SETTINGS: AccountsSettings = accountsSettingsSchema.parse({})
 
 const name = z.string().trim().min(2).max(60)
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => { const d = new Date(`${v}T00:00:00Z`); return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v }, 'Not a real date · التاريخ ده مش موجود')
 const phone = z.string().trim().max(30).refine((v) => !!normalizePhone(v), 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
 const email = z.string().trim().toLowerCase().email().max(160)
 

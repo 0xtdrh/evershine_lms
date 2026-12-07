@@ -8,6 +8,7 @@
 import { prisma } from '@/lib/prisma'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import { syncMovements } from './sync'
+import { movementNote } from './salary-note'
 import { openingStart } from './rules'
 import { TreasuryError, visibleAccountWhere } from './engine'
 import { buildSheet, sheetTotals, type DailySheet, type SheetCount } from './daily-sheet-calc'
@@ -40,7 +41,7 @@ export interface AccountSheet extends DailySheet {
   date: string
 }
 
-async function sheetsFor(accounts: { id: string; name: string; kind: string; campusId: string | null; openingBalance: unknown; openingDate: Date }[], day: string): Promise<AccountSheet[]> {
+async function sheetsFor(accounts: { id: string; name: string; kind: string; campusId: string | null; openingBalance: unknown; openingDate: Date }[], day: string, role: string): Promise<AccountSheet[]> {
   if (!accounts.length) return []
   const ids = accounts.map((a) => a.id)
   const { from, to } = dayBounds(day)
@@ -71,7 +72,7 @@ async function sheetsFor(accounts: { id: string; name: string; kind: string; cam
     const sheet = buildSheet({
       computedOpening,
       yesterdayCount: y ? { id: y.id, counted: num(y.counted) } : null,
-      dayMovements: during.filter((m) => m.accountId === a.id && m.date >= opens).map((m) => ({ id: m.id, direction: m.direction, amount: num(m.amount), date: m.date, kind: m.kind, method: m.method, note: m.note, cashCountId: m.cashCountId })),
+      dayMovements: during.filter((m) => m.accountId === a.id && m.date >= opens).map((m) => ({ id: m.id, direction: m.direction, amount: num(m.amount), date: m.date, kind: m.kind, method: m.method, note: movementNote(role, m.kind, m.note), cashCountId: m.cashCountId })),
       count,
     })
     return { ...sheet, account: { id: a.id, name: a.name, kind: a.kind, campus: a.campusId ? campusName.get(a.campusId) ?? '' : null }, date: day }
@@ -89,7 +90,7 @@ export async function dailySheets(user: Who, day: string, opts: { campusId?: str
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   })
   accounts.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
-  const sheets = await sheetsFor(accounts, day)
+  const sheets = await sheetsFor(accounts, day, user.role)
   return { date: day, sheets, totals: sheetTotals(sheets) }
 }
 
@@ -99,5 +100,5 @@ export async function dailySheet(user: Who, accountId: string, day: string): Pro
   const acc = await prisma.moneyAccount.findFirst({ where: { id: accountId, ...(await visibleAccountWhere(user)) } })
   if (!acc) throw new TreasuryError('Account not found in your places')
   await syncMovements(true)
-  return (await sheetsFor([acc], day))[0]
+  return (await sheetsFor([acc], day, user.role))[0]
 }

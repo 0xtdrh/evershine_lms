@@ -14,7 +14,7 @@ import { answerApology, assertFamilyEvent, assertFamilyGroup, familySessions, po
 export const dynamic = 'force-dynamic'
 
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-const TIME = z.string().regex(/^\d{2}:\d{2}$/)
+const TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const schema = z.union([
   z.object({ groupId: z.string().min(1), date: DAY, newDate: DAY, newTime: TIME }),
   z.object({ eventId: z.string().min(1), choice: z.enum(['SUBSTITUTE', 'POSTPONE']), newDate: DAY.optional(), newTime: TIME.optional() }),

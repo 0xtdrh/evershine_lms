@@ -91,7 +91,7 @@ const createStudentSchemaBase = z.object({
   academicYear:   z.string().regex(/^\d{4}-\d{4}$/, 'Academic year must be in format YYYY-YYYY'),
 
   // ── Financial ──────────────────────────────────────────────────────────────
-  totalFeeAmount: z.number().min(0).default(0),
+  totalFeeAmount: z.number().min(0).max(1_000_000).default(0),
 
   // ── Documents ──────────────────────────────────────────────────────────────
   profilePicture: z.string().optional(),  // Base64 or URL
@@ -209,7 +209,7 @@ export const studentImportRowSchema = z.object({
   shift: sessionShiftSchema.optional(),
   deliveryMode: deliveryModeSchema.optional(),
   academicYear: z.string().regex(/^\d{4}-\d{4}$/).optional(),
-  totalFeeAmount: z.number().min(0).optional(),
+  totalFeeAmount: z.number().min(0).max(1_000_000).optional(),
   bloodGroup: z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).optional(),
   nationality: z.string().optional(),
   guardianFirstName: z.string().optional(),

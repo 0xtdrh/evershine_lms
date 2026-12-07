@@ -4,6 +4,7 @@
  *   passport stamp «Star of the month» (refKey STAR:<ym>:<campusId>) + an appreciation certificate (TN-CERT, ACHIEVEMENT,
  *   remarks STAR_MONTH:<ym>:<campusId>, hidden until revealed like every certificate). One star per branch per month.
  */
+import { withNamedLock } from '@/lib/db/named-lock'
 import QRCode from 'qrcode'
 import { prisma } from '@/lib/prisma'
 import { generateCertificateNumber } from '@/lib/certificates/generate-number'
@@ -35,6 +36,12 @@ export async function approveStar(user: Who, studentId: string, ym = thisMonth()
   const st = await prisma.student.findUnique({ where: { id: studentId }, select: { id: true, firstName: true, lastName: true, campusId: true, campus: { select: { name: true } } } })
   if (!st) throw new StarError('NOT_FOUND', 'Student not found', 'الطالب مش موجود')
   if (!(await canSeeStudent(user as never, studentId))) throw new StarError('FORBIDDEN', 'Not your branch', 'الطالب مش في فرعك')
+  const campusId = st.campusId
+  return withNamedLock(`tn-star:${ym}:${campusId}`, () => approveOnce(user, st, ym), () => { throw new StarError('TAKEN', 'Being approved right now', 'بيتعتمد دلوقتي') }, 30)
+}
+
+async function approveOnce(user: Who, st: { id: string; campusId: string; campus: { name: string } }, ym: string) {
+  const studentId = st.id
   const campusId = st.campusId
   if ((await starsOf(ym)).has(campusId)) throw new StarError('TAKEN', 'This branch already has a star this month', 'الفرع ده اتعتمد له نجم الشهر ده خلاص')
   const stamp = await starStamp()

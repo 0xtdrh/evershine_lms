@@ -1,5 +1,6 @@
 /** M1 partners — request shapes (shared by the API routes). */
 
+import { cairoToday } from '@/lib/dates/cairo'
 import { z } from 'zod'
 import { PARTNER_KINDS } from './rules'
 
@@ -119,7 +120,7 @@ export const statementPaymentSchema = z.object({
   direction: z.enum(['PARTNER_TO_TECHNOVA', 'TECHNOVA_TO_PARTNER']),
   amount: z.coerce.number().positive().max(10_000_000),
   method: z.string().trim().min(1).max(50),
-  paidAt: z.string().regex(DATE, 'Choose the payment date'),
+  paidAt: z.string().regex(DATE, 'Choose the payment date').refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'Dated between 2020 and today · التاريخ من 2020 لحد النهارده'),
   reference: z.string().trim().max(120).optional().nullable(),
   note: opt(500),
 })

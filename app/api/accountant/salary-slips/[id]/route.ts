@@ -26,8 +26,8 @@ const customFieldSchema = z.object({
 })
 
 const updateSalarySlipSchema = z.object({
-  basicSalary: z.coerce.number().positive().optional(),
-  overtimeAmount: z.coerce.number().min(0).optional(),
+  basicSalary: z.coerce.number().positive().max(1_000_000).optional(),
+  overtimeAmount: z.coerce.number().min(0).max(1_000_000).optional(),
   lunchDues: z.coerce.number().min(0).optional(),
   bankName: z.string().trim().nullable().optional(),
   accountNumber: z.string().trim().nullable().optional(),

@@ -239,7 +239,11 @@ export async function progressOf(studentId: string, groupId: string) {
 }
 
 /** Gives the certificate once everything is done (runs after a lesson tick or a graded exam). Never breaks the student's action. */
-export async function tryCertificate(studentId: string, groupId: string) {
+export async function tryCertificate(studentId: string, groupId: string): Promise<boolean> {
+  return withNamedLock(`tn-reccert:${studentId}:${groupId}`, () => certificateOnce(studentId, groupId), () => false, 30)
+}
+
+async function certificateOnce(studentId: string, groupId: string) {
   try {
     const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { kind: true, levelId: true, level: { select: { name: true, subjectId: true, subject: { select: { name: true } } } } } })
     if (!g || g.kind !== KIND_RECORDED || !g.levelId) return false

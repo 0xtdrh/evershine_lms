@@ -8,7 +8,7 @@ import { changeOneToOne, type ChangeInput } from '@/lib/one-to-one/engine'
 import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
 
 const schema = z.object({
-  slots: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^\d{2}:\d{2}$/), mode: z.enum(MODES).optional(), roomId: z.string().min(1).nullish() })).min(1).max(7).optional(),
+  slots: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), mode: z.enum(MODES).optional(), roomId: z.string().min(1).nullish() })).min(1).max(7).optional(),
   teacherId: z.string().min(1).optional(), teacherRate: z.number().min(0).nullish(), minutes: z.number().int().min(10).max(300).nullish(), force: z.boolean().optional(),
 })
 

@@ -7,13 +7,14 @@ import { errors, createdResponse, successResponse, paginatedResponse } from '@/l
 import { z } from 'zod'
 import type { Role } from '@prisma/client'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { canSeeUser, visibleUserIds } from '@/lib/places/server'
 
 const createSalarySchema = z.object({
   employeeId: z.string(),
   month: z.string().min(2),
-  basicSalary: z.coerce.number().positive(),
-  allowances: z.coerce.number().nonnegative().default(0),
-  deductions: z.coerce.number().nonnegative().default(0),
+  basicSalary: z.coerce.number().positive().max(1_000_000),
+  allowances: z.coerce.number().nonnegative().max(1_000_000).default(0),
+  deductions: z.coerce.number().nonnegative().max(1_000_000).default(0),
   notes: z.string().optional(),
 })
 
@@ -66,15 +67,17 @@ export async function GET(request: NextRequest) {
       }),
     ])
 
+    const seen = await visibleUserIds(session.user)
+    const mine = <T extends { userId: string }>(rows: T[]) => (seen ? rows.filter((r) => seen.includes(r.userId)) : rows)
     const staff = [
-      ...teachers.map(t => ({
+      ...mine(teachers).map(t => ({
         id: t.userId,
         name: `${t.firstName} ${t.lastName}`,
         role: 'TEACHER' as Role,
         designation: t.designation,
         salary: t.monthlySalary ? Number(t.monthlySalary) : 0,
       })),
-      ...accountants.map(a => ({
+      ...mine(accountants).map(a => ({
         id: a.userId,
         name: `${a.firstName} ${a.lastName}`,
         role: 'ACCOUNTANT' as Role,
@@ -90,7 +93,8 @@ export async function GET(request: NextRequest) {
 
   // salaries:approve (SA/ADMIN by default) = manage all salaries; staff otherwise see their own.
   if (checkPermission(userRole, 'salaries', 'approve')) {
-    where = { isDeleted: false }
+    const seen = await visibleUserIds(session.user)
+    where = seen ? { isDeleted: false, employeeId: { in: seen } } : { isDeleted: false }
   } else if (userRole === 'TEACHER' || userRole === 'ACCOUNTANT') {
     where = { employeeId: session.user.id, isDeleted: false }
   } else {
@@ -140,6 +144,7 @@ async function POST_(request: NextRequest) {
   if (!employeeUser || (employeeUser.role !== 'TEACHER' && employeeUser.role !== 'ACCOUNTANT')) {
     return errors.notFound('Selected Staff Member')
   }
+  if (!(await canSeeUser(session.user, employeeId))) return errors.forbidden()
 
   let employeeName = 'Employee'
   if (employeeUser.teacher) {

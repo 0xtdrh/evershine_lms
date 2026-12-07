@@ -34,8 +34,8 @@ const createSalarySlipSchema = z.object({
   salaryPeriodStart: z.string().datetime(),
   salaryPeriodEnd: z.string().datetime(),
   // 0 allowed: instructors paid per session / % have no fixed salary — their pay comes from the group lines (2026-10-24)
-  basicSalary: z.coerce.number().min(0, 'Basic salary cannot be negative'),
-  overtimeAmount: z.coerce.number().min(0).default(0),
+  basicSalary: z.coerce.number().min(0, 'Basic salary cannot be negative').max(1_000_000),
+  overtimeAmount: z.coerce.number().min(0).max(1_000_000).default(0),
   lunchDues: z.coerce.number().min(0).default(0),
   bankName: z.string().trim().nullable().optional(),
   accountNumber: z.string().trim().nullable().optional(),

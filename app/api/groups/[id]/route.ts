@@ -166,7 +166,7 @@ const updateGroupSchema = z.object({
   startDate: z.string().datetime().optional().nullable(),
   expectedEndDate: z.string().datetime().optional().nullable(),
   /** a02: each weekly slot has a way (BRANCH default / ONLINE / RECORDED) */
-  scheduleSlots: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().min(1), mode: z.enum(MODES).optional(), roomId: z.string().min(1).optional() })).optional().nullable(),
+  scheduleSlots: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time is HH:MM · الوقت بالشكل HH:MM'), mode: z.enum(MODES).optional(), roomId: z.string().min(1).optional() })).optional().nullable(),
   /** a02 batch 3: a Super Admin may book a room / size against the rules */
   forceRooms: z.boolean().optional(),
   /** a02: the template the slots were filled from (information) */

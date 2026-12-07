@@ -123,8 +123,10 @@ export async function autoPay(studentId: string, opts: { userId: string; preferI
     const [feeIds, feeSettings] = await Promise.all([feeInvoiceIds(studentId), getFeesSettings()])
     const rank = (id: string) => (feeIds.has(id) ? (feeSettings.payFirst === 'FEES' ? 0 : 1) : (feeSettings.payFirst === 'FEES' ? 1 : 0))
     list.sort((a, b) => rank(a.id) - rank(b.id) || (a.id === opts.preferInvoiceId ? -1 : b.id === opts.preferInvoiceId ? 1 : 0))
+    // hunt 8/12: money waiting for a withdrawal the parent asked for stays in the wallet (it is not spent automatically)
+    const pendingOut = Number((await prisma.walletWithdrawal.aggregate({ where: { studentId, status: 'PENDING' }, _sum: { amount: true } }))._sum.amount ?? 0)
     for (const inv of list) {
-      const balance = await walletBalance(studentId)
+      const balance = round2((await walletBalance(studentId)) - pendingOut)
       if (balance <= 0.001) break
       const remaining = round2(Number(inv.totalAmount) - Number(inv.paidAmount))
       if (remaining <= 0) continue
@@ -291,7 +293,9 @@ export async function transferBetweenSiblings(input: { fromId: string; toId: str
   try {
     await retryTx(async (tx) => {
       const bal = await walletBalance(input.fromId, tx)
-      if (bal + 0.001 < amount) throw new Error(`NOT_ENOUGH:${bal}`)
+      const pending = await tx.walletWithdrawal.aggregate({ where: { studentId: input.fromId, status: 'PENDING' }, _sum: { amount: true } })
+      const free = round2(bal - Number(pending._sum.amount ?? 0))
+      if (free + 0.001 < amount) throw new Error(`NOT_ENOUGH:${Math.max(0, free)}`)
       await tx.walletTransaction.create({ data: { studentId: input.fromId, amount: -amount, type: 'TRANSFER_OUT', otherStudentId: input.toId, note: 'Transfer to a sibling', createdById: input.userId } })
       await tx.walletTransaction.create({ data: { studentId: input.toId, amount, type: 'TRANSFER_IN', otherStudentId: input.fromId, note: 'Transfer from a sibling', createdById: input.userId } })
     })

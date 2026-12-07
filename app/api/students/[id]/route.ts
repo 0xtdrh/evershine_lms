@@ -248,6 +248,12 @@ export async function DELETE(
     return errorResponse('STUDENT_IN_GROUPS', `The student is still in running group(s): ${names}. Take him out of the group first (Exclude / Move), then suspend. · الطالب لسه في جروب شغال: ${names}. طلّعه من الجروب الأول (استبعاد / نقل)، وبعدين أوقفه.`, 409)
   }
 
+  const { walletBalance } = await import('@/lib/refunds/engine')
+  const left = await walletBalance(id)
+  if (left > 0.001) {
+    return errorResponse('WALLET_NOT_EMPTY', `The student still has ${left} EGP in the wallet. Give it back (withdrawal) or move it to a brother / sister first. · لسه في محفظة الطالب ${left} ج.م. رجّعها (سحب) أو حوّلها لأخ / أخت الأول.`, 409)
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.student.update({
       where: { id },

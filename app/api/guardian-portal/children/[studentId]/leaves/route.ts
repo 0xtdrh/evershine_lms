@@ -110,6 +110,10 @@ export async function POST(
   if (end < start) {
     return errors.validation(new ZodError([{ code: ZodIssueCode.custom, path: ['endDate'], message: 'End date must be after start date' }]))
   }
+  const DAY_MS = 86_400_000
+  if (start.getTime() < Date.now() - 31 * DAY_MS || end.getTime() > Date.now() + 366 * DAY_MS || end.getTime() - start.getTime() > 60 * DAY_MS) {
+    return errors.badRequest('A leave is up to 60 days, from the last month to a year ahead · الإجازة لحد 60 يوم، من الشهر اللي فات لحد سنة قدام')
+  }
 
   // Fetch student name for the leave record
   const student = await prisma.student.findUnique({

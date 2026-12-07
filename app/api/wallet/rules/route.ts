@@ -24,7 +24,7 @@ const schema = z.object({
     kind: z.enum(['MIN_TOPUP', 'WITHDRAW']),
     scopeType: z.enum(['ALL', 'TRACK', 'COURSE', 'LEVEL', 'GROUP']),
     scopeId: z.string().min(1).nullable().optional(),
-    minAmount: z.number().min(0).nullable().optional(),
+    minAmount: z.number().min(0).max(1_000_000).nullable().optional(),
     allowed: z.boolean().optional(),
   })).max(200),
 })

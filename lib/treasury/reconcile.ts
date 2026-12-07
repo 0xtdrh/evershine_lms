@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { toDate, toNumber, type Cell } from '@/lib/data-exchange/parse'
 import { syncMovements } from './sync'
+import { movementNote } from './salary-note'
 import { TreasuryError, visibleAccountWhere } from './engine'
 import { matchStatement, statementColumns, type BankLine } from './reconcile-match'
 
@@ -90,7 +91,7 @@ export async function previewReconcile(user: Who, accountId: string, lines: Bank
   const ts = lines.map((l) => new Date(`${l.date}T00:00:00.000Z`).getTime())
   const range = { gte: new Date(Math.min(...ts) - 3 * DAY), lt: new Date(Math.max(...ts) + 4 * DAY) }
   const rows = await prisma.moneyMovement.findMany({ where: { accountId, date: range }, orderBy: { date: 'asc' }, select: { id: true, date: true, direction: true, amount: true, note: true, kind: true, reconciledAt: true, bankRef: true } })
-  const moves = rows.map((m) => ({ id: m.id, date: m.date.toISOString().slice(0, 10), direction: m.direction, amount: num(m.amount), note: m.note, reconciled: !!m.reconciledAt, kind: m.kind }))
+  const moves = rows.map((m) => ({ id: m.id, date: m.date.toISOString().slice(0, 10), direction: m.direction, amount: num(m.amount), note: movementNote(user.role, m.kind, m.note), reconciled: !!m.reconciledAt, kind: m.kind }))
   const r = matchStatement(lines, moves)
   const kind = new Map(moves.map((m) => [m.id, m.kind]))
   return {

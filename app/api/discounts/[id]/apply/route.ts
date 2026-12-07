@@ -14,6 +14,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { canApproveDiscounts, invoicesAffectedBy, reapplyDiscountsToInvoice } from '@/lib/discounts/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { canSeeInvoice } from '@/lib/places/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,7 +44,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   const allowed = new Set((await invoicesAffectedBy(a)).map((i) => i.id))
   const results: { invoiceId: string; ok: boolean; reason?: string; totalAmount?: number }[] = []
   for (const invoiceId of parsed.data.invoiceIds!) {
-    if (!allowed.has(invoiceId)) {
+    if (!allowed.has(invoiceId) || !(await canSeeInvoice(session.user as never, invoiceId))) {
       results.push({ invoiceId, ok: false, reason: 'This invoice is not concerned by the discount' })
       continue
     }

@@ -102,7 +102,7 @@ export function dobFrom(day: number, month: number, year: number): string | null
 // ── what the 3 screens send ──────────────────────────────────────────────────
 
 const name = z.string().trim().min(2).max(60)
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => { const d = new Date(`${v}T00:00:00Z`); return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v }, 'Not a real date · التاريخ ده مش موجود')
 
 export const childSchema = z.object({
   /** an existing child of the family (signed-in family or staff) */

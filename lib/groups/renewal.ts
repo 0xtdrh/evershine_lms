@@ -153,8 +153,14 @@ export async function respondRenewal(input: {
             approvedAt: new Date(),
           },
         })
-        discountAssignmentId = a.id
-        earlyDiscount = true
+        const claimed = await prisma.renewalRequest.updateMany({ where: { id: r.id, discountAssignmentId: null }, data: { discountAssignmentId: a.id } })
+        if (claimed.count === 1) {
+          discountAssignmentId = a.id
+          earlyDiscount = true
+        } else {
+          await prisma.discountAssignment.delete({ where: { id: a.id } }).catch(() => null)
+          discountAssignmentId = (await prisma.renewalRequest.findUnique({ where: { id: r.id }, select: { discountAssignmentId: true } }))?.discountAssignmentId ?? null
+        }
       }
     }
   }
