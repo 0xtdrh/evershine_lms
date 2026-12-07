@@ -22,7 +22,7 @@ export async function GET(_request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'fees', 'update')
+  const denied = requirePermission(role, 'fees', 'update') ?? requirePermission(role, 'salaries', 'read')
   if (denied) return denied
 
   // M0: groups of the person's places

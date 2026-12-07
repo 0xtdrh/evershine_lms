@@ -266,6 +266,7 @@ export default function TeachersPage() {
 
 function TeacherDetailsDialog({ teacherId, onClose }: { teacherId: string | null; onClose: () => void }) {
   const [exportingPdf, setExportingPdf] = useState(false)
+  const { can } = useMyPermissions()
   const { data: teacherRaw, isLoading } = useQuery({
     queryKey: ['teacher-detail', teacherId],
     queryFn: () => fetchApi<any>(`/api/teachers/${teacherId}`),
@@ -334,7 +335,7 @@ function TeacherDetailsDialog({ teacherId, onClose }: { teacherId: string | null
                   <Button size="sm" variant="ghost" className="text-xs h-8 px-2 gap-1"><MoreHorizontal className="w-4 h-4" />{L('More', 'المزيد')}</Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild><Link href={`/dashboard/teachers/${teacher.id}/compensation`}>{L('Pay rule', 'قاعدة الأجر')}</Link></DropdownMenuItem>
+                  {can('salaries', 'read') && <DropdownMenuItem asChild><Link href={`/dashboard/teachers/${teacher.id}/compensation`}>{L('Pay rule', 'قاعدة الأجر')}</Link></DropdownMenuItem>}
                   <DropdownMenuItem asChild><Link href={`/dashboard/teachers/${teacher.id}/work-hours`}>{L('Working hours', 'ساعات العمل')}</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link href={`/dashboard/teachers/${teacher.id}/capabilities`}>{L('Capabilities', 'المؤهلات')}</Link></DropdownMenuItem>
                   <DropdownMenuItem disabled={exportingPdf} onClick={handleExportPDF}><FileText className="w-3.5 h-3.5 me-2" />{exportingPdf ? L('Exporting…', 'بيتعمل…') : L('Profile PDF', 'الملف PDF')}</DropdownMenuItem>

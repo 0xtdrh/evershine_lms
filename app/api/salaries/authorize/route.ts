@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { z } from 'zod'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { canSeeUser } from '@/lib/places/server'
 
 // The approver is always the logged-in user; an approverId sent by the client is ignored.
 const schema = z.object({
@@ -31,6 +32,14 @@ async function POST_(request: Request) {
     if (slip.issuedById === approverId) {
       return NextResponse.json({ success: false, error: 'Self-authorization is not allowed' }, { status: 400 })
     }
+    // hunt 8/12: nobody approves (and so marks PAID) their OWN salary — the Super Admin's is still allowed (top of the company)
+    if (slip.employeeId === approverId && session.user.role !== 'SUPER_ADMIN') {
+      return NextResponse.json({ success: false, error: 'Your own salary is approved by someone else · مرتبك بيوافق عليه حد تاني' }, { status: 403 })
+    }
+    // …and only for staff of the approver's places
+    if (!(await canSeeUser(session.user, slip.employeeId))) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+    }
 
     const issuer = slip.issuedById
       ? await prisma.user.findUnique({ where: { id: slip.issuedById }, select: { role: true } })
@@ -48,8 +57,10 @@ async function POST_(request: Request) {
       },
     })
 
-    await prisma.salarySlip.update({
-      where: { id: slip.id },
+    // one decision only: a slip already approved / paid / cancelled is not paid again (a double tap made two authorizations
+    // and moved the payment date); the authorization row above is undone when the claim fails
+    const claimed = await prisma.salarySlip.updateMany({
+      where: { id: slip.id, approvalStatus: { notIn: ['APPROVED'] }, status: 'ISSUED' },
       data: {
         approvalStatus: 'APPROVED',
         approvedById: approverId,
@@ -60,6 +71,10 @@ async function POST_(request: Request) {
         paymentReference: `AUTH-${authorization.id.slice(0, 8).toUpperCase()}`,
       },
     })
+    if (claimed.count !== 1) {
+      await prisma.salaryAuthorization.delete({ where: { id: authorization.id } }).catch(() => undefined)
+      return NextResponse.json({ success: false, error: 'This salary slip was already handled · القسيمة دي اتعملت قبل كده' }, { status: 409 })
+    }
 
     return NextResponse.json({ success: true, data: authorization })
   } catch (error) {

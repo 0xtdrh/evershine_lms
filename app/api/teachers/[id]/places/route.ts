@@ -37,7 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const n = (v: unknown) => (v != null ? Number(v) : null)
   return successResponse({
     primary: t.campusId, allLocations: !!t.user?.allLocations, campusIds: extra.map((e) => e.campusId),
-    pay: pay.map((p) => ({ campusId: p.campusId, fixed: n(p.fixedAmount), percent: n(p.percentOfStudentPayment), perSession: n(p.perSessionAmount), onlineFixed: n(p.onlineFixedAmount), onlinePercent: n(p.onlinePercent), onlinePerSession: n(p.onlinePerSessionAmount), oneToOnePerSession: n(p.oneToOnePerSession) })),
+    pay: !checkPermission(session.user.role as Role, 'salaries', 'read') ? [] : pay.map((p) => ({ campusId: p.campusId, fixed: n(p.fixedAmount), percent: n(p.percentOfStudentPayment), perSession: n(p.perSessionAmount), onlineFixed: n(p.onlineFixedAmount), onlinePercent: n(p.onlinePercent), onlinePerSession: n(p.onlinePerSessionAmount), oneToOnePerSession: n(p.oneToOnePerSession) })),
     employment: employment.map((e) => ({ employer: e.employer, partnerName: e.partnerName, kind: e.kind, fromDate: e.fromDate.toISOString().slice(0, 10), toDate: e.toDate?.toISOString().slice(0, 10) ?? null, note: e.note })),
   })
 }
@@ -65,18 +65,19 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       ])
       const ok = new Set([...mine.campusIds, ...had.map((x) => x.campusId), ...hadPay.map((x) => x.campusId)])
       if (d.allLocations && !hadAll?.allLocations) return errors.forbidden('Only the Super Admin gives «all places» · «كل الأماكن» للسوبر أدمن بس')
-      if ([...d.campusIds, ...d.pay.map((p) => p.campusId)].some((c) => !ok.has(c))) return errors.forbidden('A place outside yours · مكان برّه أماكنك')
+      if ([...d.campusIds, ...(checkPermission(session.user.role as Role, 'salaries', 'update') ? d.pay.map((p) => p.campusId) : [])].some((c) => !ok.has(c))) return errors.forbidden('A place outside yours · مكان برّه أماكنك')
     }
   }
   const problem = periodsProblem(periods)
+  const setsPay = checkPermission(session.user.role as Role, 'salaries', 'update')
   if (problem) return errors.badRequest(problem)
   const campuses = new Set((await prisma.campus.findMany({ where: { id: { in: [...d.campusIds, ...d.pay.map((p) => p.campusId)] } }, select: { id: true } })).map((c) => c.id))
   await prisma.$transaction([
     prisma.user.update({ where: { id: t.userId }, data: { allLocations: !!d.allLocations } }),
     prisma.userPlaceAccess.deleteMany({ where: { userId: t.userId } }),
     prisma.userPlaceAccess.createMany({ data: d.campusIds.filter((c) => campuses.has(c)).map((campusId) => ({ userId: t.userId, campusId, createdById: session.user.id })) }),
-    prisma.teacherPlacePay.deleteMany({ where: { teacherId: id } }),
-    prisma.teacherPlacePay.createMany({ data: d.pay.filter((p) => campuses.has(p.campusId) && (p.fixed != null || p.percent != null || p.perSession != null || p.onlineFixed != null || p.onlinePercent != null || p.onlinePerSession != null || p.oneToOnePerSession != null)).map((p) => ({ teacherId: id, campusId: p.campusId, fixedAmount: p.fixed, percentOfStudentPayment: p.percent, perSessionAmount: p.perSession, onlineFixedAmount: p.onlineFixed ?? null, onlinePercent: p.onlinePercent ?? null, onlinePerSessionAmount: p.onlinePerSession ?? null, oneToOnePerSession: p.oneToOnePerSession ?? null })) }),
+    ...(!setsPay ? [] : [prisma.teacherPlacePay.deleteMany({ where: { teacherId: id } }),
+    prisma.teacherPlacePay.createMany({ data: d.pay.filter((p) => campuses.has(p.campusId) && (p.fixed != null || p.percent != null || p.perSession != null || p.onlineFixed != null || p.onlinePercent != null || p.onlinePerSession != null || p.oneToOnePerSession != null)).map((p) => ({ teacherId: id, campusId: p.campusId, fixedAmount: p.fixed, percentOfStudentPayment: p.percent, perSessionAmount: p.perSession, onlineFixedAmount: p.onlineFixed ?? null, onlinePercent: p.onlinePercent ?? null, onlinePerSessionAmount: p.onlinePerSession ?? null, oneToOnePerSession: p.oneToOnePerSession ?? null })) })]),
     prisma.teacherEmployment.deleteMany({ where: { teacherId: id } }),
     prisma.teacherEmployment.createMany({ data: d.employment.map((e) => ({ teacherId: id, employer: e.employer, partnerName: e.partnerName || null, kind: e.kind, fromDate: new Date(e.fromDate), toDate: e.toDate ? new Date(e.toDate) : null, note: e.note || null, createdById: session.user.id })) }),
   ])

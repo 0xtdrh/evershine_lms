@@ -33,7 +33,7 @@ export interface PQ {
 interface Attempt {
   id: string; attemptNo: number; status: string; paper: boolean; deadlineAt: string | null; serverNow: string; score: number | null; maxScore: number | null
   feedback: string | null; questions: PQ[]; answers: Record<string, Ans>; detail: { id: string; correct: boolean; points: number; max: number }[] | null
-  key: Record<string, string> | null; scanFiles: { name: string; url: string }[]
+  key: Record<string, string> | null; explain?: Record<string, { en: string; ar: string }> | null; scanFiles: { name: string; url: string }[]
   hints?: Record<string, { en: string; ar: string }>
 }
 interface Data {
@@ -144,7 +144,7 @@ export function QuestionInput({ q, value, onChange, disabled, attemptId, htmlSrc
   }
 }
 
-function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText, attemptId, hint, onHint }: { q: PQ; n: number; total: number; value: Ans; onChange: (v: Ans) => void; disabled?: boolean; result?: { correct: boolean; points: number; max: number } | null; keyText?: string | null; attemptId?: string; hint?: { en: string; ar: string } | null; onHint?: () => void }) {
+function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText, explain, attemptId, hint, onHint }: { q: PQ; n: number; total: number; value: Ans; onChange: (v: Ans) => void; disabled?: boolean; result?: { correct: boolean; points: number; max: number } | null; keyText?: string | null; explain?: { en: string; ar: string } | null; attemptId?: string; hint?: { en: string; ar: string } | null; onHint?: () => void }) {
   const { t, pick } = useI18n()
   const showCode = q.code && !['FIND_BUG', 'FILL_BLANK'].includes(q.type)
   return (
@@ -163,6 +163,8 @@ function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText,
       {hint ? <p className="flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-sm text-amber-900"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {pick(hint.en, hint.ar)}</p>
         : q.hasHint && !disabled && onHint && <button type="button" onClick={onHint} className="flex items-center gap-1 text-xs font-semibold text-amber-700"><Lightbulb className="h-4 w-4" /> {L(`Hint (the question then counts ${q.hintKeepPct ?? 50}% of its points)`, `تلميح (السؤال هيتحسب بـ ${q.hintKeepPct ?? 50}% من درجته)`)}</button>}
       {keyText && !result?.correct && <p className="whitespace-pre-wrap rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800"><b>{t('qz.correctAnswer')}:</b> {keyText}</p>}
+      {/* S493: why (right or wrong) */}
+      {explain && (explain.ar || explain.en) && <p className="whitespace-pre-wrap rounded-lg bg-sky-50 p-2 text-xs text-sky-900"><b>{result?.correct ? L('Why it is right', 'ليه صح') : L('Why', 'ليه')}:</b> {pick(explain.en, explain.ar)}</p>}
     </div>
   )
 }
@@ -277,7 +279,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
           {a.feedback && <p className="text-xs text-slate-600">💬 {a.feedback}</p>}
           {a.scanFiles.map((f) => <a key={f.url} href={f.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-indigo-600 underline"><FileText className="h-3 w-3" /> {f.name}</a>)}
           {openTry === a.id && a.questions.map((q, i) => (
-            <QuestionCard key={q.id} q={q} n={i + 1} total={a.questions.length} value={a.answers[q.id]} onChange={() => undefined} disabled result={a.detail?.find((d) => d.id === q.id) ?? null} keyText={a.key?.[q.id] ?? null} />
+            <QuestionCard key={q.id} q={q} n={i + 1} total={a.questions.length} value={a.answers[q.id]} onChange={() => undefined} disabled result={a.detail?.find((d) => d.id === q.id) ?? null} keyText={a.key?.[q.id] ?? null} explain={a.explain?.[q.id] ?? null} />
           ))}
         </div>
       ))}

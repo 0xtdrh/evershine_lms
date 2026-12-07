@@ -3,6 +3,7 @@
  *   (&campusId=)(&lang=ar|en)(&trend=1)(&format=xlsx) — step 4 (owner 4/12): profit of every group / branch / course …
  * RBAC business_growth:read (export for Excel). Places follow the person; a branch manager sees income only.
  */
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
       for (const r of data.rows) for (const l of r.lines) ws.addRow([r.label, l.kind, l.label, l.amount, howText(l, lang)])
       ws.columns.forEach((c) => { c.width = 22 })
     }
+    await logSensitive(user.id, 'EXPORT', null, 'profitability · ' + data.month) // step 8: every export is recorded
     const buf = await wb.xlsx.writeBuffer()
     return new NextResponse(Buffer.from(buf as ArrayBuffer), {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="profitability-${data.month}-${data.dim}.xlsx"` },

@@ -10,7 +10,7 @@ import { itemSchema, type InteractiveItem } from '@/lib/videos/interactive'
 import { FormulaField, HotspotField, HtmlField, QuestionImageField } from '@/components/videos/InteractiveTypeFields'
 import { ArenaEditor } from '@/components/robot/RobotArena'
 import type { Q } from './QuestionEditor'
-import { Lightbulb } from 'lucide-react'
+import { Info, Lightbulb } from 'lucide-react'
 
 export function QuizEngineFields({ q, set }: { q: Q; set: (p: Partial<Q>) => void }) {
   const item = itemSchema.parse({
@@ -41,6 +41,16 @@ export function QuizImageField({ q, set }: { q: Q; set: (p: Partial<Q>) => void 
 /** the hint of any quiz question (asking for it during the try halves the question) */
 export function QuizHintField({ q, set }: { q: Q; set: (p: Partial<Q>) => void }) {
   return <HintFields text={q.hintAr || q.hintEn || ''} off={!!q.hintOff} keep={q.hintKeepPct ?? null} onChange={(p) => set({ ...(p.text !== undefined ? { hintAr: p.text, hintEn: '' } : {}), ...(p.off !== undefined ? { hintOff: p.off } : {}), ...(p.keep !== undefined ? { hintKeepPct: p.keep } : {}) })} />
+}
+
+/** S493 (owner 8/12): an OPTIONAL «why» shown to the student with the right answer (when the answers are shown) */
+export function QuizExplainField({ q, set }: { q: Q; set: (p: Partial<Q>) => void }) {
+  return (
+    <label className="block space-y-1 rounded-md bg-sky-50/40 p-2 text-xs text-slate-600">
+      <span className="flex items-center gap-1"><Info className="h-3.5 w-3.5 text-sky-500" /> {L('Why is this the answer? (optional)', 'ليه دي الإجابة؟ (اختياري)')}</span>
+      <textarea dir="auto" rows={2} maxLength={1000} className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-sm" value={q.explainAr || q.explainEn || ''} onChange={(e) => set({ explainAr: e.target.value, explainEn: '' })} placeholder={L('Shown after the answers are shown, never during the quiz', 'بيظهر للطالب مع الإجابة الصح بس، مش أثناء الامتحان')} />
+    </label>
+  )
 }
 
 /** owner 30/11: the hint of one question — its text, «off for this question», and its own % (empty = the quiz / video's) */

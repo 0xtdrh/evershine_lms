@@ -1,6 +1,8 @@
 /** GET /api/enrolment-codes/[batch] (?format=xlsx) — the codes of a batch and who used them (discounts:read / export).
  *  PATCH { active } — stop / start the whole batch (discounts:update). */
 
+import { logSensitive } from '@/lib/sensitive/engine'
+import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { batch } = await params
   const codes = await batchCodes(decodeURIComponent(batch))
   const uses = await prisma.enrolmentCodeUse.findMany({ where: { codeId: { in: codes.map((c) => c.id) } }, orderBy: { createdAt: 'desc' } })
-  const rows = codes.map((c) => ({ code: c.code, kind: c.kind, value: c.value, uses: c.uses, maxUses: c.maxUses, active: c.isActive, expiresAt: c.expiresAt, usedBy: uses.filter((u) => u.codeId === c.id).map((u) => ({ phone: u.phone, at: u.createdAt })) }))
+  const rows = codes.map((c) => ({ code: c.code, kind: c.kind, value: c.value, uses: c.uses, maxUses: c.maxUses, active: c.isActive, expiresAt: c.expiresAt, usedBy: uses.filter((u) => u.codeId === c.id).map((u) => ({ phone: phonesHidden(role) ? (maskPhone(u.phone) ?? '') : u.phone, at: u.createdAt })) }))
   if (request.nextUrl.searchParams.get('format') !== 'xlsx') return successResponse(rows)
   if (!checkPermission(role, 'discounts', 'read')) return errors.forbidden()
   const wb = await createBrandedWorkbook({
@@ -27,6 +29,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     columns: [{ header: 'Code', key: 'code', width: 18 }, { header: 'Kind', key: 'kind', width: 10 }, { header: 'Value', key: 'value', width: 10 }, { header: 'Used', key: 'uses', width: 8 }, { header: 'Max uses', key: 'maxUses', width: 10 }, { header: 'Active', key: 'active', width: 8 }, { header: 'Ends', key: 'ends', width: 12 }],
     rows: rows.map((r) => ({ ...r, maxUses: r.maxUses ?? '∞', active: r.active ? 'yes' : 'no', ends: r.expiresAt ? r.expiresAt.toISOString().slice(0, 10) : '' })) as unknown as Record<string, string | number>[],
   })
+  await logSensitive(session.user.id, 'EXPORT', null, 'enrolment codes · ' + decodeURIComponent(batch)) // step 8: every export is recorded
   const buf = await wb.xlsx.writeBuffer()
   return new NextResponse(Buffer.from(buf as ArrayBuffer), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="codes-${encodeURIComponent(batch)}.xlsx"` } })
 }

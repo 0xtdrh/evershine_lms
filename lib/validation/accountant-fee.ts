@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod'
+import { cairoToday } from '@/lib/dates/cairo'
 
 // ─── Fee invoice creation ─────────────────────────────────────────────────────
 
@@ -46,7 +47,7 @@ export const recordPaymentSchema = z.object({
   transactionId: z.string().max(100).optional(),
   remarks:       z.string().max(500).optional(),
   /** ISO datetime string. Defaults to now() if not provided. */
-  paymentDate:   z.string().datetime().optional(),
+  paymentDate:   z.string().datetime().refine((v) => cairoToday(new Date(v)) <= cairoToday(), 'A payment cannot be dated after today · الدفع مايتسجّلش بتاريخ بعد النهارده').optional(),
 })
 
 export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>

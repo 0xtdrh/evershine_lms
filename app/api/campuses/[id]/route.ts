@@ -60,6 +60,16 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
   const parsed = updateCampusSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+  // hunt 8/12 (bad scenario): the online place turned «MAIN» stopped online bookings / gifts, and a place tied to a partner
+  // turned «MAIN» left the partner's deals / statements pointing at a branch. Refused: to / from ONLINE, and away from PARTNER
+  // while a partner is linked. A new place may still be marked a partner place (e2e section 41).
+  if (parsed.data.kind) {
+    const was = await prisma.campus.findUnique({ where: { id }, select: { kind: true, partnerId: true } })
+    const to = parsed.data.kind
+    if (was && was.kind !== to && (was.kind === 'ONLINE' || (was.kind === 'PARTNER' && was.partnerId))) {
+      return errors.conflict('The kind of this place cannot be changed · نوع المكان ده مايتغيّرش بعد ما يتعمل')
+    }
+  }
 
   const updated = await prisma.$transaction(async (tx) => {
     const campus = await tx.campus.update({

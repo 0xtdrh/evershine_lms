@@ -15,6 +15,7 @@ import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { computeTeacherGroupPay } from '@/lib/groups/teacher-pay'
 import type { Role } from '@prisma/client'
+import { checkPermission } from '@/lib/rbac'
 
 export async function GET(_request: NextRequest) {
   const { session, error } = await requireSession()
@@ -92,5 +93,9 @@ export async function GET(_request: NextRequest) {
     { expected: 0, collected: 0, outstanding: 0, teacherPay: 0, profit: 0, groupCount: 0 }
   )
 
+  if (!checkPermission(role, 'salaries', 'read')) {
+    const hide = <T extends object>(x: T) => ({ ...x, teacherPay: null, profit: null })
+    return successResponse({ branches: branches.map(hide), company: hide(company) })
+  }
   return successResponse({ branches, company })
 }

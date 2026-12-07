@@ -102,7 +102,7 @@ export const totalMax = (a: AssignmentData) => autoMax(a) + manualMax(a)
 export function stripForStudent(a: AssignmentData) {
   // S100: a hidden code test keeps its input (to run it) but never its expected output
   const code = a.code ? { ...a.code, tests: (a.code.tests ?? []).map((t) => ((t as { hidden?: boolean }).hidden ? { ...t, expected: '' } : t)) } : a.code
-  return { ...a, code, questions: a.questions.map(({ correct: _c, tolerance: _t, ...q }) => q) }
+  return { ...a, code, questions: a.questions.map(({ correct: _c, tolerance: _t, ...q }) => { const r = { ...q } as Record<string, unknown>; delete r.explainEn; delete r.explainAr; return r as typeof q }) }
 }
 
 /** One output compared the same way in the browser and on the server (trailing spaces / line ends ignored). */

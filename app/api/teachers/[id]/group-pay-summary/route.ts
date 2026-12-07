@@ -16,6 +16,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { canSeeTeacher } from '@/lib/places/server'
 import { computeTeacherGroupPay } from '@/lib/groups/teacher-pay'
 import type { Role } from '@prisma/client'
 
@@ -39,7 +40,7 @@ export async function GET(
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'fees', 'read')
+  const denied = requirePermission(role, 'fees', 'read') ?? requirePermission(role, 'salaries', 'read')
   if (denied) return denied
 
   const { id } = await params
@@ -50,6 +51,7 @@ export async function GET(
     select: { id: true, firstName: true, lastName: true },
   })
   if (!teacher) return errors.notFound('Teacher')
+  if (!(await canSeeTeacher(session.user, teacher.id))) return errors.forbidden()
 
   const range = monthRange(request.nextUrl.searchParams.get('month'))
 

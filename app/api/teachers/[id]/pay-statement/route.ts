@@ -5,6 +5,7 @@
  * fixed amount / bonus / deduction. Never shows what a student paid.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -62,6 +63,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     for (const a of g.adjustments) rows.push({ group: g.label, place: g.place, kind: a.amount >= 0 ? 'Bonus' : 'Deduction', date: a.date, detail: a.reason, amount: a.amount })
   }
   for (const a of st.general) rows.push({ group: '', place: '', kind: a.amount >= 0 ? 'Bonus' : 'Deduction', date: a.date, detail: a.reason, amount: a.amount })
+  await logSensitive(session.user.id, 'EXPORT', null, 'pay statement · ' + st.teacher.name + ' · ' + month) // step 8: every export is recorded
   rows.push({ group: 'TOTAL', place: '', kind: '', date: '', detail: `${st.totals.sessions} sessions`, amount: st.totals.net })
   const wb = await createBrandedWorkbook({
     title: `Pay statement — ${st.teacher.name}`, subtitle: `${month}${st.scope.label ? ` · ${st.scope.label}` : ''}`, sheetName: 'Pay statement',

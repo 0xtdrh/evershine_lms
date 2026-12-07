@@ -335,7 +335,7 @@ export async function scanEventStamp(user: User, stampId: string, code: string):
   if (!st) return fail('NOT_FOUND', 'Student card not found · الكارنيه ده مش متسجل')
   if (user.role !== 'TEACHER' && !(await canSeeStudent(user, st.id))) return fail('FORBIDDEN', 'This student is from another place · الطالب ده من مكان تاني')
   await ensurePassport(st.id)
-  const refKey = s.repeatable ? (s.eventFrom ?? new Date()).toISOString().slice(0, 10) : ''
+  const refKey = s.repeatable ? cairoToday(s.eventFrom ?? new Date()) : ''
   let already = false
   try {
     await prisma.studentStamp.create({ data: { stampId, studentId: st.id, refKey, source: 'EVENT', awardedById: user.id } })

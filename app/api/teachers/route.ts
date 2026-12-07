@@ -11,6 +11,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { nextTeacherEmployeeId } from '@/lib/ids/sequence'
 import { checkPermission } from '@/lib/rbac'
+import { teacherForViewer } from '@/lib/teachers/pay-fields'
 import { errors, errorResponse, createdResponse, paginatedResponse } from '@/lib/api-response'
 import { createTeacherSchema, teacherQuerySchema } from '@/lib/validation/teacher'
 import { hash } from '@node-rs/argon2'
@@ -130,7 +131,7 @@ export async function GET(request: NextRequest) {
     }),
   ])
 
-  return paginatedResponse(teachers, { page, limit, total })
+  return paginatedResponse(teachers.map((t) => teacherForViewer(t, role, t.userId === session.user.id)), { page, limit, total })
 }
 
 export async function POST(request: NextRequest) {
@@ -233,7 +234,7 @@ export async function POST(request: NextRequest) {
           batchId: data.batchId || null,
           houseId: data.houseId || null,
           designation: resolvedDesignation,
-          monthlySalary: data.monthlySalary,
+          monthlySalary: checkPermission(session.user.role as Role, 'salaries', 'update') ? data.monthlySalary : undefined,
           profilePicture: profilePictureUrl,
         },
       })

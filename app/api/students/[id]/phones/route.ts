@@ -19,6 +19,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!session?.user) return errors.unauthorized()
   const role = session.user.role as string
   if (PORTAL.includes(role) || !checkPermission(role as Role, 'students', 'read')) return errors.forbidden()
+  // S491 + S495 (owner 8/12): instructors reach the family through the office, never by number
+  if (role === 'TEACHER') return errors.forbidden('Ask the office to follow up · اطلب متابعة من المكتب')
   const { id } = await params
   if (!(await canSeeStudent(session.user as never, id))) return errors.forbidden()
   const who = req.nextUrl.searchParams.get('who') ?? 'all'
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const out = {
     ...((who === 'father' || who === 'all') && { fatherPhoneNumber: s.fatherPhoneNumber }),
     ...((who === 'mother' || who === 'all') && { motherPhoneNumber: s.motherPhoneNumber }),
-    ...((who === 'student' || who === 'all') && { phoneNumber: s.phoneNumber }),
+    ...((who === 'student' || who === 'all') && role !== 'TEACHER' && { phoneNumber: s.phoneNumber }), // S491 (owner 8/12)
     ...((who === 'emergency' || who === 'all') && { emergencyContact: s.emergencyContact }),
   }
   // people who always see full numbers are not logged (they never press the button)

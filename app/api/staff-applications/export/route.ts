@@ -5,6 +5,7 @@
  * Query: status, type (applicant type)
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
@@ -125,6 +126,7 @@ export async function GET(request: NextRequest) {
   const buffer = await workbookToBuffer(workbook)
   const bytes = Buffer.from(buffer)
   const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  await logSensitive(session.user.id, 'EXPORT', null, 'job applications') // step 8: every export is recorded
   const filename = generateExcelFilename('staff_applications')
 
   return new NextResponse(body, {

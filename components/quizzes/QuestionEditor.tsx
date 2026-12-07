@@ -9,7 +9,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { CodeBlock } from './CodeBlock'
 import { SkillPicker } from '@/components/curriculum/SkillPicker'
 import { L } from '@/lib/i18n/client'
-import { QuizEngineFields, QuizHintField, QuizImageField } from './QuizEngineFields'
+import { QuizEngineFields, QuizExplainField, QuizHintField, QuizImageField } from './QuizEngineFields'
 
 export type Q = {
   id: string; type: string; textEn: string; textAr: string; points: number; code?: string; language?: string; starter?: string
@@ -22,6 +22,7 @@ export type Q = {
   image?: string; zones?: { x: number; y: number; w: number; h: number }[]; robot?: unknown
   htmlFile?: { fileId: string; name: string } | null; htmlRule?: 'KEY' | 'TEXT' | 'NUMBER'; htmlNumber?: number | null; htmlHeight?: number
   hintEn?: string; hintAr?: string; hintOff?: boolean; hintKeepPct?: number | null
+  explainEn?: string; explainAr?: string
 }
 
 export const TYPE_LABELS: Record<string, string> = {
@@ -176,6 +177,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
       {['FORMULA', 'HOTSPOT', 'ROBOT', 'HTML'].includes(q.type) && <QuizEngineFields q={q} set={set} />}
       {q.type !== 'HOTSPOT' && <QuizImageField q={q} set={set} />}
       {q.type !== 'WRITE_CODE' && <QuizHintField q={q} set={set} />}
+      <QuizExplainField q={q} set={set} />
       <SkillPicker subjectId={subjectId} value={q.skillIds} onChange={(skillIds) => set({ skillIds })} />
     </div>
   )

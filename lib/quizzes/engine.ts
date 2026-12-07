@@ -108,6 +108,8 @@ function attemptForStudent(a: Prisma.QuizAttemptGetPayload<object>, data: QuizDa
     answers: a.answers ?? {},
     detail: done ? ((a.detail as unknown as QuizResult[]) ?? []).map((d) => ({ id: d.id, correct: d.correct, points: d.points, max: d.max })) : null,
     key: done && showKey ? Object.fromEntries(qs.map((q) => [q.id, answerKeyOf(q, a.id)])) : null,
+    // S493: «why» — only with the key
+    explain: done && showKey ? Object.fromEntries(qs.flatMap((q) => (q.explainAr || q.explainEn ? [[q.id, { en: q.explainEn || q.explainAr || '', ar: q.explainAr || q.explainEn || '' }]] : []))) : null,
     scanFiles: a.paper ? ((a.scanFiles as { originalName?: string }[] | null) ?? []).map((f, i) => ({ name: f.originalName ?? `scan ${i + 1}`, url: `/api/quizzes/scan/${a.id}?i=${i}` })) : [],
   }
 }

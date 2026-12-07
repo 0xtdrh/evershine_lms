@@ -11,7 +11,7 @@
  * fees, and the adjustment must belong to this group.
  */
 
-import { canSeeGroup } from '@/lib/places/server'
+import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -22,7 +22,7 @@ import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
   amount: z.number().min(-1_000_000).max(1_000_000).refine((n) => n !== 0, 'Amount cannot be zero'),
-  reason: z.string().min(3, 'Give a short reason'),
+  reason: z.string().trim().min(3, 'Give a short reason').max(300),
   cycleNumber: z.number().int().min(1).optional().nullable(),
   teacherId: z.string().min(1).optional(),
   substituteAssignmentId: z.string().min(1).optional(),
@@ -35,7 +35,7 @@ export async function POST(
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'fees', 'create')
+  const denied = requirePermission(role, 'fees', 'create') ?? requirePermission(role, 'salaries', 'create')
   if (denied) return denied
 
   const { id } = await params
@@ -55,6 +55,8 @@ export async function POST(
   if (!parsed.success) return errors.validation(parsed.error)
 
   let teacherId = parsed.data.teacherId
+  // a named instructor must be one this person may see (not any instructor of the company)
+  if (teacherId && !(await canSeeTeacher(session.user, teacherId))) return errors.forbidden()
   if (!teacherId) {
     const activeYear = await getActiveAcademicYear()
     const offering = activeYear
@@ -100,7 +102,7 @@ export async function DELETE(
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'fees', 'update')
+  const denied = requirePermission(role, 'fees', 'update') ?? requirePermission(role, 'salaries', 'update')
   if (denied) return denied
 
   const { id } = await params

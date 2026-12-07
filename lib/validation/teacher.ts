@@ -13,6 +13,7 @@
 
 import { z } from 'zod'
 import { sessionShiftSchema } from './shift'
+import { cairoToday } from '@/lib/dates/cairo'
 
 const genderEnum = z.enum(['MALE', 'FEMALE'])
 
@@ -144,15 +145,16 @@ export const teacherQuerySchema = z.object({
 export const markTeacherAttendanceSchema = z.object({
   date: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format'),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format')
+    .refine((v) => v <= cairoToday(), 'Attendance is recorded for today or earlier · الحضور بيتسجّل للنهارده أو قبل كده'),
   shift: sessionShiftSchema.default('MORNING'),
   // WHY: ON_LEAVE is intentionally excluded — the Prisma schema AttendanceStatus enum
   // only defines PRESENT, ABSENT, LATE, EXCUSED. Use EXCUSED for planned leave.
   status: z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']),
   checkInTime: z.string().datetime().optional(),
-  penaltyAmount: z.number().min(0).optional(),
+  penaltyAmount: z.number().min(0).max(100_000).optional(),
   isPenaltyApplied: z.boolean().optional(),
-  remarks: z.string().trim().optional(),
+  remarks: z.string().trim().max(500).optional(),
 })
 
 export const teacherAttendanceQuerySchema = z.object({

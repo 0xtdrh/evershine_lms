@@ -16,6 +16,7 @@
  *   remainingAmount         = grossMargin - superAdminAllocation
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { plTotals } from '@/lib/finance/pnl-totals'
 import { onePlace } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
@@ -113,6 +114,7 @@ export async function GET(req: NextRequest) {
         campusLabel,
         year,
       })
+      await logSensitive(session.user.id, 'EXPORT', null, 'profit and loss') // step 8: every export is recorded
       const buffer = await workbook.xlsx.writeBuffer()
 
       return new Response(buffer, {

@@ -171,7 +171,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       queryClient.invalidateQueries({ queryKey: ['fees'] })
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to cancel challan')
+      notify.error(err.message || L('Failed to cancel challan', 'الفاتورة ماتلغتش'))
     }
   })
 
@@ -184,7 +184,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       router.push('/dashboard/fees')
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to delete challan')
+      notify.error(err.message || L('Failed to delete challan', 'الفاتورة ماتمسحتش'))
     }
   })
 
@@ -207,7 +207,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       queryClient.invalidateQueries({ queryKey: ['fee-invoice', id] })
       queryClient.invalidateQueries({ queryKey: ['fees'] })
     },
-    onError: (err: any) => notify.error(err.message || 'Failed to update challan'),
+    onError: (err: any) => notify.error(err.message || L('Failed to update challan', 'الفاتورة ماتعدّلتش')),
   })
 
   if (isLoading) {
@@ -298,7 +298,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       queryClient.invalidateQueries({ queryKey: ['fees'] })
       afterPayment(res?.id, res?.receiptNumber) // open / print the receipt (Settings > Payments)
     } catch (err: any) {
-      notify.error(err.message || 'Failed to record payment')
+      notify.error(err.message || L('Failed to record payment', 'الدفع ماتسجّلش'))
     } finally {
       setIsRecording(false)
     }
@@ -331,7 +331,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       queryClient.invalidateQueries({ queryKey: ['fee-invoice', id] })
       queryClient.invalidateQueries({ queryKey: ['fees'] })
     } catch (err: any) {
-      notify.error(err.message || 'Failed to verify proof')
+      notify.error(err.message || L('Failed to verify proof', 'مراجعة الإيصال مانفعتش'))
     } finally {
       setIsVerifying(false)
     }
@@ -669,7 +669,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
 
       {(invoice.payments?.length ?? 0) > 0 && (
         <div className="print:hidden rounded-xl border border-slate-200 bg-white p-4">
-          <p className="mb-2 text-sm font-semibold text-slate-800">Payments &amp; receipts</p>
+          <p className="mb-2 text-sm font-semibold text-slate-800">{L('Payments & receipts', 'المدفوعات والإيصالات')}</p>
           <div className="space-y-1">
             {invoice.payments!.map((pm) => (
               <div key={pm.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 px-3 py-2 text-sm">

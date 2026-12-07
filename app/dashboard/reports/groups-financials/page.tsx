@@ -13,14 +13,14 @@ interface BranchTotal {
   expected: number
   collected: number
   outstanding: number
-  teacherPay: number
-  profit: number
+  teacherPay: number | null
+  profit: number | null
   groupCount: number
 }
 
 interface Summary {
   branches: BranchTotal[]
-  company: { expected: number; collected: number; outstanding: number; teacherPay: number; profit: number; groupCount: number }
+  company: { expected: number; collected: number; outstanding: number; teacherPay: number | null; profit: number | null; groupCount: number }
 }
 
 export default function GroupsFinancialsSummaryPage() {
@@ -43,12 +43,12 @@ export default function GroupsFinancialsSummaryPage() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {[
-              { label: 'Groups', value: data.company.groupCount, cls: 'bg-slate-50 text-slate-800' },
-              { label: 'Expected', value: data.company.expected, cls: 'bg-slate-50 text-slate-800' },
-              { label: 'Collected', value: data.company.collected, cls: 'bg-emerald-50 text-emerald-700' },
-              { label: 'Instructor pay', value: data.company.teacherPay, cls: 'bg-slate-50 text-slate-800' },
-              { label: 'Profit', value: data.company.profit, cls: 'bg-indigo-50 text-indigo-700' },
-            ].map((c) => (
+              { label: L('Groups', 'الجروبات'), value: data.company.groupCount, cls: 'bg-slate-50 text-slate-800' },
+              { label: L('Expected', 'المتوقع'), value: data.company.expected, cls: 'bg-slate-50 text-slate-800' },
+              { label: L('Collected', 'المحصّل'), value: data.company.collected, cls: 'bg-emerald-50 text-emerald-700' },
+              { label: L('Instructor pay', 'أجر المدرب'), value: data.company.teacherPay, cls: 'bg-slate-50 text-slate-800' },
+              { label: L('Profit', 'الربح'), value: data.company.profit, cls: 'bg-indigo-50 text-indigo-700' },
+            ].filter((c): c is typeof c & { value: number } => c.value != null).map((c) => (
               <div key={c.label} className={`rounded-xl p-3 text-center ${c.cls}`}>
                 <p className="text-xs opacity-70">{c.label}</p>
                 <p className="text-lg font-bold">{c.value.toLocaleString()}</p>
@@ -64,8 +64,8 @@ export default function GroupsFinancialsSummaryPage() {
                 <TableHead className="text-center">{L('Expected', 'المتوقع')}</TableHead>
                 <TableHead className="text-center">{L('Collected', 'المحصّل')}</TableHead>
                 <TableHead className="text-center">{L('Outstanding', 'المتبقي')}</TableHead>
-                <TableHead className="text-center">{L('Instructor pay', 'أجر المدرب')}</TableHead>
-                <TableHead className="text-center">{L('Profit', 'الربح')}</TableHead>
+                {data.company.teacherPay != null && <TableHead className="text-center">{L('Instructor pay', 'أجر المدرب')}</TableHead>}
+                {data.company.profit != null && <TableHead className="text-center">{L('Profit', 'الربح')}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -76,8 +76,8 @@ export default function GroupsFinancialsSummaryPage() {
                   <TableCell className="text-center">{b.expected.toLocaleString()}</TableCell>
                   <TableCell className="text-center">{b.collected.toLocaleString()}</TableCell>
                   <TableCell className="text-center">{b.outstanding.toLocaleString()}</TableCell>
-                  <TableCell className="text-center">{b.teacherPay.toLocaleString()}</TableCell>
-                  <TableCell className="text-center font-medium text-indigo-700">{b.profit.toLocaleString()}</TableCell>
+                  {b.teacherPay != null && <TableCell className="text-center">{b.teacherPay.toLocaleString()}</TableCell>}
+                  {b.profit != null && <TableCell className="text-center font-medium text-indigo-700">{b.profit.toLocaleString()}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>

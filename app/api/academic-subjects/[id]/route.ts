@@ -100,6 +100,17 @@ export async function DELETE(
   if (existing._count.offerings > 0) {
     return errors.conflict('Cannot delete a course that is currently offered to a group')
   }
+  // hunt 8/12 (bad scenario): these keep only the course id — deleting it would hide them from every screen
+  const used = (await Promise.all([
+    prisma.question.count({ where: { subjectId: id } }).then((n) => [n, 'question bank', 'بنك الأسئلة'] as const),
+    prisma.courseSkill.count({ where: { subjectId: id } }).then((n) => [n, 'skills', 'المهارات'] as const),
+    prisma.certificate.count({ where: { subjectId: id } }).then((n) => [n, 'certificates', 'شهادات'] as const),
+    prisma.studentLevelResult.count({ where: { subjectId: id } }).then((n) => [n, 'level results', 'نتايج مستويات'] as const),
+    prisma.waitingListEntry.count({ where: { subjectId: id } }).then((n) => [n, 'waiting list', 'قايمة الانتظار'] as const),
+  ])).filter(([n]) => n > 0)
+  if (used.length) {
+    return errors.conflict(`This course is used by: ${used.map(([n, en]) => `${en} (${n})`).join(', ')} — switch it off instead of deleting it · الكورس ده مستخدم في: ${used.map(([n, , ar]) => `${ar} (${n})`).join('، ')} — اقفله بدل ما تمسحه`)
+  }
 
   await prisma.academicSubject.delete({ where: { id } })
 

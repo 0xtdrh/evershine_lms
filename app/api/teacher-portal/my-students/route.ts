@@ -151,8 +151,7 @@ export async function GET(request: NextRequest) {
         dateOfBirth:        true,
         enrollmentStatus:   true,
         profilePicture:     true,
-        phoneNumber:        true,
-        email:              true,
+        // S491 (owner): the student's own mobile / e-mail are not sent to instructors (they call the family through the office)
         section:            true,
         academicYear:       true,
         admissionDate:      true,

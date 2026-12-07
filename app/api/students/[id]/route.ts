@@ -90,7 +90,11 @@ export async function GET(
     hasMedical: !!medicalNotes?.trim(),
     ...(forEdit && { medicalNotes: medicalOk ? medicalNotes : null, medicalLocked: !!medicalNotes && !medicalOk }),
   }
-  return successResponse(seesFees(session.user.role) ? shaped : withoutFeeFields(shaped))
+  // S491 (owner 8/12): an instructor never gets the student's own e-mail or the family's e-mails
+  const forRole = role === 'TEACHER'
+    ? { ...shaped, email: null, user: shaped.user ? { ...shaped.user, email: '' } : shaped.user, guardians: (shaped.guardians ?? []).map((g) => ({ ...g, email: null })) }
+    : shaped
+  return successResponse(seesFees(session.user.role) ? forRole : withoutFeeFields(forRole))
 }
 
 export async function PATCH(
@@ -233,6 +237,16 @@ export async function DELETE(
 
   const student = await prisma.student.findUnique({ where: { id }, select: { id: true, userId: true } })
   if (!student) return errors.notFound('Student')
+  // hunt 8/12 (bad scenario): a suspended student kept his seat in running groups (seat never freed, still on the attendance
+  // list, carried into the next cycle with a new invoice). Like closing a branch / deleting a group: take him out first.
+  const running = await prisma.studentEnrollment.findMany({
+    where: { studentId: id, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, classSection: { status: 'ACTIVE', isActive: true } },
+    select: { classSection: { select: { className: true } } }, take: 5,
+  })
+  if (running.length) {
+    const names = running.map((e) => e.classSection.className).join(', ')
+    return errorResponse('STUDENT_IN_GROUPS', `The student is still in running group(s): ${names}. Take him out of the group first (Exclude / Move), then suspend. · الطالب لسه في جروب شغال: ${names}. طلّعه من الجروب الأول (استبعاد / نقل)، وبعدين أوقفه.`, 409)
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.student.update({

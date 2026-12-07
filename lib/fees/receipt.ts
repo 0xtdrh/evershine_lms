@@ -144,7 +144,7 @@ export function receiptText(r: ReceiptData): string {
   return [
     `${r.company.companyName} — إيصال استلام`,
     `رقم الإيصال: ${r.receiptNumber}`,
-    `التاريخ: ${new Date(r.paidAt).toLocaleDateString('en-GB')}`,
+    `التاريخ: ${new Date(r.paidAt).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' })}`,
     `الطالب/ة: ${r.student.name} (${r.student.registrationNumber})`,
     r.invoice.group ? `الجروب: ${r.invoice.group}${r.invoice.course ? ` — ${r.invoice.course}` : ''}${r.invoice.level ? ` — ${r.invoice.level}` : ''}` : null,
     `الفاتورة: ${r.invoice.number} (${r.invoice.month})`,

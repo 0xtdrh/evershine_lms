@@ -15,6 +15,7 @@ import { requireSession, requirePermission, campusScope } from '@/lib/academic/a
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { computeTeacherGroupPay } from '@/lib/groups/teacher-pay'
 import type { Role } from '@prisma/client'
+import { checkPermission } from '@/lib/rbac'
 
 export async function GET(
   _request: NextRequest,
@@ -127,16 +128,18 @@ export async function GET(
   const teacherCost = (teacherPay?.total ?? 0) + extraTeacherCost
   const profit = totalCollected - teacherCost
 
+  // instructor pay + group profit only for people who may see salaries (owner: the front desk / branch manager never see pay or profit)
+  const seesPay = checkPermission(role, 'salaries', 'read')
   return successResponse({
     students: Array.from(byStudent.values()),
     totals: {
       expected: totalExpected,
       collected: totalCollected,
       outstanding: totalExpected - totalCollected,
-      teacherPay: teacherCost,
-      profit,
+      teacherPay: seesPay ? teacherCost : null,
+      profit: seesPay ? profit : null,
     },
-    teacherPay,
-    substituteAdjustments,
+    teacherPay: seesPay ? teacherPay : null,
+    substituteAdjustments: seesPay ? substituteAdjustments : [],
   })
 }

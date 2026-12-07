@@ -8,7 +8,8 @@
  * optional correction step used for accurate per-session pay.
  */
 
-import { canSeeGroup } from '@/lib/places/server'
+import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
+import { cairoToday } from '@/lib/dates/cairo'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -18,7 +19,7 @@ import type { Role } from '@prisma/client'
 import { isDay } from '@/lib/http/query'
 
 const bodySchema = z.object({
-  date: z.string().min(1),
+  date: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).refine((v) => v <= cairoToday(), 'A session that did not happen yet · الحصة لسه ماحصلتش'),
   teacherId: z.string().min(1).nullable(),
 })
 
@@ -51,7 +52,7 @@ export async function POST(
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'attendance', 'create')
+  const denied = requirePermission(role, 'attendance', 'update')
   if (denied) return denied
 
   const { id } = await params
@@ -73,6 +74,7 @@ export async function POST(
   if (parsed.data.teacherId) {
     const teacher = await prisma.teacher.findUnique({ where: { id: parsed.data.teacherId }, select: { id: true } })
     if (!teacher) return errors.notFound('Teacher')
+    if (!(await canSeeTeacher(session.user, teacher.id))) return errors.forbidden()
   }
 
   const result = await prisma.enrollmentAttendanceRecord.updateMany({

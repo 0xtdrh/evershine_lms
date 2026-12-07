@@ -28,7 +28,7 @@ interface ListData {
   settings: MonthCloseSettings
   can: { close: boolean; reopen: boolean; settings: boolean }
 }
-interface ReportHead { totals: { netIncome: number; expenses: number; salaries: number; profit: number }; invoices: { count: number }; refunds: { count: number } }
+interface ReportHead { totals: { netIncome: number; expenses: number; salaries: number; profit: number }; invoices: { count: number }; refunds: { count: number }; payHidden?: boolean }
 interface PendingData { total: number; items: { key: string; count: number; en: string; ar: string; href: string }[] }
 
 const scopeName = (s: { campusId: string | null; name: string }) => (s.campusId ? s.name : L('Whole company', 'الشركة كلها'))
@@ -81,10 +81,10 @@ function ClosePanel({ ym, scope, onDone }: { ym: string; scope: { campusId: stri
           <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-3">
             <span>{L('Income', 'الدخل')}: <b>{money(r.totals.netIncome)}</b></span>
             <span>{L('Expenses', 'المصاريف')}: <b>{money(r.totals.expenses)}</b></span>
-            <span>{L('Salaries', 'المرتبات')}: <b>{money(r.totals.salaries)}</b></span>
+            {!r.payHidden && <span>{L('Salaries', 'المرتبات')}: <b>{money(r.totals.salaries)}</b></span>}
             <span>{L('Invoices made', 'فواتير اتعملت')}: <b>{r.invoices.count}</b></span>
             <span>{L('Refunds', 'الاسترداد')}: <b>{r.refunds.count}</b></span>
-            <span className={r.totals.profit < 0 ? 'text-rose-700' : 'text-emerald-700'}>{L('Profit', 'الربح')}: <b>{money(r.totals.profit)}</b></span>
+            {!r.payHidden && <span className={r.totals.profit < 0 ? 'text-rose-700' : 'text-emerald-700'}>{L('Profit', 'الربح')}: <b>{money(r.totals.profit)}</b></span>}
           </div>
         </div>
       )}

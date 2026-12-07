@@ -9,6 +9,7 @@ import { z } from 'zod'
 import type { Role, InvoiceStatus } from '@prisma/client'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { canSeeInvoice } from '@/lib/places/server'
+import { notifyProofDecision } from '@/lib/fees/proof-notify'
 
 const verifyProofSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
@@ -94,10 +95,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
       audit: { action: 'UPDATE', entityType: 'FeeInvoice', extra: { proofStatus: 'APPROVED', amountApproved: amountToPay } },
     })
     if ('code' in r) return paymentErrorResponse(r)
-    try {
-      await prisma.notification.create({
-        data: {
-          userId: invoice.student.userId,
+    await notifyProofDecision(invoice.studentId, invoice.student.userId, {
           title: r.invoiceStatus === 'PAID' ? 'Fee Payment Approved — Fully Paid' : 'Fee Payment Approved — Partial',
           message: r.invoiceStatus === 'PAID'
             ? `Your payment proof for invoice #${invoice.challanNumber || invoiceId} has been verified. Your fee is now fully paid. Receipt ${r.receiptNumber}.`
@@ -106,13 +104,8 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
           messageAr: r.invoiceStatus === 'PAID'
             ? `إيصال الدفع لفاتورة #${invoice.challanNumber} اتراجع، والفاتورة اتدفعت كلها. إيصال ${r.receiptNumber}.`
             : `اتقبل دفع ${r.amount.toLocaleString()} ج.م لفاتورة #${invoice.challanNumber}. الباقي ${r.remaining.toLocaleString()} ج.م. إيصال ${r.receiptNumber}.`,
-          type: 'FEE_UPDATE',
           relatedId: invoiceId,
-        },
-      })
-    } catch (err) {
-      console.error('[PROOF_APPROVE_NOTIFY]', err)
-    }
+    })
     const updatedInvoice = await prisma.feeInvoice.findUnique({ where: { id: invoiceId } })
     return successResponse({ ...updatedInvoice, receiptNumber: r.receiptNumber, paymentId: r.payment.id }, { message: 'Payment proof approved successfully' })
   }
@@ -129,18 +122,14 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
     await tx.auditLog.create({
       data: { userId: session.user.id, action: 'UPDATE', entityType: 'FeeInvoice', entityId: invoiceId, changes: { proofStatus: 'REJECTED' } },
     })
-    await tx.notification.create({
-      data: {
-        userId: invoice.student.userId,
-        title: 'Fee Payment Rejected',
-        message: `Your payment proof for invoice #${invoice.challanNumber || invoiceId} was rejected. ${remarks ? `Reason: ${remarks}` : 'Please contact the accounts office.'}`,
-        titleAr: 'إيصال الدفع اترفض',
-        messageAr: `إيصال الدفع لفاتورة #${invoice.challanNumber || invoiceId} اترفض.${remarks ? ` السبب: ${remarks}` : ' كلّم الحسابات.'}`,
-        type: 'FEE_UPDATE',
-        relatedId: invoiceId,
-      },
-    })
     return res
+  })
+  await notifyProofDecision(invoice.studentId, invoice.student.userId, {
+    title: 'Fee Payment Rejected',
+    message: `Your payment proof for invoice #${invoice.challanNumber || invoiceId} was rejected. ${remarks ? `Reason: ${remarks}` : 'Please contact the accounts office.'}`,
+    titleAr: 'إيصال الدفع اترفض',
+    messageAr: `إيصال الدفع لفاتورة #${invoice.challanNumber || invoiceId} اترفض.${remarks ? ` السبب: ${remarks}` : ' كلّم الحسابات.'}`,
+    relatedId: invoiceId,
   })
   return successResponse(updatedInvoice, { message: 'Payment proof rejected successfully' })
 }

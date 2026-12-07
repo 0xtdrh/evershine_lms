@@ -14,7 +14,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { forgetLocks } from './guard'
-import { monthReport, type MonthReport } from './report'
+import { monthReport, type MonthReport, hidePay } from './report'
 import {
   ALL_SCOPE, addMonths, autoLockDue, canLockYm, cleanSettings, currentYm, DEFAULT_MONTH_CLOSE_SETTINGS, monthName, monthRange,
   pendingTotal, YM, ymOf, type MonthCloseSettings, type Pending,
@@ -199,11 +199,15 @@ export async function reportFor(user: Who, ym: string, campusId: string | null, 
   if (!YM.test(ym)) throw new MonthCloseError('Month must be YYYY-MM · الشهر لازم يبقى YYYY-MM')
   if (!canReadMonthClose(user.role)) throw new MonthCloseError('Not allowed', 403)
   if (!(await ownsScope(user, campusId))) throw new MonthCloseError(campusId ? 'This branch is not yours · الفرع ده مش بتاعك' : 'The company report needs access to every branch · تقرير الشركة محتاج صلاحية على كل الفروع', 403)
-  if (!live) {
-    const row = await prisma.monthLock.findUnique({ where: { ym_scopeKey: { ym, scopeKey: scopeKeyOf(campusId) } } })
-    if (row?.status === 'LOCKED' && row.snapshot) return { report: row.snapshot as unknown as MonthReport, frozen: true, lockedAt: row.lockedAt.toISOString() }
-  }
-  return { report: await monthReport(ym, campusId), frozen: false, lockedAt: null }
+  const out = await (async () => {
+    if (!live) {
+      const row = await prisma.monthLock.findUnique({ where: { ym_scopeKey: { ym, scopeKey: scopeKeyOf(campusId) } } })
+      if (row?.status === 'LOCKED' && row.snapshot) return { report: row.snapshot as unknown as MonthReport, frozen: true, lockedAt: row.lockedAt.toISOString() }
+    }
+    return { report: await monthReport(ym, campusId), frozen: false, lockedAt: null }
+  })()
+  // hunt 8/12: salaries + profit only for people who may read salaries (a branch manager sees income, never profit)
+  return checkPermission(user.role, 'salaries', 'read') ? out : { ...out, report: hidePay(out.report) }
 }
 
 /** "Your work today": 1 when last month is still open for this person's scope, from the reminder day on. */

@@ -155,7 +155,7 @@ export async function lmsAnalytics(user: { id: string; role: string; campusId?: 
       const gd = e.student.guardians[0]
       risk.push({
         studentId: e.studentId, name: `${e.student.firstName} ${e.student.lastName}`.trim(), reg: e.student.registrationNumber ?? '',
-        groupId: g.id, groupLabel: label, reasons, guardian: gd ? { id: gd.id, name: gd.firstName, phone: gd.phoneNumber } : null,
+        groupId: g.id, groupLabel: label, reasons, guardian: gd ? { id: gd.id, name: gd.firstName, phone: user.role === 'TEACHER' ? '' : gd.phoneNumber } : null, // S495: instructors ask the office
       })
     }
   }

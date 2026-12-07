@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { canSeeGroup, canSeeStudent, loadPlaces } from '@/lib/places/server'
+import { studentWhere } from '@/lib/places/rules'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { createStudentEnrollmentSchema } from '@/lib/validation/academic'
@@ -20,8 +22,10 @@ export async function GET(request: NextRequest) {
   const classSectionId = searchParams.get('classSectionId')
   const status = searchParams.has('status') ? qFieldEnum('StudentEnrollment', 'status', searchParams.get('status')) : 'ACTIVE'
 
+  const places = await loadPlaces(session.user)
   const enrollments = await prisma.studentEnrollment.findMany({
     where: {
+      ...(!places.all && { student: studentWhere(places) as never }),
       ...(studentId && { studentId }),
       ...(academicYearId && { academicYearId }),
       ...(classSectionId && { classSectionId }),
@@ -66,6 +70,8 @@ export async function POST(request: NextRequest) {
     deliveryMode: parsed.data.deliveryMode,
     promotedFromId: parsed.data.promotedFromId,
   }
+
+  if (!(await canSeeStudent(session.user, enrollmentPayload.studentId)) || !(await canSeeGroup(session.user, enrollmentPayload.classSectionId))) return errors.forbidden()
 
   try {
     await assertAcademicYearEditable(enrollmentPayload.academicYearId)

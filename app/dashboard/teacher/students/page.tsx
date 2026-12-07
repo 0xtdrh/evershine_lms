@@ -209,10 +209,12 @@ function StudentDetailDialog({ student, open, onClose, onRequestAction }: Studen
           </div>
 
           {/* Contact */}
-          <div className="border-t pt-3 grid grid-cols-2 gap-3 text-sm">
-            <InfoRow icon={<Phone className="w-3.5 h-3.5" />} label={L('Phone', 'التليفون')} value={student.phoneNumber} />
-            <InfoRow icon={<Mail className="w-3.5 h-3.5" />} label={L('Email', 'الإيميل')} value={student.email ?? '—'} />
-          </div>
+          {(student.phoneNumber || student.email) && (
+            <div className="border-t pt-3 grid grid-cols-2 gap-3 text-sm">
+              {student.phoneNumber && <InfoRow icon={<Phone className="w-3.5 h-3.5" />} label={L('Phone', 'التليفون')} value={student.phoneNumber} />}
+              {student.email && <InfoRow icon={<Mail className="w-3.5 h-3.5" />} label={L('Email', 'الإيميل')} value={student.email} />}
+            </div>
+          )}
         </div>
 
         <DialogFooter className="mt-4 flex-col sm:flex-row gap-2">

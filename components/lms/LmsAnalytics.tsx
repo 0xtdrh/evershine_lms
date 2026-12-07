@@ -15,7 +15,9 @@ import { L } from '@/lib/i18n/client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { AlertTriangle, ArrowUpDown, BarChart3, Loader2, MessageCircle } from 'lucide-react'
+import { AlertTriangle, ArrowUpDown, BarChart3, Loader2, MessageCircle, PhoneForwarded } from 'lucide-react'
+import { askText } from '@/components/ui/confirm-dialog'
+import { notify } from '@/lib/notify'
 import { DateInput } from '@/components/ui/date-input'
 
 type Opt = { id: string; name: string }
@@ -115,6 +117,18 @@ export function LmsAnalytics() {
   const risk = (data?.risk ?? []).filter((r) => !reasonFilter || r.reasons.includes(reasonFilter))
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, asc: !s.asc } : { key, asc: key === 'label' || key === 'onTimePct' || key === 'openPct' || key === 'quizAvg' || key === 'homeworkAvg' }))
 
+  // S495 (owner 8/12): ask the office (later the follow-up team) to call the family
+  const [asked, setAsked] = useState<Set<string>>(new Set())
+  const askOffice = async (r: Data['risk'][number]) => {
+    const note = await askText(L('Ask the office to follow up with the family. Anything they should know? (optional)', 'اطلب من المكتب يتابع مع العيلة. حاجة عايزهم يعرفوها؟ (اختياري)'), { placeholder: L('e.g. he understands in class but does not do the homework', 'مثلاً: فاهم في الحصة بس مش بيحل الواجب'), yes: L('Send', 'ابعت') })
+    if (note === null) return
+    try {
+      const res = await fetchApi<{ already: boolean; taskId: string | null; off?: boolean }>('/api/lms/follow-up-request', { method: 'POST', body: JSON.stringify({ studentId: r.studentId, groupId: r.groupId, note, reasons: r.reasons }) })
+      setAsked((s) => new Set(s).add(r.studentId))
+      if (res.off) notify.error(L('Follow-up requests are switched off in automatic tasks', 'طلبات المتابعة مقفولة في المهام الأوتوماتيك'))
+      else notify.success(res.already ? L('Already sent today', 'اتبعت النهارده قبل كده') : L('Sent to the office — they will call the family', 'اتبعت للمكتب، وهما هيكلّموا العيلة'))
+    } catch (e) { notify.error(e instanceof Error ? e.message : L('Could not send', 'ماتبعتش')) }
+  }
   const logWhatsApp = (r: Data['risk'][number]) => {
     fetchApi('/api/contact-logs', {
       method: 'POST',
@@ -258,12 +272,18 @@ export function LmsAnalytics() {
                   <span className="text-xs text-slate-400"> · {r.reg} · {r.groupLabel}</span>
                   <div className="mt-1 flex flex-wrap gap-1">{r.reasons.map((x) => <span key={x} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700">{reasonLabel(x)}</span>)}</div>
                 </div>
-                {r.guardian?.phone ? (
-                  <a href={`https://wa.me/${waNumber(r.guardian.phone)}?text=${encodeURIComponent(waText(r))}`} target="_blank" rel="noopener noreferrer" onClick={() => logWhatsApp(r)}
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
-                    <MessageCircle className="h-4 w-4" /> {L('WhatsApp parent', 'واتساب لولي الأمر')}
-                  </a>
-                ) : <span className="text-xs text-slate-400">{L('No parent phone', 'مفيش رقم ولي أمر')}</span>}
+                <div className="flex flex-wrap items-center gap-1">
+                  {r.guardian?.phone && (
+                    <a href={`https://wa.me/${waNumber(r.guardian.phone)}?text=${encodeURIComponent(waText(r))}`} target="_blank" rel="noopener noreferrer" onClick={() => logWhatsApp(r)}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
+                      <MessageCircle className="h-4 w-4" /> {L('WhatsApp parent', 'واتساب لولي الأمر')}
+                    </a>
+                  )}
+                  <button type="button" onClick={() => askOffice(r)} disabled={asked.has(r.studentId)}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100 disabled:opacity-50">
+                    <PhoneForwarded className="h-4 w-4" /> {asked.has(r.studentId) ? L('Sent to the office', 'اتبعت للمكتب') : L('Ask the office to follow up', 'اطلب متابعة من المكتب')}
+                  </button>
+                </div>
               </div>
             ))}
             {risk.length > 100 && <p className="text-xs text-slate-400">{L('Showing the first 100.', 'ظاهر أول 100.')}</p>}

@@ -30,7 +30,7 @@ interface Data {
     code: { language: 'python' | 'javascript' | 'arduino'; starter: string; tests: TestCase[] } | null; toolCheck: ToolCheck | null; autoCheck: boolean }
   submission: null | { status: string; attempt: number; code: string | null; codeResults: TestResult[] | null; toolResult: { ok: boolean; error?: string; detail: { id: string; kind: string; ok: boolean }[] } | null; feedbackAudio: string | null; galleryStatus: string | null; text: string | null; links: string[] | null; files: FileRef[]; answers: Record<string, Ans> | null; score: number | null; maxScore: number | null; feedback: string | null; late: boolean; rubricScores: Record<string, number> | null; autoDetail: { id: string; correct: boolean }[] | { items?: { id: string; correct: boolean }[] } | null }
   dueAt: string | null; policy: { maxAttempts: number; resubmit: boolean }; canSubmit: { ok: boolean; late: boolean; message?: string }
-  answerKey: Record<string, { correct: (string | number)[]; tolerance: number | null }> | null
+  answerKey: Record<string, { correct: (string | number)[]; tolerance: number | null; explain?: string | null }> | null
   gradesHiddenUntil: string | null; answersAt: string | null
 }
 
@@ -227,6 +227,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
                   <label key={tf} className="me-4 inline-flex items-center gap-1"><input type="radio" name={`a-${q.id}`} disabled={!editable} checked={v === tf} onChange={() => setA(tf)} /> {t(tf === 'true' ? 'hw.true' : 'hw.false')}</label>
                 ))}
                 {keyText(q) && ok !== true && <p className="text-xs text-emerald-700">{t('hw.correctIs', { a: keyText(q)! })}</p>}
+                {data.answerKey?.[q.id]?.explain && <p className="whitespace-pre-wrap rounded-md bg-sky-50 p-1.5 text-xs text-sky-900"><b>{ok === true ? L('Why it is right', 'ليه صح') : L('Why', 'ليه')}:</b> {data.answerKey[q.id].explain}</p>}
                 {/* batch 3: the question's picture */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {(q as unknown as PQ).image && q.type !== 'HOTSPOT' && <img src={(q as unknown as PQ).image} alt="" className="max-h-64 rounded-lg border border-slate-100 object-contain" />}

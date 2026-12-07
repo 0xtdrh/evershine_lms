@@ -37,6 +37,19 @@ export interface MonthReport {
   partners: { received: number; paid: number }
   budget: { budget: number; actual: number } | null
   accounts: { id: string; name: string; kind: string; balance: number }[]
+  /** hunt 8/12: set for a viewer without salaries:read — salaries, total costs and profit are zeroed (never sent) */
+  payHidden?: boolean
+}
+
+/** A copy of the report without salaries / total costs / profit (people without salaries:read). */
+export function hidePay(r: MonthReport): MonthReport {
+  return {
+    ...r,
+    payHidden: true,
+    totals: { ...r.totals, salaries: 0, totalCosts: 0, profit: 0 },
+    previous: { ...r.previous, totalCosts: 0, profit: 0 },
+    salaries: { count: 0, total: 0, paid: 0, unpaid: 0 },
+  }
 }
 
 const SOURCE: Record<string, [string, string]> = {

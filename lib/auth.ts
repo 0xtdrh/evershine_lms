@@ -30,7 +30,7 @@ import { checkSignInCode, signInNeed } from '@/lib/security/two-factor'
 import NextAuth, { CredentialsSignin } from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
 import { prisma } from '@/lib/prisma'
-import { verify } from '@node-rs/argon2'
+import { hash as argonHash, verify } from '@node-rs/argon2'
 import { compare } from 'bcryptjs'
 import { loginSchema } from '@/lib/validation/user'
 import { authConfig } from '@/lib/auth.config'
@@ -41,6 +41,12 @@ import { accountKey, clearLoginFailures, clientIp, isLoginLocked, recordLoginFai
 import { guardSession, markSignedOut } from '@/lib/session-guard'
 
 /** Shown on the login page as ?code=default_password */
+// hunt 8/12: an unknown or switched-off account takes as long as a wrong password (no «does this number have an account?» by timing)
+let dummyHash: Promise<string> | null = null
+async function spendPasswordTime(password: string) {
+  try { dummyHash ??= argonHash('tn-no-such-account-' + Math.random()); await verify(await dummyHash, password) } catch { /* only for the time */ }
+}
+
 class DefaultPasswordSignin extends CredentialsSignin {
   code = 'default_password'
 }
@@ -102,6 +108,7 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         if (await isLoginLocked(key, ip)) throw new TooManyAttemptsSignin()
 
         if (!email) {
+          await spendPasswordTime(password)
           await recordLoginFailure(key, ip)
           return null
         }
@@ -125,6 +132,7 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         // Return null (not throw) to signal "invalid credentials" to NextAuth.
         // Throwing would trigger a 500; returning null triggers a 401.
         if (!user || !user.isActive) {
+          await spendPasswordTime(password)
           await recordLoginFailure(key, ip)
           return null
         }

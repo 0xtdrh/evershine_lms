@@ -33,7 +33,7 @@ export async function PATCH(
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'fees', 'update')
+  const denied = requirePermission(role, 'fees', 'update') ?? requirePermission(role, 'salaries', 'update')
   if (denied) return denied
 
   const { id } = await params

@@ -177,8 +177,8 @@ export default function GroupsPage() {
   const canDeleteGroups = perm('class_sections', 'delete')
   const canSetInstructor = perm('subject_offerings', 'update')
   const canRemoveStudents = perm('students', 'delete')
-  const canSetPay = perm('fees', 'update')
-  const canAddPayAdjust = perm('fees', 'create')
+  const canSetPay = perm('fees', 'update') && perm('salaries', 'update')
+  const canAddPayAdjust = perm('fees', 'create') && perm('salaries', 'create')
   const canMakeInvoices = perm('fees', 'create')
   const [moving, setMoving] = useState<{ studentId: string; name: string } | null>(null)
   const role = session?.user?.role as string | undefined
@@ -529,7 +529,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
         payments: { id: string; amount: number; paymentDate: string; paymentMethod: string; status: string }[]
       }[]
     }[]
-    totals: { expected: number; collected: number; outstanding: number; teacherPay: number; profit: number }
+    totals: { expected: number; collected: number; outstanding: number; teacherPay: number | null; profit: number | null }
     teacherPay: {
       teacherId: string; teacherName: string
       fixedAmount: number; percentOfStudentPayment: number | null; percentAmount: number
@@ -1090,14 +1090,14 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   <p className="text-xs text-rose-600">{L('Outstanding', 'المتبقي')}</p>
                   <p className="text-lg font-bold text-rose-700">{financials.totals.outstanding.toLocaleString()}</p>
                 </div>
-                <div className="bg-slate-50 rounded-xl p-3">
+                {financials.totals.teacherPay != null && <div className="bg-slate-50 rounded-xl p-3">
                   <p className="text-xs text-slate-400">{L('Instructor pay', 'أجر المدرب')}</p>
                   <p className="text-lg font-bold text-slate-800">{financials.totals.teacherPay.toLocaleString()}</p>
-                </div>
-                <div className="bg-indigo-50 rounded-xl p-3 col-span-2">
+                </div>}
+                {financials.totals.profit != null && <div className="bg-indigo-50 rounded-xl p-3 col-span-2">
                   <p className="text-xs text-indigo-600">{L('Group profit', 'ربح الجروب')}</p>
                   <p className="text-lg font-bold text-indigo-700">{financials.totals.profit.toLocaleString()}</p>
-                </div>
+                </div>}
               </div>
 
               {financials.teacherPay && (

@@ -4,6 +4,7 @@
  * company profit / salaries).
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
@@ -54,6 +55,7 @@ export async function GET(request: NextRequest) {
     }
     add('Where students stop', data.value.bands.map((b) => ({ months: b.en, students: b.count })))
     add('Needs attention', data.attention.map((a) => ({ level: a.level, en: a.en, ar: a.ar })))
+    await logSensitive(user.id, 'EXPORT', null, 'business growth') // step 8: every export is recorded
     const buf = await wb.xlsx.writeBuffer()
     return new NextResponse(Buffer.from(buf as ArrayBuffer), {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="business-growth-${data.current}.xlsx"` },

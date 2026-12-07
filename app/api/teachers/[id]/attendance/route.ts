@@ -156,8 +156,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     shift,
     status,
     checkInTime,
-    penaltyAmount,
-    isPenaltyApplied,
+    ...(checkPermission(session.user.role as Role, 'salaries', 'update') ? { penaltyAmount, isPenaltyApplied } : {}),
   })
 
   const record = await prisma.$transaction(async (tx) => {

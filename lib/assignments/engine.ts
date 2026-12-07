@@ -179,7 +179,7 @@ export async function studentAssignment(studentId: string, groupId: string, bloc
   let view = submissionView(sub)
   // grade, feedback, rubric choices and question ticks stay hidden until their release time
   if (view && view.status === 'GRADED' && !vis.grades) view = { ...view, score: null, autoScore: null, autoDetail: null, rubricScores: null, feedback: null, toolResult: null, feedbackAudio: null }
-  const answerKey = vis.answers ? Object.fromEntries(data.questions.map((q) => [q.id, { correct: q.correct, tolerance: q.tolerance ?? null }])) : null
+  const answerKey = vis.answers ? Object.fromEntries(data.questions.map((q) => [q.id, { correct: q.correct, tolerance: q.tolerance ?? null, explain: String((q as { explainAr?: string }).explainAr || (q as { explainEn?: string }).explainEn || '') || null }])) : null
   return {
     ok: true,
     value: {

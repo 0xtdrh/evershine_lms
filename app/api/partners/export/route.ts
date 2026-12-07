@@ -3,6 +3,7 @@
  * partners: RBAC partners:read; statements / balances: partner_finance:export.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Role } from '@prisma/client'
 import { errors } from '@/lib/api-response'
@@ -62,6 +63,7 @@ export async function GET(request: NextRequest) {
   } else {
     return errors.badRequest('Unknown export')
   }
+  await logSensitive(session.user.id, 'EXPORT', null, 'partners · ' + kind) // step 8: every export is recorded
   const buf = await wb.xlsx.writeBuffer()
   return new NextResponse(Buffer.from(buf as ArrayBuffer), {
     headers: {

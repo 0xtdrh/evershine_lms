@@ -416,7 +416,7 @@ export async function lowBalanceAlerts(): Promise<{ checked: number; alerted: nu
       enrollments: { where: { status: 'ACTIVE' }, select: { studentId: true } },
     },
   })
-  const limit = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  const limit = cairoToday(new Date(Date.now() + days * 86_400_000))
   let checked = 0
   let alerted = 0
   const allEnds = await estimateGroupEndsMany(groups.filter((g) => g.level && g.startDate))

@@ -9,6 +9,8 @@ import type { Role } from '@prisma/client'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { canSeeGroup } from '@/lib/places/server'
+import { cycleFullRefusal } from '@/lib/attendance/access'
+import { prisma } from '@/lib/prisma'
 import { deleteSessionLog, listSessionLogs, logSession } from '@/lib/groups/session-log'
 import { sessionLogSchema } from '@/lib/partners/validation'
 
@@ -38,6 +40,11 @@ export async function POST(request: NextRequest, { params }: P) {
   if (denied) return denied
   const parsed = sessionLogSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+  const p = parsed.data as { date: string; status: string }
+  if (p.status === 'HELD') {
+    const already = await prisma.groupSessionLog.findUnique({ where: { classSectionId_sessionDate: { classSectionId: id, sessionDate: new Date(`${p.date}T00:00:00.000Z`) } }, select: { status: true } })
+    if (already?.status !== 'HELD') { const full = await cycleFullRefusal(id, p.date); if (full) return full }
+  }
   const r = await logSession(session.user.id, id, parsed.data as never)
   if (!r.ok) return errors.badRequest((r as { message: string }).message)
   return successResponse({ saved: true }, 'Saved')

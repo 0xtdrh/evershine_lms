@@ -69,6 +69,12 @@ export async function POST(request: NextRequest) {
   if (parsed.data.role === 'SUPER_ADMIN') {
     return errors.badRequest('Super Admin always has full access and cannot be restricted.')
   }
+  // hunt 8/12: a family role (parent / student) may get back what it has by default, never a staff permission —
+  // one wrong tick here would open staff screens to every family (the person / place / temporary pages refuse them already)
+  if (parsed.data.isEnabled && ['STUDENT', 'PARENT', 'GUARDIAN'].includes(parsed.data.role)
+    && !(((DEFAULT_PERMISSION_MATRIX as Record<string, Record<string, string[]> | undefined>)[parsed.data.role]?.[parsed.data.resource]) ?? []).includes(parsed.data.action)) {
+    return errors.badRequest('Family accounts (parents / students) cannot get staff permissions · حسابات الأهالي والطلاب مايتدّلهاش صلاحيات موظفين')
+  }
 
   const updatedPermission = await upsertRolePermission({
     role: parsed.data.role,

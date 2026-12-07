@@ -234,7 +234,8 @@ export async function detailFor(user: Who, id: string) {
   return {
     announcement: { ...a, audiences: parseAudiences(a.audiences), scopeIds: (a.scopeIds as string[] | null) ?? [] },
     reach: reach(recipients, a.requireAck),
-    recipients: recipients.map((r) => ({ userId: r.userId, name: u.get(r.userId)?.name ?? '', phone: u.get(r.userId)?.phone ?? null, kind: r.kind, student: r.studentId ? st.get(r.studentId) ?? null : null, readAt: r.readAt, ackAt: r.ackAt })),
+    // S495 (owner 8/12): an instructor sees who read it, never the family's number
+    recipients: recipients.map((r) => ({ userId: r.userId, name: u.get(r.userId)?.name ?? '', phone: user.role === 'TEACHER' ? null : u.get(r.userId)?.phone ?? null, kind: r.kind, student: r.studentId ? st.get(r.studentId) ?? null : null, readAt: r.readAt, ackAt: r.ackAt })),
   }
 }
 

@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod'
+import { cairoToday } from '@/lib/dates/cairo'
 
 // Individual line item on a challan
 const feeItemSchema = z.object({
@@ -55,7 +56,7 @@ export const recordPaymentSchema = z.object({
   amount: z.number().positive('Payment amount must be positive').max(10_000_000),
   paymentMethod: z.string().trim().min(1, 'Choose a payment method').max(50), // checked against Settings > Payments
   transactionId: z.string().optional(),
-  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional(),
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').refine((v) => v <= cairoToday(), 'A payment cannot be dated after today · الدفع مايتسجّلش بتاريخ بعد النهارده').optional(),
   remarks: z.string().max(500).optional(),
 })
 

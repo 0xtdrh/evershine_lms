@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod'
+import { cairoToday } from '@/lib/dates/cairo'
 import { webUrl } from '@/lib/validation/web-url'
 import { ExpenseCategory } from '@prisma/client'
 
@@ -21,7 +22,7 @@ export const createExpenseSchema = z.object({
   /** FIN-1: editable category (ExpenseCategoryDef id); the old enum is filled from it */
   categoryId: z.string().max(40).optional().nullable(),
   /** ISO date string "YYYY-MM-DD" */
-  date:       z.string().date('Date must be in YYYY-MM-DD format'),
+  date:       z.string().date('Date must be in YYYY-MM-DD format').refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'An expense is dated between 2020 and today · المصروف بيتسجّل بتاريخ من 2020 لحد النهارده'),
   receiptUrl: webUrl.optional(),
   notes:      z.string().max(500).optional(),
   /** Required if the accountant has 'All Campuses' access */

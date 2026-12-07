@@ -33,12 +33,13 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const g = student?.guardians[0]
   const name = student ? `${student.firstName} ${student.lastName}` : ''
   const text = [
-    `${company.companyName} — wallet top-up receipt`,
-    `${t.topUpNumber ?? 'Pending approval'}`,
-    `Student: ${name} (${student?.registrationNumber ?? ''})`,
-    `Amount: ${Number(t.amount)} EGP · ${t.method}`,
-    t.approvedAt ? `Date: ${t.approvedAt.toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}` : '',
-    'The wallet pays the invoices automatically.',
+    `${company.companyName} — إيصال شحن المحفظة`,
+    `رقم الإيصال: ${t.topUpNumber ?? 'مستني الموافقة'}`,
+    `الطالب/ة: ${name} (${student?.registrationNumber ?? ''})`,
+    `المبلغ: ${Number(t.amount).toLocaleString('en-US')} جنيه — ${t.method}`,
+    t.approvedAt ? `التاريخ: ${t.approvedAt.toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' })}` : '',
+    'المحفظة بتدفع الفواتير لوحدها.',
+    company.receiptFooter || '',
   ].filter(Boolean).join('\n')
   return successResponse({
     id: t.id, topUpNumber: t.topUpNumber, status: t.status, amount: Number(t.amount), fee: Number(t.fee), method: t.method, source: t.source,

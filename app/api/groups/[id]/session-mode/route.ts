@@ -13,6 +13,7 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { canSeeGroup } from '@/lib/places/server'
 import { MODES } from '@/lib/delivery/modes'
 import { setSessionMode, setStudentSessionMode } from '@/lib/delivery/session-modes'
+import { cairoToday } from '@/lib/dates/cairo'
 
 const schema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -30,6 +31,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const { date, mode, note, studentId } = parsed.data
+  if (date < cairoToday() && !checkPermission(session.user.role, 'salaries', 'update')) {
+    return errors.conflict('This session is over: its way (branch / online) cannot change now · الحصة دي خلصت، طريقتها ماتتغيّرش دلوقتي')
+  }
   const r = studentId
     ? await setStudentSessionMode(id, studentId, date!, mode ?? null, session.user.id)
     : await setSessionMode(id, date!, mode ?? null, session.user.id, note)

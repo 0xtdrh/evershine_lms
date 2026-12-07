@@ -14,6 +14,7 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { updateTeacherSchema } from '@/lib/validation/teacher'
 import { isProfileImageDataUrl, sanitizeCloudinaryError, uploadProfileImageToCloudinary } from '@/lib/cloudinary'
 import type { Role } from '@prisma/client'
+import { dropPayFields, teacherForViewer } from '@/lib/teachers/pay-fields'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -60,7 +61,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
   const groups = offerings.map((o) => o.classSection).filter((g) => (seen.has(g.id) ? false : (seen.add(g.id), true)))
     .map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName}`.trim(), campus: g.campus?.name ?? '' }))
 
-  return successResponse({ ...teacher, groups })
+  return successResponse({ ...teacherForViewer(teacher, session.user.role as Role, teacher.userId === session.user.id), groups })
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
@@ -83,7 +84,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const parsed = updateTeacherSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
-  const { dateOfBirth, joiningDate, campusId, batchId, houseId, ...rest } = parsed.data
+  const { dateOfBirth, joiningDate, campusId, batchId, houseId, ...rest } = dropPayFields(parsed.data, session.user.role as Role)
 
   if (isProfileImageDataUrl(rest.profilePicture)) {
     try {
@@ -137,7 +138,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     return teacher
   })
 
-  return successResponse(updated, 'Teacher updated successfully')
+  return successResponse(teacherForViewer(updated, session.user.role as Role, updated.userId === session.user.id), 'Teacher updated successfully')
 }
 
 export async function DELETE(_req: NextRequest, { params }: RouteParams) {

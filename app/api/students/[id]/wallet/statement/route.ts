@@ -24,6 +24,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const role = session.user.role as Role
   const allowed = checkPermission(role, 'wallet', 'read') || checkPermission(role, 'refunds', 'read') || (await canViewReceipt({ id: session.user.id, role: session.user.role }, id, 'WALLET'))
   if (!allowed) return errors.forbidden()
+  // hunt 8/12: a family account ALWAYS goes through «is this my child?» (even if the Permissions page ever gives it wallet:read)
+  if (['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && !(await canViewReceipt({ id: session.user.id, role: session.user.role }, id, 'WALLET'))) return errors.forbidden()
   // M0: staff see wallets of students of their places
   if (!['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) && !(await canSeeStudent(session.user, id))) return errors.forbidden()
   const student = await prisma.student.findUnique({ where: { id }, select: { firstName: true, lastName: true, registrationNumber: true, campus: { select: { name: true } } } })

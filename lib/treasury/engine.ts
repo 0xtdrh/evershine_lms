@@ -96,10 +96,21 @@ export async function saveAccount(user: Who, input: AccountInput, id?: string) {
   const places = await loadPlaces(user)
   if (input.campusId ? !places.all && !places.campusIds.includes(input.campusId) : !places.all) throw new TreasuryError('Choose one of your branches (company accounts need every place)')
   if (id) await assertAccount(user, id)
+  // hunt 8/12 (bad scenarios): an edit that leaves a field out keeps it (it used to reset the opening balance to 0 and the
+  // opening date to today, so the balance jumped); an account is hidden only when it holds no money and no payment method
+  // still sends money into it (payments kept landing in a hidden box and its money vanished from the totals).
+  const was = id ? await prisma.moneyAccount.findUnique({ where: { id } }) : null
+  if (was && was.isActive && input.isActive === false) {
+    if (Math.abs(await accountBalance(was.id)) >= 0.01) throw new TreasuryError('Move the money out first: this account still holds a balance · حوّل الرصيد الأول، الحساب لسه فيه فلوس')
+    if (await prisma.accountRoute.count({ where: { accountId: was.id } })) throw new TreasuryError('A payment method still sends money here: change it in «Where each payment goes» first · فيه طريقة دفع لسه بتودّي فلوس هنا، غيّرها الأول')
+  }
   const data = {
     name: input.name.trim().slice(0, 100), kind: input.kind, campusId: input.campusId || null,
-    openingBalance: input.openingBalance ?? 0, openingDate: new Date(`${input.openingDate || cairoToday()}T00:00:00.000Z`),
-    isActive: input.isActive ?? true, notes: input.notes?.slice(0, 300) || null, sortOrder: input.sortOrder ?? 0,
+    openingBalance: input.openingBalance ?? (was ? was.openingBalance : 0),
+    openingDate: input.openingDate ? new Date(`${input.openingDate}T00:00:00.000Z`) : was ? was.openingDate : new Date(`${cairoToday()}T00:00:00.000Z`),
+    isActive: input.isActive ?? (was ? was.isActive : true),
+    notes: input.notes !== undefined ? input.notes?.slice(0, 300) || null : was ? was.notes : null,
+    sortOrder: input.sortOrder ?? (was ? was.sortOrder : 0),
   }
   return id ? prisma.moneyAccount.update({ where: { id }, data }) : prisma.moneyAccount.create({ data })
 }

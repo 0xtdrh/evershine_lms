@@ -4,6 +4,7 @@
  * (`frozen: true`) unless live=1. month_close:read or financial_reports:read.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import { successResponse } from '@/lib/api-response'
 import { reportFor } from '@/lib/month-close/engine'
@@ -21,18 +22,22 @@ function excelRows(r: MonthReport): Row[] {
     { section: 'Summary', item: 'Refunds approved', itemAr: 'المرتجعات', amount: -t.refunds },
     { section: 'Summary', item: 'Net income', itemAr: 'صافي الإيراد', amount: t.netIncome },
     { section: 'Summary', item: 'Expenses', itemAr: 'المصاريف', amount: -t.expenses },
-    { section: 'Summary', item: 'Salaries of the month', itemAr: 'مرتبات الشهر', amount: -t.salaries },
-    { section: 'Summary', item: 'Profit', itemAr: 'الربح', amount: t.profit },
-    { section: 'Summary', item: `Profit ${r.previous.ym}`, itemAr: `ربح ${r.previous.ym}`, amount: r.previous.profit },
+    ...(r.payHidden ? [] : [
+      { section: 'Summary', item: 'Salaries of the month', itemAr: 'مرتبات الشهر', amount: -t.salaries },
+      { section: 'Summary', item: 'Profit', itemAr: 'الربح', amount: t.profit },
+      { section: 'Summary', item: `Profit ${r.previous.ym}`, itemAr: `ربح ${r.previous.ym}`, amount: r.previous.profit },
+    ]),
   ]
   for (const x of r.incomeByMethod) rows.push({ section: 'Income by method', item: x.en, itemAr: x.ar, amount: x.amount })
   for (const x of r.incomeBySource) rows.push({ section: 'Income by source', item: x.en, itemAr: x.ar, amount: x.amount })
   for (const x of r.incomeByBranch) rows.push({ section: 'Income by branch', item: x.en, itemAr: x.ar, amount: x.amount })
   rows.push({ section: 'Refunds', item: 'Cash back', itemAr: 'كاش', amount: r.refunds.cash }, { section: 'Refunds', item: 'To the wallet', itemAr: 'على المحفظة', amount: r.refunds.wallet })
   for (const x of r.expensesByCategory) rows.push({ section: 'Expenses', item: x.en, itemAr: x.ar, amount: x.amount })
-  rows.push(
+  if (!r.payHidden) rows.push(
     { section: 'Salaries', item: 'Paid', itemAr: 'اتصرف', amount: r.salaries.paid },
     { section: 'Salaries', item: 'Not paid yet', itemAr: 'لسه متصرفش', amount: r.salaries.unpaid },
+  )
+  rows.push(
     { section: 'Invoices of the month', item: `Made (${r.invoices.count})`, itemAr: `اتعملت (${r.invoices.count})`, amount: r.invoices.total },
     { section: 'Invoices of the month', item: 'Discounts', itemAr: 'الخصومات', amount: r.invoices.discount },
     { section: 'Invoices of the month', item: 'Collected', itemAr: 'اتحصّل منها', amount: r.invoices.collected },
@@ -67,6 +72,7 @@ export async function GET(request: NextRequest) {
       ],
       rows: excelRows(r),
     })
+    await logSensitive(u.user.id, 'EXPORT', null, 'monthly report · ' + (sp.get('ym') ?? '')) // step 8: every export is recorded
     const buf = await wb.xlsx.writeBuffer()
     return new NextResponse(Buffer.from(buf as ArrayBuffer), {
       headers: {

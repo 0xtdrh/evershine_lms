@@ -3,6 +3,7 @@
  * GET ?month=YYYY-MM (&format=xlsx, team_rankings:export). Management (team_rankings:read) gets every list; anyone else on
  * the staff gets their own place only; families / students are refused.
  */
+import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import ExcelJS from 'exceljs'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       sheet('Instructors', data.instructors, data.metrics.instructors)
       for (const g of data.staff) sheet(`Staff ${g.role}`, g.rows, data.metrics.staff)
       sheet('Branches', data.branches, data.metrics.branches)
+      await logSensitive(user.id, 'EXPORT', null, 'team rankings · ' + data.month) // step 8: every export is recorded
       const buf = await wb.xlsx.writeBuffer()
       return new NextResponse(buf as ArrayBuffer, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="team-rankings-${data.month}.xlsx"` } })
     }

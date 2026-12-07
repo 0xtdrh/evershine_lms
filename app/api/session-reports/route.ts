@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   }
   const toQ = q.get('to'), fromQ = q.get('from')
   const to = isDay(toQ) ? toQ : cairoToday()
-  const from = isDay(fromQ) ? fromQ : new Date(Date.now() - 14 * DAY).toISOString().slice(0, 10)
+  const from = isDay(fromQ) ? fromQ : cairoToday(new Date(Date.now() - 14 * DAY))
   if (from > to) return errors.badRequest('"From" must be before "to"')
   const status = q.get('status')
   const [reports, noAttendance] = await Promise.all([

@@ -73,6 +73,9 @@ export const quizQuestionSchema = z.object({
   /** owner 30/11: the hint of THIS question switched off / how much of its points are kept after the hint (else the quiz's) */
   hintOff: z.boolean().optional(),
   hintKeepPct: z.number().min(0).max(100).nullable().optional(),
+  /** S493 (owner 8/12, optional): «why is this the answer» — shown only when the answers are shown (never during a try) */
+  explainEn: z.string().trim().max(1000).optional(),
+  explainAr: z.string().trim().max(1000).optional(),
 })
 export type QuizQuestion = z.infer<typeof quizQuestionSchema>
 

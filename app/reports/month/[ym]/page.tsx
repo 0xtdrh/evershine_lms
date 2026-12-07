@@ -96,8 +96,12 @@ function View({ ym }: { ym: string }) {
 
           <table className="mb-4 w-full text-center text-xs"><tbody><tr>
             <td className="border p-2"><b className="block text-base">{money(r.totals.netIncome)}</b>{L('net income', 'صافي الإيراد')}<Change now={r.totals.netIncome} before={r.previous.netIncome} /></td>
+            {r.payHidden ? (
+              <td className="border p-2"><b className="block text-base">{money(r.totals.expenses)}</b>{L('expenses', 'المصاريف')}</td>
+            ) : (<>
             <td className="border p-2"><b className="block text-base">{money(r.totals.totalCosts)}</b>{L('expenses + salaries', 'المصاريف + المرتبات')}<Change now={r.totals.totalCosts} before={r.previous.totalCosts} /></td>
             <td className="border p-2" style={{ background: '#eef3fb' }}><b className={`block text-base ${r.totals.profit < 0 ? 'text-rose-700' : ''}`}>{money(r.totals.profit)}</b>{L('profit', 'الربح')}<Change now={r.totals.profit} before={r.previous.profit} /></td>
+            </>)}
           </tr></tbody></table>
 
           <Section title={L('Profit & loss', 'الأرباح والخسائر')}>
@@ -106,9 +110,11 @@ function View({ ym }: { ym: string }) {
               { label: L('− Refunds approved', '− المرتجعات'), amount: r.totals.refunds },
               { label: L('Net income', 'صافي الإيراد'), amount: r.totals.netIncome, strong: true },
               { label: L('− Expenses', '− المصاريف'), amount: r.totals.expenses },
-              { label: L('− Salaries of the month', '− مرتبات الشهر'), amount: r.totals.salaries },
-              { label: L('Profit', 'الربح'), amount: r.totals.profit, strong: true },
-              { label: `${L('Profit of', 'ربح')} ${monthName(r.previous.ym, lang)}`, amount: r.previous.profit },
+              ...(r.payHidden ? [] : [
+                { label: L('− Salaries of the month', '− مرتبات الشهر'), amount: r.totals.salaries },
+                { label: L('Profit', 'الربح'), amount: r.totals.profit, strong: true },
+                { label: `${L('Profit of', 'ربح')} ${monthName(r.previous.ym, lang)}`, amount: r.previous.profit },
+              ]),
             ]} />
           </Section>
 
@@ -129,9 +135,11 @@ function View({ ym }: { ym: string }) {
               {r.expensesByCategory.length ? <Lines rows={r.expensesByCategory.map((x) => ({ label: ar ? x.ar : x.en, amount: x.amount, count: x.count }))} /> : <p className="text-xs text-gray-500">—</p>}
               {r.budget && <p className="mt-1 text-xs">{L('Budget', 'الميزانية')}: <b>{money(r.budget.budget)}</b> · {L('spent', 'المصروف')}: <b className={r.budget.actual > r.budget.budget ? 'text-rose-700' : ''}>{money(r.budget.actual)}</b></p>}
             </Section>
+            {!r.payHidden && (
             <Section title={L('Salaries of the month', 'مرتبات الشهر')}>
               <Lines rows={[{ label: L('Slips', 'قسايم'), amount: r.salaries.total, count: r.salaries.count }, { label: L('Paid', 'اتصرف'), amount: r.salaries.paid }, { label: L('Not paid yet', 'لسه متصرفش'), amount: r.salaries.unpaid }]} />
             </Section>
+            )}
             <Section title={L('Invoices made this month', 'فواتير الشهر')}>
               <Lines rows={[
                 { label: L('Invoices', 'الفواتير'), amount: r.invoices.total, count: r.invoices.count },

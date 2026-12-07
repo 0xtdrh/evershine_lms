@@ -119,8 +119,8 @@ export async function levelReport(studentId: string, classSectionId: string) {
     sessionRatings: await faces(studentId, levelGroups),
     result,
     recommendation: passed == null ? null : passed
-      ? { action: 'NEXT_LEVEL' as const, text: next ? `Ready for ${next.name}.` : 'Level completed — ready for the next course.' }
-      : { action: 'REPEAT' as const, text: `We recommend repeating ${level.name} to strengthen the basics.` },
+      ? { action: 'NEXT_LEVEL' as const, text: next ? `Ready for ${next.name}.` : 'Level completed — ready for the next course.', textAr: next ? `جاهز لـ ${next.name}.` : 'خلّص المستوى — جاهز للكورس اللي بعده.' }
+      : { action: 'REPEAT' as const, text: `We recommend repeating ${level.name} to strengthen the basics.`, textAr: `ننصح بإعادة ${level.name} علشان الأساسيات تثبت.` },
     lms: await lmsLevelSummary(studentId, levelGroups, level.subjectId),
     nextLevel: passed ? await nextLevelWishState(studentId, classSectionId) : null,
   }

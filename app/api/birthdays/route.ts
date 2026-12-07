@@ -38,5 +38,6 @@ export async function GET(request: NextRequest) {
   }
   if (groupIds && !groupIds.length) return successResponse({ today: cairoToday(), people: [] })
   const people = await birthdayPeople({ days, kinds, campusId, groupIds })
-  return successResponse({ today: cairoToday(), people: people.map((p) => ({ ...p, greeting: birthdayText(p.name.split(' ')[0]) })) })
+  // S495 (owner 8/12): instructors greet in class / through the office — no family numbers
+  return successResponse({ today: cairoToday(), people: people.map((p) => ({ ...p, ...(role === 'TEACHER' && { phone: null }), greeting: birthdayText(p.name.split(' ')[0]) })) })
 }

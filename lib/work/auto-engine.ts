@@ -74,6 +74,39 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
   return t.id
 }
 
+/** S495: kinds made because a person asked (not found by the sweep) — the sweep never closes them */
+const ASKED_KINDS = new Set(['TEACHER_FOLLOWUP'])
+
+/**
+ * S495 (owner 8/12): an instructor asks the office to follow a student up. One task a student a day (a second ask the same day
+ * = { already: true }). The task carries who asked, why and the note.
+ */
+export async function requestFollowUp(byUserId: string, student: { id: string; name: string; campusId: string | null }, note: string, reasons: string[], groupCampusId: string | null = null) {
+  const settings = await autoSettings()
+  const ref = `${student.id}:${cairoToday()}`
+  if (await prisma.workTask.findFirst({ where: { sourceKey: sourceKey('TEACHER_FOLLOWUP', ref) }, select: { id: true } })) return { already: true, taskId: null }
+  if (!settings.kinds.TEACHER_FOLLOWUP?.on) return { already: false, taskId: null, off: true }
+  const by = (await staffNames([byUserId])).get(byUserId) ?? ''
+  const why = reasons.map((r) => r.toLowerCase().replace(/_/g, ' ')).join(', ')
+  // owner 8/12: the front desk of the GROUP's place (a branch, or the online place for online / recorded groups); a place
+  // with nobody in that job → the instructor's own branch → the main branch → (none) the branch managers
+  const a = settings.kinds.TEACHER_FOLLOWUP?.assignee
+  const role = a?.kind === 'ROLE' ? a.role : null
+  const own = await prisma.teacher.findFirst({ where: { userId: byUserId }, select: { campusId: true } })
+  const main = await prisma.campus.findFirst({ where: { kind: 'MAIN', isActive: true }, select: { id: true } })
+  const order = [...new Set([groupCampusId, own?.campusId, main?.id, student.campusId].filter((x): x is string => !!x))]
+  let campusId = order[0] ?? student.campusId
+  const rel = role ? PROFILE_CAMPUS(role) : undefined
+  if (role && rel) for (const c of order) {
+    if (await prisma.user.count({ where: { isActive: true, role: role as never, [rel]: { campusId: c } } })) { campusId = c; break }
+  }
+  const taskId = await makeTask(settings, 'TEACHER_FOLLOWUP', ref, campusId, {
+    title: `${autoKind('TEACHER_FOLLOWUP')!.ar}: ${student.name}`, href: `/dashboard/students/${student.id}`, linkType: 'STUDENT', linkId: student.id,
+    steps: [`${by ? `من ${by}` : 'من المدرّس'}${why ? ` — ${why}` : ''}`, ...(note ? [note] : []), 'كلّم العيلة وسجّل المكالمة في سجل التواصل'].map((x) => x.slice(0, 200)),
+  })
+  return { already: false, taskId }
+}
+
 /** S174: close the open automatic tasks of a kind whose thing is solved (refs no longer needed). */
 async function closeSolved(kind: string, stillNeeded: Set<string>, prefix = '') {
   const open = await prisma.workTask.findMany({ where: { autoKind: kind, status: { not: 'DONE' }, ...(prefix ? { sourceKey: { startsWith: `${kind}:${prefix}` } } : {}) }, select: { id: true, sourceKey: true } })
@@ -175,7 +208,7 @@ export async function autoTasksSweep() {
     }
 
     // ── S174: close what is solved (the daily list: only today's, older ones close at the end of their day) ──
-    for (const k of AUTO_KINDS) out.closed += await closeSolved(k.key, need.get(k.key) ?? new Set())
+    for (const k of AUTO_KINDS) if (!ASKED_KINDS.has(k.key)) out.closed += await closeSolved(k.key, need.get(k.key) ?? new Set())
 
     // ── S172: late ones climb ──
     const late = await prisma.workTask.findMany({ where: { autoKind: { not: null }, status: { not: 'DONE' }, deadlineAt: { lt: new Date() }, escalation: { lt: 2 } }, select: { id: true, title: true, deadlineAt: true, escalation: true, campusId: true, assigneeId: true } })

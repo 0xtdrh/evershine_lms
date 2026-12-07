@@ -253,7 +253,7 @@ export async function addMoment(user: User, studentId: string, input: { title: s
   if (!(await canManageStudent(user, studentId))) return fail('FORBIDDEN', 'Staff add album moments')
   if (input.media) { const c = checkUpload(input.media, profileFolder(studentId), await getProfileSettings()); if (!c.ok) return fail('INVALID', c.message!) }
   await prisma.profileMoment.create({ data: { studentId, title: input.title.slice(0, 160), note: input.note?.slice(0, 500) || null, takenAt: input.takenAt ? new Date(input.takenAt) : new Date(), media: (input.media ?? undefined) as unknown as Prisma.InputJsonValue | undefined, createdById: user.id } })
-  await notifyFamilies([studentId], 'PROFILE_UPDATE', (s) => ({ title: 'New in the album', message: `${s.firstName}: ${input.title}`, relatedId: studentId }), { includeStudent: true })
+  await notifyFamilies([studentId], 'PROFILE_UPDATE', (s) => ({ title: 'New in the album', titleAr: 'صورة جديدة في الألبوم', message: `${s.firstName}: ${input.title}`, messageAr: `${s.firstName}: ${input.title}`, relatedId: studentId }), { includeStudent: true })
   return { ok: true }
 }
 

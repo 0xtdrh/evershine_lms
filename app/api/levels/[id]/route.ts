@@ -100,6 +100,19 @@ export async function DELETE(
   if (existing._count.classSections > 0) {
     return errors.conflict('Cannot delete a level that still has groups assigned to it')
   }
+  const used = (await Promise.all([
+    prisma.curriculumEdition.count({ where: { levelId: id } }).then((n) => [n, 'curriculum', 'المنهج'] as const),
+    prisma.recordedCourse.count({ where: { levelId: id } }).then((n) => [n, 'recorded course', 'كورس مسجّل'] as const),
+    prisma.courseBooking.count({ where: { levelId: id } }).then((n) => [n, 'bookings', 'حجوزات'] as const),
+    prisma.feeInvoice.count({ where: { levelId: id } }).then((n) => [n, 'invoices', 'فواتير'] as const),
+    prisma.waitingListEntry.count({ where: { levelId: id } }).then((n) => [n, 'waiting list', 'قايمة الانتظار'] as const),
+    prisma.question.count({ where: { levelId: id } }).then((n) => [n, 'question bank', 'بنك الأسئلة'] as const),
+    prisma.placePrice.count({ where: { levelId: id } }).then((n) => [n, 'place prices', 'أسعار الأماكن'] as const),
+    prisma.oneToOneRequest.count({ where: { levelId: id } }).then((n) => [n, 'One-to-One requests', 'طلبات One-to-One'] as const),
+  ])).filter(([n]) => n > 0)
+  if (used.length) {
+    return errors.conflict(`This level is used by: ${used.map(([n, en]) => `${en} (${n})`).join(', ')} — switch it off instead of deleting it · المستوى ده مستخدم في: ${used.map(([n, , ar]) => `${ar} (${n})`).join('، ')} — اقفله بدل ما تمسحه`)
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.level.delete({ where: { id } })

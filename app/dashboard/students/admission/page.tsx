@@ -434,7 +434,7 @@ export default function AdmissionPage() {
                 <FieldError message={errors.lastName?.message} />
               </div>
               <div className="space-y-1.5">
-                <RequiredLabel>Father&apos;s Name</RequiredLabel>
+                <RequiredLabel>{L("Father's Name", 'اسم الأب')}</RequiredLabel>
                 <Input {...register('fatherName')} className={errors.fatherName ? 'border-destructive focus-visible:ring-destructive' : ''} placeholder={L('Father\'s full name', 'اسم الأب بالكامل')} />
                 <FieldError message={errors.fatherName?.message} />
               </div>
@@ -448,23 +448,23 @@ export default function AdmissionPage() {
                 <Input {...register('fullNameEn')} placeholder={L('Ahmed Mohamed Ali Hassan', 'أحمد محمد علي حسن')} />
               </div>
               <div className="space-y-1.5">
-                <Label>Father&apos;s Phone</Label>
+                <Label>{L("Father's Phone", 'موبايل الأب')}</Label>
                 <Input {...register('fatherPhoneNumber')} placeholder="01012345678" />
               </div>
               <div className="space-y-1.5">
-                <Label>Father&apos;s Occupation</Label>
+                <Label>{L("Father's Occupation", 'شغلانة الأب')}</Label>
                 <Input {...register('fatherOccupation')} placeholder={L('e.g. Teacher, Business', 'مثلاً: مدرس، أعمال حرة')} />
               </div>
               <div className="space-y-1.5">
-                <Label>Mother&apos;s Name <span className="text-muted-foreground text-xs">{L('(optional)', '(اختياري)')}</span></Label>
+                <Label>{L("Mother's Name", 'اسم الأم')} <span className="text-muted-foreground text-xs">{L('(optional)', '(اختياري)')}</span></Label>
                 <Input {...register('motherName')} placeholder={L('Mother\'s full name', 'اسم الأم بالكامل')} />
               </div>
               <div className="space-y-1.5">
-                <Label>Mother&apos;s Phone</Label>
+                <Label>{L("Mother's Phone", 'موبايل الأم')}</Label>
                 <Input {...register('motherPhoneNumber')} placeholder="01012345678" />
               </div>
               <div className="space-y-1.5">
-                <Label>Mother&apos;s Occupation</Label>
+                <Label>{L("Mother's Occupation", 'شغلانة الأم')}</Label>
                 <Input {...register('motherOccupation')} placeholder={L('e.g. Doctor, Housewife', 'مثلاً: دكتورة، ربة منزل')} />
               </div>
               <div className="space-y-1.5">

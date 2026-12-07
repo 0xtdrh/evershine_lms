@@ -12,7 +12,7 @@ import { paymentErrorResponse, recordPayment } from '@/lib/fees/record-payment'
 import { PROOF_METHOD } from '@/lib/fees/payment-settings'
 import { errors, successResponse } from '@/lib/api-response'
 import { proofActionSchema } from '@/lib/validation/accountant-fee'
-import { dispatchNotification } from '@/lib/notifications/in-app'
+import { notifyProofDecision } from '@/lib/fees/proof-notify'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
 async function PATCH_(
@@ -99,10 +99,7 @@ async function PATCH_(
       audit: { action: 'UPDATE', entityType: 'FeeInvoice', extra: { proofStatus: 'APPROVED', amountApproved: amountToPay } },
     })
     if ('code' in r) return paymentErrorResponse(r)
-    try {
-      await prisma.notification.create({
-        data: {
-          userId: existing.student.userId,
+    await notifyProofDecision(existing.studentId, existing.student.userId, {
           title: r.invoiceStatus === 'PAID' ? 'Fee Payment Approved — Fully Paid' : 'Fee Payment Approved — Partial',
           message: r.invoiceStatus === 'PAID'
             ? `Your payment proof for invoice #${existing.challanNumber} has been verified. Your fee is now fully paid. Receipt ${r.receiptNumber}.`
@@ -111,14 +108,8 @@ async function PATCH_(
           messageAr: r.invoiceStatus === 'PAID'
             ? `إيصال الدفع لفاتورة #${existing.challanNumber} اتراجع، والفاتورة اتدفعت كلها. إيصال ${r.receiptNumber}.`
             : `اتقبل دفع ${r.amount.toLocaleString()} ج.م لفاتورة #${existing.challanNumber}. الباقي ${r.remaining.toLocaleString()} ج.م. إيصال ${r.receiptNumber}.`,
-          type: 'FEE_UPDATE',
           relatedId: invoiceId,
-        },
-      })
-    } catch (err) {
-      console.error('[PROOF_APPROVE_NOTIFY]', err)
-    }
-    dispatchNotification({ type: 'PROOF_APPROVED', invoiceId, studentId: existing.studentId })
+    })
     return successResponse({ receiptNumber: r.receiptNumber, paymentId: r.payment.id, invoiceStatus: r.invoiceStatus }, 'Payment proof approved successfully')
   }
 
@@ -128,22 +119,17 @@ async function PATCH_(
       where: { id: invoiceId },
       data: { proofStatus: 'REJECTED', proofRemarks: remarks ? `Rejected: ${remarks}` : 'Rejected' },
     })
-    await tx.notification.create({
-      data: {
-        userId: existing.student.userId,
-        title: 'Payment Proof Rejected',
-        message: `Your payment proof for invoice #${existing.challanNumber} was rejected.${remarks ? ` Reason: ${remarks}` : ' Please contact the accounts office.'}`,
-        titleAr: 'إيصال الدفع اترفض',
-        messageAr: `إيصال الدفع لفاتورة #${existing.challanNumber} اترفض.${remarks ? ` السبب: ${remarks}` : ' كلّم الحسابات.'}`,
-        type: 'FEE_UPDATE',
-        relatedId: invoiceId,
-      },
-    })
     await tx.auditLog.create({
       data: { userId: session.user.id, action: 'UPDATE', entityType: 'FeeInvoice', entityId: invoiceId, changes: { proofStatus: 'REJECTED', remarks } },
     })
   })
-  dispatchNotification({ type: 'PROOF_REJECTED', invoiceId, studentId: existing.studentId, reason: remarks ?? 'Invalid or unreadable proof' })
+  await notifyProofDecision(existing.studentId, existing.student.userId, {
+    title: 'Payment Proof Rejected',
+    message: `Your payment proof for invoice #${existing.challanNumber} was rejected.${remarks ? ` Reason: ${remarks}` : ' Please contact the accounts office.'}`,
+    titleAr: 'إيصال الدفع اترفض',
+    messageAr: `إيصال الدفع لفاتورة #${existing.challanNumber} اترفض.${remarks ? ` السبب: ${remarks}` : ' كلّم الحسابات.'}`,
+    relatedId: invoiceId,
+  })
   return successResponse(null, 'Payment proof rejected successfully')
 }
 

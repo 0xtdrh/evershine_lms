@@ -191,7 +191,7 @@ export default function StudentsListPage() {
 
   const handleSuspend = async (student: Student) => {
     if (!canManage) return
-    if (!(await ask(`Suspend ${student.firstName} ${student.lastName} (${student.registrationNumber})?`))) return
+    if (!(await ask(L(`Suspend ${student.firstName} ${student.lastName} (${student.registrationNumber})?`, `توقّف ${student.firstName} ${student.lastName} (${student.registrationNumber})؟`)))) return
     setSuspendingId(student.id)
     try {
       await fetchApi(`/api/students/${student.id}`, { method: 'DELETE' })

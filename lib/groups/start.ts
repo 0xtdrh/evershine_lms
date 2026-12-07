@@ -257,7 +257,7 @@ export async function nextMonthDeadlines() {
         await prisma.studentEnrollment.update({ where: { id: e.id }, data: { payNoticeStage: stage } })
         reminded++
       }
-      const keepUntil = new Date(Date.now() + p.nextMonthKeepDays * 86_400_000).toISOString().slice(0, 10)
+      const keepUntil = cairoToday(new Date(Date.now() + p.nextMonthKeepDays * 86_400_000))
       await notifyFamilies([e.studentId], 'INVOICE_NEW', (st) => stage === 3 ? ({
         title: `${st.firstName} is paused in ${g.className} until the invoice is paid`, message: `${amount ?? ''} EGP. The seat is kept until ${fmt(keepUntil, false)}.`,
         titleAr: `${st.firstName} ${forChild(st, 'واقف', 'واقفة')} في ${g.className} لحد ما الفاتورة تتدفع`, messageAr: `${amount ?? ''} ج.م. المكان محجوز لحد ${fmt(keepUntil, true)}.`, relatedId: g.id,

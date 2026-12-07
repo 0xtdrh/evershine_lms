@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod'
+import { cairoToday } from '@/lib/dates/cairo'
 import { sessionShiftSchema } from '@/lib/validation/shift'
 import { deliveryModeSchema } from '@/lib/validation/academic'
 
@@ -15,7 +16,9 @@ const dateOrDateTimeString = z.preprocess((value) => {
     return `${value}T00:00:00.000Z`
   }
   return value
-}, z.string().datetime({ message: 'Invalid date of birth' }))
+}, z.string().datetime({ message: 'Invalid date of birth' })
+  // hunt 8/12 (bad scenario): a birth date in the future or a typo year (0201) broke every age rule (kid mode, gifts, suggestions)
+  .refine((v) => v.slice(0, 10) >= '1900-01-01' && v.slice(0, 10) <= cairoToday(), { message: 'The date of birth must be a real date before today · تاريخ الميلاد لازم يكون تاريخ صحيح قبل النهارده' }))
 
 const optionalCuid = z.preprocess((value) => {
   if (typeof value === 'string' && value.trim() === '') return undefined

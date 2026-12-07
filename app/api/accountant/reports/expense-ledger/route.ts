@@ -6,6 +6,7 @@
  *   ?startDate&endDate&paymentSource&campusId&export=excel
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { onePlace } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest, NextResponse } from 'next/server'
@@ -143,6 +144,7 @@ export async function GET(req: NextRequest) {
         end: endDate,
         paymentSource,
       })
+      await logSensitive(session.user.id, 'EXPORT', null, 'expense ledger') // step 8: every export is recorded
       const buffer = await workbook.xlsx.writeBuffer()
       const bytes = Buffer.from(buffer)
       const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
