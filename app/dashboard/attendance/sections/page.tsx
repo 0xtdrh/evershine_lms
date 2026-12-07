@@ -80,7 +80,7 @@ export default function SectionAttendancePage() {
   const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>({})
   // a02 batch 5: online detail + minutes per student (starts from what was saved)
   const [presence, setPresence] = useState<Record<string, Presence>>({})
-  const [exportStartDate, setExportStartDate] = useState(new Date(new Date().setDate(new Date().getDate() - 7)).toISOString().split('T')[0])
+  const [exportStartDate, setExportStartDate] = useState(() => cairoToday(new Date(Date.now() - 7 * 86_400_000)))
   const [exportEndDate, setExportEndDate] = useState(cairoToday())
 
   const { data: years } = useQuery({

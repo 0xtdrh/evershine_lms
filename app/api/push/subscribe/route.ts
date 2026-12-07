@@ -10,7 +10,9 @@ import { publicKey, removeSubscription, saveSubscription } from '@/lib/push/engi
 
 export const dynamic = 'force-dynamic'
 
-const subSchema = z.object({ endpoint: z.string().url().max(2000), keys: z.object({ p256dh: z.string().min(10).max(300), auth: z.string().min(4).max(100) }) })
+const PUSH_HOSTS = [/(^|\.)fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/]
+const pushEndpoint = z.string().url().max(2000).refine((v) => { try { const u = new URL(v); return u.protocol === 'https:' && PUSH_HOSTS.some((r) => r.test(u.hostname)) } catch { return false } }, 'Not a push service address')
+const subSchema = z.object({ endpoint: pushEndpoint, keys: z.object({ p256dh: z.string().min(10).max(300), auth: z.string().min(4).max(100) }) })
 
 export async function GET() {
   const { session, error } = await requireSession()

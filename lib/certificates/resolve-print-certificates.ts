@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma'
+import { loadPlaces } from '@/lib/places/server'
+import { studentWhere } from '@/lib/places/rules'
 import type { PrintCertificate, PrintFieldLayout } from './pdf-renderer'
 
 export interface ResolvedPrintCertificate extends PrintCertificate {
@@ -19,13 +21,16 @@ export interface ResolvedPrintCertificate extends PrintCertificate {
  * instead of being silently skipped by buildCertificatesPdf.
  */
 export async function resolvePrintCertificates(
-  certificateIds: string[]
+  certificateIds: string[],
+  viewer?: { id: string; role: string },
 ): Promise<ResolvedPrintCertificate[]> {
   if (certificateIds.length === 0) return []
+  // M0: a viewer outside «all places» only gets certificates of students in his places
+  const places = viewer ? await loadPlaces(viewer as never) : null
 
   const [certificates, defaultTemplate] = await Promise.all([
     prisma.certificate.findMany({
-      where: { id: { in: certificateIds }, status: 'VALID' },
+      where: { id: { in: certificateIds }, status: 'VALID', ...(places && !places.all ? { student: studentWhere(places) } : {}) },
       include: {
         student: { select: { id: true, firstName: true, lastName: true, fullNameEn: true, fullNameAr: true } },
         subject: { select: { id: true, name: true } },

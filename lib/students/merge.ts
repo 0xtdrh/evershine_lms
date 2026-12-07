@@ -10,6 +10,7 @@
  * money rows never clash silently: the merge stops instead.
  */
 
+import { withNamedLock } from '@/lib/db/named-lock'
 import { Prisma, type Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
@@ -177,8 +178,13 @@ async function runMerge(keepId: string, dupId: string) {
 }
 
 async function doMerge(id: string, deciderId: string) {
+  return withNamedLock('tn-student-merge', () => doMergeOnce(id, deciderId), () => fail(409, 'Another merge is running, try again · فيه دمج شغال دلوقتي، جرّب تاني'), 60)
+}
+
+async function doMergeOnce(id: string, deciderId: string) {
   const r = await prisma.studentMerge.findUnique({ where: { id } })
   if (!r) return fail(404, 'Request not found')
+  if (r.status !== 'PENDING') return fail(409, 'This request is already decided · الطلب ده اتقرر خلاص')
   try {
     const result = await runMerge(r.keepId, r.dupId)
     await prisma.studentMerge.update({ where: { id }, data: { status: 'DONE', decidedById: deciderId, decidedAt: new Date(), result: result as never } })
@@ -221,7 +227,8 @@ export async function decideMerge(user: User, id: string, approve: boolean, note
   if (!r || !(await canSeeStudent(user as never, r.keepId))) return fail(404, 'Request not found')
   if (r.status !== 'PENDING') return fail(409, 'This request is already decided · الطلب ده اتقرر خلاص')
   if (!approve) {
-    await prisma.studentMerge.update({ where: { id }, data: { status: 'REJECTED', decidedById: user.id, decidedAt: new Date(), decisionNote: note?.trim() || null } })
+    const claimed = await prisma.studentMerge.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'REJECTED', decidedById: user.id, decidedAt: new Date(), decisionNote: note?.trim() || null } })
+    if (claimed.count !== 1) return fail(409, 'This request is already decided · الطلب ده اتقرر خلاص')
     await notifyUsers([r.requestedById], 'STUDENT_MERGE', { title: 'Merge rejected', titleAr: 'طلب الدمج اترفض', message: `${r.dupName} → ${r.keepName}${note ? `: ${note}` : ''}`, messageAr: `${r.dupName} ← ${r.keepName}${note ? `: ${note}` : ''}`, relatedId: id })
     return { ok: true, value: { id, status: 'REJECTED' } }
   }

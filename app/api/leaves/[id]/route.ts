@@ -88,135 +88,145 @@ export async function PUT(
   // EMERGENCY/SICK leaves bypass penalty logic per admin configuration
   const isExemptLeaveType = leave.leaveType === 'EMERGENCY' || leave.leaveType === 'SICK'
 
-  const [updatedLeave] = await prisma.$transaction(async (tx) => {
-    const updated = await tx.leaveRequest.update({
-      where: { id: leaveId },
-      data: {
-        status,
-        remarks: remarks ?? null,
-        reviewedBy: userId,
-        reviewedName: userName,
-      },
-    })
+  class AlreadyReviewed extends Error {}
+  let decided
+  try {
+    decided = await prisma.$transaction(async (tx) => {
+      const took = await tx.leaveRequest.updateMany({
+        where: { id: leaveId, status: 'PENDING' },
+        data: {
+          status,
+          remarks: remarks ?? null,
+          reviewedBy: userId,
+          reviewedName: userName,
+        },
+      })
+      if (took.count !== 1) throw new AlreadyReviewed()
+      const updated = await tx.leaveRequest.findUniqueOrThrow({ where: { id: leaveId } })
 
-    // ─── Penalty Logic (only on APPROVED non-exempt leaves) ────────────────
-    if (isApproved && !isExemptLeaveType) {
-      const currentMonth = new Date().getMonth() + 1
-      const currentYear = new Date().getFullYear()
-      const monthStart = new Date(currentYear, currentMonth - 1, 1)
-      const monthEnd = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999)
+      // ─── Penalty Logic (only on APPROVED non-exempt leaves) ────────────────
+      if (isApproved && !isExemptLeaveType) {
+        const currentMonth = new Date().getMonth() + 1
+        const currentYear = new Date().getFullYear()
+        const monthStart = new Date(currentYear, currentMonth - 1, 1)
+        const monthEnd = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999)
 
-      if (leave.applicantRole === 'TEACHER') {
-        // Look up teacher penalty policy
-        const teacher = await tx.teacher.findFirst({
-          where: { userId: leave.applicantId },
-        })
-
-        if (teacher) {
-          const teacherPolicy = await tx.teacherPenaltyPolicy.findFirst({
-            where: {
-              isActive: true,
-              OR: [
-                { campusId: teacher.campusId ?? undefined },
-                { campusId: null },
-              ],
-            },
-            orderBy: { createdAt: 'desc' },
+        if (leave.applicantRole === 'TEACHER') {
+          // Look up teacher penalty policy
+          const teacher = await tx.teacher.findFirst({
+            where: { userId: leave.applicantId },
           })
 
-          if (teacherPolicy && teacherPolicy.allowedLeavesPerMonth > 0) {
-            const approvedThisMonth = await tx.leaveRequest.count({
+          if (teacher) {
+            const teacherPolicy = await tx.teacherPenaltyPolicy.findFirst({
               where: {
-                applicantId: leave.applicantId,
-                applicantRole: 'TEACHER',
-                status: 'APPROVED',
-                leaveType: { notIn: ['EMERGENCY', 'SICK'] },
-                startDate: { gte: monthStart, lte: monthEnd },
+                isActive: true,
+                OR: [
+                  { campusId: teacher.campusId ?? undefined },
+                  { campusId: null },
+                ],
               },
+              orderBy: { createdAt: 'desc' },
             })
 
-            const totalAfterApproval = approvedThisMonth + 1
+            if (teacherPolicy && teacherPolicy.allowedLeavesPerMonth > 0) {
+              const approvedThisMonth = await tx.leaveRequest.count({
+                where: {
+                  applicantId: leave.applicantId,
+                  applicantRole: 'TEACHER',
+                  status: 'APPROVED',
+                  leaveType: { notIn: ['EMERGENCY', 'SICK'] },
+                  startDate: { gte: monthStart, lte: monthEnd },
+                },
+              })
 
-            if (totalAfterApproval > teacherPolicy.allowedLeavesPerMonth) {
-              const penaltyAmount = Number(teacherPolicy.leavePenaltyAmount)
-              if (penaltyAmount > 0) {
-                await createTeacherLeaveAssessment(tx, {
-                  leaveId,
-                  teacherId: teacher.id,
-                  teacherPolicyId: teacherPolicy.id,
-                  amount: penaltyAmount,
-                  leaveCount: totalAfterApproval,
-                  allowedLeaves: teacherPolicy.allowedLeavesPerMonth,
-                  startDate: leave.startDate,
-                })
-                // Keep the teacher informed; finance posts the pending assessment
-                // to a salary slip after review.
-                await tx.notification.create({
-                  data: {
-                    userId: leave.applicantId,
-                    title: '⚠️ Leave Penalty — Salary Deduction Notice',
-                    message: `A pending salary deduction of EGP ${penaltyAmount.toLocaleString()} was recorded. You have used ${totalAfterApproval} leave(s), exceeding the allowed limit of ${teacherPolicy.allowedLeavesPerMonth}/month. HR must review it before posting.`,
-                    titleAr: '⚠️ خصم من المرتب بسبب الإجازات',
-                    messageAr: `اتسجل خصم ${penaltyAmount.toLocaleString()} ج.م من المرتب: خدت ${totalAfterApproval} إجازة، والمسموح ${teacherPolicy.allowedLeavesPerMonth} في الشهر.`,
-                    type: 'INFO',
-                    relatedId: leaveId,
-                    isRead: false,
-                  },
-                })
+              const totalAfterApproval = approvedThisMonth + 1
+
+              if (totalAfterApproval > teacherPolicy.allowedLeavesPerMonth) {
+                const penaltyAmount = Number(teacherPolicy.leavePenaltyAmount)
+                if (penaltyAmount > 0) {
+                  await createTeacherLeaveAssessment(tx, {
+                    leaveId,
+                    teacherId: teacher.id,
+                    teacherPolicyId: teacherPolicy.id,
+                    amount: penaltyAmount,
+                    leaveCount: totalAfterApproval,
+                    allowedLeaves: teacherPolicy.allowedLeavesPerMonth,
+                    startDate: leave.startDate,
+                  })
+                  // Keep the teacher informed; finance posts the pending assessment
+                  // to a salary slip after review.
+                  await tx.notification.create({
+                    data: {
+                      userId: leave.applicantId,
+                      title: '⚠️ Leave Penalty — Salary Deduction Notice',
+                      message: `A pending salary deduction of EGP ${penaltyAmount.toLocaleString()} was recorded. You have used ${totalAfterApproval} leave(s), exceeding the allowed limit of ${teacherPolicy.allowedLeavesPerMonth}/month. HR must review it before posting.`,
+                      titleAr: '⚠️ خصم من المرتب بسبب الإجازات',
+                      messageAr: `اتسجل خصم ${penaltyAmount.toLocaleString()} ج.م من المرتب: خدت ${totalAfterApproval} إجازة، والمسموح ${teacherPolicy.allowedLeavesPerMonth} في الشهر.`,
+                      type: 'INFO',
+                      relatedId: leaveId,
+                      isRead: false,
+                    },
+                  })
+                }
               }
             }
           }
         }
       }
-    }
-    // ─── End Penalty Logic ─────────────────────────────────────────────────
+      // ─── End Penalty Logic ─────────────────────────────────────────────────
 
-    // Standard approval/rejection notification
-    const leaveTypeFriendly = leave.leaveType.charAt(0) + leave.leaveType.slice(1).toLowerCase()
-    const startFormatted = new Date(leave.startDate).toLocaleDateString('en-GB', {
-      year: 'numeric', month: 'long', day: 'numeric',
+      // Standard approval/rejection notification
+      const leaveTypeFriendly = leave.leaveType.charAt(0) + leave.leaveType.slice(1).toLowerCase()
+      const startFormatted = new Date(leave.startDate).toLocaleDateString('en-GB', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      })
+      const endFormatted = new Date(leave.endDate).toLocaleDateString('en-GB', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      })
+
+      const notifTitle = isApproved ? `✅ Leave Request Approved` : `❌ Leave Request Rejected`
+      const notifMessage = isApproved
+        ? `Your ${leaveTypeFriendly} Leave request from ${startFormatted} to ${endFormatted} has been approved by ${userName}.${remarks ? ` Remarks: "${remarks}"` : ''}`
+        : `Your ${leaveTypeFriendly} Leave request from ${startFormatted} to ${endFormatted} has been rejected by ${userName}.${remarks ? ` Reason: "${remarks}"` : ' Please reapply with updated details if necessary.'}`
+
+      await tx.notification.create({
+        data: {
+          userId: leave.applicantId,
+          title: notifTitle,
+          message: notifMessage,
+          titleAr: isApproved ? '✅ طلب الإجازة اتوافق عليه' : '❌ طلب الإجازة اترفض',
+          messageAr: isApproved
+            ? `طلب إجازتك من ${startFormatted} لـ ${endFormatted} اتوافق عليه من ${userName}.${remarks ? ` ملاحظات: "${remarks}"` : ''}`
+            : `طلب إجازتك من ${startFormatted} لـ ${endFormatted} اترفض من ${userName}.${remarks ? ` السبب: "${remarks}"` : ''}`,
+          type: isApproved ? 'LEAVE_APPROVED' : 'LEAVE_REJECTED',
+          relatedId: leaveId,
+          isRead: false,
+        },
+      })
+
+      await logAudit({
+        prismaClient: tx,
+        userId,
+        action: isApproved ? 'APPROVE' : 'REJECT',
+        entityType: 'LeaveRequest',
+        entityId: leaveId,
+        changes: {
+          status,
+          reviewedBy: userId,
+          reviewedName: userName,
+          remarks: remarks ?? null,
+        },
+        request,
+      })
+
+      return [updated]
     })
-    const endFormatted = new Date(leave.endDate).toLocaleDateString('en-GB', {
-      year: 'numeric', month: 'long', day: 'numeric',
-    })
-
-    const notifTitle = isApproved ? `✅ Leave Request Approved` : `❌ Leave Request Rejected`
-    const notifMessage = isApproved
-      ? `Your ${leaveTypeFriendly} Leave request from ${startFormatted} to ${endFormatted} has been approved by ${userName}.${remarks ? ` Remarks: "${remarks}"` : ''}`
-      : `Your ${leaveTypeFriendly} Leave request from ${startFormatted} to ${endFormatted} has been rejected by ${userName}.${remarks ? ` Reason: "${remarks}"` : ' Please reapply with updated details if necessary.'}`
-
-    await tx.notification.create({
-      data: {
-        userId: leave.applicantId,
-        title: notifTitle,
-        message: notifMessage,
-        titleAr: isApproved ? '✅ طلب الإجازة اتوافق عليه' : '❌ طلب الإجازة اترفض',
-        messageAr: isApproved
-          ? `طلب إجازتك من ${startFormatted} لـ ${endFormatted} اتوافق عليه من ${userName}.${remarks ? ` ملاحظات: "${remarks}"` : ''}`
-          : `طلب إجازتك من ${startFormatted} لـ ${endFormatted} اترفض من ${userName}.${remarks ? ` السبب: "${remarks}"` : ''}`,
-        type: isApproved ? 'LEAVE_APPROVED' : 'LEAVE_REJECTED',
-        relatedId: leaveId,
-        isRead: false,
-      },
-    })
-
-    await logAudit({
-      prismaClient: tx,
-      userId,
-      action: isApproved ? 'APPROVE' : 'REJECT',
-      entityType: 'LeaveRequest',
-      entityId: leaveId,
-      changes: {
-        status,
-        reviewedBy: userId,
-        reviewedName: userName,
-        remarks: remarks ?? null,
-      },
-      request,
-    })
-
-    return [updated]
-  })
+  } catch (e) {
+    if (e instanceof AlreadyReviewed) return errors.conflict('This leave request has already been reviewed.')
+    throw e
+  }
+  const [updatedLeave] = decided
 
   return successResponse(updatedLeave, {
     message: `Leave request ${status.toLowerCase()} and applicant notified.`,

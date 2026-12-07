@@ -5,6 +5,7 @@
  * (visits, sign-ins, active time, average visit, last seen), plus who never opened it in the period. Data: /api/usage.
  */
 
+import { cairoToday } from '@/lib/dates/cairo'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -19,7 +20,7 @@ interface Person { userId: string; name: string; role: string; visits: number; l
 interface Data { from: string; to: string; total: { people: number; visits: number; activeSeconds: number; logins: number; avgVisitMin: number }; people: Person[]; never: { userId: string; name: string; role: string }[] }
 
 const ROLE_AR: Record<string, string> = { STUDENT: 'طالب', PARENT: 'ولي أمر', GUARDIAN: 'ولي أمر', TEACHER: 'مدرب', SUPER_ADMIN: 'المالك', ADMIN: 'أدمن', BRANCH_MANAGER: 'مدير فرع', SECRETARY: 'سكرتيرة', ACCOUNTANT: 'محاسب', MARKETING: 'تسويق' }
-const iso = (d: Date) => d.toISOString().slice(0, 10)
+const iso = (d: Date) => cairoToday(d)
 
 export default function UsagePage() {
   const { locale } = useI18n()

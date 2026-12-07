@@ -6,6 +6,7 @@
 import QRCode from 'qrcode'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { canSeeStudent, loadPlaces, requestPlaces } from '@/lib/places/server'
 import { allowsCampus, groupWhere } from '@/lib/places/rules'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -84,6 +85,10 @@ async function freeName(campusId: string, base: string) {
 }
 
 export async function enrol(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: { openCourse?: boolean } = {}) {
+  return withNamedLock(`tn-rec:${i.studentId}:${i.levelId}`.slice(0, 64), () => enrolOnce(user, i, opts), () => { throw new RecordedError('Being enrolled right now · بيتسجل دلوقتي', 409, 'ALREADY') })
+}
+
+async function enrolOnce(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: { openCourse?: boolean } = {}) {
   // 9-ب: joining an open (free) course is done by the system for the student / parent — no place checks
   if (!opts.openCourse && !allowsCampus(await loadPlaces(user as never), i.campusId)) throw new RecordedError('This place is not yours', 403)
   if (!opts.openCourse && !(await canSeeStudent(user as never, i.studentId))) throw new RecordedError('This student is not in your places', 403)

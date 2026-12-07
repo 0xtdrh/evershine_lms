@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
+import { canSeeInvoice } from '@/lib/places/server'
 import { errors, createdResponse } from '@/lib/api-response'
 import { recordPaymentSchema } from '@/lib/validation/fee'
 import { paymentErrorResponse, recordPayment } from '@/lib/fees/record-payment'
@@ -22,6 +23,7 @@ async function POST_(request: NextRequest, { params }: RouteParams) {
   if (!checkPermission(session.user.role as Role, 'fees', 'create')) return errors.forbidden()
 
   const { id: invoiceId } = await params
+  if (!(await canSeeInvoice(session.user, invoiceId))) return errors.forbidden()
   let body: unknown
   try { body = await request.json() } catch { return errors.validation({ errors: [{ path: [], message: 'Invalid JSON' }] } as never) }
 

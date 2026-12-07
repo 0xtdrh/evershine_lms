@@ -6,6 +6,7 @@
  *    the child leaves the group.
  */
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces } from '@/lib/places/server'
@@ -119,7 +120,11 @@ async function refundNow(answerId: string, staffUserId: string | null) {
   })
   const { approveRefund } = await import('@/lib/refunds/engine')
   const out = await approveRefund(r.id, actor)
-  if (!out.ok) throw new GuaranteeError('INVALID', (out as { message: string }).message)
+  if (!out.ok) {
+    // never leave a waiting refund behind (it could pay out a later payment)
+    await prisma.refund.updateMany({ where: { id: r.id, status: 'PENDING' }, data: { status: 'REJECTED' } }).catch(() => null)
+    throw new GuaranteeError('INVALID', (out as { message: string }).message)
+  }
   await prisma.guaranteeAnswer.update({ where: { id: a.id }, data: { status: 'REFUNDED', refundId: r.id, decidedById: actor, decidedAt: new Date() } })
   await notifyFamilies([a.studentId], 'GUARANTEE_ASK', (s) => ({ title: `Money back for ${s.firstName}`, message: `${net} EGP ${method === 'WALLET' ? 'to the wallet' : 'in cash'} (first-session guarantee)`, titleAr: `الفلوس رجعت لـ ${s.firstName}`, messageAr: `${net} ج.م ${method === 'WALLET' ? 'في المحفظة' : 'كاش'} (ضمان أول حصة)`, relatedId: a.id }))
   return { refunded: net }
@@ -127,6 +132,10 @@ async function refundNow(answerId: string, staffUserId: string | null) {
 
 /** Staff: approve (refund) or reject a «not happy» answer. */
 export async function decide(staffUserId: string, answerId: string, approve: boolean, note?: string | null) {
+  return withNamedLock(`tn-guarantee:${answerId}`, () => decideOnce(staffUserId, answerId, approve, note), () => { throw new GuaranteeError('INVALID', 'Being decided right now · بيتقرّر دلوقتي') }, 60)
+}
+
+async function decideOnce(staffUserId: string, answerId: string, approve: boolean, note?: string | null) {
   const a = await prisma.guaranteeAnswer.findUnique({ where: { id: answerId } })
   if (!a || a.status !== 'PENDING') throw new GuaranteeError('INVALID', 'Already decided · اتقرّر قبل كده')
   if (!approve) {

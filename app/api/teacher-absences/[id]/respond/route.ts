@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { canSeeTeacher } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
@@ -33,6 +34,7 @@ export async function POST(
     include: { teacher: { select: { id: true, userId: true, firstName: true, lastName: true } } },
   })
   if (!absence) return errors.notFound('Absence request')
+  if (!(await canSeeTeacher(session.user, absence.teacherId))) return errors.forbidden()
   if (absence.status !== 'PENDING') return errors.conflict('This request has already been responded to')
 
   let body: unknown
@@ -44,8 +46,8 @@ export async function POST(
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
-  const updated = await prisma.teacherAbsence.update({
-    where: { id },
+  const took = await prisma.teacherAbsence.updateMany({
+    where: { id, status: 'PENDING' },
     data: {
       status: parsed.data.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
       respondedBy: session.user.id,
@@ -53,6 +55,8 @@ export async function POST(
       rejectionReason: parsed.data.decision === 'REJECT' ? parsed.data.rejectionReason ?? null : null,
     },
   })
+  if (took.count !== 1) return errors.conflict('This request has already been responded to')
+  const updated = await prisma.teacherAbsence.findUniqueOrThrow({ where: { id } })
 
   try {
     await prisma.notification.create({

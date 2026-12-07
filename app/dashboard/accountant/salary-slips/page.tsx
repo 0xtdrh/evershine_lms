@@ -72,12 +72,13 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
     return `${d.toLocaleString('default', { month: 'long' })} ${d.getFullYear()}`
   })
   const [periodStart, setPeriodStart] = useState(() => {
-    const d = new Date(); d.setDate(1)
-    return d.toISOString().split('T')[0]
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
   })
   const [periodEnd, setPeriodEnd] = useState(() => {
-    const d = new Date(); d.setMonth(d.getMonth() + 1, 0)
-    return d.toISOString().split('T')[0]
+    const d = new Date()
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(last).padStart(2, '0')}`
   })
   const [paymentSource, setPaymentSource] = useState<'Cash' | 'Bank Transfer' | 'Cheque'>('Cash')
   const [bankName, setBankName] = useState('')

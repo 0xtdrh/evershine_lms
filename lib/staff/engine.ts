@@ -221,5 +221,6 @@ async function guardTarget(viewer: Who, userId: string) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
   if (!u || !(STAFF_ROLES as readonly string[]).includes(u.role)) throw new StaffError('NOT_FOUND', 'Not a staff account · مش حساب موظف', 404)
   if (u.role === 'SUPER_ADMIN' && viewer.role !== 'SUPER_ADMIN') throw new StaffError('FORBIDDEN', 'Only a Super Admin · للسوبر أدمن بس', 403)
+  if (u.role === 'ADMIN' && viewer.role !== 'SUPER_ADMIN' && viewer.role !== 'ADMIN' && userId !== viewer.id) throw new StaffError('FORBIDDEN', 'Only the management · للإدارة بس', 403)
   if (!(await canSeeUser(viewer, userId))) throw new StaffError('NOT_FOUND', 'Not found · مش موجود', 404)
 }

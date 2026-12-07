@@ -117,7 +117,8 @@ export async function approveVoid(voidId: string, user: { id: string; role: stri
       // cash box / bank: the movement made from this payment goes (none yet = nothing to do; the sync skips VOIDED)
       await tx.moneyMovement.deleteMany({ where: { feePaymentId: p.id } })
 
-      await tx.paymentVoid.update({ where: { id: v.id }, data: { status: 'APPROVED', decidedById: user.id, decidedAt: new Date(), decisionNote: note?.trim() || null } })
+      const took = await tx.paymentVoid.updateMany({ where: { id: v.id, status: 'PENDING' }, data: { status: 'APPROVED', decidedById: user.id, decidedAt: new Date(), decisionNote: note?.trim() || null } })
+      if (took.count !== 1) throw new VoidRefused('This request was already decided · الطلب ده اتقرر قبل كده')
       await tx.auditLog.create({ data: { userId: user.id, action: 'UPDATE', entityType: 'FeePayment', entityId: p.id, changes: { voided: true, voidId: v.id, receiptNumber: p.receiptNumber, amount, reason: v.reason, requestedById: v.requestedById, invoiceStatus: after.status } as Prisma.InputJsonValue } })
     })
   } catch (err) {
@@ -146,7 +147,8 @@ export async function rejectVoid(voidId: string, user: { id: string; role: strin
   if (v.status !== 'PENDING') return fail(409, 'This request was already decided · الطلب ده اتقرر قبل كده')
   // the person who asked may withdraw it; otherwise an approver
   if (v.requestedById !== user.id && !checkPermission(user.role as never, 'payment_voids', 'approve')) return fail(403, 'You cannot decide this request')
-  await prisma.paymentVoid.update({ where: { id: v.id }, data: { status: 'REJECTED', decidedById: user.id, decidedAt: new Date(), decisionNote: note?.trim() || null } })
+  const took = await prisma.paymentVoid.updateMany({ where: { id: v.id, status: 'PENDING' }, data: { status: 'REJECTED', decidedById: user.id, decidedAt: new Date(), decisionNote: note?.trim() || null } })
+  if (took.count !== 1) return fail(409, 'This request was already decided · الطلب ده اتقرر قبل كده')
   if (v.requestedById !== user.id) await notifyUsers([v.requestedById], 'PAYMENT_VOID_REQUEST', { title: 'Cancel request refused', message: note?.trim() || `Receipt ${v.receiptNumber ?? ''} stays`, titleAr: 'طلب إلغاء الدفعة اترفض', messageAr: note?.trim() || `الإيصال ${v.receiptNumber ?? ''} فاضل زي ما هو`, relatedId: v.id })
   return { ok: true, id: v.id, state: 'REJECTED' }
 }

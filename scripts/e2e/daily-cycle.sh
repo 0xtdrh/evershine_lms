@@ -5344,6 +5344,64 @@ R9=$(curl -s -b "$SECJ9" -X POST -H 'Content-Type: application/json' -d "{\"disc
 DPIDS=""; for i in 1 2 3 4; do api PATCH /api/discounts/$A9 '{"action":"approve"}' > "/tmp/disc-$A9-$i.json" & DPIDS="$DPIDS $!"; done; wait $DPIDS
 check "a discount approved 4 times at the same moment is decided once" "$(cat /tmp/disc-$A9-*.json | grep -c '"success":true')/$(M "SELECT status FROM DiscountAssignment WHERE id='$A9'")" "1/ACTIVE"
 api PATCH /api/discounts/$A9 '{"action":"end"}' >/dev/null
+echo "== 120. Hunt 8/12 (d13): parent phone change alerts (S492), Admin accounts, push addresses, places on money + certificates + absences, one decision at a time (merge, void, statement)"
+PCG=$(M "SELECT g.id FROM Guardian g JOIN User u ON u.id=g.userId WHERE u.isActive=1 AND g.phoneNumber REGEXP '^01[0-9]{9}$' ORDER BY u.createdAt ASC LIMIT 1"); PCU=$(M "SELECT userId FROM Guardian WHERE id='$PCG'"); PCOLD=$(M "SELECT phoneNumber FROM Guardian WHERE id='$PCG'")
+PCNEW="0109$(date +%s | tail -c 8)"
+api PATCH /api/guardians/$PCG/phone "{\"phoneNumber\":\"$PCNEW\"}" >/dev/null
+check "S492: staff change a parent's phone → his old sessions end, the family and the Super Admin are told" "$(M "SELECT sessionsRevokedAt IS NOT NULL FROM User WHERE id='$PCU'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE userId='$PCU' AND type='SECURITY_ALERT' AND messageAr LIKE '%${PCNEW: -3}%'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='SECURITY_ALERT' AND userId='$SA_ID' AND createdAt > UTC_TIMESTAMP() - INTERVAL 2 MINUTE")" "1/1/1"
+api PATCH /api/guardians/$PCG/phone "{\"phoneNumber\":\"$PCOLD\"}" >/dev/null
+ADU=$(M "SELECT id FROM User WHERE role='ADMIN' AND isActive=1 ORDER BY createdAt LIMIT 1")
+BM0=$(mktemp); login_jar bm@e2e.local E2eSec12345 "$BM0" 10.0.120.1
+UNTIL0=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%S.000Z); BMU0=$(M "SELECT id FROM User WHERE email='bm@e2e.local'")
+api POST /api/permissions/temporary "{\"userId\":\"$BMU0\",\"resource\":\"account_management\",\"actions\":[\"update\"],\"endsAt\":\"$UNTIL0\",\"reason\":\"e2e 120\"}" >/dev/null; sleep 2
+check "a branch manager given account_management:update cannot end an Admin's service (the Admin stays active)" "$( [ -z "$ADU" ] && echo skip || echo "$(curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"reason":"e2e 120 test","handTo":null}' "$B/api/staff/$ADU/end-service" | jq_ "d['success']")/$(M "SELECT isActive FROM User WHERE id='$ADU'")")" "$( [ -z "$ADU" ] && echo skip || echo False/1)"
+M "UPDATE TemporaryGrant SET revokedAt=NOW(3) WHERE userId='$BMU0' AND revokedAt IS NULL"
+check "push: a plain http or an inside address is refused; a real push service is saved" "$(api POST /api/push/subscribe '{"subscription":{"endpoint":"https://127.0.0.1/x","keys":{"p256dh":"BNcRdreALRFXTkOOUHK1EtK2","auth":"abcd1234"}}}' | jq_ "d['success']")/$(api POST /api/push/subscribe '{"subscription":{"endpoint":"https://evil.example.com/fcm.googleapis.com","keys":{"p256dh":"BNcRdreALRFXTkOOUHK1EtK2","auth":"abcd1234"}}}' | jq_ "d['success']")" "False/False"
+ARG=$(M "SELECT e.classSectionId FROM StudentEnrollment e WHERE e.status='ACTIVE' LIMIT 1"); ARN=$(M "SELECT className FROM ClassSection WHERE id='$ARG'")
+M "UPDATE ClassSection SET className='روبوتات E2E' WHERE id='$ARG'"
+check "an attendance export of a group with an Arabic name downloads (was 500: the name broke the file-name header)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST -H 'Content-Type: application/json' -d "{\"classSectionId\":\"$ARG\",\"startDate\":\"$(D -30)\",\"endDate\":\"$(D 0)\"}" "$B/api/enrollment-attendance/export")" "200"
+M "UPDATE ClassSection SET className='$ARN' WHERE id='$ARG'"
+S2=$(M "SELECT id FROM Student WHERE isActive=1 AND campusId<>'$CAMPUS' LIMIT 1"); TANY=$(M "SELECT id FROM DiscountType WHERE isActive=1 LIMIT 1")
+check "a branch manager cannot give a discount to a student of another place" "$( [ -z "$S2" ] && echo skip || curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d "{\"discountTypeId\":\"$TANY\",\"studentId\":\"$S2\",\"reason\":\"e2e 120\"}" "$B/api/discounts" | jq_ "d['success']")" "$( [ -z "$S2" ] && echo skip || echo False)"
+# hunt 8/12: certificate reveal + payment-proof approval stay inside the person's places
+C2=$(M "SELECT c.id FROM Certificate c JOIN Student s ON s.id=c.studentId WHERE s.campusId<>'$CAMPUS' AND c.status='VALID' AND c.isRevealed=0 LIMIT 1")
+check "a branch manager does not see or reveal another place's hidden certificates (list, one, «all»)" "$( [ -z "$C2" ] && echo skip || echo "$(curl -s -b "$BM0" "$B/api/certificates/reveal?status=all" | jq_ "sum(1 for c in d['data'] if c['id']=='$C2')")/$(curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d "{\"scope\":\"certificate\",\"certificateId\":\"$C2\"}" "$B/api/certificates/reveal" | jq_ "d['data']['revealedCount']")/$(curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"scope":"all"}' "$B/api/certificates/reveal" >/dev/null; M "SELECT isRevealed FROM Certificate WHERE id='$C2'")")" "$( [ -z "$C2" ] && echo skip || echo 0/0/0)"
+I2=$(M "SELECT i.id FROM FeeInvoice i JOIN Student s ON s.id=i.studentId LEFT JOIN ClassSection g ON g.id=i.classSectionId WHERE COALESCE(g.campusId,s.campusId)<>'$CAMPUS' AND i.status IN ('ISSUED','PARTIALLY_PAID','OVERDUE') LIMIT 1")
+[ -n "$I2" ] && I2P=$(M "SELECT COALESCE(proofStatus,'NULL') FROM FeeInvoice WHERE id='$I2'") && M "UPDATE FeeInvoice SET proofStatus='PENDING' WHERE id='$I2'" >/dev/null
+check "a branch manager cannot approve a payment proof of another place's invoice (no payment made)" "$( [ -z "$I2" ] && echo skip || echo "$(curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"action":"APPROVE"}' "$B/api/fees/$I2/verify" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeePayment WHERE invoiceId='$I2' AND createdAt > UTC_TIMESTAMP() - INTERVAL 1 MINUTE")")" "$( [ -z "$I2" ] && echo skip || echo False/0)"
+[ -n "$I2" ] && { [ "$I2P" = "NULL" ] && M "UPDATE FeeInvoice SET proofStatus=NULL WHERE id='$I2'" >/dev/null || M "UPDATE FeeInvoice SET proofStatus='$I2P' WHERE id='$I2'" >/dev/null; }
+check "a branch manager cannot record a payment on another place's invoice" "$( [ -z "$I2" ] && echo skip || echo "$(curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"amount":1,"paymentMethod":"Cash"}' "$B/api/fees/$I2/pay" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeePayment WHERE invoiceId='$I2' AND createdAt > UTC_TIMESTAMP() - INTERVAL 1 MINUTE")")" "$( [ -z "$I2" ] && echo skip || echo False/0)"
+TA2=$(M "SELECT a.id FROM TeacherAbsence a JOIN Teacher t ON t.id=a.teacherId JOIN User u ON u.id=t.userId WHERE a.status='PENDING' AND u.allLocations=0 AND COALESCE(t.campusId,'')<>'$CAMPUS' AND NOT EXISTS (SELECT 1 FROM UserPlaceAccess p WHERE p.userId=u.id AND p.campusId='$CAMPUS') LIMIT 1")
+check "a branch manager cannot decide an absence of another place's instructor" "$( [ -z "$TA2" ] && echo skip || echo "$(curl -s -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"decision":"REJECT","rejectionReason":"e2e 120"}' "$B/api/teacher-absences/$TA2/respond" | jq_ "d['success']")/$(M "SELECT status FROM TeacherAbsence WHERE id='$TA2'")")" "$( [ -z "$TA2" ] && echo skip || echo False/PENDING)"
+P2=$(M "SELECT p.id FROM FeePayment p JOIN FeeInvoice i ON i.id=p.invoiceId JOIN Student s ON s.id=i.studentId LEFT JOIN ClassSection g ON g.id=i.classSectionId WHERE COALESCE(g.campusId,s.campusId)<>'$CAMPUS' LIMIT 1")
+check "a branch manager cannot open a receipt of another place's student" "$( [ -z "$P2" ] && echo skip || curl -s -b "$BM0" "$B/api/payments/$P2/receipt" | jq_ "d['success']")" "$( [ -z "$P2" ] && echo skip || echo False)"
+DA2=$(M "SELECT COUNT(*) FROM DiscountAssignment a JOIN Student s ON s.id=a.studentId WHERE s.campusId<>'$CAMPUS' AND NOT EXISTS (SELECT 1 FROM StudentEnrollment e JOIN ClassSection g ON g.id=e.classSectionId WHERE e.studentId=s.id AND g.campusId='$CAMPUS')")
+check "the discounts list of a branch manager has no student of another place" "$( [ "$DA2" = "0" ] && echo skip || curl -s -b "$BM0" "$B/api/discounts" | jq_ "sum(1 for r in d['data'] if r.get('student') and r['studentId'] in set('''$(M "SELECT GROUP_CONCAT(a.studentId) FROM DiscountAssignment a JOIN Student s ON s.id=a.studentId WHERE s.campusId<>'$CAMPUS' AND NOT EXISTS (SELECT 1 FROM StudentEnrollment e JOIN ClassSection g ON g.id=e.classSectionId WHERE e.studentId=s.id AND g.campusId='$CAMPUS')")'''.split(',')))")" "$( [ "$DA2" = "0" ] && echo skip || echo 0)"
+# hunt 8/12: the same merge approved twice at once → merged once, the request stays DONE (was overwritten to FAILED)
+MZA=$(api POST /api/students "$(stu Mergez 01055560001 Mom 01055560010)" | jq_ "d['data']['id']")
+MZB=$(api POST /api/students "$(stu Mergez 01055560002 Dad 01055560020 | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']")
+MZR=$(curl -s -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "{\"keepId\":\"$MZA\",\"dupId\":\"$MZB\",\"reason\":\"e2e 120 race\"}" $B/api/student-merge | jq_ "d['data']['id']")
+MZPIDS=""; for i in 1 2 3; do api POST /api/student-merge/$MZR '{"approve":true}' > /tmp/mz$i.json & MZPIDS="$MZPIDS $!"; done; wait $MZPIDS
+check "a merge approved 3 times at the same moment: merged once, the request stays DONE" "$(cat /tmp/mz1.json /tmp/mz2.json /tmp/mz3.json | grep -o '"status":"DONE"' | wc -l | tr -d ' ')/$(M "SELECT status FROM StudentMerge WHERE id='$MZR'")/$(M "SELECT COUNT(*) FROM Student WHERE id='$MZB'")" "1/DONE/0"
+# hunt 8/12: «cancel a payment» approved (another person) and withdrawn (the asker) at the same moment → request and payment agree
+VI3=$(M "SELECT i.id FROM FeeInvoice i WHERE i.status IN ('ISSUED','OVERDUE') AND i.paidAmount=0 AND i.refundedAmount=0 AND i.totalAmount>0 AND i.classSectionId IS NOT NULL ORDER BY i.createdAt DESC LIMIT 1")
+pay "$VI3" "$(M "SELECT totalAmount FROM FeeInvoice WHERE id='$VI3'")" >/dev/null
+VP3=$(M "SELECT id FROM FeePayment WHERE invoiceId='$VI3' ORDER BY createdAt DESC LIMIT 1")
+VID3=$(api POST /api/payment-voids "{\"paymentId\":\"$VP3\",\"reason\":\"e2e 120 race test\"}" | jq_ "d['data']['id']")
+M "DELETE FROM LoginAttempt"; VAJ3=$(mktemp); login_jar secadmin@e2e.local Another2026Pass "$VAJ3" 10.0.120.9
+curl -s -b "$VAJ3" -X PATCH -H 'Content-Type: application/json' -d '{"action":"approve"}' "$B/api/payment-voids/$VID3" >/dev/null & VPA=$!
+api PATCH /api/payment-voids/$VID3 '{"action":"reject"}' >/dev/null & VPB=$!; wait $VPA $VPB
+check "a payment cancel approved and withdrawn at once: the request and the payment agree" "$(M "SELECT CASE WHEN (v.status='APPROVED' AND p.status='VOIDED') OR (v.status='REJECTED' AND p.status='COMPLETED') THEN 'ok' ELSE CONCAT(v.status,'/',p.status) END FROM PaymentVoid v JOIN FeePayment p ON p.id=v.paymentId WHERE v.id='$VID3'")" "ok"
+# hunt 8/12: the full rest of a partner statement paid twice at the same moment → saved once
+PS4=$(M "SELECT id FROM PartnerStatement WHERE status IN ('APPROVED','PARTIAL') LIMIT 1")
+if [ -n "$PS4" ]; then
+  PSR=$(api GET /api/partner-statements/$PS4 | jq_ "d['data']['rest']")
+  PSD=$(python -c "print('PARTNER_TO_TECHNOVA' if float('$PSR')>0 else 'TECHNOVA_TO_PARTNER')"); PSA=$(python -c "print(abs(float('$PSR')))")
+  PSN0=$(M "SELECT COUNT(*) FROM PartnerStatementPayment WHERE statementId='$PS4'")
+  PSP=""; for i in 1 2 3; do api POST /api/partner-statements/$PS4/payments "{\"direction\":\"$PSD\",\"amount\":$PSA,\"method\":\"Cash\",\"paidAt\":\"$(D 0)\"}" >/dev/null & PSP="$PSP $!"; done; wait $PSP
+fi
+check "a partner statement's rest paid 3 times at once is saved once" "$( [ -z "$PS4" ] && echo skip || echo $(( $(M "SELECT COUNT(*) FROM PartnerStatementPayment WHERE statementId='$PS4'") - PSN0 )))" "$( [ -z "$PS4" ] && echo skip || echo 1)"
+check "a branch manager cannot edit or delete another place's invoice" "$( [ -z "$I2" ] && echo skip || echo "$(curl -s -b "$BM0" -X PATCH -H 'Content-Type: application/json' -d '{"discount":1}' "$B/api/fees/$I2" | jq_ "d['success']")/$(curl -s -b "$BM0" -X DELETE "$B/api/fees/$I2" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE id='$I2'")")" "$( [ -z "$I2" ] && echo skip || echo False/False/1)"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

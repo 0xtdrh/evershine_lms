@@ -23,7 +23,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { id } = await params
   const t = await prisma.walletTopUp.findUnique({ where: { id } })
   if (!t) return errors.notFound('Top-up')
-  const allowed = checkPermission(session.user.role as Role, 'wallet', 'read') || (await canViewReceipt({ id: session.user.id, role: session.user.role }, t.studentId, 'WALLET'))
+  const staffRole = !['STUDENT', 'PARENT', 'GUARDIAN'].includes(session.user.role)
+  const allowed = (checkPermission(session.user.role as Role, 'wallet', 'read') && (!staffRole || (await canSeeStudent(session.user, t.studentId)))) || (await canViewReceipt({ id: session.user.id, role: session.user.role }, t.studentId, 'WALLET'))
   if (!allowed) return errors.forbidden()
   const [student, company] = await Promise.all([
     prisma.student.findUnique({ where: { id: t.studentId }, select: { firstName: true, lastName: true, registrationNumber: true, guardians: { select: { firstName: true, lastName: true, phoneNumber: true }, take: 1 } } }),

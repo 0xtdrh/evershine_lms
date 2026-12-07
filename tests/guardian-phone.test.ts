@@ -31,7 +31,8 @@ describe('changeGuardianPhone', () => {
     db.guardian.findUnique.mockResolvedValue({ ...G, user: { email: 'dad@gmail.com' } })
     db.guardian.findFirst.mockResolvedValue(null)
     await changeGuardianPhone('g1', '01022222222', 'staff')
-    expect(db.user.update).not.toHaveBeenCalled()
+    // S492: the account's old sessions end (sessionsRevokedAt) — but the e-mail itself is never touched
+    expect(db.user.update.mock.calls.some((c: unknown[]) => 'email' in (((c[0] as { data?: object })?.data) ?? {}))).toBe(false)
   })
 
   it('refuses a number that belongs to another parent (one phone = one parent)', async () => {

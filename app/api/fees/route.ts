@@ -7,7 +7,7 @@
  * when recording deposits.
  */
 
-import { invoiceWhere, requestPlaces } from '@/lib/places/server'
+import { canSeeStudent, invoiceWhere, requestPlaces } from '@/lib/places/server'
 import { studentSearchOr } from '@/lib/students/name-search'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -159,7 +159,7 @@ async function POST_(request: NextRequest) {
         registrationNumber: true,
       },
     })
-    if (!student || !student.isActive) {
+    if (!student || !student.isActive || !(await canSeeStudent(session.user, student.id))) {
       return errors.notFound('Student')
     }
 

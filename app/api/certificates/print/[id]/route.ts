@@ -29,7 +29,7 @@ export async function GET(
 
   const storedIds = Array.isArray(batch.certificateIds) ? (batch.certificateIds as string[]) : []
   const [certificates, printedByUser] = await Promise.all([
-    resolvePrintCertificates(storedIds),
+    resolvePrintCertificates(storedIds, session.user),
     prisma.user.findUnique({ where: { id: batch.printedBy }, select: { displayName: true, email: true } }),
   ])
 
@@ -83,7 +83,7 @@ export async function PATCH(
   // batch from the "add" search, but never trust the client alone.
   const dedupedIds = Array.from(new Set(parsed.data.certificateIds))
 
-  const certificates = await resolvePrintCertificates(dedupedIds)
+  const certificates = await resolvePrintCertificates(dedupedIds, session.user)
   if (certificates.length === 0) return errors.notFound('Certificates')
 
   const updated = await prisma.certificatePrintBatch.update({

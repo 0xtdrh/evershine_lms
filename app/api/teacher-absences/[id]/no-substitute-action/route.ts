@@ -13,6 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { notifySessionCancelled } from '@/lib/notifications/session-events'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { canSeeTeacher } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
@@ -33,6 +34,7 @@ export async function POST(
   const { id } = await params
   const absence = await prisma.teacherAbsence.findUnique({ where: { id } })
   if (!absence) return errors.notFound('Absence request')
+  if (!(await canSeeTeacher(session.user, absence.teacherId))) return errors.forbidden()
   if (absence.status !== 'APPROVED') return errors.conflict('The absence must be approved first')
 
   let body: unknown

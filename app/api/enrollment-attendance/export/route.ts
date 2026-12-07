@@ -232,7 +232,7 @@ export async function POST(request: NextRequest) {
     return new Response(buffer, {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="attendance_${classSection.className}_${classSection.sectionName}_${startDate}_${endDate}.xlsx"`,
+        'Content-Disposition': `attachment; filename="${(`attendance_${classSection.className}_${classSection.sectionName}_${startDate}_${endDate}.xlsx`).replace(/[^\w.\-]+/g, '_')}"; filename*=UTF-8''${encodeURIComponent(`attendance_${classSection.className}_${classSection.sectionName}_${startDate}_${endDate}.xlsx`)}`,
       },
     })
   } catch (err) {

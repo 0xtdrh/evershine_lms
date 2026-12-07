@@ -7,10 +7,11 @@
 import { prisma } from '@/lib/prisma'
 import { notifyUsers } from '@/lib/notifications/events'
 
-export type SecurityKind = 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE' | 'TEMP_GRANT' | 'STAFF_ENDED' | 'MONEY_RULES'
+export type SecurityKind = 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE' | 'TEMP_GRANT' | 'STAFF_ENDED' | 'MONEY_RULES' | 'PARENT_PHONE'
 
 const TEXT: Record<SecurityKind, { en: string; ar: string }> = {
   NEW_ADMIN: { en: 'A new admin account was made', ar: 'اتعمل حساب مدير جديد' },
+  PARENT_PHONE: { en: 'A parent phone (= sign-in) was changed', ar: 'رقم ولي أمر (= دخوله) اتغيّر' },
   ROLE_RAISED: { en: 'An account got a higher role', ar: 'حساب اترفعت صلاحيته' },
   PERMISSIONS: { en: 'Permissions were changed', ar: 'الصلاحيات اتغيرت' },
   BACKUP_DOWNLOAD: { en: 'A database backup was downloaded', ar: 'حد نزّل نسخة احتياطية من قاعدة البيانات' },

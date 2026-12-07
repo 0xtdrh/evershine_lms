@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return errors.validation(parsed.error)
   const data = parsed.data
 
-  const resolved = await resolvePrintCertificates(data.certificateIds)
+  const resolved = await resolvePrintCertificates(data.certificateIds, session.user)
   if (resolved.length === 0) return errors.notFound('Certificates')
 
   // A certificate with no template of its own now falls back to the current

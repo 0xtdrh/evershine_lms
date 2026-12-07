@@ -38,7 +38,7 @@ interface Settings { enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; p
 interface SessionData { students: { id: string; name: string; attendance: string | null; star: boolean; phrases: string[]; comment: string }[] }
 
 const DAY = 86_400_000
-const ymd = (d: Date) => d.toISOString().slice(0, 10)
+const ymd = (d: Date) => cairoToday(d)
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 const missingText = (m: Missing) => m.key === 'HOMEWORK_UNGRADED' ? L(`${m.count} homework not graded`, `${m.count} واجب ماتصححش`) : L(`${m.count} quiz answers to review`, `${m.count} إجابة كويز للمراجعة`)
 

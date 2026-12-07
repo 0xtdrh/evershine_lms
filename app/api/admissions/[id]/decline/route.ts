@@ -41,14 +41,18 @@ export async function POST(
     }
 
     // Mark Request as Declined
-    const updatedRequest = await prisma.admissionRequest.update({
-      where: { id },
+    const claimed = await prisma.admissionRequest.updateMany({
+      where: { id, status: 'PENDING' },
       data: {
         status: 'DECLINED',
         reviewedBy: session.user.id,
         adminComments: reason
       }
     })
+    if (claimed.count !== 1) {
+      return NextResponse.json({ success: false, error: 'Request is already processed' }, { status: 400 })
+    }
+    const updatedRequest = await prisma.admissionRequest.findUniqueOrThrow({ where: { id } })
 
     // Send Cancellation Notification
     if (updatedRequest.email) {

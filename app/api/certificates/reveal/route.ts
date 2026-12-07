@@ -6,6 +6,8 @@ import { notifyFamilies } from '@/lib/notifications/events'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
+import { loadPlaces } from '@/lib/places/server'
+import { studentWhere } from '@/lib/places/rules'
 
 /**
  * GET /api/certificates/reveal?status=pending|revealed|all
@@ -24,6 +26,8 @@ export async function GET(request: NextRequest) {
   if (status === 'pending') where.isRevealed = false
   else if (status === 'revealed') where.isRevealed = true
   // status === 'all' → no isRevealed filter
+  const places = await loadPlaces(session.user)
+  if (!places.all) where.student = studentWhere(places)
 
   const certificates = await prisma.certificate.findMany({
     where,
@@ -84,6 +88,9 @@ export async function POST(request: NextRequest) {
     where.subjectId = data.subjectId
   }
   // scope === 'all' leaves the where clause as just { isRevealed: !data.isRevealed }
+  // …inside the places this person may see.
+  const places = await loadPlaces(session.user)
+  if (!places.all) where.student = studentWhere(places)
 
   // Phase C: who gets a "certificate ready" notification (only the ones being revealed now).
   const revealing = data.isRevealed ? await prisma.certificate.findMany({ where, select: { studentId: true, title: true } }) : []

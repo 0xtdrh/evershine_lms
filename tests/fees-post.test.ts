@@ -26,6 +26,7 @@ const { mockAuth, mockCheckPermission, mockPrisma, mockTx } = vi.hoisted(() => {
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }))
 vi.mock('@/lib/rbac', () => ({ checkPermission: mockCheckPermission }))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
+vi.mock('@/lib/places/server', () => ({ canSeeStudent: async () => true, invoiceWhere: () => ({}), requestPlaces: async () => ({ all: true, campusIds: [], groupIds: [], primary: null }) }))
 vi.mock('@/lib/fees/payment-settings', () => ({ paymentAccountsSnapshot: vi.fn().mockResolvedValue('InstaPay: 01000000000') }))
 
 import { POST } from '../app/api/fees/route'

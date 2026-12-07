@@ -31,7 +31,7 @@ interface Perf {
 }
 
 const DAY = 86_400_000
-const ymd = (d: Date) => d.toISOString().slice(0, 10)
+const ymd = (d: Date) => cairoToday(d)
 const show = (v: number | null | undefined, unit = '%') => (v == null ? '—' : `${v}${unit}`)
 
 function Stat({ label, value, hint, bad }: { label: string; value: string; hint?: string; bad?: boolean }) {

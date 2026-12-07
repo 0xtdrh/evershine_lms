@@ -1,5 +1,6 @@
 'use client'
 
+import { cairoToday } from '@/lib/dates/cairo'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -53,7 +54,7 @@ interface ScheduleData { from: string; to: string; today: string; groups: Group[
 
 // ── dates (YYYY-MM-DD, UTC) ─────────────────────────────────────────────────
 const D = (s: string) => new Date(`${s}T00:00:00.000Z`)
-const iso = (d: Date) => d.toISOString().slice(0, 10)
+const iso = (d: Date) => cairoToday(d)
 const addDays = (s: string, n: number) => iso(new Date(D(s).getTime() + n * 86_400_000))
 const startOfWeek = (s: string) => addDays(s, -D(s).getUTCDay())
 const fmt = (s: string, o: Intl.DateTimeFormatOptions) => D(s).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC', ...o })

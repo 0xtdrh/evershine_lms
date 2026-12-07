@@ -4,6 +4,7 @@
  * Maths: ./deal.ts (deal) and ./statement.ts (balance, payments, status).
  */
 
+import { withNamedLock } from '@/lib/db/named-lock'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { nextInSequence } from '@/lib/ids/sequence'
@@ -117,6 +118,10 @@ export async function recalculate(userId: string, id: string, manual?: ManualLin
 
 /** Approve: recalculate one last time, freeze, and move the rest of earlier open statements into this one. */
 export async function approveStatement(userId: string, id: string): Promise<Outcome> {
+  return withNamedLock(`tn-pst:${id}`, () => approveStatementOnce(userId, id), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
+}
+
+async function approveStatementOnce(userId: string, id: string): Promise<Outcome> {
   const re = await recalculate(userId, id)
   if (!re.ok) return re
   const s = await prisma.partnerStatement.findUniqueOrThrow({ where: { id } })
@@ -141,6 +146,10 @@ export async function deleteDraft(userId: string, id: string): Promise<Outcome> 
 export interface PaymentInput { direction: StatementPayment['direction']; amount: number; method: string; paidAt: string; reference?: string | null; note?: string | null }
 
 export async function addPayment(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string }>> {
+  return withNamedLock(`tn-pst:${id}`, () => addPaymentOnce(userId, id, p), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
+}
+
+async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string }>> {
   const s = await prisma.partnerStatement.findUnique({ where: { id }, include: { payments: true } })
   if (!s) return fail('NOT_FOUND', 'Statement not found')
   if (!OPEN.includes(s.status)) return fail('CONFLICT', s.status === 'DRAFT' ? 'Approve the statement first' : 'This statement is closed')

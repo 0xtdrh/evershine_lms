@@ -8,6 +8,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { z } from 'zod'
 import type { Role, InvoiceStatus } from '@prisma/client'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { canSeeInvoice } from '@/lib/places/server'
 
 const verifyProofSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
@@ -22,6 +23,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   if (!checkPermission(session.user.role as Role, 'fees', 'update')) return errors.forbidden()
 
   const { id: invoiceId } = await params
+  if (!(await canSeeInvoice(session.user, invoiceId))) return errors.forbidden()
 
   let body: unknown
   try {

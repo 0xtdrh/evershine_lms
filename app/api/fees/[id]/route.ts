@@ -124,6 +124,7 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
   if (!checkPermission(session.user.role as Role, 'fees', 'update')) return errors.forbidden()
 
   const { id } = await params
+  if (!(await canSeeInvoice(session.user, id))) return errors.forbidden()
 
   let body: unknown
   try {
@@ -237,6 +238,7 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
   if (!checkPermission(session.user.role as Role, 'fees', 'delete')) return errors.forbidden()
 
   const { id } = await params
+  if (!(await canSeeInvoice(session.user, id))) return errors.forbidden()
 
   const invoice = await prisma.feeInvoice.findUnique({
     where: { id },

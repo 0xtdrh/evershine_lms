@@ -29,10 +29,12 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
     const reviewMetadata = parsed.data.note
       ? { ...((assessment.metadata as Record<string, unknown> | null) ?? {}), reviewNote: parsed.data.note }
       : undefined
-    const updated = await prisma.penaltyAssessment.update({
-      where: { id },
+    const took = await prisma.penaltyAssessment.updateMany({
+      where: { id, status: 'PENDING' },
       data: { status, reviewedById: session.user.id, reviewedAt: new Date(), ...(reviewMetadata ? { metadata: reviewMetadata as Prisma.InputJsonValue } : {}) },
     })
+    if (took.count !== 1) return errors.conflict('Assessment was already decided')
+    const updated = await prisma.penaltyAssessment.findUniqueOrThrow({ where: { id } })
     await prisma.auditLog.create({ data: { userId: session.user.id, action: parsed.data.action, entityType: 'PenaltyAssessment', entityId: id, changes: { status, note: parsed.data.note ?? null } } })
     return successResponse(updated, `Penalty assessment ${status.toLowerCase()}`)
   }
@@ -43,6 +45,9 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
+      // only one «post» may run: take the row from APPROVED (the steps below set the final POSTED details)
+      const took = await tx.penaltyAssessment.updateMany({ where: { id, status: 'APPROVED' }, data: { status: 'POSTED' } })
+      if (took.count !== 1) throw new Error('This penalty was already posted')
       if (assessment.type === 'STUDENT_ABSENCE') {
         if (!assessment.studentId) throw new Error('Student is missing from this assessment')
         const invoice = await tx.feeInvoice.findFirst({ where: { studentId: assessment.studentId, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } }, orderBy: { dueDate: 'asc' } })

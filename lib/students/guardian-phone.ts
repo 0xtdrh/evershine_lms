@@ -55,6 +55,8 @@ export async function changeGuardianPhone(guardianId: string, newPhoneRaw: strin
   await prisma.$transaction([
     prisma.guardian.update({ where: { id: guardianId }, data: { phoneNumber: newPhone } }),
     ...(renameEmail ? [prisma.user.update({ where: { id: guardian.userId }, data: { email: newSynthetic } })] : []),
+    // S492: changed by someone else → his old sessions end (the family signs in again with the new number)
+    ...(guardian.userId && guardian.userId !== actorUserId ? [prisma.user.update({ where: { id: guardian.userId }, data: { sessionsRevokedAt: new Date() } })] : []),
     prisma.auditLog.create({
       data: {
         userId: actorUserId,
@@ -65,6 +67,7 @@ export async function changeGuardianPhone(guardianId: string, newPhoneRaw: strin
       },
     }),
   ])
+  if (guardian.userId !== actorUserId) await tellPhoneChanged(guardian, newPhone, actorUserId)
   return { ok: true, changed: true }
 }
 
@@ -95,4 +98,15 @@ export async function syncGuardianPhonesAfterStudentEdit(
     }
   }
   return warnings
+}
+
+/** S492: told on the OLD number (WhatsApp when it is set up), in the app, and the Super Admin gets a security alert. Never breaks the change. */
+async function tellPhoneChanged(g: { phoneNumber: string; userId: string | null; firstName: string }, newPhone: string, actorUserId: string) {
+  const tail = newPhone.slice(-3)
+  const ar = `رقم دخولك على TechNova اتغيّر لرقم آخره ${tail}. لو ده مش انت، كلّم الفرع فوراً.`
+  const en = `Your TechNova sign-in number was changed to a number ending in ${tail}. If this was not you, call the branch now.`
+  try { const { sendWhatsAppText } = await import('@/lib/messaging/whatsapp'); await sendWhatsAppText(g.phoneNumber, `${ar}
+${en}`) } catch { /* never breaks the change */ }
+  try { if (g.userId) { const { notifyUsers } = await import('@/lib/notifications/events'); await notifyUsers([g.userId], 'SECURITY_ALERT', { title: 'Your sign-in number changed', titleAr: 'رقم دخولك اتغيّر', message: en, messageAr: ar, relatedId: null }) } } catch { /* ignore */ }
+  try { const { securityAlert } = await import('@/lib/security/alerts'); await securityAlert('PARENT_PHONE', { actorId: actorUserId, text: `${g.firstName}: …${g.phoneNumber.slice(-3)} → …${tail}`, textAr: `${g.firstName}: …${g.phoneNumber.slice(-3)} ← …${tail}` }) } catch { /* ignore */ }
 }

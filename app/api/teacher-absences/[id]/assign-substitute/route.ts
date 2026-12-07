@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errors, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { canSeeTeacher } from '@/lib/places/server'
 import { getSessionNumberForDate } from '@/lib/teachers/schedule'
 import type { Role } from '@prisma/client'
 
@@ -34,6 +35,7 @@ export async function POST(
     include: { teacher: { select: { firstName: true, lastName: true } } },
   })
   if (!absence) return errors.notFound('Absence request')
+  if (!(await canSeeTeacher(session.user, absence.teacherId))) return errors.forbidden()
   if (absence.status !== 'APPROVED') return errors.conflict('The absence must be approved before assigning a substitute')
 
   let body: unknown

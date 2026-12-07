@@ -5,6 +5,7 @@
  * (WhatsApp to the parent, written to the contact log), hardest questions, weekly activity. Data: /api/lms/analytics.
  */
 
+import { cairoToday } from '@/lib/dates/cairo'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -31,7 +32,7 @@ interface Data {
 }
 
 const DAY = 86_400_000
-const ymd = (d: Date) => d.toISOString().slice(0, 10)
+const ymd = (d: Date) => cairoToday(d)
 const ALL = '__all'
 const show = (v: number | null, unit = '%') => (v == null ? '—' : `${v}${unit}`)
 const waNumber = (phone: string) => {

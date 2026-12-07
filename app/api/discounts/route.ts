@@ -15,11 +15,14 @@ import { NextRequest } from 'next/server'
 import type { Prisma, Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { canSeeGroup, canSeeStudent } from '@/lib/places/server'
 import { checkPermission } from '@/lib/rbac'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { logAudit } from '@/lib/audit-logger'
 import { discountAssignmentSchema } from '@/lib/validation/discounts'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { loadPlaces } from '@/lib/places/server'
+import { groupWhere, studentWhere } from '@/lib/places/rules'
 import {
   canApproveDiscounts,
   groupContext,
@@ -44,12 +47,24 @@ export async function GET(request: NextRequest) {
   if (sp.get('studentId')) where.studentId = sp.get('studentId')
   if (sp.get('classSectionId')) where.classSectionId = sp.get('classSectionId')
 
-  const rows = await prisma.discountAssignment.findMany({
+  let rows = await prisma.discountAssignment.findMany({
     where,
     include: { discountType: { select: { id: true, name: true, kind: true, valueType: true, duration: true, approvalMode: true } } },
     orderBy: { createdAt: 'desc' },
     take: 300,
   })
+  // M0: only discounts of students / groups inside this person's places (track-wide ones stay: no personal data).
+  const places = await loadPlaces(session.user)
+  if (!places.all) {
+    const sIds = [...new Set(rows.map((r) => r.studentId).filter(Boolean))] as string[]
+    const gIds = [...new Set(rows.map((r) => r.classSectionId).filter(Boolean))] as string[]
+    const [okS, okG] = await Promise.all([
+      sIds.length ? prisma.student.findMany({ where: { AND: [{ id: { in: sIds } }, studentWhere(places)] }, select: { id: true } }) : [],
+      gIds.length ? prisma.classSection.findMany({ where: { AND: [{ id: { in: gIds } }, groupWhere(places)] }, select: { id: true } }) : [],
+    ])
+    const S0 = new Set(okS.map((x) => x.id)), G0 = new Set(okG.map((x) => x.id))
+    rows = rows.filter((r) => (r.studentId ? S0.has(r.studentId) : true) && (r.classSectionId ? G0.has(r.classSectionId) : true))
+  }
   // Names for students, groups, tracks and staff (one query each).
   const ids = (k: 'studentId' | 'classSectionId' | 'trackId') => [...new Set(rows.map((r) => r[k]).filter(Boolean))] as string[]
   const userIds = [...new Set(rows.flatMap((r) => [r.requestedById, r.approvedById, r.endedById]).filter(Boolean))] as string[]
@@ -118,11 +133,11 @@ async function POST_(request: NextRequest) {
   // Target checks
   if (d.studentId) {
     const student = await prisma.student.findUnique({ where: { id: d.studentId }, select: { id: true } })
-    if (!student) return errors.notFound('Student')
+    if (!student || !(await canSeeStudent(session.user as never, student.id))) return errors.notFound('Student')
   }
   if (d.classSectionId) {
     const group = await prisma.classSection.findUnique({ where: { id: d.classSectionId }, select: { id: true, status: true } })
-    if (!group) return errors.notFound('Group')
+    if (!group || !(await canSeeGroup(session.user as never, group.id))) return errors.notFound('Group')
     if (group.status === 'COMPLETED') return errors.badRequest('This group is finished')
     if (d.studentId) {
       const enrolled = await prisma.studentEnrollment.findFirst({ where: { studentId: d.studentId, classSectionId: d.classSectionId, status: 'ACTIVE' } })

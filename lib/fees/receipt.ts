@@ -5,6 +5,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
+import { canSeeStudent } from '@/lib/places/server'
 import { getFinanceSettings, type FinanceSettings } from '@/lib/fees/payment-settings'
 
 export interface ReceiptData {
@@ -43,8 +44,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100
  */
 export async function canViewReceipt(user: { id: string; role: string }, studentId: string, area: 'INVOICES' | 'WALLET' = 'INVOICES'): Promise<boolean> {
   const role = user.role
-  if (checkPermission(role as never, 'fees', 'read') && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)) return true
-  if (checkPermission(role as never, 'fee_collection', 'read')) return true
+  if (checkPermission(role as never, 'fees', 'read') && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)) return canSeeStudent(user as never, studentId)
+  if (checkPermission(role as never, 'fee_collection', 'read') && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)) return canSeeStudent(user as never, studentId)
   if (role === 'STUDENT') {
     // owner 7/12: the receipt follows the parent's invoices switch (no family account = always)
     const view = await (await import('@/lib/family/student-money')).studentMoneyView(user.id)

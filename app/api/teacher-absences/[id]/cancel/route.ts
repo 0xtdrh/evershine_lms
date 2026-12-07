@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
+import { canSeeTeacher } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
 export async function POST(
@@ -39,6 +40,7 @@ export async function POST(
   } else {
     const denied = requirePermission(role, 'teacher_absences', 'approve')
     if (denied) return denied
+    if (!(await canSeeTeacher(session.user, absence.teacherId))) return errors.forbidden()
   }
 
   const [updated] = await prisma.$transaction([
