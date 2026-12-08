@@ -9,7 +9,8 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { cairoToday } from '@/lib/dates/cairo'
+import { addDays, cairoToday, cairoYmd, ymdKey } from '@/lib/dates/cairo'
+import { getSetting } from '@/lib/settings/app-settings'
 import { errorResponse, errors } from '@/lib/api-response'
 import { canSeeGroup } from '@/lib/places/server'
 import { getTeacherByUserId, teacherCanAccessClassSection, teacherCoversSectionOn } from '@/lib/academic/teacher-scope'
@@ -101,6 +102,8 @@ export async function markRefusal(user: SessionUser, classSectionId: string, act
   if (attendanceDate && attendanceDate.slice(0, 10) > cairoToday()) {
     return errorResponse('FUTURE_DATE', 'This day has not come yet · اليوم ده لسه ماجاش — الحضور بيتسجّل يوم الحصة أو بعدها', 400)
   }
+  const tooOld = attendanceDate ? await teacherDateRefusal(user, attendanceDate) : null
+  if (tooOld) return tooOld
   return attendanceDate ? cycleFullRefusal(classSectionId, attendanceDate) : null
 }
 
@@ -135,3 +138,30 @@ export async function approvedAbsenceMessage(teacherId: string, classSectionId: 
   return `Your absence on ${d} was approved, so you cannot record this session. Ask the office if you did teach it · غيابك يوم ${d} اتوافق عليه، فمينفعش تسجّل الحصة دي. لو انت اللي اديتها فعلًا كلّم الإدارة`
 }
 
+
+/** Owner 7/12: an instructor records / changes a session up to N days back (AppSetting `attendance.teacherBackDays`, default 7); the office has no limit (the change log keeps every edit). */
+export const TEACHER_BACK_DAYS_DEFAULT = 7
+export async function teacherBackDays(): Promise<number> {
+  const s = await getSetting<{ days: number }>('attendance.teacherBackDays', { days: TEACHER_BACK_DAYS_DEFAULT })
+  const n = Math.floor(Number(s?.days))
+  return Number.isFinite(n) && n >= 0 && n <= 365 ? n : TEACHER_BACK_DAYS_DEFAULT
+}
+
+/** The oldest Cairo day (YYYY-MM-DD) an instructor may still record. */
+export function oldestTeacherDay(days: number, at: Date = new Date()): string {
+  return ymdKey(addDays(cairoYmd(at), -days))
+}
+
+/** null = allowed; an instructor saving a session older than the limit gets 403 TOO_OLD (reading stays open). */
+export async function teacherDateRefusal(user: SessionUser, date: string) {
+  if (user.role !== 'TEACHER') return null
+  const msg = await teacherTooOldMessage(date)
+  return msg ? errorResponse('TOO_OLD', msg, 403) : null
+}
+
+export async function teacherTooOldMessage(date: string): Promise<string | null> {
+  const days = await teacherBackDays()
+  const oldest = oldestTeacherDay(days)
+  if (date.slice(0, 10) >= oldest) return null
+  return `Instructors can record or change attendance up to ${days} days back (from ${oldest}). Ask the office to change an older session · المدرّب يقدر يسجّل أو يعدّل الحضور لحد ${days} أيام لورا (من ${oldest}). الحصة الأقدم الإدارة هي اللي تعدّلها`
+}

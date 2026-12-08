@@ -7,6 +7,7 @@
 
 import { z } from 'zod'
 import { cairoToday } from '@/lib/dates/cairo'
+import { realDay } from '@/lib/validation/day'
 
 // Individual line item on a challan
 const feeItemSchema = z.object({
@@ -25,7 +26,7 @@ export const generateChallanSchema = z.object({
     .regex(/^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/, 
       'Month must be in format "May 2025"'),
   academicYear: z.string().regex(/^\d{4}-\d{4}$/, 'Format: 2024-2025'),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),
+  dueDate: realDay('Invalid date format (YYYY-MM-DD)'),
   bankAccounts: z.string().optional(),
   items: z
     .array(feeItemSchema)
@@ -56,7 +57,7 @@ export const recordPaymentSchema = z.object({
   amount: z.number().positive('Payment amount must be positive').max(10_000_000),
   paymentMethod: z.string().trim().min(1, 'Choose a payment method').max(50), // checked against Settings > Payments
   transactionId: z.string().optional(),
-  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').refine((v) => v <= cairoToday(), 'A payment cannot be dated after today · الدفع مايتسجّلش بتاريخ بعد النهارده').optional(),
+  paymentDate: realDay('Invalid date format (YYYY-MM-DD)').refine((v) => v <= cairoToday(), 'A payment cannot be dated after today · الدفع مايتسجّلش بتاريخ بعد النهارده').optional(),
   remarks: z.string().max(500).optional(),
 })
 

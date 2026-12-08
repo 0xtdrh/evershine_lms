@@ -26,6 +26,9 @@ export async function saveTreasurySettings(v: Partial<TreasurySettings>, userId:
   const next = { ...(await getTreasurySettings()), ...v }
   next.closeAfterHour = Math.min(23, Math.max(0, Math.round(next.closeAfterHour)))
   next.tolerance = Math.max(0, Number(next.tolerance) || 0)
+  next.expenseApprovalFrom = Math.max(0, Number(next.expenseApprovalFrom) || 0)
+  next.expenseApprovalOn = next.expenseApprovalOn !== false
+  next.expenseWeeklyFrom = Math.max(0, Number(next.expenseWeeklyFrom) || 0)
   await setSetting(KEY, next, userId)
   return next
 }

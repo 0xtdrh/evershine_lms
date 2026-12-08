@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
 export const KINDS = ['FREEZE', 'STOP', 'CHANGE'] as const
 export const REASONS = ['PRICE', 'TIME', 'LEVEL', 'TRAVEL', 'SCHOOL', 'HEALTH', 'MOVED', 'OTHER'] as const
@@ -57,7 +58,7 @@ export const requestSchema = z.object({
   reason: z.enum(REASONS),
   note: z.string().trim().max(1000).optional().nullable(),
   timing: z.enum(['CYCLE_END', 'NOW']).default('CYCLE_END'),
-  returnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  returnDate: realDay().optional().nullable(),
   wantedMode: z.enum(MODES).optional().nullable(),
   targetGroupId: z.string().min(1).optional().nullable(),
 })

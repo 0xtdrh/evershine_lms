@@ -3,11 +3,12 @@
  * S308 access review every 3 months. Pure rules — no database.
  */
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
 // ── S310 staff file ─────────────────────────────────────────────────────────────────────────────────────────
 export const CONTRACT_TYPES = ['PERMANENT', 'FIXED', 'PART_TIME', 'TRAINEE', 'FREELANCE'] as const
 export const CONTRACT_AR: Record<(typeof CONTRACT_TYPES)[number], string> = { PERMANENT: 'دائم', FIXED: 'محدد المدة', PART_TIME: 'جزئي', TRAINEE: 'تدريب', FREELANCE: 'بالقطعة' }
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
+const day = realDay().nullable().optional()
 export const staffFileSchema = z.object({
   hireDate: day, contractType: z.enum(CONTRACT_TYPES).nullable().optional(), contractStart: day, contractEnd: day, probationEnd: day,
   jobDescription: z.string().trim().max(2000).nullable().optional(), notes: z.string().trim().max(2000).nullable().optional(),

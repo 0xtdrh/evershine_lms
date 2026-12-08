@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { cairoToday } from '@/lib/dates/cairo'
 import { sessionShiftSchema } from '@/lib/validation/shift'
 import { deliveryModeSchema } from '@/lib/validation/academic'
+import { realDay } from '@/lib/validation/day'
 
 const genderEnum = z.enum(['MALE', 'FEMALE'])
 const enrollmentStatusEnum = z.enum(['ACTIVE', 'SUSPENDED', 'GRADUATED', 'WITHDRAWN', 'ON_LEAVE'])
@@ -165,7 +166,7 @@ export const studentQuerySchema = z.object({
   shift: sessionShiftSchema.optional(),
   classSectionId: z.string().cuid().optional(),
   /** screens batch 1: «new this month» number — students added from this Cairo day */
-  createdFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  createdFrom: realDay().optional(),
   /** screens batch 1: «not in a group» number — active students with no active group */
   noGroup: z.enum(['1']).optional(),
   includeEnrollments: z
@@ -194,7 +195,7 @@ export const studentImportRowSchema = z.object({
   lastName: z.string().min(2).trim(),
   fullNameAr: z.string().min(5).trim(),
   fatherName: z.string().min(2).trim(),
-  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dateOfBirth: realDay(),
   gender: genderEnum,
   phoneNumber: z.string().min(10),
   emergencyContact: z.string().min(10),

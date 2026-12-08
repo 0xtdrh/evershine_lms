@@ -925,6 +925,9 @@ model Guardian {
   signupSource String? @db.VarChar(20)
   /// the account holder is the student (18+, signed up alone)
   selfAccount  Boolean @default(false)
+  /// owner 7/12: made on the website and nobody confirmed the mobile yet → the first booking waits for the branch to call
+  /// (cleared when staff approve a booking of this family or press «number confirmed»); old rows = false
+  phoneCheckNeeded Boolean @default(false)
   country      String? @db.VarChar(60)
   city         String? @db.VarChar(60)
   /// Registration د1 (owner 6/12): governorate key (lib/places/egypt.ts); `city` then holds the city key (old rows: free text)
@@ -3232,6 +3235,10 @@ model Expense {
   notes            String?
   /// S159 (owner 3/12): the project this expense belongs to (WorkProject id; set from the project page)
   workProjectId    String?         @db.VarChar(40)
+  /// owner 8/12: why it waits — SINGLE (over the one-expense limit) | WEEKLY (the person's last 7 days reached the limit)
+  waitKind         String?         @db.VarChar(10)
+  /// owner 8/12: the recorder's reason for going over the limit (required when it waits)
+  overReason       String?         @db.VarChar(300)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 

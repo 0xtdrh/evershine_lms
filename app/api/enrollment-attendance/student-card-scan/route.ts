@@ -5,7 +5,7 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
-import { cycleFullRefusal, groupAttendanceAccess } from '@/lib/attendance/access'
+import { cycleFullRefusal, groupAttendanceAccess, teacherDateRefusal } from '@/lib/attendance/access'
 import type { Role } from '@prisma/client'
 
 function parseAttendanceDate(value: unknown): Date | null {
@@ -56,6 +56,8 @@ export async function POST(request: NextRequest) {
     // J02 (final test): staff only their places, instructors their groups (lib/attendance/access.ts)
     const noAccess = await groupAttendanceAccess(session.user, classSectionId, attendanceDate.toISOString().slice(0, 10), activeYear.id)
     if (noAccess) return noAccess
+    const tooOld = await teacherDateRefusal(session.user, attendanceDate.toISOString().slice(0, 10))
+    if (tooOld) return tooOld
     const blocked = await (await import('@/lib/groups/start')).attendanceBlock(classSectionId)
     if (blocked) return errorResponse('GROUP_NOT_READY', blocked, 409)
     const full = await cycleFullRefusal(classSectionId, attendanceDate.toISOString().slice(0, 10))

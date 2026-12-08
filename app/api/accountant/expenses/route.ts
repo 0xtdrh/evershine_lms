@@ -10,11 +10,14 @@ import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
-import { errors, createdResponse, paginatedResponse } from '@/lib/api-response'
+import { errors, errorResponse, createdResponse, paginatedResponse } from '@/lib/api-response'
 import { createExpenseSchema, expenseQuerySchema } from '@/lib/validation/expense'
 import { expenseCategoryWhere, resolveExpenseCategory } from '@/lib/treasury/expense-category'
 import { getExpenseColumnSupport, isExpensePaymentColumnMissingError } from '@/lib/accounting/expense-columns'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { getTreasurySettings } from '@/lib/treasury/engine'
+import { expenseWaitKind } from '@/lib/treasury/rules'
+import { announcePendingExpense, weekTotalOf } from '@/lib/expenses/approval'
 
 async function resolveExpenseRecorder(userId: string) {
   const accountant = await prisma.accountant.findUnique({
@@ -66,6 +69,7 @@ export async function GET(request: NextRequest) {
     ...(category ? { category } : {}),
     ...(parsed.data.categoryId ? await expenseCategoryWhere(parsed.data.categoryId) : {}),
     ...(Object.keys(dateFilter).length > 0 ? { date: dateFilter } : {}),
+    ...(parsed.data.waiting ? { isApproved: false } : {}),
   }
 
   const supportedColumns = await getExpenseColumnSupport()
@@ -83,8 +87,11 @@ export async function GET(request: NextRequest) {
     ...(supportedColumns.paymentSource ? { paymentSource: true } : {}),
     ...(supportedColumns.paymentReference ? { paymentReference: true } : {}),
     recordedBy: true,
+    recordedByUserId: true,
     isApproved: true,
     approvedBy: true,
+    waitKind: true,
+    overReason: true,
     isDeleted: true,
     createdAt: true,
     updatedAt: true,
@@ -147,6 +154,19 @@ async function POST_(request: NextRequest) {
 
   const cat = await resolveExpenseCategory(data.categoryId, data.category)
   if (!cat) return errors.badRequest('Choose a category')
+  // owner 7/12: from the set amount an expense waits for a second person (Accounts & Cash → Settings)
+  // owner 8/12: also when this person's expenses of the last 7 days reach the weekly limit (no splitting a big one)
+  const ts = await getTreasurySettings()
+  const weekBefore = ts.expenseApprovalOn && ts.expenseWeeklyFrom > 0 && session.user.role !== 'SUPER_ADMIN' ? await weekTotalOf(session.user.id) : 0
+  const waitKind = expenseWaitKind(Number(data.amount), session.user.role, ts, weekBefore)
+  const waits = waitKind !== null
+  // owner 8/12: over a limit → the recorder says why (the approver reads it)
+  if (waits && (data.overReason ?? '').trim().length < 3) {
+    const why = waitKind === 'SINGLE'
+      ? `This expense reaches the limit of ${ts.expenseApprovalFrom} EGP · المصروف ده وصل لحد ${ts.expenseApprovalFrom} ج.م`
+      : `Your expenses in the last 7 days (${Math.round(weekBefore)} EGP) with this one reach the weekly limit of ${ts.expenseWeeklyFrom} EGP · مصاريفك في آخر 7 أيام (${Math.round(weekBefore)} ج.م) مع ده بتوصل للحد الأسبوعي ${ts.expenseWeeklyFrom} ج.م`
+    return errorResponse('NEEDS_REASON', `${why}. Write why — it waits for approval · اكتب السبب — وهيستنى الموافقة`, 400)
+  }
   const expensePayload = {
     title: data.title,
     description: data.description,
@@ -159,8 +179,9 @@ async function POST_(request: NextRequest) {
     notes: data.notes,
     recordedBy: recorder.recordedBy,
     recordedByUserId: recorder.recordedByUserId,
-    isApproved: true,
-    approvedBy: session.user.id,
+    isApproved: !waits,
+    approvedBy: waits ? null : session.user.id,
+    ...(waits ? { waitKind, overReason: (data.overReason ?? '').trim().slice(0, 300) } : {}),
     ...(supportedColumns.paymentSource && data.paymentSource ? { paymentSource: data.paymentSource } : {}),
     ...(supportedColumns.paymentReference && data.paymentReference ? { paymentReference: data.paymentReference } : {}),
   }
@@ -213,8 +234,9 @@ async function POST_(request: NextRequest) {
   })
 
   const expense = newExpense
+  if (waits) await announcePendingExpense(expense, session.user.id)
 
-  return createdResponse(expense, 'Expense recorded successfully')
+  return createdResponse(expense, waits ? 'Recorded — waiting for approval · اتسجّل ومستني الموافقة' : 'Expense recorded successfully')
 }
 
 // a03: a write into a closed month answers 409 with the reason

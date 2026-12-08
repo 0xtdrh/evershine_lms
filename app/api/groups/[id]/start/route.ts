@@ -15,11 +15,12 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { canSeeGroup } from '@/lib/places/server'
 import { cancelGroup, groupStart, setExpected, startAnyway, StartError, type CancelChoice } from '@/lib/groups/start'
+import { realDay } from '@/lib/validation/day'
 
 type P = { params: Promise<{ id: string }> }
 
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('EXPECTED'), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().max(200).nullable().optional() }),
+  z.object({ action: z.literal('EXPECTED'), date: realDay(), reason: z.string().trim().max(200).nullable().optional() }),
   // final test E10 (20/11): starting below the minimum needs a reason, kept in the change log (AuditLog START_ANYWAY)
   z.object({ action: z.literal('FORCE'), reason: z.string().trim().min(3).max(300) }),
   z.object({ action: z.literal('CANCEL'), reason: z.string().trim().min(2).max(300), choices: z.array(z.object({ studentId: z.string().max(40), action: z.enum(['MOVE', 'WAIT', 'LEAVE']), toGroupId: z.string().max(40).nullable().optional() })).max(200).default([]) }),

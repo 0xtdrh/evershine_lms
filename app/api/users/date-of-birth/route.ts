@@ -13,6 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
+import { realDay } from '@/lib/validation/day'
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
 }
 
 const schema = z.object({
-  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  dateOfBirth: realDay().nullable(),
   guardianId: z.string().min(1).optional(),
   userId: z.string().min(1).optional(),
 })

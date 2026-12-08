@@ -18,6 +18,7 @@ import { applyExcuses, afterAttendanceSaved } from '@/lib/attendance/after-save'
 import { afterAttendanceForReport } from '@/lib/session-reports/engine'
 import { markRefusal } from '@/lib/attendance/access'
 import { qDay, qInt } from '@/lib/http/query'
+import { isRealDay } from '@/lib/validation/day'
 
 const ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const
 
@@ -123,6 +124,7 @@ export async function POST(request: NextRequest) {
         errors: [{ path: ['classSectionId'], message: 'classSectionId and attendanceDate required' }],
       } as never)
     }
+    if (typeof attendanceDate !== 'string' || !isRealDay(attendanceDate)) return errors.badRequest('Not a real date · التاريخ ده مش موجود')
 
     const activeYear = await getActiveAcademicYear()
     if (activeYear?.isLocked) return errors.forbidden('Academic year is locked')

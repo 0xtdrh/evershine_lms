@@ -409,7 +409,7 @@ function Categories() {
 
 function TreasurySettingsCard() {
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['treasury-settings'], queryFn: () => fetchApi<{ dailyCloseRequired: boolean; closeAfterHour: number; tolerance: number; transferNeedsApproval: boolean; branchToCompany: boolean }>('/api/treasury/settings') })
+  const { data } = useQuery({ queryKey: ['treasury-settings'], queryFn: () => fetchApi<{ dailyCloseRequired: boolean; closeAfterHour: number; tolerance: number; transferNeedsApproval: boolean; branchToCompany: boolean; expenseApprovalOn: boolean; expenseApprovalFrom: number; expenseWeeklyFrom: number }>('/api/treasury/settings') })
   const save = useMutation({
     mutationFn: (v: Record<string, unknown>) => fetchApi('/api/treasury/settings', { method: 'PUT', body: JSON.stringify(v) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['treasury-settings'] }) },
@@ -423,6 +423,12 @@ function TreasurySettingsCard() {
       <label className="flex items-center gap-2">{L('Differences approved automatically up to', 'الفرق اللي بيتوافق عليه لوحده لحد')}<Input type="number" min={0} className="h-8 w-24" defaultValue={data.tolerance} onBlur={(e) => save.mutate({ tolerance: Number(e.target.value) })} />{L('EGP', 'ج.م')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={data.transferNeedsApproval} onChange={(e) => save.mutate({ transferNeedsApproval: e.target.checked })} />{L('Transfers between accounts need a second person', 'التحويل بين الحسابات محتاج موافقة شخص تاني')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={data.branchToCompany} onChange={(e) => save.mutate({ branchToCompany: e.target.checked })} />{L('Branch staff may send money from their branch to company accounts (e.g. deposit cash in the bank) — always approved by someone who sees every place', 'موظف الفرع يقدر يحوّل من حساب فرعه لحسابات الشركة (زي توريد الكاش للبنك) — ودايمًا محتاج موافقة حد شايف كل الأماكن')}</label>
+      <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={data.expenseApprovalOn} onChange={(e) => save.mutate({ expenseApprovalOn: e.target.checked })} />{L('Big expenses need a second person', 'المصاريف الكبيرة محتاجة موافقة شخص تاني')}</label>
+        <label className="flex flex-wrap items-center gap-2">{L('From', 'من أول')}<Input type="number" min={0} className="h-8 w-28" defaultValue={data.expenseApprovalFrom} disabled={!data.expenseApprovalOn} onBlur={(e) => save.mutate({ expenseApprovalFrom: Number(e.target.value) })} />{L('EGP the expense waits for approval and is not counted until then', 'ج.م المصروف يستنى الموافقة ومايتحسبش لحد ما يتوافق عليه')}</label>
+        <label className="flex flex-wrap items-center gap-2">{L('Weekly limit per person', 'حد أسبوعي للشخص')}<Input type="number" min={0} className="h-8 w-28" defaultValue={data.expenseWeeklyFrom} disabled={!data.expenseApprovalOn} onBlur={(e) => save.mutate({ expenseWeeklyFrom: Number(e.target.value) })} />{L('EGP — when one person’s expenses in the last 7 days reach it, the next ones wait too (so a big expense is not split into small ones). 0 = off', 'ج.م — لما مصاريف نفس الشخص في آخر 7 أيام توصل للرقم ده، اللي بعدها يستنى الموافقة برضه (عشان محدش يقسّم مصروف كبير لصغيرين). 0 = مقفول')}</label>
+        <p className="text-xs text-slate-500">{L('Who approves: anyone with "Expenses: approve" on the Permissions page (Super Admin and Admin by default). The person who recorded it can not approve it — except Super Admin, whose own expenses never wait.', 'مين يوافق: أي حد عنده «المصاريف: approve» في صفحة الصلاحيات (الـ Super Admin والـ Admin من الأول). اللي سجّل المصروف مايقدرش يوافق عليه — ما عدا الـ Super Admin، ومصاريفه هو مابتستناش.')}</p>
+      </div>
       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{L('Who counts, approves and manages accounts is set on the Permissions page ("Money accounts": create / approve / update).', 'مين يجرد ومين يوافق ومين يدير الحسابات بيتظبط من صفحة الصلاحيات («الحسابات والخزن»: create / approve / update).')}</p>
     </div>
   )

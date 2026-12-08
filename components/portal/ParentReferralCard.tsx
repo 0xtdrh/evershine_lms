@@ -48,7 +48,7 @@ export function ParentReferralCard({ compact = false }: { compact?: boolean }) {
             {data.friends.map((f) => (
               <div key={f.id} className="flex justify-between rounded border border-slate-100 px-2 py-1">
                 <span>{f.name}</span>
-                <span className="text-xs text-slate-500">{f.status === 'REWARDED' ? (f.reward ? `🎁 ${f.reward} ${L('EGP', 'ج.م')}` : L('joined ✓', 'اتسجل ✓')) : L('waiting for the first payment', 'مستني أول دفعة')}</span>
+                <span className="text-xs text-slate-500">{f.status === 'REWARDED' ? (f.reward ? `🎁 ${f.reward} ${L('EGP', 'ج.م')}` : L('joined ✓', 'اتسجل ✓')) : f.status === 'REVOKED' ? L('left — money returned', 'ساب واسترد فلوسه') : L('waiting for the first payment', 'مستني أول دفعة')}</span>
               </div>
             ))}
             {!data.ambassador && <p className="text-xs text-slate-400">{Math.max(0, data.ambassadorAt - data.rewardedCount)} {L('more to become a TechNova Ambassador.', 'كمان وتبقى سفير TechNova.')}</p>}

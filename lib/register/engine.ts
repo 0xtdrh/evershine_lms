@@ -178,6 +178,8 @@ export async function register(actor: Actor, v: RegisterInput) {
       } as never, 'STAFF')
       guardianId = acc.guardianId
       made = true
+      // owner 7/12: a visitor's new account (not the branch desk) waits for the branch to call the mobile before its first booking
+      if (actor.kind !== 'STAFF') await prisma.guardian.update({ where: { id: guardianId }, data: { phoneCheckNeeded: true } })
     }
   }
   const g = await guardianRow(guardianId)

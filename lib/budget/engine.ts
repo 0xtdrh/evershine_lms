@@ -31,7 +31,7 @@ export async function budgetVsActual(user: Who, year: number, month: number, cam
   const to = new Date(Date.UTC(year, month, 1))
   const [budgets, expenses] = await Promise.all([
     prisma.budget.findMany({ where: { year, month, campusId } }),
-    prisma.expense.findMany({ where: { isDeleted: false, date: { gte: from, lt: to }, ...(campusId ? { campusId } : {}) }, select: { amount: true, category: true, categoryId: true } }),
+    prisma.expense.findMany({ where: { isDeleted: false, isApproved: true, date: { gte: from, lt: to }, ...(campusId ? { campusId } : {}) }, select: { amount: true, category: true, categoryId: true } }),
   ])
   const byKey = new Map(cats.map((c) => [c.key, c.id]))
   const actual = new Map<string, number>()

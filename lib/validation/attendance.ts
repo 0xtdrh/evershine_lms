@@ -7,6 +7,7 @@
 
 import { z } from 'zod'
 import { sessionShiftSchema } from './shift'
+import { realDay } from '@/lib/validation/day'
 
 const attendanceStatusEnum = z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'])
 
@@ -32,9 +33,9 @@ export const attendanceQuerySchema = z.object({
   classId: z.string().min(1).optional(),
   studentId: z.string().min(1).optional(),
   shift: sessionShiftSchema.optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: realDay().optional(),
+  startDate: realDay().optional(),
+  endDate: realDay().optional(),
   status: attendanceStatusEnum.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),

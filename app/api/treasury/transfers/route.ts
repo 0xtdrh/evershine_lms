@@ -7,10 +7,11 @@ import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { treasuryError, treasuryUser } from '@/lib/treasury/http'
 import { createTransfer, listTransfers } from '@/lib/treasury/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
 
-const schema = z.object({ fromAccountId: z.string().min(1), toAccountId: z.string().min(1), amount: z.number().positive().max(100000000), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'Dated between 2020 and today · التاريخ من 2020 لحد النهارده').optional().nullable(), note: z.string().max(300).optional().nullable() })
+const schema = z.object({ fromAccountId: z.string().min(1), toAccountId: z.string().min(1), amount: z.number().positive().max(100000000), date: realDay().refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'Dated between 2020 and today · التاريخ من 2020 لحد النهارده').optional().nullable(), note: z.string().max(300).optional().nullable() })
 
 export async function GET() {
   const u = await treasuryUser('read')

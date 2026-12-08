@@ -149,6 +149,56 @@ export async function rewardReferralIfDue(studentId: string, userId: string) {
   }
 }
 
+/**
+ * Owner 7/12: the friend got ALL the money back (net paid on every invoice is zero) and is in no group any more →
+ * the reward is taken back from the wallet it went to, as much as is still there. What was already spent is left and the
+ * staff who handle referrals are told, to decide. Called after a refund is approved. One take-back per referral
+ * (REWARDED → REVOKED claim). Never throws.
+ */
+export async function takeBackReferralIfRefunded(studentId: string, userId: string) {
+  try {
+    const ref = await prisma.referral.findUnique({ where: { referredStudentId: studentId } })
+    if (!ref || ref.status !== 'REWARDED') return null
+    const [invoices, active] = await Promise.all([
+      prisma.feeInvoice.findMany({ where: { studentId, totalAmount: { gt: 0 } }, select: { paidAmount: true, refundedAmount: true } }),
+      prisma.studentEnrollment.count({ where: { studentId, status: 'ACTIVE' } }),
+    ])
+    const netPaid = round2(invoices.reduce((a, i) => a + Number(i.paidAmount) - Number(i.refundedAmount), 0))
+    if (netPaid > 0.01 || active > 0) return null
+    const claimed = await prisma.referral.updateMany({ where: { id: ref.id, status: 'REWARDED' }, data: { status: 'REVOKED' } })
+    if (claimed.count !== 1) return null
+    const amount = round2(Number(ref.rewardAmount ?? 0))
+    if (amount <= 0 || !ref.rewardStudentId) return { taken: 0, left: 0 }
+    const childId = ref.rewardStudentId
+    const { walletBalance } = await import('@/lib/refunds/engine')
+    const taken = await prisma.$transaction(async (tx) => {
+      const balance = await walletBalance(childId, tx)
+      const take = round2(Math.min(amount, Math.max(0, balance)))
+      if (take > 0) {
+        await tx.walletTransaction.create({ data: { studentId: childId, amount: -take, type: 'ADJUSTMENT', note: `Referral reward taken back: the friend got the money back (${ref.code})`, createdById: userId } })
+      }
+      return take
+    })
+    const left = round2(amount - taken)
+    const newcomer = await prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, campusId: true } })
+    const who = `${newcomer?.firstName ?? ''} ${newcomer?.lastName ?? ''}`.trim() || '—'
+    await prisma.auditLog.create({ data: { userId, action: 'UPDATE', entityType: 'Referral', entityId: ref.id, changes: { status: 'REVOKED', reward: amount, takenBack: taken, alreadySpent: left } } }).catch(() => null)
+    if (left > 0) {
+      const { usersWithPermission } = await import('@/lib/notifications/events')
+      const staff = await usersWithPermission('referrals', 'update', newcomer?.campusId ?? null)
+      await notifyUsers(staff, 'TREASURY_APPROVAL', {
+        title: `Referral reward already spent: ${left} EGP`, message: `${who} got all the money back. ${taken} EGP of the ${amount} EGP reward was taken back from the wallet; ${left} EGP was already spent — decide what to do.`,
+        titleAr: `مكافأة ترشيح اتصرفت: ${left} ج.م`, messageAr: `${who} استرد فلوسه كلها. اتسحب ${taken} ج.م من مكافأة ${amount} ج.م من المحفظة، و${left} ج.م كانت اتصرفت خلاص — قرر هتعمل إيه.`,
+        relatedId: ref.id,
+      })
+    }
+    return { taken, left }
+  } catch (err) {
+    console.error('[REFERRAL_TAKE_BACK]', err)
+    return null
+  }
+}
+
 /** Parent portal: code, the friends who joined, rewards, ambassador badge. */
 export async function referralSummaryForGuardianUser(userId: string) {
   const g = await prisma.guardian.findUnique({ where: { userId }, select: { id: true } })
@@ -169,7 +219,7 @@ export async function referralSummaryForGuardianUser(userId: string) {
     ambassador: rewarded >= settings.ambassadorAt,
     ambassadorAt: settings.ambassadorAt,
     rewardedCount: rewarded,
-    totalReward: round2(refs.reduce((a, r) => a + Number(r.rewardAmount ?? 0), 0)),
+    totalReward: round2(refs.reduce((a, r) => a + (r.status === 'REWARDED' ? Number(r.rewardAmount ?? 0) : 0), 0)),
     friends: refs.map((r) => ({ id: r.id, name: name.get(r.referredStudentId) ?? '—', status: r.status, joinedAt: r.createdAt, reward: Number(r.rewardAmount ?? 0) })),
   }
 }
@@ -190,7 +240,7 @@ export async function referralReport(campusId?: string | null) {
       const s = sMap.get(r.referredStudentId)
       const g = gMap.get(r.referrerGuardianId)
       return {
-        id: r.id, code: r.code, status: r.status, createdAt: r.createdAt, rewardedAt: r.rewardedAt, reward: Number(r.rewardAmount ?? 0),
+        id: r.id, code: r.code, status: r.status, createdAt: r.createdAt, rewardedAt: r.rewardedAt, reward: r.status === 'REWARDED' ? Number(r.rewardAmount ?? 0) : 0,
         student: s ? { id: s.id, name: `${s.firstName} ${s.lastName}`, registrationNumber: s.registrationNumber } : null,
         referrer: g ? { id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber } : null,
       }

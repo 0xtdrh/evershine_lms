@@ -29,6 +29,8 @@ export const createExpenseSchema = z.object({
   campusId:   z.string().cuid('Campus ID is invalid').optional(),
   paymentSource: z.string().max(100).optional().nullable(),
   paymentReference: z.string().max(100).optional().nullable(),
+  /** owner 8/12: why it goes over the limit (asked only when it would wait for approval) */
+  overReason: z.string().trim().max(300).optional().nullable(),
 })
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>
@@ -53,6 +55,8 @@ export const expenseQuerySchema = z.object({
   /** FIN-1: filter by an editable category */
   categoryId: z.string().max(40).optional(),
   campusId:  z.string().cuid('Campus ID is invalid').optional(),
+  /** owner 7/12: only the expenses waiting for approval */
+  waiting:   z.enum(['1']).optional(),
   page:      z.coerce.number().min(1).default(1),
   limit:     z.coerce.number().min(1).max(100).default(50),
 })

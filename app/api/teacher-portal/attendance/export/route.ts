@@ -6,13 +6,14 @@ import * as XLSX from 'xlsx'
 import { z } from 'zod'
 import { sessionShiftSchema } from '@/lib/validation/shift'
 import { logSensitive } from '@/lib/sensitive/engine'
+import { realDay } from '@/lib/validation/day'
 
 const exportQuerySchema = z.object({
   classId: z.string().cuid('Invalid class ID'),
   shift: sessionShiftSchema.optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format').optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'startDate must be in YYYY-MM-DD format').optional(),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'endDate must be in YYYY-MM-DD format').optional(),
+  date: realDay('date must be in YYYY-MM-DD format').optional(),
+  startDate: realDay('startDate must be in YYYY-MM-DD format').optional(),
+  endDate: realDay('endDate must be in YYYY-MM-DD format').optional(),
 })
 
 export async function GET(req: NextRequest) {

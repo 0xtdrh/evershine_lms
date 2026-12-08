@@ -2,11 +2,12 @@
 
 import { z } from 'zod'
 import { REQUEST_KINDS } from './request-rules'
+import { realDay } from '@/lib/validation/day'
 
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/
 
 const url = z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Links start with https:// · اللينك لازم يبدأ بـ https://')
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal(''))
+const day = realDay().optional().nullable().or(z.literal(''))
 const opt = (n: number) => z.string().trim().max(n).optional().nullable()
 
 export const campaignSchema = z

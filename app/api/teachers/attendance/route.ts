@@ -33,18 +33,19 @@ import { resolveAttendanceMark } from '@/lib/teacher-attendance'
 import type { Role, AttendanceStatus } from '@prisma/client'
 import type { SessionShift } from '@/lib/validation/shift'
 import { createTeacherLateAssessment } from '@/lib/penalties/assessments'
+import { realDay } from '@/lib/validation/day'
 
 // ── Validation schemas ────────────────────────────────────────────────────────
 
 const getQuerySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD'),
+  date: realDay('date must be YYYY-MM-DD'),
   shift: sessionShiftSchema,
   campusId: z.string().cuid().optional(), // SUPER_ADMIN only — ignored for ADMIN
 })
 
 const bulkMarkRecordSchema = z.object({
   teacherId: z.string().cuid('Invalid teacherId'),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD').refine((v) => v <= cairoToday(), 'Attendance is recorded for today or earlier · الحضور بيتسجّل للنهارده أو قبل كده'),
+  date: realDay('date must be YYYY-MM-DD').refine((v) => v <= cairoToday(), 'Attendance is recorded for today or earlier · الحضور بيتسجّل للنهارده أو قبل كده'),
   shift: sessionShiftSchema,
   status: z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']),
   checkInTime: z.string().optional(),  // ISO datetime string

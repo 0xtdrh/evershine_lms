@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { codeFitsTarget, type CodeTarget } from '@/lib/bookings/rules'
+import { realDay } from '@/lib/validation/day'
 
 export const CODE_KINDS = ['FREE', 'PERCENT', 'AMOUNT', 'PREPAID'] as const
 export type CodeKind = (typeof CODE_KINDS)[number]
@@ -30,7 +31,7 @@ export const batchSchema = z
     scope: z.enum(['ANY', 'LISTING', 'TRACK', 'COURSE', 'LEVEL', 'GROUP']).default('ANY'),
     scopeIds: z.array(z.string().max(60)).max(50).default([]),
     maxUses: z.number().int().min(1).max(100_000).nullable().default(1),
-    expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    expiresAt: realDay().nullable().optional(),
     partnerId: z.string().max(40).nullable().optional(),
     note: z.string().trim().max(200).nullable().optional(),
     /** opens the course even outside the child's age */

@@ -7,8 +7,9 @@ import { checkPermission } from '@/lib/rbac'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { canSeeGroup } from '@/lib/places/server'
 import { setSessionRoom } from '@/lib/rooms/session-room'
+import { realDay } from '@/lib/validation/day'
 
-const schema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), roomId: z.string().min(1).nullable() })
+const schema = z.object({ date: realDay(), roomId: z.string().min(1).nullable() })
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireSession()

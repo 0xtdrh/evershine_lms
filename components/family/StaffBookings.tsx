@@ -16,7 +16,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 
 type Row = {
   id: string; status: string; statusText: { en: string; ar: string }; mode: string; code: string | null; course: { en: string; ar: string }; level: string | null; who: string; registrationNumber: string | null
-  family: { firstName: string; lastName: string; phoneNumber: string } | null; group: { name: string; campus: string } | null
+  family: { firstName: string; lastName: string; phoneNumber: string; phoneCheckNeeded?: boolean } | null; group: { name: string; campus: string } | null
   invoice: { number: string; total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; createdAt: string; attended?: number
 }
 type Rule = { id: string; scopeType: string; scopeId: string | null; confirm: string; holdHours: number | null }
@@ -52,7 +52,7 @@ export function StaffBookings({ canUpdate }: { canUpdate: boolean }) {
           <tbody>
             {list.isLoading ? <tr><td colSpan={6} className="p-3 text-slate-500">{L('Loading…', 'بيحمّل…')}</td></tr> : !list.data?.length ? <tr><td colSpan={6} className="p-3 text-slate-500">{L('No bookings.', 'مفيش حجوزات.')}</td></tr> : list.data.map((b) => (
               <tr key={b.id} className="border-t border-slate-100 align-top">
-                <td className="p-2"><b>{b.who}</b>{b.registrationNumber ? <span className="block text-xs text-emerald-700" dir="ltr">{b.registrationNumber}</span> : null}{b.family ? <span className="block text-xs text-slate-500">{b.family.firstName} {b.family.lastName} · <span dir="ltr">{b.family.phoneNumber}</span></span> : null}</td>
+                <td className="p-2"><b>{b.who}</b>{b.registrationNumber ? <span className="block text-xs text-emerald-700" dir="ltr">{b.registrationNumber}</span> : null}{b.family ? <span className="block text-xs text-slate-500">{b.family.firstName} {b.family.lastName} · <span dir="ltr">{b.family.phoneNumber}</span></span> : null}{b.family?.phoneCheckNeeded && b.status === 'REVIEW' ? <span className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">📞 {L('New website account — call this mobile before approving', 'حساب جديد من الموقع — كلّم الرقم ده قبل الموافقة')}</span> : null}</td>
                 <td className="p-2">{ar ? b.course.ar : b.course.en}{b.level ? <span className="block text-xs text-slate-500">{b.level}</span> : null}{b.code ? <span className="block text-xs text-violet-700" dir="ltr">{b.code}</span> : null}</td>
                 <td className="p-2">{ar ? WAY[b.mode]?.[1] : WAY[b.mode]?.[0]}{b.group ? <span className="block text-xs text-slate-500">{b.group.name} · {b.group.campus}</span> : null}</td>
                 <td className="p-2">{b.invoice ? <><span dir="ltr">{b.invoice.number}</span><span className="block text-xs text-slate-500">{b.invoice.paid} / {b.invoice.total}{b.invoice.proofStatus === 'PENDING' ? ` · ${L('receipt to check', 'إيصال للمراجعة')}` : ''}</span></> : '—'}</td>

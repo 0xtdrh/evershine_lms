@@ -5,6 +5,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { listCourses, saveCourse, type CourseInput } from '@/lib/recorded/engine'
 import { recordedError, recordedUser } from '@/lib/recorded/http'
 import { loadPlaces } from '@/lib/places/server'
+import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +16,7 @@ const schema = z.object({
   // 9-ب: open to every student (free), with optional limits
   openToAll: z.boolean().optional(), openCampusIds: z.array(z.string().max(40)).max(50).nullish(), openTrackIds: z.array(z.string().max(40)).max(50).nullish(),
   openMinAge: z.number().int().min(2).max(99).nullish(), openMaxAge: z.number().int().min(2).max(99).nullish(),
-  openFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), openUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), upsellLevelId: z.string().max(40).nullish(),
+  openFrom: realDay().nullish(), openUntil: realDay().nullish(), upsellLevelId: z.string().max(40).nullish(),
   drip: z.unknown().optional(),
   // 6-7-أ gift for new families
   giftForProspects: z.boolean().optional(), giftSeats: z.number().int().min(1).max(100000).nullish(), giftRewardPercent: z.number().int().min(0).max(100).nullish(), giftRewardDays: z.number().int().min(1).max(60).nullish(), giftTestSlug: z.string().max(60).nullish(),

@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { attendanceNotice, groupAttendanceAccess } from '@/lib/attendance/access'
+import { isRealDay } from '@/lib/validation/day'
+import { attendanceNotice, groupAttendanceAccess, teacherTooOldMessage } from '@/lib/attendance/access'
 import { getOrSyncSectionEnrollments } from '@/lib/academic/roster-helper'
 import type { Role } from '@prisma/client'
 import { excusesOn } from '@/lib/excuses/engine'
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
   const batchId = params.get('batchId')
   const shiftId = params.get('shiftId')
   const dateStr = params.get('date') ?? cairoToday()
+  if (!isRealDay(dateStr)) return errors.badRequest('Not a real date · التاريخ ده مش موجود')
   
   if (!classSectionId) {
     return errors.validation({
@@ -103,7 +105,9 @@ export async function GET(request: NextRequest) {
   })
 
   // owner 14/11: tell the screen up front when attendance cannot be taken on this date (minimum / month complete)
-  const notice = await attendanceNotice(classSectionId, dateStr).catch(() => null)
+  // owner 7/12: an instructor sees up front that a session older than the limit is for the office to change
+  const tooOld = session.user.role === 'TEACHER' ? await teacherTooOldMessage(dateStr).catch(() => null) : null
+  const notice = tooOld ? { code: 'TOO_OLD' as const, message: tooOld } : await attendanceNotice(classSectionId, dateStr).catch(() => null)
 
   return successResponse({
     academicYear: activeYear,

@@ -6,6 +6,7 @@
 
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/site/request-rules'
+import { realDay } from '@/lib/validation/day'
 
 // ── fields ───────────────────────────────────────────────────────────────────
 
@@ -79,8 +80,8 @@ export const settingsSchema = z.object({
   audience: z.array(z.enum(AUDIENCE_ROLES)).max(5).default(['PUBLIC']),
   /** what it is about (a course, a group, an event …) */
   link: z.object({ kind: z.enum(LINK_KINDS), id: z.string().max(40) }).nullable().default(null),
-  opensAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
-  closesAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  opensAt: realDay().nullable().default(null),
+  closesAt: realDay().nullable().default(null),
   /** stop after N answers (places) */
   maxResponses: z.number().int().min(1).max(100000).nullable().default(null),
   /** one answer per … (the second is refused) */
@@ -89,7 +90,7 @@ export const settingsSchema = z.object({
   thanksEn: t(600).default(''),
   thanksAr: t(600).default(''),
   /** the sender may change the answer by a link until this day */
-  editUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  editUntil: realDay().nullable().default(null),
 })
 export type FormSettings = z.infer<typeof settingsSchema>
 

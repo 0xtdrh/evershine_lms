@@ -11,6 +11,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getWalletSettings, saveWalletSettings } from '@/lib/wallet/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { realDay } from '@/lib/validation/day'
 
 export async function GET() {
   const { session, error } = await requireSession()
@@ -21,7 +22,7 @@ export async function GET() {
   return successResponse(await getWalletSettings())
 }
 
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
+const DATE = realDay().nullable().optional()
 const schema = z.object({
   paymobFeePercent: z.number().min(0).max(20),
   paymobFeeFixed: z.number().min(0).max(1000),

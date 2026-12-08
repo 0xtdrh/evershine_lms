@@ -8,10 +8,11 @@ import { createdResponse, errors } from '@/lib/api-response'
 import { HOUR, rateLimit, requestIp } from '@/lib/rate-limit-db'
 import { requestGift } from '@/lib/recorded/gift-engine'
 import { fail } from '@/lib/guarantee/http'
+import { realDay } from '@/lib/validation/day'
 
 const schema = z.object({
   firstName: z.string().trim().min(2).max(60), lastName: z.string().trim().min(2).max(60), phone: z.string().trim().min(8).max(30),
-  childName: z.string().trim().min(2).max(60), dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), gender: z.enum(['MALE', 'FEMALE']),
+  childName: z.string().trim().min(2).max(60), dob: realDay(), gender: z.enum(['MALE', 'FEMALE']),
   source: z.string().max(40).nullish(), website: z.string().max(200).optional(),
 })
 

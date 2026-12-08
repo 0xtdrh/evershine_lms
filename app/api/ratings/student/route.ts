@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { isYoungChild, pendingSessionRatings, rateSession } from '@/lib/ratings/engine'
+import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const parsed = z.object({
     classSectionId: z.string().min(1),
-    sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    sessionDate: realDay(),
     rating: z.number().int().min(1).max(4).optional(),
     answers: z.record(z.string(), z.number().int().min(1).max(5)).optional().nullable(),
     comment: z.string().trim().max(500).optional().nullable(),

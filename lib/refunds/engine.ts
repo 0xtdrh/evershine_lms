@@ -286,6 +286,8 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
     })
     if (out.requestedById !== userId) await notifyUser(out.requestedById, 'Refund approved', `Refund ${out.refundNumber} was approved`, refundId, { title: 'الاسترداد اتوافق عليه', message: `الاسترداد ${out.refundNumber} اتوافق عليه` })
     if (out.withdrewFrom) await notifySeatFreed(out.withdrewFrom)
+    // owner 7/12: a friend who got all the money back no longer earns the referral reward
+    await (await import('@/lib/referrals/engine')).takeBackReferralIfRefunded(out.studentId, userId)
     // fixes 15/11 (I/J): the family hears that the money came back
     {
       const m = Number(out.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })

@@ -7,9 +7,10 @@ import { z } from 'zod'
 import { createdResponse, successResponse } from '@/lib/api-response'
 import { createMeeting, listMeetings } from '@/lib/work/b3b-engine'
 import { fail, worker } from '@/lib/work/http'
+import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const ymd = realDay()
 
 export async function GET() {
   const { error, user } = await worker()

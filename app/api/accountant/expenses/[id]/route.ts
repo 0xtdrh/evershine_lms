@@ -16,6 +16,9 @@ import { errors, successResponse } from '@/lib/api-response'
 import { updateExpenseSchema } from '@/lib/validation/expense'
 import { getExpenseColumnSupport, isExpensePaymentColumnMissingError } from '@/lib/accounting/expense-columns'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { getTreasurySettings } from '@/lib/treasury/engine'
+import { expenseWaitKind } from '@/lib/treasury/rules'
+import { announcePendingExpense, weekTotalOf } from '@/lib/expenses/approval'
 
 export async function GET(
   request: NextRequest,
@@ -79,7 +82,7 @@ async function PATCH_(
 
   const existing = await prisma.expense.findUnique({
     where: { id, isDeleted: false },
-    select: { id: true, campusId: true, isDeleted: true },
+    select: { id: true, campusId: true, isDeleted: true, recordedByUserId: true },
   })
 
   if (!existing) return errors.notFound('Expense not found')
@@ -97,6 +100,11 @@ async function PATCH_(
   const parsed = updateExpenseSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
+  // owner 7/12: a changed amount is checked again — from the set amount it waits for a second person (an approved
+  // expense raised later can not slip through)
+  const waitKind = parsed.data.amount ? expenseWaitKind(Number(parsed.data.amount), session.user.role, await getTreasurySettings(), await weekTotalOf(existing.recordedByUserId ?? session.user.id, id)) : null
+  const waits = parsed.data.amount ? waitKind !== null : null
+
   const updated = await prisma.$transaction(async (tx) => {
     const updatePayload: Prisma.ExpenseUncheckedUpdateInput = {
       ...(parsed.data.title && { title: parsed.data.title }),
@@ -108,6 +116,7 @@ async function PATCH_(
       ...(parsed.data.notes !== undefined && { notes: parsed.data.notes }),
       ...(parsed.data.paymentSource !== undefined && { paymentSource: parsed.data.paymentSource }),
       ...(parsed.data.paymentReference !== undefined && { paymentReference: parsed.data.paymentReference }),
+      ...(waits === true ? { isApproved: false, approvedBy: null, waitKind, ...(parsed.data.overReason ? { overReason: parsed.data.overReason.trim().slice(0, 300) } : {}) } : {}),
     }
 
     let e
@@ -141,7 +150,8 @@ async function PATCH_(
     return e
   })
 
-  return successResponse(updated, 'Expense updated successfully')
+  if (waits === true) await announcePendingExpense(updated, session.user.id)
+  return successResponse(updated, waits === true ? 'Saved — waiting for approval · اتحفظ ومستني الموافقة' : 'Expense updated successfully')
 }
 
 async function DELETE_(

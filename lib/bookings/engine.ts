@@ -27,7 +27,7 @@ import { notifyUsers } from '@/lib/notifications/events'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
 import { applyCodeToStudent, lookupCode, useCode } from '@/lib/site/codes-store'
 import { normalizeCode, PROBLEM_TEXT } from '@/lib/site/codes'
-import { coursesFor, familyOf, type FamilyPerson } from '@/lib/accounts/engine'
+import { coursesFor, familyOf, getAccountsSettings, type FamilyPerson } from '@/lib/accounts/engine'
 import { canBook } from '@/lib/accounts/rules'
 import { holdExpired, invoicePaid, OPEN_STATUSES, resolveRule, STATUS_TEXT, type BookInput, type BookingStatus, type CodeTarget } from './rules'
 
@@ -188,11 +188,15 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   }
 
   const level = await prisma.level.findUnique({ where: { id: opts.level.id }, select: { subjectId: true } })
-  const rule = resolveRule(await prisma.bookingRule.findMany(), { campusId, trackId: opts.course.trackId, courseId: level?.subjectId, levelId: opts.level.id, groupId })
+  // owner 7/12: a website account whose mobile nobody confirmed yet → the branch calls before the seat is given
+  const phoneCheck = !!(await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { phoneCheckNeeded: true } }))?.phoneCheckNeeded && (await getAccountsSettings()).phoneCheck
+  const found = resolveRule(await prisma.bookingRule.findMany(), { campusId, trackId: opts.course.trackId, courseId: level?.subjectId, levelId: opts.level.id, groupId })
+  const rule = phoneCheck ? { ...found, confirm: 'STAFF' as const } : found
   const row = await prisma.courseBooking.create({
     data: {
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
       campusId, classSectionId: groupId, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
+      ...(phoneCheck && !placement ? { reason: PHONE_CHECK_REASON } : {}),
       source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
       campaign: extra.campaign?.trim().slice(0, 40) || null,
     },
@@ -204,7 +208,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
       throw new BookingError('BAD_CODE', `${PROBLEM_TEXT.USED_UP.en} · ${PROBLEM_TEXT.USED_UP.ar}`)
     }
   }
-  await tellStaff(row.id, guardian, person, opts.course.title, v.mode, rule.confirm === 'STAFF' || placement)
+  await tellStaff(row.id, guardian, person, opts.course.title, v.mode, rule.confirm === 'STAFF' || placement, phoneCheck)
   if (rule.confirm === 'STAFF' || placement) return bookingView(row.id)
   await place(row.id, guardian.userId, extra.holdHours ?? rule.holdHours)
   return bookingView(row.id)
@@ -531,7 +535,9 @@ export async function decide(staff: { id: string; role: string }, bookingId: str
     await place(b.id, staff.id)
   } else if (action === 'APPROVE') {
     if (b.status !== 'REVIEW') throw new BookingError('CLOSED', 'Already decided · اتقرر قبل كده', 409)
-    await prisma.courseBooking.update({ where: { id: b.id }, data: { decidedById: staff.id } })
+    await prisma.courseBooking.update({ where: { id: b.id }, data: { decidedById: staff.id, ...(b.reason === PHONE_CHECK_REASON ? { reason: null } : {}) } })
+    // owner 7/12: approving = the branch reached the family on this mobile
+    await prisma.guardian.updateMany({ where: { id: b.guardianId, phoneCheckNeeded: true }, data: { phoneCheckNeeded: false } })
     await place(b.id, staff.id)
   } else if (action === 'REJECT') {
     if (!['REVIEW', 'PLACEMENT'].includes(b.status)) throw new BookingError('CLOSED', 'Already decided · اتقرر قبل كده', 409)
@@ -558,7 +564,7 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
     prisma.feeInvoice.findMany({ where: { id: { in: rows.map((r) => r.invoiceId).filter(Boolean) as string[] } }, select: { id: true, challanNumber: true, totalAmount: true, paidAmount: true, status: true, proofStatus: true } }),
     prisma.student.findMany({ where: { id: { in: rows.map((r) => r.studentId).filter(Boolean) as string[] } }, select: { id: true, firstName: true, lastName: true, registrationNumber: true } }),
     prisma.familyMember.findMany({ where: { id: { in: rows.map((r) => r.memberId).filter(Boolean) as string[] } }, select: { id: true, firstName: true, lastName: true } }),
-    prisma.guardian.findMany({ where: { id: { in: rows.map((r) => r.guardianId) } }, select: { id: true, firstName: true, lastName: true, phoneNumber: true } }),
+    prisma.guardian.findMany({ where: { id: { in: rows.map((r) => r.guardianId) } }, select: { id: true, firstName: true, lastName: true, phoneNumber: true, phoneCheckNeeded: true } }),
     prisma.level.findMany({ where: { id: { in: rows.map((r) => r.levelId).filter(Boolean) as string[] } }, select: { id: true, name: true, subject: { select: { name: true } } } }),
   ])
   // six phases E2: the group's start (waiting for its minimum / complete) for the family's view
@@ -602,13 +608,14 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
   })
 }
 
-async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPerson, title: { en: string; ar: string }, mode: string, review: boolean) {
+async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPerson, title: { en: string; ar: string }, mode: string, review: boolean, phoneCheck = false) {
   try {
+    const call = phoneCheck ? [' — call the mobile first, it is not confirmed yet', ' — كلّم الموبايل الأول، لسه ماتأكدش'] : ['', '']
     const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'ADMIN', 'SECRETARY'] } }, select: { id: true } })
     const way = mode === 'ONLINE' ? ['live online', 'لايف أونلاين'] : mode === 'RECORDED' ? ['recorded', 'مسجل'] : ['at a branch', 'في الفرع']
     await notifyUsers(staff.map((u) => u.id), 'BOOKING_NEW', {
-      title: `${review ? 'Booking to approve' : 'New booking'}: ${title.en} (${way[0]})`, message: `${person.firstName} · ${guardian.firstName} ${guardian.lastName} · ${guardian.phoneNumber}`,
-      titleAr: `${review ? 'حجز مستني موافقتك' : 'حجز جديد'}: ${title.ar} (${way[1]})`, messageAr: `${person.firstName} · ${guardian.firstName} ${guardian.lastName} · ${guardian.phoneNumber}`, relatedId: bookingId,
+      title: `${review ? 'Booking to approve' : 'New booking'}: ${title.en} (${way[0]})`, message: `${person.firstName} · ${guardian.firstName} ${guardian.lastName} · ${guardian.phoneNumber}${call[0]}`,
+      titleAr: `${review ? 'حجز مستني موافقتك' : 'حجز جديد'}: ${title.ar} (${way[1]})`, messageAr: `${person.firstName} · ${guardian.firstName} ${guardian.lastName} · ${guardian.phoneNumber}${call[1]}`, relatedId: bookingId,
     })
   } catch (e) { console.warn('[BOOKING_NOTIFY]', e) }
 }
@@ -666,3 +673,6 @@ async function tellFamily(bookingId: string) {
   // registration د5: confirmed → the passport's first stamp + the welcome card (once; never throws)
   await (await import('@/lib/register/welcome-engine')).onConfirmed(bookingId)
 }
+
+/** owner 7/12: the reason a booking of a website account waits (cleared on approval) */
+export const PHONE_CHECK_REASON = 'PHONE_CHECK'

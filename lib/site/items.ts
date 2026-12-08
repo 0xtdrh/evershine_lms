@@ -1,6 +1,7 @@
 /** x01: website items — products, achievements / projects, media / news (pure: kinds, labels, validation). */
 
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
 export const ITEM_KINDS = ['PRODUCT', 'ACHIEVEMENT', 'MEDIA'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
@@ -28,7 +29,7 @@ export const itemSchema = z
     titleAr: z.string().trim().max(160),
     textEn: opt(4000), textAr: opt(4000), metaEn: opt(160), metaAr: opt(160),
     imageUrl: url.optional().nullable(), videoUrl: url.optional().nullable(), linkUrl: url.optional().nullable(),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('')),
+    date: realDay().optional().nullable().or(z.literal('')),
     price: z.number().min(0).max(10_000_000).optional().nullable(),
     showPrice: z.boolean().optional(), inStock: z.boolean().optional(), featured: z.boolean().optional(), show: z.boolean().optional(),
     sortOrder: z.number().int().min(-10000).max(10000).optional(),

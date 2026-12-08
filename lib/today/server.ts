@@ -137,6 +137,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   announcementsToApprove: async (c) => prisma.announcement.count({ where: { status: 'PENDING', isActive: true, createdBy: { not: c.user.id }, ...(c.places.all ? {} : { campusId: inIds(c.places.campusIds) }) } }),
   announcementsToConfirm: async (c) => pendingAcks(c.user.id),
   cashCountsToApprove: async (c) => prisma.cashCount.count({ where: { status: 'PENDING', countedById: { not: c.user.id }, accountId: { in: await accountIds(c) } } }),
+  expensesToApprove: async (c) => prisma.expense.count({ where: { isApproved: false, isDeleted: false, ...campusWhere(c.places), ...(c.user.role === 'SUPER_ADMIN' ? {} : { OR: [{ recordedByUserId: null }, { recordedByUserId: { not: c.user.id } }] }) } }),
   transfersToApprove: async (c) => prisma.moneyTransfer.count({ where: { status: 'PENDING', createdById: { not: c.user.id }, fromAccountId: { in: await accountIds(c) } } }),
   cashBoxesNotCounted: async (c) => {
     const s = await getTreasurySettings()

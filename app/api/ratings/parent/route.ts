@@ -11,6 +11,7 @@ import { auth } from '@/lib/auth'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { assertGuardianAccessToStudent, getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { isYoungChild, pendingSessionRatings, pendingSurveys, rateSession, submitSurvey } from '@/lib/ratings/engine'
+import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +37,7 @@ const sessionSchema = z.object({
   type: z.literal('session'),
   studentId: z.string().min(1),
   classSectionId: z.string().min(1),
-  sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sessionDate: realDay(),
   rating: z.number().int().min(1).max(4).optional(),
   answers: z.record(z.string(), z.number().int().min(1).max(5)).optional().nullable(),
   comment: z.string().trim().max(500).optional().nullable(),

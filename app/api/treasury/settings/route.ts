@@ -8,7 +8,7 @@ import { treasuryUser } from '@/lib/treasury/http'
 import { getTreasurySettings, saveTreasurySettings } from '@/lib/treasury/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
-const schema = z.object({ dailyCloseRequired: z.boolean().optional(), closeAfterHour: z.number().int().min(0).max(23).optional(), tolerance: z.number().min(0).max(100000).optional(), transferNeedsApproval: z.boolean().optional(), branchToCompany: z.boolean().optional() })
+const schema = z.object({ dailyCloseRequired: z.boolean().optional(), closeAfterHour: z.number().int().min(0).max(23).optional(), tolerance: z.number().min(0).max(100000).optional(), transferNeedsApproval: z.boolean().optional(), branchToCompany: z.boolean().optional(), expenseApprovalOn: z.boolean().optional(), expenseApprovalFrom: z.number().min(0).max(10_000_000).optional(), expenseWeeklyFrom: z.number().min(0).max(100_000_000).optional() })
 
 export async function GET() {
   const u = await treasuryUser('read')

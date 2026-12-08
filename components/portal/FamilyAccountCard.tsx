@@ -204,6 +204,7 @@ export function FamilyAccountCard() {
                     <button type="button" onClick={() => void takeSeat(b.id)} className="min-h-11 w-full rounded-xl bg-emerald-600 px-3 font-semibold text-white">{L('Take the seat', 'احجز المكان')}</button>
                   </div>
                 ) : null}
+                {b.status === 'REVIEW' && b.reason === 'PHONE_CHECK' ? <p className="mt-1 text-sky-800">📞 {L('TechNova will call you on your mobile to confirm the booking — keep it near you.', 'TechNova هتكلمك على موبايلك تأكد الحجز — خليه جنبك.')}</p> : null}
                 {b.reason && ['EXPIRED', 'CANCELLED', 'REJECTED'].includes(b.status) ? <p className="mt-1 text-slate-500">{b.reason.includes(' · ') ? b.reason.split(' · ')[ar ? 1 : 0] : b.reason}</p> : null}
                 <div className="mt-2 flex gap-2">
                   {b.status === 'HOLD' ? <a href="/dashboard/fees" className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white">{L('Pay', 'ادفع')}</a> : null}

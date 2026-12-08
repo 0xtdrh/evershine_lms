@@ -14,6 +14,7 @@ import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { submitExcuse, decideExcuse, canDecideExcuses } from '@/lib/excuses/engine'
+import { realDay } from '@/lib/validation/day'
 
 export async function GET(request: NextRequest) {
   const { session, error } = await requireSession()
@@ -75,7 +76,7 @@ export async function GET(request: NextRequest) {
 const bodySchema = z.object({
   studentId: z.string().min(1),
   classSectionId: z.string().min(1),
-  sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sessionDate: realDay(),
   reason: z.string().trim().min(2).max(500),
   /** a02 batch 5: TECHNICAL = internet / device problem in an online session */
   kind: z.enum(['TECHNICAL']).nullish(),

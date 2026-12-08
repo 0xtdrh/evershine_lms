@@ -17,9 +17,10 @@ import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import type { Role } from '@prisma/client'
 import { isDay } from '@/lib/http/query'
+import { realDay } from '@/lib/validation/day'
 
 const bodySchema = z.object({
-  date: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).refine((v) => v <= cairoToday(), 'A session that did not happen yet · الحصة لسه ماحصلتش'),
+  date: realDay().refine((v) => v <= cairoToday(), 'A session that did not happen yet · الحصة لسه ماحصلتش'),
   teacherId: z.string().min(1).nullable(),
 })
 

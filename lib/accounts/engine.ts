@@ -75,7 +75,7 @@ export async function createAccount(v: SignupAccountInput) {
     const guardian = await tx.guardian.create({
       data: {
         userId: user.id, firstName: v.firstName, lastName: v.lastName, phoneNumber: phone, email: v.email || null,
-        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: partner ? 'PARTNER' : 'WEBSITE', partnerId: partner?.id ?? null, referredBy: v.referral?.trim() || null, selfAccount: v.who === 'SELF', country: v.country, city: v.city, governorate: v.governorate || null,
+        relationship: v.who === 'SELF' ? 'Self' : v.relationship || 'Guardian', signupSource: partner ? 'PARTNER' : 'WEBSITE', phoneCheckNeeded: true, partnerId: partner?.id ?? null, referredBy: v.referral?.trim() || null, selfAccount: v.who === 'SELF', country: v.country, city: v.city, governorate: v.governorate || null,
       },
     })
     if (v.who === 'SELF') {

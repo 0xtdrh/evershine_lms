@@ -6,8 +6,9 @@ import { errors, successResponse } from '@/lib/api-response'
 import { assertOneToOne } from '@/lib/one-to-one/engine'
 import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
 import { postpone } from '@/lib/one-to-one/sessions'
+import { realDay } from '@/lib/validation/day'
 
-const schema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), newDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), newTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), override: z.boolean().optional() })
+const schema = z.object({ date: realDay(), newDate: realDay(), newTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), override: z.boolean().optional() })
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const u = await oneToOneUser('update')

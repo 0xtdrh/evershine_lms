@@ -243,7 +243,7 @@ export const ATTENTION: Record<Screen, string[]> = {
   renewals: ['renewalsUnanswered', 'groupsToAdvance'],
   wallet: ['topUps', 'withdrawals'],
   refunds: ['refunds'],
-  expenses: ['budgetOver'],
+  expenses: ['expensesToApprove', 'budgetOver'],
   treasury: ['cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'bankNotReconciled'],
   staff: ['staffContractsEnding', 'accessReviewDue'],
   leaves: ['leaves'],

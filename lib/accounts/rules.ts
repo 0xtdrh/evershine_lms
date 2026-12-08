@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/site/request-rules'
 import { validPlace } from '@/lib/places/egypt'
+import { realDay } from '@/lib/validation/day'
 
 /** Old limit (before 6/12) — a student may now sign up alone at any age; kept for old imports. */
 export const MIN_SELF_AGE = 18
@@ -22,6 +23,9 @@ export const accountsSettingsSchema = z.object({
   emailCheck: z.boolean().default(false),
   /** a full track: ask "learned this before?" — yes = TechNova sets the level before placing the child */
   askExperience: z.boolean().default(true),
+  /** owner 7/12: a website account's first booking waits until the branch calls the mobile (nobody can book on a
+   *  number that is not theirs). A WhatsApp code will replace the call once the WhatsApp Cloud account is ready. */
+  phoneCheck: z.boolean().default(true),
   /** days a staff setup link stays valid */
   linkDays: z.number().int().min(1).max(30).default(7),
 })
@@ -29,7 +33,7 @@ export type AccountsSettings = z.infer<typeof accountsSettingsSchema>
 export const DEFAULT_ACCOUNTS_SETTINGS: AccountsSettings = accountsSettingsSchema.parse({})
 
 const name = z.string().trim().min(2).max(60)
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => { const d = new Date(`${v}T00:00:00Z`); return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v }, 'Not a real date · التاريخ ده مش موجود')
+const day = realDay().refine((v) => { const d = new Date(`${v}T00:00:00Z`); return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v }, 'Not a real date · التاريخ ده مش موجود')
 const phone = z.string().trim().max(30).refine((v) => !!normalizePhone(v), 'Enter a valid mobile number · اكتب رقم موبايل صحيح')
 const email = z.string().trim().toLowerCase().email().max(160)
 

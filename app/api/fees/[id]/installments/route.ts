@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { guardianOfUser } from '@/lib/accounts/engine'
 import { editSchedule, InstallmentError, scheduleOf } from '@/lib/installments/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { realDay } from '@/lib/validation/day'
 
 async function mayRead(user: { id?: string; role?: string }, invoiceId: string) {
   const role = user.role as string
@@ -31,7 +32,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return successResponse(await scheduleOf(id))
 }
 
-const schema = z.object({ parts: z.array(z.object({ amount: z.number().positive().max(10_000_000), dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })).min(1).max(6) })
+const schema = z.object({ parts: z.array(z.object({ amount: z.number().positive().max(10_000_000), dueDate: realDay() })).min(1).max(6) })
 
 async function PUT_(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()

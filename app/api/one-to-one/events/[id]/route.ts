@@ -5,9 +5,10 @@ import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
 import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
 import { answerApology, assertStaffEvent, assignSubstitute, closeEvent } from '@/lib/one-to-one/sessions'
+import { realDay } from '@/lib/validation/day'
 
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('POSTPONE'), newDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), newTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }),
+  z.object({ action: z.literal('POSTPONE'), newDate: realDay(), newTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }),
   z.object({ action: z.literal('SUBSTITUTE'), teacherId: z.string().min(1) }),
   z.object({ action: z.literal('CLOSE') }),
 ])

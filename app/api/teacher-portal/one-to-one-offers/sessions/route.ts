@@ -6,10 +6,11 @@ import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
 import { oneToOneError } from '@/lib/one-to-one/http'
 import { apologize, teacherSessions } from '@/lib/one-to-one/sessions'
+import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
 
-const schema = z.object({ groupId: z.string().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(2).max(300) })
+const schema = z.object({ groupId: z.string().min(1), date: realDay(), reason: z.string().trim().min(2).max(300) })
 
 export async function GET() {
   const session = await auth()

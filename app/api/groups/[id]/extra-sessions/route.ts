@@ -14,6 +14,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { notifyMakeupSession } from '@/lib/notifications/session-events'
+import { realDay } from '@/lib/validation/day'
 
 async function loadGroup(id: string, user: { id: string; role: string }) {
   const g = await prisma.classSection.findUnique({ where: { id }, select: { id: true, campusId: true } })
@@ -36,7 +37,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 }
 
 const bodySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: realDay(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   reason: z.string().trim().max(200).optional().nullable(),
 })

@@ -14,9 +14,10 @@ import { canSeeGroup } from '@/lib/places/server'
 import { MODES } from '@/lib/delivery/modes'
 import { setSessionMode, setStudentSessionMode } from '@/lib/delivery/session-modes'
 import { cairoToday } from '@/lib/dates/cairo'
+import { realDay } from '@/lib/validation/day'
 
 const schema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: realDay(),
   mode: z.enum(MODES).nullable(),
   note: z.string().max(300).nullish(),
   studentId: z.string().min(1).optional(),

@@ -69,8 +69,37 @@ export interface TreasurySettings {
   /** a branch person may send money from their branch account to a company account (e.g. deposit cash in the bank);
    *  such a transfer always waits for someone who sees every place (2026-10-24, owner) */
   branchToCompany: boolean
+  /** owner 7/12: an expense of this amount or more waits for a second person (expenses:approve); Super Admin's own never waits */
+  expenseApprovalOn: boolean
+  expenseApprovalFrom: number
+  /** owner 8/12: one person's expenses in the last 7 days (this one included) from this total also wait — a big expense can
+   *  not be split into small ones. 0 = no weekly limit */
+  expenseWeeklyFrom: number
 }
-export const DEFAULT_TREASURY_SETTINGS: TreasurySettings = { dailyCloseRequired: true, closeAfterHour: 18, tolerance: 0, transferNeedsApproval: true, branchToCompany: true }
+export const DEFAULT_TREASURY_SETTINGS: TreasurySettings = { dailyCloseRequired: true, closeAfterHour: 18, tolerance: 0, transferNeedsApproval: true, branchToCompany: true, expenseApprovalOn: true, expenseApprovalFrom: 1000, expenseWeeklyFrom: 3000 }
+
+/** Does a new (or raised) expense wait for a second person's approval? `weekBefore` = the same person's other expenses
+ *  recorded in the last 7 days (not removed). */
+export function expenseNeedsApproval(amount: number, role: string, s: Pick<TreasurySettings, 'expenseApprovalOn' | 'expenseApprovalFrom'> & { expenseWeeklyFrom?: number }, weekBefore = 0): boolean {
+  return expenseWaitKind(amount, role, s, weekBefore) !== null
+}
+
+/** Why it waits: SINGLE = this expense reaches the one-expense limit; WEEKLY = the person's last 7 days reach the weekly limit. */
+export function expenseWaitKind(amount: number, role: string, s: Pick<TreasurySettings, 'expenseApprovalOn' | 'expenseApprovalFrom'> & { expenseWeeklyFrom?: number }, weekBefore = 0): 'SINGLE' | 'WEEKLY' | null {
+  if (!s.expenseApprovalOn || role === 'SUPER_ADMIN') return null
+  const from = Number(s.expenseApprovalFrom)
+  if (Number.isFinite(from) && from >= 0 && Number(amount) >= from) return 'SINGLE'
+  const week = Number(s.expenseWeeklyFrom ?? 0)
+  return Number.isFinite(week) && week > 0 && Number(weekBefore) + Number(amount) >= week ? 'WEEKLY' : null
+}
+
+/** Who may approve / reject a waiting expense: never the person who recorded it, except Super Admin. */
+export function expenseDecisionRefusal(e: { isApproved: boolean; isDeleted: boolean; recordedByUserId: string | null }, user: { id: string; role: string }): string | null {
+  if (e.isDeleted) return 'This expense was removed · المصروف ده اتشال'
+  if (e.isApproved) return 'Already approved · اتوافق عليه قبل كده'
+  if (e.recordedByUserId === user.id && user.role !== 'SUPER_ADMIN') return 'Another person must approve an expense you recorded · لازم شخص تاني يوافق على مصروف انت اللي سجّلته'
+  return null
+}
 
 /** Built-in expense categories (the old fixed list) — the owner can rename, hide or add more. */
 export const DEFAULT_EXPENSE_CATEGORIES: { key: string; nameEn: string; nameAr: string }[] = [

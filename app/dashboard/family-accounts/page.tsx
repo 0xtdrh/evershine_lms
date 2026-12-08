@@ -27,7 +27,7 @@ type Detail = {
   link: { createdAt: string; expiresAt: string; usedAt: string | null } | null
   options: { tracks: { id: string; name: string; minAge: number | null; maxAge: number | null }[]; courses: { id: string; name: string }[] }
 }
-type Settings = { signupOpen: boolean; unsuitable: 'LOCK' | 'HIDE'; emailCheck: boolean; askExperience: boolean; linkDays: number }
+type Settings = { signupOpen: boolean; unsuitable: 'LOCK' | 'HIDE'; emailCheck: boolean; phoneCheck: boolean; askExperience: boolean; linkDays: number }
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 const btn = 'rounded-lg px-3 py-2 text-sm font-semibold'
@@ -242,6 +242,7 @@ function SettingsTab() {
       </div>
       <div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={s.emailCheck} onChange={(e) => void save({ emailCheck: e.target.checked })} /> {L('Confirm the e-mail with a code', 'تأكيد الإيميل بكود')}</label>
+        <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={s.phoneCheck} onChange={(e) => void save({ phoneCheck: e.target.checked })} /> <span>{L('A website account’s first booking waits until the branch calls its mobile (approving the booking confirms the number)', 'أول حجز لحساب اتعمل من الموقع يستنى لحد ما الفرع يكلّم الموبايل (الموافقة على الحجز بتأكد الرقم)')}</span></label>
         <p className={`mt-1 text-xs ${data.emailReady ? 'text-emerald-700' : 'text-amber-700'}`}>{data.emailReady ? L('E-mail sending is set up.', 'إرسال الإيميل متظبط.') : L('E-mail sending is not set up yet (needs the company domain + the Resend key on the host).', 'إرسال الإيميل لسه مش متظبط (محتاج دومين الشركة + مفتاح Resend على الاستضافة).')}</p>
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" checked={s.askExperience} onChange={(e) => void save({ askExperience: e.target.checked })} /> {L('Full tracks: ask “learned before?” — yes = staff set the level first', 'التراك الكامل: اسأل «اتعلم قبل كده؟» — أيوه = الموظف يحدد المستوى الأول')}</label>

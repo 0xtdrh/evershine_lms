@@ -7,11 +7,11 @@ import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
-import { ask } from '@/components/ui/confirm-dialog'
+import { ask, askText } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
@@ -29,6 +29,8 @@ import { Download, Edit3, Plus, Receipt, Trash2, TrendingUp } from 'lucide-react
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
 import { cairoToday } from '@/lib/dates/cairo'
+import { ApiError } from '@/lib/api-client'
+import { ExpenseLimitsCard } from '@/components/expenses/ExpenseLimitsCard'
 
 interface ExpenseRecord {
   id: string
@@ -45,6 +47,8 @@ interface ExpenseRecord {
   accountant?: { firstName?: string; lastName?: string } | null
   recordedByUser?: { email?: string | null } | null
   recordedByUserId?: string | null
+  waitKind?: string | null
+  overReason?: string | null
 }
 
 /** FIN-1: categories come from Settings (ExpenseCategoryDef) — the owner adds, renames and hides them. */
@@ -65,6 +69,12 @@ export default function AccountantExpensesPage() {
   const { can, ready: permsReady } = useMyPermissions()
   const canAccess = !['STUDENT', 'PARENT', 'GUARDIAN', 'TEACHER'].includes(role) && can('expenses', 'read')
   const canCreate = can('expenses', 'create'), canUpdate = can('expenses', 'update'), canDelete = can('expenses', 'delete'), canExport = can('expenses', 'export')
+  // owner 7/12: a big expense waits for a second person (never the one who recorded it, except Super Admin)
+  const canApprove = can('expenses', 'approve')
+  const myId = (session?.user as { id?: string } | undefined)?.id
+  const canDecide = (e: ExpenseRecord) => canApprove && !e.isApproved && (role === 'SUPER_ADMIN' || e.recordedByUserId !== myId)
+  const [waitingOnly, setWaitingOnly] = useState(false)
+  useEffect(() => { try { if (new URLSearchParams(window.location.search).get('waiting') === '1') setWaitingOnly(true) } catch { /* ignore */ } }, [])
 
   const queryClient = useQueryClient()
   const userCampusId = (session?.user as any)?.campusId
@@ -110,8 +120,9 @@ export default function AccountantExpensesPage() {
     if (startDate) params.set('startDate', startDate)
     if (endDate) params.set('endDate', endDate)
     if (filterCampusId && filterCampusId !== 'ALL') params.set('campusId', filterCampusId)
+    if (waitingOnly) params.set('waiting', '1')
     return params.toString()
-  }, [categoryFilter, startDate, endDate, filterCampusId])
+  }, [categoryFilter, startDate, endDate, filterCampusId, waitingOnly])
 
   const exportQueryString = useMemo(() => {
     const params = new URLSearchParams()
@@ -174,6 +185,20 @@ export default function AccountantExpensesPage() {
       notify.error(L('Deletion failed', 'المسح ماتمّش'), { description: message })
     },
   })
+
+  const { mutate: decide, isPending: isDeciding } = useMutation({
+    mutationFn: (v: { id: string; approve: boolean; reason?: string }) => fetchApi(`/api/accountant/expenses/${v.id}/decision`, { method: 'POST', body: JSON.stringify({ approve: v.approve, reason: v.reason }) }),
+    onSuccess: (_d, v) => {
+      queryClient.invalidateQueries({ queryKey: ['accountant-expenses'] })
+      queryClient.invalidateQueries({ queryKey: ['today-tasks'] })
+      notify.success(v.approve ? L('Approved', 'اتوافق عليه') : L('Rejected', 'اترفض'))
+    },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  const rejectExpense = async (id: string) => {
+    const reason = (await askText(L('Why is it rejected? The expense is removed and the person who recorded it is told.', 'سبب الرفض؟ المصروف هيتشال واللي سجّله هيوصله إشعار.'), { danger: true, yes: L('Reject', 'رفض'), min: 3 }))?.trim()
+    if (reason) decide({ id, approve: false, reason })
+  }
 
   const openEditModal = (expense: ExpenseRecord) => {
     setEditingExpense(expense)
@@ -271,10 +296,15 @@ export default function AccountantExpensesPage() {
         payload.paymentReference = form.paymentReference
       }
 
-      await fetchApi('/api/accountant/expenses', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      })
+      try {
+        await fetchApi('/api/accountant/expenses', { method: 'POST', body: JSON.stringify(payload) })
+      } catch (e) {
+        // owner 8/12: over a limit → say why; it then waits for approval
+        if (!(e instanceof ApiError) || e.code !== 'NEEDS_REASON') throw e
+        const overReason = (await askText(e.message, { yes: L('Send for approval', 'ابعته للموافقة'), min: 3, placeholder: L('Why is it needed?', 'محتاجينه ليه؟') }))?.trim()
+        if (!overReason) throw new Error(L('Not recorded — the reason is needed', 'ماتسجلش — لازم السبب'))
+        await fetchApi('/api/accountant/expenses', { method: 'POST', body: JSON.stringify({ ...payload, overReason }) })
+      }
     },
     onSuccess: () => {
       notify.success(L('Expense recorded successfully', 'المصروف اتسجل'))
@@ -383,6 +413,7 @@ export default function AccountantExpensesPage() {
       />
       <ScreenNumbers screen="expenses" />
       <AttentionLine screen="expenses" />
+      {(canApprove || can('treasury', 'update')) && <ExpenseLimitsCard canChange={can('treasury', 'update')} />}
       <div className="print:hidden"><DataExchangeButtons dataset="expenses" /></div>
 
       <div className={`grid gap-6 ${canCreate ? 'lg:grid-cols-[420px_1fr]' : ''}`}>
@@ -494,9 +525,13 @@ export default function AccountantExpensesPage() {
                 { key: 'start', kind: 'date', label: L('From', 'من'), value: startDate, onChange: setStartDate },
                 { key: 'end', kind: 'date', label: L('To', 'إلى'), value: endDate, onChange: setEndDate },
               ]}
-              active={(categoryFilter !== 'ALL' ? 1 : 0) + (startDate ? 1 : 0) + (endDate ? 1 : 0)}
-              onReset={() => { setCategoryFilter('ALL'); setStartDate(''); setEndDate('') }}
+              active={(categoryFilter !== 'ALL' ? 1 : 0) + (startDate ? 1 : 0) + (endDate ? 1 : 0) + (waitingOnly ? 1 : 0)}
+              onReset={() => { setCategoryFilter('ALL'); setStartDate(''); setEndDate(''); setWaitingOnly(false) }}
             />
+            <label className="flex w-fit items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={waitingOnly} onChange={(e) => setWaitingOnly(e.target.checked)} />
+              {L('Only expenses waiting for approval', 'المصاريف اللي مستنية موافقة بس')}
+            </label>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-slate-500">{L('Export the current view to Excel for finance reporting.', 'صدّر اللي ظاهر قدامك لـ Excel.')}</p>
               {canExport && <Button variant="outline" onClick={exportExpenses} className="gap-2 border-teal-200 text-teal-700 hover:bg-teal-50">
@@ -519,9 +554,12 @@ export default function AccountantExpensesPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold text-slate-900">{item.title}</h3>
                         <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] uppercase tracking-[0.18em] text-slate-600">{catName(item)}</span>
-                        {item.isApproved && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] uppercase tracking-[0.18em] text-emerald-700">{L('Approved', 'متوافق عليه')}</span>}
+                        {item.isApproved
+                          ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] uppercase tracking-[0.18em] text-emerald-700">{L('Approved', 'متوافق عليه')}</span>
+                          : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{L('Waiting for approval — not counted yet', 'مستني موافقة — لسه مش محسوب')}</span>}
                       </div>
-                      <p className="text-sm text-slate-500">{item.description || item.notes || 'No further notes.'}</p>
+                      <p className="text-sm text-slate-500">{item.description || item.notes || L('No further notes.', 'مفيش ملاحظات.')}</p>
+                      {item.overReason && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">{item.waitKind === 'WEEKLY' ? L('Over the weekly limit', 'فوق الحد الأسبوعي') : L('Over the one-expense limit', 'فوق حد المصروف الواحد')} — {L('reason:', 'السبب:')} {item.overReason}</p>}
                       {(item.paymentSource || item.paymentReference) && (
                         <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
                           {item.paymentSource && <span className="rounded-full bg-slate-100 px-2 py-1">{L('Method:', 'الطريقة:')} {item.paymentSource}</span>}
@@ -533,6 +571,10 @@ export default function AccountantExpensesPage() {
                     <div className="flex flex-col items-start gap-3 text-right md:items-end">
                       <span className="text-sm font-semibold text-slate-900">{formatCurrency(item.amount)}</span>
                       <div className="flex flex-wrap gap-2">
+                        {canDecide(item) && <>
+                          <Button size="sm" disabled={isDeciding} className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => decide({ id: item.id, approve: true })}>{L('Approve', 'موافقة')}</Button>
+                          <Button size="sm" variant="outline" disabled={isDeciding} className="border-rose-300 text-rose-700" onClick={() => void rejectExpense(item.id)}>{L('Reject', 'رفض')}</Button>
+                        </>}
                         {canUpdate && <Button
                           variant="outline"
                           size="sm"

@@ -279,7 +279,7 @@ async function refundNumbers(keys: string[], places: Places) {
 
 async function expenseNumbers(keys: string[], places: Places) {
   const p = periods()
-  const base = { isDeleted: false, ...campusWhere(places) }
+  const base = { isDeleted: false, isApproved: true, ...campusWhere(places) }
   const sum = async (from: Date, to?: Date) => sumOf(await prisma.expense.aggregate({ where: { ...base, date: { gte: from, ...(to ? { lt: to } : {}) } } as never, _sum: { amount: true } }) as never)
   const out: Out = {}
   await Promise.all(keys.map(async (k) => {

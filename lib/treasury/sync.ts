@@ -85,7 +85,7 @@ export async function syncMovements(force = false): Promise<number> {
       }
 
       // expenses (money out)
-      const ex = await missing(`SELECT e.id FROM Expense e LEFT JOIN MoneyMovement m ON m.expenseId = e.id WHERE m.id IS NULL AND e.isDeleted = 0 LIMIT ${BATCH}`)
+      const ex = await missing(`SELECT e.id FROM Expense e LEFT JOIN MoneyMovement m ON m.expenseId = e.id WHERE m.id IS NULL AND e.isDeleted = 0 AND e.isApproved = 1 LIMIT ${BATCH}`)
       if (ex.length) {
         const rows = await prisma.expense.findMany({ where: { id: { in: ex } }, select: { id: true, amount: true, paymentSource: true, date: true, campusId: true, title: true } })
         n += await write(rows.map((e) => ({ direction: 'OUT', amount: num(e.amount), date: e.date, kind: 'EXPENSE', method: e.paymentSource || 'Cash', campusId: e.campusId, note: e.title, expenseId: e.id })), r)
@@ -112,7 +112,7 @@ export async function syncMovements(force = false): Promise<number> {
       }
 
       // undone sources: deleted expenses, salaries no longer paid
-      await prisma.$executeRawUnsafe(`DELETE m FROM MoneyMovement m JOIN Expense e ON e.id = m.expenseId WHERE e.isDeleted = 1`)
+      await prisma.$executeRawUnsafe(`DELETE m FROM MoneyMovement m JOIN Expense e ON e.id = m.expenseId WHERE e.isDeleted = 1 OR e.isApproved = 0`)
       await prisma.$executeRawUnsafe(`DELETE m FROM MoneyMovement m JOIN SalarySlip s ON s.id = m.salarySlipId WHERE NOT (s.status = 'PAID' AND s.approvalStatus IN ('APPROVED','LEGACY'))`)
       // money check 28/11 (found by the e2e money rules): an expense / salary EDITED after it reached the cash box left the
       // old amount there. The movement follows its source — unless it was already matched with the bank statement

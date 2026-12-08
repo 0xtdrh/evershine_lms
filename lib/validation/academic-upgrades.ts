@@ -11,6 +11,7 @@
  */
 
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FEATURE 4: Enrollment Type Audited Update
@@ -36,7 +37,7 @@ export type UpdateEnrollmentTypeInput = z.infer<typeof updateEnrollmentTypeSchem
 // ─────────────────────────────────────────────────────────────────────────────
 export const examSlotSchema = z.object({
   subjectOfferingId: z.string().cuid('Invalid subject offering ID'),
-  examDate:          z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+  examDate:          realDay('Date must be YYYY-MM-DD'),
   startTime:         z.string().min(1, 'Start time required'),
   endTime:           z.string().min(1, 'End time required'),
   roomNumber:        z.string().max(50).optional(),
@@ -51,7 +52,7 @@ export const saveDateSheetSchema = z.object({
 
 export const examOverrideSchema = z.object({
   subjectOfferingId: z.string().cuid(),
-  examDate:          z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  examDate:          realDay(),
   startTime:         z.string().min(1),
   endTime:           z.string().min(1),
 })
@@ -117,7 +118,7 @@ export const dailyScoreRecordSchema = z.object({
 
 export const submitDailyPerformanceSchema = z.object({
   subjectOfferingId: z.string().cuid('Invalid subject offering ID'),
-  date:              z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+  date:              realDay('Date must be YYYY-MM-DD'),
   records:           z.array(dailyScoreRecordSchema).min(1, 'At least one record required'),
 })
 
