@@ -127,12 +127,12 @@ export async function points(user: User, days = 30) {
   const since = new Date(Date.now() - days * 86_400_000)
   const today = cairoToday(), thisMonth = cairoMonthStart(today.slice(0, 7))
   const lastMonth = new Date(thisMonth); lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1)
-  const pick = { assigneeId: true, status: true, dueDate: true, doneAt: true, deadlineAt: true, autoKind: true, campusId: true, createdAt: true, priority: true } as const
+  const pick = { assigneeId: true, createdById: true, status: true, dueDate: true, doneAt: true, deadlineAt: true, autoKind: true, campusId: true, createdAt: true, priority: true } as const
   const [recent, prev] = await Promise.all([
     prisma.workTask.findMany({ where: { ...who, status: 'DONE', doneAt: { gte: since } }, select: pick }),
     prisma.workTask.findMany({ where: { ...who, status: 'DONE', doneAt: { gte: lastMonth, lt: thisMonth } }, select: pick }),
   ])
-  const score = (rows: typeof recent) => leaderboard(rows.map((t) => ({ assigneeId: t.assigneeId, points: taskPoints({ onTime: doneOnTime(t), priority: t.priority, autoKind: t.autoKind }) })))
+  const score = (rows: typeof recent) => leaderboard(rows.map((t) => ({ assigneeId: t.assigneeId, points: taskPoints({ onTime: doneOnTime(t), priority: t.priority, autoKind: t.autoKind, assigneeId: t.assigneeId, createdById: t.createdById }) })))
   const board = score(recent), month = score(prev)
   const names = await staffNames([...board.map((b) => b.id), ...month.map((b) => b.id)])
   return { days, board: board.map((b) => ({ ...b, name: names.get(b.id) ?? '—' })), employeeOfMonth: month[0] ? { ...month[0], name: names.get(month[0].id) ?? '—', month: lastMonth.toISOString().slice(0, 7) } : null }

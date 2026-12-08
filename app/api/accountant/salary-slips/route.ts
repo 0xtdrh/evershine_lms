@@ -23,7 +23,8 @@ import { qInt } from '@/lib/http/query'
 
 const customFieldSchema = z.object({
   label: z.string().min(1, 'Label required'),
-  value: z.coerce.number().finite(),
+  // hunt 8/12: a line is a positive amount — its kind (addition / deduction) says the sign; no hidden negatives
+  value: z.coerce.number().finite().min(0, 'An amount cannot be negative · المبلغ مينفعش يكون بالسالب').max(1_000_000),
   isDeduction: z.boolean().default(false),
 })
 
@@ -36,7 +37,7 @@ const createSalarySlipSchema = z.object({
   // 0 allowed: instructors paid per session / % have no fixed salary — their pay comes from the group lines (2026-10-24)
   basicSalary: z.coerce.number().min(0, 'Basic salary cannot be negative').max(1_000_000),
   overtimeAmount: z.coerce.number().min(0).max(1_000_000).default(0),
-  lunchDues: z.coerce.number().min(0).default(0),
+  lunchDues: z.coerce.number().min(0).max(1_000_000).default(0),
   bankName: z.string().trim().nullable().optional(),
   accountNumber: z.string().trim().nullable().optional(),
   paymentSource: z.enum(['Cash', 'Bank Transfer', 'Cheque']).default('Cash'),

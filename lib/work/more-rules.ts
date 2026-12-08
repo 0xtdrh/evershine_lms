@@ -80,9 +80,13 @@ export function cleanShiftList(raw: unknown, fallback: string[]): string[] {
   return list.length ? list : fallback
 }
 
+/** Hunt 8/12: a manual task a person gave themselves earns nothing (no making «urgent» tasks for yourself to win the month). */
+export const selfGiven = (t: { autoKind: string | null; assigneeId?: string; createdById?: string | null }) => !t.autoKind && !!t.assigneeId && t.createdById === t.assigneeId
+
 /** S169: points — a task done on time 1, urgent / high on time +1, an automatic task on time +1; late or not done 0. */
-export function taskPoints(t: { onTime: boolean | null; priority: string; autoKind: string | null }): number {
+export function taskPoints(t: { onTime: boolean | null; priority: string; autoKind: string | null; assigneeId?: string; createdById?: string | null }): number {
   if (!t.onTime) return 0
+  if (selfGiven(t)) return 0
   return 1 + (t.priority === 'URGENT' || t.priority === 'HIGH' ? 1 : 0) + (t.autoKind ? 1 : 0)
 }
 export function leaderboard(rows: { assigneeId: string; points: number }[], limit = 10) {

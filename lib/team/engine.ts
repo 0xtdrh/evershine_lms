@@ -16,7 +16,7 @@ import { performanceTable } from '@/lib/teachers/performance'
 import { educationStats } from '@/lib/education/engine'
 import { businessGrowth } from '@/lib/business/engine'
 import { doneOnTime } from '@/lib/work/report-rules'
-import { leaderboard, taskPoints } from '@/lib/work/more-rules'
+import { leaderboard, selfGiven, taskPoints } from '@/lib/work/more-rules'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { best, lastFinishedMonth, ownView, rankTeam, type Metric, type Ranked, type Subject } from './rules'
 
@@ -91,7 +91,7 @@ async function staff(from: Date, to: Date) {
     prisma.crmContact.findMany({ where: { ownerId: { in: ids }, firstDueAt: range }, select: { ownerId: true, firstDueAt: true, firstContactAt: true, createdAt: true } }),
     prisma.courseBooking.groupBy({ by: ['createdById'], where: { createdById: { in: ids }, createdAt: range }, _count: { _all: true } }),
     prisma.feePayment.groupBy({ by: ['receivedBy'], where: { receivedBy: { in: ids }, paymentDate: range }, _sum: { amount: true } }),
-    prisma.workTask.findMany({ where: { assigneeId: { in: ids }, status: 'DONE', doneAt: range }, select: { assigneeId: true, status: true, doneAt: true, deadlineAt: true, dueDate: true } }),
+    prisma.workTask.findMany({ where: { assigneeId: { in: ids }, status: 'DONE', doneAt: range }, select: { assigneeId: true, createdById: true, autoKind: true, status: true, doneAt: true, deadlineAt: true, dueDate: true } }).then((r) => r.filter((t) => !selfGiven(t))),
   ])
   const byRole = new Map<string, (Subject & { role: string })[]>()
   for (const u of users) {
@@ -129,8 +129,8 @@ async function branches() {
 }
 
 async function employeeOfMonth(from: Date, to: Date) {
-  const done = await prisma.workTask.findMany({ where: { status: 'DONE', doneAt: { gte: from, lte: to } }, select: { assigneeId: true, status: true, dueDate: true, doneAt: true, deadlineAt: true, autoKind: true, priority: true } })
-  const top = leaderboard(done.map((t) => ({ assigneeId: t.assigneeId, points: taskPoints({ onTime: doneOnTime(t as never), priority: t.priority, autoKind: t.autoKind }) })), 1)[0]
+  const done = await prisma.workTask.findMany({ where: { status: 'DONE', doneAt: { gte: from, lte: to } }, select: { assigneeId: true, createdById: true, status: true, dueDate: true, doneAt: true, deadlineAt: true, autoKind: true, priority: true } })
+  const top = leaderboard(done.map((t) => ({ assigneeId: t.assigneeId, points: taskPoints({ onTime: doneOnTime(t as never), priority: t.priority, autoKind: t.autoKind, assigneeId: t.assigneeId, createdById: t.createdById }) })), 1)[0]
   if (!top) return null
   const names = await staffNames([top.id])
   return { id: top.id, name: names.get(top.id) ?? '—', points: top.points }

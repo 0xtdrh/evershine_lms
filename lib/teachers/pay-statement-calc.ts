@@ -158,7 +158,8 @@ export function slipLinesFromStatement(groups: StatementGroup[], general: Statem
   const lines: { label: string; value: number; isDeduction: boolean }[] = []
   for (const g of groups) {
     const earned = round2(g.sessionAmount + g.percentAmount + g.fixedAmount)
-    if (earned) lines.push({ label: g.label, value: earned, isDeduction: false })
+    // a month where refunds were more than the money paid → his share is a deduction (slip lines are never negative)
+    if (earned) lines.push({ label: g.label, value: Math.abs(earned), isDeduction: earned < 0 })
     for (const a of g.adjustments) lines.push({ label: `${g.label} — ${a.reason}`.slice(0, 120), value: Math.abs(a.amount), isDeduction: a.amount < 0 })
   }
   for (const a of general) lines.push({ label: a.reason.slice(0, 120), value: Math.abs(a.amount), isDeduction: a.amount < 0 })

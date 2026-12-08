@@ -39,6 +39,10 @@ describe('tasks batch 3-b — suggested projects, shift lists, points', () => {
   it('points: on time only; important and automatic tasks count more; the leaderboard', () => {
     expect(taskPoints({ onTime: true, priority: 'NORMAL', autoKind: null })).toBe(1)
     expect(taskPoints({ onTime: true, priority: 'URGENT', autoKind: 'CRM_NEW' })).toBe(3)
+    // hunt 8/12: a manual task you gave yourself earns nothing; one from a manager or the system still counts
+    expect(taskPoints({ onTime: true, priority: 'URGENT', autoKind: null, assigneeId: 'u1', createdById: 'u1' })).toBe(0)
+    expect(taskPoints({ onTime: true, priority: 'URGENT', autoKind: null, assigneeId: 'u1', createdById: 'm1' })).toBe(2)
+    expect(taskPoints({ onTime: true, priority: 'NORMAL', autoKind: 'CRM_NEW', assigneeId: 'u1', createdById: 'u1' })).toBe(2)
     expect(taskPoints({ onTime: false, priority: 'URGENT', autoKind: null })).toBe(0)
     expect(leaderboard([{ assigneeId: 'a', points: 2 }, { assigneeId: 'b', points: 3 }, { assigneeId: 'a', points: 2 }, { assigneeId: 'c', points: 0 }])).toEqual([{ id: 'a', points: 4 }, { id: 'b', points: 3 }])
   })

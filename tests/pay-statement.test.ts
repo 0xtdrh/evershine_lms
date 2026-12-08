@@ -57,6 +57,11 @@ describe('instructor pay statement (2026-10-26)', () => {
     ])
   })
 
+  it('slip lines are never negative: a month where refunds passed the money paid is a deduction (hunt 8/12)', () => {
+    const a = { ...statementGroup(base({})), sessionAmount: 0, percentAmount: -75, fixedAmount: 0, adjustments: [] }
+    expect(slipLinesFromStatement([a])).toEqual([{ label: 'Robots 1 A', value: 75, isDeduction: true }])
+  })
+
   it('helpers: pre-discount value, month bounds, pay kind', () => {
     expect(preDiscountValue(450, 600, 540)).toBe(500)
     expect(preDiscountValue(300, 600, 600)).toBe(300)

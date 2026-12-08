@@ -21,19 +21,22 @@ import { withMonthLock } from '@/lib/month-close/with-lock'
 
 const customFieldSchema = z.object({
   label: z.string().min(1),
-  value: z.coerce.number().finite(),
+  // hunt 8/12: a line is a positive amount — its kind (addition / deduction) says the sign; no hidden negatives
+  value: z.coerce.number().finite().min(0, 'An amount cannot be negative · المبلغ مينفعش يكون بالسالب').max(1_000_000),
   isDeduction: z.boolean().default(false),
 })
 
 const updateSalarySlipSchema = z.object({
-  basicSalary: z.coerce.number().positive().max(1_000_000).optional(),
+  // 0 allowed like on create: instructors paid per session / % have no fixed salary (hunt 8/12)
+  basicSalary: z.coerce.number().min(0, 'Basic salary cannot be negative').max(1_000_000).optional(),
   overtimeAmount: z.coerce.number().min(0).max(1_000_000).optional(),
-  lunchDues: z.coerce.number().min(0).optional(),
+  lunchDues: z.coerce.number().min(0).max(1_000_000).optional(),
   bankName: z.string().trim().nullable().optional(),
   accountNumber: z.string().trim().nullable().optional(),
   paymentSource: z.enum(['Cash', 'Bank Transfer', 'Cheque']).optional(),
   customFields: z.array(customFieldSchema).optional().nullable(),
-  status: z.enum(['ISSUED', 'PAID', 'CANCELLED']).optional(),
+  // hunt 8/12: PAID only through approval (/api/salaries/authorize: a second person, places, not your own)
+  status: z.enum(['ISSUED', 'CANCELLED']).optional(),
   notes: z.string().trim().optional(),
   reason: z.string().min(3, 'Edit reason must be at least 3 characters'),
 })
@@ -101,6 +104,11 @@ async function PATCH_(
     if (!existing) return errors.notFound('Salary slip')
     // M0: slips of the people in the person's places
     if (!(await canSeeUser(session.user, existing.employeeId))) return errors.forbidden()
+    // hunt 8/12: an approved / paid slip is frozen — raising it after the second person said yes (or after the money left)
+    // would change what was paid behind the approver's back and break the cash box
+    if (existing.status === 'PAID' || existing.approvalStatus === 'APPROVED') {
+      return errors.conflict('An approved or paid salary slip cannot be changed · القسيمة اللي اتوافق عليها أو اتدفعت مابتتعدّلش')
+    }
 
     const updateData = parsed.data
 

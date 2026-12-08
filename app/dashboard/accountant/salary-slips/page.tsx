@@ -277,7 +277,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
             {customFields.map((cf, i) => (
               <div key={i} className="flex gap-2 mb-2 items-center">
                 <Input placeholder={L('Label', 'البند')} value={cf.label} onChange={e => updateCF(i, 'label', e.target.value)} className="h-8 text-xs flex-1" />
-                <Input type="number" placeholder={L('Amount', 'المبلغ')} value={cf.value} onChange={e => updateCF(i, 'value', Number(e.target.value))} className="h-8 text-xs w-28" />
+                <Input type="number" min={0} placeholder={L('Amount', 'المبلغ')} value={cf.value} onChange={e => updateCF(i, 'value', Math.abs(Number(e.target.value)))} className="h-8 text-xs w-28" />
                 <select value={cf.isDeduction ? 'deduction' : 'addition'}
                   onChange={e => updateCF(i, 'isDeduction', e.target.value === 'deduction')}
                   className="h-8 text-xs border rounded-md px-2">

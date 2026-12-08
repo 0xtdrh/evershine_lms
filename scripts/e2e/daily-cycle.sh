@@ -5576,6 +5576,15 @@ check "the unconfirmed account's booking waits for the branch (REVIEW, nobody pl
 check "the branch approves → the mobile counts as confirmed and the booking goes on" "$(api POST /api/bookings/$BK6 '{"action":"APPROVE"}' | jq_ "d['success']")/$(M "SELECT phoneCheckNeeded FROM Guardian WHERE phoneNumber='01033344455'")/$(M "SELECT status IN ('HOLD','WAITING','CONFIRMED') AND reason IS NULL FROM CourseBooking WHERE id='$BK6'")" "True/0/1"
 rm -f "$FJ6"
 api PUT /api/family-accounts/settings '{"phoneCheck":false}' >/dev/null
+echo "== 127. Hunt 8/12 (d20): salary slips frozen after approval / payment, PAID only through approval, no negative lines; self-given tasks earn no points"
+SLP=$(M "SELECT id FROM SalarySlip WHERE isDeleted=0 AND (status='PAID' OR approvalStatus='APPROVED') LIMIT 1")
+SLI=$(M "SELECT id FROM SalarySlip WHERE isDeleted=0 AND status='ISSUED' AND approvalStatus<>'APPROVED' LIMIT 1")
+check "an approved / paid slip cannot be edited (net would change behind the approver)" "$( [ -z "$SLP" ] && echo skip || api PATCH /api/accountant/salary-slips/$SLP '{"basicSalary":999999,"reason":"e2e raise after approval"}' | jq_ "d['success']")" "$( [ -z "$SLP" ] && echo skip || echo False)"
+check "an issued slip cannot be marked PAID by editing (only the approval route pays) and a negative line is refused" "$( [ -z "$SLI" ] && echo skip || echo "$(api PATCH /api/accountant/salary-slips/$SLI '{"status":"PAID","reason":"e2e pay by edit"}' | jq_ "d['success']")/$(api PATCH /api/accountant/salary-slips/$SLI '{"customFields":[{"label":"e2e","value":-500,"isDeduction":true}],"reason":"e2e negative deduction"}' | jq_ "d['success']")/$(M "SELECT status FROM SalarySlip WHERE id='$SLI'")")" "$( [ -z "$SLI" ] && echo skip || echo "False/False/ISSUED")"
+SELFT=$(api POST /api/work/tasks "{\"title\":\"E2E self urgent\",\"assigneeId\":\"$SA_ID\",\"priority\":\"URGENT\",\"dueDate\":\"$(D 1)\"}" | jq_ "d['data']['id']")
+P0=$(api GET '/api/work/points?days=30' | jq_ "sum(b['points'] for b in d['data']['board'] if b['id']=='$SA_ID')")
+api PATCH /api/work/tasks/$SELFT '{"status":"DONE"}' >/dev/null
+check "a manual task you gave yourself earns no points (no making «urgent» tasks for yourself to win the month)" "$(M "SELECT status FROM WorkTask WHERE id='$SELFT'")/$(api GET '/api/work/points?days=30' | jq_ "sum(b['points'] for b in d['data']['board'] if b['id']=='$SA_ID')==$P0")" "DONE/True"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
