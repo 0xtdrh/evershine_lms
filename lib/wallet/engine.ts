@@ -24,6 +24,14 @@ import { logSystemContact } from '@/lib/contacts/contact-log'
 import { createApprovedTopUp, nextWithdrawalNumber } from './numbers'
 import { cairoToday } from '@/lib/dates/cairo'
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
+import { REWARD_IN_NOTE, rewardLeft, rewardPartOf, withdrawable } from './reward'
+
+/** Owner 8/12: the part of this wallet that is referral reward (courses only, never cash). Inside a transaction call it
+ *  AFTER walletBalance(.., tx), which already locked the wallet's rows. */
+export async function walletReward(studentId: string, balance: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<number> {
+  const rows = await db.walletTransaction.findMany({ where: { studentId, type: { in: ['REFERRAL', 'ADJUSTMENT', 'TRANSFER_IN', 'TRANSFER_OUT', 'PAYMENT'] } }, select: { type: true, amount: true, note: true, topUpId: true }, orderBy: { createdAt: 'asc' } })
+  return rewardLeft(rows.map((r) => ({ type: r.type, amount: Number(r.amount), note: r.note, topUpId: r.topUpId })), balance)
+}
 
 type Db = Prisma.TransactionClient | typeof prisma
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -296,8 +304,11 @@ export async function transferBetweenSiblings(input: { fromId: string; toId: str
       const pending = await tx.walletWithdrawal.aggregate({ where: { studentId: input.fromId, status: 'PENDING' }, _sum: { amount: true } })
       const free = round2(bal - Number(pending._sum.amount ?? 0))
       if (free + 0.001 < amount) throw new Error(`NOT_ENOUGH:${Math.max(0, free)}`)
+      // owner 8/12: the reward part travels with the money and stays «courses only» at the sibling (reward goes first)
+      const rewardPart = rewardPartOf(amount, await walletReward(input.fromId, bal, tx))
       await tx.walletTransaction.create({ data: { studentId: input.fromId, amount: -amount, type: 'TRANSFER_OUT', otherStudentId: input.toId, note: 'Transfer to a sibling', createdById: input.userId } })
-      await tx.walletTransaction.create({ data: { studentId: input.toId, amount, type: 'TRANSFER_IN', otherStudentId: input.fromId, note: 'Transfer from a sibling', createdById: input.userId } })
+      if (rewardPart > 0) await tx.walletTransaction.create({ data: { studentId: input.toId, amount: rewardPart, type: 'TRANSFER_IN', otherStudentId: input.fromId, note: `${REWARD_IN_NOTE} (courses only)`, createdById: input.userId } })
+      if (amount - rewardPart > 0.001) await tx.walletTransaction.create({ data: { studentId: input.toId, amount: round2(amount - rewardPart), type: 'TRANSFER_IN', otherStudentId: input.fromId, note: 'Transfer from a sibling', createdById: input.userId } })
     })
   } catch (err) {
     if (err instanceof Error && err.message.startsWith('NOT_ENOUGH:')) return { ok: false, status: 400, message: `Not enough in the wallet (${err.message.split(':')[1]} EGP)` }
@@ -318,13 +329,14 @@ export async function requestWithdrawal(input: { studentId: string; amount: numb
   const made = await retryTx(async (tx) => {
     const bal = await walletBalance(input.studentId, tx)
     const pending = await tx.walletWithdrawal.aggregate({ where: { studentId: input.studentId, status: 'PENDING' }, _sum: { amount: true } })
-    const free = round2(bal - Number(pending._sum.amount ?? 0))
+    // owner 8/12: a referral reward is for courses only — it is never paid back as cash
+    const free = withdrawable(bal, Number(pending._sum.amount ?? 0), await walletReward(input.studentId, bal, tx))
     if (amount > free + 0.001) return { free }
     return { row: await tx.walletWithdrawal.create({
       data: { studentId: input.studentId, amount, fee, payoutMethod: input.payoutMethod, reason: input.reason ?? null, requestedVia: input.via, requestedById: input.userId },
     }) }
   })
-  if (!('row' in made) || !made.row) return { ok: false, status: 400, message: `The most that can be withdrawn is ${made.free} EGP` }
+  if (!('row' in made) || !made.row) return { ok: false, status: 400, message: `The most that can be withdrawn is ${made.free} EGP (a referral reward is for courses only) · أقصى سحب ${made.free} ج.م (مكافأة الإحالة للكورسات بس)` }
   const row = made.row
   await notifyApprovers('Wallet withdrawal request', `${amount} EGP to be paid back by ${input.payoutMethod} (fee ${fee})`, row.id, { title: 'طلب سحب من المحفظة', message: `${amount} ج.م ترجع بـ ${input.payoutMethod} (رسوم ${fee})` })
   return { ok: true, withdrawalId: row.id, fee }
@@ -344,7 +356,9 @@ export async function decideWithdrawal(id: string, userId: string, approve: bool
   try {
     await retryTx(async (tx) => {
       const bal = await walletBalance(w.studentId, tx)
-      if (bal + 0.001 < Number(w.amount)) throw new Error(`NOT_ENOUGH:${bal}`)
+      // owner 8/12: the reward part never leaves as cash (also for requests made before this rule)
+      const cash = withdrawable(bal, 0, await walletReward(w.studentId, bal, tx))
+      if (cash + 0.001 < Number(w.amount)) throw new Error(`NOT_ENOUGH:${cash}`)
       for (let attempt = 0; ; attempt++) {
         number = await nextWithdrawalNumber(tx, { resync: attempt > 0 })
         try {

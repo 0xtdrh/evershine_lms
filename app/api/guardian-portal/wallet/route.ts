@@ -10,7 +10,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { listPaymentMethods, publicPaymentAccounts } from '@/lib/fees/payment-settings'
 import { isPaymobConfigured } from '@/lib/payments/paymob'
-import { getWalletSettings, minimumTopUp, walletBalance, withdrawalAllowed } from '@/lib/wallet/engine'
+import { getWalletSettings, minimumTopUp, walletBalance, walletReward, withdrawalAllowed } from '@/lib/wallet/engine'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,6 +40,8 @@ export async function GET() {
       studentId: c.id,
       name: `${c.firstName} ${c.lastName}`,
       balance,
+      // owner 8/12: the part that is a referral reward (pays courses, never withdrawn as cash)
+      reward: await walletReward(c.id, balance),
       visibleToStudent: visible.get(c.id) ?? true,
       invoicesVisibleToStudent: invoicesVisible.get(c.id) ?? true,
       minimumTopUp: min,

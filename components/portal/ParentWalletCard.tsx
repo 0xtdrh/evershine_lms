@@ -15,7 +15,7 @@ import { WalletLedger, type LedgerRow } from '@/components/wallet/WalletLedger'
 import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 
-interface ChildWallet { studentId: string; name: string; balance: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
+interface ChildWallet { studentId: string; name: string; balance: number; reward?: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
 interface Data { wallets: ChildWallet[]; online: { enabled: boolean; feePercent: number; feeFixed: number }; accounts: { label: string; accountNumber?: string | null; accountName?: string | null; kind?: string }[]; payoutMethods: string[] }
 type Mode = { kind: 'topup' | 'transfer' | 'withdraw'; child: ChildWallet } | null
 
@@ -72,7 +72,7 @@ export function ParentWalletCard() {
   const valid = mode && Number(amount) > 0 && (
     mode.kind === 'topup' ? (way === 'ONLINE' || !!file) && Number(amount) + 0.001 >= mode.child.minimumTopUp
       : mode.kind === 'transfer' ? !!toId && Number(amount) <= mode.child.balance
-        : !!payout && Number(amount) <= mode.child.balance
+        : !!payout && Number(amount) <= mode.child.balance - (mode.child.reward ?? 0)
   )
   return (
     <Card>
@@ -87,10 +87,11 @@ export function ParentWalletCard() {
               <span className="font-medium text-slate-800">{c.name}</span>
               <span className="font-mono text-base font-bold text-indigo-700">{money(c.balance)}</span>
             </div>
+            {(c.reward ?? 0) > 0 && <p className="text-xs text-amber-700">🎁 {L('Of it', 'منها')} {money(c.reward!)} {L('referral reward — for courses only (not withdrawn as cash)', 'مكافأة إحالة — للكورسات بس (مابتتسحبش كاش)')}</p>}
             <div className="flex flex-wrap gap-1.5">
               <Button size="sm" className="h-7 gap-1 text-xs" onClick={() => { setWay(data.online.enabled ? 'ONLINE' : 'PROOF'); setMode({ kind: 'topup', child: c }) }}><Plus className="h-3.5 w-3.5" /> {L('Top up', 'اشحن')}</Button>
               {others(c).length > 0 && c.balance > 0 && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setMode({ kind: 'transfer', child: c })}><ArrowRightLeft className="h-3.5 w-3.5" /> {L('To another child', 'لابن تاني')}</Button>}
-              {c.withdrawalAllowed && c.balance > 0 && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setMode({ kind: 'withdraw', child: c })}><Undo2 className="h-3.5 w-3.5" /> {L('Withdraw', 'اسحب')}</Button>}
+              {c.withdrawalAllowed && c.balance - (c.reward ?? 0) > 0 && <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setMode({ kind: 'withdraw', child: c })}><Undo2 className="h-3.5 w-3.5" /> {L('Withdraw', 'اسحب')}</Button>}
               <Link href={`/wallet-statement/${c.studentId}`} target="_blank"><Button size="sm" variant="ghost" className="h-7 gap-1 text-xs"><FileText className="h-3.5 w-3.5" /> {L('Statement', 'كشف الحساب')}</Button></Link>
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-600">
@@ -115,6 +116,7 @@ export function ParentWalletCard() {
               {mode?.kind === 'topup' && (mode.child.minimumTopUp ? `${L('Minimum', 'أقل مبلغ')} ${money(mode.child.minimumTopUp)}.` : L('Any amount.', 'أي مبلغ.'))}
               {mode?.kind === 'transfer' && `${L('Balance', 'الرصيد')} ${money(mode.child.balance)}.`}
               {mode?.kind === 'withdraw' && L('Needs approval. A fee may apply depending on how the money goes back.', 'محتاج موافقة. ممكن يكون فيه رسوم حسب طريقة رجوع الفلوس.')}
+              {mode?.kind === 'withdraw' && (mode.child.reward ?? 0) > 0 && ` ${L('Most you can ask:', 'أقصى مبلغ:')} ${money(mode.child.balance - (mode.child.reward ?? 0))} (${L('the referral reward is for courses only', 'مكافأة الإحالة للكورسات بس')}).`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">

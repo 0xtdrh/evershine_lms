@@ -5585,6 +5585,14 @@ SELFT=$(api POST /api/work/tasks "{\"title\":\"E2E self urgent\",\"assigneeId\":
 P0=$(api GET '/api/work/points?days=30' | jq_ "sum(b['points'] for b in d['data']['board'] if b['id']=='$SA_ID')")
 api PATCH /api/work/tasks/$SELFT '{"status":"DONE"}' >/dev/null
 check "a manual task you gave yourself earns no points (no making «urgent» tasks for yourself to win the month)" "$(M "SELECT status FROM WorkTask WHERE id='$SELFT'")/$(api GET '/api/work/points?days=30' | jq_ "sum(b['points'] for b in d['data']['board'] if b['id']=='$SA_ID')==$P0")" "DONE/True"
+echo "== 128. Owner 8/12: a referral reward in the wallet is for courses only — never withdrawn as cash, stays reward at a sibling"
+SIBP=$(M "SELECT CONCAT(a.B,' ',b.B) FROM _GuardianToStudent a JOIN _GuardianToStudent b ON a.A=b.A AND a.B<>b.B JOIN Student sa ON sa.id=a.B AND sa.isActive=1 WHERE NOT EXISTS (SELECT 1 FROM WalletTransaction w WHERE w.studentId=a.B) AND NOT EXISTS (SELECT 1 FROM WalletWithdrawal x WHERE x.studentId=a.B) LIMIT 1")
+RS1=${SIBP%% *}; RS2=${SIBP##* }
+if [ -n "$SIBP" ]; then
+  M "INSERT INTO WalletTransaction (id, studentId, amount, type, note, createdById, createdAt) VALUES ('wt-e2e-128a','$RS1',100,'REFERRAL','Referral reward: e2e friend joined (TN-REF-E2E128)','$SA_ID',NOW(3)), ('wt-e2e-128b','$RS1',40,'TOPUP','e2e own money','$SA_ID',NOW(3))"
+fi
+check "the family asks for more than its own money → refused, the message says the reward is for courses only; its own 40 may be asked for" "$( [ -z "$SIBP" ] && echo skip || echo "$(api POST /api/wallet/withdrawals "{\"studentId\":\"$RS1\",\"amount\":120,\"payoutMethod\":\"Cash\"}" | jq_ "'courses only' in str(d)")/$(M "SELECT COUNT(*) FROM WalletWithdrawal WHERE studentId='$RS1'")")" "$( [ -z "$SIBP" ] && echo skip || echo "True/0")"
+check "a move to a brother / sister carries the reward first and it stays reward there (100 reward + 20 own)" "$( [ -z "$SIBP" ] && echo skip || echo "$(api POST /api/students/$RS1/wallet/transfer "{\"toStudentId\":\"$RS2\",\"amount\":120}" | jq_ "d['success']")/$(M "SELECT GROUP_CONCAT(CONCAT(CAST(amount AS DECIMAL(10,0)),':',note LIKE 'Referral reward from a sibling%') ORDER BY amount DESC) FROM WalletTransaction WHERE studentId='$RS2' AND type='TRANSFER_IN' AND otherStudentId='$RS1'")")" "$( [ -z "$SIBP" ] && echo skip || echo "True/100:1,20:0")"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
