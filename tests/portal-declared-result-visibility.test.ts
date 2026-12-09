@@ -21,6 +21,8 @@ const { mockAuth, mockPrisma, mockGuardianAccess } = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
+// X13 (9/12): the route asks which areas this parent may see — here the parent sees everything
+vi.mock('@/lib/family/access', () => ({ areasFor: async () => ({ money: true, learning: true, media: true, requests: true }) }))
 vi.mock('@/lib/academic/guardian', () => ({
   assertGuardianAccessToStudent: mockGuardianAccess,
 }))

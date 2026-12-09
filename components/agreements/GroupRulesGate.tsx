@@ -24,13 +24,25 @@ export function GroupRulesGate() {
   const [ticked, setTicked] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const current = data?.[0]
+  // the general agreements are accepted first (AgreementsGate) — the box exists only while this is true
+  const shown = !!current && !(agreementsLeft ?? []).some((a) => a.blocking)
 
   useEffect(() => {
     setRead(false)
     setTicked(false)
     const el = box.current
-    if (el) { el.scrollTop = 0; if (el.scrollHeight <= el.clientHeight + 8) setRead(true) }
-  }, [current?.groupId, current?.studentId])
+    if (!el) return
+    el.scrollTop = 0
+    // 9/12: measured ONCE before, so a text that fits (nothing to scroll) could stay locked when the layout, the fonts,
+    // the language or the screen size changed after that moment → the parent was stuck. Re-check whenever the box resizes.
+    const fits = () => { if (el.scrollHeight <= el.clientHeight + 8) setRead(true) }
+    fits()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fits) : null
+    ro?.observe(el)
+    if (el.firstElementChild) ro?.observe(el.firstElementChild)
+    const t = window.setTimeout(fits, 400)
+    return () => { ro?.disconnect(); window.clearTimeout(t) }
+  }, [current?.groupId, current?.studentId, current?.hash, shown])
 
   const accept = useMutation({
     mutationFn: (p: Pending) => fetchApi('/api/guardian-portal/group-rules', { method: 'POST', body: JSON.stringify({ groupId: p.groupId, studentId: p.studentId, hash: p.hash }) }),
@@ -47,8 +59,7 @@ export function GroupRulesGate() {
     onError: (e: Error) => { notify.error(e.message); qc.invalidateQueries({ queryKey: ['group-rules-pending'] }) },
   })
 
-  // the general agreements are accepted first (AgreementsGate)
-  if (!current || (agreementsLeft ?? []).some((a) => a.blocking)) return null
+  if (!shown || !current) return null
   return (
     <div className="fixed inset-0 z-[94] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">

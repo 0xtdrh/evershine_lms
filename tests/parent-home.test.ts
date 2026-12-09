@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attendancePercent, invoiceNeed, orderNeeds, type Need } from '@/lib/portal/parent-home-calc'
+import { attendancePercent, foldInvoices, invoiceNeed, orderKids, orderNeeds, type Need } from '@/lib/portal/parent-home-calc'
 
 describe('parent home (phase 2, 28/11)', () => {
   const today = '2026-11-28'
@@ -37,5 +37,31 @@ describe('S59 parent joins the online class only for young children', async () =
     expect(parentMayJoin({ age: 9, hasAccount: true }, 8)).toBe(false)
     expect(parentMayJoin({ age: 14, hasAccount: false }, 8)).toBe(true)
     expect(parentMayJoin({ age: null, hasAccount: true }, 8)).toBe(true)
+  })
+
+  const today = '2026-11-28'
+  it('S601: late money, money, continuing?, ratings, surveys, then announcements', () => {
+    const n: Need[] = [
+      { kind: 'ANNOUNCEMENT', id: 'a', studentId: null, child: '', title: 't', titleAr: null },
+      { kind: 'SURVEY', id: 's', studentId: 's', child: 'a', count: 1 },
+      { kind: 'RATING', id: 'r', studentId: 's', child: 'a', count: 1 },
+      { kind: 'RENEWAL', id: 'n', studentId: 's', child: 'a', early: false },
+    ]
+    expect(orderNeeds(n).map((x) => x.id)).toEqual(['n', 'r', 's', 'a'])
+  })
+
+  it('S585: two invoices or more become one «pay all» row in the place of the first one', () => {
+    const i = (id: string, child: string, amount: number, daysLeft: number): Need => ({ kind: 'INVOICE', id, studentId: id, child, amount, dueDate: today, late: daysLeft < 0, daysLeft })
+    const one = [i('a', 'يوسف', 850, 2), { kind: 'RENEWAL', id: 'n', studentId: 's', child: 'a', early: false } as Need]
+    expect(foldInvoices(one)).toEqual(one)
+    const out = foldInvoices(orderNeeds([{ kind: 'RENEWAL', id: 'n', studentId: 's', child: 'm', early: false }, i('a', 'يوسف', 850.5, 2), i('b', 'مريم', 850, -1), i('c', 'يوسف', 100, 5)]))
+    expect(out.map((x) => x.kind)).toEqual(['PAY_ALL', 'RENEWAL'])
+    expect(out[0]).toMatchObject({ amount: 1800.5, late: true, daysLeft: -1, parts: [{ child: 'مريم', amount: 850 }, { child: 'يوسف', amount: 950.5 }] })
+  })
+
+  it('S588: a child with something waiting or a session today first, then the soonest session, none last', () => {
+    const k = (id: string, needs: number, date: string | null) => ({ id, needs, next: date ? { date, time: '17:00' } : null })
+    const out = orderKids([k('none', 0, null), k('later', 0, '2026-12-03'), k('soon', 0, '2026-11-30'), k('today', 0, today), k('owes', 2, '2026-12-05')], today)
+    expect(out.map((x) => x.id)).toEqual(['today', 'owes', 'soon', 'later', 'none'])
   })
 })

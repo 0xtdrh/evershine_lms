@@ -2,6 +2,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { assertGuardianAccessToStudent } from '@/lib/academic/guardian'
+import { areasFor } from '@/lib/family/access'
 import { getActiveAcademicYear, calculateWeightedPercentage } from '@/lib/academic/engine'
 import { mapGradeLetter } from '@/lib/academic/grades'
 import { toPortalMonthlyMonitoringReport, type MonthlyMonitoringRepository } from '@/lib/academic/monitoring-report'
@@ -286,7 +287,7 @@ export async function GET(
     })),
   }))
 
-  return successResponse({
+  const body = {
     student,
     activeYear,
     enrollmentIds: enrollments.map((e) => e.id),
@@ -344,5 +345,16 @@ export async function GET(
         return studentReport ? [studentReport] : []
       }),
     },
-  })
+  }
+  // X13 (separated parents): the branch can switch money / learning off for one parent — this screen must follow it too
+  if (['PARENT', 'GUARDIAN'].includes(session.user.role)) {
+    const a = await areasFor(session.user.id, studentId)
+    if (!a.money) body.feeInvoices = []
+    if (!a.learning) {
+      body.attendance = { records: [], summary: { present: 0, absent: 0, late: 0, excused: 0, total: 0, attendancePct: null as never } }
+      body.results = []; body.declaredResults = []; body.taskResults = []; body.overallPercentage = null
+      body.monitoringReports = Object.fromEntries(Object.keys(body.monitoringReports).map((k) => [k, []])) as never
+    }
+  }
+  return successResponse(body)
 }

@@ -16,7 +16,8 @@ import { isYoungChild, pendingSessionRatings, pendingSurveys } from '@/lib/ratin
 import { studentAssignments } from '@/lib/assignments/engine'
 import { cairoToday } from '@/lib/dates/cairo'
 import { ageOn } from '@/lib/profile/rules'
-import { attendancePercent, invoiceNeed, orderNeeds, type Need } from './parent-home-calc'
+import { getFinanceSettings } from '@/lib/fees/payment-settings'
+import { attendancePercent, foldInvoices, invoiceNeed, orderKids, orderNeeds, type Need } from './parent-home-calc'
 
 const DAY = 86_400_000
 const addDays = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * DAY).toISOString().slice(0, 10)
@@ -25,7 +26,7 @@ export async function parentHome(userId: string) {
   const kids = await getChildrenForGuardianUser(userId)
   const today = cairoToday()
   const tomorrow = addDays(today, 1)
-  if (!kids.length) return { today, children: [], needs: [] as Need[], timeline: [], news: [] }
+  if (!kids.length) return { today, children: [], needs: [] as Need[], timeline: [], news: [], contact: null }
   const ids = kids.map((k) => k.id)
   const name = new Map(kids.map((k) => [k.id, k.firstName]))
   // X13: areas the branch switched off for this parent (separated parents)
@@ -34,7 +35,7 @@ export async function parentHome(userId: string) {
   const only = (off: string[]) => ids.filter((i) => !off.includes(i))
 
   const [students, invoices, renewals, recips, stamps, reports, stampCounts] = await Promise.all([
-    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, profilePicture: true, dateOfBirth: true, schoolName: true, regularSchoolGrade: true } }),
+    prisma.student.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, profilePicture: true, dateOfBirth: true, schoolName: true, regularSchoolGrade: true, campusId: true } }),
     prisma.feeInvoice.findMany({
       where: { studentId: { in: only(noMoney) }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } },
       select: { id: true, studentId: true, totalAmount: true, paidAmount: true, dueDate: true },
@@ -110,8 +111,12 @@ export async function parentHome(userId: string) {
       waiting: c.upcoming?.waiting?.[0] ? { state: c.upcoming.waiting[0].state, expectedStartDate: c.upcoming.waiting[0].expectedStartDate } : null,
       attendancePct: attOf.get(s.id) ?? null,
       stamps: stampsOf.get(s.id) ?? 0,
-      homeworkOpen: c.homework.reduce((n, g2) => n + g2.items.filter((i) => i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED').length, 0),
+      // X13: learning switched off for this parent → no homework count either
+      homeworkOpen: noLearn.includes(s.id) ? 0 : c.homework.reduce((n, g2) => n + g2.items.filter((i) => i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED').length, 0),
       needs: needs.filter((n) => n.studentId === s.id).length,
+      // piece 1 (9/12): what the child still owes (any due date) — null when the branch hid money from this parent (X13)
+      due: noMoney.includes(s.id) ? null : Math.round(invoices.filter((i) => i.studentId === s.id).reduce((n, i) => n + Math.max(0, Number(i.totalAmount) - Number(i.paidAmount)), 0)),
+      newStamps: stamps.filter((x) => x.studentId === s.id).length,
       pause: (() => {
         const p = pauseOf.get(s.id)
         if (!p) return null
@@ -152,5 +157,15 @@ export async function parentHome(userId: string) {
     ...reports.map((r) => ({ kind: 'REPORT' as const, id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', at: r.report.sentAt ?? new Date(), en: 'Session report', ar: 'تقرير الحصة', icon: '📝', unread: !r.readAt, href: `/reports/session/${r.report.id}?student=${r.studentId}` })),
   ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 6)
 
-  return { today, children, needs: orderNeeds(needs), timeline, news }
+  // S590: «call the branch» — the branch of the first child (WhatsApp number, else the phone)
+  const ordered = orderKids(children, today)
+  const campusId = ordered[0] ? students.find((x) => x.id === ordered[0].id)?.campusId : null
+  // a PARTNER place's number is the school / centre, not us → the company number (Settings → Payments) instead
+  const campus = campusId ? await prisma.campus.findUnique({ where: { id: campusId }, select: { name: true, phone: true, whatsapp: true, kind: true } }) : null
+  const own = campus && campus.kind !== 'PARTNER' && (campus.whatsapp?.trim() || campus.phone?.trim()) ? campus : null
+  const company = own ? null : (await getFinanceSettings()).companyPhone?.trim() || null
+  const contact = own
+    ? { branch: own.name, phone: own.phone?.trim() || null, whatsapp: own.whatsapp?.trim() || own.phone?.trim() || null }
+    : company ? { branch: 'TechNova', phone: company, whatsapp: company } : null
+  return { today, children: ordered, needs: foldInvoices(orderNeeds(needs)), timeline, news, contact }
 }
