@@ -20,7 +20,8 @@ type G = { id: string; label: string; studentCount: number; campus?: { name: str
 
 const SHOWN = 8
 
-export function TodaySessions({ teacher = false }: { teacher?: boolean }) {
+/** S482: `onPick` = used ON the attendance screen — a tap opens that group's sheet there instead of a link */
+export function TodaySessions({ teacher = false, onPick }: { teacher?: boolean; onPick?: (groupId: string) => void }) {
   useI18n()
   const { can, ready } = useMyPermissions()
   const day = cairoToday()
@@ -46,7 +47,7 @@ export function TodaySessions({ teacher = false }: { teacher?: boolean }) {
   const href = (id: string) => `${teacher ? '/dashboard/teacher/attendance' : '/dashboard/attendance/sections'}?classSectionId=${id}`
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="home-today-sessions">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={onPick ? 'attendance-today-sessions' : 'home-today-sessions'}>
       <div className="mb-3 flex items-center gap-2">
         <CalendarDays className="h-5 w-5 text-sky-600" />
         <h2 className="flex-1 font-bold text-slate-900">{teacher ? L('My sessions today', 'حصصي النهارده') : L('Today’s sessions', 'حصص النهارده')}</h2>
@@ -79,7 +80,11 @@ export function TodaySessions({ teacher = false }: { teacher?: boolean }) {
                 ) : done ? (
                   <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{L('Taken', 'اتاخد')}</span>
                 ) : mayMark ? (
+                  onPick ? (
+                  <button type="button" onClick={() => onPick(s.groupId)} data-testid="pick-session" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-emerald-600 max-sm:w-full px-3 text-xs font-semibold text-white hover:bg-emerald-700"><ClipboardCheck className="h-4 w-4" />{L('Take attendance', 'خد الحضور')}</button>
+                ) : (
                   <Link href={href(s.groupId)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-emerald-600 max-sm:w-full px-3 text-xs font-semibold text-white hover:bg-emerald-700"><ClipboardCheck className="h-4 w-4" />{L('Take attendance', 'خد الحضور')}</Link>
+                )
                 ) : (
                   <span className="shrink-0 text-xs text-amber-700">{L('Not taken yet', 'لسه ماتاخدش')}</span>
                 )}

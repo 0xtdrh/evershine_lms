@@ -123,7 +123,7 @@ export default function RubricsPage() {
               <CardContent className="flex flex-wrap gap-2">
                 {canEdit && <Button size="sm" variant="outline" onClick={() => setEdit({ ...r })}>{L('Edit', 'تعديل')}</Button>}
                 {canEdit && <Button size="sm" variant="outline" className="gap-1" onClick={() => setEdit({ ...r, id: '', nameEn: `${r.nameEn} (copy)` })}><Copy className="h-3 w-3" /> {L('Copy', 'نسخة')}</Button>}
-                {canDelete && <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => undo.run(r.id, L('Rubric removed', 'الجدول اتشال'), () => del.mutateAsync(r.id))}><Trash2 className="h-4 w-4" /></Button>}
+                {canDelete && <Button disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={() => undo.run(r.id, L('Rubric removed', 'الجدول اتشال'), () => del.mutateAsync(r.id))}><Trash2 className="h-4 w-4" /></Button>}
               </CardContent>
             </Card>
           ))}

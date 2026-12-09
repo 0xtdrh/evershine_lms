@@ -239,10 +239,10 @@ function Transfers({ accounts, ar, isSuper, canCreate, canApprove, onDone, statu
               {status(t.status)}
               {/* Super Admin may approve their own transfer (same rule as the server) */}
               {t.status === 'PENDING' && canApprove && (!t.mine || isSuper) && <>
-                <Button size="sm" className="h-7 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={() => act.mutate({ id: t.id, action: 'approve' })}>{L('Approve', 'موافقة')}</Button>
-                <Button size="sm" variant="outline" className="h-7 text-xs text-rose-600" onClick={() => act.mutate({ id: t.id, action: 'reject' })}>{L('Reject', 'رفض')}</Button>
+                <Button disabled={act.isPending} size="sm" className="h-7 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={() => act.mutate({ id: t.id, action: 'approve' })}>{L('Approve', 'موافقة')}</Button>
+                <Button disabled={act.isPending} size="sm" variant="outline" className="h-7 text-xs text-rose-600" onClick={() => act.mutate({ id: t.id, action: 'reject' })}>{L('Reject', 'رفض')}</Button>
               </>}
-              {t.status === 'PENDING' && t.mine && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => act.mutate({ id: t.id, action: 'cancel' })}>{L('Cancel', 'إلغاء')}</Button>}
+              {t.status === 'PENDING' && t.mine && <Button disabled={act.isPending} size="sm" variant="ghost" className="h-7 text-xs" onClick={() => act.mutate({ id: t.id, action: 'cancel' })}>{L('Cancel', 'إلغاء')}</Button>}
             </div>
           </div>
         ))}
@@ -297,8 +297,8 @@ function Counts({ ar, canCreate, canApprove, onDone, status }: { ar: boolean; ca
       <div className="flex items-center gap-2">
         {status(c.status)}
         {c.status === 'PENDING' && canApprove && !c.mine && <>
-          <Button size="sm" className="h-7 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={() => act.mutate({ id: c.id, action: 'approve' })}>{L('Approve the difference', 'وافق على الفرق')}</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-rose-600" onClick={() => act.mutate({ id: c.id, action: 'reject' })}>{L('Reject', 'رفض')}</Button>
+          <Button disabled={act.isPending} size="sm" className="h-7 bg-emerald-600 text-xs hover:bg-emerald-700" onClick={() => act.mutate({ id: c.id, action: 'approve' })}>{L('Approve the difference', 'وافق على الفرق')}</Button>
+          <Button disabled={act.isPending} size="sm" variant="outline" className="h-7 text-xs text-rose-600" onClick={() => act.mutate({ id: c.id, action: 'reject' })}>{L('Reject', 'رفض')}</Button>
         </>}
       </div>
     </div>
@@ -395,7 +395,7 @@ function Categories() {
       {(data ?? []).map((c) => (
         <div key={c.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 ${c.isActive ? 'border-slate-200' : 'border-slate-200 opacity-50'}`}>
           <span>{ar ? c.nameAr : c.nameEn} <span className="text-xs text-slate-400">· {ar ? c.nameEn : c.nameAr}</span></span>
-          <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => save.mutate({ id: c.id, nameEn: c.nameEn, nameAr: c.nameAr, isActive: !c.isActive, sortOrder: c.sortOrder })}>{c.isActive ? L('Hide', 'إخفاء') : L('Show', 'إظهار')}</Button>
+          <Button disabled={save.isPending} size="sm" variant="ghost" className="h-7 text-xs" onClick={() => save.mutate({ id: c.id, nameEn: c.nameEn, nameAr: c.nameAr, isActive: !c.isActive, sortOrder: c.sortOrder })}>{c.isActive ? L('Hide', 'إخفاء') : L('Show', 'إظهار')}</Button>
         </div>
       ))}
       <div className="flex flex-wrap gap-2">

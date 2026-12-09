@@ -83,8 +83,8 @@ export function AnnouncementList({ tab, canApprove }: { tab: 'sent' | 'pending';
               )}
               {tab === 'sent' && r.isActive && (
                 <>
-                  {canApprove && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => act.mutate({ id: r.id, action: r.pinned ? 'unpin' : 'pin' })}>{r.pinned ? L('Unpin', 'شيل التثبيت') : L('Pin', 'ثبّت')}</Button>}
-                  <Button size="sm" variant="ghost" className="h-7 text-xs text-rose-600" onClick={async () => { if ((await ask(L('Stop showing this announcement?', 'توقف عرض الإعلان ده؟')))) act.mutate({ id: r.id, action: 'stop' }) }}>{L('Stop', 'وقّف')}</Button>
+                  {canApprove && <Button disabled={act.isPending} size="sm" variant="outline" className="h-7 text-xs" onClick={() => act.mutate({ id: r.id, action: r.pinned ? 'unpin' : 'pin' })}>{r.pinned ? L('Unpin', 'شيل التثبيت') : L('Pin', 'ثبّت')}</Button>}
+                  <Button disabled={act.isPending} size="sm" variant="ghost" className="h-7 text-xs text-rose-600" onClick={async () => { if ((await ask(L('Stop showing this announcement?', 'توقف عرض الإعلان ده؟')))) act.mutate({ id: r.id, action: 'stop' }) }}>{L('Stop', 'وقّف')}</Button>
                 </>
               )}
             </div>

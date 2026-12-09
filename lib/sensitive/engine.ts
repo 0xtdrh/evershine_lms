@@ -6,11 +6,24 @@ import { prisma } from '@/lib/prisma'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { canSeeStudent } from '@/lib/places/server'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
-import { mayReadMedical, SENSITIVE_KINDS, type SensitiveKind } from './rules'
+import { MASS_LIMITS, massAlertDue, mayReadMedical, SENSITIVE_KINDS, type SensitiveKind } from './rules'
+import { cairoMidnight, cairoToday } from '@/lib/dates/cairo'
 
 export async function logSensitive(viewerId: string, kind: SensitiveKind, studentId?: string | null, detail?: string | null) {
   try {
     await prisma.sensitiveView.create({ data: { viewerId, kind, studentId: studentId ?? null, detail: detail ? detail.slice(0, 160) : null } })
+    // S487: many phones / exports in one day → one alert to the Super Admins
+    if (MASS_LIMITS[kind]) {
+      const today = await prisma.sensitiveView.count({ where: { viewerId, kind, at: { gte: cairoMidnight(cairoToday()) } } })
+      if (massAlertDue(kind, today)) {
+        const u = await prisma.user.findUnique({ where: { id: viewerId }, select: { email: true, role: true } })
+        if (u && u.role !== 'SUPER_ADMIN') {
+          const { securityAlert } = await import('@/lib/security/alerts')
+          const what = kind === 'PHONE' ? ['parent phone numbers opened', 'رقم ولي أمر اتفتح'] : ['lists exported', 'قايمة اتصدّرت']
+          await securityAlert('MASS_VIEW', { actorId: viewerId, text: `${today} ${what[0]} today by ${u.email ?? viewerId} (Who saw what)`, textAr: `${today} ${what[1]} النهارده من ${u.email ?? viewerId} (صفحة «مين شاف إيه»)` })
+        }
+      }
+    }
   } catch (e) {
     console.error('[SENSITIVE_LOG]', kind, e)
   }

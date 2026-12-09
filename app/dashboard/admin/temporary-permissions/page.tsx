@@ -91,7 +91,7 @@ export default function TemporaryPermissionsPage() {
               <p className="text-xs text-slate-500">{L('until', 'لحد')} {fmt(g.endsAt)} · {g.reason} · {L('by', 'من')} {g.by}</p>
             </div>
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATE[g.state][2]}`}>{L(STATE[g.state][0], STATE[g.state][1])}</span>
-            {(g.state === 'ACTIVE' || g.state === 'WAITING') && <button type="button" onClick={async () => { if (await ask(L('Stop it now?', 'توقفها دلوقتي؟'))) stop.mutate(g.id) }} className="text-xs font-semibold text-rose-600">{L('Stop now', 'وقّفها')}</button>}
+            {(g.state === 'ACTIVE' || g.state === 'WAITING') && <button disabled={stop.isPending} type="button" onClick={async () => { if (await ask(L('Stop it now?', 'توقفها دلوقتي؟'))) stop.mutate(g.id) }} className="text-xs font-semibold text-rose-600">{L('Stop now', 'وقّفها')}</button>}
           </div>
         ))}
       </section>

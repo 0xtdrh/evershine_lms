@@ -1,4 +1,5 @@
 import { cairoToday } from '@/lib/dates/cairo'
+import { attendanceChanges, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -170,6 +171,7 @@ export async function POST(request: NextRequest) {
       return [rec.studentEnrollmentId, presenceFields({ status: rec.status, mode, detail: sub?.detail, minutes: sub?.minutes, sessionMinutes: roomsSettings.sessionMinutes })]
     }))
 
+    const oldDay = isOldAttendanceDay(attendanceDate, cairoToday())
     const results = await prisma.$transaction(async (tx) => {
       const out = []
       for (const rec of records) {
@@ -206,10 +208,11 @@ export async function POST(request: NextRequest) {
       await tx.auditLog.create({
         data: {
           userId: session.user.id,
-          action: 'CREATE',
+          action: oldDay ? 'UPDATE' : 'CREATE',
           entityType: 'EnrollmentAttendance',
           entityId: classSectionId,
-          changes: { date: attendanceDate, count: out.length },
+          // S480: a late correction keeps who changed which student from what to what
+          changes: oldDay ? { date: attendanceDate, count: out.length, oldDate: true, changed: attendanceChanges(before, records) } : { date: attendanceDate, count: out.length },
         },
       })
       return out

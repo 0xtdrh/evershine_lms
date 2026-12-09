@@ -51,7 +51,7 @@ export function SecondParentCard() {
         {data.pending && !sent && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-800">
             <span>{L(`Invite sent to ${data.pending.firstName} (…${data.pending.phoneEnd}) — waiting`, `الدعوة اتبعتت لـ ${data.pending.firstName} (…${data.pending.phoneEnd}) — مستنيين يقبل`)}</span>
-            <button type="button" className="font-medium underline" onClick={() => cancel.mutate(data.pending!.id)}>{L('Cancel', 'الغي')}</button>
+            <button disabled={cancel.isPending} type="button" className="font-medium underline" onClick={() => cancel.mutate(data.pending!.id)}>{L('Cancel', 'الغي')}</button>
           </div>
         )}
         {sent && (

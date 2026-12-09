@@ -100,7 +100,7 @@ export default function HolidaysPage() {
                 {' · '}{h.name}
                 <span className="ml-2 text-xs text-slate-500">{h.campus ? h.campus.name : L('Whole company', 'الشركة كلها')}{Array.isArray(h.appliesTo) && h.appliesTo.length ? ` · ${L('off', 'إجازة')}: ${h.appliesTo.map((w) => ({ BRANCH: L('branch sessions', 'حصص الفرع'), ONLINE: L('online sessions', 'حصص الأونلاين'), ONE_TO_ONE: 'One-to-One' } as Record<string, string>)[w] ?? w).join('، ')}` : ''}</span>
               </span>
-              {canDelete && <button type="button" className="text-rose-500 hover:text-rose-700" onClick={() => remove.mutate(h.id)} aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button>}
+              {canDelete && <button disabled={remove.isPending} type="button" className="text-rose-500 hover:text-rose-700" onClick={() => remove.mutate(h.id)} aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button>}
             </div>
           ))}
         </CardContent>

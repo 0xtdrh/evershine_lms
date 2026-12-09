@@ -155,7 +155,7 @@ export default function TeacherCapabilitiesPage() {
               {qualified.map((q) => (
                 <Badge key={q.id} variant="outline" className="gap-1.5 pr-1">
                   {q.track ? `${L('Track', 'تراك')}: ${q.track.name}` : q.subject ? `${L('Course', 'كورس')}: ${q.subject.name}` : `${q.level?.subject.name} — ${q.level?.name}`}
-                  <button onClick={() => removeQualifiedMutation.mutate(q.id)} className="hover:text-red-600">
+                  <button disabled={removeQualifiedMutation.isPending} onClick={() => removeQualifiedMutation.mutate(q.id)} className="hover:text-red-600">
                     <X className="w-3 h-3" />
                   </button>
                 </Badge>
@@ -241,7 +241,7 @@ export default function TeacherCapabilitiesPage() {
                     <p className="font-medium text-slate-800">{c.title} <span className="text-xs text-slate-400">({c.type})</span></p>
                     <p className="text-xs text-slate-400">{c.institution}{c.dateObtained ? ` · ${c.dateObtained.slice(0, 10)}` : ''}</p>
                   </div>
-                  <button onClick={() => removeCredentialMutation.mutate(c.id)} className="text-slate-400 hover:text-red-600">
+                  <button disabled={removeCredentialMutation.isPending} onClick={() => removeCredentialMutation.mutate(c.id)} className="text-slate-400 hover:text-red-600">
                     <X className="w-4 h-4" />
                   </button>
                 </div>

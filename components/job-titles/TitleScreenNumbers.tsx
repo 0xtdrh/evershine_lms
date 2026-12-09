@@ -52,7 +52,7 @@ export function TitleScreenNumbers({ titleId }: { titleId: string }) {
                 <div className="flex items-center gap-2">
                   <p className="text-xs font-bold text-slate-700">{ar ? SCREEN_NAME[sc]?.[1] : SCREEN_NAME[sc]?.[0]}</p>
                   {keys.length ? (
-                    <button type="button" className="flex items-center gap-1 text-xs text-indigo-700" onClick={() => save.mutate({ screen: sc, keys: [] })}><RotateCcw className="h-3 w-3" />{L('Back to the base role', 'رجّع للأساسي')}</button>
+                    <button disabled={save.isPending} type="button" className="flex items-center gap-1 text-xs text-indigo-700" onClick={() => save.mutate({ screen: sc, keys: [] })}><RotateCcw className="h-3 w-3" />{L('Back to the base role', 'رجّع للأساسي')}</button>
                   ) : <span className="text-xs text-slate-400">{L('(base role)', '(زي الدور الأساسي)')}</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1">

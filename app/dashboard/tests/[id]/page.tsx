@@ -57,7 +57,7 @@ export default function TestBuilder({ params }: { params: Promise<{ id: string }
           <p className="text-sm text-slate-500">{t.kind === 'TRACK' ? L('Track test', 'اختبار اختيار مسار') : L('Placement test', 'اختبار تحديد مستوى')} · {t.status === 'PUBLISHED' ? L('Published', 'منشور') : t.status === 'CLOSED' ? L('Closed', 'مقفول') : L('Draft', 'مسودة')}</p>
         </div>
         {can('tests', 'approve') && (t.status === 'PUBLISHED'
-          ? <button type="button" onClick={() => status.mutate('CLOSED')} className="min-h-11 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700">{L('Close', 'اقفله')}</button>
+          ? <button disabled={status.isPending} type="button" onClick={() => status.mutate('CLOSED')} className="min-h-11 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700">{L('Close', 'اقفله')}</button>
           : <button type="button" disabled={status.isPending} onClick={() => status.mutate('PUBLISHED')} className="min-h-11 rounded-xl bg-emerald-600 px-4 font-semibold text-white">{L('Publish', 'انشره')}</button>)}
       </div>
       {t.problems.length > 0 && <ul className="space-y-1 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{t.problems.map((p, i) => <li key={i}>⚠️ {L(p.en, p.ar)}</li>)}</ul>}

@@ -38,3 +38,13 @@ export function maskStudentPhones<T extends Record<string, unknown>>(row: T): T 
   for (const f of STUDENT_PHONE_FIELDS) if (typeof out[f] === 'string') out[f] = maskPhone(out[f] as string)
   return out as T
 }
+
+/**
+ * S487 (8/12): a staff member who opens MANY parent phone numbers or exports MANY lists in one Cairo day may be copying
+ * the data out — the Super Admins are told once that day (exactly when the count reaches the limit).
+ */
+export const MASS_LIMITS: Partial<Record<SensitiveKind, number>> = { PHONE: 30, EXPORT: 10 }
+export function massAlertDue(kind: SensitiveKind, countToday: number): boolean {
+  const limit = MASS_LIMITS[kind]
+  return !!limit && countToday === limit
+}

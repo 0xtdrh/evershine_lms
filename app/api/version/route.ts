@@ -1,6 +1,7 @@
 import { readFile } from 'fs/promises'
 import path from 'path'
 import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
 
 /**
  * GET /api/version
@@ -51,14 +52,19 @@ export async function GET() {
     buildId = null
   }
 
+  // S658 (pentest 9/12): strangers get only the opaque build id (the app-update check needs it); the commit, build time
+  // and environment are for the Super Admin.
+  const sa = (await auth().catch(() => null))?.user?.role === 'SUPER_ADMIN'
   return NextResponse.json(
-    {
-      buildId: metadata?.buildId ?? buildId,
-      revision: metadata?.revision ?? null,
-      deployedAt: metadata?.builtAt ?? null,
-      observedAt: new Date().toISOString(),
-      nodeEnv: process.env.NODE_ENV ?? 'unknown',
-    },
+    sa
+      ? {
+          buildId: metadata?.buildId ?? buildId,
+          revision: metadata?.revision ?? null,
+          deployedAt: metadata?.builtAt ?? null,
+          observedAt: new Date().toISOString(),
+          nodeEnv: process.env.NODE_ENV ?? 'unknown',
+        }
+      : { buildId: metadata?.buildId ?? buildId },
     {
       headers: {
         // Never cache — this must always return the live value.

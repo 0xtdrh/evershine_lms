@@ -22,7 +22,7 @@ export default function ProfileApprovalsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profile-approvals'] }), onError: (e: Error) => notify.error(e.message),
   })
   const btns = (what: 'THANKS' | 'UPLOAD', id: string) => (
-    <div className="flex gap-2"><Button size="sm" onClick={() => decide.mutate({ what, id, approve: true })}>{L('Approve', 'موافقة')}</Button><Button size="sm" variant="outline" onClick={() => decide.mutate({ what, id, approve: false })}>{L('Refuse', 'رفض')}</Button></div>
+    <div className="flex gap-2"><Button disabled={decide.isPending} size="sm" onClick={() => decide.mutate({ what, id, approve: true })}>{L('Approve', 'موافقة')}</Button><Button disabled={decide.isPending} size="sm" variant="outline" onClick={() => decide.mutate({ what, id, approve: false })}>{L('Refuse', 'رفض')}</Button></div>
   )
   return (
     <div className="space-y-4" dir={dir}>

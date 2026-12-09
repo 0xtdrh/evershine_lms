@@ -26,6 +26,9 @@ import {
 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
+import { TodaySessions } from '@/components/dashboard/TodaySessions'
+import { ask } from '@/components/ui/confirm-dialog'
+import { daysBefore, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { MedicalMark } from '@/components/students/MedicalMark'
 
 /* ─── Types ────────────────────────────────────────────────────── */
@@ -208,6 +211,15 @@ export default function TeacherAttendancePage() {
   }, [roster])
 
   /* ── Save bulk attendance ── */
+  // S480: a day more than 14 days ago is a late correction — ask first (the server logs who changed what)
+  const saveChecked = async () => {
+    if (isOldAttendanceDay(date, cairoToday())) {
+      const d = daysBefore(date, cairoToday())
+      const ok = await ask(L(`This day was ${d} days ago. Change its attendance? Your name is recorded with the change.`, `اليوم ده كان من ${d} يوم. متأكد إنك عايز تعدّل حضوره؟ اسمك هيتسجّل مع التعديل.`), { title: L('An old day', 'يوم قديم'), yes: L('Yes, save', 'أيوه، احفظ'), no: L('Cancel', 'إلغاء') })
+      if (!ok) return
+    }
+    saveMutation.mutate()
+  }
   const saveMutation = useMutation({
     mutationFn: () => fetchApi('/api/enrollment-attendance', {
       method: 'POST',
@@ -325,6 +337,9 @@ export default function TeacherAttendancePage() {
           {L('Mark attendance by hand, or let students scan a QR code.', 'سجّل الحضور بإيدك، أو خلّي الطلبة يعملوا scan لكود QR.')}
         </p>
       </div>
+
+      {/* S482: my sessions today — one tap opens the sheet */}
+      {!classSectionId && <TodaySessions teacher onPick={(id) => { setDate(cairoToday()); setClassSectionId(id) }} />}
 
       {/* Guide Banner (2026-10-25: short, bilingual) */}
       <details className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
@@ -523,7 +538,7 @@ export default function TeacherAttendancePage() {
               {enrollments.length > 0 && (
                 <div className="sticky bottom-20 z-20 flex flex-wrap gap-2 rounded-xl border bg-white/95 p-2 shadow-lg backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
                   <Button
-                    onClick={() => saveMutation.mutate()}
+                    onClick={() => void saveChecked()}
                     disabled={saveMutation.isPending}
                     className="min-h-11 flex-1 gap-2 bg-blue-600 hover:bg-blue-700 sm:flex-none"
                   >
@@ -647,7 +662,7 @@ export default function TeacherAttendancePage() {
                     </div>
                     <div className="mt-4 flex gap-2">
                       <Button
-                        onClick={() => saveMutation.mutate()}
+                        onClick={() => void saveChecked()}
                         disabled={saveMutation.isPending}
                         className="gap-2 bg-blue-600 hover:bg-blue-700"
                       >

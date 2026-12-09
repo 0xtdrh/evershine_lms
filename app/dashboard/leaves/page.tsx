@@ -325,7 +325,7 @@ export default function LeavesPage() {
                             onClick={() => { setReviewId(r.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
                             {L('Evaluate', 'راجع')}
                           </Button>
-                          <Button size="sm" variant="ghost" className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 h-auto"
+                          <Button disabled={deleteMutation.isPending} size="sm" variant="ghost" className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 h-auto"
                             onClick={async () => { if ((await ask(L('Remove this request and notify the applicant?', 'تشيل الطلب ده وتبلّغ صاحبه؟')))) deleteMutation.mutate(r.id) }}>
                             <Trash2 className="w-4 h-4" />
                           </Button>

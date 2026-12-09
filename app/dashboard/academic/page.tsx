@@ -2518,7 +2518,7 @@ export default function AcademicEnginePage() {
                             <p className="text-gray-500 text-xs">{s.name}</p>
                           </div>
                           {!s.isPublished ? (
-                            <Button size="sm" onClick={() => publishScheme.mutate(s.id)}>
+                            <Button disabled={publishScheme.isPending} size="sm" onClick={() => publishScheme.mutate(s.id)}>
                               Publish Results
                             </Button>
                           ) : (

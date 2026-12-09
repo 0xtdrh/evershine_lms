@@ -28,12 +28,15 @@ import { Save, Loader2, Download, ClipboardCheck, CalendarDays, FileCheck } from
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
+import { TodaySessions } from '@/components/dashboard/TodaySessions'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
 import { EmptyState } from '@/components/shared/empty-state'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
+import { ask } from '@/components/ui/confirm-dialog'
+import { daysBefore, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { MedicalMark } from '@/components/students/MedicalMark'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
@@ -124,6 +127,15 @@ export default function SectionAttendancePage() {
   })
 
   const [saved, flashSaved] = useSavedFlash() // S109: «saved ✓» on the button
+  // S480: a day more than 14 days ago is a late correction — ask first (the server logs who changed what)
+  const saveChecked = async () => {
+    if (isOldAttendanceDay(date, cairoToday())) {
+      const d = daysBefore(date, cairoToday())
+      const ok = await ask(L(`This day was ${d} days ago. Change its attendance? Your name is recorded with the change.`, `اليوم ده كان من ${d} يوم. متأكد إنك عايز تعدّل حضوره؟ اسمك هيتسجّل مع التعديل.`), { title: L('An old day', 'يوم قديم'), yes: L('Yes, save', 'أيوه، احفظ'), no: L('Cancel', 'إلغاء') })
+      if (!ok) return
+    }
+    saveMutation.mutate()
+  }
   const saveMutation = useMutation({
     mutationFn: () =>
       fetchApi('/api/enrollment-attendance', {
@@ -274,6 +286,8 @@ export default function SectionAttendancePage() {
       />
       <ScreenNumbers screen="attendance" />
       <AttentionLine screen="attendance" />
+      {/* S482: today's sessions as cards — one tap opens the sheet instead of searching the long group list */}
+      {!classSectionId && <TodaySessions onPick={(id) => { setDate(cairoToday()); setClassSectionId(id) }} />}
 
       {!activeYear && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -529,7 +543,7 @@ export default function SectionAttendancePage() {
             </div>
             <Button
               className="gap-2 max-md:hidden"
-              onClick={() => saveMutation.mutate()}
+              onClick={() => void saveChecked()}
               disabled={
                 saveMutation.isPending ||
                 !(roster?.enrollments?.length) ||
@@ -610,7 +624,7 @@ export default function SectionAttendancePage() {
           <div className="sticky bottom-[4.75rem] z-30 mt-3 md:hidden">
             <Button
               className="h-12 w-full gap-2 rounded-2xl text-base shadow-lg"
-              onClick={() => saveMutation.mutate()}
+              onClick={() => void saveChecked()}
               disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
             >
               {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

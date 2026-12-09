@@ -7,7 +7,7 @@
 import { prisma } from '@/lib/prisma'
 import { notifyUsers } from '@/lib/notifications/events'
 
-export type SecurityKind = 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE' | 'TEMP_GRANT' | 'STAFF_ENDED' | 'MONEY_RULES' | 'PARENT_PHONE'
+export type SecurityKind = 'ACCOUNT_LOCKED' | 'MASS_VIEW' | 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE' | 'TEMP_GRANT' | 'STAFF_ENDED' | 'MONEY_RULES' | 'PARENT_PHONE'
 
 const TEXT: Record<SecurityKind, { en: string; ar: string }> = {
   NEW_ADMIN: { en: 'A new admin account was made', ar: 'اتعمل حساب مدير جديد' },
@@ -18,6 +18,8 @@ const TEXT: Record<SecurityKind, { en: string; ar: string }> = {
   WIPE: { en: 'Test data was wiped', ar: 'بيانات التجربة اتمسحت' },
   MONTH_REOPEN: { en: 'A closed month was reopened', ar: 'شهر مقفول اتفتح' },
   FULL_EXPORT: { en: 'A full list was exported', ar: 'قايمة كاملة اتصدّرت' },
+  ACCOUNT_LOCKED: { en: 'An account was paused: wrong passwords from several devices', ar: 'حساب اتقفل: باسوردات غلط من أكتر من جهاز' },
+  MASS_VIEW: { en: 'A staff member opened many parent numbers / exported many lists today', ar: 'موظف فتح أرقام أهالي كتير / صدّر قوايم كتير النهارده' },
   ADMIN_LOCKED: { en: 'An admin account was locked after wrong passwords', ar: 'حساب مدير اتقفل بعد باسوردات غلط' },
   ADMIN_RESET: { en: 'An admin password or email was reset', ar: 'باسورد أو إيميل حساب مدير اتغير' },
   BACKUP_NEAR_LIMIT: { en: 'The backup is close to the storage limit', ar: 'النسخة الاحتياطية قربت من حد التخزين' },

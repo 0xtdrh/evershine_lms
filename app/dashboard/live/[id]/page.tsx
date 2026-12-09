@@ -43,7 +43,7 @@ function Feedback({ id, given, note }: { id: string; given: number | null; note:
     <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
       <p className="font-semibold text-indigo-900">{L('How did the live lesson go?', 'الحصة المباشرة مشيت إزاي؟')}</p>
       <textarea className="min-h-[60px] w-full rounded-md border border-slate-200 bg-white p-2" placeholder={L('What bothered you? (optional)', 'إيه اللي ضايقك؟ (اختياري)')} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="grid grid-cols-3 gap-2">{[[3, '😀', L('Good', 'كويسة')], [2, '😐', L('So-so', 'نص نص')], [1, '😞', L('Bad', 'وحشة')]].map(([v, e, t]) => <button key={String(v)} type="button" onClick={() => send.mutate(Number(v))} className={`min-h-14 rounded-xl border-2 text-sm ${given === v ? 'border-indigo-600 bg-white font-semibold' : 'border-transparent bg-white/70'}`}><span className="block text-2xl">{e}</span>{t}</button>)}</div>
+      <div className="grid grid-cols-3 gap-2">{[[3, '😀', L('Good', 'كويسة')], [2, '😐', L('So-so', 'نص نص')], [1, '😞', L('Bad', 'وحشة')]].map(([v, e, t]) => <button disabled={send.isPending} key={String(v)} type="button" onClick={() => send.mutate(Number(v))} className={`min-h-14 rounded-xl border-2 text-sm ${given === v ? 'border-indigo-600 bg-white font-semibold' : 'border-transparent bg-white/70'}`}><span className="block text-2xl">{e}</span>{t}</button>)}</div>
     </div>
   )
 }
@@ -92,21 +92,21 @@ export default function LiveRemote() {
               <Button size="lg" variant="outline" className="h-14 gap-1" disabled={data.step === 0 || act.isPending} onClick={() => act.mutate({ step: data.step - 1 })}><ArrowLeft className="h-5 w-5 rtl:rotate-180" />{L('Back', 'السابق')}</Button>
               <Button size="lg" className="h-14 gap-1" disabled={data.step >= data.steps.length - 1 || act.isPending} onClick={() => act.mutate({ step: data.step + 1 })}>{L('Next', 'اللي بعده')}<ArrowRight className="h-5 w-5 rtl:rotate-180" /></Button>
             </div>
-            <Button size="lg" variant={data.locked ? 'default' : 'outline'} className="mt-2 h-12 w-full gap-1" onClick={() => act.mutate({ locked: !data.locked })}>{data.locked ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}{data.locked ? L('Free the screens', 'افتح الشاشات') : L('Eyes on me (lock screens)', 'كله يبص عليّا (اقفل الشاشات)')}</Button>
+            <Button disabled={act.isPending} size="lg" variant={data.locked ? 'default' : 'outline'} className="mt-2 h-12 w-full gap-1" onClick={() => act.mutate({ locked: !data.locked })}>{data.locked ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}{data.locked ? L('Free the screens', 'افتح الشاشات') : L('Eyes on me (lock screens)', 'كله يبص عليّا (اقفل الشاشات)')}</Button>
             {data.lesson.notes && <details className="mt-2 rounded-xl bg-amber-50 p-2 text-sm text-amber-900"><summary className="cursor-pointer font-semibold">{L('Your notes (only you)', 'ملاحظاتك (ليك بس)')}</summary><p className="mt-1 whitespace-pre-wrap">{data.lesson.notes}</p></details>}
           </div>
           {waiting.length > 0 && (
             <div className="space-y-1.5 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm">
-              <div className="flex items-center justify-between"><b className="text-sky-900">{L('Waiting to join', 'مستنيين يدخلوا')} ({waiting.length})</b><button type="button" onClick={() => act.mutate({ approve: 'ALL' })} className="min-h-9 rounded-full bg-sky-600 px-3 text-xs font-semibold text-white">{L('Let all in', 'دخّل الكل')}</button></div>
+              <div className="flex items-center justify-between"><b className="text-sky-900">{L('Waiting to join', 'مستنيين يدخلوا')} ({waiting.length})</b><button disabled={act.isPending} type="button" onClick={() => act.mutate({ approve: 'ALL' })} className="min-h-9 rounded-full bg-sky-600 px-3 text-xs font-semibold text-white">{L('Let all in', 'دخّل الكل')}</button></div>
               {waiting.some((w) => w.outside) && <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{L('🏠 = joined from another network (not the classroom) — «Let all in» skips them; make sure the child is really here', '🏠 = داخل من شبكة تانية (مش شبكة الفصل) — «دخّل الكل» مش بيدخّلهم؛ اتأكد إن الطفل موجود فعلًا')}</p>}
-              {waiting.map((w) => <div key={w.studentId} className="flex items-center gap-2"><span className="flex-1">{w.outside ? '🏠 ' : ''}{w.name}</span><button type="button" onClick={() => act.mutate({ approve: w.studentId })} className="min-h-9 rounded-full bg-white px-3 text-xs">{L('Let in', 'دخّله')}</button><button type="button" onClick={() => act.mutate({ refuse: w.studentId })} className="min-h-9 rounded-full px-3 text-xs text-rose-600">{L('Not him', 'مش هو')}</button></div>)}
+              {waiting.map((w) => <div key={w.studentId} className="flex items-center gap-2"><span className="flex-1">{w.outside ? '🏠 ' : ''}{w.name}</span><button disabled={act.isPending} type="button" onClick={() => act.mutate({ approve: w.studentId })} className="min-h-9 rounded-full bg-white px-3 text-xs">{L('Let in', 'دخّله')}</button><button disabled={act.isPending} type="button" onClick={() => act.mutate({ refuse: w.studentId })} className="min-h-9 rounded-full px-3 text-xs text-rose-600">{L('Not him', 'مش هو')}</button></div>)}
             </div>
           )}
           <div className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
             <p className="mb-2 font-semibold">{L('Devices', 'الأجهزة')} · {Object.entries(counts).map(([k, n]) => `${pick(STATE[k][0], STATE[k][1])} ${n}`).join(' · ') || '—'}</p>
             <div className="flex flex-wrap gap-1.5">{data.joins.filter((j) => j.approved).map((j) => <span key={j.studentId} className={`rounded-full px-2.5 py-1 text-xs ${STATE[j.state][2]}`}>{j.name}{j.late ? ` ⏱${j.late}` : ''}</span>)}</div>
           </div>
-          <Button variant="outline" className="w-full text-rose-700" onClick={() => act.mutate({ end: true })}>{L('End the live lesson', 'إنهي الحصة المباشرة')}</Button>
+          <Button disabled={act.isPending} variant="outline" className="w-full text-rose-700" onClick={() => act.mutate({ end: true })}>{L('End the live lesson', 'إنهي الحصة المباشرة')}</Button>
         </>
       )}
       {ended && <Feedback id={id} given={data.feedback} note={data.feedbackNote} />}

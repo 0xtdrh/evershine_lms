@@ -146,8 +146,8 @@ export default function JobTitlesPage() {
                   <div className="ms-auto flex gap-2">
                     <button type="button" className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs" onClick={() => { setForm({ nameEn: t.nameEn, nameAr: t.nameAr, baseRole: t.baseRole, color: t.color ?? '#6366F1', description: t.description ?? '' }); setEditing(true) }}>{L('Edit', 'تعديل')}</button>
                     {t.isActive
-                      ? <button type="button" className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs text-rose-700" onClick={async () => { if (await ask(L('Close this title? (Deleted if nobody ever had it.)', 'تقفل المسمّى ده؟ (لو محدش اتحط عليه قبل كده هيتمسح.)'))) close.mutate(t.id) }}>{L('Close', 'اقفل')}</button>
-                      : <button type="button" className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs" onClick={() => reopen.mutate(t as T)}>{L('Open again', 'افتحه تاني')}</button>}
+                      ? <button disabled={close.isPending} type="button" className="min-h-9 rounded-lg border border-rose-200 px-3 text-xs text-rose-700" onClick={async () => { if (await ask(L('Close this title? (Deleted if nobody ever had it.)', 'تقفل المسمّى ده؟ (لو محدش اتحط عليه قبل كده هيتمسح.)'))) close.mutate(t.id) }}>{L('Close', 'اقفل')}</button>
+                      : <button disabled={reopen.isPending} type="button" className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs" onClick={() => reopen.mutate(t as T)}>{L('Open again', 'افتحه تاني')}</button>}
                   </div>
                 </div>
                 {t.description && <p className="mt-1 text-sm text-slate-600">{t.description}</p>}
@@ -168,7 +168,7 @@ export default function JobTitlesPage() {
                   {t.isActive && (
                     <div className="mt-2">
                       <input className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm" placeholder={L(`Add a ${roleName(t.baseRole, false)} (name or e-mail)…`, `ضيف ${roleName(t.baseRole, true)} (الاسم أو الإيميل)…`)} value={who} onChange={(e) => setWho(e.target.value)} />
-                      {staff.map((u) => <button key={u.id} type="button" onClick={() => assign.mutate({ userId: u.id, titleId: t.id })} className="mt-1 flex w-full items-center gap-2 rounded-lg p-2 text-start text-sm hover:bg-slate-50"><UserPlus className="h-4 w-4 text-indigo-600" /><b>{u.name || u.email}</b><span className="text-xs text-slate-500">{u.email}</span></button>)}
+                      {staff.map((u) => <button disabled={assign.isPending} key={u.id} type="button" onClick={() => assign.mutate({ userId: u.id, titleId: t.id })} className="mt-1 flex w-full items-center gap-2 rounded-lg p-2 text-start text-sm hover:bg-slate-50"><UserPlus className="h-4 w-4 text-indigo-600" /><b>{u.name || u.email}</b><span className="text-xs text-slate-500">{u.email}</span></button>)}
                       {who.trim().length >= 2 && users && staff.length === 0 && <p className="mt-1 text-xs text-slate-500">{L(`Only ${roleName(t.baseRole, false)} accounts can take this title.`, `المسمّى ده لحسابات ${roleName(t.baseRole, true)} بس.`)}</p>}
                     </div>
                   )}
@@ -195,7 +195,7 @@ export default function JobTitlesPage() {
                         <div className="min-w-[150px] flex-1 text-sm">
                           <p className="font-medium text-slate-800">{resourceName(r.resource, ar)}</p>
                           {r.actions.some((c) => c.from === 'TITLE') && (
-                            <button type="button" className="flex items-center gap-1 text-xs text-indigo-700" onClick={() => perm.mutate(r.actions.filter((c) => c.from === 'TITLE').map((c) => ({ resource: r.resource, action: c.action, allowed: null })))}><RotateCcw className="h-3 w-3" />{L('Back to the base role', 'رجّع للأساسي')}</button>
+                            <button disabled={perm.isPending} type="button" className="flex items-center gap-1 text-xs text-indigo-700" onClick={() => perm.mutate(r.actions.filter((c) => c.from === 'TITLE').map((c) => ({ resource: r.resource, action: c.action, allowed: null })))}><RotateCcw className="h-3 w-3" />{L('Back to the base role', 'رجّع للأساسي')}</button>
                           )}
                         </div>
                         <div className="flex flex-wrap gap-1">

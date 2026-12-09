@@ -67,7 +67,7 @@ export function AccountsManager() {
               </div>
               <div className="flex gap-1.5">
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setEditId(a.id); setForm({ name: a.name, kind: a.kind, campusId: a.campusId ?? '', openingBalance: String(a.openingBalance), openingDate: String(a.openingDate).slice(0, 10) }) }}>{L('Edit', 'تعديل')}</Button>
-                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => toggle.mutate(a)}>{a.isActive ? L('Hide', 'إخفاء') : L('Show', 'إظهار')}</Button>
+                <Button disabled={toggle.isPending} size="sm" variant="ghost" className="h-7 text-xs" onClick={() => toggle.mutate(a)}>{a.isActive ? L('Hide', 'إخفاء') : L('Show', 'إظهار')}</Button>
               </div>
             </div>
           ))}

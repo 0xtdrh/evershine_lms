@@ -95,7 +95,7 @@ function ListTab({ canEdit }: { canEdit: boolean }) {
                     <option value="">{L('Merge into…', 'ادمجها في…')}</option>
                     {data.filter((x) => x.id !== r.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select>
-                  <Button size="sm" variant="ghost" onClick={() => patch.mutate({ id: r.id, body: { isActive: !r.isActive } })}>{r.isActive ? L('Hide', 'اخفيها') : L('Show', 'اظهرها')}</Button>
+                  <Button disabled={patch.isPending} size="sm" variant="ghost" onClick={() => patch.mutate({ id: r.id, body: { isActive: !r.isActive } })}>{r.isActive ? L('Hide', 'اخفيها') : L('Show', 'اظهرها')}</Button>
                 </>
               )}
             </div>

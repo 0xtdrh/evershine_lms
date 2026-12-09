@@ -123,8 +123,8 @@ export default function AssignmentsPage() {
                 <label className="flex items-center gap-2"><Clock className="h-4 w-4 text-slate-400" /> {L('Due for this group', 'آخر ميعاد للجروب ده')}
                   <DateTimeInput className="h-8 w-56" defaultValue={toLocalInput(col.dueAt)} onBlur={(e) => patch.mutate({ blockId: col.blockId, dueAt: e.target.value ? new Date(e.target.value).toISOString() : null })} />
                 </label>
-                <Button size="sm" variant="outline" onClick={() => patch.mutate({ blockId: col.blockId, inClass: book.students.map((s) => s.id), fullMarks: false })}>{L('Done in class — everyone', 'اتعمل في الحصة — الكل')}</Button>
-                <Button size="sm" variant="outline" onClick={() => patch.mutate({ blockId: col.blockId, inClass: book.students.map((s) => s.id), fullMarks: true })}>{L('Done in class — full marks', 'اتعمل في الحصة — الدرجة كاملة')}</Button>
+                <Button disabled={patch.isPending} size="sm" variant="outline" onClick={() => patch.mutate({ blockId: col.blockId, inClass: book.students.map((s) => s.id), fullMarks: false })}>{L('Done in class — everyone', 'اتعمل في الحصة — الكل')}</Button>
+                <Button disabled={patch.isPending} size="sm" variant="outline" onClick={() => patch.mutate({ blockId: col.blockId, inClass: book.students.map((s) => s.id), fullMarks: true })}>{L('Done in class — full marks', 'اتعمل في الحصة — الدرجة كاملة')}</Button>
               </CardContent>
             </Card>
           )}

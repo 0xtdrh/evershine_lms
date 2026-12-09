@@ -55,7 +55,7 @@ export function TemplatesManager({ canEdit }: { canEdit: boolean }) {
         {templates.map((t) => (
           <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
             <span><b>{ar && t.nameAr ? t.nameAr : t.name}</b> <span className="ms-2 text-base">{show(t.pattern)}</span> <span className="text-xs text-slate-500">({patternText(t.pattern, ar ? 'ar' : 'en')})</span></span>
-            {canEdit && <button type="button" aria-label={L('Remove', 'شيل')} className="text-rose-600" onClick={() => del.mutate(t.id)}><Trash2 className="h-4 w-4" /></button>}
+            {canEdit && <button disabled={del.isPending} type="button" aria-label={L('Remove', 'شيل')} className="text-rose-600" onClick={() => del.mutate(t.id)}><Trash2 className="h-4 w-4" /></button>}
           </div>
         ))}
         {canEdit && (

@@ -50,8 +50,8 @@ export function PartnerRelations({ partnerId, canEdit }: { partnerId: string; ca
               {x.email && <a className="text-xs text-indigo-700" href={`mailto:${x.email}`}>{x.email}</a>}
               {canEdit && (
                 <span className="ms-auto flex gap-1">
-                  {!x.isPrimary && <Button size="sm" variant="ghost" onClick={() => mainC.mutate(x)}>{L('Make main', 'خليه الأساسي')}</Button>}
-                  <button type="button" className="text-slate-400 hover:text-rose-600" onClick={async () => (await ask(L('Remove this person?', 'تشيل الشخص ده؟'))) && delC.mutate(x.id)}><Trash2 className="h-4 w-4" /></button>
+                  {!x.isPrimary && <Button disabled={mainC.isPending} size="sm" variant="ghost" onClick={() => mainC.mutate(x)}>{L('Make main', 'خليه الأساسي')}</Button>}
+                  <button disabled={delC.isPending} type="button" className="text-slate-400 hover:text-rose-600" onClick={async () => (await ask(L('Remove this person?', 'تشيل الشخص ده؟'))) && delC.mutate(x.id)}><Trash2 className="h-4 w-4" /></button>
                 </span>
               )}
             </li>
@@ -99,8 +99,8 @@ export function PartnerRelations({ partnerId, canEdit }: { partnerId: string; ca
                   {x.followUpAt && <span className={x.followUpDoneAt ? 'text-emerald-700' : 'text-amber-700'}>{L('follow-up', 'متابعة')} {x.followUpAt.slice(0, 10)}{x.followUpDoneAt ? ` ✓` : ''}</span>}
                   {canEdit && (
                     <span className="ms-auto flex gap-1">
-                      {x.followUpAt && !x.followUpDoneAt && <Button size="sm" variant="ghost" onClick={() => doneA.mutate(x)}><CheckCircle2 className="me-1 h-4 w-4" />{L('Done', 'خلصت')}</Button>}
-                      <button type="button" className="text-slate-400 hover:text-rose-600" onClick={async () => (await ask(L('Delete?', 'تمسح؟'))) && delA.mutate(x.id)}><Trash2 className="h-4 w-4" /></button>
+                      {x.followUpAt && !x.followUpDoneAt && <Button disabled={doneA.isPending} size="sm" variant="ghost" onClick={() => doneA.mutate(x)}><CheckCircle2 className="me-1 h-4 w-4" />{L('Done', 'خلصت')}</Button>}
+                      <button disabled={delA.isPending} type="button" className="text-slate-400 hover:text-rose-600" onClick={async () => (await ask(L('Delete?', 'تمسح؟'))) && delA.mutate(x.id)}><Trash2 className="h-4 w-4" /></button>
                     </span>
                   )}
                 </div>

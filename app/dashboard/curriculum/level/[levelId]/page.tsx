@@ -80,7 +80,7 @@ function SkillsCard({ data }: { data: LevelData }) {
           {data.skills.map((s) => (
             <span key={s.id} className="inline-flex items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
               {s.nameEn}{s.nameAr ? ` · ${s.nameAr}` : ''}
-              {data.can.delete && <button type="button" aria-label="Remove" onClick={() => del.mutate(s.id)}><Trash2 className="h-3 w-3" /></button>}
+              {data.can.delete && <button disabled={del.isPending} type="button" aria-label="Remove" onClick={() => del.mutate(s.id)}><Trash2 className="h-3 w-3" /></button>}
             </span>
           ))}
           {!data.skills.length && <span className="text-xs text-slate-400">{L('No skills yet.', 'لسه مفيش مهارات.')}</span>}
@@ -179,9 +179,9 @@ export default function CurriculumLevelPage() {
                 {can.edit && cur.status === 'DRAFT' && <Button size="sm" variant="outline" onClick={() => act.mutate('submit')} disabled={act.isPending}>{t('cur.submitReview')}</Button>}
                 {can.approve && (cur.status === 'IN_REVIEW' || cur.status === 'DRAFT') && <Button size="sm" onClick={async () => { const empty = ed?.sessions.filter((x) => !x.blockCount).map((x) => x.number) ?? []; const warn = empty.length ? L(` Note: ${empty.length} session(s) have no content yet (${empty.join(', ')}) — students will see «content coming soon».`, ` تنبيه: ${empty.length} حصة لسه من غير محتوى (${empty.join('، ')}) — الطالب هيشوف «المحتوى جاي قريب».`) : ''; if ((await ask(L('Publish this version? New groups of this level will use it.', 'تنشر النسخة دي؟ الجروبات الجديدة في المستوى ده هتستخدمها.') + warn))) act.mutate('publish') }} disabled={act.isPending}>{t('cur.publish')}</Button>}
                 {can.approve && cur.status === 'IN_REVIEW' && <Button size="sm" variant="outline" onClick={() => act.mutate('reject')} disabled={act.isPending}>{L('Back to draft', 'رجّعها مسودة')}</Button>}
-                {can.approve && cur.status === 'PUBLISHED' && <Button size="sm" variant="ghost" onClick={async () => { if ((await ask(L('Archive this version? Groups already using it keep reading it.', 'تأرشف النسخة دي؟ الجروبات اللي شغالة عليها هتفضل تقراها.')))) act.mutate('archive') }}>{L('Archive', 'أرشفة')}</Button>}
+                {can.approve && cur.status === 'PUBLISHED' && <Button disabled={act.isPending} size="sm" variant="ghost" onClick={async () => { if ((await ask(L('Archive this version? Groups already using it keep reading it.', 'تأرشف النسخة دي؟ الجروبات اللي شغالة عليها هتفضل تقراها.')))) act.mutate('archive') }}>{L('Archive', 'أرشفة')}</Button>}
                 {can.edit && <Button size="sm" variant="ghost" className="gap-1" asChild><a href={`/api/curriculum/editions/${cur.id}/export`}><Download className="h-4 w-4" /> {L('Export', 'تصدير')}</a></Button>}
-                {can.delete && cur.status === 'DRAFT' && <Button size="sm" variant="ghost" className="gap-1 text-rose-600" onClick={async () => { if ((await ask(L('Delete this draft and all its content?', 'تمسح المسودة دي وكل محتواها؟')))) remove.mutate() }}><Trash2 className="h-4 w-4" /></Button>}
+                {can.delete && cur.status === 'DRAFT' && <Button disabled={remove.isPending} size="sm" variant="ghost" className="gap-1 text-rose-600" onClick={async () => { if ((await ask(L('Delete this draft and all its content?', 'تمسح المسودة دي وكل محتواها؟')))) remove.mutate() }}><Trash2 className="h-4 w-4" /></Button>}
               </span>
             </CardTitle>
             <CardDescription>

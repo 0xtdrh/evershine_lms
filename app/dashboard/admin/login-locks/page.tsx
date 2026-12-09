@@ -10,8 +10,8 @@ import { Button } from '@/components/ui/button'
 import { LockKeyhole, Loader2, RefreshCw } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 
-interface Lock { kind: 'account' | 'ip'; value: string; failures: number; lockedUntil: string }
-interface Data { locks: Lock[]; rules: { lockMinutes: number; maxFailsPerAccount: number; maxFailsPerIp: number } }
+interface Lock { kind: 'account' | 'device' | 'ip'; value: string; ip?: string; failures: number; lockedUntil: string }
+interface Data { locks: Lock[]; rules: { lockMinutes: number; maxFailsPerDevice: number; maxFailsPerAccount: number; maxFailsPerIp: number } }
 
 export default function LoginLocksPage() {
   useI18n() // re-render on a language switch
@@ -26,7 +26,7 @@ export default function LoginLocksPage() {
   })
   const unlock = useMutation({
     mutationFn: (l: Lock) =>
-      fetchApi('/api/admin/login-locks', { method: 'POST', body: JSON.stringify({ kind: l.kind, value: l.value }) }),
+      fetchApi('/api/admin/login-locks', { method: 'POST', body: JSON.stringify({ kind: l.kind, value: l.value, ip: l.ip }) }),
     onSuccess: () => {
       notify.success(L('Unlocked', 'اتفتح'))
       qc.invalidateQueries({ queryKey: ['login-locks'] })
@@ -47,7 +47,7 @@ export default function LoginLocksPage() {
           <h1 className="flex items-center gap-2 text-2xl font-semibold"><LockKeyhole className="h-6 w-6" /> {L('Login locks', 'قفل الدخول')}</h1>
           {r && (
             <p className="text-sm text-muted-foreground">
-              {L('Sign-in pauses for', 'الدخول بيقف')} {r.lockMinutes} {L('minutes after', 'دقيقة بعد')} {r.maxFailsPerAccount} {L('wrong passwords on one account, or', 'باسورد غلط على حساب واحد، أو')} {r.maxFailsPerIp} from one device (IP). It unlocks by itself; unlock early here if a real user is waiting.
+              {L(`Sign-in pauses for ${r.lockMinutes} minutes: ${r.maxFailsPerDevice} wrong passwords on one account from the same device pause that device only (a stranger who knows the number cannot lock the parent out); ${r.maxFailsPerAccount} from several devices pause the account everywhere (the Super Admins are told); ${r.maxFailsPerIp} on any accounts from one device pause that device. It unlocks by itself; unlock early here if a real user is waiting.`, `الدخول بيقف ${r.lockMinutes} دقيقة: ${r.maxFailsPerDevice} باسورد غلط على حساب من نفس الجهاز بيقفل الجهاز ده بس (اللي يعرف الرقم مايقدرش يقفل ولي الأمر برّه)؛ ${r.maxFailsPerAccount} من أكتر من جهاز بيقفل الحساب من كل مكان (والسوبر أدمن بيتبلّغ)؛ ${r.maxFailsPerIp} على أي حسابات من جهاز واحد بيقفل الجهاز. بيتفتح لوحده، وتقدر تفتحه بدري من هنا لو حد حقيقي مستني.`)}
             </p>
           )}
         </div>
@@ -69,10 +69,10 @@ export default function LoginLocksPage() {
           ) : (
             <div className="space-y-2">
               {locks.map((l) => (
-                <div key={`${l.kind}:${l.value}`} className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm">
+                <div key={`${l.kind}:${l.value}:${l.ip ?? ''}`} className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm">
                   <div className="min-w-0">
-                    <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs uppercase">{l.kind === 'ip' ? 'Device (IP)' : 'Account'}</span>
-                    <span className="break-all font-mono">{l.value}</span>
+                    <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs uppercase">{l.kind === 'ip' ? L('Device (IP)', 'جهاز (IP)') : l.kind === 'device' ? L('Account on one device', 'حساب على جهاز واحد') : L('Account (every device)', 'حساب (كل الأجهزة)')}</span>
+                    <span className="break-all font-mono">{l.value}{l.kind === 'device' && l.ip ? ` · ${l.ip}` : ''}</span>
                     <div className="text-xs text-muted-foreground">
                       {l.failures} {L('wrong attempts · until about', 'محاولة غلط · لحد حوالي')} {new Date(l.lockedUntil).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}
                     </div>

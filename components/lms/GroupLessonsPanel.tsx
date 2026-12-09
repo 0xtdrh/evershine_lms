@@ -161,13 +161,13 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
                 <span className="font-semibold text-slate-500">{s.number}.</span> {pick(s.titleEn, s.titleAr)}
                 <span className={`ms-2 rounded-full border px-1.5 text-[10px] ${s.open ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{s.open ? L('open', 'مفتوح') : L('locked', 'مقفول')}{s.override ? L(' (by hand)', ' (يدوي)') : ''}</span>
                 {data.notes.filter((n) => n.sessionNumber === s.number).map((n) => (
-                  <span key={n.id} className="mt-1 flex items-start gap-1 text-xs text-amber-800">📝 {n.body}{n.url ? ` (${n.url})` : ''} <button type="button" aria-label="Remove note" onClick={() => delNote.mutate(n.id)}><Trash2 className="h-3 w-3" /></button></span>
+                  <span key={n.id} className="mt-1 flex items-start gap-1 text-xs text-amber-800">📝 {n.body}{n.url ? ` (${n.url})` : ''} <button disabled={delNote.isPending} type="button" aria-label="Remove note" onClick={() => delNote.mutate(n.id)}><Trash2 className="h-3 w-3" /></button></span>
                 ))}
               </span>
               <span className="flex items-center gap-1">
-                {!s.open && <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'open' })}><LockOpen className="h-3 w-3" /> {L('Open', 'افتح')}</Button>}
-                {s.open && <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'lock' })}><Lock className="h-3 w-3" /> {L('Lock', 'اقفل')}</Button>}
-                {s.override && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'auto' })}>{L('Automatic', 'تلقائي')}</Button>}
+                {!s.open && <Button disabled={act.isPending} size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'open' })}><LockOpen className="h-3 w-3" /> {L('Open', 'افتح')}</Button>}
+                {s.open && <Button disabled={act.isPending} size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'lock' })}><Lock className="h-3 w-3" /> {L('Lock', 'اقفل')}</Button>}
+                {s.override && <Button disabled={act.isPending} size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'auto' })}>{L('Automatic', 'تلقائي')}</Button>}
                 <HomeActivityChip groupId={groupId} s={s} info={homeAct} />
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setNoteFor(noteFor === s.number ? null : s.number)}>{L('+ Note', '+ ملاحظة')}</Button>
                 {s.gate && <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-indigo-700" onClick={() => setGateFor(gateFor === s.number ? null : s.number)}><Lock className="h-3 w-3" /> {L('Who finished?', 'مين خلّص؟')}</Button>}

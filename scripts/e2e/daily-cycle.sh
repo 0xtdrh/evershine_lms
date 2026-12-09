@@ -295,18 +295,24 @@ M "DELETE FROM LoginAttempt"
 for i in 1 2 3 4 5; do L=$(login_ip "$SA_EMAIL" "Wrong$i-pass" 10.0.0.1); done
 case "$L" in *too_many_attempts*) bad "5th wrong password is still a normal 'wrong password'";; *error=*) ok "5th wrong password is still a normal 'wrong password'";; *) bad "5th wrong password rejected ($L)";; esac
 check "5 failures recorded for the account" "$(M "SELECT COUNT(*) FROM LoginAttempt WHERE identifier=LOWER('$SA_EMAIL')")" "5"
-case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.2)" in *too_many_attempts*) ok "account locked: even the RIGHT password from another device is paused";; *) bad "account locked after 5 wrong passwords";; esac
-check "Super Admin sees the locked account" "$(api GET /api/admin/login-locks | jq_ "len([l for l in d['data']['locks'] if l['kind']=='account' and l['value']=='$(echo "$SA_EMAIL" | tr 'A-Z' 'a-z')'])")" "1"
+SAK=$(echo "$SA_EMAIL" | tr 'A-Z' 'a-z')
+case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.1)" in *too_many_attempts*) ok "S657: that device is paused, even with the RIGHT password";; *) bad "S657: the device is paused after 5 wrong passwords";; esac
+check "S657: the Super Admin sees it as «account on one device»" "$(api GET /api/admin/login-locks | jq_ "len([l for l in d['data']['locks'] if l['kind']=='device' and l['value']=='$SAK' and l['ip']=='10.0.0.1'])")" "1"
 check "unlock refused without login" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"kind":"account","value":"x"}' $B/api/admin/login-locks | jq_ "d['success']")" "False"
-check "Super Admin unlocks it" "$(api POST /api/admin/login-locks "{\"kind\":\"account\",\"value\":\"$(echo "$SA_EMAIL" | tr 'A-Z' 'a-z')\"}" | jq_ "d['success']")" "True"
-case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.2)" in *error=*) bad "right password works after unlock";; *) ok "right password works after unlock";; esac
+case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.2)" in *error=*) bad "S657: another device still signs in (a stranger who knows the number cannot lock the owner out)";; *) ok "S657: another device still signs in (a stranger who knows the number cannot lock the owner out)";; esac
+for i in 1 2 3 4 5; do login_ip "$SA_EMAIL" "Wrong$i-pass" 10.0.0.1 >/dev/null; done
+check "Super Admin unlocks that one device" "$(api POST /api/admin/login-locks "{\"kind\":\"device\",\"value\":\"$SAK\",\"ip\":\"10.0.0.1\"}" | jq_ "d['success']")" "True"
+case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.1)" in *error=*) bad "right password works after unlock";; *) ok "right password works after unlock";; esac
+for i in $(seq 1 15); do login_ip "$SA_EMAIL" "Spread$i-pass" 10.0.7.$i >/dev/null; done
+case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.4)" in *too_many_attempts*) ok "S657: 15 wrong from many devices pause the account everywhere";; *) bad "S657: 15 wrong from many devices pause the account everywhere";; esac
+check "S657: the Super Admins are told once; it shows as «account»; unlocking it works" "$(M "SELECT COUNT(*) FROM Notification WHERE userId='$SA_ID' AND title LIKE 'Security: An account was paused%'")/$(api GET /api/admin/login-locks | jq_ "len([l for l in d['data']['locks'] if l['kind']=='account' and l['value']=='$SAK'])")/$(api POST /api/admin/login-locks "{\"kind\":\"account\",\"value\":\"$SAK\"}" | jq_ "d['success']")" "1/1/True"
 for i in 1 2 3 4 5 6 7 8 9 10; do login_ip "nobody$i@example.com" "Wrong-pass$i" 10.0.0.9 >/dev/null; done
 case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.9)" in *too_many_attempts*) ok "device locked after 10 wrong attempts on different accounts";; *) bad "device locked after 10 wrong attempts";; esac
 case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.3)" in *error=*) bad "other devices unaffected by that device's lock";; *) ok "other devices unaffected by that device's lock";; esac
 check "a successful sign-in clears the account's counter" "$(M "SELECT COUNT(*) FROM LoginAttempt WHERE identifier=LOWER('$SA_EMAIL')")" "0"
 SAKEY=$(echo "$SA_EMAIL" | tr 'A-Z' 'a-z')
 for s in 930 720 480 240 60; do M "INSERT INTO LoginAttempt (id, identifier, ip, createdAt) VALUES ('slow-$s','$SAKEY','10.0.0.60', NOW(3) - INTERVAL $s SECOND)"; done
-case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.61)" in *too_many_attempts*) ok "slow typing: 5 wrong over ~15 min still locks (15 min from the LAST one)";; *) bad "slow typing: lock counted from the last wrong password";; esac
+case "$(login_ip "$SA_EMAIL" E2eAdmin123 10.0.0.60)" in *too_many_attempts*) ok "slow typing: 5 wrong over ~15 min still locks (15 min from the LAST one)";; *) bad "slow typing: lock counted from the last wrong password";; esac
 check "unlock after slow-typing lock" "$(api POST /api/admin/login-locks "{\"kind\":\"account\",\"value\":\"$SAKEY\"}" | jq_ "d['success']")" "True"
 M "INSERT INTO LoginAttempt (id, identifier, ip, createdAt) VALUES ('old-attempt','old@example.com','10.0.0.50', NOW(3) - INTERVAL 2 DAY)"
 login_ip "nobody@example.com" "Wrong-pass" 10.0.0.51 >/dev/null
@@ -5146,6 +5152,11 @@ check "the front desk opens its «fix» list (not the full data health): a wrong
 check "the list is in the front desk's «your work today»" "$(secapi GET /api/today | TK "t.get('deskFixList',0)>=2")" "True"
 M "UPDATE Guardian SET phoneNumber='$DFP' WHERE id='$DFG'"; M "UPDATE Student SET dateOfBirth='$DFD' WHERE id='$DFS'"
 check "fixed → «check again» no longer lists them" "$(secapi GET '/api/data-health?desk=1&fresh=1' | jq_ "[x['id'] for c in d['data']['checks'] if c['key'] in ('guardianBadPhone','studentBadBirth') for x in c['items'] if x['id'] in ('$DFG','$DFS')]")" "[]"
+# S478 (9/12): duplicates from before the server guards show in data health
+DUPI=$(M "SELECT id FROM FeeInvoice WHERE classSectionId IS NOT NULL AND status<>'CANCELLED' ORDER BY createdAt DESC LIMIT 1"); DUPS=$(M "SELECT studentId FROM FeeInvoice WHERE id='$DUPI'")
+M "INSERT INTO FeeInvoice (id, challanNumber, studentId, classSectionId, academicYear, month, subtotal, totalAmount, paidAmount, status, dueDate, issuedBy, createdAt, updatedAt) SELECT 'e2e-dup-inv', 'TN-INV-2026-09977', studentId, classSectionId, academicYear, month, subtotal, totalAmount, 0, 'ISSUED', dueDate, issuedBy, NOW(3), NOW(3) FROM FeeInvoice WHERE id='$DUPI'"
+check "S478: the same student + group + month invoiced twice shows in data health (old data before the guards)" "$(api GET '/api/data-health?fresh=1' | jq_ "any('$DUPS' in x['href'] for c in d['data']['checks'] if c['key']=='invoiceDuplicate' for x in c['items'])")" "True"
+M "DELETE FROM FeeInvoice WHERE id='e2e-dup-inv'"
 DSN=$(M "SELECT firstName FROM Student WHERE id='$DFS'")
 check "S338: typing a child that exists (same first name + the parent's phone) in the quick register warns before saving" "$(secapi POST /api/students/duplicates "{\"firstName\":\"$DSN\",\"lastName\":\"\",\"phones\":[\"$DFP\"]}" | jq_ "any(x['id']=='$DFS' for x in d['data'])")" "True"
 echo "== 111at. SCREENS BATCH 1 (owner 4/12): key numbers above the lists by job title / role (S366), «waiting for you» line (S369)"
@@ -5434,6 +5445,8 @@ echo "$PP" | grep "^CRASH" | sed 's/^/   /'
 check "night hunt 7/12: every page that shows data survives nonsense in the address (page -3, limit abc, date 2026-99-99…) — no crash" "$(echo "$PP" | tail -1 | grep -o '[0-9]* crashed')" "0 crashed"
 IP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/idor-probe.ts "$B" 2>&1); echo "$IP" | grep -E "^LEAK|Error" | sed 's/^/   /'
 check "S3 (owner 7/12): a parent / student / instructor / secretary changing the id in the address gets nobody else's data" "$(echo "$IP" | grep -E "[0-9]+ checks," | tail -1 | sed -E 's/^[0-9]+ checks, //')" "0 possible leaks"
+PW=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" --writes 2>&1); echo "$PW" | grep -E "^BAD" | sed 's/^/   /'
+check "S488 (9/12): a branch manager cannot CHANGE / DELETE a student / group / invoice of another branch either" "$(echo "$PW" | tail -1 | sed -E 's/^[0-9]+ changes tried by a branch manager with another branch.s ids; //')" "0 did not refuse"
 echo "== 117. Step 8: sensitive child data — medical note, hidden parent phones, «who saw what» (owner 8/12)"
 TCHGROUPS="SELECT o.classSectionId FROM SubjectOffering o JOIN Teacher t ON t.id=o.teacherId JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local'"
 MST=$(M "SELECT e.studentId FROM StudentEnrollment e WHERE e.status='ACTIVE' AND e.classSectionId IN ($TCHGROUPS) LIMIT 1")
@@ -5443,6 +5456,10 @@ M "UPDATE Student SET medicalNotes='Peanut allergy', fatherPhoneNumber='01011112
 check "step 8: the profile never carries the medical note (only «there is one»); the Super Admin sees the full number" "$(api GET /api/students/$MST | jq_ "('medicalNotes' in d['data'], d['data']['hasMedical'], d['data']['fatherPhoneNumber'])")" "(False, True, '01011112222')"
 check "step 8: the front desk sees the parent phone hidden and cannot open the medical note" "$(secapi GET /api/students/$MST | jq_ "(not d['data']['fatherPhoneNumber'][3:8].isdigit(), d['data']['fatherPhoneNumber'].endswith('222'))")/$(secapi GET /api/students/$MST/medical | jq_ "d['success']")" "(True, True)/False"
 check "step 8: «show the number» gives the full number and is recorded (which number, never the value)" "$(secapi GET "/api/students/$MST/phones?who=father" | jq_ "d['data']['fatherPhoneNumber']")/$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='PHONE' AND viewerId='$SECU' AND studentId='$MST' AND detail='father'")" "01011112222/1"
+# S487 (9/12): the 30th parent number the front desk opens today tells the Super Admins — once
+SC=$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='PHONE' AND viewerId='$SECU' AND at >= UTC_DATE() - INTERVAL 1 DAY")
+for n in $(seq 1 $((32 - SC))); do secapi GET "/api/students/$MST/phones?who=father" >/dev/null; done
+check "S487: a staff member who opens 30+ parent numbers in a day → the Super Admins are told ONCE (and who it was)" "$(M "SELECT COUNT(*) FROM Notification WHERE userId='$SA_ID' AND title LIKE 'Security: A staff member opened many%'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$SA_ID' AND title LIKE 'Security: A staff member opened many%' AND message LIKE '%sec@e2e.local%'")" "1/1"
 TJ2=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ2" 10.0.117.3
 check "step 8: the instructor reads the medical note of his own student (recorded); not of a child he does not teach" "$(tchapi GET /api/students/$MST/medical | jq_ "d['data']['medicalNotes']")/$(M "SELECT COUNT(*) FROM SensitiveView WHERE kind='MEDICAL' AND viewerId='$TCHUID' AND studentId='$MST'")/$(tchapi GET /api/students/$OTHER/medical | jq_ "d['success']")" "Peanut allergy/1/False"
 printf '%s' '{"fatherPhoneNumber":"010\u2022\u2022\u2022\u2022\u2022222","medicalNotes":""}' | curl -s -b "$SECJ" -X PATCH -H 'Content-Type: application/json' --data-binary @- "$B/api/students/$MST" >/dev/null

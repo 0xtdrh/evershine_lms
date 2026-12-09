@@ -162,7 +162,7 @@ function Editor({ r, onClose, onSaved, canSave, canDelete }: { r: Row; onClose: 
         {problems.length > 0 && <ul className="space-y-1 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{problems.map((p) => <li key={p}>• {L(p.split(' · ')[0], p.split(' · ')[1] ?? p)}</li>)}</ul>}
         <div className="flex gap-2 border-t border-slate-100 pt-3">
           {canSave && <button type="button" disabled={save.isPending || problems.length > 0} onClick={() => save.mutate()} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>}
-          {canDelete && <button type="button" onClick={async () => { if (await ask(L('Delete it?', 'تمسحه؟'))) del.mutate() }} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-sm text-rose-700"><Trash2 className="h-4 w-4" />{L('Delete', 'امسح')}</button>}
+          {canDelete && <button disabled={del.isPending} type="button" onClick={async () => { if (await ask(L('Delete it?', 'تمسحه؟'))) del.mutate() }} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-sm text-rose-700"><Trash2 className="h-4 w-4" />{L('Delete', 'امسح')}</button>}
         </div>
       </div>
     </BottomSheet>

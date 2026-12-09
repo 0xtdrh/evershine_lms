@@ -81,7 +81,7 @@ export function TemplatesManager() {
             {data.canEdit && (
               <div className="flex shrink-0 flex-wrap justify-end gap-1">
                 <button type="button" onClick={() => setEditing({ ...t })} className="min-h-8 rounded-full border border-slate-200 px-2.5 text-xs">{L('Edit', 'عدّل')}</button>
-                <button type="button" onClick={() => toggle.mutate({ key: t.key, active: !t.active })} className="min-h-8 rounded-full border border-slate-200 px-2.5 text-xs">{t.active ? L('Hide', 'اخفي') : L('Show', 'اظهر')}</button>
+                <button disabled={toggle.isPending} type="button" onClick={() => toggle.mutate({ key: t.key, active: !t.active })} className="min-h-8 rounded-full border border-slate-200 px-2.5 text-xs">{t.active ? L('Hide', 'اخفي') : L('Show', 'اظهر')}</button>
                 {(t.changed || !t.builtIn) && <button type="button" onClick={async () => { if (await ask(t.builtIn ? L('Put it back as it was?', 'ترجّعه زي ما كان؟') : L('Delete this template?', 'تمسح القالب ده؟'), { danger: !t.builtIn })) reset.mutate(t.key) }} className="min-h-8 rounded-full border border-slate-200 px-2.5 text-xs text-rose-700">{t.builtIn ? L('Reset', 'رجّعه') : L('Delete', 'امسح')}</button>}
               </div>
             )}

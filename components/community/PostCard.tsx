@@ -58,7 +58,7 @@ export function PostCard({ p, canReact, queryKey }: { p: Post; canReact: boolean
               {r.emoji}{r.count > 0 && <span className="text-xs text-slate-600">{r.count}</span>}
             </button>
           ))}
-          {!p.mine && <button type="button" onClick={() => act.mutate({ action: 'report', reason: '' })} className="ms-auto inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-slate-400 hover:text-rose-600" aria-label={L('Report', 'بلّغ')}><Flag className="h-3.5 w-3.5" />{L('Report', 'بلّغ')}</button>}
+          {!p.mine && <button disabled={act.isPending} type="button" onClick={() => act.mutate({ action: 'report', reason: '' })} className="ms-auto inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-slate-400 hover:text-rose-600" aria-label={L('Report', 'بلّغ')}><Flag className="h-3.5 w-3.5" />{L('Report', 'بلّغ')}</button>}
         </div>
       )}
       {(p.replies.length > 0 || p.canReply) && (
@@ -66,7 +66,7 @@ export function PostCard({ p, canReact, queryKey }: { p: Post; canReact: boolean
           {p.replies.map((r) => (
             <div key={r.id} className={`rounded-xl p-2 text-sm ${r.staff ? 'bg-emerald-50' : 'bg-slate-50'}`}>
               <p className="flex items-center justify-between gap-2 text-[11px] text-slate-500"><span>{r.staff ? '🎓 ' : ''}{r.author}{r.status === 'PENDING' ? ` · ${L('waiting for review', 'مستني المراجعة')}` : r.status === 'REJECTED' ? ` · ${L('not shared', 'مااتنشرش')}` : ''}</span>
-                {!r.mine && r.status === 'APPROVED' && <button type="button" onClick={() => reportReply.mutate(r.id)} className="text-slate-400 hover:text-rose-600" aria-label={L('Report', 'بلّغ')}><Flag className="h-3 w-3" /></button>}
+                {!r.mine && r.status === 'APPROVED' && <button disabled={reportReply.isPending} type="button" onClick={() => reportReply.mutate(r.id)} className="text-slate-400 hover:text-rose-600" aria-label={L('Report', 'بلّغ')}><Flag className="h-3 w-3" /></button>}
               </p>
               <p className="whitespace-pre-wrap text-slate-700">{r.body}</p>
             </div>

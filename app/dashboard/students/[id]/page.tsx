@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ArrowLeft, UserCircle, Phone, MapPin, GraduationCap,
-  CreditCard, CalendarCheck, FileText, AlertCircle, Pencil
+  CreditCard, CalendarCheck, FileText, AlertCircle, Pencil, MoreHorizontal, Receipt
 } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import Link from 'next/link'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEnrollmentsPanel } from '@/components/students/StudentEnrollmentsPanel'
@@ -277,28 +278,27 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
               </Link>
             </>
           )}
-          {/* a02 M3: book a One-to-One for this student */}
-          {can('one_to_one', 'create') && (
-            <Link href={`/dashboard/one-to-one?student=${id}`}>
-              <Button variant="outline" size="sm">👤 {L('Book One-to-One', 'حجز One-to-One')}</Button>
-            </Link>
-          )}
-          {can('recorded_courses', 'create') && (
-            <Link href={`/dashboard/recorded?student=${id}`}>
-              <Button variant="outline" size="sm">▶ {L('Recorded course', 'كورس مسجل')}</Button>
-            </Link>
-          )}
-          {/* P1: passport (stamps, printing) — read by every staff role that may see the student */}
-          {can('passport', 'read') && (
-            <Link href={`/dashboard/passport?s=${id}`}>
-              <Button variant="outline" size="sm" className="gap-2">{L('📘 Passport', '📘 الباسبور')}</Button>
-            </Link>
-          )}
-          {can('passport', 'read') && (
-            <Link href={`/dashboard/profile?s=${id}`}>
-              <Button variant="outline" size="sm" className="gap-2">{L('👤 Profile', '👤 البروفايل')}</Button>
-            </Link>
-          )}
+          {/* S485: one row — the main buttons, then «More» for the rest (was up to 10 buttons stacked on a phone) */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {can('fees', 'read') && (
+              <Link href={`/dashboard/fees?studentId=${id}`}>
+                <Button variant="outline" size="sm" className="gap-2"><Receipt className="w-4 h-4" />{L('Invoices', 'الفواتير')}</Button>
+              </Link>
+            )}
+            {(can('one_to_one', 'create') || can('recorded_courses', 'create') || can('passport', 'read')) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-1" data-testid="student-more"><MoreHorizontal className="w-4 h-4" />{L('More', 'المزيد')}</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {can('one_to_one', 'create') && <DropdownMenuItem asChild><Link href={`/dashboard/one-to-one?student=${id}`}>👤 {L('Book One-to-One', 'حجز One-to-One')}</Link></DropdownMenuItem>}
+                  {can('recorded_courses', 'create') && <DropdownMenuItem asChild><Link href={`/dashboard/recorded?student=${id}`}>▶ {L('Recorded course', 'كورس مسجل')}</Link></DropdownMenuItem>}
+                  {can('passport', 'read') && <DropdownMenuItem asChild><Link href={`/dashboard/passport?s=${id}`}>{L('📘 Passport', '📘 الباسبور')}</Link></DropdownMenuItem>}
+                  {can('passport', 'read') && <DropdownMenuItem asChild><Link href={`/dashboard/profile?s=${id}`}>{L('👤 Profile', '👤 البروفايل')}</Link></DropdownMenuItem>}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
       </div>
 

@@ -62,6 +62,12 @@ const nextConfig: NextConfig = {
     ],
   },
 
+  // S658 (pentest 9/12): public/build-info.json held the commit + build time for anyone — answered by /api/version
+  // instead (beforeFiles runs before the public folder), which gives strangers only the opaque build id.
+  async rewrites() {
+    return { beforeFiles: [{ source: '/build-info.json', destination: '/api/version' }], afterFiles: [], fallback: [] }
+  },
+
   async headers() {
     return [
       {

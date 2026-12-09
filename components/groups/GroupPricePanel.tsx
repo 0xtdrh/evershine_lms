@@ -103,7 +103,7 @@ export function GroupPricePanel({ groupId, priceOverride, effectivePrice, unname
                 <span className={`rounded-full px-2 py-0.5 ${STATUS[l.status]?.[2] ?? ''}`}>{L(STATUS[l.status]?.[0] ?? l.status, STATUS[l.status]?.[1] ?? l.status)}</span>
                 {l.headcount !== null && <span>{l.headcount} {L('children', 'طفل')}</span>}
                 {l.note && <span className="text-slate-500">{l.note}</span>}
-                {canRecord && <button type="button" className="ms-auto text-slate-400 hover:text-rose-600" onClick={() => del.mutate(l.id)}><Trash2 className="h-3.5 w-3.5" /></button>}
+                {canRecord && <button disabled={del.isPending} type="button" className="ms-auto text-slate-400 hover:text-rose-600" onClick={() => del.mutate(l.id)}><Trash2 className="h-3.5 w-3.5" /></button>}
               </li>
             ))}
           </ul>

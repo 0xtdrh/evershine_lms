@@ -150,7 +150,7 @@ export default function ProfilePage() {
         <CardContent className="space-y-3 text-sm">
           {p.goals.map((g) => (
             <div key={g.id} className="space-y-1">
-              <div className="flex items-center justify-between gap-2"><span className="font-medium">{g.done ? '✅ ' : ''}{g.title}</span><span className="flex items-center gap-2 text-xs text-slate-500">{g.kind === 'SYSTEM' ? `${g.value} / ${g.target}` : `${g.percent}%`}<button type="button" onClick={() => item.mutate({ method: 'DELETE', query: `?type=goal&id=${g.id}` })}><Trash2 className="h-3 w-3 text-slate-400" /></button></span></div>
+              <div className="flex items-center justify-between gap-2"><span className="font-medium">{g.done ? '✅ ' : ''}{g.title}</span><span className="flex items-center gap-2 text-xs text-slate-500">{g.kind === 'SYSTEM' ? `${g.value} / ${g.target}` : `${g.percent}%`}<button disabled={item.isPending} type="button" onClick={() => item.mutate({ method: 'DELETE', query: `?type=goal&id=${g.id}` })}><Trash2 className="h-3 w-3 text-slate-400" /></button></span></div>
               <div className="h-2 rounded bg-slate-100"><div className={`h-2 rounded ${g.done ? 'bg-emerald-500' : 'bg-indigo-500'}`} style={{ width: `${g.percent}%` }} /></div>
               {g.kind === 'FREE' && !g.done && <input type="range" min={0} max={100} step={10} defaultValue={g.percent} className="w-full" onMouseUp={(e) => item.mutate({ method: 'PATCH', body: { type: 'goal', id: g.id, progress: Number((e.target as HTMLInputElement).value) } })} onTouchEnd={(e) => item.mutate({ method: 'PATCH', body: { type: 'goal', id: g.id, progress: Number((e.target as HTMLInputElement).value) } })} />}
             </div>
@@ -284,7 +284,7 @@ export default function ProfilePage() {
           <CardContent className="space-y-2 text-sm">
             {p.experience.map((e) => (
               <div key={e.id} className="flex items-center justify-between gap-2"><span><b>{ar ? ROLES[e.role]?.[1] : ROLES[e.role]?.[0]}</b>{e.titleEn ? ` · ${ar && e.titleAr ? e.titleAr : e.titleEn}` : ''} <span className="text-xs text-slate-400">{day(e.from, ar)}{e.to ? ` → ${day(e.to, ar)}` : ''}</span></span>
-                {p.can.experience && <button type="button" onClick={() => item.mutate({ method: 'DELETE', query: `?type=experience&id=${e.id}` })}><Trash2 className="h-3 w-3 text-slate-400" /></button>}</div>
+                {p.can.experience && <button disabled={item.isPending} type="button" onClick={() => item.mutate({ method: 'DELETE', query: `?type=experience&id=${e.id}` })}><Trash2 className="h-3 w-3 text-slate-400" /></button>}</div>
             ))}
             {p.can.experience && (
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">

@@ -133,7 +133,7 @@ export default function HelpPage() {
                   <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-slate-200 pt-2 text-xs text-slate-500">
                     <span>{L('For', 'لـ')}: {L(AUD[a.audience]?.[0] ?? a.audience, AUD[a.audience]?.[1] ?? a.audience)} · 👁 {a.views} · 👍 {a.helpful} · 👎 {a.notHelpful}</span>
                     <button type="button" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 hover:bg-slate-100" onClick={() => setEditing(a)}><Pencil className="h-3.5 w-3.5" /> {L('Edit', 'عدّل')}</button>
-                    <button type="button" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-rose-600 hover:bg-rose-50" onClick={() => undo.run(a.id, L('Answer deleted', 'الإجابة اتمسحت'), () => remove.mutateAsync(a.id))}><Trash2 className="h-3.5 w-3.5" /> {L('Delete', 'امسح')}</button>
+                    <button disabled={remove.isPending} type="button" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-rose-600 hover:bg-rose-50" onClick={() => undo.run(a.id, L('Answer deleted', 'الإجابة اتمسحت'), () => remove.mutateAsync(a.id))}><Trash2 className="h-3.5 w-3.5" /> {L('Delete', 'امسح')}</button>
                   </div>
                 )}
               </div>

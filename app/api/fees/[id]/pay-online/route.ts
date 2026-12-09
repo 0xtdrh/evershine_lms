@@ -20,7 +20,6 @@ export const dynamic = 'force-dynamic'
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
-  if (!isPaymobConfigured()) return errorResponse('ONLINE_PAYMENT_OFF', 'Online payment is not available yet', 503)
   const { id: invoiceId } = await params
 
   const invoice = await prisma.feeInvoice.findUnique({
@@ -32,6 +31,8 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   })
   if (!invoice) return errors.notFound('Invoice')
   if (!(await canViewReceipt({ id: session.user.id, role: session.user.role }, invoice.studentId))) return errors.forbidden()
+  // S488 probe 9/12: «who may» is checked before «is online payment on» (a stranger never learns the state)
+  if (!isPaymobConfigured()) return errorResponse('ONLINE_PAYMENT_OFF', 'Online payment is not available yet', 503)
   if (invoice.status === 'PAID' || invoice.status === 'CANCELLED') return errors.conflict('This invoice is already paid or cancelled')
   const remaining = Math.round((Number(invoice.totalAmount) - Number(invoice.paidAmount)) * 100) / 100
   if (!(remaining > 0)) return errors.conflict('Nothing left to pay')

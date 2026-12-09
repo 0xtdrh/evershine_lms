@@ -6,9 +6,11 @@
  * extra account. The load is tiny (only FAILED attempts are written).
  *
  * Rules (see lockEndsAt):
- *  - 5 failed attempts on the same account within 15 min -> that account is
- *    locked for 15 min from the LAST failure, whatever device they come from
- *    (protects parents: their login is their phone number, which many know).
+ *  - S657 (pentest 9/12): 5 failed attempts on the same account FROM THE SAME DEVICE (IP) within 15 min -> that
+ *    account is paused on THAT device for 15 min from the LAST failure. A stranger who knows a parent's phone number
+ *    (= the sign-in) can no longer lock the parent out of their own phone.
+ *  - 15 failed attempts on the same account from ANY devices within 15 min -> the whole account is paused (guessing
+ *    spread over many devices) and the Super Admins are told once.
  *  - 10 failed attempts from the same IP within 15 min   -> that IP, likewise.
  *  A successful sign-in clears the account's counter. Super Admin can unlock
  *  from /dashboard/admin/login-locks.
@@ -21,7 +23,8 @@ import { prisma } from '@/lib/prisma'
 import { clientIpFrom } from '@/lib/http/client-ip'
 
 export const LOCK_MINUTES = 15
-export const MAX_FAILS_PER_ACCOUNT = 5
+export const MAX_FAILS_PER_DEVICE = 5
+export const MAX_FAILS_PER_ACCOUNT = 15
 export const MAX_FAILS_PER_IP = 10
 const KEEP_HOURS = 24
 
@@ -46,7 +49,7 @@ export function lockEndsAt(newestFirst: Date[], max: number, now = Date.now()): 
 /** Only failures from the last 2 x 15 minutes can still cause a lock. */
 const lookback = () => new Date(Date.now() - 2 * LOCK_MS)
 
-async function recentFailures(where: { identifier: string } | { ip: string }, max: number): Promise<Date[]> {
+async function recentFailures(where: { identifier: string } | { ip: string } | { identifier: string; ip: string }, max: number): Promise<Date[]> {
   const rows = await prisma.loginAttempt.findMany({
     where: { ...where, createdAt: { gte: lookback() } },
     orderBy: { createdAt: 'desc' },
@@ -68,11 +71,12 @@ export function accountKey(identifier: string): string {
 /** True if this account or this IP is locked right now. */
 export async function isLoginLocked(identifier: string, ip: string): Promise<boolean> {
   try {
-    const [byAccount, byIp] = await Promise.all([
+    const [byDevice, byAccount, byIp] = await Promise.all([
+      recentFailures({ identifier, ip }, MAX_FAILS_PER_DEVICE),
       recentFailures({ identifier }, MAX_FAILS_PER_ACCOUNT),
       ip === 'unknown' ? Promise.resolve([] as Date[]) : recentFailures({ ip }, MAX_FAILS_PER_IP),
     ])
-    return Boolean(lockEndsAt(byAccount, MAX_FAILS_PER_ACCOUNT) || lockEndsAt(byIp, MAX_FAILS_PER_IP))
+    return Boolean(lockEndsAt(byDevice, MAX_FAILS_PER_DEVICE) || lockEndsAt(byAccount, MAX_FAILS_PER_ACCOUNT) || lockEndsAt(byIp, MAX_FAILS_PER_IP))
   } catch (err) {
     console.error('[LOGIN_THROTTLE_CHECK]', err)
     return false
@@ -82,6 +86,12 @@ export async function isLoginLocked(identifier: string, ip: string): Promise<boo
 export async function recordLoginFailure(identifier: string, ip: string): Promise<void> {
   try {
     await prisma.loginAttempt.create({ data: { identifier, ip } })
+    // S657: the failure that locks the WHOLE account (many devices) tells the Super Admins — once (exactly the 15th)
+    const all = await prisma.loginAttempt.findMany({ where: { identifier, createdAt: { gte: new Date(Date.now() - LOCK_MS) } }, select: { id: true }, take: MAX_FAILS_PER_ACCOUNT + 1 })
+    if (all.length === MAX_FAILS_PER_ACCOUNT) {
+      const { securityAlert } = await import('@/lib/security/alerts')
+      await securityAlert('ACCOUNT_LOCKED', { text: `${identifier}: ${MAX_FAILS_PER_ACCOUNT} wrong passwords from several devices in ${LOCK_MINUTES} min — paused everywhere for ${LOCK_MINUTES} min (unlock: Sign-in locks)`, textAr: `${identifier}: ${MAX_FAILS_PER_ACCOUNT} باسورد غلط من أكتر من جهاز في ${LOCK_MINUTES} دقيقة — اتقفل من كل الأجهزة ${LOCK_MINUTES} دقيقة (الفتح: صفحة أقفال الدخول)` })
+    }
     await prisma.loginAttempt.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_HOURS * 3_600_000) } } })
   } catch (err) {
     console.error('[LOGIN_THROTTLE_RECORD]', err)
@@ -96,19 +106,26 @@ export async function clearLoginFailures(identifier: string): Promise<void> {
   }
 }
 
-export interface LockRow { kind: 'account' | 'ip'; value: string; failures: number; lockedUntil: string }
+export interface LockRow { kind: 'account' | 'device' | 'ip'; value: string; ip?: string; failures: number; lockedUntil: string }
 
 /** Accounts and IPs that are locked right now (for the Super Admin page). */
 export async function listLocks(): Promise<LockRow[]> {
   const since = lookback()
-  const [accounts, ips] = await Promise.all([
+  const [devices, accounts, ips] = await Promise.all([
+    prisma.loginAttempt.groupBy({ by: ['identifier', 'ip'], where: { createdAt: { gte: since } }, _count: { _all: true } }),
     prisma.loginAttempt.groupBy({ by: ['identifier'], where: { createdAt: { gte: since } }, _count: { _all: true } }),
     prisma.loginAttempt.groupBy({ by: ['ip'], where: { createdAt: { gte: since }, ip: { not: 'unknown' } }, _count: { _all: true } }),
   ])
   const rows: LockRow[] = []
+  const whole = new Set<string>()
   for (const a of accounts.filter((x) => x._count._all >= MAX_FAILS_PER_ACCOUNT)) {
     const until = lockEndsAt(await recentFailures({ identifier: a.identifier }, MAX_FAILS_PER_ACCOUNT), MAX_FAILS_PER_ACCOUNT)
-    if (until) rows.push({ kind: 'account', value: a.identifier, failures: a._count._all, lockedUntil: until.toISOString() })
+    if (until) { whole.add(a.identifier); rows.push({ kind: 'account', value: a.identifier, failures: a._count._all, lockedUntil: until.toISOString() }) }
+  }
+  // S657: one account paused on one device (shown unless the whole account is paused anyway)
+  for (const a of devices.filter((x) => x._count._all >= MAX_FAILS_PER_DEVICE && !whole.has(x.identifier))) {
+    const until = lockEndsAt(await recentFailures({ identifier: a.identifier, ip: a.ip }, MAX_FAILS_PER_DEVICE), MAX_FAILS_PER_DEVICE)
+    if (until) rows.push({ kind: 'device', value: a.identifier, ip: a.ip, failures: a._count._all, lockedUntil: until.toISOString() })
   }
   for (const a of ips.filter((x) => x._count._all >= MAX_FAILS_PER_IP)) {
     const until = lockEndsAt(await recentFailures({ ip: a.ip }, MAX_FAILS_PER_IP), MAX_FAILS_PER_IP)
@@ -117,7 +134,7 @@ export async function listLocks(): Promise<LockRow[]> {
   return rows
 }
 
-export async function unlock(kind: 'account' | 'ip', value: string): Promise<number> {
-  const where = kind === 'account' ? { identifier: value } : { ip: value }
+export async function unlock(kind: 'account' | 'device' | 'ip', value: string, ip?: string): Promise<number> {
+  const where = kind === 'account' ? { identifier: value } : kind === 'device' ? { identifier: value, ip: ip ?? '' } : { ip: value }
   return (await prisma.loginAttempt.deleteMany({ where })).count
 }

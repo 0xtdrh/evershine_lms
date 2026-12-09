@@ -15,7 +15,8 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { datasetByKey, type DatasetKey } from '@/lib/data-exchange/registry'
 import { downloadFrom, filterQuery } from '@/lib/data-exchange/client'
 import { ImportWizard } from './ImportWizard'
-import { FileDown, FileSpreadsheet, Loader2, Printer, Upload } from 'lucide-react'
+import { FileDown, FileSpreadsheet, Loader2, MoreHorizontal, Printer, Upload } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 export function useDataRights() {
   return useQuery({ queryKey: ['data-rights'], queryFn: () => fetchApi<{ key: DatasetKey; export: boolean; import: boolean }[]>('/api/data'), staleTime: 5 * 60_000, retry: false })
@@ -35,14 +36,31 @@ export function DataExchangeButtons({ dataset, filters = {}, size = 'sm' }: { da
     setBusy(true)
     try { await downloadFrom(`/api/data/${dataset}/export?format=xlsx&${q}`, `${dataset}.xlsx`) } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
   }
+  const pdf = () => window.open(`/reports/data/${dataset}?${q}`, '_blank', 'noopener')
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
+    <>
+    {/* S484: on a phone the export buttons sit in one «⋯» menu instead of a row of their own */}
+    <span className="sm:hidden">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline" className="h-8 w-8 p-0" aria-label={L('Export / import', 'تصدير / استيراد')} data-testid="data-more">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {rights.export && <DropdownMenuItem onClick={excel} disabled={busy}><FileSpreadsheet className="h-4 w-4 text-emerald-600" />{L('Export to Excel', 'تصدير Excel')}</DropdownMenuItem>}
+          {rights.export && <DropdownMenuItem onClick={pdf}><Printer className="h-4 w-4 text-rose-600" />{L('Print / PDF', 'طباعة / PDF')}</DropdownMenuItem>}
+          {rights.import && <DropdownMenuItem onClick={() => setImporting(true)}><Upload className="h-4 w-4 text-indigo-600" />{L('Import', 'استيراد')}</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+    <span className="hidden flex-wrap items-center gap-1.5 sm:inline-flex">
       {rights.export && (
         <>
           <Button size="sm" variant="outline" className={cls} onClick={excel} disabled={busy} title={L('Export to Excel', 'تصدير Excel')}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 text-emerald-600" />}Excel
           </Button>
-          <Button size="sm" variant="outline" className={cls} onClick={() => window.open(`/reports/data/${dataset}?${q}`, '_blank', 'noopener')} title={L('Print / save as PDF', 'طباعة / حفظ PDF')}>
+          <Button size="sm" variant="outline" className={cls} onClick={pdf} title={L('Print / save as PDF', 'طباعة / حفظ PDF')}>
             <Printer className="h-4 w-4 text-rose-600" />PDF
           </Button>
         </>
@@ -50,10 +68,11 @@ export function DataExchangeButtons({ dataset, filters = {}, size = 'sm' }: { da
       {rights.import && (
         <>
           <Button size="sm" variant="outline" className={cls} onClick={() => setImporting(true)}><Upload className="h-4 w-4 text-indigo-600" />{L('Import', 'استيراد')}</Button>
-          <ImportWizard d={d} open={importing} onClose={() => setImporting(false)} />
         </>
       )}
       {!rights.export && !rights.import && <FileDown className="hidden" />}
     </span>
+    {rights.import && <ImportWizard d={d} open={importing} onClose={() => setImporting(false)} />}
+    </>
   )
 }

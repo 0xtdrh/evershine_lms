@@ -129,7 +129,7 @@ export default function LessonPage() {
                 {b.type === 'VIDEO' && b.data?.interactive ? (
                   <span className={`inline-flex items-center gap-1 text-xs font-semibold ${isDone ? 'text-emerald-700' : 'text-slate-500'}`}><Check className="h-4 w-4" /> {isDone ? t('les.done') : L('Done when you answer its questions', 'بتتعلّم «خلصت» لما تجاوب أسئلته')}</span>
                 ) : (
-                <Button size={kid ? 'lg' : 'sm'} variant={isDone ? 'outline' : 'default'} className={`gap-1 ${isDone ? 'border-emerald-300 text-emerald-700' : ''}`} onClick={() => tick.mutate({ blockId: b.id, done: !isDone })}>
+                <Button disabled={tick.isPending} size={kid ? 'lg' : 'sm'} variant={isDone ? 'outline' : 'default'} className={`gap-1 ${isDone ? 'border-emerald-300 text-emerald-700' : ''}`} onClick={() => tick.mutate({ blockId: b.id, done: !isDone })}>
                   <Check className="h-4 w-4" /> {isDone ? t('les.done') : t('les.markDone')}
                 </Button>
                 )}

@@ -191,11 +191,11 @@ export default function CertificateTemplatesPage() {
                 </div>
                 <div className="flex gap-2">
                   {!t.isDefault && (
-                    <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => setDefaultMutation.mutate(t.id)}>
+                    <Button disabled={setDefaultMutation.isPending} size="sm" variant="outline" className="gap-1 text-xs" onClick={() => setDefaultMutation.mutate(t.id)}>
                       <Star className="w-3 h-3" /> {L('Set Default', 'خليه الأساسي')}
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" className="gap-1 text-xs text-red-600" onClick={() => deleteMutation.mutate(t.id)}>
+                  <Button disabled={deleteMutation.isPending} size="sm" variant="ghost" className="gap-1 text-xs text-red-600" onClick={() => deleteMutation.mutate(t.id)}>
                     <Trash2 className="w-3 h-3" /> {L('Delete', 'امسح')}
                   </Button>
                 </div>

@@ -125,10 +125,10 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
             <details className="relative">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-xl border border-slate-200 px-3 text-sm">⋯</summary>
               <div className="absolute bottom-12 end-0 z-40 w-52 space-y-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                <button type="button" onClick={() => dup.mutate()} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-slate-50"><Copy className="h-4 w-4" />{L('Make a copy', 'اعمل نسخة')}</button>
-                {draft.status === 'PUBLISHED' && <button type="button" onClick={() => status.mutate('CLOSED')} className="w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-slate-50">{L('Close (stop answers)', 'اقفله (وقّف الردود)')}</button>}
-                {draft.status === 'CLOSED' && <button type="button" onClick={() => status.mutate('PUBLISHED')} className="w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-slate-50">{L('Open again', 'افتحه تاني')}</button>}
-                {can('forms', 'delete') && <button type="button" onClick={async () => { if (await ask(L('Archive this form? Its answers stay.', 'تأرشف الفورم ده؟ الردود هتفضل.'))) status.mutate('ARCHIVED') }} className="w-full rounded-lg px-2 py-2 text-start text-sm text-rose-600 hover:bg-rose-50">{L('Archive', 'أرشفة')}</button>}
+                <button disabled={dup.isPending} type="button" onClick={() => dup.mutate()} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-slate-50"><Copy className="h-4 w-4" />{L('Make a copy', 'اعمل نسخة')}</button>
+                {draft.status === 'PUBLISHED' && <button disabled={status.isPending} type="button" onClick={() => status.mutate('CLOSED')} className="w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-slate-50">{L('Close (stop answers)', 'اقفله (وقّف الردود)')}</button>}
+                {draft.status === 'CLOSED' && <button disabled={status.isPending} type="button" onClick={() => status.mutate('PUBLISHED')} className="w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-slate-50">{L('Open again', 'افتحه تاني')}</button>}
+                {can('forms', 'delete') && <button disabled={status.isPending} type="button" onClick={async () => { if (await ask(L('Archive this form? Its answers stay.', 'تأرشف الفورم ده؟ الردود هتفضل.'))) status.mutate('ARCHIVED') }} className="w-full rounded-lg px-2 py-2 text-start text-sm text-rose-600 hover:bg-rose-50">{L('Archive', 'أرشفة')}</button>}
               </div>
             </details>
           </div>

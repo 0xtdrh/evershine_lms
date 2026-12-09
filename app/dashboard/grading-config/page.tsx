@@ -180,7 +180,7 @@ export default function GradingConfigPage() {
               <Card key={o.id}>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm">{o.subject?.name}</CardTitle>
-                  <Button variant="ghost" size="sm" className="text-red-600 gap-1" onClick={() => deleteMutation.mutate(o.subjectId!)}>
+                  <Button disabled={deleteMutation.isPending} variant="ghost" size="sm" className="text-red-600 gap-1" onClick={() => deleteMutation.mutate(o.subjectId!)}>
                     <Trash2 className="w-3.5 h-3.5" /> {L('Remove override', 'شيل الأوزان الخاصة')}
                   </Button>
                 </CardHeader>

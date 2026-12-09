@@ -38,7 +38,7 @@ export function TitleMenuOrder({ titleId }: { titleId: string }) {
         <div className="mt-3 space-y-2">
           <div className="flex items-center gap-2">
             {order.length ? (
-              <button type="button" className="flex items-center gap-1 text-xs text-indigo-700" onClick={() => save.mutate([])}><RotateCcw className="h-3 w-3" />{L('Back to the base role', 'رجّع للأساسي')}</button>
+              <button disabled={save.isPending} type="button" className="flex items-center gap-1 text-xs text-indigo-700" onClick={() => save.mutate([])}><RotateCcw className="h-3 w-3" />{L('Back to the base role', 'رجّع للأساسي')}</button>
             ) : <span className="text-xs text-slate-400">{L('(base role)', '(زي الدور الأساسي)')}</span>}
           </div>
           <div className="flex flex-wrap gap-1">

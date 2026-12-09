@@ -202,7 +202,7 @@ function Prices({ canEdit, ar }: { canEdit: boolean; ar: boolean }) {
         {(rows ?? []).map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
             <p><b>{lv.get(r.levelId) ?? '—'}</b> · {r.scopeKey === 'ALL' ? L('everywhere', 'كل الأماكن') : pl.get(r.scopeKey) ?? '—'} · {planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` (${r.sessions} ${L('sessions', 'حصة')})` : ''} · <b>{r.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</b>{r.siblingPrice != null ? ` · ${L('sibling', 'الأخ')} ${r.siblingPrice.toLocaleString('en-US')}` : ''}{r.minutes ? ` · ${r.minutes} ${L('min', 'دقيقة')}` : ''}</p>
-            {canEdit && <Button size="sm" variant="ghost" onClick={() => del.mutate(r.id)}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
+            {canEdit && <Button disabled={del.isPending} size="sm" variant="ghost" onClick={() => del.mutate(r.id)}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
           </div>
         ))}
         {rows && !rows.length && <p className="py-6 text-center text-sm text-slate-500">{L('No prices yet. Add one for each level.', 'لسه مفيش أسعار. ضيف سعر لكل مستوى.')}</p>}

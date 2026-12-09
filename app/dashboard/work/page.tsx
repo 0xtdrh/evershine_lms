@@ -202,8 +202,8 @@ function Projects() {
             <div className="space-y-2 border-t border-slate-100 pt-2">
               <ProjectMoney projectId={p.id} />
               <Tasks scope="MINE" projectId={p.id} />
-              {p.status === 'ACTIVE' ? <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => status.mutate({ id: p.id, status: 'DONE' })}>{L('Project done', 'المشروع خلص')}</Button><Button size="sm" variant="ghost" onClick={() => status.mutate({ id: p.id, status: 'CANCELLED' })}>{L('Cancel it', 'الغيه')}</Button></div>
-                : <Button size="sm" variant="outline" onClick={() => status.mutate({ id: p.id, status: 'ACTIVE' })}>{L('Open again', 'افتحه تاني')}</Button>}
+              {p.status === 'ACTIVE' ? <div className="flex gap-2"><Button disabled={status.isPending} size="sm" variant="outline" onClick={() => status.mutate({ id: p.id, status: 'DONE' })}>{L('Project done', 'المشروع خلص')}</Button><Button disabled={status.isPending} size="sm" variant="ghost" onClick={() => status.mutate({ id: p.id, status: 'CANCELLED' })}>{L('Cancel it', 'الغيه')}</Button></div>
+                : <Button disabled={status.isPending} size="sm" variant="outline" onClick={() => status.mutate({ id: p.id, status: 'ACTIVE' })}>{L('Open again', 'افتحه تاني')}</Button>}
             </div>
           )}
         </div>

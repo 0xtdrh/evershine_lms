@@ -123,7 +123,7 @@ function Editor({ t, vars, canSave, canDelete, onClose, onSaved }: { t: Tpl; var
         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {canSave && <button type="button" disabled={save.isPending || problems.length > 0 || !v.nameAr.trim()} onClick={() => save.mutate()} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>}
           {v.id && <button type="button" disabled={test.isPending} onClick={() => test.mutate()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm"><Send className="h-4 w-4" />{L('Send a test to me', 'ابعت تجربة ليّا')}</button>}
-          {canDelete && <button type="button" onClick={async () => { if (await ask(L('Delete this template?', 'تمسح القالب ده؟'))) del.mutate() }} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-sm text-rose-700"><Trash2 className="h-4 w-4" />{L('Delete', 'امسح')}</button>}
+          {canDelete && <button disabled={del.isPending} type="button" onClick={async () => { if (await ask(L('Delete this template?', 'تمسح القالب ده؟'))) del.mutate() }} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-sm text-rose-700"><Trash2 className="h-4 w-4" />{L('Delete', 'امسح')}</button>}
         </div>
       </div>
     </BottomSheet>

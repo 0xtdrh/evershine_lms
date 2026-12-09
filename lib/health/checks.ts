@@ -129,6 +129,32 @@ async function run(p: Places): Promise<HealthCheck[]> {
     const [n, rows] = await Promise.all([prisma.feeInvoice.count({ where }), prisma.feeInvoice.findMany({ where, select: { id: true, challanNumber: true, student: { select: stuSel } }, take: SAMPLE })])
     add({ key: 'invoiceLeftStudent', severity: 'MEDIUM', en: 'Unpaid invoices of students who left', ar: 'فواتير مش مدفوعة لطلاب مشيوا', fixEn: 'Cancel them, or collect if the money is really owed.', fixAr: 'الغيها، أو حصّلها لو الفلوس فعلاً مستحقة.' }, n, rows.map((i) => ({ id: i.id, label: `${i.challanNumber} · ${sName(i.student)}`, href: `/dashboard/fees/${i.id}` })))
   }
+  // S478 (8/12): duplicates left from before the server guards (7/12) — same student + group + month invoice twice,
+  // the same discount given twice, an instructor absence asked twice for the same day
+  {
+    const dup = await prisma.feeInvoice.groupBy({ by: ['studentId', 'classSectionId', 'month'], where: { classSectionId: { not: null }, status: { not: 'CANCELLED' }, ...invoiceWhere(p) }, _count: { _all: true }, having: { id: { _count: { gt: 1 } } } })
+    const first = dup.slice(0, SAMPLE)
+    const rows = first.length ? await prisma.feeInvoice.findMany({ where: { OR: first.map((d) => ({ studentId: d.studentId, classSectionId: d.classSectionId, month: d.month })), status: { not: 'CANCELLED' } }, select: { id: true, challanNumber: true, month: true, studentId: true, classSectionId: true, student: { select: stuSel } }, orderBy: { createdAt: 'asc' } }) : []
+    const seen = new Set<string>()
+    const items = rows.filter((r) => { const k = `${r.studentId}|${r.classSectionId}|${r.month}`; if (seen.has(k)) return false; seen.add(k); return true })
+      .map((i) => ({ id: i.id, label: `${sName(i.student)} · ${i.month} · ${i.challanNumber}`, href: `/dashboard/students/${i.studentId}?tab=fees` }))
+    add({ key: 'invoiceDuplicate', severity: 'HIGH', en: 'The same student has two invoices for the same group and month', ar: 'طالب عليه فاتورتين لنفس الجروب ونفس الشهر', fixEn: 'Open the student’s invoices and cancel the extra one (move any money paid on it first).', fixAr: 'افتح فواتير الطالب والغي الزيادة (انقل أي فلوس اتدفعت عليها الأول).' }, dup.length, items)
+  }
+  {
+    const dup = await prisma.discountAssignment.groupBy({ by: ['discountTypeId', 'studentId', 'classSectionId', 'trackId'], where: { status: 'ACTIVE', OR: [{ studentId: { not: null } }, { classSectionId: { not: null } }] }, _count: { _all: true }, having: { id: { _count: { gt: 1 } } } })
+    const seeAll = dup.filter((d) => d.studentId)
+    const kids = seeAll.length ? await prisma.student.findMany({ where: { id: { in: seeAll.map((d) => d.studentId!) }, ...studentWhere(p) }, select: { id: true, ...stuSel } }) : []
+    const mine = new Set(kids.map((k) => k.id))
+    const list = dup.filter((d) => !d.studentId || mine.has(d.studentId))
+    add({ key: 'discountDuplicate', severity: 'MEDIUM', en: 'The same discount is given twice to the same student / group', ar: 'نفس الخصم متدي مرتين لنفس الطالب / الجروب', fixEn: 'End the extra one on the Discounts page.', fixAr: 'وقّف الزيادة من صفحة الخصومات.' }, list.length,
+      list.slice(0, SAMPLE).map((d, i) => { const k = kids.find((x) => x.id === d.studentId); return { id: `${d.discountTypeId}-${i}`, label: k ? sName(k) : 'Group', href: '/dashboard/discounts' } }))
+  }
+  {
+    const dup = await prisma.teacherAbsence.groupBy({ by: ['teacherId', 'date', 'classSectionId'], where: { status: { in: ['PENDING', 'APPROVED'] }, teacher: teacherWhere(p) }, _count: { _all: true }, having: { id: { _count: { gt: 1 } } } })
+    const ts = dup.length ? await prisma.teacher.findMany({ where: { id: { in: dup.slice(0, SAMPLE).map((d) => d.teacherId) } }, select: { id: true, firstName: true, lastName: true } }) : []
+    add({ key: 'absenceDuplicate', severity: 'LOW', en: 'An instructor absence recorded twice for the same day', ar: 'غياب مدرب متسجّل مرتين لنفس اليوم', fixEn: 'Cancel the extra request on the absence requests page.', fixAr: 'الغي الطلب الزيادة من صفحة طلبات الغياب.' }, dup.length,
+      dup.slice(0, SAMPLE).map((d, i) => { const t = ts.find((x) => x.id === d.teacherId); return { id: `${d.teacherId}-${i}`, label: `${t ? `${t.firstName} ${t.lastName}`.trim() : ''} · ${d.date.toISOString().slice(0, 10)}`, href: '/dashboard/absence-requests' } }))
+  }
   {
     const where = { isActive: true, defaultFixedAmount: null, defaultPercentOfStudentPayment: null, defaultPerSessionAmount: null, subjectOfferings: { some: { classSection: { status: 'ACTIVE' as const } } }, ...teacherWhere(p) }
     const [n, rows] = await Promise.all([prisma.teacher.count({ where }), prisma.teacher.findMany({ where, select: { id: true, firstName: true, lastName: true }, take: SAMPLE })])

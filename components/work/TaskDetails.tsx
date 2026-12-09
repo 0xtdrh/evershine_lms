@@ -49,7 +49,7 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
       {/* S152 steps */}
       <div className="space-y-1">
         {steps.map((s) => (
-          <button key={s.id} type="button" onClick={() => send.mutate({ stepToggle: s.id })} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-start hover:bg-slate-50">
+          <button disabled={send.isPending} key={s.id} type="button" onClick={() => send.mutate({ stepToggle: s.id })} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-start hover:bg-slate-50">
             <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${s.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'}`}>{s.done && <Check className="h-3.5 w-3.5" />}</span>
             <span className={s.done ? 'text-slate-400 line-through' : 'text-slate-700'}>{s.text}</span>
           </button>
@@ -66,15 +66,15 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
       {t.mine && t.status !== 'DONE' && t.needsCheck && (
         <div className="flex gap-1.5">
           <input className={box} placeholder={L('What you did / a link to a photo (the manager reads it)', 'عملت إيه / لينك صورة (المدير هيقراها)')} value={proof} onChange={(e) => setProof(e.target.value)} />
-          <button type="button" onClick={() => send.mutate({ proof })} className="h-10 rounded-md border border-slate-200 px-2">{L('Save', 'حفظ')}</button>
+          <button disabled={send.isPending} type="button" onClick={() => send.mutate({ proof })} className="h-10 rounded-md border border-slate-200 px-2">{L('Save', 'حفظ')}</button>
         </div>
       )}
       {t.proof && !t.mine && <p className="rounded-lg bg-slate-50 p-2 text-slate-600">📎 {t.proof}</p>}
       {giver && t.waitingCheck && (
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => send.mutate({ check: { ok: true } })} className="min-h-9 rounded-full bg-emerald-600 px-3 font-semibold text-white">{L('It is done ✔', 'اتعملت ✔')}</button>
+          <button disabled={send.isPending} type="button" onClick={() => send.mutate({ check: { ok: true } })} className="min-h-9 rounded-full bg-emerald-600 px-3 font-semibold text-white">{L('It is done ✔', 'اتعملت ✔')}</button>
           <input className={box} placeholder={L('Why not (it goes back)', 'ليه لأ (هترجعله)')} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" onClick={() => send.mutate({ check: { ok: false, note } })} className="min-h-9 rounded-full border border-rose-200 px-3 font-semibold text-rose-700">{L('Send it back', 'رجّعها')}</button>
+          <button disabled={send.isPending} type="button" onClick={() => send.mutate({ check: { ok: false, note } })} className="min-h-9 rounded-full border border-rose-200 px-3 font-semibold text-rose-700">{L('Send it back', 'رجّعها')}</button>
         </div>
       )}
 
@@ -99,12 +99,12 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
         <div className="flex flex-wrap gap-1.5">
           <input type="date" className="h-10 rounded-md border border-slate-200 px-2" min={cairoToday()} value={snooze.until} onChange={(e) => setSnooze({ ...snooze, until: e.target.value })} />
           <input className={box} placeholder={L('Why? (e.g. the family does not answer)', 'ليه؟ (مثلاً العيلة مش بترد)')} value={snooze.reason} onChange={(e) => setSnooze({ ...snooze, reason: e.target.value })} />
-          <button type="button" onClick={() => { send.mutate({ snooze }); setSnooze(null) }} className="h-10 rounded-md bg-slate-800 px-3 font-semibold text-white">{L('Postpone', 'أجّل')}</button>
+          <button disabled={send.isPending} type="button" onClick={() => { send.mutate({ snooze }); setSnooze(null) }} className="h-10 rounded-md bg-slate-800 px-3 font-semibold text-white">{L('Postpone', 'أجّل')}</button>
         </div>
       ) : (
         <div className="flex gap-2">
           <button type="button" onClick={() => setSnooze({ until: '', reason: '' })} className="min-h-8 rounded-full border border-slate-200 px-2.5">💤 {L('Postpone it', 'أجّلها')}</button>
-          {t.snoozedUntil && <button type="button" onClick={() => send.mutate({ snooze: null })} className="min-h-8 rounded-full border border-slate-200 px-2.5">{L('Bring it back now', 'رجّعها دلوقتي')}</button>}
+          {t.snoozedUntil && <button disabled={send.isPending} type="button" onClick={() => send.mutate({ snooze: null })} className="min-h-8 rounded-full border border-slate-200 px-2.5">{L('Bring it back now', 'رجّعها دلوقتي')}</button>}
         </div>
       ))}
     </div>

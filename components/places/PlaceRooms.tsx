@@ -83,7 +83,7 @@ export function PlaceRooms({ campusId, canEdit }: { campusId: string; canEdit: b
                 {canEdit && (
                   <span className="flex gap-1">
                     <Input type="number" min={1} aria-label={L('Seats', 'السعة')} className="h-7 w-16" defaultValue={r.capacity} onBlur={(e) => Number(e.target.value) !== r.capacity && editRoom.mutate({ id: r.id, capacity: Number(e.target.value) })} />
-                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => editRoom.mutate({ id: r.id, isActive: !r.isActive })}>{r.isActive ? L('Stop', 'وقّف') : L('Use again', 'رجّعها')}</Button>
+                    <Button disabled={editRoom.isPending} size="sm" variant="ghost" className="h-7 text-xs" onClick={() => editRoom.mutate({ id: r.id, isActive: !r.isActive })}>{r.isActive ? L('Stop', 'وقّف') : L('Use again', 'رجّعها')}</Button>
                   </span>
                 )}
               </div>
@@ -109,7 +109,7 @@ export function PlaceRooms({ campusId, canEdit }: { campusId: string; canEdit: b
           {L('A session lasts', 'الحصة بتاخد')}
           <Input type="number" min={15} max={300} className="h-7 w-20" aria-label={L('Session minutes', 'دقايق الحصة')} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           {L('minutes when checking clashes (all places)', 'دقيقة في فحص التعارض (كل الأماكن)')}
-          {Number(minutes) !== data.settings.sessionMinutes && <Button size="sm" variant="outline" className="h-7" onClick={() => saveMinutes.mutate()}>{L('Save', 'احفظ')}</Button>}
+          {Number(minutes) !== data.settings.sessionMinutes && <Button disabled={saveMinutes.isPending} size="sm" variant="outline" className="h-7" onClick={() => saveMinutes.mutate()}>{L('Save', 'احفظ')}</Button>}
         </p>
       )}
     </div>

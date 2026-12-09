@@ -753,7 +753,7 @@ export default function TimetablePage() {
             </div>
 
             <DialogFooter className="pt-2 flex justify-between items-center sm:justify-between">
-              <Button
+              <Button disabled={deleteMutation.isPending}
                 type="button"
                 variant="destructive"
                 onClick={async () => {

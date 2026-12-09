@@ -50,7 +50,7 @@ export default function GalleryPage() {
                   {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-indigo-600 underline"><ExternalLink className="h-3 w-3" /> {t('gal.open')}</a>}
                   <div className="flex flex-wrap gap-1">
                     {EMOJIS.map((e) => (
-                      <button key={e} type="button" onClick={() => react.mutate({ submissionId: i.id, emoji: e })}
+                      <button disabled={react.isPending} key={e} type="button" onClick={() => react.mutate({ submissionId: i.id, emoji: e })}
                         className={`rounded-full border px-2 py-0.5 text-sm ${i.myReactions.includes(e) ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}>
                         {e} {i.reactions[e] || ''}
                       </button>

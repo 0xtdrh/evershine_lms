@@ -855,7 +855,7 @@ function NotificationBell() {
               <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
                 <span className="font-bold text-sm text-slate-800">{ar ? 'الإشعارات' : 'Notifications'}</span>
                 {unreadNotifications.length > 0 && (
-                  <button
+                  <button disabled={markAllMutation.isPending}
                     onClick={() => markAllMutation.mutate()}
                     className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition-colors hover:underline"
                   >
@@ -957,7 +957,7 @@ function NotificationBell() {
                           const href = notificationHref(n.type, n.relatedId, bellRole)
                           if (!href) return null
                           return (
-                            <button type="button"
+                            <button disabled={markOneMutation.isPending} type="button"
                               onClick={() => { if (!n.isRead) markOneMutation.mutate(n.id); setOpen(false); router.push(href) }}
                               className="mt-1.5 mr-3 inline-flex min-h-8 items-center gap-1 rounded-lg bg-sky-50 px-2.5 text-xs font-semibold text-sky-800 hover:bg-sky-100">
                               {ar ? 'افتح' : 'Open'} ›
@@ -965,7 +965,7 @@ function NotificationBell() {
                           )
                         })()}
                         {!n.isRead && (
-                          <button
+                          <button disabled={markOneMutation.isPending}
                             onClick={() => markOneMutation.mutate(n.id)}
                             className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold mt-2.5 inline-flex items-center gap-1 transition-colors hover:underline"
                           >

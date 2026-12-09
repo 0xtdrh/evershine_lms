@@ -121,9 +121,9 @@ export function ComplaintThread({ id, staff }: { id: string; staff: boolean }) {
               {c.handlers.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          {c.status === 'NEW' && <Button size="sm" variant="outline" className="h-8" onClick={() => patch.mutate({ status: 'IN_PROGRESS' })}>{L('Start handling', 'ابدأ الحل')}</Button>}
-          {c.status !== 'RESOLVED' && <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700" onClick={() => patch.mutate({ status: 'RESOLVED' })}>{L('Mark as solved', 'اتحلّت')}</Button>}
-          <Button size="sm" variant="ghost" className="h-8" onClick={() => patch.mutate({ status: 'CLOSED' })}>{L('Close', 'اقفل')}</Button>
+          {c.status === 'NEW' && <Button disabled={patch.isPending} size="sm" variant="outline" className="h-8" onClick={() => patch.mutate({ status: 'IN_PROGRESS' })}>{L('Start handling', 'ابدأ الحل')}</Button>}
+          {c.status !== 'RESOLVED' && <Button disabled={patch.isPending} size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700" onClick={() => patch.mutate({ status: 'RESOLVED' })}>{L('Mark as solved', 'اتحلّت')}</Button>}
+          <Button disabled={patch.isPending} size="sm" variant="ghost" className="h-8" onClick={() => patch.mutate({ status: 'CLOSED' })}>{L('Close', 'اقفل')}</Button>
         </div>
       )}
 

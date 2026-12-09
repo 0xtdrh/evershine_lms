@@ -136,7 +136,7 @@ export function StaffFilePanel({ userId }: { userId: string }) {
             <FileText className="h-4 w-4 shrink-0 text-slate-400" />
             <a href={`/api/staff/${userId}/documents/${d.id}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-indigo-700">{ar ? DOC_AR[d.kind as keyof typeof DOC_AR] : DOC_EN[d.kind]} · {d.fileName}</a>
             <span className="shrink-0 text-xs text-slate-400">{Math.ceil(d.size / 1024)} KB</span>
-            <button type="button" aria-label={L('Remove', 'امسح')} onClick={async () => { if (await ask(L('Remove this paper?', 'تمسح الورقة دي؟'))) remove.mutate(d.id) }} className="p-2 text-rose-600"><Trash2 className="h-4 w-4" /></button>
+            <button disabled={remove.isPending} type="button" aria-label={L('Remove', 'امسح')} onClick={async () => { if (await ask(L('Remove this paper?', 'تمسح الورقة دي؟'))) remove.mutate(d.id) }} className="p-2 text-rose-600"><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}
       </div>

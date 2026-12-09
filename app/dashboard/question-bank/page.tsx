@@ -80,7 +80,7 @@ export default function QuestionBankPage() {
                 </span>
                 <span className="flex gap-1">
                   {canEdit && <Button size="sm" variant="outline" onClick={() => setEdit({ id: r.id, q: { ...(blankQuestion(r.type)), ...(r.data as object), id: r.id, type: r.type, textEn: r.textEn, textAr: r.textAr, points: r.points, skillIds: r.skillIds ?? [] } as Q, levelId: r.levelId, difficulty: r.difficulty })}>{L('Edit', 'تعديل')}</Button>}
-                  {canDelete && <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => undo.run(r.id, L('Question removed from the bank', 'السؤال اتشال من البنك'), () => del.mutateAsync(r.id))}><Trash2 className="h-4 w-4" /></Button>}
+                  {canDelete && <Button disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={() => undo.run(r.id, L('Question removed from the bank', 'السؤال اتشال من البنك'), () => del.mutateAsync(r.id))}><Trash2 className="h-4 w-4" /></Button>}
                 </span>
               </CardContent>
             </Card>

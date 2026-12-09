@@ -265,7 +265,7 @@ export default function PassportPage() {
                   <Input readOnly value={url} className="h-8 flex-1 font-mono text-xs" />
                   <span className="text-slate-500">{L('until', 'لحد')} {day(s.expiresAt, ar)} · {s.views} {L('views', 'مشاهدة')}</span>
                   <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(url).then(() => notify.success(L('Copied', 'اتنسخ'))) }}><Copy className="h-3 w-3" /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => stop.mutate(s.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
+                  <Button disabled={stop.isPending} size="sm" variant="ghost" onClick={() => stop.mutate(s.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
                 </div>
               )
             })}
