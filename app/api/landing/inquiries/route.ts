@@ -23,6 +23,7 @@ import { ZodError } from 'zod'
 import type { Role } from '@prisma/client'
 import { HOUR, MINUTE, rateLimit, requestIp } from '@/lib/rate-limit-db'
 import { qFieldEnum, qInt } from '@/lib/http/query'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 // ── POST — Public submission ──────────────────────────────────────────────────
 
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Extract metadata for spam detection (stored server-side only)
-    const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null
+    const ipAddress = clientIpFrom(request.headers)
     const userAgent = request.headers.get('user-agent') || null
 
     const inquiry = await prisma.landingInquiry.create({

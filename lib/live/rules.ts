@@ -27,6 +27,19 @@ export const clampStep = (step: number, count: number) => (count <= 0 ? 0 : Math
 export const shortName = (first: string, last: string) => `${first.trim()}${last.trim() ? ` ${last.trim()[0]}.` : ''}`
 
 /** Can this device take this name? (one device per name; the same device may come back) */
+/** security review 2 (9/12): a name taken on a device outside the classroom network (the projector's / remote's) is
+ *  flagged for the instructor and left out of «let all in» — a classmate at home cannot be let in with the others. */
+export function outsideRoom(join: { viaAccount: boolean; ip: string | null }, roomIps: string[]): boolean {
+  return !join.viaAccount && roomIps.length > 0 && !!join.ip && join.ip !== 'unknown' && !roomIps.includes(join.ip)
+}
+
+/** Keep the last 5 classroom addresses (the projector / the instructor's remote), newest last. */
+export function addRoomIp(list: unknown, ip: string | null): string[] | null {
+  const now = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []
+  if (!ip || ip === 'unknown' || now.includes(ip)) return null
+  return [...now, ip.slice(0, 64)].slice(-5)
+}
+
 export function nameFree(existing: { deviceKey: string | null; viaAccount?: boolean } | null, deviceKey: string): boolean {
   if (existing?.viaAccount) return false // joined from the student's own account
   return !existing || !existing.deviceKey || existing.deviceKey === deviceKey

@@ -28,6 +28,8 @@ export const REF_KINDS = ['TRACK', 'COURSE', 'LEVEL', 'CAMPUS', 'GROUP'] as cons
 export type RefKind = (typeof REF_KINDS)[number]
 
 const t = (max: number) => z.string().trim().max(max)
+/** security review 2 (9/12): a link shown on the PUBLIC form — https:// or a page of our own site («/policies/…»), never javascript: */
+export const isSafeFormLink = (v: string | null | undefined) => !v || /^https:\/\/[^\s]+$/i.test(v) || /^\/(?![/\\])[^\s\\]*$/.test(v)
 const optionSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), labelEn: t(160).default(''), labelAr: t(160).default(''), image: t(500).optional().nullable() })
 
 export const SHOW_OPS = ['eq', 'neq', 'in', 'gte', 'lte', 'filled', 'empty'] as const
@@ -52,7 +54,7 @@ export const fieldSchema = z.object({
   /** CHILDREN: how many children at most */
   maxItems: z.number().int().min(1).max(8).optional(),
   /** CONSENT: the link to read (rules / policy page) */
-  link: t(300).optional().nullable(),
+  link: t(300).refine(isSafeFormLink, 'The link must start with https:// or / · اللينك لازم يبدأ بـ https:// أو /').optional().nullable(),
   /** only staff with this role see the answer (medical notes …) */
   sensitive: z.boolean().optional(),
   showIf: showIfSchema.optional().nullable(),

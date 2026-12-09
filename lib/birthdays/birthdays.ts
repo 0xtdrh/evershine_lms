@@ -12,7 +12,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { cairoYmd, daysUntilBirthday, ageOn, addDays, type Ymd } from '@/lib/dates/cairo'
-import { notifyFamilies, notifyUsers, branchStaffUserIds, isEventOn } from '@/lib/notifications/events'
+import { forChild, notifyFamilies, notifyUsers, branchStaffUserIds, isEventOn } from '@/lib/notifications/events'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { getDiscountRules } from '@/lib/discounts/engine'
 
@@ -110,7 +110,7 @@ export async function birthdayPeople(opts: { from?: Ymd; days: number; kinds?: P
 }
 
 export const birthdayText = (name: string) => `Happy birthday ${name}! 🎂🎉 Everyone at TechNova wishes you a wonderful year full of joy, learning and new inventions.`
-export const birthdayTextAr = (name: string) => `كل سنة وانت طيب يا ${name}! 🎂🎉 كل اللي في TechNova بيتمنولك سنة حلوة مليانة فرحة وتعلّم واختراعات جديدة.`
+export const birthdayTextAr = (name: string, female = false) => `كل سنة ${female ? 'وانتي طيبة' : 'وانت طيب'} يا ${name}! 🎂🎉 كل اللي في TechNova بيتمنولك سنة حلوة مليانة فرحة وتعلّم واختراعات جديدة.`
 
 /** Today's greetings; safe to run more than once a day (one greeting per person per year). */
 export async function runBirthdayJob(now: Date = new Date()) {
@@ -134,7 +134,7 @@ export async function runBirthdayJob(now: Date = new Date()) {
     greeted++
     const first = p.name.split(' ')[0]
     if (p.kind === 'STUDENT') {
-      await notifyFamilies([p.id], 'BIRTHDAY', () => ({ title: `Happy birthday ${first}! 🎂`, titleAr: `كل سنة وانت طيب يا ${first}! 🎂`, message: `${birthdayText(first)} Your birthday certificate is ready in the portal.`, messageAr: `${birthdayTextAr(first)} شهادة عيد الميلاد جاهزة على البوابة.`, relatedId: p.id }), { includeStudent: true })
+      await notifyFamilies([p.id], 'BIRTHDAY', (st) => ({ title: `Happy birthday ${first}! 🎂`, titleAr: `كل سنة ${forChild(st, 'وانت طيب', 'وانتي طيبة')} يا ${first}! 🎂`, message: `${birthdayText(first)} Your birthday certificate is ready in the portal.`, messageAr: `${birthdayTextAr(first, forChild(st, '', 'f') === 'f')} شهادة عيد الميلاد جاهزة على البوابة.`, relatedId: p.id }), { includeStudent: true })
       if (bdayType?.isActive) {
         try {
           await prisma.discountAssignment.create({

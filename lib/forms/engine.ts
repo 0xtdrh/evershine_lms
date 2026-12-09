@@ -458,6 +458,6 @@ export async function refOptions(slug: string, fieldId: string) {
     case 'COURSE': return (await prisma.academicSubject.findMany({ where: { isActive: true, ...only }, select: { id: true, name: true }, orderBy: { name: 'asc' } })).map((x) => ({ id: x.id, name: x.name }))
     case 'LEVEL': return (await prisma.level.findMany({ where: { isActive: true, ...only }, select: { id: true, name: true, subject: { select: { name: true } } }, orderBy: [{ subjectId: 'asc' }, { order: 'asc' }] })).map((x) => ({ id: x.id, name: `${x.subject.name} · ${x.name}` }))
     case 'CAMPUS': return (await prisma.campus.findMany({ where: { isActive: true, ...only }, select: { id: true, name: true }, orderBy: { name: 'asc' } })).map((x) => ({ id: x.id, name: x.name }))
-    case 'GROUP': return (await prisma.classSection.findMany({ where: { status: 'ACTIVE', ...only }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 })).map((x) => ({ id: x.id, name: `${x.className} ${x.sectionName}`.trim() }))
+    case 'GROUP': return (await prisma.classSection.findMany({ where: { status: 'ACTIVE', isActive: true, kind: { not: 'RECORDED' }, ...only } as never, /* security review 2 (9/12): a recorded-course group is named after its one student — never on a public form */ select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 })).map((x) => ({ id: x.id, name: `${x.className} ${x.sectionName}`.trim() }))
   }
 }

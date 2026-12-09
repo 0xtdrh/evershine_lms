@@ -12,6 +12,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
@@ -63,6 +64,5 @@ export async function countHit(key: string): Promise<void> {
 
 /** Client IP from the proxy headers (Vercel and Hostinger both set x-forwarded-for). */
 export function requestIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return (forwarded || request.headers.get('x-real-ip')?.trim() || 'unknown').slice(0, 64)
+  return clientIpFrom(request.headers) ?? 'unknown'
 }

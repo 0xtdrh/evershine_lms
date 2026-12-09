@@ -13,6 +13,6 @@ export async function POST(request: NextRequest) {
   if (!(await rateLimit(`live-join:${requestIp(request)}`, 60, 10 * MINUTE)).ok) return errorResponse('RATE_LIMITED', 'Too many tries — wait a little · محاولات كتير — استنى شوية', 429)
   try {
     const v = z.object({ code: z.string().max(12), studentId: z.string().max(40), deviceKey: z.string().min(8).max(64) }).parse(await request.json())
-    return successResponse(await joinByName(cleanCode(v.code), v.studentId, v.deviceKey))
+    return successResponse(await joinByName(cleanCode(v.code), v.studentId, v.deviceKey, requestIp(request)))
   } catch (e) { return liveFail(e) }
 }

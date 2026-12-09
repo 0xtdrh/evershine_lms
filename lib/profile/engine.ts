@@ -14,7 +14,7 @@ import { studentViewer } from '@/lib/students/access'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { studentSkills } from '@/lib/reports/lms-summary'
 import { canManageStudent } from '@/lib/passport/engine'
-import { notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifications/events'
+import { forChild, notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { journeyData } from './journey-data'
 import { mapLook } from './journey'
 import {
@@ -346,7 +346,7 @@ export async function anniversaryRecaps(now = new Date()) {
   for (const s of today.slice(0, 500)) {
     const tag = `${s.id}:${now.getUTCFullYear()}`
     if (await prisma.notification.findFirst({ where: { type: 'PROFILE_RECAP', relatedId: tag }, select: { id: true } })) continue
-    sent += await notifyFamilies([s.id], 'PROFILE_RECAP', (x) => ({ title: 'A year at TechNova 🎉', titleAr: 'سنة كمان في TechNova 🎉', message: `${x.firstName} has another year at TechNova — open the profile to see the year in numbers.`, messageAr: `${x.firstName} كمّل سنة كمان في TechNova — افتح البروفايل وشوف السنة بالأرقام.`, relatedId: tag }), { includeStudent: true })
+    sent += await notifyFamilies([s.id], 'PROFILE_RECAP', (x) => ({ title: 'A year at TechNova 🎉', titleAr: 'سنة كمان في TechNova 🎉', message: `${x.firstName} has another year at TechNova — open the profile to see the year in numbers.`, messageAr: `${x.firstName} ${forChild(x, 'كمّل', 'كمّلت')} سنة كمان في TechNova — افتح البروفايل وشوف السنة بالأرقام.`, relatedId: tag }), { includeStudent: true })
   }
   return { students: today.length, sent }
 }

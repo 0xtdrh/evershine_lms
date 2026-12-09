@@ -9,7 +9,7 @@ import { Check, Plus, Star, X } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { cairoToday } from '@/lib/dates/cairo'
-import type { ChildAnswer, ContactAnswer, FormField } from '@/lib/forms/rules'
+import { isSafeFormLink, type ChildAnswer, type ContactAnswer, type FormField } from '@/lib/forms/rules'
 
 export type Prefill = { contact: ContactAnswer; children: ChildAnswer[] } | null
 
@@ -54,7 +54,7 @@ function Input({ f, value, onChange, kids, slug, prefill }: { f: FormField; valu
       return (
         <button type="button" onClick={() => onChange(value === true ? false : true)} className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 text-start transition active:scale-[0.99] ${value === true ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
           <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${value === true ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'}`}>{value === true && <Check className="h-4 w-4" />}</span>
-          <span className="text-sm text-slate-700">{L('I agree', 'موافق')}{f.link && <> — <a href={f.link} target="_blank" rel="noopener" className="text-indigo-600 underline" onClick={(e) => e.stopPropagation()}>{L('read', 'اقرا')}</a></>}</span>
+          <span className="text-sm text-slate-700">{L('I agree', 'موافق')}{f.link && isSafeFormLink(f.link) && <> — <a href={f.link} target="_blank" rel="noopener" className="text-indigo-600 underline" onClick={(e) => e.stopPropagation()}>{L('read', 'اقرا')}</a></>}</span>
         </button>
       )
     case 'RATING':

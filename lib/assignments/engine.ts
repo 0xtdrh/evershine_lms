@@ -19,7 +19,7 @@ import { getBaseUploadFolder } from '@/lib/cloudinary'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { groupLessons, studentLessonGroups, studentLessonAccess, studentInGroup, canManageGroupLessons, type GroupLessons } from '@/lib/lms/engine'
 import { getLmsSettings } from '@/lib/lms/settings'
-import { ageOn, cairoYmd } from '@/lib/dates/cairo'
+import { ageOn, cairoYmd, arDay } from '@/lib/dates/cairo'
 import { runToolCheck } from './tool-fetch'
 import {
   assignmentDataSchema, canSubmit, finalScore, gradeQuestions, manualKinds, manualMax, penaltyFor, percentOf,
@@ -173,9 +173,12 @@ export async function studentAssignment(studentId: string, groupId: string, bloc
     getLmsSettings(),
   ])
   const dueAt = await studentDue(groupId, studentId, a, policy)
-  const check = canSubmit({ now: new Date(), dueAt, policy, status: sub?.status ?? null, attempt: sub?.attempt ?? 0 })
+  let check = canSubmit({ now: new Date(), dueAt, policy, status: sub?.status ?? null, attempt: sub?.attempt ?? 0 })
   const age = student?.dateOfBirth ? ageOn(student.dateOfBirth, cairoYmd()) : null
   const vis = visibility(policy, { dueAt, nextSessionAt: a.nextSessionAt }, sub)
+  // security review 2 (9/12): once this student has seen the right answers, no hand-in again (see the key → resubmit for full marks).
+  // An instructor «return for changes» still opens it on purpose.
+  if (check.ok && vis.answers && data.questions.length && (sub?.status === 'SUBMITTED' || sub?.status === 'GRADED')) check = { ok: false, late: check.late, code: 'ANSWERS_OUT', message: 'The answers are out — handing in again is closed · الإجابات اتعرضت — مينفعش تسلّم تاني' }
   let view = submissionView(sub)
   // grade, feedback, rubric choices and question ticks stay hidden until their release time
   if (view && view.status === 'GRADED' && !vis.grades) view = { ...view, score: null, autoScore: null, autoDetail: null, rubricScores: null, feedback: null, toolResult: null, feedbackAudio: null }
@@ -525,7 +528,7 @@ export async function assignmentReminders(now = new Date()) {
       if (a.dueAt && a.dueAt.getTime() > now.getTime() && a.dueAt.getTime() - now.getTime() <= DAY) {
         const handed = new Set((await prisma.assignmentSubmission.findMany({ where: { classSectionId: g.id, blockId: a.blockId, status: { not: 'DRAFT' } }, select: { studentId: true } })).map((s) => s.studentId))
         for (const sid of students.filter((x) => !handed.has(x))) {
-          if (await notice('DUE_SOON', sid)) out.dueSent += await notifyFamilies([sid], 'ASSIGNMENT_DUE', (st) => ({ title: 'Homework due soon', titleAr: 'ميعاد الواجب قرّب', message: `${st.firstName}: "${title}" is due ${a.dueAt!.toISOString().slice(0, 10)}.`, messageAr: `${st.firstName}: آخر ميعاد لـ «${titleAr}» يوم ${a.dueAt!.toISOString().slice(0, 10)}.`, relatedId: null }), { includeStudent: true })
+          if (await notice('DUE_SOON', sid)) out.dueSent += await notifyFamilies([sid], 'ASSIGNMENT_DUE', (st) => ({ title: 'Homework due soon', titleAr: 'ميعاد الواجب قرّب', message: `${st.firstName}: "${title}" is due ${a.dueAt!.toISOString().slice(0, 10)}.`, messageAr: `${st.firstName}: آخر ميعاد لـ «${titleAr}» يوم ${arDay(a.dueAt)}.`, relatedId: null }), { includeStudent: true })
         }
       }
     }

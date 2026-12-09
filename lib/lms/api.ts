@@ -5,6 +5,7 @@ import { errors, errorResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { assertGuardianAccessToStudent } from '@/lib/academic/guardian'
 import { isModuleOn } from '@/lib/platform/settings'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export interface PortalViewer { userId: string; role: string; studentId: string; asParent: boolean }
 
@@ -31,4 +32,4 @@ export async function portalLessonViewer(studentIdParam?: string | null): Promis
   return { err: errors.forbidden('Lessons are for students and parents') }
 }
 
-export const clientIp = (request: Request) => request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
+export const clientIp = (request: Request) => clientIpFrom(request.headers)

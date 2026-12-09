@@ -7107,6 +7107,8 @@ model LiveClass {
   startedById       String    @db.VarChar(40)
   startedAt         DateTime  @default(now())
   endedAt           DateTime?
+  /// security review 2 (9/12): the classroom addresses (projector / remote), last 5 — names taken elsewhere are flagged
+  roomIps           Json?
   attendanceSavedAt DateTime?
   /// S239 / S224 pilot: the instructor's one-tap opinion after the lesson (1 bad · 2 so-so · 3 good) + a note
   feedback          Int?
@@ -7122,6 +7124,7 @@ model LiveJoin {
   liveId     String   @db.VarChar(40)
   studentId  String   @db.VarChar(40)
   deviceKey  String?  @db.VarChar(64)
+  ip         String?  @db.VarChar(64)
   token      String   @unique @db.VarChar(40)
   viaAccount Boolean  @default(false)
   approved   Boolean  @default(false)

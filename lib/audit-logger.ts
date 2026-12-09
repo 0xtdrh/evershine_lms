@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { NextRequest } from 'next/server'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export type AuditLogChanges = Record<string, unknown> | null
 
@@ -21,7 +22,7 @@ export async function logAudit(params: {
   const { prismaClient, userId, action, entityType, entityId, changes, request } = params
 
   const ipAddress =
-    request?.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+    clientIpFrom(request?.headers) ||
     (request as any)?.ip ||
     null
   const userAgent = request?.headers.get('user-agent') || null

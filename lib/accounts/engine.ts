@@ -49,7 +49,7 @@ export async function accountByPhone(phone: string) {
 }
 
 export class AccountError extends Error {
-  constructor(public code: 'ACCOUNT_EXISTS' | 'EMAIL_USED' | 'BAD_PHONE' | 'BAD_PARTNER' | 'TOO_YOUNG' | 'NOT_FOUND' | 'LINK_BAD' | 'ENROLLED' | 'HAS_BOOKING', message: string) { super(message) }
+  constructor(public code: 'ACCOUNT_EXISTS' | 'EMAIL_USED' | 'BAD_PHONE' | 'BAD_PARTNER' | 'TOO_YOUNG' | 'NOT_FOUND' | 'LINK_BAD' | 'ENROLLED' | 'HAS_BOOKING' | 'TOO_MANY', message: string) { super(message) }
 }
 
 async function freeLoginEmail(email: string | null | undefined, phone: string) {
@@ -154,7 +154,10 @@ function memberData(guardianId: string, m: MemberInput) {
 }
 export const guardianOfUser = (userId: string) => prisma.guardian.findUnique({ where: { userId }, select: { id: true, firstName: true, lastName: true, phoneNumber: true, email: true, country: true, city: true, selfAccount: true, signupSource: true, partnerId: true } })
 
+/** security review 2 (9/12): a family account holds at most this many people (fake children would eat gift seats / fill the CRM). */
+export const MAX_FAMILY_MEMBERS = 12
 export async function addMember(guardianId: string, m: MemberInput) {
+  if ((await prisma.familyMember.count({ where: { guardianId } })) >= MAX_FAMILY_MEMBERS) throw new AccountError('TOO_MANY', `A family account holds up to ${MAX_FAMILY_MEMBERS} people: ask TechNova · حساب العيلة ياخد لحد ${MAX_FAMILY_MEMBERS} أفراد: كلّم TechNova`)
   if (ageOn(m.dob, cairoToday()) < 2 || ageOn(m.dob, cairoToday()) > 90) throw new AccountError('TOO_YOUNG', 'Check the date of birth · راجع تاريخ الميلاد')
   return prisma.familyMember.create({ data: memberData(guardianId, m) })
 }

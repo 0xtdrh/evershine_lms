@@ -522,6 +522,13 @@ export async function setProgress(studentId: string, groupId: string, blockId: s
   if (!access.ok) return fail(access.code!, access.message!)
   // S75: an interactive video is done by answering its questions on the server, never by a tick
   if (b.type === 'VIDEO' && parseInteractive((b.data as { interactive?: unknown } | null)?.interactive)) return fail('VALIDATION_ERROR', 'Answer the video questions to finish it · جاوب أسئلة الفيديو علشان يخلص')
+  // security review 2 (9/12): a tick never finishes graded work, and in a recorded course (finished = certificate) the
+  // activities / uploaded videos finish only by doing them (a result, 90% watched) — not by a tick sent to the API
+  if (done) {
+    const d = (b.data ?? {}) as { protected?: { videoId?: string }; media?: { publicId?: string } }
+    const tracked = b.type === 'H5P' || b.type === 'HTML' || (b.type === 'VIDEO' && (!!d.protected?.videoId || !!d.media?.publicId))
+    if (b.type === 'QUIZ' || b.type === 'ASSIGNMENT' || (tracked && access.group?.group.kind === 'RECORDED')) return fail('VALIDATION_ERROR', 'This one finishes by itself when you complete it · ده بيخلص لوحده لما تعمله')
+  }
   if (done) {
     await prisma.lessonProgress.upsert({
       where: { studentId_blockId: { studentId, blockId } },
@@ -533,7 +540,7 @@ export async function setProgress(studentId: string, groupId: string, blockId: s
   return { ok: true }
 }
 
-export async function logLessonView(row: { userId: string; studentId?: string | null; classSectionId?: string | null; sessionId: string; blockId?: string | null; kind: 'SESSION' | 'MEDIA'; ip?: string | null; userAgent?: string | null }) {
+export async function logLessonView(row: { userId: string; studentId?: string | null; classSectionId?: string | null; sessionId: string; blockId?: string | null; kind: 'SESSION' | 'MEDIA' | 'H5P'; ip?: string | null; userAgent?: string | null }) {
   try {
     await prisma.lessonView.create({ data: { ...row, ip: row.ip?.slice(0, 64) ?? null, userAgent: row.userAgent?.slice(0, 300) ?? null } as Prisma.LessonViewUncheckedCreateInput })
   } catch (err) {

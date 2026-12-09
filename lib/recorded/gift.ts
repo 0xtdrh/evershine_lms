@@ -16,7 +16,7 @@ export type GiftCourse = {
   giftSeats: number | null
 }
 
-export type GiftProblem = 'OFF' | 'NOT_FREE' | 'NOT_YET' | 'ENDED' | 'AGE' | 'FULL'
+export type GiftProblem = 'OFF' | 'NOT_FREE' | 'NOT_YET' | 'ENDED' | 'AGE' | 'FULL' | 'LEARNING'
 export const GIFT_PROBLEM_TEXT: Record<GiftProblem, { en: string; ar: string }> = {
   OFF: { en: 'This gift is not open now', ar: 'الهدية دي مش متاحة دلوقتي' },
   NOT_FREE: { en: 'This course is not free', ar: 'الكورس ده مش مجاني' },
@@ -24,6 +24,7 @@ export const GIFT_PROBLEM_TEXT: Record<GiftProblem, { en: string; ar: string }> 
   ENDED: { en: 'This gift has ended', ar: 'الهدية دي خلصت' },
   AGE: { en: 'This gift is not for this age', ar: 'الهدية دي مش للسن ده' },
   FULL: { en: 'All the gift seats were taken', ar: 'أماكن الهدية خلصت' },
+  LEARNING: { en: 'The gift is for children who are not learning with us yet', ar: 'الهدية للأطفال اللي لسه مش بيتعلموا معانا' },
 }
 
 /** Can a NEW family's child (no paid booking yet) take this gift now? */

@@ -86,6 +86,14 @@ export async function checkHtmlOption(user: User, input: { groupId: string; bloc
 export interface ResultInput { groupId: string; blockId: string; score?: number | null; maxScore?: number | null; completed?: boolean; details?: unknown }
 
 /** Saves a student's result (best score kept; completion ticks the lesson item). */
+/** security review 2 (9/12): the player was opened by this student (kept as a LessonView «H5P»). */
+export async function notePlayOpened(userId: string, studentId: string, groupId: string, blockId: string) {
+  const b = await loadBlock(blockId)
+  if (!b || b.type !== 'H5P') return
+  const { logLessonView } = await import('@/lib/lms/engine')
+  await logLessonView({ userId, studentId, classSectionId: groupId, sessionId: b.sessionId, blockId, kind: 'H5P' })
+}
+
 export async function saveResult(user: User, input: ResultInput): Promise<{ ok: boolean; code?: string; message?: string; score?: number | null; max?: number | null; server?: boolean }> {
   const access = await playAccess(user, input.blockId, input.groupId)
   if (!access.ok || !access.studentId) return { ok: false, code: access.code ?? 'FORBIDDEN', message: access.message ?? 'Only the student saves a result' }
@@ -121,6 +129,13 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
     if (score != null && sent.length) { const right = sent.filter((a) => a.firstCorrect).length; if (score > right) { flag = 'MISMATCH'; score = right } }
     const opened = await prisma.lessonState.findUnique({ where: { studentId_blockId_classSectionId: { studentId: access.studentId, blockId: input.blockId, classSectionId: input.groupId } }, select: { createdAt: true } }).catch(() => null)
     if (input.completed && opened && Date.now() - opened.createdAt.getTime() < 15_000 && (sent.length >= 3 || (score ?? 0) > 0)) flag = flag ?? 'FAST'
+  }
+  // security review 2 (9/12): an H5P package scores itself in the browser — a result with no opening of the player, or a
+  // «done» with a score seconds after opening, is flagged (flagged scores never count in level results; the instructor sees it)
+  if (b?.type === 'H5P') {
+    const opened = await prisma.lessonView.findFirst({ where: { studentId: access.studentId, blockId: input.blockId, kind: 'H5P' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }).catch(() => null)
+    if (!opened) flag = 'NOPLAY'
+    else if (input.completed && (score ?? 0) > 0 && Date.now() - opened.createdAt.getTime() < 15_000) flag = 'FAST'
   }
   const key = { blockId_studentId_classSectionId: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId } }
   const old = await prisma.h5PResult.findUnique({ where: key })

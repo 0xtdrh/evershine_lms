@@ -5,14 +5,15 @@ import { requireSession } from '@/lib/academic/api-helpers'
 import { successResponse } from '@/lib/api-response'
 import { controlLive, liveForStaff } from '@/lib/live/engine'
 import { liveFail } from '@/lib/live/http'
+import { requestIp } from '@/lib/rate-limit-db'
 
 export const dynamic = 'force-dynamic'
 const who = (s: { user: { id: string; role?: string | null } }) => ({ id: s.user.id, role: String(s.user.role), campusId: (s.user as { campusId?: string | null }).campusId ?? null })
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireSession()
   if (error) return error
-  try { return successResponse(await liveForStaff(who(session!), (await params).id)) } catch (e) { return liveFail(e) }
+  try { return successResponse(await liveForStaff(who(session!), (await params).id, requestIp(request))) } catch (e) { return liveFail(e) }
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

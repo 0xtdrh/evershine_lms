@@ -50,7 +50,7 @@ export function QuizForm({ data, onChange, subjectId }: { data: Record<string, u
         <label className="flex items-center gap-1">{L('Show correct answers', 'إظهار الإجابات الصح')}
           <Select value={(data.showAnswers as string) ?? 'AFTER_CLOSE'} onValueChange={(v) => set({ showAnswers: v })}>
             <SelectTrigger className="h-8 w-52 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="NEVER">{L('Never', 'أبدًا')}</SelectItem><SelectItem value="AFTER_SUBMIT">{L('Right after handing in', 'بعد التسليم على طول')}</SelectItem><SelectItem value="AFTER_CLOSE">{L('When no tries are left / the quiz is closed', 'لما المحاولات تخلص / الكويز يتقفل')}</SelectItem></SelectContent>
+            <SelectContent><SelectItem value="NEVER">{L('Never', 'أبدًا')}</SelectItem><SelectItem value="AFTER_SUBMIT">{L('Right after handing in (the last try)', 'بعد التسليم على طول (آخر محاولة)')}</SelectItem><SelectItem value="AFTER_CLOSE">{L('When no tries are left / the quiz is closed', 'لما المحاولات تخلص / الكويز يتقفل')}</SelectItem></SelectContent>
           </Select>
         </label>
       </div>

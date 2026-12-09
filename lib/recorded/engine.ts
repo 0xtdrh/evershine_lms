@@ -16,7 +16,7 @@ import { isLevelOfferedIn } from '@/lib/delivery/catalog'
 import { createCycleInvoice } from '@/lib/groups/sync-progress'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { generateCertificateNumber } from '@/lib/certificates/generate-number'
-import { notifyFamilies } from '@/lib/notifications/events'
+import { forChild, notifyFamilies } from '@/lib/notifications/events'
 import { parseQuiz } from '@/lib/quizzes/engine'
 import { quizScore } from '@/lib/quizzes/rules'
 import { resolveEdition } from '@/lib/lms/engine'
@@ -262,7 +262,7 @@ async function certificateOnce(studentId: string, groupId: string) {
         subjectId: g.level?.subjectId, remarks: `RECORDED:${g.levelId}`, isRevealed: course.autoReveal, ...(course.autoReveal && { revealedAt: new Date(), revealedBy: 'system' }),
       },
     })
-    if (course.autoReveal) await notifyFamilies([studentId], 'CERTIFICATE_ISSUED', (s) => ({ title: 'Certificate ready', message: `${s.firstName} finished the course: the certificate is ready.`, titleAr: 'الشهادة جاهزة', messageAr: `${s.firstName} خلص الكورس: الشهادة جاهزة.`, relatedId: groupId }), { includeStudent: true })
+    if (course.autoReveal) await notifyFamilies([studentId], 'CERTIFICATE_ISSUED', (s) => ({ title: 'Certificate ready', message: `${s.firstName} finished the course: the certificate is ready.`, titleAr: 'الشهادة جاهزة', messageAr: `${s.firstName} ${forChild(s, 'خلّص', 'خلّصت')} الكورس: الشهادة جاهزة.`, relatedId: groupId }), { includeStudent: true })
     return true
   } catch (err) {
     console.error('[RECORDED_CERTIFICATE]', err)
@@ -296,7 +296,7 @@ export async function recordedDailyJob() {
   const from = new Date(Date.now() + 2 * 86_400_000), to = new Date(Date.now() + 3 * 86_400_000)
   const ending = await prisma.classSection.findMany({ where: { kind: KIND_RECORDED, isActive: true, accessPlan: 'SUBSCRIPTION', accessEndsAt: { gte: from, lt: to } }, select: { id: true, level: { select: { name: true } }, enrollments: { where: { status: 'ACTIVE' }, select: { studentId: true } } } })
   for (const g of ending) {
-    await notifyFamilies(g.enrollments.map((e) => e.studentId), 'RECORDED_ENDING', (s) => ({ title: 'Subscription ends soon', message: `${s.firstName}: ${g.level?.name ?? ''} ends in 3 days. Renew it to keep watching.`, titleAr: 'الاشتراك قرب يخلص', messageAr: `${s.firstName}: ${g.level?.name ?? ''} بيخلص بعد 3 أيام. جدّد علشان يكمل.`, relatedId: g.id }))
+    await notifyFamilies(g.enrollments.map((e) => e.studentId), 'RECORDED_ENDING', (s) => ({ title: 'Subscription ends soon', message: `${s.firstName}: ${g.level?.name ?? ''} ends in 3 days. Renew it to keep watching.`, titleAr: 'الاشتراك قرب يخلص', messageAr: `${s.firstName}: ${g.level?.name ?? ''} بيخلص بعد 3 أيام. جدّد علشان ${forChild(s, 'يكمّل', 'تكمّل')}.`, relatedId: g.id }))
   }
   return { synced: groups.length, ending: ending.length }
 }

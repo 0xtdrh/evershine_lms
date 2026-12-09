@@ -93,7 +93,9 @@ async function context(studentId: string, groupId: string, blockId: string) {
 /** May the student see the correct answers of a finished attempt? */
 function answersVisible(data: QuizData, c: { used: number; allowed: number; closed: boolean }) {
   if (data.showAnswers === 'NEVER') return false
-  if (data.showAnswers === 'AFTER_SUBMIT') return true
+  // security review 2 (9/12): «right after handing in» while tries are left = see the key, then retake for full marks.
+  // The key waits for the last try (or the close); until then the student sees right / wrong only.
+  if (data.showAnswers === 'AFTER_SUBMIT') return c.closed || c.used >= c.allowed
   return c.closed || c.used >= c.allowed
 }
 

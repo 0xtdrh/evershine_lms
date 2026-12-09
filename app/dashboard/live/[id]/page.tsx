@@ -22,7 +22,7 @@ interface Live {
   id: string; code: string; displayToken: string; step: number; locked: boolean; endedAt: string | null; attendanceSavedAt: string | null
   group: { id: string; name: string }; lesson: { number: number; title: string; notes: string | null }
   steps: { id: string; type: string; titleEn: string | null; titleAr: string | null }[]
-  joins: { studentId: string; name: string; viaAccount: boolean; approved: boolean; late: number; state: string }[]
+  joins: { studentId: string; name: string; viaAccount: boolean; approved: boolean; late: number; state: string; outside?: boolean }[]
   attendance: { studentEnrollmentId: string; studentId: string; name: string; status: string; late: number; joined: boolean }[]
 }
 
@@ -98,7 +98,8 @@ export default function LiveRemote() {
           {waiting.length > 0 && (
             <div className="space-y-1.5 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm">
               <div className="flex items-center justify-between"><b className="text-sky-900">{L('Waiting to join', 'مستنيين يدخلوا')} ({waiting.length})</b><button type="button" onClick={() => act.mutate({ approve: 'ALL' })} className="min-h-9 rounded-full bg-sky-600 px-3 text-xs font-semibold text-white">{L('Let all in', 'دخّل الكل')}</button></div>
-              {waiting.map((w) => <div key={w.studentId} className="flex items-center gap-2"><span className="flex-1">{w.name}</span><button type="button" onClick={() => act.mutate({ approve: w.studentId })} className="min-h-9 rounded-full bg-white px-3 text-xs">{L('Let in', 'دخّله')}</button><button type="button" onClick={() => act.mutate({ refuse: w.studentId })} className="min-h-9 rounded-full px-3 text-xs text-rose-600">{L('Not him', 'مش هو')}</button></div>)}
+              {waiting.some((w) => w.outside) && <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{L('🏠 = joined from another network (not the classroom) — «Let all in» skips them; make sure the child is really here', '🏠 = داخل من شبكة تانية (مش شبكة الفصل) — «دخّل الكل» مش بيدخّلهم؛ اتأكد إن الطفل موجود فعلًا')}</p>}
+              {waiting.map((w) => <div key={w.studentId} className="flex items-center gap-2"><span className="flex-1">{w.outside ? '🏠 ' : ''}{w.name}</span><button type="button" onClick={() => act.mutate({ approve: w.studentId })} className="min-h-9 rounded-full bg-white px-3 text-xs">{L('Let in', 'دخّله')}</button><button type="button" onClick={() => act.mutate({ refuse: w.studentId })} className="min-h-9 rounded-full px-3 text-xs text-rose-600">{L('Not him', 'مش هو')}</button></div>)}
             </div>
           )}
           <div className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">

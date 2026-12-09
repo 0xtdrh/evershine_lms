@@ -133,7 +133,7 @@ function Activities({ groupId }: { groupId: string }) {
               {data.students.map((st) => {
                 const r = a.results.find((x) => x.studentId === st.id)
                 const k = `${a.blockId}:${st.id}`
-                return <button type="button" key={st.id} disabled={!r?.answers?.length} onClick={() => setOpen(open === k ? null : k)} className={`rounded-full border px-2 py-0.5 text-xs ${!r ? 'border-slate-200 text-slate-400' : r.flag ? 'border-rose-300 bg-rose-50 text-rose-700' : (r.percent ?? 100) >= 50 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{st.name}: {r ? (r.percent != null ? `${r.percent}%` : '✓') : '—'}{r?.flag ? ` ⚠ ${r.flag === 'FAST' ? L('too fast', 'سريع جدًا') : L('does not match', 'مش متطابقة')}` : ''}</button>
+                return <button type="button" key={st.id} disabled={!r?.answers?.length} onClick={() => setOpen(open === k ? null : k)} className={`rounded-full border px-2 py-0.5 text-xs ${!r ? 'border-slate-200 text-slate-400' : r.flag ? 'border-rose-300 bg-rose-50 text-rose-700' : (r.percent ?? 100) >= 50 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{st.name}: {r ? (r.percent != null ? `${r.percent}%` : '✓') : '—'}{r?.flag ? ` ⚠ ${r.flag === 'FAST' ? L('too fast', 'سريع جدًا') : r.flag === 'NOPLAY' ? L('never opened', 'ماتفتحش') : L('does not match', 'مش متطابقة')}` : ''}</button>
               })}
             </div>
             {/* S84 / S100: the answers of the opened student, and why a score is flagged (it never counts in the grade) */}

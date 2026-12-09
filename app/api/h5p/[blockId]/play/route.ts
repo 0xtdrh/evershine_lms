@@ -6,7 +6,7 @@
 
 import { auth } from '@/lib/auth'
 import { errors } from '@/lib/api-response'
-import { playAccess } from '@/lib/h5p/engine'
+import { notePlayOpened, playAccess } from '@/lib/h5p/engine'
 import { signH5pToken } from '@/lib/h5p/token'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +20,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ bloc
   const groupId = new URL(request.url).searchParams.get('g')
   const a = await playAccess({ id: session.user.id, role: session.user.role }, blockId, groupId)
   if (!a.ok) return new Response(`<!doctype html><meta charset="utf-8"><p style="font:14px sans-serif;color:#b91c1c">${esc(a.message ?? 'Not allowed')}</p>`, { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+  // security review 2 (9/12): when the student opened it — a result with no opening (or «done» in seconds) is flagged
+  if (a.studentId && groupId) await notePlayOpened(session.user.id, a.studentId, groupId, blockId)
   const base = `/api/h5p/${encodeURIComponent(blockId)}/f/${signH5pToken(blockId, a.viewer!)}`
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

@@ -13,11 +13,18 @@ import { HOUR, MINUTE, rateLimit, requestIp } from '@/lib/rate-limit-db'
  * Only non-sensitive fields are returned — never phone numbers, addresses,
  * financial data, or any other student PII beyond the display name.
  */
+/** «Ahmed M.» */
+function maskedName(first: string, last: string) {
+  const f = (first ?? '').trim().split(/\s+/)[0] ?? ''
+  const l = (last ?? '').trim()
+  return `${f}${l ? ` ${l[0]}.` : ''}`.trim()
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ certificateNumber: string }> }
 ) {
-  const limited = await rateLimit(`verify:ip:${requestIp(req)}`, 60, 10 * MINUTE)
+  const limited = await rateLimit(`verify:ip:${requestIp(req)}`, 20, 10 * MINUTE)
   if (!limited.ok) return NextResponse.json({ success: false, error: 'Too many requests. Please try again later.' }, { status: 429 })
   const { certificateNumber } = await params
 
@@ -58,7 +65,9 @@ export async function GET(
       issuedDate: certificate.issuedDate,
       status: certificate.status,
       revokedReason: certificate.status === 'REVOKED' ? certificate.revokedReason : undefined,
-      studentName: certificate.student.fullNameEn || `${certificate.student.firstName} ${certificate.student.lastName}`,
+      // security review 2 (9/12): numbers run in order (TN-CERT-YYYY-NNNNN) — a full name per number let anyone list the
+      // children holding certificates. First name + the family initial is enough to match the paper in your hand.
+      studentName: maskedName(certificate.student.firstName, certificate.student.lastName),
       courseName: certificate.subject?.name ?? null,
       // WHY: don't leak that a certificate exists but is still awaiting the
       // reveal ceremony — treat it the same as "found and valid", since the

@@ -23,7 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const uses = await prisma.enrolmentCodeUse.findMany({ where: { codeId: { in: codes.map((c) => c.id) } }, orderBy: { createdAt: 'desc' } })
   const rows = codes.map((c) => ({ code: c.code, kind: c.kind, value: c.value, uses: c.uses, maxUses: c.maxUses, active: c.isActive, expiresAt: c.expiresAt, usedBy: uses.filter((u) => u.codeId === c.id).map((u) => ({ phone: phonesHidden(role) ? (maskPhone(u.phone) ?? '') : u.phone, at: u.createdAt })) }))
   if (request.nextUrl.searchParams.get('format') !== 'xlsx') return successResponse(rows)
-  if (!checkPermission(role, 'discounts', 'read')) return errors.forbidden()
+  // security review 2 (9/12): the whole list of codes in a file = managers only (owner 23/11: the desk does not export)
+  if (!checkPermission(role, 'discounts', 'update')) return errors.forbidden()
   const wb = await createBrandedWorkbook({
     title: `Enrolment codes ${decodeURIComponent(batch)}`, subtitle: `${rows.length} codes`, sheetName: 'Codes',
     columns: [{ header: 'Code', key: 'code', width: 18 }, { header: 'Kind', key: 'kind', width: 10 }, { header: 'Value', key: 'value', width: 10 }, { header: 'Used', key: 'uses', width: 8 }, { header: 'Max uses', key: 'maxUses', width: 10 }, { header: 'Active', key: 'active', width: 8 }, { header: 'Ends', key: 'ends', width: 12 }],

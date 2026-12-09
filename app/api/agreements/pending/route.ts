@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
 import { acceptAgreement, pendingAgreements } from '@/lib/agreements/engine'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const parsed = z.object({ agreementId: z.string().min(1), version: z.number().int().min(1) }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
+  const ip = clientIpFrom(request.headers)
   const r = await acceptAgreement({ agreementId: parsed.data.agreementId!, version: parsed.data.version!, userId: session.user.id, role: session.user.role, ip, userAgent: request.headers.get('user-agent') })
   if (!r.ok) return errors.conflict(r.message!)
   return successResponse({ ok: true }, 'Accepted')

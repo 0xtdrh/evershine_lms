@@ -6,9 +6,9 @@
  *  - Seats for new families + countdown (S88); finishing → a one-time discount code (S85) + the placement test link (S89).
  */
 import { prisma } from '@/lib/prisma'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, arDay } from '@/lib/dates/cairo'
 import { ageOn } from '@/lib/accounts/rules'
-import { notifyFamilies } from '@/lib/notifications/events'
+import { forChild, notifyFamilies } from '@/lib/notifications/events'
 import { canonPhone } from '@/lib/forms/rules'
 import { enrol, progressOf, RecordedError } from './engine'
 import { KIND_RECORDED } from './rules'
@@ -76,6 +76,8 @@ async function openGiftNow(guardianId: string, personKey: string, levelId: strin
   if (!g) throw err('OFF')
   const mine = await prisma.giftClaim.findFirst({ where: { guardianId, levelId, OR: [...(person.memberId ? [{ memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] } })
   if (mine?.studentId) return { studentId: mine.studentId, already: true }
+  // security review 2 (9/12): the same rule as the family's list — a child already in a group does not get the gift through the API
+  if (person.studentId && await prisma.studentEnrollment.count({ where: { studentId: person.studentId, status: 'ACTIVE', classSection: { kind: { not: KIND_RECORDED } } } })) throw err('LEARNING')
   const p = giftProblem(facts(g.c), person.age, g.used)
   if (p) throw err(p)
   const guardian = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { id: true, userId: true, firstName: true, lastName: true, phoneNumber: true, city: true, partnerId: true } })
@@ -144,7 +146,7 @@ export async function giftRewards(guardianId?: string) {
     await crm(c.guardianId, 'GIFT_DONE', `🏁 ${code ?? ''}`)
     await notifyFamilies([c.studentId!], 'GIFT_COURSE', (s) => ({
       title: `${s.firstName} finished the gift course 🎉`, message: code && reward ? `Your code ${code}: ${reward.percent}% off until ${reward.expiresAt}` : 'Well done!',
-      titleAr: `${s.firstName} خلّص الكورس الهدية 🎉`, messageAr: code && reward ? `كودك ${code}: خصم ${reward.percent}% لحد ${reward.expiresAt}` : 'برافو!', relatedId: c.id,
+      titleAr: `${s.firstName} ${forChild(s, 'خلّص', 'خلّصت')} الكورس الهدية 🎉`, messageAr: code && reward ? `كودك ${code}: خصم ${reward.percent}% لحد ${arDay(reward.expiresAt)}` : 'برافو!', relatedId: c.id,
     }))
     given++
   }

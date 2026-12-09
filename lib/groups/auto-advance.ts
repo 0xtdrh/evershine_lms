@@ -16,7 +16,7 @@ import { syncGroupProgress } from './sync-progress'
 import { getNextStep } from './next-step'
 import { advanceGroupCycle } from './advance'
 import { notifySeatFreed } from './capacity'
-import { notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifications/events'
+import { forChild, notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 
 export const autoAdvanceOn = async () => ((await getRenewalSettings()) as { autoAdvance?: boolean }).autoAdvance !== false
 
@@ -61,7 +61,7 @@ export async function autoAdvanceGroups(opts: { onlyGroupId?: string } = {}): Pr
       moves.push({ groupId: g.id, group: name, newGroupId, moved: continuing.length, leftOut })
       // families: moved + invoice made; «not continuing?» can still be answered (before paying / attending)
       await notifyFamilies(continuing, 'RENEWAL_REQUEST', (st) => ({
-        title: `${st.firstName} moved to next month`, titleAr: `${st.firstName} اتنقل للشهر الجاي`,
+        title: `${st.firstName} moved to next month`, titleAr: `${st.firstName} ${forChild(st, 'اتنقل', 'اتنقلت')} للشهر الجاي`,
         message: 'The new month\'s invoice is ready. Not continuing? Answer «not continuing» before paying.', messageAr: 'فاتورة الشهر الجديد طلعت. مش مكمّلين؟ رد «مش مكمّلين» قبل الدفع.',
       })).catch(() => null)
       const left = leftOut.length ? ` · ${leftOut.length} left out` : ''

@@ -17,7 +17,7 @@ import { loadPlaces } from '@/lib/places/server'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { LESSON_ENROLLMENT_STATUSES } from '@/lib/lms/engine'
-import { notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifications/events'
+import { forChild, notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { ensurePassport } from '@/lib/passport/engine'
 import { staffNames as staffNamesOf } from '@/lib/contacts/contact-log'
 import {
@@ -317,7 +317,7 @@ export async function decide(user: User, targetType: 'POST' | 'REPLY', id: strin
   if (won.count !== 1) throw bad('NOT_FOUND', 'Nothing to review', 'مفيش حاجة تتراجع')
   if (approve) {
     const p = await prisma.communityPost.findUnique({ where: { id: r.postId }, select: { authorStudentId: true, title: true } })
-    if (p && p.authorStudentId !== r.authorStudentId) await notifyFamilies([p.authorStudentId], 'COMMUNITY_UPDATE', (st) => ({ title: 'A classmate answered your question', titleAr: 'زميلك رد على سؤالك', message: `${st.firstName}: «${p.title.slice(0, 80)}»`, relatedId: r.postId }), { includeStudent: true })
+    if (p && p.authorStudentId !== r.authorStudentId) await notifyFamilies([p.authorStudentId], 'COMMUNITY_UPDATE', (st) => ({ title: 'A classmate answered your question', titleAr: 'زميلك رد على سؤالك', message: `${st.firstName}: «${p.title.slice(0, 80)}»`, messageAr: `${st.firstName}، فيه رد جديد على سؤالك: «${p.title.slice(0, 80)}»`, relatedId: r.postId }), { includeStudent: true })
   }
   return { ok: true }
 }
@@ -404,7 +404,7 @@ export async function pickWinners(user: User, challengeId: string, picks: { post
       await prisma.communityWinner.update({ where: { id: winnerId }, data: { discountAssignmentId } })
     }
     await notifyFamilies([e.authorStudentId], 'COMMUNITY_WIN', (st) => ({
-      title: `${st.firstName} won a TechNova challenge! 🏆`, titleAr: `${st.firstName} كسب تحدي TechNova! 🏆`,
+      title: `${st.firstName} won a TechNova challenge! 🏆`, titleAr: `${st.firstName} ${forChild(st, 'كسب', 'كسبت')} تحدي TechNova! 🏆`,
       message: `«${c.titleEn}»${stamp ? ' — a new stamp in the passport' : ''}${dtype ? ' — and a discount on the next invoice' : ''}.`,
       messageAr: `«${c.titleAr}»${stamp ? ' — ختم جديد في الجواز' : ''}${dtype ? ' — وخصم على الفاتورة الجاية' : ''}.`, relatedId: e.id,
     }), { includeStudent: true })

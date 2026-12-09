@@ -5,6 +5,7 @@ import { uploadProfileImageToCloudinary } from '@/lib/cloudinary'
 import { sendPendingNotification, sendAdminAdmissionAlert } from '@/lib/notifications'
 import { Gender } from '@prisma/client'
 import { rateLimit } from '@/lib/rate-limit-db'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 // ─── Validation Schema ────────────────────────────────────────────────────────
 
@@ -83,7 +84,7 @@ const GLOBAL_LIMIT = 30
 const GLOBAL_WINDOW_MS = 10 * 60 * 1000
 
 function ipOf(req: Request) {
-  return req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown'
+  return clientIpFrom(req.headers) || 'unknown'
 }
 
 async function tooManyFromIp(ip: string) {

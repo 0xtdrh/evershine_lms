@@ -18,6 +18,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export const LOCK_MINUTES = 15
 export const MAX_FAILS_PER_ACCOUNT = 5
@@ -57,10 +58,7 @@ async function recentFailures(where: { identifier: string } | { ip: string }, ma
 
 /** Client IP from the proxy headers (Vercel / Hostinger both set x-forwarded-for). */
 export function clientIp(request: Request | undefined): string {
-  const h = request?.headers
-  const forwarded = h?.get('x-forwarded-for')?.split(',')[0]?.trim()
-  const ip = forwarded || h?.get('x-real-ip')?.trim() || 'unknown'
-  return ip.slice(0, 64)
+  return clientIpFrom(request?.headers) ?? 'unknown'
 }
 
 export function accountKey(identifier: string): string {

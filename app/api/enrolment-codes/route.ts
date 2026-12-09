@@ -18,7 +18,7 @@ async function who(action: 'read' | 'create') {
   if (!session?.user) return { error: errors.unauthorized() }
   const role = normalizeRole(session.user.role)
   if (!role || !checkPermission(role, 'discounts', action)) return { error: errors.forbidden() }
-  return { userId: session.user.id }
+  return { userId: session.user.id, role }
 }
 
 export async function GET() {
@@ -45,6 +45,10 @@ export async function POST(request: NextRequest) {
   if (w.error) return w.error
   const parsed = batchSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+  // security review 2 (9/12): FREE / PREPAID codes skip the discount cap (a free course) — only discount managers (update) make them
+  const skipsCap = parsed.data.kind === 'FREE' || parsed.data.kind === 'PREPAID'
+  const mayMakeFree = checkPermission(w.role!, 'discounts', 'update')
+  if (skipsCap && !mayMakeFree) return errors.forbidden('Free and prepaid codes are made by a manager · الأكواد المجانية والمدفوعة مقدمًا يعملها مدير')
   if (await prisma.enrolmentCode.findFirst({ where: { batch: parsed.data.batch.toUpperCase() }, select: { id: true } })) return errors.badRequest('This batch name is used · اسم المجموعة ده مستخدم')
   return createdResponse(await createBatch(w.userId!, parsed.data))
 }

@@ -8,6 +8,7 @@ import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
 import { acceptGroupRules, pendingGroupRules } from '@/lib/rules/group-rules-engine'
 import { acceptRulesSchema } from '@/lib/rules/validation'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
   if (!session?.user) return errors.unauthorized()
   const parsed = acceptRulesSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
+  const ip = clientIpFrom(request.headers)
   const r = await acceptGroupRules({ userId: session.user.id, role: session.user.role, ...(parsed.data as { groupId: string; studentId: string; hash: string }), ip, userAgent: request.headers.get('user-agent') })
   if (!r.ok) return errors.conflict(r.message!)
   return successResponse({ ok: true }, 'Accepted')

@@ -6,7 +6,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, arDay } from '@/lib/dates/cairo'
 import { notifyFamilies } from '@/lib/notifications/events'
 import { buildSchedule, checkEdited, DEFAULT_PLANS, partsToRemind, planFor, plansSettingsSchema, scheduleStatus, type PlansSettings, type SchedulePart } from './rules'
 
@@ -106,7 +106,7 @@ export async function installmentsDailyJob() {
       await notifyFamilies([student.studentId], 'INSTALLMENT_DUE', (k) => ({
         title: `Instalment ${p.n} for ${k.firstName}`, titleAr: `القسط ${p.n} لـ ${k.firstName}`,
         message: `${p.left} EGP due on ${p.dueDate} (invoice ${student.challanNumber}).`,
-        messageAr: `${p.left} ج.م معاده ${p.dueDate} (فاتورة ${student.challanNumber}).`,
+        messageAr: `${p.left} ج.م معاده ${arDay(p.dueDate)} (فاتورة ${student.challanNumber}).`,
         relatedId: inv.id,
       }))
       await prisma.invoiceInstallment.updateMany({ where: { invoiceId: inv.id, n: p.n }, data: { remindedAt: new Date() } })

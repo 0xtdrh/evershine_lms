@@ -3,11 +3,12 @@
 import { errors, successResponse } from '@/lib/api-response'
 import { rateLimit } from '@/lib/rate-limit-db'
 import { publicShare } from '@/lib/passport/engine'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const ip = clientIpFrom(req.headers) || 'unknown'
   const rl = await rateLimit(`passport-share:${ip}`, 60, 10 * 60_000)
   if (!rl.ok) return errors.rateLimited(rl.resetAt)
   const { token } = await params

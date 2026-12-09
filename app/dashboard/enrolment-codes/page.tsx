@@ -74,7 +74,7 @@ export default function EnrolmentCodesPage() {
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-sm">{L('Batch name (English, e.g. NILE-SCHOOL)', 'اسم المجموعة (إنجليزي، مثلاً NILE-SCHOOL)')}<input dir="ltr" className={input} value={form.batch} onChange={(e) => setForm({ ...form, batch: e.target.value.toUpperCase() })} /></label>
             <label className="text-sm">{L('How many codes', 'عدد الأكواد')}<input type="number" min={1} max={500} className={input} value={form.count} onChange={(e) => setForm({ ...form, count: Number(e.target.value) })} /></label>
-            <label className="text-sm">{L('Kind', 'النوع')}<select className={input} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as CodeKind })}>{CODE_KINDS.map((k) => <option key={k} value={k}>{ar ? CODE_KIND_LABEL[k].ar : CODE_KIND_LABEL[k].en}</option>)}</select></label>
+            <label className="text-sm">{L('Kind', 'النوع')}<select className={input} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as CodeKind })}>{CODE_KINDS.filter((k) => can('discounts', 'update') || (k !== 'FREE' && k !== 'PREPAID')).map((k) => <option key={k} value={k}>{ar ? CODE_KIND_LABEL[k].ar : CODE_KIND_LABEL[k].en}</option>)}</select></label>
             {form.kind !== 'FREE' ? <label className="text-sm">{form.kind === 'PERCENT' ? L('Percent', 'النسبة %') : L('Amount (EGP)', 'المبلغ (جنيه)')}<input type="number" min={1} className={input} value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} /></label> : null}
             <label className="text-sm">{L('For how long', 'لمدة إيه')}<select className={input} value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })}><option value="FIRST_CYCLE">{L('First month / level only', 'أول شهر أو مستوى بس')}</option><option value="EVERY_CYCLE">{L('Every month', 'كل شهر')}</option><option value="ONE_TIME">{L('One invoice', 'فاتورة واحدة')}</option></select></label>
             <label className="text-sm">{L('Uses per code (empty = no limit)', 'مرات الاستخدام لكل كود (فاضي = مفتوح)')}<input type="number" min={1} className={input} value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} /></label>
@@ -120,7 +120,7 @@ export default function EnrolmentCodesPage() {
                   {b.scope === 'LISTING' ? <span className="text-sm text-slate-600">{L('chosen courses', 'كورسات محددة')}</span> : null}
                   <span className={`rounded-full px-2 py-0.5 text-xs ${b.active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{b.active ? L('on', 'شغال') : L('stopped', 'متوقف')}</span>
                   <span className="ms-auto flex gap-2">
-                    <a href={`/api/enrolment-codes/${encodeURIComponent(b.batch)}?format=xlsx`} className="rounded-lg border border-slate-300 px-3 py-1 text-sm text-slate-700">Excel</a>
+                    {can('discounts', 'update') && <a href={`/api/enrolment-codes/${encodeURIComponent(b.batch)}?format=xlsx`} className="rounded-lg border border-slate-300 px-3 py-1 text-sm text-slate-700">Excel</a>}
                     {can('discounts', 'update') ? <button type="button" onClick={() => void toggle(b)} className="rounded-lg border border-slate-300 px-3 py-1 text-sm text-slate-700">{b.active ? L('Stop', 'وقّف') : L('Start', 'شغّل')}</button> : null}
                   </span>
                 </div>

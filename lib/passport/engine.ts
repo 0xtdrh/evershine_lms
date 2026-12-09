@@ -19,7 +19,7 @@ import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/te
 import { studentAttendanceTimeline } from '@/lib/attendance/timeline'
 import { nextInSequence } from '@/lib/ids/sequence'
 import { generateCertificateNumber } from '@/lib/certificates/generate-number'
-import { notifyFamilies } from '@/lib/notifications/events'
+import { forChild, notifyFamilies } from '@/lib/notifications/events'
 import { studentViewer } from '@/lib/students/access'
 import { studentSkills } from '@/lib/reports/lms-summary'
 import { groupLessons } from '@/lib/lms/engine'
@@ -271,9 +271,9 @@ export async function evaluateStamps(studentId: string): Promise<number> {
   else if (fresh.length) {
     await notifyFamilies([studentId], 'PASSPORT_STAMP', (st) => ({
       title: 'New stamp in the passport',
-      titleAr: 'ختم جديد في الباسبور',
+      titleAr: 'ختم جديد في الجواز',
       message: `${st.firstName} got a new stamp: ${fresh.map((f) => (f.label ? `${f.name} (${f.label})` : f.name)).join(', ')}.`,
-      messageAr: `${st.firstName} خد ختم جديد: ${fresh.map((f) => (f.label ? `${f.name} (${f.label})` : f.name)).join('، ')}.`,
+      messageAr: `${st.firstName} ${forChild(st, 'خد', 'خدت')} ختم جديد: ${fresh.map((f) => (f.label ? `${f.name} (${f.label})` : f.name)).join('، ')}.`,
       relatedId: studentId,
     }), { includeStudent: true })
   }
@@ -321,7 +321,7 @@ export async function giveStamp(user: User, stampId: string, studentIds: string[
     try {
       await prisma.studentStamp.create({ data: { stampId, studentId: id, refKey, source: 'MANUAL', awardedById: user.id, note: note?.slice(0, 300) || null } })
       given++
-      await notifyFamilies([id], 'PASSPORT_STAMP', (st) => ({ title: 'New stamp in the passport', titleAr: 'ختم جديد في الباسبور', message: `${st.firstName} got a new stamp: ${s.nameEn}.`, messageAr: `${st.firstName} خد ختم جديد: ${s.nameAr || s.nameEn}.`, relatedId: id }), { includeStudent: true })
+      await notifyFamilies([id], 'PASSPORT_STAMP', (st) => ({ title: 'New stamp in the passport', titleAr: 'ختم جديد في الجواز', message: `${st.firstName} got a new stamp: ${s.nameEn}.`, messageAr: `${st.firstName} ${forChild(st, 'خد', 'خدت')} ختم جديد: ${s.nameAr || s.nameEn}.`, relatedId: id }), { includeStudent: true })
     } catch { /* already has it */ }
   }
   return { ok: true, value: { given } }
@@ -344,7 +344,7 @@ export async function scanEventStamp(user: User, stampId: string, code: string):
   let already = false
   try {
     await prisma.studentStamp.create({ data: { stampId, studentId: st.id, refKey, source: 'EVENT', awardedById: user.id } })
-    await notifyFamilies([st.id], 'PASSPORT_STAMP', (x) => ({ title: 'New stamp in the passport', titleAr: 'ختم جديد في الباسبور', message: `${x.firstName} got a new stamp: ${s.nameEn}.`, messageAr: `${x.firstName} خد ختم جديد: ${s.nameAr || s.nameEn}.`, relatedId: st.id }), { includeStudent: true })
+    await notifyFamilies([st.id], 'PASSPORT_STAMP', (x) => ({ title: 'New stamp in the passport', titleAr: 'ختم جديد في الجواز', message: `${x.firstName} got a new stamp: ${s.nameEn}.`, messageAr: `${x.firstName} ${forChild(x, 'خد', 'خدت')} ختم جديد: ${s.nameAr || s.nameEn}.`, relatedId: st.id }), { includeStudent: true })
   } catch { already = true }
   return { ok: true, value: { student: `${st.firstName} ${st.lastName}`.trim(), already } }
 }

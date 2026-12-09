@@ -13,7 +13,7 @@ import { randomBytes, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { canManageGroupLessons, studentSafeData } from '@/lib/lms/engine'
 import { visibleTo } from '@/lib/curriculum/blocks'
-import { attendanceFromLive, classCode, clampStep, deviceState, lateMinutes, liveSteps, nameFree, shortName } from './rules'
+import { addRoomIp, attendanceFromLive, classCode, clampStep, deviceState, lateMinutes, liveSteps, nameFree, outsideRoom, shortName } from './rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
 export class LiveError extends Error { constructor(public code: string, message: string) { super(message) } }
@@ -63,8 +63,10 @@ async function roster(groupId: string) {
 }
 
 /** The instructor's remote: steps (with instructor notes), the wall of devices, waiting names, attendance draft. */
-export async function liveForStaff(user: Who, id: string) {
+export async function liveForStaff(user: Who, id: string, ip: string | null = null) {
   const l = await ownLive(user, id)
+  await noteRoomIp(l.id, l.roomIps, ip)
+  const roomIps = (addRoomIp(l.roomIps, ip) ?? (Array.isArray(l.roomIps) ? l.roomIps : [])) as string[]
   const [blocks, joins, people, session, group] = await Promise.all([
     prisma.curriculumBlock.findMany({ where: { sessionId: l.sessionId }, select: { id: true, order: true, type: true, audience: true, titleEn: true, titleAr: true, data: true }, orderBy: { order: 'asc' } }),
     prisma.liveJoin.findMany({ where: { liveId: id } }),
@@ -83,7 +85,7 @@ export async function liveForStaff(user: Who, id: string) {
     steps: steps.map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn, titleAr: b.titleAr })),
     // instructor-only parts are shown to him beside the step that follows them
     notes: blocks.filter((b) => !visibleTo(b.audience, 'STUDENT')).map((b) => ({ id: b.id, order: b.order, titleEn: b.titleEn, titleAr: b.titleAr, data: b.data })),
-    joins: joins.map((j) => ({ studentId: j.studentId, name: names.get(j.studentId) ?? '—', viaAccount: j.viaAccount, approved: j.approved, late: j.late, state: deviceState(j, now, l.step) })),
+    joins: joins.map((j) => ({ studentId: j.studentId, name: names.get(j.studentId) ?? '—', viaAccount: j.viaAccount, approved: j.approved, late: j.late, state: deviceState(j, now, l.step), outside: outsideRoom(j, roomIps) })),
     attendance: attendanceFromLive(people.map((p) => ({ id: p.id, studentId: p.studentId })), joins.map((j) => ({ studentId: j.studentId, approved: j.approved, late: j.late }))).map((a) => ({ ...a, name: names.get(a.studentId) ?? '—' })),
   }
 }
@@ -99,7 +101,13 @@ export async function controlLive(user: Who, id: string, v: { step?: number; loc
   if (v.end) data.endedAt = new Date()
   if (v.attendanceSaved) data.attendanceSavedAt = new Date()
   if (v.feedback !== undefined) { data.feedback = Math.min(3, Math.max(1, Math.round(v.feedback))); data.feedbackNote = v.feedbackNote?.trim().slice(0, 2000) || null }
-  if (v.approve) await prisma.liveJoin.updateMany({ where: { liveId: id, approved: false, ...(v.approve === 'ALL' ? {} : { studentId: v.approve }) }, data: { approved: true } })
+  if (v.approve === 'ALL') {
+    // security review 2: «let all in» skips names taken outside the classroom network (each one is let in by hand)
+    const roomIps = (Array.isArray(l.roomIps) ? l.roomIps : []) as string[]
+    const waiting = await prisma.liveJoin.findMany({ where: { liveId: id, approved: false }, select: { id: true, viaAccount: true, ip: true } })
+    const ok = waiting.filter((j) => !outsideRoom(j, roomIps)).map((j) => j.id)
+    if (ok.length) await prisma.liveJoin.updateMany({ where: { id: { in: ok } }, data: { approved: true } })
+  } else if (v.approve) await prisma.liveJoin.updateMany({ where: { liveId: id, approved: false, studentId: v.approve }, data: { approved: true } })
   if (v.refuse) await prisma.liveJoin.deleteMany({ where: { liveId: id, studentId: v.refuse, viaAccount: false } })
   await prisma.liveClass.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
   return { ok: true }
@@ -115,15 +123,17 @@ export async function rosterByCode(code: string) {
 }
 
 /** Public: a shared device takes a name (waits for the instructor). */
-export async function joinByName(code: string, studentId: string, deviceKey: string) {
+export async function joinByName(code: string, studentId: string, deviceKey: string, ip: string | null = null) {
   const l = await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true, groupId: true, startedAt: true } })
   if (!l) fail('NOT_FOUND', 'No live lesson with this code now', 'مفيش حصة مباشرة بالكود ده دلوقتي')
   if (!(await prisma.studentEnrollment.count({ where: { classSectionId: l!.groupId, studentId, status: 'ACTIVE' } }))) fail('NOT_IN_GROUP', 'Not in this group', 'مش في الجروب ده')
   const had = await prisma.liveJoin.findUnique({ where: { liveId_studentId: { liveId: l!.id, studentId } } })
   if (!nameFree(had, deviceKey)) fail('TAKEN', 'This name is already on another device — ask the instructor', 'الاسم ده داخل من جهاز تاني — كلّم المدرب')
   if (had) return { token: had.token }
+  // security review 2 (9/12): one device = one name (a second name needs the instructor to remove the first)
+  if (await prisma.liveJoin.count({ where: { liveId: l!.id, deviceKey, studentId: { not: studentId } } })) fail('DEVICE_USED', 'This device already joined with another name — ask the instructor', 'الجهاز ده داخل باسم تاني — كلّم المدرب')
   const now = new Date()
-  const j = await prisma.liveJoin.create({ data: { liveId: l!.id, studentId, deviceKey, token: token(), viaAccount: false, approved: false, late: lateMinutes(l!.startedAt, now), lastSeenAt: now } })
+  const j = await prisma.liveJoin.create({ data: { liveId: l!.id, studentId, deviceKey, ip: ip?.slice(0, 64) ?? null, token: token(), viaAccount: false, approved: false, late: lateMinutes(l!.startedAt, now), lastSeenAt: now } })
   await prisma.liveClass.update({ where: { id: l!.id }, data: { version: { increment: 1 } } })
   return { token: j.token }
 }
@@ -144,6 +154,12 @@ export async function joinByAccount(studentId: string) {
   return { token: j.token }
 }
 
+/** security review 2: remember the classroom address (projector / remote) — only when it is new. */
+async function noteRoomIp(id: string, list: unknown, ip: string | null) {
+  const next = addRoomIp(list, ip)
+  if (next) await prisma.liveClass.update({ where: { id }, data: { roomIps: next } }).catch(() => undefined)
+}
+
 /** The tiny 3-second call of a student device (also its heartbeat). */
 export async function pollStudent(tok: string, seen: { hidden?: boolean; step?: number | null }) {
   const j = await prisma.liveJoin.findUnique({ where: { token: tok }, select: { id: true, approved: true, liveId: true, studentId: true } })
@@ -154,9 +170,10 @@ export async function pollStudent(tok: string, seen: { hidden?: boolean; step?: 
 }
 
 /** The projector's call. */
-export async function pollScreen(displayToken: string) {
-  const l = await prisma.liveClass.findUnique({ where: { displayToken }, select: { id: true, step: true, locked: true, version: true, endedAt: true, code: true } })
+export async function pollScreen(displayToken: string, ip: string | null = null) {
+  const l = await prisma.liveClass.findUnique({ where: { displayToken }, select: { roomIps: true, id: true, step: true, locked: true, version: true, endedAt: true, code: true } })
   if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
+  await noteRoomIp(l!.id, l!.roomIps, ip)
   const joined = await prisma.liveJoin.count({ where: { liveId: l!.id, approved: true } })
   return { step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt, code: l!.code, joined }
 }

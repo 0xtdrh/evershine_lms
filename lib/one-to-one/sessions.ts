@@ -7,7 +7,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
-import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
+import { cairoDateTimeToUtc, cairoToday, arDay } from '@/lib/dates/cairo'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { teacherFreeFor } from '@/lib/teachers/availability'
@@ -88,7 +88,7 @@ async function postponeOnce(actorId: string, groupId: string, i: { date: string;
     prisma.oneToOneEvent.create({ data: { classSectionId: groupId, date: date(i.date), kind: 'POSTPONE', state: 'DONE', newDate: date(i.newDate), newTime: i.newTime, countsAgainstParent: !i.override, createdById: actorId } }),
   ])
   await notifyUsers([g.subjectOfferings[0]?.teacher?.userId], 'ONE_TO_ONE_OFFER', { title: 'One-to-One session moved', message: `${g.className}: ${i.date} → ${i.newDate} ${i.newTime}`, titleAr: 'حصة One-to-One اتأجلت', messageAr: `${g.className}: ${i.date} ← ${i.newDate} ${i.newTime}`, relatedId: groupId })
-  await notifyFamilies(g.enrollments.map((e) => e.studentId), 'ONE_TO_ONE_SESSION', (st) => ({ title: 'One-to-One session moved', message: `${st.firstName}: ${i.date} moved to ${i.newDate} ${i.newTime}`, titleAr: 'حصة One-to-One اتأجلت', messageAr: `${st.firstName}: حصة ${i.date} بقت ${i.newDate} ${i.newTime}`, relatedId: groupId }))
+  await notifyFamilies(g.enrollments.map((e) => e.studentId), 'ONE_TO_ONE_SESSION', (st) => ({ title: 'One-to-One session moved', message: `${st.firstName}: ${i.date} moved to ${i.newDate} ${i.newTime}`, titleAr: 'حصة One-to-One اتأجلت', messageAr: `${st.firstName}: حصة ${arDay(i.date)} بقت ${arDay(i.newDate)} الساعة ${i.newTime}`, relatedId: groupId }))
   return { used: used + (i.override ? 0 : 1), left: Math.max(0, settings.postponesPerMonth - used - (i.override ? 0 : 1)) }
 }
 
@@ -102,7 +102,7 @@ export async function apologize(userId: string, groupId: string, day: string, re
     prisma.cancelledSession.upsert({ where: { classSectionId_date: { classSectionId: groupId, date: date(day) } }, create: { classSectionId: groupId, date: date(day), reason: `Instructor apology: ${reason}`.slice(0, 190), cancelledBy: userId }, update: {} }),
     prisma.oneToOneEvent.create({ data: { classSectionId: groupId, date: date(day), kind: 'APOLOGY', state: 'OPEN', note: reason.slice(0, 300), countsAgainstParent: false, createdById: userId } }),
   ])
-  await notifyFamilies(g.enrollments.map((e) => e.studentId), 'ONE_TO_ONE_SESSION', (st) => ({ title: 'The instructor cannot come', message: `${st.firstName}: the session of ${day} is cancelled. Choose a substitute or a new date in My Children → One-to-One.`, titleAr: 'المدرب اعتذر', messageAr: `${st.firstName}: حصة ${day} اتلغت. اختار مدرب بديل أو ميعاد جديد من أبنائي ← One-to-One.`, relatedId: groupId }))
+  await notifyFamilies(g.enrollments.map((e) => e.studentId), 'ONE_TO_ONE_SESSION', (st) => ({ title: 'The instructor cannot come', message: `${st.firstName}: the session of ${day} is cancelled. Choose a substitute or a new date in My Children → One-to-One.`, titleAr: 'المدرب اعتذر', messageAr: `${st.firstName}: حصة ${arDay(day)} اتلغت. اختار مدرب بديل أو ميعاد جديد من أبنائي ← One-to-One.`, relatedId: groupId }))
   await notifyUsers(await usersWithPermission('one_to_one', 'create', g.campusId), 'ONE_TO_ONE_REQUEST', { title: 'One-to-One: instructor apology', message: `${g.className} · ${day}`, titleAr: 'One-to-One: المدرب اعتذر', messageAr: `${g.className} · ${day}`, relatedId: groupId })
 }
 

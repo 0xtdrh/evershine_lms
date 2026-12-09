@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
+import { clientIpFrom } from '@/lib/http/client-ip'
 
 export async function GET(request: NextRequest) {
   try {
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
           rulesAccepted: { before: false, after: true },
           acceptedAt: new Date().toISOString(),
         },
-        ipAddress: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? 'Unknown',
+        ipAddress: clientIpFrom(request.headers) ?? 'Unknown',
         userAgent: request.headers.get('user-agent') ?? 'Unknown',
       }
     })
