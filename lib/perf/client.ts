@@ -5,7 +5,7 @@
  *  - samples are sent in small batches every minute and when the tab is hidden (navigator.sendBeacon → /api/perf).
  * Nothing about the person or the data is sent: only the cleaned path and the milliseconds.
  */
-type Sample = { kind: 'PAGE' | 'API'; path: string; ms: number }
+type Sample = { kind: 'PAGE' | 'API' | 'TAP'; path: string; ms: number }
 
 const queue: Sample[] = []
 let pending = 0
@@ -67,4 +67,10 @@ function startFlushing() {
   started = true
   setInterval(flush, 60_000)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush() })
+}
+
+/** S593 (owner 9/12): count a tap on a part of a screen — anonymous («home:kid-card»), sent with the speed batches. */
+export function trackTap(name: string) {
+  push({ kind: 'TAP', path: name, ms: 0 })
+  startFlushing()
 }

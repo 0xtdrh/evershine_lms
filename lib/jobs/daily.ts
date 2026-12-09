@@ -89,6 +89,10 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // step 4 (owner 4/12): tell people whose temporary permission ends within a day
   await step('temporaryGrants', async () => (await import('@/lib/permissions/temporary')).temporaryGrantsJob())
   await step('installments', async () => (await import('@/lib/installments/engine')).installmentsDailyJob())
+  // S659 (owner 9/12): one morning push for families who got notifications during the quiet hours
+  await step('quietSummary', async () => (await import('@/lib/push/engine')).quietSummary())
+  // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet
+  await step('invoiceDueSoon', async () => (await import('@/lib/fees/due-reminders')).invoiceDueRemindersJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
   await step('staffFile', async () => (await import('@/lib/staff/hr-engine')).staffFileDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())

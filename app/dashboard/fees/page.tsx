@@ -37,6 +37,7 @@ import { fadeUp, staggerContainer } from '@/lib/animations'
 import { DataList } from '@/components/ui/data-list'
 import { EmptyState } from '@/components/shared/empty-state'
 import { PaymentProofUploadModal } from '@/components/fees/PaymentProofUploadModal'
+import { PayInvoiceSheet } from '@/components/portal/PayInvoiceSheet'
 import { getCanonicalStudentClassSection, type EnrollmentRecord } from '@/lib/academic/record-formatters'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { useAfterPayment } from '@/lib/fees/use-after-payment'
@@ -219,6 +220,7 @@ export default function FeesManagementPage() {
   const { data: session, status } = useSession()
   useI18n() // re-render on a language switch
   const role = (session?.user?.role as string) || pageRole() || '' // S331: role sent with the page
+  const isFamily = role === 'PARENT' || role === 'GUARDIAN'
   const isAdmin = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role)
   const ALLOWED_ROLES = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT', 'GUARDIAN']
   const canViewFees = ALLOWED_ROLES.includes(role)
@@ -235,6 +237,19 @@ export default function FeesManagementPage() {
   const [collectInvoice, setCollectInvoice] = useState<FeeInvoice | null>(null)
   const [uploadInvoice, setUploadInvoice] = useState<FeeInvoice | null>(null)
   const limit = 20
+
+  // S661 (owner 9/12): the «invoice due soon» reminder opens the pay sheet of that invoice (/dashboard/fees?pay=<id>)
+  const payParam = searchParams.get('pay') ?? ''
+  useEffect(() => {
+    if (!payParam || !isFamily) return
+    fetchApi<FeeInvoice & { studentId?: string }>(`/api/fees/${encodeURIComponent(payParam)}`)
+      .then((raw) => {
+        const inv = ((raw as { data?: FeeInvoice }).data ?? raw) as FeeInvoice & { studentId?: string }
+        if (!inv?.id || ['PAID', 'CANCELLED'].includes(inv.status)) return
+        setUploadInvoice({ ...inv, student: inv.student ?? ({ id: inv.studentId } as FeeInvoice['student']) })
+      })
+      .catch(() => {})
+  }, [payParam, isFamily])
 
   useEffect(() => {
     if (!canViewFees || !filterStudentId) return
@@ -294,8 +309,11 @@ export default function FeesManagementPage() {
       <CollectPaymentModal invoice={collectInvoice} onClose={() => setCollectInvoice(null)} />
       
       {/* Upload proof modal (Students/Guardians) */}
+      {/* S663 (owner 9/12): a parent pays through the wallet (one way); students keep the old receipt upload */}
+      <PayInvoiceSheet open={!!uploadInvoice && isFamily} onOpenChange={(o) => { if (!o) setUploadInvoice(null) }}
+        invoice={uploadInvoice ? { id: uploadInvoice.id, challanNumber: uploadInvoice.challanNumber, totalAmount: uploadInvoice.totalAmount, paidAmount: uploadInvoice.paidAmount, studentId: uploadInvoice.student.id } : null} />
       <PaymentProofUploadModal
-        open={!!uploadInvoice}
+        open={!!uploadInvoice && !isFamily}
         onOpenChange={(open) => { if (!open) setUploadInvoice(null) }}
         invoice={uploadInvoice}
         uploadEndpoint={uploadInvoice ? `/api/fees/${uploadInvoice.id}/proof` : ''}
@@ -304,7 +322,7 @@ export default function FeesManagementPage() {
       />
 
       {/* phase 2 (28/11): «الفلوس» for parents = the wallet first, then the invoices */}
-      {(role === 'PARENT' || role === 'GUARDIAN') && <ParentWalletCard />}
+      {isFamily && <div id="wallets"><ParentWalletCard /></div>}
       {role === 'STUDENT' && <StudentInvoicesHiddenNote />}
       {/* screens batch 3 (owner 4/12): staff get the one frame — header, key numbers, «waiting for you» line */}
       {isAdmin ? (

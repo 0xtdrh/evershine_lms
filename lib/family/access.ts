@@ -15,7 +15,7 @@ export const ALL_ON: Areas = { money: true, learning: true, media: true, request
 const FIELD: Record<Area, keyof Areas> = { MONEY: 'money', LEARNING: 'learning', MEDIA: 'media', REQUESTS: 'requests' }
 
 /** Money notification keys (only the payer / parents allowed money get them). */
-export const MONEY_EVENTS = new Set(['NEXT_MONTH_MONEY', 'INVOICE_NEW', 'WALLET_PAYMENT', 'LOW_BALANCE', 'PAYMENT_VOIDED', 'REFUND_DONE', 'INSTALLMENT_DUE'])
+export const MONEY_EVENTS = new Set(['NEXT_MONTH_MONEY', 'INVOICE_NEW', 'WALLET_PAYMENT', 'LOW_BALANCE', 'PAYMENT_VOIDED', 'REFUND_DONE', 'INSTALLMENT_DUE', 'INVOICE_DUE_SOON'])
 /** Learning notification keys. */
 export const LEARNING_EVENTS = new Set(['WEEKLY_DIGEST', 'ATTENDANCE_ABSENT', 'ATTENDANCE_LATE', 'REPORT_READY', 'SESSION_REPORT', 'RESULT_PUBLISHED', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'PERFECT_ATTENDANCE',
   // 9/12 hunt: newer learning events that were reaching a parent with learning switched off

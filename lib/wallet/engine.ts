@@ -225,13 +225,13 @@ export async function staffTopUp(input: { studentId: string; amount: number; met
 }
 
 /** Parent uploaded a transfer receipt: waits for approval. */
-export async function requestProofTopUp(input: { studentId: string; amount: number; proofUrl: string; remarks?: string | null; userId: string }): Promise<WalletOutcome<{ topUpId: string }>> {
+export async function requestProofTopUp(input: { studentId: string; amount: number; proofUrl: string; remarks?: string | null; userId: string; invoiceId?: string | null }): Promise<WalletOutcome<{ topUpId: string }>> {
   const amount = round2(input.amount)
   if (!(amount > 0)) return { ok: false, status: 400, message: 'The amount must be more than zero' }
   const min = await minimumTopUp(input.studentId)
   if (amount + 0.001 < min) return { ok: false, status: 400, message: `The minimum top-up is ${min} EGP` }
   const row = await prisma.walletTopUp.create({
-    data: { studentId: input.studentId, amount, method: 'Bank Transfer', source: 'PROOF', status: 'PENDING', proofUrl: input.proofUrl, remarks: input.remarks ?? null, createdById: input.userId },
+    data: { studentId: input.studentId, amount, method: 'Bank Transfer', source: 'PROOF', status: 'PENDING', proofUrl: input.proofUrl, remarks: input.remarks ?? null, createdById: input.userId, invoiceId: input.invoiceId ?? null },
   })
   await notifyApprovers('Wallet top-up to check', `A parent uploaded a transfer receipt for ${amount} EGP`, row.id, { title: 'شحن محفظة محتاج مراجعة', message: `ولي أمر رفع إيصال تحويل بـ ${amount} ج.م` })
   return { ok: true, topUpId: row.id }

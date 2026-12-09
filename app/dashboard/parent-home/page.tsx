@@ -37,6 +37,9 @@ import { notify } from '@/lib/notify'
 import { whatsappLink } from '@/lib/messages/render'
 import { arDay } from '@/lib/dates/cairo'
 import { FamilySheet, type Sheet as FamilySheetData } from '@/components/fees/FamilySheet'
+import { FirstTimeTips } from '@/components/portal/FirstTimeTips'
+import { loadOfflineCopy, saveOfflineCopy } from '@/lib/portal/offline-copy'
+import { trackTap } from '@/lib/perf/client'
 
 type Need = ParentNeed
 interface Kid {
@@ -48,6 +51,8 @@ interface Kid {
   pause: { state: 'ASKED' | 'FROZEN' | 'STOPPED'; from: string | null; until: string | null; backAsked: boolean; started: boolean } | null
   now: KidNow | null; highlight: boolean
   absentFor: { groupId: string; date: string; time: string } | null
+  /** S596: the «continuing?» answer while the month is still open (can still change) */
+  renewal?: 'YES' | 'NO' | null
   week: { lessonEn: string | null; lessonAr: string | null; photo: string | null; reportId: string | null } | null
 }
 interface Home {
@@ -172,7 +177,7 @@ function nowHref(n: KidNow, id: string): string {
 
 /** The child's card — one fixed order (owner 9/12 «أبسط»): name + next session → what is happening now → at most two
  *  badges → this week → a bottom row (will be absent · details). A child with something today is outlined, never moved. */
-function KidCard({ k, today, ar, cancelled, onAbsent }: { k: Kid; today: string; ar: boolean; cancelled: { date: string; time: string } | null; onAbsent: (k: Kid) => void }) {
+function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid; today: string; ar: boolean; cancelled: { date: string; time: string } | null; onAbsent: (k: Kid) => void; onRenewal: () => void; wa?: string | null }) {
   const router = useRouter()
   const Chevron = ar ? ChevronLeft : ChevronRight
   const soon = k.next ? startsIn(k.next.date, k.next.time, today) : null
@@ -196,7 +201,7 @@ function KidCard({ k, today, ar, cancelled, onAbsent }: { k: Kid; today: string;
   ].filter(Boolean).slice(0, 2)
   const weekHref = k.week?.reportId ? `/reports/session/${k.week.reportId}?student=${k.id}` : '/dashboard/week'
   return (
-    <Link href={`/dashboard/my-children?child=${k.id}`} data-testid="kid-card" className={`block rounded-2xl border bg-white p-3.5 transition active:scale-[0.99] ${k.highlight ? 'border-sky-300 ring-1 ring-sky-100' : 'border-slate-200'}`}>
+    <Link href={`/dashboard/my-children?child=${k.id}`} data-testid="kid-card" onClick={() => trackTap('home:kid-card')} className={`block rounded-2xl border bg-white p-3.5 transition active:scale-[0.99] ${k.highlight ? 'border-sky-300 ring-1 ring-sky-100' : 'border-slate-200'}`}>
       <div className="flex items-center gap-3">
         {k.photo
           ? <Thumb src={k.photo} size={44} alt="" className="h-11 w-11 rounded-full object-cover" />
@@ -242,12 +247,29 @@ function KidCard({ k, today, ar, cancelled, onAbsent }: { k: Kid; today: string;
           <Chevron className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
         </div>
       )}
+      {/* S596: the answer to «continuing next month?» — can still change until the month closes */}
+      {k.renewal && (
+        <span role="button" tabIndex={0} data-testid="kid-renewal" onClick={(e) => { e.preventDefault(); e.stopPropagation(); trackTap('home:kid-renewal'); onRenewal() }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onRenewal() } }}
+          className="mt-2 flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+          <span>{L('Next month: ', 'الشهر الجاي: ')}<strong className={k.renewal === 'YES' ? 'text-emerald-700' : 'text-rose-700'}>{k.renewal === 'YES' ? L('continuing', k.girl ? 'مكمّلة' : 'مكمّل') : L('not continuing', k.girl ? 'مش مكمّلة' : 'مش مكمّل')}</strong></span>
+          <span className="font-semibold text-sky-700">{L('Change', 'غيّر')}</span>
+        </span>
+      )}
       {/* the bottom row: «will be absent» (S589) · details */}
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
         {k.absentFor
-          ? <span role="button" tabIndex={0} data-testid="kid-absent" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAbsent(k) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onAbsent(k) } }}
+          ? <span role="button" tabIndex={0} data-testid="kid-absent" onClick={(e) => { e.preventDefault(); e.stopPropagation(); trackTap('home:kid-absent'); onAbsent(k) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onAbsent(k) } }}
               className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">{L('Will be absent', k.girl ? 'هتغيب' : 'هيغيب')}</span>
           : <span />}
+        {/* S660 (owner 9/12): WhatsApp the branch about THIS child — the message already says who and which course */}
+        {wa && (
+          <span role="link" tabIndex={0} data-testid="kid-whatsapp" aria-label={L(`WhatsApp the branch about ${k.firstName}`, `واتساب الفرع بخصوص ${k.firstName}`)}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); trackTap('home:kid-whatsapp'); window.open(wa, '_blank', 'noopener,noreferrer') }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); window.open(wa, '_blank', 'noopener,noreferrer') } }}
+            className="ms-auto inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700">
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden />{L('WhatsApp', 'واتساب')}
+          </span>
+        )}
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700">{L('Details', 'التفاصيل')}<Chevron className="h-3.5 w-3.5" aria-hidden /></span>
       </div>
     </Link>
@@ -269,7 +291,16 @@ export default function ParentHomePage() {
   const { locale, dir } = useI18n()
   const ar = locale === 'ar'
   const { data: session } = useSession()
-  const { data, isLoading, error } = useQuery({ queryKey: ['parent-home'], queryFn: () => fetchApi<Home>('/api/guardian-portal/home'), refetchInterval: 120_000 })
+  const uid = session?.user?.id
+  const { data: live, isLoading, error } = useQuery({
+    queryKey: ['parent-home'], refetchInterval: 120_000,
+    queryFn: async () => { const d = await fetchApi<Home>('/api/guardian-portal/home'); saveOfflineCopy(uid, d); return d },
+  })
+  // S592: the last good copy on this phone — shown at once while loading, and kept (with «last update») when offline
+  const [copy, setCopy] = useState<{ at: number; data: Home } | null>(null)
+  useEffect(() => { if (uid) setCopy(loadOfflineCopy<Home>(uid)) }, [uid])
+  const data = live ?? copy?.data
+  const offline = !live && !!copy && !!error
   // the two question cards keep their own requests (same keys = no second request); they count in «needs your answer»
   const firstWeek = useQuery({ queryKey: ['first-week-q'], queryFn: () => fetchApi<{ items: unknown[] }>('/api/guardian-portal/first-week'), staleTime: 60_000, retry: false })
   const guarantee = useQuery({ queryKey: ['guarantee-q'], queryFn: () => fetchApi<{ items: unknown[] }>('/api/guardian-portal/guarantee'), staleTime: 60_000, retry: false })
@@ -279,7 +310,12 @@ export default function ParentHomePage() {
   const [sheet, setSheet] = useState<'RENEWAL' | 'RATING' | 'PAY' | null>(null)
   const [absent, setAbsent] = useState<Kid | null>(null)
   const [sending, setSending] = useState(false)
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('sheet') === 'renewal') setSheet('RENEWAL') }, [])
+  useEffect(() => {
+    // S591: a notification opens the question itself (renewal / rating)
+    const q = new URLSearchParams(window.location.search).get('sheet')
+    if (q === 'renewal') setSheet('RENEWAL')
+    else if (q === 'rating') setSheet('RATING')
+  }, [])
   const qc = useQueryClient()
   const [allNeeds, setAllNeeds] = useState(false)
   const spotCards = useSpotlightCardCount() // «needed from you» cards (a form to fill) count too: never «all done» above them
@@ -288,8 +324,8 @@ export default function ParentHomePage() {
   const hello = hour < 12 ? L('Good morning', 'صباح الخير') : L('Good evening', 'مساء الخير')
   const first = (session?.user?.name ?? '').split(' ')[0]
 
-  if (isLoading) return <Skeleton />
-  if (error || !data) return <p className="text-sm text-rose-600">{(error as Error)?.message ?? L('Could not load', 'ماقدرناش نحمّل')}</p>
+  if (!data && isLoading) return <Skeleton />
+  if (!data) return <p className="text-sm text-rose-600">{(error as Error)?.message ?? L('Could not load', 'ماقدرناش نحمّل')}</p>
 
   const asks = data.needs.length + spotCards + (firstWeek.data?.items.length ?? 0) + (guarantee.data?.items.length ?? 0)
   const wa = data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L('Hello, ', 'أهلاً، ')) : null
@@ -297,13 +333,21 @@ export default function ParentHomePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4" dir={dir}>
+      {/* S597: 3 small tips the first time this phone opens the home */}
+      <FirstTimeTips ready={!!live && !live.self} />
+      {offline && copy && (
+        <p role="status" data-testid="home-offline" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+          {L(`No internet — this is the last update (${new Date(copy.at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})`,
+            `مفيش نت — دي آخر نسخة (${new Date(copy.at).toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })})`)}
+        </p>
+      )}
       {/* header: hello + today + S590 «call the branch» */}
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-bold text-slate-900">{hello}{first ? `${ar ? '، ' : ', '}${first}` : ''}</h1>
           <p className="text-xs text-slate-500">{ar ? arDay(new Date()) : new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })}</p>
         </div>
-        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" data-testid="call-branch" aria-label={L(`WhatsApp ${data.contact!.branch}`, `واتساب ${data.contact!.branch}`)} className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700"><MessageCircle className="h-5 w-5" /></a>}
+        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" data-testid="call-branch" onClick={() => trackTap('home:call-branch')} aria-label={L(`WhatsApp ${data.contact!.branch}`, `واتساب ${data.contact!.branch}`)} className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700"><MessageCircle className="h-5 w-5" /></a>}
         {data.contact?.phone && <a href={`tel:${data.contact.phone.replace(/[^\d+]/g, '')}`} aria-label={L(`Call ${data.contact.branch}`, `كلّم ${data.contact.branch}`)} className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700"><Phone className="h-5 w-5" /></a>}
       </div>
 
@@ -312,18 +356,18 @@ export default function ParentHomePage() {
 
       {/* «needs your answer» — S600: anything new that needs the parent goes HERE (a row), never a new card on the home */}
       {asks === 0 ? (
-        <section data-testid="all-good" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
+        <section data-testid="all-good" data-tip="needs" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
           <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" aria-hidden />
           <div><p className="font-semibold text-emerald-800">{L('All good — nothing waiting for you', 'كله تمام، مفيش حاجة مستنياك')}</p><p className="text-xs text-emerald-700">{L('Fees are paid and every answer reached us', 'المصاريف مدفوعة وكل الردود وصلت')}</p></div>
         </section>
       ) : (
-        <section data-testid="needs" className="space-y-2 rounded-2xl border border-amber-200 bg-white p-3" aria-label={L('Needs your answer', 'محتاج ردك')}>
+        <section data-testid="needs" data-tip="needs" className="space-y-2 rounded-2xl border border-amber-200 bg-white p-3" aria-label={L('Needs your answer', 'محتاج ردك')}>
           <p className="flex items-center gap-1.5 font-bold text-slate-900"><AlertCircle className="h-5 w-5 text-amber-500" aria-hidden />{L(`Needs your answer (${asks})`, `محتاج ردك (${asks})`)}</p>
           {/* 6-3: cards made by staff (a form to fill, an important note) + the first-week and first-session questions */}
           <SpotlightCards />
           <FirstWeekCard />
           <GuaranteeCard />
-          {(allNeeds ? data.needs : data.needs.slice(0, 3)).map((n) => <NeedRow key={`${n.kind}-${n.id}`} n={n} ar={ar} onOpen={setSheet} />)}
+          {(allNeeds ? data.needs : data.needs.slice(0, 3)).map((n) => <NeedRow key={`${n.kind}-${n.id}`} n={n} ar={ar} onOpen={(x) => { trackTap('home:need-open'); setSheet(x) }} />)}
           {/* S60: more than 3 → the first 3 and «show all» */}
           {data.needs.length > 3 && (
             <button type="button" onClick={() => setAllNeeds(!allNeeds)} className="min-h-10 w-full rounded-xl text-sm font-medium text-[#1E7FA0]">
@@ -337,9 +381,9 @@ export default function ParentHomePage() {
       <WelcomeCards />
 
       {!data.children.length ? <FamilyAccountCard /> : (
-        <section aria-label={data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')} className="space-y-2">
+        <section data-tip="kids" aria-label={data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')} className="space-y-2">
           <p className="text-sm font-semibold text-slate-700">{data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')}{data.children.length > 1 && <span className="font-normal text-slate-400"> · {L('oldest first, always the same place', 'من الأكبر للأصغر — كل واحد في مكانه')}</span>}</p>
-          {data.children.map((k) => <KidCard key={k.id} k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} onAbsent={setAbsent} />)}
+          {data.children.map((k) => <KidCard key={k.id} k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} onAbsent={setAbsent} onRenewal={() => setSheet('RENEWAL')} wa={data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L(`Hello, about ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `, `أهلاً، بخصوص ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `)) : null} />)}
         </section>
       )}
 

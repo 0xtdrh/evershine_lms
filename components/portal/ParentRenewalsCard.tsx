@@ -29,7 +29,7 @@ export function ParentRenewalsCard() {
     onSuccess: (r, v) => {
       notify.success(v.value === 'YES' ? (r?.earlyDiscount ? L('Thank you! An early-confirmation discount was added to next month.', 'شكرًا! اتضاف خصم التأكيد بدري على الشهر الجاي.') : L('Thank you! See you next month.', 'شكرًا! نشوفكم الشهر الجاي.')) : L('Thank you for letting us know.', 'شكرًا إنك قولتلنا.'))
       setNoFor(null); setReason(''); setNote('')
-      qc.invalidateQueries({ queryKey: ['parent-renewals'] })
+      qc.invalidateQueries({ queryKey: ['parent-renewals'] }); qc.invalidateQueries({ queryKey: ['parent-home'] }); qc.invalidateQueries({ queryKey: ['next-month'] })
     },
     onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
@@ -70,6 +70,10 @@ export function ParentRenewalsCard() {
               <p className="mt-1 text-xs text-slate-600">
                 {L('Your answer:', 'ردّك:')} <strong>{r.status === 'YES' ? L('continuing', 'مكمّلين') : `${L('not continuing', 'مش مكمّلين')}${r.reason ? ` (${reasonLabel(r.reason)})` : ''}`}</strong>
                 {r.earlyDiscount && <span className="text-emerald-700"> {L('· early-confirmation discount on next month', '· خصم التأكيد بدري على الشهر الجاي')}</span>}
+                {/* S596 (owner 9/12): a «yes» can still become «no» while the month is open (the early discount is taken back if unused) */}
+                {r.status === 'YES' && noFor !== r.id && (
+                  <button type="button" className="ms-2 underline" data-testid="renewal-change-no" onClick={() => setNoFor(r.id)}>{L('Changed my mind: not continuing', 'غيّرت رأيي: مش مكمّلين')}</button>
+                )}
                 {r.status === 'NO' && (
                   <button type="button" className="ms-2 underline" disabled={answer.isPending} onClick={() => answer.mutate({ id: r.id, value: 'YES' })}>{L('Changed my mind: continuing', 'غيّرت رأيي: مكمّلين')}</button>
                 )}

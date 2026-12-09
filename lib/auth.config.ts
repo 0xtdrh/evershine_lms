@@ -61,11 +61,22 @@ declare module '@auth/core/jwt' {
   }
 }
 
+/** S594: how long a session lives after its last refresh — parents 30 days, everyone else 8 hours (pure, tested). */
+export const FAMILY_SESSION_SECONDS = 30 * 24 * 60 * 60
+export const STAFF_SESSION_SECONDS = 8 * 60 * 60
+export function sessionExpired(role: string | undefined, seenAt: number | undefined, now = Date.now()): boolean {
+  if (!seenAt) return false
+  const limit = role === 'PARENT' || role === 'GUARDIAN' ? FAMILY_SESSION_SECONDS : STAFF_SESSION_SECONDS
+  return now - seenAt > limit * 1000
+}
+
 export const authConfig = {
   // Use JWT strategy so Edge middleware can decode it without hitting the DB
   session: {
     strategy: 'jwt',
-    maxAge: 8 * 60 * 60, // 8 hours
+    // S594 (owner 9/12): the cookie may live 30 days, but the jwt callback below keeps STAFF at 8 hours from the last
+    // refresh (same as before); only parents / guardians stay signed in for 30 days (renewed while they use it).
+    maxAge: FAMILY_SESSION_SECONDS,
   },
 
   pages: {
@@ -104,6 +115,10 @@ export const authConfig = {
       // this indicates a token deserialization issue in production.
       // The role will be missing from the session until next login.
       // We log a warning so operators can detect this in production logs.
+      // S594: sign out after the role's limit since the token was last written; then mark it written now
+      if (!user && sessionExpired(token.role as string | undefined, (token as { seenAt?: number }).seenAt)) return null
+      ;(token as { seenAt?: number }).seenAt = Date.now()
+
       if (!token.role && token.sub) {
         console.warn(
           '[AUTH] Role missing from JWT token — user may need to re-login. ' +

@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { WalletLedger, type LedgerRow } from '@/components/wallet/WalletLedger'
+import { PayAccounts, accountKey, rememberAccount } from './PayAccounts'
 import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 
@@ -30,6 +31,7 @@ export function ParentWalletCard() {
   const [way, setWay] = useState<'PROOF' | 'ONLINE'>('PROOF')
   const [file, setFile] = useState<File | null>(null)
   const [remarks, setRemarks] = useState('')
+  const [account, setAccount] = useState<string | null>(null)
   const [toId, setToId] = useState('')
   const [payout, setPayout] = useState('')
   const refresh = () => qc.invalidateQueries({ queryKey: ['parent-wallet'] })
@@ -51,6 +53,7 @@ export function ParentWalletCard() {
         const fd = new FormData()
         fd.append('studentId', c.studentId); fd.append('amount', String(n)); fd.append('file', file!); if (remarks) fd.append('remarks', remarks)
         const res = await fetch('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd })
+        if (res.ok) rememberAccount(data?.accounts.find((a) => accountKey(a) === account))
         const body = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(body?.error?.message || L('Could not send the receipt', 'الإيصال ماتبعتش'))
         return body.data
@@ -130,12 +133,8 @@ export function ParentWalletCard() {
                 {way === 'ONLINE' && Number(amount) > 0 && <p className="rounded bg-slate-50 px-2 py-1 text-xs">{L('You pay', 'هتدفع')} {money(Number(amount) + fee)} ({money(Number(amount))} {L('+ online fee', '+ مصاريف الأونلاين')} {money(fee)})؛ {L('the wallet gets', 'المحفظة هتاخد')} {money(Number(amount))}.</p>}
                 {way === 'PROOF' && (
                   <>
-                    {data.accounts.length > 0 && (
-                      <div className="rounded bg-slate-50 px-2 py-1 text-xs">
-                        <p className="font-semibold">{L('Send the money to:', 'ابعت الفلوس على:')}</p>
-                        {data.accounts.map((a, i) => <p key={i}>{a.label}{a.accountNumber ? ` · ${a.accountNumber}` : ''}{a.accountName ? ` · ${a.accountName}` : ''}</p>)}
-                      </div>
-                    )}
+                    {/* S599: one-tap copy, the account used last first */}
+                    <PayAccounts accounts={data.accounts} value={account} onChange={setAccount} />
                     <div className="space-y-1"><Label>{L('Transfer receipt (photo or PDF)', 'إيصال التحويل (صورة أو PDF)')}</Label><Input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
                     <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
                   </>

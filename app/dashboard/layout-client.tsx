@@ -1,4 +1,5 @@
 'use client'
+import { clearOfflineCopies } from '@/lib/portal/offline-copy'
 import { notify } from '@/lib/notify'
 
 import { PAGE_TITLE_EVENT } from '@/hooks/use-page-title'
@@ -9,6 +10,7 @@ import { signOut, useSession } from 'next-auth/react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
+import { notificationHref } from '@/lib/notifications/links'
 import dynamic from 'next/dynamic'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -526,7 +528,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <button
-              onClick={() => signOut({ callbackUrl: '/login' })}
+              onClick={() => { clearOfflineCopies(); void signOut({ callbackUrl: '/login' }) }}
               className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-500 rounded-lg hover:bg-red-50 hover:text-red-600 transition-all duration-200 group"
             >
               <LogOut className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
@@ -620,6 +622,8 @@ interface Notif { id: string; title: string; message: string; titleAr?: string |
 function NotificationBell() {
   const ar = useI18n().locale === 'ar'
   const queryClient = useQueryClient()
+  const router = useRouter()
+  const bellRole = (useSession().data?.user?.role as string) ?? ''
   const [open, setOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'inbox' | 'archive'>('inbox')
   const ref = useRef<HTMLDivElement>(null)
@@ -714,6 +718,8 @@ function NotificationBell() {
       PICKUP:            { label: 'Pickup', className: 'bg-amber-50 text-amber-700 border-amber-100' },
       PICKUP_LATE:       { label: 'Pickup', className: 'bg-rose-50 text-rose-700 border-rose-100' },
       NEXT_MONTH_MONEY:  { label: 'Next month', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
+      INVOICE_DUE_SOON:  { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
+      INSTALLMENT_DUE:   { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
       COMPLAINT_NEW:     { label: 'Complaints', className: 'bg-blue-50 text-blue-700 border-blue-100' },
       COMPLAINT_UPDATE:  { label: 'Your message', className: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
       COMPLAINT_ESCALATED: { label: 'Escalated', className: 'bg-rose-50 text-rose-700 border-rose-100' },
@@ -946,21 +952,18 @@ function NotificationBell() {
                         <p className={`text-xs mt-1.5 leading-relaxed whitespace-pre-wrap break-words ${!n.isRead ? 'text-slate-700 font-normal' : 'text-slate-500 font-normal'}`}>
                           {(ar && n.titleAr && n.messageAr) || n.message}
                         </p>
-                        {n.type === 'WEEKLY_DIGEST' && n.relatedId && (
-                          <a href={`/dashboard/week?w=${n.relatedId}`} className="text-xs text-sky-700 hover:underline font-semibold mt-1.5 mr-3 inline-block">
-                            {ar ? 'شوف الأسبوع' : 'See the week'}
-                          </a>
-                        )}
-                        {n.type === 'NEXT_MONTH_MONEY' && (
-                          <a href="/dashboard/parent-home?sheet=renewal" className="text-xs text-sky-700 hover:underline font-semibold mt-1.5 mr-3 inline-block">
-                            {ar ? 'التفاصيل' : 'Details'}
-                          </a>
-                        )}
-                        {n.type === 'WALLET_PAYMENT' && n.relatedId && (
-                          <a href={`/receipts/${n.relatedId}`} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline font-semibold mt-1.5 mr-3 inline-block">
-                            {ar ? 'افتح الإيصال' : 'Open receipt'}
-                          </a>
-                        )}
+                        {/* S591: the notification opens the thing itself (one rule with the phone notification: lib/notifications/links.ts) */}
+                        {(() => {
+                          const href = notificationHref(n.type, n.relatedId, bellRole)
+                          if (!href) return null
+                          return (
+                            <button type="button"
+                              onClick={() => { if (!n.isRead) markOneMutation.mutate(n.id); setOpen(false); router.push(href) }}
+                              className="mt-1.5 mr-3 inline-flex min-h-8 items-center gap-1 rounded-lg bg-sky-50 px-2.5 text-xs font-semibold text-sky-800 hover:bg-sky-100">
+                              {ar ? 'افتح' : 'Open'} ›
+                            </button>
+                          )
+                        })()}
                         {!n.isRead && (
                           <button
                             onClick={() => markOneMutation.mutate(n.id)}

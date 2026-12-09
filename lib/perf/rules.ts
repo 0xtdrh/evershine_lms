@@ -4,12 +4,15 @@
  * (PerfStat). Pure rules here: path cleaning, batch checks, and the «slowest» lists for the security page.
  */
 
-export type PerfKind = 'PAGE' | 'API'
+/** TAP (S593, owner 9/12): an anonymous count of taps on a part of a screen («home:kid-card») — no person, no ms. */
+export type PerfKind = 'PAGE' | 'API' | 'TAP'
 export interface PerfSample { kind: PerfKind; path: string; ms: number }
 export interface PerfRow { kind: PerfKind; path: string; count: number; totalMs: number; maxMs: number; slowCount: number }
 
 /** A screen that takes longer than this to show its data / a request that takes longer than this counts as «slow». */
-export const SLOW_MS: Record<PerfKind, number> = { PAGE: 3000, API: 1500 }
+export const SLOW_MS: Record<PerfKind, number> = { PAGE: 3000, API: 1500, TAP: Number.MAX_SAFE_INTEGER }
+/** «screen:part» — lower-case letters, digits and dashes only (never an id or a name). */
+export const TAP_NAME = /^[a-z][a-z-]{1,24}:[a-z][a-z-]{1,32}$/
 export const MAX_MS = 120_000
 export const MAX_BATCH = 60
 
@@ -33,6 +36,10 @@ export function cleanBatch(input: unknown): PerfSample[] {
   for (const x of input.slice(0, MAX_BATCH)) {
     if (!x || typeof x !== 'object') continue
     const o = x as Record<string, unknown>
+    if (o.kind === 'TAP') {
+      if (typeof o.path === 'string' && TAP_NAME.test(o.path)) out.push({ kind: 'TAP', path: o.path, ms: 0 })
+      continue
+    }
     const kind = o.kind === 'PAGE' || o.kind === 'API' ? o.kind : null
     const ms = typeof o.ms === 'number' && isFinite(o.ms) ? Math.round(o.ms) : -1
     const path = cleanPath(String(o.path ?? ''))
@@ -90,4 +97,12 @@ export function overall(rows: PerfRow[], kind: PerfKind) {
   const total = r.reduce((s, x) => s + x.totalMs, 0)
   const slow = r.reduce((s, x) => s + x.slowCount, 0)
   return { count, avgMs: count ? Math.round(total / count) : 0, slowPct: count ? Math.round((slow / count) * 100) : 0 }
+}
+
+/** S593: the most-tapped parts in the period (with the period before, to see a change). */
+export function mostTapped(now: PerfRow[], before: PerfRow[], limit = 30) {
+  const prev = new Map(before.filter((r) => r.kind === 'TAP').map((r) => [r.path, r.count]))
+  const sum = new Map<string, number>()
+  for (const r of now) if (r.kind === 'TAP') sum.set(r.path, (sum.get(r.path) ?? 0) + r.count)
+  return [...sum].map(([path, count]) => ({ path, count, prev: prev.get(path) ?? 0 })).sort((a, b) => b.count - a.count).slice(0, limit)
 }

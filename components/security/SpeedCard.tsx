@@ -13,7 +13,23 @@ import { Gauge } from 'lucide-react'
 import type { PerfLine } from '@/lib/perf/rules'
 
 interface Block { count: number; avgMs: number; slowPct: number; slowest: PerfLine[] }
-interface Speed { days: number; from: string; to: string; pages: Block; requests: Block }
+interface Speed { days: number; from: string; to: string; pages: Block; requests: Block; taps?: { path: string; count: number; prev: number }[] }
+
+/** S593: names of the counted taps (lib/perf/client.ts trackTap) */
+const TAP_LABELS: Record<string, [string, string]> = {
+  'home:kid-card': ["Child card → details", 'كارت الطفل ← التفاصيل'],
+  'home:kid-absent': ['«Will be absent»', '«هيغيب»'],
+  'home:kid-whatsapp': ['WhatsApp about a child', 'واتساب بخصوص طفل'],
+  'home:kid-renewal': ['Change the renewal answer', 'تغيير رد التجديد'],
+  'home:call-branch': ['WhatsApp / call the branch (top)', 'واتساب / اتصال بالفرع (فوق)'],
+  'home:need-open': ['A «needs your answer» row', 'سطر «محتاج ردك»'],
+  'home:news': ['«New this week»', '«جديد الأسبوع»'],
+  'home:tips-done': ['Finished the first-time tips', 'خلّص نصايح أول مرة'],
+  'home:tips-skip': ['Skipped the first-time tips', 'تخطّى نصايح أول مرة'],
+  'more:text-size': ['Changed the letter size', 'غيّر حجم الخط'],
+  'fees:pay-wallet': ['Paid an invoice from the wallet', 'دفع فاتورة من المحفظة'],
+  'fees:pay-proof': ['Sent a transfer receipt for an invoice', 'بعت إيصال تحويل لفاتورة'],
+}
 
 const sec = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} ${L('s', 'ث')}` : `${ms} ${L('ms', 'م.ث')}`)
 const tone = (ms: number, slow: number) => (ms >= slow ? 'text-rose-700' : ms >= slow / 2 ? 'text-amber-700' : 'text-emerald-700')
@@ -38,6 +54,20 @@ export function SpeedCard() {
         <div className="grid gap-4 lg:grid-cols-2">
           <SpeedBlock title={L('Slowest screens', 'أبطأ الشاشات')} b={data.pages} slow={3000} />
           <SpeedBlock title={L('Slowest requests', 'أبطأ الطلبات')} b={data.requests} slow={1500} />
+          {/* S593 (owner 9/12): what families actually tap — counts only, nobody's name */}
+          <div data-testid="taps-block" className="space-y-2 lg:col-span-2">
+            <h3 className="text-sm font-semibold">{L('What families tap (counts only, no names)', 'الأهالي بيدوسوا على إيه (أعداد بس، من غير أسماء)')}</h3>
+            {!data.taps?.length ? <p className="text-xs text-muted-foreground">{L('No taps counted yet.', 'لسه مفيش ضغطات متسجلة.')}</p> : (
+              <div className="divide-y rounded-md border text-xs">
+                {data.taps.map((t) => (
+                  <div key={t.path} className="flex items-center justify-between gap-2 px-2 py-1.5">
+                    <span className="min-w-0 truncate">{TAP_LABELS[t.path] ? L(TAP_LABELS[t.path][0], TAP_LABELS[t.path][1]) : t.path}</span>
+                    <span className="shrink-0 tabular-nums">{t.count.toLocaleString('en')}{t.prev ? <span className="text-muted-foreground"> ({L('before', 'قبلها')} {t.prev.toLocaleString('en')})</span> : null}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </CardContent></Card>

@@ -70,6 +70,15 @@ async function POST_(request: NextRequest) {
   const child = children.find((c) => c.id === studentId)
   if (!child) return errors.forbidden()
   if (!Number.isFinite(amount) || amount <= 0) return errors.badRequest('Enter a valid amount')
+  // S663 (owner 9/12): «pay this invoice» = a top-up tied to the invoice; once checked the wallet pays THAT invoice first
+  const invoiceIdRaw = form.get('invoiceId')
+  let invoiceId: string | null = null
+  if (typeof invoiceIdRaw === 'string' && invoiceIdRaw) {
+    const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceIdRaw }, select: { studentId: true, status: true } })
+    if (!inv || inv.studentId !== studentId) return errors.forbidden()
+    if (!['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(inv.status)) return errors.badRequest('This invoice is not open · الفاتورة دي مش مفتوحة')
+    invoiceId = invoiceIdRaw
+  }
   if (amount > 1_000_000) return errors.badRequest('The amount is too large · المبلغ كبير قوي — راجع الرقم')
   if ((await prisma.walletTopUp.count({ where: { studentId, status: 'PENDING' } })) >= 5) {
     return errors.conflict('5 receipts are already waiting to be checked for this child · فيه 5 إيصالات مستنية المراجعة للطفل ده')
@@ -85,7 +94,7 @@ async function POST_(request: NextRequest) {
     console.error('[WALLET_TOPUP_PROOF]', sanitizeCloudinaryError(err))
     return errorResponse('PAYMENT_PROOF_UPLOAD_FAILED', 'The receipt could not be uploaded. Please try again.', 500)
   }
-  const r = await requestProofTopUp({ studentId, amount, proofUrl, remarks: typeof remarks === 'string' ? remarks.slice(0, 500) : null, userId: session.user.id })
+  const r = await requestProofTopUp({ studentId, amount, proofUrl, remarks: typeof remarks === 'string' ? remarks.slice(0, 500) : null, userId: session.user.id, invoiceId })
   if ('message' in r) return errors.badRequest(r.message)
   return createdResponse(r, 'Receipt sent. The wallet is topped up once it is checked.')
 }

@@ -7,7 +7,7 @@ import webpush from 'web-push'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { isGone, payloadOf, SILENT_TYPES, type PushRow } from './rules'
+import { cairoHour, isGone, payloadOf, QUIET_EXEMPT, QUIET_FROM, QUIET_ROLES, QUIET_TO, quietNow, quietSummaryRow, SILENT_TYPES, type PushRow } from './rules'
 
 let ready: { publicKey: string } | null = null
 
@@ -45,15 +45,19 @@ export async function removeSubscription(userId: string, endpoint: string) {
 }
 
 /** Sends each row to every phone of its person. Returns how many were delivered. */
-export async function pushRows(rows: PushRow[]): Promise<number> {
+export async function pushRows(rows: PushRow[], opts: { ignoreQuiet?: boolean } = {}): Promise<number> {
   const list = rows.filter((r) => r.userId && !SILENT_TYPES.has(r.type))
   if (!list.length) return 0
   const subs = await prisma.pushSubscription.findMany({ where: { userId: { in: [...new Set(list.map((r) => r.userId))] } } })
   if (!subs.length) return 0
+  // S591: the tap opens the thing itself — the page depends on who receives it (a parent vs a student)
+  const roles = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(subs.map((x) => x.userId))] } }, select: { id: true, role: true } })).map((u) => [u.id, String(u.role)]))
   await setup()
   let sent = 0
   for (const r of list) {
-    const body = JSON.stringify(payloadOf(r))
+    // S659: quiet hours — held in the bell, summed up in the morning
+    if (!opts.ignoreQuiet && quietNow(roles.get(r.userId), r.type)) continue
+    const body = JSON.stringify(payloadOf(r, roles.get(r.userId)))
     for (const s of subs.filter((x) => x.userId === r.userId)) {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 60 * 60 * 24 })
@@ -67,4 +71,26 @@ export async function pushRows(rows: PushRow[]): Promise<number> {
     }
   }
   return sent
+}
+
+/**
+ * S659: the daily job (08:00 Cairo) — every family member with a phone subscription who got notifications during the
+ * quiet hours (22:00 → now, pickup left out) receives ONE push «N new notifications overnight».
+ */
+export async function quietSummary(now: Date = new Date()): Promise<{ people: number; sent: number }> {
+  const h = cairoHour(now)
+  if (h < QUIET_TO || h >= QUIET_TO + 3) return { people: 0, sent: 0 } // a hand-run in the afternoon sends nothing
+  const end = new Date(now.getTime() - ((h - QUIET_TO) * 60 + now.getUTCMinutes()) * 60_000) // today 08:00 Cairo
+  const since = new Date(end.getTime() - (24 - QUIET_FROM + QUIET_TO) * 3_600_000) // yesterday 22:00 Cairo
+  const subs = await prisma.pushSubscription.findMany({ select: { userId: true }, distinct: ['userId'] })
+  if (!subs.length) return { people: 0, sent: 0 }
+  const fam = await prisma.user.findMany({ where: { id: { in: subs.map((s) => s.userId) }, role: { in: [...QUIET_ROLES] as never[] } }, select: { id: true } })
+  if (!fam.length) return { people: 0, sent: 0 }
+  const counts = await prisma.notification.groupBy({
+    by: ['userId'],
+    where: { userId: { in: fam.map((u) => u.id) }, isRead: false, createdAt: { gte: since, lt: end }, type: { notIn: [...QUIET_EXEMPT] } },
+    _count: { _all: true },
+  })
+  const rows = counts.filter((c) => c._count._all > 0).map((c) => quietSummaryRow(c.userId, c._count._all))
+  return { people: rows.length, sent: rows.length ? await pushRows(rows, { ignoreQuiet: true }) : 0 }
 }

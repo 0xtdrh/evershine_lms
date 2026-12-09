@@ -98,6 +98,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'FIRST_WEEK_ASK', label: 'First week: how was it?', description: 'Owner 5/12: the day after the first session (when the guarantee is off) — happy / we want to talk / not happy', audience: 'PARENT' },
   { key: 'FIRST_WEEK_SUMMARY', label: 'First week summary', description: 'Owner 5/12: a week after the first session — sessions attended of those held', audience: 'PARENT' },
   { key: 'FIRST_WEEK_ALERT', label: 'New family needs a call', description: 'Owner 5/12: front desk — a new family answered «we want to talk» or «not happy»', audience: 'STAFF' },
+  { key: 'INVOICE_DUE_SOON', label: 'Invoice due soon', description: 'S661 9/12: two days before an invoice is due — the exact amount left after the wallet; the tap opens the pay sheet', audience: 'PARENT' },
   { key: 'INSTALLMENT_DUE', label: 'Instalment reminder', description: 'Batch B 5/12: a part of an instalment invoice is due in a few days (reminder only — lessons are never locked)', audience: 'PARENT' },
   { key: 'BULK_MESSAGE', label: 'Message from the branch', description: 'Batch B 5/12: a message staff sent to a list of families (group, branch, late invoices, absent today, waiting list)', audience: 'PARENT' },
   { key: 'GUARANTEE_ASK', label: 'How was the first session?', description: 'Item 6-7: after the child’s first session the family answers happy / need a change / not happy (first-session guarantee)', audience: 'PARENT' },

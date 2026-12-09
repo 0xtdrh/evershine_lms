@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { PaymentProofUploadModal } from '@/components/fees/PaymentProofUploadModal'
+import { PayInvoiceSheet } from '@/components/portal/PayInvoiceSheet'
 import { ArrowLeft, Printer, Ban, Trash2, DollarSign, Loader2, FileText, CheckCircle, AlertTriangle, UploadCloud, Eye, Download, MoreHorizontal } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import Link from 'next/link'
@@ -465,6 +466,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
   // pay / edit / verify / cancel = fees:update, delete = fees:delete — the same permissions the APIs check
   const isAdmin = !['STUDENT', 'PARENT', 'GUARDIAN', 'TEACHER'].includes(role) && can('fees', 'update')
   const isStudentOrGuardian = ['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
+  const isFamily = role === 'PARENT' || role === 'GUARDIAN' // S663: a parent pays through the wallet
   const canEdit = isAdmin && paid === 0 && ['ISSUED', 'OVERDUE'].includes(invoice.status)
   const openEditDialog = () => {
     setEditMonth(invoice.month)
@@ -531,9 +533,9 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
 
           {/* Upload Proof (Student/Guardian Only) */}
           {isStudentOrGuardian && invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' && invoice.proofStatus !== 'PENDING' && (
-            <Button onClick={() => setShowUploadModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-2 text-xs h-9">
-              <UploadCloud className="w-3.5 h-3.5" />
-              {L('Upload Receipt', 'ارفع الإيصال')}
+            <Button onClick={() => setShowUploadModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-2 text-xs h-9" data-testid="invoice-pay">
+              {isFamily ? <DollarSign className="w-3.5 h-3.5" /> : <UploadCloud className="w-3.5 h-3.5" />}
+              {isFamily ? L('Pay', 'ادفع') : L('Upload Receipt', 'ارفع الإيصال')}
             </Button>
           )}
           
@@ -995,8 +997,10 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         </DialogContent>
       </Dialog>
 
+      <PayInvoiceSheet open={showUploadModal && isFamily} onOpenChange={setShowUploadModal}
+        invoice={{ id: invoice.id, challanNumber: invoice.challanNumber, totalAmount: invoice.totalAmount, paidAmount: invoice.paidAmount, studentId: invoice.studentId }} />
       <PaymentProofUploadModal
-        open={showUploadModal}
+        open={showUploadModal && !isFamily}
         onOpenChange={setShowUploadModal}
         invoice={invoice}
         uploadEndpoint={`/api/fees/${invoice.id}/proof`}

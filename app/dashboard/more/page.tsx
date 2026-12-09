@@ -5,10 +5,12 @@
  * plus the referral card (it used to sit at the bottom of «أولادي»).
  */
 
+import { clearOfflineCopies } from '@/lib/portal/offline-copy'
 import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { ParentReferralCard } from '@/components/portal/ParentReferralCard'
+import { TextSizeQuick } from '@/components/portal/TextSizeQuick'
 import { CalendarDays, PauseCircle, Award, BookMarked, BookOpen, CircleHelp, FileText, GraduationCap, LogOut, MessageSquareWarning, Settings, UserRound, Users } from 'lucide-react'
 
 const ITEMS = [
@@ -35,6 +37,8 @@ export default function MorePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5" dir={dir}>
       <h1 className="text-xl font-bold text-slate-900">{L('More', 'المزيد')}</h1>
+      {/* S598: bigger letters in one tap (older parents) */}
+      <TextSizeQuick />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {ITEMS.filter((i) => parent || i.href !== '/dashboard/week').map(({ href, icon: Icon, en, ar }) => (
           <Link key={href} href={href} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center text-sm font-medium text-slate-800 transition active:scale-[0.98] hover:border-[#1E7FA0]">
@@ -44,7 +48,7 @@ export default function MorePage() {
         ))}
       </div>
       {parent && <ParentReferralCard />}
-      <button type="button" onClick={() => void signOut({ callbackUrl: '/login' })} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-medium text-rose-600">
+      <button type="button" onClick={() => { clearOfflineCopies(); void signOut({ callbackUrl: '/login' }) }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-medium text-rose-600">
         <LogOut className="h-4 w-4" /> {L('Sign out', 'خروج')}
       </button>
     </div>

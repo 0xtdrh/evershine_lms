@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { MINUTE, rateLimit } from '@/lib/rate-limit-db'
-import { cleanBatch, groupBatch, overall, slowest, type PerfRow } from '@/lib/perf/rules'
+import { cleanBatch, groupBatch, mostTapped, overall, slowest, type PerfRow } from '@/lib/perf/rules'
 import { cairoToday } from '@/lib/dates/cairo'
 
 export const dynamic = 'force-dynamic'
@@ -64,5 +64,6 @@ export async function GET(request: Request) {
     days, from, to: today,
     pages: { ...overall(now, 'PAGE'), slowest: slowest(now, before, 'PAGE') },
     requests: { ...overall(now, 'API'), slowest: slowest(now, before, 'API') },
+    taps: mostTapped(now, before),
   })
 }

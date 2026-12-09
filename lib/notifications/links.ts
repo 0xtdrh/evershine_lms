@@ -1,0 +1,47 @@
+/**
+ * S591 (owner 9/12, parent piece 4): a notification opens the thing itself — the invoice list, the «continuing?» question,
+ * the rating, the session report, the child's sessions / level / profile tab — not just the home page.
+ * ONE pure rule used by the bell (layout-client) and the phone notification (lib/push/rules.ts urlFor).
+ * Tests: tests/notification-links.test.ts.
+ */
+
+const FAMILY = new Set(['PARENT', 'GUARDIAN'])
+
+const CHILD = (tab: 'sessions' | 'level' | 'profile') => `/dashboard/my-children?tab=${tab}`
+
+const FAMILY_SESSIONS = ['ATTENDANCE_ABSENT', 'ATTENDANCE_LATE', 'EXCUSE_DECIDED', 'SESSION_CANCELLED', 'SESSION_SUBSTITUTE', 'HOLIDAY',
+  'MAKEUP_SESSION', 'SESSION_MODE', 'PERFECT_ATTENDANCE', 'SCHEDULE_PERIOD', 'ONE_TO_ONE_SESSION', 'ONE_TO_ONE_BOOKED']
+const FAMILY_LEVEL = ['RESULT_PUBLISHED', 'REPORT_READY', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'LESSON_OPENED',
+  'PLATFORM_INACTIVE', 'BUILD_PHOTO_REVIEWED']
+const FAMILY_PROFILE = ['PICKUP', 'PICKUP_LATE', 'ID_CARD_FAMILY', 'PROFILE_UPDATE', 'PROFILE_RECAP']
+const FAMILY_MONEY = ['INVOICE_NEW', 'INSTALLMENT_DUE', 'PAYMENT_VOIDED', 'LOW_BALANCE', 'REFUND_DONE']
+
+/** Where a notification opens for this role; null = it has no page of its own (the bell keeps it). */
+export function notificationHref(type: string, relatedId: string | null | undefined, role: string | null | undefined): string | null {
+  const id = relatedId ? encodeURIComponent(relatedId) : ''
+  // shared by everybody who receives them
+  if (type === 'SESSION_REPORT' && id) return `/reports/session/${id}`
+  if (type === 'ANNOUNCEMENT' || type === 'BULK_MESSAGE') return '/dashboard/announcements'
+  if (type === 'COMPLAINT_UPDATE') return '/dashboard/complaints'
+  if (type === 'CERTIFICATE_ISSUED') return '/dashboard/certificates'
+  if (type === 'PASSPORT_STAMP') return '/dashboard/passport'
+  if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'
+
+  if (role && FAMILY.has(role)) {
+    if (type === 'INVOICE_DUE_SOON') return id ? `/dashboard/fees?pay=${id}` : '/dashboard/fees'
+    if (FAMILY_MONEY.includes(type)) return '/dashboard/fees'
+    if (type === 'WALLET_PAYMENT') return id ? `/receipts/${id}` : '/dashboard/fees'
+    if (type === 'NEXT_MONTH_MONEY' || type === 'RENEWAL_REQUEST') return '/dashboard/parent-home?sheet=renewal'
+    if (type === 'FEEDBACK_REQUEST') return '/dashboard/parent-home?sheet=rating'
+    if (type === 'WEEKLY_DIGEST') return id ? `/dashboard/week?w=${id}` : '/dashboard/week'
+    if (FAMILY_SESSIONS.includes(type)) return CHILD('sessions')
+    if (FAMILY_LEVEL.includes(type)) return CHILD('level')
+    if (FAMILY_PROFILE.includes(type)) return CHILD('profile')
+    return null
+  }
+  if (role === 'STUDENT') {
+    if (type === 'LESSON_OPENED' || type.startsWith('ASSIGNMENT_') || type === 'PLATFORM_INACTIVE') return '/dashboard/my-lessons'
+    return null
+  }
+  return null
+}

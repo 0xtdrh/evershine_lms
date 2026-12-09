@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
  * or (if the owner agrees) add it to the list below with the place it sits in.
  */
 const ALLOWED: Record<string, string> = {
+  FirstTimeTips: 'S597: 3 tips the first time (an overlay, not a card)',
   Thumb: 'child photo',
   AppCard: 'getting started',
   FirstWeekCard: 'needs your answer',

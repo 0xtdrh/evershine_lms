@@ -42,7 +42,7 @@ export async function parentHome(userId: string) {
       select: { id: true, studentId: true, totalAmount: true, paidAmount: true, dueDate: true },
       orderBy: { dueDate: 'asc' }, take: 40,
     }),
-    prisma.renewalRequest.findMany({ where: { studentId: { in: only(noReq) }, status: 'PENDING' }, select: { id: true, studentId: true, classSectionId: true, discountAssignmentId: true } }),
+    prisma.renewalRequest.findMany({ where: { studentId: { in: only(noReq) }, status: { in: ['PENDING', 'YES', 'NO'] } }, select: { id: true, studentId: true, classSectionId: true, discountAssignmentId: true, status: true } }),
     prisma.announcementRecipient.findMany({ where: { userId, ackAt: null, announcement: { requireAck: true, status: 'PUBLISHED' } }, select: { id: true, announcement: { select: { id: true, title: true, titleAr: true } } }, take: 5 }),
     prisma.studentStamp.findMany({ where: { studentId: { in: ids }, awardedAt: { gte: new Date(Date.now() - 7 * DAY) } }, orderBy: { awardedAt: 'desc' }, take: 8, include: { stamp: { select: { nameEn: true, nameAr: true, icon: true } } } }),
     prisma.sessionReportStudent.findMany({ where: { studentId: { in: only(noLearn) }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
@@ -60,7 +60,9 @@ export async function parentHome(userId: string) {
   }
   // only questions of groups still running (same rule as /api/guardian-portal/renewals)
   const liveGroups = new Set((await prisma.classSection.findMany({ where: { id: { in: renewals.map((r) => r.classSectionId) }, status: 'ACTIVE' }, select: { id: true } })).map((g) => g.id))
-  for (const r of renewals.filter((x) => liveGroups.has(x.classSectionId))) needs.push({ kind: 'RENEWAL', id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', early: !!r.discountAssignmentId })
+  // S596 (owner 9/12): an answer can still change while the month is open — shown as a line in the child's card
+  const answered = new Map(renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status !== 'PENDING').map((r) => [r.studentId, r.status as 'YES' | 'NO']))
+  for (const r of renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status === 'PENDING')) needs.push({ kind: 'RENEWAL', id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', early: !!r.discountAssignmentId })
   const perChild = await Promise.all(ids.map(async (id) => {
     const [ratings, surveys, upcoming, homework, enrol] = await Promise.all([
       // the parent rates sessions only for young children (older ones rate their own) — same rule as /api/ratings/parent
@@ -150,7 +152,7 @@ export async function parentHome(userId: string) {
     const lesson = lessonOf.get(s.id)
     const photo = weekPhotos.find((p) => p.studentId === s.id)
     return {
-      now, absentFor,
+      now, absentFor, renewal: answered.get(s.id) ?? null,
       // S587: «this week» — the lesson of the last report sent + an approved photo of the child's work
       week: lesson || photo ? { lessonEn: lesson?.en ?? null, lessonAr: lesson?.ar ?? null, photo: photo ? `/api/videos/interactive/build/${photo.id}` : null, reportId: lesson?.reportId ?? null } : null,
       id: s.id, firstName: s.firstName, girl: s.gender === 'FEMALE', photo: s.profilePicture, school: s.schoolName ?? null, schoolGrade: s.regularSchoolGrade ?? null,
