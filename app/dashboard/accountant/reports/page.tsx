@@ -569,7 +569,7 @@ export default function AccountantReportsPage() {
       <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 lg:-mt-20 space-y-6 z-20">
         <div className="grid gap-6 lg:grid-cols-[1.4fr_0.95fr]">
           <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+            <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.24em] text-teal-600 mb-2">
                   {L('Profit & Loss Management', 'الأرباح والخسائر')}
@@ -588,10 +588,10 @@ export default function AccountantReportsPage() {
                 </p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   {[
-                    ['1', 'Confirm fee payments and payment proofs are posted.'],
-                    ['2', 'Record expenses and paid salary slips for the same period.'],
-                    ['3', 'Create the P&L snapshot with the approved SuperAdmin share percentage.'],
-                    ['4', 'Export the snapshot and review reserve fund balance from the dashboard or reserve ledger.'],
+                    ['1', L('Confirm fee payments and payment proofs are posted.', 'اتأكد إن الدفعات والإيصالات اتسجّلت.')],
+                    ['2', L('Record expenses and paid salary slips for the same period.', 'سجّل المصاريف والمرتبات المدفوعة لنفس الفترة.')],
+                    ['3', L('Create the P&L snapshot with the approved owner share percentage.', 'اعمل كشف الأرباح والخسائر بنسبة المالك المعتمدة.')],
+                    ['4', L('Export the snapshot and review the reserve balance.', 'صدّر الكشف وراجع رصيد الاحتياطي.')],
                   ].map(([step, body]) => (
                     <div key={step} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
                       <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-600 text-xs font-black text-white">{step}</span>

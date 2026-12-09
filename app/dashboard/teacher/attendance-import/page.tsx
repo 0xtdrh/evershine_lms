@@ -176,11 +176,11 @@ export default function TeacherAttendanceImportPage() {
             </CardHeader>
             <CardContent className="text-xs text-slate-600 space-y-1.5">
               {[
-                { col: 'Student ID', desc: 'Roll number or Registration No.' },
-                { col: 'Class Section ID', desc: 'Exact section CUID from the LMS' },
-                { col: 'Date (YYYY-MM-DD)', desc: 'e.g. 2026-07-13' },
-                { col: 'Status (PRESENT/ABSENT/LATE/EXCUSED)', desc: 'Exact value required' },
-                { col: 'Remarks', desc: 'Optional — free text' },
+                { col: 'Student ID', desc: L('Registration number', 'رقم القيد') },
+                { col: 'Class Section ID', desc: L('The group id from the system', 'رقم الجروب من السيستم') },
+                { col: 'Date (YYYY-MM-DD)', desc: L('e.g. 2026-07-13', 'مثلًا 2026-07-13') },
+                { col: 'Status (PRESENT/ABSENT/LATE/EXCUSED)', desc: L('Exactly one of these words', 'كلمة من دول بالظبط') },
+                { col: 'Remarks', desc: L('Optional — free text', 'اختياري — أي كلام') },
               ].map(({ col, desc }) => (
                 <div key={col}>
                   <span className="font-semibold text-slate-800">{col}</span>

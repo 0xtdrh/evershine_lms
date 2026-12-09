@@ -60,8 +60,7 @@ export default function BirthdaysPage() {
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Cake className="h-7 w-7 text-pink-600" /> {L('Birthdays', 'أعياد الميلاد')}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Students, parents and staff (Egypt time). Every morning the system greets them in the portal; WhatsApp goes automatically once it is connected — until then use the button.
-          Parents and staff need a date of birth in their profile to appear here.
+          {L('Students, parents and staff (Egypt time). Every morning the system greets them in the portal; WhatsApp goes automatically once it is connected — until then use the button. Parents and staff need a date of birth in their profile to appear here.', 'الطلاب والأهل والموظفين (بتوقيت مصر). كل يوم الصبح السيستم بيهنّيهم في البوابة؛ واتساب هيتبعت لوحده لما يتوصل — لحد كده استخدم الزرار. الأهل والموظفين لازم يكون تاريخ ميلادهم في البروفايل علشان يظهروا هنا.')}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

@@ -300,11 +300,11 @@ export default function TeacherHRPage() {
               <div className={`flex items-start gap-3 p-4 rounded-lg border text-sm ${graceRemaining > 0 ? 'bg-blue-50/50 border-blue-100 text-blue-800' : 'bg-orange-50/50 border-orange-100 text-orange-800'}`}>
                 {graceRemaining > 0 ? <ShieldCheck className="w-5 h-5 mt-0.5 flex-shrink-0" /> : <ShieldAlert className="w-5 h-5 mt-0.5 flex-shrink-0" />}
                 <div>
-                  <p className="font-semibold">{graceRemaining > 0 ? 'Grace pass available' : 'Grace pass used'}</p>
+                  <p className="font-semibold">{graceRemaining > 0 ? L('Grace pass available', 'عندك سماح تأخير') : L('Grace pass used', 'سماح التأخير اتستخدم')}</p>
                   <p className="text-xs mt-0.5 opacity-80">
                     {graceRemaining > 0
-                      ? 'You have 1 penalty-free late arrival allowed this month. Arrivals beyond 30 minutes after shift start are considered late.'
-                      : 'Your monthly grace pass has been used. Any further late arrivals will incur penalty deductions from your salary.'}
+                      ? L('You have 1 penalty-free late arrival allowed this month. Arrivals beyond 30 minutes after shift start are considered late.', 'مسموحلك تتأخر مرة واحدة الشهر ده من غير خصم. الوصول بعد بداية الشيفت بـ 30 دقيقة بيتحسب تأخير.')
+                      : L('Your monthly grace pass has been used. Any further late arrivals will incur penalty deductions from your salary.', 'سماح التأخير بتاع الشهر اتستخدم. أي تأخير تاني هيتخصم من المرتب.')}
                   </p>
                 </div>
               </div>

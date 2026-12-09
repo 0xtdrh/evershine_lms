@@ -50,7 +50,7 @@ export default function PlatformPage() {
             <CardContent className="divide-y divide-slate-100">
               {data.catalog.map((m) => (
                 <label key={m.key} className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
-                  <span><span className="block text-sm font-medium text-slate-800">{m.label}</span><span className="block text-xs text-slate-500" dir="rtl">{m.labelAr}</span></span>
+                  <span className="block text-sm font-medium text-slate-800">{L(m.label, m.labelAr)}</span>
                   <input type="checkbox" className="h-5 w-5 accent-indigo-600" checked={!!modules[m.key]} disabled={!canEdit} onChange={(e) => setModules({ ...modules, [m.key]: e.target.checked })} />
                 </label>
               ))}

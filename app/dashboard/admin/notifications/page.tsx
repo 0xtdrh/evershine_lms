@@ -12,6 +12,7 @@ import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { BellRing, Loader2 } from 'lucide-react'
+import { EVENT_AR } from '@/lib/notifications/events-ar'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface Event { key: string; label: string; description: string; audience: 'PARENT' | 'STAFF'; on: boolean }
@@ -41,7 +42,7 @@ export default function NotificationSettingsPage() {
       <CardContent className="divide-y divide-slate-100">
         {(data?.events ?? []).filter((e) => e.audience === aud).map((e) => (
           <label key={e.key} className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
-            <span><span className="block text-sm font-medium text-slate-800">{e.label}</span><span className="block text-xs text-slate-500">{e.description}</span></span>
+            <span><span className="block text-sm font-medium text-slate-800">{L(e.label, EVENT_AR[e.key]?.[0] ?? e.label)}</span><span className="block text-xs text-slate-500">{L(e.description, EVENT_AR[e.key]?.[1] ?? e.description)}</span></span>
             <input type="checkbox" className="h-5 w-5 accent-indigo-600" checked={on[e.key] ?? true} disabled={!canEdit} onChange={(ev) => setOn({ ...on, [e.key]: ev.target.checked })} />
           </label>
         ))}
@@ -59,8 +60,8 @@ export default function NotificationSettingsPage() {
       </div>
       {!data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>
-          {section('PARENT', 'To parents and students', 'Shown in the portal bell (and WhatsApp once connected).')}
-          {section('STAFF', 'To staff', 'Shown in the staff bell.')}
+          {section('PARENT', L('To parents and students', 'للأهل والطلاب'), L('Shown in the portal bell (and WhatsApp once connected).', 'بتظهر في جرس البوابة (وعلى واتساب لما يتوصل).'))}
+          {section('STAFF', L('To staff', 'للموظفين'), L('Shown in the staff bell.', 'بتظهر في جرس الموظفين.'))}
           {canEdit && <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {L('Save', 'حفظ')}</Button>}
         </>
       )}

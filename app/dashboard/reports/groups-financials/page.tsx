@@ -34,7 +34,7 @@ export default function GroupsFinancialsSummaryPage() {
     <div className="p-4 sm:p-6 space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-xl font-bold text-slate-900">{L('Groups Financial Summary', 'ملخص ماليات الجروبات')}</h1>
-        <CardDescription>Every branch&apos;s totals, and the company-wide total.</CardDescription>
+        <CardDescription>{L("Every branch's totals, and the company-wide total.", 'إجمالي كل فرع، وإجمالي الشركة كلها.')}</CardDescription>
       </div>
 
       {isLoading ? (

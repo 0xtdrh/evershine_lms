@@ -8,23 +8,27 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
-import { formatCurrency } from '@/lib/utils'
 import { TONES, type Tone } from './status-pill'
 import { UP_IS_BAD, changeTone, type Screen } from '@/lib/screens/numbers'
 
 export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; upIsBad?: boolean; active?: boolean; onClick?: () => void; href?: string; hint?: string }
 
+/** Whole pounds for a number card (the screens below keep the piastres). */
+export const cardMoney = (v: number, ar: boolean) => { const s = Math.round(v).toLocaleString('en-US'); return ar ? `${s} ج` : `EGP ${s}` }
+/** Long values get a smaller font instead of spilling out of the card. */
+const sizeFor = (v: unknown) => { const n = String(v ?? '').length; return n > 12 ? 'text-base md:text-lg' : n > 9 ? 'text-lg md:text-xl' : 'text-xl md:text-2xl' }
+
 export function KeyNumbers({ items, loading }: { items: KeyNumber[]; loading?: boolean }) {
   if (!loading && !items.length) return null
   const shown = loading && !items.length ? [0, 1, 2, 3].map((i) => ({ key: `s${i}`, label: '', value: null } as KeyNumber)) : items
   return (
-    <div data-testid="key-numbers" className={`grid grid-cols-2 gap-2 md:gap-3 ${shown.length >= 4 ? 'md:grid-cols-4' : shown.length === 3 ? 'md:grid-cols-3' : ''}`}>
+    <div data-testid="key-numbers" className={`grid grid-cols-2 gap-2 md:gap-3 ${shown.length >= 4 ? 'lg:grid-cols-4' : shown.length === 3 ? 'sm:grid-cols-3' : ''}`}>
       {shown.map((n) => {
         const t = TONES[n.tone ?? 'neutral']
         const body = (
           <>
             <span className={`block min-h-4 text-xs ${t.label}`}>{n.label}</span>
-            <span className={`mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xl font-bold md:text-2xl ${t.value}`}>
+            <span className={`mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 font-bold tabular-nums [overflow-wrap:anywhere] ${sizeFor(n.value)} ${t.value}`}>
               {loading ? <span className="inline-block h-6 w-12 rounded bg-slate-200 motion-safe:animate-pulse" /> : (n.value ?? '—')}
               {!loading && n.change != null && n.change !== 0 && (
                 <span data-testid="number-change" className={`text-xs font-medium ${changeTone(n.change, n.upIsBad ?? UP_IS_BAD.has(n.key)) === 'good' ? 'text-emerald-700' : 'text-rose-700'}`} title={L('Against the same period before', 'مقارنة بنفس المدة اللي قبلها')}>
@@ -35,7 +39,7 @@ export function KeyNumbers({ items, loading }: { items: KeyNumber[]; loading?: b
             {n.hint && <span className="mt-0.5 block text-[11px] text-slate-500">{n.hint}</span>}
           </>
         )
-        const cls = `rounded-xl border p-3 text-start transition ${t.box} ${n.active ? 'ring-2 ring-indigo-500' : ''}`
+        const cls = `min-w-0 rounded-xl border p-3 text-start transition ${t.box} ${n.active ? 'ring-2 ring-indigo-500' : ''}`
         if (n.href) return <a key={n.key} data-key={n.key} href={n.href} className={`${cls} hover:brightness-95`}>{body}</a>
         return n.onClick
           ? <button key={n.key} data-key={n.key} type="button" aria-pressed={!!n.active} onClick={n.onClick} className={`${cls} hover:brightness-95`}>{body}</button>
@@ -82,7 +86,7 @@ export function ScreenNumbers({ screen, campusId, pick }: {
   const items: KeyNumber[] = (q.data ?? []).map((n) => ({
     key: n.key,
     label: ar ? n.ar : n.en,
-    value: n.money ? formatCurrency(n.value) : n.value.toLocaleString('en-US'),
+    value: n.money ? cardMoney(n.value, ar) : n.value.toLocaleString('en-US'),
     tone: n.value > 0 ? TONE_OF[n.key] : undefined,
     change: n.change,
     ...(pick?.(n) ?? {}),

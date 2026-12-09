@@ -37,7 +37,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
   if (!s) return null
   return (
     <Card>
-      <CardHeader className="pb-2"><CardTitle className="text-base">{L('Settings', 'الإعدادات')}</CardTitle><CardDescription>Both can be switched on or off at any time; changes apply to new referrals / payments.</CardDescription></CardHeader>
+      <CardHeader className="pb-2"><CardTitle className="text-base">{L('Settings', 'الإعدادات')}</CardTitle><CardDescription>{L('Both can be switched on or off at any time; changes apply to new referrals / payments.', 'الاتنين ينفع يتقفلوا أو يتفتحوا في أي وقت؛ التغيير بيتطبّق على الترشيحات والمدفوعات الجديدة.')}</CardDescription></CardHeader>
       <CardContent className="space-y-3 text-sm">
         <label className="flex flex-wrap items-center gap-2">
           <input type="checkbox" checked={s.rewardEnabled} disabled={!canEdit} onChange={(e) => setS({ ...s, rewardEnabled: e.target.checked })} />
@@ -77,7 +77,7 @@ export default function ReferralsPage() {
       {isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>
           <div className="grid gap-3 sm:grid-cols-4">
-            {[['Referrals', data.totals.referrals], ['Paid (rewarded)', data.totals.rewarded], ['Waiting for first payment', data.totals.pending], ['Rewards given', `${data.totals.rewardPaid} EGP`]].map(([l, v]) => (
+            {[[L('Referrals', 'الترشيحات'), data.totals.referrals], [L('Paid (rewarded)', 'دفعوا (اتكافئوا)'), data.totals.rewarded], [L('Waiting for first payment', 'مستنيين أول دفعة'), data.totals.pending], [L('Rewards given', 'المكافآت اللي اتدفعت'), L(`${data.totals.rewardPaid} EGP`, `${data.totals.rewardPaid} ج`)]].map(([l, v]) => (
               <Card key={l as string}><CardContent className="pt-4"><p className="text-xs text-slate-500">{l}</p><p className="text-2xl font-bold">{v}</p></CardContent></Card>
             ))}
           </div>

@@ -92,8 +92,9 @@ export const TEMPLATES: Tpl[] = [
   { key: 'SCHOLARSHIP', group: 'CURRENT', icon: '🎓', goal: 'SCHOLARSHIP', titleEn: 'Scholarship or instalments request', titleAr: 'طلب منحة أو تقسيط',
     fields: [contact(1), children(1), f('SINGLE', 'need', 'What do you need?', 'محتاج إيه؟', { step: 2, required: true, options: opts(['scholarship', 'A scholarship / discount', 'منحة أو خصم'], ['instalments', 'Instalments', 'تقسيط']) }), f('LONG_TEXT', 'why', 'Tell us more', 'احكيلنا أكتر', { step: 2, required: true }), consent(2)],
     actions: [{ kind: 'APPROVAL' }, notifyStaff] },
-  { key: 'PHOTO_CONSENT', group: 'CURRENT', icon: '📸', goal: 'CONSENT', titleEn: 'Photos and videos consent', titleAr: 'الموافقة على الصور والفيديوهات',
-    fields: [children(1), f('SINGLE', 'photos', 'May we share photos of your child?', 'نقدر ننشر صور ابنك؟', { step: 1, required: true, options: opts(['yes', 'Yes', 'أيوه'], ['inside', 'Inside TechNova only', 'جوه TechNova بس'], ['no', 'No', 'لأ']) })], settings: { audience: ['PARENT'] } },
+  // owner 9/12: photo consent lives only inside the privacy policy — no photo form template
+  { key: 'TRIP_CONSENT', group: 'CURRENT', icon: '🚌', goal: 'CONSENT', titleEn: 'Trip / outside activity consent', titleAr: 'موافقة على رحلة أو نشاط برّه',
+    fields: [children(1), f('SINGLE', 'go', 'May your child join?', 'ابنك يقدر يشارك؟', { step: 1, required: true, options: opts(['yes', 'Yes', 'أيوه'], ['ask', 'I want more details', 'عايز أعرف تفاصيل أكتر'], ['no', 'No', 'لأ']) })], settings: { audience: ['PARENT'] } },
   { key: 'UPDATE_DATA', group: 'CURRENT', icon: '✏️', goal: 'UPDATE', titleEn: 'Update your data', titleAr: 'حدّث بياناتك',
     fields: [children(1), f('SHORT_TEXT', 'school', 'School', 'المدرسة', { step: 1 }), f('PHONE', 'phone2', 'Another mobile', 'موبايل تاني', { step: 1 }), f('LONG_TEXT', 'health', 'Health notes', 'ملاحظات صحية', { step: 1, sensitive: true })], settings: { audience: ['PARENT'] } },
   { key: 'MEETING', group: 'CURRENT', icon: '🤝', goal: 'MEETING', titleEn: 'Meet the instructor or the manager', titleAr: 'مقابلة مع المدرب أو المدير',

@@ -139,7 +139,7 @@ export default function AbsenceExcusesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><ClipboardX className="h-7 w-7 text-rose-600" /> {L('Absence excuses', 'أعذار الغياب')}</h1>
-        <p className="mt-1 text-sm text-slate-500">Parents send an excuse for a session from the portal. Accepted excuses mark the student &quot;Absent (excused)&quot;; the session still counts as used.</p>
+        <p className="mt-1 text-sm text-slate-500">{L('Parents send an excuse for a session from the portal. Accepted excuses mark the student "Absent (excused)"; the session still counts as used.', 'الأهل بيبعتوا عذر للحصة من البوابة. العذر اللي يتقبل بيسجّل الطالب «غايب بعذر»، والحصة بتتحسب برضه.')}</p>
       </div>
       <Tabs value={urlTab ?? 'pending'} onValueChange={setUrlTab}>
         <TabsList>

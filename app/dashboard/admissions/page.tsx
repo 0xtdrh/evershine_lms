@@ -428,8 +428,8 @@ export default function AdmissionsDashboard() {
                     <TableCell colSpan={7} className="h-64">
                       <EmptyState
                         icon={User}
-                        title={`No ${statusFilter.toLowerCase()} requests`}
-                        description={search ? "Try adjusting your search criteria." : `There are currently no admission requests with the status: ${statusFilter}.`}
+                        title={search ? L('Nothing matches your search', 'مفيش نتايج للبحث ده') : L('No requests here', 'مفيش طلبات هنا')}
+                        description={search ? L('Try another name or ID.', 'جرّب اسم أو رقم تاني.') : L('New online requests show up here.', 'طلبات الأونلاين الجديدة بتظهر هنا.')}
                       />
                     </TableCell>
                   </TableRow>

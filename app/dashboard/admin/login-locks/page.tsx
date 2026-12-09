@@ -74,7 +74,7 @@ export default function LoginLocksPage() {
                     <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs uppercase">{l.kind === 'ip' ? 'Device (IP)' : 'Account'}</span>
                     <span className="break-all font-mono">{l.value}</span>
                     <div className="text-xs text-muted-foreground">
-                      {l.failures} {L('wrong attempts · until about', 'محاولة غلط · لحد حوالي')} {new Date(l.lockedUntil).toLocaleTimeString()}
+                      {l.failures} {L('wrong attempts · until about', 'محاولة غلط · لحد حوالي')} {new Date(l.lockedUntil).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}
                     </div>
                   </div>
                   <Button size="sm" onClick={() => unlock.mutate(l)} disabled={unlock.isPending}>

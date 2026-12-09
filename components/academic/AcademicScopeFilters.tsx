@@ -1,5 +1,6 @@
 'use client'
 
+import { L } from '@/lib/i18n/client'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -113,11 +114,11 @@ export function AcademicScopeFilters({
                 <SelectValue
                   placeholder={
                     classBlocked
-                      ? 'Select the branch first'
+                      ? L('Select the branch first', 'اختار الفرع الأول')
                       : isLoadingClasses
-                        ? 'Loading classes…'
+                        ? L('Loading…', 'بيحمّل…')
                         : classOptions.length === 0
-                          ? 'No classes for this scope'
+                          ? L('Nothing here', 'مفيش حاجة هنا')
                           : 'Select class'
                   }
                 />

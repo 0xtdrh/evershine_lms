@@ -55,7 +55,7 @@ export default function HolidaysPage() {
     <div className="space-y-4">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><CalendarOff className="h-5 w-5 text-indigo-600" /> {L('Holidays', 'الإجازات')}</h1>
-        <p className="text-sm text-slate-500">A session that falls on a holiday moves to the group&apos;s next scheduled day — no session is lost. To keep the month on time, add an extra session from the group page.</p>
+        <p className="text-sm text-slate-500">{L("A session that falls on a holiday moves to the group's next scheduled day — no session is lost. To keep the month on time, add an extra session from the group page.", 'الحصة اللي تيجي في إجازة بتتنقل لميعاد الجروب اللي بعده — مفيش حصة بتضيع. علشان الشهر يخلص في ميعاده، ضيف حصة زيادة من صفحة الجروب.')}</p>
       </div>
       {canCreate && (
         <Card>

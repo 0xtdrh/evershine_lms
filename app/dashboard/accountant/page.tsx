@@ -119,10 +119,10 @@ export default function AccountantDashboardPage() {
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-4">
           {[
-            ['1', 'Issue and verify fees', 'Create student invoices, review payment proofs, then export paid and defaulter lists.'],
-            ['2', 'Record costs', 'Add campus expenses with payment method/reference and keep salary slips marked paid when released.'],
-            ['3', 'Generate P&L', 'Choose the period and campus, then create the audited P&L snapshot from posted transactions.'],
-            ['4', 'Review reserve', 'SuperAdmin reviews cumulative reserve balance and allocation history from the reserve ledger.'],
+            ['1', L('Issue and verify fees', 'اعمل الفواتير وراجعها'), L('Create student invoices, review payment proofs, then export paid and late lists.', 'اعمل فواتير الطلاب، راجع إيصالات الدفع، وبعدين صدّر قايمة اللي دفعوا والمتأخرين.')],
+            ['2', L('Record costs', 'سجّل المصاريف'), L('Add branch expenses with the payment method and mark salary slips paid when they are paid.', 'ضيف مصاريف الفرع بطريقة الدفع، وعلّم قسايم المرتبات «اتدفعت» لما تتدفع.')],
+            ['3', L('Generate P&L', 'اعمل كشف الأرباح'), L('Choose the period and branch, then create the P&L snapshot from the recorded money.', 'اختار الفترة والفرع، وبعدين اعمل كشف الأرباح والخسائر من الحركات المسجّلة.')],
+            ['4', L('Review reserve', 'راجع الاحتياطي'), L('The owner reviews the reserve balance and its history.', 'المالك بيراجع رصيد الاحتياطي وتاريخه.')],
           ].map(([step, title, body]) => (
             <div key={step} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-xs font-black text-white">{step}</span>

@@ -20,7 +20,7 @@ export async function GET() {
     return successResponse({ backups, keep: BACKUPS_TO_KEEP })
   } catch (err) {
     console.error('[BACKUPS_LIST]', err)
-    return errorResponse('BACKUP_STORAGE_ERROR', 'Could not read backups from storage', 502)
+    return errorResponse('BACKUP_STORAGE_ERROR', 'Could not read backups from storage · مقدرناش نقرا النسخ الاحتياطية من التخزين', 502)
   }
 }
 

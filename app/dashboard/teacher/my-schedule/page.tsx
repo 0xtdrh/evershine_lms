@@ -138,17 +138,17 @@ export default function MySchedulePage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
       <h1 className="text-xl font-bold text-slate-900">{L('My Schedule', 'جدولي')}</h1>
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid items-start gap-3 lg:grid-cols-2">
           {days.map((day) => (
             <Card key={day.date}>
               <CardHeader className="flex flex-row items-center justify-between py-3">
-                <CardTitle className="text-sm">{new Date(day.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</CardTitle>
+                <CardTitle className="text-sm">{new Date(day.date).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Africa/Cairo' })}</CardTitle>
                 {day.sessions.length > 0 && (
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openWholeDay(day.date)}>
                     {L('Excuse whole day', 'اعتذر عن اليوم كله')}
