@@ -30,7 +30,7 @@ async function POST_(
   const { studentId, invoiceId } = await params
   
   try {
-    await assertGuardianOwnsStudent(session.user.id, studentId)
+    await assertGuardianOwnsStudent(session.user.id, studentId, 'MONEY')
   } catch (error: any) {
     return errors.forbidden(error.message)
   }

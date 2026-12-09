@@ -464,7 +464,7 @@ export default function DashboardPage() {
           <>
             <StatCard
               title={L('Total Students', 'عدد الطلاب')}
-              value={data?.students.total.toLocaleString() ?? 0}
+              value={data?.students.total.toLocaleString('en-US') ?? 0}
               sub={`${data?.students.active ?? 0} ${L('active now', 'شغالين دلوقتي')}`}
               icon={Users}
               color="text-blue-600"
@@ -472,7 +472,7 @@ export default function DashboardPage() {
             />
             <StatCard
               title={L('Teaching Staff', 'المدربين')}
-              value={data?.teachers.total.toLocaleString() ?? 0}
+              value={data?.teachers.total.toLocaleString('en-US') ?? 0}
               sub={L('In your places', 'في أماكنك')}
               icon={GraduationCap}
               color="text-indigo-600"
@@ -496,7 +496,7 @@ export default function DashboardPage() {
               <>
                 <StatCard
                   title={L('Fee Collected', 'المحصّل')}
-                  value={`${(data?.finance.totalCollected ?? 0).toLocaleString()} ${L('EGP', 'ج.م')}`}
+                  value={`${(data?.finance.totalCollected ?? 0).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`}
                   sub={L('Payments received', 'المدفوعات اللي وصلت')}
                   icon={TrendingUp}
                   color="text-green-600"
@@ -504,7 +504,7 @@ export default function DashboardPage() {
                 />
                 <StatCard
                   title={L('Fee Pending', 'المتبقي')}
-                  value={`${(data?.finance.totalPending ?? 0).toLocaleString()} ${L('EGP', 'ج.م')}`}
+                  value={`${(data?.finance.totalPending ?? 0).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`}
                   sub={`${data?.students.feePending ?? 0} ${L('students with open invoices', 'طالب عنده فواتير مفتوحة')}`}
                   icon={DollarSign}
                   color="text-yellow-600"
@@ -521,9 +521,9 @@ export default function DashboardPage() {
                 {role === 'SUPER_ADMIN' && (
                   <StatCard
                     title={L('Reserve Fund', 'الاحتياطي')}
-                    value={`${(data?.finance.reserveFundBalance ?? 0).toLocaleString()} ${L('EGP', 'ج.م')}`}
+                    value={`${(data?.finance.reserveFundBalance ?? 0).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`}
                     sub={data?.finance.latestReserveContribution
-                      ? `Latest: EGP ${data.finance.latestReserveContribution.amount.toLocaleString()} for ${data.finance.latestReserveContribution.periodLabel}`
+                      ? `Latest: EGP ${data.finance.latestReserveContribution.amount.toLocaleString('en-US')} for ${data.finance.latestReserveContribution.periodLabel}`
                       : 'No reserve allocations yet'}
                     icon={Wallet}
                     color="text-teal-700"
@@ -568,7 +568,7 @@ export default function DashboardPage() {
           />
           <StatCard
             title={L('Fee Status', 'حالة الدفع')}
-            value={studentProfile?.dueAmount > 0 ? `${studentProfile.dueAmount.toLocaleString()} ${L('EGP', 'ج.م')}` : L('Paid', 'مدفوع')}
+            value={studentProfile?.dueAmount > 0 ? `${studentProfile.dueAmount.toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : L('Paid', 'مدفوع')}
             sub={studentProfile?.dueAmount > 0 ? L('Payment pending', 'فيه مبلغ مستني') : L('Nothing due', 'مفيش حاجة مستحقة')}
             icon={CreditCard}
             color={studentProfile?.dueAmount > 0 ? 'text-red-600' : 'text-green-600'}

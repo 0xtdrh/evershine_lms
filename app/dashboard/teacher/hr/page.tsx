@@ -386,7 +386,7 @@ export default function TeacherHRPage() {
                         <TableCell className="font-medium text-gray-900">{slip.month}</TableCell>
                         <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString('en-GB')}</TableCell>
                         <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{slip.status}</span></TableCell>
-                        <TableCell className="text-right font-medium text-gray-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString()}</TableCell>
+                        <TableCell className="text-right font-medium text-gray-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString('en-US')}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

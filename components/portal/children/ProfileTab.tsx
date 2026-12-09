@@ -5,7 +5,7 @@
  * card (components/cards/PhoneCard.tsx, 9/12): full screen, white, swipe between the children.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
@@ -25,6 +25,8 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
   const [school, setSchool] = useState(false)
   const [card, setCard] = useState(false)
   const [pickup, setPickup] = useState(false)
+  // the parent home's status line «waiting for you / picked up» opens the pickup list here (?open=pickup)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('open') === 'pickup') setPickup(true) }, [])
   const { data: fam } = useQuery({ queryKey: ['family'], queryFn: () => fetchApi<{ account: { selfAccount: boolean }; people: Person[] }>('/api/guardian-portal/family'), retry: false })
   const me = fam?.people.find((p) => p.studentId === k.id)
   return (

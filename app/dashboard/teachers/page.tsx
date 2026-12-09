@@ -119,7 +119,7 @@ export default function TeachersPage() {
       <PageHeader
         icon={ICONS.instructor}
         title={L('Staff Directory', 'دليل المدربين')}
-        help={pagination ? L(`${pagination.total.toLocaleString()} staff members · their places, groups and pay`, `${pagination.total.toLocaleString()} موظف · أماكنهم وجروباتهم وحسابهم`) : undefined}
+        help={pagination ? L(`${pagination.total.toLocaleString('en-US')} staff members · their places, groups and pay`, `${pagination.total.toLocaleString('en-US')} موظف · أماكنهم وجروباتهم وحسابهم`) : undefined}
         primary={{ label: L('Add instructor', 'ضيف مدرب'), href: '/dashboard/teachers/new', icon: Plus, hidden: !canAdd }}
         more={[
           { label: L('Add a secretary / branch manager / admin / marketing', 'ضيف سكرتارية / مدير فرع / إداري / تسويق'), href: '/dashboard/settings?tab=admins&add=1', hidden: role !== 'SUPER_ADMIN' },
@@ -437,7 +437,7 @@ function TeacherDetailsDialog({ teacherId, onClose }: { teacherId: string | null
                 {Number(teacher.monthlySalary) > 0 && (
                   <div>
                     <span className="text-gray-500 block font-medium">{L('Monthly Salary', 'المرتب الشهري')}</span>
-                    <span className="font-bold text-gray-800">{L('EGP', 'ج.م')} {Number(teacher.monthlySalary).toLocaleString()}</span>
+                    <span className="font-bold text-gray-800">{L('EGP', 'ج.م')} {Number(teacher.monthlySalary).toLocaleString('en-US')}</span>
                   </div>
                 )}
               </div>

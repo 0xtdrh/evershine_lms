@@ -63,7 +63,7 @@ export function AccountsManager() {
             <div key={a.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 ${a.isActive ? 'border-slate-200' : 'border-slate-200 opacity-50'}`}>
               <div>
                 <p className="font-semibold text-slate-800">{a.name}</p>
-                <p className="text-xs text-slate-500">{kind(a.kind)} · {a.campus ?? L('company', 'الشركة')} · {L('balance', 'الرصيد')} {a.balance.toLocaleString()} {L('EGP', 'ج.م')}</p>
+                <p className="text-xs text-slate-500">{kind(a.kind)} · {a.campus ?? L('company', 'الشركة')} · {L('balance', 'الرصيد')} {a.balance.toLocaleString('en-US')} {L('EGP', 'ج.م')}</p>
               </div>
               <div className="flex gap-1.5">
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setEditId(a.id); setForm({ name: a.name, kind: a.kind, campusId: a.campusId ?? '', openingBalance: String(a.openingBalance), openingDate: String(a.openingDate).slice(0, 10) }) }}>{L('Edit', 'تعديل')}</Button>

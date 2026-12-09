@@ -62,7 +62,7 @@ export function InvoiceMoneyActions({
     <>
       {canPay && unpaid && (wallet?.balance ?? 0) > 0 && (
         <Button onClick={() => pay.mutate()} disabled={pay.isPending} variant="outline" className="h-9 gap-2 border-emerald-300 text-xs font-bold text-emerald-700">
-          <Wallet className="h-3.5 w-3.5" /> {L('Pay from wallet', 'ادفع من المحفظة')} ({wallet!.balance.toLocaleString()} {L('EGP', 'ج.م')})
+          <Wallet className="h-3.5 w-3.5" /> {L('Pay from wallet', 'ادفع من المحفظة')} ({wallet!.balance.toLocaleString('en-US')} {L('EGP', 'ج.م')})
         </Button>
       )}
       {canRefund && netPaid > 0 && (

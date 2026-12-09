@@ -89,6 +89,16 @@ export async function submitExcuse(input: { studentId: string; classSectionId: s
   const label = `${info?.className ?? ''} ${info?.sectionName ?? ''}`.trim()
   if (status === 'APPROVED') {
     await applyToAttendance(excuse)
+    // S589 (owner 9/12): accepted at once for a session still coming → the instructor knows before the session
+    if (input.sessionDate >= cairoToday() && g?.teacherUserId) {
+      await notifyUsers([g.teacherUserId], 'EXCUSE_AHEAD', {
+        title: 'A student will be absent',
+        titleAr: 'طالب هيغيب',
+        message: `${student?.firstName ?? ''} ${student?.lastName ?? ''} — ${label}, session ${input.sessionDate} ${occ.time}: ${reason.slice(0, 200)}`,
+        messageAr: `${student?.firstName ?? ''} ${student?.lastName ?? ''} — ${label}، حصة ${input.sessionDate} ${occ.time}: ${reason.slice(0, 200)}`,
+        relatedId: excuse.id,
+      }).catch(() => undefined)
+    }
   } else {
     const staff = (await branchStaffUserIds(info?.campusId)).filter(Boolean)
     const [teacherGroup] = g ? [g] : []

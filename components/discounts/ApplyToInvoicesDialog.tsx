@@ -74,7 +74,7 @@ export function ApplyToInvoicesDialog({
                 <span className="font-medium">{i.month}</span>
                 {i.student && <span className="text-muted-foreground"> · {i.student.firstName} {i.student.lastName}</span>}
                 <span className="block text-xs text-muted-foreground">
-                  {i.challanNumber} {L('· total', '· الإجمالي')} {Number(i.totalAmount).toLocaleString()} {L('EGP · paid', 'ج.م · مدفوع')} {Number(i.paidAmount).toLocaleString()}
+                  {i.challanNumber} {L('· total', '· الإجمالي')} {Number(i.totalAmount).toLocaleString('en-US')} {L('EGP · paid', 'ج.م · مدفوع')} {Number(i.paidAmount).toLocaleString('en-US')}
                 </span>
               </span>
             </label>

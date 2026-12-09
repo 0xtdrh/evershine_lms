@@ -161,7 +161,7 @@ export function StudentQuickViewDialog({
 
             {Number(student.dueAmount) > 0 && (
               <div className="rounded-2xl border border-red-100 bg-red-50/80 p-3 text-sm text-red-700">
-                <p className="flex items-center gap-2 font-semibold"><CreditCard className="h-4 w-4" /> {L('Outstanding balance: EGP', 'المتبقي: ج.م')} {Number(student.dueAmount).toLocaleString()}</p>
+                <p className="flex items-center gap-2 font-semibold"><CreditCard className="h-4 w-4" /> {L('Outstanding balance: EGP', 'المتبقي: ج.م')} {Number(student.dueAmount).toLocaleString('en-US')}</p>
               </div>
             )}
 

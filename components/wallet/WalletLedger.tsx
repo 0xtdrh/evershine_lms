@@ -38,7 +38,7 @@ export function WalletLedger({ rows, max = 10 }: { rows: LedgerRow[]; max?: numb
             {t.type === 'TOPUP' && t.topUpId && <Link href={`/topups/${t.topUpId}`} className="ms-1 text-indigo-600 underline">{L('receipt', 'الإيصال')}</Link>}
             {t.type === 'PAYMENT' && t.paymentId && <Link href={`/receipts/${t.paymentId}`} className="ms-1 text-indigo-600 underline">{L('receipt', 'الإيصال')}</Link>}
           </span>
-          <span className={`shrink-0 font-mono ${t.amount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t.amount >= 0 ? '+' : ''}{t.amount.toLocaleString()}</span>
+          <span className={`shrink-0 font-mono ${t.amount >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t.amount >= 0 ? '+' : ''}{t.amount.toLocaleString('en-US')}</span>
         </div>
       ))}
     </div>

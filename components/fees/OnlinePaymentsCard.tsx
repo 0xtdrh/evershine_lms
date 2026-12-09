@@ -38,7 +38,7 @@ export function OnlinePaymentsCard({ connected }: { connected: boolean }) {
           <p className="text-sm font-semibold text-amber-700">{L('Need a check (money received but not applied):', 'محتاجة مراجعة (فلوس وصلت ومااتسجلتش على فاتورة):')}</p>
           {data!.map((a) => (
             <div key={a.id} className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
-              {a.invoice ? `${a.invoice.student.firstName} ${a.invoice.student.lastName} · ${a.invoice.challanNumber}` : a.id} · {a.amount.toLocaleString()} {L('EGP', 'ج.م')}
+              {a.invoice ? `${a.invoice.student.firstName} ${a.invoice.student.lastName} · ${a.invoice.challanNumber}` : a.id} · {a.amount.toLocaleString('en-US')} {L('EGP', 'ج.م')}
               <div className="text-xs text-amber-800">{a.note}{a.providerTxnId ? ` · Paymob transaction ${a.providerTxnId}` : ''}</div>
             </div>
           ))}

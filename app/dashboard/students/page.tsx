@@ -220,7 +220,7 @@ export default function StudentsListPage() {
       <PageHeader
         icon={ICONS.student}
         title={L('Students', 'الطلاب')}
-        help={pagination ? L(`${pagination.total.toLocaleString()} students in this list · their groups, payments and contact`, `${pagination.total.toLocaleString()} طالب في القايمة دي · جروباتهم ودفعهم والتواصل`) : L('Students of your branches: groups, payments and contact', 'طلاب فروعك: جروباتهم ودفعهم والتواصل')}
+        help={pagination ? L(`${pagination.total.toLocaleString('en-US')} students in this list · their groups, payments and contact`, `${pagination.total.toLocaleString('en-US')} طالب في القايمة دي · جروباتهم ودفعهم والتواصل`) : L('Students of your branches: groups, payments and contact', 'طلاب فروعك: جروباتهم ودفعهم والتواصل')}
         primary={{ label: L('New student', 'طالب جديد'), href: '/dashboard/students/admission', icon: Plus, hidden: !canAdmit }}
         more={[
           { label: L('Admission requests', 'طلبات التسجيل'), href: '/dashboard/admissions', icon: ClipboardList },

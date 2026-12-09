@@ -131,12 +131,12 @@ export function FeeOverdueModal() {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-sm font-bold text-red-800">{L('Total Amount Due', 'إجمالي المطلوب')}</span>
-              <span className="text-2xl font-black text-red-600">{L('EGP', 'ج.م')} {data.totalOverdue.toLocaleString()}</span>
+              <span className="text-2xl font-black text-red-600">{L('EGP', 'ج.م')} {data.totalOverdue.toLocaleString('en-US')}</span>
             </div>
             {isGuardian && data.invoices.slice(0, 2).map((invoice) => (
               <div key={invoice.id} className="mt-3 flex items-center justify-between gap-3 border-t border-red-100 pt-3 text-xs text-red-700">
                 <span className="truncate">{invoice.studentName || 'Student'} · {invoice.month}</span>
-                <span className="shrink-0 font-bold">{L('EGP', 'ج.م')} {invoice.outstandingAmount.toLocaleString()}</span>
+                <span className="shrink-0 font-bold">{L('EGP', 'ج.م')} {invoice.outstandingAmount.toLocaleString('en-US')}</span>
               </div>
             ))}
           </div>

@@ -65,7 +65,7 @@ export default function FeeTypesPage() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold text-slate-900">{ar ? t.nameAr : t.nameEn} {t.isPlatform && <span className="ms-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">{L('platform', 'منصة')}</span>}{!t.isActive && <span className="ms-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">{L('stopped — not charged', 'متوقف — مش بيتحسب')}</span>}</p>
-                   <p className="text-xs text-slate-500"><bdi className="font-semibold text-slate-700">{t.amount.toLocaleString()} {L('EGP', 'ج.م')}</bdi> · {lab(FREQUENCY_LABEL[t.frequency])} · {lab(MODE_LABEL[t.defaultMode])} {L('for everyone', 'للكل')} · {L('if unpaid:', 'لو مااتدفعتش:')} {lab(ON_UNPAID_LABEL[t.onUnpaid])}</p>
+                   <p className="text-xs text-slate-500"><bdi className="font-semibold text-slate-700">{t.amount.toLocaleString('en-US')} {L('EGP', 'ج.م')}</bdi> · {lab(FREQUENCY_LABEL[t.frequency])} · {lab(MODE_LABEL[t.defaultMode])} {L('for everyone', 'للكل')} · {L('if unpaid:', 'لو مااتدفعتش:')} {lab(ON_UNPAID_LABEL[t.onUnpaid])}</p>
                 </div>
                 {canEdit && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setEditId(t.id); setForm({ nameEn: t.nameEn, nameAr: t.nameAr, amount: String(t.amount), frequency: t.frequency, isPlatform: t.isPlatform, defaultMode: t.defaultMode, onUnpaid: t.onUnpaid, isActive: t.isActive }) }}>{L('Edit', 'تعديل')}</Button>}
               </div>

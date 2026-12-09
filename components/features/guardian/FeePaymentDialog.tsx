@@ -106,7 +106,7 @@ export function FeePaymentDialog({ open, onOpenChange, studentId, invoice }: Fee
             </div>
             <div className="flex justify-between items-center">
               <span className="text-sm font-medium text-slate-500">{L('Remaining Due', 'المتبقي')}</span>
-              <span className="font-bold text-red-600">{L('EGP', 'ج.م')} {remainingAmount.toLocaleString()}</span>
+              <span className="font-bold text-red-600">{L('EGP', 'ج.م')} {remainingAmount.toLocaleString('en-US')}</span>
             </div>
           </div>
         )}

@@ -51,7 +51,7 @@ export default function GroupsFinancialsSummaryPage() {
             ].filter((c): c is typeof c & { value: number } => c.value != null).map((c) => (
               <div key={c.label} className={`rounded-xl p-3 text-center ${c.cls}`}>
                 <p className="text-xs opacity-70">{c.label}</p>
-                <p className="text-lg font-bold">{c.value.toLocaleString()}</p>
+                <p className="text-lg font-bold">{c.value.toLocaleString('en-US')}</p>
               </div>
             ))}
           </div>
@@ -73,11 +73,11 @@ export default function GroupsFinancialsSummaryPage() {
                 <TableRow key={b.campusId}>
                   <TableCell className="font-medium text-slate-800">{b.campusName}</TableCell>
                   <TableCell className="text-center">{b.groupCount}</TableCell>
-                  <TableCell className="text-center">{b.expected.toLocaleString()}</TableCell>
-                  <TableCell className="text-center">{b.collected.toLocaleString()}</TableCell>
-                  <TableCell className="text-center">{b.outstanding.toLocaleString()}</TableCell>
-                  {b.teacherPay != null && <TableCell className="text-center">{b.teacherPay.toLocaleString()}</TableCell>}
-                  {b.profit != null && <TableCell className="text-center font-medium text-indigo-700">{b.profit.toLocaleString()}</TableCell>}
+                  <TableCell className="text-center">{b.expected.toLocaleString('en-US')}</TableCell>
+                  <TableCell className="text-center">{b.collected.toLocaleString('en-US')}</TableCell>
+                  <TableCell className="text-center">{b.outstanding.toLocaleString('en-US')}</TableCell>
+                  {b.teacherPay != null && <TableCell className="text-center">{b.teacherPay.toLocaleString('en-US')}</TableCell>}
+                  {b.profit != null && <TableCell className="text-center font-medium text-indigo-700">{b.profit.toLocaleString('en-US')}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>

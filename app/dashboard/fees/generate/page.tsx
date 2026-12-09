@@ -210,7 +210,7 @@ export default function GenerateChallanPage() {
                       <p className="font-medium text-sm text-blue-900">{selectedStudent.firstName} {selectedStudent.lastName}</p>
                       <p className="text-xs text-blue-600">{selectedStudent.registrationNumber} · {selectedStudent.campus.name}</p>
                       {selectedStudent.dueAmount > 0 && (
-                        <p className="text-xs text-red-600 mt-0.5">{L('Previous due: EGP', 'متأخر قديم: ج.م')} {Number(selectedStudent.dueAmount).toLocaleString()}</p>
+                        <p className="text-xs text-red-600 mt-0.5">{L('Previous due: EGP', 'متأخر قديم: ج.م')} {Number(selectedStudent.dueAmount).toLocaleString('en-US')}</p>
                       )}
                     </div>
                   </div>
@@ -361,7 +361,7 @@ export default function GenerateChallanPage() {
                 {items.map((item, idx) => (
                   <div key={idx} className="flex justify-between text-gray-700">
                     <span className="truncate pr-2">{item.description || '—'}</span>
-                    <span className="font-medium flex-shrink-0">{L('EGP', 'ج.م')} {Number(item.amount).toLocaleString()}</span>
+                    <span className="font-medium flex-shrink-0">{L('EGP', 'ج.م')} {Number(item.amount).toLocaleString('en-US')}</span>
                   </div>
                 ))}
                 {(admissionFee > 0 || courseFee > 0) && (
@@ -370,36 +370,36 @@ export default function GenerateChallanPage() {
                     {admissionFee > 0 && (
                       <div className="flex justify-between">
                         <span>{L('Admission Fee', 'مصاريف التسجيل')}</span>
-                        <span className="font-mono">{L('EGP', 'ج.م')} {admissionFee.toLocaleString()}</span>
+                        <span className="font-mono">{L('EGP', 'ج.م')} {admissionFee.toLocaleString('en-US')}</span>
                       </div>
                     )}
                     {courseFee > 0 && (
                       <div className="flex justify-between">
                         <span>{L('Course Fee', 'مصاريف الكورس')}</span>
-                        <span className="font-mono">{L('EGP', 'ج.م')} {courseFee.toLocaleString()}</span>
+                        <span className="font-mono">{L('EGP', 'ج.م')} {courseFee.toLocaleString('en-US')}</span>
                       </div>
                     )}
                     <div className="flex justify-between border-t border-slate-200 pt-2 mt-2 font-semibold text-slate-900">
                       <span>{L('Total Academic Fee', 'إجمالي المصاريف')}</span>
-                      <span className="font-mono">{L('EGP', 'ج.م')} {totalAcademicFee.toLocaleString()}</span>
+                      <span className="font-mono">{L('EGP', 'ج.م')} {totalAcademicFee.toLocaleString('en-US')}</span>
                     </div>
                   </div>
                 )}
                 {discount > 0 && (
                   <div className="flex justify-between text-green-700">
                     <span>{L('Discount', 'الخصم')}</span>
-                    <span>{L('— EGP', '— ج.م')} {discount.toLocaleString()}</span>
+                    <span>{L('— EGP', '— ج.م')} {discount.toLocaleString('en-US')}</span>
                   </div>
                 )}
                 {lateFee > 0 && (
                   <div className="flex justify-between text-red-700">
                     <span>{L('Late Fee', 'غرامة التأخير')}</span>
-                    <span>{L('+ EGP', '+ ج.م')} {lateFee.toLocaleString()}</span>
+                    <span>{L('+ EGP', '+ ج.م')} {lateFee.toLocaleString('en-US')}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-sm text-gray-900 border-t pt-2 mt-1">
                   <span>{L('Total', 'الإجمالي')}</span>
-                  <span>{L('EGP', 'ج.م')} {total.toLocaleString()}</span>
+                  <span>{L('EGP', 'ج.م')} {total.toLocaleString('en-US')}</span>
                 </div>
               </div>
 

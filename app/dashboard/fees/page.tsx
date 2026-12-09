@@ -101,7 +101,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
       return
     }
     if (payAmount > remaining) {
-      notify.error(`Amount exceeds remaining balance of EGP ${remaining.toLocaleString()}`)
+      notify.error(`Amount exceeds remaining balance of EGP ${remaining.toLocaleString('en-US')}`)
       return
     }
 
@@ -146,13 +146,13 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
           <Card className="bg-blue-50 border-blue-200">
             <CardContent className="p-3">
               <p className="text-xs text-blue-600 font-medium">{L('Total Due', 'المطلوب')}</p>
-              <p className="text-lg font-bold text-blue-800">EGP {Number(invoice.totalAmount).toLocaleString()}</p>
+              <p className="text-lg font-bold text-blue-800">EGP {Number(invoice.totalAmount).toLocaleString('en-US')}</p>
             </CardContent>
           </Card>
           <Card className="bg-green-50 border-green-200">
             <CardContent className="p-3">
               <p className="text-xs text-green-600 font-medium">{L('Remaining', 'الباقي')}</p>
-              <p className="text-lg font-bold text-green-800">EGP {remaining.toLocaleString()}</p>
+              <p className="text-lg font-bold text-green-800">EGP {remaining.toLocaleString('en-US')}</p>
             </CardContent>
           </Card>
         </div>
@@ -312,7 +312,7 @@ export default function FeesManagementPage() {
           <PageHeader
             icon={ICONS.invoice}
             title={L('Invoices', 'الفواتير')}
-            help={pagination ? `${pagination.total.toLocaleString()} ${L('invoices in this list', 'فاتورة في القايمة دي')}` : L('Every invoice of your branches', 'كل فواتير فروعك')}
+            help={pagination ? `${pagination.total.toLocaleString('en-US')} ${L('invoices in this list', 'فاتورة في القايمة دي')}` : L('Every invoice of your branches', 'كل فواتير فروعك')}
             primary={{ label: L('Generate invoice', 'عمل فاتورة'), href: '/dashboard/fees/generate', icon: Plus }}
             more={[{ label: L('Fee collection', 'التحصيل'), href: '/dashboard/accountant/fees', icon: CreditCard }]}
           />
@@ -344,7 +344,7 @@ export default function FeesManagementPage() {
           </h1>
           <div className="mt-2 print:hidden"><DataExchangeButtons dataset="invoices" /></div>
           <p className="text-sm text-slate-500 mt-1 font-medium ml-11">
-            {pagination ? `${pagination.total.toLocaleString()} ${L('invoices', 'فاتورة')}` : L('Loading…', 'بيحمّل…')}
+            {pagination ? `${pagination.total.toLocaleString('en-US')} ${L('invoices', 'فاتورة')}` : L('Loading…', 'بيحمّل…')}
           </p>
           {filterStudentId && (
             <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 mt-2 ml-11 w-fit">
@@ -410,11 +410,11 @@ export default function FeesManagementPage() {
               </Link>
             ) },
             { key: 'month', header: L('Month', 'الشهر'), className: 'text-sm', cell: (fee) => L(fee.month, cycleLabel(fee.month, 'ar')) },
-            { key: 'total', header: L('Total', 'الإجمالي'), className: 'text-sm font-medium', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.totalAmount).toLocaleString()}` },
-            { key: 'paid', header: L('Paid', 'المدفوع'), className: 'text-sm text-green-700', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.paidAmount).toLocaleString()}` },
+            { key: 'total', header: L('Total', 'الإجمالي'), className: 'text-sm font-medium', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.totalAmount).toLocaleString('en-US')}` },
+            { key: 'paid', header: L('Paid', 'المدفوع'), className: 'text-sm text-green-700', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.paidAmount).toLocaleString('en-US')}` },
             { key: 'balance', compact: true, header: L('Balance', 'الباقي'), cell: (fee) => {
               const balance = feeBalance(fee)
-              return <span className={`text-sm font-medium ${balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>{balance > 0 ? `${L('EGP', 'ج.م')} ${balance.toLocaleString()}` : '—'}</span>
+              return <span className={`text-sm font-medium ${balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>{balance > 0 ? `${L('EGP', 'ج.م')} ${balance.toLocaleString('en-US')}` : '—'}</span>
             } },
             { key: 'due', compact: true, header: L('Due date', 'ميعاد الدفع'), cell: (fee) => (
               <span className={`text-xs ${feeOverdue(fee) ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
@@ -487,9 +487,9 @@ export default function FeesManagementPage() {
                     </span>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-slate-50 p-2"><p className="text-[11px] text-slate-500">{L('Total', 'الإجمالي')}</p><p className="text-sm font-semibold">{total.toLocaleString()}</p></div>
-                    <div className="rounded-lg bg-emerald-50 p-2"><p className="text-[11px] text-emerald-700">{L('Paid', 'المدفوع')}</p><p className="text-sm font-semibold text-emerald-700">{paid.toLocaleString()}</p></div>
-                    <div className={`rounded-lg p-2 ${balance > 0 ? 'bg-red-50' : 'bg-slate-50'}`}><p className={`text-[11px] ${balance > 0 ? 'text-red-600' : 'text-slate-500'}`}>{L('Left', 'الباقي')}</p><p className={`text-sm font-semibold ${balance > 0 ? 'text-red-600' : 'text-slate-400'}`}>{balance > 0 ? balance.toLocaleString() : '—'}</p></div>
+                    <div className="rounded-lg bg-slate-50 p-2"><p className="text-[11px] text-slate-500">{L('Total', 'الإجمالي')}</p><p className="text-sm font-semibold">{total.toLocaleString('en-US')}</p></div>
+                    <div className="rounded-lg bg-emerald-50 p-2"><p className="text-[11px] text-emerald-700">{L('Paid', 'المدفوع')}</p><p className="text-sm font-semibold text-emerald-700">{paid.toLocaleString('en-US')}</p></div>
+                    <div className={`rounded-lg p-2 ${balance > 0 ? 'bg-red-50' : 'bg-slate-50'}`}><p className={`text-[11px] ${balance > 0 ? 'text-red-600' : 'text-slate-500'}`}>{L('Left', 'الباقي')}</p><p className={`text-sm font-semibold ${balance > 0 ? 'text-red-600' : 'text-slate-400'}`}>{balance > 0 ? balance.toLocaleString('en-US') : '—'}</p></div>
                   </div>
                   <p className={`mt-2 text-xs ${isOverdue ? 'font-medium text-red-600' : 'text-slate-500'}`}>
                     {L('Pay by', 'ادفع قبل')} {new Date(fee.dueDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })}{isOverdue && ' ⚠'} · {L('EGP', 'ج.م')}

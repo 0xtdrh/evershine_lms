@@ -92,7 +92,7 @@ export function StudentDiscountsCard({
           <div key={a.id} className="rounded border px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">
-                {a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : `${a.value.toLocaleString()} EGP`}
+                {a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : `${a.value.toLocaleString('en-US')} EGP`}
               </span>
               <span className={`rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[a.status] ?? ''}`}>{a.status}</span>
             </div>

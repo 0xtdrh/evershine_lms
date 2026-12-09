@@ -65,6 +65,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'ONE_TO_ONE_SESSION', label: 'One-to-One session changed', description: 'Parent: a session moved, the instructor cannot come, or the fixed time was released', audience: 'PARENT' },
   { key: 'ONE_TO_ONE_OFFER', label: 'One-to-One request for you', description: 'Instructor: a parent asks for a One-to-One, please accept or decline', audience: 'STAFF' },
   { key: 'ONE_TO_ONE_REQUEST', label: 'One-to-One needs an instructor', description: 'Staff: no instructor took a parent request, please place it', audience: 'STAFF' },
+  { key: 'EXCUSE_AHEAD', label: 'A student will be absent', description: 'Instructor: a parent said the child will miss a coming session (excuse accepted at once)', audience: 'STAFF' },
   { key: 'EXCUSE_PENDING', label: 'Excuse to review', description: 'Staff: a parent sent an excuse that needs approval', audience: 'STAFF' },
   { key: 'NEXT_LEVEL_WISH', label: 'Next level wanted', description: 'Renewals staff: a parent pressed "book the next level" in the level report', audience: 'STAFF' },
   { key: 'CONSECUTIVE_ABSENCE', label: 'Absent twice in a row', description: 'Staff: a student missed two sessions in a row (a follow-up is added)', audience: 'STAFF' },

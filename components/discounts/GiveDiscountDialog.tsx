@@ -30,7 +30,7 @@ export interface DiscountTypeOption {
 
 const DURATION: Record<string, string> = { EVERY_CYCLE: 'every month', FIRST_CYCLE: 'first month only', ONE_TIME: 'one time' }
 export const valueText = (t: { valueType: string; value: number | string }) =>
-  t.valueType === 'PERCENT' ? `${Number(t.value)}%` : `${Number(t.value).toLocaleString()} EGP`
+  t.valueType === 'PERCENT' ? `${Number(t.value)}%` : `${Number(t.value).toLocaleString('en-US')} EGP`
 
 /**
  * Give a discount. `student` fixed -> optional group/track; no student -> a

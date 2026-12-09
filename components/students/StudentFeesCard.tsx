@@ -38,7 +38,7 @@ export function StudentFeesCard({ studentId }: { studentId: string }) {
       <CardContent className="space-y-2 text-sm">
         {(data ?? []).map((c) => (
           <div key={c.id} className="flex items-center justify-between rounded border border-slate-100 px-2 py-1.5 text-xs">
-            <span>{c.fee ? (ar ? c.fee.nameAr : c.fee.nameEn) : '—'} · {c.amount.toLocaleString()} {L('EGP', 'ج.م')}</span>
+            <span>{c.fee ? (ar ? c.fee.nameAr : c.fee.nameEn) : '—'} · {c.amount.toLocaleString('en-US')} {L('EGP', 'ج.م')}</span>
             {c.invoice && <Link href={`/dashboard/fees/${c.invoice.id}`} className={c.invoice.status === 'PAID' ? 'text-emerald-700' : 'text-amber-700'}>{c.invoice.challanNumber} · {c.invoice.status === 'PAID' ? L('paid', 'مدفوعة') : L('not paid', 'مش مدفوعة')}</Link>}
           </div>
         ))}

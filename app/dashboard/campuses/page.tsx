@@ -357,13 +357,13 @@ export default function CampusesPage() {
                   <div>
                     <p className="text-[9px] text-gray-400 font-black uppercase tracking-wider">{L('Students', 'الطلاب')}</p>
                     <p className="font-black text-indigo-600 text-sm mt-0.5">
-                      {(campus._count?.students ?? 0).toLocaleString()}
+                      {(campus._count?.students ?? 0).toLocaleString('en-US')}
                     </p>
                   </div>
                   <div>
                     <p className="text-[9px] text-gray-400 font-black uppercase tracking-wider">{L('Teachers', 'المدربين')}</p>
                     <p className="font-black text-blue-600 text-sm mt-0.5">
-                      {(campus._count?.teachers ?? 0).toLocaleString()}
+                      {(campus._count?.teachers ?? 0).toLocaleString('en-US')}
                     </p>
                   </div>
                 </div>

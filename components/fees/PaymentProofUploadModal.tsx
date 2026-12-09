@@ -124,7 +124,7 @@ export function PaymentProofUploadModal({
         return
       }
       if (n > remaining) {
-        notify.error(`Amount can't exceed the remaining balance of ${remaining.toLocaleString()}`)
+        notify.error(`Amount can't exceed the remaining balance of ${remaining.toLocaleString('en-US')}`)
         return
       }
       parsedAmount = n
@@ -226,7 +226,7 @@ export function PaymentProofUploadModal({
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-700">
             <div className="rounded-2xl bg-white p-3 border border-slate-200">
               <p className="text-xs text-slate-500">{L('Remaining Due', 'المتبقي')}</p>
-              <p className="font-semibold text-red-600">{L('EGP', 'ج.م')} {remaining.toLocaleString()}</p>
+              <p className="font-semibold text-red-600">{L('EGP', 'ج.م')} {remaining.toLocaleString('en-US')}</p>
             </div>
             <div className="rounded-2xl bg-white p-3 border border-slate-200">
               <p className="text-xs text-slate-500">{L('Attachment', 'المرفق')}</p>
@@ -271,7 +271,7 @@ export function PaymentProofUploadModal({
               type="number"
               min="0"
               step="0.01"
-              placeholder={L(`Full remaining balance: ${remaining.toLocaleString()}`, `الباقي كله: ${remaining.toLocaleString()}`)}
+              placeholder={L(`Full remaining balance: ${remaining.toLocaleString('en-US')}`, `الباقي كله: ${remaining.toLocaleString('en-US')}`)}
               value={proofAmount}
               onChange={(event) => setProofAmount(event.target.value)}
               disabled={isUploading}

@@ -358,16 +358,16 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
             <CardContent className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">{L('Total Fee', 'إجمالي المطلوب')}</span>
-                <span className="font-medium">{L('EGP', 'ج.م')} {Number(student.totalFeeAmount).toLocaleString()}</span>
+                <span className="font-medium">{L('EGP', 'ج.م')} {Number(student.totalFeeAmount).toLocaleString('en-US')}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">{L('Paid', 'المدفوع')}</span>
-                <span className="font-medium text-green-700">{L('EGP', 'ج.م')} {Number(student.paidAmount).toLocaleString()}</span>
+                <span className="font-medium text-green-700">{L('EGP', 'ج.م')} {Number(student.paidAmount).toLocaleString('en-US')}</span>
               </div>
               <div className="flex justify-between text-sm font-semibold border-t pt-2">
                 <span className="text-gray-600">{L('Due', 'المتبقي')}</span>
                 <span className={Number(student.dueAmount) > 0 ? 'text-red-600' : 'text-gray-400'}>
-                  {L('EGP', 'ج.م')} {Number(student.dueAmount).toLocaleString()}
+                  {L('EGP', 'ج.م')} {Number(student.dueAmount).toLocaleString('en-US')}
                 </span>
               </div>
               <Link href={`/dashboard/fees?studentId=${student.id}`}>
@@ -484,7 +484,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                             <p className="text-xs font-mono text-gray-400">{f.challanNumber}</p>
                           </div>
                           <div className="text-end">
-                            <p className="text-sm font-medium">{L('EGP', 'ج.م')} {Number(f.totalAmount).toLocaleString()}</p>
+                            <p className="text-sm font-medium">{L('EGP', 'ج.م')} {Number(f.totalAmount).toLocaleString('en-US')}</p>
                             <span className={`text-xs ${f.status === 'PAID' ? 'text-green-600' : f.status === 'OVERDUE' ? 'text-red-600' : 'text-yellow-600'}`}>{L(invoiceStatusText(f.status, 'en'), invoiceStatusText(f.status, 'ar'))}</span>
                           </div>
                         </div>

@@ -313,7 +313,7 @@ export default function PoliciesPage() {
                             {p.maxPenalty != null ? ` (max ${p.maxPenalty})` : ''}
                           </TableCell>
                           <TableCell className="text-indigo-700 font-semibold">{p.allowedLeavesPerMonth ?? 1}{L('/mo', '/شهر')}</TableCell>
-                          <TableCell className="text-red-600 font-semibold">{L('EGP', 'ج.م')} {Number(p.leavePenaltyAmount ?? 0).toLocaleString()}</TableCell>
+                          <TableCell className="text-red-600 font-semibold">{L('EGP', 'ج.م')} {Number(p.leavePenaltyAmount ?? 0).toLocaleString('en-US')}</TableCell>
                           <TableCell>
                             <Button size="sm" variant="outline" className="mr-2" onClick={() => {
                               setEditingFeeId(p.id)
@@ -435,7 +435,7 @@ export default function PoliciesPage() {
                             {p.repeatMultiplier ? ` ×${p.repeatMultiplier}` : ''}
                           </TableCell>
                           <TableCell className="text-emerald-700 font-semibold">{p.allowedLeavesPerMonth ?? 1}{L('/mo', '/شهر')}</TableCell>
-                          <TableCell className="text-red-600 font-semibold">{L('EGP', 'ج.م')} {Number(p.leavePenaltyAmount ?? 0).toLocaleString()}</TableCell>
+                          <TableCell className="text-red-600 font-semibold">{L('EGP', 'ج.م')} {Number(p.leavePenaltyAmount ?? 0).toLocaleString('en-US')}</TableCell>
                           <TableCell className="text-emerald-700 font-semibold">{p.lateGraceMinutes ?? 25}m / {p.freeLatePasses ?? 0}</TableCell>
                           <TableCell>
                             <Button size="sm" variant="outline" className="mr-2" onClick={() => {

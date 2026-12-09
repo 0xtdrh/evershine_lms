@@ -119,9 +119,13 @@ const MONTH_NAMES = [
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+/** A calendar cell's day from its LOCAL date (the cells are local midnights; toISOString() gave the day before in
+ *  Cairo, UTC+2, so a mark on the 15th was saved on the 14th — found 9/12). */
 function toDateKey(date: Date): string {
-  return date.toISOString().split('T')[0]
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
+/** A stored attendance day (a date-only column = UTC midnight) → «YYYY-MM-DD» without any time-zone shift. */
+const storedKey = (d: string | Date) => (typeof d === 'string' ? d : d.toISOString()).slice(0, 10)
 
 function buildCalendarGrid(year: number, month: number): (Date | null)[][] {
   const firstDay = new Date(year, month, 1)
@@ -195,7 +199,7 @@ export default function TeacherAttendancePage() {
   const recordMap = useMemo(() => {
     const records: AttendanceRecord[] = attendanceRaw ?? []
     return records.reduce<Record<string, AttendanceRecord>>((acc, r) => {
-      acc[toDateKey(new Date(r.date))] = r
+      acc[storedKey(r.date)] = r
       return acc
     }, {})
   }, [attendanceRaw])
@@ -265,7 +269,7 @@ export default function TeacherAttendancePage() {
   const allRecords = useMemo(() => {
     const fetched: AttendanceRecord[] = attendanceRaw ?? []
     const merged: Record<string, AttendanceStatus> = {}
-    fetched.forEach((r) => { merged[toDateKey(new Date(r.date))] = r.status })
+    fetched.forEach((r) => { merged[storedKey(r.date)] = r.status })
     Object.entries(optimistic).forEach(([k, v]) => { merged[k] = v })
     return merged
   }, [attendanceRaw, optimistic])

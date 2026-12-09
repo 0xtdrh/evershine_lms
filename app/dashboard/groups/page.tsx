@@ -1080,23 +1080,23 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="bg-slate-50 rounded-xl p-3">
                   <p className="text-xs text-slate-400">{L('Expected', 'المتوقع')}</p>
-                  <p className="text-lg font-bold text-slate-800">{financials.totals.expected.toLocaleString()}</p>
+                  <p className="text-lg font-bold text-slate-800">{financials.totals.expected.toLocaleString('en-US')}</p>
                 </div>
                 <div className="bg-emerald-50 rounded-xl p-3">
                   <p className="text-xs text-emerald-600">{L('Collected', 'المحصّل')}</p>
-                  <p className="text-lg font-bold text-emerald-700">{financials.totals.collected.toLocaleString()}</p>
+                  <p className="text-lg font-bold text-emerald-700">{financials.totals.collected.toLocaleString('en-US')}</p>
                 </div>
                 <div className="bg-rose-50 rounded-xl p-3">
                   <p className="text-xs text-rose-600">{L('Outstanding', 'المتبقي')}</p>
-                  <p className="text-lg font-bold text-rose-700">{financials.totals.outstanding.toLocaleString()}</p>
+                  <p className="text-lg font-bold text-rose-700">{financials.totals.outstanding.toLocaleString('en-US')}</p>
                 </div>
                 {financials.totals.teacherPay != null && <div className="bg-slate-50 rounded-xl p-3">
                   <p className="text-xs text-slate-400">{L('Instructor pay', 'أجر المدرب')}</p>
-                  <p className="text-lg font-bold text-slate-800">{financials.totals.teacherPay.toLocaleString()}</p>
+                  <p className="text-lg font-bold text-slate-800">{financials.totals.teacherPay.toLocaleString('en-US')}</p>
                 </div>}
                 {financials.totals.profit != null && <div className="bg-indigo-50 rounded-xl p-3 col-span-2">
                   <p className="text-xs text-indigo-600">{L('Group profit', 'ربح الجروب')}</p>
-                  <p className="text-lg font-bold text-indigo-700">{financials.totals.profit.toLocaleString()}</p>
+                  <p className="text-lg font-bold text-indigo-700">{financials.totals.profit.toLocaleString('en-US')}</p>
                 </div>}
               </div>
 
@@ -1104,13 +1104,13 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 <div className="border border-slate-100 rounded-xl p-3 space-y-2">
                   <p className="text-sm font-medium text-slate-700">{financials.teacherPay.teacherName}&apos;s pay this cycle</p>
                   <p className="text-xs text-slate-500">
-                    {L('Fixed', 'ثابت')} {financials.teacherPay.fixedAmount.toLocaleString()}
-                    {financials.teacherPay.percentOfStudentPayment != null && ` · ${financials.teacherPay.percentOfStudentPayment}% of payments = ${financials.teacherPay.percentAmount.toLocaleString()}`}
-                    {financials.teacherPay.perSessionAmount != null && !financials.teacherPay.onlineSessions && ` · ${financials.teacherPay.sessionsCounted} ${L('sessions', 'حصة')} × ${financials.teacherPay.perSessionAmount} = ${financials.teacherPay.sessionAmount.toLocaleString()}`}
-                    {!!financials.teacherPay.onlineSessions && ` · ${L('branch', 'فرع')} ${financials.teacherPay.sessionsCounted - financials.teacherPay.onlineSessions} × ${financials.teacherPay.perSessionAmount ?? 0} + ${L('online', 'أونلاين')} ${financials.teacherPay.onlineSessions} × ${financials.teacherPay.onlinePerSessionAmount ?? 0} = ${financials.teacherPay.sessionAmount.toLocaleString()}`}
+                    {L('Fixed', 'ثابت')} {financials.teacherPay.fixedAmount.toLocaleString('en-US')}
+                    {financials.teacherPay.percentOfStudentPayment != null && ` · ${financials.teacherPay.percentOfStudentPayment}% of payments = ${financials.teacherPay.percentAmount.toLocaleString('en-US')}`}
+                    {financials.teacherPay.perSessionAmount != null && !financials.teacherPay.onlineSessions && ` · ${financials.teacherPay.sessionsCounted} ${L('sessions', 'حصة')} × ${financials.teacherPay.perSessionAmount} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
+                    {!!financials.teacherPay.onlineSessions && ` · ${L('branch', 'فرع')} ${financials.teacherPay.sessionsCounted - financials.teacherPay.onlineSessions} × ${financials.teacherPay.perSessionAmount ?? 0} + ${L('online', 'أونلاين')} ${financials.teacherPay.onlineSessions} × ${financials.teacherPay.onlinePerSessionAmount ?? 0} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.recordedSessions && ` · ${L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} ${financials.teacherPay.recordedSessions}`}
                     {financials.teacherPay.groupOnline && ` · 💻 ${L('online group', 'جروب أونلاين')}`}
-                    {financials.teacherPay.adjustmentsTotal !== 0 && ` · adjustments ${financials.teacherPay.adjustmentsTotal.toLocaleString()}`}
+                    {financials.teacherPay.adjustmentsTotal !== 0 && ` · adjustments ${financials.teacherPay.adjustmentsTotal.toLocaleString('en-US')}`}
                   </p>
                   <p className="text-[10px] text-slate-400">
                     {financials.teacherPay.source === 'GROUP_OVERRIDE' ? 'Using this group\u2019s own rule' : 'Using instructor\u2019s default rule'}
@@ -1121,7 +1121,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                       {financials.teacherPay.adjustments.map((a) => (
                         <div key={a.id} className="flex items-center justify-between text-xs">
                           <span className="text-slate-600">{a.reason}</span>
-                          <span className={a.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{a.amount.toLocaleString()}</span>
+                          <span className={a.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{a.amount.toLocaleString('en-US')}</span>
                         </div>
                       ))}
                     </div>
@@ -1174,7 +1174,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                         <p className="text-slate-500">{a.reason}</p>
                       </div>
                       <span className={`whitespace-nowrap font-semibold ${a.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {a.amount >= 0 ? '+' : ''}{a.amount.toLocaleString()}
+                        {a.amount >= 0 ? '+' : ''}{a.amount.toLocaleString('en-US')}
                       </span>
                     </div>
                   ))}
@@ -1217,9 +1217,9 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                               </Badge>
                             </div>
                             <p className="text-slate-400 mt-0.5">
-                              {Number(inv.paidAmount).toLocaleString()} / {Number(inv.totalAmount).toLocaleString()} {L('paid', 'مدفوع')}
+                              {Number(inv.paidAmount).toLocaleString('en-US')} / {Number(inv.totalAmount).toLocaleString('en-US')} {L('paid', 'مدفوع')}
                               {inv.payments.length > 0 && (
-                                <> · {inv.payments.map((p) => `${Number(p.amount).toLocaleString()} (${p.paymentMethod})`).join(', ')}</>
+                                <> · {inv.payments.map((p) => `${Number(p.amount).toLocaleString('en-US')} (${p.paymentMethod})`).join(', ')}</>
                               )}
                             </p>
                           </div>

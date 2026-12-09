@@ -21,7 +21,7 @@ export async function GET(
   const { studentId } = await params
   
   try {
-    await assertGuardianOwnsStudent(session.user.id, studentId)
+    await assertGuardianOwnsStudent(session.user.id, studentId, 'MONEY')
   } catch (error) {
     return errors.forbidden(error instanceof Error ? error.message : 'Access denied')
   }

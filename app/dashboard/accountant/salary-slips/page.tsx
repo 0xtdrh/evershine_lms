@@ -291,9 +291,9 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
 
           {/* Net summary */}
           <div className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl p-4 grid grid-cols-3 text-center border border-indigo-100">
-            <div><p className="text-xs text-gray-500 font-bold uppercase">{L('Total Additions', 'إجمالي الإضافات')}</p><p className="text-lg font-black text-emerald-700">{L('EGP', 'ج.م')} {additions.toLocaleString()}</p></div>
-            <div><p className="text-xs text-gray-500 font-bold uppercase">{L('Total Deductions', 'إجمالي الخصومات')}</p><p className="text-lg font-black text-red-600">{L('EGP', 'ج.م')} {deductions.toLocaleString()}</p></div>
-            <div><p className="text-xs text-gray-500 font-bold uppercase">{L('Net Payable', 'الصافي')}</p><p className={`text-xl font-black ${net < 0 ? 'text-red-600' : 'text-indigo-900'}`}>{L('EGP', 'ج.م')} {net.toLocaleString()}</p></div>
+            <div><p className="text-xs text-gray-500 font-bold uppercase">{L('Total Additions', 'إجمالي الإضافات')}</p><p className="text-lg font-black text-emerald-700">{L('EGP', 'ج.م')} {additions.toLocaleString('en-US')}</p></div>
+            <div><p className="text-xs text-gray-500 font-bold uppercase">{L('Total Deductions', 'إجمالي الخصومات')}</p><p className="text-lg font-black text-red-600">{L('EGP', 'ج.م')} {deductions.toLocaleString('en-US')}</p></div>
+            <div><p className="text-xs text-gray-500 font-bold uppercase">{L('Net Payable', 'الصافي')}</p><p className={`text-xl font-black ${net < 0 ? 'text-red-600' : 'text-indigo-900'}`}>{L('EGP', 'ج.م')} {net.toLocaleString('en-US')}</p></div>
           </div>
 
           {/* Payment source */}
@@ -369,7 +369,7 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
         <div className="flex items-center gap-3 flex-shrink-0">
           <Badge className={`text-xs font-bold border ${statusColor}`}>{slip.status === 'ISSUED' ? L('Issued', 'اتطلعت') : slip.status === 'CANCELLED' ? L('Cancelled', 'اتلغت') : slip.status === 'PAID' ? L('Paid', 'اتصرفت') : slip.status}</Badge>
           <Badge className="text-xs font-bold border border-amber-200 bg-amber-50 text-amber-700">{approvalWord(slip.approvalStatus ?? 'PENDING')}</Badge>
-          <span className="text-sm font-black text-indigo-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString()}</span>
+          <span className="text-sm font-black text-indigo-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString('en-US')}</span>
           {expanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
         </div>
       </button>
@@ -380,9 +380,9 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
             className="overflow-hidden">
             <div className="px-5 pb-4 border-t border-gray-100 pt-4 space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Basic Salary', 'المرتب الأساسي')}</p><p className="font-black">{L('EGP', 'ج.م')} {Number(slip.basicSalary).toLocaleString()}</p></div>
-                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Overtime', 'إضافي')}</p><p className="font-black text-emerald-700">{L('+ EGP', '+ ج.م')} {Number(slip.overtimeAmount).toLocaleString()}</p></div>
-                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Lunch Dues', 'بدل غدا')}</p><p className="font-black text-red-600">{L('- EGP', '- ج.م')} {Number(slip.lunchDues).toLocaleString()}</p></div>
+                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Basic Salary', 'المرتب الأساسي')}</p><p className="font-black">{L('EGP', 'ج.م')} {Number(slip.basicSalary).toLocaleString('en-US')}</p></div>
+                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Overtime', 'إضافي')}</p><p className="font-black text-emerald-700">{L('+ EGP', '+ ج.م')} {Number(slip.overtimeAmount).toLocaleString('en-US')}</p></div>
+                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Lunch Dues', 'بدل غدا')}</p><p className="font-black text-red-600">{L('- EGP', '- ج.م')} {Number(slip.lunchDues).toLocaleString('en-US')}</p></div>
                 <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Payment', 'الصرف')}</p><p className="font-black">{slip.paymentSource}</p></div>
               </div>
 
@@ -394,7 +394,7 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
                       <div key={i} className="flex justify-between bg-gray-50 rounded-lg px-3 py-1.5 text-xs">
                         <span className="text-gray-500 font-bold">{cf.label}</span>
                         <span className={`font-black ${cf.isDeduction ? 'text-red-600' : 'text-emerald-700'}`}>
-                          {cf.isDeduction ? '- ' : '+ '}{L('EGP', 'ج.م')} {Number(cf.value).toLocaleString()}
+                          {cf.isDeduction ? '- ' : '+ '}{L('EGP', 'ج.م')} {Number(cf.value).toLocaleString('en-US')}
                         </span>
                       </div>
                     ))}
@@ -512,7 +512,7 @@ export default function SalarySlipsPage() {
           <Card className="shadow-sm">
             <CardContent className="pt-4">
               <p className="text-xs font-bold text-gray-400 uppercase mb-1">{L('Net Payable (page)', 'الصافي (الصفحة)')}</p>
-              <p className="text-2xl font-black text-indigo-900">{L('EGP', 'ج.م')} {totalNet.toLocaleString()}</p>
+              <p className="text-2xl font-black text-indigo-900">{L('EGP', 'ج.م')} {totalNet.toLocaleString('en-US')}</p>
             </CardContent>
           </Card>
           <Card className="shadow-sm hidden sm:block">

@@ -178,7 +178,7 @@ export default function SubstituteReconciliationPage() {
                     {row.substituteAdjustment ? (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-emerald-700">
-                          {L('Bonus: +', 'مكافأة: +')}{Math.abs(row.substituteAdjustment.amount).toLocaleString()}
+                          {L('Bonus: +', 'مكافأة: +')}{Math.abs(row.substituteAdjustment.amount).toLocaleString('en-US')}
                         </span>
                         <Button
                           size="sm" variant="ghost" className="h-6 text-[11px] text-red-600"
@@ -200,7 +200,7 @@ export default function SubstituteReconciliationPage() {
                     {row.originalAdjustment ? (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-rose-700">
-                          {L('Deduction: -', 'خصم: -')}{Math.abs(row.originalAdjustment.amount).toLocaleString()}
+                          {L('Deduction: -', 'خصم: -')}{Math.abs(row.originalAdjustment.amount).toLocaleString('en-US')}
                         </span>
                         <Button
                           size="sm" variant="ghost" className="h-6 text-[11px] text-red-600"

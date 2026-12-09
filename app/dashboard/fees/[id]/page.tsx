@@ -274,7 +274,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       return
     }
     if (amountNum > balance) {
-      notify.error(`Amount exceeds remaining balance of EGP ${balance.toLocaleString()}`)
+      notify.error(`Amount exceeds remaining balance of EGP ${balance.toLocaleString('en-US')}`)
       return
     }
 
@@ -778,18 +778,18 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 {admissionFee > 0 && (
                   <div className="flex justify-between text-slate-800">
                     <span>{L('Admission Fee', 'رسوم التسجيل')}</span>
-                    <span className="font-mono">EGP {admissionFee.toLocaleString()}</span>
+                    <span className="font-mono">EGP {admissionFee.toLocaleString('en-US')}</span>
                   </div>
                 )}
                 {courseFee > 0 && (
                   <div className="flex justify-between text-slate-800">
                     <span>{L('Course Fee', 'رسوم الكورس')}</span>
-                    <span className="font-mono">EGP {courseFee.toLocaleString()}</span>
+                    <span className="font-mono">EGP {courseFee.toLocaleString('en-US')}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
                   <span>{L('Total Academic Fee', 'إجمالي الرسوم')}</span>
-                  <span className="font-mono">EGP {academicFeeTotal.toLocaleString()}</span>
+                  <span className="font-mono">EGP {academicFeeTotal.toLocaleString('en-US')}</span>
                 </div>
               </div>
             )}
@@ -804,7 +804,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 {invoice.items.map((item) => (
                   <div key={item.id} className="flex justify-between text-gray-700">
                     <span className="truncate pr-2">{item.description}</span>
-                    <span className="font-mono">EGP {Number(item.amount).toLocaleString()}</span>
+                    <span className="font-mono">EGP {Number(item.amount).toLocaleString('en-US')}</span>
                   </div>
                 ))}
               </div>
@@ -814,39 +814,39 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
             <div className="border-t pt-2 mt-4 space-y-1 text-[10px]">
               <div className="flex justify-between text-gray-500 text-[9px]">
                 <span>{L('Subtotal:', 'الإجمالي قبل الخصم:')}</span>
-                <span className="font-mono">EGP {subtotal.toLocaleString()}</span>
+                <span className="font-mono">EGP {subtotal.toLocaleString('en-US')}</span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-green-700 text-[9px]">
                   <span>{L('Discount:', 'الخصم:')}</span>
-                  <span className="font-mono">- EGP {discount.toLocaleString()}</span>
+                  <span className="font-mono">- EGP {discount.toLocaleString('en-US')}</span>
                 </div>
               )}
               {discount > 0 && (invoice.discountLines?.length ?? 0) > 1 && (
                 <div className="pl-2 text-green-700 text-[8px]">
                   {invoice.discountLines!.map((l) => (
-                    <div key={l.label} className="flex justify-between"><span>· {l.label}</span><span className="font-mono">- {l.amount.toLocaleString()}</span></div>
+                    <div key={l.label} className="flex justify-between"><span>· {l.label}</span><span className="font-mono">- {l.amount.toLocaleString('en-US')}</span></div>
                   ))}
                 </div>
               )}
               {lateFee > 0 && (
                 <div className="flex justify-between text-red-600 text-[9px] font-bold">
                   <span>{L('⚠ Late Fee / Penalty:', '⚠ غرامة تأخير:')}</span>
-                  <span className="font-mono">+ EGP {lateFee.toLocaleString()}</span>
+                  <span className="font-mono">+ EGP {lateFee.toLocaleString('en-US')}</span>
                 </div>
               )}
               <div className="flex justify-between font-extrabold text-[11px] text-blue-900 border-t-2 border-blue-200 pt-1.5 mt-1 bg-blue-50 px-1 py-0.5 rounded">
                 <span>{L('Grand Total:', 'الإجمالي:')}</span>
-                <span className="font-mono">EGP {total.toLocaleString()}</span>
+                <span className="font-mono">EGP {total.toLocaleString('en-US')}</span>
               </div>
               <div className="flex justify-between text-[9px] text-green-800 font-medium">
                 <span>{L('Paid Amount:', 'المدفوع:')}</span>
-                <span className="font-mono">EGP {paid.toLocaleString()}</span>
+                <span className="font-mono">EGP {paid.toLocaleString('en-US')}</span>
               </div>
               {balance > 0 && (
                 <div className="flex justify-between text-[9px] text-red-700 font-extrabold bg-red-50 px-1 py-0.5 rounded mt-0.5">
                   <span>{L('Outstanding Balance:', 'الباقي:')}</span>
-                  <span className="font-mono">EGP {balance.toLocaleString()}</span>
+                  <span className="font-mono">EGP {balance.toLocaleString('en-US')}</span>
                 </div>
               )}
             </div>
@@ -896,13 +896,13 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
             <Card className="bg-blue-50 border-blue-200">
               <CardContent className="p-3">
                 <p className="text-xs text-blue-600 font-medium">{L('Total Balance', 'الإجمالي')}</p>
-                <p className="text-lg font-bold text-blue-800">EGP {balance.toLocaleString()}</p>
+                <p className="text-lg font-bold text-blue-800">EGP {balance.toLocaleString('en-US')}</p>
               </CardContent>
             </Card>
             <Card className="bg-green-50 border-green-200">
               <CardContent className="p-3">
                 <p className="text-xs text-green-600 font-medium">{L('Paid Amount', 'المدفوع')}</p>
-                <p className="text-lg font-bold text-green-800">EGP {paid.toLocaleString()}</p>
+                <p className="text-lg font-bold text-green-800">EGP {paid.toLocaleString('en-US')}</p>
               </CardContent>
             </Card>
           </div>

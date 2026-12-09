@@ -87,7 +87,11 @@ export async function sendBuildPhoto(user: User, v: { groupId: string; blockId: 
 /** May this person see this photo? The student, the family, or someone who manages the group's lessons. */
 async function maySee(user: User, p: { studentId: string; classSectionId: string }) {
   if (user.role === 'STUDENT') return !!(await prisma.student.findFirst({ where: { userId: user.id, id: p.studentId }, select: { id: true } }))
-  if (user.role === 'PARENT' || user.role === 'GUARDIAN') return (await getChildrenForGuardianUser(user.id, 'LEARNING')).some((c) => c.id === p.studentId)
+  // X13: a photo of the child's work needs BOTH learning and photos open for this parent (same as the gallery)
+  if (user.role === 'PARENT' || user.role === 'GUARDIAN') {
+    const { parentMay } = await import('@/lib/family/access')
+    return (await getChildrenForGuardianUser(user.id, 'LEARNING')).some((c) => c.id === p.studentId) && (await parentMay(user.id, p.studentId, 'MEDIA'))
+  }
   return (await canManageGroupLessons(user, p.classSectionId)) || (await mayApproveBuild(user, p.classSectionId))
 }
 

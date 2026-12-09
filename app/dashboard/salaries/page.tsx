@@ -370,19 +370,19 @@ export default function SalariesPage() {
                         <tr>
                           <td className="p-2 border border-slate-300 font-medium">{L('Basic Monthly Salary', 'المرتب الأساسي')}</td>
                           <td className="p-2 border border-slate-300 text-right font-bold">
-                            {Number(selectedSlip.basicSalary).toLocaleString()} /-
+                            {Number(selectedSlip.basicSalary).toLocaleString('en-US')} /-
                           </td>
                         </tr>
                         <tr>
                           <td className="p-2 border border-slate-300 font-medium text-emerald-700">{L('Allowances (Bonuses, Medical, Conveyance)', 'البدلات (مكافآت، علاج، مواصلات)')}</td>
                           <td className="p-2 border border-slate-300 text-right font-bold text-emerald-700">
-                            + {getAllowanceAmount(selectedSlip).toLocaleString()} /-
+                            + {getAllowanceAmount(selectedSlip).toLocaleString('en-US')} /-
                           </td>
                         </tr>
                         <tr>
                           <td className="p-2 border border-slate-300 font-medium text-rose-700">{L('Deductions (Tax, Unexcused Leaves, Fund)', 'الخصومات (ضرايب، غياب، صندوق)')}</td>
                           <td className="p-2 border border-slate-300 text-right font-bold text-rose-700">
-                            - {getDeductionAmount(selectedSlip).toLocaleString()} /-
+                            - {getDeductionAmount(selectedSlip).toLocaleString('en-US')} /-
                           </td>
                         </tr>
                         <tr className="bg-slate-100 font-bold border-t-[2px] border-slate-800 text-[13px]">
@@ -390,7 +390,7 @@ export default function SalariesPage() {
                             {L('Net Disbursed Take-home Salary', 'صافي المرتب')}
                           </td>
                           <td className="p-2 border border-slate-300 text-right text-slate-950 font-extrabold underline decoration-double">
-                            {L('EGP', 'ج.م')} {Number(selectedSlip.netSalary).toLocaleString()} /-
+                            {L('EGP', 'ج.م')} {Number(selectedSlip.netSalary).toLocaleString('en-US')} /-
                           </td>
                         </tr>
                       </tbody>
@@ -630,7 +630,7 @@ export default function SalariesPage() {
                         <div className="flex items-center gap-3 shrink-0">
                           <div className="text-right">
                             <p className="text-xs font-bold text-slate-900">
-                              {L('EGP', 'ج.م')} {Number(s.netSalary).toLocaleString()}
+                              {L('EGP', 'ج.م')} {Number(s.netSalary).toLocaleString('en-US')}
                             </p>
                             <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full uppercase">
                               {s.status}

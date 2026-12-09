@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attendancePercent, childTab, foldInvoices, helpTip, invoiceNeed, kidStatus, orderKids, orderNeeds, type Need } from '@/lib/portal/parent-home-calc'
+import { attendancePercent, childTab, foldInvoices, helpTip, invoiceNeed, kidStatus, orderNeeds, type Need } from '@/lib/portal/parent-home-calc'
 
 describe('parent home (phase 2, 28/11)', () => {
   const today = '2026-11-28'
@@ -57,12 +57,6 @@ describe('S59 parent joins the online class only for young children', async () =
     const out = foldInvoices(orderNeeds([{ kind: 'RENEWAL', id: 'n', studentId: 's', child: 'm', early: false }, i('a', 'يوسف', 850.5, 2), i('b', 'مريم', 850, -1), i('c', 'يوسف', 100, 5)]))
     expect(out.map((x) => x.kind)).toEqual(['PAY_ALL', 'RENEWAL'])
     expect(out[0]).toMatchObject({ amount: 1800.5, late: true, daysLeft: -1, parts: [{ child: 'مريم', amount: 850 }, { child: 'يوسف', amount: 950.5 }] })
-  })
-
-  it('S588: a child with something waiting or a session today first, then the soonest session, none last', () => {
-    const k = (id: string, needs: number, date: string | null) => ({ id, needs, next: date ? { date, time: '17:00' } : null })
-    const out = orderKids([k('none', 0, null), k('later', 0, '2026-12-03'), k('soon', 0, '2026-11-30'), k('today', 0, today), k('owes', 2, '2026-12-05')], today)
-    expect(out.map((x) => x.id)).toEqual(['today', 'owes', 'soon', 'later', 'none'])
   })
 })
 

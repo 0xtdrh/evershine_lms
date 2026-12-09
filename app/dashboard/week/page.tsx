@@ -41,7 +41,7 @@ export default function WeekPage() {
   const today = cairoToday()
   const lastFri = (() => { const d = new Date(`${today}T00:00:00Z`); return shift(today, -((d.getUTCDay() + 2) % 7)) })()
   return (
-    <div className="mx-auto max-w-xl space-y-4 pb-8">
+    <div className="mx-auto max-w-xl space-y-4 pb-8 lg:max-w-5xl">
       <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><CalendarDays className="h-6 w-6 text-sky-700" aria-hidden />{L("Your children's week", 'أسبوع ولادك')}</h1>
       {data && (
         <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-2 py-1">
@@ -52,7 +52,8 @@ export default function WeekPage() {
       )}
       {isLoading && <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}
       {data && !data.children.length && <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">{L('No child registered yet.', 'لسه مفيش طفل متسجل.')}</p>}
-      {data?.children.map((k) => (
+      {/* laptop review 9/12: two children side by side on a wide screen */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">{data?.children.map((k) => (
         <section key={k.studentId} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4" data-testid="week-child">
           <h2 className="text-lg font-bold text-slate-900">{k.firstName}</h2>
           {k.learning ? (
@@ -73,7 +74,7 @@ export default function WeekPage() {
           {k.learning && data.friday === lastFri && <HomeActivityFamily studentId={k.studentId} />}
           {k.next && <p className="text-sm text-slate-700">{L('Next session: ', 'الحصة الجاية: ')}<b>{wday(k.next.date)} · {hm(k.next.time)}</b> <span className="text-slate-500">· {k.next.group}</span></p>}
         </section>
-      ))}
+      ))}</div>
     </div>
   )
 }

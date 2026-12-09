@@ -424,7 +424,7 @@ function ReportTab() {
       <CardContent className="space-y-4">
         {isLoading ? <p className="text-sm text-muted-foreground">{L('Loading…', 'بيحمّل…')}</p> : (
           <>
-            <p className="text-lg font-semibold">{L('Total:', 'الإجمالي:')} {data?.total.toLocaleString() ?? 0} {L('EGP', 'ج.م')}</p>
+            <p className="text-lg font-semibold">{L('Total:', 'الإجمالي:')} {data?.total.toLocaleString('en-US') ?? 0} {L('EGP', 'ج.م')}</p>
             <div className="grid gap-4 md:grid-cols-3">
               {table(L('By type', 'حسب النوع'), data?.byType)}
               {table(L('By group', 'حسب الجروب'), data?.byGroup)}

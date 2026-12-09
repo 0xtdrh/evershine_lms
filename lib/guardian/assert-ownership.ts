@@ -22,7 +22,9 @@ import { ForbiddenError } from '@/lib/errors'
  */
 export async function assertGuardianOwnsStudent(
   guardianUserId: string,
-  studentId: string
+  studentId: string,
+  /** X13 (separated parents): the area this route belongs to — refused when the branch switched it off for this parent */
+  area?: 'MONEY' | 'LEARNING' | 'MEDIA' | 'REQUESTS'
 ): Promise<void> {
   // Single query: join through Guardian → students M:N relation.
   // We select only the minimal fields needed for the membership check.
@@ -45,5 +47,8 @@ export async function assertGuardianOwnsStudent(
       'GUARDIAN_WARD_ACCESS_DENIED',
       'You are not authorised to access this student\'s data.'
     )
+  }
+  if (area && !(await (await import('@/lib/family/access')).parentMay(guardianUserId, studentId, area))) {
+    throw new ForbiddenError('GUARDIAN_AREA_OFF', 'The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني')
   }
 }

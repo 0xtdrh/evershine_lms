@@ -78,7 +78,7 @@ export function StudentWalletCard({ studentId }: { studentId: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between gap-2 text-sm">
           <span className="flex items-center gap-2"><Wallet className="h-4 w-4" /> {L('Wallet', 'المحفظة')}</span>
-          <span className="font-mono text-base">{data.balance.toLocaleString()} {L('EGP', 'ج.م')}</span>
+          <span className="font-mono text-base">{data.balance.toLocaleString('en-US')} {L('EGP', 'ج.م')}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

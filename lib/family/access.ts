@@ -15,10 +15,14 @@ export const ALL_ON: Areas = { money: true, learning: true, media: true, request
 const FIELD: Record<Area, keyof Areas> = { MONEY: 'money', LEARNING: 'learning', MEDIA: 'media', REQUESTS: 'requests' }
 
 /** Money notification keys (only the payer / parents allowed money get them). */
-export const MONEY_EVENTS = new Set(['NEXT_MONTH_MONEY', 'INVOICE_NEW', 'WALLET_PAYMENT', 'LOW_BALANCE', 'PAYMENT_VOIDED', 'REFUND_DONE'])
+export const MONEY_EVENTS = new Set(['NEXT_MONTH_MONEY', 'INVOICE_NEW', 'WALLET_PAYMENT', 'LOW_BALANCE', 'PAYMENT_VOIDED', 'REFUND_DONE', 'INSTALLMENT_DUE'])
 /** Learning notification keys. */
-export const LEARNING_EVENTS = new Set(['WEEKLY_DIGEST', 'ATTENDANCE_ABSENT', 'ATTENDANCE_LATE', 'REPORT_READY', 'SESSION_REPORT', 'RESULT_PUBLISHED', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'PERFECT_ATTENDANCE'])
+export const LEARNING_EVENTS = new Set(['WEEKLY_DIGEST', 'ATTENDANCE_ABSENT', 'ATTENDANCE_LATE', 'REPORT_READY', 'SESSION_REPORT', 'RESULT_PUBLISHED', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'PERFECT_ATTENDANCE',
+  // 9/12 hunt: newer learning events that were reaching a parent with learning switched off
+  'EXCUSE_DECIDED', 'CERTIFICATE_ISSUED', 'LESSON_OPENED', 'PLATFORM_INACTIVE', 'BUILD_PHOTO_REVIEWED'])
 export const MEDIA_EVENTS = new Set(['PROFILE_UPDATE', 'PROFILE_RECAP'])
+/** Requests the parent answers / asked (9/12): a parent with requests off is not asked «continuing?» nor told decisions. */
+export const REQUEST_EVENTS = new Set(['RENEWAL_REQUEST', 'STUDENT_REQUEST_DECIDED'])
 
 /** Pure: may a guardian with these rows get this notification for this child? (tests/guardian-access.test.ts) */
 export function mayNotify(key: string, mine: Areas, others: Areas[]): boolean {
@@ -29,6 +33,7 @@ export function mayNotify(key: string, mine: Areas, others: Areas[]): boolean {
   }
   if (LEARNING_EVENTS.has(key)) return mine.learning
   if (MEDIA_EVENTS.has(key)) return mine.media
+  if (REQUEST_EVENTS.has(key)) return mine.requests
   return true
 }
 

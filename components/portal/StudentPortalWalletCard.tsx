@@ -23,7 +23,7 @@ export function StudentPortalWalletCard() {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-sm">
           <span className="flex items-center gap-2"><Wallet className="h-4 w-4" /> {L('My wallet', 'محفظتي')}</span>
-          <span className="font-mono text-base">{(data.balance ?? 0).toLocaleString()} {L('EGP', 'ج.م')}</span>
+          <span className="font-mono text-base">{(data.balance ?? 0).toLocaleString('en-US')} {L('EGP', 'ج.م')}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
