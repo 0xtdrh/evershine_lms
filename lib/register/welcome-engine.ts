@@ -11,7 +11,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { upcomingSessions } from '@/lib/groups/schedule-calendar'
 import { exceptionsForGroup } from '@/lib/groups/calendar-exceptions'
 import { publicCatalog } from '@/lib/site/courses-store'
-import { requestPlaces, type Who as PlaceWho } from '@/lib/places/server'
+import { allowsCampus, loadPlaces, requestPlaces, type Who as PlaceWho } from '@/lib/places/server'
 import { WEEKDAY } from '@/lib/i18n/labels'
 import { feedbackNeedsCall, feedbackSummary, welcomeIcs, welcomeMessage, type FeedbackInput, type WelcomeCard } from './welcome'
 import { RegisterError, registerSettings } from './engine'
@@ -113,11 +113,13 @@ export async function onConfirmed(bookingId: string) {
 
 // ── S434 «was registering easy?» ─────────────────────────────────────────────
 
-type FeedbackWho = { kind: 'FAMILY'; guardianId: string; userId: string } | { kind: 'STAFF'; userId: string }
+type FeedbackWho = { kind: 'FAMILY'; guardianId: string; userId: string } | { kind: 'STAFF'; userId: string; role: string }
 
 export async function saveFeedback(w: FeedbackWho, v: FeedbackInput) {
-  const b = await prisma.courseBooking.findUnique({ where: { id: v.bookingId }, select: { id: true, guardianId: true } })
-  if (!b || (w.kind === 'FAMILY' && b.guardianId !== w.guardianId)) throw new RegisterError('NOT_FOUND', 'Not found · مش موجود', 404)
+  const b = await prisma.courseBooking.findUnique({ where: { id: v.bookingId }, select: { id: true, guardianId: true, campusId: true } })
+  // hunt 9/12: the desk answers only for bookings in its own places (like /api/bookings/[id])
+  const outside = w.kind === 'STAFF' && !!b?.campusId && !allowsCampus(await loadPlaces({ id: w.userId, role: w.role }), b.campusId)
+  if (!b || outside || (w.kind === 'FAMILY' && b.guardianId !== w.guardianId)) throw new RegisterError('NOT_FOUND', 'Not found · مش موجود', 404)
   const had = await prisma.registerFeedback.findUnique({ where: { bookingId: b.id }, select: { id: true } })
   if (had) return { saved: false }
   await prisma.registerFeedback.create({ data: { bookingId: b.id, guardianId: b.guardianId, userId: w.userId, source: w.kind === 'FAMILY' ? 'REGISTER' : 'BRANCH_DESK', score: v.score, note: v.note || null } })

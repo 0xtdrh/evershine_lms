@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const parsed = feedbackSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const me = w.who!
-  try { return createdResponse(await saveFeedback(me.kind === 'FAMILY' ? { kind: 'FAMILY', guardianId: me.guardianId, userId: me.userId } : { kind: 'STAFF', userId: me.userId }, parsed.data)) } catch (e) { return fail(e) }
+  try { return createdResponse(await saveFeedback(me.kind === 'FAMILY' ? { kind: 'FAMILY', guardianId: me.guardianId, userId: me.userId } : { kind: 'STAFF', userId: me.userId, role: me.role }, parsed.data)) } catch (e) { return fail(e) }
 }
 
 export async function GET() {

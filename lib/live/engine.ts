@@ -11,7 +11,7 @@
  */
 import { randomBytes, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
-import { canManageGroupLessons } from '@/lib/lms/engine'
+import { canManageGroupLessons, studentSafeData } from '@/lib/lms/engine'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { attendanceFromLive, classCode, clampStep, deviceState, lateMinutes, liveSteps, nameFree, shortName } from './rules'
 
@@ -22,6 +22,9 @@ const token = () => randomBytes(18).toString('base64url')
 const OPEN_HOURS = 6
 
 const openWhere = () => ({ endedAt: null, startedAt: { gte: new Date(Date.now() - OPEN_HOURS * 3_600_000) } })
+
+/** security review 2 (9/12): the join / projector links stop giving the lesson 2 hours after the live lesson ended. */
+const endedLongAgo = (endedAt: Date | null) => !!endedAt && Date.now() - endedAt.getTime() > 2 * 3600_000
 
 async function stepsOf(sessionId: string) {
   const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId }, select: { id: true, order: true, type: true, audience: true, titleEn: true, titleAr: true, data: true } })
@@ -164,13 +167,16 @@ export async function liveContent(tok: string, kind: 'student' | 'screen') {
     ? await prisma.liveClass.findUnique({ where: { displayToken: tok } })
     : await (async () => { const j = await prisma.liveJoin.findUnique({ where: { token: tok }, select: { approved: true, liveId: true } }); if (!j?.approved) fail('WAITING', 'Waiting for the instructor', 'مستني المدرب'); return prisma.liveClass.findUnique({ where: { id: j!.liveId } }) })()
   if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
+  if (endedLongAgo(l!.endedAt)) fail('ENDED', 'This live lesson has ended', 'الحصة المباشرة خلصت')
   const [steps, session] = await Promise.all([stepsOf(l!.sessionId), prisma.curriculumSession.findUnique({ where: { id: l!.sessionId }, select: { titleAr: true, titleEn: true, number: true } })])
   const q = `t=${encodeURIComponent(tok)}&k=${kind}`
   return {
     title: session?.titleAr || session?.titleEn || '', number: session?.number ?? 0,
     steps: steps.map((b) => {
-      const d = (b.data ?? {}) as Record<string, unknown> & { media?: { publicId?: string } }
-      return { id: b.id, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr, data: { ...d, ...(d.media?.publicId ? { mediaUrl: `/api/live/media/${b.id}?${q}` } : {}) } }
+      // security review 2 (9/12): the same filter as the lessons page — no answers, hidden tests, files or private media ids
+      const raw = (b.data ?? {}) as Record<string, unknown> & { media?: { publicId?: string } }
+      const { media, protected: _p, ...d } = studentSafeData(b.type, raw, `live:${l!.id}`, b.id) as Record<string, unknown> & { media?: { publicId?: string; format?: string }; protected?: unknown }
+      return { id: b.id, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr, data: { ...d, ...(_p ? { protected: true } : {}), ...(media?.publicId ? { mediaUrl: `/api/live/media/${b.id}?${q}`, mediaFormat: media.format } : {}) } }
     }),
   }
 }
@@ -184,6 +190,7 @@ export async function liveMedia(tok: string, kind: string, blockId: string) {
   const l = await prisma.liveClass.findUnique({ where: { id: liveId! }, select: { sessionId: true, endedAt: true } })
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { sessionId: true, audience: true, data: true } })
   if (!b || b.sessionId !== l?.sessionId || !visibleTo(b.audience, 'STUDENT')) fail('NOT_FOUND', 'File not found', 'الملف مش موجود')
+  if (endedLongAgo(l!.endedAt)) fail('ENDED', 'This live lesson has ended', 'الحصة المباشرة خلصت')
   return (b!.data as { media?: { publicId?: string; resourceType?: 'image' | 'video' | 'raw'; format?: string } })?.media ?? null
 }
 

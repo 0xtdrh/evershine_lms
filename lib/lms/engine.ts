@@ -29,6 +29,26 @@ import { homeworkSeed, stripHomework } from '@/lib/assignments/questions'
 import { parseInteractive, stripInteractive } from '@/lib/videos/interactive'
 import { parseQuiz, quizSummary } from '@/lib/quizzes/engine'
 
+
+/**
+ * What a student's device may get from a lesson block (the lessons page AND the live class, security review 2, 9/12):
+ * homework answers / hidden tests, quiz questions, H5P / HTML files and interactive-video answers never leave the server.
+ */
+export function studentSafeData(type: string, raw: Record<string, unknown>, seedKey: string, blockId: string): Record<string, unknown> {
+  let data = raw
+  // L3: an assignment's correct answers never reach the student's browser
+  if (type === 'ASSIGNMENT') data = stripHomework(data as unknown as AssignmentData, homeworkSeed(seedKey, blockId)) as unknown as Record<string, unknown>
+  // L4: a quiz's questions are only sent inside an attempt (never with the lesson)
+  if (type === 'QUIZ') { const qd = parseQuiz(data); data = qd ? (quizSummary(qd) as unknown as Record<string, unknown>) : {} }
+  // L5: the H5P package is played through /api/h5p (token links), never downloaded
+  if (type === 'H5P') data = { height: data.height }
+  // S84: the HTML file is served only through /api/h5p/[id]/html (never a direct link)
+  if (type === 'HTML') data = { height: data.height, doneButton: data.doneButton !== false }
+  // S75: an interactive video's right answers / explanations never reach the student (graded on the server)
+  if (type === 'VIDEO' && data.interactive) { const iv = parseInteractive(data.interactive); data = { ...data, interactive: iv ? stripInteractive(iv, seedKey) : undefined } }
+  return data
+}
+
 export interface Outcome<T = undefined> { ok: boolean; code?: string; message?: string; value?: T }
 const fail = (code: string, message: string) => ({ ok: false, code, message })
 
@@ -470,19 +490,9 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
   const blocks = (await prisma.curriculumBlock.findMany({ where: { sessionId }, orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] }))
     .filter((b) => visibleTo(b.audience, 'STUDENT'))
     .map((b) => {
-      let data = (b.data ?? {}) as Record<string, unknown>
-      // L3: an assignment's correct answers never reach the student's browser
-      if (b.type === 'ASSIGNMENT') data = stripHomework(data as unknown as AssignmentData, homeworkSeed(studentId, b.id)) as unknown as Record<string, unknown>
-      // L4: a quiz's questions are only sent inside an attempt (never with the lesson)
-      if (b.type === 'QUIZ') { const qd = parseQuiz(data); data = qd ? (quizSummary(qd) as unknown as Record<string, unknown>) : {} }
-      // L5: the H5P package is played through /api/h5p (token links), never downloaded
-      if (b.type === 'H5P') data = { height: data.height }
-      // S84: the HTML file is served only through /api/h5p/[id]/html (never a direct link)
-      if (b.type === 'HTML') data = { height: data.height, doneButton: data.doneButton !== false }
+      let data = studentSafeData(b.type, (b.data ?? {}) as Record<string, unknown>, studentId, b.id)
       // a02 M4: a protected video is played through /api/videos/play
       if (b.type === 'VIDEO' && (data.protected as { videoId?: string } | undefined)?.videoId) data = { ...data, videoRef: { g: groupId, s: studentId } }
-      // S75: an interactive video's right answers / explanations never reach the student (graded on the server)
-      if (b.type === 'VIDEO' && data.interactive) { const iv = parseInteractive(data.interactive); data = { ...data, interactive: iv ? stripInteractive(iv, studentId) : undefined } }
       const hasMedia = !!(data.media as { publicId?: string } | undefined)?.publicId
       return {
         id: b.id, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr,
