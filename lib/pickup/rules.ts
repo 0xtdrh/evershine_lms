@@ -6,14 +6,19 @@
 
 import { z } from 'zod'
 
-export interface PickupSettings { on: boolean; maxAge: number; alertMinutes: number; maxPeople: number }
-export const PICKUP_DEFAULTS: PickupSettings = { on: true, maxAge: 8, alertMinutes: 20, maxPeople: 4 }
+/** offPlaces (owner 9/12): places where pickup is switched off (a partner school hands the child over itself). */
+export interface PickupSettings { on: boolean; maxAge: number; alertMinutes: number; maxPeople: number; offPlaces: string[] }
+export const PICKUP_DEFAULTS: PickupSettings = { on: true, maxAge: 8, alertMinutes: 20, maxPeople: 4, offPlaces: [] }
 
 export const pickupSettingsSchema = z.object({
   on: z.boolean().optional(),
   maxAge: z.number().int().min(3).max(18).optional(),
   alertMinutes: z.number().int().min(5).max(120).optional(),
+  offPlaces: z.array(z.string().min(5).max(40)).max(200).optional(),
 })
+
+/** Is pickup used in this place? */
+export const pickupOnAt = (s: PickupSettings, campusId: string | null | undefined) => s.on && !(campusId && s.offPlaces.includes(campusId))
 
 export function mergePickup(raw: Partial<PickupSettings> | null | undefined): PickupSettings {
   const p = pickupSettingsSchema.safeParse(raw ?? {})

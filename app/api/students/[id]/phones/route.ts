@@ -24,6 +24,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
   if (!(await canSeeStudent(session.user as never, id))) return errors.forbidden()
   const who = req.nextUrl.searchParams.get('who') ?? 'all'
+  if (who === 'pickup') {
+    const p = await prisma.pickupPerson.findFirst({ where: { id: req.nextUrl.searchParams.get('p') ?? '', studentId: id }, select: { phone: true } })
+    if (!p) return errors.notFound('Person')
+    if (phonesHidden(role)) await logSensitive(session.user.id, 'PHONE', id, 'pickup person')
+    return successResponse({ pickupPhone: p.phone })
+  }
   if (who === 'guardian') {
     const gid = req.nextUrl.searchParams.get('g') ?? ''
     const g = await prisma.guardian.findFirst({ where: { id: gid, students: { some: { id } } }, select: { phoneNumber: true, relationship: true } })

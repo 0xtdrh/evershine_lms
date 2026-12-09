@@ -14,6 +14,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { useSession } from 'next-auth/react'
 import { AccessDenied } from '@/components/AccessDenied'
 import { HomeActivityFamily } from '@/components/portal/HomeActivityFamily'
+import { cairoToday } from '@/lib/dates/cairo'
 
 interface Kid {
   studentId: string; firstName: string; learning: boolean; media: boolean
@@ -37,7 +38,7 @@ export default function WeekPage() {
   const { data, isLoading } = useQuery({ queryKey: ['family-week', w ?? 'last'], queryFn: () => fetchApi<Week>(`/api/guardian-portal/week${w ? `?w=${w}` : ''}`), enabled: allowed })
   if (session && !allowed) return <AccessDenied title={L("Your child's week", 'أسبوع ابنك')} message={L('For parents and guardians.', 'لولي الأمر.')} />
   const go = (n: number) => data && router.replace(`/dashboard/week?w=${shift(data.friday, n * 7)}`)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = cairoToday()
   const lastFri = (() => { const d = new Date(`${today}T00:00:00Z`); return shift(today, -((d.getUTCDay() + 2) % 7)) })()
   return (
     <div className="mx-auto max-w-xl space-y-4 pb-8">

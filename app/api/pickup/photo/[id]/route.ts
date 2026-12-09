@@ -13,8 +13,8 @@ export async function GET(_r: NextRequest, { params }: Ctx) {
   const { id } = await params
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  const p = await prisma.pickupPerson.findUnique({ where: { id }, select: { studentId: true, photo: true, photoMime: true } })
-  if (!p?.photo || !p.photoMime) return errors.notFound('Photo')
+  const p = await prisma.pickupPerson.findUnique({ where: { id }, select: { studentId: true, photo: true, photoMime: true, active: true } })
+  if (!p?.photo || !p.photoMime || !p.active) return errors.notFound('Photo')
   const role = normalizeRole(session.user.role)
   const ok = role === 'PARENT' || role === 'GUARDIAN'
     ? await assertGuardianAccessToStudent(session.user.id, p.studentId)

@@ -7,11 +7,12 @@
 
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, Loader2, Trash2, UserRound } from 'lucide-react'
+import { Camera, Loader2, Trash2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
+import { FacePhoto } from '@/components/ui/face-photo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -51,8 +52,7 @@ export function PickupFamily({ studentId, firstName }: { studentId: string; firs
       <p className="text-slate-600">{L(`After a branch session, ${firstName} is handed only to the parents or the people below. The desk checks the photo.`, `بعد حصة الفرع، ${firstName} بيتسلّم بس للأهل أو للناس اللي تحت. الاستقبال بيقارن بالصورة.`)}</p>
       {data.people.map((p) => (
         <div key={p.id} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {p.photo ? <img src={p.photo} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100"><UserRound className="h-5 w-5 text-slate-400" aria-hidden /></span>}
+          <FacePhoto src={p.photo} />
           <div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="text-xs text-slate-500">{p.relation} · <span dir="ltr">{p.phone}</span></div></div>
           <button type="button" aria-label={L('Remove', 'شيله')} className="inline-flex h-10 w-10 items-center justify-center text-rose-600" onClick={async () => { if (await ask(L(`Remove ${p.name}?`, `تشيل ${p.name}؟`), { danger: true })) remove.mutate(p.id) }}><Trash2 className="h-4 w-4" /></button>
         </div>

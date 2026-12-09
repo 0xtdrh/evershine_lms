@@ -1,6 +1,6 @@
 /** S638 pickup — pure rules (lib/pickup/rules.ts). */
 import { describe, expect, it } from 'vitest'
-import { ageYears, cleanPhone, isLate, mayWalkAlone, mergePickup, needsPickup, personSchema } from '@/lib/pickup/rules'
+import { ageYears, cleanPhone, isLate, mayWalkAlone, mergePickup, needsPickup, personSchema, pickupOnAt } from '@/lib/pickup/rules'
 
 describe('who must be collected', () => {
   it('age counts the birthday', () => {
@@ -16,8 +16,17 @@ describe('who must be collected', () => {
   })
   it('settings: the age changes, junk falls back, at most 4 people stays fixed', () => {
     expect(mergePickup({ maxAge: 10 }).maxAge).toBe(10)
-    expect(mergePickup({ maxAge: 99 } as never)).toEqual({ on: true, maxAge: 8, alertMinutes: 20, maxPeople: 4 })
+    expect(mergePickup({ maxAge: 99 } as never)).toEqual({ on: true, maxAge: 8, alertMinutes: 20, maxPeople: 4, offPlaces: [] })
     expect(mergePickup({ maxPeople: 50 } as never).maxPeople).toBe(4)
+  })
+})
+
+describe('per place (owner 9/12)', () => {
+  it('a place switched off has no pickup; the company switch wins', () => {
+    const s = mergePickup({ offPlaces: ['school-1xx'] })
+    expect(pickupOnAt(s, 'school-1xx')).toBe(false)
+    expect(pickupOnAt(s, 'branch-1xx')).toBe(true)
+    expect(pickupOnAt({ ...s, on: false }, 'branch-1xx')).toBe(false)
   })
 })
 

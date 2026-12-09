@@ -4,12 +4,14 @@ import { requireSession } from '@/lib/academic/api-helpers'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
 import { pickupSettingsSchema } from '@/lib/pickup/rules'
-import { pickupSettings, savePickupSettings } from '@/lib/pickup/engine'
+import { pickupOnForGroup, pickupSettings, savePickupSettings } from '@/lib/pickup/engine'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  return successResponse(await pickupSettings())
+  // ?groupId= → also «is pickup used for this group» (the «session over» button)
+  const groupId = request.nextUrl.searchParams.get('groupId')
+  return successResponse({ ...(await pickupSettings()), ...(groupId ? { onHere: await pickupOnForGroup(groupId) } : {}) })
 }
 
 export async function PUT(request: NextRequest) {

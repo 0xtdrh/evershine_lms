@@ -239,6 +239,12 @@ const BRANCH_STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY
 export async function managerUserIds(campusId?: string | null): Promise<string[]> {
   return staffUserIds([...MANAGER_ROLES], campusId)
 }
+/** Owner 9/12: the place's own front desk + branch manager (Super Admin / Admin only when the place has none). */
+export async function placeDeskUserIds(campusId?: string | null): Promise<string[]> {
+  const own = await staffUserIds(['BRANCH_MANAGER', 'SECRETARY'], campusId)
+  return own.length ? own : managerUserIds(campusId)
+}
+
 /** Front-desk staff of a branch (managers + secretaries of that branch). */
 export async function branchStaffUserIds(campusId?: string | null): Promise<string[]> {
   return staffUserIds([...BRANCH_STAFF_ROLES], campusId)

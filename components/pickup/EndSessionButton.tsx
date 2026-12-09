@@ -17,7 +17,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 export function EndSessionButton({ groupId, online = false }: { groupId: string; online?: boolean }) {
   useI18n()
   const { can } = useMyPermissions()
-  const { data: set } = useQuery({ queryKey: ['pickup-settings'], queryFn: () => fetchApi<{ on: boolean }>('/api/pickup/settings'), staleTime: 300_000 })
+  const { data: set } = useQuery({ queryKey: ['pickup-settings', groupId], queryFn: () => fetchApi<{ on: boolean; onHere?: boolean }>(`/api/pickup/settings?groupId=${groupId}`), staleTime: 300_000 })
   const end = useMutation({
     mutationFn: () => fetchApi<{ waiting: number; leftAlone: number; already: number }>('/api/pickup/end', { method: 'POST', body: JSON.stringify({ groupId }) }),
     onSuccess: (r) => notify.success(r.waiting || r.leftAlone
@@ -25,7 +25,7 @@ export function EndSessionButton({ groupId, online = false }: { groupId: string;
       : L('Already done for today', 'اتعمل النهارده قبل كده')),
     onError: (e: Error) => notify.error(e.message),
   })
-  if (online || !set?.on || !can('attendance', 'create')) return null
+  if (online || !set?.onHere || !can('attendance', 'create')) return null
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
       <p className="text-sm text-sky-900">{L('Session over? Tell the families to come and collect their children.', 'الحصة خلصت؟ بلّغ الأهل ييجوا يستلموا ولادهم.')}</p>

@@ -46,6 +46,9 @@ export async function phoneExtras(studentId: string): Promise<PhoneExtras> {
 /** The family says the card is lost: a new code at once (the old card stops working everywhere), no fee (the branch
  *  may charge it when it prints the new one), and the branch is told to print a new card. */
 export async function reportLost(byUserId: string, studentId: string) {
+  // once per child per 30 days from the phone (owner rule: never free card after card); the desk can still replace it
+  const recent = await prisma.idCardEvent.count({ where: { kind: 'STUDENT', subjectId: studentId, action: 'REPLACED', reason: { startsWith: 'FAMILY' }, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } })
+  if (recent) throw new PhotoError('Reported lost already this month — please call the branch · اتبلّغ إنه ضاع الشهر ده — كلّم الفرع لو سمحت', 'ASK_BRANCH')
   const { replaceCard } = await import('./engine')
   const r = await replaceCard({ id: byUserId, role: 'SUPER_ADMIN' }, 'STUDENT', studentId, { reason: 'FAMILY: lost', chargeFee: false })
   try {

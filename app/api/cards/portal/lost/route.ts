@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
 import { HOUR, rateLimit } from '@/lib/rate-limit-db'
 import { familyCardUser } from '@/lib/cards/family-http'
-import { reportLost } from '@/lib/cards/phone'
+import { PhotoError, reportLost } from '@/lib/cards/phone'
+import { errorResponse } from '@/lib/api-response'
 
 export async function POST(request: NextRequest) {
   const p = z.object({ studentId: z.string().min(5).max(40) }).safeParse(await request.json().catch(() => null))
@@ -13,5 +14,8 @@ export async function POST(request: NextRequest) {
   if ('error' in f) return f.error
   const rl = await rateLimit(`card-lost:${f.userId}`, 3, 24 * HOUR)
   if (!rl.ok) return errors.rateLimited(rl.resetAt)
-  return successResponse(await reportLost(f.userId, f.studentId), 'The old card stopped · الكارنيه القديم وقف')
+  try { return successResponse(await reportLost(f.userId, f.studentId), 'The old card stopped · الكارنيه القديم وقف') } catch (e) {
+    if (e instanceof PhotoError) return errorResponse(e.code, e.message, 409)
+    throw e
+  }
 }

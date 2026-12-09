@@ -11,10 +11,10 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 
-type Who = 'father' | 'mother' | 'student' | 'emergency' | 'guardian'
-const FIELD: Record<Who, string> = { father: 'fatherPhoneNumber', mother: 'motherPhoneNumber', student: 'phoneNumber', emergency: 'emergencyContact', guardian: 'guardianPhone' }
+type Who = 'father' | 'mother' | 'student' | 'emergency' | 'guardian' | 'pickup'
+const FIELD: Record<Who, string> = { father: 'fatherPhoneNumber', mother: 'motherPhoneNumber', student: 'phoneNumber', emergency: 'emergencyContact', guardian: 'guardianPhone', pickup: 'pickupPhone' }
 
-export function SensitivePhone({ studentId, who, value, guardianId }: { studentId: string; who: Who; value?: string | null; guardianId?: string }) {
+export function SensitivePhone({ studentId, who, value, guardianId, personId }: { studentId: string; who: Who; value?: string | null; guardianId?: string; personId?: string }) {
   const [full, setFull] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   if (!value || !value.trim()) return null
@@ -24,7 +24,7 @@ export function SensitivePhone({ studentId, who, value, guardianId }: { studentI
   const reveal = async () => {
     setBusy(true)
     try {
-      const r = await fetchApi<Record<string, string | null>>(`/api/students/${studentId}/phones?who=${who}${guardianId ? `&g=${encodeURIComponent(guardianId)}` : ''}`)
+      const r = await fetchApi<Record<string, string | null>>(`/api/students/${studentId}/phones?who=${who}${guardianId ? `&g=${encodeURIComponent(guardianId)}` : ''}${personId ? `&p=${encodeURIComponent(personId)}` : ''}`)
       setFull(r[FIELD[who]] ?? '—')
     } catch (e) {
       notify.error(e instanceof Error ? e.message : L('Could not show the number', 'مقدرناش نظهر الرقم'))

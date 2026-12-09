@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoToday } from '@/lib/dates/cairo'
 import { photoMime } from '@/lib/cards/phone'
-import { ageYears, isLate, mayWalkAlone, mergePickup, needsPickup, type PickupSettings } from './rules'
+import { ageYears, isLate, mayWalkAlone, mergePickup, needsPickup, pickupOnAt, type PickupSettings } from './rules'
 
 export class PickupError extends Error { constructor(m: string, public code: string, public status = 400) { super(m) } }
 
@@ -20,11 +20,17 @@ export const PICKUP_PHOTO_MAX = 200 * 1024
 export async function pickupSettings(): Promise<PickupSettings> { return mergePickup(await getSetting<Partial<PickupSettings> | null>(KEY, null)) }
 export async function savePickupSettings(v: Partial<PickupSettings>, userId: string) {
   const merged = mergePickup({ ...(await pickupSettings()), ...v })
-  await setSetting(KEY, { on: merged.on, maxAge: merged.maxAge, alertMinutes: merged.alertMinutes }, userId)
+  await setSetting(KEY, { on: merged.on, maxAge: merged.maxAge, alertMinutes: merged.alertMinutes, offPlaces: [...new Set(merged.offPlaces)] }, userId)
   return merged
 }
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10)
+
+/** For the «session over» button: pickup used for this group (switched on, its place not off, not online / recorded). */
+export async function pickupOnForGroup(groupId: string) {
+  const [set, g] = await Promise.all([pickupSettings(), prisma.classSection.findUnique({ where: { id: groupId }, select: { campusId: true, kind: true, deliveryMode: true } })])
+  return !!g && g.kind !== 'RECORDED' && g.deliveryMode !== 'ONLINE' && pickupOnAt(set, g.campusId)
+}
 
 // ── family ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -82,6 +88,7 @@ export async function endSession(byUserId: string, groupId: string) {
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, campusId: true, kind: true, deliveryMode: true, className: true, sectionName: true } })
   if (!g) throw new PickupError('Group not found', 'NOT_FOUND', 404)
   if (g.kind === 'RECORDED' || g.deliveryMode === 'ONLINE') throw new PickupError('Online / recorded groups have no pickup · الأونلاين والمسجّل مالهمش استلام', 'NOT_BRANCH', 409)
+  if (!pickupOnAt(set, g.campusId)) throw new PickupError('Pickup is off in this place · الاستلام مقفول في المكان ده', 'OFF_HERE', 409)
   const day = cairoToday()
   const recs = await prisma.enrollmentAttendanceRecord.findMany({
     where: { attendanceDate: new Date(`${day}T00:00:00Z`), status: { in: ['PRESENT', 'LATE'] }, OR: [{ mode: null }, { mode: 'BRANCH' }], studentEnrollment: { classSectionId: groupId } },
@@ -115,7 +122,10 @@ export async function endSession(byUserId: string, groupId: string) {
 // ── the desk ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Today's rows the person may see: every place (all), his places, or the groups given to him (instructors). */
-export async function deskList(p: { all: boolean; campusIds: string[]; groupIds: string[] }) {
+export async function deskList(p: { all: boolean; campusIds: string[]; groupIds: string[] }, role = 'SUPER_ADMIN') {
+  // S339 / S491 (owner 8/12): the secretary sees phones hidden until «show the number» (logged); the instructor never
+  const { phonesHidden, maskPhone } = await import('@/lib/sensitive/rules')
+  const tel = (v: string) => (role === 'TEACHER' ? null : phonesHidden(role) ? maskPhone(v) : v)
   const day = cairoToday()
   const where = p.all ? { day } : { day, OR: [{ campusId: { in: p.campusIds } }, { classSectionId: { in: p.groupIds } }] }
   const logs = await prisma.pickupLog.findMany({ where, orderBy: { endedAt: 'asc' }, take: 300 })
@@ -126,6 +136,9 @@ export async function deskList(p: { all: boolean; campusIds: string[]; groupIds:
     prisma.pickupPerson.findMany({ where: { studentId: { in: sids }, active: true }, select: { id: true, studentId: true, name: true, relation: true, phone: true, photoMime: true } }),
     prisma.classSection.findMany({ where: { id: { in: gids } }, select: { id: true, className: true, sectionName: true } }),
   ])
+  // separated parents: the branch limited this parent for this child (X13 requests off) → the desk is warned
+  const limitedRows = sids.length ? await prisma.guardianAccess.findMany({ where: { studentId: { in: sids }, requests: false }, select: { studentId: true, guardianId: true } }) : []
+  const limited = new Set(limitedRows.map((r) => `${r.studentId}|${r.guardianId}`))
   const sMap = new Map(students.map((s) => [s.id, s]))
   const gMap = new Map(groups.map((g) => [g.id, `${g.className} ${g.sectionName}`.trim()]))
   return logs.map((l) => {
@@ -134,8 +147,8 @@ export async function deskList(p: { all: boolean; campusIds: string[]; groupIds:
       id: l.id, studentId: l.studentId, name: s ? `${s.firstName} ${s.lastName}`.trim() : '?', photo: s?.profilePicture ?? null,
       group: gMap.get(l.classSectionId) ?? '', endedAt: l.endedAt, handedAt: l.handedAt, handedToName: l.handedToName, handedToRole: l.handedToRole,
       walkedAlone: l.walkedAlone, outsideList: l.outsideList, alerted: !!l.alertedAt,
-      parents: (s?.guardians ?? []).map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), relation: g.relationship, phone: g.phoneNumber })),
-      people: people.filter((p) => p.studentId === l.studentId).map((p) => ({ id: p.id, name: p.name, relation: p.relation, phone: p.phone, photo: p.photoMime ? `/api/pickup/photo/${p.id}` : null })),
+      parents: (s?.guardians ?? []).map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), relation: g.relationship, phone: tel(g.phoneNumber), limited: limited.has(`${l.studentId}|${g.id}`) })),
+      people: people.filter((p) => p.studentId === l.studentId).map((p) => ({ id: p.id, name: p.name, relation: p.relation, phone: tel(p.phone), photo: p.photoMime ? `/api/pickup/photo/${p.id}` : null })),
     }
   })
 }
@@ -187,7 +200,7 @@ export async function pickupLateSweep(now = new Date()) {
   const rows = await prisma.pickupLog.findMany({ where: { handedAt: null, alertedAt: null, endedAt: { lte: since }, day: cairoToday(now) }, take: 100 })
   const late = rows.filter((r) => isLate(r, now, set.alertMinutes))
   if (!late.length) return 0
-  const { notifyFamilies, notifyUsers, branchStaffUserIds, forChild } = await import('@/lib/notifications/events')
+  const { notifyFamilies, notifyUsers, placeDeskUserIds, forChild } = await import('@/lib/notifications/events')
   let n = 0
   for (const l of late) {
     const r = await prisma.pickupLog.updateMany({ where: { id: l.id, alertedAt: null }, data: { alertedAt: now } })
@@ -198,7 +211,7 @@ export async function pickupLateSweep(now = new Date()) {
       message: `The session ended ${set.alertMinutes} minutes ago and nobody collected ${s.firstName} yet.`,
       messageAr: `الحصة خلصت من ${set.alertMinutes} دقيقة ولسه محدش استلم ${s.firstName}.`, relatedId: l.id,
     }))
-    await notifyUsers(await branchStaffUserIds(l.campusId), 'PICKUP_LATE', {
+    await notifyUsers(await placeDeskUserIds(l.campusId), 'PICKUP_LATE', {
       title: 'A child is still waiting', titleAr: 'طفل لسه مستني حد يستلمه', message: `Nobody collected a child ${set.alertMinutes} minutes after the session.`,
       messageAr: `محدش استلم طفل بعد ${set.alertMinutes} دقيقة من نهاية الحصة. شوف شاشة الاستلام.`, relatedId: l.id,
     })

@@ -11,5 +11,5 @@ export async function GET(request: NextRequest) {
   const s = await pickupStaff('read')
   if ('error' in s) return s.error
   const places = await requestPlaces(s.user, request.nextUrl.searchParams.get('campusId'))
-  return successResponse(await deskList(places))
+  return successResponse(await deskList(places, s.user.role))
 }
