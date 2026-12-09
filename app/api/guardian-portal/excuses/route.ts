@@ -58,6 +58,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return errors.validation(parsed.error)
   const g = await guard(parsed.data.studentId)
   if (g.err) return g.err
+  // X13: requests switched off for this parent → the other parent sends the excuse
+  if (!(await (await import('@/lib/family/access')).parentMay(g.session!.user.id, parsed.data.studentId, 'REQUESTS'))) return errors.forbidden('The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني')
   const r = await submitExcuse({ ...(parsed.data as Required<typeof parsed.data>), userId: g.session!.user.id })
   if (!r.ok) return r.code === 404 ? errors.notFound('Enrollment') : r.code === 400 ? errors.badRequest(r.message) : errors.conflict(r.message)
   return createdResponse(r, r.status === 'APPROVED' ? 'Excuse accepted' : 'Excuse sent — waiting for approval')

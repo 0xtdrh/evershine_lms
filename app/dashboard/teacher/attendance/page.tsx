@@ -7,6 +7,7 @@ import { PresenceInputs, type Presence } from '@/components/attendance/PresenceI
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 // S445: the lessons and session-report panels (markdown reader etc.) load after the attendance list, not with it
+const EndSessionButton = dynamic(() => import('@/components/pickup/EndSessionButton').then((m) => m.EndSessionButton), { ssr: false })
 const GroupLessonsPanel = dynamic(() => import('@/components/lms/GroupLessonsPanel').then((m) => m.GroupLessonsPanel), { ssr: false })
 const SessionReportPanel = dynamic(() => import('@/components/session-reports/SessionReportPanel').then((m) => m.SessionReportPanel), { ssr: false })
 import { OnlineLinkField } from '@/components/online/OnlineLinkField'
@@ -665,6 +666,7 @@ export default function TeacherAttendancePage() {
       {/* F01 (28/11): the lesson, report and online-link panels come AFTER the student list — they load a moment later
           and used to push the list down under the instructor's finger (the next tap landed on another student) */}
       {classSectionId && <OnlineLinkField groupId={classSectionId} date={date} />}
+      {classSectionId && <EndSessionButton groupId={classSectionId} />}
       {classSectionId && <GroupLessonsPanel groupId={classSectionId} />}
       {classSectionId && <SessionReportPanel groupId={classSectionId} date={date} />}
 

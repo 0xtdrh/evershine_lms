@@ -1,32 +1,34 @@
 'use client'
 
-/** 2026-10-19 the digital ID card in the portal (parent: a child's card; student: own card). Hidden when switched off. */
+/**
+ * 2026-10-19 the digital ID card in the portal (student: own card on the learning page). 9/12: the phone card
+ * (PhoneCard.tsx) instead of the printed one shrunk; «اعرضه كبير» opens it full screen. Hidden when switched off.
+ */
 
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { Card, CardContent } from '@/components/ui/card'
 import { L, useI18n } from '@/lib/i18n/client'
-import { CardBack, CardFront, type IdCardData } from './IdCard'
+import { PhoneCard, PhoneCardViewer, type PhoneCardData } from './PhoneCard'
 
 export function PortalIdCard({ studentId }: { studentId?: string }) {
   useI18n()
+  const [big, setBig] = useState(false)
   const { data } = useQuery({
     queryKey: ['portal-id-card', studentId ?? 'me'],
-    queryFn: () => fetchApi<IdCardData | null>(`/api/cards/portal${studentId ? `?studentId=${studentId}` : ''}`),
-    staleTime: 300_000,
+    queryFn: () => fetchApi<PhoneCardData | null>(`/api/cards/portal${studentId ? `?studentId=${studentId}` : ''}`),
+    staleTime: 60_000,
   })
   if (!data) return null
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
+    <section className="space-y-2">
+      <div className="flex items-center justify-between">
         <h3 className="font-semibold text-slate-900">{L('ID card', 'الكارنيه')}</h3>
-        <div className="flex flex-wrap gap-3">
-          <CardFront c={data} />
-          <CardBack c={data} origin={origin} />
-        </div>
-        <p className="text-xs text-slate-500">{L('Show it at the door or for attendance. If the card is lost, tell the branch: a new one is made and the old one stops working.', 'اعرضه على الباب أو في الحضور. لو الكارنيه ضاع بلّغ الفرع: هيتعمل واحد جديد والقديم يبطل يشتغل.')}</p>
-      </CardContent>
-    </Card>
+        <button type="button" onClick={() => setBig(true)} className="min-h-10 rounded-lg px-2 text-sm font-semibold text-sky-700" data-testid="id-card-big">{L('Show it big', 'اعرضه كبير')}</button>
+      </div>
+      <div className="mx-auto max-w-sm"><PhoneCard c={data} origin={origin} live={false} /></div>
+      {big && <PhoneCardViewer kids={null} onClose={() => setBig(false)} />}
+    </section>
   )
 }

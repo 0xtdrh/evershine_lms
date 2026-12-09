@@ -44,6 +44,26 @@ const MODE_AR: Record<string, string> = {
 /** Way of opening lessons, in the page language. */
 export const modeLabel = (m: string) => L(MODE_LABELS[m] ?? m, MODE_AR[m] ?? MODE_LABELS[m] ?? m)
 
+/** S639: «do it at home» on a session — how many families did it; the instructor may switch it off for this group. */
+type HomeAct = { off: number[]; done: Record<string, number>; sessions: { id: string; number: number }[] }
+function HomeActivityChip({ groupId, s, info }: { groupId: string; s: { id: string; number: number }; info: HomeAct | undefined }) {
+  const qc = useQueryClient()
+  const toggle = useMutation({
+    mutationFn: (off: boolean) => fetchApi(`/api/groups/${groupId}/home-activity`, { method: 'PUT', body: JSON.stringify({ sessionNumber: s.number, off }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['group-home-activity', groupId] }),
+    onError: (e: Error) => notify.error(e.message),
+  })
+  if (!info?.sessions.some((x) => x.id === s.id)) return null
+  const off = info.off.includes(s.number)
+  const n = info.done[s.id] ?? 0
+  return (
+    <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(!off)} title={off ? L('Switched off for this group — tap to show it', 'مقفول للجروب ده — دوس علشان يظهر') : L('Families see it after the session — tap to switch off for this group', 'العائلات بتشوفه بعد الحصة — دوس علشان تقفله للجروب ده')}
+      className={`h-7 rounded-full border px-2 text-[11px] ${off ? 'border-slate-200 bg-slate-50 text-slate-400 line-through' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`} data-testid="home-activity-chip">
+      🏠 {L('At home', 'في البيت')}{!off && n > 0 ? ` · ${n} 👍` : ''}
+    </button>
+  )
+}
+
 function StartLive({ groupId, sessionId }: { groupId: string; sessionId: string }) {
   const start = useMutation({
     mutationFn: () => fetchApi<{ id: string }>('/api/live', { method: 'POST', body: JSON.stringify({ groupId, sessionId }) }),
@@ -56,6 +76,7 @@ function StartLive({ groupId, sessionId }: { groupId: string; sessionId: string 
 export function GroupLessonsPanel({ groupId }: { groupId: string }) {
   const { pick } = useI18n()
   const qc = useQueryClient()
+  const { data: homeAct } = useQuery({ queryKey: ['group-home-activity', groupId], queryFn: () => fetchApi<HomeAct>(`/api/groups/${groupId}/home-activity`), staleTime: 60_000, retry: false })
   const [expanded, setExpanded] = useState(false)
   const [noteFor, setNoteFor] = useState<number | null>(null)
   const [note, setNote] = useState('')
@@ -147,6 +168,7 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
                 {!s.open && <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'open' })}><LockOpen className="h-3 w-3" /> {L('Open', 'افتح')}</Button>}
                 {s.open && <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'lock' })}><Lock className="h-3 w-3" /> {L('Lock', 'اقفل')}</Button>}
                 {s.override && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'auto' })}>{L('Automatic', 'تلقائي')}</Button>}
+                <HomeActivityChip groupId={groupId} s={s} info={homeAct} />
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setNoteFor(noteFor === s.number ? null : s.number)}>{L('+ Note', '+ ملاحظة')}</Button>
                 {s.gate && <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-indigo-700" onClick={() => setGateFor(gateFor === s.number ? null : s.number)}><Lock className="h-3 w-3" /> {L('Who finished?', 'مين خلّص؟')}</Button>}
               </span>

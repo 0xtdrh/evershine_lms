@@ -20,6 +20,7 @@ const ALLOWED: Record<string, string> = {
   BottomSheet: 'sheets',
   ParentRenewalsCard: 'sheet of a need row',
   ParentRatingsCard: 'sheet of a need row',
+  NextMonthCard: 'inside the «continuing?» sheet (S640, 9/12)',
   JoinOnlineCard: 'live now (online class)',
   FamilyAccountCard: 'no child yet',
   BirthdayBanner: 'on the day only',

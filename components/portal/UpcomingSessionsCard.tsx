@@ -10,6 +10,7 @@ import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { L, useI18n } from '@/lib/i18n/client'
 import { CalendarClock } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 interface Row {
   groupId: string; group: string; course: string | null; date: string; time: string
@@ -23,7 +24,8 @@ const time12 = (t: string, ar: boolean) => {
   return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? (ar ? 'ص' : 'AM') : (ar ? 'م' : 'PM')}`
 }
 
-export function UpcomingSessionsCard({ studentId }: { studentId?: string }) {
+/** «أولادي» (9/12, S607): `action` adds a button on a session row (the parent's «هيغيب»). */
+export function UpcomingSessionsCard({ studentId, action }: { studentId?: string; action?: (r: { groupId: string; date: string; status: string }) => ReactNode }) {
   const ar = useI18n().locale === 'ar'
   const { data } = useQuery({
     queryKey: ['upcoming-sessions', studentId ?? 'me'],
@@ -67,6 +69,7 @@ export function UpcomingSessionsCard({ studentId }: { studentId?: string }) {
                 {r.mode === 'RECORDED' && !off && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700">🎬 {L('Recorded — watch it in My lessons', 'مسجلة — اتفرج عليها في دروسي')}</span>}
                 {r.status === 'NOT_STARTED' && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{L('First session', 'أول حصة')}</span>}
                 {r.sessionNumber && !off && <span className="text-slate-400">{L('Session', 'حصة')} {r.sessionNumber}/{r.totalSessions}</span>}
+                {!off && action?.({ groupId: r.groupId, date: r.date, status: r.status })}
               </span>
             </div>
           )

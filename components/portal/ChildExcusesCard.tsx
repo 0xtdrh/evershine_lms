@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -26,9 +26,11 @@ const LABEL = (st: Excuse['status']) => ({ PENDING: L('Waiting for approval', '�
 const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })
 
 /** Phase C: the parent sends an excuse for one session (before it, or a few days after). */
-export function ChildExcusesCard({ studentId, childName }: { studentId: string; childName: string }) {
+/** «أولادي» (9/12, S607): `preset` = «<groupId>|<date>» chosen from the session row; `bare` = no card frame (inside a sheet). */
+export function ChildExcusesCard({ studentId, childName, preset, bare, onSent }: { studentId: string; childName: string; preset?: string; bare?: boolean; onSent?: () => void }) {
   const qc = useQueryClient()
-  const [key, setKey] = useState('')
+  const [key, setKey] = useState(preset ?? '')
+  useEffect(() => { if (preset) setKey(preset) }, [preset])
   const [reason, setReason] = useState('')
   const [technical, setTechnical] = useState(false)
   const { data, isLoading } = useQuery({
@@ -45,7 +47,7 @@ export function ChildExcusesCard({ studentId, childName }: { studentId: string; 
       const [classSectionId, sessionDate] = key.split('|')
       return fetchApi<{ status: string }>('/api/guardian-portal/excuses', { method: 'POST', body: JSON.stringify({ studentId, classSectionId, sessionDate, reason, ...(technical && { kind: 'TECHNICAL' }) }) })
     },
-    onSuccess: (r) => { notify.success(r?.status === 'APPROVED' ? L('Excuse accepted', 'العذر اتقبل') : L('Excuse sent — waiting for approval', 'العذر اتبعت — مستني الموافقة')); setKey(''); setReason(''); setTechnical(false); refresh() },
+    onSuccess: (r) => { notify.success(r?.status === 'APPROVED' ? L('Excuse accepted', 'العذر اتقبل') : L('Excuse sent — waiting for approval', 'العذر اتبعت — مستني الموافقة')); setKey(''); setReason(''); setTechnical(false); refresh(); onSent?.() },
     onError: (e: Error) => notify.error(e.message || L('Could not send the excuse', 'العذر مااتبعتش')),
   })
   const withdraw = useMutation({
@@ -54,13 +56,8 @@ export function ChildExcusesCard({ studentId, childName }: { studentId: string; 
     onError: (e: Error) => notify.error(e.message),
   })
 
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-base"><Clock className="h-5 w-5 text-rose-600" /> {L('Absence excuse', 'عذر غياب')}</CardTitle>
-        <CardDescription>{L(`${childName.split(' ')[0]} can't come to a session? Choose the session and write the reason. The instructor sees it in the attendance sheet.`, `${childName.split(' ')[0]} مش هيقدر يحضر حصة؟ اختار الحصة واكتب السبب، والمدرب هيشوفه في كشف الحضور.`)}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+  const content = (
+      <>
         {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : (
           <div className="space-y-3 rounded-lg border border-slate-200 p-3">
             <div className="space-y-1">
@@ -112,6 +109,17 @@ export function ChildExcusesCard({ studentId, childName }: { studentId: string; 
             ))}
           </div>
         )}
+      </>
+  )
+  if (bare) return <div className="space-y-4">{content}</div>
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-base"><Clock className="h-5 w-5 text-rose-600" /> {L('Absence excuse', 'عذر غياب')}</CardTitle>
+        <CardDescription>{L(`${childName.split(' ')[0]} can't come to a session? Choose the session and write the reason. The instructor sees it in the attendance sheet.`, `${childName.split(' ')[0]} مش هيقدر يحضر حصة؟ اختار الحصة واكتب السبب، والمدرب هيشوفه في كشف الحضور.`)}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {content}
       </CardContent>
     </Card>
   )

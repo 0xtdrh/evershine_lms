@@ -6,22 +6,30 @@ import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileText, Loader2 } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
+import { cairoToday } from '@/lib/dates/cairo'
 
 interface SessionEntry { id: string; date: string; status: string; sessionNumber: number | null; star: boolean; group: string; course: string; level: string }
 interface Entry { kind: 'MONTHLY' | 'LEVEL'; classSectionId: string; title: string; subtitle: string; date: string | null }
 
 /** Phase C: the student's monthly and level reports (portal tab + student page). */
-export function StudentReportsList({ studentId }: { studentId: string }) {
+/** «أولادي» (9/12, S608): `family` = newest first with «جديد» on the last 7 days + «ابعته واتساب» on monthly / level reports. */
+export function StudentReportsList({ studentId, family = false }: { studentId: string; family?: boolean }) {
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
+  const isNew = (d: string | null) => family && !!d && d.slice(0, 10) >= weekAgo && d.slice(0, 10) <= cairoToday()
+  const share = (e: Entry) => `https://wa.me/?text=${encodeURIComponent(`${e.title} — ${typeof location !== 'undefined' ? location.origin : ''}/reports/student/${studentId}?kind=${e.kind}&group=${e.classSectionId}`)}`
   const { data, isLoading } = useQuery({ queryKey: ['student-reports', studentId], queryFn: () => fetchApi<Entry[]>(`/api/students/${studentId}/reports`), enabled: !!studentId })
   const { data: sessions } = useQuery({ queryKey: ['student-session-reports', studentId], queryFn: () => fetchApi<SessionEntry[]>(`/api/students/${studentId}/session-reports`), enabled: !!studentId })
   const monthly = (data ?? []).filter((e) => e.kind === 'MONTHLY')
   const level = (data ?? []).filter((e) => e.kind === 'LEVEL')
   const item = (e: Entry) => (
-    <a key={`${e.kind}-${e.classSectionId}`} href={`/reports/student/${studentId}?kind=${e.kind}&group=${e.classSectionId}`} target="_blank" rel="noopener noreferrer"
-      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
+    <div key={`${e.kind}-${e.classSectionId}`} className="flex items-stretch gap-2">
+    <a href={`/reports/student/${studentId}?kind=${e.kind}&group=${e.classSectionId}`} target="_blank" rel="noopener noreferrer"
+      className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
       <div><p className="font-medium text-slate-800">{L(e.title, cycleLabel(e.title, 'ar').replace(/month (\d+)/gi, 'الشهر $1').replace(/level report/gi, 'تقرير المستوى'))}</p><p className="text-xs text-slate-500">{e.subtitle}{e.date ? ` · ${new Date(`${e.date}T00:00:00Z`).toLocaleDateString('en-GB')}` : ''}</p></div>
-      <span className="text-xs font-semibold text-indigo-700">{L('Open', 'افتح')}</span>
+      <span className="text-xs font-semibold text-indigo-700">{isNew(e.date) && <span className="me-2 rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">{L('New', 'جديد')}</span>}{L('Open', 'افتح')}</span>
     </a>
+    {family && <a href={share(e)} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-16 items-center justify-center rounded-lg border border-emerald-200 px-2 text-xs font-semibold text-emerald-700" data-testid="report-share">{L('WhatsApp', 'واتساب')}</a>}
+    </div>
   )
   return (
     <Card>
@@ -37,7 +45,7 @@ export function StudentReportsList({ studentId }: { studentId: string }) {
               <a key={e.id} href={`/reports/session/${e.id}?student=${studentId}`} target="_blank" rel="noopener noreferrer"
                 className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
                 <div>
-                  <p className="font-medium text-slate-800">{e.star && '⭐ '}{e.course}{e.level ? ` · ${e.level}` : ''}{e.sessionNumber ? ` — ${L('session', 'حصة')} ${e.sessionNumber}` : ''}</p>
+                  <p className="font-medium text-slate-800">{isNew(e.date) && <span className="me-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] text-sky-800">{L('New', 'جديد')}</span>}{e.star && '⭐ '}{e.course}{e.level ? ` · ${e.level}` : ''}{e.sessionNumber ? ` — ${L('session', 'حصة')} ${e.sessionNumber}` : ''}</p>
                   <p className="text-xs text-slate-500">{e.group} · {new Date(`${e.date}T00:00:00Z`).toLocaleDateString('en-GB')}{e.status !== 'SENT' ? ` · ${L('draft', 'مسودة')}` : ''}</p>
                 </div>
                 <span className="text-xs font-semibold text-indigo-700">{L('Open', 'افتح')}</span>

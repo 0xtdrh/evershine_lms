@@ -68,6 +68,9 @@ export async function familyQuestions(guardianId: string) {
 export async function answer(guardianId: string, guardianUserId: string, v: { studentId: string; answer: GuaranteeAnswer; wish?: string | null; note?: string | null; refundTo?: 'WALLET' | 'CASH' | null }) {
   const child = await prisma.student.findFirst({ where: { id: v.studentId, guardians: { some: { id: guardianId } } }, select: { id: true, firstName: true, lastName: true, campusId: true } })
   if (!child) throw new GuaranteeError('NOT_FOUND', 'Not your child · مش ابنك', 404)
+  // X13 (separated parents): a parent whose requests or money are switched off cannot ask for a change / refund
+  const { parentMay } = await import('@/lib/family/access')
+  if (!(await parentMay(guardianUserId, child.id, 'REQUESTS')) || !(await parentMay(guardianUserId, child.id, 'MONEY'))) throw new GuaranteeError('FORBIDDEN', 'The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني', 403)
   const s = await guaranteeSettings()
   const q = await questionFor(child.id, s)
   if (!q) throw new GuaranteeError('CLOSED', 'This question is closed · السؤال ده اتقفل', 409)

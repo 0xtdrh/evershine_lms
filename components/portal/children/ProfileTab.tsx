@@ -1,0 +1,57 @@
+'use client'
+
+/**
+ * «أولادي» tab «ملفه» (owner 9/12): school, how the child signs in, and the ID card behind «اعرضه» (S614) — the phone
+ * card (components/cards/PhoneCard.tsx, 9/12): full screen, white, swipe between the children.
+ */
+
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchApi } from '@/lib/api-client'
+import { L } from '@/lib/i18n/client'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { SchoolPicker } from '@/components/schools/SchoolPicker'
+import { PhoneCardViewer } from '@/components/cards/PhoneCard'
+import { ChildLogin } from '@/components/portal/ChildLogin'
+import { PickupFamily } from '@/components/portal/PickupFamily'
+import { Baby, IdCard, School } from 'lucide-react'
+import type { ChildKid } from './ChildCard'
+
+type Person = { key: string; studentId: string | null; firstName: string; username?: string | null }
+const row = 'flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-start text-sm'
+
+export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
+  const qc = useQueryClient()
+  const [school, setSchool] = useState(false)
+  const [card, setCard] = useState(false)
+  const [pickup, setPickup] = useState(false)
+  const { data: fam } = useQuery({ queryKey: ['family'], queryFn: () => fetchApi<{ account: { selfAccount: boolean }; people: Person[] }>('/api/guardian-portal/family'), retry: false })
+  const me = fam?.people.find((p) => p.studentId === k.id)
+  return (
+    <div className="space-y-3">
+      <button type="button" onClick={() => setSchool(true)} className={row}>
+        <span className="flex min-w-0 items-center gap-2 text-slate-700"><School className="h-4 w-4 shrink-0 text-sky-700" aria-hidden />
+          {k.school ? <span className="truncate"><span className="text-slate-500">{L('School:', 'المدرسة:')}</span> <b>{k.school}</b>{k.schoolGrade ? ` · ${k.schoolGrade}` : ''}</span> : L('Which school?', 'في مدرسة إيه؟')}</span>
+        <span className="shrink-0 text-xs font-semibold text-sky-700">{k.school ? L('Change', 'غيّر') : L('Choose', 'اختار')}</span>
+      </button>
+      <button type="button" onClick={() => setCard(true)} className={row} data-testid="show-id-card">
+        <span className="flex items-center gap-2 text-slate-700"><IdCard className="h-4 w-4 text-sky-700" aria-hidden />{L('ID card', 'الكارنيه')}</span>
+        <span className="text-xs font-semibold text-sky-700">{L('Show it', 'اعرضه')}</span>
+      </button>
+      {k.areas.requests && (
+        <button type="button" onClick={() => setPickup(true)} className={row} data-testid="open-pickup">
+          <span className="flex items-center gap-2 text-slate-700"><Baby className="h-4 w-4 text-sky-700" aria-hidden />{L('Who collects him', 'مين يستلمه')}</span>
+          <span className="text-xs font-semibold text-sky-700">{L('Edit', 'عدّل')}</span>
+        </button>
+      )}
+      {me?.username && !fam?.account.selfAccount && k.areas.money && k.areas.learning && k.areas.media && k.areas.requests ? <ChildLogin person={me.key} firstName={me.firstName} username={me.username} /> : null}
+      <BottomSheet open={school} onClose={() => setSchool(false)} title={L(`${k.firstName}'s school`, `مدرسة ${k.firstName}`)}>
+        <SchoolPicker studentId={k.id} current={k.school} grade={k.schoolGrade} staff={false} autoFocus onSaved={() => { qc.invalidateQueries({ queryKey: ['parent-home'] }); setSchool(false) }} />
+      </BottomSheet>
+      <BottomSheet open={pickup} onClose={() => setPickup(false)} title={L(`Who collects ${k.firstName}`, `مين يستلم ${k.firstName}`)}>
+        {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} />}
+      </BottomSheet>
+      {card && <PhoneCardViewer kids={kids.map((c) => ({ id: c.id, firstName: c.firstName, canAct: c.areas.requests }))} start={k.id} onClose={() => setCard(false)} />}
+    </div>
+  )
+}

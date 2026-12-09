@@ -56,6 +56,18 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   deskFixList: async (c) => (await (await import('@/lib/health/checks')).deskFixList(c.user)).items,
   backupCheckDue: async (c) => (c.user.role === 'SUPER_ADMIN' ? (await import('@/lib/backup/restore-check')).restoreCheckNeedsLook() : 0),
   accessReviewDue: async (c) => (c.user.role === 'SUPER_ADMIN' && (await (await import('@/lib/staff/hr-engine')).reviewIsDue()) ? 1 : 0),
+  // S638: children still waiting after «session over» today (office roles; the instructor uses his attendance screen)
+  pickupWaiting: async (c) => {
+    if (['TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'].includes(c.user.role)) return 0
+    const { cairoToday } = await import('@/lib/dates/cairo')
+    return prisma.pickupLog.count({ where: { day: cairoToday(), handedAt: null, ...(c.places.all ? {} : { campusId: { in: c.places.campusIds.length ? c.places.campusIds : ['__none__'] } }) } })
+  },
+  idCardsToDo: async (c) => {
+    if (['TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'].includes(c.user.role)) return 0
+    const ids = await visibleStudentIds(c.places)
+    const m = await import('@/lib/cards/phone')
+    return (await m.pendingPhotos(ids)).length + (await m.cardsToPrint(ids)).length
+  },
   buildPhotos: async (c) => ['TEACHER', 'SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'].includes(c.user.role) ? (await (await import('@/lib/videos/build-engine')).buildQueue(c.user)).length : 0,
   crmAtRisk: async (c) => (await (await import('@/lib/crm/bodies-engine')).familiesHealth(c.user, true)).counts.RISK,
   crmOffersAnswered: async (c) => prisma.crmQuote.count({ where: { status: { in: ['ACCEPTED', 'DECLINED'] }, decidedAt: { gte: new Date(Date.now() - 3 * 86_400_000) }, createdById: c.user.id } }),

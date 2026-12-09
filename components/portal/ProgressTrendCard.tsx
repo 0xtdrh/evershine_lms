@@ -6,14 +6,20 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 
-export function ProgressTrendCard({ studentId }: { studentId: string }) {
+/** «أولادي» (9/12, S609): the last month on top, compared with the child's own previous month only + one small tip. */
+export function ProgressTrendCard({ studentId, tip }: { studentId: string; tip?: { en: string; ar: string } | null }) {
   const { data } = useQuery({ queryKey: ['edu-trend', studentId], queryFn: () => fetchApi<{ ym: string; score: number | null; change: number | null }[]>(`/api/education/student/${studentId}`), retry: false })
   const months = (data ?? []).filter((m) => m.score !== null)
   if (!months.length) return null
   const max = 100
+  const last = months[months.length - 1]
   return (
     <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
       <h2 className="text-sm font-bold text-slate-900">📈 {L('Progress month by month', 'التطور شهر بشهر')}</h2>
+      <p className="text-2xl font-bold text-slate-900" data-testid="trend-last">{last.score}
+        {last.change ? <span className={`ms-2 rounded-full px-2 py-0.5 text-xs font-semibold ${last.change > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{last.change > 0 ? L(`up ${last.change} on last month`, `طالع ${last.change} عن الشهر اللي فات`) : L(`down ${Math.abs(last.change)} on last month`, `نازل ${Math.abs(last.change)} عن الشهر اللي فات`)}</span> : null}
+      </p>
+      {tip && <p className="text-xs font-medium text-sky-800">{L(tip.en, tip.ar)}</p>}
       <p className="text-xs text-slate-500">{L('From attendance, homework, quizzes and the instructor’s rating (out of 100).', 'من الحضور والواجبات والكويزات وتقييم المدرب (من 100).')}</p>
       <div className="flex items-end gap-2">
         {(data ?? []).map((m) => (

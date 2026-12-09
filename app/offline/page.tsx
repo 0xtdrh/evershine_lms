@@ -8,6 +8,31 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RotateCw, WifiOff } from 'lucide-react'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
+import { CARDS_KEY, PhoneCard, type PhoneCardData } from '@/components/cards/PhoneCard'
+
+/** 9/12 S630: the ID cards kept on this phone (shown with the internet before) — the door still reads them offline. */
+function SavedCards() {
+  const [cards, setCards] = useState<(PhoneCardData & { qr: string; savedAt: string })[]>([])
+  const [open, setOpen] = useState<string | null>(null)
+  useEffect(() => { try { setCards((JSON.parse(localStorage.getItem(CARDS_KEY) || '{"cards":[]}').cards ?? []).filter((c: { qr?: string }) => c.qr)) } catch { /* nothing kept */ } }, [])
+  if (!cards.length) return null
+  const shown = cards.find((c) => c.id === open)
+  return (
+    <div className="space-y-2 text-start">
+      <p className="text-sm font-semibold text-slate-700">{L('ID cards on this phone', 'الكارنيهات المحفوظة على الموبايل')}</p>
+      {shown ? (
+        <div className="space-y-2">
+          <PhoneCard c={{ ...shown, phone: shown.phone ? { ...shown.phone, today: null, checkedIn: null } : undefined }} origin="" qr={shown.qr} />
+          <button type="button" onClick={() => setOpen(null)} className="min-h-10 w-full rounded-xl border border-slate-200 text-sm">{L('Back', 'رجوع')}</button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {cards.map((c) => <button key={c.id} type="button" onClick={() => setOpen(c.id)} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm font-semibold" data-testid="offline-card">{c.nameAr || c.nameEn}</button>)}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function Offline() {
   useI18n()
@@ -60,6 +85,7 @@ function Offline() {
           <RotateCw className={`h-4 w-4 ${trying ? 'animate-spin' : ''}`} />
           {trying ? L('Trying…', 'بنحاول…') : L('Try again now', 'حاول دلوقتي')}
         </button>
+        <SavedCards />
         {tries > 0 && <p className="text-xs text-slate-400">{L(`Tried ${tries} time(s) — still offline.`, `حاولنا ${tries} مرة — لسه مفيش اتصال.`)}</p>}
       </div>
     </div>

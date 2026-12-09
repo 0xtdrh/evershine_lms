@@ -14,10 +14,10 @@ import { studentUpcomingSessions } from '@/lib/schedule/student-upcoming'
 import { cycleProgress } from '@/lib/groups/renewal'
 import { isYoungChild, pendingSessionRatings, pendingSurveys } from '@/lib/ratings/engine'
 import { studentAssignments } from '@/lib/assignments/engine'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoMonthStart, cairoToday } from '@/lib/dates/cairo'
 import { ageOn } from '@/lib/profile/rules'
 import { getFinanceSettings } from '@/lib/fees/payment-settings'
-import { attendancePercent, foldInvoices, invoiceNeed, orderKids, orderNeeds, type Need } from './parent-home-calc'
+import { attendancePercent, foldInvoices, helpTip, invoiceNeed, kidStatus, orderKids, orderNeeds, type Need } from './parent-home-calc'
 
 const DAY = 86_400_000
 const addDays = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * DAY).toISOString().slice(0, 10)
@@ -31,7 +31,7 @@ export async function parentHome(userId: string) {
   const name = new Map(kids.map((k) => [k.id, k.firstName]))
   // X13: areas the branch switched off for this parent (separated parents)
   const { childrenWithout } = await import('@/lib/family/access')
-  const [noMoney, noReq, noLearn] = await Promise.all([childrenWithout(userId, 'MONEY'), childrenWithout(userId, 'REQUESTS'), childrenWithout(userId, 'LEARNING')])
+  const [noMoney, noReq, noLearn, noMedia] = await Promise.all([childrenWithout(userId, 'MONEY'), childrenWithout(userId, 'REQUESTS'), childrenWithout(userId, 'LEARNING'), childrenWithout(userId, 'MEDIA')])
   const only = (off: string[]) => ids.filter((i) => !off.includes(i))
 
   const [students, invoices, renewals, recips, stamps, reports, stampCounts] = await Promise.all([
@@ -86,6 +86,15 @@ export async function parentHome(userId: string) {
     return [id, attendancePercent(rows.map((r) => ({ status: r.status, count: r._count._all })))] as const
   }))
   const attOf = new Map(attendance)
+  // S605 (9/12): absences this Cairo month (learning hidden from this parent → not counted)
+  const absRows = only(noLearn).length ? await prisma.enrollmentAttendanceRecord.groupBy({
+    by: ['studentEnrollmentId'],
+    where: { status: 'ABSENT', attendanceDate: { gte: cairoMonthStart(today.slice(0, 7)) }, studentEnrollment: { studentId: { in: only(noLearn) } } },
+    _count: { _all: true },
+  }) : []
+  const enrOf = absRows.length ? new Map((await prisma.studentEnrollment.findMany({ where: { id: { in: absRows.map((r) => r.studentEnrollmentId) } }, select: { id: true, studentId: true } })).map((e) => [e.id, e.studentId])) : new Map<string, string>()
+  const absentOf = new Map<string, number>()
+  for (const r of absRows) { const sid = enrOf.get(r.studentEnrollmentId); if (sid) absentOf.set(sid, (absentOf.get(sid) ?? 0) + r._count._all) }
   const stampsOf = new Map(stampCounts.map((s) => [s.studentId, s._count._all]))
   // S65 (28/11): a running freeze / stop of each child (the card says «frozen until …» + «ask to come back»)
   const paused = await prisma.studentRequest.findMany({
@@ -117,6 +126,11 @@ export async function parentHome(userId: string) {
       // piece 1 (9/12): what the child still owes (any due date) — null when the branch hid money from this parent (X13)
       due: noMoney.includes(s.id) ? null : Math.round(invoices.filter((i) => i.studentId === s.id).reduce((n, i) => n + Math.max(0, Number(i.totalAmount) - Number(i.paidAmount)), 0)),
       newStamps: stamps.filter((x) => x.studentId === s.id).length,
+      // «أولادي» (9/12): the child's money line (S613), absences this month (S605) and what this parent may see (X13 / S617)
+      dueLate: needs.some((n) => n.kind === 'INVOICE' && n.studentId === s.id && n.late),
+      payInvoiceId: noMoney.includes(s.id) ? null : invoices.find((i) => i.studentId === s.id)?.id ?? null,
+      absentMonth: absentOf.get(s.id) ?? 0,
+      areas: { money: !noMoney.includes(s.id), learning: !noLearn.includes(s.id), media: !noMedia.includes(s.id), requests: !noReq.includes(s.id) },
       pause: (() => {
         const p = pauseOf.get(s.id)
         if (!p) return null
@@ -158,7 +172,7 @@ export async function parentHome(userId: string) {
   ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 6)
 
   // S590: «call the branch» — the branch of the first child (WhatsApp number, else the phone)
-  const ordered = orderKids(children, today)
+  const ordered = orderKids(children.map((k) => ({ ...k, status: kidStatus(k), tip: helpTip(k) })), today)
   const campusId = ordered[0] ? students.find((x) => x.id === ordered[0].id)?.campusId : null
   // a PARTNER place's number is the school / centre, not us → the company number (Settings → Payments) instead
   const campus = campusId ? await prisma.campus.findUnique({ where: { id: campusId }, select: { name: true, phone: true, whatsapp: true, kind: true } }) : null
@@ -167,5 +181,6 @@ export async function parentHome(userId: string) {
   const contact = own
     ? { branch: own.name, phone: own.phone?.trim() || null, whatsapp: own.whatsapp?.trim() || own.phone?.trim() || null }
     : company ? { branch: 'TechNova', phone: company, whatsapp: company } : null
-  return { today, children: ordered, needs: foldInvoices(orderNeeds(needs)), timeline, news, contact }
+  const self = !!(await prisma.guardian.findFirst({ where: { userId }, select: { selfAccount: true } }))?.selfAccount
+  return { self, today, children: ordered, needs: foldInvoices(orderNeeds(needs)), timeline, news, contact }
 }

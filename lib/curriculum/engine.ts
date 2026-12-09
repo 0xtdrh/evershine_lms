@@ -180,7 +180,7 @@ export async function copySessions(tx: Prisma.TransactionClient, fromEditionId: 
   const sessions = await tx.curriculumSession.findMany({ where: { editionId: fromEditionId }, orderBy: { number: 'asc' } })
   for (const s of sessions) {
     const { id: _id, editionId: _e, createdAt: _c, updatedAt: _u, ...rest } = s
-    const ns = await tx.curriculumSession.create({ data: { ...rest, skillIds: (s.skillIds ?? undefined) as Prisma.InputJsonValue, gate: (s.gate ?? undefined) as Prisma.InputJsonValue, display: (s.display ?? undefined) as Prisma.InputJsonValue, editionId: toEditionId } })
+    const ns = await tx.curriculumSession.create({ data: { ...rest, skillIds: (s.skillIds ?? undefined) as Prisma.InputJsonValue, gate: (s.gate ?? undefined) as Prisma.InputJsonValue, display: (s.display ?? undefined) as Prisma.InputJsonValue, homeActivity: (s.homeActivity ?? undefined) as Prisma.InputJsonValue, editionId: toEditionId } })
     const blocks = await tx.curriculumBlock.findMany({ where: { sessionId: s.id }, orderBy: { order: 'asc' } })
     if (blocks.length) {
       await tx.curriculumBlock.createMany({
@@ -374,7 +374,7 @@ export async function duplicateSession(v: Viewer, sessionId: string): Promise<Ou
     const later = await tx.curriculumSession.findMany({ where: { editionId: src.editionId, number: { gt: src.number } }, orderBy: { number: 'desc' }, select: { id: true, number: true } })
     for (const x of later) await tx.curriculumSession.update({ where: { id: x.id }, data: { number: x.number + 1 } })
     const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = src
-    const ns = await tx.curriculumSession.create({ data: { ...rest, skillIds: (src.skillIds ?? undefined) as Prisma.InputJsonValue, gate: (src.gate ?? undefined) as Prisma.InputJsonValue, display: (src.display ?? undefined) as Prisma.InputJsonValue, number: src.number + 1, titleEn: src.titleEn ? `${src.titleEn} (copy)`.slice(0, 200) : '', titleAr: src.titleAr ? `${src.titleAr} (نسخة)`.slice(0, 200) : '' } })
+    const ns = await tx.curriculumSession.create({ data: { ...rest, skillIds: (src.skillIds ?? undefined) as Prisma.InputJsonValue, gate: (src.gate ?? undefined) as Prisma.InputJsonValue, display: (src.display ?? undefined) as Prisma.InputJsonValue, homeActivity: (src.homeActivity ?? undefined) as Prisma.InputJsonValue, number: src.number + 1, titleEn: src.titleEn ? `${src.titleEn} (copy)`.slice(0, 200) : '', titleAr: src.titleAr ? `${src.titleAr} (نسخة)`.slice(0, 200) : '' } })
     const blocks = await tx.curriculumBlock.findMany({ where: { sessionId: src.id }, orderBy: { order: 'asc' } })
     if (blocks.length) {
       await tx.curriculumBlock.createMany({ data: blocks.map((b) => ({ sessionId: ns.id, order: b.order, type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr, data: b.data as Prisma.InputJsonValue })) })

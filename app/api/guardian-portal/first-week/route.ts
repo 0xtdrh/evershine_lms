@@ -24,5 +24,10 @@ const schema = z.object({ studentId: z.string().min(5).max(40), answer: z.enum(F
 export async function POST(req: NextRequest) {
   const f = await familySession()
   if (f.error) return f.error
-  try { return successResponse(await answerFirstWeek(f.guardian.id, schema.parse(await req.json()) as never)) } catch (e) { return fail(e) }
+  try {
+    const v = schema.parse(await req.json())
+    const { parentMay } = await import('@/lib/family/access')
+    if (!(await parentMay(f.session.user.id, v.studentId, 'REQUESTS'))) return errors.forbidden()
+    return successResponse(await answerFirstWeek(f.guardian.id, v as never))
+  } catch (e) { return fail(e) }
 }

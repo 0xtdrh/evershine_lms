@@ -9,15 +9,16 @@ import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { ParentReferralCard } from '@/components/portal/ParentReferralCard'
-import { PauseCircle, Award, BookMarked, BookOpen, CircleHelp, FileText, GraduationCap, LogOut, MessageSquareWarning, Settings, UserRound, Users } from 'lucide-react'
+import { CalendarDays, PauseCircle, Award, BookMarked, BookOpen, CircleHelp, FileText, GraduationCap, LogOut, MessageSquareWarning, Settings, UserRound, Users } from 'lucide-react'
 
 const ITEMS = [
   { href: '/dashboard/passport', icon: BookMarked, en: 'Passport & stamps', ar: 'الجواز والأختام' },
   { href: '/dashboard/profile', icon: UserRound, en: 'Profile & journey', ar: 'البروفايل والرحلة' },
+  { href: '/dashboard/week', icon: CalendarDays, en: "Your children's week", ar: 'أسبوع ولادك' },
   { href: '/dashboard/learning', icon: BookOpen, en: 'Lessons & homework', ar: 'الدروس والواجبات' },
   { href: '/dashboard/certificates', icon: Award, en: 'Certificates', ar: 'الشهادات' },
-  { href: '/dashboard/my-children?tab=family', icon: Users, en: 'My family & booking', ar: 'عيلتي والحجز' },
-  { href: '/dashboard/my-children?tab=reports', icon: GraduationCap, en: 'Monthly reports', ar: 'التقارير الشهرية' },
+  { href: '/dashboard/my-family', icon: Users, en: 'My family & booking', ar: 'عيلتي والحجز' },
+  { href: '/dashboard/my-children?tab=level', icon: GraduationCap, en: 'Monthly reports', ar: 'التقارير الشهرية' },
   { href: '/dashboard/requests', icon: PauseCircle, en: 'Freeze, stop or change', ar: 'تجميد أو إيقاف أو تغيير' },
   { href: '/dashboard/community', icon: Users, en: 'TechNova community', ar: 'مجتمع TechNova' },
   { href: '/dashboard/help', icon: CircleHelp, en: 'Help & FAQ', ar: 'مساعدة وأسئلة شائعة' },
@@ -35,7 +36,7 @@ export default function MorePage() {
     <div className="mx-auto max-w-2xl space-y-5" dir={dir}>
       <h1 className="text-xl font-bold text-slate-900">{L('More', 'المزيد')}</h1>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {ITEMS.map(({ href, icon: Icon, en, ar }) => (
+        {ITEMS.filter((i) => parent || i.href !== '/dashboard/week').map(({ href, icon: Icon, en, ar }) => (
           <Link key={href} href={href} className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center text-sm font-medium text-slate-800 transition active:scale-[0.98] hover:border-[#1E7FA0]">
             <Icon className="h-6 w-6 text-[#1E7FA0]" aria-hidden />
             {L(en, ar)}

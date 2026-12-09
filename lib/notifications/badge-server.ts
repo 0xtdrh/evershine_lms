@@ -15,6 +15,12 @@ export async function runBadgeSweeps(role: string): Promise<void> {
   }
   // a02 M3 batch 2: an offer nobody answered in time goes to the next instructor.
   try { await (await import('@/lib/one-to-one/requests')).sweepOffers() } catch { /* never break the badges */ }
+  // S637: «your child's week» — Friday 10:00 Cairo, 40 families per poll (throttled to 1 min inside).
+  try { await (await import('@/lib/portal/week')).sendWeekly() } catch { /* never break the badges */ }
+  // S640: «next month's money» — one message per open «continuing?» question (throttled to 5 min inside).
+  try { await (await import('@/lib/portal/next-month')).notifyNextMonth() } catch { /* never break the badges */ }
+  // S638: nobody collected a child N minutes after «session over»
+  try { await (await import('@/lib/pickup/engine')).pickupLateSweep() } catch { /* never break the badges */ }
   // R1: session reports go out N hours after the session (throttled to 2 min, sending is guarded).
   try { await (await import('@/lib/session-reports/engine')).sweepSessionReports() } catch { /* never break the badges */ }
   // 5-D: announcements published for later; six phases E: held seats (throttled 30 s).

@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
   if (!limited.ok) return errors.rateLimited(limited.resetAt)
   const parsed = bookSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+  // X13: the branch switched requests off for this parent and this child → the other parent books
+  const sid = parsed.data.person?.startsWith('s:') ? parsed.data.person.slice(2) : null
+  if (sid && !(await (await import('@/lib/family/access')).parentMay(f.session.user.id, sid, 'REQUESTS'))) return errors.forbidden('The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني')
   try {
     const out = await book((await guardianRow(f.guardian.id))!, parsed.data)
     // 6-4: the booking moves the family's CRM journey (worked out from the booking itself)

@@ -4,6 +4,7 @@
 
 import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
+import { HomeActivityCard } from '@/components/curriculum/HomeActivityCard'
 import { SessionDisplayCard } from '@/components/curriculum/SessionDisplayCard'
 import type { SessionGate } from '@/lib/lms/gate'
 import { useState } from 'react'
@@ -30,6 +31,7 @@ interface SessionData {
     id: string; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null
     materialsEn: string | null; materialsAr: string | null; instructorNotes: string | null; durationMin: number | null; skillIds: string[] | null
     gate?: SessionGate | null
+    homeActivity?: unknown
   }
   blocks: Block[]; prevId: string | null; nextId: string | null; editable: boolean
   comments: { id: string; body: string; resolved: boolean; authorName: string; createdAt: string }[]
@@ -246,6 +248,9 @@ export default function CurriculumSessionPage() {
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve || s.gate) && (
         <SessionGateCard key={`${s.id}-gate`} sessionId={s.id} sessionNumber={s.number} gate={s.gate ?? null} canEdit={data.can.edit || data.can.approve}
           hasHomework={data.blocks.some((b) => b.type === 'ASSIGNMENT')} hasQuiz={data.blocks.some((b) => b.type === 'QUIZ')} onSaved={refresh} />
+      )}
+      {mode !== 'STUDENT' && (data.can.edit || data.can.approve || !!s.homeActivity) && (
+        <HomeActivityCard key={`${s.id}-home`} sessionId={s.id} value={s.homeActivity ?? null} canEdit={data.can.edit || data.can.approve} onSaved={refresh} />
       )}
       {/* S102 (owner 29/11): one under the other / one at a time / pages */}
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve) && (

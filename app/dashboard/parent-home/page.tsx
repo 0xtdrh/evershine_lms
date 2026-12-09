@@ -15,7 +15,8 @@ import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
 import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/SpotlightView'
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
 import { WelcomeCards } from '@/components/register/WelcomeCards'
-import { useState } from 'react'
+import { NextMonthCard } from '@/components/portal/NextMonthCard'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { useRouter } from 'next/navigation'
@@ -47,6 +48,7 @@ interface Kid {
 interface Home {
   today: string; children: Kid[]; needs: Need[]
   timeline: { studentId: string; child: string; date: string; time: string; course: string | null; group: string; mode: string; status: string; isToday: boolean }[]
+  self?: boolean
   contact: { branch: string; phone: string | null; whatsapp: string | null } | null
   news: { kind: 'STAMP' | 'STAMPS' | 'REPORT' | 'ACTIVITY' | 'FAMILY'; id: string; studentId: string; child: string; at: string; en: string; ar: string; icon: string; href: string; unread?: boolean }[]
 }
@@ -204,7 +206,9 @@ export default function ParentHomePage() {
   const guarantee = useQuery({ queryKey: ['guarantee-q'], queryFn: () => fetchApi<{ items: unknown[] }>('/api/guardian-portal/guarantee'), staleTime: 60_000, retry: false })
   const hasPayAll = !!data?.needs.some((n) => n.kind === 'PAY_ALL')
   const family = useQuery({ queryKey: ['my-family-invoice'], queryFn: () => fetchApi<FamilySheetData>('/api/guardian-portal/family-invoice'), staleTime: 60_000, retry: false, enabled: hasPayAll })
+  // S640: the «next month» notification opens the «continuing?» sheet (?sheet=renewal), where the estimate sits
   const [sheet, setSheet] = useState<'RENEWAL' | 'RATING' | 'PAY' | null>(null)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('sheet') === 'renewal') setSheet('RENEWAL') }, [])
   const qc = useQueryClient()
   const [allNeeds, setAllNeeds] = useState(false)
   const spotCards = useSpotlightCardCount() // «needed from you» cards (a form to fill) count too: never «all done» above them
@@ -262,8 +266,8 @@ export default function ParentHomePage() {
       <WelcomeCards />
 
       {!data.children.length ? <FamilyAccountCard /> : (
-        <section aria-label={L('My children', 'ولادي')} className="space-y-2">
-          <p className="text-sm font-semibold text-slate-700">{L('My children', 'ولادي')}{data.children.length > 1 && <span className="font-normal text-slate-400"> · {L('who has something today comes first', 'اللي عنده حاجة النهارده الأول')}</span>}</p>
+        <section aria-label={data.self ? L('My courses', 'كورساتي') : L('My children', 'ولادي')} className="space-y-2">
+          <p className="text-sm font-semibold text-slate-700">{data.self ? L('My courses', 'كورساتي') : L('My children', 'ولادي')}{data.children.length > 1 && <span className="font-normal text-slate-400"> · {L('who has something today comes first', 'اللي عنده حاجة النهارده الأول')}</span>}</p>
           {data.children.map((k) => <KidCard key={k.id} k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} />)}
         </section>
       )}
@@ -295,7 +299,7 @@ export default function ParentHomePage() {
         </div>
       </section>
 
-      {sheet === 'RENEWAL' && <Sheet title={L('Continuing next month?', 'هيكمّلوا الشهر الجاي؟')} onClose={closeSheet}><ParentRenewalsCard /></Sheet>}
+      {sheet === 'RENEWAL' && <Sheet title={L('Continuing next month?', 'هيكمّلوا الشهر الجاي؟')} onClose={closeSheet}><ParentRenewalsCard /><div className="mt-3"><NextMonthCard names={Object.fromEntries(data.children.map((k) => [k.id, k.firstName]))} /></div></Sheet>}
       {sheet === 'RATING' && <Sheet title={L('Rate the sessions', 'قيّم الحصص')} onClose={closeSheet}><ParentRatingsCard /></Sheet>}
       {sheet === 'PAY' && (
         <Sheet title={L('Your children\'s fees', 'مصاريف ولادك')} onClose={closeSheet}>

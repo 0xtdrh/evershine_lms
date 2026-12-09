@@ -73,6 +73,8 @@ export default function LoginPage() {
   const [otp, setOtp]                   = useState('')
 
   useEffect(() => {
+    // 9/12: the ID cards kept for offline belong to the last person — never leave them on a signed-out phone
+    try { localStorage.removeItem('tn_cards') } catch { /* private mode */ }
     try {
       const sp = new URLSearchParams(window.location.search)
       setCallbackUrl(sp.get('callbackUrl') || '/dashboard')

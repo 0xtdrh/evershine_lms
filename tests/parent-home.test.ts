@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attendancePercent, foldInvoices, invoiceNeed, orderKids, orderNeeds, type Need } from '@/lib/portal/parent-home-calc'
+import { attendancePercent, childTab, foldInvoices, helpTip, invoiceNeed, kidStatus, orderKids, orderNeeds, type Need } from '@/lib/portal/parent-home-calc'
 
 describe('parent home (phase 2, 28/11)', () => {
   const today = '2026-11-28'
@@ -63,5 +63,31 @@ describe('S59 parent joins the online class only for young children', async () =
     const k = (id: string, needs: number, date: string | null) => ({ id, needs, next: date ? { date, time: '17:00' } : null })
     const out = orderKids([k('none', 0, null), k('later', 0, '2026-12-03'), k('soon', 0, '2026-11-30'), k('today', 0, today), k('owes', 2, '2026-12-05')], today)
     expect(out.map((x) => x.id)).toEqual(['today', 'owes', 'soon', 'later', 'none'])
+  })
+})
+
+describe('«أولادي» piece 2 (9/12)', () => {
+  const base = { course: 'Robotics', waiting: null, pause: null, due: 0, dueLate: false, absentMonth: 0, homeworkOpen: 0, attendancePct: 90 }
+  it('S605: one plain sentence, the most important first', () => {
+    expect(kidStatus(base)).toMatchObject({ tone: 'good', ar: 'كله تمام' })
+    expect(kidStatus({ ...base, homeworkOpen: 2 }).ar).toBe('عليه واجبين')
+    expect(kidStatus({ ...base, homeworkOpen: 2, absentMonth: 2 }).ar).toBe('غاب مرتين الشهر ده')
+    expect(kidStatus({ ...base, absentMonth: 3, due: 850, dueLate: true })).toMatchObject({ tone: 'bad', ar: 'عليه 850 ج متأخرة' })
+    expect(kidStatus({ ...base, due: 850, dueLate: false }).tone).toBe('good') // money not late yet → the money line says it
+    expect(kidStatus({ ...base, due: 850, dueLate: true, pause: { state: 'FROZEN', started: true } }).ar).toBe('متجمّد دلوقتي')
+    expect(kidStatus({ ...base, pause: { state: 'FROZEN', started: false } }).tone).toBe('good') // asked, not started yet
+    expect(kidStatus({ ...base, course: null }).ar).toBe('مش في جروب دلوقتي')
+    expect(kidStatus({ ...base, course: null, waiting: { state: 'WAITING' } }).ar).toBe('مستني الجروب يبدأ')
+  })
+  it('S609: a tip about the child only, none when all is fine', () => {
+    expect(helpTip({ attendancePct: 90, homeworkOpen: 0, absentMonth: 0 })).toBeNull()
+    expect(helpTip({ attendancePct: 60, homeworkOpen: 1, absentMonth: 0 })?.ar).toBe('يساعده: يحضر كل الحصص')
+    expect(helpTip({ attendancePct: 90, homeworkOpen: 1, absentMonth: 0 })?.ar).toBe('يساعده: يحل الواجب قبل الحصة')
+  })
+  it('S619: old tab names open the right new tab', () => {
+    expect(childTab(null)).toBe('sessions')
+    for (const t of ['overview', 'attendance', 'fees', 'excuses', 'one-to-one', 'recorded']) expect(childTab(t)).toBe('sessions')
+    for (const t of ['results', 'reports', 'level']) expect(childTab(t)).toBe('level')
+    expect(childTab('profile')).toBe('profile')
   })
 })

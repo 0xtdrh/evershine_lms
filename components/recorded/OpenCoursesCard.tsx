@@ -47,7 +47,7 @@ export function OpenCoursesCard({ parent = false }: { parent?: boolean }) {
               {j.upsell && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 p-2 text-xs text-sky-900">
                   <span>{L(`Liked it? The full course: ${j.upsell.title}`, `عجبك؟ الكورس الكامل: ${j.upsell.title}`)}</span>
-                  <Link href={parent ? '/dashboard/my-children?tab=family' : '/dashboard/learning'} className="font-semibold underline">{parent ? L('Book', 'احجز') : L('Tell your parent', 'قول لولي أمرك')}</Link>
+                  <Link href={parent ? '/dashboard/my-family' : '/dashboard/learning'} className="font-semibold underline">{parent ? L('Book', 'احجز') : L('Tell your parent', 'قول لولي أمرك')}</Link>
                 </div>
               )}
             </div>

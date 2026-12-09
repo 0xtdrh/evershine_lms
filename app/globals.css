@@ -1281,3 +1281,8 @@ html.dark[data-contrast="more"] {
 
 /* S327 (owner 5/12): a field the server refused (components/layout/FieldErrorMarker.tsx) */
 [data-tn-invalid] { border-color: var(--color-rose-500) !important; box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-rose-500) 18%, transparent) !important; }
+
+/* 9/12 the phone ID card: a light moving over the band — the card is «live», not a screenshot (S628) */
+@keyframes tn-card-shine { from { transform: translateX(-150%) skewX(-20deg); } to { transform: translateX(450%) skewX(-20deg); } }
+.tn-card-shine { left: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: tn-card-shine 2.6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .tn-card-shine { animation-duration: 6s; } }

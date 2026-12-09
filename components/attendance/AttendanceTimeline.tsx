@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,7 +21,8 @@ const STATUS: Record<Row['status'], { label: string; cls: string }> = {
 }
 
 /** Phase C: attendance session by session (no instructor name), per month/group. */
-export function AttendanceTimeline({ studentId }: { studentId: string }) {
+/** «أولادي» (9/12, S607): `action` adds a button on a session row (the parent's «عذر» on an absence). */
+export function AttendanceTimeline({ studentId, action }: { studentId: string; action?: (classSectionId: string, date: string, status: Row['status']) => ReactNode }) {
   useI18n() // re-render on a language switch
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const { data, isLoading } = useQuery({
@@ -68,6 +69,7 @@ export function AttendanceTimeline({ studentId }: { studentId: string }) {
                           <td className="whitespace-nowrap py-1.5">{new Date(`${s.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })}</td>
                           <td className="py-1.5 pr-3">
                             <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS[s.status]?.cls ?? ''}`}>{STATUS[s.status]?.label ?? s.status}</span>
+                            {action?.(g.classSectionId, s.date, s.status)}
                             {s.excuseReason && <p className="mt-0.5 text-xs text-slate-500">{L('Reason:', 'السبب:')} {s.excuseReason}</p>}
                             {s.how && <p className="mt-0.5 text-xs text-indigo-700">{L(s.how.en, s.how.ar)}</p>}
                           </td>

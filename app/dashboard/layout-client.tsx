@@ -81,6 +81,7 @@ import { MonitorPlay, UserX,
   Sparkles,
   DatabaseBackup,
   Hourglass,
+  Baby,
   BadgePercent,
   Undo2,
   CalendarCheck,
@@ -178,6 +179,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Accounting Hub',   href: '/dashboard/accountant',    icon: Wallet,          roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['fee_collection', 'read'], ['expenses', 'read'], ['profit_loss', 'read']] },
   { name: 'Fee Collection',  href: '/dashboard/accountant/fees', icon: CreditCard,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fee_collection', 'read']] },
   { name: 'Reception',       href: '/dashboard/reception',      icon: Search,          roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['students', 'read']] },
+  { name: 'Pickup',          href: '/dashboard/pickup',         icon: Baby,            roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['attendance', 'read']] },
   { name: 'Who May Leave',   href: '/dashboard/churn',          icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['students', 'read']] },
   { name: 'Family Invoice',  href: '/dashboard/family-invoice', icon: CreditCard,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Family Accounts', href: '/dashboard/family-accounts', icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['family_accounts', 'read']] },
@@ -708,6 +710,10 @@ function NotificationBell() {
       LOW_RATING:        { label: 'Follow-up', className: 'bg-rose-50 text-rose-700 border-rose-100' },
       MORNING_SUMMARY:   { label: 'Summary', className: 'bg-slate-50 text-slate-700 border-slate-100' },
       RENEWAL_REQUEST:   { label: 'Renewal', className: 'bg-sky-50 text-sky-700 border-sky-100' },
+      WEEKLY_DIGEST:     { label: 'Your week', className: 'bg-sky-50 text-sky-700 border-sky-100' },
+      PICKUP:            { label: 'Pickup', className: 'bg-amber-50 text-amber-700 border-amber-100' },
+      PICKUP_LATE:       { label: 'Pickup', className: 'bg-rose-50 text-rose-700 border-rose-100' },
+      NEXT_MONTH_MONEY:  { label: 'Next month', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
       COMPLAINT_NEW:     { label: 'Complaints', className: 'bg-blue-50 text-blue-700 border-blue-100' },
       COMPLAINT_UPDATE:  { label: 'Your message', className: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
       COMPLAINT_ESCALATED: { label: 'Escalated', className: 'bg-rose-50 text-rose-700 border-rose-100' },
@@ -940,6 +946,16 @@ function NotificationBell() {
                         <p className={`text-xs mt-1.5 leading-relaxed whitespace-pre-wrap break-words ${!n.isRead ? 'text-slate-700 font-normal' : 'text-slate-500 font-normal'}`}>
                           {(ar && n.titleAr && n.messageAr) || n.message}
                         </p>
+                        {n.type === 'WEEKLY_DIGEST' && n.relatedId && (
+                          <a href={`/dashboard/week?w=${n.relatedId}`} className="text-xs text-sky-700 hover:underline font-semibold mt-1.5 mr-3 inline-block">
+                            {ar ? 'شوف الأسبوع' : 'See the week'}
+                          </a>
+                        )}
+                        {n.type === 'NEXT_MONTH_MONEY' && (
+                          <a href="/dashboard/parent-home?sheet=renewal" className="text-xs text-sky-700 hover:underline font-semibold mt-1.5 mr-3 inline-block">
+                            {ar ? 'التفاصيل' : 'Details'}
+                          </a>
+                        )}
                         {n.type === 'WALLET_PAYMENT' && n.relatedId && (
                           <a href={`/receipts/${n.relatedId}`} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline font-semibold mt-1.5 mr-3 inline-block">
                             {ar ? 'افتح الإيصال' : 'Open receipt'}

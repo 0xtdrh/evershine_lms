@@ -35,7 +35,7 @@ async function levelLabel(levelId: string) {
 // ── the parent ──────────────────────────────────────────────────────────────────────────────────────────────
 
 async function assertChild(userId: string, studentId: string) {
-  const kids = await getChildrenForGuardianUser(userId)
+  const kids = await getChildrenForGuardianUser(userId, 'REQUESTS') // X13: requests switched off for this parent → refused
   if (!kids.some((k) => k.id === studentId)) throw new OneToOneError('This is not your child', 403)
   return kids
 }

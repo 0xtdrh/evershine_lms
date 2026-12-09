@@ -70,3 +70,41 @@ export function orderKids<K extends { needs: number; next: { date: string; time:
   const when = (k: K) => (k.next ? `${k.next.date} ${k.next.time}` : '9999')
   return kids.map((k, i) => ({ k, i })).sort((a, b) => urgent(a.k) - urgent(b.k) || when(a.k).localeCompare(when(b.k)) || a.i - b.i).map((x) => x.k)
 }
+
+export type KidStatusInput = {
+  course: string | null
+  waiting: { state: string } | null
+  pause: { state: string; started: boolean } | null
+  due: number | null
+  dueLate: boolean
+  absentMonth: number
+  homeworkOpen: number
+  attendancePct: number | null
+}
+export type KidStatus = { tone: 'good' | 'warn' | 'bad' | 'info'; en: string; ar: string }
+
+/** S605 (9/12): ONE plain sentence on top of the child's card — the most important thing first, «all good» when nothing. */
+export function kidStatus(k: KidStatusInput): KidStatus {
+  if (k.pause?.started && (k.pause.state === 'FROZEN' || k.pause.state === 'STOPPED'))
+    return k.pause.state === 'FROZEN' ? { tone: 'info', en: 'Frozen for now', ar: 'متجمّد دلوقتي' } : { tone: 'info', en: 'Stopped', ar: 'موقّف' }
+  if (k.due && k.due > 0 && k.dueLate) return { tone: 'bad', en: `${k.due} EGP overdue`, ar: `عليه ${k.due} ج متأخرة` }
+  if (k.absentMonth >= 2) return { tone: 'warn', en: `Absent ${k.absentMonth} times this month`, ar: k.absentMonth === 2 ? 'غاب مرتين الشهر ده' : `غاب ${k.absentMonth} مرات الشهر ده` }
+  if (k.homeworkOpen > 0) return { tone: 'warn', en: k.homeworkOpen === 1 ? '1 homework to do' : `${k.homeworkOpen} homework to do`, ar: k.homeworkOpen === 1 ? 'عليه واجب' : k.homeworkOpen === 2 ? 'عليه واجبين' : `عليه ${k.homeworkOpen} واجبات` }
+  if (!k.course) return k.waiting ? { tone: 'info', en: 'Waiting for the group to start', ar: 'مستني الجروب يبدأ' } : { tone: 'info', en: 'Not in a group now', ar: 'مش في جروب دلوقتي' }
+  return { tone: 'good', en: 'All good', ar: 'كله تمام' }
+}
+
+/** S609 (9/12): one small tip — compared with the child only (never other children, never a level word). */
+export function helpTip(k: { attendancePct: number | null; homeworkOpen: number; absentMonth: number }): { en: string; ar: string } | null {
+  if (k.absentMonth >= 2 || (k.attendancePct != null && k.attendancePct < 75)) return { en: 'What helps: coming to every session', ar: 'يساعده: يحضر كل الحصص' }
+  if (k.homeworkOpen > 0) return { en: 'What helps: doing the homework before the session', ar: 'يساعده: يحل الواجب قبل الحصة' }
+  return null
+}
+
+/** S619: old tab names (links in messages, the guide, older pages) → the three new tabs. */
+export function childTab(t: string | null | undefined): 'sessions' | 'level' | 'profile' {
+  if (!t) return 'sessions'
+  if (['level', 'results', 'reports', 'homework', 'monitoring'].includes(t)) return 'level'
+  if (['profile', 'card', 'id-card', 'school'].includes(t)) return 'profile'
+  return 'sessions'
+}

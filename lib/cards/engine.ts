@@ -80,7 +80,9 @@ export async function studentCards(user: Who, q: { groupId?: string | null; camp
   return out
 }
 
-const ROLE_LABEL: Record<string, string> = { SUPER_ADMIN: 'Management', ADMIN: 'Administration', BRANCH_MANAGER: 'Branch manager', SECRETARY: 'Front desk', ACCOUNTANT: 'Accounts', MARKETING: 'Marketing', TEACHER: 'Instructor' }
+const ROLE_LABEL: Record<string, string> = { SUPER_ADMIN: 'الإدارة · Management', ADMIN: 'الإدارة · Admin', BRANCH_MANAGER: 'مدير فرع · Manager', SECRETARY: 'الاستقبال · Front desk', ACCOUNTANT: 'الحسابات · Accounts', MARKETING: 'التسويق · Marketing', TEACHER: 'مدرب · Instructor' }
+/** 9/12 S635: one colour for every staff card (students have their track colour) */
+const STAFF_COLOR = '#3C3489'
 
 /** Staff cards for a place or a list of accounts. */
 export async function staffCards(user: Who, q: { campusId?: string | null; userIds?: string[] | null }): Promise<CardData[]> {
@@ -121,7 +123,7 @@ export async function staffCards(user: Who, q: { campusId?: string | null; userI
     }
     out.push({
       kind: 'STAFF', id: u.id, code, nameEn: p ? `${p.firstName} ${p.lastName}`.trim() : u.displayName || u.email, nameAr: null, number,
-      place: p?.campus?.name ?? '', role: ROLE_LABEL[u.role] ?? u.role, track: null, color: DEFAULT_TRACK_COLOR,
+      place: p?.campus?.name ?? '', role: ROLE_LABEL[u.role] ?? u.role, track: null, color: STAFF_COLOR,
       photo: u.teacher?.profilePicture ?? null, emergency: null,
       issuedAt: issued.toISOString(), validUntil: validUntil(issued, settings.validityMonths).toISOString(),
     })

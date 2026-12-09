@@ -195,7 +195,7 @@ export async function familySessions(userId: string, studentId: string) {
 }
 
 export async function assertFamilyGroup(userId: string, groupId: string) {
-  const kids = await getChildrenForGuardianUser(userId)
+  const kids = await getChildrenForGuardianUser(userId, 'REQUESTS') // X13
   const n = await prisma.studentEnrollment.count({ where: { classSectionId: groupId, status: 'ACTIVE', studentId: { in: kids.map((k) => k.id) } } })
   if (!n) throw new OneToOneError('This is not your child', 403)
 }

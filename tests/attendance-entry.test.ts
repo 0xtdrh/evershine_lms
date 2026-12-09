@@ -7,7 +7,7 @@ describe('/dashboard/attendance sends every role to its screen (final test 18/11
   })
   it('students and parents go to their own attendance', () => {
     expect(attendanceTarget('STUDENT')).toBe('/dashboard/learning')
-    expect(attendanceTarget('PARENT')).toBe('/dashboard/my-children?tab=attendance')
-    expect(attendanceTarget('GUARDIAN')).toBe('/dashboard/my-children?tab=attendance')
+    expect(attendanceTarget('PARENT')).toBe('/dashboard/my-children?tab=sessions')
+    expect(attendanceTarget('GUARDIAN')).toBe('/dashboard/my-children?tab=sessions')
   })
 })

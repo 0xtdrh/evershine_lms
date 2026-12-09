@@ -10,7 +10,13 @@ import { fail } from '@/lib/guarantee/http'
 export async function GET() {
   const f = await familySession()
   if (f.error) return f.error
-  try { return successResponse(await familyQuestions(f.guardian.id)) } catch (e) { return fail(e) }
+  try {
+    const out = await familyQuestions(f.guardian.id)
+    // X13: a parent whose requests or money are switched off does not get the «not happy → refund» question
+    const { parentMay } = await import('@/lib/family/access')
+    const keep = await Promise.all(out.items.map(async (q) => (await parentMay(f.session.user.id, q.studentId, 'REQUESTS')) && (await parentMay(f.session.user.id, q.studentId, 'MONEY'))))
+    return successResponse({ ...out, items: out.items.filter((_, i) => keep[i]) })
+  } catch (e) { return fail(e) }
 }
 
 const schema = z.object({ studentId: z.string().min(5).max(40), answer: z.enum(ANSWERS), wish: z.enum(CHANGE_WISHES).nullish(), note: z.string().trim().max(1000).nullish(), refundTo: z.enum(['WALLET', 'CASH']).nullish() })

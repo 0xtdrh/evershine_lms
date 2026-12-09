@@ -517,6 +517,8 @@ model Student {
   // BOTH_ALIVE | FATHER_DECEASED | MOTHER_DECEASED | BOTH_DECEASED | DIVORCED
   parentStatus       String?  @default("BOTH_ALIVE")
   dateOfBirth        DateTime
+  /// S638: the family allows the child to leave alone after a session (only counts above the pickup age, setting)
+  walksAlone         Boolean            @default(false)
   gender             Gender
   bloodGroup         String?
   nationality        String   @default("Egyptian")
@@ -2379,6 +2381,8 @@ model ClassSection {
   lessonUnlockMode          String?           @db.VarChar(12)
   /// S102 (owner 29/11): the group's own way of showing lessons (SCROLL | STEPS | PAGES); null = the lesson's
   lessonDisplay             String?           @db.VarChar(8)
+  /// S639: curriculum session numbers whose «do it at home» the instructor switched off for this group (JSON number[])
+  homeActivityOff           Json?
   /// S102: false = the instructor may not change it for this group (locked per group)
   instructorDisplay         Boolean           @default(true)
   /// L5: online class link of the group (Zoom / Meet / any https link); null = not online
@@ -4697,6 +4701,9 @@ model CurriculumSession {
   display         Json?
   /// a02 M1 (2026-10-30): ways a session may be attended here — ["BRANCH","ONLINE","RECORDED"]; null = take it from above (none = all)
   allowedModes    Json?
+  /// S639 (owner 9/12): «do it at home» — { textAr, textEn?, askAr?, askEn? }: a 5-minute activity for the parent with the
+  /// child after this session + one question to ask him. Written by curriculum editors; null = none.
+  homeActivity    Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -5653,6 +5660,81 @@ model UserActivityDay {
 }
 
 /// 2026-10-19 ID cards: every card issued, replaced or printed (who and when).
+/// 9/12 S631: a photo the family sent for the child's ID card — kept in OUR database (≤ 400 KB), the branch approves it
+/// before it becomes Student.profilePicture (= /api/cards/photo/<id>). One PENDING per child (a new one deletes it).
+model StudentPhotoRequest {
+  id           String    @id @default(cuid())
+  studentId    String
+  byUserId     String
+  data         Bytes     @db.MediumBlob
+  mime         String    @db.VarChar(20)
+  /// PENDING | APPROVED | REJECTED
+  status       String    @default("PENDING") @db.VarChar(10)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([studentId, status])
+  @@index([status, createdAt])
+}
+
+/// S638 (owner 9/12): who may collect a child after a branch session (the parents always may). Up to 4 per child,
+/// added by the family; photo kept small in OUR database (≤ 200 KB). Removing = active false (history stays).
+model PickupPerson {
+  id          String   @id @default(cuid())
+  studentId   String
+  name        String   @db.VarChar(80)
+  relation    String   @db.VarChar(40)
+  phone       String   @db.VarChar(20)
+  photo       Bytes?   @db.MediumBlob
+  photoMime   String?  @db.VarChar(20)
+  active      Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([studentId, active])
+}
+
+/// S638: one row per child + group + session day once staff tap «session over»: handed to whom, when, by whom.
+/// walkedAlone = older than the pickup age and the family allowed it. alertedAt = the «nobody came yet» message went out.
+model PickupLog {
+  id             String    @id @default(cuid())
+  studentId      String
+  classSectionId String
+  campusId       String?
+  day            String    @db.VarChar(10)
+  endedAt        DateTime  @default(now())
+  endedById      String
+  handedAt       DateTime?
+  handedById     String?
+  personId       String?
+  handedToName   String?   @db.VarChar(80)
+  handedToRole   String?   @db.VarChar(40)
+  outsideList    Boolean   @default(false)
+  calledParent   Boolean   @default(false)
+  note           String?   @db.VarChar(300)
+  walkedAlone    Boolean   @default(false)
+  alertedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([studentId, classSectionId, day])
+  @@index([campusId, day])
+  @@index([handedAt, alertedAt])
+}
+
+/// S639: a family tapped «we did it 👍» on a session's home activity (one row per child + curriculum session).
+model HomeActivityDone {
+  id                  String   @id @default(cuid())
+  studentId           String
+  classSectionId      String
+  curriculumSessionId String
+  byUserId            String
+  createdAt           DateTime @default(now())
+
+  @@unique([studentId, curriculumSessionId])
+  @@index([classSectionId])
+}
+
 model IdCardEvent {
   id        String   @id @default(cuid())
   kind      String   @db.VarChar(8) // STUDENT | STAFF

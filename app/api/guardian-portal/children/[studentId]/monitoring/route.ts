@@ -24,6 +24,8 @@ export async function GET(
   if (['PARENT', 'GUARDIAN'].includes(session.user.role)) {
     const allowed = await assertGuardianAccessToStudent(session.user.id, studentId)
     if (!allowed) return errors.forbidden('You can only view your linked children')
+    // X13: learning switched off for this parent
+    if (!(await (await import('@/lib/family/access')).parentMay(session.user.id, studentId, 'LEARNING'))) return errors.forbidden()
   }
 
   const { searchParams } = new URL(request.url)

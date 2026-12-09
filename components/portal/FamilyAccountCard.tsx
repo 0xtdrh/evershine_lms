@@ -51,6 +51,8 @@ export function FamilyAccountCard() {
       setWelcome(sp.get('welcome') === '1')
       setWantSlug(sp.get('book'))
       setWantGroup(sp.get('group'))
+      // «أولادي» (9/12, S616): «احجزله» on a child with no group opens the family on that child
+      if (sp.get('person')) setSel(sp.get('person'))
     } catch { /* ignore */ }
   }, [])
   const people = data?.people ?? []

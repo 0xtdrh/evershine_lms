@@ -94,7 +94,7 @@ export function GiftCards() {
               <p className="text-xs text-slate-600">{L(`${g.progress}% done`, `خلّص ${g.progress}%`)}</p>
               {g.rewardCode && <p className="rounded-xl bg-white p-2 text-sm font-semibold text-emerald-800">🎉 {L('Your code for the full course:', 'كودك للكورس الكامل:')} <span className="font-mono" dir="ltr">{g.rewardCode}</span></p>}
               {g.progress >= 100 && g.testSlug && <Link href={`/t/${g.testSlug}?src=gift`} className="inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white">🎯 {L('Placement test', 'اختبار تحديد المستوى')}</Link>}
-              <Link href="/dashboard/my-children?tab=recorded" className="inline-flex min-h-10 items-center text-sm font-semibold text-amber-800">{L('Open the lessons', 'افتح الدروس')}</Link>
+              <Link href="/dashboard/my-children?tab=sessions" className="inline-flex min-h-10 items-center text-sm font-semibold text-amber-800">{L('Open the lessons', 'افتح الدروس')}</Link>
             </>
           ) : (
             <button type="button" disabled={open.isPending} onClick={() => open.mutate({ person: p.person, levelId: g.levelId })} className="min-h-12 w-full rounded-xl bg-amber-500 font-bold text-white">{L('Open the gift', 'افتح الهدية')}</button>

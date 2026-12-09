@@ -57,7 +57,7 @@ export async function linkCoParents(studentId: string) {
 
 export async function myFamilyParents(user: User) {
   const me = await guardianOf(user.id)
-  if (!me) return null
+  if (!me || me.selfAccount) return null
   const kids = await childrenOf(me.id)
   const others = await prisma.guardian.findMany({ where: { id: { not: me.id }, selfAccount: false, students: { some: { id: { in: kids.map((k) => k.id) } } } }, select: { id: true, firstName: true, lastName: true, relationship: true, phoneNumber: true } })
   const pending = await prisma.guardianInvite.findFirst({ where: { fromGuardianId: me.id, status: 'PENDING', expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } })
@@ -83,6 +83,7 @@ export async function createInvite(user: User, input: { firstName: string; lastN
   const target = await accountByPhone(phone)
   const blocked = []
   for (const k of kids) {
+    if (await limitedFor(me.id, k.id)) { blocked.push(`${k.firstName}: ${'the branch decides who follows this child · الفرع هو اللي بيحدد مين يتابع الطفل ده'}`); continue }
     const c = canAddParent(await parentsOfChild(k.id), role, target?.id)
     if (!c.ok && c.code !== 'ALREADY_LINKED') blocked.push(`${k.firstName}: ${c.message}`)
   }
@@ -118,9 +119,16 @@ export async function inviteInfo(token: string) {
 }
 
 /** Links `guardianId` to every child of the inviter it may join; returns the names linked / skipped. */
+/** X13: the branch switched something off for this parent and child → that child is not shared by this parent's invite. */
+async function limitedFor(guardianId: string, studentId: string): Promise<boolean> {
+  const a = await prisma.guardianAccess.findUnique({ where: { guardianId_studentId: { guardianId, studentId } } }).catch(() => null)
+  return !!a && (!a.money || !a.learning || !a.media || !a.requests)
+}
+
 async function linkToChildrenOf(fromGuardianId: string, guardianId: string, role: 'FATHER' | 'MOTHER') {
   const linked: string[] = [], skipped: string[] = []
   for (const k of await childrenOf(fromGuardianId)) {
+    if (await limitedFor(fromGuardianId, k.id)) { skipped.push(k.firstName); continue }
     const c = canAddParent(await parentsOfChild(k.id), role, guardianId)
     if (c.ok) { await prisma.student.update({ where: { id: k.id }, data: { guardians: { connect: { id: guardianId } } } }); linked.push(k.firstName) }
     else if (c.code === 'ALREADY_LINKED') linked.push(k.firstName)

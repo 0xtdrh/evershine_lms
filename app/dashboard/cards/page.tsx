@@ -49,10 +49,12 @@ export default function CardsPage() {
       </div>
       <Tabs value={tab ?? 'students'} onValueChange={setTab}>
         <TabsList>
+          {can('documents', 'create') && <TabsTrigger value="todo">{L('To do', 'للمتابعة')}</TabsTrigger>}
           <TabsTrigger value="students">{L('Students', 'الطلاب')}</TabsTrigger>
           <TabsTrigger value="staff">{L('Staff', 'الموظفين')}</TabsTrigger>
           <TabsTrigger value="settings">{L('Settings', 'الإعدادات')}</TabsTrigger>
         </TabsList>
+        {can('documents', 'create') && <TabsContent value="todo"><TodoTab canReplace={can('documents', 'create')} /></TabsContent>}
         <TabsContent value="students"><CardsTab kind="STUDENT" canReplace={can('documents', 'create')} /></TabsContent>
         <TabsContent value="staff"><CardsTab kind="STAFF" canReplace={can('documents', 'create')} /></TabsContent>
         <TabsContent value="settings"><SettingsTab canEdit={can('documents', 'update')} /></TabsContent>
@@ -61,7 +63,73 @@ export default function CardsPage() {
   )
 }
 
-function CardsTab({ kind, canReplace }: { kind: 'STUDENT' | 'STAFF'; canReplace: boolean }) {
+interface TodoData {
+  photos: { id: string; studentId: string; createdAt: string; student: { firstName: string; lastName: string; registrationNumber: string; profilePicture: string | null } | null }[]
+  print: { studentId: string; code: string; at: string; byFamily: boolean; student: { firstName: string; lastName: string; registrationNumber: string } }[]
+}
+
+/** 9/12 S631 / S632: photos the families sent (approve before printing) + lost cards to print again. */
+function TodoTab({ canReplace }: { canReplace: boolean }) {
+  const qc = useQueryClient()
+  const { data, isLoading } = useQuery({ queryKey: ['id-cards-todo'], queryFn: () => fetchApi<TodoData>('/api/cards/photos') })
+  const [busy, setBusy] = useState<string | null>(null)
+  const decide = async (id: string, approve: boolean) => {
+    setBusy(id)
+    try {
+      await fetchApi(`/api/cards/photos/${id}`, { method: 'POST', body: JSON.stringify({ approve }) })
+      notify.success(approve ? L('Photo approved — it is on the card now', 'الصورة اتقبلت — بقت على الكارنيه') : L('Photo refused', 'الصورة اترفضت'))
+      qc.invalidateQueries({ queryKey: ['id-cards-todo'] }); qc.invalidateQueries({ queryKey: ['id-cards'] })
+    } catch (e) { notify.error(e instanceof Error ? e.message : 'Error') } finally { setBusy(null) }
+  }
+  if (isLoading) return <p className="py-6 text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
+  const photos = data?.photos ?? []
+  const print = data?.print ?? []
+  return (
+    <div className="space-y-6">
+      <section className="space-y-2">
+        <h2 className="font-semibold text-slate-900">{L('Photos from families', 'صور من العائلات')} <span className="text-sm text-slate-500">({photos.length})</span></h2>
+        {!photos.length ? <p className="text-sm text-slate-500">{L('Nothing waiting.', 'مفيش حاجة مستنية.')}</p> : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {photos.map((p) => (
+              <div key={p.id} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3" data-testid="todo-photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/cards/photo/${p.id}`} alt="" className="h-28 w-24 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="truncate font-semibold">{p.student ? `${p.student.firstName} ${p.student.lastName}` : '—'}</div>
+                  <div className="text-xs text-slate-500">{p.student?.registrationNumber} · {dmy(p.createdAt)}</div>
+                  <p className="text-xs text-slate-500">{L('Clear face, no other people, no sunglasses.', 'وش واضح، مفيش حد تاني، من غير نضارة شمس.')}</p>
+                  <div className="mt-auto flex gap-2">
+                    <Button size="sm" disabled={busy === p.id} onClick={() => decide(p.id, true)}>{L('Approve', 'موافق')}</Button>
+                    <Button size="sm" variant="outline" disabled={busy === p.id} onClick={() => decide(p.id, false)}>{L('Refuse', 'ارفض')}</Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className="space-y-2">
+        <h2 className="font-semibold text-slate-900">{L('Cards to print again', 'كارنيهات تتطبع تاني')} <span className="text-sm text-slate-500">({print.length})</span></h2>
+        <p className="text-sm text-slate-500">{L('A lost card got a new QR; the old one stopped. Print these — once printed they leave the list.', 'كارنيه ضاع واتعمله QR جديد والقديم وقف. اطبعهم — أول ما يتطبعوا بيخرجوا من القايمة.')}</p>
+        {!print.length ? <p className="text-sm text-slate-500">{L('Nothing to print.', 'مفيش حاجة تتطبع.')}</p> : (
+          <>
+            <ul className="divide-y rounded-xl border border-slate-200 bg-white text-sm">
+              {print.map((p) => (
+                <li key={p.studentId} className="flex items-center justify-between gap-2 px-3 py-2" data-testid="todo-print">
+                  <span>{p.student.firstName} {p.student.lastName} <span className="text-slate-500">· {p.student.registrationNumber}</span></span>
+                  <span className="text-xs text-slate-500">{p.byFamily ? L('family said lost', 'العيلة بلّغت') : L('branch', 'الفرع')} · {dmy(p.at)}</span>
+                </li>
+              ))}
+            </ul>
+            <CardsTab kind="STUDENT" canReplace={canReplace} ids={print.map((p) => p.studentId)} />
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function CardsTab({ kind, canReplace, ids }: { kind: 'STUDENT' | 'STAFF'; canReplace: boolean; ids?: string[] }) {
   const qc = useQueryClient()
   const [groupId, setGroupId] = useState('')
   const [campusId, setCampusId] = useState('')
@@ -71,8 +139,8 @@ function CardsTab({ kind, canReplace }: { kind: 'STUDENT' | 'STAFF'; canReplace:
   const [history, setHistory] = useState<IdCardData | null>(null)
   const { data: campuses } = useQuery({ queryKey: ['campuses-list'], queryFn: () => fetchApi<Ref[]>('/api/campuses') })
   const { data: groups } = useQuery({ queryKey: ['groups-list-active'], queryFn: () => fetchApi<Ref[]>('/api/groups?status=ACTIVE&kind=ALL'), enabled: kind === 'STUDENT' })
-  const qs = new URLSearchParams({ kind, ...(groupId && { groupId }), ...(campusId && { campusId }) }).toString()
-  const chosen = kind === 'STUDENT' ? !!(groupId || campusId) : !!campusId
+  const qs = new URLSearchParams({ kind, ...(ids?.length ? { ids: ids.join(',') } : { ...(groupId && { groupId }), ...(campusId && { campusId }) }) }).toString()
+  const chosen = ids?.length ? true : kind === 'STUDENT' ? !!(groupId || campusId) : !!campusId
   const { data: cards, isLoading } = useQuery({ queryKey: ['id-cards', qs], queryFn: () => fetchApi<IdCardData[]>(`/api/cards?${qs}`), enabled: chosen })
   const list = cards ?? []
   const selected = useMemo(() => list.filter((c) => !picked || picked.has(c.id)), [list, picked])
@@ -84,7 +152,7 @@ function CardsTab({ kind, canReplace }: { kind: 'STUDENT' | 'STAFF'; canReplace:
     setSide(which)
     setTimeout(() => {
       window.print()
-      if (which === 'front') fetch('/api/cards/printed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards: selected.map((c) => ({ kind: c.kind, id: c.id, code: c.code })) }) }).catch(() => undefined)
+      if (which === 'front') fetch('/api/cards/printed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards: selected.map((c) => ({ kind: c.kind, id: c.id, code: c.code })) }) }).then(() => qc.invalidateQueries({ queryKey: ['id-cards-todo'] })).catch(() => undefined)
     }, 300)
   }
 

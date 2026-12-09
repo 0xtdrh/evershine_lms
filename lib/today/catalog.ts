@@ -10,7 +10,7 @@ import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export const TASK_KEYS = [
   // office / managers
-  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'staffContractsEnding', 'accessReviewDue', 'backupCheckDue', 'deskFixList', 'buildPhotos', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'periodTimesMissing', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
+  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'staffContractsEnding', 'accessReviewDue', 'backupCheckDue', 'deskFixList', 'buildPhotos', 'pickupWaiting', 'idCardsToDo', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'periodTimesMissing', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
@@ -48,6 +48,8 @@ export const TASKS: TaskDef[] = [
   { key: 'accessReviewDue', en: 'The 3-monthly permissions review is due', ar: 'ميعاد مراجعة الصلاحيات (كل 3 شهور)', href: '/dashboard/admin/access?tab=review', roles: ['SUPER_ADMIN'] },
   { key: 'deskFixList', en: 'Data to fix this week (missing parent, wrong phone, two groups…)', ar: 'بيانات محتاجة تتصلّح الأسبوع ده (ولي أمر ناقص، تليفون غلط، جروبين…)', href: '/dashboard/data-health?desk=1', roles: ['SECRETARY'], perm: ['students', 'update'] },
   { key: 'backupCheckDue', en: 'The weekly backup restore test needs a look', ar: 'اختبار رجوع النسخة الاحتياطية الأسبوعي محتاج نظرة', href: '/dashboard/admin/backups', roles: ['SUPER_ADMIN'] },
+  { key: 'pickupWaiting', en: 'Children waiting to be collected after the session', ar: 'أطفال مستنيين حد يستلمهم بعد الحصة', href: '/dashboard/pickup', urgent: true, perm: ['attendance', 'create'] },
+  { key: 'idCardsToDo', en: 'ID cards: photos from families to check + lost cards to print', ar: 'كارنيهات: صور من العائلات تتراجع + كارنيهات ضايعة تتطبع', href: '/dashboard/cards?tab=todo', urgent: false, perm: ['documents', 'create'] },
   { key: 'buildPhotos', en: '«Build it» photos to check', ar: 'صور «ابنيها» مستنية موافقتك', href: '/dashboard/assignments#build-photos' },
   { key: 'crmAtRisk', en: 'Families at risk of leaving', ar: 'عائلات في خطر نخسرها', href: '/dashboard/crm?tab=risk', urgent: false, perm: ['crm', 'approve'] },
   { key: 'crmOffersAnswered', en: 'Price offers answered — follow up', ar: 'عروض أسعار اترد عليها — كمّل', href: '/dashboard/crm?tab=deals', urgent: true, perm: ['crm', 'update'] },

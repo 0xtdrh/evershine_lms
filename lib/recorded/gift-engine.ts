@@ -107,6 +107,8 @@ export async function requestGift(levelId: string, v: { firstName: string; lastN
   const { accountByPhone, staffCreateAccount } = await import('@/lib/accounts/engine')
   if (await accountByPhone(phone)) throw new RecordedError('This mobile already has a family account: sign in and open the gift from «My children» · الموبايل ده عليه حساب: ادخل وافتح الهدية من «أولادي»', 409, 'HAS_ACCOUNT')
   const acc = await staffCreateAccount(null, { who: 'PARENT', firstName: v.firstName, lastName: v.lastName, phone, members: [{ firstName: v.childName, lastName: v.lastName, dob: v.dob, gender: v.gender }] } as never, 'WEBSITE')
+  // owner 7/12: every account made from the website waits for the branch to check the mobile (like /signup) — nobody proved this number
+  await prisma.guardian.update({ where: { id: acc.guardianId }, data: { phoneCheckNeeded: true } as never })
   const member = await prisma.familyMember.findFirst({ where: { guardianId: acc.guardianId }, select: { id: true } })
   await prisma.giftClaim.create({ data: { levelId, guardianId: acc.guardianId, memberId: member?.id ?? null, childName: v.childName, source: 'WEBSITE', status: 'REQUESTED' } })
   const cid = await crm(acc.guardianId, 'GIFT_START', `🎁 ${g.title} (website)`, v.source || 'GIFT')

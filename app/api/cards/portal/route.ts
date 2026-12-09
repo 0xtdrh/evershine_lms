@@ -24,5 +24,13 @@ export async function GET(request: NextRequest) {
   } else if (role === 'PARENT' || role === 'GUARDIAN') {
     if (!studentId || !(await assertGuardianAccessToStudent(session.user.id, studentId))) return errors.forbidden()
   } else return errors.forbidden()
-  return successResponse(await portalCard({ id: session.user.id, role }, studentId!))
+  const card = await portalCard({ id: session.user.id, role }, studentId!)
+  if (!card) return successResponse(null)
+  // 9/12 the phone card: level, today's session, «came in at», stamps (learning facts → only when the learning area is open)
+  const { phoneExtras } = await import('@/lib/cards/phone')
+  const extra = await phoneExtras(studentId!)
+  let learning = true
+  if (role !== 'STUDENT') learning = (await (await import('@/lib/family/access')).areasFor(session.user.id, studentId!)).learning
+  const phone = learning ? extra : { ...extra, today: null, checkedIn: null, stamps: 0 }
+  return successResponse({ ...card, phone })
 }

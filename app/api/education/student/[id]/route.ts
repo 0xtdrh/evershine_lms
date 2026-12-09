@@ -20,6 +20,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     if (role === 'PARENT' || role === 'GUARDIAN') {
       const { assertGuardianAccessToStudent } = await import('@/lib/academic/guardian')
       if (!(await assertGuardianAccessToStudent(session!.user.id, id))) return errors.forbidden()
+      // X13 (9/12): the score is made of attendance, homework and quizzes = learning
+      const { parentMay } = await import('@/lib/family/access')
+      if (!(await parentMay(session!.user.id, id, 'LEARNING'))) return errors.forbidden()
       return successResponse((await studentTrend(id)).map((m) => ({ ym: m.ym, score: m.score, change: m.change })))
     }
     if (!checkPermission(role as never, 'education_stats', 'read') || !(await canSeeStudent(session!.user, id))) return errors.forbidden()

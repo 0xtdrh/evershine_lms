@@ -8,6 +8,7 @@
 import { StudentWatchCard } from '@/components/videos/StudentWatchCard'
 import { JoinOnlineCard } from '@/components/online/JoinOnlineCard'
 import { UpcomingSessionsCard } from '@/components/portal/UpcomingSessionsCard'
+import { NextMonthCard } from '@/components/portal/NextMonthCard'
 import { RecentStampsCard } from '@/components/passport/RecentStampsCard'
 import { PortalIdCard } from '@/components/cards/PortalIdCard'
 import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
@@ -59,6 +60,7 @@ export default function LearningPage() {
       {!isParent && <AnnouncementFeed compact />}
       {!isParent && <JoinOnlineCard />}
       {!isParent && <UpcomingSessionsCard />}
+      {!isParent && <NextMonthCard compact />}
       {!isParent && <RecentStampsCard showNames={false} />}
       {!isParent && <StudentWatchCard />}
       {!isParent && <PortalIdCard />}

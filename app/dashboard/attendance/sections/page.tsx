@@ -11,6 +11,7 @@ import { PresenceInputs, type Presence } from '@/components/attendance/PresenceI
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 // S445: the lessons and session-report panels (markdown reader etc.) load after the attendance list, not with it
+const EndSessionButton = dynamic(() => import('@/components/pickup/EndSessionButton').then((m) => m.EndSessionButton), { ssr: false })
 const GroupLessonsPanel = dynamic(() => import('@/components/lms/GroupLessonsPanel').then((m) => m.GroupLessonsPanel), { ssr: false })
 const SessionReportPanel = dynamic(() => import('@/components/session-reports/SessionReportPanel').then((m) => m.SessionReportPanel), { ssr: false })
 import { OnlineLinkField } from '@/components/online/OnlineLinkField'
@@ -467,6 +468,7 @@ export default function SectionAttendancePage() {
 
       {/* LMS L2: lesson plan — only for the instructor / managers (hidden for secretaries) */}
       {classSectionId && <OnlineLinkField groupId={classSectionId} date={date} />}
+      {classSectionId && <EndSessionButton groupId={classSectionId} />}
       {classSectionId && <GroupLessonsPanel groupId={classSectionId} />}
       {classSectionId && <SessionReportPanel groupId={classSectionId} date={date} />}
 

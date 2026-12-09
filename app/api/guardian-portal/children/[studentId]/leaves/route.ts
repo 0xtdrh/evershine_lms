@@ -92,6 +92,8 @@ export async function POST(
   if (!allowed) {
     return errors.forbidden('You can only apply for leave for your linked children.')
   }
+  // X13: requests switched off for this parent → refused
+  if (!(await (await import('@/lib/family/access')).parentMay(session.user.id, studentId, 'REQUESTS'))) return errors.forbidden('The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني')
 
   let body: unknown
   try {

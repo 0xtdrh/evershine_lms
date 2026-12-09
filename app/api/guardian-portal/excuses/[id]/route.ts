@@ -13,6 +13,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { id } = await params
   const e = await prisma.absenceExcuse.findUnique({ where: { id }, select: { studentId: true } })
   if (!e || !(await assertGuardianAccessToStudent(session.user.id, e.studentId))) return errors.notFound('Excuse')
+  const { parentMay } = await import('@/lib/family/access')
+  if (!(await parentMay(session.user.id, e.studentId, 'REQUESTS'))) return errors.forbidden()
   const r = await cancelExcuse(id, session.user.id)
   if (!r.ok) return errors.conflict(r.message)
   return successResponse(r, 'Excuse withdrawn')
