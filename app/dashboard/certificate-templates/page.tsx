@@ -27,7 +27,7 @@ const SAMPLE: PrintData = {
   number: 'TN-CERT-2026-00001', title: 'Level Completion', nameAr: 'عمر أحمد محمد علي', nameEn: 'Omar Ahmed Mohamed Ali',
   course: 'Robotics', level: 'Level 1', track: 'Builders', campus: 'Hurghada', issuedOn: '2026-12-10', finalScore: 92,
 }
-const TYPES: [string, string, string][] = [['', 'Every type', 'كل الأنواع'], ['COMPLETION', 'Completion', 'إتمام'], ['ACHIEVEMENT', 'Achievement', 'تفوّق / تقدير'], ['PERFORMANCE', 'Performance', 'أداء'], ['BONAFIDE', 'Enrolment', 'قيد']]
+const TYPES: [string, string, string][] = [['', 'Every type', 'كل الأنواع'], ['COMPLETION', 'Completion', 'إتمام'], ['ACHIEVEMENT', 'Achievement', 'تفوّق / تقدير'], ['PERFORMANCE', 'Performance', 'أداء'], ['BONAFIDE', 'Enrolment', 'قيد'], ['STAFF', 'Instructors', 'شهادات المدربين']]
 const SCOPES: [TemplateDesign['scopeType'], string, string][] = [['COMPANY', 'Whole company', 'الشركة كلها'], ['CAMPUS', 'Branch / place', 'فرع / مكان'], ['TRACK', 'Track', 'مسار'], ['COURSE', 'Course', 'كورس'], ['LEVEL', 'Level', 'ليفل']]
 const LANG: [TemplateDesign['language'], string, string][] = [['AR', 'Arabic only', 'عربي بس'], ['EN', 'English only', 'إنجليزي بس'], ['BOTH', 'Both', 'الاتنين']]
 

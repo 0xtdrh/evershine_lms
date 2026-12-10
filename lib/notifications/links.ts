@@ -24,6 +24,8 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'ANNOUNCEMENT' || type === 'BULK_MESSAGE') return '/dashboard/announcements'
   if (type === 'COMPLAINT_UPDATE') return '/dashboard/complaints'
   if (type === 'CERTIFICATE_ISSUED') return '/dashboard/certificates'
+  if (type === 'CERT_APPROVAL_WAITING') return '/dashboard/certificates/manage?tab=approve'
+  if (type === 'STAFF_CERTIFICATE') return role === 'TEACHER' ? '/dashboard/my-certificates' : '/dashboard/certificates/manage?tab=staff'
   if (type === 'PASSPORT_STAMP') return '/dashboard/passport'
   if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'
 

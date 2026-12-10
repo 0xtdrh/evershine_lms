@@ -18,7 +18,7 @@ const ROLE_ONLY: Record<string, string> = {
   // old template screens (Super Admin only in middleware) / old academic pages
   'Class Attendance (Legacy)': 'legacy', 'Classes (Legacy)': 'legacy', 'Academic Queries': 'old template page', 'Timetable': 'old timetable system',
   // personal pages of one role
-  'My Schedule': 'instructor own', 'One-to-One Requests': 'instructor own', 'My Calendar': 'instructor own', 'My Substitutions': 'instructor own',
+  'My Schedule': 'instructor own', 'One-to-One Requests': 'instructor own', 'My Calendar': 'instructor own', 'My Substitutions': 'instructor own', 'My Certificates': 'instructor own',
   'My Courses': 'student own', 'Live Lesson': 'student own', 'My Profile': 'family own', 'My Passport': 'family own', 'My Learning': 'family own',
   'Family Home': 'family own', 'My Children': 'family own', 'My Requests': 'family own', 'My Rules': 'family own', 'More': 'family own', 'Certificates': 'family own',
 }

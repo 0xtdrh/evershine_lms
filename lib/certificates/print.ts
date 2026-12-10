@@ -50,10 +50,12 @@ async function placesOf(certs: { id: string; type: string; scopeKey: string | nu
   return out
 }
 
-export async function printItems(user: Who, ids: string[]): Promise<PrintItem[]> {
-  const places = await loadPlaces(user)
+/** `familyStudentIds` (owner 11/12): a parent / student printing their OWN revealed certificates — no places, their children only. */
+export async function printItems(user: Who, ids: string[], familyStudentIds?: string[]): Promise<PrintItem[]> {
+  const places = familyStudentIds ? null : await loadPlaces(user)
+  const own = familyStudentIds ? { studentId: { in: familyStudentIds.length ? familyStudentIds : ['__none__'] }, isRevealed: true } : null
   const certs = await prisma.certificate.findMany({
-    where: { id: { in: ids.slice(0, 300) }, status: 'VALID', holdReason: null, ...(places.all ? {} : { student: studentWhere(places) as never }) },
+    where: { id: { in: ids.slice(0, 300) }, status: 'VALID', holdReason: null, ...(own ?? (places!.all ? {} : { student: studentWhere(places!) as never })) },
     select: {
       id: true, certificateNumber: true, title: true, type: true, issuedDate: true, qrCodeUrl: true, snapshot: true, scopeKey: true, subjectId: true, copies: true,
       student: { select: { firstName: true, lastName: true, fullNameEn: true, fullNameAr: true, campusId: true, campus: { select: { name: true } } } },

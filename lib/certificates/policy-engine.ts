@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
+import { cairoToday } from '@/lib/dates/cairo'
 import { notifyFamilies } from '@/lib/notifications/events'
 import { canSeeStudent, loadPlaces, studentWhere, type Who } from '@/lib/places/server'
 import { logCertEvent, issueCertificate, CertificateError } from './engine'
@@ -186,18 +187,57 @@ export async function logPrints(user: Who, ids: string[]): Promise<number> {
  * 9-ب batch 5 (10/12): certificates for a workshop / competition / event — one per student per event (scope EVENT:<key>),
  * revealed at once (a person pressed «issue»), places-checked. Returns how many were made / already had one / not allowed.
  */
-export async function issueForEvent(user: Who, input: { name: string; date: string; type: 'ACHIEVEMENT' | 'COMPLETION' | 'PERFORMANCE'; studentIds: string[] }) {
+export async function issueForEvent(user: Who, input: { name: string; date: string; type: 'ACHIEVEMENT' | 'COMPLETION' | 'PERFORMANCE'; studentIds: string[]; ceremonyDate?: string | null }) {
   const name = input.name.trim().slice(0, 120)
   if (name.length < 3) throw new CertificateError('BAD', 'Write the event name', 'اكتب اسم الفعالية', 400)
+  // owner 11/12: «تظهر على طول أو تستنى الحفلة» — a ceremony date keeps them hidden until that day (daily job) or a manual reveal
+  const ceremony = input.ceremonyDate && /^\d{4}-\d{2}-\d{2}$/.test(input.ceremonyDate) ? input.ceremonyDate : null
+  if (ceremony && ceremony < cairoToday()) throw new CertificateError('BAD', 'The ceremony date has passed', 'ميعاد الحفلة عدّى', 400)
   const key = eventKey(name, input.date)
   let issued = 0, had = 0, refused = 0
   for (const studentId of [...new Set(input.studentIds)].slice(0, 300)) {
     if (!(await canSeeStudent(user, studentId))) { refused++; continue }
     const made = await issueCertificate({
       studentId, type: input.type, title: name, issuedBy: user.id, scopeKey: scopeKeyOf('EVENT', key),
-      remarks: `EVENT:${key}`, isRevealed: true, auto: false,
+      remarks: `EVENT:${key}`, isRevealed: !ceremony, auto: false,
     })
-    if (made.created) { issued++; await tellFamily(studentId, made.id) } else had++
+    if (made.created) { issued++; if (!ceremony) await tellFamily(studentId, made.id) } else had++
   }
-  return { issued, had, refused, key }
+  if (ceremony) await saveCeremony(scopeKeyOf('EVENT', key), ceremony, name, user.id)
+  return { issued, had, refused, key, ceremony }
+}
+
+// ── ceremonies of events (owner 11/12): hidden until the day, then shown by the daily job ──────────────────────────
+const CEREMONIES = 'certificates.ceremonies'
+type Ceremony = { scopeKey: string; date: string; name: string }
+
+async function saveCeremony(scopeKey: string, date: string, name: string, userId: string) {
+  const list = (await getSetting<Ceremony[]>(CEREMONIES, [])).filter((c) => c.scopeKey !== scopeKey)
+  await setSetting(CEREMONIES, [...list, { scopeKey, date, name }].slice(-200), userId)
+}
+
+/** Ceremonies still ahead (for the events screen). */
+export async function upcomingCeremonies(): Promise<Ceremony[]> {
+  const today = cairoToday()
+  return (await getSetting<Ceremony[]>(CEREMONIES, [])).filter((c) => c.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** Daily job: an event whose ceremony day came → its hidden certificates are shown + the families told. */
+export async function revealDueCeremonies(): Promise<number> {
+  const today = cairoToday()
+  const list = await getSetting<Ceremony[]>(CEREMONIES, [])
+  const due = list.filter((c) => c.date <= today)
+  if (!due.length) return 0
+  let n = 0
+  for (const c of due) {
+    const certs = await prisma.certificate.findMany({ where: { scopeKey: c.scopeKey, status: 'VALID', holdReason: null, isRevealed: false }, select: { id: true, studentId: true } })
+    for (const x of certs) {
+      await prisma.certificate.update({ where: { id: x.id }, data: { isRevealed: true, revealedAt: new Date(), revealedBy: null } })
+      await logCertEvent(x.id, 'REVEAL', null, 'ceremony day')
+      await tellFamily(x.studentId, x.id)
+      n++
+    }
+  }
+  await setSetting(CEREMONIES, list.filter((c) => c.date > today))
+  return n
 }

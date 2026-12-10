@@ -4,10 +4,20 @@
 import { useState } from 'react'
 import { Printer } from 'lucide-react'
 
-export function PrintBar({ ids, count, skipped, anyBack, both }: { ids: string[]; count: number; skipped: number; anyBack: boolean; both: boolean }) {
+export function PrintBar({ ids, count, skipped, anyBack, both, family = false, noLog = false }: { ids: string[]; count: number; skipped: number; anyBack: boolean; both: boolean; family?: boolean; noLog?: boolean }) {
   const [busy, setBusy] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
   const go = async () => {
+    if (noLog) { window.print(); return } // an instructor certificate: nothing to count
     setBusy(true)
+    if (family) {
+      // owner 11/12: the family's print is counted first; refused = no print left (ask the branch)
+      const r = await fetch('/api/certificates/mine/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => null)
+      setBusy(false)
+      if (!r || !r.ok) { setRefused('الطباعة مش متاحة دلوقتي — اطلبها من الفرع'); return }
+      window.print()
+      return
+    }
     try { await fetch('/api/certificates/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'print', ids }) }) } catch { /* the print still goes on */ }
     setBusy(false)
     window.print()
@@ -16,7 +26,8 @@ export function PrintBar({ ids, count, skipped, anyBack, both }: { ids: string[]
   return (
     <div className="tn-no-print" dir="rtl" style={{ position: 'sticky', top: 0, zIndex: 10, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'center', padding: 12, background: '#0f172a', color: '#fff', fontFamily: 'sans-serif' }}>
       <b>{count} شهادة</b>
-      {skipped > 0 ? <span style={{ color: '#fbbf24' }}>{skipped} مش هتتطبع (ملغية أو مستنية موافقة / دفع أو مش في أماكنك)</span> : null}
+      {refused ? <span style={{ color: '#fca5a5' }}>{refused}</span> : null}
+      {skipped > 0 && !family ? <span style={{ color: '#fbbf24' }}>{skipped} مش هتتطبع (ملغية أو مستنية موافقة / دفع أو مش في أماكنك)</span> : null}
       {anyBack ? (
         <span>
           <a href={both ? undefined : url('both')} style={{ color: both ? '#a5b4fc' : '#fff', marginInline: 6 }}>الوش والضهر</a>·

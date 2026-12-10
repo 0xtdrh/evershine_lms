@@ -6,6 +6,8 @@
  * staff ?s=<studentId>.
  */
 
+import { useSession } from 'next-auth/react'
+import { CertificateWall } from '@/components/certificates/CertificateWall'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -68,6 +70,7 @@ export default function ProfilePage() {
   const { data: mine } = useQuery({ queryKey: ['passport-me'], queryFn: () => fetchApi<{ id: string; name: string }[]>('/api/passport/me'), enabled: !staffStudent })
   const [pick, setPick] = useState('')
   const studentId = staffStudent || pick || mine?.[0]?.id || ''
+  const sessRole = useSession().data?.user?.role
   const key = ['profile', studentId]
   const { data: p, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Profile>(`/api/profile/${studentId}`), enabled: !!studentId, retry: false })
   const refresh = () => qc.invalidateQueries({ queryKey: key })
@@ -144,6 +147,8 @@ export default function ProfilePage() {
       )}
 
       {tab === 'wins' && (<>
+      {/* S708: every certificate in one place (family / student only) */}
+      {!staffStudent && studentId ? <CertificateWall studentId={studentId} asParent={sessRole === 'PARENT' || sessRole === 'GUARDIAN'} /> : null}
       {/* goals */}
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">🎯 {L('Goals', 'الأهداف')}</CardTitle></CardHeader>

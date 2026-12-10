@@ -73,6 +73,10 @@ describe('Per-session attendance', () => {
       { n: 3, of: 8, date: '2026-10-08', status: 'ABSENT', excuseReason: 'cold' },
     ])
   })
+  it('S705: numbers from the cycle start like the upcoming sessions; an older record shows «—» (n 0)', () => {
+    const rows = numberSessions(['2026-10-01', '2026-10-04', '2026-10-08'], [{ date: '2026-10-01', status: 'PRESENT' }, { date: '2026-10-08', status: 'ABSENT' }], 4, new Map(), '2026-10-04')
+    expect(rows.map((r) => [r.n, r.of])).toEqual([[0, 4], [2, 4]])
+  })
   it('perfect attendance only for a finished month with no absence at all', () => {
     expect(isPerfectAttendance([{ status: 'PRESENT' }, { status: 'LATE' }], true)).toBe(true)
     expect(isPerfectAttendance([{ status: 'PRESENT' }, { status: 'EXCUSED' }], true)).toBe(false)

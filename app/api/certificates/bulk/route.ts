@@ -22,6 +22,8 @@ const schema = z.object({
   action: z.enum(['approve', 'reveal', 'hide', 'issue', 'print', 'event']),
   name: z.string().max(120).optional(),
   date: z.string().max(10).optional(),
+  /** owner 11/12: an event's certificates wait for the ceremony day (empty = shown at once) */
+  ceremonyDate: z.string().max(10).nullable().optional(),
   type: z.enum(['ACHIEVEMENT', 'COMPLETION', 'PERFORMANCE']).optional(),
   ids: z.array(z.string().max(40)).max(500).optional(),
   groupId: z.string().max(40).optional(),
@@ -43,7 +45,7 @@ export async function POST(request: NextRequest) {
   try {
     if (d.action === 'event') {
       if (!d.studentIds?.length) return errors.badRequest('studentIds are required')
-      return successResponse(await issueForEvent(user, { name: d.name ?? '', date: d.date ?? '', type: d.type ?? 'ACHIEVEMENT', studentIds: d.studentIds }))
+      return successResponse(await issueForEvent(user, { name: d.name ?? '', date: d.date ?? '', type: d.type ?? 'ACHIEVEMENT', studentIds: d.studentIds, ceremonyDate: d.ceremonyDate ?? null }))
     }
     if (d.action === 'issue') {
       if (!d.groupId) return errors.badRequest('groupId is required')

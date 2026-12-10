@@ -151,8 +151,14 @@ export function GroupTab({ canIssue, canUpdate }: { canIssue: boolean; canUpdate
 
 // ── rules ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-interface Rule { scope: string; scopeId?: string | null; issue?: string | null; reveal?: string | null; invoice?: string | null }
-interface RulesData { rules: Rule[]; defaults: { issue: string; reveal: string; invoice: string }; canEdit: boolean; scopes: Record<string, { id: string; name: string }[]> }
+interface Rule { scope: string; scopeId?: string | null; issue?: string | null; reveal?: string | null; invoice?: string | null; print?: string | null }
+type StaffKind = 'QUALIFICATION' | 'TRAINING' | 'EXCELLENCE' | 'SERVICE' | 'ONBOARDING'
+interface CertSettingsData { parentPrintMax: number; approvalRemindDays: number; staffValidityMonths: Record<StaffKind, number>; staffRemindDays: number }
+interface RulesData { rules: Rule[]; settings: CertSettingsData; defaults: { issue: string; reveal: string; invoice: string; print: string }; canEdit: boolean; scopes: Record<string, { id: string; name: string }[]> }
+export const STAFF_KIND_LABEL: Record<StaffKind, [string, string]> = {
+  QUALIFICATION: ['Qualification', 'تأهيل'], TRAINING: ['Training / workshop', 'تدريب / ورشة'], EXCELLENCE: ['Excellence', 'تميّز'],
+  SERVICE: ['Years of service', 'سنين خدمة'], ONBOARDING: ['Onboarding done', 'إتمام فترة التعيين'],
+}
 
 const SCOPES: Record<string, [string, string]> = { COMPANY: ['Whole company', 'الشركة كلها'], CAMPUS: ['Branch / place', 'فرع / مكان'], TRACK: ['Track', 'مسار'], COURSE: ['Course', 'كورس'], LEVEL: ['Level', 'ليفل'] }
 
@@ -160,17 +166,19 @@ export function RulesTab() {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['cert-rules'], queryFn: () => fetchApi<RulesData>('/api/certificates/rules') })
   const [draft, setDraft] = useState<Rule[] | null>(null)
+  const [setDraftS, setSetDraftS] = useState<CertSettingsData | null>(null)
   const rules = draft ?? q.data?.rules ?? []
+  const st = setDraftS ?? q.data?.settings ?? null
   const save = useMutation({
-    mutationFn: (r: Rule[]) => fetchApi<{ rules: Rule[] }>('/api/certificates/rules', { method: 'PUT', body: JSON.stringify({ rules: r }) }),
-    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setDraft(null); qc.invalidateQueries({ queryKey: ['cert-rules'] }) },
+    mutationFn: (r: Rule[]) => fetchApi<{ rules: Rule[] }>('/api/certificates/rules', { method: 'PUT', body: JSON.stringify({ rules: r, ...(setDraftS ? { settings: setDraftS } : {}) }) }),
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setDraft(null); setSetDraftS(null); qc.invalidateQueries({ queryKey: ['cert-rules'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
   if (q.isLoading || !q.data) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
   const d = q.data
   const edit = (i: number, patch: Partial<Rule>) => setDraft(rules.map((r, k) => (k === i ? { ...r, ...patch } : r)))
   const sel = 'min-h-11 rounded-xl border border-slate-200 bg-white px-2 text-sm disabled:bg-slate-50'
-  const choice = (i: number, key: 'issue' | 'reveal' | 'invoice', val: string | null | undefined) => (
+  const choice = (i: number, key: 'issue' | 'reveal' | 'invoice' | 'print', val: string | null | undefined) => (
     <select disabled={!d.canEdit} value={val ?? ''} onChange={(e) => edit(i, { [key]: e.target.value || null })} className={sel} aria-label={key}>
       <option value="">{L('— as the wider rule —', '— زي القاعدة الأعم —')}</option>
       {Object.entries(LABELS[key]).map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}
@@ -184,7 +192,7 @@ export function RulesTab() {
         {' '}{L('The most specific rule wins: level > course > track > branch > company.', 'الأدق هي اللي بتكسب: الليفل ← الكورس ← المسار ← الفرع ← الشركة.')}
       </p>
       {rules.map((r, i) => (
-        <div key={i} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div key={i} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-6">
           <select disabled={!d.canEdit} value={r.scope} onChange={(e) => edit(i, { scope: e.target.value, scopeId: null })} className={sel} aria-label={L('Scope', 'النطاق')}>
             {Object.entries(SCOPES).map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}
           </select>
@@ -196,18 +204,39 @@ export function RulesTab() {
           )}
           {choice(i, 'issue', r.issue)}
           {choice(i, 'reveal', r.reveal)}
+          {choice(i, 'invoice', r.invoice)}
           <div className="flex gap-2">
-            {choice(i, 'invoice', r.invoice)}
+            {choice(i, 'print', r.print)}
             {d.canEdit ? <button type="button" onClick={() => setDraft(rules.filter((_, k) => k !== i))} className="min-h-11 rounded-xl px-2 text-red-600 hover:bg-red-50" aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button> : null}
           </div>
         </div>
       ))}
+      {st ? (
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm" data-testid="cert-settings">
+          <p className="font-semibold text-slate-800">{L('Settings', 'إعدادات')}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="flex items-center justify-between gap-2">{L('Prints a family may make of one certificate', 'عدد مرات طباعة ولي الأمر للشهادة الواحدة')}
+              <input type="number" min={0} max={20} disabled={!d.canEdit} value={st.parentPrintMax} onChange={(e) => setSetDraftS({ ...st, parentPrintMax: Number(e.target.value) })} className={`${sel} w-20`} /></label>
+            <label className="flex items-center justify-between gap-2">{L('Remind about approval after (days)', 'فكّر المدير بالموافقة بعد (أيام)')}
+              <input type="number" min={1} max={30} disabled={!d.canEdit} value={st.approvalRemindDays} onChange={(e) => setSetDraftS({ ...st, approvalRemindDays: Number(e.target.value) })} className={`${sel} w-20`} /></label>
+            <label className="flex items-center justify-between gap-2">{L('Remind before an instructor certificate ends (days)', 'فكّر قبل ما شهادة المدرب تخلص بـ (أيام)')}
+              <input type="number" min={1} max={180} disabled={!d.canEdit} value={st.staffRemindDays} onChange={(e) => setSetDraftS({ ...st, staffRemindDays: Number(e.target.value) })} className={`${sel} w-20`} /></label>
+          </div>
+          <p className="pt-1 font-medium text-slate-700">{L('Instructor certificates last (months, 0 = forever)', 'مدة شهادات المدربين (شهور، 0 = على طول)')}</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(Object.keys(STAFF_KIND_LABEL) as StaffKind[]).map((k) => (
+              <label key={k} className="flex items-center justify-between gap-2">{L(STAFF_KIND_LABEL[k][0], STAFF_KIND_LABEL[k][1])}
+                <input type="number" min={0} max={120} disabled={!d.canEdit} value={st.staffValidityMonths[k]} onChange={(e) => setSetDraftS({ ...st, staffValidityMonths: { ...st.staffValidityMonths, [k]: Number(e.target.value) } })} className={`${sel} w-20`} /></label>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {d.canEdit ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={`${btn} border border-slate-200 hover:bg-slate-50`} onClick={() => setDraft([...rules, { scope: rules.some((r) => r.scope === 'COMPANY') ? 'LEVEL' : 'COMPANY', scopeId: null }])}>
             <Plus className="h-4 w-4" />{L('Add a rule', 'ضيف قاعدة')}
           </button>
-          {draft ? <button type="button" disabled={save.isPending} className={`${btn} bg-indigo-600 text-white hover:bg-indigo-700`} onClick={() => save.mutate(rules)}>{L('Save', 'احفظ')}</button> : null}
+          {draft || setDraftS ? <button type="button" disabled={save.isPending} className={`${btn} bg-indigo-600 text-white hover:bg-indigo-700`} onClick={() => save.mutate(rules)}>{L('Save', 'احفظ')}</button> : null}
         </div>
       ) : <p className="text-sm text-slate-500">{L('Only a manager with the approve permission changes the rules.', 'القواعد بيغيّرها مدير معاه صلاحية «موافقة» بس.')}</p>}
     </div>
@@ -232,9 +261,12 @@ export function EventTab({ canIssue }: { canIssue: boolean }) {
   const [name, setName] = useState('')
   const [date, setDate] = useState(() => new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10))
   const [type, setType] = useState<'ACHIEVEMENT' | 'COMPLETION' | 'PERFORMANCE'>('ACHIEVEMENT')
+  // owner 11/12: shown at once, or kept for the ceremony day
+  const [when, setWhen] = useState<'NOW' | 'CEREMONY'>('NOW')
+  const [ceremonyDate, setCeremonyDate] = useState('')
   const cand = useQuery({ queryKey: ['cert-candidates', groupId], enabled: !!groupId, queryFn: () => fetchApi<CandData>(`/api/certificates/candidates?groupId=${groupId}`) })
   const go = useMutation({
-    mutationFn: () => fetchApi<{ issued: number; had: number; refused: number }>('/api/certificates/bulk', { method: 'POST', body: JSON.stringify({ action: 'event', name, date, type, studentIds: Object.keys(picked) }) }),
+    mutationFn: () => fetchApi<{ issued: number; had: number; refused: number }>('/api/certificates/bulk', { method: 'POST', body: JSON.stringify({ action: 'event', name, date, type, ceremonyDate: when === 'CEREMONY' ? ceremonyDate : null, studentIds: Object.keys(picked) }) }),
     onSuccess: (r) => {
       notify.success(L(`${r.issued} issued${r.had ? ` · ${r.had} already had one` : ''}`, `طلع ${r.issued} شهادة${r.had ? ` · ${r.had} كان معاهم` : ''}`))
       setPicked({}); qc.invalidateQueries({ queryKey: ['certificates'] })
@@ -258,6 +290,12 @@ export function EventTab({ canIssue }: { canIssue: boolean }) {
           <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm">
             <option value="">{L('Pick a group…', 'اختار جروب…')}</option>{groupList.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select></label>
+        <div className="flex flex-wrap items-end gap-3 sm:col-span-3" role="radiogroup" aria-label={L('When does the family see it?', 'تظهر لولي الأمر إمتى؟')}>
+          <span className="w-full text-xs text-slate-500">{L('When does the family see it?', 'تظهر لولي الأمر إمتى؟')}</span>
+          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="ev-when" checked={when === 'NOW'} onChange={() => setWhen('NOW')} />{L('At once', 'على طول')}</label>
+          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="ev-when" checked={when === 'CEREMONY'} onChange={() => setWhen('CEREMONY')} />{L('On the ceremony day', 'يوم الحفلة')}</label>
+          {when === 'CEREMONY' ? <input type="date" value={ceremonyDate} onChange={(e) => setCeremonyDate(e.target.value)} aria-label={L('Ceremony date', 'ميعاد الحفلة')} className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm" /> : null}
+        </div>
       </div>
       {cand.data ? (
         <div className="rounded-xl border border-slate-200 bg-white p-2">
@@ -272,9 +310,95 @@ export function EventTab({ canIssue }: { canIssue: boolean }) {
         </div>
       ) : cand.isLoading && groupId ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : null}
       {n ? <p className="text-sm text-slate-600">{L(`${n} students picked (from every group you opened)`, `اتختار ${n} طالب (من كل الجروبات اللي فتحتها)`)}: {Object.values(picked).slice(0, 8).join('، ')}{n > 8 ? '…' : ''}</p> : null}
-      <button type="button" disabled={!n || name.trim().length < 3 || go.isPending} onClick={() => go.mutate()} className={`${btn} bg-indigo-600 text-white`}>
+      <button type="button" disabled={!n || name.trim().length < 3 || (when === 'CEREMONY' && !ceremonyDate) || go.isPending} onClick={() => go.mutate()} className={`${btn} bg-indigo-600 text-white`}>
         {go.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{L(`Issue ${n} certificates`, `طلّع ${n} شهادة`)}
       </button>
+    </div>
+  )
+}
+
+/**
+ * Owner 11/12 (item 18): instructor certificates — issue one (qualification / training / excellence / service /
+ * onboarding), see them all, end one. The automatic ones (instructor of the month, years of service, onboarding done)
+ * come from the daily job. Validity per kind = the settings card in «Rules».
+ */
+interface StaffRow { id: string; certificateNumber: string; kind: string; title: string; issuedOn: string; validUntil: string | null; status: string; name: string }
+export function StaffTab() {
+  const qc = useQueryClient()
+  const list = useQuery({ queryKey: ['staff-certificates'], queryFn: () => fetchApi<{ rows: StaffRow[]; can: { create: boolean; update: boolean } }>('/api/staff-certificates') })
+  const teachers = useQuery({ queryKey: ['teachers-for-certs'], enabled: !!list.data?.can.create, queryFn: () => fetchApi<{ teachers: { id: string; firstName: string; lastName: string }[] }>('/api/teachers/for-selection') })
+  const scopes = useQuery({ queryKey: ['cert-rules'], enabled: !!list.data?.can.create, queryFn: () => fetchApi<RulesData>('/api/certificates/rules') })
+  const [f, setF] = useState<{ teacherId: string; kind: StaffKind; scopeType: 'TRACK' | 'COURSE' | 'LEVEL'; scopeId: string; title: string }>({ teacherId: '', kind: 'QUALIFICATION', scopeType: 'LEVEL', scopeId: '', title: '' })
+  const [endId, setEndId] = useState<string | null>(null)
+  const [endWhy, setEndWhy] = useState('')
+  const issue = useMutation({
+    mutationFn: () => fetchApi('/api/staff-certificates', { method: 'POST', body: JSON.stringify({ teacherId: f.teacherId, kind: f.kind, title: f.title || null, ...(f.kind === 'QUALIFICATION' ? { scopeType: f.scopeType, scopeId: f.scopeId } : {}) }) }),
+    onSuccess: () => { notify.success(L('Certificate issued', 'الشهادة طلعت')); setF({ ...f, title: '', scopeId: '' }); qc.invalidateQueries({ queryKey: ['staff-certificates'] }) },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  const revoke = useMutation({
+    mutationFn: (v: { id: string; reason: string }) => fetchApi(`/api/staff-certificates/${v.id}`, { method: 'POST', body: JSON.stringify({ action: 'revoke', reason: v.reason }) }),
+    onSuccess: () => { notify.success(L('Ended', 'اتلغت')); qc.invalidateQueries({ queryKey: ['staff-certificates'] }) },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  if (list.isLoading || !list.data) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
+  const sel = 'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm'
+  const fmtD = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })
+  return (
+    <div className="space-y-3" data-testid="staff-certs">
+      {list.data.can.create ? (
+        <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <select value={f.teacherId} onChange={(e) => setF({ ...f, teacherId: e.target.value })} className={sel} aria-label={L('Instructor', 'المدرب')}>
+            <option value="">{L('Pick the instructor…', 'اختار المدرب…')}</option>
+            {(teachers.data?.teachers ?? []).map((t) => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}
+          </select>
+          <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as StaffKind })} className={sel} aria-label={L('Kind', 'النوع')}>
+            {(Object.keys(STAFF_KIND_LABEL) as StaffKind[]).map((k) => <option key={k} value={k}>{L(STAFF_KIND_LABEL[k][0], STAFF_KIND_LABEL[k][1])}</option>)}
+          </select>
+          {f.kind === 'QUALIFICATION' ? (
+            <div className="flex gap-2 sm:col-span-2">
+              <select value={f.scopeType} onChange={(e) => setF({ ...f, scopeType: e.target.value as typeof f.scopeType, scopeId: '' })} className={sel} aria-label={L('For', 'على')}>
+                <option value="TRACK">{L('Track', 'مسار')}</option><option value="COURSE">{L('Course', 'كورس')}</option><option value="LEVEL">{L('Level', 'مستوى')}</option>
+              </select>
+              <select value={f.scopeId} onChange={(e) => setF({ ...f, scopeId: e.target.value })} className={sel} aria-label={L('Which', 'أنهي')}>
+                <option value="">{L('Pick…', 'اختار…')}</option>
+                {(scopes.data?.scopes[f.scopeType === 'COURSE' ? 'COURSE' : f.scopeType] ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </div>
+          ) : (
+            <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={200} className={`${sel} sm:col-span-2`} placeholder={L('Title (empty = the usual one)', 'العنوان (فاضي = العادي)')} />
+          )}
+          <button type="button" disabled={!f.teacherId || (f.kind === 'QUALIFICATION' && !f.scopeId) || issue.isPending} onClick={() => issue.mutate()} className={`${btn} bg-indigo-600 text-white lg:col-span-4`}>
+            <Award className="h-4 w-4" />{L('Issue the certificate', 'اطلع الشهادة')}
+          </button>
+          <p className="text-xs text-slate-500 lg:col-span-4">{L('Automatic: instructor of the month, each year of service, onboarding done. A qualification also adds him to the qualified list (substitutes).', 'بتطلع لوحدها: مدرب الشهر، كل سنة خدمة، إتمام فترة التعيين. شهادة التأهيل كمان بتضيفه لقايمة المؤهلين (البدلاء).')}</p>
+        </div>
+      ) : null}
+      {!list.data.rows.length ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">{L('No instructor certificates yet.', 'لسه مفيش شهادات مدربين.')}</p> : (
+        <div className="divide-y rounded-xl border border-slate-200 bg-white">
+          {list.data.rows.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900">{r.name} · {r.title}</p>
+                <p className="text-xs text-slate-500">{L(STAFF_KIND_LABEL[r.kind as StaffKind]?.[0] ?? r.kind, STAFF_KIND_LABEL[r.kind as StaffKind]?.[1] ?? r.kind)} · {fmtD(r.issuedOn)}{r.validUntil ? ` → ${fmtD(r.validUntil)}` : ''} · <span className="font-mono" dir="ltr">{r.certificateNumber}</span></p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-xs ${r.status === 'VALID' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{r.status === 'VALID' ? L('Valid', 'سارية') : r.status === 'EXPIRED' ? L('Ended', 'خلصت') : L('Revoked', 'اتلغت')}</span>
+                {r.status === 'VALID' ? <a href={`/reports/staff-certificate/${r.id}`} target="_blank" rel="noopener" className="rounded-lg border px-2 py-1 text-xs">{L('Print', 'اطبع')}</a> : null}
+                {r.status === 'VALID' && list.data!.can.update ? (
+                  endId === r.id ? (
+                    <span className="flex items-center gap-1">
+                      <input autoFocus value={endWhy} onChange={(e) => setEndWhy(e.target.value)} maxLength={300} placeholder={L('Why?', 'السبب؟')} className="min-h-9 w-36 rounded-lg border px-2 text-xs" />
+                      <button type="button" disabled={endWhy.trim().length < 3 || revoke.isPending} className="rounded-lg bg-red-600 px-2 py-1 text-xs text-white disabled:opacity-50" onClick={() => revoke.mutate({ id: r.id, reason: endWhy }, { onSuccess: () => { setEndId(null); setEndWhy('') } })}>{L('End', 'إلغاء')}</button>
+                      <button type="button" className="px-1 text-xs text-slate-500" onClick={() => setEndId(null)}>✕</button>
+                    </span>
+                  ) : <button type="button" className="rounded-lg px-2 py-1 text-xs text-red-600 hover:bg-red-50" onClick={() => { setEndId(r.id); setEndWhy('') }}>{L('End', 'إلغاء')}</button>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

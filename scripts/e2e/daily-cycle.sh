@@ -5880,6 +5880,54 @@ check "the family's link proves it: number + secret code → full details" "$(cu
 check "Excel export: the Super Admin downloads it (a real xlsx, recorded as an export); the front desk cannot" "$(curl -s -b "$JAR" -o /tmp/tn132.xlsx -w '%{content_type}' "$B/api/certificates?format=xlsx&q=$EVC" | cut -c1-23)/$(head -c 2 /tmp/tn132.xlsx)/$(M "SELECT COUNT(*)>0 FROM SensitiveView WHERE detail LIKE 'certificates ·%'")/$(secapi GET '/api/certificates?format=xlsx' | jq_ "d['success']")" "application/vnd.openxml/PK/1/False"
 rm -f /tmp/tn132.xlsx
 check "the reports centre lists the certificates report" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/dashboard/reports-center")/$(grep -c "key: 'certificates', group: 'learning'" lib/reports/registry.ts)" "200/1"
+echo "== 133. CERTIFICATES batch 6 (owner 11/12): parent print switch + limit, event ceremony, approval reminder, instructor certificates (S714)"
+cron133() { curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; }
+T133=$(M "SELECT DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','+02:00'))"); TM133=$(M "SELECT DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','+02:00') + INTERVAL 1 DAY)")
+# parent printing (the old parent jar was removed earlier: sign in again)
+PJ133=$(mktemp); login_as 01066660099 Wallet2026A "$PJ133" >/dev/null
+pa133() { curl -s -b "$PJ133" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"e2e print day\",\"date\":\"$T133\",\"type\":\"ACHIEVEMENT\",\"studentIds\":[\"$W1\"]}" >/dev/null
+FP133=$(M "SELECT id FROM Certificate WHERE studentId='$W1' AND title='e2e print day' LIMIT 1")
+check "the parent sees the certificate; printing is closed by default (no print block, refused)" "$(pa133 GET "/api/certificates/mine?studentId=$W1" | jq_ "str(([c for c in d['data'] if c['id']=='$FP133'][0].get('print') or {}).get('allowed', False))")/$(pa133 POST /api/certificates/mine/print "{\"ids\":[\"$FP133\"]}" | jq_ "d['success']")" "False/False"
+ORIG133=$(api GET /api/certificates/rules | jq_ "json.dumps(d['data']['rules'])")
+api PUT /api/certificates/rules "{\"rules\":$(echo "$ORIG133" | python -c "import sys,json;r=json.load(sys.stdin);r=[x for x in r if x.get('scope')!='COMPANY'];r.append({'scope':'COMPANY','scopeId':None,'print':'ALLOW'});print(json.dumps(r))"),\"settings\":{\"parentPrintMax\":3}}" >/dev/null
+check "the family print page opens for the parent; another family's certificate is not printed" "$(curl -s -b "$PJ133" "$B/reports/certificates?ids=$FP133" | grep -c 'tn-cert-page' | awk '{print ($1>0)}')/$(curl -s -b "$PJ133" "$B/reports/certificates?ids=$CL131" | grep -c 'class=\"tn-cert-page\"')" "1/0"
+check "the owner opens it: 3 prints allowed, the 4th refused; each print is written in the history" "$(for i in 1 2 3 4; do pa133 POST /api/certificates/mine/print "{\"ids\":[\"$FP133\"]}" | jq_ "d['success']"; done | tr -d '\r' | tr '\n' ',')$(M "SELECT COUNT(*) FROM CertificateEvent WHERE certificateId='$FP133' AND kind='FAMILY_PRINT'")" "True,True,True,False,3"
+api PUT /api/certificates/rules "{\"rules\":$ORIG133}" >/dev/null
+check "closing it again: refused" "$(pa133 POST /api/certificates/mine/print "{\"ids\":[\"$FP133\"]}" | jq_ "d['success']")" "False"
+# approval reminder (once)
+M "UPDATE Certificate SET holdReason='APPROVAL', createdAt=NOW() - INTERVAL 10 DAY WHERE id='$FP133'"
+cron133; cron133
+check "a certificate waiting for approval > N days reminds the manager ONCE" "$(M "SELECT COUNT(*) FROM CertificateEvent WHERE certificateId='$FP133' AND kind='REMIND'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='CERT_APPROVAL_WAITING'")" "1/1"
+M "UPDATE Certificate SET holdReason=NULL WHERE id='$FP133'"
+# event ceremony
+CE133=$(api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"e2e ceremony\",\"date\":\"$T133\",\"type\":\"ACHIEVEMENT\",\"studentIds\":[\"$W1\"],\"ceremonyDate\":\"$TM133\"}")
+CK133=$(echo "$CE133" | jq_ "d['data']['key']")
+check "ceremony: the certificate waits hidden; a past ceremony date is refused" "$(M "SELECT isRevealed FROM Certificate WHERE scopeKey='EVENT:$CK133'")/$(api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"e2e past\",\"date\":\"$T133\",\"studentIds\":[\"$W1\"],\"ceremonyDate\":\"2020-01-01\"}" | jq_ "d['success']")" "0/False"
+M "UPDATE AppSetting SET value=REPLACE(value, '$TM133', '$T133') WHERE \`key\`='certificates.ceremonies'"
+cron133
+check "on the ceremony day the daily job shows it" "$(M "SELECT isRevealed FROM Certificate WHERE scopeKey='EVENT:$CK133'")/$(M "SELECT COUNT(*) FROM CertificateEvent e JOIN Certificate c ON c.id=e.certificateId WHERE c.scopeKey='EVENT:$CK133' AND e.kind='REVEAL'")" "1/1"
+# instructor certificates
+TJ133=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ133" 10.0.133.7
+TID133=$(M "SELECT t.id FROM Teacher t JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local'")
+SUB133=$(M "SELECT subjectId FROM Level WHERE id='$LV131'")
+M "DELETE FROM TeacherQualifiedSubject WHERE teacherId='$TID133' AND (levelId='$LV131' OR subjectId='$SUB133')"
+Q133=$(api POST /api/staff-certificates "{\"teacherId\":\"$TID133\",\"kind\":\"QUALIFICATION\",\"scopeType\":\"LEVEL\",\"scopeId\":\"$LV131\"}")
+QI133=$(echo "$Q133" | jq_ "d['data']['id']"); QN133=$(echo "$Q133" | jq_ "d['data']['number']")
+check "a qualification certificate: TN-CERT number, valid 24 months, he is now on the qualified list" "$(echo "$QN133" | grep -cE '^TN-CERT-[0-9]{4}-[0-9]{5}$')/$(M "SELECT TIMESTAMPDIFF(MONTH, issuedOn, validUntil) FROM StaffCertificate WHERE id='$QI133'")/$(M "SELECT COUNT(*) FROM TeacherQualifiedSubject WHERE teacherId='$TID133' AND levelId='$LV131'")" "1/24/1"
+check "qualification without a level is refused; a parent cannot issue" "$(api POST /api/staff-certificates "{\"teacherId\":\"$TID133\",\"kind\":\"QUALIFICATION\"}" | jq_ "d['success']")/$(pa133 POST /api/staff-certificates "{\"teacherId\":\"$TID133\",\"kind\":\"TRAINING\"}" | jq_ "d['success']")" "False/False"
+QC133=$(M "SELECT verifyCode FROM StaffCertificate WHERE id='$QI133'")
+check "public check: no name without the code; with it «certified instructor» + his name" "$(curl -s -H 'X-Forwarded-For: 10.0.133.1' "$B/api/verify/$QN133" | jq_ "str(d['data']['detailed'])+'/'+d['data']['holder']")/$(curl -s -H 'X-Forwarded-For: 10.0.133.2' "$B/api/verify/$QN133?c=$QC133" | jq_ "str(d['data']['detailed'])+'/'+str(len(d['data']['studentName'])>0)")" "False/STAFF/True/True"
+check "the instructor sees it with a proof + LinkedIn link, and can print it; another teacher's page is not his" "$(curl -s -b "$TJ133" $B/api/staff-certificates/mine | jq_ "str(any(c['id']=='$QI133' and c['linkedIn'] and c['proofUrl'] for c in d['data']))")/$(curl -s -b "$TJ133" "$B/reports/staff-certificate/$QI133" | grep -c 'tn-cert-page' | awk '{print ($1>0)}')/$(curl -s -b "$PJ133" "$B/reports/staff-certificate/$QI133" | grep -c 'tn-cert-page')" "True/1/0"
+check "staff list shows it; the instructor's menu page opens" "$(api GET /api/staff-certificates | jq_ "str(any(r['id']=='$QI133' for r in d['data']['rows']))")/$(curl -s -o /dev/null -w '%{http_code}' -b "$TJ133" $B/dashboard/my-certificates)" "True/200"
+# S714: reminder before the end + expiry takes him off the list
+C2133=$(api POST /api/staff-certificates "{\"teacherId\":\"$TID133\",\"kind\":\"QUALIFICATION\",\"scopeType\":\"COURSE\",\"scopeId\":\"$SUB133\"}" | jq_ "d['data']['id']")
+M "UPDATE StaffCertificate SET validUntil='$TM133' WHERE id='$C2133'"; M "UPDATE StaffCertificate SET validUntil='2020-01-01' WHERE id='$QI133'"
+cron133; cron133
+check "ending soon → reminded once (managers + him); ended → EXPIRED and off the qualified list" "$(M "SELECT remindedAt IS NOT NULL FROM StaffCertificate WHERE id='$C2133'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='STAFF_CERTIFICATE' AND relatedId='$C2133'")/$(M "SELECT status FROM StaffCertificate WHERE id='$QI133'")/$(M "SELECT COUNT(*) FROM TeacherQualifiedSubject WHERE teacherId='$TID133' AND levelId='$LV131'")" "1/1/EXPIRED/0"
+check "the public check says it ended" "$(curl -s -H 'X-Forwarded-For: 10.0.133.3' "$B/api/verify/$QN133" | jq_ "d['data']['state']")" "EXPIRED"
+check "ending one by hand needs a reason; then REVOKED and the course comes off the list" "$(api POST /api/staff-certificates/$C2133 '{"action":"revoke","reason":""}' | jq_ "d['success']")/$(api POST /api/staff-certificates/$C2133 '{"action":"revoke","reason":"e2e test"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM TeacherQualifiedSubject WHERE teacherId='$TID133' AND subjectId='$SUB133'")" "False/True/0"
+rm -f "$TJ133" "$PJ133"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

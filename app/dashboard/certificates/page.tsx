@@ -1,13 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Confetti } from '@/components/birthdays/BirthdayCelebration'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, Award, PartyPopper, ShieldCheck, Share2, Copy } from 'lucide-react'
+import { Loader2, Award, PartyPopper, ShieldCheck, Share2, Copy, Printer, BadgeCheck } from 'lucide-react'
+import { SquareButton } from '@/components/certificates/CertificateSquare'
+import { linkedInAddUrl } from '@/lib/certificates/linkedin'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 
@@ -30,6 +33,8 @@ interface MyCertificate {
   isRevealed: boolean
   lockedUntilPaid?: boolean
   shareUrl?: string | null
+  print?: { allowed: boolean; left: number; max: number } | null
+  studentName?: string | null
   qrCodeUrl: string | null
   subject: { name: string } | null
   template: { backgroundUrl: string; fieldLayout: FieldLayoutItem[]; widthPx: number; heightPx: number } | null
@@ -38,6 +43,9 @@ interface MyCertificate {
 interface Child { id: string; firstName: string; lastName: string }
 
 function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentName: string }) {
+  // S712: LinkedIn only for a student's own account (older students); parents of small children do not need it
+  const { data: sess } = useSession()
+  const linkedIn = sess?.user?.role === 'STUDENT' ? (c: MyCertificate) => linkedInAddUrl({ title: c.title, number: c.certificateNumber, issuedDate: c.issuedDate, proofUrl: c.shareUrl }) : null
   const fieldValue = (key: FieldLayoutItem['key']) => {
     switch (key) {
       case 'studentName': return studentName
@@ -112,6 +120,22 @@ function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentNa
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm">
               <Copy className="h-4 w-4" />{L('Copy the proof link', 'انسخ لينك التأكيد')}
             </button>
+            {/* S709: a square picture to post */}
+            <SquareButton data={{ title: cert.title, studentName: cert.studentName ?? null, course: cert.subject?.name ?? null, number: cert.certificateNumber, issuedDate: cert.issuedDate, qr: cert.qrCodeUrl }} />
+            {/* owner 11/12: print from the portal when the rule allows it (S715: limited prints) */}
+            {cert.print?.allowed ? (
+              cert.print.left > 0 ? (
+                <a href={`/reports/certificates?ids=${cert.id}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm">
+                  <Printer className="h-4 w-4" />{L(`Print (${cert.print.left} left)`, `اطبع (فاضل ${cert.print.left})`)}
+                </a>
+              ) : <span className="inline-flex min-h-11 items-center text-xs text-slate-500">{L('No prints left — ask the branch for a copy', 'خلصت مرات الطباعة — اطلب نسخة من الفرع')}</span>
+            ) : null}
+            {/* S712: add it to LinkedIn (older students) */}
+            {linkedIn ? (
+              <a href={linkedIn(cert)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm">
+                <BadgeCheck className="h-4 w-4" />{L('Add to LinkedIn', 'ضيفها على LinkedIn')}
+              </a>
+            ) : null}
           </div>
         ) : null}
       </CardContent>
@@ -140,6 +164,21 @@ export default function MyCertificatesPage() {
     enabled: isGuardian ? !!activeChildId : true,
   })
 
+  // S717 (owner 11/12): the first time a newly shown certificate is seen → a small celebration (once per certificate)
+  const [party, setParty] = useState(false)
+  useEffect(() => {
+    const uid = session?.user?.id
+    if (!uid || !certificates.length) return
+    const key = `tn-cert-seen-${uid}`
+    let seen: string[] = []
+    try { seen = JSON.parse(localStorage.getItem(key) ?? '[]') } catch { seen = [] }
+    const open = certificates.filter((c) => c.isRevealed)
+    const fresh = open.filter((c) => !seen.includes(c.id))
+    if (!fresh.length) return
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setParty(true)
+    try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((c) => c.id)].slice(-300))) } catch { /* private mode */ }
+  }, [certificates, session?.user?.id])
+
   const activeChild = children.find((c) => c.id === activeChildId)
   const studentName = isGuardian
     ? (activeChild ? `${activeChild.firstName} ${activeChild.lastName}` : '')
@@ -147,6 +186,7 @@ export default function MyCertificatesPage() {
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
+      {party ? <Confetti onDone={() => setParty(false)} /> : null}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">

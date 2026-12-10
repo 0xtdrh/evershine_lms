@@ -65,7 +65,7 @@ export function AttendanceTimeline({ studentId, action }: { studentId: string; a
                     <tbody>
                       {g.sessions.map((s) => (
                         <tr key={s.date} className="border-t border-slate-100 align-top">
-                          <td className="whitespace-nowrap px-3 py-1.5 font-medium">{s.n} {L('of', 'من')} {s.of}</td>
+                          <td className="whitespace-nowrap px-3 py-1.5 font-medium">{s.n ? <>{s.n} {L('of', 'من')} {s.of}</> : '—'}</td>
                           <td className="whitespace-nowrap py-1.5">{new Date(`${s.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })}</td>
                           <td className="py-1.5 pr-3">
                             <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS[s.status]?.cls ?? ''}`}>{STATUS[s.status]?.label ?? s.status}</span>

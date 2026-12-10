@@ -7546,3 +7546,33 @@ model CertificateAsset {
 
   @@index([createdAt])
 }
+
+/// Owner 11/12 (item 18): INSTRUCTOR certificates — qualification (track / course / level), training, excellence, years of
+/// service, onboarding done. Same number sequence as student certificates (TN-CERT-YYYY-NNNNN via takeNumber) and the same
+/// public check page («مدرّب معتمد من TechNova»). Plain string ids (no foreign keys: the restored tables' collation trap).
+/// validUntil (YYYY-MM-DD, null = forever) from certificates settings staffValidityMonths (S714).
+model StaffCertificate {
+  id                String    @id @default(cuid())
+  certificateNumber String    @unique @db.VarChar(40)
+  verifyCode        String    @db.VarChar(16)
+  teacherId         String    @db.VarChar(40)
+  userId            String    @db.VarChar(40)
+  kind              String    @db.VarChar(16)
+  title             String    @db.VarChar(200)
+  scopeType         String?   @db.VarChar(10)
+  scopeId           String?   @db.VarChar(40)
+  issuedOn          String    @db.VarChar(10)
+  validUntil        String?   @db.VarChar(10)
+  status            String    @default("VALID") @db.VarChar(10)
+  snapshot          Json?
+  note              String?   @db.VarChar(300)
+  issuedById        String    @db.VarChar(40)
+  remindedAt        DateTime?
+  endedAt           DateTime?
+  revokedReason     String?   @db.VarChar(300)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([teacherId, status])
+  @@index([status, validUntil])
+}

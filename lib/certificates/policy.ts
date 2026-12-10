@@ -16,6 +16,9 @@ export type RevealMode = (typeof REVEAL_MODES)[number]
 /** HIDE = issue it, the family sees it only after paying · HOLD = do not issue until paid · IGNORE = invoices do not matter */
 export const INVOICE_MODES = ['HIDE', 'HOLD', 'IGNORE'] as const
 export type InvoiceMode = (typeof INVOICE_MODES)[number]
+/** owner 11/12: may the family print it from the portal? (the owner opens / closes it; closed by default) */
+export const PRINT_MODES = ['DENY', 'ALLOW'] as const
+export type PrintMode = (typeof PRINT_MODES)[number]
 
 export type ScopeType = 'COMPANY' | 'CAMPUS' | 'TRACK' | 'COURSE' | 'LEVEL'
 export const SCOPE_ORDER: ScopeType[] = ['LEVEL', 'COURSE', 'TRACK', 'CAMPUS', 'COMPANY']
@@ -27,11 +30,12 @@ export interface CertRule {
   issue?: IssueMode | null
   reveal?: RevealMode | null
   invoice?: InvoiceMode | null
+  print?: PrintMode | null
 }
 
-export interface CertPolicy { issue: IssueMode; reveal: RevealMode; invoice: InvoiceMode; from: { issue: ScopeType; reveal: ScopeType; invoice: ScopeType } }
+export interface CertPolicy { issue: IssueMode; reveal: RevealMode; invoice: InvoiceMode; print: PrintMode; from: { issue: ScopeType; reveal: ScopeType; invoice: ScopeType; print: ScopeType } }
 
-export const DEFAULT_POLICY: Omit<CertPolicy, 'from'> = { issue: 'AUTO', reveal: 'CEREMONY', invoice: 'HIDE' }
+export const DEFAULT_POLICY: Omit<CertPolicy, 'from'> = { issue: 'AUTO', reveal: 'CEREMONY', invoice: 'HIDE', print: 'DENY' }
 
 export interface PlaceOf { campusId?: string | null; trackId?: string | null; courseId?: string | null; levelId?: string | null }
 
@@ -40,7 +44,7 @@ const idFor = (scope: ScopeType, p: PlaceOf) =>
 
 /** The rule that applies to one certificate (each field separately: a level may change only «reveal»). */
 export function resolvePolicy(rules: CertRule[], place: PlaceOf): CertPolicy {
-  const pick = <K extends 'issue' | 'reveal' | 'invoice'>(key: K): [NonNullable<CertRule[K]>, ScopeType] => {
+  const pick = <K extends 'issue' | 'reveal' | 'invoice' | 'print'>(key: K): [NonNullable<CertRule[K]>, ScopeType] => {
     for (const scope of SCOPE_ORDER) {
       const id = idFor(scope, place)
       if (scope !== 'COMPANY' && !id) continue
@@ -49,8 +53,8 @@ export function resolvePolicy(rules: CertRule[], place: PlaceOf): CertPolicy {
     }
     return [DEFAULT_POLICY[key] as NonNullable<CertRule[K]>, 'COMPANY']
   }
-  const [issue, fi] = pick('issue'), [reveal, fr] = pick('reveal'), [invoice, fv] = pick('invoice')
-  return { issue, reveal, invoice, from: { issue: fi, reveal: fr, invoice: fv } }
+  const [issue, fi] = pick('issue'), [reveal, fr] = pick('reveal'), [invoice, fv] = pick('invoice'), [print, fp] = pick('print')
+  return { issue, reveal, invoice, print, from: { issue: fi, reveal: fr, invoice: fv, print: fp } }
 }
 
 /** Cleans what the settings screen sends: known values only, one rule per scope, at most 300. */
@@ -67,8 +71,9 @@ export function cleanRules(raw: unknown): CertRule[] {
     const issue = ISSUE_MODES.includes(r.issue as IssueMode) ? (r.issue as IssueMode) : null
     const reveal = REVEAL_MODES.includes(r.reveal as RevealMode) ? (r.reveal as RevealMode) : null
     const invoice = INVOICE_MODES.includes(r.invoice as InvoiceMode) ? (r.invoice as InvoiceMode) : null
-    if (!issue && !reveal && !invoice) continue
-    out.set(`${scope}:${scopeId ?? ''}`, { scope, scopeId, issue, reveal, invoice })
+    const print = PRINT_MODES.includes(r.print as PrintMode) ? (r.print as PrintMode) : null
+    if (!issue && !reveal && !invoice && !print) continue
+    out.set(`${scope}:${scopeId ?? ''}`, { scope, scopeId, issue, reveal, invoice, print })
   }
   return [...out.values()]
 }
@@ -106,4 +111,5 @@ export const LABELS = {
   issue: { AUTO: ['As soon as the student passes', 'أول ما الطالب ينجح'], APPROVAL: ['After a manager approves', 'بعد موافقة المدير'], MANUAL: ['Only when someone issues it', 'لما حد يطلّعها بنفسه'] },
   reveal: { CEREMONY: ['At the ceremony (reveal screen)', 'في الحفلة (شاشة الكشف)'], AT_ONCE: ['At once', 'على طول'] },
   invoice: { HIDE: ['Issue it, show it after payment', 'تطلع وتستخبى لحد الدفع'], HOLD: ['Do not issue until paid', 'ماتطلعش لحد الدفع'], IGNORE: ['Invoices do not matter', 'الفواتير مالهاش دعوة'] },
+  print: { DENY: ['The family cannot print it', 'ولي الأمر مايطبعش'], ALLOW: ['The family may print it', 'ولي الأمر يقدر يطبع'] },
 } as const

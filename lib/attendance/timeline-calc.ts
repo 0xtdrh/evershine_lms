@@ -32,14 +32,17 @@ export function numberSessions(
   groupHeldDates: string[],
   studentRecords: { date: string; status: string }[],
   perCycle: number,
-  excuses: Map<string, string> = new Map()
+  excuses: Map<string, string> = new Map(),
+  /** S705 (11/12): count from the cycle start like the calendar / upcoming sessions; a record before it keeps n = 0 («—») */
+  cycleStart: string | null = null
 ): SessionRow[] {
-  const held = [...new Set(groupHeldDates)].sort()
+  const all = new Set(groupHeldDates)
+  const held = [...all].filter((d) => !cycleStart || d >= cycleStart).sort()
   const no = new Map(held.map((d, i) => [d, i + 1]))
   return studentRecords
-    .filter((r) => no.has(r.date))
+    .filter((r) => all.has(r.date))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((r) => ({ n: no.get(r.date)!, of: Math.max(perCycle, held.length), date: r.date, status: r.status as AttStatus, excuseReason: excuses.get(r.date) ?? null }))
+    .map((r) => ({ n: no.get(r.date) ?? 0, of: Math.max(perCycle, held.length), date: r.date, status: r.status as AttStatus, excuseReason: excuses.get(r.date) ?? null }))
 }
 
 /** A finished month (group) where the student never missed a session. */

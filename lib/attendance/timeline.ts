@@ -75,7 +75,8 @@ export async function studentAttendanceTimeline(studentId: string, opts: { group
       const en = presenceText(r.status, r.mode, r.presenceDetail, 'en'), ar = presenceText(r.status, r.mode, r.presenceDetail, 'ar')
       return [day(r.attendanceDate), en && ar ? { en, ar } : null] as const
     }))
-    const sessions = numberSessions(held, recs, per, ex).map((s) => ({ ...s, how: how.get(s.date) ?? null }))
+    const startD = cs.currentCycleStartDate ?? cs.startDate
+    const sessions = numberSessions(held, recs, per, ex, startD ? day(startD) : null).map((s) => ({ ...s, how: how.get(s.date) ?? null }))
     const stats = attendanceStats(sessions.map((s) => s.status))
     allStatuses.push(...sessions.map((s) => s.status))
     const finished = cs.status === 'COMPLETED' || held.length >= per

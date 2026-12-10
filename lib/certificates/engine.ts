@@ -18,7 +18,7 @@ import { withNamedLock } from '@/lib/db/named-lock'
 import { cairoToday } from '@/lib/dates/cairo'
 import {
   certPrefixFor, makeVerifyCode, verifyUrl, normalizeNumber, publicView, scopeFromOld, canRevoke, canReissue,
-  reissueNumber, baseNumber, fullNameOf, type CertSnapshot, type CertEventKind, type PublicView,
+  reissueNumber, baseNumber, fullNameOf, staffPublicView, type CertSnapshot, type CertEventKind, type PublicView,
 } from './rules'
 
 export const siteBase = () => process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'
@@ -197,7 +197,15 @@ export async function checkPublic(numberRaw: string, code: string | null | undef
       student: { select: { firstName: true, lastName: true, fullNameEn: true } }, subject: { select: { name: true } },
     },
   })
-  if (!c || c.holdReason === 'APPROVAL') return null // not approved yet = not a certificate yet
+  if (!c) {
+    // owner 11/12: the same number sequence also holds instructor certificates
+    const { staffCertForCheck } = await import('./staff-certs')
+    const st = await staffCertForCheck(number)
+    if (!st) return null
+    const snap = (st.snapshot ?? {}) as { name?: string; scopeName?: string | null }
+    return staffPublicView({ ...st, name: snap.name ?? '', scopeName: snap.scopeName ?? null }, code, cairoToday())
+  }
+  if (c.holdReason === 'APPROVAL') return null // not approved yet = not a certificate yet
   const replaced = c.status === 'REVOKED'
     ? await prisma.certificate.findFirst({ where: { reissueOf: c.id }, select: { certificateNumber: true } })
     : null

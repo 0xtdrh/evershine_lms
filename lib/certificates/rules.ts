@@ -55,7 +55,7 @@ export function sameCode(a: string | null | undefined, b: string | null | undefi
 
 // ── what the public page may show ────────────────────────────────────────────────────────────────────────────
 
-export type PublicState = 'VALID' | 'REVOKED' | 'REPLACED'
+export type PublicState = 'VALID' | 'REVOKED' | 'REPLACED' | 'EXPIRED'
 
 export interface StoredCert {
   certificateNumber: string
@@ -85,6 +85,18 @@ export interface PublicView {
   courseName?: string | null
   levelName?: string | null
   replacedBy?: string | null
+  /** owner 11/12: an INSTRUCTOR certificate («مدرّب معتمد من TechNova») + until when it is valid */
+  holder?: 'STUDENT' | 'STAFF'
+  validUntil?: string | null
+}
+
+/** Owner 11/12: the public view of an instructor certificate — the same rules (details only with the secret code). */
+export function staffPublicView(c: { certificateNumber: string; verifyCode: string; title: string; kind: string; issuedOn: string; validUntil: string | null; status: string; name: string; scopeName: string | null }, code: string | null | undefined, today: string): PublicView {
+  const expired = c.status === 'EXPIRED' || (c.status === 'VALID' && !!c.validUntil && c.validUntil < today)
+  const state: PublicState = c.status === 'REVOKED' ? 'REVOKED' : expired ? 'EXPIRED' : 'VALID'
+  const base: PublicView = { certificateNumber: c.certificateNumber, state, valid: state === 'VALID', detailed: false, holder: 'STAFF' }
+  if (!sameCode(code, c.verifyCode)) return base
+  return { ...base, detailed: true, title: c.title, type: c.kind, issuedDate: new Date(`${c.issuedOn}T00:00:00Z`).toISOString(), studentName: c.name, courseName: c.scopeName, levelName: null, validUntil: c.validUntil }
 }
 
 /**
@@ -144,7 +156,7 @@ export function canReissue(c: { status: string; reissueNo: number }, reason: str
   return { ok: true }
 }
 
-export const EVENT_KINDS = ['ISSUE', 'REVEAL', 'HIDE', 'PRINT', 'COPY', 'REVOKE', 'REISSUE', 'CODE', 'APPROVE', 'RELEASE', 'HELD'] as const
+export const EVENT_KINDS = ['ISSUE', 'REVEAL', 'HIDE', 'PRINT', 'COPY', 'REVOKE', 'REISSUE', 'CODE', 'APPROVE', 'RELEASE', 'HELD', 'FAMILY_PRINT', 'REMIND'] as const
 export type CertEventKind = (typeof EVENT_KINDS)[number]
 
 export const EVENT_LABEL: Record<CertEventKind, [string, string]> = {
@@ -159,6 +171,8 @@ export const EVENT_LABEL: Record<CertEventKind, [string, string]> = {
   APPROVE: ['Approved', 'اتوافق عليها'],
   RELEASE: ['Shown after payment', 'ظهرت بعد الدفع'],
   HELD: ['Waiting', 'مستنية'],
+  FAMILY_PRINT: ['Printed by the family', 'ولي الأمر طبعها'],
+  REMIND: ['Manager reminded', 'اتفكّر المدير'],
 }
 
 // ── the frozen copy ──────────────────────────────────────────────────────────────────────────────────────────

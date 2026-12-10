@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyUrl } from '@/lib/certificates/rules'
 import { siteBase } from '@/lib/certificates/engine'
 import { errors, successResponse } from '@/lib/api-response'
+import { familyPrintState } from '@/lib/certificates/family-print'
 
 /**
  * GET /api/certificates/mine?studentId=xxx
@@ -44,9 +45,12 @@ export async function GET(request: NextRequest) {
     include: {
       subject: { select: { name: true } },
       template: { select: { backgroundUrl: true, fieldLayout: true, widthPx: true, heightPx: true } },
+      levelResult: { select: { studentEnrollment: { select: { classSectionId: true } } } },
     },
     orderBy: { issuedDate: 'desc' },
   })
+  // owner 11/12: may the family print it (rule «print» + prints left, S715)
+  const printOf = await familyPrintState(certificates.filter((c) => c.isRevealed && !c.holdReason))
 
   return successResponse(certificates.map((c) => {
     const locked = c.holdReason === 'INVOICE'
@@ -59,6 +63,9 @@ export async function GET(request: NextRequest) {
       qrCodeUrl: open ? c.qrCodeUrl : null, template: open ? c.template : null,
       // 9-ب batch 4 (S687): the family shares a link that PROVES the certificate (number + secret code → full details)
       shareUrl: open && c.verifyCode ? verifyUrl(siteBase(), c.certificateNumber, c.verifyCode) : null,
+      print: open ? printOf.get(c.id) ?? null : null,
+      // S709: the square picture to post needs the name as it is on the certificate (the frozen copy)
+      studentName: open ? (((c.snapshot ?? null) as { fullNameAr?: string | null; fullNameEn?: string | null } | null)?.fullNameAr || ((c.snapshot ?? null) as { fullNameEn?: string | null } | null)?.fullNameEn || null) : null,
     }
   }))
 }

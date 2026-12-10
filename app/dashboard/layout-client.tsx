@@ -258,6 +258,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'One-to-One Requests', href: '/dashboard/teacher/one-to-one-offers', icon: UserCheck, roles: ['TEACHER'] },
   { name: 'My Calendar', href: '/dashboard/schedule', icon: CalendarDays, roles: ['TEACHER'] },
   { name: 'My Substitutions', href: '/dashboard/teacher/my-substitutions', icon: ClipboardList, roles: ['TEACHER'] },
+  { name: 'My Certificates', href: '/dashboard/my-certificates', icon: Award, roles: ['TEACHER'] },
   { name: 'Promotions',      href: '/dashboard/promotions',   icon: GraduationCap,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['promotions', 'update']] },
   { name: 'Report Cards',    href: '/dashboard/report-cards', icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['grading_engine', 'read']] },
   { name: 'My Profile',      href: '/dashboard/profile',      icon: UserRound,       roles: ['STUDENT', 'PARENT', 'GUARDIAN'] },

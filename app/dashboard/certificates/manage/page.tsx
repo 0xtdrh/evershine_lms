@@ -18,7 +18,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useUrlTab } from '@/hooks/use-url-tab'
-import { ApprovalTab, EventTab, GroupTab, RulesTab } from '@/components/certificates/CertTabs'
+import { ApprovalTab, EventTab, StaffTab, GroupTab, RulesTab } from '@/components/certificates/CertTabs'
 
 interface Row {
   id: string; certificateNumber: string; title: string; type: string; issuedDate: string; status: string; isRevealed: boolean
@@ -103,11 +103,13 @@ export default function CertificatesManagePage() {
           <TabsTrigger value="approve">{L('Waiting for approval', 'مستنية موافقة')}{d?.numbers.approval ? ` (${d.numbers.approval})` : ''}</TabsTrigger>
           <TabsTrigger value="group">{L('By group', 'حسب الجروب')}</TabsTrigger>
           <TabsTrigger value="event">{L('Events', 'الفعاليات')}</TabsTrigger>
+          <TabsTrigger value="staff">{L('Instructors', 'المدربين')}</TabsTrigger>
           <TabsTrigger value="rules">{L('Rules', 'القواعد')}</TabsTrigger>
         </TabsList>
         <TabsContent value="approve" className="pt-3"><ApprovalTab canApprove={!!d?.can.approve} /></TabsContent>
         <TabsContent value="group" className="pt-3"><GroupTab canIssue={!!d?.can.create} canUpdate={!!d?.can.update} /></TabsContent>
         <TabsContent value="event" className="pt-3"><EventTab canIssue={!!d?.can.create} /></TabsContent>
+        <TabsContent value="staff" className="pt-3"><StaffTab /></TabsContent>
         <TabsContent value="rules" className="pt-3"><RulesTab /></TabsContent>
         <TabsContent value="all" className="space-y-4 pt-3">
       <div className="flex flex-wrap items-center gap-2">

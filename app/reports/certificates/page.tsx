@@ -8,6 +8,7 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
+import { printableForFamily } from '@/lib/certificates/family-print'
 import { printItems } from '@/lib/certificates/print'
 import { starterLayout, type TemplateDesign } from '@/lib/certificates/design'
 import { CertificateSide } from '@/components/certificates/CertificateSide'
@@ -25,11 +26,14 @@ export default async function PrintCertificatesPage({ searchParams }: { searchPa
   const session = await auth()
   if (!session?.user) redirect('/login')
   const sp = await searchParams
-  if (!checkPermission(session.user.role as never, 'certificates', 'read')) {
-    return <p style={{ padding: 32, fontFamily: 'sans-serif' }}>ليس لديك صلاحية طباعة الشهادات · No permission</p>
-  }
+  const who = { id: session.user.id as string, role: session.user.role as string }
   const ids = String(sp.ids ?? '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 300)
-  const items = await printItems({ id: session.user.id as string, role: session.user.role as string }, ids)
+  // owner 11/12: a parent / student prints their own certificate when the rule allows it and prints are left
+  const family = !checkPermission(session.user.role as never, 'certificates', 'read') ? await printableForFamily(who, ids) : null
+  if (family && !family.ok.length) {
+    return <p dir="rtl" style={{ padding: 32, fontFamily: 'sans-serif' }}>الطباعة مش متاحة للشهادة دي — اطلبها من الفرع · Printing is not available — ask the branch</p>
+  }
+  const items = family ? await printItems(who, family.ok, family.studentIds) : await printItems(who, ids)
   const both = sp.sides !== 'front'
   const anyBack = items.some((i) => i.design?.back)
   const orientation = items[0]?.design?.orientation ?? 'landscape'
@@ -41,7 +45,7 @@ export default async function PrintCertificatesPage({ searchParams }: { searchPa
         .tn-cert-page { width: ${orientation === 'landscape' ? '297mm' : '210mm'}; height: ${orientation === 'landscape' ? '210mm' : '297mm'}; margin: 10mm auto; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.15); break-after: page; page-break-after: always; overflow: hidden }
         @media print { body { background: #fff } .tn-cert-page { margin: 0; box-shadow: none } .tn-no-print { display: none !important } }
       `}</style>
-      <PrintBar ids={items.map((i) => i.id)} count={items.length} skipped={ids.length - items.length} anyBack={anyBack} both={both} />
+      <PrintBar ids={items.map((i) => i.id)} count={items.length} skipped={ids.length - items.length} anyBack={anyBack} both={both} family={!!family} />
       {items.map((it) => {
         const design = it.design ?? FALLBACK
         return (

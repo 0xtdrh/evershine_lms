@@ -123,6 +123,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'PLATFORM_INACTIVE', label: 'Not opening the lessons', description: 'Item 10: a student with lessons stopped opening the platform — first the student («we miss you, carry on where you stopped»), then the parent (the days are in Learning follow-up)', audience: 'PARENT' },
   { key: 'PLATFORM_INACTIVE_LONG', label: 'Long without lessons', description: 'Item 10: a student has not opened the lessons for a long time after the family and the secretary were told — the branch manager', audience: 'STAFF' },
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
+  { key: 'CERT_APPROVAL_WAITING', label: 'Certificates waiting for approval', description: 'Branch managers: certificates waiting for their approval for days (S711)', audience: 'STAFF' },
+  { key: 'STAFF_CERTIFICATE', label: 'Instructor certificates', description: 'Instructor: a new certificate · managers: an instructor certificate ends soon (S714)', audience: 'STAFF' },
 ] as const satisfies readonly EventDef[]
 
 export type EventKey = (typeof NOTIFICATION_EVENTS)[number]['key']

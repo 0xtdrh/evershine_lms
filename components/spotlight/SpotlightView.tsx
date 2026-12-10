@@ -136,7 +136,7 @@ export function SpotlightPopup() {
   // the form page itself must stay reachable
   if (typeof window !== 'undefined' && s.href && window.location.pathname === s.href) return null
   return (
-    <div data-spotlight="" className="fixed inset-0 z-[140] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4 motion-safe:animate-in motion-safe:fade-in-0" role="dialog" aria-modal="true">
+    <div data-spotlight="" data-turn="3" className="fixed inset-0 z-[140] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4 motion-safe:animate-in motion-safe:fade-in-0" role="dialog" aria-modal="true">
       <div className="w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-6 sm:rounded-3xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {s.imageUrl && <Thumb src={s.imageUrl} size={420} alt="" className="h-36 w-full rounded-2xl object-cover" />}

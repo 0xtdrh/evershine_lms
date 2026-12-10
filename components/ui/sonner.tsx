@@ -1,6 +1,7 @@
 "use client"
 
 import { useTheme } from "next-themes"
+import { useEffect, useState } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import {
   CircleCheckIcon,
@@ -23,11 +24,21 @@ import {
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  // S707 (owner 11/12): on a phone the messages covered the header (call / back buttons) → bottom, above the bottom menu
+  const [phone, setPhone] = useState(false)
+  useEffect(() => {
+    const m = window.matchMedia("(max-width: 639px)")
+    const on = () => setPhone(m.matches)
+    on()
+    m.addEventListener("change", on)
+    return () => m.removeEventListener("change", on)
+  }, [])
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      position="top-right"
+      position={phone ? "bottom-center" : "top-right"}
+      mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
       richColors
       closeButton
       visibleToasts={5}

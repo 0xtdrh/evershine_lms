@@ -55,7 +55,7 @@ export function AgreementsGate() {
   }
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
+    <div data-turn="1" className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="border-b border-slate-100 p-5">
           <p className="flex items-center gap-2 text-lg font-bold text-slate-900"><ShieldCheck className="h-5 w-5 text-indigo-600" /> {t('agree.title')}</p>

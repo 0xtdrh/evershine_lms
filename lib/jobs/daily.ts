@@ -121,6 +121,12 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('dripLessons', async () => (await import('@/lib/recorded/drip-job')).dripDailyJob())
   // 9-ب batch 2: certificates hidden for an unpaid invoice come out once the group is paid
   await step('certificatesPaid', async () => (await import('@/lib/certificates/policy-engine')).releasePaid())
+  // owner 11/12: event certificates waiting for their ceremony day are shown on that day
+  await step('certificateCeremonies', async () => (await import('@/lib/certificates/policy-engine')).revealDueCeremonies())
+  // S711: a manager is reminded of certificates waiting for approval longer than the setting
+  await step('certificateApprovalReminder', async () => (await import('@/lib/certificates/reminders')).remindApprovals())
+  // S714: instructor certificates ending soon → reminder; ended qualifications drop from the qualified list
+  await step('staffCertificates', async () => (await import('@/lib/certificates/staff-certs')).staffCertDailyJob())
   await step('websiteIps', async () => (await import('@/lib/site/analytics')).wipeOldVisitorIps())
   await step('monthClose', async () => (await import('@/lib/month-close/engine')).autoCloseLastMonth())
   // S1 (owner 7/12): the money rules every night; any broken rule → a security alert to every Super Admin

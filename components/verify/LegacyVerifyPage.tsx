@@ -32,10 +32,10 @@ export default async function LegacyVerifyPage({ certificateNumber, code }: { ce
                 {isValid ? <CheckCircle2 className="w-8 h-8 text-emerald-600 shrink-0" /> : <XCircle className="w-8 h-8 text-red-600 shrink-0" />}
                 <div>
                   <p className={`font-bold text-lg ${isValid ? 'text-emerald-800' : 'text-red-800'}`}>
-                    {isValid ? 'شهادة سليمة ✓' : r.state === 'REPLACED' ? 'الشهادة دي اتبدّلت بنسخة أحدث' : 'الشهادة دي اتلغت'}
+                    {isValid ? (r.holder === 'STAFF' ? 'مدرّب معتمد من TechNova ✓' : 'شهادة سليمة ✓') : r.state === 'REPLACED' ? 'الشهادة دي اتبدّلت بنسخة أحدث' : r.state === 'EXPIRED' ? 'الشهادة دي خلصت مدتها' : 'الشهادة دي اتلغت'}
                   </p>
                   <p className={`text-xs ${isValid ? 'text-emerald-600' : 'text-red-600'}`} dir="ltr">
-                    {isValid ? 'Genuine TechNova certificate' : r.state === 'REPLACED' ? 'Replaced by a newer copy' : 'Revoked'}
+                    {isValid ? (r.holder === 'STAFF' ? 'TechNova certified instructor' : 'Genuine TechNova certificate') : r.state === 'REPLACED' ? 'Replaced by a newer copy' : r.state === 'EXPIRED' ? 'Expired' : 'Revoked'}
                   </p>
                 </div>
               </div>
@@ -46,9 +46,10 @@ export default async function LegacyVerifyPage({ certificateNumber, code }: { ce
                 ) : null}
                 {r.detailed ? (
                   <>
-                    <Row icon={<User className="w-4 h-4" />} label="اسم الطالب" value={r.studentName ?? ''} />
+                    <Row icon={<User className="w-4 h-4" />} label={r.holder === 'STAFF' ? 'اسم المدرب' : 'اسم الطالب'} value={r.studentName ?? ''} />
                     <Row icon={<GraduationCap className="w-4 h-4" />} label="الشهادة" value={r.title ?? ''} sub={[r.courseName, r.levelName].filter(Boolean).join(' — ')} />
                     {r.issuedDate ? <Row icon={<Calendar className="w-4 h-4" />} label="تاريخ الإصدار" value={fmt(r.issuedDate)} /> : null}
+                    {r.validUntil ? <Row icon={<Calendar className="w-4 h-4" />} label="سارية لحد" value={fmt(`${r.validUntil}T00:00:00Z`)} /> : null}
                   </>
                 ) : (
                   <div className="flex items-start gap-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
