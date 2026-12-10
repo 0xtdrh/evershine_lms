@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { canSeeStudent } from '@/lib/places/server'
 import { notifyFamilies } from '@/lib/notifications/events'
+import { logCertEvent } from '@/lib/certificates/engine'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
@@ -39,6 +40,8 @@ export async function PATCH(
   const parsed = toggleSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
+  // 9-ب batch 2: a held certificate (approval / payment) or a revoked one is not revealed by hand
+  if (parsed.data.isRevealed && (existing.status !== 'VALID' || existing.holdReason)) return errors.badRequest('This certificate is waiting (approval / payment) or revoked · الشهادة مستنية (موافقة / دفع) أو ملغية')
   const wasRevealed = (await prisma.certificate.findUnique({ where: { id }, select: { isRevealed: true } }))?.isRevealed
   const updated = await prisma.certificate.update({
     where: { id },
@@ -47,6 +50,7 @@ export async function PATCH(
       : { isRevealed: false, revealedAt: null, revealedBy: null },
   })
 
+  await logCertEvent(id, parsed.data.isRevealed ? 'REVEAL' : 'HIDE', session.user.id)
   await prisma.auditLog.create({
     data: {
       userId: session.user.id,

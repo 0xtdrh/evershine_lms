@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { checkPermission, CAMPUS_SCOPED_ROLES } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
-import { qFieldEnum } from '@/lib/http/query'
+import { qFieldEnum, qInt } from '@/lib/http/query'
 import { mayReadMedical } from '@/lib/sensitive/rules'
 
 export async function GET(req: Request) {
@@ -21,8 +21,8 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url)
     const status = qFieldEnum('AdmissionRequest', 'status', searchParams.get('status'))
     // a negative / huge page or limit used to answer 500 or load every request at once
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1)
-    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '10') || 10))
+    const page = qInt(searchParams.get('page'), 1, 1, 100000)
+    const limit = qInt(searchParams.get('limit'), 10, 1, 200)
     const skip = (page - 1) * limit
 
     const where: any = {}

@@ -758,22 +758,23 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
             {detail?.certificate ? (() => {
               const r = detail.certificate.result
               const ok = !!r?.valid
-              const date = r ? new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(r.issuedDate)) : ''
+              const date = r?.issuedDate ? new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(r.issuedDate)) : ''
               return (
                 <div className={`tns-cert ${ok ? 'ok' : 'bad'}`} role="status">
                   <span className="mark" aria-hidden="true"><Icon name={ok ? 'check' : 'shield'} size={30} /></span>
                   <div style={{ flex: '1 1 300px', minWidth: 0 }}>
-                    <p className="state">{!r ? (locale === 'ar' ? 'مفيش شهادة بالرقم ده' : 'No certificate with this number') : ok ? (locale === 'ar' ? 'شهادة سليمة ✓' : 'Valid certificate ✓') : r.status === 'REVOKED' ? (locale === 'ar' ? 'الشهادة دي اتلغت' : 'This certificate was revoked') : (locale === 'ar' ? 'الشهادة دي مش سارية' : 'This certificate is not valid')}</p>
+                    <p className="state">{!r ? (locale === 'ar' ? 'مفيش شهادة بالرقم ده' : 'No certificate with this number') : ok ? (locale === 'ar' ? 'شهادة سليمة ✓' : 'Valid certificate ✓') : r.state === 'REPLACED' ? (locale === 'ar' ? 'الشهادة دي اتبدّلت بنسخة أحدث' : 'This certificate was replaced by a newer one') : r.state === 'REVOKED' ? (locale === 'ar' ? 'الشهادة دي اتلغت' : 'This certificate was revoked') : (locale === 'ar' ? 'الشهادة دي مش سارية' : 'This certificate is not valid')}</p>
                     <p className="en num" dir="ltr">{detail.certificate.number}</p>
-                    {r ? (
+                    {r?.state === 'REPLACED' && r.replacedBy ? <p style={{ marginTop: 6 }}>{locale === 'ar' ? 'النسخة الحالية: ' : 'Current copy: '}<a href={`/verify/${encodeURIComponent(r.replacedBy)}`} dir="ltr">{r.replacedBy}</a></p> : null}
+                    {r && r.detailed ? (
                       <dl>
                         <div><dt>{locale === 'ar' ? 'اسم الطالب' : 'Student'}</dt><dd>{r.studentName}</dd></div>
                         <div><dt>{locale === 'ar' ? 'الشهادة' : 'Certificate'}</dt><dd>{r.title}</dd></div>
-                        {r.courseName ? <div><dt>{locale === 'ar' ? 'الكورس' : 'Course'}</dt><dd>{r.courseName}</dd></div> : null}
+                        {r.courseName ? <div><dt>{locale === 'ar' ? 'الكورس' : 'Course'}</dt><dd>{r.courseName}{r.levelName ? ` — ${r.levelName}` : ''}</dd></div> : null}
                         <div><dt>{locale === 'ar' ? 'تاريخ الإصدار' : 'Issued on'}</dt><dd>{date}</dd></div>
-                        {r.revokedReason ? <div><dt>{locale === 'ar' ? 'السبب' : 'Reason'}</dt><dd>{r.revokedReason}</dd></div> : null}
                       </dl>
-                    ) : <p style={{ color: 'var(--muted)' }}>{locale === 'ar' ? 'اتأكد إن الرقم مكتوب زي ما هو على الشهادة، أو امسح الـ QR تاني.' : 'Check the number is typed exactly as on the certificate, or scan the QR again.'}</p>}
+                    ) : r ? <p style={{ color: 'var(--muted)' }}>{locale === 'ar' ? 'الرقم ده لشهادة حقيقية من TechNova. علشان تشوف اسم صاحبها وتفاصيلها امسح الـ QR اللي على الشهادة نفسها.' : 'This number belongs to a real TechNova certificate. Scan the QR code on the certificate itself to see the holder’s name and details.'}</p>
+                    : <p style={{ color: 'var(--muted)' }}>{locale === 'ar' ? 'اتأكد إن الرقم مكتوب زي ما هو على الشهادة، أو امسح الـ QR تاني.' : 'Check the number is typed exactly as on the certificate, or scan the QR again.'}</p>}
                   </div>
                 </div>
               )

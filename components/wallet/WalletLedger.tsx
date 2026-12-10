@@ -20,7 +20,10 @@ export const walletNote = (n: string) => L(n, n
   .replace(/^Top-up bonus/, 'مكافأة شحن').replace(/^Top-up /, 'شحن ').replace(/^Invoice payment/, 'دفع فاتورة')
   // final test 18/11: the student's home showed "Refund TN-RFND-…" in English
   .replace(/^Refund /, 'استرداد ').replace(/^Group cancelled/, 'الجروب اتلغى').replace(/^Transfer from /, 'تحويل من ').replace(/^Transfer to /, 'تحويل لـ ')
-  .replace(/^Referral reward:/, 'مكافأة ترشيح:').replace(/ joined /, ' اتسجل '))
+  .replace(/^Referral reward:/, 'مكافأة ترشيح:').replace(/ joined /, ' اتسجل ')
+  // night 10/12: «تحويل لـ a sibling» + withdrawals were still English
+  .replace(/^Referral reward from a sibling/, 'مكافأة ترشيح من أخ / أخت').replace(/ a sibling$/, ' أخ / أخت')
+  .replace(/^Withdrawal (\S+) \((.+?), fee ([\d.]+)\)$/, 'سحب $1 ($2، مصاريف $3)').replace(/^Withdrawal /, 'سحب '))
 const noteText = walletNote
 /** @deprecated use walletType (kept for older imports) */
 export const WALLET_TYPE = WALLET_TYPE_EN

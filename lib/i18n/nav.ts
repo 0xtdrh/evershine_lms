@@ -14,7 +14,7 @@ export const NAV_AR: Record<string, string> = {
   'Referrals': 'الإحالات', 'Academic Queries': 'الاستفسارات الدراسية', 'Staff Salaries': 'رواتب الموظفين',
   'Attendance': 'الحضور', 'Attendance Report': 'تقرير الحضور', 'Staff Attendance': 'حضور الموظفين', 'Biometric Import': 'استيراد البصمة',
   'Exams': 'الامتحانات', 'Results': 'النتائج', 'Report Cards': 'الشهادات الدراسية', 'Certificates': 'الشهادات',
-  'Certificate Designer': 'تصميم الشهادات', 'Certificate Reveal': 'كشف الشهادات', 'Promotions': 'الترقيات',
+  'Certificate Designer': 'تصميم الشهادات', 'Certificate Reveal': 'كشف الشهادات', 'All Certificates': 'كل الشهادات', 'Promotions': 'الترقيات',
   'My Courses': 'كورساتي', 'My Children': 'أولادي', 'Family Home': 'الرئيسية', 'My Rules': 'قواعدي', 'More': 'المزيد', 'My Requests': 'تجميد أو إيقاف أو تغيير', 'Groups': 'الجروبات', 'One-to-One': 'One-to-One', 'Recorded Courses': 'الكورسات المسجلة', 'Protected Videos': 'الفيديوهات المحمية', 'One-to-One Requests': 'طلبات One-to-One', 'Groups Schedule': 'جدول الجروبات', 'Group Policies': 'سياسة الجروبات',
   'My Calendar': 'جدولي', 'My Schedule': 'جدولي', 'My Substitutions': 'حصص الاحتياطي', 'Absence Requests': 'طلبات الغياب',
   'Substitute Reconciliation': 'حساب البدلاء', 'Course Structure': 'هيكل الكورسات', 'Grading Weights': 'أوزان التقييم',

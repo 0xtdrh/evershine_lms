@@ -1,3 +1,4 @@
+import { qInt } from '@/lib/http/query'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
@@ -30,8 +31,8 @@ export async function GET(
 
   const { searchParams } = new URL(request.url)
   const type = parseType(searchParams.get('type'))
-  const month = Number(searchParams.get('month')) || null
-  const year = Number(searchParams.get('year')) || null
+  const month = qInt(searchParams.get('month'), 0, 0, 12) || null
+  const year = qInt(searchParams.get('year'), 0, 0, 2100) || null
 
   const report = await buildStudentMonitoringReport(studentId, {
     type,

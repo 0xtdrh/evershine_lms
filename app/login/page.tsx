@@ -25,6 +25,9 @@ const loginSchema = z.object({
 })
 type LoginForm = z.infer<typeof loginSchema>
 
+/** The schema messages are «English · Arabic»: show only the screen's language. */
+const pickLang = (m?: string) => { const [en, ar] = String(m ?? '').split(' · '); return ar ? L(en, ar) : en }
+
 function getRoleHome(role?: string | null) {
   switch (role) {
     case 'TEACHER':
@@ -191,7 +194,7 @@ export default function LoginPage() {
                 role="alert"
               >
                 <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
-                {errors.email.message}
+                {pickLang(errors.email.message)}
               </motion.p>
             )}
           </AnimatePresence>
@@ -241,7 +244,7 @@ export default function LoginPage() {
                 role="alert"
               >
                 <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
-                {errors.password.message}
+                {pickLang(errors.password.message)}
               </motion.p>
             )}
           </AnimatePresence>

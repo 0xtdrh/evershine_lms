@@ -11,7 +11,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse, paginatedResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
 import { containsVariants } from '@/lib/students/name-search'
-import { qEnum } from '@/lib/http/query'
+import { qEnum, qInt } from '@/lib/http/query'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const query = searchParams.get('query') || ''
   const roleParam = searchParams.get('role') || ''
-  const page = Math.max(1, Number(searchParams.get('page')) || 1)
-  const limit = Math.max(1, Math.min(100, Number(searchParams.get('limit')) || 20))
+  const page = qInt(searchParams.get('page'), 1, 1, 100000)
+  const limit = qInt(searchParams.get('limit'), 20, 1, 100)
 
   const where: any = {}
 

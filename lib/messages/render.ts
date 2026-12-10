@@ -26,6 +26,21 @@ export const VARIABLES: Record<string, { en: string; ar: string; example: string
   link: { en: 'A link (form, invoice, page)', ar: 'لينك (فورم، فاتورة، صفحة)', example: 'https://technova.example/s/abc123' },
   code: { en: 'A code (discount, referral)', ar: 'كود (خصم، ترشيح)', example: 'TN-SUMMER' },
   staff: { en: 'Staff member name', ar: 'اسم الموظف', example: 'نورهان' },
+  // S489: the system e-mails (admissions, website messages, job applications)
+  name: { en: 'Name of the person', ar: 'اسم الشخص', example: 'سارة أحمد' },
+  reg: { en: 'Registration number', ar: 'رقم القيد', example: 'TN/2026/0042' },
+  reasonEn: { en: 'Reason line (English)', ar: 'سطر السبب (إنجليزي)', example: 'Reason: the group is full' },
+  reasonAr: { en: 'Reason line (Arabic)', ar: 'سطر السبب (عربي)', example: 'السبب: الجروب كامل' },
+  reply: { en: 'Our answer', ar: 'ردنا', example: 'أيوه، في جروب يوم السبت.' },
+  position: { en: 'Job', ar: 'الوظيفة', example: 'مدرب / Instructor' },
+  employeeId: { en: 'Employee number', ar: 'رقم الموظف', example: 'TN-STF-0007' },
+  when: { en: 'Date and time', ar: 'الميعاد', example: 'السبت 12 ديسمبر 2026، 11:00 ص' },
+  notesEn: { en: 'Notes line (English)', ar: 'سطر الملاحظات (إنجليزي)', example: 'Notes: bring your laptop' },
+  notesAr: { en: 'Notes line (Arabic)', ar: 'سطر الملاحظات (عربي)', example: 'ملاحظات: هات اللابتوب' },
+  phone: { en: 'Phone number', ar: 'رقم الموبايل', example: '01012345678' },
+  message: { en: 'The message they wrote', ar: 'الرسالة اللي كتبوها', example: 'عايز أعرف المواعيد' },
+  level: { en: 'Level', ar: 'المستوى', example: 'Level 1' },
+  ref: { en: 'Request number', ar: 'رقم الطلب', example: 'cmx…' },
 }
 export type Vars = Partial<Record<keyof typeof VARIABLES | string, string | number | null | undefined>>
 

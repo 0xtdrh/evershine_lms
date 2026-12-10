@@ -1,0 +1,85 @@
+/**
+ * 9-ب batch 3 (10/12) — what the print page draws for each certificate: its frozen words (snapshot) + the design picked
+ * for its type and scope (design.ts pickTemplate). Places-limited; held (approval / payment) and revoked certificates are
+ * never printed.
+ */
+
+import { prisma } from '@/lib/prisma'
+import { loadPlaces, studentWhere, type Who } from '@/lib/places/server'
+import { pickTemplate, type PrintData, type TemplateDesign, type CertPlace } from './design'
+import { listDesigns } from './templates'
+import { fullNameOf, type CertSnapshot } from './rules'
+
+export interface PrintItem {
+  id: string
+  number: string
+  qr: string | null
+  data: PrintData
+  design: TemplateDesign | null
+  designName: string | null
+  designWhy: string
+  copies: number
+}
+
+/** Branch / track / course / level of each certificate (for the design choice). */
+async function placesOf(certs: { id: string; type: string; scopeKey: string | null; subjectId: string | null; student: { campusId: string }; levelResult: { studentEnrollment: { classSection: { levelId: string | null; campusId: string } } } | null }[]) {
+  const levelIds = new Set<string>()
+  const levelOf = new Map<string, string | null>()
+  for (const c of certs) {
+    const lid = c.levelResult?.studentEnrollment.classSection.levelId ?? (c.scopeKey?.startsWith('RECORDED:') ? c.scopeKey.slice(9) : null)
+    levelOf.set(c.id, lid)
+    if (lid) levelIds.add(lid)
+  }
+  const subjectIds = new Set(certs.map((c) => c.subjectId).filter((x): x is string => !!x))
+  const [levels, subjects] = await Promise.all([
+    levelIds.size ? prisma.level.findMany({ where: { id: { in: [...levelIds] } }, select: { id: true, subjectId: true } }) : [],
+    prisma.academicSubject.findMany({ where: { id: { in: [...subjectIds, ...[]] } }, select: { id: true, trackId: true } }),
+  ])
+  const extraSubjects = levels.map((l) => l.subjectId).filter((s) => !subjectIds.has(s))
+  const more = extraSubjects.length ? await prisma.academicSubject.findMany({ where: { id: { in: extraSubjects } }, select: { id: true, trackId: true } }) : []
+  const trackOf = new Map([...subjects, ...more].map((s) => [s.id, s.trackId]))
+  const out = new Map<string, CertPlace>()
+  for (const c of certs) {
+    const levelId = levelOf.get(c.id) ?? null
+    const courseId = c.subjectId ?? levels.find((l) => l.id === levelId)?.subjectId ?? null
+    out.set(c.id, {
+      type: c.type, levelId, courseId, trackId: courseId ? trackOf.get(courseId) ?? null : null,
+      campusId: c.levelResult?.studentEnrollment.classSection.campusId ?? c.student.campusId,
+    })
+  }
+  return out
+}
+
+export async function printItems(user: Who, ids: string[]): Promise<PrintItem[]> {
+  const places = await loadPlaces(user)
+  const certs = await prisma.certificate.findMany({
+    where: { id: { in: ids.slice(0, 300) }, status: 'VALID', holdReason: null, ...(places.all ? {} : { student: studentWhere(places) as never }) },
+    select: {
+      id: true, certificateNumber: true, title: true, type: true, issuedDate: true, qrCodeUrl: true, snapshot: true, scopeKey: true, subjectId: true, copies: true,
+      student: { select: { firstName: true, lastName: true, fullNameEn: true, fullNameAr: true, campusId: true, campus: { select: { name: true } } } },
+      subject: { select: { name: true } },
+      levelResult: { select: { finalScore: true, studentEnrollment: { select: { classSection: { select: { levelId: true, campusId: true } } } } } },
+    },
+  })
+  const where = await placesOf(certs as never)
+  const designs = await listDesigns()
+  const order = new Map(ids.map((id, i) => [id, i]))
+  return certs
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+    .map((c) => {
+      const snap = (c.snapshot ?? null) as Partial<CertSnapshot> | null
+      const pick = pickTemplate(designs, where.get(c.id)!)
+      return {
+        id: c.id, number: c.certificateNumber, qr: c.qrCodeUrl, copies: c.copies,
+        data: {
+          number: c.certificateNumber, title: c.title,
+          nameAr: snap?.fullNameAr ?? c.student.fullNameAr ?? null, nameEn: snap?.fullNameEn || fullNameOf(c.student),
+          course: snap?.courseName ?? c.subject?.name ?? null, level: snap?.levelName ?? null, track: snap?.trackName ?? null,
+          campus: snap?.campusName ?? c.student.campus?.name ?? null,
+          issuedOn: snap?.issuedOn ?? c.issuedDate.toISOString().slice(0, 10),
+          finalScore: c.levelResult?.finalScore ?? null,
+        },
+        design: pick.template?.design ?? null, designName: pick.template?.name ?? null, designWhy: pick.why,
+      }
+    })
+}

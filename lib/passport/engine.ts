@@ -18,7 +18,8 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { studentAttendanceTimeline } from '@/lib/attendance/timeline'
 import { nextInSequence } from '@/lib/ids/sequence'
-import { generateCertificateNumber } from '@/lib/certificates/generate-number'
+import { issueCertificate } from '@/lib/certificates/engine'
+import { scopeKeyOf } from '@/lib/certificates/rules'
 import { forChild, notifyFamilies } from '@/lib/notifications/events'
 import { studentViewer } from '@/lib/students/access'
 import { studentSkills } from '@/lib/reports/lms-summary'
@@ -232,13 +233,8 @@ async function graduationCertificate(studentId: string, trackId: string, trackNa
 async function graduationOnce(studentId: string, trackId: string, trackName: string) {
   const tag = `TRACK_GRADUATION:${trackId}`
   if (await prisma.certificate.findFirst({ where: { studentId, remarks: tag } })) return
-  const certificateNumber = await generateCertificateNumber()
-  const base = process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'
-  const qrCodeUrl = await QRCode.toDataURL(`${base}/verify/${certificateNumber}`, { errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2 })
-  const tpl = await prisma.certificateTemplate.findFirst({ where: { isDefault: true }, select: { id: true } })
-  await prisma.certificate.create({
-    data: { studentId, type: 'ACHIEVEMENT', title: `${trackName} — Track Graduation`, issuedBy: 'system', certificateNumber, qrCodeUrl, templateId: tpl?.id, remarks: tag, isRevealed: false },
-  })
+  // 9-ب: one engine (number lock, secret code, frozen copy, one per scope)
+  await issueCertificate({ studentId, type: 'ACHIEVEMENT', title: `${trackName} — Track Graduation`, issuedBy: 'system', remarks: tag, scopeKey: scopeKeyOf('TRACK', trackId), isRevealed: false })
 }
 
 /** owner 28/11: the facts of the last check (the passport page shows «the next stamp» from them; 2 minutes). */

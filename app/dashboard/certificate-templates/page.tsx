@@ -1,312 +1,252 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi, ApiError } from '@/lib/api-client'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
+/**
+ * 9-ب batch 3 (10/12): certificate designer (S665 / S666 / S667 / S682 / S693).
+ * A design = type + scope (company / branch / track / course / level) + language + 1-3 signatures + FRONT and an optional
+ * BACK, each a background image + fields dragged into place. The preview uses the same drawing as the print page.
+ * The server refuses a design that would print wrong (lib/certificates/design.ts checkDesign / clashes).
+ * API: /api/certificate-designs (+ /[id]), images: /api/certificate-assets. certificates:approve edits, read views.
+ */
+
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Palette, Plus, Loader2, Upload, Trash2, Star, Save, Eye } from 'lucide-react'
+import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { Loader2, Upload, Trash2, Star, Palette, Type } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { StatusPill } from '@/components/ui/status-pill'
+import { CertificateSide } from '@/components/certificates/CertificateSide'
+import { FIELD_KEYS, FIELD_LABELS, starterLayout, type FieldKey, type LayoutItem, type TemplateDesign, type PrintData } from '@/lib/certificates/design'
 
-type FieldKey = 'studentName' | 'courseName' | 'levelName' | 'issueDate' | 'certificateId' | 'qrCode'
+interface DesignRow { id: string; name: string; isDefault: boolean; design: TemplateDesign }
+interface Data { designs: DesignRow[]; canEdit: boolean; scopes: Record<string, { id: string; name: string }[]> }
 
-interface FieldLayoutItem {
-  key: FieldKey
-  label: string
-  x: number
-  y: number
-  fontSizePx: number
-  fontFamily: string
-  color: string
-  align: 'left' | 'center' | 'right'
-  bold: boolean
+const SAMPLE: PrintData = {
+  number: 'TN-CERT-2026-00001', title: 'Level Completion', nameAr: 'عمر أحمد محمد علي', nameEn: 'Omar Ahmed Mohamed Ali',
+  course: 'Robotics', level: 'Level 1', track: 'Builders', campus: 'Hurghada', issuedOn: '2026-12-10', finalScore: 92,
+}
+const TYPES: [string, string, string][] = [['', 'Every type', 'كل الأنواع'], ['COMPLETION', 'Completion', 'إتمام'], ['ACHIEVEMENT', 'Achievement', 'تفوّق / تقدير'], ['PERFORMANCE', 'Performance', 'أداء'], ['BONAFIDE', 'Enrolment', 'قيد']]
+const SCOPES: [TemplateDesign['scopeType'], string, string][] = [['COMPANY', 'Whole company', 'الشركة كلها'], ['CAMPUS', 'Branch / place', 'فرع / مكان'], ['TRACK', 'Track', 'مسار'], ['COURSE', 'Course', 'كورس'], ['LEVEL', 'Level', 'ليفل']]
+const LANG: [TemplateDesign['language'], string, string][] = [['AR', 'Arabic only', 'عربي بس'], ['EN', 'English only', 'إنجليزي بس'], ['BOTH', 'Both', 'الاتنين']]
+
+const blank = (): TemplateDesign => ({
+  language: 'AR', certType: null, scopeType: 'COMPANY', scopeId: null, orientation: 'landscape',
+  signatures: [{ name: '', title: '' }], front: { backgroundUrl: null, layout: starterLayout('AR', 1) }, back: null,
+})
+
+async function uploadImage(file: File, kind: 'BACKGROUND' | 'SIGNATURE'): Promise<string> {
+  const res = await fetch('/api/certificate-assets', { method: 'POST', headers: { 'x-kind': kind, 'Content-Type': file.type || 'application/octet-stream' }, body: file })
+  const j = await res.json().catch(() => null)
+  if (!res.ok || !j?.success) throw new Error(j?.error?.message ?? 'Upload failed')
+  return j.data.url as string
 }
 
-interface Template {
-  id: string
-  name: string
-  backgroundUrl: string
-  widthPx: number
-  heightPx: number
-  fieldLayout: FieldLayoutItem[]
-  isDefault: boolean
-}
-
-const FIELD_OPTIONS: { key: FieldKey; label: string; labelAr: string; sample: string }[] = [
-  { key: 'studentName', label: 'Student Name', labelAr: 'اسم الطالب', sample: 'Ahmed Mohamed' },
-  { key: 'courseName', label: 'Course Name', labelAr: 'اسم الكورس', sample: 'Robotics — Level 2' },
-  { key: 'levelName', label: 'Level', labelAr: 'المستوى', sample: 'Level 2' },
-  { key: 'issueDate', label: 'Issue Date', labelAr: 'تاريخ الإصدار', sample: '12 September 2026' },
-  { key: 'certificateId', label: 'Certificate ID', labelAr: 'رقم الشهادة', sample: 'TN-CERT-2026-00001' },
-  { key: 'qrCode', label: 'QR Code', labelAr: 'كود QR', sample: '▦' },
-]
-const fieldName = (key: FieldKey) => { const o = FIELD_OPTIONS.find((x) => x.key === key); return o ? L(o.label, o.labelAr) : key }
-
-export default function CertificateTemplatesPage() {
+export default function CertificateDesignerPage() {
   useI18n()
-  const queryClient = useQueryClient()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const canvasRef = useRef<HTMLDivElement>(null)
-
-  const [name, setName] = useState('')
-  const [backgroundBase64, setBackgroundBase64] = useState<string | null>(null)
-  const [fields, setFields] = useState<FieldLayoutItem[]>([])
-  const [selectedFieldKey, setSelectedFieldKey] = useState<FieldKey | null>(null)
-  const [addingKey, setAddingKey] = useState<FieldKey | ''>('')
-
-  const { data: templates = [], isLoading } = useQuery<Template[]>({
-    queryKey: ['certificate-templates'],
-    queryFn: () => fetchApi('/api/certificate-templates'),
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['cert-designs'], queryFn: () => fetchApi<Data>('/api/certificate-designs') })
+  const [editing, setEditing] = useState<{ id?: string; name: string; isDefault: boolean; design: TemplateDesign } | null>(null)
+  const act = useMutation({
+    mutationFn: (x: { method: string; url: string; body?: unknown }) => fetchApi(x.url, { method: x.method, body: x.body ? JSON.stringify(x.body) : undefined }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['cert-designs'] }),
+    onError: (e: Error) => notify.error(e.message),
   })
-
-  const createMutation = useMutation({
-    mutationFn: () => fetchApi('/api/certificate-templates', {
-      method: 'POST',
-      body: JSON.stringify({ name, backgroundBase64, fieldLayout: fields, isDefault: templates.length === 0 }),
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['certificate-templates'] })
-      notify.success(L('Certificate template saved', 'تصميم الشهادة اتحفظ'))
-      setName('')
-      setBackgroundBase64(null)
-      setFields([])
-    },
-    onError: (err: unknown) => {
-      if (err instanceof ApiError && err.fieldErrors.length > 0) {
-        notify.error(err.fieldErrors.map((fe) => `${fe.field}: ${fe.message}`).join(' · '))
-      } else {
-        notify.error(err instanceof Error ? err.message : L('Failed to save template', 'التصميم ماتحفظش'))
-      }
-    },
-  })
-
-  const setDefaultMutation = useMutation({
-    mutationFn: (id: string) => fetchApi(`/api/certificate-templates/${id}`, { method: 'PATCH', body: JSON.stringify({ isDefault: true }) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['certificate-templates'] })
-      notify.success(L('Default template updated', 'التصميم الأساسي اتغيّر'))
-    },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => fetchApi(`/api/certificate-templates/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['certificate-templates'] })
-      notify.success(L('Template deleted', 'التصميم اتمسح'))
-    },
-    onError: () => notify.error(L('Cannot delete — this template is used by existing certificates', 'مينفعش يتمسح — فيه شهادات طالعة بالتصميم ده')),
-  })
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => setBackgroundBase64(reader.result as string)
-    reader.readAsDataURL(file)
-  }
-
-  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!selectedFieldKey || !canvasRef.current) return
-    const rect = canvasRef.current.getBoundingClientRect()
-    const x = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10
-    const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10
-    setFields((prev) => prev.map((f) => f.key === selectedFieldKey ? { ...f, x, y } : f))
-  }
-
-  // WHY arrow-key nudging: clicking to reposition on a small preview image is
-  // imprecise on a trackpad. Once a field is selected, arrow keys move it in
-  // small steps (0.2%), with Shift held down for bigger jumps (1%).
-  useEffect(() => {
-    if (!selectedFieldKey) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const step = e.shiftKey ? 1 : 0.2
-      let dx = 0
-      let dy = 0
-      if (e.key === 'ArrowLeft') dx = -step
-      else if (e.key === 'ArrowRight') dx = step
-      else if (e.key === 'ArrowUp') dy = -step
-      else if (e.key === 'ArrowDown') dy = step
-      else return
-
-      e.preventDefault()
-      setFields((prev) => prev.map((f) => f.key === selectedFieldKey
-        ? { ...f, x: Math.min(100, Math.max(0, Math.round((f.x + dx) * 10) / 10)), y: Math.min(100, Math.max(0, Math.round((f.y + dy) * 10) / 10)) }
-        : f
-      ))
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedFieldKey])
-
-  const addField = () => {
-    if (!addingKey) return
-    const opt = FIELD_OPTIONS.find((o) => o.key === addingKey)!
-    setFields((prev) => [...prev, {
-      key: opt.key, label: opt.label, x: 50, y: 50,
-      fontSizePx: opt.key === 'qrCode' ? 100 : 32,
-      fontFamily: 'serif', color: '#1e293b', align: 'center', bold: false,
-    }])
-    setSelectedFieldKey(opt.key)
-    setAddingKey('')
-  }
-
-  const updateField = (key: FieldKey, patch: Partial<FieldLayoutItem>) => {
-    setFields((prev) => prev.map((f) => f.key === key ? { ...f, ...patch } : f))
-  }
-
-  const removeField = (key: FieldKey) => {
-    setFields((prev) => prev.filter((f) => f.key !== key))
-    if (selectedFieldKey === key) setSelectedFieldKey(null)
-  }
-
-  const usedKeys = new Set(fields.map((f) => f.key))
-  const activeField = fields.find((f) => f.key === selectedFieldKey)
-
+  const d = q.data
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <Palette className="w-6 h-6 text-indigo-600" /> {L('Certificate Designer', 'تصميم الشهادات')}
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">{L('Upload a certificate background, then click on the design to place each variable exactly where it should print.', 'ارفع خلفية الشهادة، وبعدين دوس على التصميم تحط كل بيان في مكانه بالظبط.')}</p>
+    <PageFrame>
+      <PageHeader icon={Palette} title={L('Certificate designs', 'تصميم الشهادات')}
+        help={L('One design per certificate type and scope. The most specific one prints: level > course > track > branch > company.', 'تصميم لكل نوع شهادة ونطاق. الأدق هو اللي بيتطبع: الليفل ← الكورس ← المسار ← الفرع ← الشركة.')}
+        primary={d?.canEdit && !editing ? { label: L('New design', 'تصميم جديد'), icon: Plus, onClick: () => setEditing({ name: '', isDefault: !d?.designs.length, design: blank() }) } : undefined}
+        more={[{ label: L('All certificates', 'كل الشهادات'), href: '/dashboard/certificates/manage' }]} />
+      {editing ? (
+        <Editor value={editing} data={d!} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ['cert-designs'] }) }} />
+      ) : q.isLoading ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>
+        : !d?.designs.length ? (
+          <p className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500">
+            {L('No design yet — certificates print on a clean built-in frame until you add one.', 'مفيش تصميم لسه — الشهادات بتتطبع على إطار بسيط جاهز لحد ما تضيف واحد.')}
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="designs">
+            {d.designs.map((t) => {
+              const scope = SCOPES.find((s) => s[0] === t.design.scopeType)!
+              const scopeName = t.design.scopeId ? d.scopes[t.design.scopeType]?.find((o) => o.id === t.design.scopeId)?.name : null
+              const type = TYPES.find((x) => x[0] === (t.design.certType ?? ''))!
+              return (
+                <div key={t.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div className="aspect-[297/210] bg-slate-50">
+                    <CertificateSide side={t.design.front} design={t.design} data={SAMPLE} qr={null} unit="cqh" />
+                  </div>
+                  <div className="space-y-2 p-3 text-sm">
+                    <p className="font-semibold text-slate-900">{t.name}</p>
+                    <div className="flex flex-wrap gap-1">
+                      {t.isDefault ? <StatusPill tone="good">{L('Default', 'الأساسي')}</StatusPill> : null}
+                      <StatusPill tone="neutral">{L(scope[1], scope[2])}{scopeName ? `: ${scopeName}` : ''}</StatusPill>
+                      <StatusPill tone="neutral">{L(type[1], type[2])}</StatusPill>
+                      <StatusPill tone="neutral">{L(LANG.find((l) => l[0] === t.design.language)![1], LANG.find((l) => l[0] === t.design.language)![2])}</StatusPill>
+                      {t.design.back ? <StatusPill tone="new">{L('Front + back', 'وش وضهر')}</StatusPill> : null}
+                      <StatusPill tone="neutral">{L(`${t.design.signatures.length} signatures`, `${t.design.signatures.length} توقيع`)}</StatusPill>
+                    </div>
+                    {d.canEdit ? (
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className="min-h-11 rounded-xl border px-3 hover:bg-slate-50" onClick={() => setEditing({ id: t.id, name: t.name, isDefault: t.isDefault, design: t.design })}>{L('Edit', 'تعديل')}</button>
+                        {!t.isDefault ? <button type="button" disabled={act.isPending} className="inline-flex min-h-11 items-center gap-1 rounded-xl border px-3 hover:bg-slate-50" onClick={() => act.mutate({ method: 'PATCH', url: `/api/certificate-designs/${t.id}`, body: { isDefault: true } })}><Star className="h-4 w-4" />{L('Make default', 'خليه الأساسي')}</button> : null}
+                        {!t.isDefault ? <button type="button" disabled={act.isPending} className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-red-600 hover:bg-red-50" onClick={() => act.mutate({ method: 'DELETE', url: `/api/certificate-designs/${t.id}` })}><Trash2 className="h-4 w-4" />{L('Retire', 'وقّفه')}</button> : null}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+    </PageFrame>
+  )
+}
+
+function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name: string; isDefault: boolean; design: TemplateDesign }; data: Data; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(value.name)
+  const [isDefault, setIsDefault] = useState(value.isDefault)
+  const [design, setDesign] = useState<TemplateDesign>(value.design)
+  const [sideKey, setSideKey] = useState<'front' | 'back'>('front')
+  const [sel, setSel] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ i: number; dx: number; dy: number } | null>(null)
+  const side = sideKey === 'front' ? design.front : design.back ?? { backgroundUrl: null, layout: [] }
+  const setSide = (s: typeof side) => setDesign((d) => (sideKey === 'front' ? { ...d, front: s } : { ...d, back: s }))
+  const setItem = (i: number, patch: Partial<LayoutItem>) => setSide({ ...side, layout: side.layout.map((f, k) => (k === i ? { ...f, ...patch } : f)) })
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      if (!drag.current || !box.current) return
+      const r = box.current.getBoundingClientRect()
+      const x = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100 - drag.current.dx))
+      const y = Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100 - drag.current.dy))
+      setItem(drag.current.i, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 })
+    }
+    const up = () => { drag.current = null }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
+  })
+
+  const startDrag = (i: number, e: React.PointerEvent) => {
+    e.preventDefault()
+    setSel(i)
+    const r = box.current!.getBoundingClientRect()
+    const f = side.layout[i]
+    drag.current = { i, dx: ((e.clientX - r.left) / r.width) * 100 - f.x, dy: ((e.clientY - r.top) / r.height) * 100 - f.y }
+  }
+
+  const upload = async (file: File | undefined, kind: 'BACKGROUND' | 'SIGNATURE', sig?: number) => {
+    if (!file) return
+    setBusy(true)
+    try {
+      const url = await uploadImage(file, kind)
+      if (kind === 'BACKGROUND') setSide({ ...side, backgroundUrl: url })
+      else setDesign((d) => ({ ...d, signatures: d.signatures.map((s, k) => (k === sig ? { ...s, imageUrl: url } : s)) }))
+    } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
+  }
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      await fetchApi(value.id ? `/api/certificate-designs/${value.id}` : '/api/certificate-designs', { method: value.id ? 'PUT' : 'POST', body: JSON.stringify({ name, isDefault, design }) })
+      notify.success(L('Design saved', 'اتحفظ التصميم'))
+      onSaved()
+    } catch (e) {
+      notify.error(String((e as Error).message).split(' | ').reverse()[0])
+    } finally { setBusy(false) }
+  }
+
+  const sel_ = 'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm'
+  const selected = sel != null ? side.layout[sel] : null
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_320px]" data-testid="designer">
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setSideKey('front'); setSel(null) }} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${sideKey === 'front' ? 'bg-indigo-600 text-white' : 'border'}`}>{L('Front', 'الوش')}</button>
+          <button type="button" onClick={() => { setSideKey('back'); setSel(null); if (!design.back) setDesign((d) => ({ ...d, back: { backgroundUrl: null, layout: [] } })) }} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${sideKey === 'back' ? 'bg-indigo-600 text-white' : 'border'}`}>{L('Back', 'الضهر')}{design.back ? '' : L(' (off)', ' (مقفول)')}</button>
+          {design.back && sideKey === 'back' ? <button type="button" onClick={() => { setDesign((d) => ({ ...d, back: null })); setSideKey('front') }} className="min-h-11 rounded-xl px-3 text-sm text-red-600 hover:bg-red-50">{L('No back', 'من غير ضهر')}</button> : null}
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-sm hover:bg-slate-50">
+            <Upload className="h-4 w-4" />{L(`Upload the ${sideKey} image`, sideKey === 'front' ? 'ارفع صورة الوش' : 'ارفع صورة الضهر')}
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0], 'BACKGROUND')} />
+          </label>
+          {busy ? <Loader2 className="h-5 w-5 animate-spin self-center text-slate-400" /> : null}
+        </div>
+        <div ref={box} className={`relative w-full overflow-hidden rounded-xl border border-slate-300 bg-white ${design.orientation === 'landscape' ? 'aspect-[297/210]' : 'mx-auto aspect-[210/297] max-w-md'}`}>
+          <CertificateSide side={side} design={design} data={SAMPLE} qr={null} unit="cqh" plain={!side.backgroundUrl} onItemPointerDown={startDrag} selected={sel} />
+        </div>
+        <p className="text-xs text-slate-500">{L('Drag a field to move it; tap it to change its size and colour. Sample data shown.', 'اسحب الخانة علشان تحرّكها، ودوس عليها تغيّر حجمها ولونها. البيانات دي مثال.')}</p>
+        <div className="flex flex-wrap gap-2">
+          <select className="min-h-11 rounded-xl border px-2 text-sm" value="" onChange={(e) => { const k = e.target.value as FieldKey; if (!k) return; setSide({ ...side, layout: [...side.layout, { key: k, x: 50, y: 50, size: k === 'qrCode' ? 14 : k.startsWith('signature') ? 9 : 3, color: '#0f172a', align: 'center', bold: false, ...(k === 'text' ? { text: L('Text', 'نص') } : {}) }] }); setSel(side.layout.length) }} aria-label={L('Add a field', 'ضيف خانة')}>
+            <option value="">{L('+ Add a field…', '+ ضيف خانة…')}</option>
+            {FIELD_KEYS.map((k) => <option key={k} value={k}>{L(FIELD_LABELS[k][0], FIELD_LABELS[k][1])}</option>)}
+          </select>
+        </div>
       </div>
 
-      {/* Existing templates */}
-      {!isLoading && templates.length > 0 && (
-        <div className="grid sm:grid-cols-3 gap-3">
-          {templates.map((t) => (
-            <Card key={t.id} className={t.isDefault ? 'border-indigo-400 ring-1 ring-indigo-200' : ''}>
-              <div className="aspect-[1.4] bg-slate-100 relative overflow-hidden rounded-t-xl">
-                <img src={t.backgroundUrl} alt={t.name} className="w-full h-full object-cover" />
-              </div>
-              <CardContent className="p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold truncate">{t.name}</span>
-                  {t.isDefault && <Badge className="bg-indigo-100 text-indigo-800 border-0 text-[10px]">{L('Default', 'الأساسي')}</Badge>}
-                </div>
-                <div className="flex gap-2">
-                  {!t.isDefault && (
-                    <Button disabled={setDefaultMutation.isPending} size="sm" variant="outline" className="gap-1 text-xs" onClick={() => setDefaultMutation.mutate(t.id)}>
-                      <Star className="w-3 h-3" /> {L('Set Default', 'خليه الأساسي')}
-                    </Button>
-                  )}
-                  <Button disabled={deleteMutation.isPending} size="sm" variant="ghost" className="gap-1 text-xs text-red-600" onClick={() => deleteMutation.mutate(t.id)}>
-                    <Trash2 className="w-3 h-3" /> {L('Delete', 'امسح')}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+        <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Design name', 'اسم التصميم')}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} className={sel_} /></label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Type', 'النوع')}</span>
+            <select value={design.certType ?? ''} onChange={(e) => setDesign({ ...design, certType: e.target.value || null })} className={sel_}>{TYPES.map((t) => <option key={t[0]} value={t[0]}>{L(t[1], t[2])}</option>)}</select></label>
+          <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Language', 'اللغة')}</span>
+            <select value={design.language} onChange={(e) => setDesign({ ...design, language: e.target.value as TemplateDesign['language'] })} className={sel_}>{LANG.map((t) => <option key={t[0]} value={t[0]}>{L(t[1], t[2])}</option>)}</select></label>
+          <label className="block space-y-1"><span className="text-xs text-slate-500">{L('For', 'لـ')}</span>
+            <select value={design.scopeType} onChange={(e) => setDesign({ ...design, scopeType: e.target.value as TemplateDesign['scopeType'], scopeId: null })} className={sel_}>{SCOPES.map((t) => <option key={t[0]} value={t[0]}>{L(t[1], t[2])}</option>)}</select></label>
+          {design.scopeType !== 'COMPANY' ? (
+            <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Which', 'أنهي')}</span>
+              <select value={design.scopeId ?? ''} onChange={(e) => setDesign({ ...design, scopeId: e.target.value || null })} className={sel_}><option value="">{L('Pick…', 'اختار…')}</option>{(data.scopes[design.scopeType] ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+          ) : (
+            <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Page', 'الورقة')}</span>
+              <select value={design.orientation} onChange={(e) => setDesign({ ...design, orientation: e.target.value as 'landscape' | 'portrait' })} className={sel_}><option value="landscape">{L('A4 landscape', 'A4 بالعرض')}</option><option value="portrait">{L('A4 portrait', 'A4 بالطول')}</option></select></label>
+          )}
         </div>
-      )}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="h-5 w-5" />{L('Default design (when nothing more specific fits)', 'التصميم الأساسي (لما مفيش تصميم أدق)')}</label>
 
-      {/* Designer */}
-      <Card className="border-t-4 border-t-indigo-500">
-        <CardHeader>
-          <CardTitle className="text-base">{L('New Template', 'تصميم جديد')}</CardTitle>
-          <CardDescription>{L('Step 1: upload a background. Step 2: add each variable, then click on the image where it should appear.', 'خطوة 1: ارفع الخلفية. خطوة 2: ضيف كل بيان ودوس على الصورة في المكان اللي يظهر فيه.')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <Label>{L('Template Name', 'اسم التصميم')}</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('e.g. Robotics Level Certificate 2026', 'مثلاً شهادة مستوى الروبوتات 2026')} />
+        <div className="space-y-2 border-t pt-3">
+          <p className="font-semibold">{L('Signatures (1 to 3)', 'التوقيعات (من 1 لـ 3)')}</p>
+          {design.signatures.map((s, k) => (
+            <div key={k} className="space-y-1 rounded-lg bg-slate-50 p-2">
+              <div className="flex gap-1">
+                <input value={s.name} onChange={(e) => setDesign({ ...design, signatures: design.signatures.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)) })} placeholder={L('Name', 'الاسم')} className={sel_} />
+                <button type="button" onClick={() => setDesign({ ...design, signatures: design.signatures.filter((_, j) => j !== k) })} className="min-h-11 rounded-xl px-2 text-red-600" aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button>
+              </div>
+              <input value={s.title} onChange={(e) => setDesign({ ...design, signatures: design.signatures.map((x, j) => (j === k ? { ...x, title: e.target.value } : x)) })} placeholder={L('Title (e.g. CEO)', 'الصفة (مثلاً المدير التنفيذي)')} className={sel_} />
+              <label className="inline-flex cursor-pointer items-center gap-1 text-xs text-indigo-700"><Upload className="h-3.5 w-3.5" />{s.imageUrl ? L('Change the signature image', 'غيّر صورة التوقيع') : L('Upload the signature image (PNG, clear background)', 'ارفع صورة التوقيع (PNG خلفيتها شفافة)')}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0], 'SIGNATURE', k)} /></label>
             </div>
-            <div className="space-y-1">
-              <Label>{L('Background Image', 'صورة الخلفية')}</Label>
-              <input ref={fileInputRef} type="file" accept="image/png, image/jpeg, image/gif" onChange={handleFileChange} className="hidden" />
-              <Button variant="outline" size="sm" className="gap-2" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="w-4 h-4" /> {backgroundBase64 ? L('Change Image', 'غيّر الصورة') : L('Upload Image', 'ارفع صورة')}
-              </Button>
+          ))}
+          {design.signatures.length < 3 ? <button type="button" onClick={() => setDesign({ ...design, signatures: [...design.signatures, { name: '', title: '' }] })} className="inline-flex min-h-11 items-center gap-1 rounded-xl border px-3"><Plus className="h-4 w-4" />{L('Add a signature', 'ضيف توقيع')}</button> : null}
+        </div>
+
+        {selected ? (
+          <div className="space-y-2 border-t pt-3">
+            <p className="font-semibold">{L(FIELD_LABELS[selected.key][0], FIELD_LABELS[selected.key][1])}</p>
+            {selected.key === 'text' ? <input value={selected.text ?? ''} onChange={(e) => setItem(sel!, { text: e.target.value })} className={sel_} placeholder="{name} {course} {level} {date}" /> : null}
+            <label className="block text-xs text-slate-500">{L('Size', 'الحجم')} {selected.size}
+              <input type="range" min={0.8} max={selected.key === 'qrCode' || selected.key.startsWith('signature') ? 30 : 12} step={0.1} value={selected.size} onChange={(e) => setItem(sel!, { size: Number(e.target.value) })} className="w-full" /></label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="color" value={selected.color} onChange={(e) => setItem(sel!, { color: e.target.value })} className="h-11 w-14 rounded-lg border" aria-label={L('Colour', 'اللون')} />
+              <select value={selected.align} onChange={(e) => setItem(sel!, { align: e.target.value as LayoutItem['align'] })} className="min-h-11 rounded-xl border px-2" aria-label={L('Align', 'المحاذاة')}>
+                <option value="center">{L('Centre', 'في النص')}</option><option value="right">{L('Right edge', 'الطرف اليمين')}</option><option value="left">{L('Left edge', 'الطرف الشمال')}</option>
+              </select>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={selected.bold} onChange={(e) => setItem(sel!, { bold: e.target.checked })} className="h-5 w-5" />{L('Bold', 'عريض')}</label>
+              <button type="button" onClick={() => { setSide({ ...side, layout: side.layout.filter((_, k) => k !== sel) }); setSel(null) }} className="min-h-11 rounded-xl px-2 text-red-600 hover:bg-red-50">{L('Remove field', 'شيل الخانة')}</button>
             </div>
           </div>
+        ) : null}
 
-          {backgroundBase64 && (
-            <>
-              <div className="flex items-center gap-2">
-                <Select value={addingKey} onValueChange={(v) => setAddingKey(v as FieldKey)}>
-                  <SelectTrigger className="max-w-xs"><SelectValue placeholder={L('Add a variable…', 'ضيف بيان…')} /></SelectTrigger>
-                  <SelectContent>
-                    {FIELD_OPTIONS.filter((o) => !usedKeys.has(o.key)).map((o) => (
-                      <SelectItem key={o.key} value={o.key}>{L(o.label, o.labelAr)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button size="sm" variant="outline" disabled={!addingKey} onClick={addField}>{L('Add', 'ضيف')}</Button>
-              </div>
-
-              <div
-                ref={canvasRef}
-                onClick={handleCanvasClick}
-                className="relative w-full rounded-lg overflow-hidden border-2 border-dashed border-indigo-300 cursor-crosshair select-none"
-                style={{ aspectRatio: '1.414 / 1' }}
-              >
-                <img src={backgroundBase64} alt={L('Certificate background', 'خلفية الشهادة')} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
-                {fields.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setSelectedFieldKey(f.key) }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded whitespace-nowrap ${selectedFieldKey === f.key ? 'ring-2 ring-indigo-500 bg-white/80' : 'bg-white/50'}`}
-                    style={{
-                      left: `${f.x}%`, top: `${f.y}%`,
-                      fontSize: `${Math.max(f.fontSizePx / 3, 10)}px`,
-                      color: f.color, fontFamily: f.fontFamily,
-                      fontWeight: f.bold ? 700 : 400,
-                      textAlign: f.align,
-                    }}
-                  >
-                    {FIELD_OPTIONS.find((o) => o.key === f.key)?.sample}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500">{L('Click a field’s tag above (or in the list below) to select it, then click on the image to move it there — or use the arrow keys to nudge it (hold Shift for bigger steps).', 'دوس على البيان فوق (أو في القايمة تحت) تختاره، وبعدين دوس على الصورة تنقله — أو حرّكه بالأسهم (مع Shift خطوات أكبر).')}</p>
-
-              {fields.length > 0 && (
-                <div className="space-y-2">
-                  {fields.map((f) => (
-                    <div key={f.key} className={`flex items-center gap-3 p-2 rounded-lg border ${selectedFieldKey === f.key ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200'}`}>
-                      <button type="button" onClick={() => setSelectedFieldKey(f.key)} className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                        <Type className="w-3.5 h-3.5 text-slate-400" /> {fieldName(f.key)}
-                      </button>
-                      <span className="text-xs text-slate-400">x:{f.x}% y:{f.y}%</span>
-                      {selectedFieldKey === f.key && (
-                        <div className="flex items-center gap-2 ml-auto">
-                          <Input type="number" value={f.fontSizePx} onChange={(e) => updateField(f.key, { fontSizePx: Number(e.target.value) })} className="w-16 h-7 text-xs" title={L('Font size (px)', 'حجم الخط (px)')} />
-                          <input type="color" value={f.color} onChange={(e) => updateField(f.key, { color: e.target.value })} className="w-7 h-7 rounded cursor-pointer" />
-                          <Select value={f.align} onValueChange={(v) => updateField(f.key, { align: v as 'left' | 'center' | 'right' })}>
-                            <SelectTrigger className="w-24 h-7 text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="left">{L('Left', 'شمال')}</SelectItem>
-                              <SelectItem value="center">{L('Center', 'وسط')}</SelectItem>
-                              <SelectItem value="right">{L('Right', 'يمين')}</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                      <Button size="sm" variant="ghost" className="text-red-500 ml-auto" onClick={() => removeField(f.key)}><Trash2 className="w-3.5 h-3.5" /></Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <Button
-                disabled={!name || fields.length === 0 || createMutation.isPending}
-                onClick={() => createMutation.mutate()}
-                className="gap-2"
-              >
-                {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                {L('Save Template', 'احفظ التصميم')}
-              </Button>
-            </>
-          )}
-        </CardContent>
-      </Card>
+        <div className="flex flex-wrap gap-2 border-t pt-3">
+          <button type="button" disabled={busy} onClick={save} className="tn-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 font-semibold text-white disabled:opacity-50"><Save className="h-4 w-4" />{L('Save', 'احفظ')}</button>
+          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border px-4">{L('Cancel', 'إلغاء')}</button>
+          <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Eye className="h-3.5 w-3.5" />{L('Saving checks it prints right', 'الحفظ بيتأكد إنها هتتطبع صح')}</span>
+        </div>
+      </div>
     </div>
   )
 }

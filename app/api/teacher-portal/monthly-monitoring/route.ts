@@ -7,6 +7,7 @@
  *   — Saves a snapshot MonthlyMonitoringReport for historical reference.
  */
 
+import { qInt } from '@/lib/http/query'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -131,8 +132,8 @@ export async function GET(req: NextRequest) {
     const academicYearId = searchParams.get('academicYearId')
     const typeResult = monitoringTypeSchema.safeParse(searchParams.get('type') ?? 'monthly')
     const dateStr = searchParams.get('date')
-    const month = parseInt(searchParams.get('month') ?? '0')
-    const year = parseInt(searchParams.get('year') ?? '0')
+    const month = qInt(searchParams.get('month'), 0, 0, 12)
+    const year = qInt(searchParams.get('year'), 0, 0, 2100)
 
     if (!classSectionId || !academicYearId) {
       return errors.badRequest('classSectionId and academicYearId are required')

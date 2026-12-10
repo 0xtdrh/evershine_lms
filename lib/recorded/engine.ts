@@ -15,7 +15,8 @@ import { resolveShiftId } from '@/lib/shifts/default-shift'
 import { isLevelOfferedIn } from '@/lib/delivery/catalog'
 import { createCycleInvoice } from '@/lib/groups/sync-progress'
 import { visibleTo } from '@/lib/curriculum/blocks'
-import { generateCertificateNumber } from '@/lib/certificates/generate-number'
+import { issueCertificate } from '@/lib/certificates/engine'
+import { scopeKeyOf } from '@/lib/certificates/rules'
 import { forChild, notifyFamilies } from '@/lib/notifications/events'
 import { parseQuiz } from '@/lib/quizzes/engine'
 import { quizScore } from '@/lib/quizzes/rules'
@@ -252,16 +253,12 @@ async function certificateOnce(studentId: string, groupId: string) {
     const p = await progressOf(studentId, groupId)
     if (!course || !p || p.certificate) return false
     if (!certificateReady({ done: p.done, total: p.total, examRequired: course.examRequired, hasExam: p.hasExam, examScore: p.examScore, passMark: p.passMark })) return false
-    const certificateNumber = await generateCertificateNumber()
-    const base = process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'
-    const qrCodeUrl = await QRCode.toDataURL(`${base}/verify/${certificateNumber}`, { errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2 })
-    const tpl = await prisma.certificateTemplate.findFirst({ where: { isDefault: true }, select: { id: true } })
-    await prisma.certificate.create({
-      data: {
-        studentId, type: 'COMPLETION', title: `${g.level?.subject?.name ?? 'Course'} — ${g.level?.name ?? ''}`.trim(), issuedBy: 'system', certificateNumber, qrCodeUrl, templateId: tpl?.id,
-        subjectId: g.level?.subjectId, remarks: `RECORDED:${g.levelId}`, isRevealed: course.autoReveal, ...(course.autoReveal && { revealedAt: new Date(), revealedBy: 'system' }),
-      },
+    // 9-ب: one engine (number lock, secret code, frozen copy, one per scope)
+    const made = await issueCertificate({
+      studentId, type: 'COMPLETION', title: `${g.level?.subject?.name ?? 'Course'} — ${g.level?.name ?? ''}`.trim(), issuedBy: 'system',
+      subjectId: g.level?.subjectId, levelId: g.levelId, remarks: `RECORDED:${g.levelId}`, scopeKey: scopeKeyOf('RECORDED', g.levelId), isRevealed: course.autoReveal,
     })
+    if (!made.created) return false
     if (course.autoReveal) await notifyFamilies([studentId], 'CERTIFICATE_ISSUED', (s) => ({ title: 'Certificate ready', message: `${s.firstName} finished the course: the certificate is ready.`, titleAr: 'الشهادة جاهزة', messageAr: `${s.firstName} ${forChild(s, 'خلّص', 'خلّصت')} الكورس: الشهادة جاهزة.`, relatedId: groupId }), { includeStudent: true })
     return true
   } catch (err) {

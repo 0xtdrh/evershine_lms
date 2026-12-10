@@ -510,7 +510,10 @@ export default function FeesManagementPage() {
                     <div className={`rounded-lg p-2 ${balance > 0 ? 'bg-red-50' : 'bg-slate-50'}`}><p className={`text-[11px] ${balance > 0 ? 'text-red-600' : 'text-slate-500'}`}>{L('Left', 'الباقي')}</p><p className={`text-sm font-semibold ${balance > 0 ? 'text-red-600' : 'text-slate-400'}`}>{balance > 0 ? balance.toLocaleString('en-US') : '—'}</p></div>
                   </div>
                   <p className={`mt-2 text-xs ${isOverdue ? 'font-medium text-red-600' : 'text-slate-500'}`}>
-                    {L('Pay by', 'ادفع قبل')} {new Date(fee.dueDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })}{isOverdue && ' ⚠'} · {L('EGP', 'ج.م')}
+                    {balance > 0
+                      ? <>{L('Pay by', 'ادفع قبل')} {new Date(fee.dueDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })}{isOverdue && ' ⚠'} · </>
+                      : null /* night 10/12: a paid invoice said «pay by …» */}
+                    {L('EGP', 'ج.م')}
                   </p>
                   <div className="mt-3 flex gap-2">
                     {canPay && (

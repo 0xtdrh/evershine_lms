@@ -106,10 +106,12 @@ export function BirthdayCelebration() {
   if (!active || !data) return null
   const self = data.self
   const kids = data.children
-  const title = self ? `Happy Birthday, ${self.name}! 🎂` : `Today is ${kids.map((k) => k.name).join(' & ')}'s birthday! 🎉`
+  // S-night 10/12: was English only on an Arabic screen
+  const names = kids.map((k) => k.name).join(L(' & ', ' و'))
+  const title = self ? L(`Happy Birthday, ${self.name}! 🎂`, `كل سنة وإنت طيب يا ${self.name}! 🎂`) : L(`Today is ${names}'s birthday! 🎉`, `النهارده عيد ميلاد ${names}! 🎉`)
   const sub = self
-    ? (self.turns ? `You are ${self.turns} today. ` : '') + 'Everyone at TechNova wishes you a wonderful year full of joy, learning and new inventions.'
-    : kids.map((k) => `${k.name} turns ${k.turns} today.`).join(' ') + ' All of us at TechNova wish them a wonderful year.'
+    ? (self.turns ? L(`You are ${self.turns} today. `, `النهارده تمّيت ${self.turns} سنة. `) : '') + L('Everyone at TechNova wishes you a wonderful year full of joy, learning and new inventions.', 'كلنا في TechNova بنتمنالك سنة حلوة مليانة فرحة وتعلّم واختراعات جديدة.')
+    : kids.map((k) => L(`${k.name} turns ${k.turns} today.`, `${k.name} تم ${k.turns} سنة النهارده.`)).join(' ') + L(' All of us at TechNova wish them a wonderful year.', ' كلنا في TechNova بنتمناله سنة حلوة.')
   const cards = [...(self?.studentId ? [{ id: self.studentId, name: self.name }] : []), ...kids.map((k) => ({ id: k.studentId, name: k.name }))]
 
   return (
@@ -126,10 +128,10 @@ export function BirthdayCelebration() {
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {cards.map((c) => (
                 <Button key={c.id} asChild className="bg-pink-600 hover:bg-pink-700">
-                  <a href={`/birthday-card/${c.id}`} target="_blank" rel="noopener noreferrer">{L('Open', 'افتح')} {cards.length > 1 ? `${c.name}'s ` : 'the '}{L('birthday certificate', 'شهادة عيد الميلاد')}</a>
+                  <a href={`/birthday-card/${c.id}`} target="_blank" rel="noopener noreferrer">{cards.length > 1 ? L(`Open ${c.name}'s birthday certificate`, `افتح شهادة عيد ميلاد ${c.name}`) : L('Open the birthday certificate', 'افتح شهادة عيد الميلاد')}</a>
                 </Button>
               ))}
-              <Button variant="outline" onClick={() => setWelcome(false)}>Let&apos;s go</Button>
+              <Button variant="outline" onClick={() => setWelcome(false)}>{L("Let's go", 'يلا بينا')}</Button>
             </div>
           </div>
         </div>

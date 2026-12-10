@@ -13,6 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { notifyUsers } from '@/lib/notifications/events'
+import { SYSTEM_EMAILS } from './system-emails'
 import { CHANNELS, PURPOSES, checkTemplate, emailHtml, fill, maySend, pick, whatsappLink, type Channel, type Purpose, type Vars } from './render'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -60,6 +61,8 @@ export const BUILT_IN: (TemplateInput & { key: string })[] = [
   { key: 'SUPPORT_SOLVED', nameEn: 'Support: solved', nameAr: 'الدعم: اتحلّت', purpose: 'SERVICE', channels: ['NOTIFY'], isActive: true, subjectEn: null, subjectAr: null,
     bodyEn: 'Hello {parent}, it is solved ✅ If anything is still not right, tell us here.',
     bodyAr: 'أهلاً {parent}، المشكلة اتحلّت ✅ لو لسه في حاجة مش مظبوطة قولنا هنا.' },
+  // S489: the old template e-mails (admissions, website messages, job applications)
+  ...SYSTEM_EMAILS,
 ]
 
 export async function ensureBuiltIns() {

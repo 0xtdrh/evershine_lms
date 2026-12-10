@@ -54,6 +54,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   workTeamLate: async (c) => (await (await import('@/lib/work/engine')).todayCounts(c.user)).teamLate,
   staffContractsEnding: async (c) => (checkPermission(c.user.role as never, 'account_management', 'update') ? (await import('@/lib/staff/hr-engine')).endingSoonCount(c.user) : 0),
   deskFixList: async (c) => (await (await import('@/lib/health/checks')).deskFixList(c.user)).items,
+  certificatesToApprove: async (c) => (await import('@/lib/certificates/policy-engine')).waitingApprovalCount(c.user),
   backupCheckDue: async (c) => (c.user.role === 'SUPER_ADMIN' ? (await import('@/lib/backup/restore-check')).restoreCheckNeedsLook() : 0),
   accessReviewDue: async (c) => (c.user.role === 'SUPER_ADMIN' && (await (await import('@/lib/staff/hr-engine')).reviewIsDue()) ? 1 : 0),
   // S638: children still waiting after «session over» today (office roles; the instructor uses his attendance screen)

@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const teacherId = searchParams.get('teacherId')
   const type = searchParams.get('type')
-  const page = Math.max(1, Number(searchParams.get('page') ?? '1'))
+  const page = qInt(searchParams.get('page'), 1, 1, 100000)
   const limit = qInt(searchParams.get('limit'), 20, 1, 50)
 
   const parsedType = type ? teacherDocumentTypeSchema.safeParse(type) : null

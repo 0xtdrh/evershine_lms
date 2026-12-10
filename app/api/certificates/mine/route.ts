@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { verifyUrl } from '@/lib/certificates/rules'
+import { siteBase } from '@/lib/certificates/engine'
 import { errors, successResponse } from '@/lib/api-response'
 
 /**
@@ -35,8 +37,10 @@ export async function GET(request: NextRequest) {
     return errors.forbidden()
   }
 
+  // 9-ب batch 2: a certificate waiting for a manager's approval is not shown yet; one hidden for an unpaid invoice shows
+  // as «ready after payment» without its design / QR; the secret code / QR only once revealed.
   const certificates = await prisma.certificate.findMany({
-    where: { studentId: studentId!, status: 'VALID' },
+    where: { studentId: studentId!, status: 'VALID', OR: [{ holdReason: null }, { holdReason: 'INVOICE' }] },
     include: {
       subject: { select: { name: true } },
       template: { select: { backgroundUrl: true, fieldLayout: true, widthPx: true, heightPx: true } },
@@ -44,5 +48,17 @@ export async function GET(request: NextRequest) {
     orderBy: { issuedDate: 'desc' },
   })
 
-  return successResponse(certificates)
+  return successResponse(certificates.map((c) => {
+    const locked = c.holdReason === 'INVOICE'
+    const open = c.isRevealed && !locked
+    return {
+      id: c.id, title: c.title, type: c.type, certificateNumber: c.certificateNumber, issuedDate: c.issuedDate,
+      isRevealed: open, lockedUntilPaid: locked, subject: c.subject,
+      // only the system's own scope tags (never a staff note)
+      remarks: /^(RECORDED|TRACK_GRADUATION|STAR_MONTH|EVENT):\S{1,120}$/u.test(c.remarks ?? '') ? c.remarks : null,
+      qrCodeUrl: open ? c.qrCodeUrl : null, template: open ? c.template : null,
+      // 9-ب batch 4 (S687): the family shares a link that PROVES the certificate (number + secret code → full details)
+      shareUrl: open && c.verifyCode ? verifyUrl(siteBase(), c.certificateNumber, c.verifyCode) : null,
+    }
+  }))
 }

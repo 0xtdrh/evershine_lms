@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { notifyFamilies } from '@/lib/notifications/events'
+import { logCertEvent } from '@/lib/certificates/engine'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (!checkPermission(role, 'documents', 'read')) return errors.forbidden()
 
   const status = request.nextUrl.searchParams.get('status') ?? 'pending'
-  const where: Record<string, unknown> = { status: 'VALID' }
+  const where: Record<string, unknown> = { status: 'VALID', holdReason: null }
   if (status === 'pending') where.isRevealed = false
   else if (status === 'revealed') where.isRevealed = true
   // status === 'all' → no isRevealed filter
@@ -73,7 +74,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return errors.validation(parsed.error)
   const data = parsed.data
 
-  const where: Record<string, unknown> = { isRevealed: !data.isRevealed }
+  // 9-ب batch 2: certificates waiting for approval / for payment are never revealed from here
+  const where: Record<string, unknown> = { isRevealed: !data.isRevealed, holdReason: null, status: 'VALID' }
   if (data.scope === 'certificate') {
     if (!data.certificateId) return errors.validation({ errors: [{ path: ['certificateId'], message: 'Required for this scope' }] } as never)
     where.id = data.certificateId
@@ -94,6 +96,7 @@ export async function POST(request: NextRequest) {
 
   // Phase C: who gets a "certificate ready" notification (only the ones being revealed now).
   const revealing = data.isRevealed ? await prisma.certificate.findMany({ where, select: { studentId: true, title: true } }) : []
+  const ids = (await prisma.certificate.findMany({ where, select: { id: true } })).map((c) => c.id)
   const result = await prisma.certificate.updateMany({
     where,
     data: data.isRevealed
@@ -101,6 +104,7 @@ export async function POST(request: NextRequest) {
       : { isRevealed: false, revealedAt: null, revealedBy: null },
   })
 
+  for (const id of ids.slice(0, 2000)) await logCertEvent(id, data.isRevealed ? 'REVEAL' : 'HIDE', session.user.id)
   await prisma.auditLog.create({
     data: {
       userId: session.user.id,

@@ -55,10 +55,10 @@ describe('menu links follow permissions (piece د)', () => {
     expect(isNavItemVisible(item, 'SECRETARY', sec as never)).toBe(false) // the front desk has fees:read by default but not the link
     const bm = { ...(M.BRANCH_MANAGER as Record<string, string[]>), fees: [] }
     expect(isNavItemVisible(item, 'BRANCH_MANAGER', bm as never)).toBe(false)
-    // marketing has no «documents» by default: giving it «add documents» opens the certificate designer link
+    // marketing has no «certificates» by default: giving it «approve certificates» opens the certificate designer link (9-ب batch 3)
     const docs = NAV_ITEMS.find((n) => n.name === 'Certificate Designer')!
     expect(isNavItemVisible(docs, 'MARKETING', M.MARKETING as never)).toBe(false)
-    expect(isNavItemVisible(docs, 'MARKETING', { ...(M.MARKETING as Record<string, string[]>), documents: ['read', 'create'] } as never)).toBe(true)
+    expect(isNavItemVisible(docs, 'MARKETING', { ...(M.MARKETING as Record<string, string[]>), certificates: ['read', 'approve'] } as never)).toBe(true)
     // the admin loses «exams» on the Permissions page → the link goes
     const ex = NAV_ITEMS.find((n) => n.name === 'Exams')!
     expect(isNavItemVisible(ex, 'ADMIN', { ...(M.ADMIN as Record<string, string[]>), exams: [] } as never)).toBe(false)

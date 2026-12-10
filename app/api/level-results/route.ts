@@ -10,7 +10,8 @@ import { checkPermission } from '@/lib/rbac'
 import { canSeeGroup } from '@/lib/places/server'
 import { getTeacherByUserId, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
 import { resolveGradingConfig, computeFinalScore } from '@/lib/grading/compute-score'
-import { generateCertificateNumber } from '@/lib/certificates/generate-number'
+import { issueCertificate } from '@/lib/certificates/engine'
+import { scopeKeyOf } from '@/lib/certificates/rules'
 import type { Role } from '@prisma/client'
 import QRCode from 'qrcode'
 
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
     where: { id: data.studentEnrollmentId },
     select: {
       id: true, studentId: true, classSectionId: true,
-      classSection: { select: { currentCycleNumber: true, level: { select: { pricingType: true, numberOfMonths: true } } } },
+      classSection: { select: { currentCycleNumber: true, levelId: true, level: { select: { pricingType: true, numberOfMonths: true } } } },
     },
   })
   if (!enrollment) return errors.notFound('Student enrollment')
@@ -208,41 +209,21 @@ export async function POST(request: NextRequest) {
 
   let certificateIssued = false
   if (passed && result.instructorFeedback && isLevelActuallyComplete) {
-    const alreadyHasCertificate = await prisma.certificate.findUnique({ where: { levelResultId: result.id } })
-    if (!alreadyHasCertificate) {
-      const subject = await prisma.academicSubject.findUnique({ where: { id: data.subjectId }, select: { name: true } })
-      // night hunt 7/12: two saves at the same moment (a double click on «save») both found no certificate; the second
-      // then hit the unique levelResultId / number and the whole save answered 500. Now: the same result keeps ONE
-      // certificate, and a clash on the number just takes the next one.
-      const base = process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'
-      const defaultTemplate = await prisma.certificateTemplate.findFirst({ where: { isDefault: true } })
-      for (let attempt = 0; attempt < 3 && !certificateIssued; attempt++) {
-        const certificateNumber = await generateCertificateNumber()
-        const qrCodeUrl = await QRCode.toDataURL(`${base}/verify/${certificateNumber}`, {
-          errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2,
-        })
-        try {
-          await prisma.certificate.create({
-            data: {
-              studentId: enrollment.studentId,
-              type: 'COMPLETION',
-              title: `${subject?.name ?? 'Course'} — Level Completion`,
-              issuedBy: session.user.id,
-              certificateNumber,
-              qrCodeUrl,
-              subjectId: data.subjectId,
-              levelResultId: result.id,
-              templateId: defaultTemplate?.id,
-              isRevealed: false, // Hidden until the reveal ceremony
-            },
-          })
-          certificateIssued = true
-        } catch (e) {
-          if ((e as { code?: string }).code !== 'P2002') throw e
-          if (await prisma.certificate.findUnique({ where: { levelResultId: result.id }, select: { id: true } })) break
-        }
-      }
-    }
+    // 9-ب (10/12): ONE engine — number lock (two saves never clash), secret code, frozen copy, one certificate per result.
+    const subject = await prisma.academicSubject.findUnique({ where: { id: data.subjectId }, select: { name: true } })
+    const made = await issueCertificate({
+      studentId: enrollment.studentId,
+      type: 'COMPLETION',
+      title: `${subject?.name ?? 'Course'} — Level Completion`,
+      issuedBy: session.user.id,
+      subjectId: data.subjectId,
+      levelId: enrollment.classSection.levelId ?? null,
+      levelResultId: result.id,
+      scopeKey: scopeKeyOf('RESULT', result.id),
+      isRevealed: false, // the scope's rules decide (9-ب batch 2: default = the ceremony)
+      useRules: true, auto: true, groupId: enrollment.classSectionId,
+    })
+    certificateIssued = made.created
   }
 
   // Phase C: tell the family once, when the result is final for the first time.

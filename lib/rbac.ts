@@ -89,6 +89,7 @@ export type AcademicResource =
   | 'learning_followup'
   | 'education_stats'
   | 'team_rankings'
+  | 'certificates'
   | 'bulk_messages'
   | 'guarantee'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
@@ -256,6 +257,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: ['read', 'update', 'approve', 'export'],
     education_stats: ['read', 'update', 'export', 'approve'],
     team_rankings: ['read', 'export'],
+    certificates: ['create', 'read', 'update', 'approve', 'export'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
@@ -353,6 +355,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: ['read', 'update', 'approve', 'export'],
     education_stats: ['read', 'update', 'export', 'approve'],
     team_rankings: ['read', 'export'],
+    certificates: ['create', 'read', 'update', 'approve', 'export'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'update', 'approve', 'export'],
     lesson_display: ['read', 'update'],
@@ -451,6 +454,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: [],
     education_stats: ['read'],
     team_rankings: [],
+    certificates: [],
     bulk_messages: [],
     guarantee: [],
     lesson_display: ['read', 'update'],
@@ -548,6 +552,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: [],
     education_stats: [],
     team_rankings: [],
+    certificates: [],
     bulk_messages: [],
     guarantee: [],
     lesson_display: [],
@@ -645,6 +650,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: [],
     education_stats: [],
     team_rankings: [],
+    certificates: [],
     bulk_messages: [],
     guarantee: [],
     lesson_display: [],
@@ -744,6 +750,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: [],
     education_stats: [],
     team_rankings: [],
+    certificates: [],
     bulk_messages: [],
     guarantee: ['read'],
     lesson_display: [],
@@ -841,6 +848,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: [],
     education_stats: [],
     team_rankings: [],
+    certificates: [],
     bulk_messages: [],
     guarantee: [],
     lesson_display: [],
@@ -942,6 +950,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: ['read'],
     education_stats: [],
     team_rankings: [],
+    certificates: ['read'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read'],
     lesson_display: [],
@@ -1044,6 +1053,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: ['read', 'approve'],
     education_stats: ['read', 'export', 'approve'],
     team_rankings: [],
+    certificates: ['create', 'read', 'update', 'approve', 'export'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'approve'],
     lesson_display: ['read', 'update'],
@@ -1144,6 +1154,7 @@ const PERMISSIONS: PermissionMap = {
     learning_followup: [],
     education_stats: [],
     team_rankings: [],
+    certificates: [],
     bulk_messages: [],
     guarantee: [],
     lesson_display: [],

@@ -1469,6 +1469,21 @@ model Certificate {
   isRevealed    Boolean   @default(false)
   revealedAt    DateTime?
   revealedBy    String? // Admin/Super Admin user ID who revealed it
+  /// 9-ب الدفعة 1 (10/12): secret code inside the QR link — the number alone shows only «valid», the code shows the details
+  verifyCode    String?   @unique @db.VarChar(12)
+  /// frozen at issue time (names, course, level, dates, template) so a reprint is identical even if things change later
+  snapshot      Json?
+  /// one certificate per student + type + scope (LEVEL:<id>, TRACK:<id>, RECORDED:<levelId>, STAR:<ym>:<campus>); null = manual
+  scopeKey      String?   @db.VarChar(120)
+  /// a re-issue keeps the number + «-R<n>»; reissueOf = the certificate it replaced
+  reissueOf     String?   @db.VarChar(40)
+  reissueNo     Int       @default(0)
+  /// printed «copy» count (a lost paper)
+  copies        Int       @default(0)
+  /// 9-ب batch 2: APPROVAL = waiting for a manager · INVOICE = hidden from the family until the group is paid · null = free
+  holdReason    String?   @db.VarChar(12)
+  /// the group whose invoices hold it (INVOICE)
+  holdGroupId   String?   @db.VarChar(40)
 
   student     Student              @relation(fields: [studentId], references: [id])
   template    CertificateTemplate? @relation(fields: [templateId], references: [id])
@@ -1481,6 +1496,7 @@ model Certificate {
   @@index([isRevealed])
   @@index([certificateNumber])
   @@index([status])
+  @@index([holdReason])
 }
 
 enum CertificateStatus {
@@ -1557,6 +1573,9 @@ model CertificateTemplate {
   // key is one of: studentName, courseName, levelName, issueDate, certificateId, qrCode
   fieldLayout   Json
   isDefault     Boolean  @default(false)
+  /// 9-ب batch 3: language, type, scope, signatures, front + optional back (lib/certificates/design.ts). null = old template (backgroundUrl + fieldLayout)
+  design        Json?
+  isActive      Boolean  @default(true)
   createdBy     String // Admin user ID
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -7499,4 +7518,31 @@ model SensitiveView {
   @@index([at])
   @@index([viewerId, at])
   @@index([studentId, at])
+}
+
+/// 9-ب الدفعة 1 (10/12): what happened to a certificate — ISSUE / REVEAL / HIDE / PRINT / COPY / REVOKE / REISSUE
+model CertificateEvent {
+  id            String   @id @default(cuid())
+  certificateId String   @db.VarChar(40)
+  kind          String   @db.VarChar(12)
+  byUserId      String?  @db.VarChar(40)
+  note          String?  @db.VarChar(300)
+  at            DateTime @default(now())
+
+  @@index([certificateId, at])
+  @@index([at])
+}
+
+/// 9-ب batch 3 (10/12): certificate design images (front / back backgrounds, signatures) kept in OUR database
+/// (works without Cloudinary; signatures never leave the team). Served by /api/certificate-assets/[id] (certificates:read).
+model CertificateAsset {
+  id          String   @id @default(cuid())
+  kind        String   @db.VarChar(12) // BACKGROUND | SIGNATURE
+  mime        String   @db.VarChar(40)
+  bytes       Bytes    @db.MediumBlob
+  size        Int
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
 }

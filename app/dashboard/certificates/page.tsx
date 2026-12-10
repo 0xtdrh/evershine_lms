@@ -7,7 +7,8 @@ import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, Award, PartyPopper, ShieldCheck } from 'lucide-react'
+import { Loader2, Award, PartyPopper, ShieldCheck, Share2, Copy } from 'lucide-react'
+import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface FieldLayoutItem {
@@ -27,6 +28,8 @@ interface MyCertificate {
   certificateNumber: string
   issuedDate: string
   isRevealed: boolean
+  lockedUntilPaid?: boolean
+  shareUrl?: string | null
   qrCodeUrl: string | null
   subject: { name: string } | null
   template: { backgroundUrl: string; fieldLayout: FieldLayoutItem[]; widthPx: number; heightPx: number } | null
@@ -84,7 +87,9 @@ function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentNa
             <PartyPopper className="w-8 h-8 text-white drop-shadow mb-2" />
             <p className="text-white font-bold drop-shadow">{L('Certificate earned! 🎉', 'كسبت شهادة! 🎉')}</p>
             <p className="text-white/90 text-xs mt-1 drop-shadow max-w-[220px]">
-              {L('It will be revealed at the next TechNova ceremony.', 'هتتكشف في حفلة TechNova الجاية.')}
+              {cert.lockedUntilPaid
+                ? L('It appears once the course invoice is paid.', 'هتظهر أول ما فاتورة الكورس تتدفع.')
+                : L('It will be revealed at the next TechNova ceremony.', 'هتتكشف في حفلة TechNova الجاية.')}
             </p>
           </div>
         )}
@@ -97,6 +102,18 @@ function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentNa
           )}
         </div>
         <p className="text-xs text-slate-400 font-mono">{cert.certificateNumber}</p>
+        {cert.shareUrl ? (
+          <div className="flex flex-wrap gap-2 pt-2">
+            <a href={`https://wa.me/?text=${encodeURIComponent(L(`My certificate from TechNova: ${cert.title} — check it here: ${cert.shareUrl}`, `شهادتي من TechNova: ${cert.title} — اتأكد منها هنا: ${cert.shareUrl}`))}`} target="_blank" rel="noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white">
+              <Share2 className="h-4 w-4" />{L('Share on WhatsApp', 'شاركها على واتساب')}
+            </a>
+            <button type="button" onClick={() => { navigator.clipboard?.writeText(cert.shareUrl!).then(() => notify.success(L('Link copied', 'اتنسخ اللينك'))).catch(() => undefined) }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm">
+              <Copy className="h-4 w-4" />{L('Copy the proof link', 'انسخ لينك التأكيد')}
+            </button>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   )

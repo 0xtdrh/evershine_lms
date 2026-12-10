@@ -7,7 +7,8 @@
 import { withNamedLock } from '@/lib/db/named-lock'
 import QRCode from 'qrcode'
 import { prisma } from '@/lib/prisma'
-import { generateCertificateNumber } from '@/lib/certificates/generate-number'
+import { issueCertificate } from '@/lib/certificates/engine'
+import { scopeKeyOf } from '@/lib/certificates/rules'
 import { ensurePassport } from '@/lib/passport/engine'
 import { canSeeStudent } from '@/lib/places/server'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -50,11 +51,7 @@ async function approveOnce(user: Who, st: { id: string; campusId: string; campus
   await prisma.studentStamp.create({ data: { stampId: stamp.id, studentId, refKey, label: ym, source: 'MANUAL', awardedById: user.id, note: `نجم الشهر ${ym} — ${st.campus.name}`.slice(0, 300) } })
   const tag = `STAR_MONTH:${ym}:${campusId}`
   if (!(await prisma.certificate.findFirst({ where: { studentId, remarks: tag } }))) {
-    const certificateNumber = await generateCertificateNumber()
-    const base = process.env.NEXT_PUBLIC_APP_URL || 'https://evershine-lms-technova.vercel.app'
-    const qrCodeUrl = await QRCode.toDataURL(`${base}/verify/${certificateNumber}`, { errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2 })
-    const tpl = await prisma.certificateTemplate.findFirst({ where: { isDefault: true }, select: { id: true } })
-    await prisma.certificate.create({ data: { studentId, type: 'ACHIEVEMENT', title: `Star of the Month — ${st.campus.name} — ${ym}`, issuedBy: user.id, certificateNumber, qrCodeUrl, templateId: tpl?.id, remarks: tag, isRevealed: false } })
+    await issueCertificate({ studentId, type: 'ACHIEVEMENT', title: `Star of the Month — ${st.campus.name} — ${ym}`, issuedBy: user.id, remarks: tag, scopeKey: scopeKeyOf('STAR', ym, campusId), isRevealed: false })
   }
   return { studentId, campusId, ym }
 }

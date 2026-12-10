@@ -3375,7 +3375,8 @@ check "default questions; a secretary cannot change them" "$(api GET /api/rating
 api PUT /api/session-reports/settings '{"enabled":true,"mode":"MANUAL","hours":3,"phrases":[{"id":"focus","en":"Needs more focus","ar":""}]}' >/dev/null
 LKE=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$LK' AND classSectionId='$LG'")
 LOE=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$LO' AND classSectionId='$LG'")
-D2=$(D -2)
+# S664 (10/12): a day of this group with NO report yet — after midnight «2 days ago» can be the day an earlier section already sent
+for k in 2 3 4 5 6 7 8 9 10; do D2=$(D -$k); [ "$(M "SELECT COUNT(*) FROM SessionReport WHERE classSectionId='$LG' AND sessionDate='$D2'")" = "0" ] && break; done
 sess $LG "$D2" "$(rec $LKE PRESENT),$(rec $LOE PRESENT)" >/dev/null
 LKR=$(api POST /api/students/$LK/portal-password '{"target":"student"}'); LK9=$(mktemp); login_jar "$(echo "$LKR" | jq_ "d['data']['loginId']")" "$(echo "$LKR" | jq_ "d['data']['password']")" "$LK9" 10.0.9.11
 LPW9=$(api POST /api/students/$LK/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$LGU\"}" | jq_ "d['data']['password']"); LP9=$(mktemp); login_jar 01066660119 "$LPW9" "$LP9" 10.0.9.12
@@ -4260,8 +4261,9 @@ check "forms: «your work today» counts the new answers" "$(api GET /api/today 
 
 echo "== 111k. Item 6 batch 6-2: message templates + yes / no to offers (owner 1/12)"
 MT=$(api GET /api/message-templates)
-check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['FORM_FOLLOW_UP', 'FORM_THANKS', 'NEWS', 'SUPPORT_CALL', 'SUPPORT_DETAILS', 'SUPPORT_RECEIVED', 'SUPPORT_SOLVED'], False)"
+check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['ADMIN_NEW_ADMISSION', 'ADMIN_NEW_INQUIRY', 'ADMIN_NEW_STAFF_APP', 'ADMISSION_APPROVED', 'ADMISSION_DECLINED', 'ADMISSION_RECEIVED', 'FORM_FOLLOW_UP', 'FORM_THANKS', 'INQUIRY_RECEIVED', 'INQUIRY_REPLY', 'NEWS', 'STAFF_APP_APPROVED', 'STAFF_APP_DECLINED', 'STAFF_APP_RECEIVED', 'STAFF_INTERVIEW', 'SUPPORT_CALL', 'SUPPORT_DETAILS', 'SUPPORT_RECEIVED', 'SUPPORT_SOLVED'], False)"
 check "messages: an unknown variable and an e-mail with no subject are refused; a built-in template cannot be deleted" "$(api POST /api/message-templates '{"nameAr":"x","channels":["EMAIL"],"bodyAr":"أهلاً {kid}"}' | jq_ "d['error']['code']")/$(api DELETE /api/message-templates/$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]") | jq_ "d['error']['code']")" "INVALID/BUILT_IN"
+check "S489: the old template e-mails are Arabic message templates now — no password rule (CNIC) in any of them" "$(echo "$MT" | jq_ "[t['key'] for t in d['data']['templates'] if (t['key'] or '').startswith(('ADMISSION_','STAFF_APP','INQUIRY_')) and ('CNIC' in (t.get('bodyEn') or '') or not (t.get('bodyAr') or '').strip())]")" "[]"
 MTS=$(api POST /api/message-templates '{"nameAr":"شكرًا على الاهتمام","channels":["WHATSAPP","NOTIFY","EMAIL"],"subjectAr":"وصلنا ردك","bodyAr":"أهلاً {parent}، وصلنا ردك على «{form}» بخصوص {child}."}' | jq_ "d['data']['id']")
 MTM=$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]")
 # a newsletter form that sends the SERVICE template and the MARKETING one
@@ -5447,6 +5449,8 @@ IP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/idor-pro
 check "S3 (owner 7/12): a parent / student / instructor / secretary changing the id in the address gets nobody else's data" "$(echo "$IP" | grep -E "[0-9]+ checks," | tail -1 | sed -E 's/^[0-9]+ checks, //')" "0 possible leaks"
 PW=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" --writes 2>&1); echo "$PW" | grep -E "^BAD" | sed 's/^/   /'
 check "S488 (9/12): a branch manager cannot CHANGE / DELETE a student / group / invoice of another branch either" "$(echo "$PW" | tail -1 | sed -E 's/^[0-9]+ changes tried by a branch manager with another branch.s ids; //')" "0 did not refuse"
+S481C=$(for u in "/api/users?page=abc&limit=zz" "/api/admissions?page=-4&limit=abc" "/api/documents/teacher?page=abc" "/api/student-portal/monitoring?month=99&year=x"; do curl -s -o /dev/null -w '%{http_code} ' -b "$JAR" "$B$u"; done)
+check "S481 (9/12): nonsense in the address (page=abc, month=99) on users / admissions / instructor papers / monitoring → never a 500" "$(echo "$S481C" | grep -c '5[0-9][0-9]')" "0"
 echo "== 117. Step 8: sensitive child data — medical note, hidden parent phones, «who saw what» (owner 8/12)"
 TCHGROUPS="SELECT o.classSectionId FROM SubjectOffering o JOIN Teacher t ON t.id=o.teacherId JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local'"
 MST=$(M "SELECT e.studentId FROM StudentEnrollment e WHERE e.status='ACTIVE' AND e.classSectionId IN ($TCHGROUPS) LIMIT 1")
@@ -5673,7 +5677,10 @@ check "a staff leave of 5 years (typo year) is refused, nothing saved" "$(secapi
 REG4=$(M "SELECT registrationNumber FROM Student WHERE isActive=1 AND registrationNumber IS NOT NULL LIMIT 1")
 check "the old public /api/verify answers only valid or not — no name, father, photo or branch" "$(curl -s -H 'X-Forwarded-For: 10.0.124.1' "$B/api/verify?id=$(python -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$REG4")" | jq_ "(d['success'], 'student' in d['data'], 'isValid' in d['data']['verification'])")" "(True, False, True)"
 CVN=$(M "SELECT c.certificateNumber FROM Certificate c JOIN Student s ON s.id=c.studentId WHERE CHAR_LENGTH(s.lastName)>1 ORDER BY c.createdAt LIMIT 1"); CVL=$(M "SELECT s.lastName FROM Certificate c JOIN Student s ON s.id=c.studentId WHERE c.certificateNumber='$CVN'")
-check "security review 2: the public certificate check shows the first name + family initial only (numbers run in order)" "$(curl -s -H 'X-Forwarded-For: 10.0.124.9' "$B/api/verify/$CVN" | jq_ "(d['data']['studentName'].endswith('.'), '$CVL' in d['data']['studentName'])")" "(True, False)"
+api GET "/api/certificates?page=1" >/dev/null  # 9-ب: the list gives old certificates their secret code
+CVC=$(M "SELECT verifyCode FROM Certificate WHERE certificateNumber='$CVN'")
+check "9-ب: the number alone answers only «valid» (no name, no title); number + the QR code answers the FULL name" "$(curl -s -H 'X-Forwarded-For: 10.0.124.9' "$B/api/verify/$CVN" | jq_ "(d['data']['valid'], d['data']['detailed'], 'studentName' in d['data'], 'title' in d['data'])")/$(curl -s -H 'X-Forwarded-For: 10.0.124.10' "$B/api/verify/$CVN?c=$CVC" | jq_ "(d['data']['detailed'], '$CVL' in d['data']['studentName'])")" "(True, False, False, False)/(True, True)"
+check "9-ب: a wrong code = like no code (state only)" "$(curl -s -H 'X-Forwarded-For: 10.0.124.11' "$B/api/verify/$CVN?c=AAAAAAAA" | jq_ "d['data']['detailed']")" "False"
 # a student with money in the wallet is not suspended (the family would lose sight of it)
 SW4=$(M "SELECT s.id FROM Student s WHERE s.isActive=1 AND NOT EXISTS (SELECT 1 FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.studentId=s.id AND e.status IN ('ACTIVE','AWAITING_PAYMENT') AND c.status='ACTIVE' AND c.isActive=1) ORDER BY s.createdAt DESC LIMIT 1")
 [ -n "$SW4" ] && M "INSERT INTO WalletTransaction (id, studentId, amount, type, note, createdById, createdAt) VALUES ('e2e124wallet', '$SW4', 50, 'ADJUSTMENT', 'e2e 124', 'e2e', NOW(3))"
@@ -5763,6 +5770,116 @@ if [ -n "$SIBP" ]; then
 fi
 check "the family asks for more than its own money → refused, the message says the reward is for courses only; its own 40 may be asked for" "$( [ -z "$SIBP" ] && echo skip || echo "$(api POST /api/wallet/withdrawals "{\"studentId\":\"$RS1\",\"amount\":120,\"payoutMethod\":\"Cash\"}" | jq_ "'courses only' in str(d)")/$(M "SELECT COUNT(*) FROM WalletWithdrawal WHERE studentId='$RS1'")")" "$( [ -z "$SIBP" ] && echo skip || echo "True/0")"
 check "a move to a brother / sister carries the reward first and it stays reward there (100 reward + 20 own)" "$( [ -z "$SIBP" ] && echo skip || echo "$(api POST /api/students/$RS1/wallet/transfer "{\"toStudentId\":\"$RS2\",\"amount\":120}" | jq_ "d['success']")/$(M "SELECT GROUP_CONCAT(CONCAT(CAST(amount AS DECIMAL(10,0)),':',note LIKE 'Referral reward from a sibling%') ORDER BY amount DESC) FROM WalletTransaction WHERE studentId='$RS2' AND type='TRANSFER_IN' AND otherStudentId='$RS1'")")" "$( [ -z "$SIBP" ] && echo skip || echo "True/100:1,20:0")"
+echo "== 129. CERTIFICATES 9-ب batch 1 (owner 10/12): one engine, number lock + Cairo year, secret code, frozen copy, team screen, revoke / re-issue / copy"
+CS1=$(M "SELECT id FROM Student WHERE isActive=1 AND CHAR_LENGTH(lastName)>1 ORDER BY createdAt LIMIT 1")
+CY=$(TZ=Africa/Cairo date +%Y)
+CD1=$(api POST /api/documents "{\"studentId\":\"$CS1\",\"type\":\"ACHIEVEMENT\",\"title\":\"e2e 129 award\",\"pdfUrl\":\"https://res.cloudinary.com/demo/raw/upload/e2e129.pdf\"}")
+CID1=$(echo "$CD1" | jq_ "d['data']['id']"); CNO1=$(echo "$CD1" | jq_ "d['data']['certificateNumber']")
+check "a manual certificate comes from the one engine: TN-CERT-<Cairo year>-NNNNN, an 8-letter code, a frozen copy, «issued» in its history" "$(echo "$CNO1" | grep -cE "^TN-CERT-$CY-[0-9]{5}$")/$(M "SELECT CHAR_LENGTH(verifyCode), snapshot IS NOT NULL FROM Certificate WHERE id='$CID1'" | tr '\t' ',')/$(M "SELECT COUNT(*) FROM CertificateEvent WHERE certificateId='$CID1' AND kind='ISSUE'")" "1/8,1/1"
+BURST=""; for i in 1 2 3 4 5 6 7 8; do api POST /api/documents "{\"studentId\":\"$CS1\",\"type\":\"PERFORMANCE\",\"title\":\"e2e 129 burst\",\"pdfUrl\":\"https://res.cloudinary.com/demo/raw/upload/e2e129b.pdf\"}" > /dev/null & BURST="$BURST $!"; done; wait $BURST  # only these 8 (a bare wait also waits for the app server)
+check "8 certificates at the same moment: 8 different numbers (the counter lock), none failed" "$(M "SELECT COUNT(*), COUNT(DISTINCT certificateNumber) FROM Certificate WHERE title='e2e 129 burst'" | tr '\t' '/')" "8/8"
+check "the QR link holds the code: the number alone = «valid» only, with the code = the full name" "$(curl -s -H 'X-Forwarded-For: 10.0.129.1' "$B/api/verify/$CNO1" | jq_ "(d['data']['detailed'], 'studentName' in d['data'])")/$(curl -s -H 'X-Forwarded-For: 10.0.129.2' "$B/api/verify/$CNO1?c=$(M "SELECT verifyCode FROM Certificate WHERE id='$CID1'")" | jq_ "(d['data']['detailed'], d['data']['title'])")" "(False, False)/(True, 'e2e 129 award')"
+CL=$(api GET "/api/certificates?q=$CNO1")
+check "the team list finds it by number, has the three numbers, and every old certificate now has its code" "$(echo "$CL" | jq_ "(d['data']['total'], d['data']['rows'][0]['certificateNumber']=='$CNO1', sorted(d['data']['numbers'].keys()), d['data']['can']['update'])")/$(M "SELECT COUNT(*) FROM Certificate WHERE verifyCode IS NULL")" "(1, True, ['approval', 'hidden', 'revoked', 'unpaid', 'valid'], True)/0"
+check "a bad type / page in the list is not a 500" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/certificates?type=NOPE&page=abc")" "200"
+check "the front desk reads the list but cannot revoke; an instructor cannot read it; a stranger is refused" "$(secapi GET "/api/certificates?q=$CNO1" | jq_ "d['success']")/$(secapi POST /api/certificates/$CID1 '{"action":"revoke","reason":"front desk tries"}' | jq_ "d['success']")/$(tchapi GET /api/certificates | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' "$B/api/certificates")" "True/False/False/401"
+check "revoke needs a reason (5 letters+); with one → REVOKED, history «revoked»" "$(api POST /api/certificates/$CID1 '{"action":"revoke","reason":"no"}' | jq_ "d['success']")/$(api POST /api/certificates/$CID1 '{"action":"revoke","reason":"e2e 129 secret reason"}' | jq_ "d['success']")/$(M "SELECT status FROM Certificate WHERE id='$CID1'")/$(M "SELECT COUNT(*) FROM CertificateEvent WHERE certificateId='$CID1' AND kind='REVOKE'")" "False/True/REVOKED/1"
+check "the public check says «revoked» and NEVER the reason (even with the code); a second revoke is refused" "$(curl -s -H 'X-Forwarded-For: 10.0.129.3' "$B/api/verify/$CNO1?c=$(M "SELECT verifyCode FROM Certificate WHERE id='$CID1'")" | jq_ "(d['data']['state'], d['valid'], 'secret reason' in json.dumps(d))")/$(api POST /api/certificates/$CID1 '{"action":"revoke","reason":"again and again"}' | jq_ "d['success']")" "('REVOKED', False, False)/False"
+CID2=$(M "SELECT id FROM Certificate WHERE title='e2e 129 burst' ORDER BY certificateNumber LIMIT 1"); CNO2=$(M "SELECT certificateNumber FROM Certificate WHERE id='$CID2'")
+RI=$(api POST /api/certificates/$CID2 '{"action":"reissue","reason":"e2e 129 name corrected"}')
+CNO3=$(echo "$RI" | jq_ "d['data']['certificateNumber']")
+check "re-issue: a new «<number>-R1» replaces it; the old number says «replaced» and points to the new one" "$CNO3/$(curl -s -H 'X-Forwarded-For: 10.0.129.4' "$B/api/verify/$CNO2" | jq_ "(d['data']['state'], d['data']['replacedBy'])")" "$CNO2-R1/('REPLACED', '$CNO3')"
+check "copy for a lost paper: copies 1 + «copy» in the history; a revoked certificate gets no copy" "$(api POST /api/certificates/$(echo "$RI" | jq_ "d['data']['id']") '{"action":"copy"}' | jq_ "d['data']['copies']")/$(api POST /api/certificates/$CID1 '{"action":"copy"}' | jq_ "d['success']")" "1/False"
+check "one certificate's sheet: history (newest first), names of who did it; someone else's id = 404" "$(api GET /api/certificates/$CID1 | jq_ "([e['kind'] for e in d['data']['events']], d['data']['revokedReason'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/certificates/nope")" "(['REVOKE', 'ISSUE'], 'e2e 129 secret reason')/404"
+check "the team screen opens and is in the menu (Learning)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/dashboard/certificates/manage")/$(grep -c "'All Certificates'" lib/navigation/sections.ts)" "200/1"
+check "every certificate creator uses the one engine (no certificate.create outside it)" "$(grep -rln 'certificate\.create(' app lib --include=*.ts | grep -v 'lib/certificates/engine.ts' | wc -l)" "0"
+echo "== 130. CERTIFICATES 9-ب batch 2 (owner 10/12): rules per scope (issue / reveal / unpaid invoice), approvals, release after payment, who-gets-what, bulk"
+check "the rules start empty = the owner defaults (auto / ceremony / hidden until paid); the front desk reads them but cannot change them" "$(api GET /api/certificates/rules | jq_ "(d['data']['rules'], d['data']['defaults']['issue'], d['data']['defaults']['reveal'], d['data']['defaults']['invoice'], d['data']['canEdit'])")/$(secapi GET /api/certificates/rules | jq_ "d['data']['canEdit']")/$(secapi PUT /api/certificates/rules '{"rules":[]}' | jq_ "d['success']")" "([], 'AUTO', 'CEREMONY', 'HIDE', True)/False/False"
+check "a rule with an unknown value or a scope without its id is dropped" "$(api PUT /api/certificates/rules '{"rules":[{"scope":"LEVEL","issue":"AUTO"},{"scope":"COMPANY","issue":"NOPE"}]}' | jq_ "d['data']['rules']")" "[]"
+api PUT /api/certificates/rules '{"rules":[{"scope":"COMPANY","issue":"APPROVAL","reveal":"AT_ONCE","invoice":"HIDE"}]}' >/dev/null
+# a student with an unpaid invoice in a group
+UPR=$(M "SELECT CONCAT(i.studentId,' ',i.classSectionId) FROM FeeInvoice i JOIN Student s ON s.id=i.studentId AND s.isActive=1 WHERE i.status IN ('ISSUED','PARTIALLY_PAID','OVERDUE') AND i.classSectionId IS NOT NULL ORDER BY i.createdAt DESC LIMIT 1")
+US=${UPR%% *}; UG=${UPR##* }
+cat > scripts/e2e/.tmp-cert130.ts <<TS
+import { prisma } from '../../lib/prisma'
+import { issueCertificate } from '../../lib/certificates/engine'
+async function main() {
+  const r = await issueCertificate({ studentId: '$US', type: 'COMPLETION', title: 'e2e 130 rules', issuedBy: 'system', scopeKey: 'LEVEL:e2e130', useRules: true, auto: true, groupId: '$UG' })
+  console.log(r.id + ' ' + (r.hold ?? 'none')); await prisma.\$disconnect()
+}
+main().catch((e) => { console.log('ERR ' + e.message); process.exit(1) })
+TS
+C130=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" npx tsx scripts/e2e/.tmp-cert130.ts 2>&1 | tail -1); rm -f scripts/e2e/.tmp-cert130.ts
+CI130=${C130%% *}; CN130=$(M "SELECT certificateNumber FROM Certificate WHERE id='$CI130'")
+check "rule «after approval»: the system's certificate waits (APPROVAL), the public check does not know it, the reveal screen skips it" "${C130##* }/$(M "SELECT holdReason, isRevealed FROM Certificate WHERE id='$CI130'" | tr '\t' ',')/$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 10.0.130.1' "$B/api/verify/$CN130")/$(api GET '/api/certificates/reveal?status=all' | jq_ "'$CI130' in [c['id'] for c in d['data']]")" "APPROVAL/APPROVAL,0/404/False"
+check "it is in the «waiting for approval» list + numbers and in the Super Admin's «your work today»; it cannot be revealed or copied by hand" "$(api GET '/api/certificates?held=APPROVAL' | jq_ "('$CI130' in [r['id'] for r in d['data']['rows']], d['data']['numbers']['approval']>=1)")/$(api GET /api/today | jq_ "any(t['key']=='certificatesToApprove' for t in d['data']['tasks'])")/$(api PATCH /api/certificates/$CI130/reveal '{"isRevealed":true}' | jq_ "d['success']")/$(api POST /api/certificates/$CI130 '{"action":"copy"}' | jq_ "d['success']")" "(True, True)/True/False/False"
+check "the front desk cannot approve; the Super Admin approves → still unpaid, so it is hidden for the invoice (not revealed)" "$(secapi POST /api/certificates/bulk "{\"action\":\"approve\",\"ids\":[\"$CI130\"]}" | jq_ "d['success']")/$(api POST /api/certificates/bulk "{\"action\":\"approve\",\"ids\":[\"$CI130\"]}" | jq_ "d['data']['done']")/$(M "SELECT holdReason, isRevealed FROM Certificate WHERE id='$CI130'" | tr '\t' ',')" "False/1/INVOICE,0"
+check "hidden for the invoice: the public check knows it (a real certificate); bulk reveal skips it" "$(curl -s -H 'X-Forwarded-For: 10.0.130.2' "$B/api/verify/$CN130" | jq_ "d['data']['state']")/$(api POST /api/certificates/bulk "{\"action\":\"reveal\",\"ids\":[\"$CI130\"]}" | jq_ "d['data']['done']")" "VALID/0"
+# pay through the real payment route (never SQL: the money rules check that every paid pound has a payment)
+for UI in $(M "SELECT id FROM FeeInvoice WHERE studentId='$US' AND classSectionId='$UG' AND status IN ('ISSUED','PARTIALLY_PAID','OVERDUE')"); do
+  pay "$UI" "$(M "SELECT totalAmount-paidAmount FROM FeeInvoice WHERE id='$UI'" | awk '{printf "%.2f", ($1>0?$1:0)}')" >/dev/null
+done
+cat > scripts/e2e/.tmp-cert130b.ts <<'TS'
+import { prisma } from '../../lib/prisma'
+import { releasePaid } from '../../lib/certificates/policy-engine'
+releasePaid().then((n) => { console.log(n); return prisma.$disconnect() }).catch((e) => { console.log('ERR ' + e.message); process.exit(1) })
+TS
+DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" npx tsx scripts/e2e/.tmp-cert130b.ts >/dev/null 2>&1; rm -f scripts/e2e/.tmp-cert130b.ts
+check "paid → the daily step frees it and (rule «at once») reveals it; history: issued, waiting, approved, shown after payment, revealed" "$(M "SELECT IFNULL(holdReason,'-'), isRevealed FROM Certificate WHERE id='$CI130'" | tr '\t' ',')/$(M "SELECT GROUP_CONCAT(kind ORDER BY kind) FROM CertificateEvent WHERE certificateId='$CI130'")" "-,1/APPROVE,HELD,ISSUE,RELEASE,REVEAL"
+api PUT /api/certificates/rules '{"rules":[{"scope":"COMPANY","issue":"MANUAL"}]}' >/dev/null
+cat > scripts/e2e/.tmp-cert130c.ts <<TS
+import { prisma } from '../../lib/prisma'
+import { issueCertificate } from '../../lib/certificates/engine'
+issueCertificate({ studentId: '$US', type: 'COMPLETION', title: 'e2e 130 manual', issuedBy: 'system', scopeKey: 'LEVEL:e2e130m', useRules: true, auto: true, groupId: '$UG' })
+  .then((r) => { console.log((r.skipped ?? 'issued') + ' ' + r.created); return prisma.\$disconnect() }).catch((e) => { console.log('ERR ' + e.message); process.exit(1) })
+TS
+check "rule «only when someone issues it»: the system does not issue on its own" "$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" npx tsx scripts/e2e/.tmp-cert130c.ts 2>&1 | tail -1)" "MANUAL false"
+rm -f scripts/e2e/.tmp-cert130c.ts
+check "who gets what for a group: every student with a state + the group's rule; the front desk may read it; an instructor may not; an unknown group = 404" "$(api GET "/api/certificates/candidates?groupId=$UG" | jq_ "(d['data']['policy']['issue'], len(d['data']['rows'])>0, all(r['state'] in ['HAS','WAITING_APPROVAL','HIDDEN_UNPAID','READY','UNPAID_HOLD','NOT_PASSED','NO_RESULT','REVOKED'] for r in d['data']['rows']))")/$(tchapi GET "/api/certificates/candidates?groupId=$UG" | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/certificates/candidates?groupId=nope")" "('MANUAL', True, True)/False/404"
+check "bulk: «issue for the group» needs certificates:create (the front desk is refused); a bad action is refused" "$(secapi POST /api/certificates/bulk "{\"action\":\"issue\",\"groupId\":\"$UG\"}" | jq_ "d['success']")/$(api POST /api/certificates/bulk '{"action":"burn","ids":["x"]}' | jq_ "d['success']")/$(api POST /api/certificates/bulk "{\"action\":\"issue\",\"groupId\":\"$UG\"}" | jq_ "d['success']")" "False/False/True"
+api PUT /api/certificates/rules '{"rules":[]}' >/dev/null
+check "back to no rules; the settings card + the screen tabs exist" "$(api GET /api/certificates/rules | jq_ "d['data']['rules']")/$(grep -c "certificateRules" lib/settings/registry.ts)/$(grep -c "RulesTab\|GroupTab\|ApprovalTab" app/dashboard/certificates/manage/page.tsx)" "[]/1/4"
+echo "== 131. CERTIFICATES 9-ب batch 3 (owner 10/12): designs per type + scope, front / back, 1-3 signatures, language, print page"
+# a tiny real PNG (1x1)
+printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x35\x81\x84\x00\x00\x00\x00IEND\xaeB`\x82' > /tmp/tn131.png
+printf '<svg onload=alert(1)></svg>' > /tmp/tn131.svg
+UP131=$(curl -s -b "$JAR" -X POST -H 'x-kind: BACKGROUND' -H 'Content-Type: image/png' --data-binary @/tmp/tn131.png "$B/api/certificate-assets")
+AS131=$(echo "$UP131" | jq_ "d['data']['url']")
+check "a design image is uploaded into our database and opens for the team only (type from the bytes)" "$(echo "$UP131" | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B$AS131")/$(curl -s -o /dev/null -w '%{http_code}' "$B$AS131")" "True/200/401"
+check "an SVG / HTML named as an image is refused; the front desk cannot upload designs" "$(curl -s -b "$JAR" -X POST -H 'x-kind: BACKGROUND' -H 'Content-Type: image/png' --data-binary @/tmp/tn131.svg "$B/api/certificate-assets" | jq_ "d['success']")/$(curl -s -b "$SECJ" -X POST -H 'x-kind: BACKGROUND' --data-binary @/tmp/tn131.png "$B/api/certificate-assets" | jq_ "d['success']")" "False/False"
+LV131=$(M "SELECT levelId FROM ClassSection WHERE levelId IS NOT NULL LIMIT 1")
+D131="{\"name\":\"e2e 131 level\",\"design\":{\"language\":\"BOTH\",\"certType\":null,\"scopeType\":\"LEVEL\",\"scopeId\":\"$LV131\",\"signatures\":[{\"name\":\"Kerolos\",\"title\":\"CEO\",\"imageUrl\":\"$AS131\"},{\"name\":\"Second\",\"title\":\"Head\"}],\"front\":{\"backgroundUrl\":\"$AS131\",\"layout\":[{\"key\":\"studentName\",\"x\":50,\"y\":45,\"size\":5},{\"key\":\"signature1\",\"x\":30,\"y\":80,\"size\":9},{\"key\":\"signature2\",\"x\":70,\"y\":80,\"size\":9}]},\"back\":{\"backgroundUrl\":\"$AS131\",\"layout\":[{\"key\":\"qrCode\",\"x\":50,\"y\":50,\"size\":20},{\"key\":\"certificateId\",\"x\":50,\"y\":70,\"size\":2}]}}}"
+check "a design that would print wrong is refused (no background / no name / signature placed but empty / level not picked)" "$(api POST /api/certificate-designs '{"name":"bad","design":{"scopeType":"LEVEL","front":{"layout":[{"key":"signature1","x":1,"y":1,"size":5}]}}}' | jq_ "d['success']")" "False"
+DS131=$(api POST /api/certificate-designs "$D131")
+DI131=$(echo "$DS131" | jq_ "d['data']['id']")
+check "a level design with front + back + 2 signatures is saved; the same scope + type again is refused (no coin toss)" "$(echo "$DS131" | jq_ "d['success']")/$(api POST /api/certificate-designs "$D131" | jq_ "d['success']")" "True/False"
+check "the list shows it (both sides, both languages, 2 signatures); the front desk reads but cannot edit" "$(api GET /api/certificate-designs | jq_ "[t for t in d['data']['designs'] if t['id']=='$DI131'][0]['design']['language'] + '/' + str(len([t for t in d['data']['designs'] if t['id']=='$DI131'][0]['design']['signatures'])) + '/' + str([t for t in d['data']['designs'] if t['id']=='$DI131'][0]['design']['back'] is not None)")/$(secapi GET /api/certificate-designs | jq_ "d['data']['canEdit']")/$(secapi PUT /api/certificate-designs/$DI131 "$D131" | jq_ "d['success']")" "BOTH/2/True/False/False"
+# a certificate on that level
+CL131=$(M "SELECT c.id FROM Certificate c JOIN StudentLevelResult r ON r.id=c.levelResultId JOIN StudentEnrollment e ON e.id=r.studentEnrollmentId JOIN ClassSection g ON g.id=e.classSectionId WHERE g.levelId='$LV131' AND c.status='VALID' AND c.holdReason IS NULL LIMIT 1")
+if [ -z "$CL131" ]; then CL131=$(M "SELECT id FROM Certificate WHERE status='VALID' AND holdReason IS NULL ORDER BY issuedDate DESC LIMIT 1"); fi
+CR131=$(M "SELECT id FROM Certificate WHERE status='REVOKED' LIMIT 1")
+P131=$(curl -s -b "$JAR" "$B/reports/certificates?ids=$CL131,$CR131")
+check "print page: one valid certificate printed (the revoked one skipped and said so), real QR, Arabic + English name" "$(echo "$P131" | grep -o 'class="tn-cert-page"' | wc -l | tr -d ' ')/$(echo "$P131" | grep -c 'مش هتتطبع')/$(echo "$P131" | grep -c 'data:image/png;base64' | awk '{print ($1>0)}')" "$(M "SELECT IF((SELECT COUNT(*) FROM Certificate c JOIN StudentLevelResult r ON r.id=c.levelResultId JOIN StudentEnrollment e ON e.id=r.studentEnrollmentId JOIN ClassSection g ON g.id=e.classSectionId WHERE c.id='$CL131' AND g.levelId='$LV131')>0,2,1)")/1/1"
+check "«front only» prints one page per certificate; a parent cannot open the print page" "$(curl -s -b "$JAR" "$B/reports/certificates?ids=$CL131&sides=front" | grep -o 'class="tn-cert-page"' | wc -l | tr -d ' ')/$(curl -s -b "$RJ" "$B/reports/certificates?ids=$CL131" | grep -c 'tn-cert-page')" "1/0"
+check "the print is written in the certificate's history (only for what the person may see)" "$(api POST /api/certificates/bulk "{\"action\":\"print\",\"ids\":[\"$CL131\",\"$CR131\"]}" | jq_ "d['data']['done']")/$(M "SELECT COUNT(*) FROM CertificateEvent WHERE certificateId='$CL131' AND kind='PRINT'")" "1/1"
+check "make default + retire: the default cannot be retired; a retired design leaves the list" "$(api PATCH /api/certificate-designs/$DI131 '{"isDefault":true}' | jq_ "d['success']")/$(api DELETE /api/certificate-designs/$DI131 | jq_ "d['success']")" "True/False"
+OLDDEF=$(M "SELECT id FROM CertificateTemplate WHERE id<>'$DI131' AND isActive=1 LIMIT 1")
+if [ -n "$OLDDEF" ]; then api PATCH /api/certificate-designs/$OLDDEF '{"isDefault":true}' >/dev/null; else M "UPDATE CertificateTemplate SET isDefault=0 WHERE id='$DI131'"; fi
+check "…after another is the default it retires and leaves the list" "$(api DELETE /api/certificate-designs/$DI131 | jq_ "d['success']")/$(api GET /api/certificate-designs | jq_ "str(any(t['id']=='$DI131' for t in d['data']['designs']))")" "True/False"
+check "the designer page opens" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/dashboard/certificate-templates")" "200"
+rm -f /tmp/tn131.png /tmp/tn131.svg
+echo "== 132. CERTIFICATES 9-ب batches 4-5 (owner 10/12): family share link (proof), Excel export, events / workshops"
+EVS=$(M "SELECT e.studentId FROM StudentEnrollment e JOIN Student s ON s.id=e.studentId AND s.isActive=1 WHERE e.status='ACTIVE' LIMIT 2" | tr '\n' ' ')
+EV1=$(echo $EVS | cut -d' ' -f1); EV2=$(echo $EVS | cut -d' ' -f2)
+E132=$(api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"e2e Robotics Day\",\"date\":\"2026-12-10\",\"type\":\"ACHIEVEMENT\",\"studentIds\":[\"$EV1\",\"$EV2\",\"$EV1\"]}")
+check "event certificates: one each (a student listed twice gets one), revealed at once" "$(echo "$E132" | jq_ "str(d['data']['issued'])+'/'+str(d['data']['had'])")/$(M "SELECT COUNT(*) FROM Certificate WHERE scopeKey='EVENT:e2e-robotics-day-2026-12-10' AND isRevealed=1")" "2/0/2"
+check "the same event again gives no second certificate; no name = refused; the front desk cannot issue" "$(api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"E2E robotics day\",\"date\":\"2026-12-10\",\"studentIds\":[\"$EV1\"]}" | jq_ "str(d['data']['issued'])+'/'+str(d['data']['had'])")/$(api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"x\",\"date\":\"2026-12-10\",\"studentIds\":[\"$EV1\"]}" | jq_ "d['success']")/$(secapi POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"e2e sec\",\"date\":\"2026-12-10\",\"studentIds\":[\"$EV1\"]}" | jq_ "d['success']")" "0/1/False/False"
+EVC=$(M "SELECT certificateNumber FROM Certificate WHERE scopeKey='EVENT:e2e-robotics-day-2026-12-10' AND studentId='$EV1'")
+EVCODE=$(M "SELECT verifyCode FROM Certificate WHERE certificateNumber='$EVC'")
+check "the family's link proves it: number + secret code → full details" "$(curl -s -H 'X-Forwarded-For: 10.0.132.1' "$B/api/verify/$EVC?c=$EVCODE" | jq_ "str(d['data']['detailed'])+'/'+d['data']['state']")" "True/VALID"
+check "Excel export: the Super Admin downloads it (a real xlsx, recorded as an export); the front desk cannot" "$(curl -s -b "$JAR" -o /tmp/tn132.xlsx -w '%{content_type}' "$B/api/certificates?format=xlsx&q=$EVC" | cut -c1-23)/$(head -c 2 /tmp/tn132.xlsx)/$(M "SELECT COUNT(*)>0 FROM SensitiveView WHERE detail LIKE 'certificates ·%'")/$(secapi GET '/api/certificates?format=xlsx' | jq_ "d['success']")" "application/vnd.openxml/PK/1/False"
+rm -f /tmp/tn132.xlsx
+check "the reports centre lists the certificates report" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/dashboard/reports-center")/$(grep -c "key: 'certificates', group: 'learning'" lib/reports/registry.ts)" "200/1"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
