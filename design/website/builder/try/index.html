@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechNova — تجربة أفكار الهيرو</title>
+<meta name="claude:search" content="صفحة تجربة لأفكار أول شاشة في موقع شركة تكنولوجيا وتعليم. فيها افتتاحية كود بيتكتب، فيديو حقيقي مالي الشاشة، روبوت بيتحرك مع الماوس أو الإصبع، وروبوت بيتركّب مع النزول في الصفحة. ألوان كحلي وسماوي، عربي من اليمين للشمال.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0B3B5B;--teal:#1F7E9F;--sky:#38D5EC;--ink:#061A2E;--paper:#F5FAFD;--text:#0E2B40;--muted:#557387}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:var(--text);background:var(--paper);line-height:1.7;overflow-x:hidden}
+.en{font-family:"Space Grotesk","IBM Plex Sans Arabic",sans-serif}
+a{color:inherit;text-decoration:none}
+.wrap{width:min(1180px,92vw);margin-inline:auto}
+.idea{display:inline-flex;gap:8px;align-items:center;background:rgba(56,213,236,.16);color:#0A6F8A;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:600}
+.dark .idea{color:#BFF3FB}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:14px;font-weight:700;font-size:17px;border:2px solid transparent;cursor:pointer;font-family:inherit;transition:transform .2s}
+.btn:hover{transform:translateY(-3px)}
+.b1{background:var(--sky);color:#062033}
+.b2{color:#fff;border-color:rgba(255,255,255,.7);background:transparent}
+
+/* idea 4: code intro */
+#intro{position:fixed;inset:0;z-index:50;background:var(--ink);display:flex;align-items:center;justify-content:center;direction:ltr}
+#intro.gone{pointer-events:none}
+#intro .ed{width:min(720px,88vw);background:#0A2740;border:1px solid rgba(56,213,236,.25);border-radius:18px;box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden;transition:opacity .35s,transform .35s}
+#intro.open .ed{opacity:0;transform:scale(.94)}
+#intro .bar{display:flex;gap:8px;align-items:center;padding:12px 16px;background:#082035;color:#7FA6BD;font:500 13px "JetBrains Mono",monospace}
+#intro .bar i{width:11px;height:11px;border-radius:50%;background:#1F7E9F}
+#intro .bar i:first-child{background:#38D5EC}
+#intro pre{margin:0;padding:22px 24px 26px;font:400 clamp(15px,2.3vw,21px)/1.9 "JetBrains Mono",monospace;color:#DCEBF5;min-height:210px;white-space:pre-wrap}
+#intro .k{color:#38D5EC}#intro .s{color:#9BE8B5}#intro .c{color:#5E8AA3}
+#intro .cur{display:inline-block;width:.6em;height:1.1em;background:var(--sky);vertical-align:-.2em;animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#intro .skip{position:absolute;bottom:26px;right:26px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:8px 18px;font:500 14px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+#intro .cv{position:absolute;inset:-6% -22%;display:flex;transform:skewX(-12deg);pointer-events:none}
+#intro .cv b{flex:1;transform:translateY(105%);transition:transform .7s cubic-bezier(.7,0,.2,1)}
+#intro .cv b:nth-child(1){background:var(--navy)}#intro .cv b:nth-child(2){background:var(--teal);transition-delay:.1s}#intro .cv b:nth-child(3){background:var(--sky);transition-delay:.2s}
+#intro.open .cv b{transform:translateY(0)}
+#intro.reveal{background:transparent}
+#intro.reveal .ed,#intro.reveal .skip{display:none}
+#intro.reveal .cv b{transform:translateY(-106%)}
+
+/* idea 1: video hero */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;background:var(--ink);color:#fff;overflow:hidden}
+.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,26,46,.1),rgba(6,26,46,.4) 40%,rgba(6,26,46,.88)),linear-gradient(0deg,rgba(6,26,46,.95),transparent 50%)}
+.top{position:absolute;top:0;inset-inline:0;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:18px 4vw}
+.top img{height:54px;background:#fff;border-radius:14px;padding:6px 12px}
+.top nav{display:flex;gap:26px;font-weight:600;font-size:15px}
+.hc{position:relative;z-index:2;width:100%;padding:150px 0 40px}
+.hc .in{display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+.up{opacity:0;transform:translateY(36px);transition:opacity .8s,transform .8s}
+.go .up{opacity:1;transform:none}
+.go .up:nth-child(2){transition-delay:.12s}.go .up:nth-child(3){transition-delay:.24s}.go .up:nth-child(4){transition-delay:.36s}.go .up:nth-child(5){transition-delay:.5s}
+h1{font-size:clamp(40px,6.6vw,96px);line-height:1.12;margin:0;font-weight:700;text-shadow:0 6px 30px rgba(0,0,0,.35)}
+h1 em{font-style:normal;color:var(--sky)}
+.lead{font-size:clamp(16px,1.5vw,20px);color:#DCEBF5;max-width:600px;margin:0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.doors{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;margin-top:26px}
+.door{display:flex;flex-direction:column;padding:16px 20px;border-radius:18px;background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);border-bottom:5px solid var(--c);transition:transform .25s,background .25s}
+.door:hover{transform:translateY(-6px);background:rgba(255,255,255,.18)}
+.door b{font-size:19px}.door span{color:#C9DEEA;font-size:15px}
+.nova{position:absolute;inset-inline-end:3%;bottom:0;width:min(230px,17vw);z-index:2;filter:drop-shadow(0 18px 26px rgba(0,0,0,.45));animation:fl 4.5s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-14px)}}
+.down{position:absolute;bottom:14px;left:50%;z-index:3;color:#fff;font-size:13px;opacity:.8;transform:translateX(-50%);animation:fl 2s ease-in-out infinite}
+
+section.s{padding:clamp(60px,8vw,120px) 0}
+h2{font-size:clamp(28px,3.6vw,50px);line-height:1.25;margin:14px 0 10px}
+.sub{color:var(--muted);font-size:clamp(16px,1.4vw,19px);max-width:640px;margin:0}
+
+/* idea 2: mouse robot */
+.dark{background:var(--ink);color:#fff}
+.dark .sub{color:#A9C6D6}
+.play{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(24px,4vw,60px);align-items:center}
+.stage{position:relative;border-radius:26px;overflow:hidden;border:2px solid rgba(56,213,236,.35);box-shadow:0 30px 80px rgba(0,0,0,.45);cursor:ew-resize;touch-action:pan-y;aspect-ratio:16/9;background:#082035}
+.stage img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.stage .hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(6,26,46,.8);color:#fff;border-radius:999px;padding:7px 18px;font-size:14px;font-weight:600;white-space:nowrap;transition:opacity .4s}
+.stage.used .hint{opacity:0}
+.track{position:absolute;top:0;inset-inline:0;height:5px;background:rgba(255,255,255,.15)}
+.track i{display:block;height:100%;width:0;background:var(--sky)}
+
+/* idea 3: scroll build */
+.build{height:340vh;position:relative;background:#fff}
+.pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;align-items:center}
+.pin .g{display:grid;grid-template-columns:1fr 1.3fr;gap:clamp(24px,4vw,60px);align-items:center;width:100%}
+.frame{border-radius:26px;overflow:hidden;aspect-ratio:16/9;background:#E6F1F6;box-shadow:0 30px 70px -20px rgba(8,38,61,.4);border:6px solid #fff;outline:1px solid #D6E6EE}
+.frame img{width:100%;height:100%;object-fit:cover;display:block}
+.steps{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.st{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid #DCE8EF;color:var(--muted);transition:all .35s}
+.st i{font-style:normal;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#E6F1F6;font-weight:700;flex:none;transition:all .35s}
+.st.on{border-color:var(--sky);background:#EAFAFD;color:var(--text);transform:translateX(-8px);box-shadow:0 12px 26px -14px rgba(8,38,61,.4)}
+.st.on i{background:var(--navy);color:#fff}
+.bar2{height:8px;border-radius:99px;background:#E6F1F6;margin-top:18px;overflow:hidden}
+.bar2 i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--navy),var(--teal),var(--sky))}
+.end{padding:70px 0;text-align:center;background:var(--ink);color:#C9DEEA}
+.end b{color:#fff;font-size:22px;display:block;margin-bottom:6px}
+
+@media (max-width:860px){
+.top nav{display:none}.nova{display:none}.doors{grid-template-columns:1fr}.hc{padding-top:120px}
+.hero .shade{background:linear-gradient(0deg,rgba(6,26,46,.96) 45%,rgba(6,26,46,.45))}
+.play,.pin .g{grid-template-columns:1fr}
+.pin .g>div:first-child{order:2}.steps{gap:6px;margin-top:12px}.st{padding:8px 12px;font-size:14px}.st i{width:28px;height:28px}
+.pin h2{font-size:24px;margin:6px 0}.pin .sub{display:none}
+}
+@media (prefers-reduced-motion:reduce){.up{transition:none}.nova,.down{animation:none}}
+</style>
+</head>
+<body>
+
+<div id="intro" aria-hidden="true">
+  <div class="ed"><div class="bar"><i></i><i></i><i></i><span>technova.py</span></div><pre id="code"></pre></div>
+  <div class="cv"><b></b><b></b><b></b></div>
+  <button class="skip" id="skip" type="button">تخطّي</button>
+</div>
+
+<header class="hero" id="hero">
+  <video src="a/hero.mp4" poster="a/hero.jpg" autoplay muted loop playsinline></video>
+  <div class="shade"></div>
+  <div class="top"><img src="a/logo.png" alt="TechNova"><nav class="en"><a href="#i2">Education</a><a href="#i2">Smart Solutions</a><a href="#i3">R&amp;D</a></nav><a class="btn b1" style="min-height:44px;font-size:15px" href="#i2">سجّل ابنك</a></div>
+  <img class="nova" src="a/nova-pointing.webp" alt="Nova">
+  <div class="hc"><div class="wrap in">
+    <span class="idea up" style="color:#BFF3FB">فكرة 4 (الافتتاحية) + فكرة 1 (فيديو حقيقي)</span>
+    <h1 class="up">بنعلّم التكنولوجيا…<br><em>وبنبنيها.</em></h1>
+    <p class="lead up">TechNova تلات أقسام بيكمّلوا بعض: تعليم البرمجة والروبوتكس والذكاء الاصطناعي، حلول تقنية للفنادق والشركات، ومعمل أبحاث وتطوير.</p>
+    <div class="row up"><a class="btn b1" href="#i2">سجّل ابنك في كورس</a><a class="btn b2" href="#i3">اطلب حل لشغلك</a></div>
+    <div class="doors up">
+      <a class="door" style="--c:#38D5EC" href="#i2"><b class="en">Education</b><span>كورسات لابنك ولجهتك</span></a>
+      <a class="door" style="--c:#EAF6FB" href="#i2"><b class="en">Smart Solutions</b><span>أنظمة ومواقع وتطبيقات</span></a>
+      <a class="door" style="--c:#1F7E9F" href="#i3"><b class="en">R&amp;D</b><span>المعمل اللي ورا كل حاجة</span></a>
+    </div>
+  </div></div>
+  <span class="down">انزل ↓</span>
+</header>
+
+<section class="s dark" id="i2">
+  <div class="wrap play">
+    <div>
+      <span class="idea">فكرة 2 · الروبوت بيتحرك مع إيدك</span>
+      <h2>حرّك الماوس… والروبوت يمشي</h2>
+      <p class="sub">ده روبوت حقيقي بناه طلابنا. حرّك الماوس (أو صباعك) يمين وشمال فوق الصورة، وشوفه بيتحرك قدامهم.</p>
+    </div>
+    <div class="stage" id="stage"><img id="mimg" src="a/m/m001.jpg" alt="روبوت بناه الطلاب بيتحرك على الترابيزة"><div class="track"><i id="mbar"></i></div><span class="hint">↔ حرّك هنا</span></div>
+  </div>
+</section>
+
+<section class="build" id="i3">
+  <div class="pin"><div class="wrap g">
+    <div>
+      <span class="idea">فكرة 3 · بيتركّب وإنت نازل</span>
+      <h2>من القطعة للروبوت</h2>
+      <p class="sub">كمّل نزول: كل ما تنزل، الطالب بيكمّل تركيب الروبوت قدامك.</p>
+      <div class="steps" id="steps">
+        <div class="st on"><i>1</i>بنبدأ بالقطع والشاسيه</div>
+        <div class="st"><i>2</i>بنركّب المواتير والعجل</div>
+        <div class="st"><i>3</i>بنوصّل الدايرة والأسلاك</div>
+        <div class="st"><i>4</i>بنبرمجه ونشغّله</div>
+      </div>
+      <div class="bar2"><i id="sbar"></i></div>
+    </div>
+    <div class="frame"><img id="simg" src="a/s/001.jpg" alt="طالب بيركّب روبوت خطوة خطوة"></div>
+  </div></div>
+</section>
+
+<div class="end"><b>دي صفحة تجربة</b>اللقطات من فيديوهات الحصص الحالية، ولو صوّرنا مخصوص للموقع النتيجة هتبقى أقوى بكتير.</div>
+
+<script>
+(function(){
+  var intro=document.getElementById('intro'),code=document.getElementById('code'),hero=document.getElementById('hero'),done=false;
+  var lines=[['c','# TechNova'],['','robot = TechNova.',['k','build'],'()'],['','robot.',['k','learn'],'(',['s','"code"'],', ',['s','"robotics"'],', ',['s','"AI"'],')'],['','robot.',['k','start'],'()'],['c','>>> running...']];
+  function finish(){ if(done)return; done=true; intro.classList.add('open');
+    setTimeout(function(){intro.classList.add('reveal');hero.classList.add('go');},800);
+    setTimeout(function(){intro.style.display='none';},1700); }
+  document.getElementById('skip').addEventListener('click',finish);
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){intro.style.display='none';hero.classList.add('go');done=true;}
+  else{
+    var flat=[];lines.forEach(function(l,i){var cls=l[0];l.slice(1).forEach(function(p){var c=cls,t=p;if(typeof p!=='string'){c=p[0];t=p[1];}t.split('').forEach(function(ch){flat.push([c,ch]);});});if(i<lines.length-1)flat.push(['','\n']);});
+    var n=0,cur=document.createElement('span');cur.className='cur';code.appendChild(cur);
+    var tm=setInterval(function(){ if(done){clearInterval(tm);return;}
+      for(var k=0;k<2&&n<flat.length;k++,n++){var f=flat[n],last=cur.previousSibling;
+        if(last&&last.nodeType===1&&last.dataset.c===f[0]&&f[1]!=='\n'){last.textContent+=f[1];}
+        else{var sp=document.createElement('span');sp.dataset.c=f[0];if(f[0])sp.className=f[0];sp.textContent=f[1];code.insertBefore(sp,cur);} }
+      if(n>=flat.length){clearInterval(tm);setTimeout(finish,450);} },28);
+  }
+
+  function pad(i){return ('00'+i).slice(-3);}
+  function preload(prefix,count){var a=[];for(var i=1;i<=count;i++){var im=new Image();im.src=prefix+pad(i)+'.jpg';a.push(im);}return a;}
+  var M=62,S=60,mi=document.getElementById('mimg'),mbar=document.getElementById('mbar'),stage=document.getElementById('stage'),mf=preload('a/m/m',M),lastM=0;
+  function setM(x){var r=stage.getBoundingClientRect(),p=Math.min(1,Math.max(0,(r.right-x)/r.width)),i=Math.round(p*(M-1));
+    if(i!==lastM){lastM=i;mi.src=mf[i].src;} mbar.style.width=Math.round(p*100)+'%';stage.classList.add('used');}
+  stage.addEventListener('mousemove',function(e){setM(e.clientX);});
+  stage.addEventListener('touchmove',function(e){if(e.touches[0])setM(e.touches[0].clientX);},{passive:true});
+
+  var sec=document.getElementById('i3'),si=document.getElementById('simg'),sbar=document.getElementById('sbar'),st=document.querySelectorAll('#steps .st'),sf=preload('a/s/',S),lastS=0,tick=false;
+  function onScroll(){tick=false;var r=sec.getBoundingClientRect(),tot=r.height-window.innerHeight,p=Math.min(1,Math.max(0,-r.top/tot)),i=Math.round(p*(S-1));
+    if(i!==lastS){lastS=i;si.src=sf[i].src;} sbar.style.width=Math.round(p*100)+'%';
+    var a=Math.min(3,Math.floor(p*4));for(var k=0;k<st.length;k++)st[k].classList.toggle('on',k===a);}
+  window.addEventListener('scroll',function(){if(!tick){tick=true;requestAnimationFrame(onScroll);}},{passive:true});
+  onScroll();
+})();
+</script>
+</body>
+</html>
