@@ -7950,3 +7950,52 @@ model PartnerCollection {
   @@index([partnerId, status])
   @@index([invoiceId])
 }
+
+/// Partners B3: a child a partner body wants registered / on a trial / on its waiting list (one by one or a class list).
+/// Plain ids, no relations (additive). The family's mobile is never shown back to the body.
+model PartnerLead {
+  id           String    @id @default(cuid())
+  partnerId    String    @db.VarChar(40)
+  campusId     String?   @db.VarChar(40)
+  byUserId     String    @db.VarChar(40)
+  kind         String    @db.VarChar(10) // REGISTER | TRIAL | WAITING
+  batch        String?   @db.VarChar(40) // set for rows of one class-list file
+  groupId      String?   @db.VarChar(40)
+  childName    String    @db.VarChar(120)
+  birthDate    String?   @db.VarChar(10)
+  className    String?   @db.VarChar(60)
+  parentName   String?   @db.VarChar(120)
+  phone        String    @db.VarChar(20)
+  note         String?   @db.VarChar(300)
+  status       String    @default("NEW") @db.VarChar(10) // NEW | CONTACTED | ENROLLED | DROPPED
+  studentId    String?   @db.VarChar(40)
+  crmContactId String?   @db.VarChar(40)
+  decidedById  String?   @db.VarChar(40)
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([partnerId, phone, childName])
+  @@index([partnerId, status])
+  @@index([status])
+}
+
+/// Partners B3: a notice from TechNova to one partner (partnerId) or to all (null; optionally one way of working).
+model PartnerNotice {
+  id          String   @id @default(cuid())
+  partnerId   String?  @db.VarChar(40)
+  coop        String?  @db.VarChar(12)
+  title       String   @db.VarChar(160)
+  body        String   @db.Text
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@index([partnerId])
+}
+
+model PartnerNoticeRead {
+  noticeId String   @db.VarChar(40)
+  userId   String   @db.VarChar(40)
+  readAt   DateTime @default(now())
+
+  @@id([noticeId, userId])
+}

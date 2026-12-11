@@ -35,19 +35,19 @@ describe('the door of a partner account (middleware allow-list)', () => {
 
 describe('screens by way of working and role', () => {
   it('a referral body gets its link, no groups', () => {
-    expect(screensFor(['REFERRAL'], 'MANAGER')).toEqual(['home', 'referral', 'people', 'start'])
+    expect(screensFor(['REFERRAL'], 'MANAGER')).toEqual(['home', 'register', 'referral', 'people', 'start'])
   })
   it('a sponsor reads the seats', () => {
-    expect(screensFor(['SPONSOR'], 'VIEWER')).toEqual(['home', 'seats', 'start'])
+    expect(screensFor(['SPONSOR'], 'VIEWER')).toEqual(['home', 'register', 'seats', 'start'])
   })
   it('teaching kinds get groups + today; only the manager gets people', () => {
     for (const c of ['HOSTING', 'PROGRAMME', 'LICENCE'] as const) {
-      expect(screensFor([c], 'COORDINATOR')).toEqual(['home', 'groups', 'today', 'requests', 'start'])
+      expect(screensFor([c], 'COORDINATOR')).toEqual(['home', 'groups', 'today', 'requests', 'register', 'reports', 'start'])
       expect(screensFor([c], 'MANAGER')).toContain('people')
     }
   })
   it('several ways add up', () => {
-    expect(screensFor(['HOSTING', 'REFERRAL', 'SPONSOR'], 'MANAGER')).toEqual(['home', 'groups', 'today', 'requests', 'referral', 'seats', 'people', 'start'])
+    expect(screensFor(['HOSTING', 'REFERRAL', 'SPONSOR'], 'MANAGER')).toEqual(['home', 'groups', 'today', 'requests', 'register', 'referral', 'seats', 'reports', 'people', 'start'])
   })
   it('roles: money and people = manager; a viewer writes nothing', () => {
     expect([seesMoney('MANAGER'), seesMoney('COORDINATOR'), seesMoney('VIEWER')]).toEqual([true, false, false])

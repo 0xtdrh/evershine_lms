@@ -121,3 +121,41 @@ export function demoOps(coop: Coop) {
     cancelRule: 'ASK', cancelPerMonth: 2, noticeHours: 24, cancelledThisMonth: 1, issueTopics: ['CURRICULUM', 'KIT', 'OTHER'],
   }
 }
+
+/** B3: the «registration» screen of the sample body. */
+export function demoGrowth(coop: Coop) {
+  const g = GROUPS[coop]
+  const teach = g.length > 0
+  return {
+    leads: [
+      { id: 'l1', kind: 'REGISTER', child: 'سارة أحمد', className: teach ? '2أ' : null, mobile: '•••••••• 678', state: 'ENROLLED', at: '2026-11-20', fromList: false },
+      { id: 'l2', kind: 'TRIAL', child: 'عمر خالد', className: null, mobile: '•••••••• 412', state: 'CONTACTED', at: '2026-12-05', fromList: false },
+      { id: 'l3', kind: 'WAITING', child: 'يوسف علي', className: null, mobile: '•••••••• 903', state: 'NEW', at: '2026-12-09', fromList: false },
+    ],
+    counts: { all: 3, enrolled: 1, waiting: 1 },
+    groups: g.map((x) => ({ id: x.id, name: x.name })),
+    brought: { students: 6, active: 5, counted: 4, incentive: 400, perStudent: 100, months: 2 },
+    waitingAsk: false, waitingForGroup: 8,
+    notices: [{ id: 'n1', title: 'مواعيد الترم الجديد', body: 'الترم الجديد بيبدأ أول فبراير. ابعتلنا قايمة الفصول قبل 20 يناير.', at: '2026-12-08T09:00:00.000Z', read: true }],
+    asks: [{ id: 'a1', number: 'TN-CMP-2026-00012', kind: 'ADMIN', state: 'RESOLVED', text: 'محتاجين نسخة من شهادات الأطفال مطبوعة', answer: 'اتطبعت وهتوصلكم مع المدرب يوم الأحد', at: '2026-12-01T09:00:00.000Z' }],
+    can: { act: false, classList: teach },
+  }
+}
+
+/** B3: the month / term report of the sample body. */
+export function demoReport(coop: Coop, impact: boolean) {
+  const g = GROUPS[coop]
+  const students = g.reduce((n, x) => n + x.students, 0)
+  const opinion = { answers: 14, sessions: 4.6, recommend: 9.1 }
+  if (impact) {
+    const months = ['2026-09', '2026-10', '2026-11', '2026-12'].map((ym, i) => ({ ym, students: Math.max(0, students - (3 - i) * 2), sessionsHeld: g.length * 4, attendancePct: 86 + i, certificates: i === 3 ? students : 0 }))
+    return { partner: DEMO_LABEL, from: '2026-09', to: '2026-12', months, totals: { sessionsHeld: g.length * 16, students, certificates: students, attendancePct: 88 }, opinion }
+  }
+  return {
+    ym: '2026-12', from: '2026-12-01', to: '2026-12-31', partner: DEMO_LABEL,
+    totals: { groups: g.length, students, sessionsHeld: g.length * 4, sessionsCancelled: 1, attendancePct: 89 },
+    groups: g.map((x) => ({ name: x.name, place: '', level: '', students: x.students, sessionsHeld: 4, sessionsCancelled: 0, attendancePct: 89 })),
+    certificates: 0, opinion,
+  }
+}
+const DEMO_LABEL = 'سنتر المثال (تجربة)'

@@ -28,6 +28,7 @@ import { PartnerRelations } from '@/components/partners/PartnerRelations'
 import { PartnerPortalTab } from '@/components/partners/PartnerPortalTab'
 import { PartnerPackages } from '@/components/partners/PartnerPackages'
 import { PartnerOpsPanel } from '@/components/partners/PartnerOpsPanel'
+import { PartnerGrowthPanel } from '@/components/partners/PartnerGrowthPanel'
 
 export default function PartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -57,6 +58,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
         <TabsList className="flex-wrap">
           <TabsTrigger value="portal">{L('Cooperation & portal', 'التعاون والبوابة')}</TabsTrigger>
           <TabsTrigger value="ops">{L('Day-to-day', 'التشغيل اليومي')}</TabsTrigger>
+          <TabsTrigger value="growth">{L('Registration & reports', 'التسجيل والتقارير')}</TabsTrigger>
           <TabsTrigger value="places">{L('Places', 'الأماكن')} ({p.places.length})</TabsTrigger>
           <TabsTrigger value="programs">{L('Levels offered', 'المستويات المتاحة')}</TabsTrigger>
           <TabsTrigger value="rooms">{L('Rooms', 'القاعات')}</TabsTrigger>
@@ -73,6 +75,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
         <Card className="mt-3"><CardContent className="p-4">
           <TabsContent value="portal"><PartnerPortalTab partnerId={p.id} canEdit={can('update')} /></TabsContent>
           <TabsContent value="ops"><PartnerOpsPanel partnerId={p.id} canEdit={can('update')} canManage={can('delete')} canPay={!!perms?.permissions?.fees?.includes('update')} /></TabsContent>
+          <TabsContent value="growth"><PartnerGrowthPanel partnerId={p.id} canEdit={can('update')} canManage={can('delete')} /></TabsContent>
           <TabsContent value="places"><PartnerPlaces p={p} canEdit={can('update')} /></TabsContent>
           <TabsContent value="programs">{p.places.length ? <div className="space-y-5">{p.places.map((x) => <div key={x.id}><p className="mb-1 text-sm font-semibold">{x.name}</p><PlacePrograms campusId={x.id} /></div>)}</div> : <p className="text-sm text-slate-500">{L('Add a place first.', 'ضيف مكان الأول.')}</p>}</TabsContent>
           <TabsContent value="rooms">{p.places.length ? <div className="space-y-5">{p.places.map((x) => <div key={x.id}><p className="mb-1 text-sm font-semibold">{x.name}</p><PlaceRooms campusId={x.id} canEdit={can('update')} /></div>)}</div> : <p className="text-sm text-slate-500">{L('Add a place first.', 'ضيف مكان الأول.')}</p>}</TabsContent>

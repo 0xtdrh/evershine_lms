@@ -1,0 +1,24 @@
+/**
+ * Partners B3: the body's reports. GET ?month=YYYY-MM(&kind=impact) — the month's report, or the term «impact» report
+ * (the last 4 months). Numbers only: never money, never a family's data. Manager + viewer (the coordinator has the day-to-day).
+ */
+import type { NextRequest } from 'next/server'
+import { successResponse } from '@/lib/api-response'
+import { ask, refuse } from '@/lib/partner-portal/http'
+import { portalLog } from '@/lib/partner-portal/server'
+import { impactReport, monthReport } from '@/lib/partner-portal/growth'
+import { demoReport } from '@/lib/partner-portal/demo'
+import { teaches } from '@/lib/partner-portal/rules'
+
+export async function GET(request: NextRequest) {
+  const { ctx, error } = await ask(request)
+  if (error) return error
+  if (!teaches(ctx.coops)) return refuse('NO_SCREEN', 'This screen is not part of your portal · الشاشة دي مش في بوابتك')
+  const q = request.nextUrl.searchParams
+  const impact = q.get('kind') === 'impact'
+  if (ctx.demo) return successResponse(demoReport(ctx.demo, impact))
+  const data = impact ? await impactReport(ctx.partnerId, q.get('month')) : await monthReport(ctx.partnerId, q.get('month'))
+  if (!data) return refuse('NOT_FOUND', 'Choose a month · اختار شهر', 404)
+  await portalLog(ctx, impact ? 'REPORT_IMPACT' : 'REPORT', q.get('month'))
+  return successResponse(data)
+}

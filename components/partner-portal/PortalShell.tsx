@@ -10,16 +10,17 @@ import { useEffect, useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Flag, HeartHandshake, Home as HomeIcon, Link2, Banknote, Inbox, LogOut, MoreHorizontal, Users, UsersRound, Wallet } from 'lucide-react'
+import { CalendarClock, Flag, HeartHandshake, Home as HomeIcon, Link2, Banknote, BarChart3, Inbox, LogOut, UserPlus, MoreHorizontal, Users, UsersRound, Wallet } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { SCREEN_LABELS, SCREENS, type Screen } from '@/lib/partner-portal/rules'
 import { Failed, get, Loading } from './bits'
 import { MoneyScreen } from './money'
 import { CollectScreen, OpsScreen } from './ops'
+import { RegisterScreen, ReportScreen } from './growth'
 import { GroupsScreen, HomeScreen, PeopleScreen, ReferralScreen, SeatsScreen, TodayScreen, WeekScreen, type Home } from './screens'
 
-const ICON: Record<Screen, typeof HomeIcon> = { home: HomeIcon, groups: Users, today: CalendarClock, referral: Link2, seats: HeartHandshake, money: Wallet, people: UsersRound, start: Flag, requests: Inbox, collect: Banknote }
-const VIEW = { home: HomeScreen, groups: GroupsScreen, today: TodayScreen, referral: ReferralScreen, seats: SeatsScreen, money: MoneyScreen, people: PeopleScreen, start: WeekScreen, requests: OpsScreen, collect: CollectScreen }
+const ICON: Record<Screen, typeof HomeIcon> = { home: HomeIcon, groups: Users, today: CalendarClock, referral: Link2, seats: HeartHandshake, money: Wallet, people: UsersRound, start: Flag, requests: Inbox, collect: Banknote, register: UserPlus, reports: BarChart3 }
+const VIEW = { home: HomeScreen, groups: GroupsScreen, today: TodayScreen, referral: ReferralScreen, seats: SeatsScreen, money: MoneyScreen, people: PeopleScreen, start: WeekScreen, requests: OpsScreen, collect: CollectScreen, register: RegisterScreen, reports: ReportScreen }
 
 export function PortalShell() {
   const { locale, setLocale } = useI18n()
