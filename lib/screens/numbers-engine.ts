@@ -295,13 +295,13 @@ async function expenseNumbers(keys: string[], places: Places) {
 }
 
 async function treasuryNumbers(keys: string[], user: User, places: Places) {
-  const accounts = (await prisma.moneyAccount.findMany({ where: places.all ? {} : { campusId: inIds(places.campusIds) } as never, select: { id: true } })).map((a) => a.id)
+  const accounts = (await prisma.moneyAccount.findMany({ where: { kind: { not: 'PARTNER' }, ...(places.all ? {} : { campusId: inIds(places.campusIds) }) } as never, select: { id: true } })).map((a) => a.id)
   const out: Out = {}
   await Promise.all(keys.map(async (k) => {
     if (k === 'TR_TOTAL') {
       const { accountsOverview } = await import('@/lib/treasury/engine')
       const o = await accountsOverview(user as never)
-      out[k] = { value: Math.round(o.accounts.reduce((n, a) => n + a.balance, 0) * 100) / 100, money: true }
+      out[k] = { value: Math.round(o.accounts.filter((a) => a.kind !== 'PARTNER').reduce((n, a) => n + a.balance, 0) * 100) / 100, money: true }
     }
     if (k === 'TR_TRANSFERS') out[k] = { value: await prisma.moneyTransfer.count({ where: { status: 'PENDING', fromAccountId: inIds(accounts) } as never }) }
     if (k === 'TR_COUNTS') out[k] = { value: await prisma.cashCount.count({ where: { status: 'PENDING', accountId: inIds(accounts) } as never }) }

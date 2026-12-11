@@ -1716,6 +1716,8 @@ model MoneyAccount {
   sortOrder      Int             @default(0)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+  /// S820: «money at the partner» — the account of one partner (kind PARTNER), made automatically
+  partnerId      String?         @db.VarChar(40)
   routes         AccountRoute[]
   movements      MoneyMovement[]
 
@@ -5426,6 +5428,9 @@ model Partner {
 
   @@index([joinCode])
   @@index([isActive])
+  /// partners B4: the area of the city it works in + whether it holds it exclusively (for its kind)
+  area                 String?   @db.VarChar(40)
+  exclusiveArea        Boolean   @default(false)
   /// partners B2: new groups are stopped at this partner (money late for long) — set by the owner, never by itself
   newGroupsBlockedAt   DateTime?
   newGroupsBlockedById String?

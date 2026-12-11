@@ -164,6 +164,8 @@ async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Prom
     prisma.partnerStatement.update({ where: { id }, data: { status } }),
   ])
   await audit(userId, 'PAYMENT', id, { direction: p.direction, amount: p.amount, method: p.method })
+  // S820: money the partner held for us goes out of its «held» account
+  try { await (await import('./held')).afterStatementPayment(id, p.direction, p.amount, paidAt, status) } catch (err) { console.error('[partner-held] settle failed', err) }
   return { ok: true, value: { status } }
 }
 

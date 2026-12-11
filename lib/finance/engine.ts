@@ -26,7 +26,7 @@ const moveWhere = (p: Places) => (p.all ? {} : campusWhere(p))
 
 /** Balance now of the accounts in these places (company accounts only with every place). */
 async function balanceNow(p: Places): Promise<number> {
-  const accounts = await prisma.moneyAccount.findMany({ where: { isActive: true, ...(p.all ? {} : campusWhere(p)) }, select: { id: true, openingBalance: true, openingDate: true } })
+  const accounts = await prisma.moneyAccount.findMany({ where: { isActive: true, kind: { not: 'PARTNER' }, ...(p.all ? {} : campusWhere(p)) }, select: { id: true, openingBalance: true, openingDate: true } })
   let total = 0
   for (const a of accounts) {
     const g = await prisma.moneyMovement.groupBy({ by: ['direction'], where: { accountId: a.id, date: { gte: openingStart(a.openingDate) } }, _sum: { amount: true } })

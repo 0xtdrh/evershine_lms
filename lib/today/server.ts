@@ -152,6 +152,9 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   partnerObjections: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).objections : 0),
   partnerProofs: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).proofs : 0),
   partnersLongLate: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).longLate : 0),
+  // partners B4
+  partnersAtRisk: async (c) => (c.places.all ? (await (await import('@/lib/partners/health')).healthCounts()).red : 0),
+  partnerRenewals: async (c) => (c.places.all ? (await (await import('@/lib/partners/health')).healthCounts()).renewals : 0),
   // partners B3
   partnerLeads: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/growth')).growthCounts()).leads : 0),
   partnerWaitingGroups: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/growth')).growthCounts()).waitingGroups : 0),

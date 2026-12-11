@@ -15,6 +15,7 @@ import { AccessDenied } from '@/components/AccessDenied'
 import type { PartnerKind } from '@/lib/partners/rules'
 import { ContractBadge, kindLabel } from '@/components/partners/bits'
 import { PartnersOverview } from '@/components/partners/PartnersOverview'
+import { PartnersHealthBoard } from '@/components/partners/PartnersHealthBoard'
 import { Handshake, Loader2, MapPin, Plus, Search } from 'lucide-react'
 import { PartnerWizard } from '@/components/partners/PartnerWizard'
 import { PortalDemoRow, TravelTimes } from '@/components/partners/PortalExtras'
@@ -51,6 +52,8 @@ export default function PartnersPage() {
       </div>
 
       <PartnersOverview canExportMoney={!!perms?.permissions?.partner_finance?.includes('export')} />
+
+      <PartnersHealthBoard />
 
       {open && canCreate && <PartnerWizard onClose={() => setOpen(false)} />}
 

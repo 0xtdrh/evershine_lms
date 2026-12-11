@@ -14,7 +14,7 @@ export const TASK_KEYS = [
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
-  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'partnerLeads', 'partnerWaitingGroups', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
+  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'partnerLeads', 'partnerWaitingGroups', 'partnersAtRisk', 'partnerRenewals', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
@@ -106,6 +106,8 @@ export const TASKS: TaskDef[] = [
   { key: 'partnerCollections', en: 'Family payments collected by partners to confirm', ar: 'دفعات أهالي حصّلها الشركاء مستنية تأكيد', href: '/dashboard/partners', perm: ['fees', 'update'] },
   { key: 'partnerLeads', en: 'Children partners sent — call the families', ar: 'أطفال بعتهم الشركاء — كلّم العائلات', href: '/dashboard/partners', perm: ['partners', 'update'] },
   { key: 'partnerWaitingGroups', en: 'Partners with enough children waiting for a new group', ar: 'شركاء عندهم أطفال في الانتظار يكفّوا جروب جديد', href: '/dashboard/partners', perm: ['partners', 'update'] },
+  { key: 'partnersAtRisk', en: 'Partners at risk (red) — look at the reasons', ar: 'شركاء في خطر (أحمر) — بص على الأسباب', href: '/dashboard/partners', perm: ['partners', 'update'] },
+  { key: 'partnerRenewals', en: 'Partner contracts ending within 30 days — prepare the renewal', ar: 'عقود شركاء بتخلص خلال 30 يوم — جهّز التجديد', href: '/dashboard/partners', perm: ['partners', 'update'] },
   { key: 'curriculumReview', en: 'Curriculum versions waiting for review', ar: 'نسخ منهج مستنية مراجعة', href: '/dashboard/curriculum', perm: ['curriculum', 'approve'] },
   { key: 'announcementsToApprove', en: 'Announcements waiting for your approval', ar: 'إعلانات مستنية موافقتك', href: '/dashboard/announcements?tab=pending', urgent: true, perm: ['announcements', 'approve'] },
   { key: 'announcementsToConfirm', en: 'Important announcements to confirm you read', ar: 'إعلانات مهمة محتاجة تأكيد إنك قريتها', href: '/dashboard/announcements', urgent: true, roles: [...STAFF, 'TEACHER'] },

@@ -27,12 +27,12 @@ import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { BudgetTab } from '@/components/treasury/BudgetTab'
 import { CashflowTab, ReconcileTab, WhereMoneyTab } from '@/components/treasury/FinanceTabs'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
-import { ACCOUNT_KINDS as KIND_ORDER, ACCOUNT_KIND_LABEL, MOVEMENT_KIND_LABEL, type AccountKind, type MovementKind } from '@/lib/treasury/rules'
+import { ACCOUNT_KINDS, ACCOUNT_KIND_LABEL, MOVEMENT_KIND_LABEL, type AccountKind, type MovementKind } from '@/lib/treasury/rules'
 import { EGP_DENOMINATIONS, countDifference, denominationTotal } from '@/lib/treasury/denominations'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Loader2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 
-interface Account { id: string; name: string; kind: AccountKind; campus: string | null; balance: number; in: number; out: number; isActive: boolean; countedToday: string | null }
+interface Account { id: string; name: string; kind: AccountKind | 'PARTNER'; campus: string | null; balance: number; in: number; out: number; isActive: boolean; countedToday: string | null }
 interface Overview { accounts: Account[]; unplaced: { count: number; in: number; out: number } }
 interface Movement { id: string; date: string; direction: 'IN' | 'OUT'; amount: number; kind: MovementKind; method: string | null; note: string | null; account: string | null }
 interface Transfer { id: string; number: string | null; from: string; to: string; amount: number; date: string; note: string | null; status: string; mine: boolean }
@@ -47,6 +47,9 @@ const STATUS: Record<string, [string, string, string]> = {
   REJECTED: ['Rejected', 'اترفض', 'bg-rose-50 text-rose-700 border-rose-200'],
   CANCELLED: ['Cancelled', 'اتلغى', 'bg-slate-50 text-slate-500 border-slate-200'],
 }
+
+// S820: «held by a partner» accounts are listed last, and are not money in our hands
+const KIND_ORDER = [...ACCOUNT_KINDS, 'PARTNER'] as const
 
 export default function TreasuryPage() {
   const ar = useI18n().locale === 'ar'
@@ -103,7 +106,7 @@ export default function TreasuryPage() {
             <p className="rounded-lg border border-dashed p-4 text-sm text-slate-600">{L('No accounts yet.', 'لسه مفيش حسابات.')} {can('treasury', 'update') && <Link className="font-semibold text-indigo-700 hover:underline" href="/dashboard/admin/finance-settings#accounts">{L('Add them in Settings → Payments', 'ضيفها من الإعدادات ← الدفع')}</Link>}</p>
           )}
           {accounts.length > 1 && (
-            <p className="text-sm text-slate-600">{L('All accounts', 'كل الحسابات')}: <b className="text-lg text-slate-900">{money(accounts.reduce((t, a) => t + a.balance, 0), ar)}</b></p>
+            <p className="text-sm text-slate-600">{L('All accounts', 'كل الحسابات')}: <b className="text-lg text-slate-900">{money(accounts.filter((a) => a.kind !== 'PARTNER').reduce((t, a) => t + a.balance, 0), ar)}</b>{accounts.some((a) => a.kind === 'PARTNER') && <span className="ms-2 text-xs text-slate-500">{L('(without what partners still hold)', '(من غير اللي لسه عند الشركاء)')}</span>}</p>
           )}
           {KIND_ORDER.filter((k) => accounts.some((a) => a.kind === k)).map((k) => {
             const part = accounts.filter((a) => a.kind === k)

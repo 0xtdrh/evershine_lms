@@ -384,6 +384,8 @@ export async function decideCollection(userId: string, partnerId: string, id: st
     return bad(r.message, 'CONFLICT')
   }
   await prisma.partnerCollection.update({ where: { id }, data: { paymentId: r.payment.id, receiptNumber: r.receiptNumber } })
+  // S820: the money is still with the partner → its own account, not the branch cash box
+  try { await (await import('@/lib/partners/held')).placeCollected(r.payment.id, partnerId) } catch (err) { console.error('[partner-held] place failed', err) }
   return { ok: true, value: { status: 'CONFIRMED', receipt: r.receiptNumber } }
 }
 

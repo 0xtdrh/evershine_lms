@@ -121,7 +121,7 @@ export async function undoReconcile(user: Who, accountId: string, moveId: string
 
 /** Per bank / e-wallet account: movements not matched with the bank yet, and the last match. */
 export async function reconcileStatus(user: Who) {
-  const accounts = await prisma.moneyAccount.findMany({ where: { isActive: true, kind: { not: 'CASH' }, ...(await visibleAccountWhere(user)) }, select: { id: true, name: true, kind: true }, orderBy: { name: 'asc' } })
+  const accounts = await prisma.moneyAccount.findMany({ where: { isActive: true, kind: { notIn: ['CASH', 'PARTNER'] }, ...(await visibleAccountWhere(user)) }, select: { id: true, name: true, kind: true }, orderBy: { name: 'asc' } })
   return Promise.all(accounts.map(async (a) => {
     const [open, last] = await Promise.all([
       prisma.moneyMovement.groupBy({ by: ['direction'], where: { accountId: a.id, reconciledAt: null }, _count: { _all: true }, _sum: { amount: true } }),

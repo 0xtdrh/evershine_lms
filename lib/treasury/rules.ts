@@ -9,7 +9,9 @@ import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 
 export const ACCOUNT_KINDS = ['CASH', 'BANK', 'INSTAPAY', 'EWALLET', 'GATEWAY', 'OTHER'] as const
 export type AccountKind = (typeof ACCOUNT_KINDS)[number]
-export const ACCOUNT_KIND_LABEL: Record<AccountKind, [string, string]> = {
+export const ACCOUNT_KIND_LABEL: Record<AccountKind | 'PARTNER', [string, string]> = {
+  // S820: made automatically per partner, never chosen by hand (so it is not in ACCOUNT_KINDS)
+  PARTNER: ['Held by a partner', 'عند شريك'],
   CASH: ['Cash box', 'خزنة كاش'], BANK: ['Bank account', 'حساب بنك'], INSTAPAY: ['InstaPay', 'InstaPay'],
   EWALLET: ['Mobile wallet', 'محفظة موبايل'], GATEWAY: ['Online gateway', 'دفع أونلاين'], OTHER: ['Other', 'أخرى'],
 }
