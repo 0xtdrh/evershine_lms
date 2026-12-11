@@ -11,3 +11,5 @@ python -I -X utf8 brand_colors.py
 python -I -X utf8 footer2.py
 python -I -X utf8 polish.py
 python -I -X utf8 make_en.py
+python -I -X utf8 outcomes.py
+python -I -X utf8 perf_seo.py
