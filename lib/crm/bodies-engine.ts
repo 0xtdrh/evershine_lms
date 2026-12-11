@@ -29,13 +29,41 @@ async function contactFor(user: User, id: string) {
 export async function listDeals(user: User, q: { owner?: string; status?: string } = {}) {
   const p = await loadPlaces(user)
   const s = await crmSettings()
-  const deals = await prisma.crmOpportunity.findMany({ where: { status: q.status || 'OPEN' }, orderBy: { updatedAt: 'desc' }, take: 300 })
+  const status = q.status || 'OPEN'
+  // the place / owner filter now sits in the query (it ran AFTER the 300-row cap, so deals of other places took rows
+  // and the numbers were short): no relation in the schema, so the files allowed are looked up first
+  const contactWhere = { ...(p.all ? {} : { OR: [{ campusId: null }, { campusId: { in: p.campusIds } }, { ownerId: user.id }] }), ...(q.owner === 'me' ? { ownerId: user.id } : {}) }
+  let where: { status: string; contactId?: { in: string[] } } = { status }
+  if (Object.keys(contactWhere).length) {
+    const withDeals = (await prisma.crmOpportunity.groupBy({ by: ['contactId'], where: { status } })).map((g) => g.contactId)
+    const allowed = await prisma.crmContact.findMany({ where: { id: { in: withDeals }, ...contactWhere }, select: { id: true } })
+    where = { status, contactId: { in: allowed.map((c) => c.id) } }
+  }
+  const [deals, groups] = await Promise.all([
+    prisma.crmOpportunity.findMany({ where, orderBy: { updatedAt: 'desc' }, take: 300 }),
+    // the numbers (forecast + per stage) over EVERY matching deal; by chance too, so «expected» stays exact
+    prisma.crmOpportunity.groupBy({ by: ['stage', 'chance'], where, _count: { _all: true }, _sum: { value: true } }),
+  ])
   const contacts = await prisma.crmContact.findMany({
-    where: { id: { in: deals.map((d) => d.contactId) }, ...(p.all ? {} : { OR: [{ campusId: null }, { campusId: { in: p.campusIds } }, { ownerId: user.id }] }), ...(q.owner === 'me' ? { ownerId: user.id } : {}) },
+    where: { id: { in: [...new Set(deals.map((d) => d.contactId))] } },
     select: { id: true, name: true, orgName: true, kind: true, ownerId: true, phone: true },
   })
   const rows = deals.filter((d) => contacts.some((c) => c.id === d.contactId)).map((d) => ({ ...d, value: d.value == null ? null : Number(d.value), contact: contacts.find((c) => c.id === d.contactId)! }))
-  return { stages: s.bodyStages, rows, forecast: forecast(rows) }
+  const byStage: Record<string, number> = {}
+  let count = 0
+  let total = 0
+  let expected = 0
+  for (const g of groups) {
+    const n = g._count._all
+    const v = Number(g._sum.value ?? 0)
+    count += n
+    total += v
+    expected += (v * g.chance) / 100
+    if (g.stage) byStage[g.stage] = (byStage[g.stage] ?? 0) + n
+  }
+  // same answer as the pure `forecast` (open deals only), counted in the database
+  const fc = status === 'OPEN' ? { count, total, expected: Math.round(expected) } : forecast([])
+  return { stages: s.bodyStages, rows, forecast: fc, counts: { all: count, byStage } }
 }
 
 export async function saveDeal(user: User, contactId: string, v: { id?: string | null; title: string; value?: number | null; stage?: string | null; expectedAt?: string | null }) {

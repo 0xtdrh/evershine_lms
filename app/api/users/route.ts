@@ -104,6 +104,21 @@ export async function GET(request: NextRequest) {
     // M0: accounts of the person's places (+ their own)
   Object.assign(where, userWhere(await requestPlaces(session.user), session.user.id))
 
+  // ?summary=1 → the numbers of the Admins tab over EVERY matching account (the screen used to
+  // count only the 10 rows of the page it shows)
+  if (searchParams.get('summary') === '1') {
+    const userIs = { user: where }
+    const [superAdmins, a, b, c, d] = await Promise.all([
+      prisma.user.count({ where: { AND: [where, { role: 'SUPER_ADMIN' as Role }] } }),
+      prisma.admin.findMany({ where: userIs, select: { campusId: true }, distinct: ['campusId'] }),
+      prisma.branchManager.findMany({ where: userIs, select: { campusId: true }, distinct: ['campusId'] }),
+      prisma.secretary.findMany({ where: userIs, select: { campusId: true }, distinct: ['campusId'] }),
+      prisma.marketingStaff.findMany({ where: { ...userIs, campusId: { not: null } }, select: { campusId: true }, distinct: ['campusId'] }),
+    ])
+    const campuses = new Set([...a, ...b, ...c, ...d].map((r) => r.campusId).filter(Boolean))
+    return successResponse({ superAdmins, campuses: campuses.size })
+  }
+
   const [total, users] = await prisma.$transaction([
       prisma.user.count({ where }),
       prisma.user.findMany({

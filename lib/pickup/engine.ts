@@ -128,7 +128,12 @@ export async function deskList(p: { all: boolean; campusIds: string[]; groupIds:
   const tel = (v: string) => (role === 'TEACHER' ? null : phonesHidden(role) ? maskPhone(v) : v)
   const day = cairoToday()
   const where = p.all ? { day } : { day, OR: [{ campusId: { in: p.campusIds } }, { classSectionId: { in: p.groupIds } }] }
-  const logs = await prisma.pickupLog.findMany({ where, orderBy: { endedAt: 'asc' }, take: 300 })
+  // safety: EVERY child still waiting is listed (no cap); only the handed-over rows are capped (newest 300)
+  const [waitingLogs, handedLogs] = await Promise.all([
+    prisma.pickupLog.findMany({ where: { ...where, handedAt: null }, orderBy: { endedAt: 'asc' } }),
+    prisma.pickupLog.findMany({ where: { ...where, handedAt: { not: null } }, orderBy: { handedAt: 'desc' }, take: 300 }),
+  ])
+  const logs = [...waitingLogs, ...handedLogs]
   const sids = [...new Set(logs.map((l) => l.studentId))]
   const gids = [...new Set(logs.map((l) => l.classSectionId))]
   const [students, people, groups] = await Promise.all([

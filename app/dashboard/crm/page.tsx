@@ -49,10 +49,11 @@ export default function CrmPage() {
     if (p.get('late') || p.get('owner')) setF((x) => ({ ...x, late: p.get('late') ? '1' : '', owner: p.get('owner') ?? '' }))
   }, [])
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
-  const { data, isLoading } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && !tab })
+  const { data, isLoading } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; lateCount?: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && !tab })
   const { data: opts } = useQuery({ queryKey: ['crm-options'], queryFn: () => fetchApi<Options>('/api/crm/options'), enabled: ready && can('crm', 'read'), staleTime: 300_000 })
   if (ready && !can('crm', 'read')) return <AccessDenied title={L('Customer follow-up', 'متابعة العملاء')} message={L('You do not have access.', 'مالكش صلاحية.')} />
-  const lateCount = data?.rows.filter((r) => r.step.key === 'LATE_FIRST').length ?? 0
+  // the real number from the server (every matching file), not the late ones among the rows shown
+  const lateCount = data?.lateCount ?? 0
 
   return (
     <PageFrame width="max-w-5xl" phoneBar={can('crm', 'create') && !tab}>

@@ -6,6 +6,7 @@ import { checkPermission, CAMPUS_SCOPED_ROLES } from '@/lib/rbac'
 import type { Role } from '@prisma/client'
 import { qFieldEnum, qInt } from '@/lib/http/query'
 import { mayReadMedical } from '@/lib/sensitive/rules'
+import { studentNameMatch } from '@/lib/students/name-search'
 
 export async function GET(req: Request) {
   try {
@@ -33,7 +34,20 @@ export async function GET(req: Request) {
     // 2026-10-23 (live test): online requests come in WITHOUT a branch (the public form does not ask) — they belong to
     // every front desk until someone approves them into a branch; otherwise only all-places staff ever saw them
     const placeLimit = campusWhere(await requestPlaces(session.user), 'preferredCampusId')
-    if (Object.keys(placeLimit).length) where.AND = [{ OR: [placeLimit, { preferredCampusId: null }, { preferredCampusId: '' }] }]
+    where.AND = []
+    if (Object.keys(placeLimit).length) where.AND.push({ OR: [placeLimit, { preferredCampusId: null }, { preferredCampusId: '' }] })
+    // search (the box on the screen was never sent): applicant names or any phone on the request, inside the place filter
+    const q = (searchParams.get('search') ?? '').trim().slice(0, 80)
+    if (q) {
+      const digits = q.replace(/[\s\-()+]/g, '')
+      const phoneFields = ['phoneNumber', 'guardianPhoneNumber', 'fatherPhoneNumber', 'motherPhoneNumber'] as const
+      where.AND.push({
+        OR: [
+          ...studentNameMatch(q),
+          ...(/^\d{3,}$/.test(digits) ? phoneFields.map((f) => ({ [f]: { contains: digits } })) : []),
+        ],
+      })
+    }
 
     const [requests, total] = await Promise.all([
       prisma.admissionRequest.findMany({

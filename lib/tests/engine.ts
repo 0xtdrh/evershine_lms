@@ -94,10 +94,17 @@ export async function deleteTest(id: string) {
 /** Who took it, their result, and how many got each result. */
 export async function testResults(id: string) {
   const t = await getTest(id)
-  const rows = await prisma.testAttempt.findMany({ where: { testId: id }, orderBy: { createdAt: 'desc' }, take: 300 })
-  const byOutcome = t.outcomes.map((o) => ({ key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, count: rows.filter((r) => r.outcomeKey === o.key).length }))
+  // the numbers count EVERY try; only the list is capped
+  const [rows, started, finished, grouped] = await Promise.all([
+    prisma.testAttempt.findMany({ where: { testId: id }, orderBy: { createdAt: 'desc' }, take: 300 }),
+    prisma.testAttempt.count({ where: { testId: id } }),
+    prisma.testAttempt.count({ where: { testId: id, finishedAt: { not: null } } }),
+    prisma.testAttempt.groupBy({ by: ['outcomeKey'], where: { testId: id, outcomeKey: { not: null } }, _count: { _all: true } }),
+  ])
+  const n = new Map(grouped.map((g) => [g.outcomeKey, g._count._all]))
+  const byOutcome = t.outcomes.map((o) => ({ key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, count: n.get(o.key) ?? 0 }))
   return {
-    started: rows.length, finished: rows.filter((r) => r.finishedAt).length, byOutcome,
+    started, finished, byOutcome, shown: rows.length,
     rows: rows.map((r) => ({ id: r.id, name: r.name, childName: r.childName, phone: r.phone, age: r.age, outcomeKey: r.outcomeKey, finishedAt: r.finishedAt, createdAt: r.createdAt, source: r.source, shareToken: r.finishedAt ? r.shareToken : null })),
   }
 }

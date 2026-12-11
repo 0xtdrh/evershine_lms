@@ -17,6 +17,9 @@ function egyptDayBounds(now = new Date()) {
   return { start: cairoMidnight(today), end: cairoNextMidnight(today) }
 }
 
+/** rows shown per band (the numbers are always counted over all of them) */
+const BAND_CAP = 150
+
 export async function GET() {
   const { session, error } = await requireSession()
   if (error || !session) return error!
@@ -26,11 +29,23 @@ export async function GET() {
   // M0: follow-ups of students of the person's places
   const studentIds = await visibleStudentIds(await requestPlaces(session.user))
   const { start, end } = egyptDayBounds()
-  const rows = await prisma.contactLog.findMany({
-    where: { followUpAt: { not: null, lt: new Date(end.getTime() + 14 * 86_400_000) }, followUpDoneAt: null, ...(studentIds && { studentId: { in: studentIds } }) },
-    orderBy: { followUpAt: 'asc' },
-    take: 300,
-  })
+  // each band is read on its own (capped) and COUNTED on its own: before, one list of 300 sorted oldest-first
+  // could be filled by old overdue ones, so «today» / «upcoming» and every number came out wrong
+  const base = { followUpDoneAt: null, ...(studentIds && { studentId: { in: studentIds } }) }
+  const bands = {
+    overdue: { ...base, followUpAt: { not: null, lt: start } },
+    today: { ...base, followUpAt: { gte: start, lt: end } },
+    upcoming: { ...base, followUpAt: { gte: end, lt: new Date(end.getTime() + 14 * 86_400_000) } },
+  }
+  const [overdueRows, todayRows, upcomingRows, overdueCount, todayCount, upcomingCount] = await Promise.all([
+    prisma.contactLog.findMany({ where: bands.overdue, orderBy: { followUpAt: 'asc' }, take: BAND_CAP }),
+    prisma.contactLog.findMany({ where: bands.today, orderBy: { followUpAt: 'asc' }, take: BAND_CAP }),
+    prisma.contactLog.findMany({ where: bands.upcoming, orderBy: { followUpAt: 'asc' }, take: BAND_CAP }),
+    prisma.contactLog.count({ where: bands.overdue }),
+    prisma.contactLog.count({ where: bands.today }),
+    prisma.contactLog.count({ where: bands.upcoming }),
+  ])
+  const rows = [...overdueRows, ...todayRows, ...upcomingRows]
   const students = await prisma.student.findMany({
     where: { id: { in: [...new Set(rows.map((r) => r.studentId))] } },
     select: { id: true, firstName: true, lastName: true, registrationNumber: true, guardians: { select: { id: true, firstName: true, lastName: true, phoneNumber: true } } },
@@ -52,8 +67,10 @@ export async function GET() {
       guardian: g ? { name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber } : null,
     }
   }
-  const overdue = rows.filter((r) => r.followUpAt! < start).map(shape)
-  const today = rows.filter((r) => r.followUpAt! >= start && r.followUpAt! < end).map(shape)
-  const upcoming = rows.filter((r) => r.followUpAt! >= end).map(shape)
-  return successResponse({ overdue, today, upcoming, counts: { overdue: overdue.length, today: today.length, upcoming: upcoming.length } })
+  return successResponse({
+    overdue: overdueRows.map(shape),
+    today: todayRows.map(shape),
+    upcoming: upcomingRows.map(shape),
+    counts: { overdue: overdueCount, today: todayCount, upcoming: upcomingCount },
+  })
 }

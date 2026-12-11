@@ -142,13 +142,18 @@ export default function SettingsPage() {
   const totalAdmins = adminsData?.pagination.total ?? 0
   const activeCampuses = campusesData?.data ?? []
 
-  // Dynamic Summary metrics for Admin Tab
-  const superAdminsCount = adminsList.filter((a: any) => a.role === 'SUPER_ADMIN').length
-  const uniqueCampusesCount = new Set(
-    adminsList
-      .map((a: any) => a.adminProfile?.campusName)
-      .filter((name: any) => name && name !== 'Unassigned')
-  ).size
+  // Summary numbers for the Admin tab — counted on the server over EVERY matching account
+  // (they used to count only the 10 rows of the page on screen)
+  const adminRolesParam = adminRoleFilter === 'ALL' ? 'ADMIN,SUPER_ADMIN,BRANCH_MANAGER,SECRETARY,MARKETING' : adminRoleFilter
+  const { data: adminsSummary, refetch: refetchAdminsSummary } = useQuery({
+    queryKey: ['admin-accounts-list', 'summary', adminSearch, adminRoleFilter],
+    queryFn: () => fetchApi<{ superAdmins: number; campuses: number }>(
+      `/api/users?query=${encodeURIComponent(adminSearch)}&role=${adminRolesParam}&summary=1`
+    ),
+    enabled: isAdmin && activeTab === 'admins',
+  })
+  const superAdminsCount = adminsSummary?.superAdmins ?? 0
+  const uniqueCampusesCount = adminsSummary?.campuses ?? 0
 
   // Password strength logic
   const calculatePasswordStrength = (pass: string) => {
@@ -407,7 +412,7 @@ export default function SettingsPage() {
       setAdminRole('ADMIN')
       setAdminCampusId('')
       setAdminDepartment('')
-      refetchAdmins()
+      refetchAdmins(); refetchAdminsSummary()
     } catch (err: any) {
       setAdminSubmitError(err.message || 'Could not provision new administrative account.')
     } finally {
@@ -440,7 +445,7 @@ export default function SettingsPage() {
       })
       notify.success(L('Admin Updated', 'الحساب اتحدّث'), { description: 'Administrator profile assignments saved successfully.' })
       setEditingAdmin(null)
-      refetchAdmins()
+      refetchAdmins(); refetchAdminsSummary()
     } catch (err: any) {
       setAdminSubmitError(err.message || 'Could not save administrative assignments.')
     } finally {

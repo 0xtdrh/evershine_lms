@@ -13,6 +13,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
+import { reserveBalance } from '@/lib/finance/reserve'
 
 const querySchema = z.object({
   campusId: z.string().cuid().optional(),
@@ -64,10 +65,9 @@ export async function GET(req: NextRequest) {
       prisma.reserveFundLedger.count({ where }),
     ])
 
-    // Running total is always the last entry's cumulativeTotal
-    const currentBalance = entries.length > 0
-      ? Number(entries[0].cumulativeTotal)
-      : 0
+    // The balance is the sum of every contribution of the chosen place (the year filter and
+    // the page only narrow the table), never the running total of the newest row shown.
+    const currentBalance = await reserveBalance(campusId)
 
     return successResponse({
       entries,

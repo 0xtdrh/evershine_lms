@@ -24,6 +24,8 @@ type User = { id: string; role: string }
 const PORTAL = ['STUDENT', 'PARENT', 'GUARDIAN']
 export const canUseWork = (role: string) => !PORTAL.includes(role)
 const can = (u: User, a: 'create' | 'read' | 'update') => checkPermission(u.role as never, 'work_tasks', a)
+/** «my tasks» outside a project keeps finished tasks this many days */
+const DONE_KEEP_DAYS = 30
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER']
 
 /** People this person may give tasks to: himself, or (work_tasks:create) staff + instructors of his places. */
@@ -64,19 +66,25 @@ export async function listTasks(user: User, q: { scope?: 'MINE' | 'GIVEN' | 'TEA
   const team = q.scope === 'TEAM'
   const ids = team ? await visibleIds(user) : null
   if (team && ids === null) throw bad('FORBIDDEN', 'No access to the team’s tasks', 'مالكش صلاحية على مهام الفريق')
+  const now = new Date()
   const where = {
-    ...(q.projectId ? { projectId: q.projectId } : {}),
-    ...(q.status === 'OPEN' ? { status: { not: 'DONE' } } : q.status ? { status: q.status } : {}),
-    ...(team ? (ids!.length ? { assigneeId: { in: ids! } } : {}) : q.projectId ? {} : q.scope === 'GIVEN' ? { createdById: user.id, assigneeId: { not: user.id } } : { assigneeId: user.id }),
+    AND: [
+      q.projectId ? { projectId: q.projectId } : {},
+      q.status === 'OPEN' ? { status: { not: 'DONE' } } : q.status ? { status: q.status } : {},
+      team ? (ids!.length ? { assigneeId: { in: ids! } } : {}) : q.projectId ? {} : q.scope === 'GIVEN' ? { createdById: user.id, assigneeId: { not: user.id } } : { assigneeId: user.id },
+      // S173: a postponed task is hidden from its person until its day (the team / the giver still see it) — in the
+      // query now (it was filtered after the 500-row cap)
+      q.scope === 'MINE' ? { OR: [{ snoozedUntil: null }, { snoozedUntil: { lte: today } }, { status: 'DONE' }] } : {},
+      // outside a project, tasks finished more than 30 days ago are left out (they filled the 500 rows and pushed open ones out)
+      !q.projectId && q.status !== 'DONE' ? { OR: [{ status: { not: 'DONE' } }, { doneAt: null }, { doneAt: { gte: new Date(now.getTime() - DONE_KEEP_DAYS * 86_400_000) } }] } : {},
+    ],
   }
   if (q.projectId) await projectFor(user, q.projectId)
-  const rows = (await prisma.workTask.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500 }))
-    // S173: a postponed task is hidden from its person until its day (the team / the giver still see it)
-    .filter((r) => q.scope !== 'MINE' || !r.snoozedUntil || r.snoozedUntil <= today || r.status === 'DONE')
+  const rows = await prisma.workTask.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500 })
   const depStatus = new Map((await prisma.workTask.findMany({ where: { id: { in: rows.map((r) => r.dependsOnId).filter((x): x is string => !!x) } }, select: { id: true, status: true, title: true } })).map((d) => [d.id, d]))
   const names = await staffNames([...new Set(rows.flatMap((r) => [r.assigneeId, r.createdById]))])
   const projects = new Map((await prisma.workProject.findMany({ where: { id: { in: rows.map((r) => r.projectId).filter((x): x is string => !!x) } }, select: { id: true, title: true } })).map((p) => [p.id, p.title]))
-  return sortTasks(rows.map((r) => ({
+  const tasks = sortTasks(rows.map((r) => ({
     id: r.id, title: r.title, notes: r.notes, status: r.status, priority: r.priority, dueDate: r.dueDate, repeat: r.repeat, projectId: r.projectId, project: r.projectId ? projects.get(r.projectId) ?? null : null,
     assigneeId: r.assigneeId, assignee: names.get(r.assigneeId) ?? '—', createdBy: names.get(r.createdById) ?? '—', mine: r.assigneeId === user.id, late: isLate(r, today) || (!!r.deadlineAt && r.status !== 'DONE' && r.deadlineAt < new Date()), doneAt: r.doneAt,
     autoKind: r.autoKind, href: r.href, escalation: r.escalation, autoClosed: !!r.autoClosedAt,
@@ -86,6 +94,15 @@ export async function listTasks(user: User, q: { scope?: 'MINE' | 'GIVEN' | 'TEA
     canManage: r.createdById === user.id || can(user, 'update'),
     needsCheck: r.needsCheck, waitingCheck: r.needsCheck && r.status === 'DONE' && !r.checkedAt, checked: !!r.checkedAt, proof: r.proof, linkType: r.linkType, linkId: r.linkId,
   })), today)
+  // the numbers on the screen («N late», the board columns) counted over EVERY matching task, not the 500 rows
+  // (same rule as `late` above: not done and the date passed, or the automatic deadline passed)
+  const [late, byStatus] = await Promise.all([
+    prisma.workTask.count({ where: { AND: [where, { status: { not: 'DONE' } }, { OR: [{ dueDate: { lt: today } }, { deadlineAt: { lt: now } }] }] } }),
+    prisma.workTask.groupBy({ by: ['status'], where, _count: { _all: true } }),
+  ])
+  const status: Record<string, number> = {}
+  for (const g of byStatus) status[g.status] = g._count._all
+  return { tasks, counts: { late, status, shown: tasks.length, total: Object.values(status).reduce((a, b) => a + b, 0) } }
 }
 
 export async function saveTask(user: User, id: string | null, v: { title: string; notes?: string | null; assigneeId?: string | null; dueDate?: string | null; priority?: Priority; repeat?: Repeat; projectId?: string | null; needsCheck?: boolean; linkType?: string | null; linkId?: string | null }) {

@@ -19,6 +19,8 @@ const createLeaveSchema = z.object({
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  // optional: only one status (the Accounting Hub counts the PENDING ones)
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']).optional(),
 })
 
 // Who can apply (leaves:create) and who reviews / sees all (leaves:approve) comes
@@ -31,7 +33,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const parsed = querySchema.safeParse(Object.fromEntries(searchParams))
   if (!parsed.success) return errors.validation(parsed.error)
-  const { page, limit } = parsed.data
+  const { page, limit, status } = parsed.data
 
   const userRole = session.user.role as Role
   const userId = session.user.id
@@ -48,6 +50,7 @@ export async function GET(request: NextRequest) {
   } else {
     return errors.forbidden()
   }
+  if (status) where = { ...where, status }
 
   const [total, requests] = await prisma.$transaction([
     prisma.leaveRequest.count({ where }),

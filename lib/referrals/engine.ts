@@ -226,7 +226,17 @@ export async function referralSummaryForGuardianUser(userId: string) {
 
 /** Staff report: every referral + the top referrers. */
 export async function referralReport(campusId?: string | null) {
-  const refs = await prisma.referral.findMany({ orderBy: { createdAt: 'desc' }, take: 500 })
+  // place filter INSIDE the where (the referred child's place), so totals + top count every referral
+  let where: { referredStudentId?: { in: string[] } } = {}
+  if (campusId) {
+    const all = await prisma.referral.findMany({ select: { referredStudentId: true } })
+    const inPlace = await prisma.student.findMany({ where: { id: { in: all.map((r) => r.referredStudentId) }, campusId }, select: { id: true } })
+    where = { referredStudentId: { in: inPlace.map((s) => s.id) } }
+  }
+  const [refs, grouped] = await Promise.all([
+    prisma.referral.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500 }),
+    prisma.referral.groupBy({ by: ['referrerGuardianId', 'status'], where, _count: { _all: true }, _sum: { rewardAmount: true } }),
+  ])
   const [students, guardians] = await Promise.all([
     prisma.student.findMany({ where: { id: { in: refs.map((r) => r.referredStudentId) } }, select: { id: true, firstName: true, lastName: true, registrationNumber: true, campusId: true } }),
     prisma.guardian.findMany({ where: { id: { in: [...new Set(refs.map((r) => r.referrerGuardianId))] } }, select: { id: true, firstName: true, lastName: true, phoneNumber: true } }),
@@ -235,7 +245,6 @@ export async function referralReport(campusId?: string | null) {
   const gMap = new Map(guardians.map((g) => [g.id, g]))
   const settings = await getReferralSettings()
   const rows = refs
-    .filter((r) => !campusId || sMap.get(r.referredStudentId)?.campusId === campusId)
     .map((r) => {
       const s = sMap.get(r.referredStudentId)
       const g = gMap.get(r.referrerGuardianId)
@@ -245,18 +254,28 @@ export async function referralReport(campusId?: string | null) {
         referrer: g ? { id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber } : null,
       }
     })
-  const byRef = new Map<string, { name: string; phone: string; count: number; rewarded: number; reward: number }>()
-  for (const r of rows) {
-    if (!r.referrer) continue
-    const x = byRef.get(r.referrer.id) ?? { name: r.referrer.name, phone: r.referrer.phone, count: 0, rewarded: 0, reward: 0 }
-    x.count++
-    if (r.status === 'REWARDED') x.rewarded++
-    x.reward = round2(x.reward + r.reward)
-    byRef.set(r.referrer.id, x)
+  // totals + top referrers from grouped counts over ALL matching referrals (rows stay capped)
+  const byRef = new Map<string, { count: number; rewarded: number; reward: number }>()
+  const totals = { referrals: 0, rewarded: 0, pending: 0, rewardPaid: 0 }
+  for (const g of grouped) {
+    const n = g._count._all
+    const paid = g.status === 'REWARDED' ? Number(g._sum.rewardAmount ?? 0) : 0
+    totals.referrals += n
+    if (g.status === 'REWARDED') totals.rewarded += n
+    if (g.status === 'PENDING') totals.pending += n
+    totals.rewardPaid = round2(totals.rewardPaid + paid)
+    const x = byRef.get(g.referrerGuardianId) ?? { count: 0, rewarded: 0, reward: 0 }
+    x.count += n
+    if (g.status === 'REWARDED') x.rewarded += n
+    x.reward = round2(x.reward + paid)
+    byRef.set(g.referrerGuardianId, x)
   }
-  const top = [...byRef.entries()].map(([id, x]) => ({ id, ...x, ambassador: x.rewarded >= settings.ambassadorAt })).sort((a, b) => b.count - a.count).slice(0, 20)
+  const topIds = [...byRef.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 20)
+  const missing = topIds.map(([id]) => id).filter((id) => !gMap.has(id))
+  if (missing.length) for (const g of await prisma.guardian.findMany({ where: { id: { in: missing } }, select: { id: true, firstName: true, lastName: true, phoneNumber: true } })) gMap.set(g.id, g)
+  const top = topIds.filter(([id]) => gMap.has(id)).map(([id, x]) => { const g = gMap.get(id)!; return { id, name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber, ...x, ambassador: x.rewarded >= settings.ambassadorAt } })
   return {
-    totals: { referrals: rows.length, rewarded: rows.filter((r) => r.status === 'REWARDED').length, pending: rows.filter((r) => r.status === 'PENDING').length, rewardPaid: round2(rows.reduce((a, r) => a + r.reward, 0)) },
+    totals,
     top,
     rows,
   }

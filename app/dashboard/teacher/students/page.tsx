@@ -350,21 +350,21 @@ export default function TeacherMyStudentsPage() {
             <p className="mt-1 sm:mt-3 text-xl sm:text-3xl font-semibold text-emerald-700">
               {(statusCounts.ACTIVE ?? 0).toLocaleString('en-US')}
             </p>
-            <p className="mt-0.5 text-[10px] sm:text-sm text-slate-500 hidden sm:block">{L('On this page', 'في الصفحة دي')}</p>
+            <p className="mt-0.5 text-[10px] sm:text-sm text-slate-500">{L('On this page', 'في الصفحة دي')}</p>
           </div>
           <div className="rounded-xl sm:rounded-3xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
             <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] text-slate-500 font-semibold">{L('On leave', 'في إجازة')}</p>
             <p className="mt-1 sm:mt-3 text-xl sm:text-3xl font-semibold text-amber-700">
               {(statusCounts.ON_LEAVE ?? 0).toLocaleString('en-US')}
             </p>
-            <p className="mt-0.5 text-[10px] sm:text-sm text-slate-500 hidden sm:block">{L('On this page', 'في الصفحة دي')}</p>
+            <p className="mt-0.5 text-[10px] sm:text-sm text-slate-500">{L('On this page', 'في الصفحة دي')}</p>
           </div>
           <div className="rounded-xl sm:rounded-3xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
             <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] text-slate-500 font-semibold">{L('Suspended', 'موقوف')}</p>
             <p className="mt-1 sm:mt-3 text-xl sm:text-3xl font-semibold text-red-700">
               {(statusCounts.SUSPENDED ?? 0).toLocaleString('en-US')}
             </p>
-            <p className="mt-0.5 text-[10px] sm:text-sm text-slate-500 hidden sm:block">{L('On this page', 'في الصفحة دي')}</p>
+            <p className="mt-0.5 text-[10px] sm:text-sm text-slate-500">{L('On this page', 'في الصفحة دي')}</p>
           </div>
         </div>
       </div>

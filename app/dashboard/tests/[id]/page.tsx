@@ -185,6 +185,7 @@ function Answers({ id, outcomes }: { id: string; outcomes: TestOutcome[] }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 text-center"><div className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{L('Started', 'بدأوا')}</p><p className="text-lg font-bold">{data.started}</p></div><div className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{L('Finished', 'خلّصوا')}</p><p className="text-lg font-bold">{data.finished}</p></div></div>
       <div className="flex flex-wrap gap-2">{data.byOutcome.map((o) => <span key={o.key} className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">{title(o.key)}: {o.count}</span>)}</div>
+      {data.started > data.rows.length && <p className="text-xs text-slate-500">{L(`Showing the newest ${data.rows.length} of ${data.started}`, `بيظهر أحدث ${data.rows.length} من ${data.started}`)}</p>}
       {!data.rows.length ? <p className="py-6 text-center text-sm text-slate-400">{L('Nobody yet.', 'لسه محدش.')}</p> : data.rows.map((r) => (
         <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
           <p className="flex justify-between gap-2"><b className="text-slate-900">{r.childName ?? '—'}{r.age != null ? ` · ${L(`${r.age} y`, `${r.age} سنة`)}` : ''}</b><span>{r.finishedAt ? title(r.outcomeKey) : <span className="text-amber-700">{L('Did not finish', 'ماخلّصش')}</span>}</span></p>

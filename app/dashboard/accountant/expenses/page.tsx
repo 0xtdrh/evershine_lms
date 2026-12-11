@@ -144,7 +144,13 @@ export default function AccountantExpensesPage() {
     const accountantName = [item.accountant?.firstName, item.accountant?.lastName].filter(Boolean).join(' ').trim()
     return accountantName || item.recordedByUser?.email || item.recordedByUserId || 'Admin'
   }
-  const total = useMemo(() => expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0), [expenses])
+  // the total of EVERY expense matching the filters, added up on the server (not only the 20 rows shown)
+  const { data: summary } = useQuery({
+    queryKey: ['accountant-expenses', 'summary', queryString],
+    queryFn: () => fetchApi<{ total: number; count: number }>(`/api/accountant/expenses?${queryString}&summary=1`),
+    enabled: canAccess,
+  })
+  const total = summary?.total ?? 0
 
   const { data: expenseColumnSupport, isLoading: isLoadingExpenseColumns, isError: expenseColumnSupportError } = useQuery({
     queryKey: ['expense-column-support'],
@@ -515,7 +521,7 @@ export default function AccountantExpensesPage() {
         <Card>
           <CardHeader>
             <CardTitle>{L('Recent campus expenses', 'آخر مصاريف الفرع')}</CardTitle>
-            <CardDescription>{L('Total recorded this month:', 'إجمالي الشهر ده:')} {formatCurrency(total)}</CardDescription>
+            <CardDescription>{L('Total for these filters:', 'إجمالي المصاريف حسب الفلتر:')} {summary ? formatCurrency(total) : '…'}{summary ? ` (${summary.count} ${L('expense(s)', 'مصروف')})` : ''}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 border-b border-slate-200 pb-4">
             {/* S319: the same filter bar as every list */}

@@ -28,6 +28,8 @@ interface Cfg { familyMode: 'LIST' | 'TEXT'; cities: { city: string; schools: nu
 interface Unlinked { name: string; key: string; city: string | null; count: number; spellings: string[]; match: { id: string; name: string } | null }
 interface Stats {
   totalActive: number; none: number; nonePct: number; rest: number; restPct: number
+  /** every school with an active student (head = the top 10 only) */
+  schoolCount?: number
   head: { schoolId: string; name: string; type: SchoolType; area: string | null; count: number; pct: number; places: { place: string; count: number }[] }[]
   newByMonth: { month: string; count: number }[]
   empty: { id: string; name: string; area: string | null; type: SchoolType }[]
@@ -154,7 +156,7 @@ function StatsTab() {
         </select>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[[String(data.totalActive), L('Active students', 'طلاب شغّالين')], [String(data.head.length), L('Schools with students', 'مدارس فيها طلاب')], [`${data.nonePct}%`, L(`No school (${data.none})`, `من غير مدرسة (${data.none})`)], [String(data.empty.length), L('Schools with nobody yet', 'مدارس مفيش منها حد')]].map(([v, t]) => (
+        {[[String(data.totalActive), L('Active students', 'طلاب شغّالين')], [String(data.schoolCount ?? data.head.length), L('Schools with students', 'مدارس فيها طلاب')], [`${data.nonePct}%`, L(`No school (${data.none})`, `من غير مدرسة (${data.none})`)], [String(data.empty.length), L('Schools with nobody yet', 'مدارس مفيش منها حد')]].map(([v, t]) => (
           <div key={t} className="rounded-xl bg-slate-100 p-3 text-center"><p className="text-2xl font-bold text-slate-900">{v}</p><p className="text-xs text-slate-600">{t}</p></div>
         ))}
       </div>

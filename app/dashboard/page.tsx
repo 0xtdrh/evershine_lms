@@ -155,8 +155,8 @@ export default function DashboardPage() {
   })
 
   const { data: leaveSummary } = useQuery<PaginatedResult<{ id: string }>>({
-    queryKey: ['dashboard-leaves-summary'],
-    queryFn: () => fetchPaginatedApi<{ id: string }>('/api/leaves?limit=1'),
+    queryKey: ['dashboard-leaves-summary', 'pending'],
+    queryFn: () => fetchPaginatedApi<{ id: string }>('/api/leaves?status=PENDING&limit=1'), // only the waiting ones
     enabled: isAdminOrAbove || isFinanceStaff,
   })
 
@@ -236,7 +236,7 @@ export default function DashboardPage() {
       { label: L('Payroll Ledger', 'المرتبات'), href: '/dashboard/salaries', icon: Banknote, color: 'bg-indigo-600 hover:bg-indigo-700' },
     ] : []),
     ...((isAdminOrAbove || isFinanceStaff) ? [
-      { label: leaveCount > 0 ? `${L('Leave requests', 'طلبات الإجازة')} (${leaveCount})` : L('Leave requests', 'طلبات الإجازة'), href: '/dashboard/leaves', icon: Calendar, color: 'bg-amber-600 hover:bg-amber-700' },
+      { label: leaveCount > 0 ? `${L('Leave requests', 'طلبات الإجازة')} (${leaveCount} ${L('waiting', 'مستني')})` : L('Leave requests', 'طلبات الإجازة'), href: '/dashboard/leaves', icon: Calendar, color: 'bg-amber-600 hover:bg-amber-700' },
     ] : []),
   ]
 

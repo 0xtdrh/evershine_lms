@@ -172,26 +172,27 @@ function stepFor(c: { kind?: string; stage: string; score: number; createdAt: Da
 export async function listContacts(user: User, q: { q?: string; kind?: string; status?: string; heat?: string; owner?: string; source?: string; stage?: string; late?: boolean; take?: number; skip?: number }) {
   const s = await crmSettings()
   const now = new Date()
-  const where = {
-    AND: [
-      await whereFor(user),
-      q.kind ? { kind: q.kind } : {},
-      q.status ? { status: q.status } : { status: { in: ['OPEN', 'NOT_NOW'] } },
-      q.owner === 'me' ? { ownerId: user.id } : q.owner === 'none' ? { ownerId: null } : q.owner ? { ownerId: q.owner } : {},
-      q.source ? { OR: [{ firstSource: q.source }, { lastSource: q.source }] } : {},
-      q.stage ? { stage: q.stage } : {},
-      q.heat === 'HOT' ? { score: { gte: 60 } } : q.heat === 'WARM' ? { score: { gte: 30, lt: 60 } } : q.heat === 'COLD' ? { score: { lt: 30 } } : {},
-      q.late ? { firstContactAt: null, firstDueAt: { lt: now }, status: 'OPEN' } : {},
-      q.q ? { OR: [{ name: { contains: q.q } }, { phone: { contains: q.q } }, { orgName: { contains: q.q } }, { email: { contains: q.q } }] } : {},
-    ],
-  }
-  const [rows, total] = await Promise.all([
+  const lateWhere = { firstContactAt: null, firstDueAt: { lt: now }, status: 'OPEN' }
+  const filters = [
+    await whereFor(user),
+    q.kind ? { kind: q.kind } : {},
+    q.status ? { status: q.status } : { status: { in: ['OPEN', 'NOT_NOW'] } },
+    q.owner === 'me' ? { ownerId: user.id } : q.owner === 'none' ? { ownerId: null } : q.owner ? { ownerId: q.owner } : {},
+    q.source ? { OR: [{ firstSource: q.source }, { lastSource: q.source }] } : {},
+    q.stage ? { stage: q.stage } : {},
+    q.heat === 'HOT' ? { score: { gte: 60 } } : q.heat === 'WARM' ? { score: { gte: 30, lt: 60 } } : q.heat === 'COLD' ? { score: { lt: 30 } } : {},
+    q.q ? { OR: [{ name: { contains: q.q } }, { phone: { contains: q.q } }, { orgName: { contains: q.q } }, { email: { contains: q.q } }] } : {},
+  ]
+  const where = { AND: [...filters, q.late ? lateWhere : {}] }
+  const [rows, total, lateCount] = await Promise.all([
     prisma.crmContact.findMany({ where, orderBy: [{ score: 'desc' }, { createdAt: 'asc' }], take: Math.min(200, Math.max(1, Math.floor(q.take ?? 60) || 60)), skip: Math.max(0, Math.floor(q.skip ?? 0) || 0) }),
     prisma.crmContact.count({ where }),
+    // the «Late» chip: counted over EVERY matching file (same filters + the late rule), not over the rows shown
+    prisma.crmContact.count({ where: { AND: [...filters, lateWhere] } }),
   ])
   const owners = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId).filter((x): x is string => !!x))] } }, select: { id: true, displayName: true, email: true } })
   const shaped = rows.map((r) => ({ ...r, heat: heatOf(r.score), step: stepFor(r, now, s), owner: (() => { const o = owners.find((x) => x.id === r.ownerId); return o ? o.displayName || o.email : null })() }))
-  return { total, rows: q.q || q.status || q.kind ? shaped : workOrder(shaped).concat(shaped.filter((r) => r.step.key === 'NONE')) }
+  return { total, lateCount, rows: q.q || q.status || q.kind ? shaped : workOrder(shaped).concat(shaped.filter((r) => r.step.key === 'NONE')) }
 }
 
 export async function getContact(user: User, id: string) {

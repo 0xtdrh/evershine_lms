@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams
     const scope = (['MINE', 'GIVEN', 'TEAM'].includes(sp.get('scope') ?? '') ? sp.get('scope') : 'MINE') as 'MINE' | 'GIVEN' | 'TEAM'
-    const [tasks, list] = await Promise.all([listTasks(user!, { scope, projectId: sp.get('projectId'), status: sp.get('status') }), peopleWithLoad(user!)])
-    return successResponse({ tasks, people: list, canGive: checkPermission(user!.role as never, 'work_tasks', 'create'), canSeeTeam: checkPermission(user!.role as never, 'work_tasks', 'read') })
+    const [{ tasks, counts }, list] = await Promise.all([listTasks(user!, { scope, projectId: sp.get('projectId'), status: sp.get('status') }), peopleWithLoad(user!)])
+    return successResponse({ tasks, counts, people: list, canGive: checkPermission(user!.role as never, 'work_tasks', 'create'), canSeeTeam: checkPermission(user!.role as never, 'work_tasks', 'read') })
   } catch (e) { return fail(e) }
 }
 

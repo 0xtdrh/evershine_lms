@@ -36,11 +36,13 @@ export default function FollowUpsPage() {
     onSuccess: () => { notify.success(L('Done', 'تم')); qc.invalidateQueries({ queryKey: ['follow-ups'] }) },
     onError: (e: Error) => notify.error(e.message || 'Could not save'),
   })
-  const section = (title: string, rows: Row[], tone: string) => (
+  // `total` = the real number from the server (the rows are capped)
+  const section = (title: string, rows: Row[], tone: string, total = rows.length) => (
     <Card>
-      <CardHeader className="pb-2"><CardTitle className={`text-sm ${tone}`}>{title} ({rows.length})</CardTitle></CardHeader>
+      <CardHeader className="pb-2"><CardTitle className={`text-sm ${tone}`}>{title} ({total})</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm">
         {rows.length === 0 && <p className="text-slate-500">{L('Nothing here.', 'مفيش حاجة هنا.')}</p>}
+        {total > rows.length && <p className="text-xs text-slate-500">{L(`Showing the first ${rows.length} of ${total}.`, `ظاهر أول ${rows.length} من ${total}.`)}</p>}
         {rows.map((r) => (
           <div key={r.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
             <div className="min-w-0">
@@ -77,9 +79,9 @@ export default function FollowUpsPage() {
       {error && <p className="text-sm text-rose-600">{(error as Error).message}</p>}
       {data && (
         <>
-          {section(L('Overdue', 'متأخرة'), data.overdue, 'text-rose-700')}
-          {section(L('Today', 'النهارده'), data.today, 'text-indigo-700')}
-          {section(L('Next two weeks', 'الأسبوعين الجايين'), data.upcoming, 'text-slate-700')}
+          {section(L('Overdue', 'متأخرة'), data.overdue, 'text-rose-700', data.counts?.overdue)}
+          {section(L('Today', 'النهارده'), data.today, 'text-indigo-700', data.counts?.today)}
+          {section(L('Next two weeks', 'الأسبوعين الجايين'), data.upcoming, 'text-slate-700', data.counts?.upcoming)}
         </>
       )}
     </div>

@@ -62,5 +62,6 @@ export function schoolShares(rows: { schoolId: string | null; count: number }[],
   const rest = sorted.slice(top).reduce((n, r) => n + r.count, 0)
   const none = rows.filter((r) => !r.schoolId).reduce((n, r) => n + r.count, 0)
   const pct = (n: number) => (total ? Math.round((n / total) * 1000) / 10 : 0)
-  return { total, head: head.map((r) => ({ ...r, pct: pct(r.count) })), rest, restPct: pct(rest), none, nonePct: pct(none) }
+  // schoolCount = EVERY school with a student (head holds only the top ones)
+  return { total, schoolCount: sorted.length, head: head.map((r) => ({ ...r, pct: pct(r.count) })), rest, restPct: pct(rest), none, nonePct: pct(none) }
 }

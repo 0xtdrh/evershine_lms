@@ -633,10 +633,13 @@ function NotificationBell() {
   const { data } = useBellNotifications<Notif>()
   const { data: countsData } = useBadgeCounts()
 
+  // the pulse sends the unread ones in their own list (+ their real number); `data` = the newest READ ones (archive)
+  const bell = data as (typeof data & { unread?: Notif[]; unreadTotal?: number }) | undefined
   const notifications = data?.data ?? []
-  const unreadNotifications = notifications.filter(n => !n.isRead)
+  const unreadNotifications = bell?.unread ?? notifications.filter(n => !n.isRead)
   const readNotifications = notifications.filter(n => n.isRead)
-  const unreadCount = countsData?.total ?? unreadNotifications.length
+  const unreadInbox = bell?.unreadTotal ?? unreadNotifications.length
+  const unreadCount = countsData?.total ?? unreadInbox
 
   const displayedNotifications = activeTab === 'inbox' ? unreadNotifications : readNotifications
 
@@ -856,7 +859,7 @@ function NotificationBell() {
             <div className="flex flex-col border-b border-slate-100 bg-slate-50/50">
               <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
                 <span className="font-bold text-sm text-slate-800">{ar ? 'الإشعارات' : 'Notifications'}</span>
-                {unreadNotifications.length > 0 && (
+                {unreadInbox > 0 && (
                   <button disabled={markAllMutation.isPending}
                     onClick={() => markAllMutation.mutate()}
                     className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition-colors hover:underline"
@@ -879,9 +882,9 @@ function NotificationBell() {
                   <span className="flex items-center gap-1.5">
                     <Inbox className="w-3.5 h-3.5" />
                     {ar ? 'الوارد' : 'Inbox'}
-                    {unreadNotifications.length > 0 && (
+                    {unreadInbox > 0 && (
                       <span className="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">
-                        {unreadNotifications.length}
+                        {unreadInbox}
                       </span>
                     )}
                   </span>

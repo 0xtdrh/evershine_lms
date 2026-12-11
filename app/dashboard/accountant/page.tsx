@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { fetchPaginatedApi } from '@/lib/api-client'
+import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,6 +26,14 @@ interface ExpenseRecord {
   accountant?: { firstName?: string; lastName?: string }
 }
 
+interface ExpenseSummary {
+  total: number
+  thisMonth: number
+  waitingCount: number
+  waitingAmount: number
+  categories: number
+}
+
 export default function AccountantDashboardPage() {
   useI18n() // re-render on a language switch
   const { data: session, status } = useSession()
@@ -39,9 +47,16 @@ export default function AccountantDashboardPage() {
     enabled: canAccess,
   })
 
+  // the cards are counted on the server over every expense (not only the 8 shown below)
+  const { data: summaryData } = useQuery({
+    queryKey: ['accountant-expenses-summary'],
+    queryFn: () => fetchApi<ExpenseSummary>('/api/accountant/expenses/summary'),
+    enabled: canAccess,
+  })
+
   const { data: leaveSummary, isLoading: isLoadingLeaveSummary } = useQuery({
     queryKey: ['accountant-leave-summary'],
-    queryFn: () => fetchPaginatedApi<{ id: string }>('/api/leaves?limit=1'),
+    queryFn: () => fetchPaginatedApi<{ id: string }>('/api/leaves?limit=1&status=PENDING'),
     enabled: canAccess,
   })
 
@@ -67,17 +82,7 @@ export default function AccountantDashboardPage() {
     }
   }
 
-  const summary = useMemo(() => {
-    const currentMonth = new Date()
-    const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)
-
-    const total = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0)
-    const thisMonth = expenses.filter((item) => new Date(item.date) >= monthStart).reduce((sum, item) => sum + Number(item.amount || 0), 0)
-    const approved = expenses.filter((item) => item.isApproved).length
-    const categories = new Set(expenses.map((item) => item.category)).size
-
-    return { total, thisMonth, approved, categories }
-  }, [expenses])
+  const summary = summaryData ?? { total: 0, thisMonth: 0, waitingCount: 0, waitingAmount: 0, categories: 0 }
 
   if (status === 'loading') return null
   if (!canAccess) {
@@ -136,7 +141,7 @@ export default function AccountantDashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-slate-500">{L('Total expenses', 'إجمالي المصاريف')}</CardTitle>
+            <CardTitle className="text-sm text-slate-500">{L('Total approved expenses', 'إجمالي المصاريف المعتمدة')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
@@ -158,13 +163,14 @@ export default function AccountantDashboardPage() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-slate-500">{L('Approved entries', 'مدخلات معتمدة')}</CardTitle>
+            <CardTitle className="text-sm text-slate-500">{L('Waiting for approval', 'مستنية موافقة')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <span className="text-2xl font-black">{summary.approved}</span>
-              <TrendingUp className="h-5 w-5 text-green-600" />
-            </div>
+            <Link href="/dashboard/accountant/expenses" className="flex items-center justify-between">
+              <span className="text-2xl font-black">{summary.waitingCount}</span>
+              <TrendingUp className="h-5 w-5 text-amber-600" />
+            </Link>
+            {summary.waitingCount > 0 && <p className="mt-1 text-xs text-slate-500">{formatCurrency(summary.waitingAmount)} · {L('not counted yet', 'مش محسوبة لسه')}</p>}
           </CardContent>
         </Card>
         <Card>
@@ -188,7 +194,7 @@ export default function AccountantDashboardPage() {
         <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-3xl font-black text-slate-900">{isLoadingLeaveSummary ? 'Loading…' : leaveCount}</p>
-            <p className="text-sm text-slate-600">{L('Total leave requests pending or in review.', 'طلبات الإجازات المستنية أو تحت المراجعة.')}</p>
+            <p className="text-sm text-slate-600">{L('Total leave requests pending or in review.', 'طلبات الإجازات المستنية موافقة.')}</p>
           </div>
           <Button asChild className="bg-amber-600 text-white hover:bg-amber-700">
             <Link href="/dashboard/leaves">{L('Open Leaves Hub', 'افتح الإجازات')}</Link>

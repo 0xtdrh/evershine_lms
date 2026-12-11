@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { ask, askText } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useState, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -103,6 +104,10 @@ export default function AdmissionsDashboard() {
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('PENDING')
+  const [listPage, setListPage] = useState(1)
+  const searchTerm = useDebouncedValue(search.trim())
+  // a new search / status starts again from the first page
+  useEffect(() => { setListPage(1) }, [searchTerm, statusFilter])
   const [selectedRequest, setSelectedRequest] = useState<AdmissionRequest | null>(null)
   const [requestToDelete, setRequestToDelete] = useState<AdmissionRequest | null>(null)
 
@@ -157,8 +162,10 @@ export default function AdmissionsDashboard() {
 
   // Queries
   const { data: reqData, isLoading } = useQuery({
-    queryKey: ['admissions', statusFilter],
-    queryFn: () => fetchPaginatedApi<AdmissionRequest>(`/api/admissions?status=${statusFilter}&limit=20`),
+    queryKey: ['admissions', statusFilter, searchTerm, listPage],
+    queryFn: () => fetchPaginatedApi<AdmissionRequest>(
+      `/api/admissions?status=${statusFilter}&limit=20&page=${listPage}${searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ''}`,
+    ),
     enabled: canManageAdmissions,
   })
 
@@ -196,6 +203,10 @@ export default function AdmissionsDashboard() {
   })
 
   const requests = reqData?.data ?? []
+  const requestsTotal = reqData?.pagination.total ?? 0
+  const requestsPages = Math.max(1, reqData?.pagination.totalPages ?? 1)
+  // the last page emptied (approved / deleted) → step back
+  useEffect(() => { if (reqData && listPage > requestsPages) setListPage(requestsPages) }, [reqData, listPage, requestsPages])
   const campuses = campusesData?.data ?? []
   const classSections = Array.isArray(classSectionsData)
     ? classSectionsData
@@ -393,7 +404,7 @@ export default function AdmissionsDashboard() {
       {/* screens (owner 5/12): the same frame as every list */}
       <PageHeader icon={ICONS.admission} title={L('Admission Requests', 'طلبات التسجيل')} help={L('Review online applications, place candidates in a branch, and generate student profiles.', 'راجع طلبات الأونلاين، وسكّن المتقدمين في فرع، واعمل ملفات الطلاب.')} />
       <FilterBar
-        search={{ value: search, onChange: setSearch, placeholder: L('Search CNIC or Name...', 'دوّر بالرقم القومي أو الاسم...') }}
+        search={{ value: search, onChange: setSearch, placeholder: L('Search by name or phone...', 'دوّر بالاسم أو رقم التليفون...') }}
         quick={(['PENDING', 'APPROVED', 'DECLINED'] as const).map((st) => ({
           key: st, active: statusFilter === st, onClick: () => setStatusFilter(st),
           label: st === 'PENDING' ? L('Pending Review', 'مستني مراجعة') : st === 'APPROVED' ? L('Approved', 'اتوافق') : L('Declined', 'اترفض'),
@@ -429,7 +440,7 @@ export default function AdmissionsDashboard() {
                       <EmptyState
                         icon={User}
                         title={search ? L('Nothing matches your search', 'مفيش نتايج للبحث ده') : L('No requests here', 'مفيش طلبات هنا')}
-                        description={search ? L('Try another name or ID.', 'جرّب اسم أو رقم تاني.') : L('New online requests show up here.', 'طلبات الأونلاين الجديدة بتظهر هنا.')}
+                        description={search ? L('Try another name or phone.', 'جرّب اسم أو رقم تاني.') : L('New online requests show up here.', 'طلبات الأونلاين الجديدة بتظهر هنا.')}
                       />
                     </TableCell>
                   </TableRow>
@@ -497,6 +508,16 @@ export default function AdmissionsDashboard() {
                 )}
               </TableBody>
             </Table>
+        </div>
+        {/* the real number of requests (server total) + pages: the list used to stop at the first 20 */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
+          <span>{requestsTotal} {L('request(s)', 'طلب')}{requestsPages > 1 ? ` · ${L('page', 'صفحة')} ${listPage} / ${requestsPages}` : ''}</span>
+          {requestsPages > 1 && (
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={listPage <= 1 || isLoading} onClick={() => setListPage((p) => Math.max(1, p - 1))}>{L('Previous', 'اللي قبلها')}</Button>
+              <Button size="sm" variant="outline" disabled={listPage >= requestsPages || isLoading} onClick={() => setListPage((p) => p + 1)}>{L('Next', 'اللي بعدها')}</Button>
+            </div>
+          )}
         </div>
       </motion.div>
 

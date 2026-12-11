@@ -90,15 +90,34 @@ export default function LeavesPage() {
     queryFn: () => fetchPaginatedApi<LeaveRequest>('/api/leaves?limit=100'),
     enabled: !!session && (isAdmin || canApply),
   })
+  // the waiting queue is fetched on its own (the 100 newest of ALL requests could push old waiting ones out)
+  const { data: pendingData } = useQuery({
+    queryKey: ['leaves', 'pending'],
+    queryFn: () => fetchPaginatedApi<LeaveRequest>('/api/leaves?status=PENDING&limit=100'),
+    enabled: !!session && (isAdmin || canApply),
+  })
+  // the numbers per status = the server's total of each status (not a count of the rows on screen)
+  const { data: statusCounts } = useQuery({
+    queryKey: ['leaves', 'counts'],
+    queryFn: async () => {
+      const [p, a, r] = await Promise.all(
+        (['PENDING', 'APPROVED', 'REJECTED'] as const).map((st) => fetchPaginatedApi<LeaveRequest>(`/api/leaves?status=${st}&limit=1`)),
+      )
+      return { pending: p.pagination.total, approved: a.pagination.total, rejected: r.pagination.total }
+    },
+    enabled: !!session && (isAdmin || canApply),
+  })
   const leaves = leavesData?.data ?? []
-  const pending = leaves.filter(l => l.status === 'PENDING')
+  const totalCount = leavesData?.pagination.total ?? leaves.length
+  const pending = pendingData?.data ?? []
   const reviewed = leaves.filter(l => l.status !== 'PENDING')
   const isApplicant = !isAdmin && canApply
   const myLeaves = isApplicant ? leaves : reviewed
   const sortedMyLeaves = [...myLeaves].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  const myPendingCount = sortedMyLeaves.filter(l => l.status === 'PENDING').length
-  const myApprovedCount = sortedMyLeaves.filter(l => l.status === 'APPROVED').length
-  const myRejectedCount = sortedMyLeaves.filter(l => l.status === 'REJECTED').length
+  const myPendingCount = statusCounts?.pending ?? pending.length
+  const myApprovedCount = statusCounts?.approved ?? 0
+  const myRejectedCount = statusCounts?.rejected ?? 0
+  const historyCount = isApplicant ? totalCount : Math.max(0, totalCount - myPendingCount)
 
   const submitMutation = useMutation<unknown, unknown, LeaveApplicationPayload>({
     mutationFn: (d) => fetchApi('/api/leaves', { method: 'POST', body: JSON.stringify(d) }),
@@ -167,7 +186,7 @@ export default function LeavesPage() {
     )
   }
 
-  const reviewTarget = leaves.find(l => l.id === reviewId)
+  const reviewTarget = pending.find(l => l.id === reviewId) ?? leaves.find(l => l.id === reviewId)
 
   return (
     // same frame as every list screen (PageFrame classes; the motion wrapper keeps the entry animation)
@@ -299,7 +318,7 @@ export default function LeavesPage() {
               <CardHeader className="pb-3 border-b border-slate-100">
                 <CardTitle className="text-lg font-bold text-indigo-700 flex items-center gap-2">
                   <ShieldAlert className="w-5 h-5" /> {L('Pending Approvals', 'مستني موافقة')}
-                  {pending.length > 0 && <span className="ml-1 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">{pending.length}</span>}
+                  {myPendingCount > 0 && <span className="ml-1 bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">{myPendingCount}</span>}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -341,12 +360,12 @@ export default function LeavesPage() {
           {!isAdmin && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-3xl border border-slate-200/80 bg-slate-50 p-4 shadow-sm">
               <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{L('Total Requests', 'كل الطلبات')}</p>
-              <p className="mt-3 text-3xl font-semibold text-slate-900">{leaves.length}</p>
+              <p className="mt-3 text-3xl font-semibold text-slate-900">{totalCount}</p>
               <p className="mt-2 text-xs text-slate-500">{L('Your leave requests', 'طلبات إجازتك')}</p>
             </div>
             <div className="rounded-3xl border border-amber-200/80 bg-amber-50/80 p-4 shadow-sm">
               <p className="text-xs uppercase tracking-[0.24em] text-amber-700">{L('Pending', 'مستني')}</p>
-              <p className="mt-3 text-3xl font-semibold text-amber-900">{pending.length}</p>
+              <p className="mt-3 text-3xl font-semibold text-amber-900">{myPendingCount}</p>
               <p className="mt-2 text-xs text-amber-700">{L('Requests awaiting review', 'طلبات مستنية مراجعة')}</p>
             </div>
             <div className="rounded-3xl border border-emerald-200/80 bg-emerald-50/80 p-4 shadow-sm">
@@ -370,8 +389,8 @@ export default function LeavesPage() {
               </CardTitle>
               <p className="text-sm text-slate-500 mt-1">
                 {isAdmin
-                  ? `${sortedMyLeaves.length} ${L('request(s)', 'طلب')}`
-                  : `${sortedMyLeaves.length} ${L('request(s)', 'طلب')} — ${myPendingCount} ${L('waiting', 'مستني')}، ${myApprovedCount} ${L('approved', 'اتوافق')}، ${myRejectedCount} ${L('rejected', 'اترفض')}`}
+                  ? `${historyCount} ${L('request(s)', 'طلب')}`
+                  : `${historyCount} ${L('request(s)', 'طلب')} — ${myPendingCount} ${L('waiting', 'مستني')}، ${myApprovedCount} ${L('approved', 'اتوافق')}، ${myRejectedCount} ${L('rejected', 'اترفض')}`}
               </p>
             </CardHeader>
             <CardContent className="p-0">

@@ -10,7 +10,7 @@ import { withNamedLock } from '@/lib/db/named-lock'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces } from '@/lib/places/server'
-import { DEFAULT_GUARANTEE, flowFor, guaranteeOn, guaranteeReport, guaranteeSettingsSchema, inWindow, refundMethod, type GuaranteeAnswer, type GuaranteeSettings } from './rules'
+import { DEFAULT_GUARANTEE, flowFor, guaranteeOn, guaranteeSettingsSchema, inWindow, refundMethod, type GuaranteeAnswer, type GuaranteeSettings } from './rules'
 import { cairoMidnight } from '@/lib/dates/cairo'
 
 export class GuaranteeError extends Error {
@@ -152,15 +152,46 @@ async function decideOnce(staffUserId: string, answerId: string, approve: boolea
 
 /** Staff list + report (places-limited). */
 export async function guaranteeList(user: { id: string; role: string }, status?: string | null) {
-  const p = await loadPlaces(user)
-  const rows = await prisma.guaranteeAnswer.findMany({ where: status ? { status } : {}, orderBy: { createdAt: 'desc' }, take: 300 })
+  const where = { ...(await visibleAnswersWhere(user)), ...(status ? { status } : {}) }
+  // the report counts EVERY visible answer (not only the rows shown)
+  const [counts, rows] = await Promise.all([
+    prisma.guaranteeAnswer.groupBy({ by: ['answer', 'status'], where, _count: { _all: true } }),
+    prisma.guaranteeAnswer.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300 }),
+  ])
   const students = await prisma.student.findMany({ where: { id: { in: rows.map((r) => r.studentId) } }, select: { id: true, firstName: true, lastName: true, campusId: true, registrationNumber: true } })
   const groups = await prisma.classSection.findMany({ where: { id: { in: rows.map((r) => r.classSectionId) } }, select: { id: true, className: true, campusId: true } })
-  const visible = rows.filter((r) => p.all || p.campusIds.includes(groups.find((g) => g.id === r.classSectionId)?.campusId ?? students.find((s) => s.id === r.studentId)?.campusId ?? ''))
   return {
-    report: guaranteeReport(visible),
-    rows: visible.map((r) => ({ ...r, student: students.find((s) => s.id === r.studentId) ?? null, group: groups.find((g) => g.id === r.classSectionId)?.className ?? null })),
+    report: reportFromCounts(counts.map((c) => ({ answer: c.answer, status: c.status, n: c._count._all }))),
+    rows: rows.map((r) => ({ ...r, student: students.find((s) => s.id === r.studentId) ?? null, group: groups.find((g) => g.id === r.classSectionId)?.className ?? null })),
   }
+}
+
+/** Same numbers as `guaranteeReport`, from grouped counts. */
+function reportFromCounts(c: { answer: string; status: string; n: number }[]) {
+  const sum = (f: (x: { answer: string; status: string }) => boolean) => c.reduce((a, x) => a + (f(x) ? x.n : 0), 0)
+  const total = sum(() => true)
+  const unhappy = sum((x) => x.answer === 'UNHAPPY')
+  return { total, happy: sum((x) => x.answer === 'HAPPY'), change: sum((x) => x.answer === 'CHANGE'), unhappy, refunded: sum((x) => x.status === 'REFUNDED'), unhappyPct: total ? Math.round((unhappy / total) * 100) : 0 }
+}
+
+/** Place filter as a `where`: the group's place, else (group gone) the student's place. */
+async function visibleAnswersWhere(user: { id: string; role: string }): Promise<Record<string, unknown>> {
+  const p = await loadPlaces(user)
+  if (p.all) return {}
+  const used = await prisma.guaranteeAnswer.groupBy({ by: ['classSectionId'] })
+  const ids = used.map((u) => u.classSectionId)
+  const groups = await prisma.classSection.findMany({ where: { id: { in: ids } }, select: { id: true, campusId: true } })
+  const mine = groups.filter((g) => p.campusIds.includes(g.campusId)).map((g) => g.id)
+  const known = new Set(groups.map((g) => g.id))
+  const gone = ids.filter((id) => !known.has(id))
+  let goneIds: string[] = []
+  if (gone.length) {
+    const orphans = await prisma.guaranteeAnswer.findMany({ where: { classSectionId: { in: gone } }, select: { id: true, studentId: true } })
+    const st = await prisma.student.findMany({ where: { id: { in: orphans.map((o) => o.studentId) }, campusId: { in: p.campusIds } }, select: { id: true } })
+    const ok = new Set(st.map((s) => s.id))
+    goneIds = orphans.filter((o) => ok.has(o.studentId)).map((o) => o.id)
+  }
+  return { OR: [{ classSectionId: { in: mine } }, { id: { in: goneIds } }] }
 }
 
 /** Daily: ask the families whose child had the first session in the last day (once — the card stays until answered). */
@@ -183,5 +214,5 @@ export async function guaranteeDailyJob() {
 }
 
 export async function pendingCount(user: { id: string; role: string }) {
-  return (await guaranteeList(user, 'PENDING')).rows.length
+  return prisma.guaranteeAnswer.count({ where: { ...(await visibleAnswersWhere(user)), status: 'PENDING' } })
 }

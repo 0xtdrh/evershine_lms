@@ -10,7 +10,7 @@ import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
-import { errors, errorResponse, createdResponse, paginatedResponse } from '@/lib/api-response'
+import { errors, errorResponse, createdResponse, paginatedResponse, successResponse } from '@/lib/api-response'
 import { createExpenseSchema, expenseQuerySchema } from '@/lib/validation/expense'
 import { expenseCategoryWhere, resolveExpenseCategory } from '@/lib/treasury/expense-category'
 import { getExpenseColumnSupport, isExpensePaymentColumnMissingError } from '@/lib/accounting/expense-columns'
@@ -70,6 +70,13 @@ export async function GET(request: NextRequest) {
     ...(parsed.data.categoryId ? await expenseCategoryWhere(parsed.data.categoryId) : {}),
     ...(Object.keys(dateFilter).length > 0 ? { date: dateFilter } : {}),
     ...(parsed.data.waiting ? { isApproved: false } : {}),
+  }
+
+  // ?summary=1 → the total of EVERY expense matching these filters (the screen used to add up
+  // only the 20 rows it shows)
+  if (searchParams.get('summary') === '1') {
+    const sum = await prisma.expense.aggregate({ where, _sum: { amount: true }, _count: { _all: true } })
+    return successResponse({ total: Number(sum._sum.amount ?? 0), count: sum._count._all })
   }
 
   const supportedColumns = await getExpenseColumnSupport()

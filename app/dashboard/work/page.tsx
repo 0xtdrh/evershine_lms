@@ -35,7 +35,7 @@ import { AttentionLine } from '@/components/ui/attention-line'
 import type { ProjectTemplate } from '@/lib/work/rules'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
-interface TasksData { tasks: Task[]; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean }
+interface TasksData { tasks: Task[]; counts?: { late: number; status: Record<string, number>; shown: number; total: number }; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean }
 interface Project { risk?: boolean; reason?: string | null; id: string; title: string; description: string | null; status: string; startDate: string | null; dueDate: string | null; owner: string; template: ProjectTemplate | null; total: number; done: number; late: number; pct: number }
 
 const PRI: Record<string, [string, string, string]> = { URGENT: ['Urgent', 'عاجل', 'bg-rose-600 text-white'], HIGH: ['High', 'مهم', 'bg-amber-100 text-amber-800'], NORMAL: ['', '', ''], LOW: ['Low', 'مش مستعجل', 'bg-slate-100 text-slate-500'] }
@@ -119,7 +119,9 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
   const rows = (s: Task[]) => s.filter((t) => !undo.hidden(t.id)).map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })}
     onDate={async (dueDate) => { await fetchApi(`/api/work/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ title: t.title, notes: t.notes, assigneeId: t.assigneeId, dueDate: dueDate || null, priority: t.priority, repeat: t.repeat, projectId: t.projectId }) }); refresh() }} onDelete={() => del(t.id)} />)
-  const late = data.tasks.filter((t) => t.late).length
+  // real numbers from the server (every matching task); the list itself is capped
+  const late = data.counts?.late ?? data.tasks.filter((t) => t.late).length
+  const colCount = (s: string) => data.counts?.status[s] ?? data.tasks.filter((t) => t.status === s).length
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -138,12 +140,13 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2">
           {COLS.map(([s, en, ar]) => (
             <div key={s} className="w-[80vw] max-w-xs shrink-0 snap-start space-y-1.5 rounded-2xl bg-slate-100 p-2 sm:w-1/3">
-              <p className="px-1 text-xs font-bold text-slate-600">{L(en, ar)} · {data.tasks.filter((t) => t.status === s).length}</p>
+              <p className="px-1 text-xs font-bold text-slate-600">{L(en, ar)} · {colCount(s)}</p>
               {rows(data.tasks.filter((t) => t.status === s))}
             </div>
           ))}
         </div>
       ) : <div className="space-y-1.5 tn-stagger">{rows(data.tasks)}</div>}
+      {!!data.counts && data.counts.total > data.counts.shown && <p className="text-center text-xs text-slate-500">{L(`Showing ${data.counts.shown} of ${data.counts.total} tasks.`, `ظاهر ${data.counts.shown} من ${data.counts.total} مهمة.`)}</p>}
     </div>
   )
 }

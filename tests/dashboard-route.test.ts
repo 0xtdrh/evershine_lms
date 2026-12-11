@@ -11,7 +11,7 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => {
     attendance: { findMany: vi.fn() },
     enrollmentAttendanceRecord: { findMany: vi.fn() },
     exam: { findMany: vi.fn() },
-    reserveFundLedger: { findFirst: vi.fn() },
+    reserveFundLedger: { findFirst: vi.fn(), aggregate: vi.fn() },
     $transaction: vi.fn(),
   }
 
@@ -38,6 +38,7 @@ describe('GET /api/dashboard', () => {
     mockPrisma.exam.findMany.mockReturnValue({})
     mockPrisma.student.findMany.mockReturnValue({})
     mockPrisma.reserveFundLedger.findFirst.mockResolvedValue(null)
+    mockPrisma.reserveFundLedger.aggregate.mockResolvedValue({ _sum: { contributionAmount: null } })
   })
 
   it('computes fee dashboard metrics from invoice and payment ledgers', async () => {
@@ -80,6 +81,14 @@ describe('GET /api/dashboard', () => {
     expect(json.data.students.feePending).toBe(2)
     expect(json.data.students.feeOverdue).toBe(1)
     expect(json.data.finance.metricSource).toBe('fee_invoices_and_payments')
+  })
+
+  it('reserve balance = the sum of every contribution (not the newest row running total)', async () => {
+    mockPrisma.$transaction.mockResolvedValue([1, 1, 0, { _sum: { amount: 0 } }, [], [], [], [], []])
+    mockPrisma.reserveFundLedger.findFirst.mockResolvedValue({ cumulativeTotal: 999, contributionAmount: 500, periodLabel: 'July 2026', transactionDate: new Date() })
+    mockPrisma.reserveFundLedger.aggregate.mockResolvedValue({ _sum: { contributionAmount: 1750 } })
+    const json = await (await GET()).json()
+    expect(json.data.finance.reserveFundBalance).toBe(1750)
   })
 
   it('uses active students as attendance denominator and counts distinct present students', async () => {

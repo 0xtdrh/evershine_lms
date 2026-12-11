@@ -25,7 +25,7 @@ function CallRow({ phone }: { phone: string }) {
 }
 
 export function DealsBoard({ mine }: { mine: boolean }) {
-  const { data, isLoading } = useQuery({ queryKey: ['crm-deals', mine], queryFn: () => fetchApi<{ stages: BodyStage[]; rows: { id: string; title: string; value: number | null; stage: string | null; chance: number; expectedAt: string | null; contact: { id: string; name: string; orgName: string | null; kind: string } }[]; forecast: { count: number; total: number; expected: number } }>(`/api/crm/deals${mine ? '?owner=me' : ''}`) })
+  const { data, isLoading } = useQuery({ queryKey: ['crm-deals', mine], queryFn: () => fetchApi<{ stages: BodyStage[]; rows: { id: string; title: string; value: number | null; stage: string | null; chance: number; expectedAt: string | null; contact: { id: string; name: string; orgName: string | null; kind: string } }[]; forecast: { count: number; total: number; expected: number }; counts?: { all: number; byStage: Record<string, number> } }>(`/api/crm/deals${mine ? '?owner=me' : ''}`) })
   const [stage, setStage] = useState<string | null>(null)
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
   const shown = data.rows.filter((r) => !stage || r.stage === stage)
@@ -37,8 +37,8 @@ export function DealsBoard({ mine }: { mine: boolean }) {
         ))}
       </div>
       <div className="flex gap-1 overflow-x-auto pb-1">
-        <button type="button" onClick={() => setStage(null)} className={`min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold ${!stage ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>{L('All', 'الكل')} ({data.rows.length})</button>
-        {data.stages.map((s) => <button key={s.key} type="button" onClick={() => setStage(s.key)} className={`min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold ${stage === s.key ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>{L(s.en, s.ar)} ({data.rows.filter((r) => r.stage === s.key).length})</button>)}
+        <button type="button" onClick={() => setStage(null)} className={`min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold ${!stage ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>{L('All', 'الكل')} ({data.counts?.all ?? data.rows.length})</button>
+        {data.stages.map((s) => <button key={s.key} type="button" onClick={() => setStage(s.key)} className={`min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold ${stage === s.key ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>{L(s.en, s.ar)} ({data.counts?.byStage[s.key] ?? data.rows.filter((r) => r.stage === s.key).length})</button>)}
       </div>
       {!shown.length ? <Empty en="No open deal here. Open a school / company file → «New deal»." ar="مفيش صفقات هنا. افتح ملف مدرسة أو شركة ← «صفقة جديدة»." /> : (
         <div className="tn-stagger grid gap-2 sm:grid-cols-2">

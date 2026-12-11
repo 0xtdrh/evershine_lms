@@ -83,8 +83,10 @@ function card(s: Row, openObjection: boolean, placeName: string | null, today: s
 }
 
 export async function portalStatements(ctx: PortalCtx) {
-  const [rows, settings, objections, partner] = await Promise.all([
+  const [rows, openRows, settings, objections, partner] = await Promise.all([
     prisma.partnerStatement.findMany({ where: { partnerId: ctx.partnerId, status: { not: 'CANCELLED' } }, orderBy: { periodFrom: 'desc' }, take: 60, include: { payments: true } }),
+    // the balance counts EVERY open statement of THIS partner (the shown list stays capped)
+    prisma.partnerStatement.findMany({ where: { partnerId: ctx.partnerId, status: { in: OPEN } }, select: { status: true, sharedAt: true, totalDue: true, payments: true } }),
     moneySettings(),
     prisma.partnerObjection.findMany({ where: { partnerId: ctx.partnerId, status: 'OPEN' }, select: { statementId: true } }),
     prisma.partner.findUnique({ where: { id: ctx.partnerId }, select: { newGroupsBlockedAt: true } }),
@@ -95,7 +97,7 @@ export async function portalStatements(ctx: PortalCtx) {
   const today = cairoToday()
   const cards = seen.map((s) => card(s as unknown as Row, open.has(s.id), places.find((p) => p.id === s.campusId)?.name ?? null, today, settings))
   // one number at the top: what is open between us, from the partner's side
-  const openRest = seen.filter((s) => OPEN.includes(s.status)).reduce((sum, s) => sum + remaining(Number(s.totalDue), s.payments.map(toPay)), 0)
+  const openRest = openRows.filter(partnerSees).reduce((sum, s) => sum + remaining(Number(s.totalDue), s.payments.map(toPay)), 0)
   return { balance: sideOf(openRest), toReview: cards.filter((c) => c.state === 'REVIEW').length, statements: cards, newGroupsStopped: !!partner?.newGroupsBlockedAt, autoApproveDays: settings.autoApproveDays }
 }
 

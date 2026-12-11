@@ -15,6 +15,7 @@ import { requestPlaces } from '@/lib/places/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
+import { reserveBalance } from '@/lib/finance/reserve'
 import type { Prisma, Role } from '@prisma/client'
 
 export async function GET() {
@@ -212,7 +213,7 @@ export async function GET() {
     finance: {
       totalCollected: Number(totalFeeCollected._sum.amount ?? 0),
       totalPending: totalFeePending,
-      reserveFundBalance: Number(latestReserveFund?.cumulativeTotal ?? 0),
+      reserveFundBalance: role === 'SUPER_ADMIN' ? await reserveBalance() : 0,
       latestReserveContribution: latestReserveFund
         ? {
             amount: Number(latestReserveFund.contributionAmount ?? 0),
