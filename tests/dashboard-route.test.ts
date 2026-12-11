@@ -11,7 +11,7 @@ const { mockAuth, mockPrisma } = vi.hoisted(() => {
     attendance: { findMany: vi.fn() },
     enrollmentAttendanceRecord: { findMany: vi.fn() },
     exam: { findMany: vi.fn() },
-    reserveFundLedger: { findFirst: vi.fn(), aggregate: vi.fn() },
+    reserveFundLedger: { findFirst: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
   }
 
@@ -38,7 +38,7 @@ describe('GET /api/dashboard', () => {
     mockPrisma.exam.findMany.mockReturnValue({})
     mockPrisma.student.findMany.mockReturnValue({})
     mockPrisma.reserveFundLedger.findFirst.mockResolvedValue(null)
-    mockPrisma.reserveFundLedger.aggregate.mockResolvedValue({ _sum: { contributionAmount: null } })
+    mockPrisma.reserveFundLedger.findMany.mockResolvedValue([])
   })
 
   it('computes fee dashboard metrics from invoice and payment ledgers', async () => {
@@ -86,7 +86,12 @@ describe('GET /api/dashboard', () => {
   it('reserve balance = the sum of every contribution (not the newest row running total)', async () => {
     mockPrisma.$transaction.mockResolvedValue([1, 1, 0, { _sum: { amount: 0 } }, [], [], [], [], []])
     mockPrisma.reserveFundLedger.findFirst.mockResolvedValue({ cumulativeTotal: 999, contributionAmount: 500, periodLabel: 'July 2026', transactionDate: new Date() })
-    mockPrisma.reserveFundLedger.aggregate.mockResolvedValue({ _sum: { contributionAmount: 1750 } })
+    mockPrisma.reserveFundLedger.findMany.mockResolvedValue([
+      { id: 'a', campusId: null, periodLabel: 'June 2026', contributionAmount: 1000, transactionDate: new Date('2026-07-01') },
+      { id: 'b', campusId: 'c1', periodLabel: 'June 2026', contributionAmount: 400, transactionDate: new Date('2026-07-02') },
+      { id: 'c', campusId: 'c1', periodLabel: 'July 2026', contributionAmount: 750, transactionDate: new Date('2026-08-01') },
+      { id: 'd', campusId: null, periodLabel: 'August 2026', contributionAmount: -300, transactionDate: new Date('2026-09-01') },
+    ])
     const json = await (await GET()).json()
     expect(json.data.finance.reserveFundBalance).toBe(1750)
   })

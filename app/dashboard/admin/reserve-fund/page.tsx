@@ -41,6 +41,8 @@ interface ReserveEntry {
   periodLabel: string
   notes: string | null
   transactionDate: string
+  counted?: boolean
+  countedAmount?: number
   profitLoss?: {
     periodLabel: string
     grossMargin: number
@@ -121,7 +123,7 @@ export default function ReserveFundPage() {
               <ShieldCheck className="w-8 h-8 text-indigo-400" /> {L('Reserve Fund Ledger', 'دفتر الاحتياطي')}
             </h1>
             <p className="text-indigo-300 text-sm mt-1">
-              {L('Append-only institutional reserve allocation ledger (5% of P&L allocations)', 'سجل مبالغ الاحتياطي (5% من كشوف الأرباح)')}
+              {L('Reserve = 25% of the owner’s share of each month’s profit', 'الاحتياطي = 25% من نصيبك في ربح كل شهر')}
             </p>
           </div>
         </div>
@@ -139,7 +141,9 @@ export default function ReserveFundPage() {
             <CardContent>
               <p className="text-3xl font-black text-indigo-950">{formatCurrency(balance)}</p>
               <p className="text-xs text-gray-400 mt-1">
-                {L('Aggregated from all campus allocations snapshot cycles.', 'مجموع كل كشوف الفروع.')}
+                {campusId
+                  ? L('This branch’s own statements only (for following it).', 'كشوف الفرع ده بس (للمتابعة).')
+                  : L('Each month counted once: the company-wide statement, else the branch ones. A loss month adds nothing.', 'كل شهر بيتحسب مرة: كشف الشركة كلها، ولو مفيش فكشوف الفروع. شهر الخسارة مابيضيفش ولا بيطرح.')}
               </p>
             </CardContent>
           </Card>
@@ -244,8 +248,18 @@ export default function ReserveFundPage() {
                       <td className="px-5 py-4">
                         <span className="font-bold text-slate-800">{entry.periodLabel}</span>
                       </td>
-                      <td className="px-5 py-4 text-emerald-700 font-black">
-                        + {formatCurrency(entry.contributionAmount)}
+                      <td className="px-5 py-4 font-black">
+                        {entry.counted === false ? (
+                          <span className="text-gray-400 line-through">{formatCurrency(entry.contributionAmount)}</span>
+                        ) : (
+                          <span className="text-emerald-700">+ {formatCurrency(entry.countedAmount ?? entry.contributionAmount)}</span>
+                        )}
+                        {entry.counted === false && (
+                          <span className="block text-[11px] font-normal text-gray-400">{L('not counted: the company statement of this month counts', 'مش محسوب: كشف الشركة للشهر ده هو اللي بيتحسب')}</span>
+                        )}
+                        {entry.counted !== false && Number(entry.contributionAmount) < 0 && (
+                          <span className="block text-[11px] font-normal text-gray-400">{L('loss month: counted as 0', 'شهر خسارة: اتحسب صفر')}</span>
+                        )}
                       </td>
                       <td className="px-5 py-4 font-black text-indigo-900">
                         {formatCurrency(entry.cumulativeTotal)}

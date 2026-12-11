@@ -11,6 +11,7 @@ const { mockAuth, mockPrisma, mockTx } = vi.hoisted(() => {
     },
     reserveFundLedger: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       create: vi.fn(),
     },
   }
@@ -69,7 +70,7 @@ describe('POST /api/accountant/profit-loss', () => {
       { id: 'exp-1', title: 'Stationery', category: 'SUPPLIES', amount: 20000, date: new Date().toISOString() },
     ])
     mockTx.profitLossStatement.create.mockResolvedValue({ id: 'pl-1' })
-    mockTx.reserveFundLedger.findFirst.mockResolvedValue({ cumulativeTotal: 10000 })
+    mockTx.reserveFundLedger.findMany.mockResolvedValue([{ id: 'old', campusId: null, periodLabel: 'May 2026', contributionAmount: 10000, transactionDate: new Date('2026-06-01') }])
     mockTx.reserveFundLedger.create.mockResolvedValue({ id: 'ledger-1' })
     mockTx.profitLossStatement.findUnique.mockResolvedValue({
       id: 'pl-1',
@@ -140,6 +141,24 @@ describe('POST /api/accountant/profit-loss', () => {
         contributionAmount: 2500,
         cumulativeTotal: 12500,
       }),
+    }))
+  })
+
+  it('S840: a loss month gives 0 to the owner and the reserve (no minus)', async () => {
+    mockPrisma.feePayment.aggregate.mockResolvedValue({ _sum: { amount: 10000 } })
+    const response = await POST(
+      new NextRequest('http://localhost/api/accountant/profit-loss', {
+        method: 'POST',
+        body: JSON.stringify({ periodLabel: 'July 2026', periodStart: '2026-07-01T00:00:00.000Z', periodEnd: '2026-07-31T23:59:59.000Z', profitPercentage: 20 }),
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    expect(response.status).toBe(201)
+    expect(mockTx.profitLossStatement.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ superAdminAllocation: 0, superAdminMonthlyDraw: 0, reserveContribution: 0 }),
+    }))
+    expect(mockTx.reserveFundLedger.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ contributionAmount: 0, cumulativeTotal: 10000 }),
     }))
   })
 })

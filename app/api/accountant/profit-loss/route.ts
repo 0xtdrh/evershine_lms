@@ -18,6 +18,7 @@
 
 import { logSensitive } from '@/lib/sensitive/engine'
 import { plTotals } from '@/lib/finance/pnl-totals'
+import { reserveRunning, splitProfit } from '@/lib/finance/reserve'
 import { onePlace } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -187,15 +188,16 @@ export async function POST(req: NextRequest) {
     const { totalIncome, totalExpenses, feeItems, expenseItems } = await plTotals(periodStartDate, periodEndDate, campusId ?? null)
 
     // ── Apply business rules ──────────────────────────────────────────────────
+    // S840: a loss month gives 0 to the owner and the reserve (no minus) — lib/finance/reserve.ts
     const grossMargin = totalIncome - totalExpenses
-    const pctFraction = profitPercentage / 100
-    const superAdminAllocation = grossMargin * pctFraction
-    const reserveContribution = requestedReserveContribution ?? superAdminAllocation * 0.25
-    if (reserveContribution > Math.max(0, superAdminAllocation)) {
+    const split = splitProfit(grossMargin, profitPercentage, requestedReserveContribution)
+    if (split.reserve > Math.max(0, split.allocation)) {
       return errors.badRequest('Reserve contribution cannot exceed the SuperAdmin profit allocation')
     }
-    const superAdminMonthlyDraw = superAdminAllocation - reserveContribution
-    const remainingAmount = grossMargin - superAdminAllocation
+    const superAdminAllocation = split.allocation
+    const reserveContribution = split.reserve
+    const superAdminMonthlyDraw = split.draw
+    const remainingAmount = split.remaining
 
     // ── Persist atomically ────────────────────────────────────────────────────
     const statement = await prisma.$transaction(async (tx) => {
@@ -221,14 +223,8 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      // Compute cumulative reserve fund total (append-only)
-      const lastEntry = await tx.reserveFundLedger.findFirst({
-        where: campusId ? { campusId } : {},
-        orderBy: { transactionDate: 'desc' },
-        select: { cumulativeTotal: true },
-      })
-
-      const previousTotal = Number(lastEntry?.cumulativeTotal ?? 0)
+      // the stored running total = the reserve (company rule) after this row; screens work it out again from the rows
+      const previousTotal = reserveRunning(await tx.reserveFundLedger.findMany({ select: { id: true, campusId: true, periodLabel: true, contributionAmount: true, transactionDate: true } })).balance
       const cumulativeTotal = previousTotal + reserveContribution
 
       await tx.reserveFundLedger.create({

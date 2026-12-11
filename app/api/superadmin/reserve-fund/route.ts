@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { errors, successResponse } from '@/lib/api-response'
-import { reserveBalance } from '@/lib/finance/reserve'
+import { reserveLedgerView } from '@/lib/finance/reserve'
 
 const querySchema = z.object({
   campusId: z.string().cuid().optional(),
@@ -65,12 +65,17 @@ export async function GET(req: NextRequest) {
       prisma.reserveFundLedger.count({ where }),
     ])
 
-    // The balance is the sum of every contribution of the chosen place (the year filter and
-    // the page only narrow the table), never the running total of the newest row shown.
-    const currentBalance = await reserveBalance(campusId)
+    // S840: the balance + each row's running total are worked out from the rows (company rule:
+    // one period counts once, a loss adds nothing) — never read from the stored cumulativeTotal.
+    // The year filter and the page only narrow the table.
+    const view = await reserveLedgerView(campusId)
+    const currentBalance = view.balance
 
     return successResponse({
-      entries,
+      entries: entries.map((e) => {
+        const v = view.byId.get(e.id)
+        return { ...e, cumulativeTotal: v?.running ?? 0, counted: v?.counted ?? false, countedAmount: v?.counted ? v.amount : 0 }
+      }),
       currentBalance,
       filteredBy: { campusId: campusId ?? 'all', year: year ?? 'all' },
       pagination: {

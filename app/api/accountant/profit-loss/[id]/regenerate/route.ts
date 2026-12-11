@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { errors, createdResponse } from '@/lib/api-response'
 import { plTotals } from '@/lib/finance/pnl-totals'
+import { reserveRunning, splitProfit } from '@/lib/finance/reserve'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -36,12 +37,13 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     // Same numbers as a new statement (refunds taken off, salaries of the period) — lib/finance/pnl-totals.ts
     const { totalIncome, totalExpenses, feeItems, expenseItems } = await plTotals(periodStartDate, periodEndDate, campusId)
 
+    // S840: a loss month gives 0 to the owner and the reserve (no minus)
     const grossMargin = totalIncome - totalExpenses
-    const pctFraction = profitPercentage / 100
-    const superAdminAllocation = grossMargin * pctFraction
-    const superAdminMonthlyDraw = superAdminAllocation * 0.75
-    const reserveContribution = superAdminAllocation * 0.25
-    const remainingAmount = grossMargin - superAdminAllocation
+    const split = splitProfit(grossMargin, profitPercentage)
+    const superAdminAllocation = split.allocation
+    const superAdminMonthlyDraw = split.draw
+    const reserveContribution = split.reserve
+    const remainingAmount = split.remaining
 
     // Atomic: delete old ledger + statement, then create new statement + ledger
     const statement = await prisma.$transaction(async (tx) => {
@@ -67,14 +69,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         },
       })
 
-      const lastEntry = await tx.reserveFundLedger.findFirst({
-        where: campusId ? { campusId } : {},
-        orderBy: { transactionDate: 'desc' },
-        select: { cumulativeTotal: true },
-      })
-
-      const previousTotal = Number(lastEntry?.cumulativeTotal ?? 0)
-      const cumulativeTotal = previousTotal + reserveContribution
+      // the stored running total = the reserve (company rule, without the old row deleted above) + this row;
+      // screens work the running totals out again from the rows (lib/finance/reserve.ts)
+      const others = await tx.reserveFundLedger.findMany({ select: { id: true, campusId: true, periodLabel: true, contributionAmount: true, transactionDate: true } })
+      const cumulativeTotal = reserveRunning(others).balance + reserveContribution
 
       await tx.reserveFundLedger.create({
         data: {
