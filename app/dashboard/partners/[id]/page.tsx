@@ -78,7 +78,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
           <TabsContent value="relations"><PartnerRelations partnerId={p.id} canEdit={can('update')} /></TabsContent>
           <TabsContent value="packages"><PartnerPackages partnerId={p.id} canEdit={can('update')} canMoney={fin('read')} canApprove={fin('approve')} /></TabsContent>
           <TabsContent value="deals"><PartnerDeals p={p} canEdit={can('update')} /></TabsContent>
-          {fin('read') && <TabsContent value="statements"><PartnerStatements p={p} perms={{ create: fin('create'), approve: fin('approve'), update: fin('update') }} /></TabsContent>}
+          {fin('read') && <TabsContent value="statements"><PartnerStatements p={p} perms={{ create: fin('create'), approve: fin('approve'), update: fin('update') }} owner={isSuper} /></TabsContent>}
           <TabsContent value="contracts"><PartnerContracts p={p} canEdit={can('update')} canDelete={can('delete')} /></TabsContent>
           <TabsContent value="info"><PartnerInfoForm p={p} canEdit={can('update')} canDelete={can('delete')} /></TabsContent>
           {isSuper && <TabsContent value="permissions"><PlacePermissions p={p} /></TabsContent>}

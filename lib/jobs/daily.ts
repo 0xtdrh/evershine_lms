@@ -78,6 +78,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('partnerContracts', async () => (await import('@/lib/partners/engine')).partnerContractAlerts())
   // S803: a partner whose people stopped opening the portal
   await step('partnerSleep', async () => (await import('@/lib/partner-portal/staff')).partnerSleepJob())
+  // partners B2: monthly statement, approve after N days with no objection, late reminders
+  await step('partnerMoney', async () => (await import('@/lib/partner-portal/money')).partnerMoneyJob())
   await step('treasury', async () => (await import('@/lib/treasury/sync')).syncMovements(true))
   await step('announcements', async () => (await import('@/lib/announcements/engine')).deliverDue(true))
   await step('oneToOneOffers', async () => (await import('@/lib/one-to-one/requests')).sweepOffers())

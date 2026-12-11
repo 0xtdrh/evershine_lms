@@ -14,7 +14,7 @@ export const TASK_KEYS = [
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
-  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
+  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
@@ -98,6 +98,9 @@ export const TASKS: TaskDef[] = [
   { key: 'partnerContracts', en: 'Partner contracts ending soon', ar: 'عقود شركاء قرّبت تخلص', href: '/dashboard/partners', perm: ['partners', 'read'] },
   { key: 'partnersAsleep', en: 'Partners who stopped opening the portal', ar: 'شركاء بطّلوا يفتحوا البوابة', href: '/dashboard/partners', perm: ['partners', 'read'] },
   { key: 'partnersNotReady', en: 'New partners: the check before the start is not finished', ar: 'شركاء جداد: «الفحص قبل البداية» لسه ماخلصش', href: '/dashboard/partners', perm: ['partners', 'update'] },
+  { key: 'partnerObjections', en: 'Partner objections on statements to answer', ar: 'اعتراضات شركاء على الكشوف مستنية رد', href: '/dashboard/partners', perm: ['partner_finance', 'approve'] },
+  { key: 'partnerProofs', en: 'Partner transfer pictures to check', ar: 'صور تحويل من الشركاء مستنية مراجعة', href: '/dashboard/partners', perm: ['partner_finance', 'read'] },
+  { key: 'partnersLongLate', en: 'Partners long late in paying: stop new groups?', ar: 'شركاء متأخرين كتير في الدفع: نوقف الجروبات الجديدة؟', href: '/dashboard/partners', roles: ['SUPER_ADMIN'] },
   { key: 'curriculumReview', en: 'Curriculum versions waiting for review', ar: 'نسخ منهج مستنية مراجعة', href: '/dashboard/curriculum', perm: ['curriculum', 'approve'] },
   { key: 'announcementsToApprove', en: 'Announcements waiting for your approval', ar: 'إعلانات مستنية موافقتك', href: '/dashboard/announcements?tab=pending', urgent: true, perm: ['announcements', 'approve'] },
   { key: 'announcementsToConfirm', en: 'Important announcements to confirm you read', ar: 'إعلانات مهمة محتاجة تأكيد إنك قريتها', href: '/dashboard/announcements', urgent: true, roles: [...STAFF, 'TEACHER'] },

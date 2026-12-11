@@ -21,6 +21,7 @@ const ALLOWED: Record<string, string> = {
   'campuses/online': 'Super Admin system tool',
   'churn': 'permission + office roles',
   'contact-logs': 'families never',
+  'partners/[id]/money': 'partner_finance per action; stopping new groups at a late partner is the owner\'s own decision (B2, owner 11/12)',
   'places/mine': 'S23: the header place picker — families and students have no places (every staff role keeps it)',
   'dashboard/lead-counts': 'home card of the admins',
   'errors': 'Super Admin system tool',

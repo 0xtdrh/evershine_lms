@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label'
 import type { DealLine } from '@/lib/partners/deal'
 import type { ManualLine } from '@/lib/partners/statement'
 import type { PartnerDetail } from './types'
+import { PartnerMoneyPanel, ShareLine } from './PartnerMoneyPanel'
 import { CheckCircle2, ChevronDown, ChevronUp, FileSpreadsheet, Loader2, Plus, Trash2, Wallet } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -40,7 +41,7 @@ const STATUS: Record<string, [string, string, string]> = {
 }
 const who = (n: number) => (n > 0 ? L('the partner owes TechNova', 'الشريك عليه لـ TechNova') : n < 0 ? L('TechNova owes the partner', 'TechNova عليها للشريك') : L('nothing due', 'مفيش فلوس'))
 
-export function PartnerStatements({ p, perms }: { p: PartnerDetail; perms: { create: boolean; approve: boolean; update: boolean } }) {
+export function PartnerStatements({ p, perms, owner = false }: { p: PartnerDetail; perms: { create: boolean; approve: boolean; update: boolean }; owner?: boolean }) {
   const qc = useQueryClient()
   const { data: rows = [], isLoading } = useQuery({ queryKey: ['partner-statements', p.id], queryFn: () => fetchApi<Statement[]>(`/api/partners/${p.id}/statements`) })
   const lastMonth = (() => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7) })()
@@ -57,6 +58,7 @@ export function PartnerStatements({ p, perms }: { p: PartnerDetail; perms: { cre
   const placeName = (id: string | null) => (id ? p.places.find((x) => x.id === id)?.name ?? '?' : L('All places', 'كل الأماكن'))
   return (
     <div className="space-y-3 text-sm">
+      <PartnerMoneyPanel partnerId={p.id} canApprove={perms.approve} canCreate={perms.create} owner={owner} />
       {perms.create && (
         <div className="flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
           <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><Input type="month" className="h-9 w-40" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
@@ -80,7 +82,7 @@ export function PartnerStatements({ p, perms }: { p: PartnerDetail; perms: { cre
               <span className={`ms-auto text-sm font-semibold ${s.rest > 0 ? 'text-emerald-700' : s.rest < 0 ? 'text-rose-700' : 'text-slate-500'}`}>{money(s.rest)} · {who(s.rest)}</span>
               {open === s.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
-            {open === s.id && <StatementBody s={s} perms={perms} onChange={refresh} />}
+            {open === s.id && <StatementBody partnerId={p.id} s={s} perms={perms} onChange={refresh} />}
           </li>
         ))}
       </ul>
@@ -88,7 +90,7 @@ export function PartnerStatements({ p, perms }: { p: PartnerDetail; perms: { cre
   )
 }
 
-function StatementBody({ s, perms, onChange }: { s: Statement; perms: { create: boolean; approve: boolean; update: boolean }; onChange: () => void }) {
+function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms: { create: boolean; approve: boolean; update: boolean }; onChange: () => void; partnerId: string }) {
   const [manual, setManual] = useState<ManualLine[]>(s.manualLines ?? [])
   // 2026-10-24 live test: the remaining was only a grey placeholder (looked filled, the button did nothing) — start with it
   const [pay, setPay] = useState({ amount: String(Math.abs(s.rest) || ''), method: 'Bank Transfer', paidAt: cairoToday(), reference: '', note: '' })
@@ -152,6 +154,7 @@ function StatementBody({ s, perms, onChange }: { s: Statement; perms: { create: 
       <div className="flex flex-wrap gap-2">
         {draft && perms.create && <Button size="sm" variant="outline" disabled={recalc.isPending} onClick={() => recalc.mutate()}>{recalc.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Recalculate / save lines', 'احسب تاني / احفظ البنود')}</Button>}
         {draft && perms.approve && <Button size="sm" disabled={approve.isPending} onClick={async () => (await ask(L('Approve? The numbers will be frozen.', 'تعتمد؟ الأرقام هتتقفل.'))) && approve.mutate()}><CheckCircle2 className="me-1 h-4 w-4" />{L('Approve', 'اعتمد')}</Button>}
+        {draft && <ShareLine partnerId={partnerId} statementId={s.id} canSend={perms.update} />}
         <a href={`/reports/partner-statement/${s.id}`} target="_blank" rel="noopener"><Button size="sm" variant="outline">{L('Print / PDF', 'اطبع / PDF')}</Button></a>
         {draft && perms.create && <Button disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={async () => (await ask(L('Delete this draft?', 'تمسح المسودة دي؟'))) && del.mutate()}><Trash2 className="h-4 w-4" /></Button>}
       </div>

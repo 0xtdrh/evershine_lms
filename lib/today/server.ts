@@ -148,6 +148,10 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   },
   // partners B1: S803 + the check before the start (people who see every place only: a partner is company-wide)
   partnersAsleep: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/staff')).sleepStates()).filter((s) => s.asleep).length : 0),
+  // partners B2 (company-wide numbers: people who see every place)
+  partnerObjections: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).objections : 0),
+  partnerProofs: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).proofs : 0),
+  partnersLongLate: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).longLate : 0),
   partnersNotReady: async (c) => {
     if (!c.places.all) return 0
     const { setupState } = await import('@/lib/partner-portal/staff')

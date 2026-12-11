@@ -10,14 +10,15 @@ import { useEffect, useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Flag, HeartHandshake, Home as HomeIcon, Link2, LogOut, Users, UsersRound } from 'lucide-react'
+import { CalendarClock, Flag, HeartHandshake, Home as HomeIcon, Link2, LogOut, Users, UsersRound, Wallet } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { SCREEN_LABELS, SCREENS, type Screen } from '@/lib/partner-portal/rules'
 import { Failed, get, Loading } from './bits'
+import { MoneyScreen } from './money'
 import { GroupsScreen, HomeScreen, PeopleScreen, ReferralScreen, SeatsScreen, TodayScreen, WeekScreen, type Home } from './screens'
 
-const ICON: Record<Screen, typeof HomeIcon> = { home: HomeIcon, groups: Users, today: CalendarClock, referral: Link2, seats: HeartHandshake, people: UsersRound, start: Flag }
-const VIEW = { home: HomeScreen, groups: GroupsScreen, today: TodayScreen, referral: ReferralScreen, seats: SeatsScreen, people: PeopleScreen, start: WeekScreen }
+const ICON: Record<Screen, typeof HomeIcon> = { home: HomeIcon, groups: Users, today: CalendarClock, referral: Link2, seats: HeartHandshake, money: Wallet, people: UsersRound, start: Flag }
+const VIEW = { home: HomeScreen, groups: GroupsScreen, today: TodayScreen, referral: ReferralScreen, seats: SeatsScreen, money: MoneyScreen, people: PeopleScreen, start: WeekScreen }
 
 export function PortalShell() {
   const { locale, setLocale } = useI18n()

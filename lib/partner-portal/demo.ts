@@ -87,3 +87,20 @@ export function demoSeats() {
   const rows = NAMES.map((name, i) => ({ key: i + 1, name, course: i % 2 ? 'Scratch' : 'Robotics', level: 'Level 1', learning: i !== 9, active: true, from: '2026-10-01', to: null, pct: i === 9 ? null : 70 + ((i * 7) % 30) }))
   return { rows, numbers: { seats: 10, learning: 9, attendancePct: 86 } }
 }
+
+/** B2: the money screen of the sample body (a body that hosts our groups: it receives its share). */
+export function demoMoney() {
+  const side = (who: 'YOU_PAY' | 'YOU_GET' | 'EVEN', amount: number) => ({ who, amount })
+  const a = { id: 'm1', number: 'TN-PST-2026-00012', from: '2026-11-01', to: '2026-11-30', place: null, state: 'REVIEW' as const, total: side('YOU_GET', 4200), rest: side('YOU_GET', 4200), autoApproveOn: '2026-12-16', late: false }
+  const b = { id: 'm2', number: 'TN-PST-2026-00009', from: '2026-10-01', to: '2026-10-31', place: null, state: 'PAID' as const, total: side('YOU_GET', 3900), rest: side('EVEN', 0), autoApproveOn: null, late: false }
+  return {
+    list: { balance: side('EVEN', 0), toReview: 1, statements: [a, b], newGroupsStopped: false, autoApproveDays: 5 },
+    one: {
+      ...a,
+      lines: [
+        { en: 'Share of what families paid (30%)', ar: 'نسبة من اللي الأهالي دفعوه (30%)', quantity: 14000, rate: 30, amount: 4200, youPay: false },
+      ],
+      period: side('YOU_GET', 4200), previous: side('EVEN', 0), payments: [], objections: [], proofs: [], canObject: false, canProof: false,
+    },
+  }
+}

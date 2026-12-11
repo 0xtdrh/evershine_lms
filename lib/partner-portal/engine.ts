@@ -68,7 +68,8 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const money = await (await import('./money')).moneyAllowed(ctx)
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}

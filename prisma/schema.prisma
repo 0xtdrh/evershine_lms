@@ -5426,6 +5426,9 @@ model Partner {
 
   @@index([joinCode])
   @@index([isActive])
+  /// partners B2: new groups are stopped at this partner (money late for long) — set by the owner, never by itself
+  newGroupsBlockedAt   DateTime?
+  newGroupsBlockedById String?
 }
 
 /// M1: a contract with a partner (a partner may have several over time). Money terms come in M2.
@@ -5590,6 +5593,14 @@ model PartnerStatement {
   createdById     String?
   approvedById    String?
   approvedAt      DateTime?
+  /// partners B2: shown to the partner in the portal from this moment (a draft it may object to)
+  sharedAt        DateTime?
+  /// B2: with no open objection the statement approves itself on this day
+  autoApproveOn   DateTime?                 @db.Date
+  /// B2: made by the monthly job (not by a person)
+  auto            Boolean                   @default(false)
+  /// B2: last «late» reminder
+  remindedAt      DateTime?
   createdAt       DateTime                  @default(now())
   updatedAt       DateTime                  @updatedAt
   partner         Partner                   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
@@ -7792,4 +7803,50 @@ model PackageOffer {
   createdAt   DateTime  @default(now())
 
   @@index([partnerId])
+}
+
+/// Partners B2: «I have an objection» on a statement, from the portal. An open one stops the statement approving itself.
+model PartnerObjection {
+  id           String    @id @default(cuid())
+  statementId  String
+  partnerId    String
+  byUserId     String
+  text         String    @db.Text
+  /// OPEN / ANSWERED
+  status       String    @default("OPEN") @db.VarChar(10)
+  answer       String?   @db.Text
+  answeredById String?
+  answeredAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([statementId])
+  @@index([partnerId, status])
+}
+
+/// Partners B2: the picture of a transfer the partner sends on a statement. Kept in OUR database (works without Cloudinary).
+/// Accepting it records the payment on the statement (the normal payment rules apply).
+model PartnerPaymentProof {
+  id          String    @id @default(cuid())
+  statementId String
+  partnerId   String
+  byUserId    String
+  amount      Decimal   @db.Decimal(12, 2)
+  method      String    @db.VarChar(50)
+  /// YYYY-MM-DD
+  paidOn      String    @db.VarChar(10)
+  reference   String?   @db.VarChar(120)
+  fileName    String    @db.VarChar(160)
+  mime        String    @db.VarChar(40)
+  size        Int
+  data        Bytes     @db.MediumBlob
+  /// PENDING / ACCEPTED / REJECTED
+  status      String    @default("PENDING") @db.VarChar(10)
+  decidedById String?
+  decidedAt   DateTime?
+  note        String?   @db.VarChar(300)
+  paymentId   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([statementId])
+  @@index([partnerId, status])
 }
