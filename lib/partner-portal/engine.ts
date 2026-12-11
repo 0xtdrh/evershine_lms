@@ -6,10 +6,11 @@
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
-import { slotsOnDate } from '@/lib/groups/calendar-exceptions'
+import { slotsOnDate } from './day-slots'
 import { joinStats, ensureJoinCode } from '@/lib/partners/join'
 import { demoGroup, demoGroups, demoHome, demoReferral, demoSeats, demoToday } from './demo'
 import type { PortalCtx } from './server'
+import { arrivalsToday, collectorNow, marksToday } from './ops'
 import { attendancePct, childName, shortChildName, screensFor, teaches, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
 
 const DAY = 86_400_000
@@ -69,7 +70,7 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
   const money = await (await import('./money')).moneyAllowed(ctx)
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await collectorNow(ctx.partnerId) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}
@@ -183,6 +184,8 @@ export async function portalToday(ctx: PortalCtx) {
   ])
   const coopOf = new Map(programmes.map((p) => [p.id, p.coop as Coop]))
   const placeName = new Map(places.map((p) => [p.id, p.name]))
+  // B2-b: when our instructor scanned the QR in the hall (S795) and what the body said about the session (S497)
+  const [arrived, said] = await Promise.all([arrivalsToday(ctx.partnerId), marksToday(ctx.partnerId)])
   const sessions = rows.flatMap((g) => {
     const mine = marked.filter((m) => m.studentEnrollment.classSectionId === g.id)
     const log = logs.find((l) => l.classSectionId === g.id)
@@ -197,6 +200,9 @@ export async function portalToday(ctx: PortalCtx) {
       trainer: licence ? { en: 'Your teacher', ar: 'مدرّسكم' } : trainerLabel(g.subjectOfferings[0]?.teacher?.firstName, !!ctx.switches.showTrainerName),
       // a licensed programme: their own teacher teaches, so their coordinator records that the session happened
       canRecord: licence && ctx.role !== 'VIEWER' && !ctx.preview && state === 'SCHEDULED',
+      arrivedAt: licence ? null : arrived.get(g.id) ?? null,
+      said: said.has(g.id) ? (said.get(g.id) ? 'OK' : 'DISPUTE') : null,
+      canMark: !licence && state === 'RECORDED' && !said.has(g.id) && ctx.role !== 'VIEWER' && !ctx.preview,
     }))
   }).sort((a, b) => a.time.localeCompare(b.time))
   return { today, sessions }

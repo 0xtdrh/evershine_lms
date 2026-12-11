@@ -90,7 +90,7 @@ export const managesPeople = (role: PartnerRole) => role === 'MANAGER'
 export const canWrite = (role: PartnerRole) => role !== 'VIEWER'
 
 // ── portal screens by the way of working ─────────────────────────────────────
-export const SCREENS = ['home', 'groups', 'today', 'referral', 'seats', 'money', 'people', 'start'] as const
+export const SCREENS = ['home', 'groups', 'today', 'requests', 'referral', 'seats', 'collect', 'money', 'people', 'start'] as const
 export type Screen = (typeof SCREENS)[number]
 export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
   home: { en: 'Home', ar: 'الرئيسية' },
@@ -98,6 +98,8 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
   today: { en: 'Today', ar: 'النهارده' },
   referral: { en: 'Your link', ar: 'اللينك بتاعك' },
   seats: { en: 'Sponsored children', ar: 'الأطفال المدعومين' },
+  requests: { en: 'Requests', ar: 'الطلبات' },
+  collect: { en: 'Family payments', ar: 'تحصيل الأهالي' },
   money: { en: 'Money', ar: 'الفلوس' },
   people: { en: 'People', ar: 'الحسابات' },
   start: { en: 'First week', ar: 'أول أسبوع' },
@@ -105,11 +107,13 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
 const TEACHING: Coop[] = ['HOSTING', 'PROGRAMME', 'LICENCE']
 export const teaches = (coops: Coop[]) => coops.some((c) => TEACHING.includes(c))
 /** Which screens this person gets. A referral body has one screen; a sponsor reads only; people = the manager. */
-export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean } = {}): Screen[] {
+export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean } = {}): Screen[] {
   const out: Screen[] = ['home']
-  if (teaches(coops)) out.push('groups', 'today')
+  if (teaches(coops)) out.push('groups', 'today', 'requests')
   if (coops.includes('REFERRAL')) out.push('referral')
   if (coops.includes('SPONSOR')) out.push('seats')
+  // B2-b: family payments, only while the deal says the body collects (the server decides: `extra.collect`)
+  if (extra.collect && role !== 'VIEWER') out.push('collect')
   // B2: the statements between us — the manager of a body that has a deal (the server decides: `extra.money`)
   if (extra.money && role === 'MANAGER') out.push('money')
   if (managesPeople(role)) out.push('people')

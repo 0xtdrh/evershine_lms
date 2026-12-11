@@ -183,7 +183,7 @@ function GroupView({ as, id, back }: { as: string | null; id: string; back: () =
 }
 
 // ── today ────────────────────────────────────────────────────────────────────
-interface TodayData { today: string; sessions: { groupId: string; group: string; place: string; time: string; state: 'SCHEDULED' | 'RECORDED' | 'CANCELLED'; present: number | null; expected: number; trainer: Bi; canRecord: boolean }[] }
+interface TodayData { today: string; sessions: { groupId: string; group: string; place: string; time: string; state: 'SCHEDULED' | 'RECORDED' | 'CANCELLED'; present: number | null; expected: number; trainer: Bi; canRecord: boolean; arrivedAt?: string | null; said?: 'OK' | 'DISPUTE' | null; canMark?: boolean }[] }
 export function TodayScreen({ as }: P) {
   const { locale } = useI18n()
   const qc = useQueryClient()
@@ -193,6 +193,12 @@ export function TodayScreen({ as }: P) {
     mutationFn: () => send('/api/partner-portal/today', as, 'POST', { groupId: rec!.groupId, headcount: rec!.n === '' ? null : Number(rec!.n) }),
     onSuccess: () => { notify.success(L('Recorded', 'اتسجّلت')); setRec(null); qc.invalidateQueries({ queryKey: ['pp-today'] }) },
     onError: (e: Error) => notify.error(e.message),
+  })
+  const [dispute, setDispute] = useState<{ groupId: string; note: string } | null>(null)
+  const mark = useMutation({
+    mutationFn: (b: { groupId: string; ok: boolean; note?: string }) => send('/api/partner-portal/ops', as, 'POST', { action: 'mark', ...b }),
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setDispute(null); qc.invalidateQueries({ queryKey: ['pp-today'] }) },
+    onError: (e: Error) => notify.error(e.message.includes(' · ') ? L(e.message.split(' · ')[0], e.message.split(' · ')[1]) : e.message),
   })
   if (q.isLoading) return <Loading />
   if (q.error || !q.data) return <Failed error={q.error} />
@@ -212,6 +218,24 @@ export function TodayScreen({ as }: P) {
             </StatusPill>
           </div>
           {s.state === 'RECORDED' && s.present != null && <p className="mt-2 text-sm text-slate-700">{L(`${s.present} of ${s.expected} came`, `حضر ${s.present} من ${s.expected}`)}</p>}
+          {s.arrivedAt && <p className="mt-1 text-xs font-semibold text-emerald-700">{L(`The instructor arrived at ${s.arrivedAt}`, `المدرب وصل الساعة ${s.arrivedAt}`)}</p>}
+          {s.said === 'OK' && <p className="mt-1 text-xs text-slate-500">{L('You confirmed it happened', 'أكّدت إن الحصة اتعملت')}</p>}
+          {s.said === 'DISPUTE' && <p className="mt-1 text-xs text-rose-700">{L('You told us something is not right — we will get back to you', 'بلّغتنا إن فيه حاجة مش مظبوطة — هنرجعلك')}</p>}
+          {s.canMark && dispute?.groupId !== s.groupId && (
+            <div className="mt-3 flex gap-2">
+              <Button variant="outline" className="h-10 flex-1" disabled={mark.isPending} onClick={() => mark.mutate({ groupId: s.groupId, ok: true })}>{L('Yes, it happened', 'تمام، الحصة اتعملت')}</Button>
+              <Button variant="ghost" className="h-10 text-rose-600" onClick={() => setDispute({ groupId: s.groupId, note: '' })}>{L('Not right', 'مش مظبوط')}</Button>
+            </div>
+          )}
+          {dispute?.groupId === s.groupId && (
+            <div className="mt-3 space-y-2">
+              <Input value={dispute.note} onChange={(e) => setDispute({ groupId: s.groupId, note: e.target.value })} maxLength={500} placeholder={L('What is not right?', 'إيه اللي مش مظبوط؟')} className="h-11" />
+              <div className="flex gap-2">
+                <Button className="h-10 flex-1" disabled={mark.isPending || dispute.note.trim().length < 5} onClick={() => mark.mutate({ groupId: s.groupId, ok: false, note: dispute.note })}>{L('Send', 'ابعت')}</Button>
+                <Button variant="outline" className="h-10" onClick={() => setDispute(null)}>{L('Cancel', 'إلغاء')}</Button>
+              </div>
+            </div>
+          )}
           {s.canRecord && <Button className="mt-3 h-11 w-full" onClick={() => setRec({ groupId: s.groupId, group: s.group, n: '' })}>{L('The session happened', 'الحصة اتعملت')}</Button>}
         </div>
       ))}

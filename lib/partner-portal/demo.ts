@@ -68,6 +68,7 @@ export function demoGroup(coop: Coop, groupId: string) {
   return { id: g.id, name: g.name, course: g.course, level: g.level, slots: g.slots, dates, students, unnamedHeadcount: null, sessions: [] }
 }
 
+const before = (time: string, m: number) => { const t = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) - m; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
 export function demoToday(coop: Coop) {
   const g = GROUPS[coop]
   return {
@@ -75,6 +76,7 @@ export function demoToday(coop: Coop) {
     sessions: g.slice(0, 2).map((x, i) => ({
       groupId: x.id, group: x.name, place: '', time: x.slots[0].time, state: i === 0 ? 'RECORDED' : 'SCHEDULED', present: i === 0 ? x.students - 1 : null, expected: x.students,
       trainer: coop === 'LICENCE' ? OWN : TRAINER, canRecord: false,
+      arrivedAt: i === 0 && coop !== 'LICENCE' ? before(x.slots[0].time, 9) : null, said: i === 0 && coop !== 'LICENCE' ? 'OK' : null, canMark: false,
     })),
   }
 }
@@ -102,5 +104,20 @@ export function demoMoney() {
       ],
       period: side('YOU_GET', 4200), previous: side('EVEN', 0), payments: [], objections: [], proofs: [], canObject: false, canProof: false,
     },
+  }
+}
+
+/** B2-b: the «requests» screen of the sample body. */
+export function demoOps(coop: Coop) {
+  const g = GROUPS[coop]
+  const teach = g.length > 0
+  return {
+    requests: !teach ? [] : [
+      { id: 'r1', kind: 'DAYS_OFF', mine: true, group: null, place: null, day: '2027-01-09', dayTo: '2027-01-21', urgent: false, topic: null, text: 'امتحانات نص السنة', state: 'OPEN', answer: null, at: '2026-12-10T09:00:00.000Z' },
+      { id: 'r2', kind: 'CANCEL', mine: true, group: g[0].name, place: null, day: '2026-12-05', dayTo: null, urgent: false, topic: null, text: 'القاعة محجوزة لحفلة', state: 'APPROVED', answer: 'تمام، هتتعوّض يوم الخميس', at: '2026-12-01T09:00:00.000Z' },
+    ],
+    groups: g.map((x) => ({ id: x.id, name: x.name })),
+    can: { act: false, cancel: teach, daysOff: teach, issue: coop === 'LICENCE', collect: false },
+    cancelRule: 'ASK', cancelPerMonth: 2, noticeHours: 24, cancelledThisMonth: 1, issueTopics: ['CURRICULUM', 'KIT', 'OTHER'],
   }
 }

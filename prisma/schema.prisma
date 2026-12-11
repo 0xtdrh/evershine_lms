@@ -7850,3 +7850,103 @@ model PartnerPaymentProof {
   @@index([statementId])
   @@index([partnerId, status])
 }
+
+/// Partners B2-b: what a body asks from its portal (cancel one session, its own days off) and problems (S796): our
+/// instructor tells the place (side STAFF, the place closes it), a body that teaches our curriculum tells us (side PARTNER).
+model PartnerRequest {
+  id          String    @id @default(cuid())
+  partnerId   String
+  campusId    String?
+  /// CANCEL / DAYS_OFF / ISSUE
+  kind        String    @db.VarChar(10)
+  /// who opened it: PARTNER / STAFF
+  side        String    @default("PARTNER") @db.VarChar(8)
+  byUserId    String
+  groupId     String?
+  /// YYYY-MM-DD — CANCEL: the session day; DAYS_OFF: the first day; ISSUE: the day it was reported
+  day         String?   @db.VarChar(10)
+  dayTo       String?   @db.VarChar(10)
+  /// less notice than the setting
+  urgent      Boolean   @default(false)
+  /// the body already cancelled its monthly number
+  overLimit   Boolean   @default(false)
+  /// ISSUE: PROJECTOR / AC / INTERNET / ROOM_CLOSED / KIT / CURRICULUM / OTHER
+  topic       String?   @db.VarChar(14)
+  text        String    @db.Text
+  /// OPEN / APPROVED / REFUSED / DONE
+  status      String    @default("OPEN") @db.VarChar(10)
+  answer      String?   @db.Text
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([partnerId, status])
+  @@index([groupId, day])
+  @@index([status, kind])
+}
+
+/// S795: the code printed as a QR in a partner's hall (one per place; renewing it kills the old print).
+model PlaceArrivalCode {
+  campusId  String   @id
+  code      String   @unique @db.VarChar(40)
+  createdAt DateTime @default(now())
+}
+
+/// S795: the instructor scanned the QR in the hall — proof of place and time for a session.
+model PlaceArrival {
+  id        String   @id @default(cuid())
+  campusId  String
+  userId    String
+  teacherId String?
+  /// YYYY-MM-DD (Cairo)
+  day       String   @db.VarChar(10)
+  /// HH:MM (Cairo)
+  time      String   @db.VarChar(5)
+  at        DateTime @default(now())
+  groupId   String?
+
+  @@index([campusId, day])
+  @@index([userId, day])
+}
+
+/// S497: the body's answer about a session that was recorded: «it happened» or «something is not right».
+model PartnerSessionMark {
+  id        String   @id @default(cuid())
+  partnerId String
+  groupId   String
+  /// YYYY-MM-DD
+  day       String   @db.VarChar(10)
+  byUserId  String
+  ok        Boolean
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  @@unique([groupId, day])
+  @@index([partnerId, day])
+}
+
+/// Partners B2-b: a family payment the body took while the deal says the body collects. We confirm it → a normal
+/// payment on the family's invoice (receipt from our system, always).
+model PartnerCollection {
+  id            String    @id @default(cuid())
+  partnerId     String
+  invoiceId     String
+  studentId     String
+  childName     String    @db.VarChar(120)
+  amount        Decimal   @db.Decimal(12, 2)
+  method        String    @db.VarChar(50)
+  /// YYYY-MM-DD
+  paidOn        String    @db.VarChar(10)
+  byUserId      String
+  /// PENDING / CONFIRMED / REFUSED
+  status        String    @default("PENDING") @db.VarChar(10)
+  note          String?   @db.VarChar(300)
+  decidedById   String?
+  decidedAt     DateTime?
+  paymentId     String?
+  receiptNumber String?   @db.VarChar(30)
+  createdAt     DateTime  @default(now())
+
+  @@index([partnerId, status])
+  @@index([invoiceId])
+}

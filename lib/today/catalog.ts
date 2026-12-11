@@ -14,7 +14,7 @@ export const TASK_KEYS = [
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
-  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
+  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
@@ -101,6 +101,9 @@ export const TASKS: TaskDef[] = [
   { key: 'partnerObjections', en: 'Partner objections on statements to answer', ar: 'اعتراضات شركاء على الكشوف مستنية رد', href: '/dashboard/partners', perm: ['partner_finance', 'approve'] },
   { key: 'partnerProofs', en: 'Partner transfer pictures to check', ar: 'صور تحويل من الشركاء مستنية مراجعة', href: '/dashboard/partners', perm: ['partner_finance', 'read'] },
   { key: 'partnersLongLate', en: 'Partners long late in paying: stop new groups?', ar: 'شركاء متأخرين كتير في الدفع: نوقف الجروبات الجديدة؟', href: '/dashboard/partners', roles: ['SUPER_ADMIN'] },
+  { key: 'partnerRequests', en: 'Partner requests to answer (cancel a session, days off)', ar: 'طلبات شركاء مستنية رد (إلغاء حصة، أيام إجازة)', href: '/dashboard/partners', perm: ['partners', 'update'], urgent: true },
+  { key: 'partnerIssues', en: 'Problems partners reported', ar: 'مشاكل بلّغ عنها الشركاء', href: '/dashboard/partners', perm: ['partners', 'update'] },
+  { key: 'partnerCollections', en: 'Family payments collected by partners to confirm', ar: 'دفعات أهالي حصّلها الشركاء مستنية تأكيد', href: '/dashboard/partners', perm: ['fees', 'update'] },
   { key: 'curriculumReview', en: 'Curriculum versions waiting for review', ar: 'نسخ منهج مستنية مراجعة', href: '/dashboard/curriculum', perm: ['curriculum', 'approve'] },
   { key: 'announcementsToApprove', en: 'Announcements waiting for your approval', ar: 'إعلانات مستنية موافقتك', href: '/dashboard/announcements?tab=pending', urgent: true, perm: ['announcements', 'approve'] },
   { key: 'announcementsToConfirm', en: 'Important announcements to confirm you read', ar: 'إعلانات مهمة محتاجة تأكيد إنك قريتها', href: '/dashboard/announcements', urgent: true, roles: [...STAFF, 'TEACHER'] },

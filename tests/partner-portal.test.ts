@@ -42,12 +42,12 @@ describe('screens by way of working and role', () => {
   })
   it('teaching kinds get groups + today; only the manager gets people', () => {
     for (const c of ['HOSTING', 'PROGRAMME', 'LICENCE'] as const) {
-      expect(screensFor([c], 'COORDINATOR')).toEqual(['home', 'groups', 'today', 'start'])
+      expect(screensFor([c], 'COORDINATOR')).toEqual(['home', 'groups', 'today', 'requests', 'start'])
       expect(screensFor([c], 'MANAGER')).toContain('people')
     }
   })
   it('several ways add up', () => {
-    expect(screensFor(['HOSTING', 'REFERRAL', 'SPONSOR'], 'MANAGER')).toEqual(['home', 'groups', 'today', 'referral', 'seats', 'people', 'start'])
+    expect(screensFor(['HOSTING', 'REFERRAL', 'SPONSOR'], 'MANAGER')).toEqual(['home', 'groups', 'today', 'requests', 'referral', 'seats', 'people', 'start'])
   })
   it('roles: money and people = manager; a viewer writes nothing', () => {
     expect([seesMoney('MANAGER'), seesMoney('COORDINATOR'), seesMoney('VIEWER')]).toEqual([true, false, false])

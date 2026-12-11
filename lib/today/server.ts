@@ -152,6 +152,10 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   partnerObjections: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).objections : 0),
   partnerProofs: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).proofs : 0),
   partnersLongLate: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/money')).moneyCounts()).longLate : 0),
+  // partners B2-b
+  partnerRequests: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/ops')).opsCounts()).requests : 0),
+  partnerIssues: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/ops')).opsCounts()).issues : 0),
+  partnerCollections: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/ops')).opsCounts()).collections : 0),
   partnersNotReady: async (c) => {
     if (!c.places.all) return 0
     const { setupState } = await import('@/lib/partner-portal/staff')

@@ -75,7 +75,7 @@ describe('partners B2: money rules', () => {
     expect(seesMoney('COORDINATOR', true)).toBe(false)
     expect(seesMoney('VIEWER', true)).toBe(false)
     expect(seesMoney('MANAGER', false)).toBe(false)
-    expect(screensFor(['HOSTING'], 'MANAGER', { money: true })).toEqual(['home', 'groups', 'today', 'money', 'people', 'start'])
+    expect(screensFor(['HOSTING'], 'MANAGER', { money: true })).toEqual(['home', 'groups', 'today', 'requests', 'money', 'people', 'start'])
     expect(screensFor(['HOSTING'], 'COORDINATOR', { money: true })).not.toContain('money')
     expect(screensFor(['HOSTING'], 'MANAGER')).not.toContain('money')
   })
