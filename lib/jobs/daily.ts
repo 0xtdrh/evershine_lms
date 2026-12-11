@@ -76,6 +76,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('passport', async () => (await import('@/lib/passport/engine')).evaluateRecentStudents())
   await step('sessionReports', async () => (await import('@/lib/session-reports/engine')).sweepSessionReports(true))
   await step('partnerContracts', async () => (await import('@/lib/partners/engine')).partnerContractAlerts())
+  // S803: a partner whose people stopped opening the portal
+  await step('partnerSleep', async () => (await import('@/lib/partner-portal/staff')).partnerSleepJob())
   await step('treasury', async () => (await import('@/lib/treasury/sync')).syncMovements(true))
   await step('announcements', async () => (await import('@/lib/announcements/engine')).deliverDue(true))
   await step('oneToOneOffers', async () => (await import('@/lib/one-to-one/requests')).sweepOffers())

@@ -14,7 +14,7 @@ export const TASK_KEYS = [
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lateInstallments', 'birthdays',
   // partners / learning
-  'partnerStatements', 'partnerContracts', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
+  'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
@@ -96,6 +96,8 @@ export const TASKS: TaskDef[] = [
   { key: 'lateInstallments', en: 'Instalment parts past their date (reminder only)', ar: 'أقساط عدّى معادها (تذكير بس)', href: '/dashboard/family-invoice?late=1', perm: ['fees', 'read'], roles: [...MANAGERS, 'ACCOUNTANT', 'SECRETARY'] },
   { key: 'partnerStatements', en: 'Partner statements waiting for approval', ar: 'كشوف حساب شركاء مستنية اعتماد', href: '/dashboard/partners', perm: ['partner_finance', 'approve'] },
   { key: 'partnerContracts', en: 'Partner contracts ending soon', ar: 'عقود شركاء قرّبت تخلص', href: '/dashboard/partners', perm: ['partners', 'read'] },
+  { key: 'partnersAsleep', en: 'Partners who stopped opening the portal', ar: 'شركاء بطّلوا يفتحوا البوابة', href: '/dashboard/partners', perm: ['partners', 'read'] },
+  { key: 'partnersNotReady', en: 'New partners: the check before the start is not finished', ar: 'شركاء جداد: «الفحص قبل البداية» لسه ماخلصش', href: '/dashboard/partners', perm: ['partners', 'update'] },
   { key: 'curriculumReview', en: 'Curriculum versions waiting for review', ar: 'نسخ منهج مستنية مراجعة', href: '/dashboard/curriculum', perm: ['curriculum', 'approve'] },
   { key: 'announcementsToApprove', en: 'Announcements waiting for your approval', ar: 'إعلانات مستنية موافقتك', href: '/dashboard/announcements?tab=pending', urgent: true, perm: ['announcements', 'approve'] },
   { key: 'announcementsToConfirm', en: 'Important announcements to confirm you read', ar: 'إعلانات مهمة محتاجة تأكيد إنك قريتها', href: '/dashboard/announcements', urgent: true, roles: [...STAFF, 'TEACHER'] },

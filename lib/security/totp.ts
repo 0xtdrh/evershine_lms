@@ -72,7 +72,12 @@ export const hashRecovery = (code: string) => createHash('sha256').update(code.t
 
 /** Settings: on / off for the company, which roles must use it, minutes of no use before staff are signed out (0 = never). */
 export interface SecuritySettings { twoFactorEnabled: boolean; twoFactorRoles: string[]; idleMinutes: number }
-export const TWO_FACTOR_ROLE_CHOICES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY', 'MARKETING', 'TEACHER']
+// partners B1 (owner 11/12): PARTNER_MANAGER = the manager of a partner body only; PARTNER = every partner account
+export const TWO_FACTOR_ROLE_CHOICES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY', 'MARKETING', 'TEACHER', 'PARTNER_MANAGER', 'PARTNER']
+/** Must this account use two-step sign-in? (a partner manager is also caught by PARTNER_MANAGER) */
+export function mustUseTwoFactor(s: SecuritySettings, role: string, partnerRole?: string | null): boolean {
+  return s.twoFactorRoles.includes(role) || (role === 'PARTNER' && partnerRole === 'MANAGER' && s.twoFactorRoles.includes('PARTNER_MANAGER'))
+}
 export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = { twoFactorEnabled: true, twoFactorRoles: ['SUPER_ADMIN', 'ADMIN'], idleMinutes: 30 }
 
 export function cleanSecuritySettings(v: Partial<SecuritySettings> | null | undefined): SecuritySettings {
@@ -86,8 +91,8 @@ export function cleanSecuritySettings(v: Partial<SecuritySettings> | null | unde
 }
 
 /** What sign-in needs from this person: nothing, a code, or setting the app up first. */
-export function twoFactorNeed(s: SecuritySettings, role: string, enrolled: boolean): 'NONE' | 'CODE' | 'SETUP' {
+export function twoFactorNeed(s: SecuritySettings, role: string, enrolled: boolean, partnerRole?: string | null): 'NONE' | 'CODE' | 'SETUP' {
   if (!s.twoFactorEnabled) return 'NONE'
   if (enrolled) return 'CODE'
-  return s.twoFactorRoles.includes(role) ? 'SETUP' : 'NONE'
+  return mustUseTwoFactor(s, role, partnerRole) ? 'SETUP' : 'NONE'
 }

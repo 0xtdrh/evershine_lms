@@ -82,6 +82,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'CURRICULUM_REVIEW', label: 'Curriculum to review', description: 'Approvers: a curriculum version was sent for review', audience: 'STAFF' },
   { key: 'STAFF_FILE', label: 'Staff file & onboarding', description: 'Managers: a staff contract or probation is about to end (S310); a new staff member: welcome + first-week tasks (S306)', audience: 'STAFF' },
   { key: 'PARTNER_CONTRACT_ENDING', label: 'Partner contract ending', description: 'People with partner access: a partner contract is about to end, or has ended (M1)', audience: 'STAFF' },
+  { key: 'PARTNER_PORTAL_ASLEEP', label: 'Partner portal asleep', description: 'Whoever looks after a partner: nobody from the partner opened the portal for 14 days (S803)', audience: 'STAFF' },
+  { key: 'PARTNER_PACKAGE', label: 'Partner package', description: 'A package needs an OK below the lowest price, or a partner body opened / accepted / sent notes on / declined an offer (S580)', audience: 'STAFF' },
   { key: 'PARTNER_STATEMENT', label: 'Partner statement to approve', description: 'People who approve partner statements: a new statement is waiting (part 1-B)', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_PENDING', label: 'Announcement to approve', description: 'Approvers: an announcement waits for approval', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_DECIDED', label: 'Announcement approved / not approved', description: 'Sender: the announcement was approved or not', audience: 'STAFF' },

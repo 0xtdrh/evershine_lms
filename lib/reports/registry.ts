@@ -105,6 +105,7 @@ export const REPORT_CARDS: ReportCard[] = [
 
   // partners
   { key: 'partners', group: 'partners', en: 'Partners overview & balances', ar: 'ملخص الشركاء والأرصدة', descEn: 'Each partner: places, students, balance; statements to Excel', descAr: 'كل شريك: أماكنه وطلابه ورصيده، وكشوف الحساب Excel', href: '/dashboard/partners', formats: ['excel', 'print'], roles: ADMINS, perm: ['partners', 'read'] },
+  { key: 'partnerPackages', group: 'partners', en: 'Packages: what sells and what it earns', ar: 'الباقات: إيه اللي بيتباع وبيكسب كام', descEn: 'Each ready package: times sold, income, profit, margin', descAr: 'كل باقة جاهزة: اتباعت كام مرة، الدخل، الربح، الهامش', href: '/dashboard/packages?tab=report', roles: ADMINS, perm: ['partner_finance', 'read'] },
 
   // communication & families
   { key: 'announcements', group: 'communication', en: 'Announcements reach', ar: 'وصول الإعلانات', descEn: 'Who received, read and confirmed each announcement', descAr: 'مين وصله كل إعلان ومين قراه ومين أكّد', href: '/dashboard/announcements?tab=sent', perm: ['announcements', 'create'] },

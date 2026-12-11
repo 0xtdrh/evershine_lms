@@ -23,7 +23,7 @@ import { visibleTo } from '@/lib/curriculum/blocks'
 import { latestForGroup, latestPublished } from '@/lib/curriculum/variants'
 import { effectiveMode, sessionStates, sessionDone, isUnlockMode, type SessionState, type UnlockMode } from './unlock'
 import { getLmsSettings } from './settings'
-import { blockedAfter, gateMessage, gateMet, parseGate, type GateMissing, type SessionGate } from './gate'
+import { blockedAfter, gateMessage, gateMet, parseGate, relaxForIntensive, type GateMissing, type SessionGate } from './gate'
 import { type AssignmentData } from '@/lib/assignments/rules'
 import { homeworkSeed, stripHomework } from '@/lib/assignments/questions'
 import { parseInteractive, stripInteractive } from '@/lib/videos/interactive'
@@ -65,7 +65,7 @@ async function loadGroup(groupId: string) {
     where: { id: groupId },
     select: {
       id: true, className: true, sectionName: true, campusId: true, status: true, startDate: true, currentCycleNumber: true, kind: true,
-      curriculumEditionId: true, curriculumVariantId: true, lessonUnlockMode: true, levelId: true,
+      curriculumEditionId: true, curriculumVariantId: true, lessonUnlockMode: true, levelId: true, intensive: true,
       cycleSessions: true, level: { select: { id: true, name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, lessonUnlockMode: true, subject: { select: { name: true } } } },
     },
   })
@@ -153,7 +153,7 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
   if (opts.studentId && mode === 'PREVIOUS') completed = await completedSessionNumbers(opts.studentId, edition.id)
   // 2026-10-18 per-session gates (what to finish before the next session opens) — per student
   const gateRows = await prisma.curriculumSession.findMany({ where: { editionId: edition.id, gate: { not: Prisma.DbNull } }, select: { id: true, number: true, gate: true } })
-  const gates = new Map(gateRows.map((r) => [r.number, { id: r.id, gate: parseGate(r.gate) }]).filter(([, v]) => (v as { gate: unknown }).gate) as [number, { id: string; gate: SessionGate }][])
+  const gates = new Map(gateRows.map((r) => [r.number, { id: r.id, gate: g.intensive ? relaxForIntensive(parseGate(r.gate)) : parseGate(r.gate) }]).filter(([, v]) => (v as { gate: unknown }).gate) as [number, { id: string; gate: SessionGate }][])
   let gateBlocked: Map<number, number> | undefined
   let studentOpened: Set<number> | undefined
   const gateMissing = new Map<number, GateMissing[]>()
@@ -309,7 +309,7 @@ export async function groupGateStatus(groupId: string, sessionNumber: number) {
   const edition = await resolveEdition(g)
   if (!edition) return null
   const sess = await prisma.curriculumSession.findFirst({ where: { editionId: edition.id, number: sessionNumber }, select: { id: true, gate: true } })
-  const gate = parseGate(sess?.gate)
+  const gate = g.intensive ? relaxForIntensive(parseGate(sess?.gate)) : parseGate(sess?.gate)
   if (!sess || !gate) return { gate: null, students: [] }
   const settings = await getLmsSettings()
   const enr = await prisma.studentEnrollment.findMany({ where: { classSectionId: groupId, status: 'ACTIVE' }, select: { studentId: true, student: { select: { firstName: true, lastName: true, fullNameEn: true } } } })

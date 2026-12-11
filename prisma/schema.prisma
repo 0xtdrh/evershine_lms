@@ -30,6 +30,8 @@ enum Role {
   SECRETARY
   BRANCH_MANAGER
   MARKETING
+  /// Partners B1 (2026-12-11): a person of a partner body; sees /partner only (middleware allow-list)
+  PARTNER
 }
 
 enum TimetableSlotType {
@@ -280,6 +282,11 @@ model User {
   jobTitleId             String?                  @db.VarChar(40)
   /// S309 (owner 4/12): the person's direct manager (User id)
   managerUserId          String?                  @db.VarChar(40)
+  /// Partners B1: the partner this account belongs to (role PARTNER; plain id, no FK) + MANAGER | COORDINATOR | VIEWER
+  partnerId              String?                  @db.VarChar(40)
+  partnerRole            String?                  @db.VarChar(12)
+  /// Partners B1: canonical mobile a partner person may sign in with (instead of the e-mail)
+  partnerPhone           String?                  @db.VarChar(20)
   sessionsRevokedAt      DateTime?
   /// security part 2: two-step sign-in (app secret sealed; spare codes as hashes; last code step used)
   totpSecret             String?                  @db.VarChar(255)
@@ -518,7 +525,7 @@ model Student {
   parentStatus       String?  @default("BOTH_ALIVE")
   dateOfBirth        DateTime
   /// S638: the family allows the child to leave alone after a session (only counts above the pickup age, setting)
-  walksAlone         Boolean            @default(false)
+  walksAlone         Boolean  @default(false)
   gender             Gender
   bloodGroup         String?
   nationality        String   @default("Egyptian")
@@ -534,9 +541,9 @@ model Student {
   schoolName                 String? // Current regular school the student attends
   /// 9-ج (owner 28/11): the school from the managed list (schoolName keeps its name for old screens / exports)
   schoolId                   String?
-  school                     School?  @relation(fields: [schoolId], references: [id])
+  school                     School? @relation(fields: [schoolId], references: [id])
   /// owner 29/11: the city written with a school that is not on the list yet (staff review it, then add it)
-  schoolCity                 String?  @db.VarChar(80)
+  schoolCity                 String? @db.VarChar(80)
   regularSchoolGrade         String? // Grade/year in their regular school, e.g. "الصف الرابع الابتدائي"
   priorProgrammingExperience String? // Free-text note on any programming/robotics experience before TechNova
 
@@ -553,25 +560,25 @@ model Student {
   siblingClass        String? // Class/Section of sibling
 
   // Academic placement
-  campusId               String
-  batchId                String
-  classId                String?
-  section                String?
-  rollNumber             String?
-  houseId                String?
+  campusId                 String
+  batchId                  String
+  classId                  String?
+  section                  String?
+  rollNumber               String?
+  houseId                  String?
   /// Phase B: the parent chooses if the child sees the wallet in the student portal
-  walletVisibleToStudent Boolean           @default(true)
+  walletVisibleToStudent   Boolean           @default(true)
   /// owner 7/12: the parent chooses if the child sees the invoices in the student portal (no family account = always)
-  invoicesVisibleToStudent Boolean         @default(true)
+  invoicesVisibleToStudent Boolean           @default(true)
   /// Foundations (2026-10-09): staff-only exception — do not use this child in marketing (agreed offline with the parent)
-  noMarketing            Boolean           @default(false)
-  admissionDate          DateTime          @default(now())
-  firstSessionDate       DateTime? // Set automatically the first time attendance is recorded for this student
-  academicYear           String // "2024-2025"
+  noMarketing              Boolean           @default(false)
+  admissionDate            DateTime          @default(now())
+  firstSessionDate         DateTime? // Set automatically the first time attendance is recorded for this student
+  academicYear             String // "2024-2025"
   // WHY shift: Student is enrolled in Morning, Evening, or Night coaching session
-  shift                  SessionShift      @default(MORNING)
-  deliveryMode           ClassDeliveryMode @default(PHYSICAL)
-  rulesAccepted          Boolean           @default(false)
+  shift                    SessionShift      @default(MORNING)
+  deliveryMode             ClassDeliveryMode @default(PHYSICAL)
+  rulesAccepted            Boolean           @default(false)
 
   // Fee summary — denormalized for fast dashboard queries
   // TRADEOFF: Slight denormalization here accepted because fee dashboard
@@ -924,20 +931,20 @@ model Guardian {
   updatedAt    DateTime @updatedAt
 
   /// Six phases 1-A (2026-11-13): how the family account started (WEBSITE sign-up / STAFF for an offline family / null = old flow)
-  signupSource String? @db.VarChar(20)
+  signupSource     String? @db.VarChar(20)
   /// the account holder is the student (18+, signed up alone)
-  selfAccount  Boolean @default(false)
+  selfAccount      Boolean @default(false)
   /// owner 7/12: made on the website and nobody confirmed the mobile yet → the first booking waits for the branch to call
   /// (cleared when staff approve a booking of this family or press «number confirmed»); old rows = false
   phoneCheckNeeded Boolean @default(false)
-  country      String? @db.VarChar(60)
-  city         String? @db.VarChar(60)
+  country          String? @db.VarChar(60)
+  city             String? @db.VarChar(60)
   /// Registration د1 (owner 6/12): governorate key (lib/places/egypt.ts); `city` then holds the city key (old rows: free text)
-  governorate  String? @db.VarChar(40)
+  governorate      String? @db.VarChar(40)
   /// Six phases 1-C: the family came through this partner's join code / link (sees its places, groups and prices)
-  partnerId    String?  @db.VarChar(40)
+  partnerId        String? @db.VarChar(40)
   /// Six phases 1-D: the invite (referral) code typed at sign-up; linked to the first student made from this account
-  referredBy   String?  @db.VarChar(40)
+  referredBy       String? @db.VarChar(40)
 
   user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   students Student[]
@@ -2394,6 +2401,10 @@ model ClassSection {
   oneToOnePlan              String?           @db.VarChar(8)
   /// a02 M3: length of a session in minutes; null = the company default
   sessionMinutes            Int?
+  /// Partners B1: the partner programme this group belongs to (plain id, no FK)
+  programmeId               String?           @db.VarChar(40)
+  /// Partners B1 (hole 2): a camp / intensive group — lesson conditions that WAIT (hours between lessons, days since joining) are ignored
+  intensive                 Boolean           @default(false)
   /// a02 M1 batch 2: the template its weekly slots were filled from (information; each slot keeps its own mode)
   deliveryTemplateId        String?
   /// LMS L2: how lessons open for this group (ALL | SCHEDULE | ATTENDANCE | MANUAL | PREVIOUS); null = the level's / company default
@@ -2445,13 +2456,13 @@ model ClassSection {
   shift                     Shift                      @relation(fields: [shiftId], references: [id])
   /// Six phases E2 (2026-11-13): start of a group with a minimum count — the expected start (shown to families), when the
   /// count was reached (or staff started it anyway), the staff alert, and a cancelled group (never started).
-  expectedStartDate DateTime? @db.Date
-  startConfirmedAt  DateTime?
-  startForced       Boolean   @default(false)
-  startAlertedAt    DateTime?
-  cancelledAt       DateTime?
-  cancelReason      String?   @db.VarChar(300)
-  cancelledById     String?
+  expectedStartDate         DateTime?                  @db.Date
+  startConfirmedAt          DateTime?
+  startForced               Boolean                    @default(false)
+  startAlertedAt            DateTime?
+  cancelledAt               DateTime?
+  cancelReason              String?                    @db.VarChar(300)
+  cancelledById             String?
   level                     Level?                     @relation(fields: [levelId], references: [id])
   enrollments               StudentEnrollment[]
   subjectOfferings          SubjectOffering[]
@@ -2491,7 +2502,7 @@ model StudentEnrollment {
   // deliberate manual removal (which has no reason and is not reinstated).
   withdrawalReason String?
   /// Six phases E2: next-month payment notices sent (1 = 3 days before, 2 = on the day, 3 = locked until paid) and since when locked
-  payNoticeStage   Int       @default(0)
+  payNoticeStage   Int                      @default(0)
   awaitingSince    DateTime?
 
   student             Student                      @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -5376,28 +5387,42 @@ model SessionReportStudent {
 /// M1 (2026-10-14, docs/design-locations-and-partners.md): a partner (school, nursery, centre, academy, company, …).
 /// Its places are Campus rows with kind PARTNER and partnerId = this id.
 model Partner {
-  id           String             @id @default(cuid())
-  name         String             @unique
+  id                 String              @id @default(cuid())
+  name               String              @unique
   /// SCHOOL / NURSERY / CENTER / ACADEMY / COMPANY / GOVERNMENT / NGO / OTHER
-  kind         String             @default("SCHOOL") @db.VarChar(12)
-  contactName  String?
-  contactPhone String?
-  contactEmail String?
-  address      String?            @db.Text
-  notes        String?            @db.Text
-  isActive     Boolean            @default(true)
+  kind               String              @default("SCHOOL") @db.VarChar(12)
+  contactName        String?
+  contactPhone       String?
+  contactEmail       String?
+  address            String?             @db.Text
+  notes              String?             @db.Text
+  isActive           Boolean             @default(true)
   /// Six phases 1-C (2026-11-13): the partner's join code + sign-up link /join/p/<code> (families who use it are tied to the partner)
-  joinCode     String?            @db.VarChar(30)
-  joinActive   Boolean            @default(true)
-  createdById  String?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-  places       Campus[]
-  contracts    PartnerContract[]
-  deals        PartnerDeal[]
-  statements   PartnerStatement[]
-  contacts     PartnerContact[]
-  activities   PartnerActivity[]
+  joinCode           String?             @db.VarChar(30)
+  joinActive         Boolean             @default(true)
+  /// Partners B1: one of the 8 families of bodies (EDUCATION, TOURISM, SPORT, COMPANY, COMMUNITY, GOVERNMENT, INTERNATIONAL, GROWTH)
+  category           String?             @db.VarChar(16)
+  /// Partners B1: how we work together, a list of HOSTING | PROGRAMME | LICENCE | REFERRAL | SPONSOR
+  coops              Json?
+  /// Partners B1: the «complicated» switches (official body, no names, seasonal, currency) + rules that differ from the company's
+  switches           Json?
+  /// Partners B1: true = a group cannot be opened at this partner's places until the check before the start is finished (new partners only)
+  setupRequired      Boolean             @default(false)
+  /// Partners B1: who looks after this partner on our side (User id)
+  accountManagerId   String?             @db.VarChar(40)
+  /// S803: when we were last told «nobody from this partner opened the portal»
+  portalSleepAlertAt DateTime?
+  programmes         PartnerProgramme[]
+  setupChecks        PartnerSetupCheck[]
+  createdById        String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  places             Campus[]
+  contracts          PartnerContract[]
+  deals              PartnerDeal[]
+  statements         PartnerStatement[]
+  contacts           PartnerContact[]
+  activities         PartnerActivity[]
 
   @@index([joinCode])
   @@index([isActive])
@@ -5904,21 +5929,21 @@ model VideoViewing {
 
 /// a02 M4 batch 1: a level sold as a recorded course (its curriculum is the course).
 model RecordedCourse {
-  id                String   @id @default(cuid())
-  levelId           String   @unique
-  subscriptionPrice Decimal? @db.Decimal(10, 2)
+  id                String    @id @default(cuid())
+  levelId           String    @unique
+  subscriptionPrice Decimal?  @db.Decimal(10, 2)
   subscriptionDays  Int?
-  oneTimePrice      Decimal? @db.Decimal(10, 2)
+  oneTimePrice      Decimal?  @db.Decimal(10, 2)
   /// ALL | PREVIOUS
-  openMode          String   @default("ALL") @db.VarChar(10)
+  openMode          String    @default("ALL") @db.VarChar(10)
   /// the certificate needs the final exam
-  examRequired      Boolean  @default(true)
+  examRequired      Boolean   @default(true)
   /// the certificate shows at once; else it stays hidden until revealed
-  autoReveal        Boolean  @default(false)
+  autoReveal        Boolean   @default(false)
   /// devices at once for this course; null = the company setting
   videoDevices      Int?
   /// 9-ب (owner 24/11): a FREE course open to every student we have (no booking): shown in «My lessons», joined on the first open
-  openToAll         Boolean  @default(false)
+  openToAll         Boolean   @default(false)
   /// optional limits: branches (campus ids), tracks (track ids), ages
   openCampusIds     Json?
   openTrackIds      Json?
@@ -5928,23 +5953,23 @@ model RecordedCourse {
   openFrom          DateTime?
   openUntil         DateTime?
   /// the paid level suggested after it («liked it? book the full course»), shown from half way
-  upsellLevelId     String?  @db.VarChar(40)
+  upsellLevelId     String?   @db.VarChar(40)
   /// families were told the course opened (once)
   /// 6-7-أ (owner 1/12): the open course is ALSO a gift for new families (accounts not booked yet + website visitors)
-  giftForProspects  Boolean  @default(false)
+  giftForProspects  Boolean   @default(false)
   /// S88: seats for new families (null = no limit)
   giftSeats         Int?
   /// S85: finishing gives a one-time code: N % off, valid N days
   giftRewardPercent Int?
   giftRewardDays    Int?
   /// S89: a placement test link (/t/<slug>) shown at the end
-  giftTestSlug      String?  @db.VarChar(60)
+  giftTestSlug      String?   @db.VarChar(60)
   openAnnouncedAt   DateTime?
   /// S73 (owner 29/11): lessons open little by little for each student (lib/recorded/drip.ts); null = as before
   drip              Json?
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 }
 
 /// a02 M1 follow-up: one session of a group in another room, on that date only.
@@ -6404,26 +6429,26 @@ model VideoWatch {
 /// account mode, dates, limits, link to a course / group / event …) + what happens after sending (actions).
 /// Every published change makes a FormVersion, so old answers keep the questions they were given.
 model FormDef {
-  id           String    @id @default(cuid())
-  slug         String    @unique @db.VarChar(60)
+  id          String    @id @default(cuid())
+  slug        String    @unique @db.VarChar(60)
   /// the template it started from (lib/forms/templates.ts), or CUSTOM
-  template     String    @default("CUSTOM") @db.VarChar(30)
-  titleEn      String    @db.VarChar(160)
-  titleAr      String    @db.VarChar(160)
-  introEn      String?   @db.Text
-  introAr      String?   @db.Text
+  template    String    @default("CUSTOM") @db.VarChar(30)
+  titleEn     String    @db.VarChar(160)
+  titleAr     String    @db.VarChar(160)
+  introEn     String?   @db.Text
+  introAr     String?   @db.Text
   /// DRAFT | PUBLISHED | CLOSED | ARCHIVED
-  status       String    @default("DRAFT") @db.VarChar(10)
-  version      Int       @default(0)
-  fields       Json
-  settings     Json
-  actions      Json
+  status      String    @default("DRAFT") @db.VarChar(10)
+  version     Int       @default(0)
+  fields      Json
+  settings    Json
+  actions     Json
   /// the place that owns it (null = company); staff see the forms of their places
-  campusId     String?   @db.VarChar(40)
-  createdById  String?
-  publishedAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  campusId    String?   @db.VarChar(40)
+  createdById String?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([status])
   @@index([campusId])
@@ -6441,35 +6466,35 @@ model FormVersion {
 }
 
 model FormResponse {
-  id           String    @id @default(cuid())
-  formId       String    @db.VarChar(40)
-  version      Int
-  answers      Json
+  id            String    @id @default(cuid())
+  formId        String    @db.VarChar(40)
+  version       Int
+  answers       Json
   /// NEW | REVIEWED | PENDING (waits for approval) | ACCEPTED | REJECTED
-  status       String    @default("NEW") @db.VarChar(10)
-  name         String?   @db.VarChar(160)
-  phone        String?   @db.VarChar(30)
-  email        String?   @db.VarChar(160)
-  userId       String?   @db.VarChar(40)
-  guardianId   String?   @db.VarChar(40)
+  status        String    @default("NEW") @db.VarChar(10)
+  name          String?   @db.VarChar(160)
+  phone         String?   @db.VarChar(30)
+  email         String?   @db.VarChar(160)
+  userId        String?   @db.VarChar(40)
+  guardianId    String?   @db.VarChar(40)
   /// children of the family made / linked by this answer ([{ memberId?, studentId?, name }])
-  people       Json?
+  people        Json?
   /// where it came from: ?src=… &c=campaign &ref=code, the short link, the website visit
-  source       String?   @db.VarChar(60)
-  campaign     String?   @db.VarChar(60)
-  ref          String?   @db.VarChar(60)
-  visitId      String?   @db.VarChar(40)
-  tags         Json?
-  assignedToId String?   @db.VarChar(40)
-  note         String?   @db.Text
-  decidedById  String?   @db.VarChar(40)
-  decidedAt    DateTime?
+  source        String?   @db.VarChar(60)
+  campaign      String?   @db.VarChar(60)
+  ref           String?   @db.VarChar(60)
+  visitId       String?   @db.VarChar(40)
+  tags          Json?
+  assignedToId  String?   @db.VarChar(40)
+  note          String?   @db.Text
+  decidedById   String?   @db.VarChar(40)
+  decidedAt     DateTime?
   /// a link the sender can use to change the answer (sha256 of the token)
-  editTokenHash String?  @db.VarChar(64)
-  ip           String?   @db.VarChar(64)
-  userAgent    String?   @db.VarChar(300)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  editTokenHash String?   @db.VarChar(64)
+  ip            String?   @db.VarChar(64)
+  userAgent     String?   @db.VarChar(300)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([formId, createdAt])
   @@index([formId, phone])
@@ -6627,41 +6652,41 @@ model SpotlightSeen {
 /// student, a school, a company, a possible partner, a sponsor, a product customer. Families / students follow an
 /// automatic journey (lib/crm/journey.ts); bodies have opportunities with manual stages (6-5).
 model CrmContact {
-  id               String    @id @default(cuid())
+  id             String    @id @default(cuid())
   /// FAMILY | STUDENT | SCHOOL | COMPANY | PARTNER | SPONSOR | CUSTOMER
-  kind             String    @default("FAMILY") @db.VarChar(10)
-  name             String    @db.VarChar(160)
+  kind           String    @default("FAMILY") @db.VarChar(10)
+  name           String    @db.VarChar(160)
   /// the organisation (school / company …), when the contact is a body
-  orgName          String?   @db.VarChar(160)
+  orgName        String?   @db.VarChar(160)
   /// the key: one file per mobile (01… or +…)
-  phone            String?   @unique @db.VarChar(30)
-  email            String?   @db.VarChar(160)
-  guardianId       String?   @db.VarChar(40)
-  campusId         String?   @db.VarChar(40)
-  ownerId          String?   @db.VarChar(40)
+  phone          String?   @unique @db.VarChar(30)
+  email          String?   @db.VarChar(160)
+  guardianId     String?   @db.VarChar(40)
+  campusId       String?   @db.VarChar(40)
+  ownerId        String?   @db.VarChar(40)
   /// OPEN | NOT_NOW | LOST | WON
-  status           String    @default("OPEN") @db.VarChar(8)
-  notNowUntil      DateTime?
-  lostReason       String?   @db.VarChar(30)
-  firstSource      String?   @db.VarChar(60)
-  lastSource       String?   @db.VarChar(60)
-  campaign         String?   @db.VarChar(60)
+  status         String    @default("OPEN") @db.VarChar(8)
+  notNowUntil    DateTime?
+  lostReason     String?   @db.VarChar(30)
+  firstSource    String?   @db.VarChar(60)
+  lastSource     String?   @db.VarChar(60)
+  campaign       String?   @db.VarChar(60)
   /// the first-contact deadline (2 working hours by default) and when it really happened
-  firstDueAt       DateTime?
-  firstContactAt   DateTime?
-  lastContactAt    DateTime?
-  escalatedAt      DateTime?
+  firstDueAt     DateTime?
+  firstContactAt DateTime?
+  lastContactAt  DateTime?
+  escalatedAt    DateTime?
   /// cached from the events (refreshed on every change): journey stage, 🔥 score
-  stage            String    @default("KNOWN") @db.VarChar(12)
-  score            Int       @default(0)
+  stage          String    @default("KNOWN") @db.VarChar(12)
+  score          Int       @default(0)
   /// 6-5: the partner made when a school / company deal was won
-  partnerId        String?   @db.VarChar(40)
-  tags             Json?
-  note             String?   @db.Text
-  children         Json?
-  createdById      String?   @db.VarChar(40)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  partnerId      String?   @db.VarChar(40)
+  tags           Json?
+  note           String?   @db.Text
+  children       Json?
+  createdById    String?   @db.VarChar(40)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([ownerId, status])
   @@index([campusId, status])
@@ -6671,17 +6696,17 @@ model CrmContact {
 
 /// Everything that happened with a contact (forms, calls, WhatsApp, notes, journey steps) — the timeline.
 model CrmEvent {
-  id          String   @id @default(cuid())
-  contactId   String   @db.VarChar(40)
+  id        String   @id @default(cuid())
+  contactId String   @db.VarChar(40)
   /// a journey kind (lib/crm/journey.ts EVENT_KINDS) or NOTE / NOT_NOW / LOST / ASSIGNED / REOPENED
-  kind        String   @db.VarChar(14)
+  kind      String   @db.VarChar(14)
   /// a call / WhatsApp outcome: ANSWERED | NO_ANSWER | CALL_BACK | INTERESTED | NOT_INTERESTED
-  outcome     String?  @db.VarChar(16)
-  note        String?  @db.Text
-  refType     String?  @db.VarChar(20)
-  refId       String?  @db.VarChar(40)
-  byUserId    String?  @db.VarChar(40)
-  at          DateTime @default(now())
+  outcome   String?  @db.VarChar(16)
+  note      String?  @db.Text
+  refType   String?  @db.VarChar(20)
+  refId     String?  @db.VarChar(40)
+  byUserId  String?  @db.VarChar(40)
+  at        DateTime @default(now())
 
   @@index([contactId, at])
   @@index([refType, refId])
@@ -6777,25 +6802,25 @@ model TestDef {
 
 /// One try of a test: answers, scores, the result; a share link for the result card (S128).
 model TestAttempt {
-  id          String    @id @default(cuid())
-  testId      String    @db.VarChar(40)
-  name        String?   @db.VarChar(120)
-  childName   String?   @db.VarChar(80)
-  phone       String?   @db.VarChar(20)
-  age         Int?
-  guardianId  String?   @db.VarChar(40)
+  id         String    @id @default(cuid())
+  testId     String    @db.VarChar(40)
+  name       String?   @db.VarChar(120)
+  childName  String?   @db.VarChar(80)
+  phone      String?   @db.VarChar(20)
+  age        Int?
+  guardianId String?   @db.VarChar(40)
   /// Registration د3 (owner 5/12): the child of that family the try is for («m:<memberId>» / «s:<studentId>»); the result is kept on the child
-  personKey   String?   @db.VarChar(60)
-  answers     Json
+  personKey  String?   @db.VarChar(60)
+  answers    Json
   /// the question order shown (LEVEL: adaptive)
-  asked       Json
-  scores      Json?
-  outcomeKey  String?   @db.VarChar(30)
-  finishedAt  DateTime?
-  shareToken  String?   @unique @db.VarChar(40)
-  source      String?   @db.VarChar(40)
-  ip          String?   @db.VarChar(64)
-  createdAt   DateTime  @default(now())
+  asked      Json
+  scores     Json?
+  outcomeKey String?   @db.VarChar(30)
+  finishedAt DateTime?
+  shareToken String?   @unique @db.VarChar(40)
+  source     String?   @db.VarChar(40)
+  ip         String?   @db.VarChar(64)
+  createdAt  DateTime  @default(now())
 
   @@index([testId, createdAt])
   @@index([phone])
@@ -6804,19 +6829,19 @@ model TestAttempt {
 
 /// 6-7-أ: a new family took the gift course (one row per child per course) — seats, the reward code, the CRM journey.
 model GiftClaim {
-  id          String    @id @default(cuid())
-  levelId     String    @db.VarChar(40)
-  guardianId  String    @db.VarChar(40)
-  memberId    String?   @db.VarChar(40)
-  studentId   String?   @db.VarChar(40)
-  childName   String?   @db.VarChar(80)
+  id         String    @id @default(cuid())
+  levelId    String    @db.VarChar(40)
+  guardianId String    @db.VarChar(40)
+  memberId   String?   @db.VarChar(40)
+  studentId  String?   @db.VarChar(40)
+  childName  String?   @db.VarChar(80)
   /// ACCOUNT (opened from the family account) | WEBSITE (a visitor asked; staff send the account link)
-  source      String    @db.VarChar(8)
+  source     String    @db.VarChar(8)
   /// OPEN | REQUESTED
-  status      String    @default("OPEN") @db.VarChar(9)
-  rewardCode  String?   @db.VarChar(40)
-  rewardAt    DateTime?
-  createdAt   DateTime  @default(now())
+  status     String    @default("OPEN") @db.VarChar(9)
+  rewardCode String?   @db.VarChar(40)
+  rewardAt   DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([levelId])
   @@index([guardianId])
@@ -6850,25 +6875,25 @@ model GuaranteeAnswer {
 /// Item 6 batch 6-8: how far a visitor went in the 3-step registration (one row per browser visit). A mobile typed at step 1
 /// with no finish → a CRM file + a task to call (daily / today). The report shows where people stop.
 model RegisterFunnel {
-  id          String    @id @default(cuid())
-  sid         String    @unique @db.VarChar(40)
+  id         String    @id @default(cuid())
+  sid        String    @unique @db.VarChar(40)
   /// 1 who? · 2 what and when? · 3 confirm · 4 done
-  step        Int       @default(1)
-  phone       String?   @db.VarChar(20)
-  name        String?   @db.VarChar(120)
-  source      String?   @db.VarChar(40)
+  step       Int       @default(1)
+  phone      String?   @db.VarChar(20)
+  name       String?   @db.VarChar(120)
+  source     String?   @db.VarChar(40)
   /// PUBLIC | FAMILY | STAFF
-  mode        String    @default("PUBLIC") @db.VarChar(6)
-  finishedAt  DateTime?
-  followedAt  DateTime?
+  mode       String    @default("PUBLIC") @db.VarChar(6)
+  finishedAt DateTime?
+  followedAt DateTime?
   /// د6: the signed-in family (the mobile + name come from the account, not the browser)
-  guardianId  String?   @db.VarChar(40)
+  guardianId String?   @db.VarChar(40)
   /// د6 S417: «finish your registration» sent (once)
-  remindedAt  DateTime?
+  remindedAt DateTime?
   /// د6: when the last step was reached (updatedAt also moves when the team follows up, so it is not «the last step»)
-  stepAt      DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  stepAt     DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   @@index([createdAt])
   @@index([finishedAt, followedAt])
@@ -6968,16 +6993,16 @@ model CommunityReaction {
 
 /// S144: «report» on a post or a reply. status OPEN | DONE
 model CommunityReport {
-  id           String    @id @default(cuid())
-  targetType   String    @db.VarChar(5)
-  targetId     String    @db.VarChar(40)
-  reporterId   String    @db.VarChar(40)
-  reason       String    @db.VarChar(300)
-  status       String    @default("OPEN") @db.VarChar(5)
-  handledById  String?   @db.VarChar(40)
-  handledAt    DateTime?
-  note         String?   @db.VarChar(300)
-  createdAt    DateTime  @default(now())
+  id          String    @id @default(cuid())
+  targetType  String    @db.VarChar(5)
+  targetId    String    @db.VarChar(40)
+  reporterId  String    @db.VarChar(40)
+  reason      String    @db.VarChar(300)
+  status      String    @default("OPEN") @db.VarChar(5)
+  handledById String?   @db.VarChar(40)
+  handledAt   DateTime?
+  note        String?   @db.VarChar(300)
+  createdAt   DateTime  @default(now())
 
   @@unique([targetType, targetId, reporterId])
   @@index([status])
@@ -6986,21 +7011,21 @@ model CommunityReport {
 /// S144: monthly challenges (coding / robot / design). Winners get a passport stamp and, if chosen, a discount (owner 2/12).
 /// status OPEN | JUDGING | DONE
 model CommunityChallenge {
-  id             String    @id @default(cuid())
-  titleEn        String    @db.VarChar(120)
-  titleAr        String    @db.VarChar(120)
-  bodyEn         String?   @db.Text
-  bodyAr         String?   @db.Text
-  scopeType      String    @db.VarChar(8)
-  scopeId        String?   @db.VarChar(40)
+  id             String   @id @default(cuid())
+  titleEn        String   @db.VarChar(120)
+  titleAr        String   @db.VarChar(120)
+  bodyEn         String?  @db.Text
+  bodyAr         String?  @db.Text
+  scopeType      String   @db.VarChar(8)
+  scopeId        String?  @db.VarChar(40)
   startsAt       DateTime
   endsAt         DateTime
-  status         String    @default("OPEN") @db.VarChar(8)
-  stampId        String?   @db.VarChar(40)
-  discountTypeId String?   @db.VarChar(40)
-  createdById    String    @db.VarChar(40)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  status         String   @default("OPEN") @db.VarChar(8)
+  stampId        String?  @db.VarChar(40)
+  discountTypeId String?  @db.VarChar(40)
+  createdById    String   @db.VarChar(40)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@index([status, endsAt])
 }
@@ -7256,29 +7281,29 @@ model PushSubscription {
 
 /// Step 2 (owner 5/12): a new family's first week — welcome sent, «how was the first session?» asked / answered, week summary sent.
 model FirstWeekState {
-  id           String    @id @default(cuid())
-  studentId    String    @unique
-  groupId      String?
-  welcomedAt   DateTime?
-  askedAt      DateTime?
-  answer       String?   @db.VarChar(10) // HAPPY | TALK | UNHAPPY
-  answerNote   String?   @db.VarChar(300)
-  answeredAt   DateTime?
-  summaryAt    DateTime?
-  createdAt    DateTime  @default(now())
+  id         String    @id @default(cuid())
+  studentId  String    @unique
+  groupId    String?
+  welcomedAt DateTime?
+  askedAt    DateTime?
+  answer     String?   @db.VarChar(10) // HAPPY | TALK | UNHAPPY
+  answerNote String?   @db.VarChar(300)
+  answeredAt DateTime?
+  summaryAt  DateTime?
+  createdAt  DateTime  @default(now())
 }
 
 /// Batch B (owner 5/12): one row per instalment part of an invoice (groups that allow instalments). What is paid of each
 /// part is worked out from FeeInvoice.paidAmount (oldest part first), so the payment code is untouched. No FK on purpose.
 model InvoiceInstallment {
-  id          String    @id @default(cuid())
-  invoiceId   String
-  n           Int
-  amount      Decimal   @db.Decimal(10, 2)
-  dueDate     DateTime  @db.Date
-  remindedAt  DateTime?
-  editedById  String?
-  createdAt   DateTime  @default(now())
+  id         String    @id @default(cuid())
+  invoiceId  String
+  n          Int
+  amount     Decimal   @db.Decimal(10, 2)
+  dueDate    DateTime  @db.Date
+  remindedAt DateTime?
+  editedById String?
+  createdAt  DateTime  @default(now())
 
   @@unique([invoiceId, n])
   @@index([dueDate])
@@ -7468,23 +7493,23 @@ model RegisterFeedback {
 /// 1-ج (owner 7/12): «temporary times for a period» (Ramadan). Inside [fromDate, toDate] a group runs on its period times
 /// (SchedulePeriodSlot) instead of `scheduleSlots`; after it, everything goes back by itself. campusId null = the whole company.
 model SchedulePeriod {
-  id               String    @id @default(cuid())
-  name             String    @db.VarChar(80)
+  id              String               @id @default(cuid())
+  name            String               @db.VarChar(80)
   /// YYYY-MM-DD (Cairo days), both included
-  fromDate         String    @db.VarChar(10)
-  toDate           String    @db.VarChar(10)
-  campusId         String?   @db.VarChar(40)
+  fromDate        String               @db.VarChar(10)
+  toDate          String               @db.VarChar(10)
+  campusId        String?              @db.VarChar(40)
   /// ACTIVE | CANCELLED
-  status           String    @default("ACTIVE") @db.VarChar(12)
+  status          String               @default("ACTIVE") @db.VarChar(12)
   /// days before the start when families are told (and once more the day before)
-  noticeDays       Int       @default(5)
-  noticeSentAt     DateTime?
-  dayBeforeSentAt  DateTime?
-  endSentAt        DateTime?
-  createdById      String?   @db.VarChar(40)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  slots            SchedulePeriodSlot[]
+  noticeDays      Int                  @default(5)
+  noticeSentAt    DateTime?
+  dayBeforeSentAt DateTime?
+  endSentAt       DateTime?
+  createdById     String?              @db.VarChar(40)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  slots           SchedulePeriodSlot[]
 
   @@index([status, toDate])
 }
@@ -7575,4 +7600,196 @@ model StaffCertificate {
 
   @@index([teacherId, status])
   @@index([status, validUntil])
+}
+
+/// Partners B1 (2026-12-11): what we give a partner body. shape = GROUPS | IN_DAY | WORKSHOP | CAMP | TEAM | EVENT | ADULTS | SEATS | LICENCE
+/// (the 9 shapes); coop = the way of working it belongs to (HOSTING | PROGRAMME | LICENCE | REFERRAL | SPONSOR).
+model PartnerProgramme {
+  id            String   @id @default(cuid())
+  partnerId     String
+  name          String   @db.VarChar(120)
+  shape         String   @default("GROUPS") @db.VarChar(12)
+  coop          String   @default("HOSTING") @db.VarChar(10)
+  /// who may teach it: ANY | FEMALE | MALE (scenario 36)
+  trainerRule   String   @default("ANY") @db.VarChar(8)
+  maxPerTrainer Int?
+  notes         String?  @db.Text
+  isActive      Boolean  @default(true)
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId])
+}
+
+/// Partners B1: the check before the start (contract, deal, rooms, people…) and the partner's own «first week» steps (key WEEK:<n>).
+model PartnerSetupCheck {
+  id        String    @id @default(cuid())
+  partnerId String
+  key       String    @db.VarChar(40)
+  done      Boolean   @default(false)
+  note      String?   @db.VarChar(300)
+  doneById  String?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  partner   Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@unique([partnerId, key])
+}
+
+/// Partners B1: every time a partner person opens something in the portal («who opened what») + sign-ins (S803 reads the last one).
+model PartnerPortalLog {
+  id        String   @id @default(cuid())
+  partnerId String
+  userId    String
+  action    String   @db.VarChar(30)
+  detail    String?  @db.VarChar(190)
+  createdAt DateTime @default(now())
+
+  @@index([partnerId, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// Partners B1: the link a partner person opens to choose a password (only the hash is kept; 7 days; one use).
+model PartnerUserLink {
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique @db.VarChar(64)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Partners B1: a sponsored seat — a child in one of OUR normal groups whose fees a sponsor pays (cooperation SPONSOR).
+model PartnerSeat {
+  id          String    @id @default(cuid())
+  partnerId   String
+  programmeId String?
+  studentId   String
+  fromDate    DateTime  @db.Date
+  toDate      DateTime? @db.Date
+  isActive    Boolean   @default(true)
+  note        String?   @db.VarChar(300)
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([partnerId, studentId])
+  @@index([studentId])
+}
+
+// ── Partners «packages» batch (S580, 2026-12-12): catalog pieces → a package for a body → an offer it accepts online ──
+/// A catalog piece we sell to partner bodies (programme / add-on / service). Prices are defaults; a package keeps a snapshot.
+model CatalogItem {
+  id        String   @id @default(cuid())
+  /// stable key of the seeded pieces (CORE, LABS…); null for pieces added by hand
+  key       String?  @unique @db.VarChar(30)
+  /// PROGRAMME | ADDON | SERVICE
+  kind      String   @db.VarChar(10)
+  name      String   @db.VarChar(120)
+  nameAr    String?  @db.VarChar(120)
+  /// PER_STUDENT_TERM | PER_STUDENT_MONTH | PER_CLASS_MONTH | PER_SESSION | PER_PIECE | FIXED
+  unit      String   @db.VarChar(20)
+  price     Decimal  @default(0) @db.Decimal(12, 2)
+  /// the lowest price allowed without a manager's approval
+  minPrice  Decimal  @default(0) @db.Decimal(12, 2)
+  /// what one unit costs us (instructor, kit, transport)
+  cost      Decimal  @default(0) @db.Decimal(12, 2)
+  /// NURSERY | PRIMARY | PREP | SECONDARY | ADULTS
+  stages    Json?
+  sessions  Int?
+  /// the partner programme shape made when a package with this piece is accepted (lib/partner-portal/rules SHAPES)
+  shape     String?  @db.VarChar(12)
+  /// the curriculum level tied to it (plain id, no FK)
+  levelId   String?  @db.VarChar(40)
+  note      String?  @db.VarChar(300)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind, isActive])
+}
+
+/// A ready package (lines = catalog keys / ids with suggested quantities). Built-ins are seeded once; staff may add their own.
+model PackageTemplate {
+  id          String   @id @default(cuid())
+  key         String?  @unique @db.VarChar(30)
+  name        String   @db.VarChar(120)
+  nameAr      String?  @db.VarChar(120)
+  hintAr      String?  @db.VarChar(200)
+  /// partner category it suits (EDUCATION…) or ANY
+  forCategory String   @default("ANY") @db.VarChar(14)
+  /// [{ itemId, qty, periods }]
+  lines       Json
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// A package built for one partner body. ACCEPTED = locked; a change is a new version (previousId).
+model PartnerPackage {
+  id            String    @id @default(cuid())
+  /// TN-PKG-YYYY-NNNNN
+  number        String    @unique @db.VarChar(30)
+  partnerId     String    @db.VarChar(40)
+  title         String    @db.VarChar(200)
+  version       Int       @default(1)
+  previousId    String?   @db.VarChar(40)
+  /// DRAFT | NEEDS_OK | SENT | ACCEPTED | DECLINED | REPLACED | ENDED | CANCELLED
+  status        String    @default("DRAFT") @db.VarChar(10)
+  /// snapshot lines (lib/packages/rules PackageLine[])
+  lines         Json
+  /// { fullYear, early, extra }
+  choices       Json?
+  /// the discount lines as computed when saved
+  discounts     Json?
+  subtotal      Decimal   @default(0) @db.Decimal(12, 2)
+  discount      Decimal   @default(0) @db.Decimal(12, 2)
+  total         Decimal   @default(0) @db.Decimal(12, 2)
+  floor         Decimal   @default(0) @db.Decimal(12, 2)
+  cost          Decimal   @default(0) @db.Decimal(12, 2)
+  /// [{ pct, dueDate, amount }]
+  schedule      Json?
+  startDate     DateTime? @db.Date
+  endDate       DateTime? @db.Date
+  note          String?   @db.Text
+  /// a manager allowed a total below the floor
+  floorOkById   String?   @db.VarChar(40)
+  floorOkAt     DateTime?
+  acceptedAt    DateTime?
+  /// the ready template it started from (for the «which package sells» report)
+  templateKey   String?   @db.VarChar(30)
+  /// what was made from it when accepted (programme ids…), so it is never made twice
+  applied       Json?
+  createdById   String?   @db.VarChar(40)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([partnerId, status])
+}
+
+/// An offer sent to the body: 1–3 packages side by side behind one secret link (/pk/<token>). The body picks one, or writes notes.
+model PackageOffer {
+  id          String    @id @default(cuid())
+  partnerId   String    @db.VarChar(40)
+  /// sha256 of the token in the link
+  tokenHash   String    @unique @db.VarChar(64)
+  /// package ids offered
+  packageIds  Json
+  /// SENT | VIEWED | ACCEPTED | NOTES | DECLINED | EXPIRED | WITHDRAWN
+  status      String    @default("SENT") @db.VarChar(10)
+  validUntil  DateTime? @db.Date
+  viewedAt    DateTime?
+  viewCount   Int       @default(0)
+  decidedAt   DateTime?
+  decidedName String?   @db.VarChar(120)
+  decidedNote String?   @db.Text
+  chosenId    String?   @db.VarChar(40)
+  createdById String?   @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+
+  @@index([partnerId])
 }

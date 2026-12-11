@@ -65,6 +65,13 @@ export function parseGate(v: unknown): SessionGate | null {
   return g.content || g.homework || g.quiz || g.minGapHours || g.videoPct || g.activities || g.daysSinceStart ? g : null
 }
 
+/** Partners B1 (hole 2): an INTENSIVE group (a camp: a level in a few days) keeps the work conditions and drops the waiting ones. */
+export function relaxForIntensive(g: SessionGate | null): SessionGate | null {
+  if (!g) return null
+  const out: SessionGate = { ...g, minGapHours: null, daysSinceStart: null }
+  return out.content || out.homework || out.quiz || out.videoPct || out.activities ? out : null
+}
+
 const DONE_HOMEWORK = ['SUBMITTED', 'GRADED', 'EXCUSED']
 
 export function gateMet(g: SessionGate | null, f: GateFacts, opts: { ungradedOpensAfterDays: number | null; now: Date }): { met: boolean; missing: GateMissing[] } {

@@ -157,16 +157,57 @@ export function buildOccurrences(g: GroupForCalendar, from: string, to: string, 
   return out
 }
 
-/** Same teacher, same date and time, more than once (cancelled ones ignored). */
-export function findConflicts<T extends { teacherId: string | null; date: string; time: string; status: OccurrenceStatus }>(rows: T[]): Set<number> {
-  const seen = new Map<string, number[]>()
-  rows.forEach((r, i) => {
-    if (!r.teacherId || !r.time || r.status === 'CANCELLED' || r.status === 'HOLIDAY') return
-    const k = `${r.teacherId}|${r.date}|${r.time}`
-    seen.set(k, [...(seen.get(k) ?? []), i])
-  })
+/** Minutes between two places (both ways); 0 for the same place or an unknown pair. Partners B1 (hole 1). */
+export interface TravelPair { a: string; b: string; minutes: number }
+export function travelMinutes(pairs: TravelPair[] | undefined, x: string | null | undefined, y: string | null | undefined): number {
+  if (!pairs?.length || !x || !y || x === y) return 0
+  const p = pairs.find((t) => (t.a === x && t.b === y) || (t.a === y && t.b === x))
+  return p ? Math.max(0, Math.min(600, Math.round(p.minutes))) : 0
+}
+export function cleanTravel(raw: unknown): TravelPair[] {
+  const rows = Array.isArray((raw as { pairs?: unknown } | null)?.pairs) ? (raw as { pairs: unknown[] }).pairs : []
+  const out: TravelPair[] = []
+  for (const r of rows as { a?: unknown; b?: unknown; minutes?: unknown }[]) {
+    const m = Number(r?.minutes)
+    if (typeof r?.a !== 'string' || typeof r?.b !== 'string' || !r.a || !r.b || r.a === r.b || !Number.isFinite(m) || m <= 0) continue
+    if (out.some((t) => (t.a === r.a && t.b === r.b) || (t.a === r.b && t.b === r.a))) continue
+    out.push({ a: r.a, b: r.b, minutes: Math.min(600, Math.round(m)) })
+  }
+  return out.slice(0, 200)
+}
+const minutesOf = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + (m || 0) }
+
+/**
+ * The same teacher in two places at once (cancelled ones and holidays ignored).
+ * Without `opts`: the old rule (the very same time). With `opts`: sessions that OVERLAP (each lasts `minutes`, else
+ * `defaultMinutes`) and sessions too close to travel between their places (ONLINE sessions need no travel).
+ */
+export function findConflicts<T extends { teacherId: string | null; date: string; time: string; status: OccurrenceStatus; minutes?: number | null; placeId?: string | null; mode?: string }>(
+  rows: T[], opts?: { defaultMinutes: number; travel?: TravelPair[] },
+): Set<number> {
   const out = new Set<number>()
-  for (const idx of seen.values()) if (idx.length > 1) idx.forEach((i) => out.add(i))
+  const live = (r: T) => !!r.teacherId && !!r.time && r.status !== 'CANCELLED' && r.status !== 'HOLIDAY'
+  if (!opts) {
+    const seen = new Map<string, number[]>()
+    rows.forEach((r, i) => {
+      if (!live(r)) return
+      const k = `${r.teacherId}|${r.date}|${r.time}`
+      seen.set(k, [...(seen.get(k) ?? []), i])
+    })
+    for (const idx of seen.values()) if (idx.length > 1) idx.forEach((i) => out.add(i))
+    return out
+  }
+  const byDay = new Map<string, number[]>()
+  rows.forEach((r, i) => { if (live(r)) { const k = `${r.teacherId}|${r.date}`; byDay.set(k, [...(byDay.get(k) ?? []), i]) } })
+  for (const idx of byDay.values()) {
+    if (idx.length < 2) continue
+    const day = idx.map((i) => ({ i, start: minutesOf(rows[i].time), end: minutesOf(rows[i].time) + (rows[i].minutes || opts.defaultMinutes), r: rows[i] })).sort((x, y) => x.start - y.start)
+    for (let a = 0; a < day.length; a++) for (let b = a + 1; b < day.length; b++) {
+      const online = day[a].r.mode === 'ONLINE' || day[b].r.mode === 'ONLINE'
+      const gap = online ? 0 : travelMinutes(opts.travel, day[a].r.placeId, day[b].r.placeId)
+      if (day[b].start < day[a].end + gap) { out.add(day[a].i); out.add(day[b].i) }
+    }
+  }
   return out
 }
 

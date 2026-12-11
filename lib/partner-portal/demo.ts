@@ -1,0 +1,89 @@
+/**
+ * S792 (owner 11/12): the «try it» body of each way of working. Sample data made here, in memory — no database rows, so
+ * no report, statement or count of ours ever includes it. Staff open it from the partners page to show the portal to a
+ * body before it signs. Every screen says «بيانات مثال».
+ */
+import type { Coop } from './rules'
+
+const NAMES = ['آدم سامح', 'جنى وائل', 'ياسين كريم', 'ملك هاني', 'عمر شريف', 'لارا مجدي', 'يوسف طارق', 'نور إيهاب', 'مالك أشرف', 'سلمى عادل']
+const TRAINER = { en: 'TechNova instructor', ar: 'مدرب TechNova' }
+const OWN = { en: 'Your teacher', ar: 'مدرّسكم' }
+
+const GROUPS: Record<Coop, { id: string; name: string; course: string; level: string; slots: { dayOfWeek: number; time: string }[]; students: number }[]> = {
+  HOSTING: [
+    { id: 'd1', name: 'روبوتكس 1 — أ', course: 'Robotics', level: 'Level 1', slots: [{ dayOfWeek: 6, time: '16:00' }, { dayOfWeek: 2, time: '16:00' }], students: 10 },
+    { id: 'd2', name: 'Scratch 2 — ب', course: 'Scratch', level: 'Level 2', slots: [{ dayOfWeek: 0, time: '17:30' }, { dayOfWeek: 3, time: '17:30' }], students: 8 },
+  ],
+  PROGRAMME: [
+    { id: 'd1', name: 'رابعة ابتدائي — فصل أ', course: 'Scratch', level: 'Level 1', slots: [{ dayOfWeek: 0, time: '09:00' }], students: 28 },
+    { id: 'd2', name: 'خامسة ابتدائي — فصل ب', course: 'Robotics', level: 'Level 1', slots: [{ dayOfWeek: 1, time: '10:30' }], students: 26 },
+    { id: 'd3', name: 'نادي الروبوت (بعد اليوم)', course: 'Robotics', level: 'Level 2', slots: [{ dayOfWeek: 3, time: '14:00' }], students: 12 },
+  ],
+  LICENCE: [
+    { id: 'd1', name: 'Scratch 1 — سفاجا', course: 'Scratch', level: 'Level 1', slots: [{ dayOfWeek: 6, time: '11:00' }], students: 9 },
+    { id: 'd2', name: 'Arduino 1 — سفاجا', course: 'Arduino', level: 'Level 1', slots: [{ dayOfWeek: 2, time: '18:00' }], students: 7 },
+  ],
+  REFERRAL: [],
+  SPONSOR: [],
+}
+const PROGRAMMES: Record<Coop, { id: string; name: string; shape: string; coop: Coop }[]> = {
+  HOSTING: [{ id: 'p1', name: 'جروبات السنتر', shape: 'GROUPS', coop: 'HOSTING' }],
+  PROGRAMME: [{ id: 'p1', name: 'Core (جوّه اليوم)', shape: 'IN_DAY', coop: 'PROGRAMME' }, { id: 'p2', name: 'Labs (بعد اليوم)', shape: 'GROUPS', coop: 'PROGRAMME' }],
+  LICENCE: [{ id: 'p1', name: 'المنهج المرخّص', shape: 'LICENCE', coop: 'LICENCE' }],
+  REFERRAL: [], SPONSOR: [],
+}
+const progOf = (coop: Coop, id: string) => (coop === 'PROGRAMME' && id === 'd3' ? 'p2' : PROGRAMMES[coop][0]?.id ?? null)
+
+export function demoHome(coop: Coop) {
+  const g = GROUPS[coop]
+  const out: Record<string, unknown> = { week: { done: 2, total: 4 } }
+  if (g.length) out.teaching = { groups: g.length, students: g.reduce((s, x) => s + x.students, 0), attendancePct: 88, sessionsToday: 1, needAttention: 2 }
+  if (coop === 'REFERRAL') out.referral = { accounts: 14, bookings: 9, confirmed: 6 }
+  if (coop === 'SPONSOR') out.sponsor = { seats: 10 }
+  out.contract = { title: 'عقد 2026–2027', endDate: '2027-08-31' }
+  return out
+}
+
+export function demoGroups(coop: Coop) {
+  return {
+    programmes: PROGRAMMES[coop],
+    places: [],
+    groups: GROUPS[coop].map((g) => ({
+      id: g.id, name: g.name, place: '', programmeId: progOf(coop, g.id), course: g.course, level: g.level, slots: g.slots, students: g.students,
+      unnamed: false, maxStudents: null, started: true, trainer: coop === 'LICENCE' ? OWN : TRAINER,
+    })),
+  }
+}
+
+const PATTERN = ['PRESENT', 'PRESENT', 'ABSENT', 'PRESENT', 'LATE', 'PRESENT', 'PRESENT', 'EXCUSED']
+export function demoGroup(coop: Coop, groupId: string) {
+  const g = GROUPS[coop].find((x) => x.id === groupId)
+  if (!g) return null
+  const dates = ['2026-12-08', '2026-12-05', '2026-12-01', '2026-11-28', '2026-11-24', '2026-11-21']
+  const students = NAMES.slice(0, Math.min(10, g.students)).map((name, i) => {
+    const last = dates.map((_, d) => PATTERN[(i * 3 + d) % PATTERN.length])
+    const present = last.filter((s) => s === 'PRESENT' || s === 'LATE').length
+    return { key: i + 1, name, present, total: last.length, pct: Math.round((present / last.length) * 100), last }
+  })
+  return { id: g.id, name: g.name, course: g.course, level: g.level, slots: g.slots, dates, students, unnamedHeadcount: null, sessions: [] }
+}
+
+export function demoToday(coop: Coop) {
+  const g = GROUPS[coop]
+  return {
+    today: '2026-12-11',
+    sessions: g.slice(0, 2).map((x, i) => ({
+      groupId: x.id, group: x.name, place: '', time: x.slots[0].time, state: i === 0 ? 'RECORDED' : 'SCHEDULED', present: i === 0 ? x.students - 1 : null, expected: x.students,
+      trainer: coop === 'LICENCE' ? OWN : TRAINER, canRecord: false,
+    })),
+  }
+}
+
+export function demoReferral() {
+  return { code: 'MITHAL', path: '/join/p/MITHAL', stats: { accounts: 14, bookings: 9, confirmed: 6 }, months: [{ ym: '2026-09', n: 2 }, { ym: '2026-10', n: 5 }, { ym: '2026-11', n: 4 }, { ym: '2026-12', n: 3 }] }
+}
+
+export function demoSeats() {
+  const rows = NAMES.map((name, i) => ({ key: i + 1, name, course: i % 2 ? 'Scratch' : 'Robotics', level: 'Level 1', learning: i !== 9, active: true, from: '2026-10-01', to: null, pct: i === 9 ? null : 70 + ((i * 7) % 30) }))
+  return { rows, numbers: { seats: 10, learning: 9, attendancePct: 86 } }
+}

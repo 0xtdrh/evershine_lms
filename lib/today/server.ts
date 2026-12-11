@@ -146,6 +146,16 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     const rows = await prisma.partnerContract.findMany({ where: { endDate: { gte: day(c.today), lte: day(addDays(c.today, 366)) } }, select: { endDate: true, alertDaysBefore: true } })
     return rows.filter((r) => r.endDate && r.endDate.toISOString().slice(0, 10) <= addDays(c.today, r.alertDaysBefore)).length
   },
+  // partners B1: S803 + the check before the start (people who see every place only: a partner is company-wide)
+  partnersAsleep: async (c) => (c.places.all ? (await (await import('@/lib/partner-portal/staff')).sleepStates()).filter((s) => s.asleep).length : 0),
+  partnersNotReady: async (c) => {
+    if (!c.places.all) return 0
+    const { setupState } = await import('@/lib/partner-portal/staff')
+    const rows = await prisma.partner.findMany({ where: { isActive: true, setupRequired: true }, select: { id: true }, take: 50 })
+    let n = 0
+    for (const r of rows) if (!(await setupState(r.id))?.ready) n++
+    return n
+  },
   curriculumReview: async () => prisma.curriculumEdition.count({ where: { status: 'IN_REVIEW' } }),
   announcementsToApprove: async (c) => prisma.announcement.count({ where: { status: 'PENDING', isActive: true, createdBy: { not: c.user.id }, ...(c.places.all ? {} : { campusId: inIds(c.places.campusIds) }) } }),
   announcementsToConfirm: async (c) => pendingAcks(c.user.id),

@@ -24,6 +24,7 @@ import { publicOrigin } from '@/lib/http/origin'
 import { canOpenSitePreview } from '@/lib/site/preview-access'
 import { isSitePath } from '@/lib/site/pages'
 import { exempt as maintenanceExempt } from '@/lib/maintenance/rules'
+import { PARTNER_HOME, PARTNER_ROLE, partnerDoor, portalNeedsSignIn } from '@/lib/partner-portal/access'
 
 // Instantiate a minimal Edge-compatible NextAuth instance using only authConfig.
 // providers: [] in authConfig means no provider is registered here — this instance
@@ -42,6 +43,8 @@ const UPLOAD_ROUTES = [
 
 function getRoleHome(role?: string | null) {
   switch (role) {
+    case PARTNER_ROLE:
+      return PARTNER_HOME
     case 'TEACHER':
       return '/dashboard/teacher'
     case 'PARENT':
@@ -85,7 +88,7 @@ export default auth(async (req) => {
     return NextResponse.rewrite(new URL('/maintenance', nextUrl.origin))
   }
 
-  const isProtectedRoute = nextUrl.pathname.startsWith('/dashboard')
+  const isProtectedRoute = nextUrl.pathname.startsWith('/dashboard') || portalNeedsSignIn(nextUrl.pathname)
   const isAuthRoute      = nextUrl.pathname === '/login' || nextUrl.pathname === '/signup'
 
   // ── Guard: unauthenticated user hitting a protected route ──────────────────
@@ -113,6 +116,13 @@ export default auth(async (req) => {
   }
   if (nextUrl.pathname === '/setup-2fa' && !isAuthenticated) {
     return Response.redirect(new URL('/login', origin))
+  }
+
+  // ── Partners B1: an account of a partner body opens the portal and nothing else (lib/partner-portal/access.ts) ──
+  if (isAuthenticated && role === PARTNER_ROLE) {
+    const door = partnerDoor(nextUrl.pathname)
+    if (door === 'API_REFUSED') return Response.json({ success: false, error: { code: 'PARTNER_ONLY', message: 'This is not part of the partner portal · دي مش من بوابة الشريك' } }, { status: 403 })
+    if (door === 'PAGE_REFUSED') return Response.redirect(new URL(PARTNER_HOME, origin))
   }
 
   // ── Security part 3: old template screens + their APIs are for the Super Admin only (lib/security/legacy.ts) ──

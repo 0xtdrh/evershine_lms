@@ -21,7 +21,7 @@ interface CspRow { id: string; directive: string; blocked: string; page: string;
 interface ErrRow { id: string; kind: string; where: string; message: string; count: number; firstAt: string; lastAt: string; resolvedAt: string | null }
 interface Row { id: string; email: string; role: string; totpEnabledAt: string | null; required: boolean }
 
-const ROLE: Record<string, [string, string]> = { SUPER_ADMIN: ['Super Admin', 'Super Admin'], ADMIN: ['Admin', 'مدير'], BRANCH_MANAGER: ['Branch manager', 'مدير فرع'], ACCOUNTANT: ['Accountant', 'محاسب'], SECRETARY: ['Secretary', 'سكرتارية'], MARKETING: ['Marketing', 'تسويق'], TEACHER: ['Instructor', 'مدرب'] }
+const ROLE: Record<string, [string, string]> = { SUPER_ADMIN: ['Super Admin', 'Super Admin'], ADMIN: ['Admin', 'مدير'], BRANCH_MANAGER: ['Branch manager', 'مدير فرع'], ACCOUNTANT: ['Accountant', 'محاسب'], SECRETARY: ['Secretary', 'سكرتارية'], MARKETING: ['Marketing', 'تسويق'], TEACHER: ['Instructor', 'مدرب'], PARTNER_MANAGER: ['Partner managers', 'مديرين الشركاء'], PARTNER: ['Every partner account', 'كل حسابات الشركاء'] }
 
 export default function SecuritySettingsPage() {
   useI18n()

@@ -24,7 +24,8 @@ import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import { pickGroupInstructorOffering } from '@/lib/groups/instructor'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
-import { buildOccurrences, cleanSlots, findConflicts, toDay, type OccurrenceStatus } from '@/lib/groups/schedule-calendar'
+import { buildOccurrences, cleanSlots, cleanTravel, findConflicts, toDay, type OccurrenceStatus } from '@/lib/groups/schedule-calendar'
+import { getSetting } from '@/lib/settings/app-settings'
 import { groupExceptions } from '@/lib/groups/calendar-exceptions'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
     },
     select: {
       id: true, className: true, sectionName: true, status: true, startDate: true, currentCycleStartDate: true,
-      currentCycleNumber: true, scheduleSlots: true, campusId: true,
+      currentCycleNumber: true, scheduleSlots: true, campusId: true, sessionMinutes: true,
       campus: { select: { id: true, name: true } },
       cycleSessions: true, level: {
         select: {
@@ -132,6 +133,7 @@ export async function GET(request: NextRequest) {
     groupId: string; date: string; time: string; status: OccurrenceStatus; sessionNumber: number | null; totalSessions: number
     isLastOfCycle: boolean; isExtra?: boolean; teacherId: string | null; teacherName: string | null
     substitute: { name: string; confirmed: boolean } | null; teacherAbsent: boolean; cancelReason: string | null; conflict: boolean
+    minutes: number | null; placeId: string; mode: string
   }[] = []
 
   for (const { g, teacher } of groups) {
@@ -174,10 +176,13 @@ export async function GET(request: NextRequest) {
         teacherAbsent: absent,
         cancelReason: o.status === 'CANCELLED' ? cancelled.find((c) => c.date === o.date)?.reason ?? null : null,
         conflict: false,
+        minutes: g.sessionMinutes, placeId: g.campusId,
       })
     }
   }
-  for (const i of findConflicts(sessions)) sessions[i].conflict = true
+  // partners B1 (hole 1): a clash = sessions that overlap, or too close to travel between their places (not only the very same time)
+  const travel = cleanTravel(await getSetting<unknown>('places.travel', { pairs: [] }))
+  for (const i of findConflicts(sessions, { defaultMinutes: 60, travel })) sessions[i].conflict = true
   sessions.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 
   return successResponse({

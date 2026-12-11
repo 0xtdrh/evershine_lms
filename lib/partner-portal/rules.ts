@@ -1,0 +1,200 @@
+/**
+ * Partners B1 (2026-12-11, docs/design-partner-portal.md): the pure rules of the partner system.
+ * One journey for every body: 8 families → 5 ways of working together (a body may have several) → 9 programme shapes →
+ * 3 roles. What the portal shows follows the WAY OF WORKING, never a setting somebody has to remember.
+ */
+
+export const COOPS = ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR'] as const
+export type Coop = (typeof COOPS)[number]
+export const COOP_LABELS: Record<Coop, { en: string; ar: string; hintAr: string }> = {
+  HOSTING: { en: 'Hosting', ar: 'استضافة', hintAr: 'بندرّس عندهم، والأهالي بيدفعوا' },
+  PROGRAMME: { en: 'Buys a programme', ar: 'شراء برنامج', hintAr: 'الجهة نفسها بتشتري خدمة وبتدفع' },
+  LICENCE: { en: 'Curriculum licence', ar: 'ترخيص المنهج', hintAr: 'مدرّسهم بيدرّس منهجنا' },
+  REFERRAL: { en: 'Referral', ar: 'ترشيح', hintAr: 'بيجيبوا عائلات وياخدوا عمولة' },
+  SPONSOR: { en: 'Sponsorship', ar: 'رعاية', hintAr: 'بيدفعوا عن أطفال في جروباتنا' },
+}
+
+export const CATEGORIES = ['EDUCATION', 'TOURISM', 'SPORT', 'COMPANY', 'COMMUNITY', 'GOVERNMENT', 'INTERNATIONAL', 'GROWTH'] as const
+export type Category = (typeof CATEGORIES)[number]
+export const CATEGORY_LABELS: Record<Category, { en: string; ar: string; examplesAr: string; coops: Coop[] }> = {
+  EDUCATION: { en: 'Education', ar: 'تعليمية', examplesAr: 'سنتر، أكاديمية، مدرسة، حضانة، جامعة', coops: ['HOSTING', 'PROGRAMME'] },
+  TOURISM: { en: 'Tourism & housing', ar: 'سياحة وسكن', examplesAr: 'فندق، منتجع، قرية سياحية، كمبوند', coops: ['PROGRAMME', 'HOSTING'] },
+  SPORT: { en: 'Clubs', ar: 'رياضة ونوادي', examplesAr: 'نادي اجتماعي، نقابة، أكاديمية رياضية', coops: ['HOSTING'] },
+  COMPANY: { en: 'Companies', ar: 'شركات', examplesAr: 'بترول، بنوك، شركات خاصة', coops: ['PROGRAMME', 'SPONSOR'] },
+  COMMUNITY: { en: 'Community', ar: 'مجتمعية', examplesAr: 'جمعية خيرية، كنيسة، مسجد، مكتبة عامة', coops: ['SPONSOR', 'HOSTING'] },
+  GOVERNMENT: { en: 'Government', ar: 'حكومية', examplesAr: 'مديرية التعليم، مركز شباب، قصر ثقافة', coops: ['PROGRAMME'] },
+  INTERNATIONAL: { en: 'International & donors', ar: 'دولية ومانحين', examplesAr: 'منظمة دولية، مركز ثقافي، سفارة', coops: ['SPONSOR', 'PROGRAMME'] },
+  GROWTH: { en: 'Growth partners', ar: 'شركاء نمو', examplesAr: 'أكاديمية في مدينة تانية، مكتبة، محل ألعاب، مؤثر', coops: ['LICENCE', 'REFERRAL'] },
+}
+
+/** the old `Partner.kind` → its family (so the six centres we have get a family without anybody typing it) */
+export function categoryOfKind(kind: string | null | undefined): Category {
+  switch (kind) {
+    case 'COMPANY': return 'COMPANY'
+    case 'GOVERNMENT': return 'GOVERNMENT'
+    case 'NGO': return 'COMMUNITY'
+    default: return 'EDUCATION'
+  }
+}
+
+export function cleanCoops(raw: unknown, fallback: Coop[] = ['HOSTING']): Coop[] {
+  const list = Array.isArray(raw) ? raw.filter((x): x is Coop => (COOPS as readonly string[]).includes(x as string)) : []
+  const out = COOPS.filter((c) => list.includes(c))
+  return out.length ? out : fallback
+}
+
+// ── programme shapes ─────────────────────────────────────────────────────────
+export const SHAPES = ['GROUPS', 'IN_DAY', 'WORKSHOP', 'CAMP', 'TEAM', 'EVENT', 'ADULTS', 'SEATS', 'LICENCE'] as const
+export type Shape = (typeof SHAPES)[number]
+export const SHAPE_LABELS: Record<Shape, { en: string; ar: string; hintAr: string; coops: Coop[] }> = {
+  GROUPS: { en: 'Groups by level', ar: 'جروبات بمستويات', hintAr: 'اشتراك شهري زي فرعنا', coops: ['HOSTING', 'PROGRAMME'] },
+  IN_DAY: { en: 'Classes inside the day', ar: 'حصص جوّه اليوم', hintAr: 'الفصل كله وقت الدراسة', coops: ['PROGRAMME'] },
+  WORKSHOP: { en: 'One-off workshop', ar: 'ورشة لمرة', hintAr: 'حصة واحدة كاملة', coops: ['PROGRAMME', 'HOSTING'] },
+  CAMP: { en: 'Intensive camp', ar: 'معسكر مكثّف', hintAr: 'مستوى كامل في أيام ورا بعض', coops: ['PROGRAMME', 'HOSTING'] },
+  TEAM: { en: 'Competition team', ar: 'فريق مسابقة', hintAr: 'تجهيز فريق لمسابقة', coops: ['PROGRAMME', 'SPONSOR'] },
+  EVENT: { en: 'Event', ar: 'فعالية', hintAr: 'يوم عرض أو يوم تكنولوجيا', coops: ['PROGRAMME', 'HOSTING', 'SPONSOR'] },
+  ADULTS: { en: 'Adults training', ar: 'تدريب كبار', hintAr: 'مدرسين أو موظفين', coops: ['PROGRAMME'] },
+  SEATS: { en: 'Sponsored seats', ar: 'مقاعد مدعومة', hintAr: 'أطفال في جروباتنا والجهة بتدفع', coops: ['SPONSOR'] },
+  LICENCE: { en: 'Licensed curriculum', ar: 'ترخيص منهج', hintAr: 'مدرّسينهم بمنهجنا', coops: ['LICENCE'] },
+}
+export const isShape = (v: unknown): v is Shape => (SHAPES as readonly string[]).includes(v as string)
+export const isCoop = (v: unknown): v is Coop => (COOPS as readonly string[]).includes(v as string)
+/** the shapes offered first for a body with these ways of working (the others stay available) */
+export function shapesFor(coops: Coop[]): Shape[] {
+  return SHAPES.filter((s) => SHAPE_LABELS[s].coops.some((c) => coops.includes(c)))
+}
+/** a camp is intensive: its groups ignore the waiting conditions of lessons (hole 2) */
+export const shapeIsIntensive = (s: string | null | undefined) => s === 'CAMP'
+/** the way of working a shape belongs to for this body */
+export function coopOfShape(shape: Shape, coops: Coop[]): Coop {
+  return SHAPE_LABELS[shape].coops.find((c) => coops.includes(c)) ?? SHAPE_LABELS[shape].coops[0]
+}
+
+// ── the three roles ──────────────────────────────────────────────────────────
+export const PARTNER_ROLES = ['MANAGER', 'COORDINATOR', 'VIEWER'] as const
+export type PartnerRole = (typeof PARTNER_ROLES)[number]
+export const isPartnerRole = (v: unknown): v is PartnerRole => (PARTNER_ROLES as readonly string[]).includes(v as string)
+export const ROLE_LABELS: Record<PartnerRole, { en: string; ar: string; hintAr: string }> = {
+  MANAGER: { en: 'Manager', ar: 'مدير', hintAr: 'كل حاجة + الفلوس والعقود + الحسابات' },
+  COORDINATOR: { en: 'Coordinator', ar: 'منسق', hintAr: 'الشغل اليومي من غير فلوس' },
+  VIEWER: { en: 'Viewer', ar: 'متابع', hintAr: 'قراءة بس' },
+}
+/** the role's name in the words of the body (same rights, another word) */
+export function roleNameAr(role: PartnerRole, kind: string | null | undefined): string {
+  if (role === 'MANAGER') return kind === 'CENTER' || kind === 'ACADEMY' ? 'صاحب السنتر' : kind === 'NURSERY' ? 'المديرة' : 'المدير'
+  if (role === 'COORDINATOR') return kind === 'CENTER' || kind === 'ACADEMY' ? 'السكرتيرة' : kind === 'NURSERY' ? 'المشرفة' : 'المنسق'
+  return kind === 'SCHOOL' ? 'مدرس الفصل' : 'متابع'
+}
+export const seesMoney = (role: PartnerRole) => role === 'MANAGER'
+export const managesPeople = (role: PartnerRole) => role === 'MANAGER'
+export const canWrite = (role: PartnerRole) => role !== 'VIEWER'
+
+// ── portal screens by the way of working ─────────────────────────────────────
+export const SCREENS = ['home', 'groups', 'today', 'referral', 'seats', 'people', 'start'] as const
+export type Screen = (typeof SCREENS)[number]
+export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
+  home: { en: 'Home', ar: 'الرئيسية' },
+  groups: { en: 'Programmes & groups', ar: 'البرامج والجروبات' },
+  today: { en: 'Today', ar: 'النهارده' },
+  referral: { en: 'Your link', ar: 'اللينك بتاعك' },
+  seats: { en: 'Sponsored children', ar: 'الأطفال المدعومين' },
+  people: { en: 'People', ar: 'الحسابات' },
+  start: { en: 'First week', ar: 'أول أسبوع' },
+}
+const TEACHING: Coop[] = ['HOSTING', 'PROGRAMME', 'LICENCE']
+export const teaches = (coops: Coop[]) => coops.some((c) => TEACHING.includes(c))
+/** Which screens this person gets. A referral body has one screen; a sponsor reads only; people = the manager. */
+export function screensFor(coops: Coop[], role: PartnerRole): Screen[] {
+  const out: Screen[] = ['home']
+  if (teaches(coops)) out.push('groups', 'today')
+  if (coops.includes('REFERRAL')) out.push('referral')
+  if (coops.includes('SPONSOR')) out.push('seats')
+  if (managesPeople(role)) out.push('people')
+  out.push('start')
+  return out
+}
+
+// ── the check before the start ───────────────────────────────────────────────
+export interface CheckDef { key: string; ar: string; en: string; coops: Coop[] | 'ALL'; auto?: 'CONTRACT' | 'DEAL' | 'PLACE' | 'PROGRAMME' | 'PEOPLE' }
+export const SETUP_CHECKS: CheckDef[] = [
+  { key: 'CONTRACT', ar: 'العقد اتسجّل', en: 'The contract is recorded', coops: 'ALL', auto: 'CONTRACT' },
+  { key: 'DEAL', ar: 'الاتفاق المالي اتكتب', en: 'The money deal is written', coops: 'ALL', auto: 'DEAL' },
+  { key: 'PROGRAMME', ar: 'فيه برنامج واحد على الأقل', en: 'At least one programme', coops: 'ALL', auto: 'PROGRAMME' },
+  { key: 'PEOPLE', ar: 'فيه حساب مدير عند الجهة', en: 'The body has a manager account', coops: 'ALL', auto: 'PEOPLE' },
+  { key: 'PLACE', ar: 'المكان اتضاف', en: 'The place is added', coops: ['HOSTING', 'PROGRAMME', 'LICENCE'], auto: 'PLACE' },
+  { key: 'ROOMS', ar: 'القاعة والأوقات المتاحة اتأكدنا منها', en: 'Room and free times confirmed', coops: ['HOSTING', 'PROGRAMME'] },
+  { key: 'KIT', ar: 'العُدّة والأجهزة جاهزة في المكان', en: 'Kits and devices are ready there', coops: ['HOSTING', 'PROGRAMME', 'LICENCE'] },
+  { key: 'TRAINED', ar: 'مدرّسهم خلص التدريب', en: 'Their teacher finished the training', coops: ['LICENCE'] },
+  { key: 'LINK', ar: 'لينك الترشيح اتبعت له', en: 'The referral link was sent', coops: ['REFERRAL'] },
+  { key: 'SEATS', ar: 'عدد المقاعد والمعايير اتفقنا عليهم', en: 'Seats and criteria agreed', coops: ['SPONSOR'] },
+]
+export function checksFor(coops: Coop[]): CheckDef[] {
+  return SETUP_CHECKS.filter((c) => c.coops === 'ALL' || c.coops.some((x) => coops.includes(x)))
+}
+export interface CheckFacts { contracts: number; deals: number; places: number; programmes: number; managers: number }
+/** The state of every check: automatic ones from the facts, the rest from the ticks. */
+export function checkStates(coops: Coop[], facts: CheckFacts, ticked: Set<string>) {
+  const auto: Record<NonNullable<CheckDef['auto']>, boolean> = {
+    CONTRACT: facts.contracts > 0, DEAL: facts.deals > 0, PLACE: facts.places > 0, PROGRAMME: facts.programmes > 0, PEOPLE: facts.managers > 0,
+  }
+  const rows = checksFor(coops).map((c) => ({ key: c.key, ar: c.ar, en: c.en, auto: !!c.auto, done: c.auto ? auto[c.auto] : ticked.has(c.key) }))
+  return { rows, done: rows.filter((r) => r.done).length, total: rows.length, ready: rows.every((r) => r.done) }
+}
+
+// ── S793: «first week» for the partner's own people ──────────────────────────
+export interface WeekStep { key: string; ar: string; en: string; screen: Screen; auto?: 'OPENED_GROUPS' | 'OPENED_TODAY' | 'ADDED_PERSON' | 'OPENED_REFERRAL' | 'OPENED_SEATS' }
+export function weekSteps(coops: Coop[], role: PartnerRole): WeekStep[] {
+  const out: WeekStep[] = [{ key: 'WEEK:TOUR', ar: 'شوف الرئيسية: كل حاجة عنك في صفحة واحدة', en: 'Look at the home page', screen: 'home' }]
+  if (teaches(coops)) {
+    out.push({ key: 'WEEK:GROUPS', ar: 'افتح جروب وشوف طلابه وحضورهم', en: 'Open a group and see its students', screen: 'groups', auto: 'OPENED_GROUPS' })
+    out.push({ key: 'WEEK:TODAY', ar: 'افتح «النهارده» وقت حصة وشوفها بتتسجّل', en: 'Open «Today» during a session', screen: 'today', auto: 'OPENED_TODAY' })
+  }
+  if (coops.includes('LICENCE') && canWrite(role)) out.push({ key: 'WEEK:FIRST', ar: 'سجّل أول حصة عملها مدرّسكم', en: 'Record your teacher’s first session', screen: 'today' })
+  if (coops.includes('REFERRAL')) out.push({ key: 'WEEK:LINK', ar: 'خد اللينك وشاركه مع أول عيلة', en: 'Take the link and share it', screen: 'referral', auto: 'OPENED_REFERRAL' })
+  if (coops.includes('SPONSOR')) out.push({ key: 'WEEK:SEATS', ar: 'شوف الأطفال اللي بتدعمهم وحضورهم', en: 'See the children you sponsor', screen: 'seats', auto: 'OPENED_SEATS' })
+  if (managesPeople(role)) out.push({ key: 'WEEK:PEOPLE', ar: 'ضيف حساب لحد من عندك (منسق أو متابع)', en: 'Add an account for one of your people', screen: 'people', auto: 'ADDED_PERSON' })
+  return out
+}
+
+// ── S803: «the portal is asleep» ─────────────────────────────────────────────
+export const SLEEP_DAYS = 14
+/** Asleep = has portal accounts and none of them opened it for `days` (or ever, `days` after the first account). */
+export function portalAsleep(o: { accounts: number; lastSeenAt: Date | null; firstAccountAt: Date | null; now: Date; days?: number }): { asleep: boolean; days: number | null } {
+  if (!o.accounts) return { asleep: false, days: null }
+  const from = o.lastSeenAt ?? o.firstAccountAt
+  if (!from) return { asleep: false, days: null }
+  const days = Math.floor((o.now.getTime() - from.getTime()) / 86_400_000)
+  return { asleep: days >= (o.days ?? SLEEP_DAYS), days }
+}
+/** Tell us again only after another full period. */
+export function sleepAlertDue(asleep: boolean, lastAlertAt: Date | null, now: Date, days = SLEEP_DAYS): boolean {
+  return asleep && (!lastAlertAt || now.getTime() - lastAlertAt.getTime() >= days * 86_400_000)
+}
+
+// ── small helpers ────────────────────────────────────────────────────────────
+/** A partner person never sees a family name in full when the rule says so; default = the full name of the child. */
+export function childName(first: string, last: string | null | undefined): string {
+  return `${first} ${last ?? ''}`.trim()
+}
+/** First name + the family initial («Ahmed M.»): for a body that is not where the child studies (a sponsor). */
+export function shortChildName(first: string, last: string | null | undefined): string {
+  const l = (last ?? '').trim()
+  return l ? `${first} ${[...l][0]}.` : first
+}
+export function attendancePct(present: number, total: number): number | null {
+  return total > 0 ? Math.round((present / total) * 100) : null
+}
+/** How our instructor is shown to the partner: «TechNova instructor» unless the partner's switch asks for the first name. */
+export function trainerLabel(firstName: string | null | undefined, showFirstName: boolean): { en: string; ar: string } {
+  return showFirstName && firstName ? { en: firstName, ar: firstName } : { en: 'TechNova instructor', ar: 'مدرب TechNova' }
+}
+export interface PartnerSwitches { showTrainerName?: boolean; official?: boolean; noNames?: boolean; seasonal?: boolean; cancelRule?: 'ASK' | 'DIRECT' | 'CLOSED'; sleepDays?: number }
+export function cleanSwitches(raw: unknown): PartnerSwitches {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const days = Number(o.sleepDays)
+  return {
+    showTrainerName: o.showTrainerName === true, official: o.official === true, noNames: o.noNames === true, seasonal: o.seasonal === true,
+    cancelRule: o.cancelRule === 'DIRECT' || o.cancelRule === 'CLOSED' ? o.cancelRule : 'ASK',
+    ...(Number.isFinite(days) && days >= 3 && days <= 90 && { sleepDays: Math.round(days) }),
+  }
+}

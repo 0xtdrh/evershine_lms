@@ -85,7 +85,10 @@ export async function resolveLoginEmail(identifier: string): Promise<string | nu
     where: { phoneNumber: { in: phoneVariants(value) } },
     select: { user: { select: { email: true } } },
   })
-  return guardian?.user.email ?? null
+  if (guardian?.user.email) return guardian.user.email
+  // partners B1: a person of a partner body may sign in with the mobile on the account (a family with the same number wins)
+  const partnerUser = await prisma.user.findFirst({ where: { role: 'PARTNER', partnerPhone: { in: phoneVariants(value) } }, select: { email: true } })
+  return partnerUser?.email ?? null
 }
 
 /** True if `password` is one of the auto-generated default passwords of this account. */

@@ -1,0 +1,200 @@
+'use client'
+
+/**
+ * Partners B1 — OUR side of one partner: how we work together + switches, the check before the start, the partner's
+ * programmes (and which group belongs to which), the accounts of its people (one-time password link), sponsored seats,
+ * «is the portal asleep?» and a button to look at the portal as the partner sees it. API /api/partners/[id]/portal.
+ */
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CheckCircle2, Circle, Copy, Eye, Loader2, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { StatusPill } from '@/components/ui/status-pill'
+import { fetchApi } from '@/lib/api-client'
+import { L } from '@/lib/i18n/client'
+import { notify } from '@/lib/notify'
+import { CATEGORIES, CATEGORY_LABELS, COOP_LABELS, COOPS, ROLE_LABELS, SHAPE_LABELS, SHAPES, shapesFor, type Category, type Coop, type PartnerRole, type PartnerSwitches, type Shape } from '@/lib/partner-portal/rules'
+
+interface Data {
+  partner: { id: string; name: string; kind: string; category: Category; coops: Coop[]; switches: PartnerSwitches; setupRequired: boolean }
+  setup: { rows: { key: string; ar: string; en: string; auto: boolean; done: boolean }[]; done: number; total: number; ready: boolean; required: boolean } | null
+  programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean }[]
+  groups: { id: string; name: string; programmeId: string | null; intensive: boolean }[]
+  people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean }[]
+  seats: { id: string; studentId: string; name: string; reg: string | null; from: string; to: string | null; isActive: boolean }[]
+  sleep: { asleep: boolean; days: number | null; accounts: number; limit: number } | null
+}
+
+const Box = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
+  <section className="space-y-2 rounded-xl border border-slate-200 p-3">
+    <div><h3 className="text-sm font-bold text-slate-900">{title}</h3>{hint && <p className="text-xs text-slate-500">{hint}</p>}</div>
+    {children}
+  </section>
+)
+
+export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; canEdit: boolean }) {
+  const qc = useQueryClient()
+  const key = ['partner-portal', partnerId]
+  const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/partners/${partnerId}/portal`) })
+  const [link, setLink] = useState<string | null>(null)
+  const [prog, setProg] = useState<{ name: string; shape: Shape }>({ name: '', shape: 'GROUPS' })
+  const [person, setPerson] = useState<{ name: string; phone: string; email: string; role: PartnerRole }>({ name: '', phone: '', email: '', role: 'MANAGER' })
+  const [seat, setSeat] = useState('')
+  const act = useMutation({
+    mutationFn: (body: Record<string, unknown>) => fetchApi<{ path?: string } | null>(`/api/partners/${partnerId}/portal`, { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: (r) => { if (r?.path) setLink(`${window.location.origin}${r.path}`); qc.invalidateQueries({ queryKey: key }) },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-slate-400" /></div>
+  if (error || !data) return <p className="text-sm text-rose-600">{(error as Error)?.message}</p>
+  const { partner: p, setup } = data
+  const sw = p.switches
+  const saveCoop = (patch: Record<string, unknown>) => act.mutate({ action: 'coop.save', ...patch })
+  const toggleCoop = (c: Coop) => { const next = p.coops.includes(c) ? p.coops.filter((x) => x !== c) : [...p.coops, c]; if (next.length) saveCoop({ coops: next }); else notify.error(L('Keep at least one', 'لازم نوع واحد على الأقل')) }
+  const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); notify.success(L('Copied', 'اتنسخ')) } catch { /* the text is on screen */ } }
+  const shapes = [...shapesFor(p.coops), ...SHAPES.filter((s) => !shapesFor(p.coops).includes(s))]
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {data.sleep?.accounts ? (data.sleep.asleep
+            ? <StatusPill tone="bad">{L(`Portal asleep: ${data.sleep.days} days without a visit`, `البوابة نايمة: ${data.sleep.days} يوم من غير دخول`)}</StatusPill>
+            : <StatusPill tone="good">{L('The partner uses the portal', 'الشريك بيستخدم البوابة')}</StatusPill>)
+            : <StatusPill tone="wait">{L('No portal account yet', 'لسه مفيش حساب بوابة')}</StatusPill>}
+          {setup && (setup.ready ? <StatusPill tone="good">{L('Ready to start', 'جاهز للبداية')}</StatusPill> : <StatusPill tone="wait">{L(`Check before the start ${setup.done}/${setup.total}`, `الفحص قبل البداية ${setup.done}/${setup.total}`)}</StatusPill>)}
+        </div>
+        <a href={`/partner?as=${partnerId}`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"><Eye className="h-4 w-4" />{L('See the portal as the partner', 'شوف البوابة زي الشريك')}</a>
+      </div>
+
+      <Box title={L('How we work together', 'نوع التعاون')} hint={L('It decides which screens the partner gets. A body may have more than one.', 'هو اللي بيحدد الشاشات اللي الشريك بيشوفها. الجهة ممكن يبقى ليها أكتر من نوع.')}>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {COOPS.map((c) => (
+            <button key={c} type="button" disabled={!canEdit || act.isPending} onClick={() => toggleCoop(c)} className={`rounded-xl border p-2.5 text-start text-sm ${p.coops.includes(c) ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'}`}>
+              <b className="block">{L(COOP_LABELS[c].en, COOP_LABELS[c].ar)}</b><span className="text-xs text-slate-500">{COOP_LABELS[c].hintAr}</span>
+            </button>
+          ))}
+        </div>
+        <label className="flex flex-wrap items-center gap-2 text-sm"><span className="text-slate-600">{L('Kind of body', 'فئة الجهة')}</span>
+          <select className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" disabled={!canEdit} value={p.category} onChange={(e) => saveCoop({ category: e.target.value })}>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{L(CATEGORY_LABELS[c].en, CATEGORY_LABELS[c].ar)}</option>)}
+          </select>
+          <span className="text-xs text-slate-500">{CATEGORY_LABELS[p.category]?.examplesAr}</span>
+        </label>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+          {([['showTrainerName', L('Show the instructor’s first name', 'يشوف الاسم الأول للمدرب')], ['noNames', L('Children without names (numbers only)', 'الأطفال من غير أسماء (أرقام بس)')], ['official', L('Official body', 'جهة رسمية')], ['seasonal', L('Seasonal', 'موسمي')]] as const).map(([k, label]) => (
+            <label key={k} className="flex items-center gap-1.5"><input type="checkbox" disabled={!canEdit || act.isPending} checked={!!sw[k]} onChange={(e) => saveCoop({ switches: { ...sw, [k]: e.target.checked } })} />{label}</label>
+          ))}
+          <label className="flex items-center gap-1.5"><input type="checkbox" disabled={!canEdit || act.isPending} checked={p.setupRequired} onChange={(e) => saveCoop({ setupRequired: e.target.checked })} />{L('No group before the check is finished', 'مايتفتحش جروب قبل ما الفحص يخلص')}</label>
+        </div>
+      </Box>
+
+      {setup && (
+        <Box title={L('Check before the start', 'الفحص قبل البداية')} hint={L('Grey ones are filled by the system; tick the rest yourself.', 'اللي عليها «تلقائي» السيستم بيملاها؛ الباقي علّم عليه بنفسك.')}>
+          <ul className="grid gap-1.5 sm:grid-cols-2">
+            {setup.rows.map((r) => (
+              <li key={r.key}>
+                <button type="button" disabled={!canEdit || r.auto || act.isPending} onClick={() => act.mutate({ action: 'check.tick', key: r.key, done: !r.done })} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm disabled:cursor-default enabled:hover:bg-slate-50">
+                  {r.done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <Circle className="h-4 w-4 shrink-0 text-slate-300" />}
+                  <span className={r.done ? 'text-slate-700' : 'text-slate-900'}>{L(r.en, r.ar)}</span>
+                  {r.auto && <span className="text-[10px] text-slate-400">{L('auto', 'تلقائي')}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Box>
+      )}
+
+      <Box title={L('The partner’s programmes', 'برامج الجهة')} hint={L('What we give this body. Tie each group to its programme; a camp makes its groups intensive (lessons do not wait).', 'اللي بنقدّمه للجهة دي. اربط كل جروب ببرنامجه؛ المعسكر بيخلّي جروباته مكثّفة (الدروس مابتستناش).')}>
+        {data.programmes.length > 0 && (
+          <ul className="space-y-1">{data.programmes.map((g) => (
+            <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
+              <span><b>{g.name}</b> <span className="text-xs text-slate-500">{L(SHAPE_LABELS[g.shape]?.en ?? g.shape, SHAPE_LABELS[g.shape]?.ar ?? g.shape)} · {L(COOP_LABELS[g.coop]?.en ?? g.coop, COOP_LABELS[g.coop]?.ar ?? g.coop)}</span></span>
+              <span className="text-xs text-slate-500">{data.groups.filter((x) => x.programmeId === g.id).length} {L('group(s)', 'جروب')}</span>
+            </li>
+          ))}</ul>
+        )}
+        {canEdit && (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-40 flex-1 space-y-1 text-xs text-slate-600"><span>{L('Programme name', 'اسم البرنامج')}</span><Input className="h-9" value={prog.name} onChange={(e) => setProg({ ...prog, name: e.target.value })} /></label>
+            <label className="space-y-1 text-xs text-slate-600"><span className="block">{L('Shape', 'الشكل')}</span>
+              <select className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" value={prog.shape} onChange={(e) => setProg({ ...prog, shape: e.target.value as Shape })}>
+                {shapes.map((s) => <option key={s} value={s}>{L(SHAPE_LABELS[s].en, SHAPE_LABELS[s].ar)}</option>)}
+              </select></label>
+            <Button size="sm" className="h-9" disabled={act.isPending || prog.name.trim().length < 2} onClick={() => act.mutate({ action: 'programme.save', ...prog }, { onSuccess: () => setProg({ name: '', shape: prog.shape }) })}><Plus className="me-1 h-4 w-4" />{L('Add', 'ضيف')}</Button>
+          </div>
+        )}
+        {data.groups.length > 0 && data.programmes.length > 0 && (
+          <div className="space-y-1 border-t border-slate-100 pt-2">
+            <p className="text-xs font-semibold text-slate-600">{L('Groups at this partner', 'جروبات الجهة')}</p>
+            {data.groups.map((g) => (
+              <label key={g.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>{g.name}{g.intensive && <span className="ms-2 text-xs text-amber-700">{L('intensive', 'مكثّف')}</span>}</span>
+                <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" disabled={!canEdit || act.isPending} value={g.programmeId ?? ''} onChange={(e) => act.mutate({ action: 'programme.group', groupId: g.id, programmeId: e.target.value || null })}>
+                  <option value="">{L('— no programme —', '— من غير برنامج —')}</option>
+                  {data.programmes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        )}
+      </Box>
+
+      <Box title={L('The partner’s portal accounts', 'حسابات الشريك في البوابة')} hint={L('The person chooses the password from a one-time link (7 days). We never see it.', 'الشخص بيختار الباسورد من لينك لمرة واحدة (7 أيام). إحنا مابنشوفوش.')}>
+        {data.people.length > 0 && (
+          <ul className="space-y-1.5">{data.people.map((u) => (
+            <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
+              <span className="min-w-0"><b>{u.name}</b> <span className="text-xs text-slate-500" dir="ltr">{u.phone ?? u.email}</span>
+                <span className="ms-2 text-xs text-slate-500">{L(ROLE_LABELS[u.role]?.en ?? u.role, ROLE_LABELS[u.role]?.ar ?? u.role)}{!u.isActive ? ` · ${L('off', 'مقفول')}` : u.linkWaiting ? ` · ${L('no password yet', 'لسه ماختارش باسورد')}` : ''}{u.lastSeenAt ? ` · ${L('last visit', 'آخر دخول')} ${u.lastSeenAt.slice(0, 10)}` : ''}</span></span>
+              {canEdit && (
+                <span className="flex flex-wrap gap-1">
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, newLink: true })}>{L('New link', 'لينك جديد')}</Button>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, isActive: !u.isActive })}>{u.isActive ? L('Switch off', 'اقفل') : L('Switch on', 'افتح')}</Button>
+                </span>
+              )}
+            </li>
+          ))}</ul>
+        )}
+        {canEdit && (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-32 flex-1 space-y-1 text-xs text-slate-600"><span>{L('Name', 'الاسم')}</span><Input className="h-9" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} /></label>
+            <label className="min-w-32 flex-1 space-y-1 text-xs text-slate-600"><span>{L('Mobile', 'الموبايل')}</span><Input className="h-9" dir="ltr" inputMode="tel" value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} /></label>
+            <label className="min-w-32 flex-1 space-y-1 text-xs text-slate-600"><span>{L('E-mail (optional)', 'الإيميل (اختياري)')}</span><Input className="h-9" dir="ltr" value={person.email} onChange={(e) => setPerson({ ...person, email: e.target.value })} /></label>
+            <label className="space-y-1 text-xs text-slate-600"><span className="block">{L('Role', 'الدور')}</span>
+              <select className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" value={person.role} onChange={(e) => setPerson({ ...person, role: e.target.value as PartnerRole })}>
+                {(['MANAGER', 'COORDINATOR', 'VIEWER'] as const).map((r) => <option key={r} value={r}>{L(ROLE_LABELS[r].en, ROLE_LABELS[r].ar)}</option>)}
+              </select></label>
+            <Button size="sm" className="h-9" disabled={act.isPending || person.name.trim().length < 2} onClick={() => act.mutate({ action: 'person.add', ...person }, { onSuccess: () => setPerson({ name: '', phone: '', email: '', role: 'COORDINATOR' }) })}><Plus className="me-1 h-4 w-4" />{L('Add account', 'ضيف حساب')}</Button>
+          </div>
+        )}
+        {link && (
+          <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-sm">
+            <p className="font-semibold text-emerald-900">{L('Send this link to the person (shown once):', 'ابعت اللينك ده للشخص (بيظهر مرة واحدة):')}</p>
+            <p className="break-all text-xs" dir="ltr">{link}</p>
+            <Button size="sm" variant="outline" className="h-8" onClick={() => copy(link)}><Copy className="me-1 h-3.5 w-3.5" />{L('Copy', 'انسخ')}</Button>
+          </div>
+        )}
+      </Box>
+
+      {p.coops.includes('SPONSOR') && (
+        <Box title={L('Sponsored seats', 'المقاعد المدعومة')} hint={L('Children in our normal groups whose fees this body pays. Type the student’s registration number.', 'أطفال في جروباتنا العادية والجهة دي بتدفع عنهم. اكتب رقم تسجيل الطالب.')}>
+          {data.seats.length > 0 && (
+            <ul className="space-y-1">{data.seats.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
+                <span><b>{s.name}</b> <span className="text-xs text-slate-500">{s.reg} · {L('from', 'من')} {s.from}</span></span>
+                {canEdit && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'seat.save', studentId: s.studentId, from: s.from, isActive: !s.isActive })}>{s.isActive ? L('End', 'انهي') : L('Reopen', 'افتح تاني')}</Button>}
+              </li>
+            ))}</ul>
+          )}
+          {canEdit && (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-40 flex-1 space-y-1 text-xs text-slate-600"><span>{L('Registration number (TN/2026/0001)', 'رقم التسجيل (TN/2026/0001)')}</span><Input className="h-9" dir="ltr" value={seat} onChange={(e) => setSeat(e.target.value)} /></label>
+              <Button size="sm" className="h-9" disabled={act.isPending || seat.trim().length < 5} onClick={() => act.mutate({ action: 'seat.save', studentId: seat.trim() }, { onSuccess: () => setSeat('') })}><Plus className="me-1 h-4 w-4" />{L('Add seat', 'ضيف مقعد')}</Button>
+            </div>
+          )}
+        </Box>
+      )}
+    </div>
+  )
+}

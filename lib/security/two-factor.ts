@@ -10,7 +10,7 @@ import { forgetSessionState } from '@/lib/session-guard'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { signingSecret } from './secret'
 import { securityAlert } from './alerts'
-import { cleanSecuritySettings, DEFAULT_SECURITY_SETTINGS, hashRecovery, newRecoveryCodes, newSecret, otpauthUrl, twoFactorNeed, verifyCode, type SecuritySettings } from './totp'
+import { cleanSecuritySettings, DEFAULT_SECURITY_SETTINGS, hashRecovery, newRecoveryCodes, mustUseTwoFactor, newSecret, otpauthUrl, twoFactorNeed, verifyCode, type SecuritySettings } from './totp'
 
 const KEY = 'security.settings'
 export const getSecuritySettings = async () => cleanSecuritySettings(await getSetting<Partial<SecuritySettings>>(KEY, DEFAULT_SECURITY_SETTINGS))
@@ -34,13 +34,13 @@ function unseal(v: string) {
   return Buffer.concat([d.update(out), d.final()]).toString('utf8')
 }
 
-const fields = { id: true, email: true, role: true, totpSecret: true, totpEnabledAt: true, totpRecovery: true, totpLastStep: true } as const
+const fields = { id: true, email: true, role: true, partnerRole: true, totpSecret: true, totpEnabledAt: true, totpRecovery: true, totpLastStep: true } as const
 
 export async function myStatus(userId: string) {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: fields })
   if (!u) return null
   const s = await getSecuritySettings()
-  return { enabled: !!u.totpEnabledAt, required: s.twoFactorEnabled && s.twoFactorRoles.includes(u.role), companyOn: s.twoFactorEnabled, sparesLeft: u.totpRecovery ? (JSON.parse(u.totpRecovery) as string[]).length : 0 }
+  return { enabled: !!u.totpEnabledAt, required: s.twoFactorEnabled && mustUseTwoFactor(s, u.role, u.partnerRole), companyOn: s.twoFactorEnabled, sparesLeft: u.totpRecovery ? (JSON.parse(u.totpRecovery) as string[]).length : 0 }
 }
 
 /** A new secret (not active until a code from the app confirms it). */
@@ -85,8 +85,8 @@ export async function checkSignInCode(userId: string, code: string): Promise<boo
 
 /** What sign-in needs from this account. */
 export async function signInNeed(userId: string, role: string) {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { totpEnabledAt: true } })
-  return twoFactorNeed(await getSecuritySettings(), role, !!u?.totpEnabledAt)
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { totpEnabledAt: true, partnerRole: true } })
+  return twoFactorNeed(await getSecuritySettings(), role, !!u?.totpEnabledAt, u?.partnerRole)
 }
 
 /** Turn it off for an account (a lost phone): only a Super Admin, never silently. The person sets it up again at the next sign-in if required. */
@@ -101,6 +101,6 @@ export async function resetTwoFactor(targetId: string, actorId: string) {
 /** Staff accounts and whether each one has it on. */
 export async function staffStatus() {
   const s = await getSecuritySettings()
-  const rows = await prisma.user.findMany({ where: { isActive: true, role: { notIn: ['STUDENT', 'PARENT', 'GUARDIAN'] } }, select: { id: true, email: true, role: true, totpEnabledAt: true, lastLogin: true }, orderBy: [{ role: 'asc' }, { email: 'asc' }], take: 500 })
-  return rows.map((r) => ({ ...r, required: s.twoFactorEnabled && s.twoFactorRoles.includes(r.role) }))
+  const rows = await prisma.user.findMany({ where: { isActive: true, role: { notIn: ['STUDENT', 'PARENT', 'GUARDIAN'] } }, select: { id: true, email: true, role: true, partnerRole: true, totpEnabledAt: true, lastLogin: true }, orderBy: [{ role: 'asc' }, { email: 'asc' }], take: 500 })
+  return rows.map((r) => ({ ...r, required: s.twoFactorEnabled && mustUseTwoFactor(s, r.role, r.partnerRole) }))
 }

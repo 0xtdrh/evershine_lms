@@ -1,0 +1,331 @@
+/**
+ * Partners B1: OUR side — add a body in 3 steps, its programmes, the check before the start, the accounts of its people
+ * (password chosen from a one-time link, never typed by us), sponsored seats, «the portal is asleep» (S803).
+ * Callers check the permission (partners:*); this file checks that things belong to the partner they are asked for.
+ */
+import { createHash, randomBytes } from 'node:crypto'
+import { hash } from '@node-rs/argon2'
+import { prisma } from '@/lib/prisma'
+import { canonicalPhone } from '@/lib/accounts/engine'
+import { phoneVariants } from '@/lib/portal-login'
+import { notifyUsers } from '@/lib/notifications/events'
+import { savePartner, addPlace } from '@/lib/partners/engine'
+import {
+  CATEGORY_LABELS, checkStates, cleanCoops, cleanSwitches, coopOfShape, isPartnerRole, isShape, portalAsleep, shapeIsIntensive, sleepAlertDue, SLEEP_DAYS,
+  type Category, type Coop, type PartnerRole, type Shape,
+} from './rules'
+
+const ARGON2_OPTIONS = { memoryCost: 65536, timeCost: 3, parallelism: 4, outputLen: 32 }
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const LINK_DAYS = 7
+type Fail = { ok: false; code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT'; message: string }
+type Outcome<T = unknown> = { ok: true; value: T } | Fail
+const bad = (message: string, code: Fail['code'] = 'INVALID'): Fail => ({ ok: false, code, message })
+const why = (r: { ok: boolean }) => (r as Fail).message
+const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
+
+// ── facts & check before the start ───────────────────────────────────────────
+export async function setupState(partnerId: string) {
+  const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { coops: true, setupRequired: true } })
+  if (!p) return null
+  const [contracts, deals, places, programmes, managers, ticks] = await Promise.all([
+    prisma.partnerContract.count({ where: { partnerId } }),
+    // a live package (packages batch) also counts as «the money deal is written»
+    prisma.partnerDeal.count({ where: { partnerId } }).then(async (n) => n + (await prisma.partnerPackage.count({ where: { partnerId, status: 'ACCEPTED' } }))),
+    prisma.campus.count({ where: { partnerId } }),
+    prisma.partnerProgramme.count({ where: { partnerId, isActive: true } }),
+    prisma.user.count({ where: { partnerId, role: 'PARTNER', partnerRole: 'MANAGER', isActive: true } }),
+    prisma.partnerSetupCheck.findMany({ where: { partnerId, done: true, key: { not: { startsWith: 'W:' } } }, select: { key: true } }),
+  ])
+  const state = checkStates(cleanCoops(p.coops), { contracts, deals, places, programmes, managers }, new Set(ticks.map((t) => t.key)))
+  return { ...state, required: p.setupRequired }
+}
+
+export async function tickSetup(userId: string, partnerId: string, key: string, done: boolean): Promise<Outcome> {
+  const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { coops: true } })
+  if (!p) return bad('Partner not found · الجهة مش موجودة', 'NOT_FOUND')
+  const state = checkStates(cleanCoops(p.coops), { contracts: 0, deals: 0, places: 0, programmes: 0, managers: 0 }, new Set())
+  const row = state.rows.find((r) => r.key === key)
+  if (!row) return bad('Unknown check · الفحص ده مش موجود')
+  if (row.auto) return bad('This check is filled by the system · الفحص ده السيستم بيملاه لوحده')
+  await prisma.partnerSetupCheck.upsert({
+    where: { partnerId_key: { partnerId, key } },
+    create: { partnerId, key, done, doneById: done ? userId : null, doneAt: done ? new Date() : null },
+    update: { done, doneById: done ? userId : null, doneAt: done ? new Date() : null },
+  })
+  return { ok: true, value: null }
+}
+
+/** A group cannot be opened at the place of a NEW partner until its check is finished (old partners are not held). */
+export async function groupOpenProblem(campusId: string | null | undefined): Promise<{ en: string; ar: string } | null> {
+  if (!campusId) return null
+  const c = await prisma.campus.findUnique({ where: { id: campusId }, select: { partnerId: true, partner: { select: { setupRequired: true, name: true } } } })
+  if (!c?.partnerId || !c.partner?.setupRequired) return null
+  const st = await setupState(c.partnerId)
+  if (!st || st.ready) return null
+  const left = st.rows.filter((r) => !r.done).map((r) => r.ar).join('، ')
+  return { en: `Finish the check before the start for ${c.partner.name} first`, ar: `كمّل «الفحص قبل البداية» بتاع ${c.partner.name} الأول: ${left}` }
+}
+
+// ── programmes ───────────────────────────────────────────────────────────────
+export interface ProgrammeInput { name?: unknown; shape?: unknown; trainerRule?: unknown; maxPerTrainer?: unknown; notes?: unknown; isActive?: unknown }
+export async function listProgrammes(partnerId: string) {
+  const rows = await prisma.partnerProgramme.findMany({ where: { partnerId }, orderBy: { createdAt: 'asc' } })
+  const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((c) => c.id)
+  const groups = await prisma.classSection.findMany({ where: { campusId: { in: places }, status: 'ACTIVE', kind: { not: 'RECORDED' } }, orderBy: { className: 'asc' }, select: { id: true, className: true, sectionName: true, programmeId: true, intensive: true } })
+  return { programmes: rows, groups: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName ?? ''}`.trim(), programmeId: g.programmeId, intensive: g.intensive })) }
+}
+
+export async function saveProgramme(userId: string, partnerId: string, id: string | null, input: ProgrammeInput): Promise<Outcome<{ id: string }>> {
+  const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { coops: true } })
+  if (!p) return bad('Partner not found · الجهة مش موجودة', 'NOT_FOUND')
+  const name = clip(input.name, 120)
+  if (name.length < 2) return bad('Write the programme name · اكتب اسم البرنامج')
+  if (!isShape(input.shape)) return bad('Choose the shape of the programme · اختار شكل البرنامج')
+  const shape: Shape = input.shape
+  const max = Number(input.maxPerTrainer)
+  const data = {
+    name, shape, coop: coopOfShape(shape, cleanCoops(p.coops)),
+    trainerRule: input.trainerRule === 'FEMALE' || input.trainerRule === 'MALE' ? input.trainerRule : 'ANY',
+    maxPerTrainer: Number.isFinite(max) && max >= 1 && max <= 200 ? Math.round(max) : null,
+    notes: clip(input.notes, 2000) || null,
+    ...(typeof input.isActive === 'boolean' && { isActive: input.isActive }),
+  }
+  if (id) {
+    const old = await prisma.partnerProgramme.findFirst({ where: { id, partnerId }, select: { id: true, shape: true } })
+    if (!old) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
+    await prisma.partnerProgramme.update({ where: { id }, data })
+    // the shape decides «intensive» for the groups already tied to it
+    if (shapeIsIntensive(shape) !== shapeIsIntensive(old.shape)) await prisma.classSection.updateMany({ where: { programmeId: id }, data: { intensive: shapeIsIntensive(shape) } })
+    return { ok: true, value: { id } }
+  }
+  const row = await prisma.partnerProgramme.create({ data: { ...data, partnerId, createdById: userId } })
+  return { ok: true, value: { id: row.id } }
+}
+
+/** Tie a group to a programme of its own partner (or untie it). A camp programme makes the group intensive. */
+export async function setGroupProgramme(partnerId: string, groupId: string, programmeId: string | null): Promise<Outcome> {
+  const g = await prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true } })
+  if (!g) return bad('This group is not at this partner · الجروب ده مش عند الجهة دي', 'NOT_FOUND')
+  if (!programmeId) { await prisma.classSection.update({ where: { id: groupId }, data: { programmeId: null, intensive: false } }); return { ok: true, value: null } }
+  const prog = await prisma.partnerProgramme.findFirst({ where: { id: programmeId, partnerId }, select: { shape: true } })
+  if (!prog) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
+  await prisma.classSection.update({ where: { id: groupId }, data: { programmeId, intensive: shapeIsIntensive(prog.shape) } })
+  return { ok: true, value: null }
+}
+
+// ── the partner's people ─────────────────────────────────────────────────────
+export interface PersonInput { name?: unknown; phone?: unknown; email?: unknown; role?: unknown }
+
+async function freePartnerEmail(email: string, phone: string | null): Promise<string | null> {
+  if (email) return (await prisma.user.findUnique({ where: { email }, select: { id: true } })) ? null : email
+  if (!phone) return null
+  const made = `p${phone.replace(/\D/g, '')}@partner.technova.local`
+  return (await prisma.user.findUnique({ where: { email: made }, select: { id: true } })) ? null : made
+}
+
+async function newLink(userId: string, staffId: string | null) {
+  const token = randomBytes(24).toString('base64url')
+  const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000)
+  await prisma.$transaction([
+    prisma.partnerUserLink.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } }),
+    prisma.partnerUserLink.create({ data: { userId, tokenHash: sha(token), expiresAt, createdById: staffId } }),
+  ])
+  return { path: `/partner/setup/${token}`, expiresAt }
+}
+
+/** A new account for a person of the partner. The password is an unusable random one until the person opens the link. */
+export async function addPerson(byUserId: string, partnerId: string, input: PersonInput, opts: { allowManager: boolean }): Promise<Outcome<{ id: string; path: string; expiresAt: Date }>> {
+  const partner = await prisma.partner.findUnique({ where: { id: partnerId }, select: { id: true, isActive: true } })
+  if (!partner) return bad('Partner not found · الجهة مش موجودة', 'NOT_FOUND')
+  const name = clip(input.name, 80)
+  if (name.length < 2) return bad('Write the name · اكتب الاسم')
+  if (!isPartnerRole(input.role)) return bad('Choose the role · اختار الدور')
+  const role: PartnerRole = input.role
+  if (role === 'MANAGER' && !opts.allowManager) return bad('Only TechNova adds a manager · المدير بتضيفه TechNova بس')
+  const email = clip(input.email, 160).toLowerCase()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Check the e-mail · راجع الإيميل')
+  const rawPhone = clip(input.phone, 30)
+  const phone = rawPhone ? canonicalPhone(rawPhone) : null
+  if (rawPhone && !phone) return bad('Enter a valid mobile number · اكتب رقم موبايل صحيح')
+  if (!email && !phone) return bad('Write a mobile number or an e-mail · اكتب رقم موبايل أو إيميل')
+  if (phone && (await prisma.user.findFirst({ where: { partnerPhone: phone, role: 'PARTNER' }, select: { id: true } }))) return bad('This mobile already has a partner account · الرقم ده عليه حساب شريك', 'CONFLICT')
+  // a mobile that is already a PARENT's sign-in at TechNova keeps opening the family account: the partner account then needs an e-mail
+  let loginPhone = phone
+  if (phone && (await prisma.guardian.findFirst({ where: { phoneNumber: { in: phoneVariants(phone) } }, select: { id: true } }))) {
+    if (!email) return bad('This mobile is a parent account at TechNova. Write an e-mail for the partner account · الرقم ده عليه حساب ولي أمر في TechNova. اكتب إيميل لحساب الشريك', 'CONFLICT')
+    loginPhone = null
+  }
+  const loginEmail = await freePartnerEmail(email, loginPhone)
+  if (!loginEmail) return bad('This e-mail or mobile already has an account · الإيميل أو الرقم ده عليه حساب', 'CONFLICT')
+  if ((await prisma.user.count({ where: { partnerId, role: 'PARTNER' } })) >= 30) return bad('This partner has too many accounts (30) · عدد الحسابات وصل للحد (30)')
+  const passwordHash = await hash(randomBytes(24).toString('hex'), ARGON2_OPTIONS)
+  const user = await prisma.user.create({
+    data: { email: loginEmail, passwordHash, role: 'PARTNER', isActive: true, displayName: name, partnerId, partnerRole: role, partnerPhone: loginPhone, profileSource: 'PARTNER' },
+    select: { id: true },
+  })
+  const link = await newLink(user.id, byUserId)
+  return { ok: true, value: { id: user.id, ...link } }
+}
+
+export async function listPeople(partnerId: string) {
+  const rows = await prisma.user.findMany({
+    where: { partnerId, role: 'PARTNER' }, orderBy: { createdAt: 'asc' },
+    select: { id: true, displayName: true, email: true, partnerPhone: true, partnerRole: true, isActive: true, lastLogin: true, createdAt: true },
+  })
+  const seen = await prisma.partnerPortalLog.groupBy({ by: ['userId'], where: { partnerId }, _max: { createdAt: true } })
+  const open = await prisma.partnerUserLink.findMany({ where: { userId: { in: rows.map((r) => r.id) }, usedAt: null, expiresAt: { gt: new Date() } }, select: { userId: true } })
+  return rows.map((r) => ({
+    id: r.id, name: r.displayName ?? '', email: r.email.endsWith('@partner.technova.local') ? null : r.email, phone: r.partnerPhone, role: r.partnerRole, isActive: r.isActive,
+    lastSeenAt: seen.find((s) => s.userId === r.id)?._max.createdAt ?? r.lastLogin ?? null, linkWaiting: open.some((o) => o.userId === r.id),
+  }))
+}
+
+/** Change a person: switch on / off, role, a fresh password link. `byManager` = asked from the portal (never touches a manager). */
+export async function changePerson(byUserId: string, partnerId: string, personId: string, patch: { isActive?: unknown; role?: unknown; newLink?: unknown }, opts: { byManager: boolean }): Promise<Outcome<{ path?: string; expiresAt?: Date }>> {
+  const u = await prisma.user.findFirst({ where: { id: personId, partnerId, role: 'PARTNER' }, select: { id: true, partnerRole: true, isActive: true } })
+  if (!u) return bad('Account not found · الحساب مش موجود', 'NOT_FOUND')
+  if (opts.byManager && (u.partnerRole === 'MANAGER' || u.id === byUserId)) return bad('Ask TechNova to change a manager account · حساب المدير بتغيّره TechNova')
+  const data: Record<string, unknown> = {}
+  if (typeof patch.isActive === 'boolean' && patch.isActive !== u.isActive) { data.isActive = patch.isActive; data.sessionsRevokedAt = new Date() }
+  if (patch.role !== undefined) {
+    if (!isPartnerRole(patch.role)) return bad('Choose the role · اختار الدور')
+    if (opts.byManager && patch.role === 'MANAGER') return bad('Only TechNova makes a manager · المدير بتعمله TechNova بس')
+    if (patch.role !== u.partnerRole) { data.partnerRole = patch.role; data.sessionsRevokedAt = new Date() }
+  }
+  if (Object.keys(data).length) await prisma.user.update({ where: { id: u.id }, data })
+  if (patch.newLink === true) return { ok: true, value: await newLink(u.id, byUserId) }
+  return { ok: true, value: {} }
+}
+
+export async function linkInfo(token: string) {
+  const row = await prisma.partnerUserLink.findUnique({ where: { tokenHash: sha(token) } })
+  if (!row || row.usedAt || row.expiresAt < new Date()) return null
+  const u = await prisma.user.findFirst({ where: { id: row.userId, role: 'PARTNER', isActive: true }, select: { displayName: true, email: true, partnerPhone: true, partnerId: true } })
+  if (!u?.partnerId) return null
+  const p = await prisma.partner.findUnique({ where: { id: u.partnerId }, select: { name: true, isActive: true } })
+  if (!p?.isActive) return null
+  return { name: u.displayName ?? '', partner: p.name, login: u.partnerPhone ?? u.email, phone: u.partnerPhone }
+}
+
+/** The person chooses the password: the link is claimed first (two taps cannot both win), old sessions end. */
+export async function useLink(token: string, password: string): Promise<Outcome<{ login: string }>> {
+  const row = await prisma.partnerUserLink.findUnique({ where: { tokenHash: sha(token) } })
+  const gone = bad('This link has expired or was used. Ask for a new one · اللينك ده انتهى أو اتستخدم. اطلب لينك جديد', 'NOT_FOUND')
+  if (!row || row.usedAt || row.expiresAt < new Date()) return gone
+  const u = await prisma.user.findFirst({ where: { id: row.userId, role: 'PARTNER', isActive: true }, select: { id: true, email: true, partnerPhone: true } })
+  if (!u) return gone
+  const passwordHash = await hash(password, ARGON2_OPTIONS)
+  const done = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.partnerUserLink.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } })
+    if (claimed.count !== 1) return false
+    await tx.user.update({ where: { id: u.id }, data: { passwordHash, mustChangePassword: false, sessionsRevokedAt: new Date() } })
+    return true
+  })
+  return done ? { ok: true, value: { login: u.partnerPhone ?? u.email } } : gone
+}
+
+// ── add a body in 3 steps ────────────────────────────────────────────────────
+export interface WizardInput {
+  name?: unknown; kind?: unknown; category?: unknown; coops?: unknown
+  contactName?: unknown; contactPhone?: unknown; contactEmail?: unknown; address?: unknown
+  place?: { name?: unknown; address?: unknown } | null
+  programmes?: ProgrammeInput[]
+  switches?: unknown
+  people?: PersonInput[]
+}
+export async function wizardCreate(userId: string, input: WizardInput): Promise<Outcome<{ id: string; links: { name: string; role: string; path: string }[]; warnings: string[] }>> {
+  const category = String(input.category ?? '') as Category
+  if (!CATEGORY_LABELS[category]) return bad('Choose the kind of body · اختار نوع الجهة')
+  const coops: Coop[] = cleanCoops(input.coops, [])
+  if (!coops.length) return bad('Choose how we work together · اختار نوع التعاون')
+  const programmes = (Array.isArray(input.programmes) ? input.programmes : []).slice(0, 12)
+  for (const p of programmes) if (clip(p.name, 120).length < 2 || !isShape(p.shape)) return bad('Each programme needs a name and a shape · كل برنامج محتاج اسم وشكل')
+  const people = (Array.isArray(input.people) ? input.people : []).slice(0, 10)
+  const saved = await savePartner(userId, null, {
+    name: clip(input.name, 120), kind: clip(input.kind, 12) || 'OTHER', contactName: clip(input.contactName, 80) || null, contactPhone: clip(input.contactPhone, 30) || null,
+    contactEmail: clip(input.contactEmail, 160) || null, address: clip(input.address, 500) || null, notes: null,
+  })
+  if (!saved.ok) return bad(why(saved), (saved as Fail).code)
+  const id = (saved as { value: { id: string } }).value.id
+  await prisma.partner.update({ where: { id }, data: { category, coops, switches: cleanSwitches(input.switches) as object, setupRequired: true, accountManagerId: userId } })
+  const warnings: string[] = []
+  const placeName = clip(input.place?.name, 120)
+  if (placeName) {
+    const r = await addPlace(userId, id, { name: placeName, address: clip(input.place?.address, 300) || null })
+    if (!r.ok) warnings.push(why(r))
+  }
+  for (const p of programmes) { const r = await saveProgramme(userId, id, null, p); if (!r.ok) warnings.push(why(r)) }
+  const links: { name: string; role: string; path: string }[] = []
+  for (const person of people) {
+    const r = await addPerson(userId, id, person, { allowManager: true })
+    if (r.ok) links.push({ name: clip(person.name, 80), role: String(person.role), path: (r as { value: { path: string } }).value.path })
+    else warnings.push(`${clip(person.name, 80)}: ${why(r)}`)
+  }
+  return { ok: true, value: { id, links, warnings } }
+}
+
+export async function saveCoop(partnerId: string, patch: { category?: unknown; coops?: unknown; switches?: unknown; setupRequired?: unknown; accountManagerId?: unknown }): Promise<Outcome> {
+  const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { id: true } })
+  if (!p) return bad('Partner not found · الجهة مش موجودة', 'NOT_FOUND')
+  const data: Record<string, unknown> = {}
+  if (patch.category !== undefined) { if (!CATEGORY_LABELS[patch.category as Category]) return bad('Choose the kind of body · اختار نوع الجهة'); data.category = patch.category }
+  if (patch.coops !== undefined) { const c = cleanCoops(patch.coops, []); if (!c.length) return bad('Choose how we work together · اختار نوع التعاون'); data.coops = c }
+  if (patch.switches !== undefined) data.switches = cleanSwitches(patch.switches) as object
+  if (typeof patch.setupRequired === 'boolean') data.setupRequired = patch.setupRequired
+  if (patch.accountManagerId !== undefined) data.accountManagerId = clip(patch.accountManagerId, 40) || null
+  await prisma.partner.update({ where: { id: partnerId }, data })
+  return { ok: true, value: null }
+}
+
+// ── sponsored seats ──────────────────────────────────────────────────────────
+export async function listSeats(partnerId: string) {
+  const seats = await prisma.partnerSeat.findMany({ where: { partnerId }, orderBy: { createdAt: 'asc' } })
+  const students = await prisma.student.findMany({ where: { id: { in: seats.map((s) => s.studentId) } }, select: { id: true, firstName: true, lastName: true, registrationNumber: true } })
+  return seats.map((s) => { const st = students.find((x) => x.id === s.studentId); return { id: s.id, studentId: s.studentId, name: st ? `${st.firstName} ${st.lastName}` : '—', reg: st?.registrationNumber ?? null, from: s.fromDate.toISOString().slice(0, 10), to: s.toDate?.toISOString().slice(0, 10) ?? null, isActive: s.isActive, note: s.note } })
+}
+export async function saveSeat(userId: string, partnerId: string, input: { studentId?: unknown; from?: unknown; to?: unknown; isActive?: unknown; note?: unknown }): Promise<Outcome> {
+  const asked = clip(input.studentId, 40)
+  // the registration number (TN/2026/0001) or the id
+  const st = await prisma.student.findFirst({ where: { OR: [{ id: asked }, { registrationNumber: asked.toUpperCase() }] }, select: { id: true } })
+  if (!st) return bad('Student not found · الطالب مش موجود', 'NOT_FOUND')
+  const studentId = st.id
+  const DATE = /^\d{4}-\d{2}-\d{2}$/
+  const from = DATE.test(String(input.from ?? '')) ? new Date(`${input.from}T00:00:00.000Z`) : new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
+  const to = DATE.test(String(input.to ?? '')) ? new Date(`${input.to}T00:00:00.000Z`) : null
+  if (to && to < from) return bad('The end is before the start · النهاية قبل البداية')
+  const data = { fromDate: from, toDate: to, isActive: input.isActive !== false, note: clip(input.note, 300) || null }
+  await prisma.partnerSeat.upsert({ where: { partnerId_studentId: { partnerId, studentId } }, create: { partnerId, studentId, createdById: userId, ...data }, update: data })
+  return { ok: true, value: null }
+}
+
+// ── S803: the portal is asleep ───────────────────────────────────────────────
+export async function sleepStates(now = new Date()) {
+  const partners = await prisma.partner.findMany({ where: { isActive: true }, select: { id: true, name: true, switches: true, accountManagerId: true, portalSleepAlertAt: true } })
+  const users = await prisma.user.findMany({ where: { role: 'PARTNER', isActive: true, partnerId: { in: partners.map((p) => p.id) } }, select: { partnerId: true, createdAt: true } })
+  const seen = await prisma.partnerPortalLog.groupBy({ by: ['partnerId'], _max: { createdAt: true } })
+  return partners.map((p) => {
+    const mine = users.filter((u) => u.partnerId === p.id)
+    const first = mine.length ? new Date(Math.min(...mine.map((u) => u.createdAt.getTime()))) : null
+    const days = cleanSwitches(p.switches).sleepDays ?? SLEEP_DAYS
+    const s = portalAsleep({ accounts: mine.length, lastSeenAt: seen.find((x) => x.partnerId === p.id)?._max.createdAt ?? null, firstAccountAt: first, now, days })
+    return { id: p.id, name: p.name, accounts: mine.length, asleep: s.asleep, days: s.days, limit: days, accountManagerId: p.accountManagerId, alertAt: p.portalSleepAlertAt }
+  })
+}
+
+/** Daily: tell whoever looks after the partner (else the people who manage partners) once per period. */
+export async function partnerSleepJob(now = new Date()) {
+  let told = 0
+  for (const s of await sleepStates(now)) {
+    if (!sleepAlertDue(s.asleep, s.alertAt, now, s.limit)) continue
+    let to = s.accountManagerId ? [s.accountManagerId] : []
+    if (!to.length) to = (await prisma.user.findMany({ where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] }, isActive: true }, select: { id: true } })).map((u) => u.id)
+    await notifyUsers(to, 'PARTNER_PORTAL_ASLEEP', {
+      title: `${s.name}: nobody opened the portal for ${s.days} days`, message: 'Call them: a partner who stops looking is drifting away.',
+      titleAr: `${s.name}: محدش فتح البوابة من ${s.days} يوم`, messageAr: 'كلّمهم: الشريك اللي بيبطّل يبص بيبعد.', relatedId: s.id,
+    })
+    await prisma.partner.update({ where: { id: s.id }, data: { portalSleepAlertAt: now } })
+    told++
+  }
+  return told
+}

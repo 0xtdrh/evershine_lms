@@ -25,6 +25,8 @@ import { PartnerJoinCard } from '@/components/partners/PartnerJoinCard'
 import { PlacePrograms } from '@/components/places/PlacePrograms'
 import { PlaceRooms } from '@/components/places/PlaceRooms'
 import { PartnerRelations } from '@/components/partners/PartnerRelations'
+import { PartnerPortalTab } from '@/components/partners/PartnerPortalTab'
+import { PartnerPackages } from '@/components/partners/PartnerPackages'
 
 export default function PartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -50,14 +52,16 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
         <p className="text-sm text-slate-500">{kindLabel(p.kind)}{!p.isActive ? ` · ${L('Stopped', 'موقوف')}` : ''}</p>
         <a href={`/reports/partner/${p.id}`} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 text-xs text-indigo-700 hover:underline"><FileText className="h-3.5 w-3.5" />{L('Partner report (PDF)', 'تقرير الشريك (PDF)')}</a>
       </div>
-      <Tabs defaultValue="places">
+      <Tabs defaultValue="portal">
         <TabsList className="flex-wrap">
+          <TabsTrigger value="portal">{L('Cooperation & portal', 'التعاون والبوابة')}</TabsTrigger>
           <TabsTrigger value="places">{L('Places', 'الأماكن')} ({p.places.length})</TabsTrigger>
-          <TabsTrigger value="programs">{L('Programmes', 'البرامج')}</TabsTrigger>
+          <TabsTrigger value="programs">{L('Levels offered', 'المستويات المتاحة')}</TabsTrigger>
           <TabsTrigger value="rooms">{L('Rooms', 'القاعات')}</TabsTrigger>
           <TabsTrigger value="people">{L('Groups · students · instructors', 'الجروبات · الطلاب · المدربين')}</TabsTrigger>
           <TabsTrigger value="join">{L('Join code & link', 'كود ولينك الانضمام')}</TabsTrigger>
           <TabsTrigger value="relations">{L('Contacts & meetings', 'المسؤولين والاجتماعات')}</TabsTrigger>
+          <TabsTrigger value="packages">{L('Packages', 'الباقات')}</TabsTrigger>
           <TabsTrigger value="deals">{L('Deal', 'الاتفاق')}</TabsTrigger>
           {fin('read') && <TabsTrigger value="statements">{L('Statements', 'كشوف الحساب')}</TabsTrigger>}
           <TabsTrigger value="contracts">{L('Contracts', 'العقود')} ({p.contracts.length})</TabsTrigger>
@@ -65,12 +69,14 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
           {isSuper && <TabsTrigger value="permissions">{L('Permissions', 'الصلاحيات')}</TabsTrigger>}
         </TabsList>
         <Card className="mt-3"><CardContent className="p-4">
+          <TabsContent value="portal"><PartnerPortalTab partnerId={p.id} canEdit={can('update')} /></TabsContent>
           <TabsContent value="places"><PartnerPlaces p={p} canEdit={can('update')} /></TabsContent>
           <TabsContent value="programs">{p.places.length ? <div className="space-y-5">{p.places.map((x) => <div key={x.id}><p className="mb-1 text-sm font-semibold">{x.name}</p><PlacePrograms campusId={x.id} /></div>)}</div> : <p className="text-sm text-slate-500">{L('Add a place first.', 'ضيف مكان الأول.')}</p>}</TabsContent>
           <TabsContent value="rooms">{p.places.length ? <div className="space-y-5">{p.places.map((x) => <div key={x.id}><p className="mb-1 text-sm font-semibold">{x.name}</p><PlaceRooms campusId={x.id} canEdit={can('update')} /></div>)}</div> : <p className="text-sm text-slate-500">{L('Add a place first.', 'ضيف مكان الأول.')}</p>}</TabsContent>
           <TabsContent value="people">{p.places.length ? <PlacePeople places={p.places.map((x) => ({ id: x.id, name: x.name }))} /> : <p className="text-sm text-slate-500">{L('Add a place first.', 'ضيف مكان الأول.')}</p>}</TabsContent>
           <TabsContent value="join"><PartnerJoinCard partnerId={p.id} canEdit={can('update')} /></TabsContent>
           <TabsContent value="relations"><PartnerRelations partnerId={p.id} canEdit={can('update')} /></TabsContent>
+          <TabsContent value="packages"><PartnerPackages partnerId={p.id} canEdit={can('update')} canMoney={fin('read')} canApprove={fin('approve')} /></TabsContent>
           <TabsContent value="deals"><PartnerDeals p={p} canEdit={can('update')} /></TabsContent>
           {fin('read') && <TabsContent value="statements"><PartnerStatements p={p} perms={{ create: fin('create'), approve: fin('approve'), update: fin('update') }} /></TabsContent>}
           <TabsContent value="contracts"><PartnerContracts p={p} canEdit={can('update')} canDelete={can('delete')} /></TabsContent>

@@ -133,6 +133,9 @@ export async function POST(request: NextRequest) {
   // M0: a group can be made only in one of the person's places
   if (!allowsCampus(await loadPlaces(session.user), parsed.data.campusId)) return errors.forbidden('You can only create groups in your own places')
   const effectiveCampusId = parsed.data.campusId
+  // partners B1: a NEW partner's place opens no group before its check is finished (old partners are never held)
+  const notReady = await (await import('@/lib/partner-portal/staff')).groupOpenProblem(effectiveCampusId)
+  if (notReady) return errorResponse('PARTNER_NOT_READY', `${notReady.en} · ${notReady.ar}`, 409)
   // a02: a level limited to some places cannot have a group elsewhere
   if (parsed.data.levelId && !(await isLevelOfferedIn(parsed.data.levelId, effectiveCampusId))) {
     return errorResponse('NOT_OFFERED', 'This level is not offered in this place (Course Structure → where offered) · المستوى ده مش متاح في المكان ده (هيكل الكورسات ← متاح فين)', 409)
