@@ -52,6 +52,8 @@ function AdmissionForm() {
   const router = useRouter()
   const [step, setStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // S12 (12/12): a clear «we got it» screen instead of jumping to the home page after 0.6 s
+  const [sent, setSent] = useState(false)
   const [formData, setFormData] = useState<AdmissionFormData>(INITIAL_ADMISSION_FORM_DATA)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -153,8 +155,9 @@ function AdmissionForm() {
       })
       const data = await res.json()
       if (data.success) {
-        notify.success(L('Application submitted! Returning to the home page.', 'الطلب اتبعت! هنرجعك للصفحة الرئيسية.'), { id: toastId, duration: 5000 })
-        setTimeout(() => router.push('/'), 600)
+        notify.success(L('Application submitted!', 'الطلب اتبعت!'), { id: toastId, duration: 4000 })
+        setSent(true)
+        window.scrollTo({ top: 0 })
       } else {
         notify.error(data.error || L('Submission failed', 'الطلب مااتبعتش'), { id: toastId })
         if (data.fieldErrors) {
@@ -189,6 +192,21 @@ function AdmissionForm() {
   }
 
   const progressPct = Math.round((step / STEP_META.length) * 100)
+
+  if (sent) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-gradient-to-br from-slate-50 via-indigo-50 to-blue-50">
+        <Card className="w-full max-w-md text-center">
+          <CardContent className="space-y-4 p-8">
+            <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
+            <h1 className="text-xl font-bold text-slate-800">{L('We got your application', 'طلبك وصل')}</h1>
+            <p className="text-sm text-slate-600">{L(`Our registration team will call ${formData.guardianPhoneNumber || 'you'} soon to choose the course, the group and the start date.`, `فريق التسجيل هيكلّمك على ${formData.guardianPhoneNumber || 'رقمك'} قريب علشان تختاروا الكورس والجروب وميعاد البداية.`)}</p>
+            <Link href="/"><Button className="w-full gap-2"><Home className="h-4 w-4" /> {L('Back to the home page', 'ارجع للرئيسية')}</Button></Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex flex-col items-center pb-24 bg-gradient-to-br from-slate-50 via-indigo-50 to-blue-50">
@@ -363,16 +381,16 @@ function AdmissionForm() {
                         <Input name="fullNameEn" value={formData.fullNameEn} onChange={handleChange} placeholder={L('Ahmed Mohamed Ali Hassan', 'أحمد محمد علي حسن')} />
                       </FGroup>
                       <FGroup>
-                        <FL required>Father&apos;s Name</FL>
+                        <FL required>{L("Father's Name", 'اسم الأب')}</FL>
                         <Input name="fatherName" value={formData.fatherName} onChange={handleChange} />
                         <FieldError message={errors.fatherName} />
                       </FGroup>
                       <FGroup>
-                        <FL>Father&apos;s Phone</FL>
+                        <FL>{L("Father's Phone", 'موبايل الأب')}</FL>
                         <Input name="fatherPhoneNumber" value={formData.fatherPhoneNumber} onChange={handleChange} placeholder="01012345678" />
                       </FGroup>
                       <FGroup>
-                        <FL>Father&apos;s Occupation</FL>
+                        <FL>{L("Father's Occupation", 'شغلانة الأب')}</FL>
                         <Select value={formData.fatherOccupation} onValueChange={(val) => handleSelect('fatherOccupation', val)}>
                           <SelectTrigger><SelectValue placeholder={L('Select occupation', 'اختار الوظيفة')} /></SelectTrigger>
                           <SelectContent>
@@ -381,15 +399,15 @@ function AdmissionForm() {
                         </Select>
                       </FGroup>
                       <FGroup>
-                        <FL>Mother&apos;s Name</FL>
+                        <FL>{L("Mother's Name", 'اسم الأم')}</FL>
                         <Input name="motherName" value={formData.motherName} onChange={handleChange} />
                       </FGroup>
                       <FGroup>
-                        <FL>Mother&apos;s Phone</FL>
+                        <FL>{L("Mother's Phone", 'موبايل الأم')}</FL>
                         <Input name="motherPhoneNumber" value={formData.motherPhoneNumber} onChange={handleChange} placeholder="01012345678" />
                       </FGroup>
                       <FGroup>
-                        <FL>Mother&apos;s Occupation</FL>
+                        <FL>{L("Mother's Occupation", 'شغلانة الأم')}</FL>
                         <Input name="motherOccupation" value={formData.motherOccupation} onChange={handleChange} placeholder={L('e.g. Doctor, Housewife', 'مثلاً: دكتور، ربة منزل')} />
                       </FGroup>
                       <FGroup>
@@ -475,7 +493,7 @@ function AdmissionForm() {
                       </FGroup>
                       <FGroup>
                         <FL>{L('School Grade', 'الصف')}</FL>
-                        <Input name="regularSchoolGrade" value={formData.regularSchoolGrade} onChange={handleChange} placeholder="e.g. الصف الرابع الابتدائي" />
+                        <Input name="regularSchoolGrade" value={formData.regularSchoolGrade} onChange={handleChange} placeholder="مثلاً: الصف الرابع الابتدائي" />
                       </FGroup>
                       <FGroup full>
                         <FL>{L('Prior Programming / Robotics Experience', 'خبرة قبل كده في البرمجة / الروبوتات')}</FL>
@@ -584,7 +602,7 @@ function AdmissionForm() {
 
                 {step === 5 && (
                   <div className="space-y-6">
-                    <SectionTitle>Review &amp; Submit</SectionTitle>
+                    <SectionTitle>{L('Review & Submit', 'راجع وابعت')}</SectionTitle>
 
                     {/* Summary Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -599,7 +617,7 @@ function AdmissionForm() {
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Name', 'الاسم')}</dt><dd className="font-semibold text-slate-900">{formData.firstName} {formData.lastName}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Name (Arabic)', 'الاسم (عربي)')}</dt><dd className={`font-semibold ${formData.fullNameAr ? 'text-slate-900' : 'text-red-600'}`}>{formData.fullNameAr || 'Missing — go back to Step 2'}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Father', 'الأب')}</dt><dd className="font-medium text-slate-800">{formData.fatherName}</dd></div>
-                          <div className="flex justify-between"><dt className="text-slate-500">{L('DOB', 'الميلاد')}</dt><dd className="font-medium text-slate-800">{formData.dateOfBirth || '—'}</dd></div>
+                          <div className="flex justify-between"><dt className="text-slate-500">{L('DOB', 'الميلاد')}</dt><dd className="font-medium text-slate-800">{formData.dateOfBirth ? formData.dateOfBirth.split('-').reverse().join('/') : '—'}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Phone', 'التليفون')}</dt><dd className="font-medium text-slate-800">{formData.phoneNumber || '—'}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('City', 'المدينة')}</dt><dd className="font-medium text-slate-800">{formData.city || '—'}</dd></div>
                         </dl>
@@ -626,7 +644,7 @@ function AdmissionForm() {
                           <dl className="p-5 space-y-3 text-sm">
                             <div className="flex justify-between"><dt className="text-slate-500">{L('Name', 'الاسم')}</dt><dd className="font-semibold text-slate-900">{formData.guardianFirstName} {formData.guardianLastName}</dd></div>
                             <div className="flex justify-between"><dt className="text-slate-500">{L('Phone', 'التليفون')}</dt><dd className="font-medium text-slate-800">{formData.guardianPhoneNumber || '—'}</dd></div>
-                            <div className="flex justify-between"><dt className="text-slate-500">{L('Relation', 'القرابة')}</dt><dd className="font-medium text-slate-800">{formData.guardianRelationship || '—'}</dd></div>
+                            <div className="flex justify-between"><dt className="text-slate-500">{L('Relation', 'القرابة')}</dt><dd className="font-medium text-slate-800">{formData.guardianRelationship ? optLabel(formData.guardianRelationship) : '—'}</dd></div>
                           </dl>
                         </div>
                       </div>

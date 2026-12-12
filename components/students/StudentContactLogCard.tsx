@@ -96,7 +96,7 @@ export function StudentContactLogCard({ studentId }: { studentId: string }) {
           <div key={r.id} className={`rounded-lg border px-3 py-2 ${r.auto ? 'border-slate-100 bg-slate-50' : 'border-slate-200'}`}>
             <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-500">
               <span>{CHANNEL_LABEL[r.channel] ?? r.channel} · {r.direction === 'IN' ? L('they contacted us', 'هما اتصلوا') : L('we contacted them', 'احنا اتصلنا')} · {REASON_LABEL[r.reason] ?? r.reason}{r.guardian ? ` · ${r.guardian}` : ''}</span>
-              <span>{new Date(r.createdAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}{r.by ? ` · ${r.by}` : ''}</span>
+              <span>{new Date(r.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Cairo' })}{r.by ? ` · ${r.by === 'System' ? L('System', 'السيستم') : r.by}` : ''}</span>
             </div>
             <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{localizeMessage(r.summary, browserLang())}</p>
             {r.followUpAt && (

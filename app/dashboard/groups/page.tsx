@@ -1,5 +1,6 @@
 'use client'
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { pageRole } from '@/components/layout/PageSeed'
@@ -768,7 +769,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               <div>
                 <DialogTitle>{detail?.label ?? 'Group'}</DialogTitle>
                 <DialogDescription>
-                  {detail?.course?.name}{detail?.level && ` · ${detail.level.name}`}{detail?.track && ` · ${detail.track.name} track`}
+                  {detail?.course?.name}{detail?.level && ` · ${detail.level.name}`}{detail?.track && ` · ${L(`${detail.track.name} track`, `تراك ${detail.track.name}`)}`}
                 </DialogDescription>
               </div>
               {detail && <div className="pt-1">{statusBadge(detail.displayStatus)}</div>}
@@ -1345,6 +1346,13 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               {L('Allow installment payments for this group', 'اسمح بالتقسيط في الجروب ده')}
             </label>
           </div>
+          {/* S09 (12/12): the button stayed grey with no reason (the section is required) */}
+          {(!createForm.campusId || !createForm.className || !createForm.sectionName) && (
+            <p className="text-xs text-amber-700">
+              {L('Still needed: ', 'لسه ناقص: ')}
+              {[!createForm.campusId && L('branch', 'الفرع'), !createForm.className && L('group name', 'اسم الجروب'), !createForm.sectionName && L('section (e.g. A)', 'القسم (مثلاً A)')].filter(Boolean).join(L(', ', '، '))}
+            </p>
+          )}
           <DialogFooter>
             <Button
               disabled={!createForm.campusId || !createForm.className || !createForm.sectionName || createGroupMutation.isPending}
@@ -1405,14 +1413,16 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </div>
               )}
               {scheduleSlots.map((slot, i) => (
-                <div key={i} className="flex gap-2 items-center">
+                <div key={i} className="flex flex-wrap gap-2 items-center">
                   <Select value={String(slot.dayOfWeek)} onValueChange={(v) => {
                     const next = [...scheduleSlots]; next[i] = { ...slot, dayOfWeek: Number(v) }; setScheduleSlots(next)
                   }}>
-                    <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+                    {/* S09 (12/12): on a phone the day was squeezed to «بت» / «لت» */}
+                    <SelectTrigger className="w-28 shrink-0"><SelectValue /></SelectTrigger>
                     <SelectContent>{[0, 1, 2, 3, 4, 5, 6].map((idx) => <SelectItem key={idx} value={String(idx)}>{dayName(idx)}</SelectItem>)}</SelectContent>
                   </Select>
                   <Input
+                    className="w-32 flex-1"
                     type="time" value={slot.time}
                     onChange={(e) => { const next = [...scheduleSlots]; next[i] = { ...slot, time: e.target.value }; setScheduleSlots(next) }}
                   />
@@ -1444,7 +1454,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               if (Math.abs(scheduleSlots.length * 4.33 - perMonth) <= 1.5) return null
               return (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-                  ⚠️ {L(`${scheduleSlots.length} session(s) a week ≈ ${Math.round(scheduleSlots.length * 4.33)} a month, but the level counts ${perMonth} a month — the month would close at the wrong time.`, `${scheduleSlots.length} حصة في الأسبوع ≈ ${Math.round(scheduleSlots.length * 4.33)} في الشهر، والمستوى بيحسب ${perMonth} حصة في الشهر — الشهر هيقفل في وقت غلط.`)}{' '}
+                  ⚠️ {L(`${scheduleSlots.length} session(s) a week ≈ ${Math.round(scheduleSlots.length * 4.33)} a month, but the level counts ${perMonth} a month — the month would close at the wrong time.`, `${arCount(scheduleSlots.length, AR_NOUN.session)} في الأسبوع ≈ ${Math.round(scheduleSlots.length * 4.33)} في الشهر، والمستوى بيحسب ${arCount(perMonth, AR_NOUN.session)} في الشهر — الشهر هيقفل في وقت غلط.`)}{' '}
                   <a href="/dashboard/course-config" target="_blank" rel="noreferrer" className="font-semibold underline">{L('Open the levels', 'افتح المستويات')}</a>
                 </div>
               )

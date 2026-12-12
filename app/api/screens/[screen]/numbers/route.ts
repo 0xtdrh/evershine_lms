@@ -9,6 +9,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import { isScreen, type Screen } from '@/lib/screens/numbers'
 import { screenNumbers } from '@/lib/screens/numbers-engine'
+import { forgetCached } from '@/lib/cache/ttl'
 import { worker } from '@/lib/work/http'
 import { auth } from '@/lib/auth'
 import { PORTAL_ROLES } from '@/lib/places/rules'
@@ -50,6 +51,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ scre
   try {
     // the page filter wins, else the header place picker (same as every list)
     const campusId = req.nextUrl.searchParams.get('campusId') || (await cookies()).get('tn_place')?.value || null
+    // S861 (12/12): ?fresh=1 after a change on the screen → skip the 2-minute copy of THIS person's numbers
+    if (req.nextUrl.searchParams.get('fresh') === '1') forgetCached(`screen-numbers:${user.id}:${screen}:`, true)
     return successResponse(await screenNumbers(user, screen, campusId))
   } catch (e) {
     console.error('[SCREEN-NUMBERS]', e)

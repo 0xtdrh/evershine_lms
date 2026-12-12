@@ -71,7 +71,7 @@ export async function PUT(
     })
 
     // Notify the student that their query has been answered
-    const answererName = session.user.name ?? session.user.email ?? 'Your teacher'
+    const answererName = session.user.name || 'Your teacher' // S859: the student sees it — never an e-mail
     const responsePreview = response.length > 160 ? response.slice(0, 160) + '…' : response
     await tx.notification.create({
       data: {

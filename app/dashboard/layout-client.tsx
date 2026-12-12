@@ -95,7 +95,7 @@ import { MonitorPlay, UserX,
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
 import { Breadcrumbs, pageItem } from '@/components/layout/Breadcrumbs'
-import { navLabel } from '@/lib/i18n/nav'
+import { navLabel, setNavRole } from '@/lib/i18n/nav'
 import { MobileNav } from '@/components/layout/MobileNav'
 import { isAcademicEnginePrimary } from '@/lib/academic/config'
 import { getNotificationModuleForNavLabel } from '@/lib/notifications/module-map'
@@ -332,6 +332,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { sidebarOpen, setSidebarOpen, setUser } = useAppStore()
   const role = (session?.user?.role as string) ?? ''
+  setNavRole(role) // S863: role-aware menu names (a plain module value, read while rendering)
   const { active: birthdayToday } = useBirthdayToday()
   const { locale } = useI18n()
   const { data: platformData } = useQuery({
@@ -373,7 +374,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     }
     const t = setTimeout(() => { document.title = `${name} | TechNova` }, 50)
     return () => clearTimeout(t)
-  }, [pathname, locale, pageTitle])
+  }, [pathname, locale, pageTitle, role]) // S863: the role arrives after the first paint (menu names follow it)
 
   useEffect(() => {
     if (status === 'authenticated' && !role) {

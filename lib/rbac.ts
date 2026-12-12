@@ -916,7 +916,7 @@ const PERMISSIONS: PermissionMap = {
     fee_penalties: ['read'],
     teacher_penalties: [],
     expenses: [],
-    admissions: ['create', 'read', 'update'],
+    admissions: ['create', 'read', 'update', 'approve'], // owner 12/12 (S888): the desk approves in its own places (approve route checks allowsCampus)
     teacher_absences: ['create', 'read', 'approve'],
     fee_collection: [],
     salaries: [],

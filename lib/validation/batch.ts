@@ -8,12 +8,12 @@ import { sessionShiftSchema } from './shift'
 import { validPlace } from '@/lib/places/egypt'
 
 export const createCampusSchema = z.object({
-  name: z.string().min(3).trim(),
-  code: z.string().min(2).max(5).toUpperCase().trim(),
-  address: z.string().min(5).trim(),
-  phone: z.string().regex(/^\+?[\d\s\-]{10,15}$/),
-  email: z.string().email().toLowerCase(),
-  principalName: z.string().min(3).trim(),
+  name: z.string().trim().min(3, 'Write the branch name (3+ letters) · اكتب اسم الفرع (3 حروف على الأقل)'),
+  code: z.string().trim().min(2, 'The code is 2–5 letters · الكود من 2 لـ 5 حروف').max(5, 'The code is 2–5 letters · الكود من 2 لـ 5 حروف').toUpperCase(),
+  address: z.string().trim().min(5, 'Write the address · اكتب العنوان'),
+  phone: z.string().regex(/^\+?[\d\s\-]{10,15}$/, 'Write a full phone number (10+ digits) · اكتب رقم تليفون كامل (10 أرقام أو أكتر)'),
+  email: z.string().email('Write a valid e-mail · اكتب إيميل صحيح').toLowerCase(),
+  principalName: z.string().trim().min(3, 'Write the manager name · اكتب اسم المدير'),
   /** M0: MAIN = TechNova branch, PARTNER = a partner's place */
   kind: z.enum(['MAIN', 'PARTNER']).optional(),
 })

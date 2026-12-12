@@ -121,6 +121,12 @@ check "each added student got an invoice" "$(M "SELECT COUNT(*) FROM FeeInvoice 
 
 echo "== 3. attendance"
 E=($(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$GID' ORDER BY rollNumber"))
+# w7c (12/12): this read once came back empty with no error (16 checks fell after it) — read again once and say why
+if [ ${#E[@]} -lt 4 ]; then
+  echo "  (enrollments read gave ${#E[@]} rows; reading again)"; sleep 3
+  E=($(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$GID' ORDER BY rollNumber"))
+  echo "  (second read: ${#E[@]} rows; GID=$GID)"
+fi
 OTHER=$(M "SELECT id FROM StudentEnrollment WHERE classSectionId<>'$GID' LIMIT 1")
 rec() { echo "{\"studentEnrollmentId\":\"$1\",\"status\":\"$2\"}"; }
 sess() { api POST /api/enrollment-attendance "{\"classSectionId\":\"$1\",\"attendanceDate\":\"$2\",\"records\":[$3]}"; }
@@ -6378,6 +6384,28 @@ check "NB30: wrong excuse rules (group not chosen, two rules for one group, 40 d
 check "B45: «same group as the brother» also counts a brother's open booking (just registered, not yet confirmed / paid)" "$(grep -c 'status: { in: \[...OPEN_STATUSES, .CONFIRMED.\] }' lib/register/engine.ts)" "1"
 check "MB13 + S869: schedule day strip shows the full Arabic day name and «N طلاب»; the login tab title is Arabic" "$(grep -c 'L(DAYS_EN\[i\].slice(0, 3), DAYS_AR\[i\])' app/dashboard/schedule/page.tsx)/$(grep -c 'arCount(g?.studentCount' app/dashboard/schedule/page.tsx)/$(grep -c "absolute: 'تسجيل الدخول · TechNova'" app/login/layout.tsx)" "1/1/1"
 check "S874: no internal plan tags like «(د5)» in the register settings labels" "$(grep -cE "\((د[0-9]+|S[0-9]{3})\)'" lib/register/settings.ts)" "0"
+# ── batch 7 (owner 12/12 morning: the suggestions + waiting-list scenarios) ──
+check "S885: staff of a place are found through EVERY role profile (secretaries / managers were looked up in Admin only): seat freed, CRM lead + escalation, guarantee, announcements" "$(grep -c 'staffOfPlaceOptions(\[g.campusId\])' lib/groups/capacity.ts)/$(grep -c 'staffOfPlaceOptions(\[' lib/crm/engine.ts)/$(grep -c 'staffOfPlaceOptions(\[campusId\])' lib/guarantee/engine.ts)/$(grep -c '\.\.\.staffOfPlaceOptions(campuses)' lib/announcements/audience.ts)/$(grep -rn 'role: { in: \[[^]]*SECRETARY[^]]*\] }[^}]*, admin: { campusId' lib app --include=*.ts | wc -l)" "1/2/1/1/0"
+S885SEC=$(M "SELECT u.id FROM User u JOIN Secretary s ON s.userId=u.id WHERE u.isActive=1 LIMIT 1")
+S885CAMP=$(M "SELECT campusId FROM Secretary WHERE userId='$S885SEC'")
+check "S885: a secretary has her own profile row with a place and NO Admin row (so admin: { campusId } could never find her)" "$( [ -n "$S885CAMP" ] && echo yes)/$(M "SELECT COUNT(*) FROM Admin WHERE userId='$S885SEC'")" "yes/0"
+check "S875 + S868 + S862: approve says who / invoice / until; the 30-day count covers every tab; one «الفواتير» button in the student file" "$(grep -c 'function approvedText' components/family/StaffBookings.tsx)/$(grep -c 'rawData.upcomingGroups.flatMap' app/dashboard/waiting-list/page.tsx)/$(grep -c "L('Fees', 'الفواتير')" components/students/StudentAdminToolbar.tsx)" "1/1/0"
+check "S863 + S861: a branch manager's menu says «لوحة الفرع»; a saved change reloads the screen numbers fresh (client event + ?fresh=1 on the server)" "$(grep -c "ar: 'لوحة الفرع'" lib/i18n/nav.ts)/$(grep -c 'setNavRole(role)' app/dashboard/layout-client.tsx)/$(grep -c 'DATA_WROTE_EVENT' lib/api-client.ts components/ui/key-numbers.tsx | awk -F: '{s+=$2} END {print (s>=3)}')/$(grep -c "get('fresh') === '1'" 'app/api/screens/[screen]/numbers/route.ts')" "1/1/1/1"
+S861A=$(api GET /api/screens/students/numbers | jq_ "len(d['data'])>=0")
+S861B=$(api GET "/api/screens/students/numbers?fresh=1" | jq_ "d['success']")
+check "S861: the screen numbers answer with and without ?fresh=1" "$S861A/$S861B" "True/True"
+check "S859: papers / answers families see never fall back to an e-mail (certificate print, refund approver, question answer, leave decision)" "$(grep -c 'printedByUser?.email' 'app/api/certificates/print/[id]/route.ts')/$(grep -c 'approver.email' 'app/api/refunds/[id]/route.ts')/$(grep -c 'session.user.email' 'app/api/queries/[id]/route.ts' 'app/api/leaves/[id]/route.ts' | awk -F: '{s+=$2} END {print s}')" "0/0/0"
+check "S881 + S884 + S878: a question sheet closes open messages; no-group line in the booking sheet; birth date as day / month / year lists in «my family»" "$(grep -c 'toast.dismiss()' components/ui/confirm-dialog.tsx)/$(grep -c 'مفيش جروب أونلاين دلوقتي' components/portal/BookCourseDialog.tsx)/$(grep -c '<BirthDateSelect' components/portal/FamilyAccountCard.tsx)/$(grep -c 'type="date"' components/portal/FamilyAccountCard.tsx)" "2/1/1/0"
+check "S879 + S873: a place with no group is never offered to families as a branch; the desk's own branch is ranked first" "$(grep -c 'classSections: { some: { isActive: true } }' lib/bookings/engine.ts lib/register/engine.ts | awk -F: '{s+=$2} END {print s}')/$(grep -c "w.who!.kind === 'STAFF'" app/api/register/suggest/route.ts)" "2/1"
+S879E=$(M "SELECT c.id FROM Campus c WHERE c.isActive=1 AND c.kind='MAIN' AND NOT EXISTS (SELECT 1 FROM ClassSection g WHERE g.campusId=c.id AND g.isActive=1) LIMIT 1")
+if [ -n "$S879E" ]; then
+  check "S879: the register suggestions never list a branch with no group" "$(api GET "/api/register/suggest?dob=2017-06-01" | jq_ "'$S879E' in [b['id'] for b in d['data']['branches']]")" "False"
+fi
+check "NB42: public test numbers count every try (only the list is capped at 300)" "$(grep -c 'prisma.testAttempt.count({ where: { testId: id } })' lib/tests/engine.ts)" "2"
+check "RL02: the refund time limit is written in the group rules; rule sentences use Arabic counts" "$(grep -c 'untilDaysBeforeFirst' lib/rules/group-rules.ts)/$(grep -c 'untilDaysBeforeFirst' lib/rules/group-rules-engine.ts lib/refunds/engine.ts | awk -F: '{s+=$2} END {print (s>0)}')/$(grep -c 'يوم بعد الحصة' lib/rules/group-rules.ts)" "2/1/0"
+check "S888: the front desk (secretary) may approve online applications — only in her own places (approve checks allowsCampus)" "$(grep -c "admissions: \['create', 'read', 'update', 'approve'\]" lib/rbac.ts)/$(grep -c 'allowsCampus(await loadPlaces' 'app/api/admissions/[id]/approve/route.ts')" "1/1"
+check "S12: the apply form is Arabic (parents, review, relation) and ends on «طلبك وصل»; the requests screen shows Arabic values" "$(grep -c "Father&apos;s" app/admissions/apply/page.tsx)/$(grep -c 'setSent(true)' app/admissions/apply/page.tsx)/$(grep -c "'N/A'" app/dashboard/admissions/page.tsx)/$(grep -c 'tv(req.status)' app/dashboard/admissions/page.tsx)" "0/1/0/1"
+check "S02 + S03 + S08 + S09: branch messages bilingual; course levels / months as Arabic counts; holiday dates Latin digits; group form says what is missing" "$(grep -c 'اكتب اسم الفرع' lib/validation/batch.ts)/$(grep -c 'AR_NOUN.month' app/dashboard/course-config/page.tsx)/$(grep -c 'ar-EG-u-nu-latn' app/dashboard/holidays/page.tsx)/$(grep -c 'لسه ناقص' app/dashboard/groups/page.tsx)" "1/1/1/1"
 check "NB33 + S877 + S880: a page outside the menu shows its own heading (not «الصفحة دي»); a recorded-only price says «كورس مسجّل»; a booking in review reads «مستني تأكيد TechNova»" "$(grep -c 'title || heading ||' components/layout/Breadcrumbs.tsx)/$(grep -c 'كورس مسجّل' components/portal/FamilyAccountCard.tsx)/$(grep -c "ar: 'مستني تأكيد TechNova'" lib/bookings/rules.ts)" "1/1/1"
 check "MB14: the «my children» tab row sticks at the very top (the header is not fixed, so top-14 left a gap)" "$(grep -c 'TabsList className="sticky top-0' app/dashboard/my-children/page.tsx)" "1"
 check "NB27 + NB29: grading weights and the empty excuses list are Arabic" "$(grep -c "'المشروع النهائي'" app/dashboard/grading-config/page.tsx)/$(grep -c 'مفيش أعذار لسه' app/dashboard/absence-excuses/page.tsx)" "1/1"

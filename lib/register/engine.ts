@@ -100,7 +100,8 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
   }
   if (q.slug) courses = courses.filter((c) => c.slug === q.slug)
   // TechNova branches first, then partner places open to the public (owner 6/12)
-  const branches = await prisma.campus.findMany({ where: { isActive: true, OR: [{ kind: 'MAIN' }, OPEN_PARTNER_PLACE] }, select: { id: true, name: true, kind: true, governorate: true, city: true }, orderBy: [{ kind: 'asc' }, { name: 'asc' }] })
+  // S879 (owner 12/12): a place with no group at all (the «TechNova Company» record) is not offered as a branch
+  const branches = await prisma.campus.findMany({ where: { isActive: true, OR: [{ kind: 'MAIN' }, OPEN_PARTNER_PLACE], classSections: { some: { isActive: true } } }, select: { id: true, name: true, kind: true, governorate: true, city: true }, orderBy: [{ kind: 'asc' }, { name: 'asc' }] })
   // Registration د1 (owner 6/12): a family sees the branches of its city; no branch there = online / recorded only
   // (+ «tell me when you open here»). A partner-link family keeps its partner's places; staff at the desk see everything.
   let area: { city: string | null; covered: boolean; branchIds: string[] } | null = null

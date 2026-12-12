@@ -111,7 +111,8 @@ export default function WaitingListPage() {
       wishes: rawData.wishes.filter((w) => ok({ ...w.student, daysWaiting: w.daysWaiting })),
     }
   }, [rawData, wf.q, wf.long])
-  const longCount = rawData ? [...rawData.notInGroup, ...rawData.finished].filter((x) => (x.daysWaiting ?? 0) >= 30).length : 0
+  // S868 (12/12): the count covers every tab the filter applies to (it left out «group not started yet» and wishes)
+  const longCount = rawData ? [...rawData.upcomingGroups.flatMap((g) => g.students), ...rawData.notInGroup, ...rawData.finished, ...rawData.wishes].filter((x) => ((x as { daysWaiting?: number | null }).daysWaiting ?? 0) >= 30).length : 0
 
   const { data: groups = [] } = useQuery<GroupOption[]>({ queryKey: ['groups'], queryFn: () => fetchApi('/api/groups') })
   const refresh = () => {

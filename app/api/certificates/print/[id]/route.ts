@@ -40,7 +40,7 @@ export async function GET(
       mode: batch.mode,
       totalCount: batch.totalCount,
       printedBy: batch.printedBy,
-      printedByName: printedByUser?.displayName || printedByUser?.email || null,
+      printedByName: printedByUser?.displayName || null, // S859: a printed paper never shows an e-mail
       createdAt: batch.createdAt,
     },
     certificates,

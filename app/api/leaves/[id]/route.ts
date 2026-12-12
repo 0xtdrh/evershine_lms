@@ -54,7 +54,7 @@ export async function PUT(
   }
 
   const userId = session.user.id
-  const userName = session.user.name ?? session.user.email ?? 'Administration'
+  const userName = session.user.name || 'Administration' // S859: never an e-mail
   const leaveId = params.id
 
   const leave = await prisma.leaveRequest.findUnique({

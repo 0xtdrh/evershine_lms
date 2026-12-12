@@ -17,6 +17,7 @@ import { groupRoomCapacities } from '@/lib/rooms/engine'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { pickGroupInstructorOffering } from './instructor'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { staffOfPlaceOptions } from '@/lib/places/server'
 
 type Db = Prisma.TransactionClient | typeof prisma
 
@@ -96,7 +97,7 @@ export async function notifySeatFreed(classSectionId: string) {
         isActive: true,
         OR: [
           { role: 'SUPER_ADMIN' },
-          { role: { in: ['ADMIN', 'BRANCH_MANAGER', 'SECRETARY'] }, admin: { campusId: g.campusId } },
+          { role: { in: ['ADMIN', 'BRANCH_MANAGER', 'SECRETARY'] }, OR: staffOfPlaceOptions([g.campusId]) }, // 12/12: secretaries / managers have their own profile (admin: never matched them)
         ],
       },
       select: { id: true },

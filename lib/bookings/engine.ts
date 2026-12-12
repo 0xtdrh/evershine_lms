@@ -105,7 +105,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     }
   }))
   const branches = await prisma.campus.findMany({
-    where: { isActive: true, OR: [{ kind: 'MAIN' }, { kind: 'PARTNER', openToPublic: true }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : []), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' } },
+    where: { isActive: true, OR: [{ kind: 'MAIN' }, { kind: 'PARTNER', openToPublic: true }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : []), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' }, classSections: { some: { isActive: true } } }, // S879 (owner 12/12): a place with no group at all (e.g. the company record) is not a branch families can pick
     select: { id: true, name: true }, orderBy: { name: 'asc' },
   })
   const settings = await (await import('@/lib/accounts/engine')).getAccountsSettings()

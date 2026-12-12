@@ -342,7 +342,7 @@ export default function CampusesPage() {
                         : 'bg-red-50 text-red-700 border border-red-200'
                     }`}
                   >
-                    {campus.isActive ? 'ACTIVE' : 'DEACTIVATED'}
+                    {campus.isActive ? L('Active', 'شغّال') : L('Deactivated', 'متوقف')}
                   </span>
                 </div>
               </CardHeader>

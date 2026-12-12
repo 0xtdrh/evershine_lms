@@ -153,6 +153,20 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
               <fieldset>
                 <legend className="mb-2 text-sm font-semibold text-slate-900">{mode === 'BRANCH' ? 3 : 2}. {L('Which time?', 'أنهي ميعاد؟')}</legend>
                 {mode === 'ONLINE' && zone && zone !== 'Africa/Cairo' ? <p className="mb-2 text-xs text-slate-600">{L('Times are shown in Cairo time and in your time.', 'المواعيد بتوقيت القاهرة وبتوقيتك.')}</p> : null}
+                {groups.length === 0 ? (() => {
+                  // W02 / W03 (12/12): say plainly there is no group here yet, and where there is one
+                  const elsewhere = [
+                    ...(mode !== 'ONLINE' && (o.online?.length ?? 0) > 0 ? [L('live online', 'لايف أونلاين')] : []),
+                    ...(o.branch ?? []).filter((b) => b.id !== campus && b.groups.length > 0).map((b) => b.name),
+                  ]
+                  return (
+                    <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                      {mode === 'ONLINE' ? L('No live online group right now.', 'مفيش جروب أونلاين دلوقتي.') : L('No group for this level in this branch right now.', 'مفيش جروب للمستوى ده في الفرع ده دلوقتي.')}
+                      {' '}{L('Join the waiting list and we call you when one opens', 'ادخل قايمة الانتظار وهنكلمك أول ما يفتح')}
+                      {elsewhere.length ? `${L(', or pick one that has a group: ', '، أو اختار مكان فيه جروب: ')}${elsewhere.join(L(', ', '، '))}` : ''}.
+                    </p>
+                  )
+                })() : null}
                 <div className="grid gap-2">
                   {groups.map((g) => (
                     <button key={g.id} type="button" onClick={() => setGroup(g.id)} className={opt(group === g.id)}>

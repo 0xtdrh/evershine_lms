@@ -4,7 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { loadPlaces } from '@/lib/places/server'
+import { loadPlaces, staffOfPlaceOptions } from '@/lib/places/server'
 import { allowsCampus, type Places } from '@/lib/places/rules'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { STAFF_SCOPES, type Audience, type ScopeType } from './rules'
@@ -89,7 +89,7 @@ export async function resolveRecipients(audiences: Audience[], scopeType: ScopeT
     const users = await prisma.user.findMany({
       where: {
         isActive: true, role: { in: [...STAFF_ROLES] },
-        ...(campuses === null ? {} : { OR: [{ allLocations: true }, { admin: { campusId: { in: campuses } } }, { placeAccess: { some: { campusId: { in: campuses } } } }] }),
+        ...(campuses === null ? {} : { OR: [{ allLocations: true }, ...staffOfPlaceOptions(campuses), { placeAccess: { some: { campusId: { in: campuses } } } }] }),
       },
       select: { id: true },
     })

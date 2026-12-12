@@ -1,5 +1,6 @@
 'use client'
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { roleName } from '@/lib/admin/permission-labels'
 import { PlacePeople } from '@/components/places/PlacePeople'
 import { PlacePrograms } from '@/components/places/PlacePrograms'
@@ -119,7 +120,13 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
               {c.kind === 'PARTNER' && <p className="flex items-center gap-2"><Users className="h-4 w-4 text-slate-400" /> {c.openToPublic ? L('Open to the public: shown in registration for its city', 'مفتوح للجمهور: بيظهر في التسجيل لعائلات مدينته') : L('Only through its own link', 'التسجيل من اللينك الخاص بيه بس')}</p>}
               <p className="flex items-center gap-2"><MessageCircle className="h-4 w-4 text-slate-400" /> {c.whatsapp ?? '—'}</p>
               <p className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 text-slate-400" /> <span className="whitespace-pre-wrap">{c.workingHours ?? '—'}</span></p>
-              <p className="flex items-center gap-2"><Users className="h-4 w-4 text-slate-400" /> {c.roomsCount ?? '—'} {L('rooms · up to', 'قاعة · لحد')} {c.maxStudents ?? '—'} {L('students', 'طالب')}</p>
+              {/* S02 (12/12): nothing set = nothing shown (it read «— قاعة · لحد — طالب»); Arabic counts */}
+              {(c.roomsCount != null || c.maxStudents != null) && (
+                <p className="flex items-center gap-2"><Users className="h-4 w-4 text-slate-400" />
+                  {[c.roomsCount != null ? L(`${c.roomsCount} rooms`, arCount(c.roomsCount, AR_NOUN.room)) : null,
+                    c.maxStudents != null ? L(`up to ${c.maxStudents} students`, `لحد ${arCount(c.maxStudents, AR_NOUN.student)}`) : null].filter(Boolean).join(' · ')}
+                </p>
+              )}
               <p>{L('Branch manager:', 'مدير الفرع:')} <strong>{c.manager ?? c.principalName ?? '—'}</strong></p>
               {c.profileNotes && <p className="whitespace-pre-wrap text-slate-600 md:col-span-2">{c.profileNotes}</p>}
             </div>

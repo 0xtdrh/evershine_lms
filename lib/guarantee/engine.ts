@@ -9,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
-import { loadPlaces } from '@/lib/places/server'
+import { loadPlaces, staffOfPlaceOptions } from '@/lib/places/server'
 import { DEFAULT_GUARANTEE, flowFor, guaranteeOn, guaranteeSettingsSchema, inWindow, refundMethod, type GuaranteeAnswer, type GuaranteeSettings } from './rules'
 import { cairoMidnight } from '@/lib/dates/cairo'
 
@@ -99,7 +99,7 @@ export async function answer(guardianId: string, guardianUserId: string, v: { st
 }
 
 async function staffFor(campusId: string | null) {
-  const users = await prisma.user.findMany({ where: { isActive: true, OR: [{ role: { in: ['SUPER_ADMIN', 'ADMIN'] as never[] } }, { role: { in: ['BRANCH_MANAGER', 'SECRETARY'] as never[] }, ...(campusId ? { admin: { campusId } } : {}) }] } as never, select: { id: true } })
+  const users = await prisma.user.findMany({ where: { isActive: true, OR: [{ role: { in: ['SUPER_ADMIN', 'ADMIN'] as never[] } }, { role: { in: ['BRANCH_MANAGER', 'SECRETARY'] as never[] }, ...(campusId ? { OR: staffOfPlaceOptions([campusId]) } : {}) }] } as never, select: { id: true } })
   return users.map((u) => u.id)
 }
 

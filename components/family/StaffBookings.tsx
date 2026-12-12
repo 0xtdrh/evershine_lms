@@ -34,7 +34,11 @@ export function StaffBookings({ canUpdate }: { canUpdate: boolean }) {
   const act = async (id: string, action: 'APPROVE' | 'REJECT' | 'CANCEL') => {
     const reason = action === 'APPROVE' ? null : await askText(L('Reason (the family sees it)', 'السبب (العيلة بتشوفه)'), { danger: true })
     if (action !== 'APPROVE' && reason === null) return
-    try { await fetchApi(`/api/bookings/${id}`, { method: 'POST', body: JSON.stringify({ action, reason }) }); notify.success(L('Done', 'تم')); void qc.invalidateQueries({ queryKey: ['staff-bookings'] }) } catch (e) { notify.error((e as Error).message) }
+    try {
+      const v = await fetchApi<Row & { holdUntil?: string | null }>(`/api/bookings/${id}`, { method: 'POST', body: JSON.stringify({ action, reason }) })
+      notify.success(action === 'APPROVE' ? approvedText(v) : L('Done', 'تم'))
+      void qc.invalidateQueries({ queryKey: ['staff-bookings'] })
+    } catch (e) { notify.error((e as Error).message) }
   }
   return (
     <section className="space-y-3">
@@ -125,4 +129,13 @@ function PlaceForm({ id, recorded, onDone }: { id: string; recorded: boolean; on
       <div className="flex gap-1"><button type="button" disabled={!levelId} onClick={() => void save()} className="rounded bg-violet-600 px-2 py-1 font-semibold text-white disabled:opacity-50">{L('Place', 'سكّن')}</button><button type="button" onClick={() => setOpen(false)} className="rounded border border-slate-300 px-2 py-1">{L('Close', 'اقفل')}</button></div>
     </div>
   )
+}
+
+/** S875 (12/12): after «approve» the desk reads this to the family on the phone (it used to say only «تم»). */
+function approvedText(v: { who?: string; status?: string; invoice?: { number: string | null; total: number } | null; holdUntil?: string | Date | null } | null | undefined): string {
+  if (!v) return L('Done', 'تم')
+  const until = v.holdUntil ? new Date(v.holdUntil).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : null
+  const inv = v.invoice?.number ? L(` — invoice ${v.invoice.number} (${v.invoice.total.toLocaleString('en-US')} EGP)`, ` — الفاتورة ${v.invoice.number} (${v.invoice.total.toLocaleString('en-US')} ج.م)`) : ''
+  if (v.status === 'CONFIRMED') return L(`${v.who}'s booking is confirmed${inv}`, `حجز ${v.who} اتأكد${inv}`)
+  return L(`${v.who}'s seat is held${inv}${until ? ` until ${until}` : ''}`, `مكان ${v.who} اتحجز${inv}${until ? ` لحد ${until}` : ''}`)
 }

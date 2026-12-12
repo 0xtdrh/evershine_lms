@@ -95,6 +95,9 @@ function leaveExpiredSession(endpoint: string) {
  */
 const inFlight = new Map<string, Promise<any>>()
 
+/** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
+export const DATA_WROTE_EVENT = 'tn-data-wrote'
+
 function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
   const method = (options.method ?? 'GET').toUpperCase()
   if (method === 'GET' || method === 'HEAD' || (options.body != null && typeof options.body !== 'string')) return sendRequest(endpoint, options)
@@ -178,6 +181,9 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   }
 
   noteRequestWorked() // S336: the database answers again → the «not available» bar goes away at once
+  // S861 (12/12): a change was saved → the key numbers above the screen reload fresh (components/ui/key-numbers.tsx)
+  const m = (options.method ?? 'GET').toUpperCase()
+  if (m !== 'GET' && m !== 'HEAD' && typeof window !== 'undefined' && !endpoint.startsWith('/api/perf') && !endpoint.startsWith('/api/activity')) window.dispatchEvent(new Event(DATA_WROTE_EVENT))
   return response.json()
 }
 

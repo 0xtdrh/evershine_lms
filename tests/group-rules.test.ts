@@ -60,3 +60,14 @@ describe('C03 (11/12): a recorded course has its own rules', () => {
     expect(ar).not.toMatch(/الغياب|قايمة الانتظار|حصص/)
   })
 })
+
+describe('RL02 (12/12): the refund time limit is written to the family', () => {
+  it('«only up to N days before the first session» shows when the rule has it', () => {
+    const ar = buildGroupRules(base({ refund: { allowed: true, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED', untilDaysBeforeFirst: 2 } })).map((x) => x.ar).join(' ')
+    expect(ar).toContain('الاسترداد بيتطلب بس لحد 2 يومين قبل أول حصة')
+  })
+  it('no sentence without the limit', () => {
+    const en = buildGroupRules(base()).map((x) => x.en).join(' ')
+    expect(en).not.toContain('only up to')
+  })
+})

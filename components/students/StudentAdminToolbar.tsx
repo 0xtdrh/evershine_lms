@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
-import { UserX, UserCheck, ArrowUpCircle, CreditCard, FileText, Loader2 } from 'lucide-react'
+import { UserX, UserCheck, ArrowUpCircle, FileText, Loader2 } from 'lucide-react'
 import { notify } from '@/lib/notify'
 import type { StudentEnrollmentRow } from './StudentEnrollmentsPanel'
 import { L } from '@/lib/i18n/client'
@@ -72,11 +72,7 @@ export function StudentAdminToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link href={`/dashboard/fees?studentId=${studentId}`}>
-        <Button variant="outline" size="sm" className="gap-1 text-xs h-8">
-          <CreditCard className="w-3.5 h-3.5" /> {L('Fees', 'الفواتير')}
-        </Button>
-      </Link>
+      {/* S862 (12/12): «Fees» removed — the header's «الفواتير» opens the same page (two buttons, one name) */}
       {isAdmin && (
         <Link href={`/dashboard/documents?studentId=${studentId}&doc=id_card`}>
           <Button variant="outline" size="sm" className="gap-1 text-xs h-8">

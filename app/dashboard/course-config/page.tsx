@@ -1,5 +1,6 @@
 'use client'
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { Fragment, useMemo, useState } from 'react'
@@ -64,7 +65,9 @@ function sessionsPerWeekLabel(months: number, sessions: number): string {
   const n = Math.round(perWeek * 2) / 2
   if (n === 1) return L('once a week', 'حصة في الأسبوع')
   if (n === 2) return L('twice a week', 'حصتين في الأسبوع')
-  return L(`≈ ${n} a week`, `≈ ${n} حصص في الأسبوع`)
+  // S03 (12/12): «≈ 0.5 حصص» read oddly
+  if (n < 1) return L('less than once a week', 'أقل من حصة في الأسبوع')
+  return L(`≈ ${n} a week`, `≈ ${n} ${n <= 10 && Number.isInteger(n) ? 'حصص' : 'حصة'} في الأسبوع`)
 }
 
 function apiErrorMessage(err: unknown, fallback: string): string {
@@ -327,9 +330,6 @@ export default function CourseConfigPage() {
         </CardContent>
       </Card>
 
-      {/* a02: ready mixes of ways for groups (templates) */}
-      <TemplatesManager canEdit={can('class_sections', 'update')} />
-
       {/* Courses in the selected track */}
       {selectedTrackId && (
         <Card>
@@ -358,7 +358,7 @@ export default function CourseConfigPage() {
                   >
                     <button type="button" className="text-left flex-1" onClick={() => setSelectedCourseId(c.id)}>
                       <p className="font-medium text-slate-800 text-sm">{c.name}</p>
-                      <p className="text-xs text-slate-400">{c.code} · {c._count?.levels ?? 0} {L('levels', 'مستوى')}</p>
+                      <p className="text-xs text-slate-400">{c.code} · {L(`${c._count?.levels ?? 0} levels`, arCount(c._count?.levels ?? 0, { one: 'مستوى', two: 'مستويين', few: 'مستويات' }))}</p>
                     </button>
                     <div className="flex items-center gap-1">
                       {can('subject_offerings', 'update') && <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEditCourse(c)}>
@@ -417,7 +417,7 @@ export default function CourseConfigPage() {
                         <p className="font-medium text-slate-800">{l.name}</p>
                         <p className="text-xs text-slate-400">#{l.order}</p>
                       </TableCell>
-                      <TableCell className="text-center">{l.numberOfMonths} {L('mo', 'شهر')}</TableCell>
+                      <TableCell className="text-center">{L(`${l.numberOfMonths} mo`, arCount(l.numberOfMonths, AR_NOUN.month))}</TableCell>
                       <TableCell className="text-center">{l.numberOfSessions}</TableCell>
                       <TableCell className="text-center text-xs text-slate-500">
                         {sessionsPerWeekLabel(l.numberOfMonths, l.numberOfSessions)}
@@ -445,6 +445,9 @@ export default function CourseConfigPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* a02: ready mixes of ways for groups (templates) — S03 (12/12): after the courses and levels, so on a phone a track's courses sit right under it */}
+      <TemplatesManager canEdit={can('class_sections', 'update')} />
 
       {/* Add track dialog */}
       <Dialog open={trackDialogOpen} onOpenChange={setTrackDialogOpen}>
@@ -560,7 +563,7 @@ export default function CourseConfigPage() {
             <Input placeholder={L('Order (1, 2, 3...)', 'الترتيب (1، 2، 3...)')} type="number" value={levelForm.order} onChange={(e) => setLevelForm({ ...levelForm, order: e.target.value })} />
             <div className="flex gap-3">
               <Input placeholder={L('Months', 'شهور')} type="number" value={levelForm.numberOfMonths} onChange={(e) => setLevelForm({ ...levelForm, numberOfMonths: e.target.value })} />
-              <Input placeholder={L('Sessions', 'الحصص')} type="number" value={levelForm.numberOfSessions} onChange={(e) => setLevelForm({ ...levelForm, numberOfSessions: e.target.value })} />
+              <Input placeholder={L('Sessions in the whole level', 'حصص المستوى كله')} type="number" value={levelForm.numberOfSessions} onChange={(e) => setLevelForm({ ...levelForm, numberOfSessions: e.target.value })} />
             </div>
             <Select value={levelForm.pricingType} onValueChange={(v) => setLevelForm({ ...levelForm, pricingType: v as 'MONTHLY' | 'FULL_LEVEL' })}>
               <SelectTrigger><SelectValue /></SelectTrigger>

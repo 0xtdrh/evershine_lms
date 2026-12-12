@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
 
 export interface AskOptions { yes?: string; no?: string; danger?: boolean; title?: string }
 /** askText: a box to write in (placeholder, a starting value, at least `min` letters before «yes» works, a number box) */
@@ -31,6 +32,7 @@ export function ask(message: string, opts: AskOptions = {}): Promise<boolean> {
   if (current) current.resolve(false) // one question at a time: a new one answers the old one with "no"
   return new Promise<boolean>((resolve) => {
     current = { message, opts, resolve }
+    toast.dismiss() // S881 (12/12): on a phone the last message (bottom) covered the «yes» button of the question sheet
     emit()
   })
 }
@@ -45,6 +47,7 @@ export function askText(message: string, opts: AskTextOptions = {}): Promise<str
   if (current) current.resolve(false)
   return new Promise<string | null>((resolve) => {
     current = { message, opts, text: true, resolve: (ok, text) => resolve(ok ? (text ?? '').trim() : null) }
+    toast.dismiss() // S881: the same for a question with a text box
     emit()
   })
 }

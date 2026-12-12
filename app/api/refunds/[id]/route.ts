@@ -43,7 +43,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       paidAmount: Number(invoice.paidAmount),
       refundedAmount: Number(invoice.refundedAmount),
     },
-    approvedBy: approver ? approver.displayName || approver.email : null,
+    approvedBy: approver ? approver.displayName || 'TechNova' : null, // S859: never an e-mail (families see it)
     company: { companyName: settings.companyName, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, receiptPaper: settings.receiptPaper },
   })
 }

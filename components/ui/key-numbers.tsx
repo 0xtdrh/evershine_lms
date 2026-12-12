@@ -5,8 +5,9 @@
  * /api/screens/<screen>/numbers (picked by the person's job title, else role; numbers come first and fast), each one can be
  * tapped to filter the list (`onPick`), and may show a small change against last month. Tones follow the status colours.
  */
-import { useQuery } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { fetchApi, DATA_WROTE_EVENT } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { TONES, type Tone } from './status-pill'
 import { UP_IS_BAD, changeTone, type Screen } from '@/lib/screens/numbers'
@@ -64,9 +65,23 @@ const TONE_OF: Record<string, Tone> = {
 }
 
 export function useScreenNumbers(screen: Screen, campusId?: string) {
+  const qc = useQueryClient()
+  // S861 (12/12): after a change is saved on the screen (approve, reject…) the numbers reload at once, skipping the server's 2-minute copy
+  const fresh = useRef(false)
+  useEffect(() => {
+    const on = () => { fresh.current = true; void qc.invalidateQueries({ queryKey: ['screen-numbers', screen] }) }
+    window.addEventListener(DATA_WROTE_EVENT, on)
+    return () => window.removeEventListener(DATA_WROTE_EVENT, on)
+  }, [qc, screen])
   return useQuery({
     queryKey: ['screen-numbers', screen, campusId ?? ''],
-    queryFn: () => fetchApi<ScreenNumber[]>(`/api/screens/${screen}/numbers${campusId ? `?campusId=${encodeURIComponent(campusId)}` : ''}`),
+    queryFn: () => {
+      const q = new URLSearchParams()
+      if (campusId) q.set('campusId', campusId)
+      if (fresh.current) { q.set('fresh', '1'); fresh.current = false }
+      const qs = q.toString()
+      return fetchApi<ScreenNumber[]>(`/api/screens/${screen}/numbers${qs ? `?${qs}` : ''}`)
+    },
     staleTime: 60_000,
   })
 }

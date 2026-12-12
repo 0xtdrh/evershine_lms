@@ -33,4 +33,12 @@ export const NAV_AR: Record<string, string> = {
   'Student Leaves': 'إجازات الطلبة', 'HR & Salary': 'شؤوني',
 }
 
-export const navLabel = (name: string, locale: string) => (locale === 'ar' ? NAV_AR[name] ?? name : name)
+// S863 (12/12): a branch manager opens the same page as «Branch board» — the menu, tabs, search and browser tab follow his role
+const BY_ROLE: Record<string, Record<string, { en: string; ar: string }>> = { BRANCH_MANAGER: { 'Owner Board': { en: 'Branch Board', ar: 'لوحة الفرع' } } }
+let navRole = ''
+export const setNavRole = (role: string) => { navRole = role }
+export const navLabel = (name: string, locale: string) => {
+  const r = BY_ROLE[navRole]?.[name]
+  if (r) return locale === 'ar' ? r.ar : r.en
+  return locale === 'ar' ? NAV_AR[name] ?? name : name
+}

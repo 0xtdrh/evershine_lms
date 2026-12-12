@@ -114,6 +114,13 @@ export async function teacherPlaces(teacherId: string): Promise<{ all: boolean; 
 }
 
 /** Prisma where for instructors who serve a place. */
+/** Staff accounts (User rows) whose PRIMARY place is one of these campuses — any role profile, not only Admin
+ *  (12/12: secretaries and branch managers have their own profile tables, so `admin: { campusId }` never found them). */
+export function staffOfPlaceOptions(campusIds: string[]) {
+  const c = { campusId: { in: campusIds } }
+  return [{ admin: c }, { secretary: c }, { branchManager: c }, { accountant: c }, { marketingStaff: c }, { teacher: c }]
+}
+
 export function teachersOfPlaceWhere(campusId: string) {
   return { OR: [{ campusId }, { user: { allLocations: true } }, { user: { placeAccess: { some: { campusId } } } }] }
 }

@@ -29,6 +29,7 @@ import { fadeUp, staggerContainer } from '@/lib/animations'
 import { EmptyState } from '@/components/shared/empty-state'
 import { batchRequiresGenderSeparation, genderSeparationHint } from '@/lib/academic/gender-policy'
 import { L, useI18n } from '@/lib/i18n/client'
+import { optLabel, PARENT_STATUSES } from '@/app/admissions/apply/_components'
 import { campusLabel } from '@/lib/places/label'
 
 interface AdmissionRequest {
@@ -90,6 +91,17 @@ interface AdmissionRequest {
   status: 'PENDING' | 'APPROVED' | 'DECLINED'
   createdAt: string
 }
+
+
+/** S12 (12/12): stored values (MALE, PHYSICAL, PENDING…) were shown as they are */
+const VALUE_AR: Record<string, string> = {
+  MALE: 'ولد', FEMALE: 'بنت', PHYSICAL: 'في الفرع', ONLINE: 'أونلاين', HYBRID: 'مختلط',
+  PENDING: 'مستني مراجعة', APPROVED: 'اتوافق', REJECTED: 'اترفض',
+  MORNING: 'الصبح', EVENING: 'بعد الضهر', NIGHT: 'بالليل',
+}
+const tv = (v: string | null | undefined) => (v ? L(v, VALUE_AR[v] ?? v) : '—')
+const dateAr = (d: string | Date, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
+  new Date(d).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', ...opts })
 
 export default function AdmissionsDashboard() {
   useI18n() // re-render on a language switch
@@ -449,18 +461,18 @@ export default function AdmissionsDashboard() {
                     <TableRow key={req.id} className="hover:bg-slate-50/80 transition-colors group">
                       <TableCell>
                         <p className="font-medium">{req.firstName} {req.lastName}</p>
-                        <p className="text-xs text-gray-500">{req.gender} • {req.phoneNumber}</p>
+                        <p className="text-xs text-gray-500">{tv(req.gender)} • {req.phoneNumber}</p>
                         {req.signupRef ? <Badge variant="outline" className="mt-1 bg-cyan-50 text-cyan-800">{L('Website sign-up', 'تسجيل من الموقع')}{req.signupMode === 'RECORDED' ? L(' · recorded', ' · مسجل') : req.signupMode === 'ONLINE' ? L(' · live online', ' · لايف أونلاين') : ''}</Badge> : null}
                       </TableCell>
                       <TableCell className="font-mono text-sm">{req.phoneNumber}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700 font-semibold">{req.preferredShift || 'N/A'}</Badge>
+                        <Badge variant="outline" className="bg-blue-50 text-blue-700 font-semibold">{tv(req.preferredShift)}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="bg-purple-50 text-purple-700 font-semibold">{req.deliveryMode}</Badge>
+                        <Badge variant="outline" className="bg-purple-50 text-purple-700 font-semibold">{tv(req.deliveryMode)}</Badge>
                       </TableCell>
                       <TableCell className="text-sm text-gray-600">
-                        {new Date(req.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        {dateAr(req.createdAt)}
                       </TableCell>
                       <TableCell>
                         <Badge className={
@@ -468,7 +480,7 @@ export default function AdmissionsDashboard() {
                           req.status === 'APPROVED' ? 'bg-green-100 text-green-700 hover:bg-green-100' :
                           'bg-red-100 text-red-700 hover:bg-red-100'
                         }>
-                          {req.status}
+                          {tv(req.status)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -558,10 +570,10 @@ export default function AdmissionsDashboard() {
                   <div className="flex-1">
                     <h3 className="font-bold text-xl text-gray-900">{selectedRequest.firstName} {selectedRequest.lastName}</h3>
                     <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm text-gray-600 mt-3">
-                      <span className="flex items-center gap-1.5"><User className="w-4 h-4 text-slate-400"/> {L('Gender:', 'النوع:')} <span className="font-medium text-slate-900">{selectedRequest.gender}</span></span>
-                      <span className="flex items-center gap-1.5"><Building2 className="w-4 h-4 text-slate-400"/> {L('Delivery Mode:', 'طريقة الحضور:')} <span className="font-medium text-slate-900">{selectedRequest.deliveryMode}</span></span>
+                      <span className="flex items-center gap-1.5"><User className="w-4 h-4 text-slate-400"/> {L('Gender:', 'النوع:')} <span className="font-medium text-slate-900">{tv(selectedRequest.gender)}</span></span>
+                      <span className="flex items-center gap-1.5"><Building2 className="w-4 h-4 text-slate-400"/> {L('Delivery Mode:', 'طريقة الحضور:')} <span className="font-medium text-slate-900">{tv(selectedRequest.deliveryMode)}</span></span>
                       <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-400"/> {L('Phone:', 'التليفون:')} <span className="font-medium text-slate-900">{selectedRequest.phoneNumber}</span></span>
-                      <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4 text-slate-400"/> {L('DOB:', 'تاريخ الميلاد:')} <span className="font-medium text-slate-900">{new Date(selectedRequest.dateOfBirth).toLocaleDateString('en-GB')}</span></span>
+                      <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4 text-slate-400"/> {L('DOB:', 'تاريخ الميلاد:')} <span className="font-medium text-slate-900">{dateAr(selectedRequest.dateOfBirth, { day: 'numeric', month: 'numeric', year: 'numeric' })}</span></span>
                     </div>
                   </div>
                 </div>
@@ -591,12 +603,12 @@ export default function AdmissionsDashboard() {
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('Family Details', 'بيانات الأسرة')}</h4>
                       <dl className="space-y-1 text-sm">
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Father', 'الأب')}</dt><dd className="font-medium text-slate-900">{selectedRequest.fatherName}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Father Phone', 'تليفون الأب')}</dt><dd className="font-medium text-slate-900">{selectedRequest.fatherPhoneNumber || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Father Occ.', 'شغل الأب')}</dt><dd className="font-medium text-slate-900">{selectedRequest.fatherOccupation || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Mother', 'الأم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.motherName || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Mother Phone', 'تليفون الأم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.motherPhoneNumber || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Mother Occ.', 'شغل الأم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.motherOccupation || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Parent Status', 'حالة الوالدين')}</dt><dd className="font-medium text-slate-900">{selectedRequest.parentStatus || 'N/A'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Father Phone', 'تليفون الأب')}</dt><dd className="font-medium text-slate-900">{selectedRequest.fatherPhoneNumber || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Father Occ.', 'شغل الأب')}</dt><dd className="font-medium text-slate-900">{selectedRequest.fatherOccupation ? optLabel(selectedRequest.fatherOccupation) : '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Mother', 'الأم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.motherName || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Mother Phone', 'تليفون الأم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.motherPhoneNumber || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Mother Occ.', 'شغل الأم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.motherOccupation || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Parent Status', 'حالة الوالدين')}</dt><dd className="font-medium text-slate-900">{PARENT_STATUSES.find((x) => x.value === selectedRequest.parentStatus)?.label ?? (selectedRequest.parentStatus || '—')}</dd></div>
                       </dl>
                     </div>
 
@@ -604,9 +616,9 @@ export default function AdmissionsDashboard() {
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('Contact Info', 'بيانات التواصل')}</h4>
                       <dl className="space-y-1 text-sm">
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Phone', 'التليفون')}</dt><dd className="font-medium text-slate-900">{selectedRequest.phoneNumber}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Emergency', 'رقم الطوارئ')}</dt><dd className="font-medium text-slate-900">{selectedRequest.emergencyContact || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Email', 'الإيميل')}</dt><dd className="font-medium text-slate-900">{selectedRequest.email || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('City', 'المدينة')}</dt><dd className="font-medium text-slate-900">{selectedRequest.city || 'N/A'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Emergency', 'رقم الطوارئ')}</dt><dd className="font-medium text-slate-900">{selectedRequest.emergencyContact || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Email', 'الإيميل')}</dt><dd className="font-medium text-slate-900">{selectedRequest.email || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('City', 'المدينة')}</dt><dd className="font-medium text-slate-900">{selectedRequest.city || '—'}</dd></div>
                       </dl>
                     </div>
 
@@ -617,9 +629,9 @@ export default function AdmissionsDashboard() {
                         </h4>
                         <dl className="space-y-1">
                           <div className="flex justify-between"><dt className="text-blue-700">{L('Name', 'الاسم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.guardianFirstName} {selectedRequest.guardianLastName}</dd></div>
-                          <div className="flex justify-between"><dt className="text-blue-700">{L('Relation', 'صلة القرابة')}</dt><dd className="font-medium text-slate-900">{selectedRequest.guardianRelationship}</dd></div>
+                          <div className="flex justify-between"><dt className="text-blue-700">{L('Relation', 'صلة القرابة')}</dt><dd className="font-medium text-slate-900">{selectedRequest.guardianRelationship ? optLabel(selectedRequest.guardianRelationship) : '—'}</dd></div>
                           <div className="flex justify-between"><dt className="text-blue-700">{L('Phone', 'التليفون')}</dt><dd className="font-medium text-slate-900">{selectedRequest.guardianPhoneNumber}</dd></div>
-                          <div className="flex justify-between"><dt className="text-blue-700">{L('Email', 'الإيميل')}</dt><dd className="font-medium text-slate-900">{selectedRequest.guardianEmail || 'N/A'}</dd></div>
+                          <div className="flex justify-between"><dt className="text-blue-700">{L('Email', 'الإيميل')}</dt><dd className="font-medium text-slate-900">{selectedRequest.guardianEmail || '—'}</dd></div>
                         </dl>
                       </div>
                     )}
@@ -630,21 +642,21 @@ export default function AdmissionsDashboard() {
                     <div>
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('School Background', 'المدرسة')}</h4>
                       <dl className="space-y-1 text-sm">
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('School', 'المدرسة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.schoolName || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Grade', 'السنة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.regularSchoolGrade || 'N/A'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Prior Experience', 'خبرة سابقة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.priorProgrammingExperience || 'N/A'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('School', 'المدرسة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.schoolName || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Grade', 'السنة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.regularSchoolGrade || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Prior Experience', 'خبرة سابقة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.priorProgrammingExperience || '—'}</dd></div>
                       </dl>
                     </div>
 
                     <div>
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('Medical & Additional', 'بيانات طبية وإضافية')}</h4>
                       <dl className="space-y-1 text-sm">
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Blood Group', 'فصيلة الدم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.bloodGroup || 'N/A'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Blood Group', 'فصيلة الدم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.bloodGroup || '—'}</dd></div>
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Medical Notes', 'ملاحظات طبية')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.medicalHidden ? L('🔒 There is a note — management only', '🔒 فيه ملاحظة — للإدارة بس') : selectedRequest.medicalNotes || L('None', 'مفيش')}</dd></div>
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Sibling at Academy', 'أخ / أخت عندنا')}</dt><dd className="font-medium text-slate-900">{selectedRequest.hasSiblingAtAcademy ? 'Yes' : 'No'}</dd></div>
                         {selectedRequest.hasSiblingAtAcademy && selectedRequest.siblingName && (
                           <div className="mt-1 bg-blue-50 p-2 rounded border border-blue-100 text-blue-700 text-xs">
-                            <strong>{L('Sibling:', 'الأخ / الأخت:')}</strong> {selectedRequest.siblingName} ({selectedRequest.siblingClass || 'N/A'})
+                            <strong>{L('Sibling:', 'الأخ / الأخت:')}</strong> {selectedRequest.siblingName} ({selectedRequest.siblingClass || '—'})
                           </div>
                         )}
                       </dl>
@@ -730,7 +742,7 @@ export default function AdmissionsDashboard() {
                       <SelectContent>
                         {classSections.map((s: { id: string; className: string; sectionName: string; shift?: { name: string }; deliveryMode: string }) => (
                           <SelectItem key={s.id} value={s.id}>
-                            {s.className}-{s.sectionName} · {s.deliveryMode}
+                            {s.className}-{s.sectionName} · {tv(s.deliveryMode)}
                           </SelectItem>
                         ))}
                       </SelectContent>

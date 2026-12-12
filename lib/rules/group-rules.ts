@@ -18,7 +18,7 @@ export interface GroupRuleInput {
   price: number | null
   pricingType: 'MONTHLY' | 'FULL_LEVEL' | null
   sessionsPerCycle: number | null
-  refund: { allowed: boolean; adminFeeType: 'FIXED' | 'PERCENT'; adminFeeValue: number; deductBasis: 'ATTENDED' | 'HELD' }
+  refund: { allowed: boolean; adminFeeType: 'FIXED' | 'PERCENT'; adminFeeValue: number; deductBasis: 'ATTENDED' | 'HELD'; untilDaysBeforeFirst?: number | null }
   excuse: { autoApprove: boolean; daysAfter: number }
   written: { scope: 'GLOBAL' | 'CAMPUS' | 'LEVEL' | 'GROUP'; textEn: string; textAr: string; sortOrder: number }[]
   /** a02 M3: One-to-One rules */
@@ -39,7 +39,7 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
     const r = i.recorded
     if (i.price !== null && i.price > 0) {
       if (r.plan === 'ONE_TIME') add(`Fee: ${i.price} EGP once; the course stays open for you.`, `الرسوم: ${i.price} جنيه مرة واحدة، والكورس بيفضل مفتوح ليك.`)
-      else add(`Fee: ${i.price} EGP for ${r.days ?? 30} days of access.`, `الرسوم: ${i.price} جنيه لمدة ${r.days ?? 30} يوم.`)
+      else add(`Fee: ${i.price} EGP for ${r.days ?? 30} days of access.`, `الرسوم: ${i.price} جنيه لمدة ${arCount(r.days ?? 30, AR_NOUN.day)}.`)
     }
     add('The lessons open once the invoice is paid; the days count from the payment.', 'الدروس بتفتح أول ما الفاتورة تتدفع، والأيام بتتحسب من يوم الدفع.')
     if (r.plan !== 'ONE_TIME') add('When the days end the lessons lock until the next payment; your progress is kept.', 'لما الأيام تخلص الدروس بتتقفل لحد الدفعة الجاية، وتقدّمك بيفضل محفوظ.')
@@ -54,7 +54,7 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
   }
   if (i.price !== null && i.price > 0 && g.unnamedHeadcount === null) {
     const per = i.pricingType === 'FULL_LEVEL' ? ['for the whole level', 'للمستوى كله'] : ['per month', 'في الشهر']
-    const sess = i.sessionsPerCycle ? [` (${i.sessionsPerCycle} sessions)`, ` (${i.sessionsPerCycle} حصص)`] : ['', '']
+    const sess = i.sessionsPerCycle ? [` (${i.sessionsPerCycle} sessions)`, ` (${arCount(i.sessionsPerCycle, AR_NOUN.session)})`] : ['', '']
     add(`Fee: ${i.price} EGP ${per[0]}${sess[0]}.`, `الرسوم: ${i.price} جنيه ${per[1]}${sess[1]}.`)
   }
   if (g.unnamedHeadcount === null) {
@@ -76,8 +76,8 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
       ? `An absence excuse sent from the portal (up to ${i.excuse.daysAfter} days after the session) is accepted automatically.`
       : `An absence excuse sent from the portal (up to ${i.excuse.daysAfter} days after the session) is reviewed by TechNova.`,
     i.excuse.autoApprove
-      ? `عذر الغياب من البوابة (لحد ${i.excuse.daysAfter} يوم بعد الحصة) بيتقبل تلقائي.`
-      : `عذر الغياب من البوابة (لحد ${i.excuse.daysAfter} يوم بعد الحصة) بتراجعه TechNova.`,
+      ? `عذر الغياب من البوابة (لحد ${arCount(i.excuse.daysAfter, AR_NOUN.day)} بعد الحصة) بيتقبل تلقائي.`
+      : `عذر الغياب من البوابة (لحد ${arCount(i.excuse.daysAfter, AR_NOUN.day)} بعد الحصة) بتراجعه TechNova.`,
   )
   if (!i.refund.allowed) add('Fees are not refunded for this group.', 'الرسوم مابتترجعش في الجروب ده.')
   else {
@@ -86,12 +86,18 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
       ? (i.refund.adminFeeType === 'PERCENT' ? [` and an administration fee of ${i.refund.adminFeeValue}%`, ` ومصاريف إدارية ${i.refund.adminFeeValue}%`] : [` and an administration fee of ${i.refund.adminFeeValue} EGP`, ` ومصاريف إدارية ${i.refund.adminFeeValue} جنيه`])
       : ['', '']
     add(`A refund is the amount paid minus the ${basis[0]}${fee[0]}; it can go back as cash or to the wallet.`, `الاسترداد = المدفوع ناقص ${basis[1]}${fee[1]}، ويرجع كاش أو في المحفظة.`)
+    // RL02 (12/12): the rule «only until N days before the first session» was enforced but never written to the family
+    const until = i.refund.untilDaysBeforeFirst
+    if (until != null) add(
+      until > 0 ? `A refund can be asked for only up to ${until} days before the first session; once the group starts there is no refund.` : 'A refund can be asked for only before the first session; once the group starts there is no refund.',
+      until > 0 ? `الاسترداد بيتطلب بس لحد ${arCount(until, AR_NOUN.day)} قبل أول حصة، وبعد ما الجروب يبدأ مفيش استرداد.` : 'الاسترداد بيتطلب بس قبل أول حصة، وبعد ما الجروب يبدأ مفيش استرداد.',
+    )
   }
   if (i.oneToOne) {
     const o = i.oneToOne
-    add(`One-to-One: a session can be moved up to ${o.cancelHours} hours before it, ${o.postponesPerMonth} times a month.`, `One-to-One: الحصة بتتأجل قبلها بـ ${o.cancelHours} ساعة على الأقل، و${o.postponesPerMonth} مرات في الشهر.`)
+    add(`One-to-One: a session can be moved up to ${o.cancelHours} hours before it, ${o.postponesPerMonth} times a month.`, `One-to-One: الحصة بتتأجل قبلها بـ ${arCount(o.cancelHours, AR_NOUN.hour)} على الأقل، و${o.postponesPerMonth === 1 ? 'مرة واحدة' : o.postponesPerMonth === 2 ? 'مرتين' : `${o.postponesPerMonth} ${o.postponesPerMonth <= 10 ? 'مرات' : 'مرة'}`} في الشهر.`)
     add(`One-to-One: the instructor waits ${o.noShowWaitMinutes} minutes; a session missed without notice counts as used.`, `One-to-One: المدرب بيستنى ${o.noShowWaitMinutes} دقيقة، والحصة اللي تتفوت من غير إبلاغ بتتحسب.`)
-    add(`One-to-One: after ${o.noShowLimit} sessions missed without notice the fixed time is released.`, `One-to-One: بعد ${o.noShowLimit} حصص غياب من غير إبلاغ الميعاد الثابت بيتلغي.`)
+    add(`One-to-One: after ${o.noShowLimit} sessions missed without notice the fixed time is released.`, `One-to-One: بعد ${arCount(o.noShowLimit, AR_NOUN.session)} غياب من غير إبلاغ الميعاد الثابت بيتلغي.`)
     add('One-to-One: when the instructor cannot come, you choose a substitute or a new date; it does not use up your postponements.', 'One-to-One: لو المدرب اعتذر، بتختار مدرب بديل أو ميعاد جديد، ومش بيتحسب من تأجيلاتك.')
   }
   const written = [...i.written].sort((a, b) => ORDER[a.scope] - ORDER[b.scope] || a.sortOrder - b.sortOrder)

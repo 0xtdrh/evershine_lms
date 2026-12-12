@@ -9,6 +9,7 @@
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BirthDateSelect } from '@/components/ui/birth-date-select'
 import { Lock, Plus, Sparkles, X } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -122,7 +123,7 @@ export function FamilyAccountCard() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">{L('First name', 'الاسم الأول')}<input className={input} value={m.firstName} onChange={(e) => setM({ ...m, firstName: e.target.value })} /></label>
             <label className="text-sm">{L('Family name', 'اسم العيلة')}<input className={input} value={m.lastName} onChange={(e) => setM({ ...m, lastName: e.target.value })} /></label>
-            <label className="text-sm">{L('Date of birth', 'تاريخ الميلاد')}<input type="date" dir="ltr" className={input} value={m.dob} onChange={(e) => setM({ ...m, dob: e.target.value })} /></label>
+            <div className="text-sm">{L('Date of birth', 'تاريخ الميلاد')}<BirthDateSelect value={m.dob} onChange={(v) => setM({ ...m, dob: v })} className={input} /></div>
             <label className="text-sm">{L('Boy / girl', 'ولد / بنت')}<select className={input} value={m.gender} onChange={(e) => setM({ ...m, gender: e.target.value })}><option value="">—</option><option value="MALE">{L('Boy', 'ولد')}</option><option value="FEMALE">{L('Girl', 'بنت')}</option></select></label>
             <label className="text-sm sm:col-span-2">{L('School (optional)', 'المدرسة (اختياري)')}<input className={input} value={m.school} onChange={(e) => setM({ ...m, school: e.target.value })} /></label>
           </div>

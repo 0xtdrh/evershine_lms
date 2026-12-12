@@ -10,7 +10,7 @@
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers } from '@/lib/notifications/events'
-import { loadPlaces } from '@/lib/places/server'
+import { loadPlaces, staffOfPlaceOptions } from '@/lib/places/server'
 import { canonPhone } from '@/lib/forms/rules'
 import { DEFAULT_BODY_STAGES, cleanStages, type BodyStage } from './bodies'
 import { DEFAULT_HOURS, addWorkingHours, interest, nextStep, stageOf, workOrder, type EventKind, type JourneyEvent, type WorkHours } from './journey'
@@ -54,7 +54,7 @@ async function poolFor(campusId: string | null, kind: Kind, s: CrmSettings): Pro
   const score = (r: CrmRule) => (r.campusId && r.campusId !== campusId) || (r.kind && r.kind !== kind) ? -1 : (r.campusId ? 2 : 0) + (r.kind ? 1 : 0)
   const best = [...s.rules].map((r) => ({ r, sc: score(r) })).filter((x) => x.sc >= 0 && x.r.userIds.length).sort((a, b) => b.sc - a.sc)[0]
   if (best) return best.r.userIds
-  const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SECRETARY'] as never[] }, ...(campusId ? { admin: { campusId } } : {}) } as never, select: { id: true } })
+  const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SECRETARY'] as never[] }, ...(campusId ? { OR: staffOfPlaceOptions([campusId]) } : {}) } as never, select: { id: true } }) // 12/12: was admin: (secretaries never matched)
   return staff.map((u) => u.id)
 }
 
@@ -285,7 +285,7 @@ export async function escalateLate() {
   const now = new Date()
   const late = await prisma.crmContact.findMany({ where: { status: 'OPEN', firstContactAt: null, firstDueAt: { lt: now }, escalatedAt: null }, select: { id: true, name: true, campusId: true }, take: 200 })
   for (const c of late) {
-    const managers = await prisma.user.findMany({ where: { isActive: true, OR: [{ role: { in: ['SUPER_ADMIN', 'ADMIN'] as never[] } }, { role: 'BRANCH_MANAGER' as never, ...(c.campusId ? { admin: { campusId: c.campusId } } : {}) }] } as never, select: { id: true } })
+    const managers = await prisma.user.findMany({ where: { isActive: true, OR: [{ role: { in: ['SUPER_ADMIN', 'ADMIN'] as never[] } }, { role: 'BRANCH_MANAGER' as never, ...(c.campusId ? { OR: staffOfPlaceOptions([c.campusId]) } : {}) }] } as never, select: { id: true } })
     await notifyUsers(managers.map((m) => m.id), 'CRM_LEAD', { title: `Nobody contacted ${c.name} in time`, message: 'Late first contact', titleAr: `ماحدش كلّم ${c.name} في المعاد`, messageAr: 'أول تواصل متأخر', relatedId: c.id })
     await prisma.crmContact.update({ where: { id: c.id }, data: { escalatedAt: now } })
   }
