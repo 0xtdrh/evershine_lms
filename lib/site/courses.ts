@@ -6,6 +6,7 @@
 
 import { z } from 'zod'
 import { SLUG_RE } from './campaigns'
+import { arCount, AR_NOUN } from '../i18n/plural'
 
 export const SECTION_KEYS = ['price', 'levels', 'outcomes', 'sessions', 'preview', 'projects', 'requirements', 'instructor', 'certificate', 'nextLevel', 'faq'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
@@ -82,7 +83,7 @@ export const fitsAge = (age: number, min?: number | null, max?: number | null) =
 /** Ages in words (no "7–4" flipping in Arabic): «من 4 لحد 7 سنين» / "Ages 4–7". */
 export function ageText(min: number | null | undefined, max: number | null | undefined, ar: boolean): string {
   if (min == null && max == null) return ''
-  if (ar) return min != null && max != null ? `من ${min} لحد ${max} سنين` : min != null ? `من ${min} سنة وأكبر` : `لحد ${max} سنين`
+  if (ar) return min != null && max != null ? `من ${min} لحد ${arCount(max, AR_NOUN.year)}` : min != null ? `من ${arCount(min, AR_NOUN.year)} وأكبر` : `لحد ${arCount(max as number, AR_NOUN.year)}`
   return min != null && max != null ? `Ages ${min}–${max}` : min != null ? `Ages ${min}+` : `Up to ${max}`
 }
 

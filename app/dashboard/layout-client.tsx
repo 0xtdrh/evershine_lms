@@ -597,7 +597,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div id="tn-main-scroll" className="flex-1 overflow-auto p-4 pb-24 sm:p-6 md:pb-6 relative bg-slate-50/50" style={{ paddingBottom: 'clamp(6rem, calc(6rem + env(safe-area-inset-bottom, 0px)), 8rem)' }}>
+        {/* MB02 (12/12): on a phone the WINDOW scrolls; an overflow-auto frame here stopped every `sticky` bar inside (save attendance, phone action bars) — clip only the sides */}
+        <div id="tn-main-scroll" className="flex-1 overflow-auto max-md:[overflow:clip_visible] p-4 pb-24 sm:p-6 md:pb-6 relative bg-slate-50/50" style={{ paddingBottom: 'clamp(6rem, calc(6rem + env(safe-area-inset-bottom, 0px)), 8rem)' }}>
           <HubTabs items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav} role={role} locale={locale} isActive={isActive} order={myPermissions?.hubOrder} />
           <SpotlightBar placement="DASH_BAR" />
           <SpotlightPopup />

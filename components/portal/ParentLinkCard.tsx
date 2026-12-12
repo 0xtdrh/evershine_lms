@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Users, MessageCircle, Copy, X } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
+import { whatsappLink } from '@/lib/messages/render'
 
 type Pending = { id: string; firstName: string; phoneEnd: string; expiresAt: string } | null
 
@@ -48,7 +49,7 @@ export function ParentLinkCard({ studentName }: { studentName: string }) {
         <div className="space-y-2">
           <p className="text-emerald-800">{L('Send this link to your parent:', 'ابعت اللينك ده لولي أمرك:')}</p>
           <div className="flex flex-wrap gap-2">
-            <a href={`https://wa.me/?text=${encodeURIComponent(msg(link))}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-600 px-3 font-semibold text-white"><MessageCircle className="h-4 w-4" />{L('Send on WhatsApp', 'ابعت على واتساب')}</a>
+            <a href={whatsappLink(f.phone, msg(link)) ?? `https://wa.me/?text=${encodeURIComponent(msg(link))}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-600 px-3 font-semibold text-white"><MessageCircle className="h-4 w-4" />{L('Send on WhatsApp', 'ابعت على واتساب')}</a>
             <button type="button" onClick={() => { void navigator.clipboard?.writeText(link); notify.success(L('Copied', 'اتنسخ')) }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-slate-700"><Copy className="h-4 w-4" />{L('Copy the link', 'انسخ اللينك')}</button>
           </div>
         </div>

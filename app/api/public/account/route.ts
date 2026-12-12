@@ -12,6 +12,7 @@ import { accountError } from '@/lib/accounts/http'
 import { passwordProblem } from '@/lib/security/password-policy'
 import { YOUNG_SELF_AGE } from '@/lib/accounts/rules'
 import { prisma } from '@/lib/prisma'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 export async function POST(request: NextRequest) {
   // Final test 14/11 (B05): typing mistakes used to count — 5 tries an hour per network, failed ones included, locked
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
       // د2 (owner 5/12): a young student signed up alone → the secretary calls the student / the family
       if (cid && r.selfAge != null && r.selfAge < YOUNG_SELF_AGE) {
         const owner = (await prisma.crmContact.findUnique({ where: { id: cid }, select: { ownerId: true } }))?.ownerId ?? null
-        await prisma.crmTask.create({ data: { contactId: cid, assignedToId: owner, title: `A student aged ${r.selfAge} made an account alone — call to check and reach the family · طالب عنده ${r.selfAge} سنة عمل حساب لوحده — كلّمه واتأكد ووصل لأهله`, dueAt: new Date(Date.now() + 2 * 3_600_000) } })
+        await prisma.crmTask.create({ data: { contactId: cid, assignedToId: owner, title: `A student aged ${r.selfAge} made an account alone — call to check and reach the family · طالب عنده ${arCount(r.selfAge, AR_NOUN.year)} عمل حساب لوحده — كلّمه واتأكد ووصل لأهله`, dueAt: new Date(Date.now() + 2 * 3_600_000) } })
       }
     } catch (e) { console.warn('[SIGNUP_CRM]', e) }
     let emailSent = false

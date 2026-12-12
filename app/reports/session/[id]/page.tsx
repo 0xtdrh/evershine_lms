@@ -51,7 +51,7 @@ function ReportBody({ id }: { id: string }) {
   const { locale, dir } = useI18n()
   const ar = locale === 'ar'
   const { data: r, error, isLoading } = useQuery({ queryKey: ['session-report-view', id, studentId], queryFn: () => fetchApi<Report>(`/api/session-reports/${id}?student=${studentId}`), retry: false, enabled: !!studentId })
-  if (error) return <div className="p-6 text-sm"><p className="mb-2 text-red-600">{(error as Error).message}</p><Link href="/login" className="text-blue-600 underline">{L('Sign in', 'تسجيل الدخول')}</Link></div>
+  if (error) return <div className="p-6 text-sm"><p className="mb-2 text-red-600">{(error as Error).message}</p><Link href={`/login?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)}`} className="text-blue-600 underline">{L('Sign in', 'تسجيل الدخول')}</Link></div>
 
   const att: Record<string, string> = { PRESENT: L('Present ✅', 'حاضر ✅'), LATE: L('Arrived late ⏰', 'وصل متأخر ⏰'), ABSENT: L('Absent', 'غايب'), EXCUSED: L('Absent (excused)', 'غياب بعذر') }
   const hwState: Record<string, string> = { DONE: L('Handed in on time ✅', 'اتسلّم في معاده ✅'), LATE: L('Handed in late', 'اتسلّم متأخر'), MISSING: L('Not handed in ❌', 'ماتسلّمش ❌'), NOT_DUE: L('Not due yet', 'لسه معادهوش جه') }

@@ -76,7 +76,7 @@ function ReportView({ studentId }: { studentId: string }) {
     queryFn: () => fetchApi<Report>(`/api/students/${studentId}/reports?kind=${kind}&group=${group}`),
     retry: false,
   })
-  if (error) return <div className="p-6 text-sm"><p className="mb-2 text-red-600">{(error as Error).message}</p><Link href="/login" className="text-blue-600 underline">{L('Sign in', 'تسجيل الدخول')}</Link></div>
+  if (error) return <div className="p-6 text-sm"><p className="mb-2 text-red-600">{(error as Error).message}</p><Link href={`/login?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)}`} className="text-blue-600 underline">{L('Sign in', 'تسجيل الدخول')}</Link></div>
   return (
     <div className="keep-light min-h-screen bg-gray-100 py-6 print:bg-white print:py-0" dir={dir}>
       <style>{'@media print { @page { size: A4; margin: 12mm; } body { background: #fff; } }'}</style>

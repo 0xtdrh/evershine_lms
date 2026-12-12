@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Loader2, RefreshCcw } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 type Status = 'PENDING' | 'YES' | 'NO'
 interface StudentRow {
@@ -118,7 +119,7 @@ export default function RenewalsPage() {
       <PageHeader
         icon={ICONS.renewal}
         title={L('Renewals', 'التجديدات')}
-        help={`${L('Parents are asked “continuing next month?”', 'أولياء الأمور بيتسألوا «مكمّلين الشهر الجاي؟»')} ${data ? `${data.settings.sessionsBefore} ${L('session(s)', 'حصة')}` : ''} ${L('before the last session. Their answers appear here and in “Advance cycle”.', 'قبل آخر حصة. ردودهم بتظهر هنا وفي «ترحيل الشهر».')}`}
+        help={`${L('Parents are asked “continuing next month?”', 'أولياء الأمور بيتسألوا «مكمّلين الشهر الجاي؟»')} ${data ? L(`${data.settings.sessionsBefore} session(s)`, arCount(data.settings.sessionsBefore, AR_NOUN.session)) : ''} ${L('before the last session. Their answers appear here and in “Advance cycle”.', 'قبل آخر حصة. ردودهم بتظهر هنا وفي «ترحيل الشهر».')}`}
         more={[...(canSettings ? [{ label: showSettings ? L('Hide settings', 'اخفي الإعدادات') : L('Settings', 'الإعدادات'), onClick: () => setShowSettings((v) => !v) }] : []), { label: L('Groups', 'الجروبات'), href: '/dashboard/groups' }]}
       />
       <ScreenNumbers screen="renewals" pick={(n) => RN[n.key] ? { active: f.answer === RN[n.key], onClick: () => setF({ answer: f.answer === RN[n.key] ? '' : RN[n.key] }) } : undefined} />

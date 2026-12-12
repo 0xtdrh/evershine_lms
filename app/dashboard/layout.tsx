@@ -5,7 +5,8 @@ import { myPermissions, type MyPermissions } from '@/lib/me/permissions'
 import { PageSeed } from '@/components/layout/PageSeed'
 
 export const metadata: Metadata = {
-  title: 'Dashboard',
+  // S867 (12/12): the first title before the page sets its own was English «Dashboard | TechNova Management»
+  title: { absolute: 'TechNova' },
   robots: {
     index: false,
     follow: false,

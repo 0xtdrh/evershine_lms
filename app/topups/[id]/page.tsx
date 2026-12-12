@@ -36,7 +36,7 @@ function TopUpReceipt({ id }: { id: string }) {
   useI18n() // re-render on a language switch
   const { data: r, error, isLoading } = useQuery({ queryKey: ['topup', id], queryFn: () => fetchApi<TopUp>(`/api/wallet/topups/${id}`), retry: false })
   if (isLoading) return <p className="p-6 text-sm text-gray-500">{L('Loading…', 'بيحمّل…')}</p>
-  if (error || !r) return <div className="p-6 text-sm"><p className="mb-2 text-red-600">{(error as Error)?.message || L('Receipt not found', 'الإيصال مش موجود')}</p><Link href="/login" className="text-blue-600 underline">{L('Sign in', 'تسجيل الدخول')}</Link></div>
+  if (error || !r) return <div className="p-6 text-sm"><p className="mb-2 text-red-600">{(error as Error)?.message || L('Receipt not found', 'الإيصال مش موجود')}</p><Link href={`/login?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)}`} className="text-blue-600 underline">{L('Sign in', 'تسجيل الدخول')}</Link></div>
   const paper = r.company.receiptPaper
   const thermal = paper !== 'A4'
   const row = (label: string, value: string, strong = false) => (

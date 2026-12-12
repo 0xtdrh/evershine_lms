@@ -64,7 +64,7 @@ function Receipt({ id }: { id: string }) {
     return (
       <div className="p-6 text-sm">
         <p className="mb-2 text-red-600">{(error as Error)?.message || 'Receipt not found'}</p>
-        <Link href="/login" className="text-blue-600 underline">{L('Sign in', 'ادخل')}</Link>
+        <Link href={`/login?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search)}`} className="text-blue-600 underline">{L('Sign in', 'ادخل')}</Link>
       </div>
     )
   }

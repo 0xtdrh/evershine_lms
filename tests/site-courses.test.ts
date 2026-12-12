@@ -32,6 +32,7 @@ describe('six phases 1-a: course listings', () => {
   })
   it('courses page v2: ages in words, age bands overlap, lowest price', () => {
     expect(ageText(4, 7, true)).toBe('من 4 لحد 7 سنين')
+    expect(ageText(11, 14, true)).toBe('من 11 لحد 14 سنة') // S865: 11+ takes the singular
     expect(ageText(18, null, true)).toBe('من 18 سنة وأكبر')
     expect(ageText(4, 7, false)).toBe('Ages 4–7')
     expect(ageText(null, null, true)).toBe('')
