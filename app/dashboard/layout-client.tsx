@@ -435,6 +435,17 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     void updateBadge.catch(() => {})
   }, [countsData?.total])
 
+  // Hooks must stay ABOVE the loading return (React #310 on every page otherwise).
+  // B02 (11/12): an 18+ student who made the account for himself is a «PARENT» account, but it is HIS learning, not «my children»
+  const { data: familyMine } = useQuery({
+    queryKey: ['family'],
+    queryFn: () => fetchApi<{ account: { selfAccount: boolean } }>('/api/guardian-portal/family'),
+    enabled: role === 'PARENT' || role === 'GUARDIAN',
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  const selfStudent = !!familyMine?.account?.selfAccount
+
   if (status === 'loading') {
     return (
       <div className="h-screen flex items-center justify-center bg-gray-50">
@@ -451,15 +462,6 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     (item) => isNavItemVisible(item, role, myPermissions?.permissions) && (!enginePrimary || !item.legacy) && (!item.module || !!platformModules?.[item.module])
   )
   const isTeacher   = role === 'TEACHER'
-  // B02 (11/12): an 18+ student who made the account for himself is a «PARENT» account, but it is HIS learning, not «my children»
-  const { data: familyMine } = useQuery({
-    queryKey: ['family'],
-    queryFn: () => fetchApi<{ account: { selfAccount: boolean } }>('/api/guardian-portal/family'),
-    enabled: role === 'PARENT' || role === 'GUARDIAN',
-    retry: false,
-    staleTime: 5 * 60_000,
-  })
-  const selfStudent = !!familyMine?.account?.selfAccount
   const sideItems = selfStudent ? visibleNav.map((i) => (i.href === '/dashboard/my-children' ? { ...i, name: 'My Study' } : i)) : visibleNav
 
   const getRoleBadge = (r: string) => {
