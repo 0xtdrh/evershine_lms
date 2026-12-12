@@ -18,7 +18,7 @@ describe('S905 release moment (Cairo time)', () => {
     expect(isReleased(at, new Date('2026-12-15T16:00:00Z'))).toBe(true)
     const l = releaseLock(at, new Date('2026-12-12T10:00:00Z'))!
     expect(l.ar).toContain('هينزل يوم')
-    expect(l.ar.replace(/\u200f/g, '')).toContain('15/12')
+    expect(l.ar).toContain('15/12'); expect(l.ar).not.toMatch(/\u200f/)
     expect(releaseLock(at, new Date('2026-12-16T00:00:00Z'))).toBeNull()
   })
 })

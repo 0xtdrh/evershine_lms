@@ -113,6 +113,7 @@ export async function moveAll(levelId: string, opts: { notify: boolean }) {
   const fromNumbers = new Map<string, number>()
   let moved = 0, ticksMoved = 0
   const studentsWithNews: string[] = []
+  const newsOf = new Map<string, { en: string; ar: string }>()
   for (const g of groups) {
     const old = await prisma.curriculumEdition.findUnique({ where: { id: g.curriculumEditionId! }, select: { number: true } })
     const oldSessions = await prisma.curriculumSession.findMany({ where: { editionId: g.curriculumEditionId! }, select: { number: true, titleEn: true, titleAr: true } })
@@ -126,6 +127,8 @@ export async function moveAll(levelId: string, opts: { notify: boolean }) {
       await prisma.classSection.update({ where: { id: g.id }, data: { editionNews: { at: new Date().toISOString(), from: old?.number ?? 0, to: ed.number, added } as unknown as Prisma.InputJsonValue } })
       const st = await prisma.studentEnrollment.findMany({ where: { classSectionId: g.id, status: 'ACTIVE' }, select: { studentId: true } })
       studentsWithNews.push(...st.map((x) => x.studentId))
+      const names = { en: added.map((a) => a.titleEn || a.titleAr || `#${a.number}`).join(', '), ar: added.map((a) => a.titleAr || a.titleEn || `#${a.number}`).join('، ') }
+      for (const x of st) newsOf.set(x.studentId, names)
     }
   }
   let told = 0
@@ -133,7 +136,9 @@ export async function moveAll(levelId: string, opts: { notify: boolean }) {
     try {
       told = await notifyFamilies([...new Set(studentsWithNews)], 'LESSON_OPENED', (s) => ({
         title: `New lessons were added to ${s.firstName}'s course`, titleAr: `اتضافت دروس جديدة في كورس ${s.firstName}`,
-        message: 'Open «My lessons» to see what is new.', messageAr: 'افتح «دروسي» وشوف الجديد.',
+        // the parent has no «My lessons» page: name the lessons and say where the CHILD opens them
+        message: `New: ${newsOf.get(s.id)?.en ?? ''}. ${s.firstName} opens them from «My lessons».`,
+        messageAr: `الجديد: ${newsOf.get(s.id)?.ar ?? ''}. ${s.firstName} يقدر يفتحها من «دروسي».`,
       }), { includeStudent: true })
     } catch { /* a notice never breaks the move */ }
   }
@@ -154,9 +159,11 @@ export async function releaseDayJob() {
     const enr = await prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', classSection: { kind: KIND_RECORDED, status: 'ACTIVE', OR: [{ curriculumEditionId: r.editionId }, ...(isNewest && ed ? [{ curriculumEditionId: null, levelId: ed.levelId }] : [])] } }, select: { studentId: true } })
     if (!enr.length) continue
     const time = cairoParts(r.releaseAt).time
+    // Arabic: «6:00 م» like the lock text (families read a 12-hour clock)
+    const timeAr = r.releaseAt.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).replace(/\u200f/g, '')
     try {
       told += await notifyFamilies([...new Set(enr.map((e) => e.studentId))], 'LESSON_OPENED', (s) => ({
-        title: `A new lesson for ${s.firstName} comes out today at ${time}`, titleAr: `درس جديد لـ ${s.firstName} هينزل النهارده الساعة ${time}`,
+        title: `A new lesson for ${s.firstName} comes out today at ${time}`, titleAr: `درس جديد لـ ${s.firstName} هينزل النهارده الساعة ${timeAr}`,
         message: r.titleEn || `Lesson ${r.number}`, messageAr: r.titleAr || `الدرس ${r.number}`,
       }), { includeStudent: true })
     } catch { /* never breaks the daily job */ }

@@ -41,7 +41,8 @@ export function releaseLock(releaseAt: Date | string | null | undefined, now: Da
   if (isReleased(releaseAt, now)) return null
   const d = new Date(releaseAt!)
   const en = d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
-  const day = d.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Africa/Cairo' })
+  // no hidden right-to-left marks: they split «15/12» and the screen shows it as «12/15»
+  const day = d.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Africa/Cairo' }).replace(/\u200f/g, '')
   const time = d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })
   return { en: `Comes out on ${en}.`, ar: `الدرس ده هينزل يوم ${day} الساعة ${time}.` }
 }

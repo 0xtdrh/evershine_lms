@@ -19,9 +19,9 @@ import { Loader2 } from 'lucide-react'
 
 interface Row { id: string; number: number; titleEn: string; titleAr: string; releaseAt: string | null; day: string; time: string; state: 'NONE' | 'RELEASED' | 'WAITING' }
 interface Preview { edition: { number: number }; groups: number; students: number; ticksMoved: number; added: number; removed: number; removedWithProgress: number; addedLessons: { number: number; titleEn: string; titleAr: string }[]; text: { en: string; ar: string } }
-interface Data { edition: { id: string; number: number }; sessions: Row[]; preview: Preview }
+interface Data { edition: { id: string; number: number }; sessions: Row[]; preview: Preview; canEdit?: boolean }
 
-const when = (iso: string) => new Date(iso).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })
+const when = (iso: string) => new Date(iso).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).replace(/\u200f/g, '')
 
 function LessonRow({ r, canEdit, onSaved }: { r: Row; canEdit: boolean; onSaved: () => void }) {
   const { pick } = useI18n()
@@ -44,7 +44,7 @@ function LessonRow({ r, canEdit, onSaved }: { r: Row; canEdit: boolean; onSaved:
       {canEdit && r.state !== 'RELEASED' && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Input type="date" className="h-9 w-40" value={day} onChange={(e) => setDay(e.target.value)} aria-label={L('Release day', 'يوم النزول')} />
-          <Input type="time" className="h-9 w-28" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L('Release time (Cairo)', 'ساعة النزول (القاهرة)')} />
+          <Input type="time" className="h-9 w-32" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L('Release time (Cairo)', 'ساعة النزول (القاهرة)')} />
           <Button size="sm" className="h-9" disabled={!day || !changed || save.isPending} onClick={() => save.mutate({ day, time })}>{L('Save', 'احفظ')}</Button>
           {r.releaseAt && <Button size="sm" variant="ghost" className="h-9" disabled={save.isPending} onClick={() => { setDay(''); save.mutate({ day: null }) }}>{L('Open it now', 'افتحه دلوقتي')}</Button>}
         </div>
@@ -58,6 +58,8 @@ export function ReleasePanel({ levelId, canEdit }: { levelId: string; canEdit: b
   const { pick } = useI18n()
   const [tell, setTell] = useState(true)
   const { data, isLoading, error } = useQuery({ queryKey: ['recorded-release', levelId], queryFn: () => fetchApi<Data>(`/api/recorded/release?levelId=${levelId}`) })
+  // the server says whether this person may change it (every place + update), so a branch secretary only reads
+  canEdit = canEdit && data?.canEdit !== false
   const refresh = () => qc.invalidateQueries({ queryKey: ['recorded-release', levelId] })
   const move = useMutation({
     mutationFn: () => fetchApi<{ moved: number; ticksMoved: number; told: number }>('/api/recorded/release/move', { method: 'POST', body: JSON.stringify({ levelId, notify: tell }) }),

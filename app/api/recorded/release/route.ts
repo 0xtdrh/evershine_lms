@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
 import { recordedError, recordedUser } from '@/lib/recorded/http'
+import { checkPermission } from '@/lib/rbac'
 import { loadPlaces } from '@/lib/places/server'
 import { movePreview, releaseSchedule, setRelease } from '@/lib/recorded/release-engine'
 import { cairoMoment } from '@/lib/recorded/release'
@@ -20,8 +21,10 @@ export async function GET(request: NextRequest) {
   const levelId = request.nextUrl.searchParams.get('levelId')
   if (!levelId) return errors.badRequest('levelId is required · اختار الكورس')
   try {
-    const [schedule, preview] = await Promise.all([releaseSchedule(levelId), movePreview(levelId)])
-    return successResponse({ ...schedule, preview })
+    const [schedule, preview, places] = await Promise.all([releaseSchedule(levelId), movePreview(levelId), loadPlaces(u.user as never)])
+    // the screen shows the date fields / the move button only to someone the PUT / POST will accept
+    const canEdit = places.all && checkPermission(u.user.role as never, 'recorded_courses', 'update')
+    return successResponse({ ...schedule, preview, canEdit })
   } catch (e) { return recordedError(e) }
 }
 
