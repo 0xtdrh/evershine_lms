@@ -18,6 +18,7 @@ import { accountByPhone, addMember, coursesFor, familyOf, staffCreateAccount } f
 import { ageOn, canBook, courseFit } from '@/lib/accounts/rules'
 import { canonPhone } from '@/lib/forms/rules'
 import { BookingError, book, courseLevels } from '@/lib/bookings/engine'
+import { OPEN_STATUSES } from '@/lib/bookings/rules'
 import { branchesFor, cityKeyFromText, cityLabel, cityOf } from '@/lib/places/egypt'
 import { groupInstructors } from './instructors'
 import { branchHoldHours, nextSessionOf, payChoices, rankCards, topCards, withReasons, type Card, type RegisterInput, type Slot } from './rules'
@@ -131,10 +132,19 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
 
 /** d4: the groups the person's brothers and sisters learn in now (for the «same group as his brother» reason). */
 async function siblingGroups(guardianId: string, personKey: string): Promise<string[]> {
-  const ids = (await familyOf(guardianId)).filter((p) => p.key !== personKey && p.studentId).map((p) => p.studentId!)
-  if (!ids.length) return []
-  const rows = await prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'ACTIVE' }, select: { classSectionId: true } })
-  return [...new Set(rows.map((r) => r.classSectionId).filter(Boolean) as string[])]
+  const others = (await familyOf(guardianId)).filter((p) => p.key !== personKey)
+  const ids = others.filter((p) => p.studentId).map((p) => p.studentId!)
+  const memberIds = others.filter((p) => p.memberId).map((p) => p.memberId!)
+  if (!ids.length && !memberIds.length) return []
+  // B45 (12/12): a brother booked a minute ago (waiting for confirmation / payment) counts too, not only ACTIVE enrolments
+  const [rows, booked] = await Promise.all([
+    ids.length ? prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'ACTIVE' }, select: { classSectionId: true } }) : [],
+    prisma.courseBooking.findMany({
+      where: { guardianId, status: { in: [...OPEN_STATUSES, 'CONFIRMED'] }, classSectionId: { not: null }, OR: [...(ids.length ? [{ studentId: { in: ids } }] : []), ...(memberIds.length ? [{ memberId: { in: memberIds } }] : [])] },
+      select: { classSectionId: true },
+    }),
+  ])
+  return [...new Set([...rows, ...booked].map((r) => r.classSectionId).filter(Boolean) as string[])]
 }
 
 // ── screen 3: register ───────────────────────────────────────────────────────

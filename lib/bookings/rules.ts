@@ -13,7 +13,7 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number]
 export const OPEN_STATUSES: BookingStatus[] = ['REVIEW', 'PLACEMENT', 'HOLD', 'WAITING']
 
 export const STATUS_TEXT: Record<BookingStatus, { en: string; ar: string }> = {
-  REVIEW: { en: 'Waiting for TechNova to confirm', ar: 'مستني TechNova تأكد' },
+  REVIEW: { en: 'Waiting for TechNova to confirm', ar: 'مستني تأكيد TechNova' },
   PLACEMENT: { en: 'Waiting for TechNova to set the level', ar: 'مستني TechNova تحدد المستوى' },
   HOLD: { en: 'Seat held — pay to confirm', ar: 'المكان محجوز — ادفع علشان يتأكد' },
   CONFIRMED: { en: 'Confirmed', ar: 'اتأكد' },

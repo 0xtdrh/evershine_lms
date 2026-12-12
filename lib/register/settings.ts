@@ -17,7 +17,7 @@ export const TEXT_LABEL: Record<TextKey, Bi> = {
   payText: { en: 'Payment choice — explanation', ar: 'اختيار الدفع — الشرح' },
   donePay: { en: 'After registering — payment', ar: 'بعد التسجيل — الدفع' },
   doneContact: { en: 'After registering — we will contact you (website)', ar: 'بعد التسجيل — هنتواصل معاك (الموقع)' },
-  welcomeBring: { en: 'Welcome card — what to bring (د5)', ar: 'كارت الترحيب — تجيب معاك إيه (د5)' },
+  welcomeBring: { en: 'Welcome card — what to bring', ar: 'كارت الترحيب — تجيب معاك إيه' },
   nova1: { en: 'Nova — step 1 «who?»', ar: 'نوفا — خطوة 1 «مين؟»' },
   nova2: { en: 'Nova — step 2 «what and when?»', ar: 'نوفا — خطوة 2 «إيه وإمتى؟»' },
   nova3: { en: 'Nova — step 3 «confirm»', ar: 'نوفا — خطوة 3 «التأكيد»' },

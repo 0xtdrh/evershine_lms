@@ -176,7 +176,7 @@ export function FamilyAccountCard() {
                   </div>
                   <p className={`mt-2 text-xs font-semibold ${c.fit === 'OPENED' || c.fit === 'SUITABLE' ? 'text-emerald-700' : c.fit === 'ENROLLED' ? 'text-blue-700' : 'text-slate-500'}`}>{t(c.fitText)}</p>
                   {c.price.online != null || c.price.recorded != null ? (
-                    <p className="mt-1 text-sm text-slate-800"><span dir="ltr">{(c.price.online ?? c.price.recorded ?? 0).toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}{c.price.online != null ? ` / ${c.price.onlinePer === 'MONTH' ? L('month', 'شهر') : L('level', 'مستوى')}` : ''}</p>
+                    <p className="mt-1 text-sm text-slate-800"><span dir="ltr">{(c.price.online ?? c.price.recorded ?? 0).toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}{c.price.online != null ? ` / ${c.price.onlinePer === 'MONTH' ? L('month', 'شهر') : L('level', 'مستوى')}` : ` · ${L('recorded course', 'كورس مسجّل')}`}</p>
                   ) : null}
                 <div className="mt-auto pt-2">
                     {c.bookable ? <button type="button" onClick={() => setBooking({ person: current.key, slug: c.slug })} className="w-full rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white">{L('Book', 'احجز')}</button>

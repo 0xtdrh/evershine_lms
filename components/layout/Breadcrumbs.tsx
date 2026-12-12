@@ -7,6 +7,7 @@
  */
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { navLabel } from '@/lib/i18n/nav'
 
@@ -29,6 +30,13 @@ export function pageItem(pathname: string, items: CrumbItem[]): CrumbItem | null
 export function Breadcrumbs({ pathname, items, locale, title }: { pathname: string; items: CrumbItem[]; locale: string; title?: string | null }) {
   const ar = locale === 'ar'
   const home = ar ? 'الرئيسية' : 'Home'
+  // NB33 (12/12): a page outside the menu (e.g. «عيلتي والحجز» for parents) showed «الصفحة دي» — take its own heading, like the tab title (S486)
+  const [heading, setHeading] = useState<string | null>(null)
+  useEffect(() => {
+    setHeading(null)
+    const t = setTimeout(() => setHeading(document.querySelector('main h1')?.textContent?.trim().slice(0, 60) || null), 900)
+    return () => clearTimeout(t)
+  }, [pathname, locale])
   if (pathname === '/dashboard' || pathname === '/dashboard/') {
     return <p className="truncate text-sm font-semibold text-gray-800">{home}</p>
   }
@@ -41,7 +49,7 @@ export function Breadcrumbs({ pathname, items, locale, title }: { pathname: stri
     crumbs.push({ label: navLabel(item.name, locale), href: item.href })
     if (pathname !== item.href) crumbs.push({ label: ar ? 'التفاصيل' : 'Details', href: pathname })
   } else {
-    crumbs.push({ label: ar ? 'الصفحة دي' : 'This page', href: pathname })
+    crumbs.push({ label: title || heading || (ar ? 'الصفحة دي' : 'This page'), href: pathname })
   }
   return (
     <nav aria-label={ar ? 'المسار' : 'Breadcrumb'} className="mt-1 text-sm text-slate-500">

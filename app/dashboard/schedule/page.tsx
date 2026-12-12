@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { Input } from '@/components/ui/input'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Loader2, Printer, X } from 'lucide-react'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -307,7 +308,7 @@ function SessionCard({ s, g, compact, isTeacher }: { s: Session; g: Group | unde
       </div>
       <p className="font-semibold">{g?.label}</p>
       <p className="text-[11px] opacity-80">{g?.course?.name} · {g?.level?.name}</p>
-      <p className="text-[11px] opacity-80">{s.teacherName ?? L('No instructor', 'من غير مدرب')} · {g?.studentCount ?? 0} {L('students', 'طالب')}</p>
+      <p className="text-[11px] opacity-80">{s.teacherName ?? L('No instructor', 'من غير مدرب')} · {L(`${g?.studentCount ?? 0} students`, arCount(g?.studentCount ?? 0, AR_NOUN.student))}</p>
       {g && g.campus && <p className="text-[10px] opacity-60">{g.campus.name}</p>}
       {s.isLastOfCycle && s.status !== 'HELD' && (
         <p className="mt-0.5 inline-block rounded bg-indigo-600 px-1.5 text-[10px] font-semibold text-white">{L('Last session · advance the group after it', 'آخر حصة · رحّل الجروب بعدها')}</p>
@@ -331,7 +332,7 @@ function WeekView({ from, today, byDate, groupsById, isTeacher }: { from: string
         return (
           <button key={d} type="button" role="tab" aria-selected={on} onClick={() => setPicked(d)}
             className={`flex min-h-14 min-w-[3.6rem] shrink-0 flex-col items-center justify-center rounded-xl border px-2 text-xs transition active:scale-[0.97] ${on ? 'border-indigo-600 bg-indigo-600 text-white' : d === today ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600'}`}>
-            <span className="font-semibold">{dayName(i).slice(0, 6)}</span>
+            <span className="font-semibold">{L(DAYS_EN[i].slice(0, 3), DAYS_AR[i])}</span>
             <span className={on ? 'text-indigo-100' : 'text-slate-400'}>{fmt(d, { day: 'numeric' })}{n ? ` · ${n}` : ''}</span>
           </button>
         )
