@@ -1,5 +1,6 @@
 'use client'
 
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { pageRole } from '@/components/layout/PageSeed'
@@ -221,9 +222,14 @@ export default function FeesManagementPage() {
   useI18n() // re-render on a language switch
   const role = (session?.user?.role as string) || pageRole() || '' // S331: role sent with the page
   const isFamily = role === 'PARENT' || role === 'GUARDIAN'
-  const isAdmin = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role)
+  // final test wave 2 (12/12): the menu, «Record a payment» on the collection page and the home quick button send a
+  // secretary / branch manager here with fees:read, but the page only let three roles in → «no access». Staff with the
+  // permission get the staff view (the API already limits the invoices to their places).
+  const { can: canPerm, ready: permsReady } = useMyPermissions()
+  const staffByPerm = !isFamily && role !== 'STUDENT' && role !== 'TEACHER' && canPerm('fees', 'read')
+  const isAdmin = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role) || staffByPerm
   const ALLOWED_ROLES = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT', 'GUARDIAN']
-  const canViewFees = ALLOWED_ROLES.includes(role)
+  const canViewFees = ALLOWED_ROLES.includes(role) || staffByPerm
 
   const searchParams = useSearchParams()
   const filterStudentId = searchParams.get('studentId') ?? ''
@@ -288,7 +294,7 @@ export default function FeesManagementPage() {
   const filtered = invoices
 
   // Route guard: teachers have no fee management workflow
-  if (status === 'loading') return <ScreenSkeleton />
+  if (status === 'loading' || (!ALLOWED_ROLES.includes(role) && !permsReady)) return <ScreenSkeleton />
   if (!canViewFees) {
     return (
       <AccessDenied
@@ -362,7 +368,7 @@ export default function FeesManagementPage() {
           </h1>
           <div className="mt-2 print:hidden"><DataExchangeButtons dataset="invoices" /></div>
           <p className="text-sm text-slate-500 mt-1 font-medium ml-11">
-            {pagination ? `${pagination.total.toLocaleString('en-US')} ${L('invoices', 'فاتورة')}` : L('Loading…', 'بيحمّل…')}
+            {pagination ? `${pagination.total.toLocaleString('en-US')} ${pagination.total >= 3 && pagination.total <= 10 ? L('invoices', 'فواتير') : L('invoices', 'فاتورة')}` : L('Loading…', 'بيحمّل…')}
           </p>
           {filterStudentId && (
             <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 mt-2 ml-11 w-fit">

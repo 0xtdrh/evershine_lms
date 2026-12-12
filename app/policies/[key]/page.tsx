@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { I18nProvider, LanguageSwitch, useI18n } from '@/lib/i18n/client'
+import { PolicyBack } from '@/components/policies/PolicyBack'
 
 interface Policy { key: string; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; version: number; publishedAt: string }
 
@@ -21,7 +22,7 @@ function View({ k }: { k: string }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/bglogo.png" alt="TechNova" className="h-10 w-auto" />
           </Link>
-          <LanguageSwitch />
+          <div className="flex items-center gap-2"><PolicyBack /><LanguageSwitch /></div>
         </div>
         {isLoading && <p className="text-sm text-slate-500">…</p>}
         {error && <p className="text-sm text-slate-500">{pick('This page is not available.', 'الصفحة دي مش متاحة.')}</p>}

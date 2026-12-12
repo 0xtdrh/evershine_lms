@@ -1,5 +1,7 @@
 'use client'
 
+import { walletNote } from '@/components/wallet/WalletLedger'
+import { cycleLabel } from '@/lib/i18n/labels'
 import { askText } from '@/components/ui/confirm-dialog'
 
 import { ICONS } from '@/lib/ui/icons'
@@ -52,7 +54,9 @@ const STATUS_CLASS: Record<string, string> = {
   PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
   REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
 }
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
+const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+// final test wave 2 (12/12): the refund lines were English on the Arabic screen
+const REFUND_STATUS: Record<string, [string, string]> = { PENDING: ['waiting', 'مستني موافقة'], APPROVED: ['approved', 'اتوافق'], REJECTED: ['rejected', 'اترفض'], CANCELLED: ['cancelled', 'اتلغى'] }
 
 export default function RefundsPage() {
   useI18n() // re-render on a language switch
@@ -126,15 +130,15 @@ function RefundList({ status, canApprove }: { status: string; canApprove: boolea
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm">
             <div className="min-w-0">
               <div className="font-medium">
-                {money(r.amount)} · {r.method === 'WALLET' ? 'to wallet' : `money back (${r.payoutMethod ?? ''})`}
-                <span className={`ml-2 rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[r.status] ?? ''}`}>{r.status}</span>
+                {money(r.amount)} · {r.method === 'WALLET' ? L('to wallet', 'للمحفظة') : `${L('money back', 'فلوس راجعة')} (${walletNote(r.payoutMethod ?? '')})`}
+                <span className={`ml-2 rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[r.status] ?? ''}`}>{REFUND_STATUS[r.status] ? L(...REFUND_STATUS[r.status]) : r.status}</span>
                 {r.refundNumber && <span className="ml-2 text-xs text-muted-foreground">{r.refundNumber}</span>}
               </div>
               <div className="text-xs text-muted-foreground">
                 {r.student ? `${r.student.firstName} ${r.student.lastName} (${r.student.registrationNumber})` : '—'}
-                {r.invoice ? ` · invoice ${r.invoice.challanNumber} (${r.invoice.month})` : ''}
-                {` · suggested ${money(r.suggestedAmount)} · by ${r.requestedBy ?? '—'}`}
-                {r.approvedBy ? ` · ${r.status === 'REJECTED' ? 'rejected' : 'approved'} by ${r.approvedBy}` : ''}
+                {r.invoice ? ` · ${L('invoice', 'فاتورة')} ${r.invoice.challanNumber} (${L(r.invoice.month, cycleLabel(r.invoice.month, 'ar'))})` : ''}
+                {` · ${L('suggested', 'المقترح')} ${money(r.suggestedAmount)} · ${L('by', 'طلبه')} ${r.requestedBy ?? '—'}`}
+                {r.approvedBy ? ` · ${r.status === 'REJECTED' ? L('rejected by', 'رفضه') : L('approved by', 'وافق عليه')} ${r.approvedBy}` : ''}
                 {r.reason ? ` · ${r.reason}` : ''}{r.rejectedReason ? ` · ${r.rejectedReason}` : ''}
               </div>
             </div>

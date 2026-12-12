@@ -56,7 +56,8 @@ export function FamilyAccountCard() {
     } catch { /* ignore */ }
   }, [])
   const people = data?.people ?? []
-  const current = people.find((p) => p.key === sel) ?? people[0] ?? null
+  // C03 (11/12): after the first booking a child turns from m:<member> into s:<student> — stay on the same child (it jumped to the first one)
+  const current = people.find((p) => p.key === sel) ?? (sel?.startsWith('m:') ? people.find((p) => p.memberId === sel.slice(2)) : undefined) ?? people[0] ?? null
   const courses = useQuery({ queryKey: ['family-courses', current?.key], queryFn: () => fetchApi<{ courses: Course[]; unsuitable: string }>(`/api/guardian-portal/family/courses?person=${encodeURIComponent(current!.key)}`), enabled: !!current })
   const bookings = useQuery({ queryKey: ['family-bookings'], queryFn: () => fetchApi<MyBooking[]>('/api/guardian-portal/family/bookings'), enabled: !!data })
   // a course page sent the family here (?book=<course>): open the booking for the only child, or once one is chosen
@@ -87,7 +88,7 @@ export function FamilyAccountCard() {
   }
   const cancelBooking = async (id: string) => {
     if (!(await ask(L('Cancel this booking?', 'تلغي الحجز ده؟')))) return
-    try { await fetchApi(`/api/guardian-portal/family/bookings/${id}`, { method: 'DELETE' }); void qc.invalidateQueries({ queryKey: ['family-bookings'] }); void qc.invalidateQueries({ queryKey: ['family'] }) } catch (e) { notify.error((e as Error).message) }
+    try { await fetchApi(`/api/guardian-portal/family/bookings/${id}`, { method: 'DELETE' }); notify.success(L('The booking was cancelled', 'الحجز اتلغى')); void qc.invalidateQueries({ queryKey: ['family-bookings'] }); void qc.invalidateQueries({ queryKey: ['family'] }); void qc.invalidateQueries({ queryKey: ['family-courses'] }) } catch (e) { notify.error((e as Error).message) }
   }
   const remove = async (p: Person) => {
     if (!p.memberId || !(await ask(L(`Remove ${p.firstName}?`, `تشيل ${p.firstName}؟`)))) return
@@ -103,14 +104,16 @@ export function FamilyAccountCard() {
       {welcome ? (
         <div className="flex items-start gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
           <Sparkles className="mt-0.5 h-5 w-5 flex-none" aria-hidden />
-          <p>{L(`Welcome ${data.account.firstName}! Your account is ready. Add your children, then see the courses that suit each one.`, `أهلاً ${data.account.firstName}! حسابك جاهز. ضيف ولادك وشوف الكورسات المناسبة لكل واحد.`)}</p>
+          <p>{data.account.selfAccount
+            ? L(`Welcome ${data.account.firstName}! Your account is ready. See the courses that suit you and book.`, `أهلاً ${data.account.firstName}! حسابك جاهز. شوف الكورسات المناسبة ليك واحجز.`)
+            : L(`Welcome ${data.account.firstName}! Your account is ready. Add your children, then see the courses that suit each one.`, `أهلاً ${data.account.firstName}! حسابك جاهز. ضيف ولادك وشوف الكورسات المناسبة لكل واحد.`)}</p>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-slate-900">{L('My family', 'عيلتي')}</h2>
         <button type="button" onClick={() => setAdding((x) => !x)} className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white">
-          <Plus className="h-4 w-4" aria-hidden /> {data.account.selfAccount && !people.length ? L('Add myself', 'ضيف نفسي') : L('Add a child', 'ضيف ابن / بنت')}
+          <Plus className="h-4 w-4" aria-hidden /> {data.account.selfAccount ? (people.some((x) => x.isSelf) ? L('Add a brother / sister', 'ضيف أخ / أخت') : L('Add myself', 'ضيف نفسي')) : L('Add a child', 'ضيف ابن / بنت')}
         </button>
       </div>
 
@@ -130,6 +133,8 @@ export function FamilyAccountCard() {
         </div>
       ) : null}
 
+      {/* C14 (11/12): asked right above the names (it sat 2 screens down, under the courses) */}
+      {wantSlug && people.length > 1 && !sel ? <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-900">{L('Who are you booking for? Tap a name.', 'بتحجز لمين؟ دوس على الاسم.')}</p> : null}
       {people.length ? (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={L('Family', 'العيلة')}>
           {people.map((p) => (
@@ -138,11 +143,11 @@ export function FamilyAccountCard() {
                 {p.firstName}{p.age != null ? <span className="text-slate-500"> · {L(`${p.age} y`, arCount(p.age, AR_NOUN.year))}</span> : null}
                 {p.registrationNumber ? <span className="ms-1 text-xs text-emerald-700">✓</span> : null}
               </button>
-              {p.memberId && !p.studentId ? <button type="button" onClick={() => void remove(p)} aria-label={L(`Remove ${p.firstName}`, `شيل ${p.firstName}`)} className="pe-2 text-slate-400 hover:text-red-600"><X className="h-4 w-4" /></button> : null}
+              {p.memberId && !p.studentId && !p.isSelf ? <button type="button" onClick={() => void remove(p)} aria-label={L(`Remove ${p.firstName}`, `شيل ${p.firstName}`)} className="pe-2 text-slate-400 hover:text-red-600"><X className="h-4 w-4" /></button> : null}
             </span>
           ))}
         </div>
-      ) : !adding ? <p className="text-sm text-slate-600">{L('No one added yet. Start with “Add a child”.', 'لسه مفيش حد. ابدأ بـ «ضيف ابن / بنت».')}</p> : null}
+      ) : !adding ? <p className="text-sm text-slate-600">{data?.account.selfAccount ? L('Start with “Add myself”.', 'ابدأ بـ «ضيف نفسي».') : L('No one added yet. Start with “Add a child”.', 'لسه مفيش حد. ابدأ بـ «ضيف ابن / بنت».')}</p> : null}
 
       {data?.account.selfAccount ? <ParentLinkCard studentName={data.account.firstName} /> : null}
       {current?.username && !data?.account.selfAccount ? <ChildLogin person={current.key} firstName={current.firstName} username={current.username} /> : null}
@@ -223,7 +228,6 @@ export function FamilyAccountCard() {
       {testing ? <DeviceCheck onClose={() => setTesting(false)} /> : null}
       {booking ? <BookCourseDialog person={booking.person} slug={booking.slug} link={booking.link} onClose={() => { setBooking(null); void qc.invalidateQueries({ queryKey: ['family-bookings'] }) }} /> : null}
       {wantSlug && !people.length ? <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{L('Add your child first, then the booking opens.', 'ضيف ابنك الأول وبعدها الحجز هيفتح.')}</p> : null}
-      {wantSlug && people.length > 1 && !sel ? <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{L('Choose who you are booking for above.', 'اختار انت بتحجز لمين فوق.')}</p> : null}
 
       {data.settings.emailCheck && !data.account.emailVerified ? <EmailConfirm email={data.account.email} /> : null}
     </section>

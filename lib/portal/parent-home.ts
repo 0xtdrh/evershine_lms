@@ -70,10 +70,11 @@ export async function parentHome(userId: string) {
       pendingSurveys(id).catch(() => []),
       studentUpcomingSessions(id, { days: 14, limit: 6 }).catch(() => null),
       studentAssignments(id).catch(() => []),
-      prisma.studentEnrollment.findFirst({
-        where: { studentId: id, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, orderBy: { createdAt: 'desc' },
-        select: { classSectionId: true, classSection: { select: { currentCycleNumber: true, level: { select: { name: true, numberOfMonths: true, subject: { select: { name: true } } } } } } },
-      }),
+      // C03 (11/12): a live group first; a recorded course (no sessions) only when it is the child's only one
+      prisma.studentEnrollment.findMany({
+        where: { studentId: id, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, orderBy: { createdAt: 'desc' }, take: 10,
+        select: { classSectionId: true, classSection: { select: { kind: true, currentCycleNumber: true, level: { select: { name: true, numberOfMonths: true, subject: { select: { name: true } } } } } } },
+      }).then((rows) => rows.find((r) => r.classSection.kind !== 'RECORDED') ?? rows[0] ?? null),
     ])
     return { id, ratings, surveys, upcoming, homework, enrol }
   }))
@@ -128,7 +129,8 @@ export async function parentHome(userId: string) {
   const children = await Promise.all(students.map(async (s) => {
     const c = perChild.find((x) => x.id === s.id)!
     const g = c.enrol?.classSection
-    const prog = c.enrol ? await cycleProgress(c.enrol.classSectionId).catch(() => null) : null
+    const recordedOnly = g?.kind === 'RECORDED'
+    const prog = c.enrol && !recordedOnly ? await cycleProgress(c.enrol.classSectionId).catch(() => null) : null
     const next = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED') ?? null
     const nextAfterToday = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED' && x.date > today) ?? null
     const rec = todayRecs.find((r) => r.studentEnrollment.studentId === s.id)
@@ -158,7 +160,8 @@ export async function parentHome(userId: string) {
       id: s.id, firstName: s.firstName, girl: s.gender === 'FEMALE', photo: s.profilePicture, school: s.schoolName ?? null, schoolGrade: s.regularSchoolGrade ?? null,
       age: s.dateOfBirth ? ageOn(s.dateOfBirth, new Date()) || null : null,
       course: g?.level?.subject?.name ?? null, level: g?.level?.name ?? null,
-      month: g ? { now: g.currentCycleNumber, of: g.level?.numberOfMonths ?? null } : null,
+      month: g && !recordedOnly ? { now: g.currentCycleNumber, of: g.level?.numberOfMonths ?? null } : null,
+      recordedOnly,
       cycle: prog ? { held: prog.held, per: prog.per, remaining: prog.remaining } : null,
       next: next ? { date: next.date, time: next.time, mode: next.mode, course: next.course } : null,
       waiting: c.upcoming?.waiting?.[0] ? { state: c.upcoming.waiting[0].state, expectedStartDate: c.upcoming.waiting[0].expectedStartDate } : null,

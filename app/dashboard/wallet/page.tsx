@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { Wallet, Search, Check, X, Plus, Trash2 } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { walletNote } from '@/components/wallet/WalletLedger'
 import { DateInput } from '@/components/ui/date-input'
 
 interface TopUpRow { id: string; topUpNumber: string | null; amount: number; method: string; source: string; status: string; proofUrl: string | null; remarks: string | null; transactionId: string | null; createdAt: string; approvedAt: string | null; student: { id: string; name: string; registrationNumber: string } }
@@ -32,7 +33,9 @@ interface Settings { paymobFeePercent: number; paymobFeeFixed: number; withdrawF
 interface Rule { kind: 'MIN_TOPUP' | 'WITHDRAW'; scopeType: string; scopeId: string | null; minAmount: number | null; allowed: boolean }
 interface Ref { id: string; name: string }
 
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
+const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+// final test wave 2 (12/12): the withdrawal card showed PENDING / APPROVED in English
+const WD_STATUS: Record<string, [string, string]> = { PENDING: ['waiting', 'مستني موافقة'], APPROVED: ['approved', 'اتوافق'], REJECTED: ['rejected', 'اترفض'], PAID: ['paid', 'اتصرف'], CANCELLED: ['cancelled', 'اتلغى'] }
 
 /** Wallet & top-ups (phase B): top up a student, approve uploaded receipts and withdrawals, wallet settings. */
 export default function WalletPage() {
@@ -140,12 +143,12 @@ function TopUpTab({ onDone }: { onDone: () => void }) {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Today&apos;s top-ups</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">{L("Today's top-ups", 'شحن النهارده')}</CardTitle></CardHeader>
         <CardContent className="space-y-1.5 text-sm">
           {(today?.topUps ?? []).length === 0 && <p className="text-slate-500">{L('None yet today.', 'لسه مفيش النهارده.')}</p>}
           {(today?.topUps ?? []).map((t) => (
             <div key={t.id} className="flex items-center justify-between rounded border border-slate-100 px-2 py-1">
-              <span><Link href={`/dashboard/students/${t.student.id}`} className="hover:underline">{t.student.name}</Link> <span className="text-xs text-slate-400">· {t.method} · {t.source === 'ONLINE' ? 'online' : t.source === 'PROOF' ? 'receipt' : 'branch'}</span></span>
+              <span><Link href={`/dashboard/students/${t.student.id}`} className="hover:underline">{t.student.name}</Link> <span className="text-xs text-slate-400">· {walletNote(t.method)} · {t.source === 'ONLINE' ? L('online', 'أونلاين') : t.source === 'PROOF' ? L('receipt', 'صورة تحويل') : L('branch', 'في الفرع')}</span></span>
               <Link href={`/topups/${t.id}`} className="font-mono text-xs text-indigo-600 underline">{money(t.amount)} · {t.topUpNumber}</Link>
             </div>
           ))}
@@ -209,8 +212,8 @@ function WithdrawalsTab({ canApprove, onDone }: { canApprove: boolean; onDone: (
         {(data ?? []).map((w) => (
           <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
             <span>
-              <Link href={`/dashboard/students/${w.student.id}`} className="font-medium hover:underline">{w.student.name}</Link> <span className="text-xs text-slate-400">{w.student.registrationNumber} {L('· asked by', '· طلبه')} {w.requestedVia === 'PARENT' ? 'the parent' : 'staff'}</span>
-              <span className="block text-xs text-slate-500">{money(w.amount)} {L('by', 'بواسطة')} {w.payoutMethod} {L('· fee', '· مصاريف')} {money(w.fee)} {L('· parent gets', '· ولي الأمر هياخد')} {money(w.amount - w.fee)}{w.reason ? ` · ${w.reason}` : ''} · {w.status}</span>
+              <Link href={`/dashboard/students/${w.student.id}`} className="font-medium hover:underline">{w.student.name}</Link> <span className="text-xs text-slate-400">{w.student.registrationNumber} {L('· asked by', '· طلبه')} {w.requestedVia === 'PARENT' ? L('the parent', 'ولي الأمر') : L('staff', 'الموظف')}</span>
+              <span className="block text-xs text-slate-500">{money(w.amount)} {L('by', 'بواسطة')} {walletNote(w.payoutMethod)} {L('· fee', '· مصاريف')} {money(w.fee)} {L('· parent gets', '· ولي الأمر هياخد')} {money(w.amount - w.fee)}{w.reason ? ` · ${w.reason}` : ''} · {WD_STATUS[w.status] ? L(...WD_STATUS[w.status]) : w.status}</span>
             </span>
             {canApprove && w.status === 'PENDING' && (
               <span className="flex gap-1.5">

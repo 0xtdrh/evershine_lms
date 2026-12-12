@@ -74,7 +74,7 @@ const ROLE_NAV_MAP: Record<string, NavItem[]> = {
 
 const defaultNav: NavItem[] = [home, settings]
 
-export function MobileNav({ pathname, role }: { pathname: string; role: string }) {
+export function MobileNav({ pathname, role, selfStudent = false }: { pathname: string; role: string; selfStudent?: boolean }) {
   const navItems = ROLE_NAV_MAP[role] ?? defaultNav
   const { locale } = useI18n()
 
@@ -115,7 +115,7 @@ export function MobileNav({ pathname, role }: { pathname: string; role: string }
                   </span>
                 )}
               </div>
-              <span>{locale === 'ar' ? item.ar : item.label}</span>
+              <span>{selfStudent && item.href === '/dashboard/my-children' ? (locale === 'ar' ? 'دراستي' : 'My study') : locale === 'ar' ? item.ar : item.label}</span>
             </Link>
           )
         })}

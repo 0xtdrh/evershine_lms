@@ -3,6 +3,7 @@
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useState } from 'react'
 import { signOut, useSession } from 'next-auth/react'
+import { PORTAL_ROLES, passwordProblem } from '@/lib/security/password-policy'
 import { MyDateOfBirthCard } from '@/components/birthdays/DateOfBirthCards'
 import { AppearanceCard } from '@/components/settings/AppearanceCard'
 import { AppCard } from '@/components/pwa/AppCard'
@@ -168,9 +169,9 @@ export default function SettingsPage() {
   }
 
   const getStrengthFeedback = (score: number) => {
-    if (score <= 40) return { label: 'Weak Password', color: 'bg-rose-500', text: 'text-rose-500' }
-    if (score <= 80) return { label: 'Medium Strength', color: 'bg-amber-500', text: 'text-amber-500' }
-    return { label: 'Strong Security', color: 'bg-emerald-500', text: 'text-emerald-500' }
+    if (score <= 40) return { label: L('Weak password', 'باسورد ضعيف'), color: 'bg-rose-500', text: 'text-rose-500' }
+    if (score <= 80) return { label: L('Medium', 'متوسط'), color: 'bg-amber-500', text: 'text-amber-500' }
+    return { label: L('Strong', 'قوي'), color: 'bg-emerald-500', text: 'text-emerald-500' }
   }
 
   const strengthScore = calculatePasswordStrength(newPasswordSelf)
@@ -296,22 +297,19 @@ export default function SettingsPage() {
     setPasswordError(null)
 
     if (!currentPassword || !newPasswordSelf || !confirmPasswordSelf) {
-      setPasswordError('Please fill in all password fields.')
+      setPasswordError(L('Please fill in all password fields.', 'اكتب الباسورد الحالي والجديد وأكّده.'))
       return
     }
 
     if (newPasswordSelf !== confirmPasswordSelf) {
-      setPasswordError('Your new passwords do not match.')
+      setPasswordError(L('The two new passwords do not match.', 'الباسورد الجديد مش زي التأكيد.'))
       return
     }
 
-    if (newPasswordSelf.length < 8) {
-      setPasswordError('Password must be at least 8 characters long.')
-      return
-    }
-
-    if (strengthScore < 60) {
-      setPasswordError('Please choose a stronger password containing uppercase, lowercase, and numeric characters.')
+    // the same rule the server applies (staff 10+ letters and numbers, families 8+), never a different one on the screen
+    const weak = passwordProblem(session?.user?.role, newPasswordSelf)
+    if (weak) {
+      setPasswordError(L(weak.en, weak.ar))
       return
     }
 
@@ -325,14 +323,14 @@ export default function SettingsPage() {
           confirmPassword: confirmPasswordSelf,
         }),
       })
-      notify.success(L('Success', 'تمام'), { description: 'Password updated. Please sign in again with the new password.' })
+      notify.success(L('Success', 'تمام'), { description: L('Password updated. Please sign in again with the new password.', 'الباسورد اتغيّر. ادخل تاني بالباسورد الجديد.') })
       // The server signed out every session of this account (lib/session-guard.ts).
       await signOut({ callbackUrl: '/login?changed=1' })
       setCurrentPassword('')
       setNewPasswordSelf('')
       setConfirmPasswordSelf('')
     } catch (err: any) {
-      setPasswordError(err.message || 'Incorrect current password or invalid password structure.')
+      setPasswordError(err.message || L('The current password is wrong, or the new one is not allowed.', 'الباسورد الحالي غلط، أو الجديد مش مسموح.'))
       notify.error(L('Password Update Failed', 'الباسورد ماتغيّرش'))
     } finally {
       setIsChangingPassword(false)
@@ -658,7 +656,7 @@ export default function SettingsPage() {
                     <div className="flex flex-wrap gap-3">
                       <Button type="submit" disabled={identitySaving} className="text-xs h-9 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold px-5 transition-all">
                         {identitySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        {canRequestIdentity ? 'Submit Request' : 'Save Changes'}
+                        {canRequestIdentity ? L('Send the request', 'ابعت الطلب') : L('Save changes', 'احفظ التغييرات')}
                       </Button>
                       {canRequestIdentity && (
                         <Button type="button" variant="outline" disabled={identityRequestSaving} onClick={handleIdentityRequest} className="text-xs h-9 font-bold px-5">
@@ -711,7 +709,7 @@ export default function SettingsPage() {
                             type="password"
                             value={newPasswordSelf}
                             onChange={(e) => setNewPasswordSelf(e.target.value)}
-                            placeholder={L('•••••••• (Min 8 chars)', '•••••••• (8 حروف على الأقل)')}
+                            placeholder={PORTAL_ROLES.includes(String(session?.user?.role ?? '')) ? L('•••••••• (8+ characters)', '•••••••• (8 حروف على الأقل)') : L('•••••••• (10+ letters and numbers)', '•••••••• (10 حروف وأرقام على الأقل)')}
                             className="text-xs h-9 bg-white focus-visible:ring-indigo-500"
                           />
                           {/* Strength Indicator */}
@@ -754,7 +752,7 @@ export default function SettingsPage() {
                           {L('Updating Password...', 'بيغيّر الباسورد…')}
                         </>
                       ) : (
-                        'Update Password'
+                        L('Change the password', 'غيّر الباسورد')
                       )}
                     </Button>
                   </form>
@@ -1168,7 +1166,7 @@ export default function SettingsPage() {
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder={L('•••••••• (Min 8 characters)', '•••••••• (8 حروف على الأقل)')}
+                  placeholder={L('•••••••• (10+ letters and numbers)', '•••••••• (10 حروف وأرقام على الأقل)')}
                   className="text-xs h-9 bg-white focus-visible:ring-indigo-500 border-gray-200"
                 />
                 <p className="text-[9px] text-gray-400">{L('Leave empty to keep the current password unchanged.', 'سيبه فاضي لو مش عايز تغيّر الباسورد.')}</p>
@@ -1266,7 +1264,7 @@ export default function SettingsPage() {
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
                   required
-                  placeholder={L('•••••••• (Min 8 chars)', '•••••••• (8 حروف على الأقل)')}
+                  placeholder={L('•••••••• (10+ letters and numbers)', '•••••••• (10 حروف وأرقام على الأقل)')}
                   className="text-xs h-9 bg-white focus-visible:ring-indigo-500 border-gray-200"
                 />
               </div>

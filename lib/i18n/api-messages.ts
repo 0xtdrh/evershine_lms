@@ -12,6 +12,7 @@ const ARABIC = /[؀-ۿ]/
 
 /** Exact English messages → Arabic (server defaults + the ones the final test met). */
 const KNOWN: Record<string, string> = {
+  'This branch is not yours': 'الفرع ده مش ضمن فروعك.',
   'You do not have permission to perform this action': 'العملية دي مش ضمن صلاحياتك. كلّم المدير لو محتاجها.',
   'Authentication required': 'لازم تسجّل دخول الأول.',
   'Resource already exists': 'ده موجود قبل كده.',
@@ -142,7 +143,9 @@ export function localizeMessage(msg: string | null | undefined, lang: Lang): str
   if (!text) return text
   const side = pickSide(text, lang)
   if (side) return side
-  if (lang !== 'ar' || ARABIC.test(text)) return text
+  if (lang !== 'ar') return text
+  // final test L05 (11/12): «Reply to the session report <date>: <Arabic reply>» was skipped because it held Arabic
+  if (ARABIC.test(text)) return /^[A-Za-z]/.test(text) ? (fromPattern(text) ?? text) : text
   return KNOWN[text] ?? fromPattern(text) ?? notFound(text) ?? text
 }
 

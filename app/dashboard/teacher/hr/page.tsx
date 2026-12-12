@@ -30,6 +30,7 @@ type CheckInData = {
   teacher: { id: string; name: string }; defaultShift: string; shifts: ShiftInfo[]; monthlyStats: MonthlyStats
   history: Array<{ id: string; date: string; shift: string; status: string; hrStatus: string | null; lateMinutes: number; penaltyAmount: number; checkInTime: string | null; remarks: string | null }>
 }
+const shiftWord = (c: string) => L(SESSION_SHIFT_LABELS[c as keyof typeof SESSION_SHIFT_LABELS] ?? c, ({ MORNING: '🌅 صباحي', EVENING: '🌆 مسائي', NIGHT: '🌙 ليلي' } as Record<string, string>)[c] ?? (SESSION_SHIFT_LABELS[c as keyof typeof SESSION_SHIFT_LABELS] ?? c))
 type HrTab = 'checkin' | 'salary' | 'applications'
 const HR_TABS: Array<readonly [HrTab, typeof UserCheck, string]> = [
   ['checkin', UserCheck, 'My Attendance Record'],
@@ -167,7 +168,7 @@ export default function TeacherHRPage() {
       <div className="flex border-b border-gray-200 flex-wrap">
         {HR_TABS.filter(([key]) => key !== 'salary' || showSalary).map(([key, Icon, label]) => (
           <button key={key} className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeTab === key ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`} onClick={() => setActiveTab(key)}>
-            <span className="flex items-center gap-2"><Icon className="w-4 h-4" /> {label}</span>
+            <span className="flex items-center gap-2"><Icon className="w-4 h-4" /> {({ checkin: L('My attendance', 'حضوري'), salary: L('Salary slips', 'قسايم المرتب'), applications: L('My requests', 'طلباتي') } as Record<string, string>)[key] ?? label}</span>
           </button>
         ))}
       </div>
@@ -199,15 +200,15 @@ export default function TeacherHRPage() {
                     <div>
                       <CardTitle className="text-lg flex items-center gap-2">
                         <Timer className="w-5 h-5 text-indigo-600" />
-                        Today&apos;s Attendance
+                        {L("Today's attendance", 'حضور النهارده')}
                       </CardTitle>
                       <CardDescription className="mt-1">
-                        {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                        {new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}
                       </CardDescription>
                     </div>
                     {activeShift && (
                       <Badge variant="outline" className="text-sm px-3 py-1 font-medium">
-                        {SESSION_SHIFT_LABELS[activeShift.code]} · {activeShift.startTime} – {activeShift.endTime}
+                        {shiftWord(activeShift.code)} · {activeShift.startTime} – {activeShift.endTime}
                       </Badge>
                     )}
                   </div>
@@ -226,15 +227,15 @@ export default function TeacherHRPage() {
                           {formatCheckInTime(activeShift.today.checkInTime) ? ` · ${formatCheckInTime(activeShift.today.checkInTime)}` : ''}
                         </div>
                         <p className="text-xs text-slate-500">
-                          {activeShift.today.lateMinutes > 0 ? `${activeShift.today.lateMinutes} min late` : 'Recorded by campus administration'}
-                          {activeShift.today.penaltyAmount > 0 ? ` · Penalty: EGP ${activeShift.today.penaltyAmount}` : ''}
+                          {activeShift.today.lateMinutes > 0 ? L(`${activeShift.today.lateMinutes} min late`, `متأخر ${activeShift.today.lateMinutes} دقيقة`) : L('Recorded by campus administration', 'سجّلته إدارة الفرع')}
+                          {activeShift.today.penaltyAmount > 0 ? L(` · Penalty: EGP ${activeShift.today.penaltyAmount}`, ` · جزاء: ${activeShift.today.penaltyAmount} ج.م`) : ''}
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-3">
                         <p className="text-sm text-slate-500">
                           {L('Attendance is recorded by campus administration.', 'الحضور بتسجّله إدارة الفرع.')}
-                          {activeShift ? ` Grace period: ${activeShift.lateGraceMinutes} minutes after shift start.` : ''}
+                          {activeShift ? L(` Grace period: ${activeShift.lateGraceMinutes} minutes after shift start.`, ` السماح: ${activeShift.lateGraceMinutes} دقيقة بعد بداية الوردية.`) : ''}
                         </p>
                         <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200">
                           {L('Not marked yet', 'لسه ماتسجلش')}
@@ -250,7 +251,7 @@ export default function TeacherHRPage() {
                       return (
                         <div key={s.code} className={`flex items-center justify-between p-3 rounded-lg border text-sm ${hrStatusCardClass(s.today?.hrStatus)}`}>
                           <div>
-                            <p className="font-medium text-slate-800">{SESSION_SHIFT_LABELS[s.code]}</p>
+                            <p className="font-medium text-slate-800">{shiftWord(s.code)}</p>
                             <p className="text-xs text-slate-500">{s.startTime} – {s.endTime}</p>
                           </div>
                           {s.today ? (
@@ -312,7 +313,7 @@ export default function TeacherHRPage() {
               {/* ── Monthly History Table ─────────────────────────────── */}
               <Card>
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">This Month&apos;s Log</CardTitle>
+                  <CardTitle className="text-lg">{L("This month's log", 'سجل الشهر')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {(checkInData?.history ?? []).length === 0 ? (
@@ -342,7 +343,7 @@ export default function TeacherHRPage() {
                                   r.hrStatus === 'ABSENT' ? 'bg-red-50 text-red-700 border-red-200' :
                                   'bg-blue-50 text-blue-700 border-blue-200'
                                 }>
-                                  {r.hrStatus ?? r.status}
+                                  {({ PRESENT: L('Present', 'حاضر'), LATE: L('Late', 'متأخر'), ABSENT: L('Absent', 'غايب'), LEAVE: L('Leave', 'إجازة'), EXCUSED: L('Excused', 'بعذر') } as Record<string, string>)[r.hrStatus ?? r.status] ?? (r.hrStatus ?? r.status)}
                                 </Badge>
                               </TableCell>
                               <TableCell>
@@ -383,9 +384,9 @@ export default function TeacherHRPage() {
                   <TableBody>
                     {salarySlips?.map((slip) => (
                       <TableRow key={slip.id}>
-                        <TableCell className="font-medium text-gray-900">{slip.month}</TableCell>
+                        <TableCell className="font-medium text-gray-900">{L(slip.month, (() => { const d = new Date(`1 ${slip.month} UTC`); return isNaN(d.getTime()) ? slip.month : d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }) })())}</TableCell>
                         <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString('en-GB')}</TableCell>
-                        <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{slip.status}</span></TableCell>
+                        <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{({ PAID: L('Paid', 'اتصرف'), ISSUED: L('Issued', 'اتطلعت'), CANCELLED: L('Cancelled', 'اتلغت') } as Record<string, string>)[slip.status] ?? slip.status}</span></TableCell>
                         <TableCell className="text-right font-medium text-gray-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString('en-US')}</TableCell>
                       </TableRow>
                     ))}

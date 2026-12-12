@@ -25,7 +25,7 @@ async function cardOf(b: BookingRow): Promise<WelcomeCard | null> {
   if (!b.classSectionId) return null
   const g = await prisma.classSection.findUnique({
     where: { id: b.classSectionId },
-    select: { className: true, sectionName: true, scheduleSlots: true, startDate: true, onlineMeetingUrl: true, campus: { select: { name: true, address: true, mapUrl: true, kind: true } } },
+    select: { kind: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, onlineMeetingUrl: true, campus: { select: { name: true, address: true, mapUrl: true, kind: true } } },
   })
   if (!g) return null
   const [child, course, settings] = await Promise.all([
@@ -51,6 +51,7 @@ async function cardOf(b: BookingRow): Promise<WelcomeCard | null> {
     onlineUrl: online ? g.onlineMeetingUrl ?? null : null,
     bring: settings.texts.welcomeBring,
     confirmed: b.status === 'CONFIRMED',
+    recorded: g.kind === 'RECORDED',
   }
 }
 

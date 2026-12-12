@@ -1,5 +1,6 @@
 /** Six phases 1-a: one course / track page on the website (preview-locked until the switch). */
 
+import { notFound } from 'next/navigation'
 import { SitePage } from '@/components/site/SitePage'
 import { publicCatalog } from '@/lib/site/courses-store'
 import { SITE_LIVE, siteUrl } from '@/lib/site/pages'
@@ -20,5 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
+  // B11 (11/12): an unknown course answers a real 404 (was a 200 «not found» page that search engines keep)
+  if (!(await publicCatalog({ slug }))[0]) notFound()
   return <SitePage page="course" slug={slug} />
 }

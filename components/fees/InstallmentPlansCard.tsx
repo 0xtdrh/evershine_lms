@@ -46,8 +46,8 @@ export function InstallmentPlansCard({ canEdit }: { canEdit: boolean }) {
   useI18n()
   const qc = useQueryClient()
   const { data } = useQuery({ queryKey: ['installment-plans'], queryFn: () => fetchApi<S>('/api/installments/settings') })
-  const { data: levels } = useQuery({ queryKey: ['levels-min'], queryFn: () => fetchApi<{ id: string; name: string }[] | { data: { id: string; name: string }[] }>('/api/levels').catch(() => []), retry: false })
-  const { data: groups } = useQuery({ queryKey: ['groups-inst'], queryFn: () => fetchApi<{ id: string; className: string; installmentsAllowed?: boolean }[] | { data: { id: string; className: string; installmentsAllowed?: boolean }[] }>('/api/groups?status=ACTIVE&limit=300').catch(() => []), retry: false })
+  const { data: levels } = useQuery({ queryKey: ['levels-min'], queryFn: () => fetchApi<{ id: string; name: string; subject?: { name: string } | null }[] | { data: { id: string; name: string; subject?: { name: string } | null }[] }>('/api/levels').catch(() => []), retry: false })
+  const { data: groups } = useQuery({ queryKey: ['groups-inst'], queryFn: () => fetchApi<{ id: string; className?: string; label?: string; campus?: { name: string } | null; installmentsAllowed?: boolean }[] | { data: { id: string; className?: string; label?: string; campus?: { name: string } | null; installmentsAllowed?: boolean }[] }>('/api/groups?status=ACTIVE&limit=300').catch(() => []), retry: false })
   const [s, setS] = useState<S | null>(null)
   const [pick, setPick] = useState('')
   useEffect(() => { if (data) setS(data) }, [data])
@@ -58,8 +58,10 @@ export function InstallmentPlansCard({ canEdit }: { canEdit: boolean }) {
   })
   if (!s) return null
   const lv = (Array.isArray(levels) ? levels : levels?.data ?? [])
+  // final test wave 2 (12/12): /api/groups sends «label» (no className) → the group choices were empty
   const gr = (Array.isArray(groups) ? groups : groups?.data ?? []).filter((g) => g.installmentsAllowed !== false)
-  const nameOf = (key: string) => key.startsWith('g:') ? gr.find((g) => g.id === key.slice(2))?.className ?? key.slice(2) : lv.find((l) => l.id === key.slice(2))?.name ?? key.slice(2)
+    .map((g) => ({ ...g, className: [g.label ?? g.className ?? '', g.campus?.name].filter(Boolean).join(' · ') }))
+  const nameOf = (key: string) => key.startsWith('g:') ? gr.find((g) => g.id === key.slice(2))?.className ?? key.slice(2) : (() => { const l = lv.find((x) => x.id === key.slice(2)); return l ? (l.subject?.name ? `${l.subject.name} — ${l.name}` : l.name) : key.slice(2) })()
   const extra = [...Object.keys(s.levels).map((k) => `l:${k}`), ...Object.keys(s.groups).map((k) => `g:${k}`)]
   const setExtra = (key: string, plan: Plan | null) => {
     const kind = key.startsWith('g:') ? 'groups' : 'levels'
@@ -88,7 +90,7 @@ export function InstallmentPlansCard({ canEdit }: { canEdit: boolean }) {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <select className="h-10 min-w-48 rounded-lg border border-slate-200 px-2" value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">{L('A level or group with its own plan…', 'مستوى أو جروب ليه نظام خاص…')}</option>
-          <optgroup label={L('Levels', 'المستويات')}>{lv.filter((l) => !s.levels[l.id]).map((l) => <option key={l.id} value={`l:${l.id}`}>{l.name}</option>)}</optgroup>
+          <optgroup label={L('Levels', 'المستويات')}>{lv.filter((l) => !s.levels[l.id]).map((l) => <option key={l.id} value={`l:${l.id}`}>{l.subject?.name ? `${l.subject.name} — ${l.name}` : l.name}</option>)}</optgroup>
           <optgroup label={L('Groups', 'الجروبات')}>{gr.filter((g) => !s.groups[g.id]).map((g) => <option key={g.id} value={`g:${g.id}`}>{g.className}</option>)}</optgroup>
         </select>
         <button type="button" disabled={!pick} onClick={() => { setExtra(pick, s.company); setPick('') }} className="h-10 rounded-lg border border-slate-200 px-3">{L('Add', 'ضيف')}</button>

@@ -17,6 +17,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { actionName, categoryName, resourceName, roleName } from '@/lib/admin/permission-labels'
 import { SOURCE_LABEL, type Source } from '@/lib/staff/rules'
+import { auditLine } from '@/lib/audit/labels'
 import { OnboardingPanel, StaffFilePanel } from '@/components/staff/StaffHrPanels'
 
 type Perm = { resource: string; category: string; actions: { action: string; allowed: boolean; from: Source }[] }
@@ -156,7 +157,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           <p className="font-semibold text-slate-800">{L('Last activity', 'آخر نشاط')}</p>
           {p.activity.length === 0 && <p className="text-slate-500">{L('Nothing recorded yet.', 'مفيش حاجة متسجّلة لسه.')}</p>}
           <div className="max-h-56 space-y-1 overflow-auto">
-            {p.activity.map((a) => <p key={a.id} className="flex justify-between gap-2 text-xs"><span className="text-slate-700">{a.action} · {a.entityType}</span><span className="shrink-0 text-slate-400">{fmt(a.timestamp)}</span></p>)}
+            {p.activity.map((a) => <p key={a.id} className="flex justify-between gap-2 text-xs"><span className="text-slate-700">{auditLine(a.action, a.entityType, ar)}</span><span className="shrink-0 text-slate-400">{fmt(a.timestamp)}</span></p>)}
           </div>
         </section>
       </div>

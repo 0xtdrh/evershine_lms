@@ -251,7 +251,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Ratings', href: '/dashboard/ratings', icon: Star, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['ratings', 'read']] },
   { name: 'Birthdays', href: '/dashboard/birthdays', icon: Cake, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'TEACHER'], perm: [['birthdays', 'read']] },
   { name: 'Groups Schedule', href: '/dashboard/schedule', icon: CalendarClock, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['class_sections', 'read']] },
-  { name: 'Groups Financials', href: '/dashboard/reports/groups-financials', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['fees', 'read']] },
+  { name: 'Groups Financials', href: '/dashboard/reports/groups-financials', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['fees', 'read']] },
   { name: 'Absence Requests', href: '/dashboard/absence-requests', icon: AlertOctagon, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['teacher_absences', 'approve']] },
   { name: 'Substitute Reconciliation', href: '/dashboard/reports/substitute-reconciliation', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['fees', 'update']] },
   { name: 'My Schedule', href: '/dashboard/teacher/my-schedule', icon: CalendarClock, roles: ['TEACHER'] },
@@ -451,6 +451,16 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     (item) => isNavItemVisible(item, role, myPermissions?.permissions) && (!enginePrimary || !item.legacy) && (!item.module || !!platformModules?.[item.module])
   )
   const isTeacher   = role === 'TEACHER'
+  // B02 (11/12): an 18+ student who made the account for himself is a «PARENT» account, but it is HIS learning, not «my children»
+  const { data: familyMine } = useQuery({
+    queryKey: ['family'],
+    queryFn: () => fetchApi<{ account: { selfAccount: boolean } }>('/api/guardian-portal/family'),
+    enabled: role === 'PARENT' || role === 'GUARDIAN',
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  const selfStudent = !!familyMine?.account?.selfAccount
+  const sideItems = selfStudent ? visibleNav.map((i) => (i.href === '/dashboard/my-children' ? { ...i, name: 'My Study' } : i)) : visibleNav
 
   const getRoleBadge = (r: string) => {
     const color: Record<string, string> = {
@@ -459,6 +469,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       STUDENT: 'bg-purple-100 text-purple-700', PARENT: 'bg-orange-100 text-orange-700', GUARDIAN: 'bg-orange-100 text-orange-700',
     }
     // final test 18/11: names in the screen language (was BRANCH_MANAGER / SECRETARY raw, "Guardian" in English)
+    if (selfStudent) return { label: L('Student', 'طالب'), className: color.STUDENT }
     return { label: L(roleName(r, 'en'), roleName(r, 'ar')), className: color[r] ?? 'bg-gray-100 text-gray-700' }
   }
 
@@ -494,7 +505,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           <nav className="flex-1 overflow-y-auto py-3 px-3">
             {/* 5-A: sections, search, favourites; old template screens only for Super Admin */}
             <SidebarNav
-              items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : visibleNav}
+              items={isTeacher ? [...visibleNav, ...TEACHER_NAV_ITEMS] : sideItems}
               role={role}
               userId={session?.user?.id ?? ''}
               locale={locale}
@@ -612,7 +623,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           <PolicyLinks className="mt-8 pb-20 md:pb-4" />
         </div>
         <div className="md:hidden">
-          <MobileNav pathname={pathname} role={role} />
+          <MobileNav pathname={pathname} role={role} selfStudent={selfStudent} />
         </div>
       </main>
     </div>

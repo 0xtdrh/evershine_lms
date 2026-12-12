@@ -14,7 +14,7 @@ export async function createBatch(userId: string, v: BatchInput) {
   const value = full ? 100 : v.value
   const type = await prisma.discountType.create({
     data: {
-      name: `${v.kind === 'PREPAID' ? 'Prepaid' : 'Code'}: ${v.batch.toUpperCase()}`.slice(0, 80), kind: 'PROMO', valueType, value, duration: v.duration,
+      name: `${v.kind === 'PREPAID' ? 'مدفوع مقدماً' : 'كود'}: ${v.batch.toUpperCase()}`.slice(0, 80) /* C10 (11/12): families read this name on the invoice */, kind: 'PROMO', valueType, value, duration: v.duration,
       autoApply: false, approvalMode: 'STAFF', scopeType: 'ALL', stackable: true, ignoresCap: full, isActive: true, createdById: userId,
       validTo: v.expiresAt ? new Date(`${v.expiresAt}T23:59:59Z`) : null,
     },

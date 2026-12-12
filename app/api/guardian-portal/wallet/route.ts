@@ -55,5 +55,7 @@ export async function GET() {
     online: { enabled: isPaymobConfigured(), feePercent: settings.paymobFeePercent, feeFixed: settings.paymobFeeFixed },
     accounts,
     payoutMethods: methods.map((m) => m.name),
+    // final test wave 2 NB01 (12/12): show the fee per payout method BEFORE the family asks
+    withdrawFees: Object.fromEntries(methods.map((m) => [m.name, settings.withdrawFees?.[m.name] ?? null])),
   })
 }

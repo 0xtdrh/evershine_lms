@@ -96,11 +96,12 @@ export async function pendingSurveys(studentId: string) {
   const since = new Date(Date.now() - surveyDays * 86_400_000)
   const enrollments = await prisma.studentEnrollment.findMany({
     where: {
-      studentId,
+      // H08 (11/12): not a child who only holds a seat (unpaid) or who left
+      studentId, status: { notIn: ['AWAITING_PAYMENT', 'WITHDRAWN'] as never[] },
       classSection: { levelId: { not: null }, OR: [{ status: 'ACTIVE' }, { status: 'COMPLETED', completedAt: { gte: since } }] },
     },
     select: {
-      classSectionId: true,
+      id: true, classSectionId: true,
       classSection: { select: { className: true, sectionName: true, status: true, currentCycleNumber: true, currentCycleStartDate: true, startDate: true, cycleSessions: true, level: { select: { name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, subject: { select: { name: true } } } } } },
     },
   })
@@ -113,11 +114,16 @@ export async function pendingSurveys(studentId: string) {
     const cs = e.classSection
     if (!cs.level) continue
     const per = sessionsPerCycle(cs.level, cs.cycleSessions)
+    const start = cs.currentCycleStartDate ?? cs.startDate
     let ready = cs.status === 'COMPLETED'
     if (!ready) {
-      const start = cs.currentCycleStartDate ?? cs.startDate
       const held = start ? (await prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { classSectionId: e.classSectionId }, attendanceDate: { gte: start } }, select: { attendanceDate: true }, distinct: ['attendanceDate'] })).length : 0
       ready = held >= Math.max(1, per - 1)
+    }
+    // H08 (11/12): and the child himself came to enough of them (it showed to a family whose child had not come once)
+    if (ready) {
+      const came = await prisma.enrollmentAttendanceRecord.count({ where: { studentEnrollmentId: e.id, status: { in: ['PRESENT', 'LATE'] }, ...(start && cs.status !== 'COMPLETED' ? { attendanceDate: { gte: start } } : {}) } })
+      ready = came >= Math.max(1, Math.floor(per / 2))
     }
     if (!ready) continue
     out.push({

@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { codeFitsTarget, type CodeTarget } from '@/lib/bookings/rules'
 import { realDay } from '@/lib/validation/day'
+import { cairoToday } from '@/lib/dates/cairo'
 
 export const CODE_KINDS = ['FREE', 'PERCENT', 'AMOUNT', 'PREPAID'] as const
 export type CodeKind = (typeof CODE_KINDS)[number]
@@ -42,6 +43,8 @@ export const batchSchema = z
   .superRefine((v, ctx) => {
     if (v.kind === 'PERCENT' && (v.value <= 0 || v.value > 100)) ctx.addIssue({ code: 'custom', path: ['value'], message: 'A percent from 1 to 100 · نسبة من 1 لـ 100' })
     if (v.kind === 'AMOUNT' && v.value <= 0) ctx.addIssue({ code: 'custom', path: ['value'], message: 'Write the amount · اكتب المبلغ' })
+    // final test wave 2 (12/12): a batch made with an end date that already passed was saved and every code was dead at once
+    if (v.expiresAt && v.expiresAt < cairoToday()) ctx.addIssue({ code: 'custom', path: ['expiresAt'], message: 'The end date has passed · تاريخ النهاية عدّى' })
     if (v.scope !== 'ANY' && !v.scopeIds.length) ctx.addIssue({ code: 'custom', path: ['scopeIds'], message: 'Choose what the code is for · اختار الكود لإيه' })
   })
 export type BatchInput = z.infer<typeof batchSchema>

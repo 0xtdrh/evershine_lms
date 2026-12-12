@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatMoneyL as formatCurrency, formatDateL as formatDate } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -155,10 +155,10 @@ export default function ReserveFundPage() {
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-black text-slate-800">
-                {entries.length > 0 ? formatCurrency(entries[0].contributionAmount) : 'EGP 0'}
+                {entries.length > 0 ? formatCurrency(entries[0].contributionAmount) : formatCurrency(0)}
               </p>
               <p className="text-xs text-gray-400 mt-1.5">
-                {entries.length > 0 ? `Assigned for ${entries[0].periodLabel}` : 'No records yet.'}
+                {entries.length > 0 ? L(`Assigned for ${entries[0].periodLabel}`, `عن ${entries[0].periodLabel}`) : L('No records yet.', 'لسه مفيش مبالغ.')}
               </p>
             </CardContent>
           </Card>

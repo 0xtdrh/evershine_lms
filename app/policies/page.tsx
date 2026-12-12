@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { I18nProvider, L, LanguageSwitch } from '@/lib/i18n/client'
+import { PolicyBack } from '@/components/policies/PolicyBack'
 
 function View() {
   const { data = [], isLoading } = useQuery({ queryKey: ['public-policies'], queryFn: () => fetchApi<{ key: string; titleEn: string; titleAr: string }[]>('/api/public/policies') })
@@ -14,8 +15,8 @@ function View() {
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center justify-between">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/bglogo.png" alt="TechNova" className="h-10 w-auto" />
-          <LanguageSwitch />
+          <Link href="/" aria-label="TechNova"><img src="/brand/bglogo.png" alt="TechNova" className="h-10 w-auto" /></Link>
+          <div className="flex items-center gap-2"><PolicyBack /><LanguageSwitch /></div>
         </div>
         <h1 className="text-2xl font-bold text-slate-900">{L('TechNova policies', 'سياسات TechNova')}</h1>
         {isLoading ? <p className="text-sm text-slate-500">…</p> : data.length === 0 ? <p className="text-sm text-slate-500">{L('No policies published yet.', 'لسه مفيش سياسات منشورة.')}</p> : (

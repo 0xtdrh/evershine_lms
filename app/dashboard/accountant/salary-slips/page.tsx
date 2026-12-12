@@ -15,6 +15,7 @@ import { notify } from '@/lib/notify'
 import { motion, AnimatePresence } from 'framer-motion'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
+import { walletNote } from '@/components/wallet/WalletLedger'
 import { slipLinesFromStatement, monthBounds } from '@/lib/teachers/pay-statement-calc'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
 
@@ -302,9 +303,9 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
               <label className="text-xs font-black uppercase text-gray-500 block mb-1">{L('Payment Source', 'طريقة الصرف')}</label>
               <select value={paymentSource} onChange={e => setPaymentSource(e.target.value as any)}
                 className="w-full h-9 text-sm border border-gray-200 rounded-lg px-2">
-                <option>{L('Cash', 'كاش')}</option>
-                <option>{L('Bank Transfer', 'تحويل بنكي')}</option>
-                <option>{L('Cheque', 'شيك')}</option>
+                <option value="Cash">{L('Cash', 'كاش')}</option>
+                <option value="Bank Transfer">{L('Bank Transfer', 'تحويل بنكي')}</option>
+                <option value="Cheque">{L('Cheque', 'شيك')}</option>
               </select>
             </div>
             {paymentSource !== 'Cash' && (
@@ -345,8 +346,13 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
 const roleWord = (r: string) => ({ Teacher: L('Instructor', 'مدرب'), TEACHER: L('Instructor', 'مدرب'), Accountant: L('Accountant', 'محاسب'), ACCOUNTANT: L('Accountant', 'محاسب'), Administrator: L('Administrator', 'إداري'), ADMIN: L('Administrator', 'إداري'), SECRETARY: L('Secretary', 'سكرتارية'), BRANCH_MANAGER: L('Branch manager', 'مدير فرع') } as Record<string, string>)[r] ?? r
 const approvalWord = (a: string) => ({ PENDING: L('Waiting for approval', 'مستنية الموافقة'), APPROVED: L('Approved', 'اتوافق عليها'), REJECTED: L('Rejected', 'اترفضت'), LEGACY: L('Old', 'قديمة') } as Record<string, string>)[a] ?? a
 
+// «November 2026» → «نوفمبر 2026»
+const arMonth = (m: string) => { const d = new Date(`1 ${m} UTC`); return isNaN(d.getTime()) ? m : d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }
+
 function SlipRow({ slip }: { slip: SalarySlip }) {
   const [expanded, setExpanded] = useState(false)
+  const qc = useQueryClient()
+  const decided = slip.status === 'PAID' || slip.status === 'CANCELLED' || slip.approvalStatus === 'APPROVED' || slip.approvalStatus === 'REJECTED'
 
   const statusColor = slip.status === 'ISSUED'
     ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
@@ -362,7 +368,7 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
           </div>
           <div className="min-w-0">
             <p className="font-black text-gray-900 text-sm truncate">{slip.employeeName}</p>
-            <p className="text-[11px] text-gray-400">{roleWord(slip.designation ?? slip.employeeRole)} · {slip.month}</p>
+            <p className="text-[11px] text-gray-400">{roleWord(slip.designation ?? slip.employeeRole)} · {L(slip.month, arMonth(slip.month))}</p>
             {slip.status === 'PAID' && <p className="text-[11px] text-emerald-700">{slip.paidFrom ? L(`Paid from ${slip.paidFrom}`, `اتصرف من ${slip.paidFrom}`) : L('Paid — no cash box set for its payment method yet', 'اتصرف — لسه مفيش خزنة متحددة لطريقة الدفع')}</p>}
           </div>
         </div>
@@ -383,7 +389,7 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
                 <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Basic Salary', 'المرتب الأساسي')}</p><p className="font-black">{L('EGP', 'ج.م')} {Number(slip.basicSalary).toLocaleString('en-US')}</p></div>
                 <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Overtime', 'إضافي')}</p><p className="font-black text-emerald-700">{L('+ EGP', '+ ج.م')} {Number(slip.overtimeAmount).toLocaleString('en-US')}</p></div>
                 <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Lunch Dues', 'بدل غدا')}</p><p className="font-black text-red-600">{L('- EGP', '- ج.م')} {Number(slip.lunchDues).toLocaleString('en-US')}</p></div>
-                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Payment', 'الصرف')}</p><p className="font-black">{slip.paymentSource}</p></div>
+                <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Payment', 'الصرف')}</p><p className="font-black">{walletNote(slip.paymentSource)}</p></div>
               </div>
 
               {slip.customFields && slip.customFields.length > 0 && (
@@ -408,10 +414,7 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
                   {slip.notes && <span className="ml-3 italic">{slip.notes}</span>}
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="gap-2 text-indigo-700 border-indigo-200 hover:bg-indigo-50 text-xs h-8">
-                    <FileText className="w-3.5 h-3.5" /> {L('View PDF', 'شوف PDF')}
-                  </Button>
-                  <Button variant="outline" size="sm" className="gap-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50 text-xs h-8" onClick={async () => {
+                  {!decided && <Button variant="outline" size="sm" className="gap-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50 text-xs h-8" onClick={async () => {
                     try {
                       await fetchApi('/api/salaries/authorize', {
                         method: 'POST',
@@ -419,12 +422,13 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
                         body: JSON.stringify({ salarySlipId: slip.id, reason: 'Authorized from salary slips page' }),
                       })
                       notify.success(L('Salary authorized successfully', 'المرتب اتعتمد'))
+                      qc.invalidateQueries({ queryKey: ['salary-slips'] })
                     } catch (err: any) {
                       notify.error(err?.message ?? 'Unable to authorize salary')
                     }
                   }}>
                     {L('Authorize', 'اعتمد')}
-                  </Button>
+                  </Button>}
                 </div>
               </div>
             </div>

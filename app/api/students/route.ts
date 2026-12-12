@@ -133,6 +133,9 @@ export async function GET(request: NextRequest) {
         ? [
             { rollNumber: { contains: search } },
             { registrationNumber: { contains: search } },
+            // final test wave 2 (12/12): the wallet top-up box promises «parent phone» — numbers of 6+ digits also match
+            // the student's and the guardian's mobile
+            ...(search.length >= 6 ? [{ phoneNumber: { contains: search } }, { guardians: { some: { phoneNumber: { contains: search } } } }] : []),
           ]
         : [
             ...studentNameMatch(search),

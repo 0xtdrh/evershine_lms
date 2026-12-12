@@ -104,11 +104,11 @@ export default function SubstituteReconciliationPage() {
     },
     onSuccess: () => {
       refresh()
-      notify.success(dialog?.kind === 'bonus' ? 'Bonus recorded' : 'Deduction recorded')
+      notify.success(dialog?.kind === 'bonus' ? L('Bonus recorded', 'المكافأة اتسجلت') : L('Deduction recorded', 'الخصم اتسجل'))
       setDialog(null)
       setAmount('')
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to record')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to record', 'ماتسجلش، جرّب تاني'))),
   })
 
   const removeMutation = useMutation({
@@ -118,7 +118,7 @@ export default function SubstituteReconciliationPage() {
       refresh()
       notify.success(L('Removed', 'اتشال'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to remove')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to remove', 'ماتشالش، جرّب تاني'))),
   })
 
   const confirmRemove = async (row: ReconciliationRow, adj: RecordedAdjustment, label: string) => {

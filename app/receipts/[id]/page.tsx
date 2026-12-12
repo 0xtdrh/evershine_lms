@@ -16,6 +16,9 @@ import { ArrowLeft, Copy, MessageCircle, Printer } from 'lucide-react'
 import { I18nProvider, L, useI18n } from '@/lib/i18n/client'
 import { PaymentVoidButton } from '@/components/payments/PaymentVoidButton'
 
+/** final test X20 (11/12): built-in payment methods in Arabic too (custom ones keep their own name) */
+const METHOD_AR: Record<string, string> = { Cash: 'كاش', Wallet: 'محفظة', WALLET: 'محفظة', 'Bank Transfer': 'تحويل بنكي', InstaPay: 'إنستاباي', 'Vodafone Cash': 'فودافون كاش', Online: 'أونلاين', Card: 'كارت' }
+
 interface Receipt {
   receiptNumber: string
   paidAt: string
@@ -134,14 +137,14 @@ function Receipt({ id }: { id: string }) {
         {row('الفاتورة · Invoice', `${r.invoice.number}`)}
         {row('عن · For', r.invoice.month)}
         <hr className="my-2 border-dashed border-black" />
-        {r.invoice.discount > 0 && row('Price', money(r.invoice.subtotal))}
-        {r.invoice.discount > 0 && row('Discount', `- ${money(r.invoice.discount)}`)}
+        {r.invoice.discount > 0 && row('السعر · Price', money(r.invoice.subtotal))}
+        {r.invoice.discount > 0 && row('الخصم · Discount', `- ${money(r.invoice.discount)}`)}
         {row('إجمالي الفاتورة · Invoice total', money(r.invoice.total))}
         <div className="my-1 flex justify-between gap-2 border-y border-black py-1 font-bold" style={{ fontSize: thermal ? '14px' : '17px' }}>
           <span>المدفوع · PAID</span>
           <span>{money(r.amount)}</span>
         </div>
-        {row('طريقة الدفع · Method', r.method)}
+        {row('طريقة الدفع · Method', METHOD_AR[r.method] ? `${METHOD_AR[r.method]} · ${r.method}` : r.method)}
         {r.transactionId && row('Ref.', r.transactionId)}
         {row('المدفوع لحد دلوقتي · Paid so far', money(r.invoice.paidSoFar))}
         {row('الباقي · Remaining', money(r.invoice.remaining), true)}

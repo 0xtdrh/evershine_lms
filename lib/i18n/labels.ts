@@ -24,7 +24,7 @@ export function invoiceStatusText(status: string | null | undefined, lang: 'en' 
 export function cycleLabel(text: string | null | undefined, lang: 'en' | 'ar'): string {
   const t = text ?? ''
   if (lang === 'en') return t
-  return t.replace(/\bMonth\s+(\d+)\b/gi, 'الشهر $1').replace(/\bLevel\s+(\d+)\b/g, 'المستوى $1')
+  return t.replace(/\bMonth\s+(\d+)\b/gi, 'الشهر $1').replace(/\bLevel\s+(\d+)\b/g, 'المستوى $1').replace(/\(recorded\)/gi, '(كورس مسجّل)')
 }
 
 /** Weekday names (0 = Sunday), Egyptian spelling — one list for the server and the screens (dayName in lib/i18n/client). */

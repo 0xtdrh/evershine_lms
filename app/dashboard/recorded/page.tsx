@@ -27,7 +27,7 @@ interface Row {
   student: { id: string; name: string } | null; unpaidRenewal: boolean
   progress: { done: number; total: number; pct: number; hasExam: boolean; examScore: number | null; passMark: number | null; certificate: { certificateNumber: string; isRevealed: boolean } | null } | null
 }
-interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; videoDevices: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
+interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; published?: boolean; videoDevices: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
 interface Ref { id: string; name: string }
 interface OpenReport { started: number; finished: number; booked: number; conversionPct: number; rows: { studentId: string; name: string; reg: string; branch: string; startedAt: string; progress: { pct: number } | null; booked: boolean }[] }
 interface LevelRow { id: string; name: string; subject: { name: string } }
@@ -258,6 +258,8 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
             {c.oneTimePrice != null && `${L('One-time', 'مرة واحدة')} ${c.oneTimePrice.toLocaleString('en-US')}`}
             {` · ${c.openMode === 'ALL' ? L('all open', 'مفتوحة كلها') : L('in order', 'بالترتيب')}`}
           </p>
+          {/* final test S67 (11/12): a course on a level with no published curriculum has no lessons yet */}
+          {c.published === false && <p className="text-xs font-semibold text-rose-700">{L('This level has no published curriculum yet: a student who joins sees no lessons. Publish it first (Learning → Curriculum).', 'منهج المستوى ده لسه مش منشور: الطالب اللي يشترك مش هيلاقي دروس. انشره الأول (التعليم ← المناهج).')}</p>}
           {c.unprotectedVideos > 0 && <p className="text-xs font-semibold text-rose-700">{L(`${c.unprotectedVideos} video(s) are not protected: a paid enrolment is refused until they are uploaded again.`, `فيه فيديوهات مش محمية (${c.unprotectedVideos}): التسجيل المدفوع مرفوض لحد ما تترفع تاني.`)}</p>}
           {c.examRequired && !c.hasExam && <p className="text-xs font-semibold text-rose-700">{L('The certificate needs a final exam and the curriculum has none yet: nobody can get it until one is added.', 'الشهادة محتاجة امتحان نهائي والمنهج لسه مفيهوش: محدش هياخدها لحد ما يتضاف.')}</p>}
           {c.openToAll && (

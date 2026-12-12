@@ -1,5 +1,6 @@
 'use client'
 
+import { walletNote } from '@/components/wallet/WalletLedger'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
@@ -15,7 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatMoneyL as formatCurrency, formatDateL as formatDate } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
 import Modal from '@/components/Modal'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -45,7 +46,7 @@ interface ExpenseRecord {
   isApproved: boolean
   notes?: string | null
   accountant?: { firstName?: string; lastName?: string } | null
-  recordedByUser?: { email?: string | null } | null
+  recordedByUser?: { email?: string | null; displayName?: string | null } | null
   recordedByUserId?: string | null
   waitKind?: string | null
   overReason?: string | null
@@ -142,7 +143,7 @@ export default function AccountantExpensesPage() {
   const expenses = useMemo(() => data?.data ?? [], [data?.data])
   const getRecorderName = (item: ExpenseRecord) => {
     const accountantName = [item.accountant?.firstName, item.accountant?.lastName].filter(Boolean).join(' ').trim()
-    return accountantName || item.recordedByUser?.email || item.recordedByUserId || 'Admin'
+    return accountantName || item.recordedByUser?.displayName || item.recordedByUser?.email || item.recordedByUserId || L('Admin', 'الإدارة')
   }
   // the total of EVERY expense matching the filters, added up on the server (not only the 20 rows shown)
   const { data: summary } = useQuery({
@@ -413,7 +414,7 @@ export default function AccountantExpensesPage() {
       <PageHeader
         icon={ICONS.expense}
         title={L('Expenses', 'المصاريف')}
-        help={L('An expense you record shows in the finance reports at once (approved automatically).', 'المصروف اللي بتسجله بيظهر على طول في التقارير المالية (متوافق عليه تلقائي).')}
+        help={L('An expense you record shows in the finance reports at once — unless it is over the limits, then it waits for a second person.', 'المصروف اللي بتسجله بيظهر على طول في التقارير المالية، إلا لو عدّى الحد: ساعتها بيستنى موافقة شخص تاني.')}
         primary={{ label: L('New expense', 'مصروف جديد'), icon: Plus, hidden: !canCreate, onClick: () => { const el = document.getElementById('title'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus() } }}
         more={[{ label: L('Financial Reports', 'التقارير المالية'), href: '/dashboard/accountant/reports', icon: TrendingUp }, { label: L('Accounts & cash', 'الحسابات والخزنة'), href: '/dashboard/treasury' }]}
       />
@@ -568,7 +569,7 @@ export default function AccountantExpensesPage() {
                       {item.overReason && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">{item.waitKind === 'WEEKLY' ? L('Over the weekly limit', 'فوق الحد الأسبوعي') : L('Over the one-expense limit', 'فوق حد المصروف الواحد')} — {L('reason:', 'السبب:')} {item.overReason}</p>}
                       {(item.paymentSource || item.paymentReference) && (
                         <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
-                          {item.paymentSource && <span className="rounded-full bg-slate-100 px-2 py-1">{L('Method:', 'الطريقة:')} {item.paymentSource}</span>}
+                          {item.paymentSource && <span className="rounded-full bg-slate-100 px-2 py-1">{L('Method:', 'الطريقة:')} {walletNote(item.paymentSource)}</span>}
                           {item.paymentReference && <span className="rounded-full bg-slate-100 px-2 py-1">{L('Ref:', 'رقم العملية:')} {item.paymentReference}</span>}
                         </div>
                       )}

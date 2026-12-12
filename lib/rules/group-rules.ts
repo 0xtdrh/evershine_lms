@@ -23,6 +23,8 @@ export interface GroupRuleInput {
   written: { scope: 'GLOBAL' | 'CAMPUS' | 'LEVEL' | 'GROUP'; textEn: string; textAr: string; sortOrder: number }[]
   /** a02 M3: One-to-One rules */
   oneToOne?: { cancelHours: number; postponesPerMonth: number; noShowWaitMinutes: number; noShowLimit: number } | null
+  /** C03 (11/12): a recorded course (a group of one, no sessions) — no times / size / absence / excuse sentences */
+  recorded?: { plan: 'SUBSCRIPTION' | 'ONE_TIME'; days: number | null } | null
 }
 
 const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -33,6 +35,19 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
   const out: RuleItem[] = []
   const add = (en: string, ar: string) => out.push({ source: 'AUTO', en, ar })
   const g = i.group
+  if (i.recorded) {
+    const r = i.recorded
+    if (i.price !== null && i.price > 0) {
+      if (r.plan === 'ONE_TIME') add(`Fee: ${i.price} EGP once; the course stays open for you.`, `الرسوم: ${i.price} جنيه مرة واحدة، والكورس بيفضل مفتوح ليك.`)
+      else add(`Fee: ${i.price} EGP for ${r.days ?? 30} days of access.`, `الرسوم: ${i.price} جنيه لمدة ${r.days ?? 30} يوم.`)
+    }
+    add('The lessons open once the invoice is paid; the days count from the payment.', 'الدروس بتفتح أول ما الفاتورة تتدفع، والأيام بتتحسب من يوم الدفع.')
+    if (r.plan !== 'ONE_TIME') add('When the days end the lessons lock until the next payment; your progress is kept.', 'لما الأيام تخلص الدروس بتتقفل لحد الدفعة الجاية، وتقدّمك بيفضل محفوظ.')
+    if (!i.refund.allowed) add('Fees are not refunded for this course.', 'الرسوم مابتترجعش في الكورس ده.')
+    const written = [...i.written].sort((a, b) => ORDER[a.scope] - ORDER[b.scope] || a.sortOrder - b.sortOrder)
+    for (const w of written) out.push({ source: w.scope, en: w.textEn.trim(), ar: w.textAr.trim() || w.textEn.trim() })
+    return out
+  }
   if (Array.isArray(g.scheduleSlots) && g.scheduleSlots.length) {
     const s = [...g.scheduleSlots].sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.time.localeCompare(b.time))
     add(`Sessions: ${s.map((x) => `${DAYS_EN[x.dayOfWeek]} ${x.time}`).join(', ')}.`, `مواعيد الحصص: ${s.map((x) => `${DAYS_AR[x.dayOfWeek]} ${x.time}`).join('، ')}.`)

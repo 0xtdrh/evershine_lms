@@ -52,8 +52,10 @@ export function UpcomingSessionsCard({ studentId, action }: { studentId?: string
               : L(`Waiting for the group to be complete${w.expectedStartDate ? ` · expected start ${longDay(w.expectedStartDate)}` : ''}. We will tell you the first session.`, `مستني الجروب يكمل${w.expectedStartDate ? ` · البداية المتوقعة ${longDay(w.expectedStartDate)}` : ''}. هنبلغك بأول حصة.`)}</p>
           </div>
         ))}
-        {rows.map((r) => {
+        {rows.map((r, i) => {
           const off = r.status === 'HOLIDAY' || r.status === 'CANCELLED'
+          // H01 (11/12): «first session» only on the group's first one (every session before the start is NOT_STARTED)
+          const firstOfGroup = r.status === 'NOT_STARTED' && !rows.slice(0, i).some((x) => x.groupId === r.groupId && x.status === 'NOT_STARTED')
           return (
             <div key={`${r.groupId}-${r.date}-${r.time}`}
               className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${r.status === 'HOLIDAY' ? 'border-sky-200 bg-sky-50' : r.status === 'CANCELLED' ? 'border-slate-200 bg-slate-50' : 'border-slate-200'}`}>
@@ -67,7 +69,7 @@ export function UpcomingSessionsCard({ studentId, action }: { studentId?: string
                 {r.isExtra && !off && <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700">{L('Makeup session', 'حصة تعويضية')}</span>}
                 {r.mode === 'ONLINE' && !off && <span className="rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-700">💻 {L('Online — Join opens before it', 'أونلاين — زرار «ادخل» بيظهر قبلها')}</span>}
                 {r.mode === 'RECORDED' && !off && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700">🎬 {L('Recorded — watch it in My lessons', 'مسجلة — اتفرج عليها في دروسي')}</span>}
-                {r.status === 'NOT_STARTED' && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{L('First session', 'أول حصة')}</span>}
+                {firstOfGroup && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{L('First session', 'أول حصة')}</span>}
                 {r.sessionNumber && !off && <span className="text-slate-400">{L('Session', 'حصة')} {r.sessionNumber}/{r.totalSessions}</span>}
                 {!off && action?.({ groupId: r.groupId, date: r.date, status: r.status })}
               </span>

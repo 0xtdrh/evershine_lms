@@ -38,7 +38,7 @@ export async function listCourses() {
   const levels = await prisma.level.findMany({ where: { id: { in: rows.map((r) => r.levelId) } }, select: { id: true, name: true, subject: { select: { name: true } } } })
   return Promise.all(rows.map(async (r) => {
     const l = levels.find((x) => x.id === r.levelId)
-    return { ...row(r), level: l ? `${l.subject?.name ?? ''} — ${l.name}` : '', hasExam: await levelHasExam(r.levelId), unprotectedVideos: await unprotectedVideos(r.levelId) }
+    return { ...row(r), level: l ? `${l.subject?.name ?? ''} — ${l.name}` : '', hasExam: await levelHasExam(r.levelId), unprotectedVideos: await unprotectedVideos(r.levelId), published: !!(await prisma.curriculumEdition.findFirst({ where: { levelId: r.levelId, status: 'PUBLISHED' }, select: { id: true } })) }
   }))
 }
 

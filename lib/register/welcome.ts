@@ -20,6 +20,8 @@ export type WelcomeCard = {
   onlineUrl: string | null
   bring: Bi
   confirmed: boolean
+  /** C03 (11/12): a recorded course — no first session, place or «bring»; the lessons are in the account */
+  recorded?: boolean
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -34,6 +36,14 @@ export function time12(t: string, lang: 'en' | 'ar'): string {
 /** The welcome text (WhatsApp + notification). `when` = the session day already written for the reader (e.g. «السبت 12/12»). */
 export function welcomeMessage(c: WelcomeCard, lang: 'en' | 'ar', when: string | null, link: string): string {
   const ar = lang === 'ar'
+  if (c.recorded) {
+    return [
+      ar ? `أهلاً بـ ${c.childName} في TechNova! 🎫` : `Welcome to TechNova, ${c.childName}! 🎫`,
+      `${ar ? c.course.ar : c.course.en} — ${ar ? 'كورس مسجّل' : 'recorded course'}`,
+      ar ? 'الدروس مفتوحة في حسابه: يتفرج في أي وقت وعلى راحته.' : 'The lessons are open in the account: watch any time.',
+      link,
+    ].join('\n')
+  }
   const lines = [
     ar ? `أهلاً بـ ${c.childName} في TechNova! 🎫` : `Welcome to TechNova, ${c.childName}! 🎫`,
     `${ar ? c.course.ar : c.course.en} — ${c.groupName}`,
@@ -58,7 +68,7 @@ const fold = (line: string) => (line.length <= 60 ? line : line.match(/.{1,60}/g
 
 /** A calendar file for the first session (Cairo time → UTC, so every phone shows the right hour). null = no time yet. */
 export function welcomeIcs(c: WelcomeCard, opts: { minutes: number; now: Date; description: string }): string | null {
-  if (!c.firstSession) return null
+  if (!c.firstSession || c.recorded) return null
   const start = cairoDateTimeToUtc(c.firstSession.date, c.firstSession.time)
   const end = new Date(start.getTime() + opts.minutes * 60_000)
   const where = c.online ? 'Online' : c.place ? [c.place.name, c.place.address].filter(Boolean).join(' — ') : ''

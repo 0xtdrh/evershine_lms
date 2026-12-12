@@ -49,7 +49,7 @@ export async function accountByPhone(phone: string) {
 }
 
 export class AccountError extends Error {
-  constructor(public code: 'ACCOUNT_EXISTS' | 'EMAIL_USED' | 'BAD_PHONE' | 'BAD_PARTNER' | 'TOO_YOUNG' | 'NOT_FOUND' | 'LINK_BAD' | 'ENROLLED' | 'HAS_BOOKING' | 'TOO_MANY', message: string) { super(message) }
+  constructor(public code: 'ACCOUNT_EXISTS' | 'EMAIL_USED' | 'BAD_PHONE' | 'BAD_PARTNER' | 'TOO_YOUNG' | 'NOT_FOUND' | 'LINK_BAD' | 'ENROLLED' | 'HAS_BOOKING' | 'TOO_MANY' | 'SELF', message: string) { super(message) }
 }
 
 async function freeLoginEmail(email: string | null | undefined, phone: string) {
@@ -172,6 +172,8 @@ export async function removeMember(guardianId: string, id: string) {
   const row = await prisma.familyMember.findFirst({ where: { id, guardianId } })
   if (!row) throw new AccountError('NOT_FOUND', 'Not found')
   if (row.studentId) throw new AccountError('ENROLLED', 'Already registered: ask TechNova · متسجل بالفعل: كلّم TechNova')
+  // B02 (11/12): a student who signed up for himself is the account; he cannot remove himself from it
+  if (row.isSelf) throw new AccountError('SELF', 'This is you: you cannot remove yourself · ده انت: ماينفعش تشيل نفسك')
   if (await prisma.courseBooking.count({ where: { memberId: id, status: { in: ['REVIEW', 'PLACEMENT', 'HOLD', 'WAITING', 'CONFIRMED'] } } })) {
     throw new AccountError('HAS_BOOKING', 'This child has an open booking: cancel it first · الطفل ده عليه حجز مفتوح: الغيه الأول')
   }

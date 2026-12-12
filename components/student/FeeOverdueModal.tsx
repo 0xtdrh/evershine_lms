@@ -1,5 +1,6 @@
 'use client'
 
+import { cycleLabel } from '@/lib/i18n/labels'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CreditCard, Info, X } from 'lucide-react'
@@ -106,12 +107,12 @@ export function FeeOverdueModal() {
           <button
             type="button"
             onClick={handleClose}
-            className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30"
+            className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30"
             aria-label={L('Close overdue reminder', 'اقفل التذكير')}
           >
             <X className="w-4 h-4" />
           </button>
-          <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E\")" }} />
+          <div className="pointer-events-none absolute inset-0 opacity-5" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E\")" }} />
           <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mb-5 backdrop-blur shadow-inner ring-4 ring-white/30">
             <AlertTriangle className="w-10 h-10 text-white" />
           </div>
@@ -135,7 +136,7 @@ export function FeeOverdueModal() {
             </div>
             {isGuardian && data.invoices.slice(0, 2).map((invoice) => (
               <div key={invoice.id} className="mt-3 flex items-center justify-between gap-3 border-t border-red-100 pt-3 text-xs text-red-700">
-                <span className="truncate">{invoice.studentName || 'Student'} · {invoice.month}</span>
+                <span className="truncate">{invoice.studentName || L('Student', 'الطالب')} · {L(invoice.month, cycleLabel(invoice.month, 'ar'))}</span>
                 <span className="shrink-0 font-bold">{L('EGP', 'ج.م')} {invoice.outstandingAmount.toLocaleString('en-US')}</span>
               </div>
             ))}

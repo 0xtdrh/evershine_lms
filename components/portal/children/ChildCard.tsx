@@ -13,6 +13,8 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 export interface ChildKid {
   id: string; firstName: string; photo: string | null; age: number | null; course: string | null; level: string | null
   month: { now: number; of: number | null } | null; cycle: { held: number; per: number; remaining: number } | null
+  /** C03 (11/12): only a recorded course — no sessions, attendance or «change the time» */
+  recordedOnly?: boolean
   next: { date: string; time: string; mode: string; course: string | null } | null
   waiting: { state: string; expectedStartDate: string | null } | null
   attendancePct: number | null; stamps: number; homeworkOpen: number; newStamps: number

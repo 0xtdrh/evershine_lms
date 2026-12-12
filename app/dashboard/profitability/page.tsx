@@ -5,6 +5,7 @@
  * age / day-time / customer source. Each row opens to show its costs by item name and how its share was worked out
  * («6 h of 40 h = 15% of 8,000 = 1,200»). Branch managers see income only. Settings: how shared costs are split.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PieChart, Download, ChevronDown, ChevronUp, Settings2 } from 'lucide-react'
@@ -143,7 +144,7 @@ export default function ProfitabilityPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-slate-900">{dim === 'group' ? (r.kind === 'GROUP' ? r.label : r.label) : nameOf(dim, r.label)}</p>
                   <p className="text-xs text-slate-500">
-                    {[r.branch, dim !== 'group' ? L(`${r.count} item(s)`, `${r.count} بند`) : null, r.students ? L(`${r.students} student(s)`, `${r.students} طالب`) : null, r.sessions ? L(`${r.sessions} session(s)`, `${r.sessions} حصة`) : null].filter(Boolean).join(' · ')}
+                    {[r.branch, dim !== 'group' ? L(`${r.count} item(s)`, `${r.count} بند`) : null, r.students ? L(`${r.students} student(s)`, arCount(r.students, AR_NOUN.student)) : null, r.sessions ? L(`${r.sessions} session(s)`, arCount(r.sessions, AR_NOUN.session)) : null].filter(Boolean).join(' · ')}
                   </p>
                 </div>
                 <div className="text-end">
@@ -171,7 +172,7 @@ export default function ProfitabilityPage() {
                     {r.perSession != null ? ` · ${L('per session', 'لكل حصة')} ${money(r.perSession)}` : ''}
                     {r.income > 0 ? ` · ${L('instructor pay', 'أجر المدرب')} ${Math.round((r.lines.filter((l) => l.kind === 'TEACHER').reduce((a, l) => a + l.amount, 0) / r.income) * 100)}%` : ''}
                   </p>
-                  {r.breakEven != null && <p className="text-xs font-semibold text-slate-700">{L(`Break-even: ${r.breakEven} student(s)`, `نقطة التعادل: ${r.breakEven} طالب`)}</p>}
+                  {r.breakEven != null && <p className="text-xs font-semibold text-slate-700">{L(`Break-even: ${r.breakEven} student(s)`, `نقطة التعادل: ${arCount(r.breakEven, AR_NOUN.student)}`)}</p>}
                   {dim === 'group' && r.kind === 'GROUP' && <WhatIf r={r} />}
                 </div>
               )}

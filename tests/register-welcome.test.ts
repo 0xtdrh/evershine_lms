@@ -52,3 +52,12 @@ describe('registration د5 — «was registering easy?» (S434)', () => {
     expect(feedbackSchema.safeParse({ bookingId: 'bk_123456', score: 4, note: 'سهل' }).success).toBe(true)
   })
 })
+
+describe('C03 (11/12): recorded course welcome', () => {
+  it('no first session / bring / calendar — the lessons are open', () => {
+    const t = welcomeMessage(card({ recorded: true, firstSession: null }), 'ar', null, 'l')
+    expect(t).toContain('الدروس مفتوحة')
+    expect(t).not.toMatch(/هنكلّمك|تجيب معاك|لينك الحصة/)
+    expect(welcomeIcs(card({ recorded: true }), { minutes: 60, now: new Date(), description: 'x' })).toBeNull()
+  })
+})

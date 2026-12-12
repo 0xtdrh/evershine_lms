@@ -32,7 +32,10 @@ export function WelcomeCards({ ids, guardianId, phone }: { ids?: string[]; guard
         return (
           <article key={c.bookingId} className="space-y-2 rounded-2xl border-2 border-dashed border-violet-300 bg-gradient-to-br from-violet-50 to-sky-50 p-4">
             <p className="text-base font-bold text-violet-950">🎫 {L(`Welcome, ${c.childName}!`, `أهلاً يا ${c.childName}!`)}</p>
-            <p className="text-sm text-slate-700">{L(c.course.en, c.course.ar)} · {c.groupName}</p>
+            <p className="text-sm text-slate-700">{L(c.course.en, c.course.ar)}{c.recorded ? '' : ` · ${c.groupName}`}</p>
+            {c.recorded ? (
+              <p className="text-sm font-semibold text-slate-900">{L('Recorded course: the lessons are open — watch any time.', 'كورس مسجّل: الدروس مفتوحة — يتفرج في أي وقت.')} <a href="/dashboard/my-children?tab=sessions" className="text-violet-700 underline">{L('Open', 'افتح')}</a></p>
+            ) : <>
             <p className="text-sm font-semibold text-slate-900">
               {d ? `${L('First session', 'أول حصة')}: ${dayName(d.getUTCDay())} ${d.getUTCDate()}/${d.getUTCMonth() + 1} · ${time12(c.firstSession!.time, lang)}` : L('First session: we will call you to confirm it', 'ميعاد أول حصة: هنكلّمك ونأكده')}
             </p>
@@ -43,8 +46,9 @@ export function WelcomeCards({ ids, guardianId, phone }: { ids?: string[]; guard
                 </p>
               )}
             <p className="rounded-xl bg-white/80 p-2 text-sm text-slate-700"><b>{L('Bring', 'تجيب معاك')}:</b> {L(c.bring.en, c.bring.ar)}</p>
+            </>}
             <div className="flex flex-wrap gap-2">
-              {c.firstSession && <a href={`/api/register/welcome/${c.bookingId}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-300 bg-white px-3 text-sm font-semibold text-violet-800"><CalendarPlus className="h-4 w-4" />{L('Add to calendar', 'ضيف للتقويم')}</a>}
+              {c.firstSession && !c.recorded && <a href={`/api/register/welcome/${c.bookingId}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-300 bg-white px-3 text-sm font-semibold text-violet-800"><CalendarPlus className="h-4 w-4" />{L('Add to calendar', 'ضيف للتقويم')}</a>}
               {phone && <a href={`https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(c.text.ar)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white"><MessageCircle className="h-4 w-4" />{L('Send on WhatsApp', 'ابعتها واتساب')}</a>}
             </div>
             {!c.confirmed && <p className="text-xs text-amber-800">{L('The seat is confirmed once the first invoice is paid.', 'المكان بيتأكد أول ما أول فاتورة تتدفع.')}</p>}

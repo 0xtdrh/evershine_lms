@@ -23,7 +23,7 @@ import { ArrowLeftRight, Loader2, PauseCircle, Play, StopCircle } from 'lucide-r
 interface Group { groupId: string; label: string; course: string | null; level: string | null; position: number; endsAt: string | null }
 interface Suggestion { id: string; label: string; place: string; online: boolean; slots: { dayOfWeek: number; time: string }[]; full: boolean; gap: number; fit: string; ok: boolean }
 interface Req { id: string; kind: Kind; status: string; reason: string; timing: string; returnDate: string | null; effectiveAt: string | null; returnLabel: string | null; returnSession: number | null; returnedAt: string | null; expiredAt: string | null; decisionNote: string | null; createdAt: string }
-interface View { rows: Req[]; groups: Group[]; back: { id: string; label: string | null; session: number | null; asked: string | null; suggestions: Suggestion[] } | null; settings: { allowMidCycle: boolean; freezeMaxDays: number } }
+interface View { rows: Req[]; groups: Group[]; back: { id: string; label: string | null; session: number | null; asked: string | null; suggestions: Suggestion[] } | null; settings: { allowMidCycle: boolean; allowRefund?: boolean; freezeMaxDays: number } }
 interface Kid { id: string; name: string }
 
 const day = (d: string | null, ar: boolean) => (d ? new Date(d).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }) : '—')
@@ -158,6 +158,8 @@ export default function RequestsPage() {
                 <div className="space-y-1 text-sm">
                   <label className="flex min-h-10 items-center gap-2"><input type="radio" checked={timing === 'CYCLE_END'} onChange={() => setTiming('CYCLE_END')} /> {L(`At the end of the paid month${g?.endsAt ? ` (${day(g.endsAt, ar)})` : ''}`, `آخر الشهر المدفوع${g?.endsAt ? ` (${day(g.endsAt, ar)})` : ''}`)}</label>
                   <label className="flex min-h-10 items-center gap-2"><input type="radio" checked={timing === 'NOW'} onChange={() => setTiming('NOW')} /> {L('From now', 'من دلوقتي')}{!v.settings.allowMidCycle && <span className="text-xs text-amber-700">· {L('needs the manager\'s approval', 'محتاج موافقة المدير')}</span>}</label>
+                  {/* final test wave 2 (12/12, T08): say before sending that the paid month is not given back while the branch's rule is off */}
+                  {timing === 'NOW' && !v.settings.allowRefund && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{L('The money already paid for this month is not given back (branch policy) — unless the manager decides otherwise.', 'فلوس الشهر المدفوعة مابترجعش (سياسة الفرع) — إلا لو المدير قرر غير كده.')}</p>}
                 </div>
               )}
               {kind === 'CHANGE' && (

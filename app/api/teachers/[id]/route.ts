@@ -155,6 +155,15 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
     return errors.forbidden()
   }
 
+  // final test X11 (11/12): a branch manager of one place could stop an all-places instructor and leave another
+  // place's running groups without an instructor, unseen. Only someone who sees every place he teaches in may stop him.
+  if (session.user.role !== 'SUPER_ADMIN') {
+    const places = await loadPlaces(session.user as never)
+    const running = await prisma.classSection.findMany({ where: { status: 'ACTIVE', isActive: true, subjectOfferings: { some: { teacherId: id } } }, select: { campusId: true } })
+    const outside = running.filter((g) => !allowsCampus(places, g.campusId)).length
+    if (outside) return errorResponse('OTHER_PLACES', `This instructor teaches ${outside} running group(s) in places you do not manage. Ask the admin · المدرب ده بيدّي ${outside} جروب شغال في أماكن مش تبعك. كلّم الإدارة`, 403)
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.teacher.update({
       where: { id },

@@ -48,14 +48,14 @@ export function SessionsTab({ k }: { k: ChildKid }) {
           : <button type="button" className={small} onClick={() => setExcuse(key)} data-testid="will-miss">{L('Will miss it', 'هيغيب')}</button>
       }} />
       {k.areas.learning && <HomeActivityFamily studentId={k.id} />}
-      {k.areas.learning
+      {k.recordedOnly ? null : k.areas.learning
         ? <AttendanceTimeline studentId={k.id} action={(gid, date, status) => {
             const key = `${gid}|${date}`
             if (!can || status !== 'ABSENT' || !open.has(key) || sent.has(date)) return null
             return <button type="button" className={`${small} me-2`} onClick={() => setExcuse(key)} data-testid="send-excuse">{L('Send an excuse', 'عذر')}</button>
           }} />
         : <Hidden />}
-      {can && (
+      {can && !k.recordedOnly && (
         <Link href={`/dashboard/requests?s=${k.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-sm font-medium text-slate-700">
           <PauseCircle className="h-4 w-4" aria-hidden /> {L('Freeze, stop or change the time', 'تجميد أو إيقاف أو تغيير المعاد')}
         </Link>

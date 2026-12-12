@@ -106,7 +106,8 @@ export async function GET(request: NextRequest) {
       select: { firstName: true, lastName: true },
     },
     recordedByUser: {
-      select: { email: true },
+      // final test wave 2 (12/12): show the person's name, not the e-mail
+      select: { email: true, displayName: true },
     },
   }
 

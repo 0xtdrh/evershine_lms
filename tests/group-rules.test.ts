@@ -46,3 +46,17 @@ describe('group rules', () => {
     expect(rulesFingerprintText(buildGroupRules(base()))).not.toBe(rulesFingerprintText(buildGroupRules(base({ price: 900 }))))
   })
 })
+
+describe('C03 (11/12): a recorded course has its own rules', () => {
+  it('no times, size, absence or excuse sentences; price for the days', () => {
+    const items = buildGroupRules({
+      group: { requireFullPaymentToStart: true, partialPaymentCounts: false, installmentsAllowed: false, maxStudents: 1, scheduleSlots: null, unnamedHeadcount: null },
+      price: 600, pricingType: 'MONTHLY', sessionsPerCycle: 8,
+      refund: { allowed: false, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED' },
+      excuse: { autoApprove: true, daysAfter: 2 }, written: [], recorded: { plan: 'SUBSCRIPTION', days: 30 },
+    })
+    const ar = items.map((x) => x.ar).join(' | ')
+    expect(ar).toContain('600 جنيه لمدة 30 يوم')
+    expect(ar).not.toMatch(/الغياب|قايمة الانتظار|حصص/)
+  })
+})

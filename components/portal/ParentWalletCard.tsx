@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { walletNote } from '@/components/wallet/WalletLedger'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { WalletLedger, type LedgerRow } from '@/components/wallet/WalletLedger'
 import { PayAccounts, accountKey, rememberAccount } from './PayAccounts'
@@ -17,7 +18,7 @@ import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 
 interface ChildWallet { studentId: string; name: string; balance: number; reward?: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
-interface Data { wallets: ChildWallet[]; online: { enabled: boolean; feePercent: number; feeFixed: number }; accounts: { label: string; accountNumber?: string | null; accountName?: string | null; kind?: string }[]; payoutMethods: string[] }
+interface Data { wallets: ChildWallet[]; online: { enabled: boolean; feePercent: number; feeFixed: number }; accounts: { label: string; accountNumber?: string | null; accountName?: string | null; kind?: string }[]; payoutMethods: string[]; withdrawFees?: Record<string, { type: 'FIXED' | 'PERCENT'; value: number } | null> }
 type Mode = { kind: 'topup' | 'transfer' | 'withdraw'; child: ChildWallet } | null
 
 const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
@@ -36,6 +37,8 @@ export function ParentWalletCard() {
   const [payout, setPayout] = useState('')
   const refresh = () => qc.invalidateQueries({ queryKey: ['parent-wallet'] })
   const close = () => { setMode(null); setAmount(''); setFile(null); setRemarks(''); setToId(''); setPayout('') }
+  const wf = mode?.kind === 'withdraw' && data?.withdrawFees && payout ? data.withdrawFees[payout] : null
+  const withdrawFee = wf && Number(amount) > 0 ? Math.round(Math.min(Number(amount), wf.type === 'PERCENT' ? (Number(amount) * wf.value) / 100 : wf.value) * 100) / 100 : 0
   const fee = data && way === 'ONLINE' && Number(amount) > 0 ? Math.round(((Number(amount) * data.online.feePercent) / 100 + data.online.feeFixed) * 100) / 100 : 0
 
   const visibility = useMutation({
@@ -155,8 +158,15 @@ export function ParentWalletCard() {
                 <Label>{L('Money goes back by', 'الفلوس بترجع عن طريق')}</Label>
                 <Select value={payout} onValueChange={setPayout}>
                   <SelectTrigger><SelectValue placeholder={L('Choose', 'اختار')} /></SelectTrigger>
-                  <SelectContent>{data.payoutMethods.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                  <SelectContent>{data.payoutMethods.map((m) => <SelectItem key={m} value={m}>{walletNote(m)}</SelectItem>)}</SelectContent>
                 </Select>
+                {payout && Number(amount) > 0 && (
+                  <p className="rounded bg-slate-50 px-2 py-1 text-xs">
+                    {withdrawFee > 0
+                      ? <>{L('Fee', 'الرسوم')} {money(withdrawFee)} — {L('you get', 'هيوصلك')} {money(Number(amount) - withdrawFee)}</>
+                      : L('No fee for this way.', 'مفيش رسوم على الطريقة دي.')}
+                  </p>
+                )}
               </div>
             )}
             <div className="flex justify-end gap-2">

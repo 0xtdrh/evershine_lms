@@ -26,7 +26,7 @@ export async function rulesForGroup(classSectionId: string): Promise<{ items: Ru
     where: { id: classSectionId },
     select: {
       id: true, campusId: true, levelId: true, requireFullPaymentToStart: true, partialPaymentCounts: true, installmentsAllowed: true,
-      maxStudents: true, scheduleSlots: true, unnamedHeadcount: true, priceOverride: true, kind: true,
+      maxStudents: true, scheduleSlots: true, unnamedHeadcount: true, priceOverride: true, kind: true, accessPlan: true, accessDays: true,
       cycleSessions: true, level: { select: { id: true, pricingType: true, monthlyPrice: true, fullLevelPrice: true, numberOfSessions: true, numberOfMonths: true } },
     },
   })
@@ -57,6 +57,7 @@ export async function rulesForGroup(classSectionId: string): Promise<{ items: Ru
     excuse,
     written: written.map((w) => ({ ...w, scope: w.scope as RuleScope })),
     oneToOne: g.kind === 'ONE_TO_ONE' ? await getOneToOneSettings() : null,
+    recorded: g.kind === 'RECORDED' ? { plan: g.accessPlan === 'ONE_TIME' ? 'ONE_TIME' : 'SUBSCRIPTION', days: g.accessDays } : null,
   })
   return { items, hash: hash(items) }
 }

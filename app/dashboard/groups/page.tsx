@@ -864,11 +864,16 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{applies?.awaitingCount} {L('booked but not paid yet — their seats are held', 'حاجزين ولسه مادفعوش — مكانهم محجوز')}
                     </button>
                   )}
-                  {applies?.beforeStart && applies.minStudents ? (
+                  {/* E02 (11/12): «starts at N students» only while it is short of N (it showed with 2 of 2 — the server said READY) */}
+                  {applies?.beforeStart && applies.minStudents ? (detail.enrollments.filter((e) => e.status === 'ACTIVE').length < applies.minStudents ? (
                     <button type="button" onClick={() => setDetailTab('settings')} className="flex w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs text-amber-800">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{L(`Not started: it starts at ${applies.minStudents} students`, `لسه مابدأش: بيبدأ لما يوصل ${applies.minStudents} طلاب`)}
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{L(`Not started: it starts at ${applies.minStudents} students (${applies.minStudents - detail.enrollments.filter((e) => e.status === 'ACTIVE').length} missing)`, `لسه مابدأش: بيبدأ لما يوصل ${applies.minStudents} طلاب (ناقص ${applies.minStudents - detail.enrollments.filter((e) => e.status === 'ACTIVE').length})`)}
                     </button>
-                  ) : null}
+                  ) : (
+                    <p className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-start text-xs text-emerald-800">
+                      ✓ {L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${applies.minStudents} طلاب`)}
+                    </p>
+                  )) : null}
                   {(detail.feeBlocked?.length ?? 0) > 0 && (
                     <p className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{detail.feeBlocked?.length} {L('cannot move to next month until a fee is paid', 'مش هينتقلوا للشهر الجاي لحد ما رسوم تتدفع')}

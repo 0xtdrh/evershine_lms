@@ -608,12 +608,25 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
   })
 }
 
+/** C17 (11/12): staff told about a booking = only those whose places include its branch (they used to be every
+ * secretary of every branch — the family's phone went to branches that cannot even open the booking). */
+async function staffForBooking(bookingId: string, roles: string[]): Promise<string[]> {
+  const [b, users] = await Promise.all([
+    prisma.courseBooking.findUnique({ where: { id: bookingId }, select: { campusId: true } }),
+    prisma.user.findMany({ where: { isActive: true, role: { in: roles as never[] } }, select: { id: true, role: true } }),
+  ])
+  if (!b?.campusId) return users.map((u) => u.id)
+  const out: string[] = []
+  for (const u of users) if (u.role === 'SUPER_ADMIN' || allowsCampus(await loadPlaces(u), b.campusId)) out.push(u.id)
+  return out
+}
+
 async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPerson, title: { en: string; ar: string }, mode: string, review: boolean, phoneCheck = false) {
   try {
     const call = phoneCheck ? [' — call the mobile first, it is not confirmed yet', ' — كلّم الموبايل الأول، لسه ماتأكدش'] : ['', '']
-    const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'ADMIN', 'SECRETARY'] } }, select: { id: true } })
+    const staff = await staffForBooking(bookingId, ['SUPER_ADMIN', 'ADMIN', 'SECRETARY'])
     const way = mode === 'ONLINE' ? ['live online', 'لايف أونلاين'] : mode === 'RECORDED' ? ['recorded', 'مسجل'] : ['at a branch', 'في الفرع']
-    await notifyUsers(staff.map((u) => u.id), 'BOOKING_NEW', {
+    await notifyUsers(staff, 'BOOKING_NEW', {
       title: `${review ? 'Booking to approve' : 'New booking'}: ${title.en} (${way[0]})`, message: `${person.firstName} · ${guardian.firstName} ${guardian.lastName} · ${guardian.phoneNumber}${call[0]}`,
       titleAr: `${review ? 'حجز مستني موافقتك' : 'حجز جديد'}: ${title.ar} (${way[1]})`, messageAr: `${person.firstName} · ${guardian.firstName} ${guardian.lastName} · ${guardian.phoneNumber}${call[1]}`, relatedId: bookingId,
     })
@@ -623,8 +636,8 @@ async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPe
 async function tellStaffUnpaidAttending(bookingId: string) {
   try {
     const v = await bookingView(bookingId)
-    const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'ADMIN', 'SECRETARY', 'BRANCH_MANAGER'] } }, select: { id: true } })
-    await notifyUsers(staff.map((u) => u.id), 'BOOKING_NEW', {
+    const staff = await staffForBooking(bookingId, ['SUPER_ADMIN', 'ADMIN', 'SECRETARY', 'BRANCH_MANAGER'])
+    await notifyUsers(staff, 'BOOKING_NEW', {
       title: `Unpaid but attending: ${v?.who ?? ''} — ${v?.course.en ?? ''}`, message: 'The seat time ended unpaid, but the student already attends. Decide: Exclude, or give more time.',
       titleAr: `مادفعش وبيحضر: ${v?.who ?? ''} — ${v?.course.ar ?? ''}`, messageAr: 'مهلة المكان خلصت من غير دفع، بس الطالب بيحضر فعلًا. قرّر: استبعاد أو مهلة تانية.', relatedId: bookingId,
     })

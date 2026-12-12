@@ -17,24 +17,13 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { FileClock, Loader2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
+import { AUDIT_ACTION, AUDIT_TYPE_AR } from '@/lib/audit/labels'
 
 interface Row { id: string; at: string; action: string; entityType: string; entityId: string | null; changes: unknown; who: string; whoRole: string | null }
 interface Page { rows: Row[]; next: string | null; types: string[] }
 
-const TYPE_AR: Record<string, string> = {
-  Student: 'طالب', Guardian: 'ولي أمر', ClassSection: 'جروب', StudentEnrollment: 'تسجيل طالب في جروب', FeeInvoice: 'فاتورة', FeePayment: 'دفعة',
-  Teacher: 'مدرب', Expense: 'مصروف', Campus: 'فرع', Level: 'مستوى', AcademicSubject: 'كورس', Track: 'تراك', User: 'حساب',
-  DiscountAssignment: 'خصم لطالب / جروب', DiscountType: 'نوع خصم', Refund: 'استرداد', SalarySlip: 'قسيمة مرتب', MoneyAccount: 'خزنة / حساب',
-  AccountRoute: 'ربط طريقة دفع بحساب', FeeType: 'رسوم إضافية', FeeRule: 'استثناء رسوم', Holiday: 'إجازة', PaymentMethod: 'طريقة دفع',
-  PaymentAccount: 'حساب دفع للأهالي', AppSetting: 'إعداد', RolePermission: 'صلاحية دور', UserPermissionOverride: 'صلاحية شخص',
-  LocationPermissionOverride: 'صلاحية مكان', Partner: 'شريك', PartnerDeal: 'اتفاق شريك', CurriculumEdition: 'نسخة منهج', Agreement: 'اتفاقية',
-  GroupRule: 'قاعدة جروب', WalletTopUp: 'شحن محفظة', MoneyTransfer: 'تحويل بين الحسابات', CashCount: 'جرد خزنة', Budget: 'ميزانية', ExpenseCategoryDef: 'بند مصاريف',
-}
-const ACTION: Record<string, [string, string, string]> = {
-  CREATE: ['Added', 'إضافة', 'bg-emerald-50 text-emerald-700 border-emerald-200'], UPDATE: ['Changed', 'تعديل', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
-  DELETE: ['Deleted', 'مسح', 'bg-rose-50 text-rose-700 border-rose-200'], UPDATE_MANY: ['Changed many', 'تعديل جماعي', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
-  DELETE_MANY: ['Deleted many', 'مسح جماعي', 'bg-rose-50 text-rose-700 border-rose-200'], CREATE_MANY: ['Added many', 'إضافة جماعية', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-}
+const TYPE_AR = AUDIT_TYPE_AR
+const ACTION = AUDIT_ACTION
 /** Common field names in plain words (anything else shows as it is). */
 const FIELD_AR: Record<string, string> = {
   firstName: 'الاسم الأول', lastName: 'اسم العيلة', fullNameEn: 'الاسم بالإنجليزي', fullNameAr: 'الاسم بالعربي', phoneNumber: 'التليفون', phone: 'التليفون',

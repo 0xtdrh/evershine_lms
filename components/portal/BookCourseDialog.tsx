@@ -26,7 +26,7 @@ type Options = {
   branch: { id: string; name: string; groups: Group[] }[] | null
   recorded: { plans: { plan: 'ONE_TIME' | 'SUBSCRIPTION'; price: number; days: number | null }[] } | null
 }
-type Booking = { status: string; statusText: { en: string; ar: string }; holdUntil: string | null; invoice: { total: number } | null }
+type Booking = { status: string; statusText: { en: string; ar: string }; holdUntil: string | null; invoice: { total: number } | null; group?: { id: string } | null }
 type Mode = 'ONLINE' | 'RECORDED' | 'BRANCH'
 
 const opt = (on: boolean) => `w-full rounded-xl border-2 p-3 text-start transition ${on ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'}`
@@ -84,7 +84,9 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
         body: JSON.stringify({ person, slug, mode, groupId: !placing && group && group !== 'NONE' ? group : null, campusId: campus, plan: placing ? null : plan, code: o?.code?.code ?? null, experience, link: link ?? null, agree: true }),
       })
       setDone(r)
-      void qc.invalidateQueries({ queryKey: ['family'] }); void qc.invalidateQueries({ queryKey: ['family-bookings'] }); void qc.invalidateQueries({ queryKey: ['family-courses'] })
+      void qc.invalidateQueries({ queryKey: ['family-bookings'] })
+      // C03 (11/12): the family first (a booked child gets a new key), then the courses — at the same time it asked with the old key (404)
+      void qc.invalidateQueries({ queryKey: ['family'] }).then(() => qc.invalidateQueries({ queryKey: ['family-courses'], refetchType: 'active' }))
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
   }
 
@@ -93,8 +95,9 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs text-slate-500">{L('Book for', 'حجز لـ')} {o?.person.firstName ?? '…'}</p>
-            <h2 className="text-lg font-bold text-slate-900">{o ? t(o.course.title) : L('Loading…', 'بيحمّل…')}</h2>
+            {o ? <p className="text-xs text-slate-500">{L('Book for', 'حجز لـ')} {o.person.firstName}</p> : null}
+            {/* C14 (11/12): a refusal no longer leaves «حجز لـ … بيحمّل…» on top */}
+            <h2 className="text-lg font-bold text-slate-900">{o ? t(o.course.title) : err ? L('This booking is not possible', 'مينفعش الحجز ده') : L('Loading…', 'بيحمّل…')}</h2>
             {o ? <p className="text-sm text-slate-600">{L('Starts at', 'بيبدأ من')} {o.level.course} — {o.level.name}</p> : null}
           </div>
           <button type="button" onClick={onClose} aria-label={L('Close', 'اقفل')} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
@@ -106,6 +109,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
             <p className="text-sm text-slate-700">
               {done.status === 'HOLD' ? L(`Pay the first invoice (${done.invoice?.total ?? ''} EGP) before ${done.holdUntil ? new Date(done.holdUntil).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''} to confirm it. You can pay online, by wallet, or upload a transfer receipt.`, `ادفع أول فاتورة (${done.invoice?.total ?? ''} ج.م) قبل ${done.holdUntil ? new Date(done.holdUntil).toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''} علشان المكان يتأكد. تقدر تدفع أونلاين أو من المحفظة أو ترفع صورة تحويل.`)
                 : done.status === 'PLACEMENT' ? L('TechNova will contact you to know the level, then choose the right group; you will get a notification.', 'TechNova هتتواصل معاك تعرف المستوى وتختار الجروب المناسب، وهيوصلك إشعار.')
+                : done.status === 'REVIEW' && !done.group ? L('No group fits yet: TechNova will review it and call you as soon as a time opens.', 'لسه مفيش جروب مناسب: TechNova هتراجع الطلب وتكلمك أول ما يفتح ميعاد.')
                 : done.status === 'REVIEW' ? L('TechNova will confirm it soon and you will get a notification.', 'TechNova هتأكده قريب وهيوصلك إشعار.')
                 : done.status === 'WAITING' ? L('We will tell you as soon as a seat is free.', 'هنبلغك أول ما يفضى مكان.')
                 : L('Lessons open according to the course plan.', 'الدروس بتفتح حسب خطة الكورس.')}
@@ -116,7 +120,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
             </div>
           </div>
         ) : !o ? (
-          err ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{err}</p> : <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
+          err ? <div className="space-y-3"><p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{err}</p><button type="button" onClick={onClose} className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm">{L('Close', 'اقفل')}</button></div> : <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
         ) : (
           <div className="space-y-4">
             {o.askExperience ? (
@@ -154,7 +158,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
                     <button key={g.id} type="button" onClick={() => setGroup(g.id)} className={opt(group === g.id)}>
                       <b className="block text-sm">{when(g)}</b>
                       <span className="block text-xs text-slate-600">
-                        {g.startDate ? `${L('starts', 'بيبدأ')} ${new Date(g.startDate).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short' })} · ` : `${L('starting soon', 'بيبدأ قريب')} · `}
+                        {g.startDate ? `${new Date(g.startDate).getTime() <= Date.now() ? L('started', 'بدأ') : L('starts', 'بيبدأ')} ${new Date(g.startDate).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short' })} · ` : `${L('starting soon', 'بيبدأ قريب')} · `}
                         {g.full ? L('full — waiting list', 'كامل — قايمة انتظار') : g.free != null ? L(`${g.free} seats left`, `فاضل ${g.free} أماكن`) : L('seats available', 'فيه أماكن')}
                         {' · '}<span dir="ltr">{g.price.toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}{o.level.perMonth ? ` / ${L('month', 'شهر')}` : ''}{g.installments ? ` · ${L('instalments', 'تقسيط')}` : ''}
                       </span>
