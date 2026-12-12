@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Loader2, Plus } from 'lucide-react'
 
 interface Room { id: string; name: string; capacity: number; kind: string | null; isActive: boolean }
@@ -76,7 +77,7 @@ export function PlaceRooms({ campusId, canEdit }: { campusId: string; canEdit: b
             const u = data.usage.find((x) => x.roomId === r.id)
             return (
               <div key={r.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${r.isActive ? 'border-slate-200' : 'border-dashed border-slate-200 text-slate-400'}`}>
-                <span><b>{r.name}</b> · {kindLabel(r.kind)} · {L('seats', 'مكان')} {r.capacity}{!r.isActive && ` · ${L('stopped', 'موقوفة')}`}</span>
+                <span><b>{r.name}</b> · {kindLabel(r.kind)} · {L(`${r.capacity} seats`, `بتاخد ${arCount(r.capacity, AR_NOUN.student)}`)}{!r.isActive && ` · ${L('stopped', 'موقوفة')}`}</span>
                 <span className="text-xs text-slate-500">
                   {u && u.sessions.length ? `${Math.round(u.minutesPerWeek / 60 * 10) / 10} ${L('h / week', 'ساعة في الأسبوع')} · ${u.sessions.map((s) => `${s.label} (${dayName(s.dayOfWeek)} ${s.time})`).join('، ')}` : L('free all week', 'فاضية طول الأسبوع')}
                 </span>
@@ -100,7 +101,7 @@ export function PlaceRooms({ campusId, canEdit }: { campusId: string; canEdit: b
               <Button size="sm" variant="outline" className="gap-1" disabled={!nr.name || !Number(nr.capacity) || addRoom.isPending} onClick={() => addRoom.mutate()}><Plus className="h-3.5 w-3.5" />{L('Add room', 'ضيف قاعة')}</Button>
             </div>
           )}
-          {data.unplaced > 0 && <p className="text-xs text-amber-700">⚠ {L(`${data.unplaced} weekly branch session(s) here have no room yet — set them in each group's schedule.`, `${data.unplaced} حصة أسبوعية في الفرع هنا لسه ملهاش قاعة — حددها من مواعيد كل جروب.`)}</p>}
+          {data.unplaced > 0 && <p className="text-xs text-amber-700">⚠ {L(`${data.unplaced} weekly branch session(s) here have no room yet — set them in each group's schedule.`, `${arCount(data.unplaced, AR_NOUN.session)} في الأسبوع في الفرع هنا لسه ملهاش قاعة — حددها من مواعيد كل جروب.`)}</p>}
         </div>
       )}
 

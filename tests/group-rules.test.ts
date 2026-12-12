@@ -16,7 +16,7 @@ describe('group rules', () => {
     const en = r.map((x) => x.en).join(' ')
     expect(en).toContain('Sunday 17:00, Thursday 17:00')
     expect(en).toContain('Fee: 850 EGP per month (8 sessions)')
-    expect(en).toContain('full fee must be paid before the group starts')
+    expect(en).toContain('full fee must be paid before the student starts attending')
     expect(en).toContain('instalments is not allowed')
     expect(en).toContain('At most 8 students')
     expect(en).toContain('administration fee of 50 EGP')
@@ -24,7 +24,7 @@ describe('group rules', () => {
   })
   it('no refunds / instalments allowed / review of excuses', () => {
     const en = buildGroupRules(base({ group: { ...base().group, requireFullPaymentToStart: false, partialPaymentCounts: true, installmentsAllowed: true }, refund: { allowed: false, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED' }, excuse: { autoApprove: false, daysAfter: 3 } })).map((x) => x.en).join(' ')
-    expect(en).toContain('Paying part of the fee is enough')
+    expect(en).toContain('still not paid (even in part)')
     expect(en).toContain('instalments is allowed')
     expect(en).toContain('not refunded')
     expect(en).toContain('reviewed by TechNova')
@@ -69,5 +69,47 @@ describe('RL02 (12/12): the refund time limit is written to the family', () => {
   it('no sentence without the limit', () => {
     const en = buildGroupRules(base()).map((x) => x.en).join(' ')
     expect(en).not.toContain('only up to')
+  })
+})
+
+describe('12/12 (owner): every rule fits the child\'s own group', () => {
+  const O2O = { cancelHours: 24, postponesPerMonth: 2, noShowWaitMinutes: 15, noShowLimit: 3 }
+  it('One-to-One: no size / waiting list, no group absence or excuse sentences, the fixed time instead of «taken out»', () => {
+    const ar = buildGroupRules(base({ group: { ...base().group, maxStudents: 1 }, oneToOne: O2O, oneToOnePlan: 'MONTH' })).map((x) => x.ar).join(' | ')
+    expect(ar).not.toMatch(/قايمة الانتظار|عذر الغياب|الغياب بيتحسب من الحصص|يتشال من الجروب|قبل ما الطالب يبدأ يحضر/)
+    expect(ar).toContain('الحصص ممكن تتوقف')
+    expect(ar).toContain('One-to-One: الحصة بتتأجل')
+  })
+  it('One-to-One package / per session: the price says what it buys', () => {
+    expect(buildGroupRules(base({ oneToOne: O2O, oneToOnePlan: 'PACKAGE', price: 2000 })).map((x) => x.ar).join(' ')).toContain('2000 جنيه للباقة (8 حصص)')
+    expect(buildGroupRules(base({ oneToOne: O2O, oneToOnePlan: 'SESSION', price: 300, sessionsPerCycle: 1 })).map((x) => x.en).join(' ')).toContain('300 EGP for 1 session')
+  })
+  it('online sessions are named, with when the Join button opens', () => {
+    const ar = buildGroupRules(base({ group: { ...base().group, scheduleSlots: [{ dayOfWeek: 0, time: '17:00', mode: 'BRANCH' }, { dayOfWeek: 2, time: '18:00', mode: 'ONLINE' }] } })).map((x) => x.ar).join(' | ')
+    expect(ar).toContain('الأحد 17:00 (في الفرع)، الثلاثاء 18:00 (أونلاين)')
+    expect(ar).toContain('بيفتح قبل الحصة بـ 10 دقايق')
+    expect(buildGroupRules(base()).map((x) => x.ar).join(' ')).not.toContain('أونلاين')
+  })
+  it('a whole-level price: «half the sessions of the level», not «the month»', () => {
+    const ar = buildGroupRules(base({ pricingType: 'FULL_LEVEL' })).map((x) => x.ar).join(' ')
+    expect(ar).toContain('للمستوى كله')
+    expect(ar).toContain('بعد نص حصص المستوى')
+  })
+  it('the group policy decides: after payment with a minimum part, minimum students to start', () => {
+    const g = { ...base().group, requireFullPaymentToStart: false, installmentsAllowed: true, partialPaymentCounts: true }
+    const ar = buildGroupRules(base({ group: g, policy: { entry: 'AFTER_PAYMENT', minStudents: 4, countPaidOnly: true, minPartPercent: 50 } })).map((x) => x.ar).join(' | ')
+    expect(ar).toContain('أول ما يتدفع 50% من الفاتورة')
+    expect(ar).toContain('الجروب بيبدأ لما يكمل 4 طلاب دفعوا')
+    expect(ar).toContain('(ولو جزء منها)')
+    const now = buildGroupRules(base({ group: g, policy: { entry: 'NOW', minStudents: null, countPaidOnly: false, minPartPercent: null } })).map((x) => x.ar).join(' ')
+    expect(now).not.toContain('المكان بيتحجز')
+  })
+  it('no «part is enough» while instalments are not allowed (it could never happen)', () => {
+    const ar = buildGroupRules(base({ group: { ...base().group, partialPaymentCounts: true, installmentsAllowed: false } })).map((x) => x.ar).join(' ')
+    expect(ar).not.toContain('ولو جزء منها')
+    expect(ar).toContain('التقسيط مش مسموح')
+  })
+  it('a holiday moves the session (every kind with sessions)', () => {
+    expect(buildGroupRules(base()).map((x) => x.ar).join(' ')).toContain('الحصة بتتأجل للميعاد اللي بعده')
   })
 })

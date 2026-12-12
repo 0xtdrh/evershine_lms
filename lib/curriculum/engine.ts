@@ -152,15 +152,15 @@ export async function getEdition(v: Viewer, editionId: string) {
 
 /** New edition of a level: blank (one empty session per planned session) or a copy of another edition. */
 export async function createEdition(v: Viewer, levelId: string, copyFromId?: string | null, notes?: string | null, variantId?: string | null): Promise<Outcome<{ id: string; number: number }>> {
-  if (!v.canEdit) return fail('FORBIDDEN', 'You cannot write curriculum')
+  if (!v.canEdit) return fail('FORBIDDEN', 'You cannot write curriculum · مش مسموحلك تكتب في المنهج')
   const level = await prisma.level.findUnique({ where: { id: levelId }, select: { id: true, numberOfSessions: true } })
-  if (!level) return fail('NOT_FOUND', 'Level not found')
+  if (!level) return fail('NOT_FOUND', 'Level not found · المستوى مش موجود')
   // a02: the new version belongs to one curriculum of the level (null = main)
-  if (variantId && !(await prisma.curriculumVariant.findFirst({ where: { id: variantId, levelId }, select: { id: true } }))) return fail('NOT_FOUND', 'Curriculum not found for this level')
+  if (variantId && !(await prisma.curriculumVariant.findFirst({ where: { id: variantId, levelId }, select: { id: true } }))) return fail('NOT_FOUND', 'Curriculum not found for this level · المنهج ده مش موجود للمستوى')
   let source: { id: string; levelId: string } | null = null
   if (copyFromId) {
     source = await prisma.curriculumEdition.findUnique({ where: { id: copyFromId }, select: { id: true, levelId: true } })
-    if (!source) return fail('NOT_FOUND', 'Version to copy not found')
+    if (!source) return fail('NOT_FOUND', 'Version to copy not found · النسخة اللي هتنسخ منها مش موجودة')
   }
   const created = await prisma.$transaction(async (tx) => {
     const last = await tx.curriculumEdition.findFirst({ where: { levelId }, orderBy: { number: 'desc' }, select: { number: true } })
@@ -191,14 +191,14 @@ export async function copySessions(tx: Prisma.TransactionClient, fromEditionId: 
 }
 
 export async function changeEditionStatus(v: Viewer, editionId: string, action: EditionAction): Promise<Outcome<{ status: string }>> {
-  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change curriculum')
+  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change curriculum · مش مسموحلك تغيّر المنهج')
   const e = await prisma.curriculumEdition.findUnique({ where: { id: editionId } })
-  if (!e) return fail('NOT_FOUND', 'Version not found')
+  if (!e) return fail('NOT_FOUND', 'Version not found · النسخة مش موجودة')
   const to = nextStatus(e.status, action, v.canApprove)
-  if (!to) return fail('BAD_STATUS', `Cannot ${action} a ${e.status.toLowerCase().replace('_', ' ')} version`)
+  if (!to) return fail('BAD_STATUS', `Cannot ${action} a ${e.status.toLowerCase().replace('_', ' ')} version · الخطوة دي مش متاحة للنسخة في حالتها دلوقتي`)
   if (to === 'IN_REVIEW' || to === 'PUBLISHED') {
     const empty = await prisma.curriculumSession.count({ where: { editionId, titleEn: '', titleAr: '' } })
-    if (empty) return fail('INCOMPLETE', `${empty} session(s) still have no title`)
+    if (empty) return fail('INCOMPLETE', `${empty} session(s) still have no title · فيه ${empty} ${empty === 1 ? 'حصة' : empty === 2 ? 'حصتين' : 'حصص'} لسه من غير عنوان`)
   }
   await prisma.$transaction(async (tx) => {
     if (to === 'PUBLISHED') {
@@ -225,10 +225,10 @@ export async function changeEditionStatus(v: Viewer, editionId: string, action: 
 }
 
 export async function deleteDraft(v: Viewer, editionId: string): Promise<Outcome> {
-  if (!v.canDelete) return fail('FORBIDDEN', 'You cannot delete curriculum')
+  if (!v.canDelete) return fail('FORBIDDEN', 'You cannot delete curriculum · مش مسموحلك تمسح المنهج')
   const e = await prisma.curriculumEdition.findUnique({ where: { id: editionId } })
-  if (!e) return fail('NOT_FOUND', 'Version not found')
-  if (e.status !== 'DRAFT') return fail('BAD_STATUS', 'Only a draft can be deleted')
+  if (!e) return fail('NOT_FOUND', 'Version not found · النسخة مش موجودة')
+  if (e.status !== 'DRAFT') return fail('BAD_STATUS', 'Only a draft can be deleted · المسودة بس اللي تتمسح')
   const sessionIds = (await prisma.curriculumSession.findMany({ where: { editionId }, select: { id: true } })).map((s) => s.id)
   await prisma.$transaction([
     prisma.curriculumBlock.deleteMany({ where: { sessionId: { in: sessionIds } } }),
@@ -254,12 +254,12 @@ export async function editionForGroup(classSectionId: string) {
 // ───────────────────────── sessions ─────────────────────────
 
 async function editableSession(v: Viewer, sessionId: string) {
-  if (!v.canEdit) return { err: fail('FORBIDDEN', 'You cannot write curriculum') }
+  if (!v.canEdit) return { err: fail('FORBIDDEN', 'You cannot write curriculum · مش مسموحلك تكتب في المنهج') }
   const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId } })
-  if (!s) return { err: fail('NOT_FOUND', 'Session not found') }
+  if (!s) return { err: fail('NOT_FOUND', 'Session not found · الحصة مش موجودة') }
   const e = await prisma.curriculumEdition.findUnique({ where: { id: s.editionId } })
-  if (!e) return { err: fail('NOT_FOUND', 'Version not found') }
-  if (e.status !== 'DRAFT') return { err: fail('LOCKED', 'Only a draft can be changed — make a new version to edit a published curriculum') }
+  if (!e) return { err: fail('NOT_FOUND', 'Version not found · النسخة مش موجودة') }
+  if (e.status !== 'DRAFT') return { err: fail('LOCKED', 'Only a draft can be changed — make a new version to edit a published curriculum · المسودة بس اللي تتعدّل — اعمل نسخة جديدة علشان تعدّل منهج منشور') }
   return { s, e }
 }
 
@@ -322,28 +322,28 @@ export async function updateSession(v: Viewer, sessionId: string, patch: Session
  * changed on a published version too (curriculum editors and approvers). null clears it.
  */
 export async function setSessionGate(v: Viewer, sessionId: string, gate: SessionGate | null): Promise<Outcome> {
-  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change curriculum settings')
+  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change curriculum settings · مش مسموحلك تغيّر إعدادات المنهج')
   const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true } })
-  if (!s) return fail('NOT_FOUND', 'Session not found')
+  if (!s) return fail('NOT_FOUND', 'Session not found · الحصة مش موجودة')
   await prisma.curriculumSession.update({ where: { id: sessionId }, data: { gate: gate ? (gate as unknown as Prisma.InputJsonValue) : Prisma.DbNull } })
   return { ok: true }
 }
 
 /** S102: how a session's lesson is shown (a setting: may change on a published version too). */
 export async function setSessionDisplay(v: Viewer, sessionId: string, display: import('@/lib/lms/display').SessionDisplay | null): Promise<Outcome> {
-  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change curriculum settings')
+  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change curriculum settings · مش مسموحلك تغيّر إعدادات المنهج')
   const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true } })
-  if (!s) return fail('NOT_FOUND', 'Session not found')
+  if (!s) return fail('NOT_FOUND', 'Session not found · الحصة مش موجودة')
   await prisma.curriculumSession.update({ where: { id: sessionId }, data: { display: display ? (display as unknown as Prisma.InputJsonValue) : Prisma.DbNull } })
   return { ok: true }
 }
 
 /** Adds a session at the end of a draft edition. */
 export async function addSession(v: Viewer, editionId: string): Promise<Outcome<{ id: string }>> {
-  if (!v.canEdit) return fail('FORBIDDEN', 'You cannot write curriculum')
+  if (!v.canEdit) return fail('FORBIDDEN', 'You cannot write curriculum · مش مسموحلك تكتب في المنهج')
   const e = await prisma.curriculumEdition.findUnique({ where: { id: editionId } })
-  if (!e) return fail('NOT_FOUND', 'Version not found')
-  if (e.status !== 'DRAFT') return fail('LOCKED', 'Only a draft can be changed')
+  if (!e) return fail('NOT_FOUND', 'Version not found · النسخة مش موجودة')
+  if (e.status !== 'DRAFT') return fail('LOCKED', 'Only a draft can be changed · المسودة بس اللي تتعدّل')
   const last = await prisma.curriculumSession.findFirst({ where: { editionId }, orderBy: { number: 'desc' }, select: { number: true } })
   const s = await prisma.curriculumSession.create({ data: { editionId, number: (last?.number ?? 0) + 1 } })
   return { ok: true, value: { id: s.id } }
@@ -402,7 +402,7 @@ export async function addBlock(v: Viewer, sessionId: string, input: BlockInput):
 
 export async function updateBlock(v: Viewer, blockId: string, input: BlockInput): Promise<Outcome> {
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId } })
-  if (!b) return fail('NOT_FOUND', 'Content not found')
+  if (!b) return fail('NOT_FOUND', 'Content not found · المحتوى مش موجود')
   const r = await editableSession(v, b.sessionId)
   if (r.err) return r.err
   let data: Prisma.InputJsonValue | undefined
@@ -425,7 +425,7 @@ export async function updateBlock(v: Viewer, blockId: string, input: BlockInput)
 
 export async function deleteBlock(v: Viewer, blockId: string): Promise<Outcome> {
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId } })
-  if (!b) return fail('NOT_FOUND', 'Content not found')
+  if (!b) return fail('NOT_FOUND', 'Content not found · المحتوى مش موجود')
   const r = await editableSession(v, b.sessionId)
   if (r.err) return r.err
   await prisma.curriculumBlock.delete({ where: { id: blockId } })
@@ -437,7 +437,7 @@ export async function reorderBlocks(v: Viewer, sessionId: string, ids: string[])
   const r = await editableSession(v, sessionId)
   if (r.err) return r.err
   const existing = await prisma.curriculumBlock.findMany({ where: { sessionId }, select: { id: true } })
-  if (existing.length !== ids.length || !existing.every((b) => ids.includes(b.id))) return fail('INVALID', 'The list of content does not match')
+  if (existing.length !== ids.length || !existing.every((b) => ids.includes(b.id))) return fail('INVALID', 'The list of content does not match · ترتيب المحتوى مش مطابق، حدّث الصفحة')
   await prisma.$transaction(ids.map((id, i) => prisma.curriculumBlock.update({ where: { id }, data: { order: i + 1 } })))
   return { ok: true }
 }
@@ -445,17 +445,17 @@ export async function reorderBlocks(v: Viewer, sessionId: string, ids: string[])
 // ───────────────────────── review comments ─────────────────────────
 
 export async function addComment(v: Viewer, sessionId: string, body: string): Promise<Outcome> {
-  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot comment')
+  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot comment · مش مسموحلك تعلّق')
   const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true } })
-  if (!s) return fail('NOT_FOUND', 'Session not found')
+  if (!s) return fail('NOT_FOUND', 'Session not found · الحصة مش موجودة')
   await prisma.curriculumComment.create({ data: { sessionId, authorId: v.userId, body: body.trim().slice(0, 5000) } })
   return { ok: true }
 }
 
 export async function setCommentResolved(v: Viewer, commentId: string, resolved: boolean): Promise<Outcome> {
-  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change comments')
+  if (!v.canEdit && !v.canApprove) return fail('FORBIDDEN', 'You cannot change comments · مش مسموحلك تغيّر التعليقات')
   const c = await prisma.curriculumComment.findUnique({ where: { id: commentId } })
-  if (!c) return fail('NOT_FOUND', 'Comment not found')
+  if (!c) return fail('NOT_FOUND', 'Comment not found · التعليق مش موجود')
   await prisma.curriculumComment.update({ where: { id: commentId }, data: { resolved } })
   return { ok: true }
 }
@@ -494,12 +494,12 @@ export interface ImportFile {
 
 /** Imports an exported file as a NEW draft edition of a level. Every block is validated again. */
 export async function importEdition(v: Viewer, levelId: string, file: ImportFile): Promise<Outcome<{ id: string; number: number }>> {
-  if (!v.canEdit) return fail('FORBIDDEN', 'You cannot write curriculum')
-  if (file?.format !== EXPORT_FORMAT) return fail('INVALID', 'This is not a TechNova curriculum file')
+  if (!v.canEdit) return fail('FORBIDDEN', 'You cannot write curriculum · مش مسموحلك تكتب في المنهج')
+  if (file?.format !== EXPORT_FORMAT) return fail('INVALID', 'This is not a TechNova curriculum file · ده مش ملف منهج TechNova')
   const level = await prisma.level.findUnique({ where: { id: levelId }, select: { id: true } })
-  if (!level) return fail('NOT_FOUND', 'Level not found')
+  if (!level) return fail('NOT_FOUND', 'Level not found · المستوى مش موجود')
   const sessions = (file.sessions ?? []).slice(0, 200)
-  if (!sessions.length) return fail('INVALID', 'The file has no sessions')
+  if (!sessions.length) return fail('INVALID', 'The file has no sessions · الملف مافيهوش حصص')
   const extraSites = (await getToolSettings()).extra
   for (const [i, s] of sessions.entries()) {
     for (const b of s.blocks ?? []) {

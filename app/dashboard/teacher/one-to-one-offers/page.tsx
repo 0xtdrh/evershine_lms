@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { UserCheck } from 'lucide-react'
+import { sessionDay } from '@/lib/dates/session-day'
 
 interface Offer { id: string; level: string; place: string; slots: { dayOfWeek: number; time: string; mode?: string }[]; expiresAt: string | null; students: string[] }
 
@@ -33,10 +34,10 @@ function MySessions() {
       {data.map((g) => (
         <Card key={g.id}><CardContent className="space-y-2 pt-4 text-sm">
           <p className="font-semibold">{g.name}</p>
-          <p className="text-slate-600">{g.sessions.map((s) => `${s.date} ${s.time}`).join('، ') || L('No coming sessions', 'مفيش حصص جاية')}</p>
+          <p className="text-slate-600">{g.sessions.map((s) => `${L(sessionDay(s.date, false), sessionDay(s.date, true))} ${s.time}`).join('، ') || L('No coming sessions', 'مفيش حصص جاية')}</p>
           {g.sessions.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <select className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm" aria-label={L('Session', 'الحصة')} value={pick[g.id] ?? ''} onChange={(e) => setPick({ ...pick, [g.id]: e.target.value })}><option value="">{L('I cannot come on', 'مش هقدر أجي يوم')}</option>{g.sessions.map((s) => <option key={s.date} value={s.date}>{s.date} {s.time}</option>)}</select>
+              <select className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm" aria-label={L('Session', 'الحصة')} value={pick[g.id] ?? ''} onChange={(e) => setPick({ ...pick, [g.id]: e.target.value })}><option value="">{L('I cannot come on', 'مش هقدر أجي يوم')}</option>{g.sessions.map((s) => <option key={s.date} value={s.date}>{L(sessionDay(s.date, false), sessionDay(s.date, true))} {s.time}</option>)}</select>
               <Input className="h-9 min-w-[12rem] flex-1" placeholder={L('Reason', 'السبب')} value={why[g.id] ?? ''} onChange={(e) => setWhy({ ...why, [g.id]: e.target.value })} />
               <Button size="sm" variant="outline" disabled={!pick[g.id] || (why[g.id] ?? '').trim().length < 2 || go.isPending} onClick={() => go.mutate(g.id)}>{L('Send the apology', 'ابعت الاعتذار')}</Button>
             </div>

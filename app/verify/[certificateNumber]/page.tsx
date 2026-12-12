@@ -13,7 +13,7 @@ import { SitePage } from '@/components/site/SitePage'
 import LegacyVerifyPage from '@/components/verify/LegacyVerifyPage'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: { absolute: 'Certificate check — TechNova' }, robots: { index: false, follow: false } }
+export const metadata = { title: { absolute: 'تأكّد من شهادة | TechNova' }, robots: { index: false, follow: false } }
 
 export default async function VerifyCertificatePage({ params, searchParams }: { params: Promise<{ certificateNumber: string }>; searchParams: Promise<{ c?: string }> }) {
   const { certificateNumber } = await params

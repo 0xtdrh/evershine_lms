@@ -17,6 +17,7 @@ import { Markdown } from './BlockView'
 import { AssignmentForm, blankAssignment } from '@/components/assignments/AssignmentForm'
 import { QuizForm, blankQuiz } from '@/components/quizzes/QuizForm'
 import { L } from '@/lib/i18n/client'
+import { Label } from '@/components/ui/label'
 
 interface Sign { timestamp: number; signature: string; cloudName: string; apiKey: string; folder: string; allowedFormats: string; type: string }
 export interface Media { publicId: string; resourceType: 'image' | 'video' | 'raw'; format?: string; bytes?: number; originalName?: string }
@@ -155,7 +156,7 @@ export function BlockForm({ value, onChange, subjectId }: { value: BlockDraft; o
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!d.downloadable} onChange={(e) => set({ downloadable: e.target.checked })} /> {L('Allow download (otherwise a PDF opens inside the page only)', 'اسمح بالتحميل (غير كده الـ PDF بيتفتح جوه الصفحة بس)')}</label>
         </>
       )}
-      {value.type === 'LINK' && <Input placeholder="https://…" value={(d.url as string) ?? ''} onChange={(e) => set({ url: e.target.value })} />}
+      {value.type === 'LINK' && <div className="space-y-1"><Label>{L('Link', 'اللينك')}</Label><Input dir="ltr" placeholder="https://…" value={(d.url as string) ?? ''} onChange={(e) => set({ url: e.target.value })} /></div>}
       {value.type === 'CODE' && (
         <>
           <Select value={(d.language as string) ?? 'python'} onValueChange={(l) => set({ language: l })}>

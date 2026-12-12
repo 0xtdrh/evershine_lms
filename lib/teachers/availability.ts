@@ -51,9 +51,9 @@ export async function checkTeacherForGroup(teacherId: string, g: GroupRow, slots
   if (!p) return null
   const who = `${teacher?.firstName ?? ''} ${teacher?.lastName ?? ''}`.trim()
   const at = `${DAY_EN[p.slot.dayOfWeek]} ${p.slot.time}`, atAr = `${DAY_AR[p.slot.dayOfWeek]} ${p.slot.time}`
-  if (p.kind === 'HOURS') return `${who}: ${at} is outside his working hours · ${who}: ${atAr} برا ساعات شغله`
+  if (p.kind === 'HOURS') return `${who}: ${at} is outside the instructor's working hours · ${who}: ${atAr} برا ساعات العمل المتسجلة للمدرب`
   if (p.kind === 'CLASH') return `${who}: ${at} clashes with ${p.other!.label} · ${who}: ${atAr} متعارض مع ${p.other!.label}`
-  return `${who}: ${at} — he is in another branch that day (${p.other!.label}) · ${who}: ${atAr} — عنده فرع تاني اليوم ده (${p.other!.label})`
+  return `${who}: ${at} — already teaching in another branch that day (${p.other!.label}) · ${who}: ${atAr} — المدرب في فرع تاني اليوم ده (${p.other!.label})`
 }
 
 /** Is this instructor free for one session? (hours + no clash) — for substitute suggestions. */

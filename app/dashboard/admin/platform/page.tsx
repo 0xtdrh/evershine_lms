@@ -61,7 +61,7 @@ export default function PlatformPage() {
             <CardContent className="flex flex-wrap gap-4 text-sm">
               {(['staff', 'portal'] as const).map((k) => (
                 <label key={k} className="flex items-center gap-2">
-                  {k === 'staff' ? 'Staff' : 'Parents & students'}
+                  {k === 'staff' ? L('Staff', 'الموظفين') : L('Parents & students', 'الأهل والطلاب')}
                   <Select value={language[k]} onValueChange={(v) => setLanguage({ ...language, [k]: v as 'en' | 'ar' })} disabled={!canEdit}>
                     <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="en">{L('English', 'English')}</SelectItem><SelectItem value="ar">العربية</SelectItem></SelectContent>

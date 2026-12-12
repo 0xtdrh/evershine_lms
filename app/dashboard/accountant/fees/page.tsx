@@ -236,7 +236,7 @@ function IssueInvoiceTab() {
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
       <div className="space-y-4">
         <Card>
-          <CardHeader><CardTitle className="text-base">{L('1. Select Student', '١. اختار الطالب')}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{L('1. Select Student', '1. اختار الطالب')}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -276,7 +276,7 @@ function IssueInvoiceTab() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle className="text-base">{L('2. Invoice Details', '٢. بيانات الفاتورة')}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{L('2. Invoice Details', '2. بيانات الفاتورة')}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="inv-month">{L('Month', 'الشهر')}</Label>
@@ -307,7 +307,7 @@ function IssueInvoiceTab() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{L('3. Fee Line Items', '٣. بنود الفاتورة')}</CardTitle>
+          <CardTitle className="text-base">{L('3. Fee Line Items', '3. بنود الفاتورة')}</CardTitle>
           <CardDescription>{L('Each charge appears separately on the student\'s invoice.', 'كل بند بيظهر لوحده في فاتورة الطالب.')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

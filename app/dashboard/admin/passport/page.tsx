@@ -17,7 +17,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { AccessDenied } from '@/components/AccessDenied'
 import QRScannerModal from '@/components/QRScannerModal'
 import { StampBadge, stampPng, stampSvg } from '@/components/passport/StampBadge'
-import { AUTO_RULES, STAMP_SHAPES } from '@/lib/passport/rules'
+import { AUTO_RULES, autoRuleText, STAMP_SHAPES } from '@/lib/passport/rules'
 import { FIELD_KEYS, FIELD_LABELS, isMonthDay, sealSvg, seasonDates, type FieldKey, type Season } from '@/lib/passport/book'
 import { PassportCover, Seal } from '@/components/passport/PassportBook'
 import { removeWhiteBackground } from '@/lib/images/remove-white'
@@ -390,7 +390,7 @@ export default function PassportAdminPage() {
                   {list.map((s) => (
                     <div key={s.id} className={`flex flex-col items-center gap-1 text-center ${s.active ? '' : 'opacity-40'}`}>
                       <StampBadge stamp={{ ...s, nameAr: s.nameAr || s.nameEn }} ar={ar} size={110} />
-                      <p className="text-[11px] text-slate-500">{s.kind === 'AUTO' && s.rule ? (ar ? AUTO_RULES[s.rule]?.ar : AUTO_RULES[s.rule]?.en)?.replace('N', String(s.threshold ?? 'N')) : ''}{s.secret ? ` · ${L('secret', 'سرّي')}` : ''} · {s.awards} {L('given', 'اتاخد')}</p>
+                      <p className="text-[11px] text-slate-500">{[s.kind === 'AUTO' && s.rule ? autoRuleText(s.rule, s.threshold, ar) : '', s.secret ? L('secret', 'سرّي') : '', s.awards === 0 ? L('not given yet', 'لسه محدش خده') : L(`given ${s.awards} times`, `اتاخد ${s.awards === 1 ? 'مرة' : s.awards === 2 ? 'مرتين' : `${s.awards} ${s.awards >= 3 && s.awards <= 10 ? 'مرات' : 'مرة'}`}`)].filter(Boolean).join(' · ')}</p>
                       <div className="flex flex-wrap justify-center gap-1">
                         {canEdit && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEdit(s)}>{L('Edit', 'تعديل')}</Button>}
                         {s.kind === 'EVENT' && s.active && <Button size="sm" className="h-7 gap-1 text-xs" onClick={() => setScan(s)}><ScanLine className="h-3 w-3" /> {L('Scan', 'Scan')}</Button>}

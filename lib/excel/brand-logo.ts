@@ -25,6 +25,28 @@ const LOGO_PATH = '/brand/bglogo.png'
 const LOGO_FALLBACK_PATH = '/brand/logo-primary-web.png'
 
 /**
+ * S49 (12/12): the logo bytes. In the browser a relative fetch works; on the SERVER (every Excel made by an API route)
+ * a relative fetch always failed, so server Excel files had no logo. There: read public/ from the disk (local / VPS),
+ * else fetch the site's full address (Vercel serves public/ from its CDN). Node's fs is reached through
+ * process.getBuiltinModule so no browser / edge bundle ever pulls it in.
+ */
+async function logoBytes(path: string): Promise<Uint8Array | null> {
+  if (typeof window !== 'undefined') {
+    const r = await fetch(path)
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null
+  }
+  const proc = (globalThis as { process?: { cwd?: () => string; env?: Record<string, string | undefined>; getBuiltinModule?: (m: string) => unknown } }).process
+  try {
+    const fs = proc?.getBuiltinModule?.('fs') as { readFileSync: (p: string) => Uint8Array } | undefined
+    if (fs && proc?.cwd) return new Uint8Array(fs.readFileSync(`${proc.cwd()}/public${path}`))
+  } catch { /* not on this disk — try the site address */ }
+  const base = proc?.env?.NEXTAUTH_URL || proc?.env?.NEXT_PUBLIC_APP_URL || (proc?.env?.VERCEL_URL ? `https://${proc.env.VERCEL_URL}` : '')
+  if (!base) return null
+  const r = await fetch(new URL(path, base))
+  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null
+}
+
+/**
  * Fetches the academy logo and adds it to an ExcelJS workbook.
  *
  * @returns The image ID for use with worksheet.addImage(), or null
@@ -34,11 +56,8 @@ export async function addBrandLogo(workbook: ExcelJS.Workbook): Promise<number |
   // Try primary logo first, then fallback
   for (const path of [LOGO_PATH, LOGO_FALLBACK_PATH]) {
     try {
-      const response = await fetch(path)
-      if (!response.ok) continue
-
-      const buffer = await response.arrayBuffer()
-      const bytes = new Uint8Array(buffer)
+      const bytes = await logoBytes(path)
+      if (!bytes) continue
 
       // WHY manual base64: ExcelJS accepts base64 strings for images.
       // Buffer.from().toString('base64') is not available in browser

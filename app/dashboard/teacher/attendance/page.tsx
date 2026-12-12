@@ -235,7 +235,10 @@ export default function TeacherAttendancePage() {
     }),
     onSuccess: () => {
       const a = Object.values(statusMap).filter((x) => x === 'ABSENT').length, l = Object.values(statusMap).filter((x) => x === 'LATE').length
-      notify.success(L('Attendance saved', 'الحضور اتحفظ'), { description: a + l ? L(`${a} absent, ${l} late — their families are told.`, `${a} غياب و${l} تأخير — أولياء أمورهم هيتبلّغوا.`) : L('Everyone present.', 'الكل حاضر.') })
+      const ex = Object.values(statusMap).filter((x) => x === 'EXCUSED').length
+      // S60 (12/12): «everyone present» only when nobody is absent, late or excused
+      const parts = [a && L(`${a} absent`, `${a} غياب`), l && L(`${l} late`, `${l} تأخير`), ex && L(`${ex} excused`, `${ex} بعذر`)].filter(Boolean).join(L(', ', ' و'))
+      notify.success(L('Attendance saved', 'الحضور اتحفظ'), { description: a + l ? L(`${parts} — their families are told.`, `${parts} — أولياء أمورهم هيتبلّغوا.`) : ex ? parts : L('Everyone present.', 'الكل حاضر.') })
       refetch(); qc.invalidateQueries({ queryKey: ['group-lessons', classSectionId] }); qc.invalidateQueries({ queryKey: ['session-report', classSectionId] }) },
     onError:   (e: Error) => notify.error(e.message),
   })

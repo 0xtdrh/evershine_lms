@@ -16,6 +16,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Plus, Trash2, UserCheck } from 'lucide-react'
 import { PLAN_LABEL, quote, type Plan, type PriceRow } from '@/lib/one-to-one/rules'
 import { suggestParentPresent } from '@/lib/one-to-one/request-rules'
+import { sessionDay } from '@/lib/dates/session-day'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface PlanRow { plan: Plan; sessions: number; price: number; siblingPrice: number | null; minutes: number | null }
 interface Options {
@@ -58,7 +60,7 @@ function MyBookings({ studentId }: { studentId: string }) {
             <p className="font-semibold">{b.level}</p>
             {b.apologies.map((a) => (
               <div key={a.id} className="space-y-2 rounded bg-amber-50 p-2 text-xs">
-                <p className="font-semibold text-amber-800">{L(`The instructor cannot come on ${a.date}. What would you like?`, `المدرب اعتذر عن حصة ${a.date}. تحب إيه؟`)}</p>
+                <p className="font-semibold text-amber-800">{L(`The instructor cannot come on ${sessionDay(a.date, false)}. What would you like?`, `المدرب اعتذر عن حصة ${sessionDay(a.date, true)}. تحب إيه؟`)}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" disabled={send.isPending} onClick={() => send.mutate({ eventId: a.id, choice: 'SUBSTITUTE' })}>{L('A substitute instructor', 'مدرب بديل')}</Button>
                   <Input type="date" aria-label={L('New date', 'الميعاد الجديد')} className="h-9 w-40" value={f[a.id]?.newDate ?? ''} onChange={(e) => set(a.id, { newDate: e.target.value })} />
@@ -70,7 +72,7 @@ function MyBookings({ studentId }: { studentId: string }) {
             <p className="text-slate-600">{b.sessions.map((s) => `${dayName(new Date(`${s.date}T00:00:00Z`).getUTCDay())} ${s.date} ${s.time}${s.minutes ? ` (${s.minutes} ${L('min', 'دقيقة')})` : ''}`).join('، ') || L('No coming sessions', 'مفيش حصص جاية')}</p>
             {b.sessions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <select className={sel} aria-label={L('Session to move', 'الحصة اللي هتتأجل')} value={f[b.id]?.date ?? ''} onChange={(e) => set(b.id, { date: e.target.value })}><option value="">{L('Move a session', 'أجّل حصة')}</option>{b.sessions.map((s) => <option key={s.date} value={s.date}>{s.date} {s.time}</option>)}</select>
+                <select className={sel} aria-label={L('Session to move', 'الحصة اللي هتتأجل')} value={f[b.id]?.date ?? ''} onChange={(e) => set(b.id, { date: e.target.value })}><option value="">{L('Move a session', 'أجّل حصة')}</option>{b.sessions.map((s) => <option key={s.date} value={s.date}>{L(sessionDay(s.date, false), sessionDay(s.date, true))} {s.time}</option>)}</select>
                 <Input type="date" aria-label={L('New date', 'الميعاد الجديد')} className="h-9 w-40" value={f[b.id]?.newDate ?? ''} onChange={(e) => set(b.id, { newDate: e.target.value })} />
                 <Input type="time" aria-label={L('New time', 'الوقت الجديد')} className="h-9 w-28" value={f[b.id]?.newTime ?? '16:00'} onChange={(e) => set(b.id, { newTime: e.target.value })} />
                 <Button size="sm" disabled={!f[b.id]?.date || !f[b.id]?.newDate || !b.postponesLeft || send.isPending} onClick={() => send.mutate({ groupId: b.id, date: f[b.id]?.date, newDate: f[b.id]?.newDate, newTime: f[b.id]?.newTime ?? '16:00' })}>{L('Move', 'أجّل')}</Button>
@@ -156,12 +158,12 @@ export function ChildOneToOneCard({ studentId }: { studentId: string }) {
                 <label className="space-y-1"><span className={lab}>{L('Level', 'المستوى')}</span>
                   <select className={sel} value={levelId} onChange={(e) => { setLevelId(e.target.value); setPlanKey('') }}><option value="">—</option>{data.levels.map((l) => <option key={l.id} value={l.id}>{l.course} — {l.name}</option>)}</select></label>
                 <label className="space-y-1"><span className={lab}>{L('Plan', 'النظام')}</span>
-                  <select className={sel} value={planKey} disabled={!levelId} onChange={(e) => setPlanKey(e.target.value)}><option value="">—</option>{(level?.plans ?? []).map((p) => <option key={`${p.plan}|${p.sessions}`} value={`${p.plan}|${p.sessions}`}>{PLAN_LABEL[p.plan][ar ? 'ar' : 'en']}{p.plan !== 'SESSION' ? ` · ${p.sessions} ${L('sessions', 'حصة')}` : ''} · {p.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</option>)}</select></label>
+                  <select className={sel} value={planKey} disabled={!levelId} onChange={(e) => setPlanKey(e.target.value)}><option value="">—</option>{(level?.plans ?? []).map((p) => <option key={`${p.plan}|${p.sessions}`} value={`${p.plan}|${p.sessions}`}>{PLAN_LABEL[p.plan][ar ? 'ar' : 'en']}{p.plan !== 'SESSION' ? ` · ${L(`${p.sessions} sessions`, arCount(p.sessions, AR_NOUN.session))}` : ''} · {p.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</option>)}</select></label>
                 {plan?.plan === 'SESSION' && <label className="space-y-1"><span className={lab}>{L('How many sessions', 'كام حصة')}</span><Input type="number" min={1} className="h-9 w-20" value={count} onChange={(e) => setCount(e.target.value)} /></label>}
                 {data.siblings.length > 0 && <label className="space-y-1"><span className={lab}>{L('With a sibling in the same session (same level)', 'مع أخوه في نفس الحصة (نفس المستوى)')}</span>
                   <select className={sel} value={sibling} onChange={(e) => setSibling(e.target.value)}><option value="">{L('No', 'لا')}</option>{data.siblings.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
               </div>
-              {each && <p className="rounded bg-slate-50 px-2 py-1 text-xs">{L(`Each student pays ${each.amount.toLocaleString('en-US')} EGP for ${each.sessions} session(s)`, `كل طالب يدفع ${each.amount.toLocaleString('en-US')} ج.م لـ ${each.sessions} حصة`)}{plan?.minutes ? ` · ${plan.minutes} ${L('min', 'دقيقة')}` : ''}</p>}
+              {each && <p className="rounded bg-slate-50 px-2 py-1 text-xs">{L(`Each student pays ${each.amount.toLocaleString('en-US')} EGP for ${each.sessions} session(s)`, `كل طالب يدفع ${each.amount.toLocaleString('en-US')} ج.م لـ ${arCount(each.sessions, AR_NOUN.session)}`)}{plan?.minutes ? ` · ${plan.minutes} ${L('min', 'دقيقة')}` : ''}</p>}
               <div className="space-y-1">
                 <span className={lab}>{L('Weekly time', 'الميعاد الأسبوعي')}</span>
                 {slots.map((s, i) => (

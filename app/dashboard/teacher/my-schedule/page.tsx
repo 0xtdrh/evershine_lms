@@ -139,7 +139,7 @@ export default function MySchedulePage() {
 
   return (
     <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
-      <h1 className="text-xl font-bold text-slate-900">{L('My Schedule', 'جدولي')}</h1>
+      <h1 className="text-xl font-bold text-slate-900">{L('My Schedule', 'مواعيدي والغياب')}</h1>
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>

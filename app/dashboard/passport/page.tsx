@@ -5,6 +5,7 @@
  * (+ give stamps; branch staff print). Families only look — no printing / download (owner 2026-10-12).
  */
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useState } from 'react'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -89,7 +90,7 @@ export default function PassportPage() {
   useEffect(() => { setGiveTo(studentId ? [studentId] : []) }, [studentId])
   const give = useMutation({
     mutationFn: () => fetchApi<{ given: number }>('/api/passport/stamps/give', { method: 'POST', body: JSON.stringify({ stampId: giveId, studentIds: giveTo.length ? giveTo : [studentId], note: note || null }) }),
-    onSuccess: (r) => { notify.success(r.given ? L(`Stamp given to ${r.given}`, `الختم اتحط لـ ${r.given}`) : L('They already have this stamp', 'معاهم الختم ده')); setNote(''); refresh() }, onError: (e: Error) => notify.error(e.message),
+    onSuccess: (r) => { notify.success(r.given ? L(`Stamp given to ${r.given}`, r.given === 1 ? 'الختم اتحط ✅' : `الختم اتحط لـ ${arCount(r.given, AR_NOUN.student)}`) : L('They already have this stamp', 'معاهم الختم ده')); setNote(''); refresh() }, onError: (e: Error) => notify.error(e.message),
   })
   // owner 28/11: tap a stamp → its story in a sheet
   const [open, setOpen] = useState<Stamp | null>(null)

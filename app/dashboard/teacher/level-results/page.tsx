@@ -233,7 +233,7 @@ export default function LevelResultsPage() {
                       </div>
                     </div>
                     <div className="mt-3 space-y-1">
-                      <label className="text-[10px] uppercase font-bold text-slate-400">{L('Instructor Feedback', 'ملاحظات المدرب')} {row.result?.passed === true ? '' : '(required to pass)'}</label>
+                      <label className="text-[10px] uppercase font-bold text-slate-400">{L('Instructor Feedback', 'ملاحظات المدرب')} {row.result?.passed === true ? '' : L('(required to pass)', '(لازم علشان ينجح)')}</label>
                       <Textarea rows={2} value={getDraftValue(row, 'instructorFeedback')} onChange={(e) => updateDraft(row.studentEnrollmentId, 'instructorFeedback', e.target.value)} placeholder={L('Notes on the student\'s performance this level...', 'ملاحظات على أداء الطالب في المستوى ده...')} />
                     </div>
                     <div className="flex justify-end mt-3">

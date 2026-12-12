@@ -29,8 +29,12 @@ export async function myOnlineSessions(studentId: string, now = new Date()) {
     return Array.isArray(slots) && (slots as { mode?: string }[]).some((x) => x.mode && x.mode !== 'BRANCH')
   }
   const out = []
+  // S60 (12/12): a NEW group's sessions are NOT_STARTED until its first attendance — so its first online session could never
+  // be joined. It counts when attendance may be taken (not waiting for its minimum, not cancelled), the same rule as attendance.
+  const { attendanceBlock } = await import('@/lib/groups/start')
   for (const g of occ) {
-    for (const o of g.occurrences.filter((x) => x.date === today && (x.status === 'SCHEDULED' || x.status === 'HELD') && x.time)) {
+    const firstOk = g.occurrences.some((x) => x.date === today && x.status === 'NOT_STARTED') && !(await attendanceBlock(g.id))
+    for (const o of g.occurrences.filter((x) => x.date === today && (x.status === 'SCHEDULED' || x.status === 'HELD' || (firstOk && x.status === 'NOT_STARTED')) && x.time)) {
       const online = o.mode === 'ONLINE' || mine.some((m) => m.classSectionId === g.id && m.mode === 'ONLINE') || (!hasWays(g.id) && o.mode === 'BRANCH')
       if (!online) continue
       const start = cairoDateTimeToUtc(o.date, o.time)
@@ -52,10 +56,10 @@ export async function joinOnline(studentId: string, groupId: string, userId: str
   // a02 M1 batch 6: today's own link wins over the group link
   const own = await prisma.sessionMeetingLink.findUnique({ where: { classSectionId_date: { classSectionId: groupId, date: dateOnly(cairoToday(now)) } }, select: { url: true } })
   const link = own?.url ?? g?.onlineMeetingUrl ?? null
-  if (!link) return { ok: false, message: 'This group has no online class link' }
+  if (!link) return { ok: false, message: 'This group has no online class link · الجروب ده ملوش لينك حصة أونلاين' }
   const session = (await myOnlineSessions(studentId, now)).find((s) => s.groupId === groupId)
-  if (!session) return { ok: false, message: 'There is no online session of this group today' }
-  if (!session.canJoin) return { ok: false, message: `Join opens at ${session.opensAt.toISOString()}` }
+  if (!session) return { ok: false, message: 'There is no online session of this group today · مفيش حصة أونلاين للجروب ده النهارده' }
+  if (!session.canJoin) return { ok: false, message: ((t) => `Join opens at ${t} · الدخول بيفتح الساعة ${t}`)(session.opensAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })) }
   const sessionDate = dateOnly(cairoToday(now))
   await prisma.onlineJoin.upsert({
     where: { classSectionId_studentId_sessionDate: { classSectionId: groupId, studentId, sessionDate } },

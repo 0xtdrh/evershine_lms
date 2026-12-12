@@ -277,7 +277,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       return
     }
     if (amountNum > balance) {
-      notify.error(`Amount exceeds remaining balance of EGP ${balance.toLocaleString('en-US')}`)
+      notify.error(L(`Amount exceeds remaining balance of EGP ${balance.toLocaleString('en-US')}`, `المبلغ أكبر من الباقي (${balance.toLocaleString('en-US')} ج.م)`))
       return
     }
 

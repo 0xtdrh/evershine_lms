@@ -50,14 +50,14 @@ export interface Draft {
 
 /** What is wrong with this draft for this sender (null = fine). Place checks of the ids are done on the server. */
 export function draftProblem(d: Draft, sender: { role: string; allPlaces: boolean; teachersCanSend: boolean }): string | null {
-  if (!d.audiences.length) return 'Choose who receives it'
-  if (d.scopeType !== 'COMPANY' && !d.scopeIds.length) return 'Choose at least one item'
-  if (d.scopeType === 'COMPANY' && !sender.allPlaces) return 'Only someone with every place can send to the whole company'
-  if (d.audiences.includes('STAFF') && !STAFF_SCOPES.includes(d.scopeType)) return 'Staff can be reached by company, branch or partner only'
+  if (!d.audiences.length) return 'Choose who receives it · اختار مين يستلمه'
+  if (d.scopeType !== 'COMPANY' && !d.scopeIds.length) return 'Choose at least one item · اختار حاجة واحدة على الأقل'
+  if (d.scopeType === 'COMPANY' && !sender.allPlaces) return 'Only someone with every place can send to the whole company · الإرسال للشركة كلها لحد شايف كل الأماكن بس'
+  if (d.audiences.includes('STAFF') && !STAFF_SCOPES.includes(d.scopeType)) return 'Staff can be reached by company, branch or partner only · الموظفين بيوصلهم الإعلان بالشركة أو الفرع أو الشريك بس'
   if (sender.role === 'TEACHER') {
-    if (!sender.teachersCanSend) return 'Instructors cannot send announcements (setting)'
-    if (d.scopeType !== 'GROUP') return 'Instructors can send to their own groups only'
-    if (d.audiences.some((a) => a !== 'PARENT' && a !== 'STUDENT')) return 'Instructors can send to parents and students only'
+    if (!sender.teachersCanSend) return 'Instructors cannot send announcements (setting) · المدربين مش مسموحلهم يبعتوا إعلانات (من الإعدادات)'
+    if (d.scopeType !== 'GROUP') return 'Instructors can send to their own groups only · المدرب يبعت لجروباته بس'
+    if (d.audiences.some((a) => a !== 'PARENT' && a !== 'STUDENT')) return 'Instructors can send to parents and students only · المدرب يبعت لأولياء الأمور والطلاب بس'
   }
   return null
 }

@@ -1142,6 +1142,7 @@ REV=$(api GET /api/curriculum/sessions/$S1 | jq_ "','.join('\"%s\"' % b['id'] fo
 api PUT /api/curriculum/sessions/$S1/blocks "{\"ids\":[$REV]}" >/dev/null
 check "blocks reordered" "$(api GET /api/curriculum/sessions/$S1 | jq_ "d['data']['blocks'][0]['type']")" "VIDEO"
 check "send for review refused while sessions have no title" "$(api PATCH /api/curriculum/editions/$E1 '{"action":"submit"}' | jq_ "d['error']['code']")" "INCOMPLETE"
+check "S33: the refusal also says it in Arabic with the right count" "$(api PATCH /api/curriculum/editions/$E1 '{"action":"submit"}' | PYTHONUTF8=1 jq_ "('\\u0639\\u0646\\u0648\\u0627\\u0646' in d['error']['message']) and (' \\u00b7 ' in d['error']['message'])")" "True"
 M "UPDATE CurriculumSession SET titleEn=CONCAT('Lesson ',number) WHERE editionId='$E1' AND titleEn=''"
 check "sent for review" "$(api PATCH /api/curriculum/editions/$E1 '{"action":"submit"}' | jq_ "d['data']['status']")" "IN_REVIEW"
 check "a version in review is locked" "$(api PATCH /api/curriculum/sessions/$S1 '{"titleEn":"x"}' | jq_ "d['error']['code']")" "LOCKED"
@@ -1668,6 +1669,11 @@ check "the parent can press Join for the child; not for another family" "$(curl 
 LKAGE=$(M "SELECT TIMESTAMPDIFF(YEAR, dateOfBirth, CURDATE()) FROM Student WHERE id='$LK'")
 api PUT /api/lessons/settings "$(api GET /api/lessons/settings | jq_ "__import__('json').dumps({'settings': dict(d['data']['settings'], parentJoinMaxAge=$((LKAGE - 1)))})")" >/dev/null
 check "S59 an older child with an account joins himself: the parent's row says so and Join is refused; the child still joins" "$(curl -s -b "$LPJ" "$B/api/online/my?s=$LK" | jq_ "all(r['byChild'] for r in d['data'])")/$(curl -s -b "$LPJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\",\"s\":\"$LK\"}" $B/api/online/join | jq_ "d['success']")/$(curl -s -b "$LKJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$LG\"}" $B/api/online/join | jq_ "d['success']")" "True/False/True"
+# S60 (12/12): a NEW group (no attendance yet) — its first online session must be joinable too
+LGSD=$(M "SELECT CONCAT(QUOTE(startDate),',',QUOTE(currentCycleStartDate)) FROM ClassSection WHERE id='$LG'")
+M "UPDATE ClassSection SET startDate=NULL, currentCycleStartDate=NULL WHERE id='$LG'"
+check "S60: a group that has not started yet still shows today's online session with Join open" "$(curl -s -b "$LKJ" $B/api/online/my | jq_ "[(r['groupId']=='$LG', r['canJoin']) for r in d['data']]")" "[(True, True)]"
+M "UPDATE ClassSection SET startDate=${LGSD%%,*}, currentCycleStartDate=${LGSD##*,} WHERE id='$LG'"
 api PUT /api/lessons/settings "$(api GET /api/lessons/settings | jq_ "__import__('json').dumps({'settings': dict(d['data']['settings'], parentJoinMaxAge=8)})")" >/dev/null
 api PUT /api/platform/settings '{"modules":{"lms":false}}' >/dev/null
 rm -f "$LKJ"
@@ -1972,6 +1978,7 @@ check "switched on + public: anyone can read it (no login); a non-public one sta
 api PATCH /api/agreements/$TRM '{"isActive":false}' >/dev/null
 WG=$(M "SELECT classSectionId FROM StudentEnrollment WHERE studentId='$W1' AND status='ACTIVE' LIMIT 1")
 check "a group shows automatic rules (absence, refunds) and its families" "$(api GET /api/groups/$WG/rules | jq_ "(any('absence counts' in i['en'] for i in d['data']['items']), any('refund' in i['en'].lower() for i in d['data']['items']), len(d['data']['families'])>=1)")" "(True, True, True)"
+check "12/12 (owner): a normal group's rules say a holiday moves the session, and nothing about One-to-One" "$(api GET /api/groups/$WG/rules | jq_ "(any('holiday' in i['en'] for i in d['data']['items']), any('One-to-One' in i['en'] or 'fixed time' in i['en'] for i in d['data']['items']))")" "(True, False)"
 AWJ=$(mktemp); login_as 01066660099 Wallet2026A "$AWJ" >/dev/null
 gpend() { curl -s -b "$AWJ" "$B/api/guardian-portal/group-rules"; }
 GH=$(gpend | jq_ "[p['hash'] for p in d['data'] if p['studentId']=='$W1' and p['groupId']=='$WG'][0]")
@@ -2069,6 +2076,7 @@ BAD=$(echo "$PRE" | python -c "import sys,json;d=json.load(sys.stdin)['data'];pr
 check "rows to fix come back as an Excel file" "$(curl -s -b "$JAR" -o "$DX/fix.xlsx" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$BAD" "$B/api/data/students/import/failures")/$(head -c 2 "$DX/fix.xlsx")" "200/PK"
 check "a secretary without the import permission cannot import (Permissions page can give it)" "$(secapi GET /api/data | jq_ "any(x['key']=='students' and x['import'] for x in d['data'])")/$(curl -s -b "$SECJ" -F "file=@$DX/filled.xlsx" -o /dev/null -w '%{http_code}' "$B/api/data/students/import")" "False/403"
 check "export Excel: a real file, logged" "$(curl -s -b "$JAR" -o "$DX/e.xlsx" -w '%{http_code}' "$B/api/data/students/export?format=xlsx&lang=ar")/$(head -c 2 "$DX/e.xlsx")/$(M "SELECT COUNT(*)>0 FROM DataExchangeLog WHERE kind='EXPORT' AND dataset='students' AND format='xlsx'")" "200/PK/1"
+check "S49: the exported Excel carries the TechNova logo (server side)" "$(node -e "const E=require('exceljs');(async()=>{const w=new E.Workbook();await w.xlsx.readFile(process.argv[1]);console.log(w.model.media.length>0)})()" "$DX/e.xlsx")" "true"
 check "export rows = every student (Super Admin sees all places)" "$(api GET "/api/data/students/export?format=json" | jq_ "d['data']['count']")" "$(M "SELECT COUNT(*) FROM Student")"
 BJ=$(mktemp); login_jar m0secb@e2e.local E2eSecB12345 "$BJ" 10.0.1.93 >/dev/null
 check "another branch's secretary exports only her place's students" "$(curl -s -b "$BJ" "$B/api/data/students/export?format=json" | jq_ "d['data']['count']")" "$(M "SELECT COUNT(*) FROM Student WHERE campusId='$PB'")"
@@ -2807,7 +2815,10 @@ check "the parent moves a session: cancelled there, added on the new date" "$(pa
 check "a date in the past is refused" "$(papi POST /api/guardian-portal/one-to-one/sessions "{\"groupId\":\"$RG\",\"date\":\"$(papi GET "/api/guardian-portal/one-to-one/sessions?studentId=$OS2" | jq_ "[s['date'] for b in d['data'] if b['id']=='$RG' for s in b['sessions']][1]")\",\"newDate\":\"$(D -1)\",\"newTime\":\"05:15\"}" | jq_ "d['success']")" "False"
 UP2=$(papi GET "/api/guardian-portal/one-to-one/sessions?studentId=$OS2" | jq_ "[s['date'] for b in d['data'] if b['id']=='$RG' for s in b['sessions'] if s['date']!='$(D 40)'][0]")
 M "UPDATE OneToOneEvent SET date='$UPD' WHERE classSectionId='$RG'"
+# S64 (12/12): a moved ONLINE session stays online (extra sessions used to fall back to «in the branch»)
+M "INSERT INTO SessionModeOverride (id, classSectionId, date, mode) VALUES (REPLACE(UUID(),'-',''), '$RG', '$UP2', 'ONLINE')"
 papi POST /api/guardian-portal/one-to-one/sessions "{\"groupId\":\"$RG\",\"date\":\"$UP2\",\"newDate\":\"$(D 41)\",\"newTime\":\"05:15\"}" >/dev/null
+check "S64: an online session moved to another day stays online" "$(M "SELECT mode FROM SessionModeOverride WHERE classSectionId='$RG' AND date='$(D 41)'")" "ONLINE"
 M "UPDATE OneToOneEvent SET date='$UPD' WHERE classSectionId='$RG'"
 UP3=$(papi GET "/api/guardian-portal/one-to-one/sessions?studentId=$OS2" | jq_ "[s['date'] for b in d['data'] if b['id']=='$RG' for s in b['sessions'] if s['date'] not in ('$(D 40)','$(D 41)')][0]")
 M "UPDATE OneToOneEvent SET date='$UP3' WHERE classSectionId='$RG'"
@@ -2825,6 +2836,7 @@ EV2=$(M "SELECT id FROM OneToOneEvent WHERE classSectionId='$RG' AND kind='APOLO
 check "or a new date: added, and it does not use up the family's postponements" "$(papi POST /api/guardian-portal/one-to-one/sessions "{\"eventId\":\"$EV2\",\"choice\":\"POSTPONE\",\"newDate\":\"$(D 43)\",\"newTime\":\"05:15\"}" | jq_ "d['success']")/$(M "SELECT CONCAT(state,'/',countsAgainstParent) FROM OneToOneEvent WHERE id='$EV2'")/$(M "SELECT COUNT(*) FROM ExtraSession WHERE classSectionId='$RG' AND date='$(D 43)'")" "True/DONE/0/1"
 check "answered twice: refused" "$(papi POST /api/guardian-portal/one-to-one/sessions "{\"eventId\":\"$EV2\",\"choice\":\"SUBSTITUTE\"}" | jq_ "d['success']")" "False"
 check "the rules the parent accepts say all this" "$(api GET /api/groups/$RG/rules | PYTHONUTF8=1 jq_ "sum('One-to-One' in i['en'] for i in d['data']['items'])")" "4"
+check "12/12 (owner): One-to-One rules have no group-only sentences (size / waiting list, group absence + excuse, «taken out of the group»)" "$(api GET /api/groups/$RG/rules | jq_ "sum(('waiting list' in i['en']) or ('excuse' in i['en']) or ('An absence counts' in i['en']) or ('taken out of the group' in i['en']) for i in d['data']['items'])")/$(api GET /api/groups/$RG/rules | jq_ "any('sessions may be stopped' in i['en'] for i in d['data']['items'])")" "0/True"
 LWED=""; for i in 0 1 2 3 4 5 6; do [ -z "$LWED" ] && [ "$(cairo +%w -$i)" = "3" ] && LWED=$(D -$i); done
 NEN=$(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$ODB' AND studentId='$OS3'")
 api POST /api/enrollment-attendance "{\"classSectionId\":\"$ODB\",\"attendanceDate\":\"$LWED\",\"records\":[{\"studentEnrollmentId\":\"$NEN\",\"status\":\"ABSENT\"}]}" >/dev/null
@@ -6406,6 +6418,11 @@ check "RL02: the refund time limit is written in the group rules; rule sentences
 check "S888: the front desk (secretary) may approve online applications — only in her own places (approve checks allowsCampus)" "$(grep -c "admissions: \['create', 'read', 'update', 'approve'\]" lib/rbac.ts)/$(grep -c 'allowsCampus(await loadPlaces' 'app/api/admissions/[id]/approve/route.ts')" "1/1"
 check "S12: the apply form is Arabic (parents, review, relation) and ends on «طلبك وصل»; the requests screen shows Arabic values" "$(grep -c "Father&apos;s" app/admissions/apply/page.tsx)/$(grep -c 'setSent(true)' app/admissions/apply/page.tsx)/$(grep -c "'N/A'" app/dashboard/admissions/page.tsx)/$(grep -c 'tv(req.status)' app/dashboard/admissions/page.tsx)" "0/1/0/1"
 check "S02 + S03 + S08 + S09: branch messages bilingual; course levels / months as Arabic counts; holiday dates Latin digits; group form says what is missing" "$(grep -c 'اكتب اسم الفرع' lib/validation/batch.ts)/$(grep -c 'AR_NOUN.month' app/dashboard/course-config/page.tsx)/$(grep -c 'ar-EG-u-nu-latn' app/dashboard/holidays/page.tsx)/$(grep -c 'لسه ناقص' app/dashboard/groups/page.tsx)" "1/1/1/1"
+check "S34 + S39 + S40: Arabic labels on modules / level results / reveal / passport, stamp counts" "$(grep -c "L('Staff', 'الموظفين')" app/dashboard/admin/platform/page.tsx)/$(grep -c "لازم علشان ينجح" app/dashboard/teacher/level-results/page.tsx)/$(grep -c "حدّد الجروب" app/dashboard/certificate-reveal/page.tsx)/$(grep -c "autoRuleText(s.rule" app/dashboard/admin/passport/page.tsx)" "1/1/1/1"
+check "S58: curriculum counts in Arabic (items, groups on it) + no «تراك تراك»" "$(grep -c "AR_NOUN.item" 'app/dashboard/curriculum/level/[levelId]/page.tsx')/$(grep -c "مفيش جروب شغال عليها" 'app/dashboard/curriculum/level/[levelId]/page.tsx')/$(grep -c "startsWith('تراك')" app/dashboard/groups/page.tsx)" "1/1/1"
+check "S59: neutral instructor wording + room counts in Arabic" "$(grep -c 'ساعات العمل المتسجلة للمدرب' lib/teachers/availability.ts)/$(grep -c 'ساعات شغله' lib/teachers/availability.ts)/$(grep -c 'arCount(room.capacity' lib/rooms/session-room.ts)" "1/0/1"
+check "S60 + S62: attendance toast counts the excused + One-to-One session counts in Arabic" "$(grep -c "ex && L(" app/dashboard/teacher/attendance/page.tsx)/$(grep -c 'arCount(r.sessionsTotal' app/dashboard/one-to-one/page.tsx)/$(grep -c 'الدخول بيفتح الساعة' lib/online/engine.ts)" "1/1/1"
+check "S63: readable session days for instructor + parent, «My Schedule» has its own Arabic name" "$(grep -c 'sessionDay(s.date' app/dashboard/teacher/one-to-one-offers/page.tsx)/$(grep -c 'sessionDay(a.date, true)' components/portal/ChildOneToOneCard.tsx)/$(grep -c "'My Schedule': 'مواعيدي والغياب'" lib/i18n/nav.ts)" "2/1/1"
 check "NB33 + S877 + S880: a page outside the menu shows its own heading (not «الصفحة دي»); a recorded-only price says «كورس مسجّل»; a booking in review reads «مستني تأكيد TechNova»" "$(grep -c 'title || heading ||' components/layout/Breadcrumbs.tsx)/$(grep -c 'كورس مسجّل' components/portal/FamilyAccountCard.tsx)/$(grep -c "ar: 'مستني تأكيد TechNova'" lib/bookings/rules.ts)" "1/1/1"
 check "MB14: the «my children» tab row sticks at the very top (the header is not fixed, so top-14 left a gap)" "$(grep -c 'TabsList className="sticky top-0' app/dashboard/my-children/page.tsx)" "1"
 check "NB27 + NB29: grading weights and the empty excuses list are Arabic" "$(grep -c "'المشروع النهائي'" app/dashboard/grading-config/page.tsx)/$(grep -c 'مفيش أعذار لسه' app/dashboard/absence-excuses/page.tsx)" "1/1"

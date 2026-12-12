@@ -445,7 +445,7 @@ export default function AdmissionPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>{L('Full Name (English)', 'الاسم بالكامل (إنجليزي)')} <span className="text-muted-foreground text-xs">{L('(for certificates)', '(للشهادات)')}</span></Label>
-                <Input {...register('fullNameEn')} placeholder={L('Ahmed Mohamed Ali Hassan', 'أحمد محمد علي حسن')} />
+                <Input {...register('fullNameEn')} placeholder="Ahmed Mohamed Ali Hassan" dir="ltr" />
               </div>
               <div className="space-y-1.5">
                 <Label>{L("Father's Phone", 'موبايل الأب')}</Label>
@@ -556,7 +556,7 @@ export default function AdmissionPage() {
             </div>
             <div className="space-y-1.5">
               <Label>{L('School Grade', 'الصف')}</Label>
-              <Input {...register('regularSchoolGrade')} placeholder="e.g. الصف الرابع الابتدائي" />
+              <Input {...register('regularSchoolGrade')} placeholder={L('e.g. Grade 4', 'مثلاً: الصف الرابع الابتدائي')} />
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <Label>{L('Prior Programming / Robotics Experience', 'خبرة قبل كده في البرمجة / الروبوتات')}</Label>

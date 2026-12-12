@@ -68,6 +68,27 @@ async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, oldDate: 
 }
 
 /** Move one coming session. Parents always within the rules; staff may override them (it then does not use up the parent's postponements). */
+/**
+ * S64 (12/12): a moved session keeps the way it was taught. Extra sessions take their way from the per-day override
+ * (else BRANCH), so an ONLINE session moved to another day silently became a branch session. Quiet: no family message.
+ */
+async function keepMode(groupId: string, fromDay: string, toDay: string, actorId: string) {
+  const own = await prisma.sessionModeOverride.findUnique({ where: { classSectionId_date: { classSectionId: groupId, date: date(fromDay) } }, select: { mode: true } })
+  let mode: string | null = own?.mode ?? null
+  if (!mode) {
+    const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { scheduleSlots: true } })
+    const wd = new Date(`${fromDay}T12:00:00Z`).getUTCDay()
+    const slots = Array.isArray(g?.scheduleSlots) ? (g!.scheduleSlots as { dayOfWeek?: number; mode?: string }[]) : []
+    mode = slots.find((x) => x.dayOfWeek === wd)?.mode ?? null
+  }
+  if (!mode || mode === 'BRANCH') return
+  await prisma.sessionModeOverride.upsert({
+    where: { classSectionId_date: { classSectionId: groupId, date: date(toDay) } },
+    create: { classSectionId: groupId, date: date(toDay), mode, note: 'moved session', createdById: actorId },
+    update: { mode },
+  })
+}
+
 export async function postpone(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }) {
   return withNamedLock(`tn-o2o:${groupId}`, () => postponeOnce(actorId, groupId, i), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
 }
@@ -87,6 +108,7 @@ async function postponeOnce(actorId: string, groupId: string, i: { date: string;
     prisma.extraSession.create({ data: { classSectionId: groupId, date: date(i.newDate), time: i.newTime, reason: 'One-to-One postponed', createdById: actorId } }),
     prisma.oneToOneEvent.create({ data: { classSectionId: groupId, date: date(i.date), kind: 'POSTPONE', state: 'DONE', newDate: date(i.newDate), newTime: i.newTime, countsAgainstParent: !i.override, createdById: actorId } }),
   ])
+  await keepMode(groupId, i.date, i.newDate, actorId)
   await notifyUsers([g.subjectOfferings[0]?.teacher?.userId], 'ONE_TO_ONE_OFFER', { title: 'One-to-One session moved', message: `${g.className}: ${i.date} → ${i.newDate} ${i.newTime}`, titleAr: 'حصة One-to-One اتأجلت', messageAr: `${g.className}: ${i.date} ← ${i.newDate} ${i.newTime}`, relatedId: groupId })
   await notifyFamilies(g.enrollments.map((e) => e.studentId), 'ONE_TO_ONE_SESSION', (st) => ({ title: 'One-to-One session moved', message: `${st.firstName}: ${i.date} moved to ${i.newDate} ${i.newTime}`, titleAr: 'حصة One-to-One اتأجلت', messageAr: `${st.firstName}: حصة ${arDay(i.date)} بقت ${arDay(i.newDate)} الساعة ${i.newTime}`, relatedId: groupId }))
   return { used: used + (i.override ? 0 : 1), left: Math.max(0, settings.postponesPerMonth - used - (i.override ? 0 : 1)) }
@@ -132,6 +154,7 @@ async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' |
     prisma.extraSession.create({ data: { classSectionId: g.id, date: date(i.newDate!), time: i.newTime!, reason: 'Instructor apology', createdById: actorId } }),
     prisma.oneToOneEvent.update({ where: { id }, data: { state: 'DONE', choice: 'POSTPONE', newDate: date(i.newDate!), newTime: i.newTime! } }),
   ])
+  await keepMode(g.id, ymd(e.date), i.newDate!, actorId)
   await notifyUsers([g.subjectOfferings[0]?.teacher?.userId], 'ONE_TO_ONE_OFFER', { title: 'One-to-One: new date', message: `${g.className}: ${i.newDate} ${i.newTime}`, titleAr: 'One-to-One: ميعاد جديد', messageAr: `${g.className}: ${i.newDate} ${i.newTime}`, relatedId: g.id })
 }
 

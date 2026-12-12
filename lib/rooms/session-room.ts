@@ -4,6 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { getRoomsSettings } from './engine'
 import { overlapsBy } from './rules'
@@ -21,7 +22,7 @@ export async function setSessionRoom(groupId: string, day: string, roomId: strin
   if (!g) return 'Group not found'
   const room = await prisma.room.findFirst({ where: { id: roomId, campusId: g.campusId, isActive: true }, select: { name: true, capacity: true } })
   if (!room) return 'This room is not of this place or is stopped · القاعة دي مش تبع المكان ده أو موقوفة'
-  if (g._count.enrollments > room.capacity) return `${room.name} takes ${room.capacity} students; the group has ${g._count.enrollments} · ${room.name} تاخد ${room.capacity} طلاب والجروب ${g._count.enrollments}`
+  if (g._count.enrollments > room.capacity) return `${room.name} takes ${room.capacity} students; the group has ${g._count.enrollments} · ${room.name} تاخد ${arCount(room.capacity, AR_NOUN.student)}؛ والجروب فيه ${arCount(g._count.enrollments, AR_NOUN.student)}`
   const wd = date(day).getUTCDay()
   const extra = await prisma.extraSession.findUnique({ where: { classSectionId_date: { classSectionId: groupId, date: date(day) } }, select: { time: true } })
   const time = extra?.time ?? cleanSlots(g.scheduleSlots).find((s) => s.dayOfWeek === wd)?.time

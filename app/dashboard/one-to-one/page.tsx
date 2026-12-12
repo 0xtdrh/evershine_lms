@@ -24,6 +24,7 @@ import { TransferStudentDialog } from '@/components/groups/TransferStudentDialog
 import type { TransferLocks } from '@/lib/groups/transfer-lock'
 import { PLAN_LABEL, quote, type Plan, type PriceRow } from '@/lib/one-to-one/rules'
 import type { OneToOneSettings } from '@/lib/one-to-one/request-rules'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface Row {
   id: string; status: string; plan: Plan | null; price: number | null; minutes: number | null
@@ -145,7 +146,7 @@ function List({ canRenew, ar }: { canRenew: boolean; ar: boolean }) {
           </div>
           <div className="flex flex-col items-end gap-2">
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.finished ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
-              {L(`${r.sessionsDone} of ${r.sessionsTotal} sessions`, `${r.sessionsDone} من ${r.sessionsTotal} حصة`)}{r.status === 'COMPLETED' ? ` · ${L('finished', 'خلص')}` : ''}
+              {L(`${r.sessionsDone} of ${r.sessionsTotal} sessions`, `${r.sessionsDone} من ${arCount(r.sessionsTotal, AR_NOUN.session)}`)}{r.status === 'COMPLETED' ? ` · ${L('finished', 'خلص')}` : ''}
             </span>
             {canRenew && r.status === 'ACTIVE' && r.finished && <Button size="sm" disabled={renew.isPending} onClick={() => renew.mutate({ id: r.id })}>{L('Make the next cycle', 'اعمل الدورة الجاية')}</Button>}
             {canRenew && !r.finished && r.canCarry && <Button size="sm" disabled={renew.isPending} onClick={() => renew.mutate({ id: r.id, carry: true })}>{L(`Next cycle, carrying ${r.sessionsLeft} left`, `الدورة الجاية وترحيل ${r.sessionsLeft} باقية`)}</Button>}
@@ -201,7 +202,7 @@ function Prices({ canEdit, ar }: { canEdit: boolean; ar: boolean }) {
       <div className="space-y-2">
         {(rows ?? []).map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-            <p><b>{lv.get(r.levelId) ?? '—'}</b> · {r.scopeKey === 'ALL' ? L('everywhere', 'كل الأماكن') : pl.get(r.scopeKey) ?? '—'} · {planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` (${r.sessions} ${L('sessions', 'حصة')})` : ''} · <b>{r.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</b>{r.siblingPrice != null ? ` · ${L('sibling', 'الأخ')} ${r.siblingPrice.toLocaleString('en-US')}` : ''}{r.minutes ? ` · ${r.minutes} ${L('min', 'دقيقة')}` : ''}</p>
+            <p><b>{lv.get(r.levelId) ?? '—'}</b> · {r.scopeKey === 'ALL' ? L('everywhere', 'كل الأماكن') : pl.get(r.scopeKey) ?? '—'} · {planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` (${L(`${r.sessions} sessions`, arCount(r.sessions, AR_NOUN.session))})` : ''} · <b>{r.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</b>{r.siblingPrice != null ? ` · ${L(`each sibling ${r.siblingPrice.toLocaleString('en-US')}`, `لكل أخ ${r.siblingPrice.toLocaleString('en-US')} ج.م`)}` : ''}{r.minutes ? ` · ${r.minutes} ${L('min', 'دقيقة')}` : ''}</p>
             {canEdit && <Button disabled={del.isPending} size="sm" variant="ghost" onClick={() => del.mutate(r.id)}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
           </div>
         ))}
@@ -442,11 +443,11 @@ function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar
         <label className={row}><span className={lab}>{L('Level', 'المستوى')}</span>
           <select className={sel} value={levelId} disabled={!campusId} onChange={(e) => { setLevelId(e.target.value); setPriceId(''); setTeacherId('') }}><option value="">—</option>{(levels ?? []).map((l) => <option key={l.id} value={l.id}>{levelName(l)}</option>)}</select></label>
         <label className={row}><span className={lab}>{L('Plan', 'النظام')}</span>
-          <select className={sel} value={priceId} disabled={!levelId} onChange={(e) => setPriceId(e.target.value)}><option value="">—</option>{usable.map((r) => <option key={r.id} value={r.id}>{planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` · ${r.sessions} ${L('sessions', 'حصة')}` : ''} · {r.price.toLocaleString('en-US')}</option>)}</select></label>
+          <select className={sel} value={priceId} disabled={!levelId} onChange={(e) => setPriceId(e.target.value)}><option value="">—</option>{usable.map((r) => <option key={r.id} value={r.id}>{planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` · ${L(`${r.sessions} sessions`, arCount(r.sessions, AR_NOUN.session))}` : ''} · {r.price.toLocaleString('en-US')}</option>)}</select></label>
         {price?.plan === 'SESSION' && <label className={row}><span className={lab}>{L('How many sessions', 'كام حصة')}</span><Input type="number" min={1} className="h-9 w-20" value={count} onChange={(e) => setCount(e.target.value)} /></label>}
       </div>
       {levelId && !usable.length && prices && <p className="text-xs text-amber-700">{L('This level has no One-to-One price yet: add it in the Prices tab first.', 'المستوى ده لسه مالوش سعر One-to-One: ضيفه الأول من تبويب الأسعار.')}</p>}
-      {each && <p className="rounded bg-slate-50 px-2 py-1 text-xs">{L(`Each student pays ${each.amount.toLocaleString('en-US')} EGP for ${each.sessions} session(s)`, `كل طالب يدفع ${each.amount.toLocaleString('en-US')} ج.م لـ ${each.sessions} حصة`)}</p>}
+      {each && <p className="rounded bg-slate-50 px-2 py-1 text-xs">{L(`Each student pays ${each.amount.toLocaleString('en-US')} EGP for ${each.sessions} session(s)`, `كل طالب يدفع ${each.amount.toLocaleString('en-US')} ج.م لـ ${arCount(each.sessions, AR_NOUN.session)}`)}</p>}
       <div className={row}>
         <span className={lab}>{L('Weekly time', 'الميعاد الأسبوعي')}</span>
         {slots.map((s, i) => (

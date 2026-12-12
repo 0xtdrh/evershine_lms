@@ -19,6 +19,7 @@ import { notify } from '@/lib/notify'
 import { Loader2, Eye, EyeOff, Sparkles, PartyPopper, CheckSquare, Square, Download, History } from 'lucide-react'
 import { buildCertificatesPdf, safeFilename, type PrintCertificate } from '@/lib/certificates/pdf-renderer'
 import { L, useI18n } from '@/lib/i18n/client'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 
 interface PrintBatchDetail {
   batch: { id: string; label: string; mode: string; totalCount: number; printedBy: string; printedByName: string | null; createdAt: string }
@@ -55,7 +56,7 @@ export default function CertificateRevealPage() {
       queryClient.invalidateQueries({ queryKey: ['certificates-reveal-list'] })
       setSelectedIds(new Set())
       setConfirmAll(false)
-      notify.success(`${res.revealedCount} certificate${res.revealedCount === 1 ? '' : 's'} ${vars.isRevealed ? 'revealed' : 'hidden'}`)
+      notify.success(L(`${res.revealedCount} certificate${res.revealedCount === 1 ? '' : 's'} ${vars.isRevealed ? 'revealed' : 'hidden'}`, `${arCount(res.revealedCount, AR_NOUN.certificate)} ${vars.isRevealed ? 'ظهرت' : 'اتخبّت'}`))
     },
     onError: () => notify.error(L('Failed to update certificates', 'تحديث الشهادات فشل')),
   })
@@ -314,7 +315,7 @@ export default function CertificateRevealPage() {
                   return next
                 })}
               >
-                {group.items.every((i) => selectedIds.has(i.id)) ? 'Deselect group' : 'Select group'}
+                {group.items.every((i) => selectedIds.has(i.id)) ? L('Deselect group', 'شيل تحديد الجروب') : L('Select group', 'حدّد الجروب')}
               </Button>
             </CardHeader>
             <CardContent className="divide-y divide-slate-100">

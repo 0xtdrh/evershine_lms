@@ -6,6 +6,7 @@
  * publish now or later. Shows how many people it will reach before sending.
  */
 
+import { arCount } from '@/lib/i18n/plural'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -26,6 +27,8 @@ interface Options {
 interface Sig { timestamp: number; signature: string; cloudName: string; apiKey: string; folder: string; allowedFormats?: string }
 
 const ITEMS_OF: Partial<Record<ScopeType, keyof Options>> = { CAMPUS: 'campuses', PARTNER: 'partners', TRACK: 'tracks', COURSE: 'courses', LEVEL: 'levels', GROUP: 'groups' }
+
+const PEOPLE = { one: 'شخص', two: 'شخصين', few: 'أشخاص' }
 
 export function AnnouncementForm({ onSent }: { onSent: () => void }) {
   const ar = useI18n().locale === 'ar'
@@ -121,7 +124,7 @@ export function AnnouncementForm({ onSent }: { onSent: () => void }) {
   return (
     <div className="space-y-4 text-sm">
       <div>
-        <p className="mb-1.5 font-semibold text-slate-700">{L('1. Who receives it?', '١. مين يستلمه؟')}</p>
+        <p className="mb-1.5 font-semibold text-slate-700">{L('1. Who receives it?', '1. مين يستلمه؟')}</p>
         <div className="flex flex-wrap gap-2">
           {audienceChoices.map((a) => (
             <button key={a} type="button" onClick={() => setAudiences(toggle(audiences, a))}
@@ -133,7 +136,7 @@ export function AnnouncementForm({ onSent }: { onSent: () => void }) {
       </div>
 
       <div>
-        <p className="mb-1.5 font-semibold text-slate-700">{L('2. Where?', '٢. فين؟')}</p>
+        <p className="mb-1.5 font-semibold text-slate-700">{L('2. Where?', '2. فين؟')}</p>
         <div className="flex flex-wrap gap-2">
           {scopes.map((s) => (
             <button key={s} type="button" onClick={() => { setScopeType(s); setIds([]); setFind('') }}
@@ -182,7 +185,7 @@ export function AnnouncementForm({ onSent }: { onSent: () => void }) {
 
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-1.5">
-          <p className="font-semibold text-slate-700">{L('3. English', '٣. إنجليزي')}</p>
+          <p className="font-semibold text-slate-700">{L('3. The message (English)', '3. الرسالة (إنجليزي)')}</p>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L('Title', 'العنوان')} maxLength={190} />
           <textarea className={`${field} min-h-[110px]`} value={body} onChange={(e) => setBody(e.target.value)} placeholder={L('Message', 'الرسالة')} maxLength={10000} />
         </div>
@@ -212,7 +215,7 @@ export function AnnouncementForm({ onSent }: { onSent: () => void }) {
         <p className="flex items-center gap-2 text-slate-700">
           <Users className="h-4 w-4 text-indigo-600" />
           {counting ? <Loader2 className="h-4 w-4 animate-spin" /> : preview?.problem ? <span className="text-amber-700">{preview.problem}</span> : (
-            <span>{L('Reaches', 'هيوصل لـ')} <b>{preview?.count ?? 0}</b> {L('people', 'شخص')}
+            <span>{L('Reaches', 'هيوصل لـ')} <b>{ar ? arCount(preview?.count ?? 0, PEOPLE) : `${preview?.count ?? 0} people`}</b>
               {preview?.byKind && Object.keys(preview.byKind).length > 0 && <span className="text-xs text-slate-500"> ({Object.entries(preview.byKind).map(([k, v]) => `${v} ${ar ? AUDIENCE_LABEL[k as Audience][1] : AUDIENCE_LABEL[k as Audience][0]}`).join(' · ')})</span>}
             </span>
           )}

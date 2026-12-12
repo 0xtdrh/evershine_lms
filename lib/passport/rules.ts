@@ -7,6 +7,7 @@
  * Tests: tests/passport-rules.test.ts.
  */
 
+import { AR_NOUN, arCount, type ArNoun } from '@/lib/i18n/plural'
 import { z } from 'zod'
 
 export const passportPrefix = (year: number) => `TN-PASS-${year}-`
@@ -40,9 +41,32 @@ export const AUTO_RULES: Record<string, { en: string; ar: string; threshold: boo
   CERTIFICATES: { en: 'Got N certificates', ar: 'خد N شهادة', threshold: true },
   RECORDED_DONE: { en: 'Finished N recorded courses', ar: 'خلّص N كورس مسجّل', threshold: true },
   EVENTS: { en: 'Took part in N events (event stamps)', ar: 'شارك في N فعالية (أختام فعاليات)', threshold: true },
-  REFERRALS: { en: 'Brought N friends who registered', ar: 'جاب N صحاب سجّلوا', threshold: true },
+  REFERRALS: { en: 'Brought N friends who registered', ar: 'جاب N صاحب سجّلوا', threshold: true },
   COLLECTOR: { en: 'Collected N stamps', ar: 'جمع N ختم', threshold: true },
 }
+
+/** Arabic count for each rule's «N <noun>» (owner 21/11: «10 حصص» not «10 حصة»). */
+const AUTO_RULE_NOUN: Record<string, ArNoun> = {
+  SESSIONS: AR_NOUN.session, STREAK: AR_NOUN.session, CERTIFICATES: { one: 'شهادة', two: 'شهادتين', few: 'شهادات' },
+  STARS: { one: 'مرة', two: 'مرتين', few: 'مرات' }, GALLERY: { one: 'مشروع', two: 'مشروعين', few: 'مشاريع' },
+  QUIZ_MASTER: { one: 'كويز', two: 'كويزين', few: 'كويزات' }, PERFECT_QUIZ: { one: 'كويز', two: 'كويزين', few: 'كويزات' },
+  LEVELS_COUNT: { one: 'مستوى', two: 'مستويين', few: 'مستويات' }, HOMEWORK_COUNT: { one: 'واجب', two: 'واجبين', few: 'واجبات' },
+  PERFECT_ACTIVITY: { one: 'نشاط', two: 'نشاطين', few: 'أنشطة' }, RECORDED_DONE: { one: 'كورس', two: 'كورسين', few: 'كورسات' },
+  EVENTS: { one: 'فعالية', two: 'فعاليتين', few: 'فعاليات' }, REFERRALS: { one: 'صاحب', two: 'صاحبين', few: 'صحاب' },
+  COLLECTOR: { one: 'ختم', two: 'ختمين', few: 'أختام' },
+}
+
+/** The rule sentence with its number filled in, in the screen's language. */
+export function autoRuleText(rule: string, n: number | null | undefined, ar: boolean): string {
+  const r = AUTO_RULES[rule]
+  if (!r) return ''
+  const k = n ?? 0
+  if (!ar) return r.en.replace('N', String(k))
+  const noun = AUTO_RULE_NOUN[rule]
+  if (noun && r.ar.includes(`N ${noun.one}`)) return r.ar.replace(`N ${noun.one}`, arCount(k, noun))
+  return r.ar.replace('N', String(k))
+}
+
 
 export interface BuiltinStamp {
   code: string; nameEn: string; nameAr: string; kind: (typeof STAMP_KINDS)[number]; rule?: string; threshold?: number

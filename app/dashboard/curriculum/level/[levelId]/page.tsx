@@ -147,7 +147,7 @@ export default function CurriculumLevelPage() {
       <div className="space-y-1">
         <Link href="/dashboard/curriculum" className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"><ArrowLeft className="h-3 w-3 rtl:rotate-180" /> {t('cur.title')}</Link>
         <h1 className="text-2xl font-bold text-slate-900">{data.level.subject.name} — {data.level.name}</h1>
-        <p className="text-sm text-slate-500">{data.level.subject.track?.name ?? ''} · {data.level.numberOfSessions} {L('sessions planned', 'حصة متخططة')}</p>
+        <p className="text-sm text-slate-500">{data.level.subject.track?.name ?? ''} · {L(`${data.level.numberOfSessions} sessions planned`, `${arCount(data.level.numberOfSessions, AR_NOUN.session)} متخططة`)}</p>
       </div>
 
       <VariantsManager levelId={data.level.id} variants={data.variants ?? []} selected={variant} onSelect={(id) => { setVariant(id); setSelected(null) }} canEdit={can.edit} canDelete={can.delete} />
@@ -177,7 +177,7 @@ export default function CurriculumLevelPage() {
               <span>{L('Version', 'النسخة')} {cur.number} <span className={`ms-1 rounded-full border px-2 py-0.5 text-xs ${STATUS_STYLE[cur.status]}`}>{t(`cur.status.${cur.status}` as 'cur.status.DRAFT')}</span></span>
               <span className="flex flex-wrap gap-2">
                 {can.edit && cur.status === 'DRAFT' && <Button size="sm" variant="outline" onClick={() => act.mutate('submit')} disabled={act.isPending}>{t('cur.submitReview')}</Button>}
-                {can.approve && (cur.status === 'IN_REVIEW' || cur.status === 'DRAFT') && <Button size="sm" onClick={async () => { const empty = ed?.sessions.filter((x) => !x.blockCount).map((x) => x.number) ?? []; const warn = empty.length ? L(` Note: ${empty.length} session(s) have no content yet (${empty.join(', ')}) — students will see «content coming soon».`, ` تنبيه: ${empty.length} حصة لسه من غير محتوى (${empty.join('، ')}) — الطالب هيشوف «المحتوى جاي قريب».`) : ''; if ((await ask(L('Publish this version? New groups of this level will use it.', 'تنشر النسخة دي؟ الجروبات الجديدة في المستوى ده هتستخدمها.') + warn))) act.mutate('publish') }} disabled={act.isPending}>{t('cur.publish')}</Button>}
+                {can.approve && (cur.status === 'IN_REVIEW' || cur.status === 'DRAFT') && <Button size="sm" onClick={async () => { const empty = ed?.sessions.filter((x) => !x.blockCount).map((x) => x.number) ?? []; const warn = empty.length ? L(` Note: ${empty.length} session(s) have no content yet (${empty.join(', ')}) — students will see «content coming soon».`, ` تنبيه: ${arCount(empty.length, AR_NOUN.session)} لسه من غير محتوى (${empty.join('، ')}) — الطالب هيشوف «المحتوى جاي قريب».`) : ''; if ((await ask(L('Publish this version? New groups of this level will use it.', 'تنشر النسخة دي؟ الجروبات الجديدة في المستوى ده هتستخدمها.') + warn))) act.mutate('publish') }} disabled={act.isPending}>{t('cur.publish')}</Button>}
                 {can.approve && cur.status === 'IN_REVIEW' && <Button size="sm" variant="outline" onClick={() => act.mutate('reject')} disabled={act.isPending}>{L('Back to draft', 'رجّعها مسودة')}</Button>}
                 {can.approve && cur.status === 'PUBLISHED' && <Button disabled={act.isPending} size="sm" variant="ghost" onClick={async () => { if ((await ask(L('Archive this version? Groups already using it keep reading it.', 'تأرشف النسخة دي؟ الجروبات اللي شغالة عليها هتفضل تقراها.')))) act.mutate('archive') }}>{L('Archive', 'أرشفة')}</Button>}
                 {can.edit && <Button size="sm" variant="ghost" className="gap-1" asChild><a href={`/api/curriculum/editions/${cur.id}/export`}><Download className="h-4 w-4" /> {L('Export', 'تصدير')}</a></Button>}
@@ -185,7 +185,7 @@ export default function CurriculumLevelPage() {
               </span>
             </CardTitle>
             <CardDescription>
-              {cur.notes ? `${cur.notes} · ` : ''}{data.editions.find((e) => e.id === cur.id)?.groupCount ?? 0} {L('group(s) on it', 'جروب شغال عليها')}
+              {cur.notes ? `${cur.notes} · ` : ''}{((n) => L(`${n} group(s) on it`, n === 0 ? 'مفيش جروب شغال عليها' : n === 1 ? 'جروب واحد شغال عليها' : `${arCount(n, AR_NOUN.group)} شغالين عليها`))(data.editions.find((e) => e.id === cur.id)?.groupCount ?? 0)}
               {cur.status !== 'DRAFT' && can.edit ? L(' · To change it, create a new version (copy) — published versions are locked.', ' · علشان تعدّلها اعمل نسخة جديدة — النسخ المنشورة مقفولة.') : ''}
             </CardDescription>
           </CardHeader>
@@ -195,7 +195,7 @@ export default function CurriculumLevelPage() {
                 <span><span className="font-semibold text-slate-500">{s.number}.</span> {pick(s.titleEn, s.titleAr) || <span className="italic text-slate-400">{L('no title yet', 'لسه مالهاش عنوان')}</span>}</span>
                 <span className="flex items-center gap-2 text-xs text-slate-500">
                   {s.openComments > 0 && <span className="inline-flex items-center gap-0.5 text-amber-600"><MessageSquare className="h-3 w-3" />{s.openComments}</span>}
-                  {s.blockCount} {L('item(s)', 'عنصر')}{s.durationMin ? ` · ${s.durationMin} ${L('min', 'دقيقة')}` : ''}
+                  {L(`${s.blockCount} item(s)`, s.blockCount === 0 ? 'فاضية' : arCount(s.blockCount, AR_NOUN.item))}{s.durationMin ? ` · ${s.durationMin} ${L('min', 'دقيقة')}` : ''}
                 </span>
               </Link>
             ))}

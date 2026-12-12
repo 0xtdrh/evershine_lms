@@ -103,7 +103,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
       return
     }
     if (payAmount > remaining) {
-      notify.error(`Amount exceeds remaining balance of EGP ${remaining.toLocaleString('en-US')}`)
+      notify.error(L(`Amount exceeds remaining balance of EGP ${remaining.toLocaleString('en-US')}`, `المبلغ أكبر من الباقي (${remaining.toLocaleString('en-US')} ج.م)`))
       return
     }
 
@@ -148,13 +148,13 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
           <Card className="bg-blue-50 border-blue-200">
             <CardContent className="p-3">
               <p className="text-xs text-blue-600 font-medium">{L('Total Due', 'المطلوب')}</p>
-              <p className="text-lg font-bold text-blue-800">EGP {Number(invoice.totalAmount).toLocaleString('en-US')}</p>
+              <p className="text-lg font-bold text-blue-800">{Number(invoice.totalAmount).toLocaleString('en-US')} {L('EGP', 'ج.م')}</p>
             </CardContent>
           </Card>
           <Card className="bg-green-50 border-green-200">
             <CardContent className="p-3">
               <p className="text-xs text-green-600 font-medium">{L('Remaining', 'الباقي')}</p>
-              <p className="text-lg font-bold text-green-800">EGP {remaining.toLocaleString('en-US')}</p>
+              <p className="text-lg font-bold text-green-800">{remaining.toLocaleString('en-US')} {L('EGP', 'ج.م')}</p>
             </CardContent>
           </Card>
         </div>

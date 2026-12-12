@@ -13,7 +13,7 @@ export interface RuleItem { source: 'AUTO' | 'GLOBAL' | 'CAMPUS' | 'LEVEL' | 'GR
 export interface GroupRuleInput {
   group: {
     requireFullPaymentToStart: boolean; partialPaymentCounts: boolean; installmentsAllowed: boolean; maxStudents: number | null
-    scheduleSlots: { dayOfWeek: number; time: string }[] | null; unnamedHeadcount: number | null
+    scheduleSlots: { dayOfWeek: number; time: string; mode?: string | null }[] | null; unnamedHeadcount: number | null
   }
   price: number | null
   pricingType: 'MONTHLY' | 'FULL_LEVEL' | null
@@ -25,11 +25,17 @@ export interface GroupRuleInput {
   oneToOne?: { cancelHours: number; postponesPerMonth: number; noShowWaitMinutes: number; noShowLimit: number } | null
   /** C03 (11/12): a recorded course (a group of one, no sessions) — no times / size / absence / excuse sentences */
   recorded?: { plan: 'SUBSCRIPTION' | 'ONE_TIME'; days: number | null } | null
+  /** 12/12 (owner: «every rule must fit the child's own group»): One-to-One plan — MONTH / PACKAGE / SESSION */
+  oneToOnePlan?: string | null
+  /** 12/12: the group policy (lib/groups/policy.ts) — entry after payment, minimum to start, minimum part */
+  policy?: { entry: 'NOW' | 'AFTER_PAYMENT'; minStudents: number | null; countPaidOnly: boolean; minPartPercent: number | null } | null
 }
 
 const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 const ORDER = { GLOBAL: 1, CAMPUS: 2, LEVEL: 3, GROUP: 4 }
+/** lib/online/rules.ts OPEN_BEFORE_MIN (kept here so this file stays pure) */
+const OPEN_BEFORE = 10
 
 export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
   const out: RuleItem[] = []
@@ -48,38 +54,66 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
     for (const w of written) out.push({ source: w.scope, en: w.textEn.trim(), ar: w.textAr.trim() || w.textEn.trim() })
     return out
   }
+  const o2o = !!i.oneToOne
+  const named = g.unnamedHeadcount === null
   if (Array.isArray(g.scheduleSlots) && g.scheduleSlots.length) {
     const s = [...g.scheduleSlots].sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.time.localeCompare(b.time))
-    add(`Sessions: ${s.map((x) => `${DAYS_EN[x.dayOfWeek]} ${x.time}`).join(', ')}.`, `مواعيد الحصص: ${s.map((x) => `${DAYS_AR[x.dayOfWeek]} ${x.time}`).join('، ')}.`)
+    // 12/12: say where each session is when the group is not all in the branch
+    const where = s.some((x) => x.mode === 'ONLINE')
+    const tag = (x: { mode?: string | null }, ar: boolean) => (!where ? '' : x.mode === 'ONLINE' ? (ar ? ' (أونلاين)' : ' (online)') : (ar ? ' (في الفرع)' : ' (in the branch)'))
+    add(`Sessions: ${s.map((x) => `${DAYS_EN[x.dayOfWeek]} ${x.time}${tag(x, false)}`).join(', ')}.`, `مواعيد الحصص: ${s.map((x) => `${DAYS_AR[x.dayOfWeek]} ${x.time}${tag(x, true)}`).join('، ')}.`)
+    if (where) add(`Online sessions: the «Join» button in the portal opens ${OPEN_BEFORE} minutes before the session.`, `الحصص الأونلاين: زرار «ادخل الحصة» في البوابة بيفتح قبل الحصة بـ ${OPEN_BEFORE} دقايق.`)
   }
-  if (i.price !== null && i.price > 0 && g.unnamedHeadcount === null) {
-    const per = i.pricingType === 'FULL_LEVEL' ? ['for the whole level', 'للمستوى كله'] : ['per month', 'في الشهر']
-    const sess = i.sessionsPerCycle ? [` (${i.sessionsPerCycle} sessions)`, ` (${arCount(i.sessionsPerCycle, AR_NOUN.session)})`] : ['', '']
-    add(`Fee: ${i.price} EGP ${per[0]}${sess[0]}.`, `الرسوم: ${i.price} جنيه ${per[1]}${sess[1]}.`)
+  if (i.price !== null && i.price > 0 && named) {
+    const n = i.sessionsPerCycle
+    const sessEn = n ? ` (${n} sessions)` : ''
+    const sessAr = n ? ` (${arCount(n, AR_NOUN.session)})` : ''
+    if (o2o && i.oneToOnePlan === 'PACKAGE') add(`Fee: ${i.price} EGP for the package${sessEn}.`, `الرسوم: ${i.price} جنيه للباقة${sessAr}.`)
+    else if (o2o && i.oneToOnePlan === 'SESSION') add(`Fee: ${i.price} EGP for ${n ?? 1} session(s).`, `الرسوم: ${i.price} جنيه لـ ${arCount(n ?? 1, AR_NOUN.session)}.`)
+    else {
+      const per = i.pricingType === 'FULL_LEVEL' && !o2o ? ['for the whole level', 'للمستوى كله'] : ['per month', 'في الشهر']
+      add(`Fee: ${i.price} EGP ${per[0]}${sessEn}.`, `الرسوم: ${i.price} جنيه ${per[1]}${sessAr}.`)
+    }
   }
-  if (g.unnamedHeadcount === null) {
-    if (g.requireFullPaymentToStart) add('The full fee must be paid before the group starts.', 'لازم تدفع الرسوم كاملة قبل بداية الجروب.')
-    else if (g.partialPaymentCounts) add('Paying part of the fee is enough to start; the rest is paid during the month.', 'دفع جزء من الرسوم كفاية للبداية، والباقي بيتدفع خلال الشهر.')
+  if (named) {
+    const pol = i.policy
+    const after = !o2o && (pol ? pol.entry === 'AFTER_PAYMENT' : g.requireFullPaymentToStart)
+    const part = g.installmentsAllowed && pol?.minPartPercent != null && pol.minPartPercent < 100
+    if (after) add(
+      part ? `The seat is kept, and the student starts attending once at least ${pol!.minPartPercent}% of the invoice is paid.` : g.installmentsAllowed ? 'The seat is kept, and the student starts attending once part of the invoice is paid.' : 'The full fee must be paid before the student starts attending; the seat is kept until then.',
+      part ? `المكان بيتحجز، والطالب بيبدأ يحضر أول ما يتدفع ${pol!.minPartPercent}% من الفاتورة على الأقل.` : g.installmentsAllowed ? 'المكان بيتحجز، والطالب بيبدأ يحضر أول ما يتدفع جزء من الفاتورة.' : 'لازم الرسوم تتدفع كاملة قبل ما الطالب يبدأ يحضر، والمكان بيفضل محجوز لحد كده.',
+    )
+    if (!o2o && pol?.minStudents && pol.minStudents > 1) add(
+      `The group starts when it has ${pol.minStudents} students${pol.countPaidOnly ? ' who paid' : ''}; until then the family is told the expected start.`,
+      `الجروب بيبدأ لما يكمل ${arCount(pol.minStudents, AR_NOUN.student)}${pol.countPaidOnly ? ' دفعوا' : ''}، ولحد كده بنبلّغكم بالميعاد المتوقع.`,
+    )
     add(
       g.installmentsAllowed ? 'Paying in instalments is allowed.' : 'Paying in instalments is not allowed: each invoice is paid in full.',
       g.installmentsAllowed ? 'التقسيط مسموح.' : 'التقسيط مش مسموح: كل فاتورة بتتدفع كاملة.',
     )
-    add('A student who has not paid by the middle of the month may be excluded from the group.', 'الطالب اللي مادفعش لحد نص الشهر ممكن يتشال من الجروب.')
+    // the 50% check (lib/groups/sync-progress.ts): half the sessions of the cycle; a part payment counts only with partialPaymentCounts
+    const half = i.pricingType === 'FULL_LEVEL' && !o2o ? ['half the sessions of the level', 'نص حصص المستوى'] : ['half the sessions of the month', 'نص حصص الشهر']
+    const partOk = g.partialPaymentCounts && g.installmentsAllowed
+    add(
+      o2o ? `If the invoice is still unpaid after ${half[0]}, the sessions may be stopped.` : `If the invoice is still not paid${partOk ? ' (even in part)' : ' in full'} after ${half[0]}, the student may be taken out of the group.`,
+      o2o ? `لو الفاتورة لسه ماتدفعتش بعد ${half[1]}، الحصص ممكن تتوقف.` : `لو الفاتورة لسه ماتدفعتش${partOk ? ' (ولو جزء منها)' : ' كاملة'} بعد ${half[1]}، الطالب ممكن يتشال من الجروب.`,
+    )
   }
-  if (g.maxStudents) add(`At most ${g.maxStudents} students in the group; when it is full, new students go on the waiting list.`, `أقصى عدد في الجروب ${arCount(g.maxStudents, AR_NOUN.student)}، ولو اتملى الطلاب الجداد بيدخلوا قايمة الانتظار.`)
-  add(
-    'An absence counts as a used session.',
-    'الغياب بيتحسب من الحصص.',
-  )
-  add(
-    i.excuse.autoApprove
-      ? `An absence excuse sent from the portal (up to ${i.excuse.daysAfter} days after the session) is accepted automatically.`
-      : `An absence excuse sent from the portal (up to ${i.excuse.daysAfter} days after the session) is reviewed by TechNova.`,
-    i.excuse.autoApprove
-      ? `عذر الغياب من البوابة (لحد ${arCount(i.excuse.daysAfter, AR_NOUN.day)} بعد الحصة) بيتقبل تلقائي.`
-      : `عذر الغياب من البوابة (لحد ${arCount(i.excuse.daysAfter, AR_NOUN.day)} بعد الحصة) بتراجعه TechNova.`,
-  )
-  if (!i.refund.allowed) add('Fees are not refunded for this group.', 'الرسوم مابتترجعش في الجروب ده.')
+  if (g.maxStudents && !o2o) add(`At most ${g.maxStudents} students in the group; when it is full, new students go on the waiting list.`, `أقصى عدد في الجروب ${arCount(g.maxStudents, AR_NOUN.student)}، ولو اتملى الطلاب الجداد بيدخلوا قايمة الانتظار.`)
+  add('When a holiday falls on a session, the session is moved to the next date, not lost.', 'لو فيه إجازة في يوم حصة، الحصة بتتأجل للميعاد اللي بعده ومش بتضيع.')
+  // One-to-One has its own absence rules (postpone / no-show) below — the group sentences would contradict them
+  if (!o2o) {
+    add('An absence counts as a used session.', 'الغياب بيتحسب من الحصص.')
+    add(
+      i.excuse.autoApprove
+        ? `An absence excuse sent from the portal (up to ${i.excuse.daysAfter} days after the session) is accepted automatically.`
+        : `An absence excuse sent from the portal (up to ${i.excuse.daysAfter} days after the session) is reviewed by TechNova.`,
+      i.excuse.autoApprove
+        ? `عذر الغياب من البوابة (لحد ${arCount(i.excuse.daysAfter, AR_NOUN.day)} بعد الحصة) بيتقبل تلقائي.`
+        : `عذر الغياب من البوابة (لحد ${arCount(i.excuse.daysAfter, AR_NOUN.day)} بعد الحصة) بتراجعه TechNova.`,
+    )
+  }
+  if (!i.refund.allowed) add(o2o ? 'Fees are not refunded for this One-to-One.' : 'Fees are not refunded for this group.', o2o ? 'الرسوم مابتترجعش في الـ One-to-One ده.' : 'الرسوم مابتترجعش في الجروب ده.')
   else {
     const basis = i.refund.deductBasis === 'HELD' ? ['sessions held', 'الحصص اللي اتعملت'] : ['sessions attended', 'الحصص اللي حضرها']
     const fee = i.refund.adminFeeValue > 0

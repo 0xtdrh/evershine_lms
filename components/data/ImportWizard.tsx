@@ -94,7 +94,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
     } catch (e) { notify.error((e as Error).message) }
   }
 
-  const rows = preview ? (onlyBad ? preview.rows.filter((r) => r.errors.length) : preview.rows) : []
+  const rows = preview ? (onlyBad ? preview.rows.filter((r) => r.errors.length || results?.some((x) => x.row === r.row && !x.ok)) : preview.rows) : []
   const bad = preview ? preview.rows.length - preview.valid : 0
   const done = results && results.length === (preview?.valid ?? -1)
   const fixCount = toFix().length
@@ -110,7 +110,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-slate-700">{L('1.', '١.')}</span>
+            <span className="font-semibold text-slate-700">{L('1.', '1.')}</span>
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => downloadFrom(`/api/data/${d.key}/template?lang=${ar ? 'ar' : 'en'}`, `${d.key}-template.xlsx`).catch((e) => notify.error((e as Error).message))}>
               <Download className="h-4 w-4" />{L('Download the template', 'نزّل القالب')}
             </Button>
@@ -123,7 +123,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
 
           {preview && (
             <div className="space-y-3">
-              <p className="font-semibold text-slate-700">{L('2. Check', '٢. راجع')} — {preview.fileName}</p>
+              <p className="font-semibold text-slate-700">{L('2. Check', '2. راجع')} — {preview.fileName}</p>
               {!!preview.missingColumns.length && (
                 <p className="flex items-start gap-1.5 rounded-lg bg-rose-50 p-2 text-rose-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   {L('Required columns missing:', 'أعمدة مطلوبة ناقصة:')} {preview.missingColumns.map((c) => (ar ? c.ar : c.en)).join('، ')}</p>
@@ -159,7 +159,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-700">{L('3.', '٣.')}</span>
+                  <span className="font-semibold text-slate-700">{L('3.', '3.')}</span>
                   {busy && <span className="flex items-center gap-1.5 text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{progress}%</span>}
                   {done && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-4 w-4" />{L('Done', 'خلص')}: {results!.filter((x) => x.ok).length} ✓ · {results!.filter((x) => !x.ok).length} ✗</span>}
                 </div>

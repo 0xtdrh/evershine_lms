@@ -769,7 +769,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               <div>
                 <DialogTitle>{detail?.label ?? 'Group'}</DialogTitle>
                 <DialogDescription>
-                  {detail?.course?.name}{detail?.level && ` · ${detail.level.name}`}{detail?.track && ` · ${L(`${detail.track.name} track`, `تراك ${detail.track.name}`)}`}
+                  {detail?.course?.name}{detail?.level && ` · ${detail.level.name}`}{detail?.track && ` · ${L(`${detail.track.name} track`, detail.track.name.startsWith('تراك') ? detail.track.name : `تراك ${detail.track.name}`)}`}
                 </DialogDescription>
               </div>
               {detail && <div className="pt-1">{statusBadge(detail.displayStatus)}</div>}

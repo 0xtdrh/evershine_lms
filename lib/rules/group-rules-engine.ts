@@ -13,6 +13,7 @@ import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { groupContext } from '@/lib/discounts/engine'
 import { resolveRefundRule } from '@/lib/refunds/engine'
 import { excuseSettingsFor } from '@/lib/excuses/engine'
+import { policyForGroup } from '@/lib/groups/entry'
 import { buildGroupRules, rulesFingerprintText, type RuleItem } from './group-rules'
 
 export const RULE_SCOPES = ['GLOBAL', 'CAMPUS', 'LEVEL', 'GROUP'] as const
@@ -26,7 +27,7 @@ export async function rulesForGroup(classSectionId: string): Promise<{ items: Ru
     where: { id: classSectionId },
     select: {
       id: true, campusId: true, levelId: true, requireFullPaymentToStart: true, partialPaymentCounts: true, installmentsAllowed: true,
-      maxStudents: true, scheduleSlots: true, unnamedHeadcount: true, priceOverride: true, kind: true, accessPlan: true, accessDays: true,
+      maxStudents: true, scheduleSlots: true, unnamedHeadcount: true, priceOverride: true, kind: true, accessPlan: true, accessDays: true, oneToOnePlan: true,
       cycleSessions: true, level: { select: { id: true, pricingType: true, monthlyPrice: true, fullLevelPrice: true, numberOfSessions: true, numberOfMonths: true } },
     },
   })
@@ -49,7 +50,7 @@ export async function rulesForGroup(classSectionId: string): Promise<{ items: Ru
     }),
   ])
   const items = buildGroupRules({
-    group: { ...g, scheduleSlots: Array.isArray(g.scheduleSlots) ? (g.scheduleSlots as { dayOfWeek: number; time: string }[]) : null },
+    group: { ...g, scheduleSlots: Array.isArray(g.scheduleSlots) ? (g.scheduleSlots as { dayOfWeek: number; time: string; mode?: string | null }[]) : null },
     price,
     pricingType: (g.level?.pricingType as 'MONTHLY' | 'FULL_LEVEL' | undefined) ?? null,
     sessionsPerCycle: g.level ? sessionsPerCycle(g.level, g.cycleSessions) : null,
@@ -58,6 +59,8 @@ export async function rulesForGroup(classSectionId: string): Promise<{ items: Ru
     written: written.map((w) => ({ ...w, scope: w.scope as RuleScope })),
     oneToOne: g.kind === 'ONE_TO_ONE' ? await getOneToOneSettings() : null,
     recorded: g.kind === 'RECORDED' ? { plan: g.accessPlan === 'ONE_TIME' ? 'ONE_TIME' : 'SUBSCRIPTION', days: g.accessDays } : null,
+    oneToOnePlan: g.kind === 'ONE_TO_ONE' ? g.oneToOnePlan : null,
+    policy: g.kind === 'GROUP' ? await policyForGroup(g.id) : null,
   })
   return { items, hash: hash(items) }
 }
