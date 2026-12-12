@@ -219,7 +219,7 @@ export async function recordedAccess(groupId: string) {
 
 /** Lessons done, the final exam, and the certificate of one student in one recorded course. */
 export async function progressOf(studentId: string, groupId: string) {
-  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, className: true, sectionName: true, campusId: true, status: true, startDate: true, currentCycleNumber: true, curriculumEditionId: true, curriculumVariantId: true, lessonUnlockMode: true, levelId: true, cycleSessions: true, level: { select: { id: true, name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, lessonUnlockMode: true, subject: { select: { name: true } } } } } })
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, kind: true, className: true, sectionName: true, campusId: true, status: true, startDate: true, currentCycleNumber: true, curriculumEditionId: true, curriculumVariantId: true, lessonUnlockMode: true, levelId: true, cycleSessions: true, level: { select: { id: true, name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, lessonUnlockMode: true, subject: { select: { name: true } } } } } })
   if (!g?.level) return null
   const edition = await resolveEdition(g as never)
   if (!edition) return { done: 0, total: 0, pct: 0, hasExam: false, examScore: null, passMark: null, certificate: null }

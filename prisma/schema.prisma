@@ -2482,6 +2482,9 @@ model ClassSection {
   @@index([batchId])
   @@index([shiftId])
   @@index([levelId])
+  /// S906 (owner 12/12): what changed when the group was moved to a newer curriculum version — { at, from, to, added: [{ number, titleEn, titleAr }] };
+  /// shown to the student for 14 days as «what's new». null = nothing.
+  editionNews          Json?
 }
 
 model StudentEnrollment {
@@ -4736,6 +4739,9 @@ model CurriculumSession {
   /// S639 (owner 9/12): «do it at home» — { textAr, textEn?, askAr?, askEn? }: a 5-minute activity for the parent with the
   /// child after this session + one question to ask him. Written by curriculum editors; null = none.
   homeActivity    Json?
+  /// S905 (owner 12/12): the lesson stays locked for students until this moment (Cairo time chosen on the screen); null = no date.
+  /// A setting, so it may change on a published version too (PUT /api/recorded/release).
+  releaseAt       DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

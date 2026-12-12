@@ -14,6 +14,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
+import { ReleasePanel } from '@/components/recorded/ReleasePanel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
@@ -188,6 +189,7 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
   const { data: rep } = useQuery({ queryKey: ['open-report', report], queryFn: () => fetchApi<OpenReport>(`/api/recorded/open/report?levelId=${report}`), enabled: !!report })
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
   const [f, setF] = useState(empty)
+  const [release, setRelease] = useState<string | null>(null)
   const n = (v: string) => (v === '' ? null : Number(v))
   const save = useMutation({
     mutationFn: () => fetchApi('/api/recorded/courses', { method: 'POST', body: JSON.stringify({ ...f, subscriptionPrice: n(f.subscriptionPrice), subscriptionDays: n(f.subscriptionDays), oneTimePrice: f.openToAll ? 0 : n(f.oneTimePrice), videoDevices: n(f.videoDevices), openMinAge: n(f.openMinAge), openMaxAge: n(f.openMaxAge), openFrom: f.openFrom || null, openUntil: f.openUntil || null, upsellLevelId: f.upsellLevelId || null, drip: dripPayload(f.drip), giftForProspects: f.giftForProspects, giftSeats: n(f.giftSeats), giftRewardPercent: n(f.giftRewardPercent), giftRewardDays: n(f.giftRewardDays), giftTestSlug: f.giftTestSlug || null, ...(f.openToAll && { subscriptionPrice: null }) }) }),
@@ -261,6 +263,9 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
           {/* final test S67 (11/12): a course on a level with no published curriculum has no lessons yet */}
           {c.published === false && <p className="text-xs font-semibold text-rose-700">{L('This level has no published curriculum yet: a student who joins sees no lessons. Publish it first (Learning → Curriculum).', 'منهج المستوى ده لسه مش منشور: الطالب اللي يشترك مش هيلاقي دروس. انشره الأول (التعليم ← المناهج).')}</p>}
           {c.unprotectedVideos > 0 && <p className="text-xs font-semibold text-rose-700">{L(`${c.unprotectedVideos} video(s) are not protected: a paid enrolment is refused until they are uploaded again.`, `فيه فيديوهات مش محمية (${c.unprotectedVideos}): التسجيل المدفوع مرفوض لحد ما تترفع تاني.`)}</p>}
+          {/* S904–S910 (owner 12/12): lessons with a release date + move every subscriber to the newest version */}
+          <button type="button" className="mt-1 text-xs font-semibold text-indigo-700 hover:underline" onClick={() => setRelease(release === c.levelId ? null : c.levelId)}>{release === c.levelId ? L('Hide lessons & updates', 'اقفل الدروس والتحديثات') : L('Lessons & updates', 'الدروس والتحديثات')}</button>
+          {release === c.levelId && <ReleasePanel levelId={c.levelId} canEdit={canEdit} />}
           {c.examRequired && !c.hasExam && <p className="text-xs font-semibold text-rose-700">{L('The certificate needs a final exam and the curriculum has none yet: nobody can get it until one is added.', 'الشهادة محتاجة امتحان نهائي والمنهج لسه مفيهوش: محدش هياخدها لحد ما يتضاف.')}</p>}
           {c.openToAll && (
             <div className="mt-2 space-y-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">

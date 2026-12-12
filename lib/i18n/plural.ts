@@ -19,6 +19,8 @@ export const AR_NOUN = {
   certificate: { one: 'شهادة', two: 'شهادتين', few: 'شهادات' },
   excuse: { one: 'عذر', two: 'عذرين', few: 'أعذار' },
   task: { one: 'مهمة', two: 'مهمتين', few: 'مهام' },
+  lesson: { one: 'درس', two: 'درسين', few: 'دروس' },
+  part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
 } satisfies Record<string, ArNoun>
 
 /** "6 طلاب", "2 طالبين", "12 طالب", "1 طالب" (the number is part of the text). */

@@ -10,6 +10,7 @@
  *   opening and every file is logged (LessonView). Parents see what was learned (titles + objectives), read-only.
  */
 
+import { activeNews, releaseLock } from '@/lib/recorded/release'
 import { lockMessage, type AccessState } from '@/lib/recorded/rules'
 import { canSeeGroup } from '@/lib/places/server'
 import { Prisma, type Role } from '@prisma/client'
@@ -66,7 +67,7 @@ async function loadGroup(groupId: string) {
     select: {
       id: true, className: true, sectionName: true, campusId: true, status: true, startDate: true, currentCycleNumber: true, kind: true,
       curriculumEditionId: true, curriculumVariantId: true, lessonUnlockMode: true, levelId: true, intensive: true,
-      cycleSessions: true, level: { select: { id: true, name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, lessonUnlockMode: true, subject: { select: { name: true } } } },
+      cycleSessions: true, editionNews: true, level: { select: { id: true, name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, lessonUnlockMode: true, subject: { select: { name: true } } } },
     },
   })
 }
@@ -91,7 +92,9 @@ export async function resolveEdition(g: Group) {
   if (!g.levelId) return null
   // a02: the group's own curriculum of the level (place / way / chosen), see lib/curriculum/variants.ts
   const latest = await latestForGroup(g)
-  if (latest && g.startDate) {
+  // S904 (owner 12/12): a recorded course has no start date — it is pinned at its first read too, so a newer version never
+  // changes it by itself (its finished lessons stayed on the old version's blocks); «move everyone» upgrades it with the progress
+  if (latest && (g.startDate || g.kind === 'RECORDED')) {
     await prisma.classSection.update({ where: { id: g.id }, data: { curriculumEditionId: latest.id } }).catch(() => undefined)
   }
   return latest
@@ -102,6 +105,8 @@ export interface GroupLessons {
   edition: { id: string; number: number } | null
   /** newest published version of the level when it is newer than the group's (managers can move the group) */
   newerEdition?: { id: string; number: number } | null
+  /** S906: «what's new» after the group was moved to a newer version (14 days) */
+  news?: import('@/lib/recorded/release').EditionNews | null
   mode: UnlockMode
   modeSource: 'GROUP' | 'LEVEL' | 'COMPANY'
   /** what the group gets without its own choice (level or company) */
@@ -131,7 +136,7 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
 
   const sessions = await prisma.curriculumSession.findMany({
     where: { editionId: edition.id }, orderBy: { number: 'asc' },
-    select: { id: true, number: true, titleEn: true, titleAr: true, objectivesEn: true, objectivesAr: true, durationMin: true },
+    select: { id: true, number: true, titleEn: true, titleAr: true, objectivesEn: true, objectivesAr: true, durationMin: true, releaseAt: true },
   })
   const today = cairoToday()
   const from = day(new Date(Date.now() - 200 * DAY))
@@ -193,6 +198,9 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
       drip = dripStates(cfg, startDay, sessions.length, new Date(), sessions.map((s) => doneSet.has(s.number)), holidays)
     }
   }
+  // S905 (owner 12/12): a lesson with a release moment stays locked for STUDENTS until then (staff still see it)
+  const nowAt = new Date()
+  const relLock = (i: number) => (opts.studentId ? releaseLock(sessions[i].releaseAt, nowAt) : null)
   const dripLock = (i: number) => {
     const d = drip?.[i]
     if (!d || d.open) return null
@@ -216,6 +224,8 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
     ...base,
     access,
     edition: { id: edition.id, number: edition.number },
+    // S906: «what's new» after the group was moved to a newer version (14 days)
+    news: activeNews(g.editionNews, nowAt),
     newerEdition: await (async () => {
       // a newer version of the SAME curriculum only
       const latest = await latestPublished(g.levelId!, edition.variantId ?? null)
@@ -228,12 +238,12 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
       const blocker = st.blockedBy != null ? gates.get(st.blockedBy) : undefined
       return {
         ...s, ...st,
-        ...((accessLock || dripLock(i)) && { open: false }),
+        ...((accessLock || relLock(i) || dripLock(i)) && { open: false }),
         ...(drip?.[i]?.opensOn && { opensOn: drip[i].opensOn }),
         scheduledAt: s.number > offset ? startsByNo[s.number - offset] ?? null : null,
         override: overrides[s.number] ?? null,
         gate: gates.get(s.number)?.gate ?? null,
-        lockedReason: accessLock ?? dripLock(i) ?? (st.blockedBy != null ? gateMessage(st.blockedBy, gateMissing.get(st.blockedBy) ?? [], blocker?.gate ?? null) : waitLock(i, s.number)),
+        lockedReason: accessLock ?? relLock(i) ?? dripLock(i) ?? (st.blockedBy != null ? gateMessage(st.blockedBy, gateMissing.get(st.blockedBy) ?? [], blocker?.gate ?? null) : waitLock(i, s.number)),
       }
     }),
   }

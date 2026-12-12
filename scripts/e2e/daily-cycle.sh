@@ -3996,6 +3996,52 @@ check "batch 10 (12/12): task mentions = giver + doer (never oneself), oneself n
 check "batch 11 (owner 12/12 evening): S901 no second booking of the same course offered, S902 the new-task form scrolls into view, S903 «waits for: …» line, S897 recorded welcome card closes at the first lesson" "$(grep -c 'courses = courses.filter((c) => !openSlugs.has(c.slug))' lib/register/engine.ts)/$(grep -c "formRef.current?.scrollIntoView" app/dashboard/work/page.tsx)/$(grep -c "t.blocked && t.dependsOn && <p className=\"text-\[11px\] text-amber-700\"" app/dashboard/work/page.tsx)/$(grep -c 'prisma.lessonView.count({ where: { studentId: b.studentId, classSectionId: b.classSectionId! } })' lib/register/welcome-engine.ts)" "1/1/1/1"
 [ "$(grep -n 'School year (e.g. grade 4)' components/schools/SchoolPicker.tsx | tail -1 | cut -d: -f1)" -lt "$(grep -n 'Search the school name' components/schools/SchoolPicker.tsx | cut -d: -f1)" ] && ok "S898: the school year field sits above the school search" || bad "S898: the school year field sits above the school search"
 check "batch 11: S889 certificate history shows «from the level result» (no RESULT:<id>), S892 reason beside «excused» saved in remarks, postponed task not late" "$(grep -c 'return L(k\[m\[1\]\]\[0\], k\[m\[1\]\]\[1\])' app/dashboard/certificates/manage/page.tsx)/$(grep -c 'noteText(e.note)' app/dashboard/certificates/manage/page.tsx)/$(grep -c "=== 'EXCUSED' ? { remarks:" app/dashboard/teacher/attendance/page.tsx)/$(grep -c 'todayRemarks:' app/api/enrollment-attendance/roster/route.ts)/$(grep -c 'data.deadlineAt = null' lib/work/engine.ts)/$(grep -c 'snoozedUntil: { lte: today }' lib/screens/numbers-engine.ts)" "1/1/1/1/1/1"
+echo "== 111bj. S904–S910 (owner 12/12): grow a recorded course while people are subscribed — release dates, move everyone, what's new"
+api POST /api/levels "{\"subjectId\":\"$SAC\",\"name\":\"Recorded Growth\",\"order\":57,\"numberOfMonths\":1,\"numberOfSessions\":2,\"pricingType\":\"FULL_LEVEL\",\"fullLevelPrice\":200}" >/dev/null
+GL=$(M "SELECT id FROM Level WHERE name='Recorded Growth'")
+GE1=$(api POST /api/curriculum/levels/$GL '{"notes":"v1"}' | jq_ "d['data']['id']")
+for n in 1 2; do GS=$(M "SELECT id FROM CurriculumSession WHERE editionId='$GE1' AND number=$n"); api POST /api/curriculum/sessions/$GS/blocks "{\"type\":\"TEXT\",\"data\":{\"textEn\":\"g$n\",\"textAr\":\"ج$n\"}}" >/dev/null; done
+GB1=$(M "SELECT b.id FROM CurriculumBlock b JOIN CurriculumSession s ON s.id=b.sessionId WHERE s.editionId='$GE1' AND s.number=1 LIMIT 1")
+M "UPDATE CurriculumSession SET titleEn=CONCAT('Growth ',number), titleAr=CONCAT('نمو ',number) WHERE editionId='$GE1'"
+api PATCH /api/curriculum/editions/$GE1 '{"action":"submit"}' >/dev/null; api PATCH /api/curriculum/editions/$GE1 '{"action":"publish"}' >/dev/null
+api POST /api/recorded/courses "{\"levelId\":\"$GL\",\"oneTimePrice\":200,\"examRequired\":false}" >/dev/null
+GK=$(mkstu GrowKid 01066660411 GrowDad 01066660419)
+GG=$(api POST /api/recorded "{\"studentId\":\"$GK\",\"campusId\":\"$CAMPUS\",\"levelId\":\"$GL\",\"plan\":\"ONE_TIME\"}" | jq_ "d['data']['groupId']")
+pay "$(invid $GK $GG)" 200 >/dev/null
+GKR=$(api POST /api/students/$GK/portal-password '{"target":"student"}'); GKJ=$(mktemp); login_jar "$(echo "$GKR" | jq_ "d['data']['loginId']")" "$(echo "$GKR" | jq_ "d['data']['password']")" "$GKJ" 10.0.3.111
+gget() { curl -s -b "$GKJ" "$B$1"; }
+curl -s -b "$GKJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$GG\",\"blockId\":\"$GB1\",\"done\":true}" $B/api/lessons/progress >/dev/null
+check "S904 base: the subscriber reads v1 (2 lessons, both open) and finished lesson 1" "$(gget /api/lessons/my | jq_ "[(g['edition']['number'], [s['open'] for s in g['sessions']]) for g in d['data']['groups'] if g['group']['id']=='$GG'][0]")/$(M "SELECT COUNT(*) FROM LessonProgress WHERE classSectionId='$GG'")" "(1, [True, True])/1"
+# v2 = a copy of v1 + a third lesson
+GE2=$(api POST /api/curriculum/levels/$GL "{\"copyFromId\":\"$GE1\",\"notes\":\"v2\"}" | jq_ "d['data']['id']")
+api POST /api/curriculum/editions/$GE2 '{}' >/dev/null
+GS3=$(M "SELECT id FROM CurriculumSession WHERE editionId='$GE2' AND number=3")
+M "UPDATE CurriculumSession SET titleEn='Growth 3', titleAr='نمو 3' WHERE id='$GS3'"
+api POST /api/curriculum/sessions/$GS3/blocks '{"type":"TEXT","data":{"textEn":"g3","textAr":"ج3"}}' >/dev/null
+api PATCH /api/curriculum/editions/$GE2 '{"action":"submit"}' >/dev/null
+check "S904: v2 (3 lessons) published; the subscriber still reads v1 (a newer version never changes a running course by itself)" "$(api PATCH /api/curriculum/editions/$GE2 '{"action":"publish"}' | jq_ "d['data']['status']")/$(gget /api/lessons/my | jq_ "[len(g['sessions']) for g in d['data']['groups'] if g['group']['id']=='$GG'][0]")" "PUBLISHED/2"
+GREL() { api GET "/api/recorded/release?levelId=$GL"; }
+check "S908 + S910: the panel lists v2's 3 lessons (no date), and the summary: 1 student behind, 1 finished part moves, 1 new lesson «نمو 3»" "$(GREL | jq_ "(d['data']['edition']['number'], [s['state'] for s in d['data']['sessions']], d['data']['preview']['groups'], d['data']['preview']['students'], d['data']['preview']['ticksMoved'], d['data']['preview']['added'], [s['titleAr'] for s in d['data']['preview']['addedLessons']])")" "(2, ['NONE', 'NONE', 'NONE'], 1, 1, 1, 1, ['نمو 3'])"
+check "S910: the summary sentence is Arabic with counts" "$(GREL | jq_ "d['data']['preview']['text']['ar']")" "1 طالب هيتنقلوا للنسخة الأحدث، و1 جزء خلّصوه هيتنقل معاهم، و1 درس جديد."
+GDAY=$(TZ=Africa/Cairo date -d '+3 days' +%F 2>/dev/null || python -c "import datetime;print((datetime.datetime.utcnow()+datetime.timedelta(days=3)).date())")
+GRPUT() { api PUT /api/recorded/release "$1"; }
+check "S905: a release in the past is refused; a broken time is refused; a secretary cannot set one" "$(GRPUT "{\"sessionId\":\"$GS3\",\"day\":\"2020-01-01\",\"time\":\"10:00\"}" | jq_ "d['error']['code']")/$(GRPUT "{\"sessionId\":\"$GS3\",\"day\":\"$GDAY\",\"time\":\"27:00\"}" | jq_ "d['success']")/$(secapi PUT /api/recorded/release "{\"sessionId\":\"$GS3\",\"day\":\"$GDAY\",\"time\":\"18:00\"}" | jq_ "d['success']")" "PAST/False/False"
+RS1X=$(M "SELECT s.id FROM CurriculumSession s JOIN CurriculumEdition e ON e.id=s.editionId LEFT JOIN RecordedCourse r ON r.levelId=e.levelId WHERE r.id IS NULL LIMIT 1")
+check "S905: a lesson of a normal (not recorded) curriculum cannot get a release date" "$(GRPUT "{\"sessionId\":\"$RS1X\",\"day\":\"$GDAY\",\"time\":\"18:00\"}" | jq_ "d['error']['code'] if not d['success'] else 'OK'")" "NOT_RECORDED"
+check "S905: lesson 3 comes out in 3 days at 18:00 Cairo (stored as 16:00 UTC in winter)" "$(GRPUT "{\"sessionId\":\"$GS3\",\"day\":\"$GDAY\",\"time\":\"18:00\"}" | jq_ "d['success']")/$(M "SELECT DATE_FORMAT(releaseAt,'%H:%i') FROM CurriculumSession WHERE id='$GS3'")/$(GREL | jq_ "[(s['state'], s['day'], s['time']) for s in d['data']['sessions'] if s['number']==3][0]")" "True/16:00/('WAITING', '$GDAY', '18:00')"
+check "S904: a secretary cannot move the subscribers" "$(secapi POST /api/recorded/release/move "{\"levelId\":\"$GL\"}" | jq_ "d['success']")" "False"
+check "S904: move everyone → 1 moved, the finished part moved with him, the family told" "$(api POST /api/recorded/release/move "{\"levelId\":\"$GL\",\"notify\":true}" | jq_ "(d['data']['moved'], d['data']['ticksMoved'], d['data']['told'] > 0)")/$(M "SELECT curriculumEditionId='$GE2' FROM ClassSection WHERE id='$GG'")" "(1, 1, True)/1"
+GMY() { gget /api/lessons/my | jq_ "[$1 for g in d['data']['groups'] if g['group']['id']=='$GG'][0]"; }
+check "S905 for the student: 3 lessons; lesson 1 still done; lesson 3 locked «هينزل يوم … الساعة 6:00 م»" "$(GMY "([s['open'] for s in g['sessions']], '6:00' in g['sessions'][2]['lockedReason']['ar'])")/$(M "SELECT COUNT(*) FROM LessonProgress lp JOIN CurriculumBlock b ON b.id=lp.blockId JOIN CurriculumSession s ON s.id=b.sessionId WHERE lp.studentId='$GK' AND s.editionId='$GE2'")/$(GMY "g['sessions'][2]['lockedReason']['ar']" | grep -c 'هينزل يوم')" "([True, True, False], True)/1/1"
+check "S905: the locked lesson itself is refused before its time" "$(gget "/api/lessons/$GS3?g=$GG" | jq_ "d['error']['code']")" "LOCKED"
+check "S906: «what's new» on the student's lessons: lesson 3 «نمو 3»" "$(GMY "[(s['number'], s['titleAr']) for s in g['news']['added']]")" "[(3, 'نمو 3')]"
+check "S910: after the move nobody is behind" "$(GREL | jq_ "d['data']['preview']['groups']")" "0"
+check "S905: «open it now» clears the date → the lesson opens for the student" "$(GRPUT "{\"sessionId\":\"$GS3\",\"day\":null}" | jq_ "d['success']")/$(GMY "g['sessions'][2]['open']")/$(gget "/api/lessons/$GS3?g=$GG" | jq_ "d['success']")" "True/True/True"
+M "UPDATE CurriculumSession SET releaseAt=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 5 MINUTE) WHERE id='$GS3'"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S905: the morning job tells the family of a lesson coming out today (with the time)" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE titleAr LIKE '%هينزل النهارده%'")" "1"
+M "UPDATE CurriculumSession SET releaseAt=NULL WHERE id='$GS3'"
+check "S904–S910: the panel is on the recorded courses page, the lessons page shows «what's new», the daily step is wired" "$(grep -c 'ReleasePanel levelId={c.levelId}' app/dashboard/recorded/page.tsx)/$(grep -c 'data-testid=\"lessons-news\"' app/dashboard/my-lessons/page.tsx)/$(grep -c "step('releaseLessons'" lib/jobs/daily.ts)" "1/1/1"
 # another family: a stop from NOW = an exception (mid-month) → a manager approves; then the family comes back to a suggested group
 LOG=$(M "SELECT g.id FROM Guardian g JOIN _GuardianToStudent gs ON gs.A=g.id WHERE gs.B='$LO' LIMIT 1"); LOPH=$(M "SELECT phoneNumber FROM Guardian WHERE id='$LOG'")
 LOPW=$(api POST /api/students/$LO/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$LOG\"}" | jq_ "d['data']['password']"); RQOJ=$(mktemp); login_jar "$LOPH" "$LOPW" "$RQOJ" 10.0.1.112

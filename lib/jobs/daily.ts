@@ -123,6 +123,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('openCourses', async () => (await import('@/lib/recorded/open')).announceOpenCourses())
   // S73: tell the family the day a lesson of a recorded course opens
   await step('dripLessons', async () => (await import('@/lib/recorded/drip-job')).dripDailyJob())
+  // S905 (owner 12/12): a lesson coming out today — the families are told the time in the morning
+  await step('releaseLessons', async () => (await import('@/lib/recorded/release-engine')).releaseDayJob())
   // 9-ب batch 2: certificates hidden for an unpaid invoice come out once the group is paid
   await step('certificatesPaid', async () => (await import('@/lib/certificates/policy-engine')).releasePaid())
   // owner 11/12: event certificates waiting for their ceremony day are shown on that day
