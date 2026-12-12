@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
   ])
   const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]))
   const S = byId(students), G = byId(groups), T = byId(tracks), U = byId(users)
-  const who = (id: string | null) => (id ? U.get(id)?.displayName || U.get(id)?.email || null : null)
+  const who = (id: string | null) => (id ? U.get(id)?.displayName || (U.get(id)?.email ? U.get(id)!.email.split('@')[0] : null) /* never a full e-mail on screen */ : null)
   return successResponse(
     rows.map((r) => ({
       ...r,

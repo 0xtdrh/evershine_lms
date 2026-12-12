@@ -41,7 +41,7 @@ function ExcuseList({ status }: { status: 'PENDING' | 'ALL' }) {
   })
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
   const rows = data?.excuses ?? []
-  if (!rows.length) return <p className="py-6 text-center text-sm text-slate-500">{status === 'PENDING' ? 'Nothing waiting. 👌' : 'No excuses yet.'}</p>
+  if (!rows.length) return <p className="py-6 text-center text-sm text-slate-500">{status === 'PENDING' ? L('Nothing waiting. 👌', 'مفيش حاجة مستنية 👌') : L('No excuses yet.', 'مفيش أعذار لسه')}</p>
   return (
     <div className="space-y-2">
       {rows.map((e) => (

@@ -69,7 +69,7 @@ export async function PATCH(
     }
     if (role && role !== session.user.role) {
       return errors.validation({
-        errors: [{ path: ['role'], message: 'You cannot modify your own administrative role' }],
+        errors: [{ path: ['role'], message: 'You cannot modify your own administrative role · مينفعش تغيّر دورك بنفسك' }],
       } as never)
     }
   }
@@ -101,13 +101,13 @@ export async function PATCH(
       if (userId === session.user.id && role !== undefined && role !== userRole) return errors.forbidden('You cannot change your own role · مينفعش تغيّر دورك بنفسك')
       if (session.user.role !== 'ADMIN' && (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN')) return errors.forbidden('Only the management changes management accounts · حسابات الإدارة للإدارة بس')
       if (userRole === 'SUPER_ADMIN') {
-        return errors.forbidden('Administrators cannot modify Super Administrator profiles.')
+        return errors.forbidden('Administrators cannot modify Super Administrator profiles. · حساب السوبر أدمن محدش يعدّله غيره')
       }
       if (role === 'SUPER_ADMIN') {
-        return errors.forbidden('Administrators cannot elevate accounts to Super Administrator.')
+        return errors.forbidden('Administrators cannot elevate accounts to Super Administrator. · مينفعش تخلّي حد سوبر أدمن')
       }
       if (isActive !== undefined && (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN')) {
-        return errors.forbidden('Administrators cannot suspend or reactivate other administrative accounts.')
+        return errors.forbidden('Administrators cannot suspend or reactivate other administrative accounts. · مينفعش توقف أو تشغّل حساب إدارة تاني')
       }
     }
 

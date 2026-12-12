@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
   ])
   const S = new Map(students.map((x) => [x.id, x]))
   const I = new Map(invoices.map((x) => [x.id, x]))
-  const U = new Map(users.map((x) => [x.id, x.displayName || x.email]))
+  const U = new Map(users.map((x) => [x.id, x.displayName || 'الإدارة' /* never an e-mail on screen (owner: names only) */]))
   return successResponse(
     rows.map((r) => ({
       ...r,

@@ -205,7 +205,7 @@ export const RESOURCE_AR: Record<string, [string, string]> = {
   dashboard: ['الرئيسية', 'الأرقام والملخص'],
 }
 
-export const CATEGORY_AR: Record<string, string> = { People: 'الناس', Finance: 'الفلوس', Academic: 'التعليم', Structure: 'الهيكل', Operations: 'التشغيل', Data: 'البيانات', System: 'النظام' }
+export const CATEGORY_AR: Record<string, string> = { People: 'الناس', Finance: 'الفلوس', Academic: 'التعليم', Structure: 'الهيكل', Operations: 'التشغيل', Data: 'البيانات', System: 'النظام', Reports: 'التقارير' }
 export const ROLE_AR: Record<string, string> = {
   SUPER_ADMIN: 'سوبر أدمن', ADMIN: 'إداري', BRANCH_MANAGER: 'مدير فرع', SECRETARY: 'سكرتارية', MARKETING: 'تسويق',
   TEACHER: 'مدرب', ACCOUNTANT: 'محاسب', STUDENT: 'طالب', PARENT: 'ولي أمر', GUARDIAN: 'ولي أمر', ALL: 'كل الأدوار',

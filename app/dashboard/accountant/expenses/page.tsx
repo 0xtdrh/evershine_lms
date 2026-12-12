@@ -143,7 +143,7 @@ export default function AccountantExpensesPage() {
   const expenses = useMemo(() => data?.data ?? [], [data?.data])
   const getRecorderName = (item: ExpenseRecord) => {
     const accountantName = [item.accountant?.firstName, item.accountant?.lastName].filter(Boolean).join(' ').trim()
-    return accountantName || item.recordedByUser?.displayName || item.recordedByUser?.email || item.recordedByUserId || L('Admin', 'الإدارة')
+    return accountantName || item.recordedByUser?.displayName || L('Admin', 'الإدارة') // never an e-mail (owner: names only)
   }
   // the total of EVERY expense matching the filters, added up on the server (not only the 20 rows shown)
   const { data: summary } = useQuery({

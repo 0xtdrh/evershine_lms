@@ -86,6 +86,14 @@ export function RegisterStart() {
             <input aria-hidden tabIndex={-1} autoComplete="off" className="hidden" name="website" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
             {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
             <button type="button" disabled={!ok || busy} onClick={send} className="min-h-12 w-full rounded-xl bg-emerald-600 text-base font-bold text-white disabled:opacity-40">{busy ? L('Sending…', 'بيتبعت…') : L('Call me', 'كلّموني')}</button>
+            {/* final test 12/12 (B14): a grey button with no reason — say what is still missing once they started typing */}
+            {!ok && (f.name || f.phone) && (
+              <p className="text-center text-xs text-slate-600" data-testid="callback-missing">
+                {f.name.trim().length < 2 ? L('Write your name', 'اكتب اسمك')
+                  : f.phone.replace(/\D/g, '').length < 10 ? L('Write the full mobile number (11 digits, starts with 01)', 'اكتب رقم الموبايل كامل (11 رقم، بيبدأ بـ 01)')
+                  : L('Choose your city', 'اختار مدينتك')}
+              </p>
+            )}
           </div>
         )}
       </div>

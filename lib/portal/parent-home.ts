@@ -61,7 +61,9 @@ export async function parentHome(userId: string) {
   // only questions of groups still running (same rule as /api/guardian-portal/renewals)
   const liveGroups = new Set((await prisma.classSection.findMany({ where: { id: { in: renewals.map((r) => r.classSectionId) }, status: 'ACTIVE' }, select: { id: true } })).map((g) => g.id))
   // S596 (owner 9/12): an answer can still change while the month is open — shown as a line in the child's card
-  const answered = new Map(renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status !== 'PENDING').map((r) => [r.studentId, r.status as 'YES' | 'NO']))
+  // final test 12/12: a child with an open question (a newer group) shows no older answer next to «محتاج ردك»
+  const stillAsked = new Set(renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status === 'PENDING').map((r) => r.studentId))
+  const answered = new Map(renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status !== 'PENDING' && !stillAsked.has(x.studentId)).map((r) => [r.studentId, r.status as 'YES' | 'NO']))
   for (const r of renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status === 'PENDING')) needs.push({ kind: 'RENEWAL', id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', early: !!r.discountAssignmentId })
   const perChild = await Promise.all(ids.map(async (id) => {
     const [ratings, surveys, upcoming, homework, enrol] = await Promise.all([

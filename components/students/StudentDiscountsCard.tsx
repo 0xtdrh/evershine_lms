@@ -73,6 +73,9 @@ export function StudentDiscountsCard({
   if (!canRead) return null
   const rows = (own ?? []).filter((a) => a.status !== 'REJECTED' || Date.now() - new Date(a.createdAt).getTime() < 30 * 86400000)
 
+  // final test 12/12: status words in the screen language (were PENDING / ACTIVE)
+  const STATUS_WORD: Record<string, () => string> = { ACTIVE: () => L('Active', 'شغال'), PENDING: () => L('Waiting for approval', 'مستني موافقة'), REJECTED: () => L('Rejected', 'اترفض'), ENDED: () => L('Stopped', 'اتوقف'), EXPIRED: () => L('Finished', 'خلص') }
+
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -92,13 +95,13 @@ export function StudentDiscountsCard({
           <div key={a.id} className="rounded border px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">
-                {a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : `${a.value.toLocaleString('en-US')} EGP`}
+                {a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : `${a.value.toLocaleString('en-US')} ${L('EGP', 'ج.م')}`}
               </span>
-              <span className={`rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[a.status] ?? ''}`}>{a.status}</span>
+              <span className={`rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[a.status] ?? ''}`}>{STATUS_WORD[a.status]?.() ?? a.status}</span>
             </div>
             <div className="text-xs text-muted-foreground">
-              {a.group ? `Group ${a.group.name}` : a.track ? `Track ${a.track.name}` : 'All groups'}
-              {a.requestedBy ? ` · by ${a.requestedBy}` : ''}
+              {a.group ? `${L('Group', 'جروب')} ${a.group.name}` : a.track ? `${L('Track', 'مسار')} ${a.track.name}` : L('All groups', 'كل الجروبات')}
+              {a.requestedBy ? ` · ${L('by', 'من')} ${a.requestedBy.includes('@') ? a.requestedBy.split('@')[0] : a.requestedBy}` : ''}
               {a.reason ? ` · ${a.reason}` : ''}
             </div>
             {canEnd && (a.status === 'ACTIVE' || a.status === 'PENDING') && a.studentId && (

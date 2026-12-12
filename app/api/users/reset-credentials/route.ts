@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     return errors.forbidden('Only the management changes management sign-ins · حسابات الإدارة للإدارة بس')
   }
   if (session.user.role !== 'SUPER_ADMIN' && user.role === 'SUPER_ADMIN') {
-    return errors.forbidden('Administrators cannot modify Super Administrator credentials.')
+    return errors.forbidden('Administrators cannot modify Super Administrator credentials. · بيانات دخول السوبر أدمن محدش يغيّرها غيره')
   }
 
   const updateData: Record<string, any> = {}

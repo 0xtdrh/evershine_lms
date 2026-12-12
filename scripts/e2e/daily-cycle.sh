@@ -2706,7 +2706,7 @@ TJ76=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ76" 10.0.3.77
 tapi() { curl -s -b "$TJ76" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
 # Saturday 07:00 / 08:40: an earlier section makes a group at «now» on today's weekday for this instructor, so a run on a
 # Saturday morning around 08:40–10:10 can clash (5/12, a timing quirk, not a bug)
-ODW=6
+ODW=6; [ "$(TZ=Africa/Cairo date +%w)" = "6" ] && ODW=4   # 12/12: on a Saturday use Thursday (the «now» group of an earlier section sits on today)
 RS() { echo "[{\"dayOfWeek\":$ODW,\"time\":\"$1\",\"mode\":\"BRANCH\"}]"; }
 RB() { echo "{\"studentId\":\"$1\",\"levelId\":\"$CVL\",\"plan\":\"SESSION\",\"sessions\":2,\"slots\":$(RS "$2")${3:-}}"; }
 check "the parent sees the level and its plans, and the sibling" "$(papi GET "/api/guardian-portal/one-to-one?studentId=$OS1" | jq_ "(any(l['id']=='$CVL' for l in d['data']['levels']), [s['id']=='$OS2' for s in d['data']['siblings']])")" "(True, [True])"
@@ -5817,6 +5817,8 @@ main().catch((e) => { console.log('ERR ' + e.message); process.exit(1) })
 TS
 C130=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" npx tsx scripts/e2e/.tmp-cert130.ts 2>&1 | tail -1); rm -f scripts/e2e/.tmp-cert130.ts
 CI130=${C130%% *}; CN130=$(M "SELECT certificateNumber FROM Certificate WHERE id='$CI130'")
+# 12/12: one run had an empty answer here — say what the helper printed and which student / group it used
+[ -z "$CN130" ] && echo "   [130 helper] output='$C130' student+group='$UPR'"
 check "rule «after approval»: the system's certificate waits (APPROVAL), the public check does not know it, the reveal screen skips it" "${C130##* }/$(M "SELECT holdReason, isRevealed FROM Certificate WHERE id='$CI130'" | tr '\t' ',')/$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 10.0.130.1' "$B/api/verify/$CN130")/$(api GET '/api/certificates/reveal?status=all' | jq_ "'$CI130' in [c['id'] for c in d['data']]")" "APPROVAL/APPROVAL,0/404/False"
 check "it is in the «waiting for approval» list + numbers and in the Super Admin's «your work today»; it cannot be revealed or copied by hand" "$(api GET '/api/certificates?held=APPROVAL' | jq_ "('$CI130' in [r['id'] for r in d['data']['rows']], d['data']['numbers']['approval']>=1)")/$(api GET /api/today | jq_ "any(t['key']=='certificatesToApprove' for t in d['data']['tasks'])")/$(api PATCH /api/certificates/$CI130/reveal '{"isRevealed":true}' | jq_ "d['success']")/$(api POST /api/certificates/$CI130 '{"action":"copy"}' | jq_ "d['success']")" "(True, True)/True/False/False"
 check "the front desk cannot approve; the Super Admin approves → still unpaid, so it is hidden for the invoice (not revealed)" "$(secapi POST /api/certificates/bulk "{\"action\":\"approve\",\"ids\":[\"$CI130\"]}" | jq_ "d['success']")/$(api POST /api/certificates/bulk "{\"action\":\"approve\",\"ids\":[\"$CI130\"]}" | jq_ "d['data']['done']")/$(M "SELECT holdReason, isRevealed FROM Certificate WHERE id='$CI130'" | tr '\t' ',')" "False/1/INVOICE,0"
@@ -6342,6 +6344,28 @@ check "C10: a new code batch is named in Arabic on the invoice" "$(api POST /api
 echo; echo "== 142. final test wave 2 (12/12): money fixes"
 check "NB05: an expense dated 31/2 is refused with a clear reason (not a 500), nothing saved" "$(api POST /api/accountant/expenses "{\"title\":\"E2E 142 bad date\",\"amount\":10,\"category\":\"UTILITIES\",\"date\":\"2026-02-31\",\"campusId\":\"$PB\"}" | PYTHONUTF8=1 jq_ "(d['success'], 'مش موجود' in json.dumps(d, ensure_ascii=False))")/$(M "SELECT COUNT(*) FROM Expense WHERE title='E2E 142 bad date'")" "(False, True)/0"
 check "NG21: a code batch whose end date has passed is refused; a future one is made" "$(api POST /api/enrolment-codes '{"batch":"E2E142OLD","count":1,"kind":"PERCENT","value":10,"expiresAt":"2020-01-01"}' | jq_ "d['success']")/$(api POST /api/enrolment-codes '{"batch":"E2E142NEW","count":1,"kind":"PERCENT","value":10,"expiresAt":"2099-01-01"}' | jq_ "d['success']")" "False/True"
+# 12/12 night: staff screens show names, never a full e-mail (refunds «طلبه», discounts «من», receipts «استلم»)
+check "12/12: the refunds list never shows a full e-mail as the requester" "$(api GET /api/refunds | grep -o '"requestedBy":"[^"]*@[^"]*"' | wc -l | tr -d ' ')" "0"
+check "12/12: the discounts list never shows a full e-mail as the requester" "$(api GET /api/discounts | grep -o '"requestedBy":"[^"]*@[^"]*"' | wc -l | tr -d ' ')" "0"
+check "12/12: a receipt never shows a staff e-mail as the receiver" "$(api GET /api/payments/$PAY1/receipt | grep -o '"receivedBy":"[^"]*@[^"]*"' | wc -l | tr -d ' ')" "0"
+# M16 (12/12 night): the incomplete-groups list (start / move / cancel) is the office's — an instructor is refused
+TJ142=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ142" 10.0.142.7 >/dev/null
+check "M16: an instructor cannot open the incomplete-groups list (403)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$TJ142" $B/api/groups/incomplete)" "403"
+check "M16: the front desk still opens it" "$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" $B/api/groups/incomplete)" "200"
+# S857 (12/12 night): a hook placed after an early return crashed EVERY dashboard page (React #310) and the API-only e2e missed it
+HOOKS_BAD=$(npx eslint --no-warn-ignored --format json --rule '{"react-hooks/rules-of-hooks":"error"}' 'app/**/*.tsx' 'components/**/*.tsx' hooks 2>/dev/null | python -c "import json,sys; print(sum(1 for f in json.load(sys.stdin) for m in f['messages'] if m.get('ruleId')=='react-hooks/rules-of-hooks'))" 2>/dev/null)
+check "S857: no React hook called after an early return / inside a condition (screens)" "$HOOKS_BAD" "0"
+
+# ── 143. final test wave 4 (12/12 night): small fixes ──────────────────────
+echo; echo "== 143. final test wave 4 (12/12 night): registration, parent home, dark mode on phones"
+R143=$(curl -s -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: 10.0.143.1" -d '{"name":"E2E 143","phone":"01234","governorate":"red-sea","city":"hurghada"}' $B/api/public/register/callback)
+check "B14: «call me» with a 5-digit mobile is refused with an Arabic reason (not «String must contain…»)" "$(echo "$R143" | PYTHONUTF8=1 jq_ "(d['success'], 'رقم موبايل' in json.dumps(d, ensure_ascii=False), 'String must' in json.dumps(d))")" "(False, True, False)"
+check "B14: the «call me» form says what is still missing instead of a grey button with no reason" "$(grep -c 'callback-missing' components/register/RegisterStart.tsx)" "1"
+check "B13: no branch with a city set = never «no branch in your city» / WAIT_CITY (same rule as the suggestions)" "$(grep -c 'const cityReady = branches.some' lib/register/engine.ts)" "1"
+check "B28: a child with an open «continuing?» question shows no older answer in the row" "$(grep -c 'stillAsked.has(x.studentId)' lib/portal/parent-home.ts)" "1"
+check "B12: the public pages' tab titles are Arabic first (register, gift, price offer, test)" "$(cat app/register/layout.tsx app/gift/layout.tsx app/q/layout.tsx app/t/layout.tsx | grep -cE "title: '(التسجيل|كورس هدية|عرض سعر|اختبار) ·")" "4"
+check "MB01: dark mode knows the screen-size colours (the phone bar of the group sheet, the loading skeleton)" "$(grep -c 'max-sm\\:bg-white' app/dark-theme.generated.css)/$(grep -c 'md\\:bg-white' app/dark-theme.generated.css)" "1/1"
+check "NB27 + NB29: grading weights and the empty excuses list are Arabic" "$(grep -c "'المشروع النهائي'" app/dashboard/grading-config/page.tsx)/$(grep -c 'مفيش أعذار لسه' app/dashboard/absence-excuses/page.tsx)" "1/1"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

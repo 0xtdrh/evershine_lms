@@ -80,7 +80,11 @@ function rule(cls, decl, { variants = true } = {}) {
   if (used.has('hover:' + cls)) rules.push(`@media (hover:hover){:where(.dark) .${esc('hover:' + cls)}${NOT_EXEMPT}:hover{${decl}}}`)
   if (used.has('group-hover:' + cls)) rules.push(`@media (hover:hover){:where(.dark) .group:hover .${esc('group-hover:' + cls)}${NOT_EXEMPT}{${decl}}}`)
   if (used.has('focus:' + cls)) rules.push(`:where(.dark) .${esc('focus:' + cls)}${NOT_EXEMPT}:focus{${decl}}`)
+  // final test 12/12: screen-size forms (the group sheet's phone bar «max-sm:bg-white» stayed white in dark mode and hid
+  // the «الحسابات» button; the loading skeleton's «md:bg-white» flashed white). Same breakpoints as Tailwind 4.
+  for (const [p, q] of BREAKPOINTS) if (used.has(p + cls)) rules.push(`@media ${q}{:where(.dark) .${esc(p + cls)}${NOT_EXEMPT}{${decl}}}`)
 }
+const BREAKPOINTS = [['sm:', '(min-width:40rem)'], ['md:', '(min-width:48rem)'], ['lg:', '(min-width:64rem)'], ['xl:', '(min-width:80rem)'], ['max-sm:', '(width < 40rem)'], ['max-md:', '(width < 48rem)'], ['max-lg:', '(width < 64rem)']]
 
 // ── 1. neutral variables (one set per palette) ─────────────────────────────
 const lightVars = []

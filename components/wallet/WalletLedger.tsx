@@ -25,7 +25,7 @@ export const walletNote = (n: string) => L(n, n
   .replace(/^Referral reward from a sibling/, 'مكافأة ترشيح من أخ / أخت').replace(/ a sibling$/, ' أخ / أخت')
   .replace(/^Withdrawal (\S+) \((.+?), fee ([\d.]+)\)$/, 'سحب $1 ($2، مصاريف $3)').replace(/^Withdrawal /, 'سحب ')
   // final test L03 (11/12): the statement still had «Cash» and «Level 1 — Month 1»
-  .replace(/^Cash$/, 'كاش').replace(/^Bank Transfer$/, 'تحويل بنكي').replace(/^InstaPay$/i, 'إنستاباي').replace(/^Wallet$/, 'محفظة').replace(/^Cheque$/, 'شيك').replace(/^Vodafone Cash$/i, 'فودافون كاش')
+  .replace(/^Cash$/, 'كاش').replace(/^Bank Transfer$/, 'تحويل بنكي').replace(/^InstaPay$/i, 'إنستاباي').replace(/^Wallet$/, 'محفظة').replace(/^Cheque$/, 'شيك').replace(/^Fawry$/i, 'فوري').replace(/^Vodafone Cash$/i, 'فودافون كاش')
   .replace(/\bMonth\s+(\d+)\b/gi, 'الشهر $1').replace(/\bLevel\s+(\d+)\b/g, 'المستوى $1').replace(/\(recorded\)/gi, '(كورس مسجّل)'))
 const noteText = walletNote
 /** @deprecated use walletType (kept for older imports) */

@@ -68,11 +68,11 @@ function WeightForm({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {field('homeworkWeight', 'Homework')}
-        {field('taskWeight', 'Tasks')}
-        {field('instructorWeight', 'Instructor')}
-        {field('projectWeight', 'Final Project')}
-        {field('mcqWeight', 'MCQ Exam')}
+        {field('homeworkWeight', L('Homework', 'الواجبات'))}
+        {field('taskWeight', L('Tasks', 'المهام والكويزات'))}
+        {field('instructorWeight', L('Instructor', 'تقييم المدرب'))}
+        {field('projectWeight', L('Final Project', 'المشروع النهائي'))}
+        {field('mcqWeight', L('MCQ Exam', 'الامتحان (اختيارات)'))}
       </div>
       <div className="flex items-center gap-3">
         <Badge variant={Math.abs(total - 100) < 0.01 ? 'default' : 'destructive'} className={Math.abs(total - 100) < 0.01 ? 'bg-emerald-100 text-emerald-800 border-0' : ''}>

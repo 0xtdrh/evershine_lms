@@ -11,8 +11,9 @@ import { quickCallback, type QuickInput } from '@/lib/register/engine'
 import { fail } from '@/lib/register/http'
 
 const schema = z.object({
-  name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().min(8).max(30),
+  // final test 12/12 (B14): the visitor read «String must contain at least 8 character(s)» — say it in both languages
+  name: z.string().trim().min(2, 'Write your name · اكتب اسمك').max(80),
+  phone: z.string().trim().min(8, 'Enter a valid mobile number · اكتب رقم موبايل صحيح').max(30),
   governorate: z.string().trim().min(2).max(40),
   city: z.string().trim().min(2).max(60),
   childAge: z.number().int().min(2).max(80).nullish(),

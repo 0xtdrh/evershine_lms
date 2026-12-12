@@ -44,7 +44,7 @@ function Editor({ studentId, row, onClose }: { studentId: string; row: Row; onCl
           </label>
         ))}
         <label className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 ${v.money ? 'cursor-pointer border-slate-200' : 'border-slate-100 opacity-50'}`}>
-          <span><span className="block font-medium text-slate-900">{L('Pays (money reminders go to this parent only)', 'هو اللي بيدفع (تذكيرات الفلوس ليه بس)')}</span></span>
+          <span><span className="block font-medium text-slate-900">{L('Pays (money reminders go to this parent only)', 'ولي الأمر ده اللي بيدفع (تذكيرات الفلوس ليه بس)')}</span></span>
           <input type="checkbox" className="h-5 w-5" disabled={!v.money} checked={v.payer} onChange={(e) => setV({ ...v, payer: e.target.checked })} />
         </label>
         <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={L('Reason (agreement / court order) — required', 'السبب (اتفاق / حكم) — لازم')} className="h-11" maxLength={300} />

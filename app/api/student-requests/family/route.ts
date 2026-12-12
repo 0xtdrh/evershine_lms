@@ -13,6 +13,6 @@ export async function GET(req: NextRequest) {
   const s = req.nextUrl.searchParams.get('s')
   if (!s) return errors.badRequest('s is required')
   const v = await familyRequests(session.user, s)
-  if (!v) return errors.forbidden('Only the parent (or an adult student) · ولي الأمر بس (أو الطالب الكبير)')
+  if (!v) return errors.forbidden('Freezing, stopping or changing a group is asked by your parent (or by an adult student). Tell your parent what you want · التجميد أو الإيقاف أو تغيير الجروب بيطلبه ولي الأمر (أو الطالب الكبير). قول لولي أمرك عايز إيه')
   return successResponse(v)
 }

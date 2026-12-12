@@ -258,7 +258,7 @@ function Types({ canEdit }: { canEdit: boolean }) {
           <CardTitle className="text-base">{L('Discount types', 'أنواع الخصومات')}</CardTitle>
           {canEdit && <Button onClick={() => setEditing(emptyType())}><Plus className="mr-1 h-4 w-4" /> {L('New type', 'نوع جديد')}</Button>}
         </div>
-        <CardDescription>Editing a type changes NEW invoices only; issued invoices keep their discount.</CardDescription>
+        <CardDescription>{L('Editing a type changes NEW invoices only; issued invoices keep their discount.', 'تعديل النوع بيأثر على الفواتير الجديدة بس؛ الفواتير اللي طلعت بتفضل بخصمها.')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {data?.length === 0 && <p className="text-sm text-muted-foreground">{L('No types yet. Start with e.g. “Siblings 10%”, “Manual”, “Summer offer”.', 'لسه مفيش أنواع. ابدأ مثلاً بـ «إخوات 10%»، «يدوي»، «عرض الصيف».')}</p>}
@@ -480,7 +480,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
               <SelectItem value="ALL">{L('All brothers and sisters', 'كل الإخوات')}</SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">Siblings = same parent phone, both in an active group now. Whether it is automatic is set on the sibling discount type.</p>
+          <p className="text-xs text-muted-foreground">{L('Siblings = same parent phone, both in an active group now. Whether it is automatic is set on the sibling discount type.', 'الإخوات = نفس موبايل ولي الأمر، والاتنين في جروب شغال دلوقتي. هل الخصم بيتحط لوحده ولا لأ، ده بيتحدد في نوع خصم الإخوات.')}</p>
         </div>
         <div className="space-y-1 text-sm">
           <Label>{L('Early renewal discount', 'خصم التجديد بدري')}</Label>
@@ -492,8 +492,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            When a parent confirms “continuing next month” before the last session, the student gets this discount on next month&apos;s invoice.
-            Create the type in “Discount types” first (for example “Early renewal 5%”, duration “once”). Changing it later does not touch discounts already given.
+            {L('When a parent confirms “continuing next month” before the last session, the student gets this discount on next month’s invoice. Create the type in “Discount types” first (for example “Early renewal 5%”, duration “once”). Changing it later does not touch discounts already given.', 'لما ولي الأمر يأكد «مكمّلين الشهر الجاي» قبل آخر حصة، الطالب ياخد الخصم ده على فاتورة الشهر الجاي. اعمل النوع الأول من «أنواع الخصم» (مثلاً «تجديد بدري 5%»، المدة «مرة واحدة»). لو غيّرته بعدين، الخصومات اللي اتدّت قبل كده مش هتتغير.')}
           </p>
         </div>
         <div className="space-y-1 text-sm">
@@ -506,7 +505,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            On a student&apos;s birthday they get this discount on their next invoice (a gift). Create the type first (for example “Birthday gift 50 EGP”, duration “once”).
+            {L('On a student’s birthday they get this discount on their next invoice (a gift). Create the type first (for example “Birthday gift 50 EGP”, duration “once”).', 'في عيد ميلاد الطالب ياخد الخصم ده على فاتورته الجاية (هدية). اعمل النوع الأول (مثلاً «هدية عيد ميلاد 50 ج.م»، المدة «مرة واحدة»).')}
           </p>
         </div>
         {canEdit && <Button onClick={() => save.mutate(r)} disabled={save.isPending}>{save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {L('Save rules', 'احفظ القواعد')}</Button>}

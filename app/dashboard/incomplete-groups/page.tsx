@@ -66,7 +66,7 @@ export default function IncompleteGroupsPage() {
   const { data, isLoading } = useQuery({ queryKey: ['incomplete-groups'], queryFn: () => fetchApi<Row[]>('/api/groups/incomplete'), enabled: ready })
   const [open, setOpen] = useState<{ row: Row; kind: { t: 'MERGE'; into: Into } | { t: 'POSTPONE' } | { t: 'FORCE' } } | null>(null)
   if (!ready) return <PageSkeleton variant="cards" rows={3} />
-  if (!can('class_sections', 'read')) return <AccessDenied title={L('Incomplete groups', 'الجروبات اللي مش كاملة')} message={L('You do not have access to groups.', 'مش عندك صلاحية للجروبات.')} />
+  if (!can('class_sections', 'read') || !can('group_start', 'read')) return <AccessDenied title={L('Incomplete groups', 'الجروبات اللي مش كاملة')} message={L('You do not have access to groups.', 'مش عندك صلاحية للجروبات.')} />
   return (
     <div className="mx-auto max-w-3xl space-y-4" dir={dir}>
       <div>

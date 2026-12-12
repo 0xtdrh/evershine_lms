@@ -71,12 +71,12 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     return successResponse(null, 'Saved')
   }
   if ('instructorDisplay' in d) {
-    if (!manager) return errors.forbidden('Only managers lock this for a group')
+    if (!manager) return errors.forbidden('Only managers lock this for a group · القفل على الجروب للمديرين بس')
     await prisma.classSection.update({ where: { id }, data: { instructorDisplay: !!d.instructorDisplay } })
     return successResponse(null, 'Saved')
   }
   if (d.useLatest) {
-    if (!manager) return errors.forbidden('Only managers move a group to a new curriculum version')
+    if (!manager) return errors.forbidden('Only managers move a group to a new curriculum version · نقل الجروب لنسخة منهج جديدة للمديرين بس')
     const o = await moveGroupToLatest(id)
     if (!o.ok) return errors.badRequest(o.message!)
     return successResponse(o.value, `Now on version ${o.value!.number}`)
@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     const o = await setLessonOverride(id, d.sessionNumber, d.action!, g.session!.user.id)
     if (!o.ok) return errors.notFound('Group')
   } else {
-    if (!checkPermission(g.session!.user.role as never, 'class_sections', 'update')) return errors.forbidden('Only managers change how lessons open')
+    if (!checkPermission(g.session!.user.role as never, 'class_sections', 'update')) return errors.forbidden('Only managers change how lessons open · طريقة فتح الدروس للمديرين بس')
     const o = await setGroupMode(id, d.mode ?? null)
     if (!o.ok) return errors.badRequest(o.message!)
   }

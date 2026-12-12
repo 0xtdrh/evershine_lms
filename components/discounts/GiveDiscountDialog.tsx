@@ -28,7 +28,7 @@ export interface DiscountTypeOption {
   isActive: boolean
 }
 
-const DURATION: Record<string, string> = { EVERY_CYCLE: 'every month', FIRST_CYCLE: 'first month only', ONE_TIME: 'one time' }
+const DURATION: Record<string, () => string> = { EVERY_CYCLE: () => L('every month', 'كل شهر'), FIRST_CYCLE: () => L('first month only', 'أول شهر بس'), ONE_TIME: () => L('one time', 'مرة واحدة') }
 export const valueText = (t: { valueType: string; value: number | string }) =>
   t.valueType === 'PERCENT' ? `${Number(t.value)}%` : `${Number(t.value).toLocaleString('en-US')} EGP`
 
@@ -111,7 +111,7 @@ export function GiveDiscountDialog({
       <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset() }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{student ? `Discount for ${student.name}` : 'Discount for a whole group'}</DialogTitle>
+            <DialogTitle>{student ? `${L('Discount for', 'خصم لـ')} ${student.name}` : L('Discount for a whole group', 'خصم لجروب كامل')}</DialogTitle>
             <DialogDescription>
               {L('Applied automatically to new invoices. Students added to the group later get a group discount too.', 'بيتطبّق لوحده على الفواتير الجديدة. والطلاب اللي هيتضافوا للجروب بعدين هياخدوه برضه.')}
             </DialogDescription>
@@ -124,8 +124,8 @@ export function GiveDiscountDialog({
                 <SelectContent>
                   {manualTypes.map((t) => (
                     <SelectItem key={t.id} value={t.id}>
-                      {t.name} · {valueText(t)} · {DURATION[t.duration] ?? t.duration}
-                      {t.approvalMode === 'STAFF_WITH_APPROVAL' ? ' · needs approval' : t.approvalMode === 'MANAGER' ? ' · manager only' : ''}
+                      {t.name} · {valueText(t)} · {DURATION[t.duration]?.() ?? t.duration}
+                      {t.approvalMode === 'STAFF_WITH_APPROVAL' ? ` · ${L('needs approval', 'محتاج موافقة')}` : t.approvalMode === 'MANAGER' ? ` · ${L('manager only', 'المدير بس')}` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -148,7 +148,7 @@ export function GiveDiscountDialog({
                 <Select value={target} onValueChange={setTarget}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL">All the student&apos;s groups</SelectItem>
+                    <SelectItem value="ALL">{L('All the student’s groups', 'كل جروبات الطالب')}</SelectItem>
                     {studentGroups.map((g) => <SelectItem key={g.id} value={`group:${g.id}`}>{L('Only in group', 'في جروب بس')} {g.name}</SelectItem>)}
                     {(options?.tracks ?? []).map((t) => <SelectItem key={t.id} value={`track:${t.id}`}>{L('Only in track', 'في تراك بس')} {t.name}</SelectItem>)}
                   </SelectContent>
@@ -174,7 +174,7 @@ export function GiveDiscountDialog({
               <Button variant="outline" onClick={() => onOpenChange(false)}>{L('Cancel', 'إلغاء')}</Button>
               <Button onClick={() => give.mutate()} disabled={!ready || give.isPending}>
                 {give.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {type?.approvalMode === 'STAFF_WITH_APPROVAL' ? 'Send for approval' : 'Add discount'}
+                {type?.approvalMode === 'STAFF_WITH_APPROVAL' ? L('Send for approval', 'ابعت للموافقة') : L('Add discount', 'ضيف الخصم')}
               </Button>
             </div>
           </div>

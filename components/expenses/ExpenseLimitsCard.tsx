@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
-import { formatCurrency } from '@/lib/utils'
+import { formatMoneyL as formatCurrency } from '@/lib/i18n/money'
 import { ask } from '@/components/ui/confirm-dialog'
 
 type Report = {

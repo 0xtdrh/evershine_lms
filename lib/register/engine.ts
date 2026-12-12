@@ -285,7 +285,12 @@ export async function quickCallback(v: QuickInput) {
   const { touchContact, crmSettings } = await import('@/lib/crm/engine')
   const before = await prisma.crmContact.findUnique({ where: { phone }, select: { id: true, ownerId: true, firstDueAt: true } })
   const branches = await prisma.campus.findMany({ where: { isActive: true, kind: 'MAIN' }, select: { id: true, governorate: true, city: true } })
-  const { inCity, covered } = branchesFor(branches, v.city)
+  // final test 12/12: no branch has its city set yet = the city feature is not set up (same rule as suggest()):
+  // never tell the family «no branch in your city» or tag WAIT_CITY then
+  const cityReady = branches.some((b) => b.city)
+  const found = branchesFor(branches, v.city)
+  const inCity = found.inCity
+  const covered = cityReady ? found.covered : true
   const where = cityLabel(v.city, true) || v.city
   const note = [`طلب مكالمة · Call-back request`, `${where}${v.childAge ? ` · سن الطفل ${v.childAge}` : ''}`, v.note?.trim() || null].filter(Boolean).join(' — ').slice(0, 500)
   const id = await touchContact({ kind: v.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: v.name.trim(), phone, campusId: inCity[0]?.id ?? null, source: v.source || 'CALLBACK', event: { kind: 'FORM', refType: 'CALLBACK', note } })

@@ -112,7 +112,7 @@ export async function buildReceipt(paymentId: string): Promise<ReceiptData | nul
     transactionId: p.transactionId,
     source: p.source,
     status: p.status,
-    receivedBy: prof ? `${prof.firstName} ${prof.lastName}` : receiver?.displayName || receiver?.email || '—',
+    receivedBy: prof ? `${prof.firstName} ${prof.lastName}` : receiver?.displayName || 'TechNova' /* a receipt never shows a staff e-mail */,
     student: { id: p.student.id, name: `${p.student.firstName} ${p.student.lastName}`.trim(), registrationNumber: p.student.registrationNumber },
     parent: g ? { name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber } : null,
     invoice: {
