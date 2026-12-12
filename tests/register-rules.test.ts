@@ -13,6 +13,9 @@ describe('6-1-ب registration rules', () => {
     expect(nextSessionOf([{ dayOfWeek: 2, time: '17:00' }], null, '2026-12-01')).toBe('2026-12-01')
     expect(nextSessionOf([{ dayOfWeek: 2, time: '17:00' }], '2026-12-10', '2026-12-01')).toBe('2026-12-15')
     expect(nextSessionOf([], null, '2026-12-01')).toBeNull()
+    // 12/12: today's session that already started is skipped
+    expect(nextSessionOf([{ dayOfWeek: 2, time: '17:00' }], null, '2026-12-01', '17:30')).toBe('2026-12-08')
+    expect(nextSessionOf([{ dayOfWeek: 2, time: '17:00' }], null, '2026-12-01', '16:59')).toBe('2026-12-01')
   })
 
   it('owner order: a seat first, then the chosen branch, branch > online > recorded, then the soonest', () => {

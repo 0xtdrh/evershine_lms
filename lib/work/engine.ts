@@ -86,7 +86,7 @@ export async function listTasks(user: User, q: { scope?: 'MINE' | 'GIVEN' | 'TEA
   const projects = new Map((await prisma.workProject.findMany({ where: { id: { in: rows.map((r) => r.projectId).filter((x): x is string => !!x) } }, select: { id: true, title: true } })).map((p) => [p.id, p.title]))
   const tasks = sortTasks(rows.map((r) => ({
     id: r.id, title: r.title, notes: r.notes, status: r.status, priority: r.priority, dueDate: r.dueDate, repeat: r.repeat, projectId: r.projectId, project: r.projectId ? projects.get(r.projectId) ?? null : null,
-    assigneeId: r.assigneeId, assignee: names.get(r.assigneeId) ?? '—', createdBy: names.get(r.createdById) ?? '—', mine: r.assigneeId === user.id, late: isLate(r, today) || (!!r.deadlineAt && r.status !== 'DONE' && r.deadlineAt < new Date()), doneAt: r.doneAt,
+    assigneeId: r.assigneeId, assignee: names.get(r.assigneeId) ?? '—', createdById: r.createdById, createdBy: names.get(r.createdById) ?? '—', mine: r.assigneeId === user.id, late: isLate(r, today) || (!!r.deadlineAt && r.status !== 'DONE' && r.deadlineAt < new Date()), doneAt: r.doneAt,
     autoKind: r.autoKind, href: r.href, escalation: r.escalation, autoClosed: !!r.autoClosedAt,
     steps: cleanSteps(r.steps), stepsCount: stepsDone(cleanSteps(r.steps)), snoozedUntil: r.snoozedUntil, snoozeReason: r.snoozeReason,
     dependsOn: r.dependsOnId ? { id: r.dependsOnId, title: depStatus.get(r.dependsOnId)?.title ?? '', done: depStatus.get(r.dependsOnId)?.status === 'DONE' } : null,

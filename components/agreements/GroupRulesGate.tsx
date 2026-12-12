@@ -5,6 +5,7 @@
  * rules changed). One child + group per step; scroll to the end, tick, accept. The general agreements come first.
  */
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -67,7 +68,7 @@ export function GroupRulesGate() {
           <p className="flex items-center gap-2 text-lg font-bold text-slate-900"><ListChecks className="h-5 w-5 text-indigo-600" />{pick('Group rules', 'قواعد الجروب')}</p>
           <p className="text-sm text-slate-600">{current.student} · {current.group}{current.level ? ` · ${current.level}` : ''}{current.place ? ` · ${current.place}` : ''}</p>
           {current.updated && <p className="text-xs text-amber-700">{pick('The rules were updated — please read them again.', 'القواعد اتغيرت — من فضلك اقراها تاني.')}</p>}
-          {(data?.length ?? 0) > 1 && <p className="mt-1 text-xs font-semibold text-indigo-700">{pick(`${data!.length} groups to accept`, `${data!.length} جروب محتاجين موافقة`)}</p>}
+          {(data?.length ?? 0) > 1 && <p className="mt-1 text-xs font-semibold text-indigo-700">{pick(`${data!.length} groups to accept`, `${arCount(data!.length, AR_NOUN.group)} محتاجين موافقة`)}</p>}
         </div>
         <div
           ref={box}

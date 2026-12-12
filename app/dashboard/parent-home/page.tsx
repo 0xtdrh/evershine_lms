@@ -96,9 +96,9 @@ function startsIn(date: string, time: string, today: string): string | null {
   const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
   const d = toMin(time) - toMin(now)
   if (d <= 0) return d > -90 ? L('now', 'دلوقتي') : null
-  if (d < 60) return L(`in ${d} min`, `بعد ${d} دقيقة`)
+  if (d < 60) return L(`in ${d} min`, d === 1 ? 'بعد دقيقة' : d === 2 ? 'بعد دقيقتين' : d <= 10 ? `بعد ${d} دقايق` : `بعد ${d} دقيقة`)
   const h = Math.round(d / 60)
-  return L(`in ${h} hour(s)`, h === 1 ? 'بعد ساعة' : h === 2 ? 'بعد ساعتين' : `بعد ${h} ساعات`)
+  return L(h === 1 ? 'in 1 hour' : `in ${h} hours`, h === 1 ? 'بعد ساعة' : h === 2 ? 'بعد ساعتين' : `بعد ${h} ساعات`)
 }
 
 function whenLabel(date: string, today: string, ar: boolean) {
@@ -191,7 +191,7 @@ function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid;
     ? (k.course ? `${k.course}${k.level ? ` · ${k.level}` : ''}` : '')
     : k.next
       ? `${L('Next session', 'الحصة الجاية')}: ${whenLabel(k.next.date, today, ar)} ${time12(k.next.time, ar)}${soon ? ` · ${soon}` : ''}${k.next.mode === 'ONLINE' ? ` · ${L('online', 'أونلاين')}` : ''}`
-      : k.waiting ? L('Waiting for the group to start', k.girl ? 'مستنية الجروب يبدأ' : 'مستني الجروب يبدأ') : k.course ? L('No sessions coming', 'مفيش حصص جاية') : L('No group yet', 'لسه مفيش جروب')
+      : k.waiting ? L('Waiting for the group to start', k.girl ? 'مستنية الجروب يبدأ' : 'مستني الجروب يبدأ') : k.course ? L('No sessions coming', 'مفيش حصص جاية') : k.pause?.started ? '' /* U05: a frozen / stopped child is not «no group yet» — the pause line says it */ : L('No group yet', 'لسه مفيش جروب')
   // at most two badges, the most useful first (homework is not repeated when the status line already says it)
   const badges = [
     k.due != null && k.course && k.due > 0 ? <span key="due" className={`${pill} bg-amber-50 text-amber-800`}>{L(`Owes ${money(k.due)} EGP`, `${k.girl ? 'عليها' : 'عليه'} ${money(k.due)} ج`)}</span> : null,
@@ -218,7 +218,7 @@ function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid;
       {k.now && (
         <p role="link" tabIndex={0} data-testid="kid-now" onClick={(e) => go(e, nowHref(k.now!, k.id))} onKeyDown={key(nowHref(k.now, k.id))}
           className={`mt-2.5 flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium ${NOW_TONE[k.now.tone]}`}>
-          <span className="min-w-0">{nowText(k.now, today, ar, k.girl)}</span><Chevron className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
+          <span className="min-w-0">{nowText(k.now, today, ar, k.girl)}{k.now.kind === 'LATER_TODAY' && soon ? ` · ${soon}` : ''}</span><Chevron className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
         </p>
       )}
       {/* a session of tomorrow was cancelled (today's is already in the line above) */}
@@ -227,9 +227,9 @@ function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid;
       {k.pause && (
         <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
           {k.pause.state === 'ASKED' ? L('A freeze / stop request is waiting for the branch', 'فيه طلب تجميد / إيقاف مستني رد الفرع')
-            : !k.pause.started ? (k.pause.state === 'FROZEN' ? L(`Freezes at the end of the paid month${k.pause.from ? ` (${day(k.pause.from, ar)})` : ''}, back ${day(k.pause.until, ar)}`, `هيتجمّد آخر الشهر المدفوع${k.pause.from ? ` (${day(k.pause.from, ar)})` : ''}، والرجوع ${day(k.pause.until, ar)}`) : L('Stops at the end of the paid month', 'هيقف آخر الشهر المدفوع'))
-            : k.pause.state === 'FROZEN' ? L(`Frozen until ${day(k.pause.until, ar)}`, `متجمّد لحد ${day(k.pause.until, ar)}`)
-            : L('Stopped — the place in the curriculum is kept', 'موقّف — مكانه في المنهج محفوظ')}
+            : !k.pause.started ? (k.pause.state === 'FROZEN' ? L(`Freezes at the end of the paid month${k.pause.from ? ` (${day(k.pause.from, ar)})` : ''}, back ${day(k.pause.until, ar)}`, `${k.girl ? 'هتتجمّد' : 'هيتجمّد'} آخر الشهر المدفوع${k.pause.from ? ` (${day(k.pause.from, ar)})` : ''}، والرجوع ${day(k.pause.until, ar)}`) : L('Stops at the end of the paid month', k.girl ? 'هتقف آخر الشهر المدفوع' : 'هيقف آخر الشهر المدفوع'))
+            : k.pause.state === 'FROZEN' ? L(`Frozen until ${day(k.pause.until, ar)}`, `${k.girl ? 'متجمّدة' : 'متجمّد'} لحد ${day(k.pause.until, ar)}`)
+            : L('Stopped — the place in the curriculum is kept', k.girl ? 'موقّفة — مكانها في المنهج محفوظ' : 'موقّف — مكانه في المنهج محفوظ')}
           {k.pause.state !== 'ASKED' && k.pause.started && (
             <span role="link" tabIndex={0} onClick={(e) => go(e, `/dashboard/requests?s=${k.id}`)} className="ms-1 inline-block min-h-6 font-semibold underline">{k.pause.backAsked ? L('· return asked', '· طلب الرجوع اتبعت') : L('· ask to come back', '· اطلب الرجوع')}</span>
           )}
@@ -329,6 +329,7 @@ export default function ParentHomePage() {
 
   const asks = data.needs.length + spotCards + (firstWeek.data?.items.length ?? 0) + (guarantee.data?.items.length ?? 0)
   const wa = data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L('Hello, ', 'أهلاً، ')) : null
+  const girlOf = (id: string) => !!data.children.find((c) => c.id === id)?.girl // U01: «ليلى خدت ختم»
   const cancelledOf = (id: string) => data.timeline.find((t) => t.studentId === id && t.status === 'CANCELLED') ?? null
 
   return (
@@ -394,7 +395,7 @@ export default function ParentHomePage() {
             {data.news.map((n) => (
               <Link key={`${n.kind}-${n.id}`} href={n.href} className="flex min-h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition active:scale-[0.99]">
                 <span className="text-xl" aria-hidden>{n.kind === 'REPORT' ? <ClipboardCheck className="h-5 w-5 text-[#1E7FA0]" /> : n.icon}</span>
-                <p className="min-w-0 flex-1 truncate text-sm text-slate-800">{n.kind === 'STAMP' ? L(`${n.child} got the stamp «${n.en}»`, `${n.child} خد ختم «${n.ar}»`) : n.kind === 'STAMPS' ? L(`${n.child} got ${n.en}`, `${n.child} خد ${n.ar}`) : n.kind === 'ACTIVITY' ? L(`${n.child} ${n.en}`, `${n.child} ${n.ar}`) : n.kind === 'FAMILY' ? L(`${n.en} — ${n.child}`, `${n.ar} — ${n.child}`) : L(`${n.child}'s session report arrived`, `تقرير حصة ${n.child} وصل`)}</p>
+                <p className="min-w-0 flex-1 truncate text-sm text-slate-800">{n.kind === 'STAMP' ? L(`${n.child} got the stamp «${n.en}»`, `${n.child} ${girlOf(n.studentId) ? 'خدت' : 'خد'} ختم «${n.ar}»`) : n.kind === 'STAMPS' ? L(`${n.child} got ${n.en}`, `${n.child} ${girlOf(n.studentId) ? 'خدت' : 'خد'} ${n.ar}`) : n.kind === 'ACTIVITY' ? L(`${n.child} ${n.en}`, `${n.child} ${n.ar}`) : n.kind === 'FAMILY' ? L(`${n.en} — ${n.child}`, `${n.ar} — ${n.child}`) : L(`${n.child}'s session report arrived`, `تقرير حصة ${n.child} وصل`)}</p>
                 {n.unread && <span className="h-2 w-2 rounded-full bg-[#1E7FA0]" aria-label={L('new', 'جديد')} />}
                 {ar ? <ChevronLeft className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
               </Link>

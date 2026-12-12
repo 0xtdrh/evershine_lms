@@ -123,7 +123,8 @@ async function taskNumbers(keys: string[], user: User) {
   const out: Record<string, Omit<NumberValue, 'key' | 'en' | 'ar'>> = {}
   await Promise.all(keys.map(async (k) => {
     if (k === 'MINE_TODAY') out[k] = { value: await prisma.workTask.count({ where: { assigneeId: user.id, ...open, dueDate: { lte: today } } }) }
-    if (k === 'LATE') out[k] = { value: await prisma.workTask.count({ where: { assigneeId: user.id, ...open, dueDate: { lt: today } } }) }
+    // final test 12/12 (WK01): same «late» as the task list — the date passed OR the automatic deadline (hours) passed
+    if (k === 'LATE') out[k] = { value: await prisma.workTask.count({ where: { assigneeId: user.id, ...open, OR: [{ dueDate: { lt: today } }, { deadlineAt: { lt: new Date() } }] } }) }
     if (k === 'GIVEN_OPEN') out[k] = { value: await prisma.workTask.count({ where: { createdById: user.id, assigneeId: { not: user.id }, ...open } }) }
     if (k === 'DONE_WEEK') {
       const since = new Date(Date.now() - 7 * DAY), before = new Date(Date.now() - 14 * DAY)

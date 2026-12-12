@@ -45,7 +45,7 @@ export function SessionsTab({ k }: { k: ChildKid }) {
         if (!can || !open.has(key)) return null
         return sent.has(r.date)
           ? <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">{L('Excuse sent', 'العذر اتبعت')}</span>
-          : <button type="button" className={small} onClick={() => setExcuse(key)} data-testid="will-miss">{L('Will miss it', 'هيغيب')}</button>
+          : <button type="button" className={small} onClick={() => setExcuse(key)} data-testid="will-miss">{L('Will miss it', k.girl ? 'هتغيب' : 'هيغيب')}</button>
       }} />
       {k.areas.learning && <HomeActivityFamily studentId={k.id} />}
       {k.recordedOnly ? null : k.areas.learning

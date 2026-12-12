@@ -758,15 +758,15 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
               </div>
               <div className="grid grid-cols-2">
                 <p className="text-gray-500">{L('Student Name:', 'اسم الطالب:')}</p>
-                <p className="font-bold text-right truncate">{invoice.student.firstName} {invoice.student.lastName}</p>
+                <p className="font-bold text-right break-words min-w-0">{invoice.student.firstName} {invoice.student.lastName}</p>
               </div>
               <div className="grid grid-cols-2">
                 <p className="text-gray-500">{L('Campus:', 'الفرع:')}</p>
-                <p className="font-medium text-right truncate">{invoice.student.campus.name}</p>
+                <p className="font-medium text-right break-words min-w-0">{invoice.student.campus.name}</p>
               </div>
               <div className="grid grid-cols-2">
                 <p className="text-gray-500">{L('Class / Section:', 'الجروب:')}</p>
-                <p className="font-medium text-right truncate">{classSectionDisplay}</p>
+                <p className="font-medium text-right break-words min-w-0">{classSectionDisplay}</p>
               </div>
               {enrolledShiftName && (
                 <div className="grid grid-cols-2">

@@ -12,7 +12,7 @@ import { ClipboardPlus } from 'lucide-react'
 export function QuickTaskButton({ linkType, linkId, label }: { linkType: 'STUDENT' | 'GROUP' | 'INVOICE'; linkId: string; label: string }) {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState({ title: '', assigneeId: '', dueDate: cairoToday() })
-  const people = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<{ people: { id: string; name: string; open?: number }[]; canGive: boolean }>('/api/work/tasks?scope=MINE'), enabled: open, retry: false })
+  const people = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<{ people: { id: string; name: string; open?: number }[]; canGive: boolean; me?: string }>('/api/work/tasks?scope=MINE'), enabled: open, retry: false })
   const save = useMutation({
     mutationFn: () => fetchApi('/api/work/tasks', { method: 'POST', body: JSON.stringify({ title: f.title, assigneeId: f.assigneeId || null, dueDate: f.dueDate || null, linkType, linkId }) }),
     onSuccess: () => { notify.success(L('Task saved', 'المهمة اتحفظت')); setOpen(false); setF({ title: '', assigneeId: '', dueDate: cairoToday() }) },
@@ -28,7 +28,7 @@ export function QuickTaskButton({ linkType, linkId, label }: { linkType: 'STUDEN
           {people.data?.canGive && (
             <select className={box} value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: e.target.value })}>
               <option value="">{L('For me', 'ليّا أنا')}</option>
-              {[...(people.data.people ?? [])].sort((a, b) => (a.open ?? 0) - (b.open ?? 0)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.open ?? 0} {L('open', 'مفتوحة')})</option>)}
+              {[...(people.data.people ?? [])].filter((p) => p.id !== people.data!.me).sort((a, b) => (a.open ?? 0) - (b.open ?? 0)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.open ?? 0} {L('open', 'مفتوحة')})</option>)}
             </select>
           )}
           <input type="date" className={box} value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />

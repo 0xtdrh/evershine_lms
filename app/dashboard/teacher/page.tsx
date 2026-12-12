@@ -1,5 +1,6 @@
 'use client'
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { AppCard } from '@/components/pwa/AppCard'
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -164,7 +165,7 @@ export default function TeacherPortalIndexPage() {
         <div className="p-4 sm:p-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[10px] sm:text-xs uppercase tracking-[0.25em] text-slate-500 font-semibold">{L('Absence excuses', 'أعذار الغياب')}</p>
-            <p className="mt-1 text-base sm:text-lg font-semibold text-slate-900">{pendingLeavesCount} {L(pendingLeavesCount === 1 ? 'excuse waiting for a decision' : 'excuses waiting for a decision', 'عذر مستني قرار')}</p>
+            <p className="mt-1 text-base sm:text-lg font-semibold text-slate-900">{L(`${pendingLeavesCount} ${pendingLeavesCount === 1 ? 'excuse waiting for a decision' : 'excuses waiting for a decision'}`, `مستنية قرار: ${arCount(pendingLeavesCount, AR_NOUN.excuse)}`)}</p>
             <p className="mt-1 text-xs sm:text-sm text-slate-600">{L('Excuses parents sent for sessions of your groups (an approved one is marked Excused in the attendance sheet).', 'الأعذار اللي أولياء الأمور بعتوها لحصص جروباتك (العذر المقبول بيظهر «بعذر» في كشف الحضور).')}</p>
           </div>
           <Link href="/dashboard/absence-excuses" className="w-full sm:w-auto inline-flex items-center justify-center rounded-xl sm:rounded-2xl bg-slate-900 px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-white transition hover:bg-slate-800 shrink-0">
@@ -313,7 +314,7 @@ function MyShiftsSummary() {
             <div>
               <p className="text-[10px] sm:text-xs uppercase tracking-[0.25em] text-slate-500 font-semibold">{L('My Teaching Profile', 'ملفي كمدرب')}</p>
               <p className="mt-1 text-base sm:text-lg font-semibold text-slate-900">
-                {assignments.totalSections} {L(assignments.totalSections === 1 ? 'class section' : 'class sections', 'جروب')} · {assignments.totalStudents} {L(assignments.totalStudents === 1 ? 'student' : 'students', 'طالب')}
+                {L(`${assignments.totalSections} ${assignments.totalSections === 1 ? 'group' : 'groups'}`, arCount(assignments.totalSections, AR_NOUN.group))} · {L(`${assignments.totalStudents} ${assignments.totalStudents === 1 ? 'student' : 'students'}`, arCount(assignments.totalStudents, AR_NOUN.student))}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                 {assignments.teacher?.name && <span>{assignments.teacher.name}</span>}
@@ -346,7 +347,7 @@ function MyShiftsSummary() {
                 )}
               </div>
               <p className="mt-2.5 text-[10px] text-slate-500 font-medium border-t pt-1.5 border-slate-100">
-                {shift.sections.reduce((s, sec) => s + sec.studentCount, 0)} {L('enrolled students', 'طالب مسجّل')}
+                {L(`${shift.sections.reduce((s, sec) => s + sec.studentCount, 0)} enrolled students`, `مسجّلين: ${arCount(shift.sections.reduce((s, sec) => s + sec.studentCount, 0), AR_NOUN.student)}`)}
               </p>
             </div>
           ))}

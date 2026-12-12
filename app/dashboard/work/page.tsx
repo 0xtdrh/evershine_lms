@@ -20,6 +20,7 @@ import { timeline } from '@/lib/work/report-rules'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -35,7 +36,7 @@ import { AttentionLine } from '@/components/ui/attention-line'
 import type { ProjectTemplate } from '@/lib/work/rules'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
-interface TasksData { tasks: Task[]; counts?: { late: number; status: Record<string, number>; shown: number; total: number }; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean }
+interface TasksData { tasks: Task[]; counts?: { late: number; status: Record<string, number>; shown: number; total: number }; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean; me?: string }
 interface Project { risk?: boolean; reason?: string | null; id: string; title: string; description: string | null; status: string; startDate: string | null; dueDate: string | null; owner: string; template: ProjectTemplate | null; total: number; done: number; late: number; pct: number }
 
 const PRI: Record<string, [string, string, string]> = { URGENT: ['Urgent', 'عاجل', 'bg-rose-600 text-white'], HIGH: ['High', 'مهم', 'bg-amber-100 text-amber-800'], NORMAL: ['', '', ''], LOW: ['Low', 'مش مستعجل', 'bg-slate-100 text-slate-500'] }
@@ -131,7 +132,7 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
         {projectId && <button type="button" onClick={() => { setLine(!line); setBoard(false) }} className="ms-auto min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">{line ? L('List', 'قايمة') : L('Time line', 'خط زمني')}</button>}
         <button type="button" onClick={() => { setBoard(!board); setLine(false) }} className={`${projectId ? '' : 'ms-auto '}min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold`}>{board ? L('List', 'قايمة') : L('Board', 'لوحة')}</button>
       </div>
-      {adding && <TaskForm people={data.people} canGive={data.canGive} projectId={projectId} onDone={() => { setAdding(false); refresh() }} />}
+      {adding && <TaskForm people={data.people.filter((p) => p.id !== data.me)} canGive={data.canGive} projectId={projectId} onDone={() => { setAdding(false); refresh() }} />}
       {!data.tasks.length ? <ListEmpty good={scope === 'MINE'} compact icon={ICONS.task} title={scope === 'MINE' ? L('Nothing on your list 👌', 'مفيش مهام عليك 👌') : L('No tasks here yet', 'لسه مفيش مهام هنا')}
         hint={scope === 'GIVEN' ? L('Give a task to someone in the team and follow it here.', 'ادّي مهمة لحد من الفريق وتابعها من هنا.') : L('Add a task for yourself, or start a project from a ready template.', 'ضيف مهمة لنفسك، أو ابدأ مشروع من قالب جاهز.')}
         action={scope !== 'TEAM' ? { label: L('New task', 'مهمة جديدة'), onClick: () => setAdding(true), icon: Plus } : null} /> : line ? (
@@ -179,10 +180,10 @@ function Projects() {
             <button type="button" onClick={() => setForm({ ...form, templateKey: '' })} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs ${!form.templateKey ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200'}`}>{L('Empty', 'فاضي')}</button>
             {data.templates.map((t) => <button key={t.key} type="button" onClick={() => setForm({ ...form, templateKey: t.key, title: form.title || L(t.en, t.ar) })} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs ${form.templateKey === t.key ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200'}`}>{t.icon} {L(t.en, t.ar)}</button>)}
           </div>
-          {tpl && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-500">{tpl.tasks.length} {L('tasks over', 'مهمة على')} {tpl.days} {L('days', 'يوم')}: {tpl.tasks.slice(0, 3).map((x) => L(x.en, x.ar)).join('، ')}…</p>}
+          {tpl && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-500">{L(`${tpl.tasks.length} tasks over ${tpl.days} days`, `${arCount(tpl.tasks.length, AR_NOUN.task)} على ${arCount(tpl.days, AR_NOUN.day)}`)}: {tpl.tasks.slice(0, 3).map((x) => L(x.en, x.ar)).join('، ')}…</p>}
           <Input className="h-11" placeholder={L('Project name', 'اسم المشروع')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <label className="block text-xs text-slate-500">{L('Starts', 'يبدأ')}<input type="date" className={box} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></label>
-          <select className={box} value={form.ownerId} onChange={(e) => setForm({ ...form, ownerId: e.target.value })}><option value="">{L('Owner: me', 'صاحب المشروع: أنا')}</option>{people.data?.people.map((p) => <option key={p.id} value={p.id}>{L('Owner', 'صاحبه')}: {p.name}</option>)}</select>
+          <select className={box} value={form.ownerId} onChange={(e) => setForm({ ...form, ownerId: e.target.value })}><option value="">{L('Owner: me', 'صاحب المشروع: أنا')}</option>{people.data?.people.filter((p) => p.id !== people.data?.me).map((p) => <option key={p.id} value={p.id}>{L('Owner', 'صاحبه')}: {p.name}</option>)}</select>
           {roles.filter((r) => r !== 'OWNER').map((r) => (
             <select key={r} className={box} value={form.people[r] ?? ''} onChange={(e) => setForm({ ...form, people: { ...form.people, [r]: e.target.value } })}>
               <option value="">{L(ROLE[r][0], ROLE[r][1])}: {L('the owner', 'صاحب المشروع')}</option>

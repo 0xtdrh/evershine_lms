@@ -5,6 +5,7 @@
  * the attendance is taken, and a «Take attendance» button on each. Instructors: their own groups and the ones they cover;
  * staff: their places (GET /api/groups/schedule, the same maths as the calendar). Nothing allowed → nothing shown.
  */
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import Link from 'next/link'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -70,7 +71,7 @@ export function TodaySessions({ teacher = false, onPick }: { teacher?: boolean; 
                   <span className="block truncate text-sm font-semibold text-slate-900" dir="auto">{g?.label ?? '—'}</span>
                   <span className="block truncate text-xs text-slate-500">
                     {s.sessionNumber ? L(`session ${s.sessionNumber} of ${s.totalSessions}`, `حصة ${s.sessionNumber} من ${s.totalSessions}`) : L('first session', 'أول حصة')}
-                    {g ? ` · ${g.studentCount} ${L('students', 'طالب')}` : ''}
+                    {g ? ` · ${L(`${g.studentCount} students`, arCount(g.studentCount, AR_NOUN.student))}` : ''}
                     {!teacher && s.teacherName ? ` · ${s.teacherName}` : ''}
                     {s.substitute ? ` · ${L('substitute', 'بديل')} ${s.substitute.name}` : s.teacherAbsent ? ` · ${L('instructor absent', 'المدرب غايب')}` : ''}
                   </span>

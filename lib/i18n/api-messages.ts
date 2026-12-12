@@ -61,7 +61,9 @@ function pickSide(msg: string, lang: Lang): string | null {
   const ar = parts.filter((p) => ARABIC.test(p))
   const en = parts.filter((p) => !ARABIC.test(p))
   // a real pair: both languages present and the English side is a sentence, not a label like "Explorer 1 A"
-  if (!ar.length || !en.length || !en.some((p) => p.trim().split(/\s+/).length >= 4)) return null
+  // final test 12/12 (WK14): a short server pair «Write why · اكتب السبب» (English FIRST, 2–3 plain words, no digits) is a message too
+  const shortPair = parts.length === 2 && !ARABIC.test(parts[0]) && /^[A-Za-z][A-Za-z' ,.!?-]*$/.test(parts[0].trim()) && parts[0].trim().split(/\s+/).length >= 2
+  if (!ar.length || !en.length || (!shortPair && !en.some((p) => p.trim().split(/\s+/).length >= 4))) return null
   return (lang === 'ar' ? ar : en).join(' · ').trim()
 }
 

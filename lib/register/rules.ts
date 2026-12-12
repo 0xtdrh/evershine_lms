@@ -37,13 +37,15 @@ export type Card = {
 }
 
 /** The first session on or after today (YYYY-MM-DD), from the weekly slots and the group's start day. */
-export function nextSessionOf(slots: Slot[], startDate: string | null, today: string): string | null {
+export function nextSessionOf(slots: Slot[], startDate: string | null, today: string, nowHm?: string): string | null {
   if (!slots.length) return startDate && startDate >= today ? startDate : null
   const from = startDate && startDate > today ? startDate : today
   const d = new Date(`${from}T00:00:00Z`)
   for (let i = 0; i < 14; i++) {
     const day = new Date(d.getTime() + i * 86_400_000)
-    if (slots.some((s) => s.dayOfWeek === day.getUTCDay())) return day.toISOString().slice(0, 10)
+    const ymd = day.toISOString().slice(0, 10)
+    // final test 12/12 (RG01): a session of TODAY that already started is not «the next one» (Cairo time)
+    if (slots.some((s) => s.dayOfWeek === day.getUTCDay() && !(nowHm && ymd === today && s.time <= nowHm))) return ymd
   }
   return null
 }

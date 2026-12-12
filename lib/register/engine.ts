@@ -59,7 +59,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
       const startDate = g.startDate ? g.startDate.toISOString().slice(0, 10) : null
       out.push({
         ...base, key: `${c.slug}:${g.id}`, mode: online ? 'ONLINE' : 'BRANCH', groupId: g.id, groupName: [g.className, g.sectionName].filter(Boolean).join(' '),
-        campusId: g.campus.id, campusName: g.campus.name, ...(g.campus.kind === 'PARTNER' ? { partnerPlace: true } : {}), slots, startDate, nextSession: nextSessionOf(slots, startDate, today),
+        campusId: g.campus.id, campusName: g.campus.name, ...(g.campus.kind === 'PARTNER' ? { partnerPlace: true } : {}), slots, startDate, nextSession: nextSessionOf(slots, startDate, today, new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())),
         free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed,
       })
     }

@@ -102,9 +102,9 @@ export default function MyChildrenPage() {
           )}
           <Tabs value={tab} onValueChange={(v) => go(k.id, v as Tab)} key={k.id}>
             <TabsList className="sticky top-0 z-20 grid w-full grid-cols-3 bg-white/95 backdrop-blur">
-              <TabsTrigger value="sessions" className="min-h-10">{L('Sessions', 'حصصه')}</TabsTrigger>
-              <TabsTrigger value="level" className="min-h-10">{L('Level', 'مستواه')}</TabsTrigger>
-              <TabsTrigger value="profile" className="min-h-10">{L('File', 'ملفه')}</TabsTrigger>
+              <TabsTrigger value="sessions" className="min-h-10">{L('Sessions', k.girl ? 'حصصها' : 'حصصه')}</TabsTrigger>
+              <TabsTrigger value="level" className="min-h-10">{L('Level', k.girl ? 'مستواها' : 'مستواه')}</TabsTrigger>
+              <TabsTrigger value="profile" className="min-h-10">{L('File', k.girl ? 'ملفها' : 'ملفه')}</TabsTrigger>
             </TabsList>
             <TabsContent value="sessions" className="mt-3"><SessionsTab k={k} /></TabsContent>
             <TabsContent value="level" className="mt-3"><LevelTab k={k} /></TabsContent>

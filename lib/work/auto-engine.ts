@@ -9,6 +9,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
 import { staffNames } from '@/lib/contacts/contact-log'
@@ -148,7 +149,7 @@ export async function autoTasksSweep() {
       // 1-ج: tomorrow's times (a temporary period's times inside it)
       const times = await (await import('@/lib/groups/calendar-exceptions')).slotsOnDate(groups, tomorrow)
       const tomorrowGroups = groups.filter((g) => (times.get(g.id) ?? []).some((s) => s.dayOfWeek === dow)).length
-      if (tomorrowGroups) await want('CONFIRM_TOMORROW', `${c.id}:${today}`, c.id, { title: `${autoKind('CONFIRM_TOMORROW')!.ar} (${tomorrowGroups} ${tomorrowGroups === 1 ? 'جروب' : 'جروبات'})` })
+      if (tomorrowGroups) await want('CONFIRM_TOMORROW', `${c.id}:${today}`, c.id, { title: `${autoKind('CONFIRM_TOMORROW')!.ar} (${arCount(tomorrowGroups, AR_NOUN.group)})` })
       const overdue = await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: day(today) }, OR: [{ classSection: { campusId: c.id } }, { classSectionId: null, student: { campusId: c.id } }] } })
       if (overdue) await want('COLLECT_OVERDUE', `${c.id}:${today}`, c.id, { title: `${autoKind('COLLECT_OVERDUE')!.ar} (${overdue})` })
       const campusStudents = (await prisma.student.findMany({ where: { campusId: c.id }, select: { id: true } })).map((x) => x.id)

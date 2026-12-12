@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileText, Loader2 } from 'lucide-react'
-import { L } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
 import { cairoToday } from '@/lib/dates/cairo'
 
 interface SessionEntry { id: string; date: string; status: string; sessionNumber: number | null; star: boolean; group: string; course: string; level: string }
@@ -14,6 +14,7 @@ interface Entry { kind: 'MONTHLY' | 'LEVEL'; classSectionId: string; title: stri
 /** Phase C: the student's monthly and level reports (portal tab + student page). */
 /** «أولادي» (9/12, S608): `family` = newest first with «جديد» on the last 7 days + «ابعته واتساب» on monthly / level reports. */
 export function StudentReportsList({ studentId, family = false }: { studentId: string; family?: boolean }) {
+  useI18n() // U10 (12/12): re-render in the screen language («level report» stayed English)
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
   const isNew = (d: string | null) => family && !!d && d.slice(0, 10) >= weekAgo && d.slice(0, 10) <= cairoToday()
   const share = (e: Entry) => `https://wa.me/?text=${encodeURIComponent(`${e.title} — ${typeof location !== 'undefined' ? location.origin : ''}/reports/student/${studentId}?kind=${e.kind}&group=${e.classSectionId}`)}`

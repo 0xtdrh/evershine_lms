@@ -1,5 +1,6 @@
 'use client'
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { SpotlightCards } from '@/components/spotlight/SpotlightView'
 import { FoldSection } from '@/components/ui/fold-section'
 import { useEffect, useState } from 'react'
@@ -545,7 +546,7 @@ export default function DashboardPage() {
           <StatCard
             title={L('Attendance', 'الحضور')}
             value={myAttendance?.overall.pct != null ? `${Math.round(myAttendance.overall.pct)}%` : '—'}
-            sub={myAttendance?.overall.sessions ? `${myAttendance.overall.sessions} ${L('sessions', 'حصة')}` : L('No sessions yet', 'لسه مفيش حصص')}
+            sub={myAttendance?.overall.sessions ? L(`${myAttendance.overall.sessions} sessions`, arCount(myAttendance.overall.sessions, AR_NOUN.session)) : L('No sessions yet', 'لسه مفيش حصص')}
             icon={ClipboardCheck}
             color="text-purple-600"
             href="/dashboard/attendance"

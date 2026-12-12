@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -37,7 +38,7 @@ export function AttendanceTimeline({ studentId, action }: { studentId: string; a
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><ClipboardCheck className="h-5 w-5 text-emerald-600" /> {L('Attendance', 'الحضور')}</CardTitle>
         <CardDescription>
-          {data?.overall.pct != null ? L(`Overall attendance ${data.overall.pct}% (${data.overall.present + data.overall.late} of ${data.overall.sessions} sessions${data.overall.excused ? `; ${data.overall.excused} absent with an excuse` : ''})`, `نسبة الحضور ${data.overall.pct}% (${data.overall.present + data.overall.late} من ${data.overall.sessions} حصة${data.overall.excused ? `؛ منهم ${data.overall.excused} غياب بعذر` : ''})`) : L('No sessions recorded yet.', 'لسه مفيش حصص متسجلة.')}
+          {data?.overall.pct != null ? L(`Overall attendance ${data.overall.pct}% (${data.overall.present + data.overall.late} of ${data.overall.sessions} sessions${data.overall.excused ? `; ${data.overall.excused} absent with an excuse` : ''})`, `نسبة الحضور ${data.overall.pct}% (${data.overall.present + data.overall.late} من ${arCount(data.overall.sessions, AR_NOUN.session)}${data.overall.excused ? `؛ منهم ${data.overall.excused} غياب بعذر` : ''})`) : L('No sessions recorded yet.', 'لسه مفيش حصص متسجلة.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

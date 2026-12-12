@@ -15,6 +15,9 @@ describe('localizeMessage (final test 14/11)', () => {
 
   it('leaves labels joined with · alone (no sentence on the English side)', () => {
     expect(localizeMessage('مريم · Explorer 1 A', 'en')).toBe('مريم · Explorer 1 A')
+    // 12/12: a short server message (English first, plain words) is still a pair
+    expect(localizeMessage('Write why · اكتب السبب', 'ar')).toBe('اكتب السبب')
+    expect(localizeMessage('Explorer 1 A · مريم', 'ar')).toBe('Explorer 1 A · مريم')
   })
 
   it('translates the common English-only messages for Arabic screens', () => {

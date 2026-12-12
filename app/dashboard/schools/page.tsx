@@ -6,6 +6,7 @@
  * branch, new students per month, schools with nobody yet — for marketing and partnerships).
  */
 
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -51,7 +52,7 @@ function ListTab({ canEdit }: { canEdit: boolean }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['schools'] })
   const add = useMutation({ mutationFn: () => fetchApi('/api/schools', { method: 'POST', body: JSON.stringify(n) }), onSuccess: () => { notify.success(L('Added', 'اتضافت')); setN({ name: '', city: n.city, area: '', type: 'OTHER' }); refresh(); qc.invalidateQueries({ queryKey: ['school-settings'] }) }, onError: (e: Error) => notify.error(e.message) })
   const patch = useMutation({ mutationFn: (b: { id: string; body: Record<string, unknown> }) => fetchApi(`/api/schools/${b.id}`, { method: 'PATCH', body: JSON.stringify(b.body) }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
-  const merge = useMutation({ mutationFn: (b: { from: string; into: string }) => fetchApi<{ moved: number }>(`/api/schools/${b.from}`, { method: 'POST', body: JSON.stringify({ intoId: b.into }) }), onSuccess: (r) => { notify.success(L(`Merged — ${r.moved} student(s) moved`, `اتدمجت — اتنقل ${r.moved} طالب`)); refresh() }, onError: (e: Error) => notify.error(e.message) })
+  const merge = useMutation({ mutationFn: (b: { from: string; into: string }) => fetchApi<{ moved: number }>(`/api/schools/${b.from}`, { method: 'POST', body: JSON.stringify({ intoId: b.into }) }), onSuccess: (r) => { notify.success(L(`Merged — ${r.moved} student(s) moved`, `اتدمجت — اتنقل ${arCount(r.moved, AR_NOUN.student)}`)); refresh() }, onError: (e: Error) => notify.error(e.message) })
   return (
     <div className="space-y-4">
       {canEdit && (
@@ -80,7 +81,7 @@ function ListTab({ canEdit }: { canEdit: boolean }) {
             <div key={r.id} className={`flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3 text-sm ${r.isActive ? '' : 'opacity-60'}`}>
               <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
                 <p className="font-semibold text-slate-900">{r.name}</p>
-                <p className="text-xs text-slate-500">{T(r.type)}{r.city ? ` · ${r.city}` : ` · ${L('no city', 'من غير مدينة')}`}{r.area ? ` · ${r.area}` : ''} · {L(`${r.students} active student(s)`, `${r.students} طالب شغّال`)}</p>
+                <p className="text-xs text-slate-500">{T(r.type)}{r.city ? ` · ${r.city}` : ` · ${L('no city', 'من غير مدينة')}`}{r.area ? ` · ${r.area}` : ''} · {L(`${r.students} active student(s)`, `شغّالين: ${arCount(r.students, AR_NOUN.student)}`)}</p>
               </div>
               {canEdit && (
                 <>
@@ -114,7 +115,7 @@ function UnlinkedTab({ canEdit }: { canEdit: boolean }) {
   const [types, setTypes] = useState<Record<string, SchoolType>>({})
   const link = useMutation({
     mutationFn: (u: Unlinked) => fetchApi<{ linked: number }>('/api/schools/unlinked', { method: 'POST', body: JSON.stringify({ name: u.match?.name ?? u.name, type: types[u.key] ?? 'OTHER', city: u.city }) }),
-    onSuccess: (r) => { notify.success(L(`Linked ${r.linked} student(s)`, `اتربط ${r.linked} طالب`)); qc.invalidateQueries({ queryKey: ['schools-unlinked'] }); qc.invalidateQueries({ queryKey: ['schools'] }) },
+    onSuccess: (r) => { notify.success(L(`Linked ${r.linked} student(s)`, `اتربط ${arCount(r.linked, AR_NOUN.student)}`)); qc.invalidateQueries({ queryKey: ['schools-unlinked'] }); qc.invalidateQueries({ queryKey: ['schools'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
   if (isLoading) return <PageSkeleton variant="list" title={false} />
@@ -126,7 +127,7 @@ function UnlinkedTab({ canEdit }: { canEdit: boolean }) {
         <div key={u.key} className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3 text-sm">
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-slate-900">{u.name}</p>
-            <p className="text-xs text-slate-500">{u.city ? `${u.city} · ` : ''}{L(`${u.count} student(s)`, `${u.count} طالب`)}{u.spellings.length > 1 ? ` · ${u.spellings.join(' / ')}` : ''}{u.match ? ` · ${L('matches', 'زي')} «${u.match.name}»` : ''}</p>
+            <p className="text-xs text-slate-500">{u.city ? `${u.city} · ` : ''}{L(`${u.count} student(s)`, arCount(u.count, AR_NOUN.student))}{u.spellings.length > 1 ? ` · ${u.spellings.join(' / ')}` : ''}{u.match ? ` · ${L('matches', 'زي')} «${u.match.name}»` : ''}</p>
           </div>
           {canEdit && (
             <>
@@ -171,7 +172,7 @@ function StatsTab() {
         {data.rest > 0 && <p className="text-xs text-slate-500">{L(`Other schools: ${data.rest} (${data.restPct}%)`, `مدارس تانية: ${data.rest} (${data.restPct}%)`)}</p>}
       </CardContent></Card>
       <Card><CardHeader className="pb-2"><CardTitle className="flex items-center justify-between text-base">{L('New students with a school, per month', 'طلاب جداد ليهم مدرسة، كل شهر')}
-        <select className="h-8 rounded-lg border px-2 text-xs font-normal" value={months} onChange={(e) => setMonths(Number(e.target.value))}>{[3, 6, 12].map((m) => <option key={m} value={m}>{L(`${m} months`, `${m} شهور`)}</option>)}</select></CardTitle></CardHeader>
+        <select className="h-8 rounded-lg border px-2 text-xs font-normal" value={months} onChange={(e) => setMonths(Number(e.target.value))}>{[3, 6, 12].map((m) => <option key={m} value={m}>{L(`${m} months`, arCount(m, AR_NOUN.month))}</option>)}</select></CardTitle></CardHeader>
         <CardContent className="flex h-32 items-end gap-2">
           {data.newByMonth.map((m) => (
             <div key={m.month} className="flex flex-1 flex-col items-center gap-1">

@@ -102,7 +102,10 @@ async function createOnce(user: User, input: NewRequest): Promise<Outcome<{ id: 
   const role = await requesterRole(user, input.studentId)
   if (!role) return fail(403, 'Only the parent (or an adult student) can send this request · ولي الأمر بس (أو الطالب الكبير) يقدر يبعت الطلب ده')
   const set = await getRequestSettings()
-  const groups = await studentGroups(input.studentId)
+  // owner 12/12: a recorded course is never frozen (its days keep running) — it is left out of a FREEZE
+  const all = await studentGroups(input.studentId)
+  if (input.kind === 'FREEZE' && input.classSectionId && all.some((g) => g.groupId === input.classSectionId && g.kind === 'RECORDED')) return fail(409, 'A recorded course cannot be frozen · الكورس المسجّل مابيتجمّدش')
+  const groups = input.kind === 'FREEZE' ? all.filter((g) => g.kind !== 'RECORDED') : all
   if (!groups.length && input.kind !== 'STOP') return fail(409, 'The student is not in a running group · الطالب مش في جروب شغّال')
   if (input.classSectionId && !groups.some((g) => g.groupId === input.classSectionId)) return fail(400, 'Not one of the student\'s groups · الجروب ده مش من جروبات الطالب')
   const yearStart = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1))
@@ -213,7 +216,7 @@ export interface Ctx { origin: string; cookie: string }
 async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ status: string }>> {
   const r = (await prisma.studentRequest.findUnique({ where: { id } }))!
   const set = await getRequestSettings()
-  const groups = (await studentGroups(r.studentId)).filter((g) => !r.classSectionId || g.groupId === r.classSectionId)
+  const groups = (await studentGroups(r.studentId)).filter((g) => (!r.classSectionId || g.groupId === r.classSectionId) && !(r.kind === 'FREEZE' && g.kind === 'RECORDED'))
   const first = groups[0] ?? null
   const point = first ? { returnLevelId: first.levelId, returnSession: first.position, returnLabel: `${first.course ?? ''} · ${first.level ?? ''}`.slice(0, 190) } : {}
   if (r.kind === 'CHANGE') {
@@ -267,9 +270,11 @@ async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ sta
     }
   }
   await prisma.studentRequest.update({ where: { id }, data: { status: 'DONE', ...point, effectiveAt } })
-  const when = effectiveAt ? effectiveAt.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }) : ''
+  // T02 (12/12): «at the end of the paid month» had no date and the parent read «من . …»; the English half had an Arabic date
+  const whenAr = effectiveAt ? effectiveAt.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }) : 'آخر الشهر المدفوع'
+  const whenEn = effectiveAt ? effectiveAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }) : 'the end of the paid month'
   await tellFamily(r.studentId, r.kind === 'FREEZE' ? 'The freeze is confirmed' : 'The stop is confirmed', r.kind === 'FREEZE' ? 'التجميد اتأكد' : 'الإيقاف اتأكد',
-    r.kind === 'FREEZE' ? `From ${when}. The place in the curriculum is kept; come back from «My children». · من ${when}. مكانه في المنهج محفوظ، ولما ترجعوا اطلبوا الرجوع من «أولادي».` : `From ${when}. Where your child reached is kept if you come back. · من ${when}. ابنك وصل لفين محفوظ لو حبيتوا ترجعوا.`, id)
+    r.kind === 'FREEZE' ? `From ${whenEn}. The place in the curriculum is kept; come back from «My children». · من ${whenAr}. مكانه في المنهج محفوظ، ولما ترجعوا اطلبوا الرجوع من «أولادي».` : `From ${whenEn}. Where your child reached is kept if you come back. · من ${whenAr}. ابنك وصل لفين محفوظ لو حبيتوا ترجعوا.`, id)
   return { ok: true, value: { status: 'DONE' } }
   void ctx
 }

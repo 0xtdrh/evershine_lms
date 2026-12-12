@@ -16,7 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { TaskThread } from './TaskThread'
 
 export interface DetailTask {
-  id: string; title: string; status: string; mine: boolean; assigneeId: string
+  id: string; title: string; status: string; mine: boolean; assigneeId: string; assignee?: string; createdById?: string; createdBy?: string
   steps?: { id: string; text: string; done: boolean }[]; proof?: string | null; needsCheck?: boolean; waitingCheck?: boolean; checked?: boolean
   dependsOn?: { id: string; title: string; done: boolean } | null; blocked?: boolean; linkType?: string | null; linkId?: string | null
   snoozedUntil?: string | null; snoozeReason?: string | null
@@ -36,7 +36,10 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
     onError: (e: Error) => notify.error(e.message),
   })
   const steps = t.steps ?? []
-  const people = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<{ people: { id: string; name: string }[] }>('/api/work/tasks?scope=MINE'), staleTime: 60_000 })
+  const people = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<{ people: { id: string; name: string }[]; me?: string }>('/api/work/tasks?scope=MINE'), staleTime: 60_000 })
+  // final test 12/12 (WK16): anyone may mention the task's giver and doer (the server allows them); never oneself
+  const mentionable = [...(people.data?.people ?? []), { id: t.assigneeId, name: t.assignee ?? '' }, { id: t.createdById ?? '', name: t.createdBy ?? '' }]
+    .filter((p, i, all) => p.id && p.name && p.name !== '—' && p.id !== people.data?.me && all.findIndex((x) => x.id === p.id) === i)
   const box = 'h-10 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs'
   return (
     <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 text-xs">
@@ -92,14 +95,14 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
       )}
 
       {/* S166 comments + @mentions + what happened */}
-      <TaskThread taskId={t.id} people={people.data?.people ?? []} />
+      <TaskThread taskId={t.id} people={mentionable} />
 
       {/* S173 postpone with a reason */}
       {(t.mine || giver) && t.status !== 'DONE' && (snooze ? (
         <div className="flex flex-wrap gap-1.5">
           <input type="date" className="h-10 rounded-md border border-slate-200 px-2" min={cairoToday()} value={snooze.until} onChange={(e) => setSnooze({ ...snooze, until: e.target.value })} />
           <input className={box} placeholder={L('Why? (e.g. the family does not answer)', 'ليه؟ (مثلاً العيلة مش بترد)')} value={snooze.reason} onChange={(e) => setSnooze({ ...snooze, reason: e.target.value })} />
-          <button disabled={send.isPending} type="button" onClick={() => { send.mutate({ snooze }); setSnooze(null) }} className="h-10 rounded-md bg-slate-800 px-3 font-semibold text-white">{L('Postpone', 'أجّل')}</button>
+          <button disabled={send.isPending} type="button" onClick={() => send.mutate({ snooze }, { onSuccess: () => setSnooze(null) })} className="h-10 rounded-md bg-slate-800 px-3 font-semibold text-white">{L('Postpone', 'أجّل')}</button>
         </div>
       ) : (
         <div className="flex gap-2">

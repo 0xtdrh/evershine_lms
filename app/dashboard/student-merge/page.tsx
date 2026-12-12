@@ -9,6 +9,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
+import { browserLang, localizeMessage } from '@/lib/i18n/api-messages'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useUrlTab } from '@/hooks/use-url-tab'
@@ -90,7 +91,7 @@ function MergeSheet({ a, b, onClose }: { a: { id: string; name: string; reg: str
               {p.clashes.filter((c) => !c.table.startsWith('_')).length > 0 && <p className="mt-1 text-xs text-amber-700">{L('Repeated rows (same day / same lesson) keep the stayed record\'s copy: ', 'الحاجات المتكررة (نفس اليوم / نفس الدرس) هيفضل منها اللي في السجل الباقي: ')}{p.clashes.filter((c) => !c.table.startsWith('_')).map((c) => `${tName(c.table)} ${c.rows}`).join('، ')}</p>}
             </div>
             <p className="text-xs text-slate-600">{L('The other record is removed and its sign-in is switched off. This cannot be undone.', 'السجل التاني هيتشال ودخوله هيتقفل. الخطوة دي مش بترجع.')}</p>
-            {p.blockers.length > 0 && <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{p.blockers.map((b) => <p key={b}>{b}</p>)}</div>}
+            {p.blockers.length > 0 && <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{p.blockers.map((b) => <p key={b}>{localizeMessage(b, browserLang())}</p>)}</div>}
             <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={L('Why (e.g. the mother and the father both signed up)', 'السبب (مثلاً الأم والأب سجّلوا الاتنين)')} maxLength={300} />
             <Button className="min-h-11 w-full" disabled={ask.isPending || p.blockers.length > 0} onClick={() => ask.mutate()}>
               {ask.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}

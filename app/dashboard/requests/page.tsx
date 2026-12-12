@@ -10,6 +10,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
@@ -20,10 +21,10 @@ import { DateInput } from '@/components/ui/date-input'
 import { ask } from '@/components/ui/confirm-dialog'
 import { ArrowLeftRight, Loader2, PauseCircle, Play, StopCircle } from 'lucide-react'
 
-interface Group { groupId: string; label: string; course: string | null; level: string | null; position: number; endsAt: string | null }
+interface Group { groupId: string; kind?: string; label: string; course: string | null; level: string | null; position: number; endsAt: string | null }
 interface Suggestion { id: string; label: string; place: string; online: boolean; slots: { dayOfWeek: number; time: string }[]; full: boolean; gap: number; fit: string; ok: boolean }
 interface Req { id: string; kind: Kind; status: string; reason: string; timing: string; returnDate: string | null; effectiveAt: string | null; returnLabel: string | null; returnSession: number | null; returnedAt: string | null; expiredAt: string | null; decisionNote: string | null; createdAt: string }
-interface View { rows: Req[]; groups: Group[]; back: { id: string; label: string | null; session: number | null; asked: string | null; suggestions: Suggestion[] } | null; settings: { allowMidCycle: boolean; allowRefund?: boolean; freezeMaxDays: number } }
+interface View { rows: Req[]; groups: Group[]; back: { id: string; label: string | null; session: number | null; asked: string | null; suggestions: Suggestion[] } | null; settings: { allowMidCycle: boolean; allowRefund?: boolean; freezeMaxDays: number; freezePerYear?: number } }
 interface Kid { id: string; name: string }
 
 const day = (d: string | null, ar: boolean) => (d ? new Date(d).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }) : '—')
@@ -59,6 +60,8 @@ function SuggestionList({ items, pick, value }: { items: Suggestion[]; pick: (id
 
 export default function RequestsPage() {
   const { locale, dir } = useI18n()
+  // T12 (12/12): an adult student sends his own request — the text talks to him, not about «your child»
+  const self = useSession().data?.user?.role === 'STUDENT'
   const ar = locale === 'ar'
   const qc = useQueryClient()
   const sp = useSearchParams()
@@ -79,10 +82,23 @@ export default function RequestsPage() {
   const [back, setBack] = useState('')
   const reset = () => { setKind(null); setReason(''); setNote(''); setTiming('CYCLE_END'); setReturnDate(''); setTarget(''); setWantedMode('') }
   useEffect(() => { if (v?.groups.length === 1) setGroup(v.groups[0].groupId) }, [v])
+  // U05 (12/12): one suggested group to come back to = already chosen (the button was grey until a tap on the only card)
+  useEffect(() => { const sg = v?.back?.suggestions; if (sg?.length === 1 && sg[0].ok && !back) setBack(sg[0].id) }, [v, back])
 
   const send = useMutation({
-    mutationFn: () => fetchApi('/api/student-requests', { method: 'POST', body: JSON.stringify({ studentId, classSectionId: group || null, kind, reason, note: note || null, timing, returnDate: kind === 'FREEZE' ? returnDate : null, wantedMode: kind === 'CHANGE' ? wantedMode || null : null, targetGroupId: kind === 'CHANGE' ? target || null : null }) }),
-    onSuccess: () => { notify.success(L('Sent — the branch will call you', 'اتبعت — الفرع هيكلّمك')); reset(); refresh() }, onError: (e: Error) => notify.error(e.message),
+    mutationFn: () => fetchApi('/api/student-requests', { method: 'POST', body: JSON.stringify({ studentId, classSectionId: group && !(kind === 'FREEZE' && v?.groups.find((x) => x.groupId === group)?.kind === 'RECORDED') ? group : null, kind, reason, note: note || null, timing, returnDate: kind === 'FREEZE' ? returnDate : null, wantedMode: kind === 'CHANGE' ? wantedMode || null : null, targetGroupId: kind === 'CHANGE' ? target || null : null }) }),
+    // T04 (12/12): a request beyond the rules is not refused — it waits for a manager; say so and why
+    onSuccess: (r: unknown) => {
+      const ex = ((r as { exceptions?: string[] } | null)?.exceptions ?? [])
+      const why = [
+        ex.includes('FREEZE_TOO_LONG') && L(`longer than ${v?.settings.freezeMaxDays ?? 60} days`, `أطول من ${v?.settings.freezeMaxDays ?? 60} يوم`),
+        ex.includes('FREEZE_TOO_MANY') && L(`more than ${v?.settings.freezePerYear ?? 2} freezes this year`, `أكتر من ${v?.settings.freezePerYear ?? 2} تجميد في السنة`),
+        ex.includes('MID_CYCLE') && L('from the middle of the month', 'من نص الشهر'),
+      ].filter(Boolean)
+      if (why.length) notify.success(L(`Sent — it needs a manager's approval (${why.join(', ')}); the branch will call you`, `اتبعت — محتاج موافقة المدير (${why.join('، ')})، والفرع هيكلّمك`))
+      else notify.success(L('Sent — the branch will call you', 'اتبعت — الفرع هيكلّمك'))
+      reset(); refresh()
+    }, onError: (e: Error) => notify.error(e.message),
   })
   const cancel = useMutation({ mutationFn: (id: string) => fetchApi(`/api/student-requests/${id}`, { method: 'DELETE' }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
   const askBack = useMutation({
@@ -97,6 +113,8 @@ export default function RequestsPage() {
   if (error) return <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{(error as Error).message}</p>
   if (isLoading || !v) return <div className="mx-auto max-w-xl"><PageSkeleton variant="form" rows={4} /></div>
   const open = v.rows.find((r) => r.status === 'PENDING' || r.status === 'APPROVAL')
+  // owner 12/12: a recorded course is left out of a freeze
+  const pick = kind === 'FREEZE' ? v.groups.filter((x) => x.kind !== 'RECORDED') : v.groups
   const frozen = v.rows.find((r) => r.kind === 'FREEZE' && r.status === 'DONE' && !r.returnedAt && !r.expiredAt)
 
   return (
@@ -110,10 +128,10 @@ export default function RequestsPage() {
       {v.back && (
         <section className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
           <p className="flex items-center gap-2 font-semibold text-sky-900"><Play className="h-5 w-5" /> {L('Come back', 'الرجوع')}</p>
-          <p className="text-sm text-slate-700">{L('Where your child reached:', 'ابنك وصل لحد:')} <b>{v.back.label}</b>{v.back.session ? ` · ${L(`session ${v.back.session}`, `الحصة ${v.back.session}`)}` : ''}{frozen?.returnDate ? ` · ${L('expected back', 'الرجوع المتوقع')} ${day(frozen.returnDate, ar)}` : ''}</p>
+          <p className="text-sm text-slate-700">{(self ? L('Where you reached:', 'إنت وصلت لحد:') : L('Where your child reached:', 'نقطة الرجوع في المنهج:'))} <b>{v.back.label}</b>{v.back.session ? ` · ${L(`session ${v.back.session}`, `الحصة ${v.back.session}`)}` : ''}{frozen?.returnDate ? ` · ${L('expected back', 'الرجوع المتوقع')} ${day(frozen.returnDate, ar)}` : ''}</p>
           {v.back.asked ? <p className="rounded-xl bg-white p-3 text-sm text-amber-800">{L('You chose a group — the branch is confirming the place.', 'اخترت جروب — الفرع بيأكد المكان.')}</p> : (
             <>
-              <p className="text-xs text-slate-500">{L('Groups of the same level, the closest to where your child stopped first:', 'جروبات نفس المستوى، الأقرب لمكان ما وقف الأول:')}</p>
+              <p className="text-xs text-slate-500">{(self ? L('Groups of the same level, the closest to where you stopped first:', 'جروبات نفس المستوى، الأقرب لمكان ما وقفت الأول:') : L('Groups of the same level, the closest to where your child stopped first:', 'جروبات نفس المستوى، الأقرب لنقطة الرجوع الأول:'))}</p>
               <SuggestionList items={v.back.suggestions} value={back} pick={setBack} />
               <Button className="min-h-11 w-full" disabled={!back || askBack.isPending} onClick={() => askBack.mutate()}>{L('Ask to come back to this group', 'اطلب الرجوع للجروب ده')}</Button>
             </>
@@ -130,8 +148,8 @@ export default function RequestsPage() {
       ) : !frozen && v.groups.length > 0 && (
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
           <div className="grid grid-cols-3 gap-2">
-            {([['FREEZE', PauseCircle], ['STOP', StopCircle], ['CHANGE', ArrowLeftRight]] as const).map(([k, Icon]) => (
-              <button key={k} type="button" onClick={() => setKind(k)} className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border p-2 text-center text-xs font-medium ${kind === k ? 'border-[#1E7FA0] bg-sky-50 text-[#0B3A5B]' : 'border-slate-200 text-slate-700'}`}>
+            {([['FREEZE', PauseCircle], ['STOP', StopCircle], ['CHANGE', ArrowLeftRight]] as const).filter(([k]) => k !== 'FREEZE' || v.groups.some((x) => x.kind !== 'RECORDED')).map(([k, Icon]) => (
+              <button key={k} type="button" onClick={() => setKind(k)} className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border p-2 text-center text-xs font-medium ${kind === k ? 'border-[#1E7FA0] bg-sky-50 text-sky-900' : 'border-slate-200 text-slate-700'}`}>
                 <Icon className="h-6 w-6 text-[#1E7FA0]" aria-hidden />{L(KIND_LABEL[k].en, KIND_LABEL[k].ar)}
               </button>
             ))}
@@ -139,14 +157,15 @@ export default function RequestsPage() {
           {kind && (
             <>
               <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-                {kind === 'FREEZE' ? L('Freeze: your child keeps the place in the curriculum and gets priority when coming back. No new invoices meanwhile.', 'تجميد: ابنك بيحتفظ بمكانه في المنهج وليه أولوية لما يرجع، ومفيش فواتير جديدة طول المدة.')
-                  : kind === 'STOP' ? L('Stop: your child leaves the group. Where your child reached is kept if you ever come back.', 'إيقاف: ابنك بيخرج من الجروب، ومكانه في المنهج بيتحفظ لو رجعتوا في أي وقت.')
+                {kind === 'FREEZE' ? (self ? L('Freeze: you keep your place in the curriculum and get priority when coming back. No new invoices meanwhile.', 'تجميد: إنت بتحتفظ بمكانك في المنهج وليك أولوية لما ترجع، ومفيش فواتير جديدة طول المدة.') : L('Freeze: your child keeps the place in the curriculum and gets priority when coming back. No new invoices meanwhile.', 'تجميد: ابنك بيحتفظ بمكانه في المنهج وليه أولوية لما يرجع، ومفيش فواتير جديدة طول المدة.'))
+                  : kind === 'STOP' ? (self ? L('Stop: you leave the group. Where you reached is kept if you ever come back.', 'إيقاف: إنت بتخرج من الجروب، ومكانك في المنهج بيتحفظ لو رجعت في أي وقت.') : L('Stop: your child leaves the group. Where your child reached is kept if you ever come back.', 'إيقاف: ابنك بيخرج من الجروب، ومكانه في المنهج بيتحفظ لو رجعتوا في أي وقت.'))
                   : L('Change: another time or way at the same point of the curriculum.', 'تغيير: معاد أو طريقة تانية عند نفس النقطة في المنهج.')}
               </p>
-              {v.groups.length > 1 && (
+              {kind === 'FREEZE' && v.groups.some((x) => x.kind === 'RECORDED') && <p className="rounded-xl bg-slate-50 p-2 text-xs text-slate-600">{L('Recorded courses are not frozen: they stay open as they are.', 'الكورس المسجّل مابيتجمّدش: بيفضل مفتوح زي ما هو.')}</p>}
+              {pick.length > 1 && (
                 <select className="h-11 w-full rounded-xl border px-3 text-sm" value={group} onChange={(e) => setGroup(e.target.value)}>
                   <option value="">{kind === 'CHANGE' ? L('Which group?', 'أنهي جروب؟') : L('All the groups', 'كل الجروبات')}</option>
-                  {v.groups.map((x) => <option key={x.groupId} value={x.groupId}>{x.course} · {x.level} ({x.label})</option>)}
+                  {pick.map((x) => <option key={x.groupId} value={x.groupId}>{x.course} · {x.level} ({x.label})</option>)}
                 </select>
               )}
               <select className="h-11 w-full rounded-xl border px-3 text-sm" value={reason} onChange={(e) => setReason(e.target.value)}>

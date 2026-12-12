@@ -34,7 +34,7 @@ function MySessions() {
       {data.map((g) => (
         <Card key={g.id}><CardContent className="space-y-2 pt-4 text-sm">
           <p className="font-semibold">{g.name}</p>
-          <p className="text-slate-600">{g.sessions.map((s) => `${L(sessionDay(s.date, false), sessionDay(s.date, true))} ${s.time}`).join('، ') || L('No coming sessions', 'مفيش حصص جاية')}</p>
+          <p className="text-slate-600">{g.sessions.map((s) => `${L(sessionDay(s.date, false), sessionDay(s.date, true))} ${s.time}`).join(' · ') || L('No coming sessions', 'مفيش حصص جاية')}</p>
           {g.sessions.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <select className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm" aria-label={L('Session', 'الحصة')} value={pick[g.id] ?? ''} onChange={(e) => setPick({ ...pick, [g.id]: e.target.value })}><option value="">{L('I cannot come on', 'مش هقدر أجي يوم')}</option>{g.sessions.map((s) => <option key={s.date} value={s.date}>{L(sessionDay(s.date, false), sessionDay(s.date, true))} {s.time}</option>)}</select>

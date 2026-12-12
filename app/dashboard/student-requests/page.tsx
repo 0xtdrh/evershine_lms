@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { compactSlots } from '@/lib/groups/slot-text'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -91,7 +92,7 @@ function RequestCard({ r, canApprove, refresh }: { r: Row; canApprove: boolean; 
         )}
         {r.status === 'PENDING' && (
           <div className="space-y-2 border-t pt-2">
-            <p className="text-xs text-slate-500">{L('Call the family first (log it on the student page) — maybe another time, a freeze instead of a stop, or a One-to-One keeps them.', 'كلّم العيلة الأول (سجّل المكالمة في صفحة الطالب) — ممكن معاد تاني، أو تجميد بدل إيقاف، أو One-to-One يخلّيهم يكمّلوا.')}</p>
+            <p className="text-xs text-slate-500">{L('Call the family first with the buttons above (the call is logged by itself) — maybe another time, a freeze instead of a stop, or a One-to-One keeps them.', 'كلّم العيلة الأول من الزراير اللي فوق (المكالمة بتتسجل لوحدها) — ممكن معاد تاني، أو تجميد بدل إيقاف، أو One-to-One يخلّيهم يكمّلوا.')}</p>
             {r.kind === 'CHANGE' && r.suggestions.length > 0 && (
               <select className="h-10 w-full rounded-lg border px-2 text-sm" value={target} onChange={(e) => setTarget(e.target.value)}>
                 <option value="">{r.target ? L(`Keep the family's choice (${r.target})`, `اختيار العيلة (${r.target})`) : L('Choose the new group', 'اختار الجروب الجديد')}</option>
@@ -131,7 +132,7 @@ function List({ status, canApprove }: { status: string; canApprove: boolean }) {
   const { data, isLoading } = useQuery({ queryKey: ['student-requests', status], queryFn: () => fetchApi<Row[]>(`/api/student-requests?status=${status}`) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['student-requests'] })
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-  if (!data?.length) return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">{status === 'FROZEN' ? L('Nobody is frozen now.', 'مفيش حد متجمّد دلوقتي.') : L('No requests.', 'مفيش طلبات.')}</p>
+  if (!data?.length) return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">{status === 'FROZEN' ? L('Nobody is frozen now.', 'مفيش حد متجمّد دلوقتي') : L('No requests.', 'مفيش طلبات')}</p>
   if (status === 'FROZEN') return (
     <div className="space-y-2">{data.map((r) => (
       <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3 text-sm">
@@ -150,7 +151,7 @@ function ReportTab() {
   const tile = (v: string, t: string) => <div className="rounded-xl bg-slate-100 p-3 text-center"><p className="text-2xl font-bold text-slate-900">{v}</p><p className="text-xs text-slate-600">{t}</p></div>
   return (
     <div className="space-y-4">
-      <select className="h-9 rounded-lg border px-2 text-sm" value={months} onChange={(e) => setMonths(Number(e.target.value))}>{[1, 3, 6, 12].map((m) => <option key={m} value={m}>{L(`Last ${m} month(s)`, `آخر ${m} شهر`)}</option>)}</select>
+      <select className="h-9 rounded-lg border px-2 text-sm" value={months} onChange={(e) => setMonths(Number(e.target.value))}>{[1, 3, 6, 12].map((m) => <option key={m} value={m}>{L(m === 1 ? 'Last month' : `Last ${m} months`, m === 1 ? 'آخر شهر' : `آخر ${arCount(m, AR_NOUN.month)}`)}</option>)}</select>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tile(`${data.frozenPct}%`, L(`Frozen now (${data.frozen})`, `متجمّد دلوقتي (${data.frozen})`))}
         {tile(`${data.stoppedPct}%`, L(`Stopped (${data.stopped})`, `موقّف (${data.stopped})`))}

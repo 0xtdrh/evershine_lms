@@ -17,6 +17,8 @@ export const AR_NOUN = {
   hour: { one: 'ساعة', two: 'ساعتين', few: 'ساعات' },
   year: { one: 'سنة', two: 'سنتين', few: 'سنين' },
   certificate: { one: 'شهادة', two: 'شهادتين', few: 'شهادات' },
+  excuse: { one: 'عذر', two: 'عذرين', few: 'أعذار' },
+  task: { one: 'مهمة', two: 'مهمتين', few: 'مهام' },
 } satisfies Record<string, ArNoun>
 
 /** "6 طلاب", "2 طالبين", "12 طالب", "1 طالب" (the number is part of the text). */
