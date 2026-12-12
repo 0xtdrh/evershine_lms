@@ -92,6 +92,12 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
     if (!person) throw new RegisterError('NOT_FOUND', 'Not in the family · مش في العيلة', 404)
     age = person.age
     courses = (await coursesFor(q.guardianId, person)).courses.filter((c) => canBook(c.fit))
+    // S901 (owner 12/12): a course this child already has an open booking for is not offered again (book() would refuse it at the end)
+    const openSlugs = new Set((await prisma.courseBooking.findMany({
+      where: { guardianId: q.guardianId, status: { in: OPEN_STATUSES }, OR: [...(person.memberId ? [{ memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
+      select: { listingSlug: true },
+    })).map((b) => b.listingSlug))
+    if (person.memberId || person.studentId) courses = courses.filter((c) => !openSlugs.has(c.slug))
   } else {
     if (!q.dob && q.age == null) throw new RegisterError('INVALID', 'Choose the date of birth · اختار تاريخ الميلاد')
     age = q.dob ? ageOn(q.dob, today) : q.age!

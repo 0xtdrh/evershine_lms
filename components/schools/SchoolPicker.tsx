@@ -64,6 +64,8 @@ export function SchoolPicker({ studentId, current, grade, staff, onSaved, autoFo
           {cities.map((c) => <option key={c.city} value={c.city}>{c.city}</option>)}
         </select>
       )}
+      {/* S898: the school year comes BEFORE the search — tapping a school saves at once, with this year */}
+      <Input value={g} onChange={(e) => setG(e.target.value)} onBlur={() => { if ((grade ?? '') !== g && current) save.mutate({}) }} placeholder={L('School year (e.g. grade 4)', 'السنة الدراسية (مثلاً رابعة ابتدائي)')} className="h-10" maxLength={80} />
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Search the school name…', 'دوّر على اسم المدرسة…')} className="h-11" aria-label={L('School', 'المدرسة')} autoFocus={autoFocus} />
       {(debounced.length >= 2 || city) && (
         <div className="space-y-1">
@@ -90,7 +92,6 @@ export function SchoolPicker({ studentId, current, grade, staff, onSaved, autoFo
           </Button>
         </div>
       )}
-      <Input value={g} onChange={(e) => setG(e.target.value)} onBlur={() => { if ((grade ?? '') !== g && current) save.mutate({}) }} placeholder={L('School year (e.g. grade 4)', 'السنة الدراسية (مثلاً رابعة ابتدائي)')} className="h-10" maxLength={80} />
     </div>
   )
 }

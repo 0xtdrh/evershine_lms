@@ -47,6 +47,7 @@ interface RosterRow {
   recordedWatchPercent?: number | null
   /** a02 batch 5: saved detail beside the status, and online minutes */
   todayDetail?: string | null
+  todayRemarks?: string | null
   todayMinutes?: number | null
 }
 
@@ -138,6 +139,8 @@ export default function TeacherAttendancePage() {
   const [date,           setDate]           = useState(cairoToday())
   const [activeTab,      setActiveTab]      = useState<'manual' | 'qr'>('manual')
   const [statusMap,      setStatusMap]      = useState<Record<string, AttStatus>>({})
+  // S892 (owner 12/12): a short reason beside «excused» (e.g. an internet problem), saved with the attendance
+  const [reasonMap, setReasonMap] = useState<Record<string, string>>({})
   // a02 batch 5: online detail + minutes per student (starts from what was saved)
   const [presence, setPresence] = useState<Record<string, Presence>>({})
   const [qrCode,         setQrCode]         = useState<string | null>(null)
@@ -230,6 +233,7 @@ export default function TeacherAttendancePage() {
           studentEnrollmentId: row.studentEnrollmentId,
           status: statusMap[row.studentEnrollmentId] ?? 'PRESENT',
           ...(presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }),
+          ...((statusMap[row.studentEnrollmentId] ?? 'PRESENT') === 'EXCUSED' ? { remarks: (reasonMap[row.studentEnrollmentId] ?? row.todayRemarks ?? '').trim().slice(0, 200) || undefined } : {}),
         })),
       }),
     }),
@@ -529,6 +533,12 @@ export default function TeacherAttendancePage() {
                                 )
                               })}
                             </div>
+                            {current === 'EXCUSED' && (
+                              <input className="h-10 w-full rounded-lg border border-indigo-200 px-2 text-sm sm:w-56" maxLength={200}
+                                aria-label={L('Reason (optional)', 'السبب (اختياري)')} placeholder={L('Reason (optional), e.g. internet problem', 'السبب (اختياري)، مثلاً مشكلة في النت')}
+                                value={reasonMap[row.studentEnrollmentId] ?? row.todayRemarks ?? ''}
+                                onChange={(e) => setReasonMap((m) => ({ ...m, [row.studentEnrollmentId]: e.target.value }))} />
+                            )}
                           </div>
                         )
                       })}

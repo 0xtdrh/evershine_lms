@@ -8,7 +8,7 @@ import { ListEmpty } from '@/components/ui/list-empty'
 import { useUndo } from '@/hooks/use-undo'
 import { InlineText } from '@/components/ui/inline-edit'
 import { ICONS } from '@/lib/ui/icons'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AutoTasksPanel } from '@/components/work/AutoTasksPanel'
 import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
@@ -75,6 +75,8 @@ function TaskRow({ t, onMove, onDelete, onDate, showWho, others }: { t: Task; on
       <button type="button" onClick={() => onMove(t.status === 'DONE' ? 'TODO' : 'DONE')} aria-label={L('Done', 'خلصت')} className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${t.status === 'DONE' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'}`}>{t.status === 'DONE' && <Check className="h-4 w-4" />}</button>
       <div className="min-w-0 flex-1">
         <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{t.title}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
+        {/* S903: say what a blocked task waits for */}
+        {t.blocked && t.dependsOn && <p className="text-[11px] text-amber-700">⏳ {L('Waits for', 'مستنية')}: «{t.dependsOn.title}»</p>}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
           {/* S355: whoever may change the task moves its date from the list */}
           {t.canManage && !t.autoKind && t.status !== 'DONE'
@@ -108,6 +110,9 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
   const [adding, setAdding] = useState(false)
   // the page header's «New task» (screens batch 1) opens the form here
   useEffect(() => { if (addTick > 0) setAdding(true) }, [addTick])
+  // S902: on a phone the form opens below the numbers — bring it into view
+  const formRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (adding) requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }, [adding])
   const [board, setBoard] = useState(false)
   const [line, setLine] = useState(false)
   const key = ['work', scope, projectId ?? '']
@@ -132,7 +137,7 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
         {projectId && <button type="button" onClick={() => { setLine(!line); setBoard(false) }} className="ms-auto min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">{line ? L('List', 'قايمة') : L('Time line', 'خط زمني')}</button>}
         <button type="button" onClick={() => { setBoard(!board); setLine(false) }} className={`${projectId ? '' : 'ms-auto '}min-h-9 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold`}>{board ? L('List', 'قايمة') : L('Board', 'لوحة')}</button>
       </div>
-      {adding && <TaskForm people={data.people.filter((p) => p.id !== data.me)} canGive={data.canGive} projectId={projectId} onDone={() => { setAdding(false); refresh() }} />}
+      {adding && <div ref={formRef} className="scroll-mt-20"><TaskForm people={data.people.filter((p) => p.id !== data.me)} canGive={data.canGive} projectId={projectId} onDone={() => { setAdding(false); refresh() }} /></div>}
       {!data.tasks.length ? <ListEmpty good={scope === 'MINE'} compact icon={ICONS.task} title={scope === 'MINE' ? L('Nothing on your list 👌', 'مفيش مهام عليك 👌') : L('No tasks here yet', 'لسه مفيش مهام هنا')}
         hint={scope === 'GIVEN' ? L('Give a task to someone in the team and follow it here.', 'ادّي مهمة لحد من الفريق وتابعها من هنا.') : L('Add a task for yourself, or start a project from a ready template.', 'ضيف مهمة لنفسك، أو ابدأ مشروع من قالب جاهز.')}
         action={scope !== 'TEAM' ? { label: L('New task', 'مهمة جديدة'), onClick: () => setAdding(true), icon: Plus } : null} /> : line ? (

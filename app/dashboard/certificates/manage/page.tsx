@@ -49,6 +49,14 @@ const EVENTS: Record<string, [string, string]> = {
 const fmtDate = (d: string, withTime = false) =>
   new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric', ...(withTime && { hour: 'numeric', minute: '2-digit' }) }).format(new Date(d))
 
+// S889 (owner 12/12): an internal scope key («RESULT:<id>», «LEVEL:<id>» …) is never shown to staff as it is
+function noteText(note: string): string {
+  const m = /^(RESULT|LEVEL|TRACK|RECORDED|STAR|EVENT|STAR_MONTH|TRACK_GRADUATION):\S+$/.exec(note.trim())
+  if (!m) return note
+  const k: Record<string, [string, string]> = { RESULT: ['From the level result', 'من نتيجة المستوى'], LEVEL: ['For the level', 'للمستوى'], TRACK: ['For the track', 'للمسار'], TRACK_GRADUATION: ['Track graduation', 'تخرّج من المسار'], RECORDED: ['Recorded course', 'كورس مسجّل'], STAR: ['Star of the month', 'نجم الشهر'], STAR_MONTH: ['Star of the month', 'نجم الشهر'], EVENT: ['Event', 'فعالية'] }
+  return L(k[m[1]][0], k[m[1]][1])
+}
+
 export default function CertificatesManagePage() {
   useI18n()
   const [q, setQ] = useState('')
@@ -318,7 +326,7 @@ function CertificateSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
                       <span className="font-semibold text-slate-800">{EVENTS[e.kind] ? L(EVENTS[e.kind][0], EVENTS[e.kind][1]) : e.kind}</span>
                       <span className="text-slate-500">{fmtDate(e.at, true)}</span>
                       {e.by ? <span className="text-slate-600">· {e.by}</span> : null}
-                      {e.note ? <span className="w-full text-slate-500">{e.note}</span> : null}
+                      {e.note ? <span className="w-full text-slate-500">{noteText(e.note)}</span> : null}
                     </li>
                   ))}
                 </ol>

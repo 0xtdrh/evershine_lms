@@ -130,6 +130,8 @@ export async function GET(request: NextRequest) {
       todayStatus: Array.isArray(e.attendanceRecords) ? e.attendanceRecords[0]?.status : null,
       // a02 batch 5: detail beside the status (PARTIAL / CAMERA_OFF / WATCHED) and online minutes, as saved
       todayDetail: Array.isArray(e.attendanceRecords) ? (e.attendanceRecords[0] as { presenceDetail?: string | null } | undefined)?.presenceDetail ?? null : null,
+      // S892: the instructor's reason beside «excused» (saved in remarks)
+      todayRemarks: Array.isArray(e.attendanceRecords) ? (e.attendanceRecords[0] as { remarks?: string | null } | undefined)?.remarks ?? null : null,
       todayMinutes: Array.isArray(e.attendanceRecords) ? (e.attendanceRecords[0] as { minutes?: number | null } | undefined)?.minutes ?? null : null,
       isWithdrawn: e.isWithdrawn,
       hasMedical: medical.has(e.studentId),

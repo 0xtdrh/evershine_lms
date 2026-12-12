@@ -76,6 +76,8 @@ export async function welcomeCards(guardianId: string, onlyIds?: string[]) {
   const out: (WelcomeCard & { text: { en: string; ar: string } })[] = []
   for (const b of rows) {
     if (b.studentId && (await prisma.enrollmentAttendanceRecord.count({ where: { studentEnrollment: { studentId: b.studentId, classSectionId: b.classSectionId! }, status: { in: ['PRESENT', 'LATE'] } } }))) continue
+    // S897 (owner 12/12): a recorded course has no attendance — the card closes once the child opened a lesson of it
+    if (b.studentId && ((await prisma.lessonView.count({ where: { studentId: b.studentId, classSectionId: b.classSectionId! } })) || (await prisma.lessonProgress.count({ where: { studentId: b.studentId, classSectionId: b.classSectionId! } })))) continue
     const c = await cardOf(b)
     if (c) out.push({ ...c, text: texts(c, `${siteUrl()}/dashboard/parent-home`) })
   }

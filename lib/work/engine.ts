@@ -189,7 +189,7 @@ export async function updateDetails(user: User, id: string, v: {
       const p = snoozeProblem(v.snooze.until, v.snooze.reason, cairoToday())
       if (p === 'REASON') throw bad('INVALID', 'Write why', 'اكتب السبب')
       if (p) throw bad('INVALID', 'Pick a day within the next 14 days', 'اختار يوم في خلال 14 يوم')
-      data.snoozedUntil = v.snooze.until; data.snoozeReason = v.snooze.reason.trim().slice(0, 300); data.dueDate = v.snooze.until; data.lateNotifiedAt = null
+      data.snoozedUntil = v.snooze.until; data.snoozeReason = v.snooze.reason.trim().slice(0, 300); data.dueDate = v.snooze.until; data.lateNotifiedAt = null; data.deadlineAt = null /* 12/12: a postponed task is not late by its old automatic deadline */
     } else { data.snoozedUntil = null; data.snoozeReason = null }
   }
   if (v.check) {
