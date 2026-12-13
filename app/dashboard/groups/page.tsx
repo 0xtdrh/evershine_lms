@@ -1455,7 +1455,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               return (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
                   ⚠️ {L(`${scheduleSlots.length} session(s) a week ≈ ${Math.round(scheduleSlots.length * 4.33)} a month, but the level counts ${perMonth} a month — the month would close at the wrong time.`, `${arCount(scheduleSlots.length, AR_NOUN.session)} في الأسبوع ≈ ${Math.round(scheduleSlots.length * 4.33)} في الشهر، والمستوى بيحسب ${arCount(perMonth, AR_NOUN.session)} في الشهر — الشهر هيقفل في وقت غلط.`)}{' '}
-                  <a href="/dashboard/course-config" target="_blank" rel="noreferrer" className="font-semibold underline">{L('Open the levels', 'افتح المستويات')}</a>
+                  <a href="/dashboard/courses" target="_blank" rel="noreferrer" className="font-semibold underline">{L('Open the levels', 'افتح المستويات')}</a>
                 </div>
               )
             })()}

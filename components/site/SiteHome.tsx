@@ -5,8 +5,11 @@
  * Content: lib/site/content.ts (two languages, every element can be hidden; examples only in the preview).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { CourseMedia } from './CourseMedia'
+import { BADGE_TEXT } from '@/lib/site/course-page'
 import './site.css'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { I18nProvider, useI18n } from '@/lib/i18n/client'
@@ -18,7 +21,7 @@ import type { PublicItem } from '@/lib/site/items-store'
 import type { CertificateCheck } from '@/lib/site/verify'
 import type { PublicCampaign } from '@/lib/site/campaigns-store'
 import type { PublicCourse } from '@/lib/site/courses-store'
-import { AGE_BANDS, ageText, fitsBand, fromPrice } from '@/lib/site/courses'
+import { AGE_BANDS, ageText, fitsBand, fromPrice, type SectionKey } from '@/lib/site/courses'
 import type { RequestKind } from '@/lib/site/request-rules'
 import { PAGE_PATH, PAGE_SECTIONS, PAGE_TITLE, SITE_HOME, pageHref, pageOf, slugify, type SitePage } from '@/lib/site/pages'
 import { track, useSiteTracker } from './tracker'
@@ -347,6 +350,7 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.imageUrl} alt="" loading="lazy" />
                 ) : <span className="ph"><Icon name={c.refType === 'TRACK' ? 'route' : 'cap'} size={40} /></span>}
+                {c.control.badge !== 'NONE' ? <span className="badge">{t(BADGE_TEXT[c.control.badge])}</span> : null}
                 {ageText(c.minAge, c.maxAge, locale === 'ar') ? <span className="age">{ageText(c.minAge, c.maxAge, locale === 'ar')}</span> : null}
               </a>
               <div style={{ padding: 18 }}>
@@ -420,33 +424,48 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
         const money = (n: number | null) => (n == null ? '' : `${n.toLocaleString('en-US')} ${locale === 'ar' ? 'ج.م' : 'EGP'}`)
         const projects = items.filter((x) => x.kind === 'ACHIEVEMENT' && x.category === 'PROJECT').slice(0, 3)
         const H = ({ children }: { children: React.ReactNode }) => <h2 className="tns-h2" style={{ fontSize: 24, marginTop: 36 }}>{children}</h2>
+        const bi = (x?: { en?: string; ar?: string }) => ({ en: x?.en || x?.ar || '', ar: x?.ar || x?.en || '' })
+        // the projects follow the levels that still run
+        const levelProjects = c.levels.flatMap((lv) => (c.sections.levelProjects?.items ?? []).filter((x) => x.levelId === lv.id).map((x) => ({ ...x, level: lv.name })))
+        // 13/12: the owner chooses the order of the sections
+        const section: Partial<Record<SectionKey, React.ReactNode>> = {
+          outcomes: c.on.outcomes && (sx.outcomes?.items as Bi[] | undefined)?.length ? <><H>{locale === 'ar' ? 'بعد الكورس ابنك هيقدر…' : 'After the course your child can…'}</H><ul className="tns-checks">{(sx.outcomes!.items as Bi[]).map((o, i) => <li key={i}><Icon name="check" size={18} />{t(o)}</li>)}</ul></> : null,
+          levels: c.on.levels && c.levels.length ? <><H>{locale === 'ar' ? 'المستويات والمدة' : 'Levels and duration'}</H><ol className="tns-steps">{c.levels.map((lv, i) => <li key={i}><b className="en">{String(i + 1).padStart(2, '0')}</b><span>{c.courseIds.length > 1 ? `${lv.course} — ` : ''}{lv.name} · {locale === 'ar' ? `${arCount(lv.sessions, AR_NOUN.session)} · ${arCount(lv.months, AR_NOUN.month)}` : `${lv.sessions} sessions · ${lv.months} ${lv.months === 1 ? 'month' : 'months'}`}</span></li>)}</ol></> : null,
+          sessions: c.on.sessions && c.sessionsTitles.length ? <><H>{locale === 'ar' ? 'الحصص' : 'Sessions'}</H><ol className="tns-steps">{c.sessionsTitles.map((x, i) => <li key={i}><b className="en">{String(i + 1).padStart(2, '0')}</b>{t(x)}</li>)}</ol></> : null,
+          preview: c.on.preview && (pv || sx.preview?.videoUrl) ? <><H>{locale === 'ar' ? 'اتفرج على درس مجاناً' : 'Watch a free lesson'}</H>{pv ? <div className="tns-embed"><iframe src={pv} title="preview" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div> : <video className="tns-embed" src={sx.preview!.videoUrl!} controls playsInline preload="metadata" />}</> : null,
+          projects: c.on.projects && projects.length ? <><H>{locale === 'ar' ? 'مشاريع الطلاب' : 'Student projects'}</H><div className="tns-grid" style={{ ['--min' as string]: '220px', marginTop: 16 }}>{itemCards(projects, 'ACHIEVEMENT')}</div></> : null,
+          requirements: c.on.requirements && (sx.requirements?.items as Bi[] | undefined)?.length ? <><H>{locale === 'ar' ? 'محتاج إيه' : 'What you need'}</H><ul className="tns-checks">{(sx.requirements!.items as Bi[]).map((o, i) => <li key={i}><Icon name="tools" size={18} />{t(o)}</li>)}</ul></> : null,
+          instructor: c.on.instructor && sx.instructor?.name && t(sx.instructor.name) ? <><H>{locale === 'ar' ? 'المدرب' : 'The instructor'}</H><div className="tns-card" style={{ display: 'flex', gap: 16, alignItems: 'center' }}>{sx.instructor.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={sx.instructor.photoUrl} alt="" style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover' }} />
+                ) : null}<div><h3 style={{ margin: 0 }}>{t(sx.instructor.name)}</h3>{sx.instructor.bio ? <p>{t(sx.instructor.bio)}</p> : null}</div></div></> : null,
+          certificate: c.on.certificate ? <><H>{locale === 'ar' ? 'الشهادة' : 'The certificate'}</H><p className="tns-lead">{locale === 'ar' ? 'في آخر كل مستوى الطالب بياخد شهادة برقم وQR، وأي حد يقدر يتأكد منها.' : 'At the end of every level the student gets a numbered certificate with a QR code anyone can check.'} <a href="/verify">{locale === 'ar' ? 'جرّب تتأكد من شهادة' : 'Check a certificate'}</a></p></> : null,
+          nextLevel: c.on.nextLevel && c.nextLevel ? <><H>{locale === 'ar' ? 'الخطوة الجاية' : 'What comes next'}</H><p className="tns-lead">{c.nextLevel.slug ? <a href={`/courses/${c.nextLevel.slug}`}>{c.nextLevel.title} {arr}</a> : c.nextLevel.title}</p></> : null,
+          faq: c.on.faq && (sx.faq?.items as { q: Bi; a: Bi }[] | undefined)?.length ? <><H>{locale === 'ar' ? 'أسئلة' : 'Questions'}</H><div className="tns-faq">{(sx.faq!.items as { q: Bi; a: Bi }[]).map((f, i) => <details key={i}><summary>{t(f.q)}</summary><p>{t(f.a)}</p></details>)}</div></> : null,
+          levelProjects: c.on.levelProjects && levelProjects.length ? <><H>{locale === 'ar' ? 'كل مستوى بيطلع منه بمشروع' : 'A project at the end of every level'}</H><div className="tns-grid" style={{ ['--min' as string]: '220px', marginTop: 16 }}>{levelProjects.map((x) => <div key={x.levelId} className="tns-card"><span className="tns-tag">{x.level}</span><h3 style={{ fontSize: 17, marginTop: 10 }}>{t(bi(x.title))}</h3>{t(bi(x.text)) ? <p style={{ margin: '6px 0 0', fontSize: 14 }}>{t(bi(x.text))}</p> : null}</div>)}</div></> : null,
+        }
         return (
           <section className="tns-sec">
             <div className="tns-wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: 36, alignItems: 'flex-start' }}>
               <div style={{ flex: '1 1 520px', minWidth: 0 }}>
-                {yt ? <div className="tns-embed"><iframe src={yt} title={t(c.title)} loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>
+                {c.media.length ? <CourseMedia media={c.media} ar={locale === 'ar'} title={t(c.title)} />
+                  : yt ? <div className="tns-embed"><iframe src={yt} title={t(c.title)} loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>
                   : c.introVideoUrl ? <video className="tns-embed" src={c.introVideoUrl} controls playsInline preload="metadata" />
                   : c.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img className="tns-embed" src={c.imageUrl} alt="" />
                   ) : null}
                 {t(c.summary) ? <p className="tns-lead" style={{ marginTop: 20, whiteSpace: 'pre-line' }}>{t(c.summary)}</p> : null}
-                {c.on.outcomes && (sx.outcomes?.items as Bi[] | undefined)?.length ? <><H>{locale === 'ar' ? 'بعد الكورس ابنك هيقدر…' : 'After the course your child can…'}</H><ul className="tns-checks">{(sx.outcomes!.items as Bi[]).map((o, i) => <li key={i}><Icon name="check" size={18} />{t(o)}</li>)}</ul></> : null}
-                {c.on.levels && c.levels.length ? <><H>{locale === 'ar' ? 'المستويات والمدة' : 'Levels and duration'}</H><ol className="tns-steps">{c.levels.map((lv, i) => <li key={i}><b className="en">{String(i + 1).padStart(2, '0')}</b><span>{c.refType === 'TRACK' ? `${lv.course} — ` : ''}{lv.name} · <span className="tns-num">{lv.sessions}</span> {locale === 'ar' ? 'حصة' : 'sessions'} · <span className="tns-num">{lv.months}</span> {locale === 'ar' ? 'شهر' : 'months'}</span></li>)}</ol></> : null}
-                {c.on.sessions && c.sessionsTitles.length ? <><H>{locale === 'ar' ? 'الحصص' : 'Sessions'}</H><ol className="tns-steps">{c.sessionsTitles.map((x, i) => <li key={i}><b className="en">{String(i + 1).padStart(2, '0')}</b>{t(x)}</li>)}</ol></> : null}
-                {c.on.preview && (pv || sx.preview?.videoUrl) ? <><H>{locale === 'ar' ? 'اتفرج على درس مجاناً' : 'Watch a free lesson'}</H>{pv ? <div className="tns-embed"><iframe src={pv} title="preview" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div> : <video className="tns-embed" src={sx.preview!.videoUrl!} controls playsInline preload="metadata" />}</> : null}
-                {c.on.projects && projects.length ? <><H>{locale === 'ar' ? 'مشاريع الطلاب' : 'Student projects'}</H><div className="tns-grid" style={{ ['--min' as string]: '220px', marginTop: 16 }}>{itemCards(projects, 'ACHIEVEMENT')}</div></> : null}
-                {c.on.requirements && (sx.requirements?.items as Bi[] | undefined)?.length ? <><H>{locale === 'ar' ? 'محتاج إيه' : 'What you need'}</H><ul className="tns-checks">{(sx.requirements!.items as Bi[]).map((o, i) => <li key={i}><Icon name="tools" size={18} />{t(o)}</li>)}</ul></> : null}
-                {c.on.instructor && sx.instructor?.name && t(sx.instructor.name) ? <><H>{locale === 'ar' ? 'المدرب' : 'The instructor'}</H><div className="tns-card" style={{ display: 'flex', gap: 16, alignItems: 'center' }}>{sx.instructor.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={sx.instructor.photoUrl} alt="" style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover' }} />
-                ) : null}<div><h3 style={{ margin: 0 }}>{t(sx.instructor.name)}</h3>{sx.instructor.bio ? <p>{t(sx.instructor.bio)}</p> : null}</div></div></> : null}
-                {c.on.certificate ? <><H>{locale === 'ar' ? 'الشهادة' : 'The certificate'}</H><p className="tns-lead">{locale === 'ar' ? 'في آخر كل مستوى الطالب بياخد شهادة برقم وQR، وأي حد يقدر يتأكد منها.' : 'At the end of every level the student gets a numbered certificate with a QR code anyone can check.'} <a href="/verify">{locale === 'ar' ? 'جرّب تتأكد من شهادة' : 'Check a certificate'}</a></p></> : null}
-                {c.on.nextLevel && c.nextLevel ? <><H>{locale === 'ar' ? 'الخطوة الجاية' : 'What comes next'}</H><p className="tns-lead">{c.nextLevel.slug ? <a href={`/courses/${c.nextLevel.slug}`}>{c.nextLevel.title} {arr}</a> : c.nextLevel.title}</p></> : null}
-                {c.on.faq && (sx.faq?.items as { q: Bi; a: Bi }[] | undefined)?.length ? <><H>{locale === 'ar' ? 'أسئلة' : 'Questions'}</H><div className="tns-faq">{(sx.faq!.items as { q: Bi; a: Bi }[]).map((f, i) => <details key={i}><summary>{t(f.q)}</summary><p>{t(f.a)}</p></details>)}</div></> : null}
+                {c.order.map((k) => <Fragment key={k}>{section[k]}</Fragment>)}
               </div>
               <aside className="tns-card" style={{ flex: '1 1 320px', minWidth: 0, position: 'sticky', top: 90 }}>
                 {ageText(c.minAge, c.maxAge, locale === 'ar') ? <p style={{ margin: 0, fontWeight: 700, color: 'var(--text)' }}>{ageText(c.minAge, c.maxAge, locale === 'ar')}</p> : null}
+                {c.modes.branch ? (
+                  <div style={{ marginTop: 14 }}>
+                    <h3 style={{ margin: 0 }}>{locale === 'ar' ? 'في الفرع' : 'At the branch'}</h3>
+                    <p style={{ fontSize: 13, margin: '4px 0 0' }}>{locale === 'ar' ? 'حصص كل أسبوع مع مدرب وزمايله.' : 'Weekly sessions with an instructor and classmates.'}</p>
+                  </div>
+                ) : null}
                 {c.modes.online ? (
                   <div style={{ marginTop: 14 }}>
                     <h3 style={{ margin: 0 }}>{locale === 'ar' ? 'لايف أونلاين' : 'Live online'}</h3>
@@ -464,9 +483,10 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                     <p style={{ fontSize: 13, margin: '4px 0 0' }}>{locale === 'ar' ? 'تتفرج في أي وقت، وتاخد شهادة.' : 'Watch any time, and get a certificate.'}</p>
                   </div>
                 ) : null}
-                {!c.modes.online && !c.modes.recorded ? <p>{locale === 'ar' ? 'المواعيد الجديدة هتنزل قريب.' : 'New dates are coming soon.'}</p> : null}
+                {!c.modes.online && !c.modes.recorded && !c.modes.branch ? <p>{locale === 'ar' ? 'المواعيد الجديدة هتنزل قريب.' : 'New dates are coming soon.'}</p> : null}
                 {!c.on.price && (c.modes.online || c.modes.recorded || c.modes.branch) ? <p style={{ fontSize: 13, margin: '16px 0 0' }}>{locale === 'ar' ? 'المواعيد والأسعار بتظهر جوّه حسابك — اعمله في دقيقة، أو سيب رقمك ونكلّمك.' : 'Times and prices show inside your account — make it in a minute, or leave your number and we call you.'}</p> : null}
-                {c.modes.online || c.modes.recorded || c.modes.branch ? <a className="tns-btn brand" style={{ marginTop: 20, width: '100%' }} href={`/register?course=${encodeURIComponent(c.slug)}&src=course`} onClick={() => track('CTA', `course:${c.slug}:book`)}>{locale === 'ar' ? 'سجّل دلوقتي' : 'Sign up now'}</a>
+                {c.control.button === 'CLOSED' ? <p style={{ margin: '20px 0 0', fontWeight: 700, color: 'var(--text)' }}>{locale === 'ar' ? 'الحجز مقفول دلوقتي.' : 'Booking is closed right now.'}</p>
+                  : c.control.button === 'BOOK' && (c.modes.online || c.modes.recorded || c.modes.branch) ? <a className="tns-btn brand" style={{ marginTop: 20, width: '100%' }} href={`/register?course=${encodeURIComponent(c.slug)}&src=course`} onClick={() => track('CTA', `course:${c.slug}:book`)}>{locale === 'ar' ? 'سجّل دلوقتي' : 'Sign up now'}</a>
                   : <button type="button" className="tns-btn brand" style={{ marginTop: 20, width: '100%' }} onClick={() => setForm({ kind: 'CONTACT', page: `course:${c.slug}`, topic: t(c.title).slice(0, 80) })}>{locale === 'ar' ? 'سجّل اهتمامك' : 'Register your interest'}</button>}
                 {wa ? <a className="tns-btn ghost" style={{ marginTop: 10, width: '100%' }} href={wa} target="_blank" rel="noopener noreferrer" onClick={() => track('WHATSAPP', `course:${c.slug}`)}>{locale === 'ar' ? 'اسأل على الواتساب' : 'Ask on WhatsApp'}</a> : null}
               </aside>

@@ -27,7 +27,7 @@ const ROLES = Object.keys(M)
 /** The links that were role-only before piece د (their old role list is kept next to the new permission). */
 const CONVERTED = ['Admin Workspace', 'Temporary Permissions', 'Notifications', 'Settings Centre', 'Reports Centre', 'Role Assumptions', 'Attendance Report',
   'Staff Attendance', 'Exams', 'Results', 'Announcements', 'Documents', 'Certificate Designer', 'Certificate Reveal', 'Campuses', 'Academic Engine',
-  'Grading Weights', 'Course Structure', 'Instructor Performance', 'Groups Financials', 'Absence Requests', 'Substitute Reconciliation', 'Promotions', 'Report Cards']
+  'Grading Weights', 'Courses', 'Instructor Performance', 'Groups Financials', 'Absence Requests', 'Substitute Reconciliation', 'Promotions', 'Report Cards']
 
 describe('menu links follow permissions (piece د)', () => {
   it('every link limited by role also names its permission (or is role-only on purpose)', () => {

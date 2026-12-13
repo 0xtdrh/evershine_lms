@@ -13,6 +13,7 @@ import { withNamedLock } from '@/lib/db/named-lock'
  */
 
 import { hash } from '@node-rs/argon2'
+import { startAt } from '@/lib/tests/pair'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
@@ -62,6 +63,8 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
   const { courses } = await coursesFor(guardian.id, person)
   const c = courses.find((x) => x.slug === slug) ?? (await publicCatalog({ slug }))[0]
   if (!c) throw new BookingError('NOT_FOUND', 'This course is not open for booking · الكورس ده مش متاح للحجز', 404)
+  // 13/12: the owner closed the booking button of this course; a group's own link still works (staff sent it on purpose)
+  if (c.control.button !== 'BOOK' && !linkGroupId) throw new BookingError('CLOSED', 'Booking for this course is closed right now · الحجز في الكورس ده مقفول دلوقتي', 409)
   const fit = 'fit' in c ? (c as { fit: Parameters<typeof canBook>[0] }).fit : 'TOO_YOUNG'
   // a code for chosen levels / groups is checked against this course's levels / groups (the group is chosen later)
   const peek = rawCode?.trim() ? await prisma.enrolmentCode.findUnique({ where: { code: normalizeCode(rawCode) }, select: { scope: true, scopeIds: true } }) : null
@@ -109,12 +112,16 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     select: { id: true, name: true }, orderBy: { name: 'asc' },
   })
   const settings = await (await import('@/lib/accounts/engine')).getAccountsSettings()
+  // 13/12: the level test was taken before choosing → its answer replaces «learned before?»
+  const result = (await (await import('@/lib/tests/path')).familyPaths(guardian.id, [person])).get(person.key)?.level ?? null
+  const tested = startAt(result?.levelId, levels.map((l) => l.id))
   const recorded = modes.includes('RECORDED') ? await prisma.recordedCourse.findFirst({ where: { levelId: level.id, isActive: true } }) : null
   return {
     person: { key: person.key, firstName: person.firstName, age: person.age },
     course: { slug: c.slug, title: c.title, trackId: c.trackId, refType: c.refType },
     /** a full track for a child who may have learned before: ask, and let TechNova set the level */
     askExperience: c.refType === 'TRACK' && settings.askExperience && levels.length > 1 && !linkGroup && !code?.row?.startLevelId && !codeGroups.length && !codeLevel,
+    tested: tested ? { at: tested, name: levels[tested - 1].name } : null,
     link: linkGroup ? { groupId: linkGroup.id, online: shaped.find((g) => g.id === linkGroup.id)?.online ?? false, campusId: linkGroup.campusId } : null,
     level: { id: level.id, name: level.name, course: level.subject?.name ?? '', perMonth: level.pricingType === 'MONTHLY' },
     code: code?.row ? { code: code.code, kind: code.row.kind, value: code.row.value } : null,
@@ -516,7 +523,11 @@ export async function placementOptions(bookingId: string) {
     select: { id: true, className: true, sectionName: true, levelId: true, scheduleSlots: true },
   })
   const recorded = b.mode === 'RECORDED' ? await prisma.recordedCourse.findMany({ where: { levelId: { in: levels.map((l) => l.id) }, isActive: true }, select: { levelId: true } }) : []
+  // 13/12: the level the child's test gave (the form opens on it; the branch may choose another)
+  const child = (await familyOf(b.guardianId)).find((p) => (b.memberId && p.memberId === b.memberId) || (b.studentId && p.studentId === b.studentId))
+  const result = child ? (await (await import('@/lib/tests/path')).familyPaths(b.guardianId, [child])).get(child.key)?.level ?? null : null
   return {
+    tested: startAt(result?.levelId, levels.map((l) => l.id)) ? result!.levelId : null,
     levels: levels.filter((l) => b.mode !== 'RECORDED' || recorded.some((r) => r.levelId === l.id)).map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}` })),
     groups: await Promise.all(groups.map(async (g) => ({ id: g.id, name: [g.className, g.sectionName].filter(Boolean).join(' '), levelId: g.levelId, slots: g.scheduleSlots, full: (await groupSeats(g.id)).full }))),
   }

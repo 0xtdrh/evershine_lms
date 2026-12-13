@@ -22,7 +22,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 interface Edition { id: string; number: number; status: string; notes: string | null; variantId: string | null; sessionCount: number; groupCount: number; publishedAt: string | null; createdAt: string }
 interface Skill { id: string; nameEn: string; nameAr: string }
 interface LevelData {
-  level: { id: string; name: string; numberOfSessions: number; subject: { id: string; name: string; track: { name: string } | null } }
+  level: { id: string; name: string; numberOfSessions: number; subject: { id: string; name: string; track: { id: string; name: string } | null } }
   editions: Edition[]; variants: Variant[]; skills: Skill[]; can: { edit: boolean; approve: boolean; delete: boolean }
 }
 interface EditionData { edition: Edition; sessions: { id: string; number: number; titleEn: string; titleAr: string; durationMin: number | null; blockCount: number; openComments: number }[] }
@@ -145,7 +145,7 @@ export default function CurriculumLevelPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <Link href="/dashboard/curriculum" className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"><ArrowLeft className="h-3 w-3 rtl:rotate-180" /> {t('cur.title')}</Link>
+        <Link href={can.edit ? `/dashboard/courses?c=${encodeURIComponent(data.level.subject.track ? `TRACK:${data.level.subject.track.id}` : `COURSE:${data.level.subject.id}`)}&tab=curriculum` : '/dashboard/curriculum'} className="inline-flex min-h-11 items-center gap-1 text-sm text-slate-600 hover:text-slate-800"><ArrowLeft className="h-3 w-3 rtl:rotate-180" /> {can.edit ? data.level.subject.track?.name ?? data.level.subject.name : t('cur.title')}</Link>
         <h1 className="text-2xl font-bold text-slate-900">{data.level.subject.name} — {data.level.name}</h1>
         <p className="text-sm text-slate-500">{data.level.subject.track?.name ?? ''} · {L(`${data.level.numberOfSessions} sessions planned`, `${arCount(data.level.numberOfSessions, AR_NOUN.session)} متخططة`)}</p>
       </div>

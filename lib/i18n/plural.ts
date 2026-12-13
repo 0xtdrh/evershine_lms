@@ -20,6 +20,11 @@ export const AR_NOUN = {
   excuse: { one: 'عذر', two: 'عذرين', few: 'أعذار' },
   task: { one: 'مهمة', two: 'مهمتين', few: 'مهام' },
   lesson: { one: 'درس', two: 'درسين', few: 'دروس' },
+  level: { one: 'مستوى', two: 'مستويين', few: 'مستويات' },
+  photo: { one: 'صورة', two: 'صورتين', few: 'صور' },
+  video: { one: 'فيديو', two: 'فيديوهين', few: 'فيديوهات' },
+  question: { one: 'سؤال', two: 'سؤالين', few: 'أسئلة' },
+  minute: { one: 'دقيقة', two: 'دقيقتين', few: 'دقايق' },
   part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
 } satisfies Record<string, ArNoun>
 

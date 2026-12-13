@@ -334,6 +334,7 @@ html[dir='ltr'] .tns-banner:hover b { transform: translateX(4px); }
 .tns-course:hover .tns-course-img img { transform: scale(1.04); }
 .tns-course-img .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d7f3f8; }
 .tns-course-img .age { position: absolute; top: 12px; inset-inline-start: 12px; background: rgba(6, 31, 51, .78); color: #fff; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
+.tns-course-img .badge { position: absolute; top: 12px; inset-inline-end: 12px; background: #facc15; color: #1f2937; font-size: 13px; font-weight: 800; padding: 5px 12px; border-radius: 999px; }
 .tns-facts { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
 .tns-facts li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .tns-facts svg { color: var(--teal); flex-shrink: 0; }

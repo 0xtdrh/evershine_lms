@@ -122,9 +122,14 @@ export function courseFit(c: CourseRef, age: number | null, unlocks: Unlock[], e
 export const canBook = (f: Fit) => f === 'SUITABLE' || f === 'OPENED'
 
 /** Order: open ones first (opened, suitable), then the rest; HIDE drops what cannot be booked (but keeps enrolled). */
-export function arrangeCourses<T extends { fit: Fit; sortOrder?: number }>(rows: T[], mode: AccountsSettings['unsuitable']): T[] {
+export function arrangeCourses<T extends { fit: Fit; sortOrder?: number; control?: { otherAge?: 'DEFAULT' | 'LOCKED' | 'HIDDEN' } }>(rows: T[], mode: AccountsSettings['unsuitable']): T[] {
   const rank: Record<Fit, number> = { OPENED: 0, SUITABLE: 1, ENROLLED: 2, TOO_YOUNG: 3, TOO_OLD: 3 }
-  return rows.filter((r) => mode === 'LOCK' || canBook(r.fit) || r.fit === 'ENROLLED').sort((a, b) => rank[a.fit] - rank[b.fit] || (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+  return rows.filter((r) => {
+    if (canBook(r.fit) || r.fit === 'ENROLLED') return true
+    // 13/12: one course may say otherwise than the general setting
+    const own = r.control?.otherAge ?? 'DEFAULT'
+    return own === 'DEFAULT' ? mode === 'LOCK' : own === 'LOCKED'
+  }).sort((a, b) => rank[a.fit] - rank[b.fit] || (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 }
 
 /** The login e-mail of a family account made without an e-mail (same rule as approving an admission). */

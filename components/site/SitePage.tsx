@@ -73,9 +73,9 @@ export async function SitePage({ page, slug, id, open, certificate }: { page: Pa
   let detail: SiteDetail | undefined = certificate ? { certificate } : undefined
   let courses: Awaited<ReturnType<typeof publicCatalog>> = []
   // registration د4 (owner 6/12): no price, group times or instructor on the public site
-  if (page === 'courses') courses = (await publicCatalog()).map(forVisitors)
+  if (page === 'courses') courses = (await publicCatalog({ where: 'WEBSITE' })).map(forVisitors)
   if (page === 'course') {
-    courses = slug ? (await publicCatalog({ slug })).map(forVisitors) : []
+    courses = slug ? (await publicCatalog({ slug, where: 'WEBSITE' })).map(forVisitors) : []
     if (!courses.length) notFound()
   }
   if (page === 'campaign') {

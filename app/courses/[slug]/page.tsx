@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const c = (await publicCatalog({ slug }))[0]
+  const c = (await publicCatalog({ slug, where: 'WEBSITE' }))[0]
   const title = c ? `${c.title.ar} | TechNova` : 'TechNova'
   const description = (c?.summary.ar || '').slice(0, 300)
   return {
@@ -22,6 +22,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   // B11 (11/12): an unknown course answers a real 404 (was a 200 «not found» page that search engines keep)
-  if (!(await publicCatalog({ slug }))[0]) notFound()
+  if (!(await publicCatalog({ slug, where: 'WEBSITE' }))[0]) notFound()
   return <SitePage page="course" slug={slug} />
 }

@@ -8,13 +8,14 @@ import { z } from 'zod'
 import { SLUG_RE } from './campaigns'
 import { arCount, AR_NOUN } from '../i18n/plural'
 
-export const SECTION_KEYS = ['price', 'levels', 'outcomes', 'sessions', 'preview', 'projects', 'requirements', 'instructor', 'certificate', 'nextLevel', 'faq'] as const
+export const SECTION_KEYS = ['price', 'levels', 'outcomes', 'levelProjects', 'sessions', 'preview', 'projects', 'requirements', 'instructor', 'certificate', 'nextLevel', 'faq'] as const
 export type SectionKey = (typeof SECTION_KEYS)[number]
 
 export const SECTION_LABEL: Record<SectionKey, { en: string; ar: string }> = {
   price: { en: 'Price', ar: 'السعر' },
   levels: { en: 'Levels and duration', ar: 'المستويات والمدة' },
   outcomes: { en: 'After the course your child can…', ar: 'بعد الكورس ابنك هيقدر…' },
+  levelProjects: { en: 'A project at the end of every level', ar: 'كل مستوى بيطلع منه بمشروع' },
   sessions: { en: 'Session titles (from the curriculum)', ar: 'عناوين الحصص (من المنهج)' },
   preview: { en: 'Free preview lesson', ar: 'درس مجاني تتفرج عليه' },
   projects: { en: 'Student projects', ar: 'مشاريع الطلاب' },
@@ -27,7 +28,7 @@ export const SECTION_LABEL: Record<SectionKey, { en: string; ar: string }> = {
 
 /** Company defaults: which sections show when a course does not say. Session titles are off (they show the content). */
 export const DEFAULT_SECTIONS: Record<SectionKey, boolean> = {
-  price: true, levels: true, outcomes: true, sessions: false, preview: true, projects: true, requirements: true,
+  price: true, levels: true, outcomes: true, levelProjects: true, sessions: false, preview: true, projects: true, requirements: true,
   instructor: false, certificate: true, nextLevel: true, faq: true,
 }
 
@@ -39,6 +40,7 @@ export const sectionsSchema = z.object({
   price: z.object({ show }).optional(),
   levels: z.object({ show }).optional(),
   outcomes: z.object({ show, items: z.array(bi).max(20).default([]) }).optional(),
+  levelProjects: z.object({ show, items: z.array(z.object({ levelId: z.string().min(1).max(40), title: bi.default({ en: '', ar: '' }), text: bi.default({ en: '', ar: '' }) })).max(60).default([]) }).optional(),
   sessions: z.object({ show }).optional(),
   preview: z.object({ show, videoUrl: url.optional().nullable(), title: bi.optional() }).optional(),
   projects: z.object({ show }).optional(),

@@ -104,6 +104,8 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
     if (age < 2 || age > 90) throw new RegisterError('INVALID', 'Check the date of birth · راجع تاريخ الميلاد')
     courses = (await publicCatalog()).filter((c) => canBook(courseFit(c, age, [])))
   }
+  // 13/12: the owner closed the booking button, or keeps the course off the website (a visitor has no account yet)
+  courses = courses.filter((c) => c.control.button === 'BOOK' && (c.control.website || !q.byCity || !!q.guardianId))
   if (q.slug) courses = courses.filter((c) => c.slug === q.slug)
   // TechNova branches first, then partner places open to the public (owner 6/12)
   // S879 (owner 12/12): a place with no group at all (the «TechNova Company» record) is not offered as a branch

@@ -11,6 +11,8 @@ import {
   type Answers, type TestKind, type TestOutcome, type TestQuestion, type TestSettings,
 } from './rules'
 import { TEST_TEMPLATES } from './templates'
+import { NOVA_DRAFTS } from './nova-drafts'
+import { courseByAge, trackIs } from './pair'
 import { z } from 'zod'
 
 export class TestError extends Error {
@@ -49,6 +51,24 @@ export async function createTest(userId: string, kind: TestKind) {
   let slug = slugify(`${kind === 'TRACK' ? 'track' : 'placement'}-${Date.now().toString(36).slice(-4)}`)
   while (await prisma.testDef.findUnique({ where: { slug } })) slug = `${slug}-x`
   const t = await prisma.testDef.create({ data: { kind, slug, titleEn: tpl.titleEn, titleAr: tpl.titleAr, introEn: tpl.introEn, introAr: tpl.introAr, questions: tpl.questions as object, outcomes: tpl.outcomes as object, settings: settingsSchema.parse(tpl.settings) as object, createdById: userId } })
+  return t.id
+}
+
+/** A first draft of a real test, tied to its track's page and levels (owner 13/12). Always a draft: staff read it, then publish. */
+export async function createFromDraft(userId: string, key: string) {
+  const d = NOVA_DRAFTS[key]
+  if (!d) throw new TestError('NOT_FOUND', 'Not found · مش موجود', 404)
+  let outcomes = d.outcomes
+  if (d.track) {
+    const track = (await prisma.track.findMany({ where: { isActive: true }, select: { id: true, name: true } })).find((t) => trackIs(t.name, d.track!))
+    if (!track) throw new TestError('INVALID', 'Add the track of this test first · ضيف التراك بتاع الاختبار ده الأول')
+    const levels = await prisma.level.findMany({ where: { isActive: true, subject: { trackId: track.id, isActive: true } }, orderBy: [{ subject: { trackOrder: 'asc' } }, { order: 'asc' }], select: { id: true } })
+    const page = await prisma.courseListing.findUnique({ where: { refType_refId: { refType: 'TRACK', refId: track.id } }, select: { slug: true } })
+    outcomes = outcomes.map((o, i) => ({ ...o, courseSlug: page?.slug ?? null, levelId: levels[d.levels[i] - 1]?.id ?? null }))
+  }
+  let slug = d.kind === 'TRACK' ? 'find-your-path' : `${key}-level`
+  while (await prisma.testDef.findUnique({ where: { slug } })) slug = `${slug}-x`
+  const t = await prisma.testDef.create({ data: { kind: d.kind, slug, titleEn: d.nameEn, titleAr: d.nameAr, introEn: d.introEn, introAr: d.introAr, questions: d.questions as object, outcomes: outcomes as object, settings: settingsSchema.parse(d.settings) as object, createdById: userId } })
   return t.id
 }
 
@@ -229,11 +249,14 @@ export async function resultOf(token: string) {
   const o = t.outcomes.find((x) => x.key === a.outcomeKey) ?? null
   // S428: the family's referral code goes on the shared card (friends register with it)
   const refCode = a.guardianId ? await (await import('@/lib/referrals/engine')).shareableReferralCode(a.guardianId) : null
+  // 13/12: the two tests are one — after «which track?» the same child goes on to «which level?» of that course
+  const courseSlug = o?.courseSlug ?? (t.kind === 'TRACK' ? courseByAge(await (await import('./path')).trackPages(), a.age) : null)
+  const nextTest = a.personKey && t.kind === 'TRACK' ? await (await import('@/lib/accounts/journey')).levelTestOf(courseSlug, a.age).catch(() => null) : null
   return {
-    refCode, forChild: !!a.personKey,
+    nextTest, refCode, forChild: !!a.personKey,
     done: true as const, token, kind: t.kind, slug: t.slug, testTitleEn: t.titleEn, testTitleAr: t.titleAr, resultMode: t.settings.resultMode,
     childName: a.childName, age: a.age,
-    outcome: o ? { key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, textEn: o.textEn, textAr: o.textAr, imageUrl: o.imageUrl ?? null, emoji: o.emoji ?? null, courseSlug: o.courseSlug ?? null } : null,
+    outcome: o ? { key: o.key, titleEn: o.titleEn, titleAr: o.titleAr, textEn: o.textEn, textAr: o.textAr, imageUrl: o.imageUrl ?? null, emoji: o.emoji ?? null, courseSlug } : null,
   }
 }
 

@@ -163,6 +163,8 @@ export function isOwnCloudinaryUrl(url: string): boolean {
 
 /** File types a browser may upload directly with a signature (images + PDF). */
 export const DIRECT_UPLOAD_FORMATS = 'jpg,jpeg,png,webp,heic,pdf'
+/** Course pages (owner 13/12): photos and short videos, no documents. */
+export const COURSE_MEDIA_FORMATS = 'jpg,jpeg,png,webp,heic,mp4,webm,mov'
 
 /**
  * Generates a signed payload for client-side direct upload.
@@ -170,11 +172,10 @@ export const DIRECT_UPLOAD_FORMATS = 'jpg,jpeg,png,webp,heic,pdf'
  * cannot use it to upload other file types (HTML, scripts, executables...).
  * The client must send allowed_formats back exactly as returned.
  */
-export function generateUploadSignature(folder = `${getBaseUploadFolder()}/misc`) {
+export function generateUploadSignature(folder = `${getBaseUploadFolder()}/misc`, allowedFormats = DIRECT_UPLOAD_FORMATS) {
   const config = getRequiredCloudinaryConfig()
   const normalizedFolder = normalizeFolderPath(folder)
   const timestamp = Math.round(Date.now() / 1000)
-  const allowedFormats = DIRECT_UPLOAD_FORMATS
   const signature = cloudinary.utils.api_sign_request(
     { allowed_formats: allowedFormats, folder: normalizedFolder, timestamp },
     config.apiSecret

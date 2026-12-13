@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { coursesFor, familyOf } from '@/lib/accounts/engine'
 import { familySession } from '@/lib/accounts/portal'
-import { FIT_TEXT, canBook } from '@/lib/accounts/rules'
+import { cardOf } from '@/lib/accounts/journey'
 
 export async function GET(request: NextRequest) {
   const f = await familySession()
@@ -16,9 +16,6 @@ export async function GET(request: NextRequest) {
   return successResponse({
     person: { key: person.key, firstName: person.firstName, age: person.age },
     unsuitable: settings.unsuitable,
-    courses: courses.map((c) => ({
-      slug: c.slug, refType: c.refType, title: c.title, summary: c.summary, imageUrl: c.imageUrl, color: c.color, minAge: c.minAge, maxAge: c.maxAge,
-      trackName: c.trackName, levels: c.levels.length, modes: c.modes, price: c.price, fit: c.fit, fitText: FIT_TEXT[c.fit], bookable: canBook(c.fit),
-    })),
+    courses: courses.map(cardOf),
   })
 }

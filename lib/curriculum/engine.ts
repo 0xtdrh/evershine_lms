@@ -109,7 +109,7 @@ export async function levelEditions(v: Viewer, levelId: string) {
   if (!levelVisible(v, levelId)) return null
   const level = await prisma.level.findUnique({
     where: { id: levelId },
-    select: { id: true, name: true, numberOfSessions: true, subject: { select: { id: true, name: true, track: { select: { name: true } } } } },
+    select: { id: true, name: true, numberOfSessions: true, subject: { select: { id: true, name: true, track: { select: { id: true, name: true } } } } },
   })
   if (!level) return null
   const editions = await prisma.curriculumEdition.findMany({ where: { levelId }, orderBy: { number: 'desc' } })

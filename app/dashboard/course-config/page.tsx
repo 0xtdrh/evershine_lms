@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table'
 import { notify } from '@/lib/notify'
-import { Loader2, Plus, Layers, GraduationCap, Pencil, Trash2, ChevronLeft } from 'lucide-react'
+import { ArrowLeft, Loader2, Plus, Layers, GraduationCap, Pencil, Trash2, ChevronLeft } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DeliveryPanel } from '@/components/delivery/DeliveryPanel'
 import { TemplatesManager } from '@/components/delivery/TemplatesManager'
@@ -270,6 +271,7 @@ export default function CourseConfigPage() {
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
       <div>
+        <Link href="/dashboard/courses" className="inline-flex min-h-11 items-center gap-1 text-sm text-slate-600 hover:text-slate-800"><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />{L('Courses', 'الكورسات')}</Link>
         <h1 className="text-xl font-bold text-slate-900">{L('Course Structure', 'هيكل الكورسات')}</h1>
         <div className="mt-2 print:hidden"><DataExchangeButtons dataset="courseStructure" /></div>
         <CardDescription>{L('Tracks → courses → levels, all in one place.', 'التراكات ← الكورسات ← المستويات، كلها في مكان واحد.')}</CardDescription>

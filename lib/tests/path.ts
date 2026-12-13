@@ -7,6 +7,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { familyOf, type FamilyPerson } from '@/lib/accounts/engine'
+import { courseByAge } from './pair'
 import { latestPath, levelDiffers, outcomeSchema, personKeysOf, type TestOutcome } from './rules'
 import { z } from 'zod'
 
@@ -29,8 +30,15 @@ export async function testFamilyOf(user: { id: string; role: string }): Promise<
   return null
 }
 
-export type PathSummary = { token: string; slug: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null; finishedAt: Date }
+export type PathSummary = { token: string; slug: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null; levelId: string | null; textEn: string; textAr: string; finishedAt: Date }
 const outcomes = (v: unknown) => z.array(outcomeSchema).catch([]).parse(v) as TestOutcome[]
+
+/** The published tracks with their ages, for a result that names no course. */
+export async function trackPages() {
+  const rows = await prisma.courseListing.findMany({ where: { show: true, refType: 'TRACK' }, select: { slug: true, refId: true } })
+  const tracks = await prisma.track.findMany({ where: { id: { in: rows.map((r) => r.refId) }, isActive: true }, select: { id: true, minAge: true, maxAge: true } })
+  return rows.flatMap((r) => { const t = tracks.find((x) => x.id === r.refId); return t ? [{ slug: r.slug, minAge: t.minAge, maxAge: t.maxAge }] : [] })
+}
 
 /** The newest «path» (TRACK) and «level» (LEVEL) result of each person of the family. */
 export async function familyPaths(guardianId: string, people: FamilyPerson[]): Promise<Map<string, { track: PathSummary | null; level: PathSummary | null }>> {
@@ -42,15 +50,16 @@ export async function familyPaths(guardianId: string, people: FamilyPerson[]): P
   const tests = await prisma.testDef.findMany({ where: { id: { in: [...new Set(tries.map((t) => t.testId))] } }, select: { id: true, kind: true, slug: true, outcomes: true } })
   const byId = new Map(tests.map((t) => [t.id, t]))
   const rows = tries.map((t) => ({ ...t, kind: byId.get(t.testId)?.kind ?? '' }))
-  const summary = (r: (typeof rows)[number] | null): PathSummary | null => {
+  const pages = await trackPages()
+  const summary = (r: (typeof rows)[number] | null, age: number | null): PathSummary | null => {
     if (!r) return null
     const t = byId.get(r.testId)
     const o = t ? outcomes(t.outcomes).find((x) => x.key === r.outcomeKey) : null
-    return { token: r.shareToken ?? '', slug: t?.slug ?? '', titleEn: o?.titleEn ?? '', titleAr: o?.titleAr ?? '', emoji: o?.emoji ?? null, courseSlug: o?.courseSlug ?? null, finishedAt: r.finishedAt! }
+    return { token: r.shareToken ?? '', slug: t?.slug ?? '', titleEn: o?.titleEn ?? '', titleAr: o?.titleAr ?? '', emoji: o?.emoji ?? null, courseSlug: o?.courseSlug ?? (t?.kind === 'TRACK' ? courseByAge(pages, age) : null), levelId: o?.levelId ?? null, textEn: o?.textEn ?? '', textAr: o?.textAr ?? '', finishedAt: r.finishedAt! }
   }
   for (const p of people) {
     const l = latestPath(rows, personKeysOf(p))
-    out.set(p.key, { track: summary(l.TRACK), level: summary(l.LEVEL) })
+    out.set(p.key, { track: summary(l.TRACK, p.age), level: summary(l.LEVEL, p.age) })
   }
   return out
 }

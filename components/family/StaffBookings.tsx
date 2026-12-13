@@ -7,7 +7,7 @@ import { askText } from '@/components/ui/confirm-dialog'
  * APIs /api/bookings, /api/bookings/[id], /api/bookings/rules.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { dayName } from '@/lib/i18n/client'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -116,7 +116,9 @@ function PlaceForm({ id, recorded, onDone }: { id: string; recorded: boolean; on
   const [open, setOpen] = useState(false)
   const [levelId, setLevelId] = useState('')
   const [groupId, setGroupId] = useState('')
-  const { data } = useQuery({ queryKey: ['placement', id], queryFn: () => fetchApi<{ levels: Opt[]; groups: (Opt & { levelId: string; slots: unknown; full: boolean })[] }>(`/api/bookings/${id}`), enabled: open })
+  const { data } = useQuery({ queryKey: ['placement', id], queryFn: () => fetchApi<{ tested: string | null; levels: Opt[]; groups: (Opt & { levelId: string; slots: unknown; full: boolean })[] }>(`/api/bookings/${id}`), enabled: open })
+  const tested = data?.levels.find((l) => l.id === data.tested) ?? null
+  useEffect(() => { if (tested) setLevelId((x) => x || tested.id) }, [tested])
   const save = async () => {
     try { await fetchApi(`/api/bookings/${id}`, { method: 'POST', body: JSON.stringify({ action: 'PLACE', levelId, groupId: groupId || null }) }); notify.success(L('Placed', 'اتسكّن')); onDone() } catch (e) { notify.error((e as Error).message) }
   }
@@ -124,6 +126,7 @@ function PlaceForm({ id, recorded, onDone }: { id: string; recorded: boolean; on
   const slots = (x: unknown) => (Array.isArray(x) ? (x as { dayOfWeek: number; time: string }[]).map((s) => `${dayName(s.dayOfWeek)} ${s.time}`).join(' · ') : '')
   return (
     <div className="mt-1 space-y-1 rounded-lg border border-violet-200 bg-violet-50 p-2 text-xs">
+      {tested ? <p className="font-semibold text-violet-900">{L(`The child's test: ${tested.name}`, `اختبار الطفل: ${tested.name}`)}</p> : null}
       <select className="w-full rounded border border-slate-300 bg-white p-1" value={levelId} onChange={(e) => { setLevelId(e.target.value); setGroupId('') }}><option value="">{L('Level…', 'المستوى…')}</option>{data?.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
       {!recorded && levelId ? <select className="w-full rounded border border-slate-300 bg-white p-1" value={groupId} onChange={(e) => setGroupId(e.target.value)}><option value="">{L('No group yet (waiting list)', 'لسه مفيش جروب (قايمة انتظار)')}</option>{data?.groups.filter((g) => g.levelId === levelId).map((g) => <option key={g.id} value={g.id}>{g.name} {slots(g.slots)}{g.full ? ` — ${L('full', 'كامل')}` : ''}</option>)}</select> : null}
       <div className="flex gap-1"><button type="button" disabled={!levelId} onClick={() => void save()} className="rounded bg-violet-600 px-2 py-1 font-semibold text-white disabled:opacity-50">{L('Place', 'سكّن')}</button><button type="button" onClick={() => setOpen(false)} className="rounded border border-slate-300 px-2 py-1">{L('Close', 'اقفل')}</button></div>

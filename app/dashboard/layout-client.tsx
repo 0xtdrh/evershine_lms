@@ -226,7 +226,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Grading Weights', href: '/dashboard/grading-config', icon: SlidersHorizontal, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['grading_engine', 'update']] },
   { name: 'LMS',             href: '/dashboard/lms',          icon: GraduationCap,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'], perm: [['curriculum', 'read']], match: ['/dashboard/lms', '/dashboard/curriculum', '/dashboard/assignments', '/dashboard/quizzes', '/dashboard/question-bank', '/dashboard/admin/rubrics', '/dashboard/admin/lms', '/dashboard/gallery'] },
   { name: 'LMS Results',     href: '/dashboard/teacher/level-results', icon: Award,      roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['grading_engine', 'read']] },
-  { name: 'Course Structure', href: '/dashboard/course-config', icon: GraduationCap, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['class_sections', 'create']] },
+  { name: 'Courses', href: '/dashboard/courses', icon: GraduationCap, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['class_sections', 'create']], match: ['/dashboard/courses', '/dashboard/course-config'] },
   { name: 'Groups', href: '/dashboard/groups', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['class_sections', 'read']] },
   { name: 'Group Policies', href: '/dashboard/group-policies', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['class_sections', 'read']] },
   { name: 'One-to-One', href: '/dashboard/one-to-one', icon: UserCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['one_to_one', 'read']] },
@@ -494,7 +494,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       <aside
-          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] flex flex-col md:relative md:!translate-x-0 shadow-soft-lg md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
+          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] flex flex-col md:sticky md:bottom-auto md:h-screen md:!translate-x-0 shadow-soft-lg md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
         >
           <div className="flex items-center justify-between h-16 px-5 border-b border-gray-100 flex-shrink-0">
             <Link href="/dashboard" className="flex items-center gap-3">

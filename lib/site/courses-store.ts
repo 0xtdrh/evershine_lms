@@ -5,6 +5,8 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { effectiveModes } from '@/lib/delivery/modes'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import { groupSeats } from '@/lib/groups/capacity'
+import { cairoToday } from '@/lib/dates/cairo'
+import { coverOf, orderSections, pageOpen, readControl, visibleMedia, type CourseControl, type PublicMedia } from './course-page'
 import { DEFAULT_SECTIONS, listable, sectionOn, sectionsSchema, type ListingInput, type SectionKey, type Sections } from './courses'
 
 const SETTINGS_KEY = 'courses.page'
@@ -27,14 +29,23 @@ export async function adminCatalog() {
   ])
   const find = (t: string, id: string) => listings.find((l) => l.refType === t && l.refId === id) ?? null
   return [
-    ...tracks.map((t) => ({ refType: 'TRACK' as const, refId: t.id, name: t.name, trackName: null as string | null, inTrack: false, ages: [t.minAge, t.maxAge] as [number | null, number | null], listing: find('TRACK', t.id) })),
-    ...courses.map((c) => ({ refType: 'COURSE' as const, refId: c.id, name: c.name, trackName: c.track?.name ?? null, inTrack: !!c.trackId, ages: [null, null] as [number | null, number | null], listing: find('COURSE', c.id) })),
+    ...tracks.map((t) => ({ refType: 'TRACK' as const, refId: t.id, name: t.name, trackId: null as string | null, trackName: null as string | null, inTrack: false, ages: [t.minAge, t.maxAge] as [number | null, number | null], listing: find('TRACK', t.id) })),
+    ...courses.map((c) => ({ refType: 'COURSE' as const, refId: c.id, name: c.name, trackId: c.trackId, trackName: c.track?.name ?? null, inTrack: !!c.trackId, ages: [null, null] as [number | null, number | null], listing: find('COURSE', c.id) })),
   ]
 }
 
 export async function slugUsed(slug: string, notRef?: { refType: string; refId: string }) {
   const hit = await prisma.courseListing.findUnique({ where: { slug }, select: { refType: true, refId: true } })
   return !!hit && !(notRef && hit.refType === notRef.refType && hit.refId === notRef.refId)
+}
+
+/** The order of the courses on the website and in the family account. */
+export async function saveOrder(refs: { refType: string; refId: string }[]) {
+  await prisma.$transaction(refs.map((r, i) => prisma.courseListing.updateMany({ where: { refType: r.refType, refId: r.refId }, data: { sortOrder: i } })))
+}
+
+export async function saveSoldAlone(v: { refType: string; refId: string; on: boolean }) {
+  await prisma.courseListing.updateMany({ where: { refType: v.refType, refId: v.refId }, data: { soldAlone: v.on } })
 }
 
 export async function saveListing(userId: string, v: ListingInput) {
@@ -53,13 +64,15 @@ export interface OnlineGroup { id: string; name: string; slots: { dayOfWeek: num
 export interface PublicCourse {
   slug: string; refType: 'TRACK' | 'COURSE'; refId: string; trackId: string | null; courseIds: string[]; title: { en: string; ar: string }; summary: { en: string; ar: string }
   imageUrl: string | null; introVideoUrl: string | null; minAge: number | null; maxAge: number | null; trackName: string | null; color: string | null
-  levels: { name: string; course: string; sessions: number; months: number }[]
+  levels: { id: string; name: string; course: string; sessions: number; months: number }[]
   modes: { online: boolean; recorded: boolean; branch: boolean }
   price: { online: number | null; onlinePer: 'MONTH' | 'LEVEL'; recorded: number | null; recordedDays: number | null }
   sessionsTitles: { en: string; ar: string }[]
   onlineGroups: OnlineGroup[]
   nextLevel: { title: string; slug: string | null } | null
   sections: Sections; on: Record<SectionKey, boolean>; sortOrder: number
+  /** 13/12: every photo and video this audience may see (cover first), the owner's controls, the order of the sections */
+  media: PublicMedia[]; control: Pick<CourseControl, 'badge' | 'button' | 'familyPrice' | 'otherAge' | 'website'>; order: SectionKey[]
 }
 
 async function levelsOf(refType: 'TRACK' | 'COURSE', refId: string) {
@@ -72,13 +85,18 @@ async function levelsOf(refType: 'TRACK' | 'COURSE', refId: string) {
   return courses
 }
 
-export async function publicCatalog(opts: { slug?: string } = {}): Promise<PublicCourse[]> {
+/** What is open today for one audience: the families' account (default; also booking) or the public website. */
+export async function publicCatalog(opts: { slug?: string; where?: 'FAMILY' | 'WEBSITE' } = {}): Promise<PublicCourse[]> {
   try {
-    const [settings, listings, online] = await Promise.all([
+    const where = opts.where ?? 'FAMILY'
+    const [settings, shown, online] = await Promise.all([
       getCoursesSettings(),
       prisma.courseListing.findMany({ where: { show: true, ...(opts.slug ? { slug: opts.slug } : {}) }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
       prisma.campus.findFirst({ where: { kind: 'ONLINE', isActive: true }, select: { id: true } }),
     ])
+    const today = cairoToday()
+    const listings = shown.filter((l) => pageOpen(l, where, today))
+    const allMedia = listings.length ? await prisma.courseMedia.findMany({ where: { refId: { in: listings.map((l) => l.refId) } }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }) : []
     const out: PublicCourse[] = []
     for (const l of listings) {
       const refType = l.refType as 'TRACK' | 'COURSE'
@@ -91,6 +109,9 @@ export async function publicCatalog(opts: { slug?: string } = {}): Promise<Publi
       const firstLevel = first.levels[0] as LevelRow | undefined
       const modes = firstLevel ? effectiveModes({ level: firstLevel.allowedModes, course: first.allowedModes, track: track?.allowedModes }).modes : []
       const sections = (sectionsSchema.safeParse(l.sections ?? {}).data ?? {}) as Sections
+      const control = readControl(l.control)
+      const mine = allMedia.filter((m) => m.refType === refType && m.refId === l.refId)
+      const media = visibleMedia(mine, where)
       const on = Object.fromEntries((Object.keys(DEFAULT_SECTIONS) as SectionKey[]).map((k) => [k, sectionOn(k, sections, settings.sections)])) as Record<SectionKey, boolean>
 
       // live online groups of the first level, in the Online place, with seats
@@ -131,9 +152,11 @@ export async function publicCatalog(opts: { slug?: string } = {}): Promise<Publi
         slug: l.slug, refType, refId: l.refId, trackId: refType === 'TRACK' ? l.refId : first.trackId ?? null, courseIds: courses.map((c) => c.id),
         title: { en: l.titleEn || l.titleAr || name, ar: l.titleAr || l.titleEn || name },
         summary: { en: l.summaryEn || l.summaryAr || '', ar: l.summaryAr || l.summaryEn || '' },
-        imageUrl: l.imageUrl, introVideoUrl: l.introVideoUrl,
+        // the old single links serve only a course whose photos were never added in the new place
+        imageUrl: coverOf(media, mine.length ? null : l.imageUrl), introVideoUrl: mine.length ? null : l.introVideoUrl,
+        media, control: { badge: control.badge, button: control.button, familyPrice: control.familyPrice, otherAge: control.otherAge, website: control.website }, order: orderSections(control.order),
         minAge: track?.minAge ?? null, maxAge: track?.maxAge ?? null, trackName: refType === 'COURSE' ? first.track?.name ?? null : null, color: track?.color ?? null,
-        levels: courses.flatMap((c) => c.levels.map((lv) => ({ name: lv.name, course: c.name, sessions: lv.numberOfSessions, months: lv.numberOfMonths }))),
+        levels: courses.flatMap((c) => c.levels.map((lv) => ({ id: lv.id, name: lv.name, course: c.name, sessions: lv.numberOfSessions, months: lv.numberOfMonths }))),
         modes: { online: modes.includes('ONLINE') && (onlineGroups.length > 0 || false), recorded: !!recorded, branch: modes.includes('BRANCH') },
         price: {
           online: onlineGroups.length ? onlinePrice : null, onlinePer: firstLevel?.pricingType === 'MONTHLY' ? 'MONTH' : 'LEVEL',

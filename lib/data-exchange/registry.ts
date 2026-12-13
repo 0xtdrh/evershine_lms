@@ -160,7 +160,7 @@ export const DATASETS: DatasetDef[] = [
     key: 'courseStructure', en: 'Tracks, courses & levels', ar: 'التراكات والكورسات والمستويات',
     descEn: 'One row per level. Import creates the missing tracks, courses and levels (existing ones are kept).',
     descAr: 'سطر لكل مستوى. الاستيراد بيعمل التراكات والكورسات والمستويات الناقصة (الموجود بيفضل زي ما هو).',
-    canImport: true, exportPerm: ['subject_offerings', 'read'], importPerm: ['subject_offerings', 'create'], page: '/dashboard/course-config',
+    canImport: true, exportPerm: ['subject_offerings', 'read'], importPerm: ['subject_offerings', 'create'], page: '/dashboard/courses',
     fields: [
       { key: 'track', en: 'Track', ar: 'التراك', type: 'text', required: true, example: 'Robotics' },
       { key: 'course', en: 'Course', ar: 'الكورس', type: 'text', required: true, example: 'NovaBuilders' },

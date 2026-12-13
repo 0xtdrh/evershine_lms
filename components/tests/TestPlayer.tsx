@@ -6,7 +6,7 @@
  * د3 (owner 5/12): opened from the registration with ?person=<child>&back=<registration page> by a signed-in family →
  * no «who» screen (the account knows the child), the result is kept on the child, and «continue registration» goes back.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Share2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
@@ -16,16 +16,19 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 type Q = { id: string; textEn: string; textAr: string; imageUrl: string | null; options: { id: string; textEn: string; textAr: string; imageUrl: string | null }[] }
 type Cover = { kind: 'TRACK' | 'LEVEL'; slug: string; titleEn: string; titleAr: string; introEn: string | null; introAr: string | null; settings: { answeredBy: string; childFromAge: number; minAge: number | null; maxAge: number | null; askPhone: boolean }; count: number }
-export type Result = { done: true; token: string; kind: string; slug: string; testTitleEn: string; testTitleAr: string; resultMode: string; childName: string | null; age: number | null; outcome: { key: string; titleEn: string; titleAr: string; textEn: string; textAr: string; imageUrl: string | null; emoji: string | null; courseSlug: string | null } | null; refCode?: string | null; forChild?: boolean }
+export type Result = { nextTest?: string | null; done: true; token: string; kind: string; slug: string; testTitleEn: string; testTitleAr: string; resultMode: string; childName: string | null; age: number | null; outcome: { key: string; titleEn: string; titleAr: string; textEn: string; textAr: string; imageUrl: string | null; emoji: string | null; courseSlug: string | null } | null; refCode?: string | null; forChild?: boolean }
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
 const tx = (en: string | null | undefined, ar: string | null | undefined) => L(en || ar || '', ar || en || '')
 /** d3: only a page of this site may be the «back» link (never another site). */
 export const safeBack = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') && !v.includes('\\') ? v.slice(0, 400) : null)
 function urlParams() {
-  if (typeof window === 'undefined') return { person: null, back: null, src: null }
+  if (typeof window === 'undefined') return { person: null, back: null, src: null, part2: false }
   const q = new URLSearchParams(window.location.search)
-  return { person: q.get('person'), back: safeBack(q.get('back')), src: q.get('src') }
+  return { person: q.get('person'), back: safeBack(q.get('back')), src: q.get('src'), part2: q.get('part') === '2' }
 }
+
+/** «🚗 أركّب عربية» → the picture and the words apart (options written with an emoji first show as big picture cards) */
+const splitEmoji = (s: string) => { const m = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*(.+)$/u.exec(s.trim()); return m ? { emoji: m[1], text: m[2] } : { emoji: '', text: s } }
 
 export function TestPlayer({ cover }: { cover: Cover }) {
   const { locale } = useI18n()
@@ -54,6 +57,18 @@ export function TestPlayer({ cover }: { cover: Cover }) {
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
   }
 
+  // 13/12 (owner): the two tests are one — «which track?» goes on to «which level?» by itself, then back to the booking page
+  const twoParts = !!ctx.person && ctx.src === 'family'
+  const started = useRef(false)
+  useEffect(() => { if (ctx.part2 && ctx.person && !started.current) { started.current = true; void start() } }) // eslint-disable-line react-hooks/exhaustive-deps
+  const finished = (r: Result) => {
+    if (ctx.person && r.nextTest) {
+      const q = new URLSearchParams({ person: ctx.person, part: '2', ...(ctx.src && { src: ctx.src }), ...(ctx.back && { back: ctx.back }) })
+      window.location.assign(`/t/${r.nextTest}?${q}`)
+    } else if (twoParts && ctx.back) window.location.assign(ctx.back) // a full load: the booking page must read the new result
+    else { setResult(r); setStage('DONE') }
+  }
+
   const pick = async (q: Q, optionId: string) => {
     if (busy) return
     setErr(null)
@@ -62,14 +77,14 @@ export function TestPlayer({ cover }: { cover: Cover }) {
       setAnswers(next)
       if (i + 1 < questions.length) { setI(i + 1); setStep({ n: i + 2, total: questions.length }); return }
       setBusy(true)
-      try { setResult(await fetchApi<Result>(`/api/public/tests/attempt/${token}`, { method: 'PUT', body: JSON.stringify({ answers: next }) })); setStage('DONE') }
-      catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
+      try { finished(await fetchApi<Result>(`/api/public/tests/attempt/${token}`, { method: 'PUT', body: JSON.stringify({ answers: next }) })) }
+      catch (e) { setErr(bi((e as Error).message)); setBusy(false) }
       return
     }
     setBusy(true)
     try {
       const r = await fetchApi<(Result & { done: true }) | { done: false; question: Q | null; step: number; total: number }>(`/api/public/tests/attempt/${token}`, { method: 'POST', body: JSON.stringify({ questionId: q.id, optionId }) })
-      if (r.done) { setResult(r as Result); setStage('DONE') }
+      if (r.done) finished(r as Result)
       else if ('question' in r && r.question) { setQuestions([r.question]); setI(0); setStep({ n: r.step, total: r.total }) }
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
   }
@@ -81,12 +96,13 @@ export function TestPlayer({ cover }: { cover: Cover }) {
 
   return (
     <div className="space-y-4">
-      {stage === 'COVER' && (
+      {stage === 'COVER' && ctx.part2 && !err && <p role="status" className="rounded-3xl bg-white p-10 text-center font-semibold text-slate-600">{L('Part 2: which level?', 'الجزء التاني: أنهي مستوى؟')}</p>}
+      {stage === 'COVER' && (!ctx.part2 || err) && (
         <section className="space-y-4 rounded-3xl bg-white p-6 text-center shadow-sm">
           <div className="text-5xl">{cover.kind === 'TRACK' ? '🧭' : '🎯'}</div>
           <h1 className="text-2xl font-bold text-slate-900">{tx(cover.titleEn, cover.titleAr)}</h1>
           {(cover.introEn || cover.introAr) && <p className="whitespace-pre-line text-slate-600">{tx(cover.introEn, cover.introAr)}</p>}
-          <p className="text-sm text-slate-500">{L(`${cover.count} questions · about ${Math.max(1, Math.round(cover.count / 3))} min`, `${cover.count} سؤال · حوالي ${Math.max(1, Math.round(cover.count / 3))} دقيقة`)}</p>
+          <p className="text-sm text-slate-500">{L(`${cover.count} questions · about ${Math.max(1, Math.round(cover.count / 3))} min`, `${arCount(cover.count, AR_NOUN.question)} · حوالي ${arCount(Math.max(1, Math.round(cover.count / 3)), AR_NOUN.minute)}`)}</p>
           {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
           <button type="button" disabled={busy} onClick={() => (ctx.person ? start() : setStage('WHO'))} className="min-h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold text-white active:scale-[0.98] disabled:opacity-60">{busy ? '…' : L('Start', 'يلا نبدأ')}</button>
           {ctx.back && <Link href={ctx.back} className="block text-sm font-semibold text-slate-500">{L('Skip: I know what I want', 'تخطّى: أنا عارف عايز إيه')}</Link>}
@@ -111,21 +127,28 @@ export function TestPlayer({ cover }: { cover: Cover }) {
       {stage === 'Q' && q && (
         <section className="space-y-4 rounded-3xl bg-white p-5 shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2" key={q.id}>
           <div className="space-y-1">
+            {twoParts && <p className="text-sm font-semibold text-slate-600">{cover.kind === 'TRACK' ? L('Part 1 of 2: the track', 'الجزء 1 من 2: المسار') : L('Part 2 of 2: the level', 'الجزء 2 من 2: المستوى')}</p>}
             <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500 transition-all" style={{ width: `${Math.min(100, (step.n / Math.max(1, step.total)) * 100)}%` }} /></div>
             <p className="text-xs text-slate-500">{L(`Question ${step.n}`, `سؤال ${step.n}`)}{cover.kind === 'TRACK' ? L(` of ${step.total}`, ` من ${step.total}`) : ''}{step.n === 1 ? ` · ${hint === 'CHILD' ? L('let the child answer', 'خلّي الطفل يجاوب') : L('the parent answers', 'ولي الأمر يجاوب')}` : ''}</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {q.imageUrl && <img src={q.imageUrl} alt="" className="max-h-48 w-full rounded-2xl object-contain" />}
-          <h2 className="text-xl font-bold leading-relaxed text-slate-900">{tx(q.textEn, q.textAr)}</h2>
-          <div className="grid gap-2">
-            {q.options.map((o) => (
-              <button key={o.id} type="button" disabled={busy} onClick={() => pick(q, o.id)} className="flex min-h-14 items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white px-4 text-start text-base font-semibold text-slate-800 transition hover:border-indigo-400 active:scale-[0.98] disabled:opacity-60">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {o.imageUrl && <img src={o.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />}
-                <span>{tx(o.textEn, o.textAr)}</span>
-              </button>
-            ))}
-          </div>
+          <h2 className="whitespace-pre-line text-xl font-bold leading-relaxed text-slate-900">{tx(q.textEn, q.textAr)}</h2>
+          {(() => {
+            const opts = q.options.map((o) => ({ ...o, ...splitEmoji(tx(o.textEn, o.textAr)) }))
+            const cards = opts.every((o) => o.imageUrl || o.emoji)
+            return (
+              <div className={`grid gap-2 ${cards ? 'grid-cols-2' : ''}`}>
+                {opts.map((o) => (
+                  <button key={o.id} type="button" disabled={busy} onClick={() => pick(q, o.id)} className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-3 text-base font-semibold text-slate-800 transition hover:border-indigo-400 active:scale-[0.98] disabled:opacity-60 ${cards ? 'min-h-36 flex-col justify-center text-center' : 'text-start'}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {o.imageUrl ? <img src={o.imageUrl} alt="" className={cards ? 'h-20 w-full rounded-xl object-contain' : 'h-12 w-12 rounded-xl object-cover'} /> : o.emoji && <span className={cards ? 'text-5xl' : 'text-2xl'} aria-hidden>{o.emoji}</span>}
+                    <span>{o.text}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          })()}
           {cover.kind === 'TRACK' && i > 0 && <button type="button" onClick={() => { setI(i - 1); setStep({ n: i, total: questions.length }) }} className="min-h-10 text-sm font-semibold text-slate-500">{L('Back', 'رجوع')}</button>}
           {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
         </section>

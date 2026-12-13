@@ -20,6 +20,7 @@ type Options = {
   person: { key: string; firstName: string; age: number | null }
   course: { slug: string; title: { en: string; ar: string }; refType: string }
   askExperience: boolean
+  tested: { at: number; name: string } | null
   link: { groupId: string; online: boolean; campusId: string } | null
   level: { id: string; name: string; course: string; perMonth: boolean }
   code: { code: string; kind: string; value: number } | null
@@ -56,6 +57,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
     try {
       const r = await fetchApi<Options>(`/api/guardian-portal/family/book?person=${encodeURIComponent(person)}&slug=${encodeURIComponent(slug)}${withCode ? `&code=${encodeURIComponent(withCode)}` : ''}${link ? `&group=${encodeURIComponent(link)}` : ''}`)
       setO(r)
+      if (r.askExperience && r.tested) setExperience((x) => x ?? (r.tested!.at > 1 ? 'BEFORE' : 'NEW'))
       if (r.link) { setMode(r.link.online ? 'ONLINE' : 'BRANCH'); setCampus(r.link.online ? null : r.link.campusId); setGroup(r.link.groupId) }
       const ways = [r.online ? 'ONLINE' : null, r.branch ? 'BRANCH' : null, r.recorded?.plans.length ? 'RECORDED' : null].filter(Boolean) as Mode[]
       if (ways.length === 1) setMode(ways[0])
@@ -100,7 +102,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
             {o ? <p className="text-xs text-slate-500">{L('Book for', 'حجز لـ')} {o.person.firstName}</p> : null}
             {/* C14 (11/12): a refusal no longer leaves «حجز لـ … بيحمّل…» on top */}
             <h2 className="text-lg font-bold text-slate-900">{o ? t(o.course.title) : err ? L('This booking is not possible', 'مينفعش الحجز ده') : L('Loading…', 'بيحمّل…')}</h2>
-            {o ? <p className="text-sm text-slate-600">{L('Starts at', 'بيبدأ من')} {o.level.course} — {o.level.name}</p> : null}
+            {o && !(placing && o.tested) ? <p className="text-sm text-slate-600">{L('Starts at', 'بيبدأ من')} {o.level.course} — {o.level.name}</p> : null}
           </div>
           <button type="button" onClick={onClose} aria-label={L('Close', 'اقفل')} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>
@@ -125,7 +127,15 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
           err ? <div className="space-y-3"><p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{err}</p><button type="button" onClick={onClose} className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm">{L('Close', 'اقفل')}</button></div> : <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
         ) : (
           <div className="space-y-4">
-            {o.askExperience ? (
+            {o.askExperience && o.tested && experience ? (
+              <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+                <p className="font-semibold">{L(`${o.person.firstName}'s test: start at ${o.tested.name}`, `نتيجة اختبار ${o.person.firstName}: البداية من ${o.tested.name}`)}</p>
+                {o.tested.at > 1 ? <>
+                  <p>{placing ? L('TechNova confirms the level, then chooses the group with you.', 'TechNova بتأكد المستوى وبعدها تختار الجروب معاك.') : L('You chose to start at the first level.', 'اخترت تبدأ من أول مستوى.')}</p>
+                  <button type="button" className="min-h-11 font-semibold underline" onClick={() => { setExperience(placing ? 'NEW' : 'BEFORE'); setGroup(null) }}>{placing ? L('Start at the first level instead', 'نبدأ من أول مستوى أحسن') : L('Follow the test', 'نمشي على نتيجة الاختبار')}</button>
+                </> : null}
+              </div>
+            ) : o.askExperience ? (
               <fieldset>
                 <legend className="mb-2 text-sm font-semibold text-slate-900">{L(`Has ${o.person.firstName} learned programming / robotics before?`, `${o.person.firstName} اتعلم برمجة أو روبوتكس قبل كده؟`)}</legend>
                 <div className="grid grid-cols-2 gap-2">

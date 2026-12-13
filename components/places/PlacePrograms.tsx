@@ -30,7 +30,7 @@ export function PlacePrograms({ campusId }: { campusId: string }) {
   })
 
   if (isLoading) return <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-  if (!data?.length) return <p className="text-sm text-slate-500">{L('No tracks or courses yet (Course Structure).', 'لسه مفيش تراكات أو كورسات (هيكل الكورسات).')}</p>
+  if (!data?.length) return <p className="text-sm text-slate-500">{L('No tracks or courses yet (Learning → Courses).', 'لسه مفيش تراكات أو كورسات (التعليم ← الكورسات).')}</p>
 
   const row = (it: PlaceCatalogItem, parentOn: boolean, depth: number) => {
     const editable = can(it.kind === 'COURSE' ? 'subject_offerings' : 'class_sections', 'update')
@@ -66,7 +66,7 @@ export function PlacePrograms({ campusId }: { campusId: string }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-slate-500">{L('Ticked = this place can make groups of it and sees it in its lists. The same setting as Course Structure → "where offered".', 'اللي عليه علامة = المكان ده يقدر يعمل منه جروبات ويشوفه في القوايم. نفس إعداد «متاح فين» في هيكل الكورسات.')}</p>
+      <p className="text-xs text-slate-500">{L('Ticked = this place can make groups of it and sees it in its lists. The same setting as «where offered» of the course.', 'اللي عليه علامة = المكان ده يقدر يعمل منه جروبات ويشوفه في القوايم. نفس إعداد «متاح فين» في هيكل الكورسات.')}</p>
       <div className="divide-y rounded-lg border px-3">{data.filter((it) => it.kind === 'TRACK').map((it) => row(it, true, 0))}</div>
       {data.some((it) => it.kind === 'COURSE') && (
         <>

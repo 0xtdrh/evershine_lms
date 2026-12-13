@@ -6286,11 +6286,49 @@ model CourseListing {
   imageUrl      String?  @db.VarChar(500)
   introVideoUrl String?  @db.VarChar(500)
   sections      Json?
+  /// owner 13/12 (lib/site/course-page.ts): the page being written and not published yet / where, when, badge, button, order
+  draft         Json?
+  control       Json?
   updatedById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@unique([refType, refId])
+}
+
+/// Owner 13/12: an older published page of a course, kept when a new one is published.
+model CourseListingVersion {
+  id        String   @id @default(cuid())
+  listingId String
+  snapshot  Json
+  savedById String
+  createdAt DateTime @default(now())
+
+  @@index([listingId, createdAt])
+}
+
+/// Owner 13/12: the photos and videos of a course page (many, ordered). childFace without consent = the team only.
+model CourseMedia {
+  id          String    @id @default(cuid())
+  /// TRACK / COURSE
+  refType     String    @db.VarChar(8)
+  refId       String
+  /// IMAGE / VIDEO
+  kind        String    @db.VarChar(6)
+  url         String    @db.VarChar(500)
+  titleEn     String?   @db.VarChar(160)
+  titleAr     String?   @db.VarChar(160)
+  forFamilies Boolean   @default(true)
+  forWebsite  Boolean   @default(true)
+  childFace   Boolean   @default(false)
+  consentAt   DateTime?
+  consentById String?
+  isCover     Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([refType, refId, sortOrder])
 }
 
 /// Six phases 1-a (2026-11-13): enrolment codes. One person or many (maxUses), free / percent / amount off, for any course
