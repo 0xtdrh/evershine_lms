@@ -29,9 +29,9 @@ export const NOVA_DRAFTS: Record<string, NovaDraft> = {
       ask('team', 0, 'في مشروع مع صحابك، بتختار إيه؟', 'In a project with friends, you pick…', [['🔩 التركيب', '🔩 Building', { build: 3 }], ['💻 الكمبيوتر', '💻 The computer', { code: 3 }], ['📝 الفكرة والرسم', '📝 The idea and the drawing', { invent: 3 }]]),
     ],
     outcomes: [
-      res('build', '🛠️', 'بنّاء روبوتات', 'Robot builder', 'أكتر حاجة بتشدّه التركيب والشغل بالإيد، والكورس كله مشاريع بتتبني وتتحرك.', 'Building by hand is the favourite part, and the course is full of projects that get built and move.'),
-      res('code', '💻', 'مبرمج', 'Programmer', 'أكتر حاجة بتشدّه الألغاز والخطوات المظبوطة، والبرمجة في الكورس كده بالظبط.', 'Puzzles and exact steps are the favourite part, and that is what programming in the course is.'),
-      res('invent', '💡', 'مخترع', 'Inventor', 'أكتر حاجة بتشدّه الأفكار الجديدة، والكورس بيحوّل الفكرة لحاجة شغالة.', 'New ideas are the favourite part, and the course turns an idea into something that works.'),
+      res('build', '🛠️', 'بنّاء روبوتات', 'Robot builder', 'الاختيارات راحت ناحية التركيب والشغل بالإيد، والكورس كله مشاريع بتتبني وتتحرك.', 'Building by hand is the favourite part, and the course is full of projects that get built and move.'),
+      res('code', '💻', 'مبرمج', 'Programmer', 'الاختيارات راحت ناحية الألغاز والخطوات المظبوطة، والبرمجة في الكورس كده بالظبط.', 'Puzzles and exact steps are the favourite part, and that is what programming in the course is.'),
+      res('invent', '💡', 'مخترع', 'Inventor', 'الاختيارات راحت ناحية الأفكار الجديدة، والكورس بيحوّل الفكرة لحاجة شغالة.', 'New ideas are the favourite part, and the course turns an idea into something that works.'),
     ],
     settings: { answeredBy: 'AGE', childFromAge: 8, maxQuestions: 12, resultMode: 'SUGGEST', askPhone: true },
   },
@@ -46,7 +46,7 @@ export const NOVA_DRAFTS: Record<string, NovaDraft> = {
       ask('c1', 2, 'كرّر مرتين: نطّة ولفّة. القطة هتنط كام مرة؟', 'Repeat twice: jump and spin. How many jumps?', [['1', '1'], ['2', '2', true], ['4', '4'], UNKNOWN]),
       ask('c2', 2, 'لما تدوس على القطة تقول «مياو». إيه اللي خلاها تتكلم؟', 'When you tap the cat it says «meow». What made it talk?', [['الدوسة عليها', 'The tap', true], ['الوقت', 'The time'], ['لونها', 'Its colour'], UNKNOWN]),
     ],
-    outcomes: starts([['بيبدأ بالترتيب والأوامر البسيطة، خطوة خطوة.', 'Starts with ordering and simple commands, step by step.'], ['بيرتب الخطوات كويس، فيبدأ بأول برنامج.', 'Orders steps well, so starts with the first program.'], ['بيفهم الأوامر وبيصلّح غلطه، فيبدأ بالتكرار والألعاب.', 'Understands commands and fixes mistakes, so starts with loops and games.'], ['فاهم التكرار وإن الضغطة بتشغّل حاجة، فيبدأ بالدواير والأجهزة.', 'Understands loops and events, so starts with circuits and devices.']]),
+    outcomes: starts([['البداية بالترتيب والأوامر البسيطة، خطوة خطوة.', 'Starts with ordering and simple commands, step by step.'], ['ترتيب الخطوات ممتاز، فالبداية بأول برنامج.', 'Orders steps well, so starts with the first program.'], ['فهم الأوامر وتصليح الغلط تمام، فالبداية بالتكرار والألعاب.', 'Understands commands and fixes mistakes, so starts with loops and games.'], ['التكرار وفكرة إن الضغطة بتشغّل حاجة تمام، فالبداية بالدواير والأجهزة.', 'Understands loops and events, so starts with circuits and devices.']]),
     settings: { ...placement, answeredBy: 'PARENT', minAge: 4, maxAge: 7 },
   },
   builders: {
@@ -60,7 +60,7 @@ export const NOVA_DRAFTS: Record<string, NovaDraft> = {
       ask('c1', 2, 'الإشارة بتمشي: أخضر، أصفر، أحمر، وترجع أخضر. دلوقتي أصفر. بعد تغييرين تبقى إيه؟', 'The light goes green, yellow, red, then green again. Now it is yellow. After two changes?', [['أحمر', 'Red'], ['أخضر', 'Green', true], ['أصفر', 'Yellow'], UNKNOWN]),
       ask('c2', 2, 'العربية ماشية على خط أسود، والخط بقى على شمالها. تلف فين عشان ترجع عليه؟', 'The car follows a black line and the line is now on its left. Where does it turn to get back?', [['يمين', 'Right'], ['شمال', 'Left', true], ['ترجع لورا', 'Backwards'], UNKNOWN]),
     ],
-    outcomes: starts([['بداية جديدة في البرمجة والإلكترونيات، فالأحسن من الأول.', 'New to programming and electronics, so the beginning is best.'], ['فاهم التكرار والشرط، فيبدأ بالبيت الذكي.', 'Understands loops and conditions, so starts with the smart home.'], ['فاهم العدّاد و«لو ده وده»، فيبدأ بالتقاطع الذكي.', 'Understands counters and “if this and that”, so starts with the smart crossing.'], ['فاهم الحالات وتتبع الخط، فيبدأ بالعربية المستكشفة.', 'Understands states and line following, so starts with the explorer car.']]),
+    outcomes: starts([['بداية جديدة في البرمجة والإلكترونيات، فالأحسن من الأول.', 'New to programming and electronics, so the beginning is best.'], ['التكرار والشرط تمام، فالبداية بالبيت الذكي.', 'Understands loops and conditions, so starts with the smart home.'], ['العدّاد و«لو ده وده» تمام، فالبداية بالتقاطع الذكي.', 'Understands counters and “if this and that”, so starts with the smart crossing.'], ['الحالات وتتبع الخط تمام، فالبداية بالعربية المستكشفة.', 'Understands states and line following, so starts with the explorer car.']]),
     settings: { ...placement, answeredBy: 'CHILD', minAge: 7, maxAge: 11 },
   },
   engineer: {
@@ -74,7 +74,7 @@ export const NOVA_DRAFTS: Record<string, NovaDraft> = {
       ask('c1', 2, 'روبوت بعجلتين، والعجلة الشمال أسرع من اليمين. هيروح فين؟', 'A two-wheel robot: the left wheel is faster than the right. Where does it go?', [['يلف يمين', 'Turns right', true], ['يلف شمال', 'Turns left'], ['يمشي مستقيم', 'Goes straight'], UNKNOWN]),
       ask('c2', 2, 'حساس المسافة بيبعت صوت ويستناه يرجع. ليه بنقسم الوقت على 2؟', 'The distance sensor sends a sound and waits for it to return. Why divide the time by 2?', [['عشان الصوت راح ورجع', 'Because the sound went and came back', true], ['عشان فيه حساسين', 'Because there are two sensors'], ['عشان نسرّع البرنامج', 'To make the program faster'], UNKNOWN]),
     ],
-    outcomes: starts([['بيبدأ الكود المكتوب من الأول، بمشروع الإضاءة الذكية.', 'Starts written code from the beginning, with the smart lighting project.'], ['فاهم المتغير والتكرار في الكود، فيبدأ بجهاز الإنذار.', 'Understands variables and loops in code, so starts with the alarm.'], ['فاهم الشروط المركبة وأساس الدواير، فيبدأ بالروبوت.', 'Understands combined conditions and basic circuits, so starts with the robot.'], ['فاهم حركة الروبوت والحساسات، فيبدأ بالعربية اللي بتتساق من الموبايل.', 'Understands robot movement and sensors, so starts with the phone-driven car.']]),
+    outcomes: starts([['البداية مع الكود المكتوب من الأول، بمشروع الإضاءة الذكية.', 'Starts written code from the beginning, with the smart lighting project.'], ['المتغير والتكرار في الكود تمام، فالبداية بجهاز الإنذار.', 'Understands variables and loops in code, so starts with the alarm.'], ['الشروط المركبة وأساس الدواير تمام، فالبداية بالروبوت.', 'Understands combined conditions and basic circuits, so starts with the robot.'], ['حركة الروبوت والحساسات تمام، فالبداية بالعربية اللي بتتساق من الموبايل.', 'Understands robot movement and sensors, so starts with the phone-driven car.']]),
     settings: { ...placement, answeredBy: 'CHILD', minAge: 10, maxAge: 15 },
   },
   professional: {
@@ -86,7 +86,7 @@ export const NOVA_DRAFTS: Record<string, NovaDraft> = {
       ask('b1', 1, 'جهازين ESP32 محتاجين يبعتوا قراءات لأكتر من شاشة. أنسب حل؟', 'Two ESP32 boards must send readings to several screens. Best fit?', [['MQTT: واحد ينشر والباقي يشترك', 'MQTT: one publishes, the others subscribe', true], ['سلك USB لكل شاشة', 'A USB cable for each screen'], ['نكتب القراءات بالإيد', 'Write the readings by hand'], UNKNOWN]),
       ask('b2', 1, 'نموذج AI جاب 99% على بيانات التدريب و60% على بيانات جديدة. ده معناه إيه؟', 'An AI model scored 99% on training data and 60% on new data. What does it mean?', [['حفظ البيانات ومش بيعمّم', 'It memorised the data and does not generalise', true], ['النموذج ممتاز', 'The model is excellent'], ['الكمبيوتر بطيء', 'The computer is slow'], UNKNOWN]),
     ],
-    outcomes: starts([['بيبدأ من الأول، ومعاه مراجعة للأساسيات.', 'Starts from the beginning, with the basics refreshed.'], ['أساس البرمجة والروبوت عنده قوي، فيبدأ بالأنظمة المتصلة.', 'Strong basics in code and robots, so starts with connected systems.'], ['فاهم الأنظمة المتصلة وأساس الـ AI، فيبدأ بالـ AI التطبيقي.', 'Understands connected systems and AI basics, so starts with applied AI.']]),
+    outcomes: starts([['البداية من الأول، مع مراجعة للأساسيات.', 'Starts from the beginning, with the basics refreshed.'], ['أساس البرمجة والروبوت قوي، فالبداية بالأنظمة المتصلة.', 'Strong basics in code and robots, so starts with connected systems.'], ['الأنظمة المتصلة وأساس الـ AI تمام، فالبداية بالـ AI التطبيقي.', 'Understands connected systems and AI basics, so starts with applied AI.']]),
     settings: { ...placement, answeredBy: 'CHILD', minAge: 14, maxAge: 22 },
   },
 }

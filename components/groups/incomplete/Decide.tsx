@@ -28,7 +28,7 @@ export function Decide({ row, kind, onClose }: { row: Row; kind: Decision; onClo
     onSuccess: () => { notify.success(L('Done', 'تم')); qc.invalidateQueries({ queryKey: ['incomplete-groups'] }); onClose() },
     onError: (e: Error) => notify.error(e.message),
   })
-  const title = kind.t === 'MERGE' ? L(`Merge into ${kind.into.label}`, `ادمج في ${kind.into.label}`) : kind.t === 'POSTPONE' ? L('Postpone the start', 'أجّل البداية') : L('Start anyway', 'ابدأ برضه')
+  const title = kind.t === 'MERGE' ? L(`Merge into ${kind.into.label}`, `ادمج في ${kind.into.label}`) : kind.t === 'POSTPONE' ? (row.gathering ? L('Wait more', 'استنى كمان') : L('Postpone the start', 'أجّل البداية')) : L('Start anyway', 'ابدأ برضه')
   return (
     <BottomSheet open onClose={onClose} title={title}>
       <div className="space-y-3 text-sm">
@@ -39,7 +39,12 @@ export function Decide({ row, kind, onClose }: { row: Row; kind: Decision; onClo
             {kind.into.held === 1 && <span className="mt-1 block text-amber-700">{L('That group already had 1 session: the moved students missed it (tell the instructor to help them catch up).', 'الجروب ده عمل حصة واحدة: الطلاب المنقولين فاتتهم (بلّغ المدرب يساعدهم يلحقوا).')}</span>}
           </p>
         )}
-        {kind.t === 'POSTPONE' && <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11" aria-label={L('New expected start', 'البداية المتوقعة الجديدة')} />}
+        {kind.t === 'POSTPONE' && (
+          <label className="block space-y-1 font-medium text-slate-700">
+            <span>{row.gathering ? L('Wait until', 'نستنى لحد') : L('New expected start', 'البداية المتوقعة الجديدة')}</span>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11" />
+          </label>
+        )}
         {kind.t === 'FORCE' && <p className="text-slate-700">{L(`Start with ${row.count} of ${row.min} students. The reason is kept in the change log.`, `يبدأ بـ ${row.count} من ${row.min} طلاب. السبب بيتسجل في سجل التغييرات.`)}</p>}
         <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={kind.t === 'FORCE' ? L('Why (required)', 'ليه (لازم)') : L('Note (optional)', 'ملاحظة (اختياري)')} maxLength={250} className="h-11" />
         <Button className="min-h-11 w-full" disabled={go.isPending || (kind.t === 'FORCE' && reason.trim().length < 3) || (kind.t === 'POSTPONE' && !date)} onClick={() => go.mutate()}>{title}</Button>
