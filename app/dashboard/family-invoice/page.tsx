@@ -14,6 +14,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { ask } from '@/components/ui/confirm-dialog'
+import { methodLabel } from '@/lib/fees/method-label'
 import { FamilySheet, type Sheet } from '@/components/fees/FamilySheet'
 
 export default function FamilyInvoicePage() {
@@ -82,7 +83,7 @@ export default function FamilyInvoicePage() {
                 <button type="button" className="h-11 rounded-xl border border-slate-200 px-3 text-sm" onClick={() => setAmount(String(data.totals.late || data.totals.open))}>{data.totals.late ? L('The late part', 'المتأخر') : L('All of it', 'الكل')}</button>
                 <select className="h-11 rounded-xl border border-slate-200 px-3 text-sm" value={method} onChange={(e) => setMethod(e.target.value)}>
                   <option value="">{L('Payment method', 'طريقة الدفع')}</option>
-                  {(methods ?? []).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+                  {(methods ?? []).map((m) => <option key={m.name} value={m.name}>{methodLabel(m.name, L('en', 'ar'))}</option>)}
                 </select>
                 <button type="button" disabled={pay.isPending} onClick={submit} className="h-11 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white">{L('Take it', 'استلم')}</button>
               </div>

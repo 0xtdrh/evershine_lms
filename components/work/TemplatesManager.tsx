@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,12 +19,13 @@ import { Plus, Trash2 } from 'lucide-react'
 type T = { key: string; icon: string; ar: string; en: string; days: number; tasks: { ar: string; en: string; day: number; role: string; priority?: string }[]; builtIn: boolean; active: boolean; changed: boolean }
 const ROLES: [string, string, string][] = [['OWNER', 'Project owner', 'صاحب المشروع'], ['SECRETARY', 'Secretary', 'السكرتيرة'], ['BRANCH_MANAGER', 'Branch manager', 'مدير الفرع'], ['ACCOUNTANT', 'Accountant', 'المحاسب'], ['MARKETING', 'Marketing', 'التسويق'], ['TEACHER', 'Instructor', 'المدرب'], ['ADMIN', 'Admin', 'الإدارة']]
 const EMPTY: T = { key: '', icon: '📁', ar: '', en: '', days: 14, tasks: [{ ar: '', en: '', day: 0, role: 'OWNER', priority: 'NORMAL' }], builtIn: false, active: true, changed: false }
-const keyOf = (name: string) => `T_${Date.now().toString(36).toUpperCase()}`.slice(0, 30) || name
+const newKey = () => `T_${Date.now().toString(36).toUpperCase()}`
 
 function Editor({ t, onDone }: { t: T; onDone: () => void }) {
-  const [f, setF] = useState<T>(t)
+  // one key for this form: a double press saves the same template, never two
+  const [f, setF] = useState<T>(() => ({ ...t, key: t.key || newKey() }))
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/work/templates', { method: 'PUT', body: JSON.stringify({ ...f, key: f.key || keyOf(f.ar) }) }),
+    mutationFn: () => fetchApi('/api/work/templates', { method: 'PUT', body: JSON.stringify(f) }),
     onSuccess: () => { notify.success(L('Template saved', 'القالب اتحفظ')); onDone() },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -76,7 +78,7 @@ export function TemplatesManager() {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="font-semibold text-slate-900">{t.icon} {L(t.en, t.ar)}</p>
-              <p className="text-[11px] text-slate-500">{t.tasks.length} {L('tasks', 'مهمة')} · {t.days} {L('days', 'يوم')}{t.builtIn ? (t.changed ? ` · ${L('ready, changed', 'جاهز ومعدّل')}` : ` · ${L('ready', 'جاهز')}`) : ` · ${L('made here', 'اتعمل هنا')}`}{!t.active ? ` · ${L('hidden', 'مخفي')}` : ''}</p>
+              <p className="text-[11px] text-slate-500">{L(`${t.tasks.length} tasks · ${t.days} days`, `${arCount(t.tasks.length, AR_NOUN.task)} على ${arCount(t.days, AR_NOUN.day)}`)}{t.builtIn ? (t.changed ? ` · ${L('ready, changed', 'جاهز ومعدّل')}` : ` · ${L('ready', 'جاهز')}`) : ` · ${L('made here', 'اتعمل هنا')}`}{!t.active ? ` · ${L('hidden', 'مخفي')}` : ''}</p>
             </div>
             {data.canEdit && (
               <div className="flex shrink-0 flex-wrap justify-end gap-1">

@@ -8,6 +8,7 @@ import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
 import { ClipboardPlus } from 'lucide-react'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 
 export function QuickTaskButton({ linkType, linkId, label }: { linkType: 'STUDENT' | 'GROUP' | 'INVOICE'; linkId: string; label: string }) {
   const [open, setOpen] = useState(false)
@@ -18,12 +19,12 @@ export function QuickTaskButton({ linkType, linkId, label }: { linkType: 'STUDEN
     onSuccess: () => { notify.success(L('Task saved', 'المهمة اتحفظت')); setOpen(false); setF({ title: '', assigneeId: '', dueDate: cairoToday() }) },
     onError: (e: Error) => notify.error(e.message),
   })
-  const box = 'h-10 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
+  const box = 'h-11 w-full rounded-md border border-slate-200 bg-white px-2 text-sm'
   return (
     <div className="relative">
       <button type="button" onClick={() => { setOpen(!open); if (!f.title) setF({ ...f, title: label }) }} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700"><ClipboardPlus className="h-4 w-4" />{L('Task', 'مهمة')}</button>
-      {open && (
-        <div className="absolute z-30 mt-1 w-72 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xl ltr:right-0 rtl:left-0">
+      <BottomSheet open={open} onClose={() => setOpen(false)} title={L('New task', 'مهمة جديدة')}>
+        <div className="space-y-2">
           <input className={box} autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={L('What needs doing?', 'المطلوب إيه؟')} />
           {people.data?.canGive && (
             <select className={box} value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: e.target.value })}>
@@ -34,7 +35,7 @@ export function QuickTaskButton({ linkType, linkId, label }: { linkType: 'STUDEN
           <input type="date" className={box} value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
           <button type="button" disabled={f.title.trim().length < 2 || save.isPending} onClick={() => save.mutate()} className="min-h-10 w-full rounded-md bg-indigo-600 text-sm font-semibold text-white disabled:opacity-50">{L('Save the task', 'احفظ المهمة')}</button>
         </div>
-      )}
+      </BottomSheet>
     </div>
   )
 }

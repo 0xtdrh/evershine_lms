@@ -32,6 +32,11 @@ describe('tasks batch 3-b — suggested projects, shift lists, points', () => {
     })
     expect(s.map((x) => x.key)).toEqual(['NEW_BRANCH:c1', 'STAFF_ONBOARDING:u1', 'MONTH_END:2026-12'])
   })
+  it('a partner place is a new partner, not a branch; «فرع» is never written twice (14/12)', () => {
+    const now = new Date('2026-12-14T10:00:00Z')
+    const s = projectSuggestions({ today: '2026-12-14', campuses: [{ id: 'p', name: 'مدرسة النيل', createdAt: now, kind: 'PARTNER' }, { id: 'b', name: 'فرع الجونة', createdAt: now, kind: 'MAIN' }], tracks: [], staff: [], existingRefs: new Set() })
+    expect(s.map((x) => [x.template, x.title])).toEqual([['SCHOOL_PARTNER', 'بداية الشغل في مدرسة النيل'], ['NEW_BRANCH', 'فتح فرع الجونة']])
+  })
   it('the open / close lists fall back to the default', () => {
     expect(cleanShiftList([' a ', '', 5], ['x'])).toEqual(['a'])
     expect(cleanShiftList([], DEFAULT_SHIFT_LISTS.OPEN_BRANCH)).toHaveLength(5)

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { cairoToday } from '@/lib/dates/cairo'
+import { shortDay } from '@/lib/dates/session-day'
 
 interface T { id: string; title: string; status: string; dueDate: string | null; priority: string; late: boolean }
 
@@ -24,7 +25,7 @@ export function CalendarTasks({ from, to }: { from: string; to: string }) {
       {list.map((t) => (
         <Link key={t.id} href="/dashboard/work" className="flex items-center justify-between gap-2 rounded-lg px-1 py-1 hover:bg-slate-50">
           <span className="min-w-0 flex-1 truncate">{t.priority === 'URGENT' ? '🔥 ' : ''}{t.title}</span>
-          <span className={`shrink-0 text-xs ${t.late ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{t.late ? L('late', 'متأخرة') + ' · ' : ''}{t.dueDate}</span>
+          <span className={`shrink-0 text-xs ${t.late ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{t.late ? L('late', 'متأخرة') + ' · ' : ''}{shortDay(t.dueDate!, L('en', 'ar') === 'ar')}</span>
         </Link>
       ))}
     </section>

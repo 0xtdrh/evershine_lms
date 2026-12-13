@@ -43,10 +43,10 @@ export default function CrmPage() {
   const [tab, setTab] = useUrlTab()
   const [f, setF] = useState({ q: '', kind: '', status: '', heat: '', owner: '', stage: '', late: '' })
   const [adding, setAdding] = useState(false)
-  // links from «your work today»: ?late=1 / ?owner=me
+  // links from «your work today»: ?late=1 / ?owner=me; from a website request: ?q=<mobile>
   useEffect(() => {
     const p = new URLSearchParams(window.location.search)
-    if (p.get('late') || p.get('owner')) setF((x) => ({ ...x, late: p.get('late') ? '1' : '', owner: p.get('owner') ?? '' }))
+    if (p.get('late') || p.get('owner') || p.get('q')) setF((x) => ({ ...x, q: p.get('q') ?? '', late: p.get('late') ? '1' : '', owner: p.get('owner') ?? '' }))
   }, [])
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
   const { data, isLoading } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; lateCount?: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && !tab })

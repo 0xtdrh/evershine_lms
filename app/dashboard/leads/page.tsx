@@ -31,6 +31,8 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { notify } from '@/lib/notify'
 import { KIND_LABEL, REQUEST_KINDS, type RequestKind } from '@/lib/site/request-rules'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -76,6 +78,15 @@ interface LeadCounts {
   staffApplications: number
 }
 
+/** Names of the statuses and job kinds (the stored codes stay as they are). */
+const statusName = (s: string) => ({
+  ALL: L('All statuses', 'كل الحالات'), NEW: L('New', 'جديد'), PENDING: L('Waiting', 'مستني'), SEEN: L('Seen', 'اتقرا'), UNDER_REVIEW: L('Under review', 'بيتراجع'),
+  REPLIED: L('Replied', 'اترد عليه'), INTERVIEW_SCHEDULED: L('Interview set', 'ليه مقابلة'), RESOLVED: L('Done', 'خلص'), APPROVED: L('Accepted', 'اتقبل'),
+  DECLINED: L('Declined', 'اترفض'), SPAM: L('Spam', 'سبام'), ON_HOLD: L('On hold', 'متأجل'),
+} as Record<string, string>)[s] ?? s.replace(/_/g, ' ')
+const typeName = (t: string) => ({ TEACHER: L('Instructor', 'مدرب'), ACCOUNTANT: L('Accountant', 'محاسب'), ADMIN_STAFF: L('Admin', 'إداري') } as Record<string, string>)[t] ?? t
+const dayOf = (iso: string, ar: boolean) => new Date(iso).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })
+
 // ── Status Badge Component ───────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
@@ -92,7 +103,7 @@ function StatusBadge({ status }: { status: string }) {
     SPAM: 'bg-gray-100 text-gray-800',
     ON_HOLD: 'bg-gray-100 text-gray-600',
   }
-  const label = status.replace(/_/g, ' ')
+  const label = statusName(status)
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${colors[status] || 'bg-gray-100 text-gray-600'}`}>
       {label}
@@ -108,7 +119,7 @@ function TypeBadge({ type }: { type: string }) {
     ACCOUNTANT: 'bg-teal-100 text-teal-800',
     ADMIN_STAFF: 'bg-indigo-100 text-indigo-800',
   }
-  const label = type === 'ADMIN_STAFF' ? 'Admin' : type.charAt(0) + type.slice(1).toLowerCase()
+  const label = typeName(type)
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${colors[type] || 'bg-gray-100 text-gray-600'}`}>
       {label}
@@ -145,14 +156,14 @@ export default function LeadsPage() {
   const tabs = [
     {
       id: 'inquiries' as Tab,
-      label: 'Inquiries',
+      label: L('Requests', 'الاستفسارات'),
       icon: Inbox,
       count: counts?.inquiries ?? 0,
       statuses: ['ALL', 'NEW', 'SEEN', 'REPLIED', 'RESOLVED', 'SPAM'],
     },
     {
       id: 'admissions' as Tab,
-      label: 'Admissions',
+      label: L('Admissions', 'طلبات الالتحاق'),
       icon: GraduationCap,
       count: counts?.admissions ?? 0,
       statuses: ['ALL', 'PENDING', 'APPROVED', 'DECLINED'],
@@ -200,7 +211,7 @@ export default function LeadsPage() {
             }`}
           >
             <tab.icon className="w-4 h-4" />
-            <span className="hidden sm:inline">{tab.label}</span>
+            <span>{tab.label}</span>
             {tab.count > 0 && (
               <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                 activeTab === tab.id ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'
@@ -215,13 +226,13 @@ export default function LeadsPage() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(1) }}
             placeholder={L('Search by name, email, phone, CNIC...', 'دوّر بالاسم، الإيميل، التليفون، الرقم القومي...')}
-            className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full ps-9 pe-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <select
@@ -230,7 +241,7 @@ export default function LeadsPage() {
           className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
         >
           {currentTab.statuses.map((s) => (
-            <option key={s} value={s}>{s === 'ALL' ? 'All Statuses' : s.replace(/_/g, ' ')}</option>
+            <option key={s} value={s}>{statusName(s)}</option>
           ))}
         </select>
       </div>
@@ -261,6 +272,7 @@ function InquiriesTable({ searchQuery, statusFilter, page, setPage }: {
   const { locale } = useI18n()
   const { can } = useMyPermissions()
   const [kind, setKind] = useState('ALL')
+  const [open, setOpen] = useState<Inquiry | null>(null)
   const params = new URLSearchParams({ page: String(page), limit: '20' })
   if (statusFilter !== 'ALL') params.set('status', statusFilter)
   if (searchQuery) params.set('q', searchQuery)
@@ -284,15 +296,18 @@ function InquiriesTable({ searchQuery, statusFilter, page, setPage }: {
   const inquiries = data?.data ?? []
   const totalPages = data?.pagination?.totalPages ?? 1
 
+  // opening a request shows the whole message and marks it as seen
+  const openOne = async (inq: Inquiry) => {
+    setOpen(inq)
+    if (inq.status === 'NEW') await fetchApi(`/api/landing/inquiries/${inq.id}`).then(() => refetch()).catch(() => {})
+  }
+
   const handleAction = async (id: string, action: string, replyText?: string) => {
     try {
-      await fetch(`/api/landing/inquiries/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, replyText }),
-      })
+      await fetchApi(`/api/landing/inquiries/${id}`, { method: 'PATCH', body: JSON.stringify({ action, replyText }) })
+      setOpen(null)
       refetch()
-    } catch { /* handled silently — user sees stale state until next refetch */ }
+    } catch (e) { notify.error((e as Error).message) }
   }
 
   if (isLoading) {
@@ -320,25 +335,41 @@ function InquiriesTable({ searchQuery, statusFilter, page, setPage }: {
   }
 
   return (<>{kindFilter}
+    <BottomSheet open={!!open} onClose={() => setOpen(null)} title={open?.name}>
+      {open && (
+        <div className="space-y-3 text-sm text-gray-700">
+          <p className="font-semibold text-sky-800">{kindName(open.kind)}{open.topic ? ` · ${open.topic}` : ''}</p>
+          {open.organisation && <p>{open.organisation}</p>}
+          <p className="whitespace-pre-wrap rounded-xl bg-gray-50 p-3">{open.message || L('No message.', 'من غير رسالة.')}</p>
+          <p className="text-xs text-gray-500">{dayOf(open.createdAt, locale === 'ar')}{open.email ? ` · ${open.email}` : ''}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <a href={waLink(open.phone)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center rounded-xl bg-green-600 font-semibold text-white">{L('WhatsApp', 'واتساب')}</a>
+            <a href={`tel:${open.phone}`} className="flex min-h-11 items-center justify-center rounded-xl border border-gray-200 font-semibold" dir="ltr">{open.phone}</a>
+            <a href={`/dashboard/crm?q=${open.phone.replace(/\D/g, '').slice(-10)}`} className="flex min-h-11 items-center justify-center rounded-xl border border-gray-200 font-semibold">{L('Customer file', 'ملف العميل')}</a>
+            {open.status !== 'RESOLVED' && open.status !== 'SPAM' && <button type="button" onClick={() => handleAction(open.id, 'resolve')} className="min-h-11 rounded-xl border border-gray-200 font-semibold">{L('Done', 'خلص')}</button>}
+          </div>
+        </div>
+      )}
+    </BottomSheet>
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Name', 'الاسم')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Request', 'الطلب')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Phone', 'التليفون')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600 hidden md:table-cell">{L('Message', 'الرسالة')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Status', 'الحالة')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Date', 'التاريخ')}</th>
-              <th className="text-right px-4 py-3 font-semibold text-gray-600">{L('Actions', 'إجراءات')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Name', 'الاسم')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Request', 'الطلب')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Phone', 'التليفون')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600 hidden md:table-cell">{L('Message', 'الرسالة')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Status', 'الحالة')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Date', 'التاريخ')}</th>
+              <th className="text-end px-4 py-3 font-semibold text-gray-600">{L('Actions', 'إجراءات')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {inquiries.map((inq) => (
               <tr key={inq.id} className="hover:bg-gray-50/50">
                 <td className="px-4 py-3">
-                  <p className="font-medium text-gray-900">{inq.name}</p>
+                  <button type="button" onClick={() => openOne(inq)} className="text-start font-medium text-blue-700 hover:underline">{inq.name}</button>
                   {inq.organisation && <p className="text-xs font-semibold text-gray-700">{inq.organisation}</p>}
                   {inq.email && <p className="text-xs text-gray-500">{inq.email}</p>}
                 </td>
@@ -352,10 +383,10 @@ function InquiriesTable({ searchQuery, statusFilter, page, setPage }: {
                 </td>
                 <td className="px-4 py-3 text-gray-600 hidden md:table-cell max-w-[200px] truncate">{inq.message}</td>
                 <td className="px-4 py-3"><StatusBadge status={inq.status} /></td>
-                <td className="px-4 py-3 text-gray-500 text-xs">{new Date(inq.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-gray-500 text-xs">{dayOf(inq.createdAt, locale === 'ar')}</td>
+                <td className="px-4 py-3 text-end">
                   <div className="flex items-center justify-end gap-1">
-                    <a href={waLink(inq.phone)} target="_blank" rel="noopener noreferrer" className="rounded-md px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-50" title={L('Reply on WhatsApp', 'رد على الواتساب')}>WhatsApp</a>
+                    <a href={waLink(inq.phone)} target="_blank" rel="noopener noreferrer" className="rounded-md px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-50" title={L('Reply on WhatsApp', 'رد على الواتساب')}>{L('WhatsApp', 'واتساب')}</a>
                     {inq.partnerId ? (
                       <a href={`/dashboard/partners/${inq.partnerId}`} className="rounded-md px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{L('Partner', 'الشريك')}</a>
                     ) : inq.kind && ['SCHOOL', 'PARTNER', 'SOLUTION'].includes(inq.kind) && can('partners', 'create') ? (
@@ -416,6 +447,7 @@ function InquiriesTable({ searchQuery, statusFilter, page, setPage }: {
 function StaffTable({ searchQuery, statusFilter, page, setPage }: {
   searchQuery: string; statusFilter: string; page: number; setPage: (p: number) => void
 }) {
+  const { locale } = useI18n()
   const params = new URLSearchParams({ page: String(page), limit: '20' })
   if (statusFilter !== 'ALL') params.set('status', statusFilter)
   if (searchQuery) params.set('q', searchQuery)
@@ -463,13 +495,13 @@ function StaffTable({ searchQuery, statusFilter, page, setPage }: {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Name', 'الاسم')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Type', 'النوع')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600 hidden md:table-cell">{L('Qualification', 'المؤهل')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600 hidden lg:table-cell">{L('Experience', 'الخبرة')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Status', 'الحالة')}</th>
-              <th className="text-left px-4 py-3 font-semibold text-gray-600">{L('Date', 'التاريخ')}</th>
-              <th className="text-right px-4 py-3 font-semibold text-gray-600">{L('Actions', 'إجراءات')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Name', 'الاسم')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Type', 'النوع')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600 hidden md:table-cell">{L('Qualification', 'المؤهل')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600 hidden lg:table-cell">{L('Experience', 'الخبرة')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Status', 'الحالة')}</th>
+              <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Date', 'التاريخ')}</th>
+              <th className="text-end px-4 py-3 font-semibold text-gray-600">{L('Actions', 'إجراءات')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -481,10 +513,10 @@ function StaffTable({ searchQuery, statusFilter, page, setPage }: {
                 </td>
                 <td className="px-4 py-3"><TypeBadge type={app.applicantType} /></td>
                 <td className="px-4 py-3 text-gray-700 hidden md:table-cell">{app.qualification}</td>
-                <td className="px-4 py-3 text-gray-700 hidden lg:table-cell">{app.experienceYears} {L(app.experienceYears === 1 ? 'yr' : 'yrs', 'سنة')}</td>
+                <td className="px-4 py-3 text-gray-700 hidden lg:table-cell">{L(`${app.experienceYears} ${app.experienceYears === 1 ? 'yr' : 'yrs'}`, arCount(app.experienceYears, AR_NOUN.year))}</td>
                 <td className="px-4 py-3"><StatusBadge status={app.status} /></td>
-                <td className="px-4 py-3 text-gray-500 text-xs">{new Date(app.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-gray-500 text-xs">{dayOf(app.createdAt, locale === 'ar')}</td>
+                <td className="px-4 py-3 text-end">
                   <div className="flex items-center justify-end gap-1">
                     {actionLoading === app.id ? (
                       <Loader2 className="w-4 h-4 animate-spin text-gray-400" />

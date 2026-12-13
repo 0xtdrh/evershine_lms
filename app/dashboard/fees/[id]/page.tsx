@@ -495,7 +495,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
             <h1 className="text-xl font-black text-gray-900 flex items-center gap-2">
               {L('Invoice:', 'الفاتورة:')} <span className="font-mono text-sm text-gray-500">{invoice.challanNumber}</span>
             </h1>
-            <p className="text-xs text-gray-500">{isStudentOrGuardian ? L('Pay it and print it.', 'ادفعها واطبعها.') : L('Manage, record payments, and print this student fee invoice form.', 'سجّل الدفع واطبع الفاتورة.')}</p>
+            <p className="text-xs text-gray-500">{isStudentOrGuardian ? L('Pay it and print it.', 'ادفعها واطبعها.') : !isAdmin ? L('See it and print it.', 'شوف الفاتورة واطبعها.') : L('Manage, record payments, and print this student fee invoice form.', 'سجّل الدفع واطبع الفاتورة.')}</p>
           </div>
         </div>
 
@@ -805,6 +805,12 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 <span>{L('Amount (EGP)', 'المبلغ (ج.م)')}</span>
               </div>
               <div className="space-y-1 text-[10px]">
+                {!invoice.items.length && (
+                  <div className="flex justify-between text-gray-700">
+                    <span className="truncate pe-2">{L(invoice.month, cycleLabel(invoice.month, 'ar'))}</span>
+                    <span className="font-mono">{L('EGP', 'ج.م')} {subtotal.toLocaleString('en-US')}</span>
+                  </div>
+                )}
                 {invoice.items.map((item) => (
                   <div key={item.id} className="flex justify-between text-gray-700">
                     <span className="truncate pr-2">{item.description}</span>

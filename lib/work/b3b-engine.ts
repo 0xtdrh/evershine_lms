@@ -6,6 +6,7 @@
  *  S169  points + «employee of the month»
  */
 import { prisma } from '@/lib/prisma'
+import { arCount } from '@/lib/i18n/plural'
 import { checkPermission } from '@/lib/rbac'
 import { cairoToday, cairoMonthStart } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -27,7 +28,7 @@ export async function suggestions(user: User) {
   if (!can(user, 'create')) return []
   const since = new Date(Date.now() - 14 * 86_400_000)
   const [campuses, tracks, staffUsers, done] = await Promise.all([
-    prisma.campus.findMany({ where: { isActive: true, createdAt: { gte: since } }, select: { id: true, name: true, createdAt: true } }),
+    prisma.campus.findMany({ where: { isActive: true, createdAt: { gte: since } }, select: { id: true, name: true, createdAt: true, kind: true } }),
     prisma.track.findMany({ where: { createdAt: { gte: since } }, select: { id: true, name: true, createdAt: true } }),
     prisma.user.findMany({ where: { isActive: true, role: { in: STAFF as never }, createdAt: { gte: since } }, select: { id: true, createdAt: true } }),
     getSetting<string[]>(DONE_KEY, []),
@@ -83,7 +84,7 @@ export async function createMeeting(user: User, v: { title: string; date: string
     const t = await saveTask(user, null, { title: d.title, assigneeId: d.assigneeId || user.id, dueDate: d.dueDate || null, linkType: 'MEETING', linkId: m.id })
     await prisma.workTask.update({ where: { id: t.id }, data: { order: n++ } })
   }
-  await notifyUsers(attendeeIds.filter((id) => id !== user.id), 'WORK_TASK', { title: `Meeting notes: ${m.title}`, titleAr: `محضر اجتماع: ${m.title}`, message: `${n} decision(s)`, messageAr: `${n} قرار`, relatedId: m.id })
+  await notifyUsers(attendeeIds.filter((id) => id !== user.id), 'WORK_TASK', { title: `Meeting notes: ${m.title}`, titleAr: `محضر اجتماع: ${m.title}`, message: `${n} decision(s)`, messageAr: arCount(n, { one: 'قرار', two: 'قرارين', few: 'قرارات' }), relatedId: m.id })
   return { id: m.id, decisions: n }
 }
 

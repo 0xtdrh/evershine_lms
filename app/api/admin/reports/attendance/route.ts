@@ -33,6 +33,8 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const requestedCampusId = searchParams.get('campusId')
   // M0: groups of the person's places (the place filter can only narrow)
+  // ?month=YYYY-MM counts that month only; the «at risk» run always looks at the latest sessions
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.get('month') ?? '') ? searchParams.get('month') : null
   const places = narrow(await requestPlaces(session.user), requestedCampusId)
 
   const activeYear = await getActiveAcademicYear()
@@ -91,7 +93,7 @@ export async function GET(request: NextRequest) {
   >()
 
   const students = enrollments.map((e) => {
-    const records = e.attendanceRecords
+    const records = month ? e.attendanceRecords.filter((r) => r.attendanceDate.toISOString().startsWith(month)) : e.attendanceRecords
     const total = records.length
     const present = records.filter((r) => r.status === 'PRESENT').length
     const absent = records.filter((r) => r.status === 'ABSENT').length
@@ -104,7 +106,7 @@ export async function GET(request: NextRequest) {
     totalPresent += present + late
 
     let consecutiveUnexcusedAbsences = 0
-    for (const r of records) {
+    for (const r of e.attendanceRecords) {
       if (r.status === 'ABSENT') consecutiveUnexcusedAbsences++
       else break
     }
@@ -139,6 +141,7 @@ export async function GET(request: NextRequest) {
       registrationNumber: e.student.registrationNumber,
       classSection: groupLabel,
       campusName: e.classSection.campus.name,
+      classSectionId: groupKey,
       totalMarkedDays: total,
       present,
       absent,

@@ -107,7 +107,7 @@ export async function listTasks(user: User, q: { scope?: 'MINE' | 'GIVEN' | 'TEA
 
 export async function saveTask(user: User, id: string | null, v: { title: string; notes?: string | null; assigneeId?: string | null; dueDate?: string | null; priority?: Priority; repeat?: Repeat; projectId?: string | null; needsCheck?: boolean; linkType?: string | null; linkId?: string | null }) {
   const assigneeId = v.assigneeId || user.id
-  if (!(await mayAssignTo(user, assigneeId))) throw bad('FORBIDDEN', 'You can only give tasks to yourself', 'تقدر تدّي مهام لنفسك بس')
+  if (!(await mayAssignTo(user, assigneeId))) throw can(user, 'create') ? bad('FORBIDDEN', 'This person does not work in your places', 'الشخص ده مش من الناس اللي في أماكنك') : bad('FORBIDDEN', 'You can only give tasks to yourself', 'تقدر تدّي مهام لنفسك بس')
   if (v.projectId) await projectFor(user, v.projectId, true)
   const data = { title: v.title.trim().slice(0, 200), notes: v.notes?.trim() || null, assigneeId, dueDate: v.dueDate || null, priority: v.priority ?? 'NORMAL', repeat: v.repeat ?? 'NONE', projectId: v.projectId || null,
     ...(v.needsCheck !== undefined && { needsCheck: !!v.needsCheck }), ...(v.linkType !== undefined && { linkType: v.linkType || null, linkId: v.linkType ? v.linkId ?? null : null }) }
@@ -278,8 +278,10 @@ export async function workDailyJob() {
   for (const t of late) {
     const done = await prisma.workTask.updateMany({ where: { id: t.id, lateNotifiedAt: null }, data: { lateNotifiedAt: new Date() } })
     if (!done.count) continue
-    const places = await loadPlaces({ id: t.assigneeId, role: String((await prisma.user.findUnique({ where: { id: t.assigneeId }, select: { role: true } }))?.role ?? 'SECRETARY') })
-    const managers = (await managerUserIds(places.primary)).filter((x) => x !== t.assigneeId)
+    const role = String((await prisma.user.findUnique({ where: { id: t.assigneeId }, select: { role: true } }))?.role ?? 'SECRETARY')
+    const places = await loadPlaces({ id: t.assigneeId, role })
+    // the owner's own late task is not news for the people who work for him
+    const managers = role === 'SUPER_ADMIN' ? [] : (await managerUserIds(places.primary)).filter((x) => x !== t.assigneeId)
     const who = (await staffNames([t.assigneeId])).get(t.assigneeId) ?? ''
     await notifyUsers([t.assigneeId], 'WORK_TASK', { title: 'A task is late', titleAr: 'مهمة متأخرة', message: `${t.title} — ${t.dueDate}`, relatedId: t.id })
     await notifyUsers([...managers, ...(t.createdById !== t.assigneeId ? [t.createdById] : [])], 'WORK_TASK_LATE', { title: `Late task: ${who}`, titleAr: `مهمة متأخرة: ${who}`, message: `${t.title} — ${t.dueDate}`, relatedId: t.id })

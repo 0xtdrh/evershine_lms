@@ -8,6 +8,8 @@ import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
+import { shortDay } from '@/lib/dates/session-day'
+import { arCount } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -18,11 +20,13 @@ interface Decision { id: string; title: string; status: string; dueDate: string 
 interface Meeting { id: string; title: string; date: string; notes: string | null; by: string; attendees: { id: string; name: string }[]; decisions: Decision[]; previous: { id: string; title: string; date: string; decisions: Decision[] } | null }
 type Form = { title: string; date: string; attendeeIds: string[]; notes: string; previousId: string | null; decisions: { title: string; assigneeId: string; dueDate: string }[] }
 
+const when = (d: string) => shortDay(d, L('en', 'ar') === 'ar')
+const PERSON = { one: 'واحد حضر', two: 'اتنين حضروا', few: 'حضروا' }, DECISION = { one: 'قرار', two: 'قرارين', few: 'قرارات' }
 const done = (d: Decision) => (d.status === 'DONE' ? '✅' : d.dueDate && d.dueDate < cairoToday() ? '🔴' : '⏳')
 
 function DecisionList({ list }: { list: Decision[] }) {
   if (!list.length) return <p className="text-xs text-slate-400">—</p>
-  return <ul className="space-y-1">{list.map((d) => <li key={d.id} className="flex items-start gap-1.5 text-sm"><span>{done(d)}</span><span className="min-w-0 flex-1">{d.title} <span className="text-xs text-slate-500">— {d.assignee}{d.dueDate ? ` · ${d.dueDate}` : ''}</span></span></li>)}</ul>
+  return <ul className="space-y-1">{list.map((d) => <li key={d.id} className="flex items-start gap-1.5 text-sm"><span>{done(d)}</span><span className="min-w-0 flex-1">{d.title} <span className="text-xs text-slate-500">— {d.assignee}{d.dueDate ? ` · ${when(d.dueDate)}` : ''}</span></span></li>)}</ul>
 }
 
 function MeetingForm({ start, people, onDone }: { start: Form; people: { id: string; name: string }[]; onDone: () => void }) {
@@ -79,11 +83,11 @@ export function Meetings({ canCreate, people }: { canCreate: boolean; people: { 
         <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
           <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="block w-full text-start">
             <p className="font-semibold text-slate-900">🗓️ {r.title}</p>
-            <p className="text-[11px] text-slate-500">{r.date} · {r.attendees} {L('people', 'حضور')} · {r.decisions} {L('decisions', 'قرار')}{r.open ? ` · ${r.open} ${L('still open', 'لسه مفتوح')}` : ''}</p>
+            <p className="text-[11px] text-slate-500">{when(r.date)}{r.attendees ? ` · ${L(`${r.attendees} people`, arCount(r.attendees, PERSON))}` : ''} · {L(`${r.decisions} decision(s)`, arCount(r.decisions, DECISION))}{r.open ? ` · ${L(`${r.open} still open`, `${r.open} لسه`)}` : ''}</p>
           </button>
           {open === r.id && m && m.id === r.id && (
             <div className="mt-2 space-y-2 border-t border-slate-100 pt-2">
-              {m.previous && <div className="rounded-xl bg-amber-50 p-2"><p className="text-xs font-bold text-amber-900">{L('From the meeting before', 'من الاجتماع اللي قبله')} ({m.previous.date})</p><DecisionList list={m.previous.decisions} /></div>}
+              {m.previous && <div className="rounded-xl bg-amber-50 p-2"><p className="text-xs font-bold text-amber-900">{L('From the meeting before', 'من الاجتماع اللي قبله')} ({when(m.previous.date)})</p><DecisionList list={m.previous.decisions} /></div>}
               <p className="text-xs text-slate-500">{L('Came', 'حضر')}: {m.attendees.map((a) => a.name).join('، ') || '—'}</p>
               {m.notes && <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-slate-700">{m.notes}</p>}
               <p className="text-xs font-bold text-slate-600">{L('Decisions', 'القرارات')}</p>

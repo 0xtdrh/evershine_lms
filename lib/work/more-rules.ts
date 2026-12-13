@@ -55,7 +55,7 @@ export function mergeTemplates(saved: { key: string; data: unknown; active: bool
 export interface Suggestion { key: string; template: string; title: string; ref: string }
 export function projectSuggestions(input: {
   today: string
-  campuses: { id: string; name: string; createdAt: Date }[]
+  campuses: { id: string; name: string; createdAt: Date; kind?: string }[]
   tracks: { id: string; name: string; createdAt: Date }[]
   staff: { id: string; name: string; createdAt: Date }[]
   existingRefs: Set<string>
@@ -63,7 +63,9 @@ export function projectSuggestions(input: {
   const since = Date.parse(`${input.today}T00:00:00Z`) - 14 * 86_400_000
   const out: Suggestion[] = []
   const add = (s: Suggestion) => { if (!input.existingRefs.has(s.key)) out.push(s) }
-  for (const c of input.campuses) if (c.createdAt.getTime() >= since) add({ key: `NEW_BRANCH:${c.id}`, template: 'NEW_BRANCH', title: `فتح فرع ${c.name}`, ref: c.id })
+  for (const c of input.campuses) if (c.createdAt.getTime() >= since) add(c.kind === 'PARTNER'
+    ? { key: `NEW_BRANCH:${c.id}`, template: 'SCHOOL_PARTNER', title: `بداية الشغل في ${c.name}`, ref: c.id } // a partner's place is not a branch of ours
+    : { key: `NEW_BRANCH:${c.id}`, template: 'NEW_BRANCH', title: `فتح ${/^فرع\s/.test(c.name) ? '' : 'فرع '}${c.name}`, ref: c.id })
   for (const t of input.tracks) if (t.createdAt.getTime() >= since) add({ key: `NEW_TRACK:${t.id}`, template: 'NEW_TRACK', title: `إطلاق مسار ${t.name}`, ref: t.id })
   for (const p of input.staff) if (p.createdAt.getTime() >= since) add({ key: `STAFF_ONBOARDING:${p.id}`, template: 'STAFF_ONBOARDING', title: `موظف جديد: ${p.name}`, ref: p.id })
   if (Number(input.today.slice(8, 10)) >= 25) add({ key: `MONTH_END:${input.today.slice(0, 7)}`, template: 'MONTH_END', title: `آخر شهر ${input.today.slice(0, 7)}`, ref: input.today.slice(0, 7) })

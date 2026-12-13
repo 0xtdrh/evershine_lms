@@ -77,7 +77,7 @@ export function PointsBoard() {
   return (
     <section className="space-y-1.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
       <h2 className="font-bold text-emerald-900">🏅 {L('Points (last 30 days)', 'النقط (آخر 30 يوم)')}</h2>
-      <p className="text-xs text-emerald-800">{L('A task done on time = 1, important / urgent +1, automatic +1.', 'مهمة في معادها = 1، مهمة / عاجلة +1، تلقائية +1.')}</p>
+      <p className="text-xs text-emerald-800">{L('A task done on time = 1, important / urgent +1, automatic +1.', 'المهمة في معادها = نقطة، ولو مهمة أو عاجلة نقطة زيادة، ولو تلقائية نقطة زيادة.')}</p>
       {data.employeeOfMonth && <p className="rounded-xl bg-white p-2 font-semibold">⭐ {L('Employee of the month', 'موظف الشهر')} ({data.employeeOfMonth.month}): {data.employeeOfMonth.name} — {data.employeeOfMonth.points}</p>}
       {!data.board.length ? <p className="text-emerald-700">—</p> : data.board.map((b, i) => <p key={b.id} className="flex justify-between gap-2"><span>{i + 1}. {b.name}</span><b>{b.points}</b></p>)}
     </section>

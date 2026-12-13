@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,800;1,400;1,700;1,800&family=Inter:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -12,7 +11,7 @@
 
 :root {
   /* Font stacks */
-  --font-inter: 'Inter', var(--font-arabic, 'Segoe UI'), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-inter: var(--font-latin, 'Inter'), var(--font-arabic, 'Segoe UI'), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-manrope: 'Manrope', var(--font-arabic, 'Segoe UI'), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Semantic Colors */
@@ -583,8 +582,8 @@ html {
   --lp-shift-night: #0f2d52;
 
   /* Typography */
-  --lp-font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --lp-font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --lp-font-display: var(--font-playfair, 'Playfair Display'), Georgia, 'Times New Roman', serif;
+  --lp-font-body: var(--font-latin, 'Inter'), system-ui, -apple-system, sans-serif;
 
   /* Shadows */
   --lp-shadow-card: 0 2px 12px rgba(27, 79, 138, 0.08);

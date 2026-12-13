@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { IBM_Plex_Sans_Arabic } from "next/font/google"
+import { IBM_Plex_Sans_Arabic, Inter, Playfair_Display } from "next/font/google"
 import { DISPLAY_PREFS_SCRIPT } from "@/lib/ui/display-prefs";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,10 @@ import { FieldErrorMarker } from "@/components/layout/FieldErrorMarker";
 // S352 (screens, owner 5/12): ONE clear Arabic font for every screen (served from our own site by next/font).
 // Latin letters stay Inter; Arabic letters fall to this font through --font-inter / --font-manrope (globals.css).
 const arabicFont = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-arabic" });
+// Latin letters, also from our own site: a stylesheet from Google held every page back (10 s when the line to Google was down).
+// No fallback face: it would draw the Arabic letters before the Arabic font gets its turn.
+const latinFont = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-latin", adjustFontFallback: false });
+const displayFont = Playfair_Display({ subsets: ["latin"], weight: ["400", "700", "800"], style: ["normal", "italic"], display: "swap", variable: "--font-playfair", adjustFontFallback: false, preload: false });
 
 export const viewport: Viewport = {
   themeColor: "#0F4C81",
@@ -121,7 +125,7 @@ export const revalidate = 0;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={cn("h-full", arabicFont.variable)} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="en" className={cn("h-full", arabicFont.variable, latinFont.variable, displayFont.variable)} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/* Appearance (2026-10-16): the dark-mode colours the person chose, set before the page paints (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: "try{var p=localStorage.getItem('tn_palette');if(p==='dim'||p==='navy')document.documentElement.setAttribute('data-palette',p)}catch(e){}" }} />

@@ -6,6 +6,7 @@
  */
 
 import { cairoToday } from '@/lib/dates/cairo'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Fragment, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -47,7 +48,7 @@ function Stat({ label, value, hint, bad }: { label: string; value: string; hint?
 function Detail({ p }: { p: Perf }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label={L('Attendance of the groups', 'حضور الجروبات')} value={show(p.attendance.pct)} hint={`${p.groups.active} ${L('active groups', 'جروب شغال')} · ${p.groups.sessionsHeld} ${L('sessions', 'حصة')}`} bad={p.attendance.pct != null && p.attendance.pct < 75} />
+      <Stat label={L('Attendance of the groups', 'حضور الجروبات')} value={show(p.attendance.pct)} hint={L(`${p.groups.active} active groups · ${p.groups.sessionsHeld} sessions`, `${arCount(p.groups.active, AR_NOUN.group)} · ${arCount(p.groups.sessionsHeld, AR_NOUN.session)}`)} bad={p.attendance.pct != null && p.attendance.pct < 75} />
       <Stat label={L('Session ratings (faces)', 'تقييم الحصص (الوشوش)')} value={p.ratings.sessionFaces.average == null ? '—' : `${p.ratings.sessionFaces.average} / 4`} hint={`${p.ratings.sessionFaces.count} ${L('ratings', 'تقييم')}`} bad={p.ratings.sessionFaces.average != null && p.ratings.sessionFaces.average < 2.5} />
       <Stat label={L('Parents rate the instructor', 'أولياء الأمور بيقيّموا المدرب')} value={p.ratings.parentsOnInstructor.average == null ? '—' : `${p.ratings.parentsOnInstructor.average} / 5`} hint={`${p.ratings.parentsOnInstructor.count} ${L('surveys', 'استبيان')}`} bad={p.ratings.parentsOnInstructor.average != null && p.ratings.parentsOnInstructor.average < 3.5} />
       <Stat label={L('Renewal rate', 'نسبة التجديد')} value={show(p.renewal.pct)} hint={`${p.renewal.yes} / ${p.renewal.answered} ${L('answered yes', 'قالوا أيوه')}`} bad={p.renewal.pct != null && p.renewal.pct < 60} />
@@ -119,7 +120,7 @@ export default function TeacherPerformancePage() {
                   {data.rows.map((p) => (
                     <Fragment key={p.teacher.id}>
                       <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => setOpen(open === p.teacher.id ? null : p.teacher.id)}>
-                        <td className="px-2 py-2"><span className="font-medium text-slate-800">{p.teacher.name}</span><div className="text-xs text-slate-400">{p.teacher.campus} · {p.groups.active} {L('groups', 'جروب')}</div></td>
+                        <td className="min-w-36 px-2 py-2"><span className="font-medium text-slate-800">{p.teacher.name}</span><div className="text-xs text-slate-400">{p.teacher.campus} · {L(`${p.groups.active} group(s)`, arCount(p.groups.active, AR_NOUN.group))}</div></td>
                         <td className={`px-2 py-2 ${p.attendance.pct != null && p.attendance.pct < 75 ? 'font-semibold text-rose-600' : ''}`}>{show(p.attendance.pct)}</td>
                         <td className="px-2 py-2">{p.ratings.sessionFaces.average ?? '—'}</td>
                         <td className="px-2 py-2">{p.ratings.parentsOnInstructor.average ?? '—'}</td>
