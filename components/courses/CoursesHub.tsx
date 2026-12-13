@@ -58,6 +58,8 @@ export function CoursesHub() {
   // on a phone the courses are one row: the open one is brought into sight
   useEffect(() => { chosen.current?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [item?.id])
 
+  const chosenTab = useRef<HTMLButtonElement>(null)
+  useEffect(() => { chosenTab.current?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [item?.id, at.tab])
   if (!ready) return <ScreenSkeleton />
   if (!allowed) return <AccessDenied title={L('Courses', 'الكورسات')} message={L("You don't have access to the courses page.", 'مش عندك صلاحية لصفحة الكورسات.')} />
   const access = data?.access
@@ -74,7 +76,6 @@ export function CoursesHub() {
           { label: L('Templates of ways', 'قوالب الحضور'), icon: LayoutTemplate, onClick: () => setTemplates(!templates), hidden: !can('class_sections', 'update') },
           { label: L('Tracks with several courses', 'تراكات فيها أكتر من كورس'), icon: ListTree, href: '/dashboard/course-config', hidden: !can('class_sections', 'create') },
         ]} />
-      <DataExchangeButtons dataset="courseStructure" />
       {templates && <TemplatesManager canEdit={can('class_sections', 'update')} />}
       {error ? <p className="rounded-xl bg-rose-50 p-4 text-sm font-semibold text-rose-800">{(error as Error).message}</p> : isLoading ? <ScreenSkeleton /> : !item || !access ? (
         <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-500">{L('No courses yet. Start with the first one.', 'لسه مفيش كورسات. ابدأ بأول واحد.')}</p>
@@ -107,7 +108,7 @@ export function CoursesHub() {
               </div>
             </div>
             <div role="tablist" aria-label={item.name} className="flex gap-2 overflow-x-auto pb-1">
-              {tabs.map((t) => <button key={t} role="tab" aria-selected={t === tab} type="button" onClick={() => go(keyOf(item), t)} className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold ${t === tab ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{tabText(t)}</button>)}
+              {tabs.map((t) => <button key={t} ref={t === tab ? chosenTab : undefined} role="tab" aria-selected={t === tab} type="button" onClick={() => go(keyOf(item), t)} className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold ${t === tab ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{tabText(t)}</button>)}
             </div>
             <div role="tabpanel" aria-label={tabText(tab)} key={`${keyOf(item)}:${tab}`}>
               {tab === 'overview' && <HubOverview item={item} detail={detail} access={access} go={(t) => go(keyOf(item), t)} editDetails={() => setDialog('edit')} />}
@@ -122,6 +123,7 @@ export function CoursesHub() {
       )}
       {dialog === 'new' && <NewCourseDialog onClose={() => setDialog(null)} onMade={(id) => { setDialog(null); go(`TRACK:${id}`, 'overview') }} />}
       {dialog === 'edit' && item && <EditCourseDialog key={keyOf(item)} item={item} onClose={() => setDialog(null)} />}
+      <DataExchangeButtons dataset="courseStructure" />
     </PageFrame>
   )
 }

@@ -6,6 +6,9 @@ import { prisma } from '@/lib/prisma'
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
+/** The folder of the running build (the same switch next.config.ts reads). */
+const DIST = process.env.NEXT_DIST_DIR || '.next'
+
 type Check = {
   ok: boolean
   detail?: string
@@ -13,7 +16,7 @@ type Check = {
 
 async function readBuildId(): Promise<Check & { buildId?: string }> {
   try {
-    const buildId = (await readFile(path.join(process.cwd(), '.next', 'BUILD_ID'), 'utf8')).trim()
+    const buildId = (await readFile(path.join(process.cwd(), DIST, 'BUILD_ID'), 'utf8')).trim()
     return { ok: Boolean(buildId), buildId: buildId || undefined }
   } catch {
     return { ok: false, detail: '.next/BUILD_ID is missing' }
@@ -22,7 +25,7 @@ async function readBuildId(): Promise<Check & { buildId?: string }> {
 
 async function checkStaticAssets(): Promise<Check> {
   try {
-    await access(path.join(process.cwd(), '.next', 'static'))
+    await access(path.join(process.cwd(), DIST, 'static'))
     return { ok: true }
   } catch {
     return { ok: false, detail: '.next/static is missing' }
