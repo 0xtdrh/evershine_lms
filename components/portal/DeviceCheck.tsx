@@ -8,8 +8,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
+import { useEscape } from '@/hooks/use-escape'
 
 export function DeviceCheck({ onClose }: { onClose: () => void }) {
+  useEscape(onClose)
   const video = useRef<HTMLVideoElement>(null)
   const [state, setState] = useState<'asking' | 'ok' | 'denied' | 'none' | 'unsupported'>('asking')
   const [cam, setCam] = useState(false)

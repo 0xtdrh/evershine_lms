@@ -29,7 +29,7 @@ interface ListData {
   can: { close: boolean; reopen: boolean; settings: boolean }
 }
 interface ReportHead { totals: { netIncome: number; expenses: number; salaries: number; profit: number }; invoices: { count: number }; refunds: { count: number }; payHidden?: boolean }
-interface PendingData { total: number; items: { key: string; count: number; en: string; ar: string; href: string }[] }
+interface PendingData { total: number; branches?: { id: string; name: string; status: 'LOCKED' | 'OPEN' | 'NONE' }[]; items: { key: string; count: number; en: string; ar: string; href: string }[] }
 
 const scopeName = (s: { campusId: string | null; name: string }) => (s.campusId ? s.name : L('Whole company', 'الشركة كلها'))
 const fmt = (iso: string | null, ar: boolean) => (iso ? new Date(iso).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }) : '')
@@ -44,7 +44,7 @@ function StatusBadge({ r }: { r: MonthRow }) {
   return <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{L('Open', 'مفتوح')}</span>
 }
 
-function ClosePanel({ ym, scope, onDone }: { ym: string; scope: { campusId: string | null; name: string }; onDone: () => void }) {
+function ClosePanel({ ym, scope, onDone, onBranch }: { ym: string; scope: { campusId: string | null; name: string }; onDone: () => void; onBranch: (id: string) => void }) {
   const ar = useI18n().locale === 'ar'
   const q = `ym=${ym}${scope.campusId ? `&campusId=${scope.campusId}` : ''}`
   const { data, isLoading } = useQuery({ queryKey: ['month-close-pending', q], queryFn: () => fetchApi<PendingData>(`/api/month-close/pending?${q}`) })
@@ -56,6 +56,7 @@ function ClosePanel({ ym, scope, onDone }: { ym: string; scope: { campusId: stri
     onError: (e: Error) => notify.error(e.message),
   })
   const r = rep?.report
+  const openBranches = (data?.branches ?? []).filter((b) => b.status !== 'LOCKED')
   const money = (n: number) => `${Math.round(n).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`
   const confirmClose = async () => {
     const extra = data && data.total > 0 ? L(` ${data.total} thing(s) are still waiting.`, ` لسه فيه ${data.total} حاجة مستنية.`) : ''
@@ -75,6 +76,20 @@ function ClosePanel({ ym, scope, onDone }: { ym: string; scope: { campusId: stri
           ))}
         </ul>
       )}
+      {/* NB16 (owner 13/12): the company closes after its branches */}
+      {data?.branches && data.branches.length > 0 && (
+        <div className={`rounded-md border p-2 ${openBranches.length ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`} data-testid="close-branches">
+          <p className="mb-1 text-xs font-semibold">{openBranches.length ? L('Close these branches first', 'اقفل الفروع دي الأول') : L('Every branch is closed', 'كل الفروع مقفولة')}</p>
+          <ul className="space-y-1">
+            {data.branches.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className={b.status === 'LOCKED' ? 'text-emerald-700' : 'text-amber-900'}>{b.status === 'LOCKED' ? '✓' : '✗'} {b.name}</span>
+                {b.status !== 'LOCKED' && <button type="button" className="min-h-9 px-2 text-xs font-semibold text-indigo-700 underline" onClick={() => onBranch(b.id)}>{L('Close it', 'اقفله')}</button>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {r && (
         <div className="rounded-md border border-slate-200 bg-white p-2">
           <p className="mb-1 text-xs font-semibold text-slate-500">{L('What will be frozen', 'اللي هيتجمّد')}</p>
@@ -90,7 +105,7 @@ function ClosePanel({ ym, scope, onDone }: { ym: string; scope: { campusId: stri
       )}
       <p className="text-xs text-slate-600">{L('After closing, nothing dated in this month can be added, changed or deleted, and the monthly report is saved as it is now. A late payment on an old invoice is still recorded — in the current month.', 'بعد القفل محدش يقدر يضيف أو يعدّل أو يمسح حاجة بتاريخ الشهر ده، والتقرير الشهري بيتحفظ زي ما هو دلوقتي. الدفعة المتأخرة على فاتورة قديمة بتتسجل عادي — في الشهر الحالي.')}</p>
       <div className="flex gap-2">
-        <Button size="sm" disabled={!data || close.isPending} onClick={confirmClose}>
+        <Button size="sm" disabled={!data || openBranches.length > 0 || close.isPending} onClick={confirmClose}>
           {close.isPending ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <Lock className="me-1 h-4 w-4" />}
           {data && data.total > 0 ? L('Close anyway', 'اقفل برضه') : L('Close the month', 'اقفل الشهر')}
         </Button>
@@ -128,7 +143,7 @@ function SettingsTab({ s, canSave }: { s: MonthCloseSettings; canSave: boolean }
     <Card><CardContent className="space-y-3 p-4 text-sm">
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={v.autoLock} disabled={!canSave} onChange={(e) => setV({ ...v, autoLock: e.target.checked })} />
-        {L('Close last month automatically (whole company)', 'اقفل الشهر اللي فات تلقائياً (الشركة كلها)')}
+        {L('Close last month automatically (every branch, then the company)', 'اقفل الشهر اللي فات تلقائياً (كل الفروع وبعدها الشركة)')}
       </label>
       <label className="flex items-center gap-2">
         {L('On day', 'يوم')}
@@ -198,7 +213,7 @@ export default function MonthClosePage() {
                       {data.can.reopen && r.status === 'LOCKED' && !r.byCompany && <Button size="sm" variant="outline" onClick={() => setOpen({ ym: r.ym, kind: 'reopen' })}><LockOpen className="me-1 h-4 w-4" />{L('Reopen', 'افتح')}</Button>}
                     </div>
                   </div>
-                  {open?.ym === r.ym && open.kind === 'close' && <ClosePanel ym={r.ym} scope={scope} onDone={done} />}
+                  {open?.ym === r.ym && open.kind === 'close' && <ClosePanel key={r.scopeKey} ym={r.ym} scope={scope} onDone={done} onBranch={(id) => { const i = data.scopes.findIndex((s) => s.campusId === id); if (i >= 0) { setScopeIdx(i); setOpen({ ym: r.ym, kind: 'close' }) } }} />}
                   {open?.ym === r.ym && open.kind === 'reopen' && <ReopenPanel ym={r.ym} scope={scope} onDone={done} />}
                 </div>
               ))}

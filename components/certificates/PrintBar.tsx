@@ -3,8 +3,9 @@
 /** 9-ب batch 3: the bar above the printed certificates (not printed): print, front only / both sides, and the print is written in each certificate's history. */
 import { useState } from 'react'
 import { Printer } from 'lucide-react'
+import { LANG_LABELS, LANGS, type Lang } from '@/lib/certificates/design'
 
-export function PrintBar({ ids, count, skipped, anyBack, both, family = false, noLog = false }: { ids: string[]; count: number; skipped: number; anyBack: boolean; both: boolean; family?: boolean; noLog?: boolean }) {
+export function PrintBar({ ids, count, skipped, anyBack, both, family = false, noLog = false, lang = null }: { ids: string[]; count: number; skipped: number; anyBack: boolean; both: boolean; family?: boolean; noLog?: boolean; lang?: Lang | null }) {
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const go = async () => {
@@ -23,6 +24,7 @@ export function PrintBar({ ids, count, skipped, anyBack, both, family = false, n
     window.print()
   }
   const url = (sides: string) => { const u = new URL(window.location.href); u.searchParams.set('sides', sides); return u.toString() }
+  const pickLang = (v: string) => { const u = new URL(window.location.href); if (v) u.searchParams.set('lang', v); else u.searchParams.delete('lang'); window.location.href = u.toString() }
   return (
     <div className="tn-no-print" dir="rtl" style={{ position: 'sticky', top: 0, zIndex: 10, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'center', padding: 12, background: '#0f172a', color: '#fff', fontFamily: 'sans-serif' }}>
       <b>{count} شهادة</b>
@@ -33,6 +35,14 @@ export function PrintBar({ ids, count, skipped, anyBack, both, family = false, n
           <a href={both ? undefined : url('both')} style={{ color: both ? '#a5b4fc' : '#fff', marginInline: 6 }}>الوش والضهر</a>·
           <a href={both ? url('front') : undefined} style={{ color: !both ? '#a5b4fc' : '#fff', marginInline: 6 }}>الوش بس</a>
         </span>
+      ) : null}
+      {!family && !noLog ? (
+        <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 13 }}>اللغة
+          <select value={lang ?? ''} onChange={(e) => pickLang(e.target.value)} style={{ minHeight: 40, borderRadius: 8, padding: '0 8px', color: '#0f172a', background: '#fff' }}>
+            <option value="">زي التصميم</option>
+            {LANGS.map((l) => <option key={l} value={l}>{LANG_LABELS[l][1]}</option>)}
+          </select>
+        </label>
       ) : null}
       <button type="button" disabled={busy || !count} onClick={go} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', background: '#4f46e5', color: '#fff', border: 0, borderRadius: 10, padding: '10px 18px', fontWeight: 700, cursor: 'pointer' }}>
         <Printer size={18} /> اطبع

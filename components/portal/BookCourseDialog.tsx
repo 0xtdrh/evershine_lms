@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n, dayName } from '@/lib/i18n/client'
+import { useEscape } from '@/hooks/use-escape'
 import { browserZone, slotInZone } from '@/lib/dates/zones'
 
 type Group = { id: string; name: string; campusId: string; campusName: string; online: boolean; slots: { dayOfWeek: number; time: string }[]; startDate: string | null; free: number | null; full: boolean; price: number; installments: boolean }
@@ -33,6 +34,7 @@ const opt = (on: boolean) => `w-full rounded-xl border-2 p-3 text-start transiti
 
 export function BookCourseDialog({ person, slug, link, onClose }: { person: string; slug: string; link?: string | null; onClose: () => void }) {
   const { locale } = useI18n()
+  useEscape(onClose)
   const ar = locale === 'ar'
   const t = (x: { en: string; ar: string }) => (ar ? x.ar : x.en)
   const bi = (m: string) => (m.includes(' · ') ? m.split(' · ')[ar ? 1 : 0] : m)

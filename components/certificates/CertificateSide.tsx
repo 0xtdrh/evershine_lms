@@ -2,7 +2,7 @@
  * 9-ب batch 3 (10/12): one side of a certificate (front or back) — background + fields placed in % of the page.
  * Used by the print page and the designer preview (same drawing → what you see is what prints).
  */
-import { fieldText, type Side, type TemplateDesign, type PrintData, type LayoutItem } from '@/lib/certificates/design'
+import { fieldLines, type Side, type TemplateDesign, type PrintData, type LayoutItem } from '@/lib/certificates/design'
 
 const shift = (a: LayoutItem['align']) => (a === 'left' ? 'translate(0,-50%)' : a === 'right' ? 'translate(-100%,-50%)' : 'translate(-50%,-50%)')
 
@@ -56,7 +56,12 @@ export function CertificateSide({ side, design, data, qr, plain, unit = 'mm', he
             </div>
           )
         }
-        return <div key={i} dir="auto" onPointerDown={down} style={{ ...base, fontSize: len(f.size) }}>{fieldText(f.key, data, design.language, f.text) || (onItemPointerDown ? `[${f.key}]` : '')}</div>
+        const lines = fieldLines(f.key, data, design.language, f.text)
+        return (
+          <div key={i} dir="auto" onPointerDown={down} style={{ ...base, fontSize: len(f.size) }}>
+            {lines.length > 1 ? lines.map((t, k) => <div key={k} dir="auto" style={{ textAlign: f.align, ...(k ? { fontSize: '0.8em' } : {}) }}>{t}</div>) : lines[0] ?? (onItemPointerDown ? `[${f.key}]` : '')}
+          </div>
+        )
       })}
     </div>
   )

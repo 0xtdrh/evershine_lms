@@ -3,6 +3,7 @@
  * S708 (owner 11/12): «حائط الشهادات» — every open certificate of the student in one place, on the profile (tab
  * «إنجازاتي»). Parent / student only (the same /api/certificates/mine rules: revealed + paid; waiting ones show as «جاية»).
  */
+import { certTitleIn } from '@/lib/certificates/title'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Award } from 'lucide-react'
@@ -31,7 +32,7 @@ export function CertificateWall({ studentId, asParent }: { studentId: string; as
         {open.map((c) => (
           <Link key={c.id} href="/dashboard/certificates" className="rounded-xl border border-amber-200 bg-white p-3 text-center shadow-sm">
             <div className="text-2xl" aria-hidden>🏅</div>
-            <p className="mt-1 line-clamp-2 text-sm font-semibold text-slate-800">{c.title}</p>
+            <p className="mt-1 line-clamp-2 text-sm font-semibold text-slate-800">{certTitleIn(c.title, L('en', 'ar') as 'en' | 'ar')}</p>
             <p className="mt-1 text-xs text-slate-500">{new Date(c.issuedDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
           </Link>
         ))}

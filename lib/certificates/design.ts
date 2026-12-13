@@ -12,6 +12,8 @@
  * - Positions are in % of the page (x, y = the anchor point), so the same layout prints on any size.
  */
 
+import { certTitleIn, levelNameIn } from './title'
+
 export const FIELD_KEYS = [
   'studentName', 'studentNameAr', 'studentNameEn', 'title', 'courseName', 'levelName', 'trackName', 'campusName',
   'issueDate', 'certificateId', 'qrCode', 'finalScore', 'signature1', 'signature2', 'signature3', 'text',
@@ -37,8 +39,18 @@ export const FIELD_LABELS: Record<FieldKey, [string, string]> = {
   text: ['Free text', 'نص حر'],
 }
 
-export type Lang = 'AR' | 'EN' | 'BOTH'
-export const LANGS: Lang[] = ['AR', 'EN', 'BOTH']
+/**
+ * S890 (owner 13/12): Arabic only · English only · TWO = two separate certificates (an Arabic copy and an English copy,
+ * the same number) · BOTH = the two languages on the same certificate.
+ */
+export type Lang = 'AR' | 'EN' | 'BOTH' | 'TWO'
+export const LANGS: Lang[] = ['AR', 'EN', 'TWO', 'BOTH']
+export const LANG_LABELS: Record<Lang, [string, string]> = {
+  AR: ['Arabic only', 'عربي بس'],
+  EN: ['English only', 'إنجليزي بس'],
+  TWO: ['Two certificates (Arabic + English)', 'شهادتين (عربي + إنجليزي)'],
+  BOTH: ['Arabic + English on one certificate', 'عربي + إنجليزي في نفس الشهادة'],
+}
 
 export interface LayoutItem {
   key: FieldKey
@@ -55,7 +67,12 @@ export interface LayoutItem {
 
 export interface Signature { name: string; title: string; imageUrl?: string | null }
 
-export interface Side { backgroundUrl: string | null; layout: LayoutItem[] }
+export interface Side {
+  backgroundUrl: string | null
+  /** language TWO: the picture of the English copy (none = the same picture as the Arabic one) */
+  backgroundUrlEn?: string | null
+  layout: LayoutItem[]
+}
 
 export interface TemplateDesign {
   language: Lang
@@ -111,7 +128,8 @@ export function cleanSignatures(raw: unknown): Signature[] {
 export function cleanSide(raw: unknown): Side | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
-  return { backgroundUrl: safeUrl(r.backgroundUrl), layout: cleanLayout(r.layout) }
+  const en = safeUrl(r.backgroundUrlEn)
+  return { backgroundUrl: safeUrl(r.backgroundUrl), ...(en ? { backgroundUrlEn: en } : {}), layout: cleanLayout(r.layout) }
 }
 
 /** What the designer may save. Problems come back as [en, ar] (nothing saved when any). */
@@ -127,6 +145,26 @@ export function checkDesign(d: TemplateDesign): [string, string][] {
   if (d.back && !d.back.backgroundUrl && !d.back.layout.length) p.push(['The back is on but empty — upload it or switch it off', 'الضهر شغال بس فاضي — ارفعه أو اقفله'])
   if (d.scopeType !== 'COMPANY' && !d.scopeId) p.push(['Pick which branch / track / course / level', 'اختار أنهي فرع / مسار / كورس / ليفل'])
   return p
+}
+
+// ── the certificates that come out of one design ─────────────────────────────────────────────────────────────
+
+/** One design per printed copy: TWO gives an Arabic copy then an English copy, every other language gives itself. */
+export function copiesOf(d: TemplateDesign): TemplateDesign[] {
+  if (d.language !== 'TWO') return [d]
+  const en = (s: Side): Side => ({ ...s, backgroundUrl: s.backgroundUrlEn || s.backgroundUrl })
+  return [{ ...d, language: 'AR' }, { ...d, language: 'EN', front: en(d.front), back: d.back ? en(d.back) : null }]
+}
+
+/** The same design in another language (the print page lets the team choose for one print). */
+export const inLanguage = (d: TemplateDesign, lang: Lang | null): TemplateDesign => (lang ? { ...d, language: lang } : d)
+
+/** No design saved for a certificate → a clean built-in frame in the language of the settings. */
+export function plainDesign(lang: Lang): TemplateDesign {
+  return {
+    language: lang, certType: null, scopeType: 'COMPANY', scopeId: null, orientation: 'landscape', signatures: [],
+    front: { backgroundUrl: null, layout: starterLayout(lang, 0) }, back: null,
+  }
 }
 
 // ── which template prints a certificate ──────────────────────────────────────────────────────────────────────
@@ -192,27 +230,49 @@ export function dateText(ymd: string, lang: Lang): string {
   return lang === 'AR' ? ar : lang === 'EN' ? en : `${en} · ${ar}`
 }
 
+/** Free text may hold both languages: «We certify that || نشهد أن» → each copy takes its side. */
+function freeParts(free: string): { ar: string; en: string } {
+  const parts = free.split('||').map((p) => p.trim()).filter(Boolean)
+  const ar = parts.find((p) => /[\u0600-\u06FF]/.test(p))
+  const en = parts.find((p) => !/[\u0600-\u06FF]/.test(p))
+  return { ar: ar ?? en ?? '', en: en ?? ar ?? '' }
+}
+const uniq = (a: string[]) => [...new Set(a.filter(Boolean))]
+
 /** The text of one field (signatures and the QR are drawn, not written: they return ''). */
 export function fieldText(key: FieldKey, d: PrintData, lang: Lang, free?: string): string {
   const name = lang === 'AR' ? d.nameAr || d.nameEn : lang === 'EN' ? d.nameEn : [d.nameEn, d.nameAr].filter(Boolean).join(' — ')
+  const level = !d.level ? '' : lang === 'AR' ? levelNameIn(d.level, 'ar') : lang === 'EN' ? levelNameIn(d.level, 'en') : uniq([levelNameIn(d.level, 'en'), levelNameIn(d.level, 'ar')]).join(' · ')
   switch (key) {
     case 'studentName': return name
     case 'studentNameAr': return d.nameAr || d.nameEn
     case 'studentNameEn': return d.nameEn
-    case 'title': return d.title
+    case 'title': return lang === 'AR' ? certTitleIn(d.title, 'ar') : lang === 'EN' ? certTitleIn(d.title, 'en') : uniq([certTitleIn(d.title, 'ar'), certTitleIn(d.title, 'en')]).join(' · ')
     case 'courseName': return d.course ?? ''
-    case 'levelName': return d.level ?? ''
+    case 'levelName': return level
     case 'trackName': return d.track ?? ''
     case 'campusName': return d.campus ?? ''
     case 'issueDate': return dateText(d.issuedOn, lang)
     case 'certificateId': return d.number
     case 'finalScore': return d.finalScore != null ? `${Math.round(d.finalScore)}%` : ''
-    case 'text':
-      return String(free ?? '')
-        .split('{name}').join(name).split('{course}').join(d.course ?? '').split('{level}').join(d.level ?? '')
+    case 'text': {
+      const f = String(free ?? '')
+      const p = f.includes('||') ? freeParts(f) : null
+      return (p ? (lang === 'AR' ? p.ar : lang === 'EN' ? p.en : uniq([p.ar, p.en]).join(' · ')) : f)
+        .split('{name}').join(name).split('{course}').join(d.course ?? '').split('{level}').join(level)
         .split('{date}').join(dateText(d.issuedOn, lang)).split('{number}').join(d.number)
+    }
     default: return ''
   }
+}
+
+/** The lines drawn: with both languages on one certificate, a title / free text takes two lines so it never runs off the page. */
+export function fieldLines(key: FieldKey, d: PrintData, lang: Lang, free?: string): string[] {
+  if ((lang === 'BOTH' || lang === 'TWO') && (key === 'title' || (key === 'text' && String(free ?? '').includes('||')))) {
+    return uniq([fieldText(key, d, 'AR', free), fieldText(key, d, 'EN', free)])
+  }
+  const t = fieldText(key, d, lang, free)
+  return t ? [t] : []
 }
 
 /** A ready-made layout for a new template (the owner can drag everything after). */

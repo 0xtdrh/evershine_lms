@@ -483,12 +483,12 @@ export async function studentLessonAccess(studentId: string, groupId: string, se
   if (!(await studentInGroup(studentId, groupId))) return { ok: false, code: 'FORBIDDEN', message: 'Not your group' }
   // FIN-2: an unpaid platform fee set to "lock the learning platform"
   if ((await (await import('@/lib/fees-extra/engine')).feeConsequences(studentId)).has('LOCK_LMS')) {
-    return { ok: false, code: 'FEES_UNPAID', message: 'The platform fee is not paid yet — lessons open again once it is paid. / رسوم المنصة لسه مااتدفعتش — الدروس هتفتح أول ما تتدفع.' }
+    return { ok: false, code: 'FEES_UNPAID', message: 'The platform fee is not paid yet — lessons open again once it is paid. · رسوم المنصة لسه مااتدفعتش — الدروس هتفتح أول ما تتدفع.' }
   }
   const gl = await groupLessons(groupId, { studentId })
   const state = gl?.sessions.find((s) => s.id === sessionId)
   if (!gl || !state) return { ok: false, code: 'NOT_FOUND', message: 'Lesson not found' }
-  if (!state.open) return { ok: false, code: 'LOCKED', message: state.lockedReason ? `${state.lockedReason.en} / ${state.lockedReason.ar}` : 'This lesson is not open yet' }
+  if (!state.open) return { ok: false, code: 'LOCKED', message: state.lockedReason ? `${state.lockedReason.en} · ${state.lockedReason.ar}` : 'This lesson is not open yet' }
   return { ok: true, group: gl, state }
 }
 

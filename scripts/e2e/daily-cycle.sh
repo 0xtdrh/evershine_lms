@@ -2436,6 +2436,11 @@ check "the checklist before closing answers (things still waiting in that month)
 check "a secretary cannot close a month" "$(secapi POST /api/month-close "{\"ym\":\"$LM\"}" | jq_ "d['error']['code']")" "FORBIDDEN"
 check "a branch accountant cannot close the whole company" "$(mcacc POST /api/month-close "{\"ym\":\"$LM\"}" | jq_ "d['error']['code']")" "FORBIDDEN"
 check "this month (not over) cannot be closed" "$(api POST /api/month-close "{\"ym\":\"$(cairo +%Y-%m)\"}" | jq_ "d['success']")" "False"
+# NB16 (owner 13/12): the company waits until every branch with money in that month is closed
+check "NB16: closing the company while branches are open is refused and names them" "$(api POST /api/month-close "{\"ym\":\"$LM\"}" | CN="$(M "SELECT name FROM Campus WHERE id='$CAMPUS'")" PYTHONUTF8=1 jq_ "(d['error']['code'], __import__('os').environ['CN'] in d['error']['message'])")/$(M "SELECT COUNT(*) FROM MonthLock WHERE ym='$LM'")" "('CONFLICT', True)/0"
+check "NB16: the checklist lists the branches with their state (both e2e branches still open)" "$(api GET "/api/month-close/pending?ym=$LM" | jq_ "sorted(b['status'] for b in d['data']['branches'] if b['id'] in ('$CAMPUS','$OTHERC'))")" "['NONE', 'NONE']"
+for c in $(api GET "/api/month-close/pending?ym=$LM" | jq_ "' '.join(b['id'] for b in d['data']['branches'])" | tr -d '\r'); do api POST /api/month-close "{\"ym\":\"$LM\",\"campusId\":\"$c\"}" >/dev/null; done
+check "NB16: after closing them all, every branch shows closed" "$(api GET "/api/month-close/pending?ym=$LM" | jq_ "set(b['status'] for b in d['data']['branches'])")" "{'LOCKED'}"
 check "the admin closes last month for the whole company (report saved with it)" "$(api POST /api/month-close "{\"ym\":\"$LM\"}" | jq_ "d['success']")/$(M "SELECT CONCAT(status,'/',snapshot IS NOT NULL) FROM MonthLock WHERE ym='$LM' AND scopeKey='ALL'")" "True/LOCKED/1"
 check "closing it twice is refused" "$(api POST /api/month-close "{\"ym\":\"$LM\"}" | jq_ "d['error']['code']")" "CONFLICT"
 check "editing an expense of the closed month -> 409 MONTH_LOCKED with the reason in Arabic" "$(api PATCH /api/accountant/expenses/$MCE '{"amount":450}' | PYTHONUTF8=1 jq_ "(d['error']['code'], '\u0645\u0642\u0641\u0648\u0644' in d['error']['message'])")/$(M "SELECT amount FROM Expense WHERE id='$MCE'")" "('MONTH_LOCKED', True)/400.00"
@@ -2451,8 +2456,11 @@ check "…its expenses include the closed-month rent, and profit = net income - 
 check "live numbers on request; Excel download" "$(api GET "/api/month-close/report?ym=$LM&live=1" | jq_ "d['data']['frozen']")/$(curl -s -b "$JAR" -o /dev/null -w '%{http_code} %{content_type}' "$B/api/month-close/report?ym=$LM&format=xlsx")" "False/200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 check "the branch accountant sees his branch report, not the company one; a secretary sees none" "$(code_with "$MCJ" "/api/month-close/report?ym=$LM&campusId=$CAMPUS")/$(code_with "$MCJ" "/api/month-close/report?ym=$LM")/$(code_with "$SECJ" "/api/month-close/report?ym=$LM&campusId=$CAMPUS")" "200/403/403"
 check "the months list shows the branch as closed by the company close" "$(mcacc GET /api/month-close | jq_ "[(r['status'], r['byCompany']) for r in d['data']['rows'] if r['ym']=='$LM' and r['campusId']=='$CAMPUS']")" "[('LOCKED', True)]"
+check "NB16: a branch cannot be reopened alone while the company is closed" "$(api POST /api/month-close/reopen "{\"ym\":\"$LM\",\"campusId\":\"$CAMPUS\",\"reason\":\"E2E branch alone\"}" | jq_ "d['error']['code']")" "CONFLICT"
 check "the accountant cannot reopen; reopening without a reason is refused" "$(mcacc POST /api/month-close/reopen "{\"ym\":\"$LM\",\"reason\":\"mistake found\"}" | jq_ "d['error']['code']")/$(api POST /api/month-close/reopen "{\"ym\":\"$LM\",\"reason\":\"x\"}" | jq_ "d['success']")" "FORBIDDEN/False"
 check "the Super Admin reopens with a reason (kept in the history)" "$(api POST /api/month-close/reopen "{\"ym\":\"$LM\",\"reason\":\"E2E correction of rent\"}" | jq_ "d['success']")/$(api GET "/api/month-close/history?ym=$LM" | jq_ "[e['action'] for e in d['data']][:2]")" "True/['REOPEN', 'LOCK']"
+check "NB16: the branch stays closed after the company is reopened, until it is reopened too" "$(api PATCH /api/accountant/expenses/$MCE '{"amount":420}' | jq_ "d['error']['code']")" "MONTH_LOCKED"
+for c in $CAMPUS $OTHERC; do api POST /api/month-close/reopen "{\"ym\":\"$LM\",\"campusId\":\"$c\",\"reason\":\"E2E correction of rent\"}" >/dev/null; done
 check "after reopening the expense can be changed again" "$(api PATCH /api/accountant/expenses/$MCE '{"amount":420}' | jq_ "d['success']")" "True"
 check "the branch accountant closes last month for his branch only" "$(mcacc POST /api/month-close "{\"ym\":\"$LM\",\"campusId\":\"$CAMPUS\"}" | jq_ "d['success']")" "True"
 check "…his branch's expense is closed, the other branch's is not" "$(api PATCH /api/accountant/expenses/$MCE '{"amount":430}' | jq_ "d['error']['code']")/$(api PATCH /api/accountant/expenses/$MCO '{"amount":160}' | jq_ "d['success']")" "MONTH_LOCKED/True"
@@ -4034,6 +4042,7 @@ check "S904: move everyone → 1 moved, the finished part moved with him, the fa
 check "S906 (RU04 12/12): the family notice names the new lesson and says the CHILD opens it from «دروسي» (parents have no lessons page)" "$(M "SELECT COUNT(*) FROM Notification n JOIN Student st ON st.id='$GK' WHERE n.titleAr LIKE '%اتضافت دروس جديدة%' AND n.messageAr LIKE '%نمو 3%' AND n.messageAr LIKE CONCAT('%', st.firstName, ' يقدر يفتحها%')" | awk '{print ($1>0)}')" "1"
 GMY() { gget /api/lessons/my | jq_ "[$1 for g in d['data']['groups'] if g['group']['id']=='$GG'][0]"; }
 check "S905 for the student: 3 lessons; lesson 1 still done; lesson 3 locked «هينزل يوم … الساعة 6:00 م»" "$(GMY "([s['open'] for s in g['sessions']], '6:00' in g['sessions'][2]['lockedReason']['ar'])")/$(M "SELECT COUNT(*) FROM LessonProgress lp JOIN CurriculumBlock b ON b.id=lp.blockId JOIN CurriculumSession s ON s.id=b.sessionId WHERE lp.studentId='$GK' AND s.editionId='$GE2'")/$(GMY "g['sessions'][2]['lockedReason']['ar']" | grep -c 'هينزل يوم')" "([True, True, False], True)/1/1"
+check "S912: the refusal of a locked lesson is one «English · عربي» pair, so the screen shows one language" "$(gget "/api/lessons/$GS3?g=$GG" | PYTHONUTF8=1 jq_ "(d['error']['message'].count(' · '), ' / ' in d['error']['message'])")" "(1, False)"
 check "S905: the locked lesson itself is refused before its time" "$(gget "/api/lessons/$GS3?g=$GG" | jq_ "d['error']['code']")" "LOCKED"
 check "S906: «what's new» on the student's lessons: lesson 3 «نمو 3»" "$(GMY "[(s['number'], s['titleAr']) for s in g['news']['added']]")" "[(3, 'نمو 3')]"
 check "S910: after the move nobody is behind" "$(GREL | jq_ "d['data']['preview']['groups']")" "0"
@@ -5957,6 +5966,17 @@ if [ -n "$OLDDEF" ]; then api PATCH /api/certificate-designs/$OLDDEF '{"isDefaul
 check "…after another is the default it retires and leaves the list" "$(api DELETE /api/certificate-designs/$DI131 | jq_ "d['success']")/$(api GET /api/certificate-designs | jq_ "str(any(t['id']=='$DI131' for t in d['data']['designs']))")" "True/False"
 check "the designer page opens" "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/dashboard/certificate-templates")" "200"
 rm -f /tmp/tn131.png /tmp/tn131.svg
+# S890 (owner 13/12): the language of a certificate — Arabic / English / two certificates / both on one
+pg134() { curl -s -b "$JAR" "$B/reports/certificates?ids=$CL131&sides=front$1"; }
+n134() { grep -o 'class="tn-cert-page"' | wc -l | tr -d ' '; }
+check "S890: the team picks the language for one print: Arabic / English / both = 1 page, two certificates = 2 pages" "$(pg134 '&lang=AR' | n134)/$(pg134 '&lang=EN' | n134)/$(pg134 '&lang=BOTH' | n134)/$(pg134 '&lang=TWO' | n134)/$(pg134 '&lang=XX' | n134)" "1/1/1/2/1"
+CT134=$(M "SELECT certificateNumber FROM Certificate WHERE id='$CL131'")
+check "S890: the two certificates carry the same number (never a new one)" "$(pg134 '&lang=TWO' | grep -o ">$CT134<" | wc -l | tr -d ' ')/$(M "SELECT COUNT(*) FROM Certificate WHERE certificateNumber='$CT134'")" "2/1"
+SR134=$(api GET /api/certificates/rules | jq_ "json.dumps(d['data']['rules'])")
+check "S890: the language of certificates without a design is a setting; a wrong value falls back" "$(api PUT /api/certificates/rules "{\"rules\":$SR134,\"settings\":{\"language\":\"TWO\"}}" | jq_ "d['data']['settings']['language']")/$(api PUT /api/certificates/rules "{\"rules\":$SR134,\"settings\":{\"language\":\"FR\"}}" | jq_ "d['data']['settings']['language']")" "TWO/BOTH"
+DT134=$(api POST /api/certificate-designs "$(echo "$D131" | sed 's/"language":"BOTH"/"language":"TWO"/; s/"certType":null/"certType":"PERFORMANCE"/; s/e2e 131 level/e2e 134 two/')" | jq_ "d['data']['id']")
+check "S890: a design of two certificates is saved as TWO" "$(api GET /api/certificate-designs | jq_ "[t['design']['language'] for t in d['data']['designs'] if t['id']=='$DT134']")" "['TWO']"
+api DELETE /api/certificate-designs/$DT134 >/dev/null
 echo "== 132. CERTIFICATES 9-ب batches 4-5 (owner 10/12): family share link (proof), Excel export, events / workshops"
 EVS=$(M "SELECT e.studentId FROM StudentEnrollment e JOIN Student s ON s.id=e.studentId AND s.isActive=1 WHERE e.status='ACTIVE' LIMIT 2" | tr '\n' ' ')
 EV1=$(echo $EVS | cut -d' ' -f1); EV2=$(echo $EVS | cut -d' ' -f2)
@@ -5978,6 +5998,9 @@ pa133() { curl -s -b "$PJ133" -X "$1" -H 'Content-Type: application/json' ${3:+-
 api POST /api/certificates/bulk "{\"action\":\"event\",\"name\":\"e2e print day\",\"date\":\"$T133\",\"type\":\"ACHIEVEMENT\",\"studentIds\":[\"$W1\"]}" >/dev/null
 FP133=$(M "SELECT id FROM Certificate WHERE studentId='$W1' AND title='e2e print day' LIMIT 1")
 check "the parent sees the certificate; printing is closed by default (no print block, refused)" "$(pa133 GET "/api/certificates/mine?studentId=$W1" | jq_ "str(([c for c in d['data'] if c['id']=='$FP133'][0].get('print') or {}).get('allowed', False))")/$(pa133 POST /api/certificates/mine/print "{\"ids\":[\"$FP133\"]}" | jq_ "d['success']")" "False/False"
+check "S890: the family's card gets the certificate as it prints (its words + copies); a hidden one gets nothing" "$(pa133 GET "/api/certificates/mine?studentId=$W1" | jq_ "([(c['view']['data']['number']==c['certificateNumber'], len(c['view']['copies'])>=1) for c in d['data'] if c['id']=='$FP133'][0], all(c['view'] is None for c in d['data'] if not c['isRevealed']))")" "((True, True), True)"
+AS134=$(M "SELECT id FROM CertificateAsset LIMIT 1")
+if [ -n "$AS134" ]; then check "S890: the design picture opens for the family that holds an open certificate, never for a visitor" "$(curl -s -o /dev/null -w '%{http_code}' -b "$PJ133" "$B/api/certificate-assets/$AS134")/$(curl -s -o /dev/null -w '%{http_code}' "$B/api/certificate-assets/$AS134")" "200/401"; fi
 ORIG133=$(api GET /api/certificates/rules | jq_ "json.dumps(d['data']['rules'])")
 api PUT /api/certificates/rules "{\"rules\":$(echo "$ORIG133" | python -c "import sys,json;r=json.load(sys.stdin);r=[x for x in r if x.get('scope')!='COMPANY'];r.append({'scope':'COMPANY','scopeId':None,'print':'ALLOW'});print(json.dumps(r))"),\"settings\":{\"parentPrintMax\":3}}" >/dev/null
 check "the family print page opens for the parent; another family's certificate is not printed" "$(curl -s -b "$PJ133" "$B/reports/certificates?ids=$FP133" | grep -c 'tn-cert-page' | awk '{print ($1>0)}')/$(curl -s -b "$PJ133" "$B/reports/certificates?ids=$CL131" | grep -c 'class=\"tn-cert-page\"')" "1/0"
@@ -6489,6 +6512,8 @@ check "S63: readable session days for instructor + parent, «My Schedule» has i
 check "NB33 + S877 + S880: a page outside the menu shows its own heading (not «الصفحة دي»); a recorded-only price says «كورس مسجّل»; a booking in review reads «مستني تأكيد TechNova»" "$(grep -c 'title || heading ||' components/layout/Breadcrumbs.tsx)/$(grep -c 'كورس مسجّل' components/portal/FamilyAccountCard.tsx)/$(grep -c "ar: 'مستني تأكيد TechNova'" lib/bookings/rules.ts)" "1/1/1"
 check "MB14: the «my children» tab row sticks at the very top (the header is not fixed, so top-14 left a gap)" "$(grep -c 'TabsList className="sticky top-0' app/dashboard/my-children/page.tsx)" "1"
 check "NB27 + NB29: grading weights and the empty excuses list are Arabic" "$(grep -c "'المشروع النهائي'" app/dashboard/grading-config/page.tsx)/$(grep -c 'مفيش أعذار لسه' app/dashboard/absence-excuses/page.tsx)" "1/1"
+check "S913: «every place» is known to the screens: true for the Super Admin, false for a one-branch secretary" "$(api GET /api/me/permissions | jq_ "d['data']['allPlaces']")/$(secapi GET /api/me/permissions | jq_ "d['data']['allPlaces']")/$(grep -c 'canEdit={allPlaces && can' app/dashboard/recorded/page.tsx)" "True/False/1"
+check "S911 + S883: moving every subscriber asks first; Esc closes the booking window and the device test" "$(grep -c 'await ask(L(.Move' components/recorded/ReleasePanel.tsx)/$(grep -c 'useEscape(onClose)' components/portal/BookCourseDialog.tsx)/$(grep -c 'useEscape(onClose)' components/portal/DeviceCheck.tsx)" "1/1/1"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

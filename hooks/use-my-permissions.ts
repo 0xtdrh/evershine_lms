@@ -17,10 +17,10 @@ export function useMyPermissions() {
   const role = session?.user?.role ?? pageRole() ?? ''
   const { data, isLoading } = useQuery({
     queryKey: ['my-permissions', role],
-    queryFn: () => fetchApi<{ permissions: Record<string, string[]> }>('/api/me/permissions'),
+    queryFn: () => fetchApi<{ permissions: Record<string, string[]>; allPlaces?: boolean }>('/api/me/permissions'),
     enabled: !!role,
     staleTime: 60_000,
   })
   const can = (r: AcademicResource, a: Action) => !!data?.permissions?.[r]?.includes(a)
-  return { role, can, ready: !!data && !isLoading }
+  return { role, can, ready: !!data && !isLoading, allPlaces: !!data?.allPlaces }
 }

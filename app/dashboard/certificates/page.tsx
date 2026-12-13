@@ -10,20 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge'
 import { Loader2, Award, PartyPopper, ShieldCheck, Share2, Copy, Printer, BadgeCheck } from 'lucide-react'
 import { SquareButton } from '@/components/certificates/CertificateSquare'
+import { CertificateSide } from '@/components/certificates/CertificateSide'
+import { certTitleIn } from '@/lib/certificates/title'
+import type { PrintData, TemplateDesign } from '@/lib/certificates/design'
 import { linkedInAddUrl } from '@/lib/certificates/linkedin'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 
-interface FieldLayoutItem {
-  key: 'studentName' | 'courseName' | 'levelName' | 'issueDate' | 'certificateId' | 'qrCode'
-  x: number
-  y: number
-  fontSizePx: number
-  fontFamily: string
-  color: string
-  align: 'left' | 'center' | 'right'
-  bold: boolean
-}
+type DrawnCopy = Pick<TemplateDesign, 'language' | 'orientation' | 'signatures' | 'front'>
 
 interface MyCertificate {
   id: string
@@ -37,52 +31,27 @@ interface MyCertificate {
   studentName?: string | null
   qrCodeUrl: string | null
   subject: { name: string } | null
-  template: { backgroundUrl: string; fieldLayout: FieldLayoutItem[]; widthPx: number; heightPx: number } | null
+  /** the certificate as it prints: one copy, or an Arabic and an English one */
+  view?: { data: PrintData; plain: boolean; copies: DrawnCopy[] } | null
 }
 
 interface Child { id: string; firstName: string; lastName: string }
 
-function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentName: string }) {
+function CertificateCard({ cert }: { cert: MyCertificate }) {
+  const ar = useI18n().locale === 'ar'
+  const title = certTitleIn(cert.title, ar ? 'ar' : 'en')
+  // two certificates: show the copy in the language of the screen
+  const copy = cert.view ? cert.view.copies.find((c) => c.language === (ar ? 'AR' : 'EN')) ?? cert.view.copies[0] : null
   // S712: LinkedIn only for a student's own account (older students); parents of small children do not need it
   const { data: sess } = useSession()
-  const linkedIn = sess?.user?.role === 'STUDENT' ? (c: MyCertificate) => linkedInAddUrl({ title: c.title, number: c.certificateNumber, issuedDate: c.issuedDate, proofUrl: c.shareUrl }) : null
-  const fieldValue = (key: FieldLayoutItem['key']) => {
-    switch (key) {
-      case 'studentName': return studentName
-      case 'courseName': return cert.subject?.name ?? ''
-      case 'levelName': return cert.subject?.name ?? ''
-      case 'issueDate': return new Date(cert.issuedDate).toLocaleDateString('en-EG', { day: 'numeric', month: 'long', year: 'numeric' })
-      case 'certificateId': return cert.certificateNumber
-      default: return ''
-    }
-  }
+  const linkedIn = sess?.user?.role === 'STUDENT' ? (c: MyCertificate) => linkedInAddUrl({ title: certTitleIn(c.title, 'en'), number: c.certificateNumber, issuedDate: c.issuedDate, proofUrl: c.shareUrl }) : null
 
   return (
     <Card className="overflow-hidden">
       <div className="relative aspect-[1.414/1] bg-slate-100">
-        {cert.template ? (
-          <div className={`absolute inset-0 transition-all ${!cert.isRevealed ? 'blur-xl scale-105' : ''}`}>
-            <img src={cert.template.backgroundUrl} alt={cert.title} className="w-full h-full object-cover" />
-            {cert.template.fieldLayout.filter((f) => f.key !== 'qrCode').map((f) => (
-              <span
-                key={f.key}
-                className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap"
-                style={{ left: `${f.x}%`, top: `${f.y}%`, fontSize: `${f.fontSizePx / 3}px`, color: f.color, fontFamily: f.fontFamily, fontWeight: f.bold ? 700 : 400, textAlign: f.align }}
-              >
-                {fieldValue(f.key)}
-              </span>
-            ))}
-            {cert.qrCodeUrl && cert.template.fieldLayout.find((f) => f.key === 'qrCode') && (
-              <img
-                src={cert.qrCodeUrl}
-                alt="QR"
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-16 h-16"
-                style={{
-                  left: `${cert.template.fieldLayout.find((f) => f.key === 'qrCode')!.x}%`,
-                  top: `${cert.template.fieldLayout.find((f) => f.key === 'qrCode')!.y}%`,
-                }}
-              />
-            )}
+        {cert.view && copy ? (
+          <div className={`absolute inset-0 m-auto overflow-hidden keep-light ${copy.orientation === 'portrait' ? 'aspect-[210/297] h-full' : ''}`} data-testid="cert-drawn">
+            <CertificateSide side={copy.front} design={{ ...copy, certType: null, scopeType: 'COMPANY', scopeId: null, back: null }} data={cert.view.data} qr={cert.qrCodeUrl} plain={cert.view.plain} unit="cqh" />
           </div>
         ) : (
           <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 ${!cert.isRevealed ? 'blur-lg' : ''}`}>
@@ -104,7 +73,7 @@ function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentNa
       </div>
       <CardContent className="p-4 space-y-1">
         <div className="flex items-center justify-between">
-          <p className="font-semibold text-slate-900 text-sm">{cert.title}</p>
+          <p className="font-semibold text-slate-900 text-sm">{title}</p>
           {cert.isRevealed && (
             <Badge className="bg-emerald-100 text-emerald-800 border-0 gap-1 text-[10px]"><ShieldCheck className="w-3 h-3" /> {L('Verified', 'موثّقة')}</Badge>
           )}
@@ -112,7 +81,7 @@ function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentNa
         <p className="text-xs text-slate-400 font-mono">{cert.certificateNumber}</p>
         {cert.shareUrl ? (
           <div className="flex flex-wrap gap-2 pt-2">
-            <a href={`https://wa.me/?text=${encodeURIComponent(L(`My certificate from TechNova: ${cert.title} — check it here: ${cert.shareUrl}`, `شهادتي من TechNova: ${cert.title} — اتأكد منها هنا: ${cert.shareUrl}`))}`} target="_blank" rel="noreferrer"
+            <a href={`https://wa.me/?text=${encodeURIComponent(L(`My certificate from TechNova: ${title} — check it here: ${cert.shareUrl}`, `شهادتي من TechNova: ${title} — اتأكد منها هنا: ${cert.shareUrl}`))}`} target="_blank" rel="noreferrer"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white">
               <Share2 className="h-4 w-4" />{L('Share on WhatsApp', 'شاركها على واتساب')}
             </a>
@@ -121,7 +90,7 @@ function CertificateCard({ cert, studentName }: { cert: MyCertificate; studentNa
               <Copy className="h-4 w-4" />{L('Copy the proof link', 'انسخ لينك التأكيد')}
             </button>
             {/* S709: a square picture to post */}
-            <SquareButton data={{ title: cert.title, studentName: cert.studentName ?? null, course: cert.subject?.name ?? null, number: cert.certificateNumber, issuedDate: cert.issuedDate, qr: cert.qrCodeUrl }} />
+            <SquareButton data={{ title, studentName: cert.studentName ?? null, course: cert.subject?.name ?? null, number: cert.certificateNumber, issuedDate: cert.issuedDate, qr: cert.qrCodeUrl }} />
             {/* owner 11/12: print from the portal when the rule allows it (S715: limited prints) */}
             {cert.print?.allowed ? (
               cert.print.left > 0 ? (
@@ -179,11 +148,6 @@ export default function MyCertificatesPage() {
     try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((c) => c.id)].slice(-300))) } catch { /* private mode */ }
   }, [certificates, session?.user?.id])
 
-  const activeChild = children.find((c) => c.id === activeChildId)
-  const studentName = isGuardian
-    ? (activeChild ? `${activeChild.firstName} ${activeChild.lastName}` : '')
-    : (session?.user?.name ?? '')
-
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       {party ? <Confetti onDone={() => setParty(false)} /> : null}
@@ -210,7 +174,7 @@ export default function MyCertificatesPage() {
         <Card><CardContent className="py-16 text-center text-slate-400">{L('No certificates yet — keep learning!', 'لسه مفيش شهادات — كمّل تعلّم!')}</CardContent></Card>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {certificates.map((c) => <CertificateCard key={c.id} cert={c} studentName={studentName} />)}
+          {certificates.map((c) => <CertificateCard key={c.id} cert={c} />)}
         </div>
       )}
     </div>

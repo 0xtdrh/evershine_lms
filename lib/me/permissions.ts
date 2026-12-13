@@ -5,10 +5,11 @@
  */
 import { prisma } from '@/lib/prisma'
 import { getSetting } from '@/lib/settings/app-settings'
+import { loadPlaces } from '@/lib/places/server'
 import { cleanNavOrderSetting, hubOrder, type HubKey } from '@/lib/navigation/sections'
 import { DEFAULT_PERMISSION_MATRIX, getAllowedActions, normalizeRole, type AcademicResource, type Action } from '@/lib/rbac'
 
-export interface MyPermissions { role: string; permissions: Record<string, Action[]>; hubOrder: HubKey[] }
+export interface MyPermissions { role: string; permissions: Record<string, Action[]>; hubOrder: HubKey[]; /** every place (some company-wide screens refuse anyone else): buttons are hidden with it */ allPlaces: boolean }
 
 /** null = not a known role (the route answers 403) */
 export async function myPermissions(user: { id: string; role: string }): Promise<MyPermissions | null> {
@@ -19,5 +20,6 @@ export async function myPermissions(user: { id: string; role: string }): Promise
   for (const resource of resources) permissions[resource] = getAllowedActions(role, resource)
   const me = await prisma.user.findUnique({ where: { id: user.id }, select: { jobTitleId: true } }).catch(() => null) as { jobTitleId: string | null } | null
   const order = hubOrder(role, me?.jobTitleId ?? null, cleanNavOrderSetting(await getSetting('nav.order', { titles: {} }).catch(() => null)))
-  return { role, permissions, hubOrder: order }
+  const allPlaces = (await loadPlaces({ id: user.id, role }).catch(() => null))?.all ?? false
+  return { role, permissions, hubOrder: order, allPlaces }
 }

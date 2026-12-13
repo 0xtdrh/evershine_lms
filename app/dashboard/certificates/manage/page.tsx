@@ -6,6 +6,7 @@
  * API: /api/certificates (+ /[id]). RBAC certificates (read / update), places-limited.
  */
 
+import { certTitleIn } from '@/lib/certificates/title'
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Award, Search, Loader2, X, Ban, RefreshCw, Copy, Printer, ExternalLink } from 'lucide-react'
@@ -239,7 +240,7 @@ function CertificateSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
               {c.qrCodeUrl ? <img src={c.qrCodeUrl} alt="QR" className="h-20 w-20 shrink-0 rounded-lg border" /> : null}
               <div className="min-w-0">
                 <p className="text-base font-bold text-slate-900">{name}</p>
-                <p className="text-slate-600">{c.title}</p>
+                <p className="text-slate-600">{certTitleIn(c.title, L('en', 'ar') as 'en' | 'ar')}</p>
                 <p className="font-mono text-xs text-slate-500" dir="ltr">{c.certificateNumber}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {c.status === 'REVOKED' ? <StatusPill tone="bad">{L('Revoked', 'ملغية')}</StatusPill> : c.isRevealed ? <StatusPill tone="good">{L('Revealed', 'اتكشفت')}</StatusPill> : <StatusPill tone="wait">{L('Waiting for the ceremony', 'مستنية الحفلة')}</StatusPill>}

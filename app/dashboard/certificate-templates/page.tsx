@@ -18,18 +18,17 @@ import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatusPill } from '@/components/ui/status-pill'
 import { CertificateSide } from '@/components/certificates/CertificateSide'
-import { FIELD_KEYS, FIELD_LABELS, starterLayout, type FieldKey, type LayoutItem, type TemplateDesign, type PrintData } from '@/lib/certificates/design'
+import { copiesOf, FIELD_KEYS, FIELD_LABELS, LANG_LABELS, LANGS, starterLayout, type FieldKey, type LayoutItem, type TemplateDesign, type PrintData } from '@/lib/certificates/design'
 
 interface DesignRow { id: string; name: string; isDefault: boolean; design: TemplateDesign }
 interface Data { designs: DesignRow[]; canEdit: boolean; scopes: Record<string, { id: string; name: string }[]> }
 
 const SAMPLE: PrintData = {
-  number: 'TN-CERT-2026-00001', title: 'Level Completion', nameAr: 'عمر أحمد محمد علي', nameEn: 'Omar Ahmed Mohamed Ali',
+  number: 'TN-CERT-2026-00001', title: 'Robotics — Level Completion', nameAr: 'عمر أحمد محمد علي', nameEn: 'Omar Ahmed Mohamed Ali',
   course: 'Robotics', level: 'Level 1', track: 'Builders', campus: 'Hurghada', issuedOn: '2026-12-10', finalScore: 92,
 }
 const TYPES: [string, string, string][] = [['', 'Every type', 'كل الأنواع'], ['COMPLETION', 'Completion', 'إتمام'], ['ACHIEVEMENT', 'Achievement', 'تفوّق / تقدير'], ['PERFORMANCE', 'Performance', 'أداء'], ['BONAFIDE', 'Enrolment', 'قيد'], ['STAFF', 'Instructors', 'شهادات المدربين']]
 const SCOPES: [TemplateDesign['scopeType'], string, string][] = [['COMPANY', 'Whole company', 'الشركة كلها'], ['CAMPUS', 'Branch / place', 'فرع / مكان'], ['TRACK', 'Track', 'مسار'], ['COURSE', 'Course', 'كورس'], ['LEVEL', 'Level', 'ليفل']]
-const LANG: [TemplateDesign['language'], string, string][] = [['AR', 'Arabic only', 'عربي بس'], ['EN', 'English only', 'إنجليزي بس'], ['BOTH', 'Both', 'الاتنين']]
 
 const blank = (): TemplateDesign => ({
   language: 'AR', certType: null, scopeType: 'COMPANY', scopeId: null, orientation: 'landscape',
@@ -76,7 +75,7 @@ export default function CertificateDesignerPage() {
               return (
                 <div key={t.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                   <div className="aspect-[297/210] bg-slate-50">
-                    <CertificateSide side={t.design.front} design={t.design} data={SAMPLE} qr={null} unit="cqh" />
+                    <CertificateSide side={copiesOf(t.design)[0].front} design={copiesOf(t.design)[0]} data={SAMPLE} qr={null} unit="cqh" />
                   </div>
                   <div className="space-y-2 p-3 text-sm">
                     <p className="font-semibold text-slate-900">{t.name}</p>
@@ -84,7 +83,7 @@ export default function CertificateDesignerPage() {
                       {t.isDefault ? <StatusPill tone="good">{L('Default', 'الأساسي')}</StatusPill> : null}
                       <StatusPill tone="neutral">{L(scope[1], scope[2])}{scopeName ? `: ${scopeName}` : ''}</StatusPill>
                       <StatusPill tone="neutral">{L(type[1], type[2])}</StatusPill>
-                      <StatusPill tone="neutral">{L(LANG.find((l) => l[0] === t.design.language)![1], LANG.find((l) => l[0] === t.design.language)![2])}</StatusPill>
+                      <StatusPill tone="neutral">{L(LANG_LABELS[t.design.language][0], LANG_LABELS[t.design.language][1])}</StatusPill>
                       {t.design.back ? <StatusPill tone="new">{L('Front + back', 'وش وضهر')}</StatusPill> : null}
                       <StatusPill tone="neutral">{L(`${t.design.signatures.length} signatures`, `${t.design.signatures.length} توقيع`)}</StatusPill>
                     </div>
@@ -111,6 +110,10 @@ function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name:
   const [design, setDesign] = useState<TemplateDesign>(value.design)
   const [sideKey, setSideKey] = useState<'front' | 'back'>('front')
   const [sel, setSel] = useState<number | null>(null)
+  // S890: a design that prints two certificates shows one copy at a time (the English one may have its own picture)
+  const [copy, setCopy] = useState<0 | 1>(0)
+  const two = design.language === 'TWO'
+  const shown = copiesOf(design)[two ? copy : 0]
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ i: number; dx: number; dy: number } | null>(null)
@@ -145,7 +148,7 @@ function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name:
     setBusy(true)
     try {
       const url = await uploadImage(file, kind)
-      if (kind === 'BACKGROUND') setSide({ ...side, backgroundUrl: url })
+      if (kind === 'BACKGROUND') setSide(two && copy === 1 ? { ...side, backgroundUrlEn: url } : { ...side, backgroundUrl: url })
       else setDesign((d) => ({ ...d, signatures: d.signatures.map((s, k) => (k === sig ? { ...s, imageUrl: url } : s)) }))
     } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
   }
@@ -174,10 +177,13 @@ function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name:
             <Upload className="h-4 w-4" />{L(`Upload the ${sideKey} image`, sideKey === 'front' ? 'ارفع صورة الوش' : 'ارفع صورة الضهر')}
             <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0], 'BACKGROUND')} />
           </label>
+          {two ? (['نسخة عربي', 'نسخة إنجليزي'] as const).map((ar, k) => (
+            <button key={k} type="button" onClick={() => setCopy(k as 0 | 1)} className={`min-h-11 rounded-xl px-3 text-sm ${copy === k ? 'bg-slate-800 text-white' : 'border'}`}>{L(k ? 'English copy' : 'Arabic copy', ar)}</button>
+          )) : null}
           {busy ? <Loader2 className="h-5 w-5 animate-spin self-center text-slate-400" /> : null}
         </div>
         <div ref={box} className={`relative w-full overflow-hidden rounded-xl border border-slate-300 bg-white ${design.orientation === 'landscape' ? 'aspect-[297/210]' : 'mx-auto aspect-[210/297] max-w-md'}`}>
-          <CertificateSide side={side} design={design} data={SAMPLE} qr={null} unit="cqh" plain={!side.backgroundUrl} onItemPointerDown={startDrag} selected={sel} />
+          <CertificateSide side={sideKey === 'front' ? shown.front : shown.back ?? side} design={shown} data={SAMPLE} qr={null} unit="cqh" plain={!side.backgroundUrl} onItemPointerDown={startDrag} selected={sel} />
         </div>
         <p className="text-xs text-slate-500">{L('Drag a field to move it; tap it to change its size and colour. Sample data shown.', 'اسحب الخانة علشان تحرّكها، ودوس عليها تغيّر حجمها ولونها. البيانات دي مثال.')}</p>
         <div className="flex flex-wrap gap-2">
@@ -195,7 +201,7 @@ function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name:
           <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Type', 'النوع')}</span>
             <select value={design.certType ?? ''} onChange={(e) => setDesign({ ...design, certType: e.target.value || null })} className={sel_}>{TYPES.map((t) => <option key={t[0]} value={t[0]}>{L(t[1], t[2])}</option>)}</select></label>
           <label className="block space-y-1"><span className="text-xs text-slate-500">{L('Language', 'اللغة')}</span>
-            <select value={design.language} onChange={(e) => setDesign({ ...design, language: e.target.value as TemplateDesign['language'] })} className={sel_}>{LANG.map((t) => <option key={t[0]} value={t[0]}>{L(t[1], t[2])}</option>)}</select></label>
+            <select value={design.language} onChange={(e) => setDesign({ ...design, language: e.target.value as TemplateDesign['language'] })} className={sel_}>{LANGS.map((l) => <option key={l} value={l}>{L(LANG_LABELS[l][0], LANG_LABELS[l][1])}</option>)}</select></label>
           <label className="block space-y-1"><span className="text-xs text-slate-500">{L('For', 'لـ')}</span>
             <select value={design.scopeType} onChange={(e) => setDesign({ ...design, scopeType: e.target.value as TemplateDesign['scopeType'], scopeId: null })} className={sel_}>{SCOPES.map((t) => <option key={t[0]} value={t[0]}>{L(t[1], t[2])}</option>)}</select></label>
           {design.scopeType !== 'COMPANY' ? (
@@ -228,6 +234,7 @@ function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name:
           <div className="space-y-2 border-t pt-3">
             <p className="font-semibold">{L(FIELD_LABELS[selected.key][0], FIELD_LABELS[selected.key][1])}</p>
             {selected.key === 'text' ? <input value={selected.text ?? ''} onChange={(e) => setItem(sel!, { text: e.target.value })} className={sel_} placeholder="{name} {course} {level} {date}" /> : null}
+            {selected.key === 'text' && design.language !== 'AR' ? <p className="text-xs text-slate-500">{L('Two languages: write English || Arabic', 'للغتين: اكتب الإنجليزي وبعده || وبعده العربي')}</p> : null}
             <label className="block text-xs text-slate-500">{L('Size', 'الحجم')} {selected.size}
               <input type="range" min={0.8} max={selected.key === 'qrCode' || selected.key.startsWith('signature') ? 30 : 12} step={0.1} value={selected.size} onChange={(e) => setItem(sel!, { size: Number(e.target.value) })} className="w-full" /></label>
             <div className="flex flex-wrap items-center gap-2">

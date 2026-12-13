@@ -3,6 +3,8 @@
  * One A4 page per side (front, then the back when the design has one and «both» is chosen), real Arabic shaping (the
  * browser prints, not jsPDF), positions in % so any design prints the same. A certificate without a design prints on a
  * clean built-in frame, so printing never stops for lack of a design (owner: «سهولة الطباعة»).
+ * S890 (owner 13/12): the design's language decides (Arabic / English / two certificates / both on one); the team may choose
+ * another language for this print (&lang=AR|EN|TWO|BOTH).
  * certificates:read + places. Held (approval / payment) and revoked certificates are not printed.
  */
 import { redirect } from 'next/navigation'
@@ -10,19 +12,15 @@ import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { printableForFamily } from '@/lib/certificates/family-print'
 import { printItems } from '@/lib/certificates/print'
-import { starterLayout, type TemplateDesign } from '@/lib/certificates/design'
+import { copiesOf, inLanguage, LANGS, plainDesign, type Lang } from '@/lib/certificates/design'
+import { getCertSettings } from '@/lib/certificates/settings'
 import { CertificateSide } from '@/components/certificates/CertificateSide'
 import { PrintBar } from '@/components/certificates/PrintBar'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Certificates — print', robots: { index: false } }
 
-const FALLBACK: TemplateDesign = {
-  language: 'BOTH', certType: null, scopeType: 'COMPANY', scopeId: null, orientation: 'landscape', signatures: [],
-  front: { backgroundUrl: null, layout: starterLayout('BOTH', 0) }, back: null,
-}
-
-export default async function PrintCertificatesPage({ searchParams }: { searchParams: Promise<{ ids?: string; sides?: string }> }) {
+export default async function PrintCertificatesPage({ searchParams }: { searchParams: Promise<{ ids?: string; sides?: string; lang?: string }> }) {
   const session = await auth()
   if (!session?.user) redirect('/login')
   const sp = await searchParams
@@ -35,6 +33,9 @@ export default async function PrintCertificatesPage({ searchParams }: { searchPa
   }
   const items = family ? await printItems(who, family.ok, family.studentIds) : await printItems(who, ids)
   const both = sp.sides !== 'front'
+  // the family prints what the branch chose; only the team may pick another language for one print
+  const lang = !family && LANGS.includes(sp.lang as Lang) ? (sp.lang as Lang) : null
+  const plain = plainDesign(lang ?? (await getCertSettings()).language)
   const anyBack = items.some((i) => i.design?.back)
   const orientation = items[0]?.design?.orientation ?? 'landscape'
   return (
@@ -45,15 +46,15 @@ export default async function PrintCertificatesPage({ searchParams }: { searchPa
         .tn-cert-page { width: ${orientation === 'landscape' ? '297mm' : '210mm'}; height: ${orientation === 'landscape' ? '210mm' : '297mm'}; margin: 10mm auto; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.15); break-after: page; page-break-after: always; overflow: hidden }
         @media print { body { background: #fff } .tn-cert-page { margin: 0; box-shadow: none } .tn-no-print { display: none !important } }
       `}</style>
-      <PrintBar ids={items.map((i) => i.id)} count={items.length} skipped={ids.length - items.length} anyBack={anyBack} both={both} family={!!family} />
+      <PrintBar ids={items.map((i) => i.id)} count={items.length} skipped={ids.length - items.length} anyBack={anyBack} both={both} family={!!family} lang={lang} />
       {items.map((it) => {
-        const design = it.design ?? FALLBACK
-        return (
-          <div key={it.id}>
+        const copies = copiesOf(it.design ? inLanguage(it.design, lang) : plain)
+        return copies.map((design) => (
+          <div key={`${it.id}:${design.language}`}>
             <CertificateSide side={design.front} design={design} data={it.data} qr={it.qr} plain={!it.design} />
             {both && design.back ? <CertificateSide side={design.back} design={design} data={it.data} qr={it.qr} /> : null}
           </div>
-        )
+        ))
       })}
     </div>
   )

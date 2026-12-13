@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { verifyUrl } from '@/lib/certificates/rules'
 import { siteBase } from '@/lib/certificates/engine'
 import { errors, successResponse } from '@/lib/api-response'
+import { printItems } from '@/lib/certificates/print'
+import { copiesOf, plainDesign } from '@/lib/certificates/design'
+import { getCertSettings } from '@/lib/certificates/settings'
 import { familyPrintState } from '@/lib/certificates/family-print'
 
 /**
@@ -52,6 +55,12 @@ export async function GET(request: NextRequest) {
   // owner 11/12: may the family print it (rule «print» + prints left, S715)
   const printOf = await familyPrintState(certificates.filter((c) => c.isRevealed && !c.holdReason))
 
+  // S890 (owner 13/12): the card shows the certificate exactly as it prints (its design + language); only open ones
+  const openIds = certificates.filter((c) => c.isRevealed && !c.holdReason).map((c) => c.id)
+  const drawn = openIds.length ? await printItems({ id: session.user.id as string, role: session.user.role as string }, openIds, [studentId!]) : []
+  const plain = openIds.length ? plainDesign((await getCertSettings()).language) : null
+  const viewOf = new Map(drawn.map((i) => [i.id, { data: i.data, plain: !i.design, copies: copiesOf(i.design ?? plain!).map((d) => ({ language: d.language, orientation: d.orientation, signatures: d.signatures, front: d.front })) }]))
+
   return successResponse(certificates.map((c) => {
     const locked = c.holdReason === 'INVOICE'
     const open = c.isRevealed && !locked
@@ -63,6 +72,7 @@ export async function GET(request: NextRequest) {
       qrCodeUrl: open ? c.qrCodeUrl : null, template: open ? c.template : null,
       // 9-ب batch 4 (S687): the family shares a link that PROVES the certificate (number + secret code → full details)
       shareUrl: open && c.verifyCode ? verifyUrl(siteBase(), c.certificateNumber, c.verifyCode) : null,
+      view: open ? viewOf.get(c.id) ?? null : null,
       print: open ? printOf.get(c.id) ?? null : null,
       // S709: the square picture to post needs the name as it is on the certificate (the frozen copy)
       studentName: open ? (((c.snapshot ?? null) as { fullNameAr?: string | null; fullNameEn?: string | null } | null)?.fullNameAr || ((c.snapshot ?? null) as { fullNameEn?: string | null } | null)?.fullNameEn || null) : null,

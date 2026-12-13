@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, CheckCheck, Sparkles, Plus, Trash2, Award } from 'lucide-react'
+import { LANG_LABELS, LANGS, type Lang } from '@/lib/certificates/design'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
@@ -153,7 +154,7 @@ export function GroupTab({ canIssue, canUpdate }: { canIssue: boolean; canUpdate
 
 interface Rule { scope: string; scopeId?: string | null; issue?: string | null; reveal?: string | null; invoice?: string | null; print?: string | null }
 type StaffKind = 'QUALIFICATION' | 'TRAINING' | 'EXCELLENCE' | 'SERVICE' | 'ONBOARDING'
-interface CertSettingsData { parentPrintMax: number; approvalRemindDays: number; staffValidityMonths: Record<StaffKind, number>; staffRemindDays: number }
+interface CertSettingsData { parentPrintMax: number; approvalRemindDays: number; staffValidityMonths: Record<StaffKind, number>; staffRemindDays: number; language: Lang }
 interface RulesData { rules: Rule[]; settings: CertSettingsData; defaults: { issue: string; reveal: string; invoice: string; print: string }; canEdit: boolean; scopes: Record<string, { id: string; name: string }[]> }
 export const STAFF_KIND_LABEL: Record<StaffKind, [string, string]> = {
   QUALIFICATION: ['Qualification', 'تأهيل'], TRAINING: ['Training / workshop', 'تدريب / ورشة'], EXCELLENCE: ['Excellence', 'تميّز'],
@@ -222,6 +223,11 @@ export function RulesTab() {
             <label className="flex items-center justify-between gap-2">{L('Remind before an instructor certificate ends (days)', 'فكّر قبل ما شهادة المدرب تخلص بـ (أيام)')}
               <input type="number" min={1} max={180} disabled={!d.canEdit} value={st.staffRemindDays} onChange={(e) => setSetDraftS({ ...st, staffRemindDays: Number(e.target.value) })} className={`${sel} w-20`} /></label>
           </div>
+          <label className="flex flex-wrap items-center justify-between gap-2">{L('Language of a certificate with no design of its own', 'لغة الشهادة اللي مالهاش تصميم خاص')}
+            <select disabled={!d.canEdit} value={st.language} onChange={(e) => setSetDraftS({ ...st, language: e.target.value as Lang })} className={sel}>
+              {LANGS.map((l) => <option key={l} value={l}>{L(LANG_LABELS[l][0], LANG_LABELS[l][1])}</option>)}
+            </select></label>
+          <p className="text-xs text-slate-500">{L('A design has its own language (Certificate designs). At print time you can choose another one.', 'كل تصميم ليه لغته (من «تصميم الشهادات»). ووقت الطباعة تقدر تختار لغة تانية.')}</p>
           <p className="pt-1 font-medium text-slate-700">{L('Instructor certificates last (months, 0 = forever)', 'مدة شهادات المدربين (شهور، 0 = على طول)')}</p>
           <div className="grid gap-2 sm:grid-cols-3">
             {(Object.keys(STAFF_KIND_LABEL) as StaffKind[]).map((k) => (

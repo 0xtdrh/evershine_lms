@@ -1,5 +1,6 @@
 'use client'
 
+import { certTitleIn } from '@/lib/certificates/title'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -56,7 +57,7 @@ export function StudentCertificatesPanel({ studentId }: { studentId: string }) {
           certificates.map((c) => (
             <div key={c.id} className="p-3 rounded-lg border bg-gray-50/80 flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-gray-900">{c.title}</p>
+                <p className="text-sm font-semibold text-gray-900">{certTitleIn(c.title, L('en', 'ar') as 'en' | 'ar')}</p>
                 <p className="text-xs text-gray-500 font-mono mt-0.5">{c.certificateNumber}</p>
               </div>
               <div className="flex items-center gap-1.5">

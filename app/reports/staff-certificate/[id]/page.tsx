@@ -9,18 +9,14 @@ import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { canSeeTeacher } from '@/lib/places/server'
 import { listDesigns } from '@/lib/certificates/templates'
-import { pickTemplate, starterLayout, type TemplateDesign } from '@/lib/certificates/design'
+import { copiesOf, pickTemplate, plainDesign } from '@/lib/certificates/design'
+import { getCertSettings } from '@/lib/certificates/settings'
 import { verifyUrl } from '@/lib/certificates/rules'
 import { siteBase } from '@/lib/certificates/engine'
 import { CertificateSide } from '@/components/certificates/CertificateSide'
 import { PrintBar } from '@/components/certificates/PrintBar'
 
 export const dynamic = 'force-dynamic'
-
-const FALLBACK: TemplateDesign = {
-  language: 'BOTH', certType: null, scopeType: 'COMPANY', scopeId: null, orientation: 'landscape', signatures: [],
-  front: { backgroundUrl: null, layout: starterLayout('BOTH', 0) }, back: null,
-}
 
 export default async function StaffCertificatePrint({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -33,7 +29,7 @@ export default async function StaffCertificatePrint({ params }: { params: Promis
   const snap = (c.snapshot ?? {}) as { name?: string; scopeName?: string | null }
   const designs = await listDesigns()
   const pick = pickTemplate(designs, { type: 'STAFF' })
-  const design = pick.template?.design ?? FALLBACK
+  const design = pick.template?.design ?? plainDesign((await getCertSettings()).language)
   const qr = await QRCode.toDataURL(verifyUrl(siteBase(), c.certificateNumber, c.verifyCode), { errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2 })
   const data = { number: c.certificateNumber, title: c.title, nameAr: snap.name ?? null, nameEn: snap.name ?? '', course: snap.scopeName ?? null, level: null, track: null, campus: null, issuedOn: c.issuedOn, finalScore: null }
   const o = design.orientation
@@ -46,7 +42,7 @@ export default async function StaffCertificatePrint({ params }: { params: Promis
         @media print { body { background: #fff } .tn-cert-page { margin: 0; box-shadow: none } .tn-no-print { display: none !important } }
       `}</style>
       <PrintBar ids={[]} count={1} skipped={0} anyBack={false} both={false} noLog />
-      <CertificateSide side={design.front} design={design} data={data} qr={qr} plain={!pick.template} />
+      {copiesOf(design).map((d) => <CertificateSide key={d.language} side={d.front} design={d} data={data} qr={qr} plain={!pick.template} />)}
     </div>
   )
 }

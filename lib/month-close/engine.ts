@@ -66,6 +66,33 @@ export async function pendingFor(ym: string, campusId: string | null): Promise<P
   return out
 }
 
+// ── the company waits for its branches (NB16, owner 13/12) ───────────────────
+
+export interface BranchState { id: string; name: string; status: 'LOCKED' | 'OPEN' | 'NONE' }
+
+/** Branches that had money in this month (a payment, invoice, expense or approved refund) with their own close. */
+export async function branchesOf(ym: string): Promise<BranchState[]> {
+  const { from, to } = monthRange(ym)
+  const at = { gte: from, lt: to }
+  const place = (id: string) => ({ OR: [{ classSection: { campusId: id } }, { classSectionId: null, student: { campusId: id } }] })
+  const [refunded, campuses, locks] = await Promise.all([
+    prisma.refund.findMany({ where: { status: 'APPROVED', approvedAt: at }, select: { invoiceId: true } }),
+    prisma.campus.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.monthLock.findMany({ where: { ym }, select: { scopeKey: true, status: true } }),
+  ])
+  const out = await Promise.all(campuses.map(async (c): Promise<BranchState | null> => {
+    const status = (locks.find((l) => l.scopeKey === c.id)?.status ?? 'NONE') as BranchState['status']
+    const found = await Promise.all([
+      prisma.feeInvoice.findFirst({ where: { createdAt: at, ...place(c.id) }, select: { id: true } }),
+      prisma.feePayment.findFirst({ where: { paymentDate: at, invoice: place(c.id) }, select: { id: true } }),
+      prisma.expense.findFirst({ where: { isDeleted: false, date: at, campusId: c.id }, select: { id: true } }),
+      refunded.length ? prisma.feeInvoice.findFirst({ where: { id: { in: refunded.map((r) => r.invoiceId) }, ...place(c.id) }, select: { id: true } }) : null,
+    ])
+    return status !== 'NONE' || found.some(Boolean) ? { ...c, status } : null
+  }))
+  return out.filter((x): x is BranchState => !!x)
+}
+
 // ── close / reopen ───────────────────────────────────────────────────────────
 
 async function tellFinance(campusId: string | null, title: string, message: string, titleAr: string, messageAr: string, relatedId: string) {
@@ -86,6 +113,10 @@ export async function lockMonth(user: Who | null, ym: string, campusId: string |
   const scopeKey = scopeKeyOf(campusId)
   const existing = await prisma.monthLock.findUnique({ where: { ym_scopeKey: { ym, scopeKey } } })
   if (existing?.status === 'LOCKED') throw new MonthCloseError('This month is already closed · الشهر ده مقفول بالفعل', 409)
+  if (!campusId) {
+    const open = (await branchesOf(ym)).filter((b) => b.status !== 'LOCKED').map((b) => b.name)
+    if (open.length) throw new MonthCloseError(`Close every branch first. Still open: ${open.join(', ')} · اقفل كل الفروع الأول. لسه مفتوح: ${open.join('، ')}`, 409)
+  }
 
   const snapshot = (await monthReport(ym, campusId)) as unknown as Prisma.InputJsonValue
   const data = { status: 'LOCKED', auto: !!opts.auto, lockedAt: new Date(), lockedById: user?.id ?? null, reopenedAt: null, reopenedById: null, reopenReason: null, snapshot, campusId }
@@ -106,6 +137,10 @@ export async function reopenMonth(user: Who, ym: string, campusId: string | null
   if (!reason || reason.trim().length < 5) throw new MonthCloseError('Write why the month is reopened · اكتب سبب فتح الشهر')
   if (!(await ownsScope(user, campusId))) throw new MonthCloseError('This branch is not yours · الفرع ده مش بتاعك', 403)
   const scopeKey = scopeKeyOf(campusId)
+  // a company close covers every branch: opening a branch alone would change nothing
+  if (campusId && (await prisma.monthLock.findUnique({ where: { ym_scopeKey: { ym, scopeKey: ALL_SCOPE } }, select: { status: true } }))?.status === 'LOCKED') {
+    throw new MonthCloseError('The whole company is closed for this month: reopen the company first, then the branch · الشركة كلها مقفولة في الشهر ده: افتح الشركة الأول وبعدها الفرع', 409)
+  }
   const row = await prisma.monthLock.findUnique({ where: { ym_scopeKey: { ym, scopeKey } } })
   if (!row || row.status !== 'LOCKED') throw new MonthCloseError('This month is not closed · الشهر ده مش مقفول', 409)
   const out = await prisma.monthLock.update({ where: { id: row.id }, data: { status: 'OPEN', reopenedAt: new Date(), reopenedById: user.id, reopenReason: reason.trim() } })
@@ -115,7 +150,7 @@ export async function reopenMonth(user: Who, ym: string, campusId: string | null
   return out
 }
 
-/** Daily job: close last month company-wide on the set day, when nothing is waiting. */
+/** Daily job: on the set day, when nothing is waiting: every branch, then the company. A branch reopened on purpose stops it. */
 export async function autoCloseLastMonth(now: Date = new Date()): Promise<{ closed: string | null; pending: number }> {
   const settings = await getMonthCloseSettings()
   if (!settings.autoLock) return { closed: null, pending: 0 }
@@ -124,6 +159,9 @@ export async function autoCloseLastMonth(now: Date = new Date()): Promise<{ clos
   if (row) return { closed: null, pending: 0 }
   const pending = await pendingFor(ym, null)
   if (!autoLockDue({ settings, now, lastMonthRow: row, pending })) return { closed: null, pending: pendingTotal(pending) }
+  const branches = await branchesOf(ym)
+  if (branches.some((b) => b.status === 'OPEN')) return { closed: null, pending: 0 }
+  for (const b of branches) if (b.status === 'NONE') await lockMonth(null, ym, b.id, { auto: true })
   await lockMonth(null, ym, null, { auto: true })
   return { closed: ym, pending: 0 }
 }
@@ -175,8 +213,8 @@ export async function listMonths(user: Who, months = 12): Promise<{ scopes: { ca
     for (const s of scopes) {
       const key = scopeKeyOf(s.campusId)
       const own = locks.find((l) => l.ym === ym && l.scopeKey === key)
-      const byCompany = !!s.campusId && company?.status === 'LOCKED' && own?.status !== 'LOCKED'
-      const l = byCompany ? company! : own
+      const byCompany = !!s.campusId && company?.status === 'LOCKED'
+      const l = byCompany && own?.status !== 'LOCKED' ? company! : own
       rows.push({
         ym, scopeKey: key, campusId: s.campusId, placeName: s.name,
         status: byCompany ? 'LOCKED' : (own?.status as 'LOCKED' | 'OPEN' | undefined) ?? 'NONE', byCompany,

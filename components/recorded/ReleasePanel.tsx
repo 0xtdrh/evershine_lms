@@ -12,6 +12,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
+import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
@@ -66,6 +67,11 @@ export function ReleasePanel({ levelId, canEdit }: { levelId: string; canEdit: b
     onSuccess: (r) => { notify.success(L(`Moved ${r.moved} subscriber(s)`, `اتنقل ${arCount(r.moved, AR_NOUN.student)}`)); refresh(); qc.invalidateQueries({ queryKey: ['recorded'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
+  // S911 (owner 13/12): one press changes the lessons of many people, so ask first
+  const confirmMove = async (n: number) => {
+    const tellText = tell ? L(' The families will be told.', ' والعيلات هيوصلها إشعار.') : ''
+    if (await ask(L(`Move ${n} subscriber(s) to the newest version?${tellText}`, `هتنقل ${arCount(n, AR_NOUN.student)} للنسخة الأحدث — متأكد؟${tellText}`), { yes: L('Move', 'انقل') })) move.mutate()
+  }
   if (isLoading) return <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
   if (error || !data) return <p className="text-xs text-rose-700">{(error as Error | null)?.message ?? L('Could not load', 'مقدرناش نحمّل')}</p>
   const p = data.preview
@@ -82,7 +88,7 @@ export function ReleasePanel({ levelId, canEdit }: { levelId: string; canEdit: b
           {canEdit && (
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-1"><input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} /> {L('Tell the families', 'بلّغ العيلات')}</label>
-              <Button size="sm" disabled={move.isPending} onClick={() => move.mutate()}>{move.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : L('Move everyone to the newest version', 'انقل كل المشتركين للنسخة الأحدث')}</Button>
+              <Button size="sm" disabled={move.isPending} onClick={() => void confirmMove(p.students)}>{move.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : L('Move everyone to the newest version', 'انقل كل المشتركين للنسخة الأحدث')}</Button>
             </div>
           )}
         </div>

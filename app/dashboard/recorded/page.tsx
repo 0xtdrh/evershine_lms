@@ -287,7 +287,7 @@ function Courses({ canEdit, onOpen }: { canEdit: boolean; onOpen: (level: string
 
 export default function RecordedPage() {
   useI18n()
-  const { can } = useMyPermissions()
+  const { can, allPlaces } = useMyPermissions()
   const qc = useQueryClient()
   const [urlTab, setUrlTab] = useUrlTab()
   const [startStudent, setStartStudent] = useState<string | null>(null)
@@ -308,7 +308,8 @@ export default function RecordedPage() {
         </TabsList>
         <TabsContent value="list" className="mt-4"><List canRenew={can('recorded_courses', 'update')} level={level} setLevel={setLevel} /></TabsContent>
         {can('recorded_courses', 'create') && <TabsContent value="enrol" className="mt-4"><Enrol startStudent={startStudent} onDone={() => { qc.invalidateQueries({ queryKey: ['recorded'] }); setUrlTab('list') }} /></TabsContent>}
-        <TabsContent value="courses" className="mt-4"><Courses canEdit={can('recorded_courses', 'update')} onOpen={(l) => { setLevel(l); setUrlTab('list') }} /></TabsContent>
+        <TabsContent value="courses" className="mt-4">{/* S913 (owner 13/12): the catalogue is company-wide — the server refuses anyone without every place */}
+          <Courses canEdit={allPlaces && can('recorded_courses', 'update')} onOpen={(l) => { setLevel(l); setUrlTab('list') }} /></TabsContent>
       </Tabs>
     </div>
   )

@@ -3,6 +3,7 @@
  * Owner 11/12 (item 18): an instructor's own TechNova certificates — share the proof link (WhatsApp / copy),
  * add it to LinkedIn (S712), print it.
  */
+import { certTitleIn } from '@/lib/certificates/title'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Award, Copy, Loader2, Printer, Share2, BadgeCheck } from 'lucide-react'
@@ -31,7 +32,7 @@ export default function MyStaffCertificatesPage() {
           {rows.map((r) => (
             <div key={r.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4" data-testid="staff-cert">
               <div className="flex items-start justify-between gap-2">
-                <p className="font-bold text-slate-900">🎓 {r.title}</p>
+                <p className="font-bold text-slate-900">🎓 {certTitleIn(r.title, L('en', 'ar') as 'en' | 'ar')}</p>
                 <StatusPill tone={r.status === 'VALID' ? 'good' : 'bad'}>{r.status === 'VALID' ? L('Valid', 'سارية') : r.status === 'EXPIRED' ? L('Ended', 'خلصت') : L('Revoked', 'اتلغت')}</StatusPill>
               </div>
               <p className="text-xs text-slate-500">{fmt(r.issuedOn)}{r.validUntil ? ` · ${L('valid until', 'سارية لحد')} ${fmt(r.validUntil)}` : ''}</p>

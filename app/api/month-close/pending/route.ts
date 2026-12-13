@@ -3,7 +3,7 @@
 import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
-import { pendingFor } from '@/lib/month-close/engine'
+import { branchesOf, pendingFor } from '@/lib/month-close/engine'
 import { monthCloseUser, scopeParam } from '@/lib/month-close/http'
 import { PENDING_LABELS, pendingTotal, type PendingKey } from '@/lib/month-close/rules'
 
@@ -16,9 +16,11 @@ export async function GET(request: NextRequest) {
   const campusId = scopeParam(sp.get('campusId'))
   const p = await loadPlaces(u.user)
   if (campusId ? !allowsCampus(p, campusId) : !p.all) return errors.forbidden()
-  const pending = await pendingFor(ym, campusId)
+  // NB16 (owner 13/12): the company waits until every branch of that month is closed
+  const [pending, branches] = await Promise.all([pendingFor(ym, campusId), campusId ? Promise.resolve(null) : branchesOf(ym)])
   return successResponse({
     total: pendingTotal(pending),
+    ...(branches ? { branches } : {}),
     items: Object.entries(pending).map(([key, count]) => ({ key, count, ...PENDING_LABELS[key as PendingKey] })),
   })
 }

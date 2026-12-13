@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   if (error) return error
   try {
     const b = body.safeParse(await request.json().catch(() => null))
-    if (!b.success) return errors.badRequest('Pick a student / اختار طالب')
+    if (!b.success) return errors.badRequest('Pick a student · اختار طالب')
     return successResponse(await approveStar(user!, b.data.studentId))
   } catch (e) {
     if (e instanceof StarError) return e.code === 'FORBIDDEN' ? errors.forbidden() : e.code === 'NOT_FOUND' ? errors.notFound(e.ar) : errors.conflict(e.ar)
