@@ -69,7 +69,7 @@ function TimeVote({ v }: { v: Vote }) {
     <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50 p-4" data-testid="time-vote">
       <div>
         <p className="font-bold text-sky-950">{L(`Which times suit ${v.child}?`, `أنهي ميعاد يناسب ${v.child}؟`)}</p>
-        <p className="text-sm text-sky-900">{L(`We found a group to complete yours (${v.group}). Tick every time that suits.`, `لقينا جروب يكمّل جروبكم (${v.group}). علّم على كل المواعيد المناسبة.`)}</p>
+        <p className="text-sm text-sky-900">{L('We found a group to complete yours. Tick every time that suits.', 'لقينا جروب يكمّل جروبكم. علّم على كل المواعيد المناسبة.')}</p>
         <p className="mt-1 text-xs text-sky-900">{L(`Answer until ${until}. No answer = any of them suits.`, `الرد لحد ${until}. ولو ماردّيتوش يبقى أي ميعاد مناسب.`)}</p>
       </div>
       {edit ? <VoteForm options={v.options} others={v.others} start={v.answer} pending={send.isPending} onSend={(b) => send.mutate(b)} />

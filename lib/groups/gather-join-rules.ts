@@ -56,6 +56,14 @@ export function voteResult(options: { id: string }[], voters: string[], answers:
   return { chosen: best.id, fits, out, counts }
 }
 
+/** Whom the families' vote already showed that this time does not suit. Another time later = they may be asked again. */
+export function refusedTime(votes: { options: VoteOption[]; answers: VoteAnswer[] }[], slots: VoteSlot[]): string[] {
+  return votes.flatMap((v) => {
+    const now = v.options.find((o) => sameTimes(o.slots, slots))
+    return now ? v.answers.filter((a) => !a.picks.includes(now.id)).map((a) => a.studentId) : []
+  })
+}
+
 /** May this group be waited for? `ready` = the day its month ends (null = it waits too, ready now). */
 export function canJoin(i: { seats: number; expected: number; max: number | null; ready: string | null; lastDay: string }): boolean {
   if (i.expected <= 0) return false

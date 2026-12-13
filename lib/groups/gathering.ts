@@ -21,6 +21,7 @@ import { getNextStep } from './next-step'
 import { compactSlots, type Slot } from './slot-text'
 import { cycleProgress, getRenewalSettings } from './renewal'
 import { GATHER_DEFAULTS, monthEndPlan, riskOf, waitStage, whoToAsk, type GatherSettings, type MonthEndPlan } from './gathering-rules'
+import { refusedTime, type VoteAnswer, type VoteOption, type VoteSlot } from './gather-join-rules'
 
 export class GatherError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -109,6 +110,14 @@ async function queueFor(t: { groupId: string; levelId: string; campusId: string 
   })
 }
 
+/** The families who said in this group's vote that the time does not suit: the same seat is not offered to them again. */
+async function refusedThisTime(groupId: string, slots: VoteSlot[]) {
+  const votes = await prisma.groupGathering.findMany({ where: { OR: [{ groupId }, { joinGroupId: groupId }], voteClosedAt: { not: null } }, select: { id: true, options: true } })
+  if (!votes.length) return []
+  const answers = await prisma.gatherAnswer.findMany({ where: { gatheringId: { in: votes.map((v) => v.id) } } })
+  return refusedTime(votes.map((v) => ({ options: (v.options ?? []) as unknown as VoteOption[], answers: answers.filter((a) => a.gatheringId === v.id) as unknown as VoteAnswer[] })), slots)
+}
+
 /** Offers the empty seats to the next waiting families. */
 export async function fillGathering(groupId: string): Promise<{ offered: number }> {
   const t = await prisma.groupGathering.findUnique({ where: { groupId } })
@@ -124,7 +133,8 @@ export async function fillGathering(groupId: string): Promise<{ offered: number 
   const placed = (await prisma.studentEnrollment.findMany({ where: { studentId: { in: queue.map((q) => q.studentId) }, status: { in: [...IN_GROUP] }, classSection: { levelId: t.levelId, status: 'ACTIVE' } }, select: { studentId: true } })).map((e) => e.studentId)
   // the students of groups that join this one fill seats too
   const joining = (await Promise.all((await prisma.groupGathering.findMany({ where: { joinGroupId: groupId, status: 'OPEN' }, select: { groupId: true } })).map((j) => studentsIn(j.groupId)))).flat().length
-  const next = whoToAsk(queue, { missing: t.minStudents - inGroup.length - joining, openOffers: offers.filter((o) => o.status === 'OFFERED' && o.offerUntil > now).length, asked: offers.map((o) => o.entryId), inGroup: [...inGroup, ...busy, ...placed] })
+  const refused = await refusedThisTime(groupId, (g?.scheduleSlots ?? []) as unknown as VoteSlot[])
+  const next = whoToAsk(queue, { missing: t.minStudents - inGroup.length - joining, openOffers: offers.filter((o) => o.status === 'OFFERED' && o.offerUntil > now).length, asked: offers.map((o) => o.entryId), inGroup: [...inGroup, ...busy, ...placed, ...refused] })
   if (!next.length) return { offered: 0 }
   const until = new Date(now.getTime() + s.offerHours * H)
   const made = []
@@ -208,7 +218,9 @@ export async function closeGathering(groupId: string, outcome: Outcome): Promise
   const c = await prisma.groupGathering.updateMany({ where: { id: t.id, status: 'OPEN' }, data: { status: 'DONE', outcome, closedAt: new Date() } })
   if (!c.count) return false
   await prisma.gatherOffer.updateMany({ where: { gatheringId: t.id, status: 'OFFERED' }, data: { status: 'CLOSED' } })
-  if (t.held && outcome !== 'MERGED' && outcome !== 'CANCELLED') await releaseInvoices(groupId)
+  // a group that is closed (cancelled, or joined another one) is never billed: its students are billed where they go
+  const closed = await prisma.classSection.count({ where: { id: groupId, cancelledAt: { not: null } } })
+  if (t.held && !closed) await releaseInvoices(groupId)
   return true
 }
 
@@ -301,9 +313,9 @@ export async function gatheringThrottled() {
 
 // ── for the screens ──────────────────────────────────────────────────────────
 
-const person = { id: true, firstName: true, lastName: true, guardians: { select: { firstName: true, lastName: true, phoneNumber: true }, take: 1 } } as const
-type PersonRow = { id: string; firstName: string; lastName: string; guardians: { firstName: string; lastName: string | null; phoneNumber: string }[] }
-const asPerson = (s: PersonRow) => ({ studentId: s.id, name: `${s.firstName} ${s.lastName}`.trim(), parent: s.guardians[0] ? `${s.guardians[0].firstName} ${s.guardians[0].lastName ?? ''}`.trim() : null, phone: s.guardians[0]?.phoneNumber ?? null })
+const person = { id: true, firstName: true, lastName: true, phoneNumber: true, guardians: { select: { firstName: true, lastName: true, phoneNumber: true }, take: 1 } } as const
+type PersonRow = { id: string; firstName: string; lastName: string; phoneNumber: string; guardians: { firstName: string; lastName: string | null; phoneNumber: string }[] }
+const asPerson = (s: PersonRow) => ({ studentId: s.id, name: `${s.firstName} ${s.lastName}`.trim(), parent: s.guardians[0] ? `${s.guardians[0].firstName} ${s.guardians[0].lastName ?? ''}`.trim() : null, phone: s.guardians[0]?.phoneNumber || s.phoneNumber || null })
 
 /** Students who stopped in this level and place during the last year: a call, not an automatic message. */
 export async function formerStudents(levelId: string, campusId: string) {

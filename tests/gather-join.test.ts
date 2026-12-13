@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerSchema, canJoin, sameTimes, voteResult } from '@/lib/groups/gather-join-rules'
+import { answerSchema, canJoin, sameTimes, voteResult, refusedTime } from '@/lib/groups/gather-join-rules'
 import { bestSolution } from '@/lib/groups/gathering-rules'
 
 const T = { id: 'T' }, J = { id: 'J' }
@@ -54,5 +54,15 @@ describe('which group can be waited for', () => {
     expect(bestSolution({ ...i, canJoin: 1 })).toBe('JOIN')
     expect(bestSolution({ ...i, waiting: 2 })).toBe('FILL')
     expect(bestSolution({ ...i, canGather: 0 })).toBe('CALL')
+  })
+})
+
+describe('who said no to the time is not offered the same seat again (re-test 13/12)', () => {
+  const options = [{ id: 'T' as const, slots: [{ dayOfWeek: 2, time: '12:00' }] }, { id: 'J' as const, slots: [{ dayOfWeek: 1, time: '10:00' }] }]
+  const answers = [{ studentId: 'yes', picks: ['J'] }, { studentId: 'other', picks: ['T'] }, { studentId: 'none', picks: [], wish: 'WAIT' }]
+  it('only for the time they refused', () => {
+    expect(refusedTime([{ options, answers }], [{ dayOfWeek: 1, time: '10:00' }])).toEqual(['other', 'none'])
+    expect(refusedTime([{ options, answers }], [{ dayOfWeek: 2, time: '12:00' }])).toEqual(['yes', 'none'])
+    expect(refusedTime([{ options, answers }], [{ dayOfWeek: 5, time: '12:00' }])).toEqual([])
   })
 })
