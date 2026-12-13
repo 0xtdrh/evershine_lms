@@ -79,6 +79,9 @@ async function officeOf(campusId: string) {
 
 /** The minimum was reached: confirm the start once and tell everyone the first session. Returns true when it was confirmed now. */
 export async function checkReady(groupId: string): Promise<boolean> {
+  // a group that was waiting at the month end and is now complete: its invoices come out first
+  await (await import('./gathering')).settleGathering(groupId).catch((e) => console.error('[CHECK_READY] gathering', e))
+  if (await (await import('./gathering')).isHeld(groupId)) return false // the families are choosing the time, or a group is about to join
   const s = await groupStart(groupId).catch(() => null)
   if (!s || s.state !== 'READY' || !s.min) return false
   const g = await groupRow(groupId)
@@ -116,6 +119,7 @@ export async function setExpected(groupId: string, date: string, reason: string 
   if (!g) throw new StartError('NOT_FOUND', 'Group not found', 404)
   if (g.startDate || g.cancelledAt) throw new StartError('STARTED', 'The group already started or was cancelled · الجروب بدأ أو اتلغى', 409)
   await prisma.classSection.update({ where: { id: groupId }, data: { expectedStartDate: new Date(`${date}T00:00:00Z`), startAlertedAt: null } })
+  await (await import('./gathering')).extendWait(groupId, date)
   const s = await groupStart(groupId)
   if (g.expectedStartDate) await tellStart({ ...s, name: reason ? `${s.name} (${reason})` : s.name }, 'POSTPONED')
   return s
@@ -127,6 +131,7 @@ export async function startAnyway(groupId: string) {
   if (!s.startAnywayAllowed) throw new StartError('NOT_ALLOWED', 'Starting below the minimum is switched off (group policies) · البداية تحت الحد الأدنى مقفولة (سياسة الجروبات)', 403)
   const claim = await prisma.classSection.updateMany({ where: { id: groupId, startConfirmedAt: null, cancelledAt: null }, data: { startForced: true, startConfirmedAt: new Date() } })
   if (claim.count !== 1) throw new StartError('NOT_WAITING', 'The group already started or was cancelled · الجروب بدأ أو اتلغى', 409)
+  await (await import('./gathering')).closeGathering(groupId, 'STARTED_ANYWAY')
   const after = await groupStart(groupId)
   await tellStart(after, 'FORCED')
   return after
@@ -139,7 +144,7 @@ export type CancelChoice = { studentId: string; action: 'MOVE' | 'WAIT' | 'LEAVE
  * invoices cancelled, each student moved to another group (the wallet pays the new invoice by itself), put on the waiting
  * list, or out; open bookings closed; families, the instructor and staff told.
  */
-export async function cancelGroup(staff: { id: string; role: string }, groupId: string, reason: string, choices: CancelChoice[]) {
+export async function cancelGroup(staff: { id: string; role: string }, groupId: string, reason: string, choices: CancelChoice[], opts: { /** the group it joins (gather-join.ts tells the families who move there) */ joinedTo?: string } = {}) {
   const s = await groupStart(groupId)
   if (s.state === 'STARTED') throw new StartError('STARTED', 'A group that started is closed with the normal steps, not cancelled · الجروب اللي بدأ بيتقفل بالطريقة العادية مش بيتلغي', 409)
   if (s.state === 'CANCELLED') throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
@@ -147,6 +152,8 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
   if (claim.count !== 1) throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { levelId: true, campusId: true, className: true, level: { select: { subjectId: true } } } })
   const holders = await seatHolders(groupId)
+  await (await import('./gathering')).closeGathering(groupId, opts.joinedTo ? 'COMBINED' : choices.some((c) => c.action === 'MOVE') ? 'MERGED' : 'CANCELLED')
+  await (await import('./gather-join')).followJoin(groupId, null).catch((e) => console.error('[CANCEL_GROUP] a group waiting for this one', e))
   const result: { studentId: string; refunded: number; action: string; toGroup: string | null }[] = []
   for (const studentId of holders) {
     const choice = choices.find((c) => c.studentId === studentId) ?? { studentId, action: 'WAIT' as const }
@@ -192,14 +199,15 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
   }
   await prisma.classSection.update({ where: { id: groupId }, data: { cancelledAt: new Date(), cancelReason: reason, cancelledById: staff.id, status: 'COMPLETED', completedAt: new Date() } })
   for (const r of result) {
+    if (opts.joinedTo && r.action === 'MOVE' && choices.some((c) => c.studentId === r.studentId && c.toGroupId === opts.joinedTo)) continue
     const where = r.action === 'MOVE' ? { en: `moved to ${r.toGroup}`, ar: `اتنقل لـ ${r.toGroup}` } : r.action === 'WAIT' ? { en: 'on the waiting list for the next group', ar: 'في قايمة الانتظار للجروب الجاي' } : { en: 'out of the course', ar: 'خرج من الكورس' }
     const money = r.refunded > 0 ? { en: ` ${r.refunded} EGP went back to your wallet.`, ar: ` ${r.refunded} ج.م رجعت لمحفظتك.` } : { en: '', ar: '' }
     await notifyFamilies([r.studentId], 'BOOKING_UPDATE', (st) => ({
-      title: `${g?.className ?? 'The group'} was cancelled — ${st.firstName} is ${where.en}`, message: `${reason}.${money.en}`,
-      titleAr: `${g?.className ?? 'الجروب'} اتلغى — ${st.firstName} ${where.ar}`, messageAr: `${reason}.${money.ar}`, relatedId: groupId,
+      title: `${g?.className ?? 'The group'} ${opts.joinedTo ? 'joined another group' : 'was cancelled'} — ${st.firstName} is ${where.en}`, message: `${reason}.${money.en}`,
+      titleAr: `${g?.className ?? 'الجروب'} ${opts.joinedTo ? 'اتجمع مع جروب تاني' : 'اتلغى'} — ${st.firstName} ${where.ar}`, messageAr: `${reason}.${money.ar}`, relatedId: groupId,
     })).catch(() => 0)
   }
-  await notifyUsers(await instructorUserIds(groupId), 'BOOKING_NEW', { title: `${g?.className} was cancelled`, message: reason, titleAr: `${g?.className} اتلغى`, messageAr: reason, relatedId: groupId }).catch(() => 0)
+  await notifyUsers(await instructorUserIds(groupId), 'BOOKING_NEW', { title: `${g?.className} ${opts.joinedTo ? 'joined another group' : 'was cancelled'}`, message: opts.joinedTo ? reason.split(' · ')[0] : reason, titleAr: `${g?.className} ${opts.joinedTo ? 'اتجمع مع جروب تاني' : 'اتلغى'}`, messageAr: opts.joinedTo ? reason.split(' · ')[1] : reason, relatedId: groupId }).catch(() => 0)
   return { cancelled: true, students: result }
 }
 
@@ -230,14 +238,16 @@ export async function startAlerts() {
  */
 export async function nextMonthDeadlines() {
   const today = cairoToday()
-  const groups = await prisma.classSection.findMany({ where: { kind: 'GROUP', status: 'ACTIVE', isActive: true, cancelledAt: null, currentCycleNumber: { gt: 1 } }, select: { id: true, className: true, scheduleSlots: true, startDate: true, createdAt: true, installmentsAllowed: true }, take: 500 })
+  const groups = await prisma.classSection.findMany({ where: { kind: 'GROUP', status: 'ACTIVE', isActive: true, cancelledAt: null, currentCycleNumber: { gt: 1 } }, select: { id: true, className: true, scheduleSlots: true, startDate: true, createdAt: true, startConfirmedAt: true, installmentsAllowed: true }, take: 500 })
+  const { isHeld } = await import('./gathering')
   let reminded = 0
   let locked = 0
   let freed = 0
   for (const g of groups) {
     const p = await policyForGroup(g.id)
-    if (p.entry !== 'AFTER_PAYMENT') continue
-    const first = g.startDate ? day(g.startDate) : nextSlotDate(g.scheduleSlots, day(g.createdAt)!)
+    if (p.entry !== 'AFTER_PAYMENT' || (await isHeld(g.id))) continue
+    // a group that waited to be complete starts from the day it was confirmed, not from the day it was made
+    const first = g.startDate ? day(g.startDate) : nextSlotDate(g.scheduleSlots, day(g.startConfirmedAt ?? g.createdAt)!)
     const enr = await prisma.studentEnrollment.findMany({ where: { classSectionId: g.id, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, select: { id: true, studentId: true, status: true, payNoticeStage: true, awaitingSince: true } })
     for (const e of enr) {
       const inv = await currentInvoice(e.studentId, g.id)

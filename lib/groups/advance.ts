@@ -113,6 +113,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
         data: { classSectionId: id, type: 'LEVEL_COMPLETED', levelId: group.levelId, cycleNumber: group.currentCycleNumber, completedBy: actor.id },
       }),
     ])
+    await (await import('./gather-join')).followJoin(id, null).catch((e) => console.error('[ADVANCE] a group waiting for this one', e))
     return successResponse({ action: 'GROUP_COMPLETED', newGroupId: null })
   }
   // WHY the level's own subject: when moving to the next course, invoice
@@ -201,6 +202,12 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
     })
   }
 
+  // owner 13/12: fewer continuing students than the minimum → the families wait with NO invoice (or, one seat missing,
+  // the month starts and the seat is filled meanwhile). lib/groups/gathering.ts
+  const gathering = await import('./gathering')
+  const { plan, min } = isOneToOne ? { plan: 'NORMAL' as const, min: null } : await gathering.planMonthEnd(newGroup.id, parsed.data.continuingStudentIds.length, newGroup.unnamedHeadcount)
+  if (plan !== 'NORMAL') await gathering.openGathering({ groupId: newGroup.id, campusId: newGroup.campusId, levelId: nextLevel.id, min: min!, count: parsed.data.continuingStudentIds.length, plan })
+
   // Discounts follow the group into its next cycle (each cycle is a new group):
   // group-wide ones move to the new group; a student's discount for this group
   // moves with them if they continue, otherwise it ends. Done BEFORE the new
@@ -229,6 +236,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
         status: 'ACTIVE',
       },
     })
+    if (plan === 'HOLD') continue // billed when the group is complete (closeGathering)
     await createCycleInvoice({
       studentId,
       classSectionId: newGroup.id,
@@ -255,8 +263,10 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
     },
   })
   await onCycleClosed(id)
+  await (await import('./gather-join')).followJoin(id, newGroup.id).catch((e) => console.error('[ADVANCE] a group waiting for this one', e))
+  if (plan !== 'NORMAL') await gathering.announceGathering(newGroup.id)
 
-  return successResponse({ action: cycleLogType, newGroupId: newGroup.id })
+  return successResponse({ action: cycleLogType, newGroupId: newGroup.id, ...(plan !== 'NORMAL' && { gathering: plan }) })
 }
 
 /** Copies the rows made for this one group (GROUP scope): its entry / minimum policy and its written group rules. */

@@ -103,6 +103,7 @@ export type AcademicResource =
   | 'family_accounts'
   | 'group_entry'
   | 'group_start'
+  | 'group_gathering'
   | 'video_protection'
   | 'holidays'
   // 1-ج temporary times for a period (Ramadan)
@@ -270,6 +271,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: ['create', 'read', 'update', 'delete'],
     group_entry: ['read', 'approve'],
     group_start: ['read', 'update', 'approve', 'delete'],
+    group_gathering: ['read', 'update'],
     video_protection: ['read', 'update'],
     holidays: ['create', 'read', 'delete'],
     schedule_periods: ['create', 'read', 'update', 'delete'],
@@ -368,6 +370,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: ['create', 'read', 'update', 'delete'],
     group_entry: ['read', 'approve'],
     group_start: ['read', 'update', 'approve', 'delete'],
+    group_gathering: ['read', 'update'],
     video_protection: ['read', 'update'],
     holidays: ['create', 'read', 'delete'],
     schedule_periods: ['create', 'read', 'update', 'delete'],
@@ -467,6 +470,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: [],
     group_entry: [],
     group_start: [],
+    group_gathering: [],
     video_protection: [],
     holidays: [],
     schedule_periods: [],
@@ -565,6 +569,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: [],
     group_entry: [],
     group_start: [],
+    group_gathering: [],
     video_protection: [],
     holidays: [],
     schedule_periods: [],
@@ -663,6 +668,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: [],
     group_entry: [],
     group_start: [],
+    group_gathering: [],
     video_protection: [],
     holidays: [],
     schedule_periods: [],
@@ -763,6 +769,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: ['read'],
     group_entry: ['read'],
     group_start: ['read'],
+    group_gathering: [],
     video_protection: [],
     holidays: ['read'],
     schedule_periods: [],
@@ -861,6 +868,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: [],
     group_entry: [],
     group_start: [],
+    group_gathering: [],
     video_protection: [],
     holidays: [],
     schedule_periods: [],
@@ -963,6 +971,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: ['create', 'read', 'update'],
     group_entry: ['read'],
     group_start: ['read'],
+    group_gathering: ['read', 'update'],
     video_protection: [],
     holidays: ['read'],
     schedule_periods: ['read'],
@@ -1066,6 +1075,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: ['create', 'read', 'update'],
     group_entry: ['read', 'approve'],
     group_start: ['read', 'update', 'delete'],
+    group_gathering: ['read', 'update'],
     video_protection: [],
     holidays: ['create', 'read', 'delete'],
     schedule_periods: ['read'],
@@ -1167,6 +1177,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: ['create', 'read'],
     group_entry: [],
     group_start: [],
+    group_gathering: [],
     video_protection: [],
     holidays: [],
     schedule_periods: [],
@@ -1268,6 +1279,7 @@ const PERMISSIONS: PermissionMap = {
     family_accounts: [],
     group_entry: [],
     group_start: [],
+    group_gathering: [],
     video_protection: [],
     holidays: [],
     schedule_periods: [],

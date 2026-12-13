@@ -27,6 +27,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'CERT_APPROVAL_WAITING') return '/dashboard/certificates/manage?tab=approve'
   if (type === 'STAFF_CERTIFICATE') return role === 'TEACHER' ? '/dashboard/my-certificates' : '/dashboard/certificates/manage?tab=staff'
   if (type === 'PASSPORT_STAMP') return '/dashboard/passport'
+  if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
   if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'
 
   if (role && FAMILY.has(role)) {
@@ -36,6 +37,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
     if (type === 'NEXT_MONTH_MONEY' || type === 'RENEWAL_REQUEST') return '/dashboard/parent-home?sheet=renewal'
     if (type === 'FEEDBACK_REQUEST') return '/dashboard/parent-home?sheet=rating'
     if (type === 'WEEKLY_DIGEST') return id ? `/dashboard/week?w=${id}` : '/dashboard/week'
+    if (type === 'GROUP_GATHERING') return '/dashboard/parent-home' // the seat offer / «the seat is kept» are there
     if (FAMILY_SESSIONS.includes(type)) return CHILD('sessions')
     if (FAMILY_LEVEL.includes(type)) return CHILD('level')
     if (FAMILY_PROFILE.includes(type)) return CHILD('profile')

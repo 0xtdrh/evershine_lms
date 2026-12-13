@@ -38,6 +38,7 @@ async function enoughFor(studentId: string, groupId: string, p: { installmentsAl
 export async function holdUntilPaid(studentId: string, groupId: string, opts: { tellFamily?: boolean } = {}): Promise<boolean> {
   const p = await policyForGroup(groupId)
   if (p.entry !== 'AFTER_PAYMENT') return false
+  if (await (await import('./gathering')).isHeld(groupId)) return false // nothing to pay yet: the group waits to be complete
   if (await enoughFor(studentId, groupId, p)) return false
   const r = await prisma.studentEnrollment.updateMany({ where: { studentId, classSectionId: groupId, status: 'ACTIVE' }, data: { status: 'AWAITING_PAYMENT' } })
   if (r.count && opts.tellFamily !== false) {

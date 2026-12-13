@@ -16,6 +16,7 @@ import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/Sp
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
 import { WelcomeCards } from '@/components/register/WelcomeCards'
 import { NextMonthCard } from '@/components/portal/NextMonthCard'
+import { GatheringStatus, SeatOffers, TimeVotes, useGathering } from '@/components/portal/GatheringCard'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -304,6 +305,7 @@ export default function ParentHomePage() {
   // the two question cards keep their own requests (same keys = no second request); they count in «needs your answer»
   const firstWeek = useQuery({ queryKey: ['first-week-q'], queryFn: () => fetchApi<{ items: unknown[] }>('/api/guardian-portal/first-week'), staleTime: 60_000, retry: false })
   const guarantee = useQuery({ queryKey: ['guarantee-q'], queryFn: () => fetchApi<{ items: unknown[] }>('/api/guardian-portal/guarantee'), staleTime: 60_000, retry: false })
+  const gathering = useGathering()
   const hasPayAll = !!data?.needs.some((n) => n.kind === 'PAY_ALL')
   const family = useQuery({ queryKey: ['my-family-invoice'], queryFn: () => fetchApi<FamilySheetData>('/api/guardian-portal/family-invoice'), staleTime: 60_000, retry: false, enabled: hasPayAll })
   // S640: the «next month» notification opens the «continuing?» sheet (?sheet=renewal), where the estimate sits
@@ -327,7 +329,7 @@ export default function ParentHomePage() {
   if (!data && isLoading) return <Skeleton />
   if (!data) return <p className="text-sm text-rose-600">{(error as Error)?.message ?? L('Could not load', 'ماقدرناش نحمّل')}</p>
 
-  const asks = data.needs.length + spotCards + (firstWeek.data?.items.length ?? 0) + (guarantee.data?.items.length ?? 0)
+  const asks = (gathering.data?.offers.length ?? 0) + (gathering.data?.votes.filter((v) => !v.answer).length ?? 0) + data.needs.length + spotCards + (firstWeek.data?.items.length ?? 0) + (guarantee.data?.items.length ?? 0)
   const wa = data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L('Hello, ', 'أهلاً، ')) : null
   const girlOf = (id: string) => !!data.children.find((c) => c.id === id)?.girl // U01: «ليلى خدت ختم»
   const cancelledOf = (id: string) => data.timeline.find((t) => t.studentId === id && t.status === 'CANCELLED') ?? null
@@ -365,6 +367,8 @@ export default function ParentHomePage() {
         <section data-testid="needs" data-tip="needs" className="space-y-2 rounded-2xl border border-amber-200 bg-white p-3" aria-label={L('Needs your answer', 'محتاج ردك')}>
           <p className="flex items-center gap-1.5 font-bold text-slate-900"><AlertCircle className="h-5 w-5 text-amber-500" aria-hidden />{L(`Needs your answer (${asks})`, `محتاج ردك (${asks})`)}</p>
           {/* 6-3: cards made by staff (a form to fill, an important note) + the first-week and first-session questions */}
+          <SeatOffers />
+          <TimeVotes />
           <SpotlightCards />
           <FirstWeekCard />
           <GuaranteeCard />
@@ -377,6 +381,7 @@ export default function ParentHomePage() {
           )}
         </section>
       )}
+      <TimeVotes answered />
 
       {/* registration د5 S420: until the child's first session — when, where, what to bring */}
       <WelcomeCards />
@@ -384,7 +389,7 @@ export default function ParentHomePage() {
       {!data.children.length ? <FamilyAccountCard /> : (
         <section data-tip="kids" aria-label={data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')} className="space-y-2">
           <p className="text-sm font-semibold text-slate-700">{data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')}{data.children.length > 1 && <span className="font-normal text-slate-400"> · {L('oldest first, always the same place', 'من الأكبر للأصغر — كل واحد في مكانه')}</span>}</p>
-          {data.children.map((k) => <KidCard key={k.id} k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} onAbsent={setAbsent} onRenewal={() => setSheet('RENEWAL')} wa={data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L(`Hello, about ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `, `أهلاً، بخصوص ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `)) : null} />)}
+          {data.children.map((k) => <div key={k.id} className="space-y-2"><KidCard k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} onAbsent={setAbsent} onRenewal={() => setSheet('RENEWAL')} wa={data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L(`Hello, about ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `, `أهلاً، بخصوص ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `)) : null} /><GatheringStatus studentId={k.id} /></div>)}
         </section>
       )}
 

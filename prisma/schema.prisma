@@ -8010,3 +8010,75 @@ model PartnerNoticeRead {
 
   @@id([noticeId, userId])
 }
+
+/// Incomplete group at month end (owner 13/12, docs/design-incomplete-groups.md): a next-month group whose continuing
+/// students are under the minimum. held = no invoices until it is complete; held = false = it runs while the seat is filled.
+model GroupGathering {
+  id           String    @id @default(cuid())
+  groupId      String    @unique
+  campusId     String
+  levelId      String
+  minStudents  Int
+  startCount   Int
+  held         Boolean   @default(true)
+  /// OPEN | DONE
+  status       String    @default("OPEN") @db.VarChar(6)
+  /// the last day to wait (Cairo YYYY-MM-DD)
+  waitUntil    String    @db.VarChar(10)
+  /// the manager was asked to decide (the wait ended) / it went up to the admins a day later
+  dueAt        DateTime?
+  escalatedAt  DateTime?
+  /// «wait and join» (piece 2): the group it waits for, when and by whom
+  joinGroupId  String?
+  joinAt       DateTime?
+  joinById     String?
+  /// the families' vote on the time (piece 3): [{ id: T | J | X, slots }], until when, the winner
+  options      Json?
+  voteUntil    DateTime?
+  voteClosedAt DateTime?
+  chosen       String?   @db.VarChar(4)
+  /// FILLED | COMBINED | STARTED_ANYWAY | MERGED | CANCELLED
+  outcome      String?   @db.VarChar(16)
+  closedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, campusId])
+  @@index([joinGroupId, status])
+}
+
+/// A seat of such a group offered to one waiting student for N hours; each waiting-list entry is asked once per group.
+model GatherOffer {
+  id           String    @id @default(cuid())
+  gatheringId  String
+  groupId      String
+  entryId      String
+  studentId    String
+  /// OFFERED | ACCEPTED | DECLINED | EXPIRED | CLOSED (the group filled / was cancelled first)
+  status       String    @default("OFFERED") @db.VarChar(8)
+  offerUntil   DateTime
+  answeredAt   DateTime?
+  /// the family's user, or the staff member who wrote the answer down (phone call)
+  answeredById String?
+  createdAt    DateTime  @default(now())
+
+  @@unique([gatheringId, entryId])
+  @@index([status, offerUntil])
+  @@index([studentId, status])
+}
+
+/// One family's answer in that vote: every time that suits, or «none suits» + what they want instead (WAIT | OTHER | STOP).
+model GatherAnswer {
+  id           String   @id @default(cuid())
+  gatheringId  String
+  studentId    String
+  picks        Json
+  wish         String?  @db.VarChar(6)
+  toGroupId    String?
+  note         String?  @db.VarChar(200)
+  answeredAt   DateTime
+  answeredById String?
+
+  @@unique([gatheringId, studentId])
+  @@index([studentId])
+}

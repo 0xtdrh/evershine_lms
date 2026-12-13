@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const findFirst = vi.fn()
+const held = vi.fn(async () => 0)
 const createCycleInvoice = vi.fn(async (_a?: unknown) => ({ id: 'inv-new' }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     classSection: { findUnique: vi.fn(async () => ({ id: 'g1', campusId: 'c1', priceOverride: null, currentCycleNumber: 1, levelId: 'l1', level: { pricingType: 'MONTHLY', name: 'Level 1', subject: { name: 'Course' } }, enrollments: [{ studentId: 's1' }] })) },
     feeInvoice: { findFirst: (a: unknown) => findFirst(a) },
+    groupGathering: { count: () => held() },
   },
 }))
 vi.mock('@/lib/db/named-lock', () => ({ withNamedLock: (_k: string, fn: () => unknown) => fn() }))
@@ -22,6 +24,12 @@ describe('generateMissingCycleInvoices and cancelled invoices (final test C10)',
     findFirst.mockResolvedValue(null)
     await generateMissingCycleInvoices('g1', 'u1')
     expect(findFirst).toHaveBeenCalledWith({ where: { studentId: 's1', classSectionId: 'g1', cycleNumber: 1, status: { not: 'CANCELLED' } } })
+  })
+
+  it('a group waiting to be complete is never billed (owner 13/12)', async () => {
+    findFirst.mockResolvedValue(null); held.mockResolvedValueOnce(1)
+    expect(await generateMissingCycleInvoices('g1', 'u1')).toEqual({ generated: 0, skipped: 0 })
+    expect(createCycleInvoice).not.toHaveBeenCalled()
   })
 
   it('a student who only has a cancelled invoice gets a new one', async () => {

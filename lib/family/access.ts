@@ -22,7 +22,7 @@ export const LEARNING_EVENTS = new Set(['WEEKLY_DIGEST', 'ATTENDANCE_ABSENT', 'A
   'EXCUSE_DECIDED', 'CERTIFICATE_ISSUED', 'LESSON_OPENED', 'PLATFORM_INACTIVE', 'BUILD_PHOTO_REVIEWED'])
 export const MEDIA_EVENTS = new Set(['PROFILE_UPDATE', 'PROFILE_RECAP'])
 /** Requests the parent answers / asked (9/12): a parent with requests off is not asked «continuing?» nor told decisions. */
-export const REQUEST_EVENTS = new Set(['RENEWAL_REQUEST', 'STUDENT_REQUEST_DECIDED'])
+export const REQUEST_EVENTS = new Set(['RENEWAL_REQUEST', 'STUDENT_REQUEST_DECIDED', 'GROUP_GATHERING'])
 
 /** Pure: may a guardian with these rows get this notification for this child? (tests/guardian-access.test.ts) */
 export function mayNotify(key: string, mine: Areas, others: Areas[]): boolean {

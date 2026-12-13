@@ -44,6 +44,8 @@ async function billGroup(classSectionId: string, actingUserId: string, onlyForSt
     },
   })
   if (!group || !group.level) return { generated: 0, skipped: 0 }
+  // owner 13/12: a group waiting to be complete is never billed; the invoices come out when it is (lib/groups/gathering.ts)
+  if (await (await import('./gathering')).isHeld(classSectionId)) return { generated: 0, skipped: 0 }
 
   const cycleNumber = group.level.pricingType === 'MONTHLY' ? group.currentCycleNumber : null
   // Partners part 1: group price → place price → level price

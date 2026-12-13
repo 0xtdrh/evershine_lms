@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { GatherSettings } from '@/components/groups/incomplete/GatherSettings'
 
 type Row = { id: string; scopeType: string; scopeId: string | null; entry: string | null; minStudents: number | null; countPaidOnly: boolean | null; minPartPercent: number | null; alertDays: number | null; nextMonthKeepDays: number | null; startAnyway: boolean | null }
 type Data = { rows: Row[]; options: Record<string, { id: string; name: string }[]>; canEdit: boolean; canStartAnyway: boolean }
@@ -89,6 +90,7 @@ export default function GroupPoliciesPage() {
           <button type="button" disabled={f.scopeType !== 'COMPANY' && !f.scopeId} onClick={() => void save()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
         </section>
       ) : null}
+      <GatherSettings canEdit={data.canEdit} />
     </div>
   )
 }

@@ -231,6 +231,11 @@ export async function PATCH(
     if (v && v !== 'MAIN' && !(await prisma.curriculumVariant.findFirst({ where: { id: v, levelId: levelId ?? '' }, select: { id: true } }))) return errors.badRequest('This curriculum is not of the group level · المنهج ده مش تبع مستوى الجروب')
   }
 
+  // owner 13/12: the families chose this time: until the first session only a manager changes it
+  if (parsed.data.scheduleSlots !== undefined && !existing.startDate && !checkPermission(role, 'group_start', 'delete') && (await prisma.groupGathering.count({ where: { groupId: id, voteClosedAt: { not: null } } }))) {
+    return errorResponse('FAMILIES_CHOSE', 'The families chose this time: only a manager changes it · الأهالي اختاروا الميعاد ده، والمدير بس هو اللي يغيّره', 403)
+  }
+
   // a02: every weekly session must use a way the level allows (Course Structure → ways)
   if (parsed.data.scheduleSlots !== undefined || (parsed.data.levelId && parsed.data.levelId !== existing.levelId)) {
     const lvl = parsed.data.levelId !== undefined ? parsed.data.levelId : existing.levelId

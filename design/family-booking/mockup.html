@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>احجز لولادك — تصميم مقترح</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0C2340;--navy2:#163A63;--sun:#FFC83D;--sun2:#B98500;--teal:#1F8A68;--teal-bg:#E4F5EE;--coral:#E8503A;--ink:#0C2340;--mut:#56677D;--line:#E1E8F0;--bg:#F3F6FA}
+*{box-sizing:border-box;margin:0}body{font-family:'IBM Plex Sans Arabic',sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+button{font:inherit;color:inherit;cursor:pointer}.page{max-width:1080px;margin:auto;padding:18px 16px 32px}
+h1{font-size:24px;font-weight:700}h2{font-size:18px;font-weight:700;margin:22px 0 10px}.mut{color:var(--mut);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}.add{border:1.5px solid var(--line);background:#fff;border-radius:12px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;white-space:nowrap}
+.kids{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.kid{background:#fff;border:2px solid var(--line);border-radius:18px;padding:12px 6px 10px;text-align:center}
+.kid b{display:block;font-size:16px;margin-top:4px}.kid small{color:var(--mut);font-size:13px}.kid.on{border-color:var(--navy);background:var(--navy);color:#fff}.kid.on small{color:#C6D4E6}
+.road{background:var(--navy);color:#fff;border-radius:22px;padding:18px 14px 16px;position:relative;overflow:hidden}
+.road h3{font-size:17px;font-weight:700}.road p{color:#C6D4E6;font-size:14px}
+.st{display:grid;grid-template-columns:repeat(5,1fr);margin-top:46px;position:relative}
+.st:before{content:'';position:absolute;top:24px;right:10%;left:10%;border-top:4px dashed #47658C}
+.s{text-align:center;position:relative;font-size:12px}.s i{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;margin:0 auto 6px;background:#2A4B75;color:#A9BEDA;font-style:normal;font-weight:700;font-size:12px;border:3px solid var(--navy);position:relative}
+.s b{display:block;font-weight:600;font-size:13px}.s span{color:#A9BEDA}.s.now i{background:var(--coral);color:#fff}.s.next i{background:var(--sun);color:var(--navy);box-shadow:0 0 0 4px #FFC83D40}.s.now span{color:#FFB4A8}.s.next span{color:var(--sun)}
+.bot{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:-4px}
+.grid{display:grid;gap:16px}.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px}
+.now-c{display:flex;gap:14px;align-items:center}.ring{flex:none;width:70px;height:70px;border-radius:50%;background:conic-gradient(var(--teal) 38%,#E3EAF2 0);display:grid;place-items:center}.ring div{width:54px;height:54px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.link{border:0;background:none;color:#1D5FBF;font-weight:600;padding:8px 0 0;font-size:14px}
+.course{padding:0;overflow:hidden}.art{background:var(--sun);height:150px;position:relative;display:grid;place-items:center}.tag{position:absolute;top:12px;right:12px;background:var(--navy);color:#fff;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600}
+.body{padding:16px}.body h3{font-size:22px;font-weight:700}.learn{display:grid;gap:6px;margin:12px 0}.learn div{display:flex;gap:8px;font-size:15px}.learn div:before{content:'✓';color:var(--teal);font-weight:700}
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}.way{text-align:right;border:2px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px}.way.on{border-color:var(--teal);background:var(--teal-bg)}.way b{display:block;font-size:15px}.way span{font-size:13px;color:var(--mut)}
+.near{display:flex;justify-content:space-between;align-items:end;gap:10px;margin:14px 0}.seats{display:flex;gap:4px;margin-top:6px}.seats u{width:14px;height:14px;border-radius:4px;background:#CBD6E3}.seats u.f{background:#fff;border:2px solid var(--teal)}
+.price{text-align:left;white-space:nowrap}.price b{font-size:26px;font-weight:700}
+.cta{width:100%;min-height:54px;border:0;border-radius:16px;background:var(--teal);color:#fff;font-size:18px;font-weight:700}
+.q{display:flex;align-items:center;gap:12px;background:#E9F1FC;border-color:#CFE0F7}.q b{display:block}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.ok{background:var(--teal-bg);color:#12664B;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
+.side{display:grid;gap:12px;align-content:start}
+@media(min-width:860px){.page{padding:28px 24px}h1{font-size:30px}.kids{grid-template-columns:repeat(3,200px)}.main{grid-template-columns:1fr 330px;align-items:start}.course{display:grid;grid-template-columns:250px 1fr}.art{height:100%}.st{margin-top:56px}.s b{font-size:15px}.s{font-size:13px}.road{padding:22px 24px}}
+</style></head><body><div class="page">
+<svg width="0" height="0" style="position:absolute"><symbol id="r" viewBox="0 0 46 50"><path d="M23 50 14 36h18z" fill="currentColor"/><rect x="5" y="5" width="36" height="33" rx="11" fill="currentColor"/><rect x="11" y="12" width="24" height="17" rx="6" fill="#102E52"/><circle cx="18" cy="20" r="2.8" fill="#6EE7D8"/><circle cx="28" cy="20" r="2.8" fill="#6EE7D8"/></symbol></svg>
+<div class="top"><div><h1>احجز لولادك</h1><p class="mut">اختار الاسم وشوف المناسب ليه</p></div><button class="add">+ ضيف ابن / بنت</button></div>
+<div class="kids">
+<button class="kid on"><svg width="40" height="44" style="color:#FFC83D"><use href="#r"/></svg><b>نور</b><small>16 سنة</small></button>
+<button class="kid"><svg width="40" height="44" style="color:#5FB7F0"><use href="#r"/></svg><b>ياسين</b><small>9 سنين</small></button>
+<button class="kid"><svg width="40" height="44" style="color:#F2977F"><use href="#r"/></svg><b>ليلى</b><small>5 سنين</small></button></div>
+<section class="road"><h3>طريق نور في TechNova</h3><p>كل محطة لسن معيّن</p>
+<div class="st">
+<div class="s"><i>4-7</i><b>Explorer</b><span>سن أصغر</span></div>
+<div class="s"><i>8-10</i><b>Builders</b><span>سن أصغر</span></div>
+<div class="s"><i>11-14</i><b>Engineer</b><span>سن أصغر</span></div>
+<div class="s now"><svg class="bot" width="36" height="40" style="color:#FFC83D"><use href="#r"/></svg><i>15-18</i><b>Professional</b><span>نور هنا</span></div>
+<div class="s next"><i>★</i><b>Career</b><span>متاح ليها</span></div></div></section>
+<div class="grid main" style="margin-top:4px"><div>
+<h2>كورس متاح لنور</h2>
+<article class="card course"><div class="art"><span class="tag">مناسب لسن نور</span>
+<svg width="190" height="116" viewBox="0 0 190 116"><rect x="30" y="6" width="130" height="84" rx="10" fill="#0C2340"/><rect x="38" y="14" width="114" height="68" rx="5" fill="#16406E"/><path d="M62 36 48 48l14 12M96 36l14 12-14 12M84 32 74 64" stroke="#6EE7D8" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="120" y="26" width="24" height="6" rx="3" fill="#FFC83D"/><rect x="120" y="40" width="18" height="6" rx="3" fill="#fff"/><rect x="120" y="54" width="22" height="6" rx="3" fill="#E8503A"/><path d="M14 94h162l-8 14H22z" fill="#0C2340"/></svg></div>
+<div class="body"><h3>NovaCareer</h3><p class="mut">6 مستويات · بيبدأ من المستوى 1</p>
+<div class="learn"><div>تبني مشروع برمجة حقيقي من الفكرة للتسليم</div><div>تشتغل في فريق وتعرض شغلها قدام الناس</div><div>تطلع بملف أعمال للجامعة أو الشغل</div></div>
+<div class="ways"><button class="way on"><b>في الفرع</b><span>فرع الدهار</span></button><button class="way"><b>لايف أونلاين</b><span>من البيت</span></button></div>
+<div class="near"><div><b>السبت 4:00 م</b><p class="mut">فاضل 3 أماكن من 8</p><div class="seats"><u></u><u></u><u></u><u></u><u></u><u class="f"></u><u class="f"></u><u class="f"></u></div></div><div class="price"><b>850</b> ج.م<p class="mut">في الشهر</p></div></div>
+<button class="cta">احجز مكان نور</button><p class="mut" style="text-align:center;margin-top:8px">المكان بيتحجز باسمها، وبعدها تدفع علشان يتأكد</p></div></article>
+</div><div class="side">
+<h2 style="margin-bottom:-2px">بتتعلّم دلوقتي</h2>
+<div class="card now-c"><div class="ring"><div>38%</div></div><div><b>NovaProfessional</b><p class="mut">المستوى 1 · الحصة الجاية الأحد 5:00 م</p><button class="link">شوف دروسها</button></div></div>
+<div class="card q"><svg width="40" height="44" style="color:#FFC83D;flex:none"><use href="#r"/></svg><div><b>محتار تختار إيه؟</b><p class="mut">اختبار قصير يقترح المناسب لنور</p><button class="link">ابدأ الاختبار</button></div></div>
+<div class="card"><div class="row"><b>حجوزات العيلة</b><button class="link" style="padding:0">القديمة (1)</button></div><div class="row"><span>ليلى · NovaExplorer</span><span class="ok">اتأكد</span></div><div class="row"><span>ياسين · NovaBuilders</span><span class="ok">اتأكد</span></div></div>
+<div class="card row"><b>معاك كود؟</b><button class="add">اكتب الكود</button></div>
+</div></div></div></body></html>

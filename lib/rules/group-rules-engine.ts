@@ -87,8 +87,11 @@ export async function pendingGroupRules(user: { id: string; role: string }) {
     select: { studentId: true, classSection: { select: { id: true, className: true, sectionName: true, campus: { select: { name: true } }, level: { select: { name: true, subject: { select: { name: true } } } } } } },
   })
   const accepted = await prisma.groupRulesAcceptance.findMany({ where: { userId: user.id, classSectionId: { in: enrollments.map((e) => e.classSection.id) } }, select: { classSectionId: true, studentId: true, rulesHash: true } })
+  // 13/12: a group that still waits to be complete may get another time: its rules are asked once it starts
+  const waiting = new Set((await prisma.groupGathering.findMany({ where: { groupId: { in: enrollments.map((e) => e.classSection.id) }, status: 'OPEN', held: true }, select: { groupId: true } })).map((g) => g.groupId))
   const out = []
   for (const e of enrollments) {
+    if (waiting.has(e.classSection.id)) continue
     const r = await rulesForGroup(e.classSection.id)
     if (!r) continue
     if (accepted.some((a) => a.classSectionId === e.classSection.id && a.studentId === e.studentId && a.rulesHash === r.hash)) continue

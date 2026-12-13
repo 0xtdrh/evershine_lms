@@ -54,13 +54,14 @@ export async function autoAdvanceGroups(opts: { onlyGroupId?: string } = {}): Pr
       const name = `${g.className} ${g.sectionName}`.trim()
       if (!continuing.length) { moves.push({ groupId: g.id, group: name, newGroupId: null, moved: 0, leftOut, error: 'nobody continues' }); continue } // staff decide (incomplete groups)
       const res = await advanceGroupCycle({ id: actor.id, role: 'SUPER_ADMIN', system: true }, g.id, { continuingStudentIds: continuing })
-      const json = (await res.json().catch(() => null)) as { success?: boolean; data?: { newGroupId?: string }; error?: { message?: string } } | null
+      const json = (await res.json().catch(() => null)) as { success?: boolean; data?: { newGroupId?: string; gathering?: 'HOLD' | 'RUN' }; error?: { message?: string } } | null
       if (!json?.success) { moves.push({ groupId: g.id, group: name, newGroupId: null, moved: 0, leftOut, error: json?.error?.message ?? 'failed' }); continue }
       const newGroupId = json.data?.newGroupId ?? null
       await prisma.groupCycleLog.updateMany({ where: { classSectionId: g.id, newClassSectionId: newGroupId }, data: { auto: true } }).catch(() => null)
       moves.push({ groupId: g.id, group: name, newGroupId, moved: continuing.length, leftOut })
+      const held = json.data?.gathering === 'HOLD' // the group waits to be complete: its own message was sent, no invoice yet
       // families: moved + invoice made; «not continuing?» can still be answered (before paying / attending)
-      await notifyFamilies(continuing, 'RENEWAL_REQUEST', (st) => ({
+      if (!held) await notifyFamilies(continuing, 'RENEWAL_REQUEST', (st) => ({
         title: `${st.firstName} moved to next month`, titleAr: `${st.firstName} ${forChild(st, 'اتنقل', 'اتنقلت')} للشهر الجاي`,
         message: 'The new month\'s invoice is ready. Not continuing? Answer «not continuing» before paying.', messageAr: 'فاتورة الشهر الجديد طلعت. مش مكمّلين؟ رد «مش مكمّلين» قبل الدفع.',
       })).catch(() => null)

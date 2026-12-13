@@ -85,6 +85,8 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   recordedNotWatching: async (c) => (await (await import('@/lib/videos/watch-engine')).inactiveRecordedStudents(c.places.all ? {} : { campusId: { in: c.places.campusIds } })).length,
   periodTimesMissing: async (c) => (await import('@/lib/periods/engine')).groupsWithoutPeriodTimes(c.user),
   groupsBelowMinimum: async (c) => prisma.classSection.count({ where: { startAlertedAt: { not: null }, startDate: null, cancelledAt: null, startConfirmedAt: null, status: 'ACTIVE', ...(c.places.all ? {} : { campusId: { in: c.places.campusIds } }) } }),
+  groupsAtRisk: async (c) => { const g = await import('@/lib/groups/gathering'); await g.gatheringThrottled(); return (await g.atRiskGroups(c.user, null, { countOnly: true })).length },
+  gatheringsDue: async (c) => prisma.groupGathering.count({ where: { status: 'OPEN', held: true, waitUntil: { lt: c.today }, ...(c.places.all ? {} : { campusId: { in: c.places.campusIds } }) } }),
   studentsAwaitingPayment: async (c) => prisma.studentEnrollment.count({ where: { status: 'AWAITING_PAYMENT', ...(c.places.all ? {} : { classSection: { campusId: { in: c.places.campusIds } } }) } }),
   familiesNoChild: async (c) => prisma.guardian.count({ where: { signupSource: { not: null }, students: { none: {} }, createdAt: { gte: day(addDays(c.today, -30)) } } }),
   followUps: async (c) => prisma.contactLog.count({ where: { followUpAt: { lt: day(addDays(c.today, 1)) }, followUpDoneAt: null, ...campusWhere(c.places) } }),

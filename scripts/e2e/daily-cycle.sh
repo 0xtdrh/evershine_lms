@@ -27,7 +27,20 @@ JAR="$(mktemp)"
 SECRET="e2e-local-only-$(date +%s)-secret-value"
 printf '%s' "$SECRET" > /d/tn-e2e-secret.txt
 PASS=0; FAIL=0
-M() { "$MYSQL_DIR/bin/mysql.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root --default-character-set=utf8mb4 -B -N e2e -e "$1" | tr -d '\r'; }
+# 13/12: one empty answer (the client could not connect for a moment) failed a whole run. The error is kept in
+# /d/tn-e2e-mysql-errors.log and ONLY a connection failure (2002 / 2003) is tried again — nothing ran on the server then.
+M() {
+  local out err try f=/d/tn-e2e-m.err
+  for try in 1 2 3; do
+    out="$("$MYSQL_DIR/bin/mysql.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root --default-character-set=utf8mb4 -B -N e2e -e "$1" 2>"$f")"
+    err=""; [ -s "$f" ] && err="$(< "$f")"
+    [ -n "$err" ] && echo "$(date '+%F %T') try $try: $err | ${1:0:120}" >> /d/tn-e2e-mysql-errors.log
+    case "$err" in *"ERROR 2002"*|*"ERROR 2003"*) sleep 2 ;; *) break ;; esac
+  done
+  [ -n "$err" ] && echo "$err" >&2
+  [ -n "$out" ] && printf '%s\n' "$out" | tr -d '\r'
+  return 0
+}
 ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
 bad()  { FAIL=$((FAIL+1)); echo "  ❌ $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected '$3', got '$2')"; fi; }
@@ -36,6 +49,7 @@ jq_() { python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null
 api() { if [ -n "${3:-}" ]; then printf '%s' "$3" | curl -s -b "$JAR" -X "$1" -H 'Content-Type: application/json' --data-binary @- "$B$2"; else curl -s -b "$JAR" -X "$1" "$B$2"; fi; }
 
 cleanup() {
+  touch /d/tn-e2e-finishing
   # E2E_KEEP=1: leave the local test DB + app running to look at the screens; stop them by hand afterwards.
   if [ "${E2E_KEEP:-}" = 1 ]; then echo "kept running: $B (DB port $DB_PORT)"; return; fi
   [ -n "${APP_PID:-}" ] && taskkill //PID "$APP_PID" //T //F >/dev/null 2>&1
@@ -43,6 +57,7 @@ cleanup() {
   "$MYSQL_DIR/bin/mysqladmin.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root shutdown >/dev/null 2>&1
   sleep 3; cp -f /d/tn-e2e-app.log /d/tn-e2e-app-last.log 2>/dev/null; rm -rf "$DATA_DIR" "$JAR" /d/tn-e2e-restore.sql /d/tn-e2e-app.log /d/tn-e2e-p*.txt
 }
+rm -f /d/tn-e2e-finishing
 trap cleanup EXIT
 
 echo "== setup: local MySQL + restore + schema + app"
@@ -78,7 +93,9 @@ if [ "${E2E_PROD:-}" = 1 ]; then
   DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144 --report-on-fatalerror --report-uncaught-exception --report-directory=D:/tn-e2e-reports" npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
   # 8/12: the app vanished twice mid-run with no error — note when it ends, to find out who stops it
   APP_PID=$!
-  ( P=$APP_PID; while kill -0 $P 2>/dev/null; do sleep 5; done; echo "== APP ENDED $(date +%H:%M:%S) ==" >> /d/tn-e2e-app-ended.txt ) &
+  ( P=$APP_PID; while kill -0 $P 2>/dev/null; do sleep 5; done; echo "== APP ENDED $(date +%H:%M:%S) ==" >> /d/tn-e2e-app-ended.txt
+    # 13/12: the app gone in the middle = every later check fails for nothing → stop the run with a clear line
+    [ -f /d/tn-e2e-finishing ] || { echo "STOPPED: the e2e app ended by itself at $(date +%H:%M:%S) — not a failed check, run again"; kill $$ 2>/dev/null; } ) &
 else
 DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144" npx next dev -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
 fi
@@ -4181,6 +4198,114 @@ check "F15: a group that has its minimum is not listed" "$(api GET /api/groups/i
 check "F15: the secretary cannot merge (manager / branch manager only)" "$(curl -s -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"CANCEL\",\"reason\":\"merge\",\"choices\":[{\"studentId\":\"$SM1\",\"action\":\"MOVE\",\"toGroupId\":\"$GB\"}]}" $B/api/groups/$GS/start | jq_ "d['success']")" "False"
 check "F15: merge now → the student is in the other group with an invoice there, the small group is cancelled and leaves the list" "$(api POST /api/groups/$GS/start "{\"action\":\"CANCEL\",\"reason\":\"Merged into E2E Big\",\"choices\":[{\"studentId\":\"$SM1\",\"action\":\"MOVE\",\"toGroupId\":\"$GB\"}]}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$GB' AND studentId='$SM1' AND status IN ('ACTIVE','AWAITING_PAYMENT')")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$GB' AND studentId='$SM1' AND status<>'CANCELLED'")/$(M "SELECT cancelledAt IS NOT NULL FROM ClassSection WHERE id='$GS'")/$(api GET /api/groups/incomplete | jq_ "any(r['id']=='$GS' for r in d['data'])")" "True/1/1/1/False"
 
+echo "== 111g-2. Incomplete group at month end (owner 13/12): early alert, wait without invoices, fill from the waiting list"
+# two monthly groups near the end of month 1; the minimum is set just before the move
+gstu() { api POST /api/students "$(stu "$1" "$2" "${3:-}" "${4:-}" | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']"; }
+gmonth() { # group students... -> a finished month for them
+  local g=$1 i e recs=''; shift
+  for s in "$@"; do api POST /api/groups/$g/students "{\"studentId\":\"$s\"}" >/dev/null; done
+  for e in $(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$g'"); do recs="$recs${recs:+,}$(rec $e PRESENT)"; done
+  for i in $(seq 1 $PER); do sess $g "2026-03-$(printf '%02d' $i)" "$recs" >/dev/null; done
+  api GET /api/groups/$g >/dev/null
+}
+api PUT /api/renewals/settings '{"autoAdvance":false}' >/dev/null
+GH=$(mkgroup 'E2E Gather' "$LEVEL"); H1=$(gstu Gatha 01055550401); H2=$(gstu Gathb 01055550402); H3=$(gstu Gathc 01055550403)
+gmonth $GH $H1 $H2 $H3
+api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$GH\",\"minStudents\":5}" >/dev/null
+api PATCH /api/renewals/$(M "SELECT id FROM RenewalRequest WHERE classSectionId='$GH' AND studentId='$H3'") '{"answer":"NO","reason":"PRICE"}' >/dev/null
+check "M06: early alert — the finished group is listed with who answered and how many are missing next month" "$(api GET /api/groups/gathering | jq_ "[(r['no'], r['pending'], r['expected'], r['min'], r['missing']) for r in d['data']['risk'] if r['id']=='$GH']")" "[(1, 2, 2, 5, 3)]"
+sleep 31 # /api/today is kept 30 s per person
+check "M06: the alert is in «your work today» of the office" "$(api GET /api/today | jq_ "any(t['key']=='groupsAtRisk' and t['count']>=1 for t in d['data']['tasks'])")" "True"
+# four waiting families, the oldest first (older than any wish made by the earlier sections)
+GTW1=$(gstu Waita 01055550411); GTW2=$(gstu Waitb 01055550412 Waitmum 01055550422); GTW3=$(gstu Waitc 01055550413); GTW4=$(gstu Waitd 01055550414)
+GSUBJ=$(M "SELECT subjectId FROM Level WHERE id='$LEVEL'"); n=1
+for s in $GTW1 $GTW2 $GTW3 $GTW4; do api POST /api/waiting-list/entries "{\"studentId\":\"$s\",\"subjectId\":\"$GSUBJ\",\"levelId\":\"$LEVEL\",\"campusId\":\"$CAMPUS\"}" >/dev/null; M "UPDATE WaitingListEntry SET createdAt='2020-01-0$n 10:00:00' WHERE studentId='$s'"; n=$((n+1)); done
+R=$(api POST /api/groups/$GH/advance-cycle "{\"continuingStudentIds\":[\"$H1\",\"$H2\"]}")
+GH2=$(echo "$R" | jq_ "d['data']['newGroupId']")
+gcount() { M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$GH2' AND status IN ('ACTIVE','AWAITING_PAYMENT')"; }
+ginv() { M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$GH2' AND status<>'CANCELLED'"; }
+offer() { M "SELECT id FROM GatherOffer WHERE groupId='$GH2' AND studentId='$1'"; }
+check "M06: 2 of 5 continue → the group waits, both keep the seat, and there is NO invoice" "$(echo "$R" | jq_ "d['data'].get('gathering')")/$(gcount)/$(ginv)" "HOLD/2/0"
+check "M06: asking for the missing invoices makes none while it waits" "$(api POST /api/groups/$GH2/generate-invoices '{}' >/dev/null; ginv)" "0"
+check "M08: the 3 empty seats are offered to the 3 oldest waiting families, 48 hours each" "$(M "SELECT GROUP_CONCAT(studentId ORDER BY FIELD(studentId,'$GTW1','$GTW2','$GTW3','$GTW4')) FROM GatherOffer WHERE groupId='$GH2' AND status='OFFERED' AND TIMESTAMPDIFF(HOUR, createdAt, offerUntil) BETWEEN 47 AND 48")" "$GTW1,$GTW2,$GTW3"
+check "M08: the screen shows the wait, the offers and one suggested solution" "$(api GET /api/groups/incomplete | jq_ "[(r['count'], r['missing'], r['gathering']['held'], r['gathering']['stage'], len(r['gathering']['offers']), r['best'], r['running']) for r in d['data'] if r['id']=='$GH2']")" "[(2, 3, True, 'WAIT', 3, 'FILL', False)]"
+check "M08: a secretary writes down «they said no» → the next family is asked; an answered offer cannot be answered again" "$(secapi POST /api/groups/gathering "{\"offerId\":\"$(offer $GTW1)\",\"take\":false}" | jq_ "d['data']['joined']")/$(M "SELECT status FROM GatherOffer WHERE groupId='$GH2' AND studentId='$GTW4'")/$(secapi POST /api/groups/gathering "{\"offerId\":\"$(offer $GTW1)\",\"take\":true}" | jq_ "d['error']['code']")" "False/OFFERED/NO_OFFER"
+WPW=$(api POST /api/students/$GTW2/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01055550422'")\"}" | jq_ "d['data']['password']")
+GWJ=$(mktemp); login_jar 01055550422 "$WPW" "$GWJ" 10.0.0.171
+curl -s -b "$GWJ" -X POST -H 'Content-Type: application/json' -d "{\"currentPassword\":\"$WPW\",\"newPassword\":\"GatherE2e2026\",\"confirmPassword\":\"GatherE2e2026\"}" $B/api/users/change-password >/dev/null
+GWJ=$(mktemp); login_jar 01055550422 GatherE2e2026 "$GWJ" 10.0.0.172
+gwpost() { curl -s -b "$GWJ" -X POST -H 'Content-Type: application/json' -d "$1" $B/api/guardian-portal/gathering; }
+check "M08: the parent sees the seat offered to the child; another family's offer is not hers" "$(curl -s -b "$GWJ" $B/api/guardian-portal/gathering | jq_ "[o['studentId']=='$GTW2' for o in d['data']['offers']]")/$(gwpost "{\"offerId\":\"$(offer $GTW3)\",\"take\":true}" | jq_ "d['error']['code']")" "[True]/NOT_FOUND"
+check "M08: she takes it → joined, off the waiting list, still no invoice; her home says the seat is kept (3 of 5)" "$(gwpost "{\"offerId\":\"$(offer $GTW2)\",\"take\":true}" | jq_ "d['data']['joined']")/$(gcount)/$(M "SELECT status FROM WaitingListEntry WHERE studentId='$GTW2'")/$(ginv)/$(curl -s -b "$GWJ" $B/api/guardian-portal/gathering | jq_ "[(w['count'], w['min']) for w in d['data']['waiting']]")" "True/3/PLACED/0/[(3, 5)]"
+secapi POST /api/groups/gathering "{\"offerId\":\"$(offer $GTW3)\",\"take\":true}" >/dev/null
+check "M08: the last seat is taken → the group is complete: 5 students, 5 invoices, the start is confirmed and it leaves the list" "$(secapi POST /api/groups/gathering "{\"offerId\":\"$(offer $GTW4)\",\"take\":true}" | jq_ "d['data']['joined']")/$(gcount)/$(ginv)/$(M "SELECT CONCAT(status,'-',outcome) FROM GroupGathering WHERE groupId='$GH2'")/$(M "SELECT startConfirmedAt IS NOT NULL FROM ClassSection WHERE id='$GH2'")/$(api GET /api/groups/incomplete | jq_ "any(r['id']=='$GH2' for r in d['data'])")" "True/5/5/DONE-FILLED/1/False"
+
+# one seat missing: the month starts, invoices come out, and the seat is filled meanwhile
+GR=$(mkgroup 'E2E Gatherrun' "$LEVEL"); R1=$(gstu Runa 01055550431); R2=$(gstu Runb 01055550432)
+gmonth $GR $R1 $R2
+api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$GR\",\"minStudents\":3}" >/dev/null
+R=$(api POST /api/groups/$GR/advance-cycle "{\"continuingStudentIds\":[\"$R1\",\"$R2\"]}"); GR2=$(echo "$R" | jq_ "d['data']['newGroupId']")
+check "only one missing (2 of 3) → the month runs with its invoices and stays listed while the seat is filled" "$(echo "$R" | jq_ "d['data'].get('gathering')")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$GR2' AND status<>'CANCELLED'")/$(M "SELECT startConfirmedAt IS NOT NULL FROM ClassSection WHERE id='$GR2'")/$(api GET /api/groups/incomplete | jq_ "[(r['running'], r['missing']) for r in d['data'] if r['id']=='$GR2']")" "RUN/2/1/[(True, 1)]"
+
+# the wait ends with no solution: the manager decides, and «start anyway» releases the invoices
+GW=$(mkgroup 'E2E Gatherwait' "$LEVEL"); GTL1=$(gstu Lasta 01055550441); GTL2=$(gstu Lastb 01055550442)
+gmonth $GW $GTL1 $GTL2
+api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$GW\",\"minStudents\":12,\"startAnyway\":true}" >/dev/null
+GW2=$(api POST /api/groups/$GW/advance-cycle "{\"continuingStudentIds\":[\"$GTL1\",\"$GTL2\"]}" | jq_ "d['data']['newGroupId']")
+M "UPDATE GroupGathering SET waitUntil='$(cairo +%Y-%m-%d -1)' WHERE groupId='$GW2'"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "M09: the wait ended → the managers are told once, and it is urgent on the screen" "$(M "SELECT dueAt IS NOT NULL FROM GroupGathering WHERE groupId='$GW2'")/$(M "SELECT COUNT(*) FROM Notification WHERE title LIKE 'E2E Gatherwait%the wait ended — decide today' AND userId=(SELECT id FROM User WHERE role='SUPER_ADMIN' ORDER BY createdAt LIMIT 1)")/$(api GET /api/groups/incomplete | jq_ "[r['gathering']['stage'] for r in d['data'] if r['id']=='$GW2']")" "1/1/['DUE']"
+check "M09: «wait more» gives a new date and clears the alarm" "$(api POST /api/groups/$GW2/start "{\"action\":\"EXPECTED\",\"date\":\"$(cairo +%Y-%m-%d 5)\"}" | jq_ "d['success']")/$(M "SELECT CONCAT(waitUntil,' ',dueAt IS NULL) FROM GroupGathering WHERE groupId='$GW2'")" "True/$(cairo +%Y-%m-%d 5) 1"
+check "M09: start with 2 → the invoices come out and the seat offers are closed" "$(api POST /api/groups/$GW2/start '{"action":"FORCE","reason":"the families waited long enough"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$GW2' AND status<>'CANCELLED'")/$(M "SELECT outcome FROM GroupGathering WHERE groupId='$GW2'")/$(M "SELECT COUNT(*) FROM GatherOffer WHERE groupId='$GW2' AND status='OFFERED'")" "True/2/STARTED_ANYWAY/0"
+
+check "gathering: an instructor and a parent are refused the staff list; a secretary sees it but does not change the settings" "$(curl -s -b "$GWJ" $B/api/groups/gathering | jq_ "d['success']")/$(secapi GET /api/groups/gathering | jq_ "d['success']")/$(secapi PUT /api/groups/gathering '{"on":true,"offerHours":24,"maxWaitDays":7,"runIfMissing":0}' | jq_ "d['success']")" "False/True/False"
+check "gathering: the settings are saved; switched off → a short month moves as before, with its invoices" "$(api PUT /api/groups/gathering '{"on":false,"offerHours":24,"maxWaitDays":7,"runIfMissing":0}' | jq_ "d['data']['offerHours']")/$(GO=$(mkgroup 'E2E Gatheroff' "$LEVEL"); O1=$(gstu Offa 01055550451); gmonth $GO $O1; api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$GO\",\"minStudents\":4}" >/dev/null; G2=$(api POST /api/groups/$GO/advance-cycle "{\"continuingStudentIds\":[\"$O1\"]}" | jq_ "d['data']['newGroupId']"); M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$G2'")" "24/1"
+api PUT /api/groups/gathering '{"on":true,"offerHours":48,"maxWaitDays":14,"runIfMissing":1}' >/dev/null
+echo "== 111g-3. «Wait and join» + the families choose the time (owner 13/12, pieces 2 + 3)"
+jcount() { M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$1' AND status IN ('ACTIVE','AWAITING_PAYMENT')"; }
+jinv() { M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$1' AND status<>'CANCELLED'"; }
+jrow() { api GET /api/groups/incomplete | jq_ "[$2 for r in d['data'] if r['id']=='$1']"; }
+jslots() { api PATCH /api/groups/$1 "{\"scheduleSlots\":[{\"dayOfWeek\":$2,\"time\":\"$3\"}]}" >/dev/null; }
+jmin() { api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$1\",\"minStudents\":$2}" >/dev/null; }
+JA=$(mkgroup 'E2E Joina' "$LEVEL"); A1=$(gstu Joina 01055550501 Joinmum 01055550521); A2=$(gstu Joinb 01055550502)
+gmonth $JA $A1 $A2; jmin $JA 4; jslots $JA 1 10:00
+JB=$(mkgroup 'E2E Joinb' "$LEVEL"); B1=$(gstu Joinc 01055550503); B2=$(gstu Joind 01055550504)
+PER_WAS=$PER; PER=$((PER-1)); gmonth $JB $B1 $B2; PER=$PER_WAS; jmin $JB 4; jslots $JB 2 12:00
+JA2=$(api POST /api/groups/$JA/advance-cycle "{\"continuingStudentIds\":[\"$A1\",\"$A2\"]}" | jq_ "d['data']['newGroupId']")
+check "M07: the waiting group is told which group it can wait for (its month ends soon, 4 together)" "$(jrow $JA2 "[(w['total'], w['ready'] is not None, w['sameTime']) for w in r['gatherWith'] if w['id']=='$JB']")" "[[(4, True, False)]]"
+jplan() { secapi POST /api/groups/gathering/join "{\"action\":\"PLAN\",\"groupId\":\"$JA2\",\"withId\":\"$JB\"}"; }
+check "M07: the secretary plans it and the managers are told" "$(jplan | jq_ "d['success']")/$(M "SELECT joinGroupId='$JB' FROM GroupGathering WHERE groupId='$JA2'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE relatedId='$JA2' AND title LIKE 'E2E Joina%will join E2E Joinb%'")/$(jrow $JA2 "r['join']['state']")" "True/1/1/['PLANNED']"
+check "M07: it cannot be planned twice, nor asked before the other month ends" "$(jplan | jq_ "d['error']['code']")/$(secapi POST /api/groups/gathering/join "{\"action\":\"PROPOSE\",\"groupId\":\"$JA2\"}" | jq_ "d['error']['code']")" "CANNOT_JOIN/NOT_READY"
+check "M07: a manager undoes it; planned again" "$(api POST /api/groups/gathering/join "{\"action\":\"UNDO\",\"groupId\":\"$JA2\"}" | jq_ "d['data']['undone']")/$(M "SELECT joinGroupId IS NULL FROM GroupGathering WHERE groupId='$JA2'")/$(jplan | jq_ "d['success']")" "True/1/True"
+E1=''; for e in $(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$JB'"); do E1="$E1${E1:+,}$(rec $e PRESENT)"; done; sess $JB "2026-03-$(printf '%02d' $PER)" "$E1" >/dev/null; api GET /api/groups/$JB >/dev/null
+JB2=$(api POST /api/groups/$JB/advance-cycle "{\"continuingStudentIds\":[\"$B1\",\"$B2\"]}" | jq_ "d['data']['newGroupId']")
+check "M07: the other month ended → it waits for the NEW month, ready to ask about both times; neither starts by itself" "$(M "SELECT joinGroupId='$JB2' FROM GroupGathering WHERE groupId='$JA2'")/$(jrow $JA2 "(r['join']['state'], [(o['id'], o['problem']) for o in r['join']['options']])")/$(jinv $JB2)" "1/[('READY', [('T', None), ('J', None)])]/0"
+check "M13: another time must have the same number of sessions a week" "$(secapi POST /api/groups/gathering/join "{\"action\":\"PROPOSE\",\"groupId\":\"$JA2\",\"extra\":[{\"dayOfWeek\":4,\"time\":\"10:00\"},{\"dayOfWeek\":5,\"time\":\"10:00\"}]}" | jq_ "d['error']['code']")" "SAME_DAYS"
+check "M13: the families are asked; asking twice is refused" "$(secapi POST /api/groups/gathering/join "{\"action\":\"PROPOSE\",\"groupId\":\"$JA2\"}" | jq_ "(d['data']['asked'], d['data']['joined'])")/$(api POST /api/groups/gathering/join "{\"action\":\"PROPOSE\",\"groupId\":\"$JA2\"}" | jq_ "d['error']['code']")" "(4, False)/VOTING"
+GTJG=$(M "SELECT id FROM GroupGathering WHERE groupId='$JB2'")
+JPW=$(api POST /api/students/$A1/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01055550521'")\"}" | jq_ "d['data']['password']")
+JMJ=$(mktemp); login_jar 01055550521 "$JPW" "$JMJ" 10.0.0.173
+curl -s -b "$JMJ" -X POST -H 'Content-Type: application/json' -d "{\"currentPassword\":\"$JPW\",\"newPassword\":\"GatherE2e2026\",\"confirmPassword\":\"GatherE2e2026\"}" $B/api/users/change-password >/dev/null
+JMJ=$(mktemp); login_jar 01055550521 GatherE2e2026 "$JMJ" 10.0.0.174
+jm() { curl -s -b "$JMJ" -X PUT -H 'Content-Type: application/json' -d "{\"gatheringId\":\"$GTJG\",\"studentId\":\"$1\",$2}" $B/api/guardian-portal/gathering; }
+js() { secapi PUT /api/groups/gathering/join "{\"gatheringId\":\"$GTJG\",\"studentId\":\"$1\",$2}"; }
+check "M13: the mother sees the two times for her child only; not for another child, and not an empty answer" "$(curl -s -b "$JMJ" $B/api/guardian-portal/gathering | jq_ "[(v['studentId']=='$A1', len(v['options'])) for v in d['data']['votes']]")/$(jm $A2 '"picks":["T"]' | jq_ "d['error']['code']")/$(jm $A1 '"picks":[]' | jq_ "d['success']")" "[(True, 2)]/NOT_FOUND/False"
+check "M13: she ticks the time that suits; staff write two answers from the phone" "$(jm $A1 '"picks":["J"]' | jq_ "(d['data']['answered'], d['data']['voters'])")/$(js $A2 '"picks":["T","J"]' | jq_ "d['success']")/$(js $B1 '"picks":["J"]' | jq_ "d['data']['answered']")/$(jcount $JB2)" "(1, 4)/True/3/2"
+check "M14: the last answer is «none suits, stop» → the vote closes: the time of the most families, one group of 3, one short = it runs while the seat is filled" "$(js $B2 '"wish":"STOP"' | jq_ "d['data']['answered']")/$(M "SELECT CONCAT(chosen,'-',status,'-',held) FROM GroupGathering WHERE groupId='$JB2'")/$(jcount $JB2)/$(M "SELECT JSON_EXTRACT(scheduleSlots,'\$[0].dayOfWeek') FROM ClassSection WHERE id='$JB2'")" "4/J-OPEN-0/3/1"
+check "M14: invoices come out once for the three, the old group is closed as joined, the one who stopped is out with no invoice" "$(jinv $JB2)/$(M "SELECT CONCAT(g.outcome,'-',c.status) FROM GroupGathering g JOIN ClassSection c ON c.id=g.groupId WHERE c.id='$JA2'")/$(jcount $JA2)/$(M "SELECT status FROM StudentEnrollment WHERE classSectionId='$JB2' AND studentId='$B2'")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$JB2' AND studentId='$B2' AND status<>'CANCELLED'")" "3/COMBINED-COMPLETED/0/WITHDRAWN/0"
+check "M14: the mother is told the final time, not «cancelled»" "$(M "SELECT COUNT(*) FROM Notification n JOIN User u ON u.id=n.userId JOIN Guardian g ON g.userId=u.id WHERE g.phoneNumber='01055550521' AND n.title LIKE '%time: %' AND n.relatedId='$JB2'")/$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.phoneNumber='01055550521' AND n.title LIKE '%cancelled%'")" "1/0"
+check "M14: after the vote the secretary cannot change the time; an answer after the end is refused" "$(secapi PATCH /api/groups/$JB2 '{"scheduleSlots":[{"dayOfWeek":4,"time":"15:00"}]}' | jq_ "d['success']")/$(jm $A1 '"picks":["T"]' | jq_ "d['error']['code']")" "False/VOTE_ENDED"
+# both wait at the same time of the week: nothing to ask, they become one at once
+JC=$(mkgroup 'E2E Joinc' "$LEVEL"); C1=$(gstu Joine 01055550505); C2=$(gstu Joinf 01055550506); gmonth $JC $C1 $C2; jmin $JC 4; jslots $JC 3 16:00
+JD=$(mkgroup 'E2E Joind' "$LEVEL"); D1=$(gstu Joing 01055550507); D2=$(gstu Joinh 01055550508); gmonth $JD $D1 $D2; jmin $JD 4; jslots $JD 3 16:00
+JC2=$(api POST /api/groups/$JC/advance-cycle "{\"continuingStudentIds\":[\"$C1\",\"$C2\"]}" | jq_ "d['data']['newGroupId']")
+JD2=$(api POST /api/groups/$JD/advance-cycle "{\"continuingStudentIds\":[\"$D1\",\"$D2\"]}" | jq_ "d['data']['newGroupId']")
+secapi POST /api/groups/gathering/join "{\"action\":\"PLAN\",\"groupId\":\"$JC2\",\"withId\":\"$JD2\"}" >/dev/null
+check "M07: two waiting groups at the same time join at once with no question: 4 students, 4 invoices" "$(secapi POST /api/groups/gathering/join "{\"action\":\"PROPOSE\",\"groupId\":\"$JC2\"}" | jq_ "d['data']['joined']")/$(jcount $JD2)/$(jinv $JD2)/$(M "SELECT outcome FROM GroupGathering WHERE groupId='$JD2'")" "True/4/4/COMBINED"
+check "report: the saved groups are counted by solution; the mother is refused the staff pages" "$(api GET /api/groups/gathering/report | jq_ "(d['data']['filled']>=1, d['data']['joined']>=3, d['data']['started']>=1)")/$(curl -s -b "$JMJ" $B/api/groups/gathering/report | jq_ "d['success']")" "(True, True, True)/False"
+
+api PUT /api/renewals/settings '{"autoAdvance":true}' >/dev/null
+
 echo "== 111h. X13 separated parents: the branch sets what each parent follows (owner 29/11)"
 DADG2=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055550101'")
 DADJ=$(mktemp); login_jar 01055550101 DadE2e12345 "$DADJ" 10.0.0.143
@@ -5516,7 +5641,7 @@ check "money balance: every rule holds on the whole e2e database" "$(echo "$MB" 
 echo "== 112b. ONE ATTENDANCE RULE (owner 24/10, phase 3 4/12): present + late = attended; absent + excused = not — every screen"
 AYR=$(M "SELECT id FROM AcademicYear ORDER BY isActive DESC, startDate DESC LIMIT 1")
 ATTSQL=$(M "SELECT ROUND(SUM(r.status IN ('PRESENT','LATE'))/COUNT(*)*1000)/10 FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id=r.studentEnrollmentId WHERE e.status='ACTIVE' AND e.academicYearId='$AYR'")
-check "the attendance report's overall rate counts late as attended (same rule as business growth, parent home, passport…)" "$(api GET /api/admin/reports/attendance | jq_ "d['data']['overallRate']")" "$(python -c "print(float('$ATTSQL'))")"
+check "the attendance report's overall rate counts late as attended (same rule as business growth, parent home, passport…)" "$(api GET /api/admin/reports/attendance | jq_ "float(d['data']['overallRate'])")" "$(python -c "print(float('$ATTSQL'))")"
 CXI=$(M "SELECT id FROM FeeInvoice WHERE classSectionId IS NOT NULL AND status<>'CANCELLED' AND paidAmount=0 ORDER BY createdAt DESC LIMIT 1"); CXG=$(M "SELECT classSectionId FROM FeeInvoice WHERE id='$CXI'"); CXS=$(M "SELECT status FROM FeeInvoice WHERE id='$CXI'")
 M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id='$CXI'"
 CXE=$(M "SELECT ROUND(COALESCE(SUM(totalAmount),0),2) FROM FeeInvoice WHERE classSectionId='$CXG' AND status<>'CANCELLED'")
@@ -5538,9 +5663,9 @@ WP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/write-pr
 check "every page that changes data refuses a stranger / parent / student outside their own area; money and accounts untouched" "$(echo "$WP" | grep -E "[0-9]+ calls;" | tail -1 | sed -E 's/^[0-9]+ calls; //')" "0 answered 2xx / 5xx; money & account tables changed: none"
 PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" 2>&1); echo "$PP" | grep -E "^BAD" | sed 's/^/   /'
 check "a branch manager cannot open a student / group / invoice of another branch" "$(echo "$PP" | tail -1 | sed -E 's/^[0-9]+ routes opened by a branch manager with another branch.s ids; //')" "0 did not refuse"
-PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/param-probe.ts "$B" 2>&1)
+PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/param-probe.ts "$B" 2>&1); echo "$PP" > /d/tn-e2e-param-probe.txt
 echo "$PP" | grep "^CRASH" | sed 's/^/   /'
-check "night hunt 7/12: every page that shows data survives nonsense in the address (page -3, limit abc, date 2026-99-99…) — no crash" "$(echo "$PP" | tail -1 | grep -o '[0-9]* crashed')" "0 crashed"
+check "night hunt 7/12: every page that shows data survives nonsense in the address (page -3, limit abc, date 2026-99-99…) — no crash" "$(echo "$PP" | grep -o '[0-9]* crashed' | tail -1)" "0 crashed"
 IP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/idor-probe.ts "$B" 2>&1); echo "$IP" | grep -E "^LEAK|Error" | sed 's/^/   /'
 check "S3 (owner 7/12): a parent / student / instructor / secretary changing the id in the address gets nobody else's data" "$(echo "$IP" | grep -E "[0-9]+ checks," | tail -1 | sed -E 's/^[0-9]+ checks, //')" "0 possible leaks"
 PW=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" --writes 2>&1); echo "$PW" | grep -E "^BAD" | sed 's/^/   /'

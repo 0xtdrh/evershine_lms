@@ -118,6 +118,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('nextMonth', async () => (await import('@/lib/groups/start')).nextMonthDeadlines())
   // F14: finished months move by themselves (switch in Renewals)
   await step('autoAdvance', async () => (await import('@/lib/groups/auto-advance')).autoAdvanceGroups())
+  // owner 13/12: incomplete next months — ended seat offers go to the next family, a wait that ended goes to the managers
+  await step('gatherings', async () => (await import('@/lib/groups/gathering')).gatheringSweep())
   await step('recordedCourses', async () => (await import('@/lib/recorded/engine')).recordedDailyJob())
   // 9-ب: families are told once when a free course opens for their child
   await step('openCourses', async () => (await import('@/lib/recorded/open')).announceOpenCourses())
