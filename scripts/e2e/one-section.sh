@@ -30,8 +30,8 @@ DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx scripts/e2e/.tmp-people.ts; rm 
 SECJ=$(mktemp); login_jar sec@e2e.local E2eSec12345 "$SECJ" 10.0.0.95
 check "a family account" "$(PA '{"who":"PARENT","firstName":"Famdad","lastName":"Accounttest","password":"famPass2026","city":"Hurghada","agree":true,"phone":"01033344455"}' 10.8.1.1 | jq_ "d['success']")" "True"
 FJ=$(mktemp); login_jar 01033344455 famPass2026 "$FJ" 10.8.2.1
-FM1=$(fapi POST /api/guardian-portal/family/members "{\"firstName\":\"Littleone\",\"lastName\":\"Accounttest\",\"dob\":\"$(( $(cairo +%Y) - 6 ))-01-15\",\"gender\":\"MALE\"}" | jq_ "d['data']['id']")
-M "INSERT INTO CourseListing (id, refType, refId, slug, \`show\`, sortOrder, createdAt, updatedAt) SELECT 'e2e-listing-100','TRACK','$TR100','e2e-course',1,0,NOW(),NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM CourseListing WHERE refId='$TR100')"
+M "UPDATE Track SET minAge=8, maxAge=12 WHERE id='$TR100'" # like the full run: another published track for the same age
+M "INSERT INTO CourseListing (id, refType, refId, slug, \`show\`, sortOrder, createdAt, updatedAt) SELECT 'e2e-listing-100','TRACK','$TR100','e2e-track',1,0,NOW(),NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM CourseListing WHERE refId='$TR100')"
 SEED
   sed -n "$from,$((to-1))p" $S | tr -d '\r'
   echo 'echo; echo "RESULT: $PASS passed, $FAIL failed"; [ $FAIL -eq 0 ]'
