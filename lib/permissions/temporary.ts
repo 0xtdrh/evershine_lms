@@ -3,6 +3,7 @@
  * Active grants are added to the person's permissions in lib/permission-context.ts (on top, never taking anything away).
  * Every grant tells the Super Admins (security alert); the person is told when it starts and a day before it ends.
  */
+import { staffNames } from '@/lib/contacts/contact-log'
 import { prisma } from '@/lib/prisma'
 import { checkPermission, type Action } from '@/lib/rbac'
 import { forgetPermissionContext } from '@/lib/permission-context'
@@ -57,7 +58,8 @@ export async function listGrants() {
   const rows = await prisma.temporaryGrant.findMany({ where: { OR: [{ endsAt: { gt: new Date() }, revokedAt: null }, { createdAt: { gte: since } }] }, orderBy: { createdAt: 'desc' }, take: 300 }) as Row[]
   const ids = [...new Set(rows.flatMap((r) => [r.userId, r.grantedById]))]
   const users = await prisma.user.findMany({ where: { id: { in: ids.concat('-') } }, select: { id: true, email: true, displayName: true, role: true } })
-  const name = (id: string) => { const u = users.find((x) => x.id === id); return u ? (u.displayName || u.email) : '—' }
+  const names = await staffNames(users.map((u) => u.id))
+  const name = (id: string) => names.get(id) ?? '—'
   const now = new Date()
   return rows.map((r) => ({
     id: r.id, userId: r.userId, user: name(r.userId), role: users.find((u) => u.id === r.userId)?.role ?? '', resource: r.resource, actions: asGrant(r).actions,

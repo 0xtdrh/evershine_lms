@@ -131,7 +131,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
           {c.tasks.map((t) => (
             <button key={t.id} type="button" disabled={!!t.doneAt || !canEdit} onClick={() => act.mutate({ type: 'TASK_DONE', taskId: t.id })} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-start text-sm hover:bg-slate-50">
               {t.doneAt ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Circle className="h-5 w-5 text-slate-300" />}
-              <span className={`flex-1 ${t.doneAt ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{t.title}</span>
+              <span className={`flex-1 ${t.doneAt ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{biNote(t.title)}</span>
               <span className={`text-xs ${!t.doneAt && new Date(t.dueAt) < new Date() ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{fmtWhen(t.dueAt)}</span>
             </button>
           ))}

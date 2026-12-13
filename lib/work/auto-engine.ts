@@ -135,8 +135,8 @@ export async function autoTasksSweep() {
     // ── S150: the daily front-desk list, per branch, only when there is something ──
     const dow = day(tomorrow).getUTCDay()
     for (const c of campuses) {
-      // S164: open / close lists — main branches only (a partner place is not ours to open)
-      if (c.kind !== 'PARTNER') {
+      // S164: open / close lists — main branches only (a partner place is not ours to open; «Online» has no door)
+      if (c.kind === 'MAIN') {
         await want('OPEN_BRANCH', `${c.id}:${today}`, c.id, { title: `${autoKind('OPEN_BRANCH')!.ar} — ${c.name}`, steps: settings.shiftLists.OPEN_BRANCH })
         await want('CLOSE_BRANCH', `${c.id}:${today}`, c.id, { title: `${autoKind('CLOSE_BRANCH')!.ar} — ${c.name}`, steps: settings.shiftLists.CLOSE_BRANCH })
       }

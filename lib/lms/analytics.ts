@@ -8,7 +8,7 @@
 import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requestPlaces, visibleGroupIds } from '@/lib/places/server'
-import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
+import { coveredGroupIds, getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { groupLessons } from '@/lib/lms/engine'
 import { groupAssignments } from '@/lib/assignments/engine'
 import { parseQuiz } from '@/lib/quizzes/engine'
@@ -33,7 +33,7 @@ async function scopeGroupIds(user: { id: string; role: string; campusId?: string
   if (role === 'TEACHER') {
     const t = await getTeacherByUserId(user.id)
     if (!t) return []
-    const subs = (await prisma.substituteAssignment.findMany({ where: { substituteTeacherId: t.id, status: 'CONFIRMED' }, select: { classSectionId: true } })).map((s) => s.classSectionId)
+    const subs = await coveredGroupIds(t.id)
     return [...new Set([...(await getTeacherClassSectionIds(t.id)), ...subs])]
   }
   return []

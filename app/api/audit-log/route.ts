@@ -3,6 +3,7 @@
  * (old → new value). audit_logs:read; someone without every place sees only changes made by people in their places.
  */
 
+import { staffNames } from '@/lib/contacts/contact-log'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
@@ -40,8 +41,9 @@ export async function GET(request: NextRequest) {
     select: { id: true, timestamp: true, action: true, entityType: true, entityId: true, changes: true, userId: true, user: { select: { displayName: true, email: true, role: true } } },
   })
   const more = rows.length > PAGE
+  const names = await staffNames(rows.map((r) => r.userId).filter((x): x is string => !!x))
   return successResponse({
-    rows: rows.slice(0, PAGE).map((r) => ({ id: r.id, at: r.timestamp, action: r.action, entityType: r.entityType, entityId: r.entityId, changes: r.changes, userId: r.userId, who: r.user?.displayName || r.user?.email || '—', whoRole: r.user?.role ?? null })),
+    rows: rows.slice(0, PAGE).map((r) => ({ id: r.id, at: r.timestamp, action: r.action, entityType: r.entityType, entityId: r.entityId, changes: r.changes, userId: r.userId, who: (r.userId ? names.get(r.userId) : null) || r.user?.displayName || r.user?.email || '—', whoRole: r.user?.role ?? null })),
     next: more ? rows[PAGE - 1].id : null,
     types: [...AUDITED_MODELS].sort(),
   })

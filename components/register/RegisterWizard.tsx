@@ -175,6 +175,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
     setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const total = pick.reduce((s, c) => s + (c?.price ?? 0), 0)
+  const allWaiting = pick.length > 0 && pick.every((c) => c?.waiting) // a full group: nothing to pay, no seat held
   // S432: «pay at the branch» only when every pick is a branch group (the desk is always at the branch)
   const choices = payChoices(mode, pick.filter(Boolean) as Card[])
   const payNow = choices.includes(pay) ? pay : choices[0]
@@ -278,7 +279,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                 const pth = pathOf(kids[i]); const person = kids[i].person!
                 if (pth) return (
                   <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900">
-                    <span className="flex-1">🧭 {L(`${kidName(i)}'s path: `, `مسار ${kidName(i)}: `)}<b>{L(pth.titleEn || pth.titleAr, pth.titleAr || pth.titleEn)} {pth.emoji ?? ''}</b>{pathOff[i] ? <span className="block text-xs text-violet-700">{L('No group of this course is open now — all the choices are below.', 'مفيش جروب للكورس ده مفتوح دلوقتي — كل الاختيارات تحت.')}</span> : null}</span>
+                    <span className="flex-1">🧭 {L(`${kidName(i)}'s path: `, `مسار ${kidName(i)}: `)}<b>{L(pth.titleEn || pth.titleAr, pth.titleAr || pth.titleEn)} {pth.emoji ?? ''}</b>{pathOff[i] && s.all.length ? <span className="block text-xs text-violet-700">{L('No group of this course is open now — all the choices are below.', 'مفيش جروب للكورس ده مفتوح دلوقتي — كل الاختيارات تحت.')}</span> : null}</span>
                     <Link href={pathHref(person)} className="text-xs font-semibold text-violet-700 underline">{L('Take it again', 'اعمله تاني')}</Link>
                   </div>
                 )
@@ -323,11 +324,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             {pick.length > 1 && <p className="flex justify-between border-t border-slate-200 pt-2 font-bold"><span>{L('Total', 'الإجمالي')}</span><span>{money(total)}</span></p>}
             <p className="text-xs text-slate-500">{L('Discounts (brothers and sisters, codes) are taken off the invoice.', 'الخصومات (الإخوات والأكواد) بتتخصم في الفاتورة.')}</p>
           </div>
-          <div className="space-y-2">
+          {allWaiting ? (
+            <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{L('This group is full: you join the waiting list, and nothing is paid now. We will tell you the moment a seat is free.', 'الجروب ده كامل: هتدخلوا قائمة الانتظار ومش هتدفعوا حاجة دلوقتي. أول ما مكان يفضى هنبلّغكم.')}</p>
+          ) : <div className="space-y-2">
             <p className="text-sm font-bold text-slate-700">{L('How will you pay?', 'هتدفع إزاي؟')}</p>
             {choices.includes('BRANCH') && <PayOption on={payNow === 'BRANCH'} onClick={() => setPay('BRANCH')} title={t('payTitle')} text={t('payText')} />}
             {choices.includes('ACCOUNT') && <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L('From my account', 'من حسابي')} text={L('Wallet balance pays it at once; otherwise pay from the invoice.', 'رصيد المحفظة بيدفع على طول، وإلا ادفع من الفاتورة.')} />}
-          </div>
+          </div>}
           <input aria-label={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} placeholder={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} className={inp} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
           {mode === 'FAMILY' && <input aria-label={L('Someone recommended us? Their code or mobile (optional)', 'حد رشّحلك؟ الكود بتاعه أو موبايله (اختياري)')} placeholder={L('Someone recommended us? Their code or mobile (optional)', 'حد رشّحلك؟ الكود بتاعه أو موبايله (اختياري)')} className={inp} dir="ltr" value={referredBy} onChange={(e) => setReferredBy(e.target.value)} />}
           <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
@@ -345,11 +348,11 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
 
       {step === 4 && done && (
         <section className="space-y-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-center motion-safe:animate-in motion-safe:zoom-in-95">
-          <h2 className="text-xl font-bold text-emerald-900">✅ {L('Registered!', 'اتسجّل!')}</h2>
+          <h2 className="text-xl font-bold text-emerald-900">✅ {done.results.length && done.results.every((r) => r.ok && r.status === 'WAITING') ? L('You are on the waiting list', 'دخلتوا قائمة الانتظار') : L('Registered!', 'اتسجّل!')}</h2>
           <ul className="space-y-1 text-sm text-emerald-900">
-            {done.results.map((r, i) => <li key={i}>{kidName(r.child)}: {r.ok ? (r.status === 'REVIEW' || r.status === 'PLACEMENT' ? L('waiting for TechNova to confirm', 'مستني تأكيد TechNova') : L('seat held', 'المكان محجوز')) : <span className="text-rose-700">{bi(r.error ?? '')}</span>}</li>)}
+            {done.results.map((r, i) => <li key={i}>{kidName(r.child)}: {r.ok ? (r.status === 'REVIEW' || r.status === 'PLACEMENT' ? L('waiting for TechNova to confirm', 'مستني تأكيد TechNova') : r.status === 'WAITING' ? L('on the waiting list — we will tell you when a seat is free', 'في قائمة الانتظار — هنبلّغكم أول ما مكان يفضى') : L('seat held', 'المكان محجوز')) : <span className="text-rose-700">{bi(r.error ?? '')}</span>}</li>)}
           </ul>
-          {done.pay === 'BRANCH' && <p className="text-sm text-emerald-900">{t('donePay')}</p>}
+          {done.pay === 'BRANCH' && done.results.some((r) => r.ok && r.status !== 'WAITING') && <p className="text-sm text-emerald-900">{t('donePay')}</p>}
           {/* د5 (owner 6/12): welcome card (S420) → was it easy? (S434) → share / gift → another child (S433) */}
           <WelcomeCards ids={bookedIds} guardianId={mode === 'STAFF' ? done.guardianId : undefined} phone={mode === 'STAFF' ? parent.phone || null : null} />
           {bookedIds[0] && <RegisterFeedback bookingId={bookedIds[0]} />}

@@ -18,7 +18,7 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { campusScope } from '@/lib/academic/api-helpers'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
+import { coveredGroupIds, getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
 import { canManageGroupLessons, groupLessons } from '@/lib/lms/engine'
@@ -384,7 +384,7 @@ async function scopeGroupIds(user: User): Promise<string[] | null> {
   if (role === 'TEACHER') {
     const t = await getTeacherByUserId(user.id)
     if (!t) return []
-    const subs = (await prisma.substituteAssignment.findMany({ where: { substituteTeacherId: t.id, status: 'CONFIRMED' }, select: { classSectionId: true } })).map((s) => s.classSectionId)
+    const subs = await coveredGroupIds(t.id)
     return [...new Set([...(await getTeacherClassSectionIds(t.id)), ...subs])]
   }
   const p = await requestPlaces(user)

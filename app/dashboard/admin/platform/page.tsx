@@ -36,7 +36,7 @@ export default function PlatformPage() {
   })
   if (!role) return null
   if (role && !permsReady) return null
-  if (!allowed) return <AccessDenied title={L('Platform', 'المنصة')} message="You don't have access to the platform settings." />
+  if (!allowed) return <AccessDenied title={L('Platform', 'المنصة')} message={L("You don't have access to the platform settings.", 'مالكش صلاحية لإعدادات المنصة.')} />
   return (
     <div className="space-y-6">
       <div>

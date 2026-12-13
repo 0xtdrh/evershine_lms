@@ -52,10 +52,11 @@ export async function followUpUnfinished(now = new Date()) {
     const booked = g ? await prisma.courseBooking.count({ where: { guardianId: g.id, createdAt: { gte: r.createdAt } } }) : 0
     if (booked) { await prisma.registerFunnel.update({ where: { id: r.id }, data: { followedAt: now } }); continue }
     try {
-      const { touchContact } = await import('@/lib/crm/engine')
+      const { touchContact, crmSettings } = await import('@/lib/crm/engine')
+      const { addWorkingHours } = await import('@/lib/crm/journey')
       const cid = await touchContact({ kind: 'FAMILY', name: r.name, phone: r.phone, source: r.source || 'REGISTER', event: { kind: 'FORM', refType: 'REGISTER_STOP', refId: r.id, note: `Started the registration, stopped at step ${r.step} · بدأ التسجيل ووقف في الخطوة ${r.step}` } })
       const owner = cid ? (await prisma.crmContact.findUnique({ where: { id: cid }, select: { ownerId: true } }))?.ownerId ?? null : null
-      if (cid) await prisma.crmTask.create({ data: { contactId: cid, assignedToId: owner, title: 'Started the registration and stopped — call to help · بدأ التسجيل ووقف — كلّمه وساعده', dueAt: new Date(now.getTime() + 2 * 3_600_000) } })
+      if (cid) await prisma.crmTask.create({ data: { contactId: cid, assignedToId: owner, title: 'Started the registration and stopped — call to help · بدأ التسجيل ووقف — كلّمه وساعده', dueAt: addWorkingHours(now, 2, (await crmSettings()).workHours) } })
       made++
     } catch (e) { console.warn('[FUNNEL_FOLLOW]', e) }
     await prisma.registerFunnel.update({ where: { id: r.id }, data: { followedAt: now } })

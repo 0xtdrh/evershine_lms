@@ -19,7 +19,7 @@ export interface DetailTask {
   id: string; title: string; status: string; mine: boolean; assigneeId: string; assignee?: string; createdById?: string; createdBy?: string
   steps?: { id: string; text: string; done: boolean }[]; proof?: string | null; needsCheck?: boolean; waitingCheck?: boolean; checked?: boolean
   dependsOn?: { id: string; title: string; done: boolean } | null; blocked?: boolean; linkType?: string | null; linkId?: string | null
-  snoozedUntil?: string | null; snoozeReason?: string | null
+  snoozedUntil?: string | null; snoozeReason?: string | null; autoKind?: string | null
 }
 const LINK: Record<string, (id: string) => string> = { STUDENT: (id) => `/dashboard/students/${id}`, GROUP: (id) => `/dashboard/groups?group=${id}`, INVOICE: (id) => `/dashboard/fees?invoice=${id}`, FAMILY: () => '/dashboard/family-accounts', MEETING: () => '/dashboard/work?tab=meetings' }
 const LINK_NAME: Record<string, [string, string]> = { STUDENT: ['the student', 'الطالب'], GROUP: ['the group', 'الجروب'], INVOICE: ['the invoice', 'الفاتورة'], FAMILY: ['the family', 'العيلة'], MEETING: ['the meeting', 'الاجتماع'] }
@@ -82,7 +82,7 @@ export function TaskDetails({ t, giver, others }: { t: DetailTask; giver: boolea
       )}
 
       {/* S158 + S153 settings (the giver) */}
-      {giver && t.status !== 'DONE' && (
+      {giver && !t.autoKind && t.status !== 'DONE' && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4" checked={!!t.needsCheck} onChange={(e) => send.mutate({ needsCheck: e.target.checked })} />{L('I check it when done', 'أنا أأكدها لما تخلص')}</label>
           {others.length > 0 && (

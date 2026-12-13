@@ -4,6 +4,8 @@
 
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
+import { AccessDenied } from '@/components/AccessDenied'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
@@ -15,12 +17,14 @@ interface Data { thanks: { id: string; from: string; to: string; text: string }[
 
 export default function ProfileApprovalsPage() {
   const { dir } = useI18n()
+  const { role } = useMyPermissions()
   const qc = useQueryClient()
   const { data, isLoading } = useQuery({ queryKey: ['profile-approvals'], queryFn: () => fetchApi<Data>('/api/profile/approvals') })
   const decide = useMutation({
     mutationFn: (b: { what: 'THANKS' | 'UPLOAD'; id: string; approve: boolean }) => fetchApi('/api/profile/approvals', { method: 'POST', body: JSON.stringify(b) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['profile-approvals'] }), onError: (e: Error) => notify.error(e.message),
+    onSuccess: (_r, b) => { notify.success(b.approve ? L('Approved', 'اتوافق عليها') : L('Refused — nobody sees it', 'اترفضت — محدش هيشوفها')); qc.invalidateQueries({ queryKey: ['profile-approvals'] }) }, onError: (e: Error) => notify.error(e.message),
   })
+  if (['STUDENT', 'PARENT', 'GUARDIAN', 'ACCOUNTANT'].includes(role ?? '')) return <AccessDenied title={L('Profile approvals', 'موافقات البروفايل')} message={L('This page is for the instructors and managers.', 'الصفحة دي للمدربين والإدارة بس.')} />
   const btns = (what: 'THANKS' | 'UPLOAD', id: string) => (
     <div className="flex gap-2"><Button disabled={decide.isPending} size="sm" onClick={() => decide.mutate({ what, id, approve: true })}>{L('Approve', 'موافقة')}</Button><Button disabled={decide.isPending} size="sm" variant="outline" onClick={() => decide.mutate({ what, id, approve: false })}>{L('Refuse', 'رفض')}</Button></div>
   )

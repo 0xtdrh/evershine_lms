@@ -101,7 +101,14 @@ if [ "${E2E_PROD:-}" = 1 ]; then
   DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144 --report-on-fatalerror --report-uncaught-exception --report-directory=D:/tn-e2e-reports" npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
   # 8/12: the app vanished twice mid-run with no error — note when it ends, to find out who stops it
   APP_PID=$!
-  ( P=$APP_PID; while kill -0 $P 2>/dev/null; do sleep 5; done; echo "== APP ENDED $(date +%H:%M:%S) ==" >> /d/tn-e2e-app-ended.txt
+  ( P=$APP_PID; # 14/12: believe it is gone only when the app itself does not answer either (the pid check alone stopped two good runs)
+    while :; do
+      if kill -0 $P 2>/dev/null; then sleep 5; continue; fi
+      [ -f /d/tn-e2e-finishing ] && break
+      curl -s -m 20 -o /dev/null "http://localhost:$APP_PORT/login" || { sleep 5; curl -s -m 20 -o /dev/null "http://localhost:$APP_PORT/login" || break; }
+      [ -z "${LOST:-}" ] && { LOST=1; echo "== pid check lost, the app still answers $(date +%H:%M:%S) ==" >> /d/tn-e2e-app-ended.txt; }
+      sleep 5
+    done; echo "== APP ENDED $(date +%H:%M:%S) ==" >> /d/tn-e2e-app-ended.txt
     # 13/12: the app gone in the middle = every later check fails for nothing → stop the run with a clear line
     [ -f /d/tn-e2e-finishing ] || { echo "STOPPED: the e2e app ended by itself at $(date +%H:%M:%S) — not a failed check, run again"; kill $$ 2>/dev/null; } ) &
 else
@@ -1404,6 +1411,10 @@ api PUT /api/platform/settings '{"modules":{"lms":true}}' >/dev/null
 LKR=$(api POST /api/students/$LK/portal-password '{"target":"student"}'); LKJ=$(mktemp); login_jar "$(echo "$LKR" | jq_ "d['data']['loginId']")" "$(echo "$LKR" | jq_ "d['data']['password']")" "$LKJ" 10.0.1.71
 LPW=$(api POST /api/students/$LK/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$LGU\"}" | jq_ "d['data']['password']"); LPJ=$(mktemp); login_jar 01066660119 "$LPW" "$LPJ" 10.0.1.72
 TJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ" 10.0.1.73
+QOL=$(M "SELECT l.id FROM Level l WHERE l.subjectId='$SUBJ' AND l.id<>'$CL' LIMIT 1"); [ -z "$QOL" ] && QOL=no-such-level
+M "INSERT INTO Question (id,subjectId,levelId,type,textEn,textAr,points,difficulty,data,isActive,createdById,createdAt,updatedAt) VALUES ('e2e-q-other','$SUBJ',IF('$QOL'='no-such-level',NULL,'$QOL'),'TRUE_FALSE','other level','',1,1,JSON_OBJECT(),1,'e2e',NOW(3),NOW(3))"
+check "NG26: an instructor reads the question bank of his own levels only; a course he does not teach is empty" "$(curl -s -b "$TJ" "$B/api/questions?subjectId=$SUBJ" | jq_ "sum(1 for q in d['data'] if q['levelId']=='$QOL')")/$(curl -s -b "$TJ" "$B/api/questions?subjectId=no-such-course" | jq_ "len(d['data'])")" "0/0"
+M "DELETE FROM Question WHERE id='e2e-q-other'"
 # 2026-10-24: students sign in with an easy name (english first name + number) or the full registration number
 LKREG=$(M "SELECT registrationNumber FROM Student WHERE id='$LK'"); LKJ2=$(mktemp); login_jar "$LKREG" "$(echo "$LKR" | jq_ "d['data']['password']")" "$LKJ2" 10.0.1.74
 check "student login: the card gives the easy name; both it and the full registration number sign in" "$(echo "$LKR" | jq_ "d['data']['loginId'][:3]!='TN/' and '@' not in d['data']['loginId']")/$(curl -s -b "$LKJ" $B/api/auth/session | jq_ "d['user']['role']")/$(curl -s -b "$LKJ2" $B/api/auth/session | jq_ "d['user']['role']")" "True/STUDENT/STUDENT"
@@ -2421,6 +2432,9 @@ check "the covered group is in the substitute's attendance list (marked with the
 check "the substitute opens the roster on the covered day, not on another day" "$(code_with "$SJ" "/api/enrollment-attendance/roster?classSectionId=$SUBG&date=$(D 0)")/$(code_with "$SJ" "/api/enrollment-attendance/roster?classSectionId=$SUBG&date=$(D 1)")" "200/403"
 SUBE=$(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$SUBG' AND status='ACTIVE' LIMIT 1")
 check "the substitute saves the attendance of the covered session (counted for him)" "$(curl -s -b "$SJ" -X POST -H 'Content-Type: application/json' -d "{\"classSectionId\":\"$SUBG\",\"attendanceDate\":\"$(D 0)\",\"records\":[{\"studentEnrollmentId\":\"$SUBE\",\"status\":\"PRESENT\"}]}" $B/api/enrollment-attendance | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$SUBE' AND markedByTeacherId='$SUBT' AND DATE(attendanceDate)='$(D 0)'")" "True/1"
+SC07=$(code_with "$SJ" "/api/groups/$SUBG/h5p"); M "UPDATE SubstituteAssignment SET date='$(D -20)' WHERE id='sa-e2e-62'"
+check "SC07: a substitute sees the group's activity results now, not 20 days after his session" "$SC07/$(code_with "$SJ" "/api/groups/$SUBG/h5p")" "200/403"
+M "UPDATE SubstituteAssignment SET date='$(D 0)' WHERE id='sa-e2e-62'"
 rm -f "$SJ"
 check "reconciliation: the session recorded by the substitute is not counted for the absent instructor → no 2nd deduction suggested" "$(api GET /api/reports/substitute-reconciliation | jq_ "[(r['deductionAlreadyExcluded'], r['suggestedDeductionAmount']) for r in d['data'] if r['id']=='sa-e2e-62']")" "[(True, None)]"
 echo "== 63. Instructor pay statement (2026-10-26)"
@@ -4772,6 +4786,7 @@ check "funnel: a finished registration is marked done (step 4)" "$(M "SELECT CON
 M "UPDATE RegisterFunnel SET createdAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR), updatedAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 HOUR) WHERE sid='e2efunnelstop01'" >/dev/null
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "funnel: the one who stopped gets a CRM file + a call task (once); the finished one does not" "$(M "SELECT CONCAT(COUNT(*),'/',(SELECT COUNT(*) FROM CrmTask t WHERE t.contactId=c.id)) FROM CrmContact c WHERE phone='01277770999'")/$(M "SELECT followedAt IS NOT NULL FROM RegisterFunnel WHERE sid='e2efunnelstop01'")/$(curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.phone='01277770999'")/$(M "SELECT followedAt IS NULL FROM RegisterFunnel WHERE sid='e2efunneldone01'")" "1/1/1/1/1"
+check "RG08: that call is due in the day, never at night" "$(M "SELECT HOUR(DATE_ADD(t.dueAt, INTERVAL 2 HOUR)) BETWEEN 8 AND 22 FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.phone='01277770999'")" "1"
 RGJ2=$(mktemp); login_jar 01277770222 giftPass2026 "$RGJ2" 10.0.116.3
 GAPS=$(curl -s -b "$RGJ2" $B/api/guardian-portal/profile-gaps)
 check "«complete your child's file»: children with no school / experience are listed" "$(echo "$GAPS" | jq_ "('s:$GKS' in [p['person'] for p in d['data']], all('school' in p['missing'] for p in d['data']))")" "(True, True)"
@@ -4971,7 +4986,7 @@ api PUT /api/work/templates '{"key":"EVENT","ar":"فعالية","days":3,"tasks"
 check "a ready template changed → new projects use the change; «reset» puts it back" "$(api GET /api/work/templates | jq_ "[(t['changed'], len(t['tasks'])) for t in d['data']['templates'] if t['key']=='EVENT']")/$(api DELETE '/api/work/templates?key=EVENT' >/dev/null; api GET /api/work/templates | jq_ "[(t['changed'], len(t['tasks'])) for t in d['data']['templates'] if t['key']=='EVENT']")" "[(True, 1)]/[(False, 6)]"
 api PATCH /api/work/templates '{"key":"CAMPAIGN","active":false}' >/dev/null
 check "a hidden template is not offered for new projects; shown again it is back" "$(api GET /api/work/projects | jq_ "any(t['key']=='CAMPAIGN' for t in d['data']['templates'])")/$(api PATCH /api/work/templates '{"key":"CAMPAIGN","active":true}' >/dev/null; api GET /api/work/projects | jq_ "any(t['key']=='CAMPAIGN' for t in d['data']['templates'])")" "False/True"
-check "giving a task to somebody of another place says why (14/12)" "$(api POST /api/work/tasks "{\"title\":\"not my place\",\"assigneeId\":\"nobody-here\"}" | jq_ "'مش من الناس' in d['error']['message']")" "True"
+check "giving a task to somebody of another place says why (14/12)" "$(api POST /api/work/tasks "{\"title\":\"not my place\",\"assigneeId\":\"nobody-here\"}" | jq_ "'does not work in your places' in json.dumps(d)")" "True"
 echo "== 111aa. Tasks development batch 3-b (owner 3/12): suggested projects, meetings → decision tasks, project budget, points, open / close lists"
 check "suggested projects: a new staff member → a «new staff member» project to start; a secretary gets none" "$(api GET /api/work/suggestions | jq_ "any(s['key']=='STAFF_ONBOARDING:$SECU' and s['template']=='STAFF_ONBOARDING' for s in d['data'])")/$(secapi GET /api/work/suggestions | jq_ "d['data']")" "True/[]"
 SGP=$(api POST /api/work/suggestions "{\"key\":\"STAFF_ONBOARDING:$SECU\",\"action\":\"START\"}" | jq_ "d['data']['projectId']")
@@ -4994,6 +5009,7 @@ M "DELETE FROM WorkTask WHERE autoKind IN ('OPEN_BRANCH','CLOSE_BRANCH')"
 api PUT /api/work/auto '{"shiftLists":{"OPEN_BRANCH":["Open the door","Turn on the devices"," "]}}' >/dev/null
 api POST /api/work/auto >/dev/null
 check "«open the branch» / «close the branch» each day per branch with steps; the owner's own list is used (empty lines dropped), close keeps the ready list" "$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='OPEN_BRANCH'")/$(M "SELECT DISTINCT JSON_LENGTH(steps) FROM WorkTask WHERE autoKind='CLOSE_BRANCH'")/$(M "SELECT COUNT(*)>0 FROM WorkTask WHERE autoKind='OPEN_BRANCH'")" "2/5/1"
+check "WK26: no open / close tasks for a place that is not our own branch (online, partners)" "$(M "SELECT COUNT(*) FROM WorkTask w JOIN Campus c ON w.sourceKey LIKE CONCAT('%',c.id,'%') WHERE w.autoKind IN ('OPEN_BRANCH','CLOSE_BRANCH') AND c.kind<>'MAIN'")" "0"
 api PUT /api/work/auto '{}' >/dev/null
 echo "== 111ab. Item 10 (owner 3/12): students who stopped opening their lessons (S82) + where students stop (S81)"
 api PUT /api/platform/settings '{"modules":{"lms":true}}' >/dev/null
@@ -5201,6 +5217,7 @@ BB1=$(echo "$BBL" | jq_ "d['data'][0]['studentId']")
 check "bulk WhatsApp: a password in the message or an unknown placeholder is refused" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"your password is 1234\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")/$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"Hello {name} there\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")" "BAD_TEXT/BAD_TEXT"
 BBS=$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\",\"not-in-the-list\"]}")
 check "bulk WhatsApp: only the ticked families of the list get it — in the app + a contact-log line each" "$(echo "$BBS" | jq_ "d['data']['families']")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")/$(if [ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ]; then M "SELECT COUNT(*)>0 FROM Notification WHERE type='BULK_MESSAGE' AND message LIKE 'e2e bulk hello%'"; else echo 1; fi)" "1/1/1"
+check "SB07: every group in the picker has a name (it was empty)" "$(api GET '/api/groups?status=ACTIVE&kind=ALL&limit=300' | jq_ "all((g.get('label') or '').strip() for g in (d['data'] if isinstance(d['data'],list) else d['data']['data']))")" "True"
 check "bulk WhatsApp: late invoices + absent today + waiting list lists open; a parent / an instructor cannot" "$(api GET '/api/bulk-messages?kind=LATE_INVOICES' | jq_ "any(r['studentId']=='$BSTU' or True for r in d['data']) and d['success']")/$(api GET '/api/bulk-messages?kind=ABSENT_TODAY' | jq_ "d['success']")/$(api GET '/api/bulk-messages?kind=WAITING_LIST' | jq_ "d['success']")/$(bpapi GET "/api/bulk-messages?kind=GROUP&groupId=$BGRP" | jq_ "d['success']")/$(curl -s -b "$BTJ" "$B/api/bulk-messages?kind=LATE_INVOICES" | jq_ "d['success']")" "True/True/True/False/False"
 BOTHER=$(M "SELECT id FROM ClassSection WHERE campusId<>'$CAMPUS' AND status='ACTIVE' LIMIT 1")
 if [ -n "$BOTHER" ]; then check "bulk WhatsApp: a branch manager cannot send to a group of another branch" "$(curl -s -b "$BMJ" "$B/api/bulk-messages?kind=GROUP&groupId=$BOTHER" | jq_ "d['success']")" "False"; fi

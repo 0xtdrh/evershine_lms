@@ -16,7 +16,7 @@ import { AccessDenied } from '@/components/AccessDenied'
 import { ask } from '@/components/ui/confirm-dialog'
 
 type Kind = 'GROUP' | 'BRANCH' | 'LATE_INVOICES' | 'ABSENT_TODAY' | 'WAITING_LIST'
-type Row = { studentId: string; child: string; parent: string | null; phone: string | null; group: string | null; amount: string | null; message: string; link: string | null }
+type Row = { studentId: string; guardianId: string | null; child: string; parent: string | null; phone: string | null; group: string | null; amount: string | null; message: string; link: string | null }
 const KINDS: [Kind, string, string][] = [
   ['GROUP', 'A group', 'جروب'], ['BRANCH', 'A branch', 'فرع'], ['LATE_INVOICES', 'Late invoices', 'فواتير متأخرة'],
   ['ABSENT_TODAY', 'Absent today', 'غايبين النهارده'], ['WAITING_LIST', 'Waiting list', 'قايمة الانتظار'],
@@ -33,7 +33,7 @@ export default function BulkMessagesPage() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [off, setOff] = useState<Set<string>>(new Set())
   const [result, setResult] = useState<{ families: number; delivered: number } | null>(null)
-  const { data: groups } = useQuery({ queryKey: ['bulk-groups'], queryFn: () => fetchApi<{ id: string; className: string }[] | { data: { id: string; className: string }[] }>('/api/groups?status=ACTIVE&limit=300'), enabled: ready && can('bulk_messages', 'read') })
+  const { data: groups } = useQuery({ queryKey: ['bulk-groups'], queryFn: () => fetchApi<{ id: string; label: string }[] | { data: { id: string; label: string }[] }>('/api/groups?status=ACTIVE&kind=ALL&limit=300'), enabled: ready && can('bulk_messages', 'read') })
   const { data: campuses } = useQuery({ queryKey: ['bulk-campuses'], queryFn: () => fetchApi<{ id: string; name: string }[] | { data: { id: string; name: string }[] }>('/api/campuses'), enabled: ready && can('bulk_messages', 'read') })
   type Tpl = { id: string; nameAr: string; nameEn: string; bodyAr: string; bodyEn: string; channels: string[]; isActive: boolean }
   const { data: templates } = useQuery({ queryKey: ['bulk-templates'], queryFn: () => fetchApi<Tpl[] | { data: Tpl[] }>('/api/message-templates').catch(() => [] as Tpl[]), enabled: ready && can('bulk_messages', 'read'), retry: false })
@@ -52,6 +52,8 @@ export default function BulkMessagesPage() {
   if (ready && !can('bulk_messages', 'read')) return <AccessDenied title={L('Bulk WhatsApp', 'رسائل واتساب جماعية')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const picked = (rows ?? []).filter((r) => !off.has(r.studentId))
   const needsPick = (kind === 'GROUP' && !groupId) || (kind === 'BRANCH' && !campusId)
+  // a message sent by hand from its row is written in the contact log too (after «Send» every row already has its line)
+  const logOne = (r: Row) => { void fetchApi('/api/contact-logs', { method: 'POST', body: JSON.stringify({ studentId: r.studentId, guardianId: r.guardianId ?? null, channel: 'WHATSAPP', reason: kind === 'LATE_INVOICES' ? 'PAYMENT' : kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: (r.message ?? '').slice(0, 300), auto: true }) }).catch(() => undefined) }
   const doSend = async () => {
     if (!picked.length) return
     if (picked.length > 300) return notify.error(L('At most 300 families at a time', '300 عيلة بالكتير في المرة'))
@@ -72,7 +74,7 @@ export default function BulkMessagesPage() {
         {kind === 'GROUP' && (
           <select className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={groupId} onChange={(e) => { setGroupId(e.target.value); setRows(null) }}>
             <option value="">{L('Pick a group…', 'اختار الجروب…')}</option>
-            {asList(groups).map((g) => <option key={g.id} value={g.id}>{g.className}</option>)}
+            {asList(groups).map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
           </select>
         )}
         {kind === 'BRANCH' && (
@@ -115,7 +117,7 @@ export default function BulkMessagesPage() {
                 <p><b>{r.child}</b> <span className="text-xs text-slate-500">{[r.parent, r.group, r.amount && `${r.amount} ${L('EGP', 'ج.م')}`].filter(Boolean).join(' · ')}</span></p>
                 <p className="truncate text-xs text-slate-500">{r.message}</p>
               </div>
-              {r.link ? <a href={r.link} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">WhatsApp</a> : <span className="text-xs text-slate-400">{L('no mobile', 'مفيش موبايل')}</span>}
+              {r.link ? <a href={r.link} onClick={() => { if (!result) logOne(r) }} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">WhatsApp</a> : <span className="text-xs text-slate-400">{L('no mobile', 'مفيش موبايل')}</span>}
             </div>
           ))}
         </section>

@@ -55,7 +55,11 @@ export function oneRowPerFamily(rows: Row[]): Row[] {
     const key = r.guardianId ?? r.phone ?? `s:${r.studentId}`
     const had = seen.get(key)
     if (!had) seen.set(key, { ...r })
-    else if (!had.child.split(' و ').includes(r.child)) had.child = `${had.child} و ${r.child}`
+    else {
+      if (!had.child.split(' و ').includes(r.child)) had.child = `${had.child} و ${r.child}`
+      // one message = the whole amount of the family (final test 14/12: it said the first invoice only)
+      if (r.amount && had.amount) had.amount = `${Math.round((Number(had.amount) + Number(r.amount)) * 100) / 100}`
+    }
   }
   return [...seen.values()]
 }

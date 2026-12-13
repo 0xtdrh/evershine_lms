@@ -16,7 +16,7 @@ import { canSeeGroup } from '@/lib/places/server'
 import { Prisma, type Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
-import { getTeacherByUserId, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
+import { coveredGroupIds, getTeacherByUserId, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
@@ -357,8 +357,7 @@ export async function canManageGroupLessons(user: { id: string; role: string; ca
     const t = await getTeacherByUserId(user.id)
     if (!t) return false
     if (await teacherCanAccessClassSection(t.id, groupId)) return true
-    const sub = await prisma.substituteAssignment.count({ where: { classSectionId: groupId, substituteTeacherId: t.id, status: 'CONFIRMED' } })
-    return sub > 0
+    return (await coveredGroupIds(t.id, groupId)).length > 0
   }
   return false
 }

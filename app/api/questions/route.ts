@@ -9,6 +9,7 @@ import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
+import { viewerFor } from '@/lib/curriculum/engine'
 import { quizQuestionSchema } from '@/lib/quizzes/rules'
 
 export async function GET(request: NextRequest) {
@@ -19,8 +20,11 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams
   const subjectId = q.get('subjectId')
   if (!subjectId) return errors.badRequest('subjectId is required')
+  // an instructor reads the bank of the levels he teaches only (the right answers are in it) — final test 14/12
+  const { levelIds } = await viewerFor({ id: session.user.id, role: session.user.role })
+  if (levelIds && !(await prisma.level.count({ where: { subjectId, id: { in: levelIds } } }))) return successResponse([])
   const rows = await prisma.question.findMany({
-    where: { subjectId, isActive: true, ...(q.get('levelId') ? { levelId: q.get('levelId') } : {}), ...(q.get('type') ? { type: q.get('type')! } : {}), ...(q.get('difficulty') ? { difficulty: Number(q.get('difficulty')) } : {}) },
+    where: { subjectId, isActive: true, ...(levelIds ? { AND: [{ OR: [{ levelId: null }, { levelId: { in: levelIds } }] }] } : {}), ...(q.get('levelId') ? { levelId: q.get('levelId') } : {}), ...(q.get('type') ? { type: q.get('type')! } : {}), ...(q.get('difficulty') ? { difficulty: Number(q.get('difficulty')) } : {}) },
     orderBy: [{ levelId: 'asc' }, { createdAt: 'desc' }],
     take: 500,
   })

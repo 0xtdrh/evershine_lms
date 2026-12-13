@@ -79,3 +79,18 @@ export async function teacherCoveredSections(teacherId: string, fromDay: string,
     select: { classSectionId: true, date: true },
   })
 }
+
+/** How long a substitute still sees the lessons, homework and reports of a group after the session he covered. */
+export const COVER_DAYS = 14
+
+/**
+ * Groups a teacher covers NOW: accepted assignments that are coming, or at most COVER_DAYS days old (time to mark homework and
+ * send the report). Final test 14/12: one covered session used to open the group's grades to him for ever.
+ */
+export async function coveredGroupIds(teacherId: string, groupId?: string): Promise<string[]> {
+  const rows = await prisma.substituteAssignment.findMany({
+    where: { substituteTeacherId: teacherId, status: 'CONFIRMED', date: { gte: new Date(Date.now() - (COVER_DAYS + 1) * 86_400_000) }, ...(groupId ? { classSectionId: groupId } : {}) },
+    select: { classSectionId: true },
+  })
+  return [...new Set(rows.map((r) => r.classSectionId))]
+}

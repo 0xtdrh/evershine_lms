@@ -7,6 +7,7 @@
  * A company-wide close needs every place; a branch close needs that branch.
  */
 
+import { staffNames } from '@/lib/contacts/contact-log'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
@@ -206,7 +207,7 @@ export async function listMonths(user: Who, months = 12): Promise<{ scopes: { ca
   // owner K03 (18/11): months before the company's first money / invoice are not listed (they were all "open")
   const first = await firstActivityYm()
   const yms = all.filter((ym) => (first !== null && ym >= first) || locks.some((l) => l.ym === ym))
-  const names = new Map((await prisma.user.findMany({ where: { id: { in: locks.map((l) => l.lockedById).filter((x): x is string => !!x) } }, select: { id: true, displayName: true, email: true } })).map((u) => [u.id, u.displayName || u.email]))
+  const names = await staffNames(locks.map((l) => l.lockedById).filter((x): x is string => !!x))
   const rows: MonthRow[] = []
   for (const ym of yms) {
     const company = locks.find((l) => l.ym === ym && l.scopeKey === ALL_SCOPE)
@@ -228,7 +229,7 @@ export async function listMonths(user: Who, months = 12): Promise<{ scopes: { ca
 
 export async function monthHistory(ym: string) {
   const events = await prisma.monthLockEvent.findMany({ where: { ym }, orderBy: { createdAt: 'desc' }, take: 50 })
-  const names = new Map((await prisma.user.findMany({ where: { id: { in: events.map((e) => e.byId).filter((x): x is string => !!x) } }, select: { id: true, displayName: true, email: true } })).map((u) => [u.id, u.displayName || u.email]))
+  const names = await staffNames(events.map((e) => e.byId).filter((x): x is string => !!x))
   return events.map((e) => ({ ...e, by: e.byId ? names.get(e.byId) ?? null : null }))
 }
 

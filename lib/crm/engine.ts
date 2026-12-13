@@ -13,6 +13,7 @@ import { notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces, staffOfPlaceOptions } from '@/lib/places/server'
 import { canonPhone } from '@/lib/forms/rules'
 import { DEFAULT_BODY_STAGES, cleanStages, type BodyStage } from './bodies'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { DEFAULT_HOURS, addWorkingHours, interest, nextStep, stageOf, workOrder, type EventKind, type JourneyEvent, type WorkHours } from './journey'
 
 type User = { id: string; role: string }
@@ -100,7 +101,7 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
     c = await prisma.crmContact.update({
       where: { id: c.id },
       data: {
-        ...(v.name && !c.name ? { name: v.name } : {}), ...(v.email && !c.email ? { email: v.email } : {}), ...(guardianId && !c.guardianId ? { guardianId } : {}),
+        ...(v.name && (!c.name || c.name === c.phone) ? { name: v.name.slice(0, 160) } : {}), ...(v.email && !c.email ? { email: v.email } : {}), ...(guardianId && !c.guardianId ? { guardianId } : {}),
         ...(v.campusId && !c.campusId ? { campusId: v.campusId } : {}), ...(v.source ? { lastSource: v.source } : {}), ...(v.campaign ? { campaign: v.campaign } : {}),
         // a «not now» / lost family that comes back is open again
         ...(c.status === 'LOST' || c.status === 'NOT_NOW' ? { status: 'OPEN', notNowUntil: null } : {}),
@@ -190,8 +191,8 @@ export async function listContacts(user: User, q: { q?: string; kind?: string; s
     // the «Late» chip: counted over EVERY matching file (same filters + the late rule), not over the rows shown
     prisma.crmContact.count({ where: { AND: [...filters, lateWhere] } }),
   ])
-  const owners = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId).filter((x): x is string => !!x))] } }, select: { id: true, displayName: true, email: true } })
-  const shaped = rows.map((r) => ({ ...r, heat: heatOf(r.score), step: stepFor(r, now, s), owner: (() => { const o = owners.find((x) => x.id === r.ownerId); return o ? o.displayName || o.email : null })() }))
+  const owners = await staffNames(rows.map((r) => r.ownerId).filter((x): x is string => !!x))
+  const shaped = rows.map((r) => ({ ...r, heat: heatOf(r.score), step: stepFor(r, now, s), owner: r.ownerId ? owners.get(r.ownerId) ?? null : null }))
   return { total, lateCount, rows: q.q || q.status || q.kind ? shaped : workOrder(shaped).concat(shaped.filter((r) => r.step.key === 'NONE')) }
 }
 
@@ -199,18 +200,18 @@ export async function getContact(user: User, id: string) {
   const c = await prisma.crmContact.findFirst({ where: { AND: [{ id }, await whereFor(user)] } })
   if (!c) throw new CrmError('NOT_FOUND', 'Not found · مش موجود')
   const s = await crmSettings()
-  const [events, tasks, opps, owner] = await Promise.all([
+  const [events, tasks, opps] = await Promise.all([
     prisma.crmEvent.findMany({ where: { contactId: id }, orderBy: { at: 'desc' }, take: 100 }),
     prisma.crmTask.findMany({ where: { contactId: id }, orderBy: [{ doneAt: 'asc' }, { dueAt: 'asc' }], take: 50 }),
     prisma.crmOpportunity.findMany({ where: { contactId: id }, orderBy: { createdAt: 'desc' } }),
-    c.ownerId ? prisma.user.findUnique({ where: { id: c.ownerId }, select: { id: true, displayName: true, email: true } }) : null,
   ])
-  const by = await prisma.user.findMany({ where: { id: { in: [...new Set(events.map((e) => e.byUserId).filter((x): x is string => !!x))] } }, select: { id: true, displayName: true, email: true } })
+  // people by their names, never by their e-mail (final test 14/12)
+  const names = await staffNames([c.ownerId, ...events.map((e) => e.byUserId)].filter((x): x is string => !!x))
   const forms = await prisma.formResponse.findMany({ where: { OR: [{ phone: c.phone ?? '-' }, ...(c.guardianId ? [{ guardianId: c.guardianId }] : [])] }, select: { id: true, formId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 })
   const formNames = await prisma.formDef.findMany({ where: { id: { in: forms.map((f) => f.formId) } }, select: { id: true, titleEn: true, titleAr: true } })
   return {
-    ...c, heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: owner ? { id: owner.id, displayName: owner.displayName || owner.email } : null,
-    events: events.map((e) => ({ ...e, by: (() => { const u = by.find((x) => x.id === e.byUserId); return u ? u.displayName || u.email : null })() })),
+    ...c, heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
+    events: events.map((e) => ({ ...e, by: e.byUserId ? names.get(e.byUserId) ?? null : null })),
     tasks, opportunities: opps,
     forms: forms.map((f) => ({ ...f, title: formNames.find((n) => n.id === f.formId) ?? null })),
   }

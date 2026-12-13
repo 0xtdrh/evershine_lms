@@ -9,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { checkPermission } from '@/lib/rbac'
-import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
+import { coveredGroupIds, getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { getPerformanceSettings } from '@/lib/teachers/performance'
 
 export async function GET() {
@@ -21,7 +21,7 @@ export async function GET() {
   if (role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'BRANCH_MANAGER') groupIds = await visibleGroupIds(await requestPlaces(session.user)) // M0
   else if (role === 'TEACHER') {
     const t = await getTeacherByUserId(session.user.id)
-    const subs = t ? (await prisma.substituteAssignment.findMany({ where: { substituteTeacherId: t.id, status: 'CONFIRMED' }, select: { classSectionId: true } })).map((s) => s.classSectionId) : []
+    const subs = t ? await coveredGroupIds(t.id) : []
     groupIds = t ? [...new Set([...(await getTeacherClassSectionIds(t.id)), ...subs])] : []
   } else groupIds = []
   const inGroups = groupIds === null ? {} : { classSectionId: { in: groupIds } }

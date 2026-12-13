@@ -15,9 +15,11 @@ export class BulkError extends Error {
 }
 
 const OPEN = ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE']
-const studentSel = { id: true, firstName: true, lastName: true, guardians: { where: { isActive: true }, select: { id: true, firstName: true, phoneNumber: true }, take: 1 } } as const
-type S = { id: string; firstName: string; lastName: string; guardians: { id: string; firstName: string | null; phoneNumber: string }[] }
-const toRow = (s: S, extra: { group?: string | null; amount?: string | null } = {}): Row => ({ studentId: s.id, child: s.firstName, guardianId: s.guardians[0]?.id ?? null, parent: s.guardians[0]?.firstName ?? null, phone: s.guardians[0]?.phoneNumber ?? null, group: extra.group ?? null, amount: extra.amount ?? null })
+const studentSel = { id: true, firstName: true, lastName: true, phoneNumber: true, guardians: { where: { isActive: true }, select: { id: true, firstName: true, phoneNumber: true }, take: 1 } } as const
+type S = { id: string; firstName: string; lastName: string; phoneNumber: string | null; guardians: { id: string; firstName: string | null; phoneNumber: string }[] }
+const toRow = (s: S, extra: { group?: string | null; amount?: string | null } = {}): Row => ({ studentId: s.id, child: s.firstName, guardianId: s.guardians[0]?.id ?? null,
+  // no guardian (an adult student): the message goes to his own phone, with his own name
+  parent: s.guardians[0]?.firstName ?? s.firstName, phone: s.guardians[0]?.phoneNumber || s.phoneNumber || null, group: extra.group ?? null, amount: extra.amount ?? null })
 const staffName = async (id: string) => {
   const { staffNames } = await import('@/lib/contacts/contact-log')
   const n = (await staffNames([id])).get(id) ?? ''

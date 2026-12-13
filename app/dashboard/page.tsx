@@ -140,7 +140,7 @@ export default function DashboardPage() {
   // portals and should be redirected before those widgets execute.
   useEffect(() => {
     if (roleHomePath) {
-      router.replace(roleHomePath)
+      router.replace(roleHomePath + window.location.search) // ?splash=1 and the like stay
     }
   }, [roleHomePath, router])
   const isFinanceStaff = ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'].includes(role || '')

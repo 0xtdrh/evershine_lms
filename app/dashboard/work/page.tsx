@@ -33,6 +33,8 @@ import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
+import { AccessDenied } from '@/components/AccessDenied'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import type { ProjectTemplate } from '@/lib/work/rules'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
@@ -151,7 +153,16 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
             </div>
           ))}
         </div>
-      ) : <div className="space-y-1.5 tn-stagger">{rows(data.tasks)}</div>}
+      ) : <>
+        <div className="space-y-1.5 tn-stagger">{rows(data.tasks.filter((t) => t.status !== 'DONE'))}</div>
+        {/* finished ones stay folded: the list is for what is left */}
+        {data.tasks.some((t) => t.status === 'DONE') && (
+          <details className="rounded-2xl border border-slate-200 bg-white p-2">
+            <summary className="min-h-10 cursor-pointer content-center px-1 text-sm font-semibold text-slate-600">{L(`Finished (${data.tasks.filter((t) => t.status === 'DONE').length})`, `اللي خلص (${data.tasks.filter((t) => t.status === 'DONE').length})`)}</summary>
+            <div className="space-y-1.5">{rows(data.tasks.filter((t) => t.status === 'DONE'))}</div>
+          </details>
+        )}
+      </>}
       {!!data.counts && data.counts.total > data.counts.shown && <p className="text-center text-xs text-slate-500">{L(`Showing ${data.counts.shown} of ${data.counts.total} tasks.`, `ظاهر ${data.counts.shown} من ${data.counts.total} مهمة.`)}</p>}
     </div>
   )
@@ -223,11 +234,13 @@ function Projects() {
 
 export default function WorkPage() {
   useI18n()
+  const { role } = useMyPermissions()
   const [tab, setTab] = useUrlTab()
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
   const [addTick, setAddTick] = useState(0)
   const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
+  if (['STUDENT', 'PARENT', 'GUARDIAN'].includes(role ?? '')) return <AccessDenied title={L('Tasks & projects', 'المهام والمشاريع')} message={L('This page is for the team.', 'الصفحة دي للفريق بس.')} />
   return (
     <PageFrame phoneBar width="max-w-3xl">
       <PageHeader

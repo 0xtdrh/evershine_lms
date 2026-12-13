@@ -202,6 +202,7 @@ export default function ProfilePage() {
               <div key={x.id} className={`space-y-1 rounded-xl border p-2 text-xs ${x.status === 'PENDING' ? 'border-amber-200 bg-amber-50/40' : 'border-slate-100'}`}>
                 <MediaView m={x.media} />
                 <p className="font-medium text-slate-800">{ar ? x.titleAr : x.titleEn}</p>
+                {x.status === 'REJECTED' && <p className="text-slate-500">{L('Only you see this: the instructor asked for another one', 'محدش شايفها غيرك: المدرب محتاج صورة تانية')}</p>}
                 {x.status === 'PENDING' && <p className="text-amber-700">{L('waiting for the instructor', 'مستني موافقة المدرب')}</p>}
               </div>
             ))}

@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { Markdown } from '@/components/curriculum/BlockView'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -151,7 +152,7 @@ function QuestionCard({ q, n, total, value, onChange, disabled, result, keyText,
     <div className={`space-y-2 rounded-2xl border bg-white p-4 ${result ? (result.correct ? 'border-emerald-200' : 'border-rose-200') : 'border-slate-200'}`}>
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>{t('qz.question', { n, total })}</span>
-        <span>{result ? `${result.points} / ${result.max}` : `(${q.points})`} {result && (result.correct ? <CheckCircle2 className="inline h-4 w-4 text-emerald-600" /> : <XCircle className="inline h-4 w-4 text-rose-600" />)}</span>
+        <span>{result ? `${result.points} / ${result.max}` : L(`${q.points} point(s)`, `${q.points} درجة`)} {result && (result.correct ? <CheckCircle2 className="inline h-4 w-4 text-emerald-600" /> : <XCircle className="inline h-4 w-4 text-rose-600" />)}</span>
       </p>
       <p className="font-medium text-slate-800">{pick(q.textEn, q.textAr)}</p>
       {/* batch 3: the question's picture */}
@@ -259,7 +260,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
     <div className="space-y-4" dir={dir}>
       <div className="space-y-2 rounded-2xl border border-sky-100 bg-white p-4">
         <p className="flex items-center gap-2 text-lg font-bold text-slate-800"><ListChecks className="h-5 w-5 text-sky-600" /> {pick(data.titleEn, data.titleAr) || t(z.kind === 'FINAL' ? 'qz.final' : 'qz.quiz')}</p>
-        <p className="text-xs text-slate-500">{z.kind === 'FINAL' ? t('qz.final') : t('qz.quiz')} · {z.questionCount} · {z.timeLimitMin ? t('qz.minutes', { n: z.timeLimitMin }) : t('qz.noLimit')} · {t('qz.tries', { used: data.used, allowed: data.allowed })}</p>
+        <p className="text-xs text-slate-500">{z.kind === 'FINAL' ? t('qz.final') : t('qz.quiz')} · {L(`${z.questionCount} question(s)`, arCount(z.questionCount, AR_NOUN.question))} · {z.timeLimitMin ? t('qz.minutes', { n: z.timeLimitMin }) : t('qz.noLimit')} · {t('qz.tries', { used: data.used, allowed: data.allowed })}</p>
         {(z.instructionsEn || z.instructionsAr) && <Markdown text={pick(z.instructionsEn, z.instructionsAr)} />}
         {data.result && (
           <p className={`rounded-lg p-2 text-sm font-semibold ${data.result.percent >= z.passMark ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>

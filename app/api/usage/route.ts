@@ -4,6 +4,7 @@
  * (a branch person sees the people of their places: staff, instructors, students, parents).
  */
 
+import { staffNames } from '@/lib/contacts/contact-log'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
@@ -44,9 +45,10 @@ export async function GET(request: NextRequest) {
   const byUser = new Map<string, typeof rows>()
   for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r])
   const users = await prisma.user.findMany({ where: { id: { in: [...byUser.keys()] } }, select: { id: true, displayName: true, email: true, role: true } })
+  const names = await staffNames(users.map((u) => u.id)) // the person's name, not the e-mail (14/12)
   const q = (sp.get('q') ?? '').trim().toLowerCase()
   const people = users
-    .map((u) => ({ userId: u.id, name: u.displayName || u.email, role: u.role, ...summarize(byUser.get(u.id) ?? []) }))
+    .map((u) => ({ userId: u.id, name: names.get(u.id) || u.displayName || u.email, role: u.role, ...summarize(byUser.get(u.id) ?? []) }))
     .filter((p) => !q || p.name.toLowerCase().includes(q))
     .sort((a, b) => b.activeSeconds - a.activeSeconds)
   // people of the same roles who never opened TechNova in the period (only when a role is chosen; capped)
@@ -56,7 +58,8 @@ export async function GET(request: NextRequest) {
       where: { role: { in: roles as never[] }, isActive: true, id: { notIn: [...byUser.keys()].length ? [...byUser.keys()] : ['__none__'] }, ...(ids ? { AND: [{ id: { in: ids.length ? ids : ['__none__'] } }] } : {}) },
       select: { id: true, displayName: true, email: true, role: true }, take: 200, orderBy: { displayName: 'asc' },
     })
-    never = quiet.map((u) => ({ userId: u.id, name: u.displayName || u.email, role: u.role }))
+    const quietNames = await staffNames(quiet.map((u) => u.id))
+    never = quiet.map((u) => ({ userId: u.id, name: quietNames.get(u.id) || u.displayName || u.email, role: u.role }))
   }
   const total = summarize(rows)
   return successResponse({ from: fromS, to: toS, total: { people: people.length, visits: total.visits, activeSeconds: total.activeSeconds, logins: total.logins, avgVisitMin: total.avgVisitMin }, people: people.slice(0, 500), never })

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { notify } from '@/lib/notify'
+import { ask } from '@/components/ui/confirm-dialog'
 import { Loader2, Save, Plus, Trash2, Percent, SlidersHorizontal } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 
@@ -123,7 +124,9 @@ export default function GradingConfigPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (subjectId: string) => fetchApi(`/api/grading-config?subjectId=${subjectId}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onError: (e: Error) => notify.error(e.message),
+    onSuccess: (_r, subjectId) => {
+      setOverrideForms((m) => { const { [subjectId]: _gone, ...rest } = m; return rest }) // adding it again starts fresh
       queryClient.invalidateQueries({ queryKey: ['grading-config'] })
       notify.success(L('Override removed — this course now uses the global default', 'الأوزان الخاصة اتشالت — الكورس رجع للافتراضي'))
     },
@@ -180,7 +183,7 @@ export default function GradingConfigPage() {
               <Card key={o.id}>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm">{o.subject?.name}</CardTitle>
-                  <Button disabled={deleteMutation.isPending} variant="ghost" size="sm" className="text-red-600 gap-1" onClick={() => deleteMutation.mutate(o.subjectId!)}>
+                  <Button disabled={deleteMutation.isPending} variant="ghost" size="sm" className="text-red-600 gap-1" onClick={async () => { if (await ask(L(`Remove the weights of «${o.subject?.name}»? The course goes back to the general weights. Results already entered do not change.`, `تشيل أوزان «${o.subject?.name}»؟ الكورس هيرجع للأوزان العامة، والنتايج اللي اتسجّلت مش بتتغير.`))) deleteMutation.mutate(o.subjectId!) }}>
                     <Trash2 className="w-3.5 h-3.5" /> {L('Remove override', 'شيل الأوزان الخاصة')}
                   </Button>
                 </CardHeader>

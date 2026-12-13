@@ -9,7 +9,7 @@ import { requestPlaces } from '@/lib/places/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
-import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
+import { coveredGroupIds, getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 
 export async function GET() {
   const { session, error } = await requireSession()
@@ -22,7 +22,7 @@ export async function GET() {
     const t = await getTeacherByUserId(session.user.id)
     if (!t) return successResponse([])
     const own = await getTeacherClassSectionIds(t.id)
-    const subs = (await prisma.substituteAssignment.findMany({ where: { substituteTeacherId: t.id, status: 'CONFIRMED' }, select: { classSectionId: true } })).map((s) => s.classSectionId)
+    const subs = await coveredGroupIds(t.id)
     where = { id: { in: [...new Set([...own, ...subs])] } }
   }
   if (!where) return errors.forbidden()

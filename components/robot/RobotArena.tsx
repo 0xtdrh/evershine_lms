@@ -121,7 +121,7 @@ export function ProgramBuilder({ a, program, setProgram, disabled }: { a: Arena;
           </>}
         </div>
       )}
-      {!disabled && <p className="text-[11px] text-slate-500">{slot ? L('New commands go inside the highlighted block. Tap it again to add at the end.', 'الأوامر الجديدة هتتحط جوّه البلوك المتعلّم. دوس عليه تاني علشان تضيف في الآخر.') : L('Tap a command to add it: ⬆ forward ⬇ back ↺ left ↻ right ✋ pick up.', 'دوس على أمر علشان تضيفه: ⬆ قدّام ⬇ ورا ↺ شمال ↻ يمين ✋ التقط.')}</p>}
+      {!disabled && <p className="text-[11px] text-slate-500">{slot ? L('New commands go inside the highlighted block. Tap it again to add at the end.', 'الأوامر الجديدة هتتحط جوّه البلوك المتعلّم. دوس عليه تاني علشان تضيف في الآخر.') : `${L('Tap a command to add it:', 'دوس على أمر علشان تضيفه:')} ${a.moves.map((m) => `${MOVE_LABEL[m][0]} ${L(MOVE_LABEL[m][1], MOVE_LABEL[m][2])}`).join(' · ')}`}</p>}
       <div className="max-h-56 space-y-0.5 overflow-y-auto rounded-lg bg-slate-50 p-1.5">
         {tree.length ? tree.map((n) => row(n, 0)) : <p className="p-2 text-center text-xs text-slate-400">{L('The program is empty', 'البرنامج فاضي')}</p>}
       </div>

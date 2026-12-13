@@ -23,6 +23,10 @@ describe('bulk messages (batch B 5/12)', () => {
     const many = Array.from({ length: 400 }, (_, i) => row(`s${i}`, `c${i}`, `g${i}`))
     expect(keepPicked(many, many.map((r) => r.studentId))).toHaveLength(300)
   })
+  it('a family with two late invoices is told the whole amount (14/12)', () => {
+    const fam = oneRowPerFamily([{ ...row('s1', 'ليلى', 'g1'), amount: '800' }, { ...row('s2', 'يوسف', 'g1'), amount: '800.5' }, { ...row('s3', 'علي', 'g2'), amount: '100' }])
+    expect(fam.map((r) => r.amount)).toEqual(['1600.5', '100'])
+  })
   it('the send body: text 5+ letters, 1..300 families', () => {
     expect(sendSchema.safeParse({ kind: 'GROUP', text: 'hi', studentIds: ['a'] }).success).toBe(false)
     expect(sendSchema.safeParse({ kind: 'GROUP', text: 'hello all', studentIds: [] }).success).toBe(false)
