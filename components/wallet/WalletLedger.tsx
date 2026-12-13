@@ -19,7 +19,7 @@ export const walletType = (t: string) => L(WALLET_TYPE_EN[t] ?? t, WALLET_TYPE_A
 export const walletNote = (n: string) => L(n, n
   .replace(/^Top-up bonus/, 'مكافأة شحن').replace(/^Top-up /, 'شحن ').replace(/^Invoice payment/, 'دفع فاتورة')
   // final test 18/11: the student's home showed "Refund TN-RFND-…" in English
-  .replace(/^Refund /, 'استرداد ').replace(/^Group cancelled/, 'الجروب اتلغى').replace(/^Transfer from /, 'تحويل من ').replace(/^Transfer to /, 'تحويل لـ ')
+  .replace(/^Credit from group (.+) \((\S+)\)$/, 'رصيد من جروب $1 ($2)').replace(/^Refund /, 'استرداد ').replace(/^Group cancelled/, 'الجروب اتلغى').replace(/^Transfer from /, 'تحويل من ').replace(/^Transfer to /, 'تحويل لـ ')
   .replace(/^Referral reward:/, 'مكافأة ترشيح:').replace(/ joined /, ' اتسجل ')
   // night 10/12: «تحويل لـ a sibling» + withdrawals were still English
   .replace(/^Referral reward from a sibling/, 'مكافأة ترشيح من أخ / أخت').replace(/ a sibling$/, ' أخ / أخت')
@@ -40,7 +40,7 @@ export function WalletLedger({ rows, max = 10 }: { rows: LedgerRow[]; max?: numb
         <div key={t.id} className="flex items-center justify-between gap-2 text-xs">
           <span className="min-w-0 truncate text-slate-600">
             {new Date(t.createdAt).toLocaleDateString('en-GB')} · {walletType(t.type)}
-            {t.note && <span className="text-slate-400"> · {noteText(t.note)}</span>}
+            {t.note && noteText(t.note) !== walletType(t.type) && <span className="text-slate-400"> · {noteText(t.note)}</span>}
             {t.type === 'TOPUP' && t.topUpId && <Link href={`/topups/${t.topUpId}`} className="ms-1 text-indigo-600 underline">{L('receipt', 'الإيصال')}</Link>}
             {t.type === 'PAYMENT' && t.paymentId && <Link href={`/receipts/${t.paymentId}`} className="ms-1 text-indigo-600 underline">{L('receipt', 'الإيصال')}</Link>}
           </span>

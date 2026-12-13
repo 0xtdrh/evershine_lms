@@ -42,7 +42,7 @@ function Setup({ token }: { token: string }) {
   }
 
   return (
-    <AuthLayout pageType="account-setup">
+    <AuthLayout pageType="partner-setup">
       {info === null ? <p className="text-center text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
         : info === 'bad' ? (
           <div className="space-y-3 text-center text-sm text-slate-700">

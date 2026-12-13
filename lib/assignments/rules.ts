@@ -217,10 +217,10 @@ export interface SubmitCheck { ok: boolean; late: boolean; code?: string; messag
  */
 export function canSubmit(opts: { now: Date; dueAt: Date | null; policy: AssignmentPolicy; status: string | null; attempt: number }): SubmitCheck {
   const late = !!opts.dueAt && opts.now.getTime() > opts.dueAt.getTime()
-  if (late && opts.policy.late === 'CLOSED') return { ok: false, late, code: 'CLOSED', message: 'The due date has passed' }
+  if (late && opts.policy.late === 'CLOSED') return { ok: false, late, code: 'CLOSED', message: 'The due date has passed · ميعاد التسليم عدّى' }
   if (opts.status === 'SUBMITTED' || opts.status === 'GRADED') {
-    if (!opts.policy.resubmit) return { ok: false, late, code: 'NO_RESUBMIT', message: 'Handing in again is not allowed' }
-    if (opts.attempt >= opts.policy.maxAttempts) return { ok: false, late, code: 'NO_ATTEMPTS', message: 'No tries left' }
+    if (!opts.policy.resubmit) return { ok: false, late, code: 'NO_RESUBMIT', message: 'Handing in again is not allowed · مش مسموح تسلّم تاني' }
+    if (opts.attempt >= opts.policy.maxAttempts) return { ok: false, late, code: 'NO_ATTEMPTS', message: 'No tries left · خلصت محاولاتك' }
   }
   return { ok: true, late }
 }

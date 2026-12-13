@@ -159,13 +159,19 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
     const choice = choices.find((c) => c.studentId === studentId) ?? { studentId, action: 'WAIT' as const }
     // 1. money back to the wallet, unpaid invoices cancelled
     let refunded = 0
-    const invoices = await prisma.feeInvoice.findMany({ where: { studentId, classSectionId: groupId, status: { not: 'CANCELLED' } }, select: { id: true, paidAmount: true, refundedAmount: true } })
+    const invoices = await prisma.feeInvoice.findMany({ where: { studentId, classSectionId: groupId, status: { not: 'CANCELLED' } }, select: { id: true, paidAmount: true, refundedAmount: true, totalAmount: true } })
     for (const inv of invoices) {
       const net = Math.round((Number(inv.paidAmount) - Number(inv.refundedAmount)) * 100) / 100
       if (net > 0) {
         const r = await prisma.refund.create({ data: { invoiceId: inv.id, studentId, suggestedAmount: net, amount: net, method: 'WALLET', reason: `Group cancelled: ${reason} · الجروب اتلغى`, calc: { groupCancelled: groupId }, requestedById: staff.id } })
         const out = await approveRefund(r.id, staff.id)
-        if (out.ok) refunded += net
+        if (out.ok) {
+          refunded += net
+          // final test M12 (14/12): paid in part → the money came back, but the rest stayed «owed» for a group that is gone
+          if (Number(inv.totalAmount) > Number(inv.paidAmount)) {
+            await prisma.feeInvoice.update({ where: { id: inv.id }, data: { totalAmount: inv.paidAmount, status: 'PAID', notes: `Group cancelled: the unpaid rest (${Number(inv.totalAmount) - Number(inv.paidAmount)} EGP) is dropped · الجروب اتلغى والباقي سقط` } })
+          }
+        }
       } else {
         await prisma.feeInvoice.update({ where: { id: inv.id }, data: { status: 'CANCELLED', notes: 'Group cancelled · الجروب اتلغى' } })
       }

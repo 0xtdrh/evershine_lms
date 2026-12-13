@@ -9,7 +9,7 @@
 import { certTitleIn } from '@/lib/certificates/title'
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Award, Search, Loader2, X, Ban, RefreshCw, Copy, Printer, ExternalLink } from 'lucide-react'
+import { Award, Search, Loader2, X, Ban, RefreshCw, Copy, Printer, ExternalLink, Eye } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -221,6 +221,15 @@ function CertificateSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
     },
     onError: (e: Error) => notify.error(e.message),
   })
+  // final test 14/12 (S68): show ONE certificate to its family from here (a recorded course has no group on the reveal page)
+  const reveal = useMutation({
+    mutationFn: () => fetchApi<{ done: number }>('/api/certificates/bulk', { method: 'POST', body: JSON.stringify({ action: 'reveal', ids: [id] }) }),
+    onSuccess: (r) => {
+      if (r.done) notify.success(L('Shown to the family', 'اتكشفت والعيلة وصلها إشعار')); else notify.error(L('Not shown', 'ماتكشفتش'))
+      qc.invalidateQueries({ queryKey: ['certificates'] }); qc.invalidateQueries({ queryKey: ['certificate', id] })
+    },
+    onError: (e: Error) => notify.error(e.message),
+  })
   const approve = useMutation({
     mutationFn: () => fetchApi<{ done: number }>('/api/certificates/bulk', { method: 'POST', body: JSON.stringify({ action: 'approve', ids: [id] }) }),
     onSuccess: (r) => { if (r.done) notify.success(L('Approved', 'اتوافق عليها')); else notify.error(L('Not approved (no permission?)', 'ماتوافقش عليها (مفيش صلاحية؟)')); qc.invalidateQueries({ queryKey: ['certificates'] }); qc.invalidateQueries({ queryKey: ['certificate', id] }) },
@@ -287,6 +296,11 @@ function CertificateSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
               ) : null}
               {c.can.update && c.status === 'VALID' ? (
                 <>
+                  {!c.isRevealed && !c.holdReason && (
+                    <button type="button" data-testid="cert-reveal-one" disabled={reveal.isPending} onClick={() => reveal.mutate()} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-300 px-3 text-amber-800 hover:bg-amber-50 disabled:opacity-50">
+                      <Eye className="h-4 w-4" />{L('Show it now', 'اكشفها دلوقتي')}
+                    </button>
+                  )}
                   <button type="button" disabled={act.isPending} onClick={() => act.mutate({ action: 'copy' })} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 hover:bg-slate-50 disabled:opacity-50">
                     <Copy className="h-4 w-4" />{L('Copy (lost paper)', 'نسخة (الورقة ضاعت)')}
                   </button>

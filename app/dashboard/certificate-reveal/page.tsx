@@ -280,7 +280,7 @@ export default function CertificateRevealPage() {
           <div className="flex items-center gap-2 justify-end">
             <span className="text-sm text-amber-700 font-medium">{L('Reveal every pending certificate?', 'تظهر كل الشهادات المستنية؟')}</span>
             <Button size="sm" variant="destructive" onClick={() => revealMutation.mutate({ scope: 'all', isRevealed: true })} disabled={revealMutation.isPending}>
-              {revealMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirm'}
+              {revealMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Confirm', 'أكّد')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirmAll(false)}>{L('Cancel', 'إلغاء')}</Button>
           </div>
@@ -479,7 +479,7 @@ export default function CertificateRevealPage() {
                 disabled={deleteBatchMutation.isPending}
                 onClick={() => deleteBatchMutation.mutate()}
               >
-                {deleteBatchMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Delete'}
+                {deleteBatchMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Delete', 'امسح')}
               </Button>
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -16,4 +16,8 @@ describe('batch B (owner 5/12) — one invoice for the family', () => {
   it('totals: open, late today, due this week', () => {
     expect(familyTotals([{ remaining: 300, dueDate: '2026-12-01' }, { remaining: 500, dueDate: '2026-12-08' }, { remaining: 100, dueDate: '2026-12-30', lateAmount: 50 }], '2026-12-05')).toEqual({ open: 900, late: 350, thisWeek: 500 })
   })
+  it('an invoice in parts asks this week only for the part due this week (SB05)', () => {
+    const parts = [{ left: 320, dueDate: '2026-12-16' }, { left: 240, dueDate: '2026-12-23' }, { left: 240, dueDate: '2026-12-30' }]
+    expect(familyTotals([{ remaining: 800, dueDate: '2026-12-16', parts }, { remaining: 800, dueDate: '2026-12-20', parts: null }], '2026-12-14')).toEqual({ open: 1600, late: 0, thisWeek: 1120 })
+  })
 })

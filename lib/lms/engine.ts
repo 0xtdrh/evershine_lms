@@ -256,7 +256,8 @@ async function completedSessionNumbers(studentId: string, editionId: string): Pr
   const out = new Set<number>()
   for (const s of sessions) {
     const visible = blocks.filter((b) => b.sessionId === s.id && visibleTo(b.audience, 'STUDENT')).map((b) => b.id)
-    if (visible.length && sessionDone(visible, done)) out.add(s.number)
+    // a lesson with nothing in it yet never holds the next ones back (final test 14/12: a bought course stopped there)
+    if (!visible.length || sessionDone(visible, done)) out.add(s.number)
   }
   return out
 }

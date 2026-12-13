@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Confetti } from '@/components/birthdays/BirthdayCelebration'
+import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -124,13 +125,18 @@ export default function MyCertificatesPage() {
     enabled: role === 'GUARDIAN' || role === 'PARENT',
   })
 
+  // the team has its own screen (final test 14/12: a manager saw «no certificates yet» here)
+  const family = role === 'STUDENT' || role === 'GUARDIAN' || role === 'PARENT'
+  const router = useRouter()
+  useEffect(() => { if (role && !family) router.replace('/dashboard/certificates/manage') }, [role, family, router])
+
   const activeChildId = selectedChildId || children[0]?.id || ''
   const isGuardian = role === 'GUARDIAN' || role === 'PARENT'
 
   const { data: certificates = [], isLoading } = useQuery<MyCertificate[]>({
     queryKey: ['my-certificates', isGuardian ? activeChildId : 'self'],
     queryFn: () => fetchApi(isGuardian ? `/api/certificates/mine?studentId=${activeChildId}` : '/api/certificates/mine'),
-    enabled: isGuardian ? !!activeChildId : true,
+    enabled: isGuardian ? !!activeChildId : family,
   })
 
   // S717 (owner 11/12): the first time a newly shown certificate is seen → a small celebration (once per certificate)

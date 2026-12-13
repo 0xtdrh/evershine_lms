@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -93,8 +94,8 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
                 {preview && (
                   <>
                     <p className="text-xs text-slate-600">
-                      {L('Collected', 'اتحصّل')} {money(preview.facts.collected)} · {L('refunds', 'استرداد')} {money(preview.facts.refunds)} · {L('discounts', 'خصومات')} {money(preview.facts.discounts)} · {preview.facts.sessionsHeld} {L('sessions', 'حصة')}
-                      {preview.facts.sessionsCancelledByPartner ? ` (+${preview.facts.sessionsCancelledByPartner} ${L('cancelled by the partner', 'لغاها الشريك')})` : ''} · {preview.facts.students} {L('students', 'طالب')} · {preview.facts.groups} {L('groups', 'جروب')}
+                      {L('Collected', 'اتحصّل')} {money(preview.facts.collected)} · {L('refunds', 'استرداد')} {money(preview.facts.refunds)} · {L('discounts', 'خصومات')} {money(preview.facts.discounts)} · {L(`${preview.facts.sessionsHeld} sessions`, arCount(preview.facts.sessionsHeld, AR_NOUN.session))}
+                      {preview.facts.sessionsCancelledByPartner ? ` (+${preview.facts.sessionsCancelledByPartner} ${L('cancelled by the partner', 'لغاها الشريك')})` : ''} · {L(`${preview.facts.students} students`, arCount(preview.facts.students, AR_NOUN.student))} · {L(`${preview.facts.groups} groups`, arCount(preview.facts.groups, AR_NOUN.group))}
                     </p>
                     <table className="w-full text-xs">
                       <tbody>

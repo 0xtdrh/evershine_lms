@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { cairoToday } from '@/lib/dates/cairo'
 import { notify } from '@/lib/notify'
 import { CATEGORIES, CATEGORY_LABELS, COOP_LABELS, COOPS, ROLE_LABELS, SHAPE_LABELS, SHAPES, shapesFor, type Category, type Coop, type PartnerRole, type PartnerSwitches, type Shape } from '@/lib/partner-portal/rules'
 
@@ -110,8 +112,8 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
         {data.programmes.length > 0 && (
           <ul className="space-y-1">{data.programmes.map((g) => (
             <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
-              <span><b>{g.name}</b> <span className="text-xs text-slate-500">{L(SHAPE_LABELS[g.shape]?.en ?? g.shape, SHAPE_LABELS[g.shape]?.ar ?? g.shape)} · {L(COOP_LABELS[g.coop]?.en ?? g.coop, COOP_LABELS[g.coop]?.ar ?? g.coop)}</span></span>
-              <span className="text-xs text-slate-500">{data.groups.filter((x) => x.programmeId === g.id).length} {L('group(s)', 'جروب')}</span>
+              <span><b>{g.name}</b> <span className="text-xs text-slate-500">{g.name === SHAPE_LABELS[g.shape]?.ar ? '' : `${L(SHAPE_LABELS[g.shape]?.en ?? g.shape, SHAPE_LABELS[g.shape]?.ar ?? g.shape)} · `}{L(COOP_LABELS[g.coop]?.en ?? g.coop, COOP_LABELS[g.coop]?.ar ?? g.coop)}</span></span>
+              <span className="text-xs text-slate-500">{((n: number) => L(`${n} group(s)`, n ? arCount(n, AR_NOUN.group) : 'لسه مفيش جروبات'))(data.groups.filter((x) => x.programmeId === g.id).length)}</span>
             </li>
           ))}</ul>
         )}
@@ -146,7 +148,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
           <ul className="space-y-1.5">{data.people.map((u) => (
             <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
               <span className="min-w-0"><b>{u.name}</b> <span className="text-xs text-slate-500" dir="ltr">{u.phone ?? u.email}</span>
-                <span className="ms-2 text-xs text-slate-500">{L(ROLE_LABELS[u.role]?.en ?? u.role, ROLE_LABELS[u.role]?.ar ?? u.role)}{!u.isActive ? ` · ${L('off', 'مقفول')}` : u.linkWaiting ? ` · ${L('no password yet', 'لسه ماختارش باسورد')}` : ''}{u.lastSeenAt ? ` · ${L('last visit', 'آخر دخول')} ${u.lastSeenAt.slice(0, 10)}` : ''}</span></span>
+                <span className="ms-2 text-xs text-slate-500">{L(ROLE_LABELS[u.role]?.en ?? u.role, ROLE_LABELS[u.role]?.ar ?? u.role)}{!u.isActive ? ` · ${L('off', 'مقفول')}` : u.linkWaiting ? ` · ${L('no password yet', 'لسه ماختارش باسورد')}` : ''}{u.lastSeenAt ? ` · ${L('last visit', 'آخر دخول')} ${cairoToday(new Date(u.lastSeenAt))}` : ''}</span></span>
               {canEdit && (
                 <span className="flex flex-wrap gap-1">
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, newLink: true })}>{L('New link', 'لينك جديد')}</Button>

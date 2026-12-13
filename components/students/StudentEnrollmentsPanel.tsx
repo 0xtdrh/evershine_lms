@@ -305,7 +305,7 @@ export function StudentEnrollmentsPanel({
             </div>
             <div className="flex gap-2">
               <Button size="sm" className="flex-1" disabled={!classSectionId || !rollNumber || addMutation.isPending} onClick={() => addMutation.mutate()}>
-                {addMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save enrollment'}
+                {addMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Save enrollment', 'احفظ التسجيل')}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>{L('Cancel', 'إلغاء')}</Button>
             </div>

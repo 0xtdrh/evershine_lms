@@ -16,7 +16,7 @@ export interface Sheet {
 const egp = (n: number) => `${n.toLocaleString('en-US')} ${L('EGP', 'ج.م')}`
 
 /** `payHref` (parent home «pay all», 9/12): a «Pay» button on each invoice that opens it (online / transfer proof / wallet). */
-export function FamilySheet({ sheet, compact, payHref }: { sheet: Sheet; compact?: boolean; payHref?: (invoiceId: string) => string }) {
+export function FamilySheet({ sheet, payHref }: { sheet: Sheet; payHref?: (invoiceId: string) => string }) {
   useI18n()
   return (
     <div className="space-y-3" data-testid="family-sheet">
@@ -33,7 +33,7 @@ export function FamilySheet({ sheet, compact, payHref }: { sheet: Sheet; compact
             <span className="ms-auto font-bold text-slate-900">{egp(i.remaining)}</span>
           </div>
           <p className="text-xs text-slate-500">{i.number} · {L('due', 'معاده')} {fmtDate(i.dueDate)}{i.paid > 0 ? ` · ${L('paid', 'اتدفع')} ${egp(i.paid)} ${L('of', 'من')} ${egp(i.total)}` : ''}</p>
-          {i.parts && !compact && <div className="mt-2 rounded-xl bg-slate-50 px-3"><PartsList parts={i.parts} /></div>}
+          {i.parts && <div className="mt-2 rounded-xl bg-slate-50 px-3"><PartsList parts={i.parts} /></div>}
           {payHref && <a href={payHref(i.id)} className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-[#0B3A5B] text-sm font-semibold text-white">{L(`Pay ${i.student}'s fees`, `ادفع مصاريف ${i.student}`)}</a>}
         </div>
       ))}

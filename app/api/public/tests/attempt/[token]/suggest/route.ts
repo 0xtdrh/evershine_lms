@@ -9,6 +9,7 @@ import { resultSuggestions } from '@/lib/tests/engine'
 import { fail } from '@/lib/tests/http'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
-  if (!(await auth())?.user) return successResponse({ top: [], signIn: true })
-  try { return successResponse(await resultSuggestions((await params).token, req.nextUrl.searchParams.get('campusId'))) } catch (e) { return fail(e) }
+  const user = (await auth())?.user
+  if (!user) return successResponse({ top: [], signIn: true })
+  try { return successResponse(await resultSuggestions((await params).token, req.nextUrl.searchParams.get('campusId'), user.id)) } catch (e) { return fail(e) }
 }

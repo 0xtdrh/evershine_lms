@@ -92,6 +92,8 @@ interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   requireFullPaymentToStart: boolean
   partialPaymentCounts: boolean
   installmentsAllowed: boolean
+  startForced?: boolean
+  startConfirmedAt?: string | null
   campus: { id: string; name: string }
   batch: { id: string; name: string }
   shift: { id: string; name: string }
@@ -156,6 +158,9 @@ function apiErrorMessage(err: unknown, fallback: string): string {
   }
   return err instanceof Error ? err.message : fallback
 }
+
+/** why a family does not continue (renewal answer), in the screen's language */
+const whyNot = (k: string) => ({ PRICE: L('price', 'السعر'), TIME: L('time', 'المعاد'), LEVEL: L('level', 'المستوى'), TRAVEL: L('travel', 'سفر'), OTHER: L('another reason', 'سبب تاني') } as Record<string, string>)[k] ?? k
 
 export default function GroupsPage() {
   const { locale } = useI18n() // re-render on a language switch
@@ -747,7 +752,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               </p>
               <div className="mt-3 space-y-1 text-xs text-slate-500">
                 <p className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {g.campus.name}</p>
-                <p className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {g.studentCount} {L('students', 'طالب')} {g.teacher && `· ${g.teacher.name}`}</p>
+                <p className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {L(`${g.studentCount} students`, arCount(g.studentCount, AR_NOUN.student))} {g.teacher && `· ${g.teacher.name}`}</p>
                 <p className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {formatDate(g.startDate)} {L('→ cycle ends ≈', '← الشهر بيخلص ≈')} {formatDate(g.ends?.cycleEnd ?? null)} {L('· level ≈', '· المستوى ≈')} {formatDate(g.ends?.levelEnd ?? null)}</p>
                 {g.scheduleSlots && g.scheduleSlots.length > 0 && (
                   <p className="flex items-center gap-1.5">
@@ -866,7 +871,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     </button>
                   )}
                   {/* E02 (11/12): «starts at N students» only while it is short of N (it showed with 2 of 2 — the server said READY) */}
-                  {applies?.beforeStart && applies.minStudents ? (detail.enrollments.filter((e) => e.status === 'ACTIVE').length < applies.minStudents ? (
+                  {applies?.beforeStart && applies.minStudents ? (!detail.startForced && !detail.startConfirmedAt && detail.enrollments.filter((e) => e.status === 'ACTIVE').length < applies.minStudents ? (
                     <button type="button" onClick={() => setDetailTab('settings')} className="flex w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs text-amber-800">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{L(`Not started: it starts at ${applies.minStudents} students (${applies.minStudents - detail.enrollments.filter((e) => e.status === 'ACTIVE').length} missing)`, `لسه مابدأش: بيبدأ لما يوصل ${applies.minStudents} طلاب (ناقص ${applies.minStudents - detail.enrollments.filter((e) => e.status === 'ACTIVE').length})`)}
                     </button>
@@ -1264,7 +1269,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     const r = detail?.renewals?.find((x) => x.studentId === e.student.id)
                     if (!r) return null
                     const cls = r.status === 'YES' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : r.status === 'NO' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-amber-50 text-amber-700 border-amber-200'
-                    const text = r.status === 'YES' ? 'Parent: continuing' : r.status === 'NO' ? `Parent: not continuing${r.reason ? ` (${r.reason.toLowerCase()})` : ''}` : 'No answer yet'
+                    const text = r.status === 'YES' ? L('Parent: continuing', 'الأهل: مكمّل') : r.status === 'NO' ? `${L('Parent: not continuing', 'الأهل: مش مكمّل')}${r.reason ? ` (${whyNot(r.reason)})` : ''}` : L('No answer yet', 'لسه ماردوش')
                     return <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${cls}`}>{text}</span>
                   })()}
                 </span>
@@ -1284,7 +1289,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
 
           <DialogFooter>
             <Button disabled={advanceCycleMutation.isPending} onClick={() => advanceCycleMutation.mutate()}>
-              {advanceCycleMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirm'}
+              {advanceCycleMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Move to next month', 'رحّل')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1503,7 +1508,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             <AlertDialogCancel className="h-10 text-xs sm:text-sm rounded-xl">{L('Cancel', 'إلغاء')}</AlertDialogCancel>
             <AlertDialogAction asChild>
               <Button variant="destructive" disabled={deleteGroupMutation.isPending} onClick={() => deleteGroupMutation.mutate()}>
-                {deleteGroupMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Delete'}
+                {deleteGroupMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Delete', 'امسح')}
               </Button>
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -25,6 +25,8 @@ export const AR_NOUN = {
   video: { one: 'فيديو', two: 'فيديوهين', few: 'فيديوهات' },
   question: { one: 'سؤال', two: 'سؤالين', few: 'أسئلة' },
   minute: { one: 'دقيقة', two: 'دقيقتين', few: 'دقايق' },
+  place: { one: 'مكان', two: 'مكانين', few: 'أماكن' },
+  child: { one: 'طفل', two: 'طفلين', few: 'أطفال' },
   part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
 } satisfies Record<string, ArNoun>
 

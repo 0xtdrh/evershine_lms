@@ -256,9 +256,9 @@ export interface StartCheck { ok: boolean; code?: string; message?: string; resu
 
 export function canStart(o: { now: Date; used: number; allowed: number; hasActive: boolean; needsOpen: boolean; isOpen: boolean; closesAt: Date | null }): StartCheck {
   if (o.hasActive) return { ok: true, resume: true }
-  if (o.needsOpen && !o.isOpen) return { ok: false, code: 'NOT_OPEN', message: 'Your instructor has not opened this quiz yet' }
-  if (o.closesAt && o.now.getTime() > o.closesAt.getTime()) return { ok: false, code: 'CLOSED', message: 'This quiz is closed' }
-  if (o.used >= o.allowed) return { ok: false, code: 'NO_ATTEMPTS', message: 'No tries left' }
+  if (o.needsOpen && !o.isOpen) return { ok: false, code: 'NOT_OPEN', message: 'Your instructor has not opened this quiz yet · المدرب لسه مافتحش الكويز ده' }
+  if (o.closesAt && o.now.getTime() > o.closesAt.getTime()) return { ok: false, code: 'CLOSED', message: 'This quiz is closed · الكويز ده اتقفل' }
+  if (o.used >= o.allowed) return { ok: false, code: 'NO_ATTEMPTS', message: 'No tries left · خلصت محاولاتك' }
   return { ok: true }
 }
 

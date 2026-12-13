@@ -264,12 +264,18 @@ export async function resultOf(token: string) {
 }
 
 /** S129: the best groups with seats for this age (+ the outcome's course), via the registration engine. */
-export async function resultSuggestions(token: string, campusId?: string | null) {
+export async function resultSuggestions(token: string, campusId?: string | null, viewerUserId?: string | null) {
   const r = await resultOf(token)
   if (r.age == null) return { top: [] }
   const { suggest } = await import('@/lib/register/engine')
-  const s = await suggest({ age: r.age, slug: r.outcome?.courseSlug ?? null, campusId: campusId ?? null }).catch(() => null)
-  return { top: s?.top ?? [], branches: s?.branches ?? [] }
+  // final test 14/12 (B24): the child's own family gets the same answer the registration gives (it showed a group he cannot
+  // book). The link is shared with friends: anybody else gets the answer by age only, never what this child learns in now.
+  const a = await prisma.testAttempt.findUnique({ where: { shareToken: token }, select: { guardianId: true, personKey: true } })
+  const own = !!a?.guardianId && !!viewerUserId && (await prisma.guardian.count({ where: { id: a.guardianId, userId: viewerUserId } })) > 0
+  const child = own && a?.guardianId && a.personKey ? { guardianId: a.guardianId, person: a.personKey, byCity: true } : { age: r.age }
+  const slug = r.outcome?.courseSlug ?? null
+  const s = await suggest({ ...child, slug, campusId: campusId ?? null }).catch(() => null)
+  return { top: s?.top ?? [], branches: s?.branches ?? [], enrolled: !!slug && !!s?.enrolled.some((c) => c.slug === slug) }
 }
 
 /** The first published «choose a track» test (for «not sure? take the test» on the registration page). */

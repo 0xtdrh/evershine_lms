@@ -41,11 +41,15 @@ function plusDays(ymd: string, d: number) {
 export async function invoiceDueRemindersJob() {
   const day = plusDays(cairoToday(), DUE_SOON_DAYS)
   const from = new Date(`${day}T00:00:00Z`), to = new Date(`${plusDays(day, 1)}T00:00:00Z`)
-  const invs = await prisma.feeInvoice.findMany({
-    where: { status: { in: OPEN as never[] }, dueDate: { gte: from, lt: to }, refundedAmount: 0, NOT: { classSection: { installmentsAllowed: true } } } as never,
+  const open = await prisma.feeInvoice.findMany({
+    where: { status: { in: OPEN as never[] }, dueDate: { gte: from, lt: to }, refundedAmount: 0 } as never,
     select: { id: true, studentId: true, totalAmount: true, paidAmount: true },
     take: 3000,
   })
+  // final test NB09 (14/12): left out only when the invoice really HAS parts — a group that allows instalments may have an
+  // invoice without any (allowed later), and it got no reminder at all
+  const inParts = new Set((await prisma.invoiceInstallment.findMany({ where: { invoiceId: { in: open.map((i) => i.id) } }, select: { invoiceId: true }, distinct: ['invoiceId'] })).map((p) => p.invoiceId))
+  const invs = open.filter((i) => !inParts.has(i.id))
   if (!invs.length) return { checked: 0, sent: 0 }
   const done = new Set((await prisma.notification.findMany({ where: { type: 'INVOICE_DUE_SOON', relatedId: { in: invs.map((i) => i.id) } }, select: { relatedId: true }, distinct: ['relatedId'] })).map((r) => r.relatedId))
   let sent = 0

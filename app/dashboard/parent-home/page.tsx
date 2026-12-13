@@ -424,7 +424,7 @@ export default function ParentHomePage() {
       {sheet === 'RATING' && <Sheet title={L('Rate the sessions', 'قيّم الحصص')} onClose={closeSheet}><ParentRatingsCard /></Sheet>}
       {sheet === 'PAY' && (
         <Sheet title={L('Your children\'s fees', 'مصاريف ولادك')} onClose={closeSheet}>
-          {family.data ? <FamilySheet sheet={family.data} compact payHref={(id) => `/dashboard/fees/${id}`} /> : <div className="h-24 animate-pulse rounded-xl bg-slate-100" />}
+          {family.data ? <FamilySheet sheet={family.data} payHref={(id) => `/dashboard/fees/${id}`} /> : <div className="h-24 animate-pulse rounded-xl bg-slate-100" />}
         </Sheet>
       )}
       {/* S589 (owner 9/12): «will be absent» — the reason in one tap, sent as an excuse for the next session (normal excuse rules) */}

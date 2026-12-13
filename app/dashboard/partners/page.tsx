@@ -8,6 +8,7 @@ import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -87,8 +88,8 @@ export default function PartnersPage() {
                     {!p.isActive && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{L('Stopped', 'موقوف')}</span>}
                   </div>
                   <div className="flex flex-wrap gap-3 text-xs text-slate-600">
-                    <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{p.places} {L('places', 'أماكن')}</span>
-                    <span>{p.activeGroups} {L('active groups', 'جروب شغال')}</span>
+                    <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{L(`${p.places} place(s)`, arCount(p.places, AR_NOUN.place))}</span>
+                    <span>{L(`${p.activeGroups} active group(s)`, p.activeGroups ? arCount(p.activeGroups, AR_NOUN.group) : 'مفيش جروبات شغالة')}</span>
                   </div>
                   {p.contract ? (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">

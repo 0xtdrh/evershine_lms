@@ -252,13 +252,13 @@ export async function evaluateStamps(studentId: string): Promise<number> {
   lastFacts.set(studentId, { at: Date.now(), facts })
   const stamps = await prisma.passportStamp.findMany({ where: { kind: 'AUTO', active: true } })
   const have = new Set((await prisma.studentStamp.findMany({ where: { studentId }, select: { stampId: true, refKey: true } })).map((x) => `${x.stampId}|${x.refKey}`))
-  const fresh: { name: string; label?: string }[] = []
+  const fresh: { name: string; nameAr: string; label?: string }[] = []
   for (const s of stamps) {
     for (const a of autoAwards({ rule: s.rule, threshold: s.threshold, repeatable: s.repeatable }, facts, new Date(), settings.trackColors)) {
       if (have.has(`${s.id}|${a.refKey}`)) continue
       try {
         await prisma.studentStamp.create({ data: { stampId: s.id, studentId, refKey: a.refKey, label: a.label ?? null, color: a.color ?? null, source: 'AUTO' } })
-        fresh.push({ name: s.nameEn, label: a.label })
+        fresh.push({ name: s.nameEn, nameAr: s.nameAr || s.nameEn, label: a.label })
       } catch { /* given at the same moment by another check */ }
     }
   }
@@ -269,7 +269,7 @@ export async function evaluateStamps(studentId: string): Promise<number> {
       title: 'New stamp in the passport',
       titleAr: 'ختم جديد في الجواز',
       message: `${st.firstName} got a new stamp: ${fresh.map((f) => (f.label ? `${f.name} (${f.label})` : f.name)).join(', ')}.`,
-      messageAr: `${st.firstName} ${forChild(st, 'خد', 'خدت')} ختم جديد: ${fresh.map((f) => (f.label ? `${f.name} (${f.label})` : f.name)).join('، ')}.`,
+      messageAr: `${st.firstName} ${forChild(st, 'خد', 'خدت')} ${fresh.length === 1 ? 'ختم جديد' : fresh.length === 2 ? 'ختمين جداد' : 'أختام جديدة'}: ${fresh.map((f) => (f.label ? `${f.nameAr} (${f.label})` : f.nameAr)).join('، ')}.`,
       relatedId: studentId,
     }), { includeStudent: true })
   }

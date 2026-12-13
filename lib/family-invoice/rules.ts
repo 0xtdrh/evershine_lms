@@ -23,12 +23,14 @@ export function allocate(invoices: OpenInvoice[], amount: number): { id: string;
 }
 
 /** The sheet's totals: everything open, what is late today, and what is due within a week. */
-export function familyTotals(rows: { remaining: number; dueDate: string; lateAmount?: number }[], today: string) {
+export function familyTotals(rows: { remaining: number; dueDate: string; lateAmount?: number; parts?: { left: number; dueDate: string }[] | null }[], today: string) {
   const week = new Date(new Date(`${today}T00:00:00Z`).getTime() + 7 * 86_400_000).toISOString().slice(0, 10)
   const sum = (xs: number[]) => r2(xs.reduce((a, x) => a + x, 0))
   return {
     open: sum(rows.map((r) => r.remaining)),
     late: sum(rows.map((r) => (r.lateAmount != null ? r.lateAmount : r.dueDate < today ? r.remaining : 0))),
-    thisWeek: sum(rows.filter((r) => r.dueDate >= today && r.dueDate <= week).map((r) => r.remaining)),
+    // final test SB05 (14/12): an invoice in parts asks this week only for the parts due this week, not all of it
+    thisWeek: sum(rows.flatMap((r) => (r.parts?.length ? r.parts.map((p) => ({ dueDate: p.dueDate, amount: p.left })) : [{ dueDate: r.dueDate, amount: r.remaining }]))
+      .filter((x) => x.dueDate >= today && x.dueDate <= week).map((x) => x.amount)),
   }
 }

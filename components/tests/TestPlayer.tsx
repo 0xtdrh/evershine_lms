@@ -161,9 +161,10 @@ export function ResultCard({ r, showSuggestions, back }: { r: Result; showSugges
   useI18n()
   const [cards, setCards] = useState<Card[] | null>(null)
   const [signIn, setSignIn] = useState(false)
+  const [enrolled, setEnrolled] = useState(false)
   useEffect(() => {
     if (!showSuggestions) return
-    fetchApi<{ top: Card[]; signIn?: boolean }>(`/api/public/tests/attempt/${r.token}/suggest`).then((x) => { setCards(x.top); setSignIn(!!x.signIn) }).catch(() => setCards([]))
+    fetchApi<{ top: Card[]; signIn?: boolean; enrolled?: boolean }>(`/api/public/tests/attempt/${r.token}/suggest`).then((x) => { setCards(x.top); setSignIn(!!x.signIn); setEnrolled(!!x.enrolled) }).catch(() => setCards([]))
   }, [r.token, showSuggestions])
   const o = r.outcome
   const share = async () => {
@@ -196,9 +197,10 @@ Register with my code ${r.refCode}`, `
       {r.forChild && <p className="text-center text-xs text-slate-500">{L("Saved on the child's file — the registration shows this course first.", 'اتحفظت على ملف الطفل — التسجيل هيعرض الكورس ده الأول.')}</p>}
       {r.refCode && showSuggestions && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-900">{L('Friends who register with your code: ', 'صحابك اللي يسجّلوا بالكود بتاعك: ')}<b dir="ltr">{r.refCode}</b></p>}
       {showSuggestions && signIn && <p className="rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-center text-sm text-indigo-900">{L('Times and prices show inside your account — «Register now» makes it in a minute.', 'المواعيد والأسعار بتظهر جوّه حسابك — «سجّل دلوقتي» بيعمله في دقيقة.')}</p>}
+      {showSuggestions && enrolled && <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-center text-sm text-emerald-900">{L('Already learning in this course now — the result agrees.', 'بيتعلم في الكورس ده دلوقتي فعلاً — والنتيجة بتأكد إنه في مكانه.')}</p>}
       {showSuggestions && cards && cards.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-bold text-slate-900">{L('Best groups with seats now', 'أنسب جروبات فيها مكان دلوقتي')}</h2>
+          <h2 className="font-bold text-slate-900">{cards.every((c) => c.waiting) ? L('The best groups (full now — waiting list)', 'أنسب جروبات (كاملة دلوقتي — قايمة انتظار)') : L('Best groups with seats now', 'أنسب جروبات فيها مكان دلوقتي')}</h2>
           {cards.map((c) => (
             <Link key={c.key} href={`/register?course=${encodeURIComponent(c.slug)}&src=test`} className="block rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
               <p className="font-bold text-slate-900">{tx(c.title.en, c.title.ar)}</p>

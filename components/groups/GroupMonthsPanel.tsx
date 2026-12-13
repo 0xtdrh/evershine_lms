@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { Button } from '@/components/ui/button'
 import { CalendarRange } from 'lucide-react'
@@ -29,7 +30,7 @@ export function GroupMonthsPanel({ groupId, onOpen, onInvoices }: { groupId: str
               <p className="font-semibold text-slate-800">{L('Month', 'شهر')} {i + 1}{m.level ? ` · ${m.level}` : ''} {m.current && <span className="text-xs font-normal text-indigo-700">({L('open now', 'المفتوح دلوقتي')})</span>}</p>
               <span className="text-xs text-slate-500">{m.firstSession ? day(m.firstSession) : L('Not started', 'لسه مبدأش')}{m.lastSession && m.lastSession !== m.firstSession ? ` ← ${day(m.lastSession)}` : ''}</span>
             </div>
-            <p className="text-xs text-slate-600">{m.sessions} {L('session(s)', 'حصة')} · {m.students} {L('student(s)', 'طالب')} · {L('attendance', 'الحضور')} {m.attendancePct == null ? '-' : `${m.attendancePct}%`}{data.seeMoney && <> · {L('collected', 'اتحصّل')} {n(m.collected)} {L('of', 'من')} {n(m.expected)} · {L('left', 'باقي')} {n(m.outstanding)}</>}</p>
+            <p className="text-xs text-slate-600">{L(`${m.sessions} session(s)`, arCount(m.sessions, AR_NOUN.session))} · {L(`${m.students} student(s)`, arCount(m.students, AR_NOUN.student))} · {L('attendance', 'الحضور')} {m.attendancePct == null ? '-' : `${m.attendancePct}%`}{data.seeMoney && <> · {L('collected', 'اتحصّل')} {n(m.collected)} {L('of', 'من')} {n(m.expected)} · {L('left', 'باقي')} {n(m.outstanding)}</>}</p>
             {m.continued != null && (
               <p className="text-xs text-slate-600">
                 {L('Continued', 'كمّلوا')} {m.continued} · {L('stopped', 'وقفوا')} {m.stopped.length}

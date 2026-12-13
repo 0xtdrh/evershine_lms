@@ -247,7 +247,7 @@ export default function AbsenceRequestsPage() {
               disabled={respondMutation.isPending}
               onClick={() => rejectDialogId && respondMutation.mutate({ id: rejectDialogId, decision: 'REJECT', rejectionReason })}
             >
-              {respondMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Reject'}
+              {respondMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Reject', 'ارفض')}
             </Button>
           </DialogFooter>
         </DialogContent>

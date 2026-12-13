@@ -10,6 +10,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
+import { localizeMessage } from '@/lib/i18n/api-messages'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
@@ -269,7 +270,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
         )}
         {!data.asParent && (data.canStart.ok
           ? <Button className="gap-1" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {data.canStart.resume ? t('qz.resume') : t('qz.start')}</Button>
-          : <p className="text-sm text-slate-500">{data.needsOpen && !data.open ? t('qz.notOpen') : data.canStart.message}</p>)}
+          : <p className="text-sm text-slate-500">{data.needsOpen && !data.open ? t('qz.notOpen') : localizeMessage(data.canStart.message ?? '', L('en', 'ar') as 'en' | 'ar')}</p>)}
       </div>
       {data.attempts.map((a) => (
         <div key={a.id} className="space-y-2 rounded-xl border border-slate-200 p-3">

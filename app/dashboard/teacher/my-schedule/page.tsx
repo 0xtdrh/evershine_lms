@@ -269,7 +269,7 @@ export default function MySchedulePage() {
           </label>
           <DialogFooter>
             <Button disabled={!reason || submitMutation.isPending} onClick={() => submitMutation.mutate()}>
-              {submitMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Submit'}
+              {submitMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Submit', 'ابعت')}
             </Button>
           </DialogFooter>
         </DialogContent>

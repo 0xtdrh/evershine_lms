@@ -27,7 +27,7 @@ type Mode = 'FAMILY' | 'STAFF'
 type Path = { token: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null }
 type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
 type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
-type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
+type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; enrolled?: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
 type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[]; refCode?: string | null }
 
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
@@ -279,7 +279,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                 const pth = pathOf(kids[i]); const person = kids[i].person!
                 if (pth) return (
                   <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900">
-                    <span className="flex-1">🧭 {L(`${kidName(i)}'s path: `, `مسار ${kidName(i)}: `)}<b>{L(pth.titleEn || pth.titleAr, pth.titleAr || pth.titleEn)} {pth.emoji ?? ''}</b>{pathOff[i] && s.all.length ? <span className="block text-xs text-violet-700">{L('No group of this course is open now — all the choices are below.', 'مفيش جروب للكورس ده مفتوح دلوقتي — كل الاختيارات تحت.')}</span> : null}</span>
+                    <span className="flex-1">🧭 {L(`${kidName(i)}'s path: `, `مسار ${kidName(i)}: `)}<b>{L(pth.titleEn || pth.titleAr, pth.titleAr || pth.titleEn)} {pth.emoji ?? ''}</b>{pth.courseSlug && s.enrolled?.some((c) => c.slug === pth.courseSlug) ? <span className="block text-xs text-violet-700">{L(`${kidName(i)} is in this course now — the next level comes with «continuing next month?».`, `${kidName(i)} في الكورس ده دلوقتي — المستوى اللي بعده بييجي مع سؤال «هيكمّل الشهر الجاي؟».`)}</span> : pathOff[i] && s.all.length ? <span className="block text-xs text-violet-700">{L('No group of this course is open now — all the choices are below.', 'مفيش جروب للكورس ده مفتوح دلوقتي — كل الاختيارات تحت.')}</span> : null}</span>
                     <Link href={pathHref(person)} className="text-xs font-semibold text-violet-700 underline">{L('Take it again', 'اعمله تاني')}</Link>
                   </div>
                 )
@@ -295,7 +295,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                 )
               })()}
               {!s.all.length ? (
-                <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{L('No course is open for this age right now. Send the request and we will call you.', 'مفيش كورس مفتوح للسن ده دلوقتي. كلّمنا وهنرتّب لك.')}</p>
+                <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{s.enrolled?.length ? L(`${kidName(i)} is in ${s.enrolled.map((c) => c.title.en || c.title.ar).join(', ')} now. No other course for this age has a place right now.`, `${kidName(i)} متسجّل دلوقتي في ${s.enrolled.map((c) => c.title.ar || c.title.en).join('، ')}. مفيش كورس تاني للسن ده فيه مكان دلوقتي.`) : L('No course is open for this age right now. Send the request and we will call you.', 'مفيش كورس مفتوح للسن ده دلوقتي. كلّمنا وهنرتّب لك.')}</p>
               ) : (
                 <>
                   {(more === i ? s.all : s.top).map((c) => <CardView key={c.key} c={c} on={pick[i]?.key === c.key} onPick={() => { setPick(pick.map((p, j) => (j === i ? c : p))); if (together && sug.length > 1) setTogether(false) }} />)}

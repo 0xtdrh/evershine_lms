@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -109,8 +110,8 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
   return (
     <div className="space-y-3 border-t border-slate-100 p-3 text-xs">
       <p className="text-slate-600">
-        {L('Collected', 'اتحصّل')} {money(f.collected)} · {L('refunds', 'استرداد')} {money(f.refunds)} · {L('discounts', 'خصومات')} {money(f.discounts)} · {f.sessionsHeld} {L('sessions', 'حصة')}
-        {f.sessionsCancelledByPartner ? ` (+${f.sessionsCancelledByPartner} ${L('cancelled by the partner', 'لغاها الشريك')})` : ''} · {f.students} {L('students', 'طالب')} · {f.groups} {L('groups', 'جروب')}
+        {L('Collected', 'اتحصّل')} {money(f.collected)} · {L('refunds', 'استرداد')} {money(f.refunds)} · {L('discounts', 'خصومات')} {money(f.discounts)} · {L(`${f.sessionsHeld} sessions`, arCount(f.sessionsHeld, AR_NOUN.session))}
+        {f.sessionsCancelledByPartner ? ` (+${f.sessionsCancelledByPartner} ${L('cancelled by the partner', 'لغاها الشريك')})` : ''} · {L(`${f.students} students`, arCount(f.students, AR_NOUN.student))} · {L(`${f.groups} groups`, arCount(f.groups, AR_NOUN.group))}
       </p>
       <table className="w-full">
         <tbody>

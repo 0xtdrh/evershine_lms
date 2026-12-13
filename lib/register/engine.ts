@@ -87,11 +87,14 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
   const today = cairoToday()
   let courses: PublicCourse[]
   let age: number | null = null
+  let enrolled: PublicCourse[] = [] // the courses this child learns in now
   if (q.guardianId && q.person) {
     const person = (await familyOf(q.guardianId)).find((p) => p.key === q.person)
     if (!person) throw new RegisterError('NOT_FOUND', 'Not in the family · مش في العيلة', 404)
     age = person.age
-    courses = (await coursesFor(q.guardianId, person)).courses.filter((c) => canBook(c.fit))
+    const mine = (await coursesFor(q.guardianId, person)).courses
+    courses = mine.filter((c) => canBook(c.fit))
+    enrolled = mine.filter((c) => c.fit === 'ENROLLED')
     // S901 (owner 12/12): a course this child already has an open booking for is not offered again (book() would refuse it at the end)
     const openSlugs = new Set((await prisma.courseBooking.findMany({
       where: { guardianId: q.guardianId, status: { in: OPEN_STATUSES }, OR: [...(person.memberId ? [{ memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
@@ -134,6 +137,7 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
     top: topCards(all),
     all,
     courses: courses.map((c) => ({ slug: c.slug, title: c.title, minAge: c.minAge, maxAge: c.maxAge })),
+    enrolled: enrolled.map((c) => ({ slug: c.slug, title: c.title })),
     branches: area && !q.showAll ? branches.filter((b) => area!.branchIds.includes(b.id)) : branches,
     area,
   }

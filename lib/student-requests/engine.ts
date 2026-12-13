@@ -274,7 +274,7 @@ async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ sta
   const whenAr = effectiveAt ? effectiveAt.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }) : 'آخر الشهر المدفوع'
   const whenEn = effectiveAt ? effectiveAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }) : 'the end of the paid month'
   await tellFamily(r.studentId, r.kind === 'FREEZE' ? 'The freeze is confirmed' : 'The stop is confirmed', r.kind === 'FREEZE' ? 'التجميد اتأكد' : 'الإيقاف اتأكد',
-    r.kind === 'FREEZE' ? `From ${whenEn}. The place in the curriculum is kept; come back from «My children». · من ${whenAr}. مكانه في المنهج محفوظ، ولما ترجعوا اطلبوا الرجوع من «أولادي».` : `From ${whenEn}. Where your child reached is kept if you come back. · من ${whenAr}. ابنك وصل لفين محفوظ لو حبيتوا ترجعوا.`, id)
+    r.kind === 'FREEZE' ? `From ${whenEn}. The place in the curriculum is kept; come back from «My children». · من ${whenAr}. المكان في المنهج محفوظ، ولما ترجعوا اطلبوا الرجوع من «أولادي».` : `From ${whenEn}. Where your child reached is kept if you come back. · من ${whenAr}. المكان في المنهج محفوظ لو حبيتوا ترجعوا.`, id)
   return { ok: true, value: { status: 'DONE' } }
   void ctx
 }
@@ -401,7 +401,7 @@ export async function freezeSweep() {
       reminded++
     } else if (s === 'EXPIRE_NOW') {
       await prisma.studentRequest.update({ where: { id: r.id }, data: { expiredAt: new Date() } })
-      await tellFamily(r.studentId, 'The freeze ended', 'التجميد خلص', 'It is now a stop; where your child reached is still kept. · اتحوّل إيقاف، وابنك وصل لفين لسه محفوظ.', r.id)
+      await tellFamily(r.studentId, 'The freeze ended', 'التجميد خلص', 'It is now a stop; where your child reached is still kept. · اتحوّل إيقاف، والمكان في المنهج لسه محفوظ.', r.id)
       expired++
     }
   }

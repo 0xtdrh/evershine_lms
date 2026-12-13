@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { cairoToday } from '@/lib/dates/cairo'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { LEAD_KIND_LABELS, LEAD_STATE_LABELS, type GrowthSettings, type LeadKind, type LeadState } from '@/lib/partner-portal/growth-rules'
 
@@ -42,7 +44,7 @@ export function PartnerGrowthPanel({ partnerId, canEdit, canManage }: { partnerI
   if (isLoading || !d) return <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
   const term = search.trim()
   const rows = d.leads.filter((l) => (filter === 'ALL' ? true : filter === 'OPEN' ? l.status === 'NEW' || l.status === 'CONTACTED' : l.status === filter) && (!term || l.child.includes(term) || l.phone.includes(term) || (l.className ?? '').includes(term)))
-  const ym = new Date().toISOString().slice(0, 7)
+  const ym = cairoToday().slice(0, 7)
   const num = (k: keyof GrowthSettings, label: string) => rules && (
     <label className="text-xs text-slate-600">{label}<Input type="number" className="mt-1 h-9 w-28" value={rules[k]} onChange={(e) => setRules({ ...rules, [k]: Number(e.target.value) })} /></label>
   )
@@ -53,8 +55,8 @@ export function PartnerGrowthPanel({ partnerId, canEdit, canManage }: { partnerI
           <div key={String(label)} className="rounded-lg border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{value}</p></div>
         ))}
       </div>
-      {d.waitingAsk && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">{L(`${d.counts.waiting} children wait at this partner — open a new group?`, `فيه ${d.counts.waiting} طفل في الانتظار عند الشريك ده — نفتح جروب جديد؟`)} <a className="font-semibold underline" href="/dashboard/groups?create=1">{L('Add group', 'ضيف جروب')}</a></p>}
-      <p className="text-slate-600">{L(`Of the ${d.brought.students} it brought: ${d.brought.active} are in a group now, ${d.brought.counted} stayed ${d.settings.monthsToCount} month(s) or more`, `من الـ ${d.brought.students} اللي جابهم: ${d.brought.active} في جروب دلوقتي، و${d.brought.counted} كمّلوا ${d.settings.monthsToCount} شهر أو أكتر`)}{d.settings.incentivePerStudent > 0 && <b className="text-emerald-700"> · {L(`incentive due: ${d.brought.incentive} EGP`, `الحافز المستحق: ${d.brought.incentive} ج`)}</b>}</p>
+      {d.waitingAsk && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">{L(`${d.counts.waiting} children wait at this partner — open a new group?`, `فيه ${arCount(d.counts.waiting, AR_NOUN.child)} في الانتظار عند الشريك ده — نفتح جروب جديد؟`)} <a className="font-semibold underline" href="/dashboard/groups?create=1">{L('Add group', 'ضيف جروب')}</a></p>}
+      <p className="text-slate-600">{L(`Of the ${d.brought.students} it brought: ${d.brought.active} are in a group now, ${d.brought.counted} stayed ${d.settings.monthsToCount} month(s) or more`, `من الـ ${d.brought.students} اللي جابهم: ${d.brought.active} في جروب دلوقتي، و${d.brought.counted} كمّلوا ${arCount(d.settings.monthsToCount, AR_NOUN.month)} أو أكتر`)}{d.settings.incentivePerStudent > 0 && <b className="text-emerald-700"> · {L(`incentive due: ${d.brought.incentive} EGP`, `الحافز المستحق: ${d.brought.incentive} ج`)}</b>}</p>
 
       <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">

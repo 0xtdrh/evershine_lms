@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { L, useI18n } from '@/lib/i18n/client'
+import { cairoToday } from '@/lib/dates/cairo'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { COOP_LABELS, ROLE_LABELS, SCREEN_LABELS, SHAPE_LABELS, roleNameAr, type Coop, type PartnerRole, type Screen, type Shape } from '@/lib/partner-portal/rules'
 import { bi, dayText, Empty, Failed, get, Loading, Num, pctTone, send, slotsText, STATUS_DOT, statusWord } from './bits'
@@ -58,7 +60,7 @@ export function HomeScreen({ as, go, home }: P) {
           </div>
           {t.needAttention > 0 && (
             <button type="button" onClick={() => go('groups')} className="w-full rounded-2xl border border-amber-200 bg-amber-50 p-3 text-start text-sm text-amber-900">
-              {L(`${t.needAttention} student(s) attend less than 60% — open the groups to see who`, `${t.needAttention} طالب حضورهم أقل من 60% — افتح الجروبات وشوف مين`)}
+              {L(`${t.needAttention} student(s) attend less than 60% — open the groups to see who`, `${arCount(t.needAttention, AR_NOUN.student)} حضورهم أقل من 60% — افتح الجروبات وشوف مين`)}
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -108,7 +110,7 @@ export function GroupsScreen({ as }: P) {
   const { programmes, groups } = q.data
   if (open) return <GroupView as={as} id={open} back={() => setOpen(null)} />
   if (!groups.length) return <Empty>{L('No groups yet. They appear here once TechNova opens the first one.', 'لسه مفيش جروبات. هتظهر هنا أول ما TechNova تفتح أول جروب.')}</Empty>
-  const sections = [...programmes.map((p) => ({ id: p.id as string | null, title: p.name, hint: L(SHAPE_LABELS[p.shape]?.en ?? '', SHAPE_LABELS[p.shape]?.ar ?? '') })), { id: null, title: programmes.length ? L('Other groups', 'جروبات تانية') : L('Groups', 'الجروبات'), hint: '' }]
+  const sections = [...programmes.map((p) => ({ id: p.id as string | null, title: p.name, hint: L(SHAPE_LABELS[p.shape]?.en ?? '', SHAPE_LABELS[p.shape]?.ar ?? '') })), { id: null, title: programmes.some((p) => groups.some((g) => g.programmeId === p.id)) ? L('Other groups', 'جروبات تانية') : L('Groups', 'الجروبات'), hint: '' }]
   return (
     <div className="space-y-5">
       {sections.map((s) => {
@@ -124,7 +126,7 @@ export function GroupsScreen({ as }: P) {
                     <p className="truncate font-semibold text-slate-900">{g.name}</p>
                     <p className="truncate text-xs text-slate-500">{[g.course, g.level, g.place].filter(Boolean).join(' · ')}</p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-700">{g.students}{g.maxStudents ? `/${g.maxStudents}` : ''} {L('students', 'طالب')}</span>
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-700">{g.maxStudents ? L(`${g.students}/${g.maxStudents} students`, `${g.students} من ${arCount(g.maxStudents, AR_NOUN.student)}`) : L(`${g.students} student(s)`, arCount(g.students, AR_NOUN.student))}</span>
                 </div>
                 <p className="mt-2 text-xs text-slate-600">{slotsText(g.slots)}</p>
                 <p className="mt-1 flex items-center gap-2 text-xs text-slate-500">{bi(g.trainer)}{!g.started && <StatusPill tone="wait">{L('Not started', 'لسه مابدأش')}</StatusPill>}</p>
@@ -150,12 +152,12 @@ function GroupView({ as, id, back }: { as: string | null; id: string; back: () =
             <p className="text-xs text-slate-500">{[q.data.course, q.data.level].filter(Boolean).join(' · ')} — {slotsText(q.data.slots)}</p>
           </div>
           {!q.data.students.length ? (
-            <Empty>{q.data.unnamedHeadcount ? L(`${q.data.unnamedHeadcount} students, counted without names`, `${q.data.unnamedHeadcount} طالب، بالعدد من غير أسماء`) : L('No students in this group yet', 'لسه مفيش طلاب في الجروب ده')}</Empty>
+            <Empty>{q.data.unnamedHeadcount ? L(`${q.data.unnamedHeadcount} students, counted without names`, `${arCount(q.data.unnamedHeadcount, AR_NOUN.student)}، بالعدد من غير أسماء`) : L('No students in this group yet', 'لسه مفيش طلاب في الجروب ده')}</Empty>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-500">
                 <span>{L('Student', 'الطالب')}</span>
-                <span>{q.data.dates.length ? L(`Last ${q.data.dates.length} sessions (newest first)`, `آخر ${q.data.dates.length} حصص (الأحدث الأول)`) : L('No attendance yet', 'لسه مفيش حضور')}</span>
+                <span>{q.data.dates.length ? L(`Last ${q.data.dates.length} sessions (newest first)`, q.data.dates.length === 1 ? 'آخر حصة' : `آخر ${arCount(q.data.dates.length, AR_NOUN.session)} (الأحدث الأول)`) : L('No attendance yet', 'لسه مفيش حضور')}</span>
               </div>
               <ul className="divide-y divide-slate-100">
                 {q.data.students.map((s) => (
@@ -369,7 +371,7 @@ export function PeopleScreen({ as, home }: P) {
                 {!p.isActive ? <StatusPill tone="off">{L('Switched off', 'مقفول')}</StatusPill> : p.linkWaiting ? <StatusPill tone="wait">{L('Has not chosen a password', 'لسه ماختارش باسورد')}</StatusPill> : null}
               </div>
             </div>
-            <p className="mt-1 text-xs text-slate-500">{p.lastSeenAt ? L(`Last opened ${dayText(p.lastSeenAt.slice(0, 10), locale)}`, `آخر مرة فتح ${dayText(p.lastSeenAt.slice(0, 10), locale)}`) : L('Never opened the portal', 'مافتحش البوابة لسه')}</p>
+            <p className="mt-1 text-xs text-slate-500">{p.lastSeenAt ? L(`Last opened ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`, `آخر مرة فتح ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`) : L('Never opened the portal', 'مافتحش البوابة لسه')}</p>
             {!ro && p.role !== 'MANAGER' && (
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ id: p.id, patch: { isActive: !p.isActive } })}>{p.isActive ? L('Switch off', 'اقفل الحساب') : L('Switch on', 'افتح الحساب')}</Button>

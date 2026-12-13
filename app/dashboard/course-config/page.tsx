@@ -546,7 +546,7 @@ export default function CourseConfigPage() {
             <AlertDialogCancel className="h-10 text-xs sm:text-sm rounded-xl">{L('Cancel', 'إلغاء')}</AlertDialogCancel>
             <AlertDialogAction asChild>
               <Button variant="destructive" disabled={deleteCourseMutation.isPending} onClick={() => deleteCourseMutation.mutate()}>
-                {deleteCourseMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Delete'}
+                {deleteCourseMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Delete', 'امسح')}
               </Button>
             </AlertDialogAction>
           </AlertDialogFooter>

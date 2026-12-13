@@ -53,13 +53,14 @@ export function GroupStartPanel({ groupId, levelId, students, can }: { groupId: 
           <button type="button" disabled={!date} onClick={() => void post({ action: 'EXPECTED', date, reason: reason || null }, L('Saved — families told', 'اتحفظ — العائلات اتبلغت'))} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs disabled:opacity-50">{L('Save the date', 'احفظ التاريخ')}</button>
         </div>
       ) : null}
-      {data.state === 'WAITING_COUNT' ? (
+      {/* final test M12 (14/12): a group whose start was confirmed but has not begun can be cancelled too (the server always allowed it) */}
+      {data.state === 'WAITING_COUNT' || data.state === 'READY' ? (
         <div className="mt-2 flex flex-wrap gap-2">
-          {can.approve && data.startAnywayAllowed ? <button type="button" onClick={async () => { const reason = await askText(L('Start below the minimum: why? (kept in the change log)', 'هتبدأ تحت الحد الأدنى: ليه؟ (بيتسجل في سجل التغييرات)'), { min: 3, placeholder: L('The reason (3 letters or more)', 'السبب (3 حروف على الأقل)'), yes: L('Start', 'ابدأ') }); if (reason) void post({ action: 'FORCE', reason }, L('Started — families told', 'بدأ — العائلات اتبلغت')) }} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">{L('Start anyway', 'ابدأ برضه')}</button> : null}
+          {data.state === 'WAITING_COUNT' && can.approve && data.startAnywayAllowed ? <button type="button" onClick={async () => { const reason = await askText(L('Start below the minimum: why? (kept in the change log)', 'هتبدأ تحت الحد الأدنى: ليه؟ (بيتسجل في سجل التغييرات)'), { min: 3, placeholder: L('The reason (3 letters or more)', 'السبب (3 حروف على الأقل)'), yes: L('Start', 'ابدأ') }); if (reason) void post({ action: 'FORCE', reason }, L('Started — families told', 'بدأ — العائلات اتبلغت')) }} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">{L('Start anyway', 'ابدأ برضه')}</button> : null}
           {can.remove ? <button type="button" onClick={() => setCancelling((x) => !x)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs text-red-700">{L('Cancel the group…', 'الغي الجروب…')}</button> : null}
         </div>
       ) : null}
-      {cancelling && data.state === 'WAITING_COUNT' ? (
+      {cancelling && (data.state === 'WAITING_COUNT' || data.state === 'READY') ? (
         <div className="mt-3 space-y-2 rounded-lg border border-red-200 bg-white p-3">
           <p className="text-xs text-slate-700">{L('Money paid goes back to each family wallet. Choose for each student:', 'الفلوس المدفوعة بترجع لمحفظة كل عيلة. اختار لكل طالب:')}</p>
           {students.map((s) => {

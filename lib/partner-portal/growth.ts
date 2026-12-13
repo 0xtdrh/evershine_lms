@@ -197,7 +197,7 @@ export async function portalGrowth(ctx: PortalCtx) {
   ])
   const waiting = leads.filter((l) => l.kind === 'WAITING' && (l.status === 'NEW' || l.status === 'CONTACTED')).length
   return {
-    leads: leads.map((l) => ({ id: l.id, kind: l.kind as LeadKind, child: l.childName, className: l.className, mobile: maskMobile(l.phone), state: l.status as LeadState, at: dayOf(l.createdAt), fromList: !!l.batch })),
+    leads: leads.map((l) => ({ id: l.id, kind: l.kind as LeadKind, child: l.childName, className: l.className, mobile: maskMobile(l.phone), state: l.status as LeadState, at: cairoToday(l.createdAt), fromList: !!l.batch })),
     counts: { all: leads.length, enrolled: leads.filter((l) => l.status === 'ENROLLED').length, waiting },
     groups: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName ?? ''}`.trim() })),
     brought: { ...b, perStudent: s.incentivePerStudent, months: s.monthsToCount },
@@ -264,10 +264,10 @@ export async function staffGrowth(partnerId: string) {
   const reads = notices.length ? await prisma.partnerNoticeRead.groupBy({ by: ['noticeId'], where: { noticeId: { in: notices.map((n) => n.id) }, userId: { in: (await prisma.user.findMany({ where: { partnerId, role: 'PARTNER' }, select: { id: true } })).map((u) => u.id) } }, _count: { _all: true } }) : []
   const waiting = leads.filter((l) => l.kind === 'WAITING' && (l.status === 'NEW' || l.status === 'CONTACTED')).length
   return {
-    leads: leads.map((l) => ({ id: l.id, kind: l.kind as LeadKind, child: l.childName, birthDate: l.birthDate, className: l.className, parent: l.parentName, phone: l.phone, note: l.note, status: l.status as LeadState, at: dayOf(l.createdAt), crmContactId: l.crmContactId, studentId: l.studentId, fromList: !!l.batch })),
+    leads: leads.map((l) => ({ id: l.id, kind: l.kind as LeadKind, child: l.childName, birthDate: l.birthDate, className: l.className, parent: l.parentName, phone: l.phone, note: l.note, status: l.status as LeadState, at: cairoToday(l.createdAt), crmContactId: l.crmContactId, studentId: l.studentId, fromList: !!l.batch })),
     counts: { fresh: leads.filter((l) => l.status === 'NEW').length, enrolled: leads.filter((l) => l.status === 'ENROLLED').length, waiting },
     brought: b, settings: s, waitingAsk: openGroupSuggested(waiting, s),
-    notices: notices.map((n) => ({ id: n.id, title: n.title, body: n.body, all: !n.partnerId, coop: n.coop, at: dayOf(n.createdAt), readBy: reads.find((r) => r.noticeId === n.id)?._count._all ?? 0 })),
+    notices: notices.map((n) => ({ id: n.id, title: n.title, body: n.body, all: !n.partnerId, coop: n.coop, at: cairoToday(n.createdAt), readBy: reads.find((r) => r.noticeId === n.id)?._count._all ?? 0 })),
   }
 }
 

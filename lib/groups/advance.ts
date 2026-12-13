@@ -20,6 +20,7 @@ import { canCarryNow } from '@/lib/one-to-one/request-rules'
 import { cairoToday } from '@/lib/dates/cairo'
 import { findGroupInstructorOffering } from '@/lib/groups/instructor'
 import { getNextStep } from '@/lib/groups/next-step'
+import { nextMonthName } from './next-name'
 
 
 export const bodySchema = z.object({
@@ -129,7 +130,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   // combination regardless of why a collision might happen — check first,
   // and add a growing suffix until it's free, instead of hoping the
   // computed name is unique.
-  const baseClassName = (parsed.data.className ?? (isOneToOne ? await oneToOneNextName(id, nextLevel.name, group.className) : `${group.className.trim()} — ${nextLevel.name.trim()} (${nextCycleNumber})`)).slice(0, 50)
+  const baseClassName = (parsed.data.className ?? (isOneToOne ? await oneToOneNextName(id, nextLevel.name, group.className) : nextMonthName(group.className, nextLevel.name, nextCycleNumber))).slice(0, 50)
   const sectionName = parsed.data.sectionName ?? group.sectionName
   let finalClassName = baseClassName
   let suffix = 2

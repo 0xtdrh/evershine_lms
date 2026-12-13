@@ -214,7 +214,8 @@ export async function parentHome(userId: string) {
     ...acts.map((a) => {
       const b = actBlocks.find((x) => x.id === a.blockId)
       const p = a.maxScore && a.score != null && !a.flag ? Math.round((a.score / a.maxScore) * 100) : null
-      const what: [string, string] = b?.type === 'VIDEO' ? ['finished an interactive video', 'خلّص فيديو تفاعلي'] : ['finished a lesson activity', 'خلّص نشاط في الدرس']
+      const did = students.find((k) => k.id === a.studentId)?.gender === 'FEMALE' ? 'خلّصت' : 'خلّص'
+      const what: [string, string] = b?.type === 'VIDEO' ? ['finished an interactive video', `${did} فيديو تفاعلي`] : ['finished a lesson activity', `${did} نشاط في الدرس`]
       const t = b ? [b.titleEn ?? '', b.titleAr || b.titleEn || ''] : ['', '']
       return { kind: 'ACTIVITY' as const, id: a.id, studentId: a.studentId, child: name.get(a.studentId) ?? '', at: a.updatedAt, en: `${what[0]}${t[0] ? `: ${t[0]}` : ''}${p != null ? ` — ${p}%` : ''}`, ar: `${what[1]}${t[1] ? `: ${t[1]}` : ''}${p != null ? ` — ${p}%` : ''}`, icon: b?.type === 'VIDEO' ? '🎬' : '🧩', href: `/dashboard/my-children?child=${a.studentId}&tab=results` }
     }),
