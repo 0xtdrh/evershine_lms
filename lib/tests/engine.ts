@@ -60,7 +60,10 @@ export async function createFromDraft(userId: string, key: string) {
   if (!d) throw new TestError('NOT_FOUND', 'Not found · مش موجود', 404)
   let outcomes = d.outcomes
   if (d.track) {
-    const track = (await prisma.track.findMany({ where: { isActive: true }, select: { id: true, name: true } })).find((t) => trackIs(t.name, d.track!))
+    const same = (await prisma.track.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { createdAt: 'asc' } })).filter((t) => trackIs(t.name, d.track!))
+    // two tracks of the same name: the one families can open (it has a page) is the one the test is for
+    const paged = same.length > 1 ? await prisma.courseListing.findFirst({ where: { refType: 'TRACK', refId: { in: same.map((t) => t.id) }, show: true }, select: { refId: true } }) : null
+    const track = same.find((t) => t.id === paged?.refId) ?? same[0]
     if (!track) throw new TestError('INVALID', 'Add the track of this test first · ضيف التراك بتاع الاختبار ده الأول')
     const levels = await prisma.level.findMany({ where: { isActive: true, subject: { trackId: track.id, isActive: true } }, orderBy: [{ subject: { trackOrder: 'asc' } }, { order: 'asc' }], select: { id: true } })
     const page = await prisma.courseListing.findUnique({ where: { refType_refId: { refType: 'TRACK', refId: track.id } }, select: { slug: true } })
