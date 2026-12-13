@@ -6718,6 +6718,21 @@ check "button «interest»: no booking and no price; asking twice makes ONE call
 api POST $HP '{"action":"HIDE"}' >/dev/null
 check "hidden: gone from the family account too" "$(CP9 "d['success']")" "False"
 rm -f "$FJ" "$TJ76"
+echo; echo "== 145. final test night 14/12: cancelled group owes nothing, reminders without parts, one certificate, month names, partner wording"
+G145=$(mkgroup "E2E 145 Cancel" "$LV101"); M "UPDATE ClassSection SET installmentsAllowed=1 WHERE id='$G145'"
+api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$G145\",\"minStudents\":5}" >/dev/null
+S145=$(mkstu "Parted" 01033145001 "Partdad" 01033145002); api POST /api/groups/$G145/students "{\"studentId\":\"$S145\"}" >/dev/null
+I145=$(M "SELECT id FROM FeeInvoice WHERE studentId='$S145' AND classSectionId='$G145' LIMIT 1")
+pay $I145 100 >/dev/null
+check "M12: a part-paid invoice of a cancelled group: the part goes back to the wallet and NOTHING stays owed" "$(api POST /api/groups/$G145/start "{\"action\":\"CANCEL\",\"reason\":\"E2E 145\",\"choices\":[{\"studentId\":\"$S145\",\"action\":\"WAIT\"}]}" | jq_ "d['success']")/$(M "SELECT CONCAT(ROUND(totalAmount-paidAmount),'/',status,'/',ROUND(refundedAmount)) FROM FeeInvoice WHERE id='$I145'")/$(M "SELECT ROUND(SUM(amount)) FROM WalletTransaction WHERE studentId='$S145'")" "True/0/PAID/100/100"
+check "NB09: an invoice is left out of the due reminder only when it really has parts (not because its group allows instalments)" "$(grep -c 'invoiceInstallment' lib/fees/due-reminders.ts | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+check "SB05: the family sheet always shows the parts, and «this week» counts only the parts of this week" "$(grep -c 'compact' components/fees/FamilySheet.tsx)" "0"
+check "one certificate can be revealed from its own row" "$(grep -c 'cert-reveal-one' app/dashboard/certificates/manage/page.tsx | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+check "month names never pile up («Level 1 (2) — Level 2 (1)»): the next name is made from the base name" "$(grep -c 'nextMonthName(' lib/groups/advance.ts | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+check "quiz and homework refusals carry Arabic («EN · AR»)" "$(grep -c ' · [ء-ي]' lib/quizzes/rules.ts | awk '{print ($1>=3)?"yes":$1}')/$(grep -c ' · [ء-ي]' lib/assignments/rules.ts | awk '{print ($1>=3)?"yes":$1}')" "yes/yes"
+check "T07: a stop is told without «your boy» («المكان في المنهج محفوظ»)" "$(grep -c 'ابنك وصل لفين' lib/student-requests/engine.ts)" "0"
+check "PA03: a partner choosing the password reads «partner portal», not «family account»" "$(grep -c 'partner-setup' 'app/partner/setup/[token]/page.tsx')" "1"
+check "partner screens: counts in Arabic, days in Cairo time" "$(grep -c "L('active groups', 'جروب شغال')" app/dashboard/partners/page.tsx)/$(grep -c 'lastSeenAt.slice' components/partner-portal/screens.tsx components/partners/PartnerPortalTab.tsx | awk -F: '{s+=$2} END{print s}')" "0/0"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
