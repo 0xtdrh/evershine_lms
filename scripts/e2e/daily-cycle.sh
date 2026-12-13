@@ -27,18 +27,22 @@ JAR="$(mktemp)"
 SECRET="e2e-local-only-$(date +%s)-secret-value"
 printf '%s' "$SECRET" > /d/tn-e2e-secret.txt
 PASS=0; FAIL=0
-# 13/12: one empty answer (the client could not connect for a moment) failed a whole run. The error is kept in
-# /d/tn-e2e-mysql-errors.log and ONLY a connection failure (2002 / 2003) is tried again — nothing ran on the server then.
+# 13/12: one empty answer out of thousands failed whole runs: mysql.exe ended with no error text and no rows (w27, w28).
+# The answer now goes to a FILE (not through a Git Bash pipe), the exit code is checked and every problem is written to
+# /d/tn-e2e-mysql-errors.log. Tried again only when nothing ran on the server (2002 / 2003) or when it is a plain SELECT.
 M() {
-  local out err try f=/d/tn-e2e-m.err
+  local rc err try o=/d/tn-e2e-m.out f=/d/tn-e2e-m.err
   for try in 1 2 3; do
-    out="$("$MYSQL_DIR/bin/mysql.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root --default-character-set=utf8mb4 -B -N e2e -e "$1" 2>"$f")"
+    "$MYSQL_DIR/bin/mysql.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root --default-character-set=utf8mb4 -B -N e2e -e "$1" >"$o" 2>"$f"; rc=$?
     err=""; [ -s "$f" ] && err="$(< "$f")"
-    [ -n "$err" ] && echo "$(date '+%F %T') try $try: $err | ${1:0:120}" >> /d/tn-e2e-mysql-errors.log
-    case "$err" in *"ERROR 2002"*|*"ERROR 2003"*) sleep 2 ;; *) break ;; esac
+    [ $rc = 0 ] && [ -z "$err" ] && break
+    echo "$(date '+%F %T') try $try: exit $rc ${err:-no error text} | ${1:0:120}" >> /d/tn-e2e-mysql-errors.log
+    case "$err" in *"ERROR 2002"*|*"ERROR 2003"*) sleep 2; continue ;; esac
+    [ -z "$err" ] && [[ "${1^^}" =~ ^[[:space:]]*SELECT ]] && { sleep 1; continue; }
+    break
   done
   [ -n "$err" ] && echo "$err" >&2
-  [ -n "$out" ] && printf '%s\n' "$out" | tr -d '\r'
+  tr -d '\r' < "$o"
   return 0
 }
 ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
