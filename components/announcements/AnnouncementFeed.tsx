@@ -31,6 +31,7 @@ export function AnnouncementFeed({ compact }: { compact?: boolean }) {
       qc.invalidateQueries({ queryKey: ['announcement-feed'] })
       qc.invalidateQueries({ queryKey: ['today-tasks'] })
     },
+    onError: (e: Error, v) => { if (v.ack) notify.error(e.message) }, // «read» is sent by itself: quiet
   })
   // seeing the list = read (once per item)
   const marked = useRef(new Set<string>())

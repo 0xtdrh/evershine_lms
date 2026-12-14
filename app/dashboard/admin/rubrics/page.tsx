@@ -100,7 +100,7 @@ export default function RubricsPage() {
   const { data: tree } = useQuery({ queryKey: ['curriculum-tree'], queryFn: () => fetchApi<Tree>('/api/curriculum/tree'), enabled: allowed })
   const courses = (tree?.tree ?? []).flatMap((t) => t.courses)
   const [edit, setEdit] = useState<ReturnType<typeof blank> | null>(null)
-  const del = useMutation({ mutationFn: (id: string) => fetchApi(`/api/rubrics/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['rubrics'] }) })
+  const del = useMutation({ meta: { quiet: true }, mutationFn: (id: string) => fetchApi(`/api/rubrics/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['rubrics'] }) })
   const undo = useUndo() // S326
   if (!role) return null
   if (role && !permsReady) return null

@@ -80,7 +80,7 @@ export default function HelpPage() {
     return q.trim() ? searchArticles(q, rows) : rows
   }, [data, q, cat])
   const count = (id: string, what: 'view' | 'yes' | 'no') => fetchApi(`/api/help/${id}/count`, { method: 'POST', body: JSON.stringify({ what }) }).catch(() => null)
-  const remove = useMutation({
+  const remove = useMutation({ meta: { quiet: true },
     mutationFn: (id: string) => fetchApi(`/api/help/${id}`, { method: 'DELETE' }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['help'] }) },
   })

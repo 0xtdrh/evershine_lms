@@ -471,6 +471,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
   // Runs once whenever a group is opened. Safe to call repeatedly.
   const [isLastSessionOfCycle, setIsLastSessionOfCycle] = useState(false)
   const syncProgressMutation = useMutation({
+    meta: { quiet: true },
     mutationFn: () => fetchApi(`/api/groups/${selectedGroupId}/sync-progress`, { method: 'POST' }),
     onSuccess: (res: { flaggedForNonPayment: string[]; isLastSessionOfCycle: boolean }) => {
       queryClient.invalidateQueries({ queryKey: ['groups'] })

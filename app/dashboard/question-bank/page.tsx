@@ -51,7 +51,7 @@ export default function QuestionBankPage() {
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setEdit(null); qc.invalidateQueries({ queryKey: ['questions'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
-  const del = useMutation({ mutationFn: (id: string) => fetchApi(`/api/questions/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['questions'] }) })
+  const del = useMutation({ meta: { quiet: true }, mutationFn: (id: string) => fetchApi(`/api/questions/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['questions'] }) })
   const undo = useUndo() // S326
   if (!role) return null
   if (role && !permsReady) return null

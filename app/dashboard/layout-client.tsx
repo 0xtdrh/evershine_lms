@@ -669,6 +669,7 @@ function NotificationBell() {
   })
 
   const markOneMutation = useMutation({
+    meta: { quiet: true },
     mutationFn: (id: string) => fetchApi(`/api/notifications/${id}`, { method: 'PATCH' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] })
