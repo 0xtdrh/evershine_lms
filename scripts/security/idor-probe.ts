@@ -23,6 +23,9 @@ async function cookie(u: { id: string; email: string; role: string }) {
 
 type Hit = { who: string; path: string; status: number; leak: boolean; size: number }
 
+/** The prober's own children: /api/fees answers a family with ITS OWN invoices whatever is asked, that is not a leak (14/12). */
+let own: string[] = []
+
 async function probe(who: string, c: string, path: string): Promise<Hit> {
   const r = await fetch(BASE + path, { headers: { cookie: c }, redirect: 'manual' })
   const text = await r.text()
@@ -33,6 +36,7 @@ async function probe(who: string, c: string, path: string): Promise<Hit> {
       const j = JSON.parse(text)
       const d = j?.data ?? j
       if (j?.success === false || d == null || (Array.isArray(d) && d.length === 0) || (Array.isArray(d?.items) && d.items.length === 0)) leak = false
+      if (path.startsWith('/api/fees?') && Array.isArray(d) && d.every((x: { studentId?: string }) => !!x.studentId && own.includes(x.studentId))) leak = false
     } catch { leak = !/sign in|login|not allowed|forbidden/i.test(text) && text.length > 200 }
   }
   return { who, path, status: r.status, leak, size: text.length }
@@ -47,6 +51,7 @@ async function main() {
     ?? await p.guardian.findFirstOrThrow({ where: withKid, select: fam, orderBy: { createdAt: 'asc' } })
   const gB = (await p.guardian.findFirst({ where: { phoneNumber: '01112345672' }, select: fam }))
     ?? await p.guardian.findFirstOrThrow({ where: { user: { isActive: true }, id: { not: gA.id }, students: { some: { enrollmentStatus: 'ACTIVE', id: { notIn: gA.students.map((k) => k.id) } } } }, select: fam, orderBy: { createdAt: 'desc' } })
+  own = gA.students.map((k) => k.id)
   const userA = await p.user.findUniqueOrThrow({ where: { id: gA.userId }, select: { id: true, email: true, role: true } })
   const kidB = gB.students.find((k) => !gA.students.some((a) => a.id === k.id)) ?? gB.students[0]
   const studentA = (await p.student.findFirst({ where: { registrationNumber: 'TN/2026/0001' }, select: { userId: true } }))
