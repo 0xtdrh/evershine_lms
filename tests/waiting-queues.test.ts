@@ -20,8 +20,8 @@ describe('what a queue needs (docs/design-waiting-list.md, batch 2)', () => {
     expect([neededFor(s, 'a', 4), neededFor(s, 'b', 4), neededFor(s, 'b', null), neededFor(s, null, null)]).toEqual([3, 4, 6, 6])
   })
   it('settings: broken numbers fall back, null clears a level', () => {
-    expect(mergeWaiting({ defaultNeeded: 0, needed: { a: 99, b: 4 } }, { needed: { b: null } })).toEqual({ defaultNeeded: 5, needed: {}, city: 'hurghada' })
-    expect(mergeWaiting(null)).toEqual({ defaultNeeded: 5, needed: {}, city: 'hurghada' })
+    expect(mergeWaiting({ defaultNeeded: 0, needed: { a: 99, b: 4 } }, { needed: { b: null } })).toEqual({ defaultNeeded: 5, needed: {}, city: 'hurghada', callDays: 30 })
+    expect(mergeWaiting(null)).toEqual({ defaultNeeded: 5, needed: {}, city: 'hurghada', callDays: 30 })
     expect([mergeWaiting({ city: 'cairo' }).city, mergeWaiting({ city: 'nowhere' }).city, mergeWaiting({ city: 'cairo' }, { city: 'luxor' }).city]).toEqual(['cairo', 'hurghada', 'luxor'])
   })
   it('order: work first, then the longest line', () => {

@@ -14,6 +14,7 @@ import { openGroups, queues, waitingSettings } from './queues'
 import { queueKey } from './queues-rules'
 import { TURN_ORDER, type LeaveReason } from './rules'
 import { wantedTimes } from './times'
+import { invitedTo } from './workshop'
 import type { FamilyTimes } from './family-rules'
 
 const notFound = () => new WaitingError('NOT_FOUND', 'Not in the waiting list any more · مابقاش في قايمة الانتظار', 404)
@@ -48,7 +49,7 @@ export async function familyWaits(studentIds: string[], guardianId: string | nul
   if (!rows.length) return []
   const now = new Date()
   const { shareableReferralCode } = await import('@/lib/referrals/engine')
-  const [settings, refCode] = await Promise.all([waitingSettings(), guardianId ? shareableReferralCode(guardianId) : null])
+  const [settings, refCode, workshops] = await Promise.all([waitingSettings(), guardianId ? shareableReferralCode(guardianId) : null, invitedTo([...new Set(rows.map((r) => r.studentId))])])
   const cards = new Map((await Promise.all([...new Set(rows.map((r) => r.subjectId))].map((s) => queues(ALL_PLACES, s)))).flat().map((q) => [q.key, q]))
   const out = []
   const seen = new Set<string>()
@@ -69,6 +70,7 @@ export async function familyWaits(studentIds: string[], guardianId: string | nul
       offered: mine.some((x) => x.offerUntil && x.offerUntil > now),
       times: r.levelId ? (await wantedTimes(r.levelId, [r.studentId])).map(({ days, band }) => ({ days, band }))[0] ?? null : null,
       meanwhile: own && r.levelId ? await meanwhile({ ...r, levelId: r.levelId, city: cityOf(r.campus.city) ? r.campus.city! : settings.city }) : { groups: [], recorded: null },
+      workshop: workshops.find((x) => x.studentId === r.studentId && x.campusId === r.campusId && x.levelId === r.levelId) ?? null,
       friend: slug ? { path: `/register?course=${encodeURIComponent(slug)}${refCode ? `&ref=${encodeURIComponent(refCode)}` : ''}`, code: refCode } : null,
     })
   }
@@ -78,7 +80,7 @@ export type FamilyWait = Awaited<ReturnType<typeof familyWaits>>[number]
 
 const cityFor = async (campusId: string) => { const c = await prisma.campus.findUnique({ where: { id: campusId }, select: { city: true, kind: true, partnerId: true } }); return c?.kind === 'MAIN' && !c.partnerId ? (cityOf(c.city) ? c.city! : (await waitingSettings()).city) : null }
 
-const entryOf = async (entryId: string, students: string[]) => {
+export const entryOf = async (entryId: string, students: string[]) => {
   const e = await prisma.waitingListEntry.findUnique({ where: { id: entryId }, select: { id: true, studentId: true, campusId: true, subjectId: true, levelId: true, status: true, subject: { select: { trackId: true } }, student: { select: { firstName: true } } } })
   if (!e || e.status !== 'WAITING' || !students.includes(e.studentId)) throw notFound()
   return e

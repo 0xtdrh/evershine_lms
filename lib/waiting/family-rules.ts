@@ -16,6 +16,8 @@ export const familyStepSchema = z.discriminatedUnion('do', [
   z.object({ do: z.literal('SEAT'), entryId: id, groupId: id }),
   /** he would like to start with the recorded course: the branch calls */
   z.object({ do: z.literal('RECORDED'), entryId: id }),
+  /** coming to the workshop of those who wait, or not */
+  z.object({ do: z.literal('WORKSHOP'), entryId: id, workshopId: id, coming: z.boolean() }),
   z.object({ do: z.literal('LEAVE'), entryId: id, reason: z.enum(FAMILY_LEAVE_REASONS) }),
 ])
 export type FamilyStep = z.infer<typeof familyStepSchema>

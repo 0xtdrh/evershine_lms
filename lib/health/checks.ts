@@ -6,7 +6,8 @@
 
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
-import { loadPlaces, groupWhere, studentWhere, invoiceWhere, teacherWhere, type Places } from '@/lib/places/server'
+import { queueKey } from '@/lib/waiting/queues-rules'
+import { loadPlaces, campusWhere, groupWhere, studentWhere, invoiceWhere, teacherWhere, type Places } from '@/lib/places/server'
 
 type Who = { id: string; role: string }
 export type Severity = 'HIGH' | 'MEDIUM' | 'LOW'
@@ -17,7 +18,7 @@ const SAMPLE = 50
 /** S337: a student's birth date outside these ages is shown as «looks wrong» (students are 4 years old to university / adults). */
 export const BIRTH_MIN_AGE = 3, BIRTH_MAX_AGE = 60
 /** S337: the problems the front desk fixes itself — its weekly «fix» list (today task deskFixList, page /dashboard/data-health?desk=1). */
-export const DESK_KEYS = ['studentNoGuardian', 'guardianBadPhone', 'studentTwoGroupsSameLevel', 'studentBadBirth', 'studentDuplicate', 'studentNoGroup', 'enrollmentInFinishedGroup', 'guardianNoStudent', 'studentJoinedAfterFirstSession']
+export const DESK_KEYS = ['waitingInGroup', 'waitingTwice', 'waitingNoPhone', 'studentNoGuardian', 'guardianBadPhone', 'studentTwoGroupsSameLevel', 'studentBadBirth', 'studentDuplicate', 'studentNoGroup', 'enrollmentInFinishedGroup', 'guardianNoStudent', 'studentJoinedAfterFirstSession']
 const L_WEEK = 'أسبوع', L_MONTH = 'شهر'
 const sName = (s: { firstName: string; lastName: string; registrationNumber?: string | null }) => `${s.firstName} ${s.lastName}`.trim() + (s.registrationNumber ? ` (${s.registrationNumber})` : '')
 const gName = (g: { className: string; sectionName: string; campus?: { name: string } | null }) => `${g.className} ${g.sectionName}`.trim() + (g.campus ? ` — ${g.campus.name}` : '')
@@ -51,6 +52,19 @@ async function run(p: Places): Promise<HealthCheck[]> {
       for (const s of rows) if (items.length < SAMPLE) items.push({ id: s.id, label: `${sName(s)} · ${d.d}`, href: `/dashboard/students/${s.id}` })
     }
     add({ key: 'studentDuplicate', severity: 'MEDIUM', en: 'Possible duplicate students (same name and birth date)', ar: 'طلاب ممكن يكونوا متكررين (نفس الاسم وتاريخ الميلاد)', fixEn: 'Check if they are the same child; keep one and withdraw the other.', fixAr: 'اتأكد لو هما نفس الطفل؛ سيب واحد واعتبر التاني منسحب.' }, new Set(items.map((i) => i.id)).size, items)
+  }
+  // the waiting list (batch 5, 14/12): rows that make a number wrong or a family wait for nothing
+  {
+    const kid = { student: { isActive: true }, ...campusWhere(p) }
+    const sel = { id: true, studentId: true, campusId: true, subjectId: true, levelId: true, classSectionId: true, student: { select: { ...stuSel, guardians: { select: { phoneNumber: true } }, enrollments: { where: { status: 'ACTIVE' as const }, select: { classSection: { select: { levelId: true, status: true } } } } } }, level: { select: { name: true, isActive: true } }, subject: { select: { name: true } } }
+    const rows = await prisma.waitingListEntry.findMany({ where: { status: 'WAITING', ...kid }, orderBy: { createdAt: 'asc' }, select: sel })
+    const put = (key: string, severity: Severity, list: typeof rows, t: { en: string; ar: string; fixEn: string; fixAr: string }) =>
+      add({ key, severity, ...t }, list.length, list.slice(0, SAMPLE).map((w) => ({ id: w.id, label: `${sName(w.student)} · ${[w.subject.name, w.level?.name].filter(Boolean).join(' — ')}`, href: w.levelId ? `/dashboard/waiting-list?queue=${queueKey(w.campusId, w.subjectId, w.levelId)}` : '/dashboard/waiting-list?tab=children' })))
+    const same = (a: (typeof rows)[number], b: (typeof rows)[number]) => a.studentId === b.studentId && a.campusId === b.campusId && a.subjectId === b.subjectId && a.levelId === b.levelId && a.classSectionId === b.classSectionId
+    put('waitingInGroup', 'HIGH', rows.filter((w) => w.levelId && w.student.enrollments.some((e) => e.classSection.status === 'ACTIVE' && e.classSection.levelId === w.levelId)), { en: 'Waiting for a level they already study', ar: 'مستنيين مستوى هم بيتعلموه دلوقتي', fixEn: 'Open the queue and take the child out of the list (added by mistake).', fixAr: 'افتح الطابور وخرّج الطفل من القايمة (اتضاف غلط).' })
+    put('waitingTwice', 'MEDIUM', rows.filter((w, i) => rows.findIndex((x) => same(x, w)) < i), { en: 'The same child twice in one queue', ar: 'نفس الطفل مرتين في نفس الطابور', fixEn: 'Take the newer one out of the list; the older one keeps the place.', fixAr: 'خرّج الأحدث من القايمة، والأقدم بيحفظ الدور.' })
+    put('waitingClosedLevel', 'MEDIUM', rows.filter((w) => w.level && !w.level.isActive), { en: 'Waiting for a level that was switched off', ar: 'مستنيين مستوى اتقفل', fixEn: 'Switch the level on again, or call the family and move the child to another level.', fixAr: 'شغّل المستوى تاني، أو كلّم العيلة وانقل الطفل لمستوى تاني.' })
+    put('waitingNoPhone', 'HIGH', rows.filter((w) => !w.student.guardians.some((g) => g.phoneNumber)), { en: 'Waiting with no family phone: nobody can tell them about a seat', ar: 'مستنيين من غير تليفون للعيلة: محدش هيعرف يبلّغهم بالمكان', fixEn: 'Open the student and link a guardian with a phone number.', fixAr: 'افتح الطالب واربط ولي أمر برقم تليفون.' })
   }
   // S337 (owner 4/12): the front desk's weekly «fix» list
   {

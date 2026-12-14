@@ -33,19 +33,25 @@ export async function wantedTimes(levelId: string, studentIds: string[]): Promis
   return rows.filter((w) => !seen.has(w.personKey) && seen.add(w.personKey)).map((w) => ({ studentId: w.personKey.slice(2), days: Array.isArray(w.days) ? (w.days as number[]) : [], band: w.band }))
 }
 
+/** The active instructors of the place who may teach this level. */
+export async function qualifiedIn(q: Queue) {
+  const level = await prisma.level.findUnique({ where: { id: q.levelId }, select: { subject: { select: { trackId: true } } } })
+  const rows = await prisma.teacherQualifiedSubject.findMany({ where: { OR: [{ levelId: q.levelId }, { subjectId: q.subjectId }, ...(level?.subject.trackId ? [{ trackId: level.subject.trackId }] : [])] }, select: { teacherId: true } })
+  return prisma.teacher.findMany({ where: { AND: [teachersOfPlaceWhere(q.campusId), { isActive: true, id: { in: [...new Set(rows.map((t) => t.teacherId))] } }] }, orderBy: { firstName: 'asc' }, select: { id: true, firstName: true, lastName: true } })
+}
+
 /** Everything about the place and the level read once, then `check` any time without the database. */
 export async function timesOf(q: Queue) {
   const level = await prisma.level.findUnique({ where: { id: q.levelId }, select: { name: true, numberOfSessions: true, numberOfMonths: true, subject: { select: { name: true, trackId: true } } } })
   if (!level) throw new WaitingError('NOT_FOUND', 'Level not found · المستوى مش موجود', 404)
-  const [campus, rooms, dayCounts, booked, settings, qualified, travel] = await Promise.all([
+  const [campus, rooms, dayCounts, booked, settings, people, travel] = await Promise.all([
     prisma.campus.findUnique({ where: { id: q.campusId }, select: { roomMode: true } }),
     prisma.room.findMany({ where: { campusId: q.campusId, isActive: true }, orderBy: { capacity: 'asc' }, select: { id: true, name: true, capacity: true } }),
     prisma.roomDayCount.findMany({ where: { campusId: q.campusId }, select: { dayOfWeek: true, count: true } }),
     bookingsAt(q.campusId), getRoomsSettings(),
-    prisma.teacherQualifiedSubject.findMany({ where: { OR: [{ levelId: q.levelId }, { subjectId: q.subjectId }, ...(level.subject.trackId ? [{ trackId: level.subject.trackId }] : [])] }, select: { teacherId: true } }),
+    qualifiedIn(q),
     travelPairs(),
   ])
-  const people = await prisma.teacher.findMany({ where: { AND: [teachersOfPlaceWhere(q.campusId), { isActive: true, id: { in: [...new Set(qualified.map((t) => t.teacherId))] } }] }, orderBy: { firstName: 'asc' }, select: { id: true, firstName: true, lastName: true } })
   const teachers = await Promise.all(people.map(async (t) => ({ id: t.id, name: `${t.firstName} ${t.lastName}`.trim(), hours: await teacherHours(t.id), others: await teacherSlots(t.id) })))
   const counts = new Map(dayCounts.map((c) => [c.dayOfWeek, c.count]))
   const minutes = settings.sessionMinutes

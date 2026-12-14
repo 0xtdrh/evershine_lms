@@ -29,6 +29,7 @@ import { useWantedTimes } from '@/components/register/WantedTimes'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { ChildrenList, courseLevel, type Ref, type WaitingData, type Wish, type WStudent } from '@/components/waiting/ChildrenList'
 import { Queues } from '@/components/waiting/Queues'
+import { Results } from '@/components/waiting/Results'
 import { WaitingSettingsCard } from '@/components/waiting/WaitingSettingsCard'
 
 interface Course { id: string; name: string }
@@ -45,7 +46,8 @@ export default function WaitingListPage() {
   const queryClient = useQueryClient()
   const canSettings = can('platform_settings', 'update')
   const [tab, setTab] = useUrlTab()
-  const view = tab === 'children' || (tab === 'settings' && canSettings) ? tab : 'queues'
+  const canResults = can('business_growth', 'read')
+  const view = tab === 'children' || (tab === 'results' && canResults) || (tab === 'settings' && canSettings) ? tab : 'queues'
   const [queue, setQueue] = useState<string | null>(null)
   // a link to one queue (the customer's file)
   useEffect(() => { const q = new URLSearchParams(location.search).get('queue'); if (q) setQueue(q) }, [])
@@ -166,10 +168,12 @@ export default function WaitingListPage() {
         <TabsList>
           <TabsTrigger value="queues">{L('Queues', 'الطوابير')}</TabsTrigger>
           <TabsTrigger value="children">{L('Children', 'الأطفال')}</TabsTrigger>
+          {canResults && <TabsTrigger value="results">{L('Results', 'النتايج')}</TabsTrigger>}
           {canSettings && <TabsTrigger value="settings">{L('Settings', 'الإعدادات')}</TabsTrigger>}
         </TabsList>
       </Tabs>
 
+      {view === 'results' && <Results campusId={wf.campus} />}
       {view === 'settings' && <WaitingSettingsCard courses={courses} />}
       {view === 'queues' && (
         <Queues selected={queue} onSelect={setQueue} campuses={campuses} campusId={wf.campus} onCampus={(campus) => setWf({ campus })} canOpenGroup={can('class_sections', 'create')} canAsk={canCancelWish}

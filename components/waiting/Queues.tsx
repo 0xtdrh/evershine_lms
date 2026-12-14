@@ -22,6 +22,7 @@ import type { QueueCard, QueueDetail } from '@/lib/waiting/queues'
 import { ageText, daysText, type Ref } from './ChildrenList'
 import { OfferSeatsDialog, OpenGroupDialog } from './OpenGroup'
 import { ChildAnswer, ReadyPanel } from './ReadyPanel'
+import { WorkshopButton, WorkshopPanel } from './WorkshopPanel'
 
 type Child = QueueDetail['children'][number]
 const STATE: Record<QueueState, { label: () => string; tone: Tone }> = {
@@ -94,7 +95,15 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
             )}
             {opening && <OpenGroupDialog q={q} onClose={() => setOpening(false)} />}
             {offering && <OfferSeatsDialog q={q} group={offering} onClose={() => setOffering(null)} />}
-            {canAsk && q.level && !allOffered(q) && <ReadyPanel q={q} />}
+            {q.closed && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="queue-closed">{L('This course is not offered in this branch any more. Who waits keeps his place; nobody new can ask for it here.', 'الكورس ده مابقاش متاح في الفرع ده. اللي مستني دوره محفوظ، ومحدش جديد يقدر يطلبه هنا.')}</p>}
+            {q.soon && <p className="rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700" data-testid="queue-soon">{L(`${children(q.soon.count)} more finish ${q.soon.from} within a month and will want this level.`, `${children(q.soon.count)} كمان بيخلّصوا ${q.soon.from} خلال شهر وهيحتاجوا المستوى ده.`)}</p>}
+            {canAsk && q.level && (
+              <div className="flex flex-wrap gap-2 [&>section]:w-full">
+                {!allOffered(q) && <ReadyPanel q={q} />}
+                <WorkshopButton q={q} />
+              </div>
+            )}
+            <WorkshopPanel q={q} canEdit={canAsk} />
 
             {q.groups.length > 0 && (
               <section className="space-y-2">
@@ -127,7 +136,8 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                         {c.busy && <StatusPill tone="new">{L('Has an offer in another group, or is in one', 'معاه عرض في جروب تاني، أو جوّه جروب')}</StatusPill>}
                         {c.from && <StatusPill tone="new">{L(`From ${c.from}, agreed to come`, `من ${c.from} ووافق ييجي`)}</StatusPill>}
                         {c.first && <StatusPill tone="new">{L('First in line', 'أول الدور')}</StatusPill>}
-                        {c.missedOffers >= MAX_MISSED && <StatusPill tone="bad">{L('Call the family', 'كلّم العيلة')}</StatusPill>}
+                        {c.callDue && <StatusPill tone={c.missedOffers >= MAX_MISSED ? 'bad' : 'wait'}>{L('Call the family', 'كلّم العيلة')}</StatusPill>}
+                        {c.ageOut && <StatusPill tone="wait">{c.ageOut === 'NOW' ? L('Older than this course', 'أكبر من سن الكورس') : L('Soon too old for this course', 'قرّب يعدّي سن الكورس')}{q.nextTrack && ` · ${L(`suits ${q.nextTrack}`, `يناسبه ${q.nextTrack}`)}`}</StatusPill>}
                         {c.late && <StatusPill tone="bad">{L('Has late invoices', 'عليه متأخرات')}</StatusPill>}
                         {c.excluded && <StatusPill tone="bad">{L('Left before without paying', 'خرج قبل كده علشان الدفع')}</StatusPill>}
                         {c.sibling && <StatusPill tone="neutral">{L(`With ${c.sibling} (same family)`, `مع ${c.sibling} (نفس العيلة)`)}</StatusPill>}
@@ -170,6 +180,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
               </div>
               <div>
                 <p className="text-2xl font-bold">{q.waiting}{q.level && <span className="text-base font-normal text-slate-500"> / {q.needed}</span>}</p>
+                {q.closed && <p className="text-xs text-amber-800">{L('Not offered in this branch any more', 'مابقاش متاح في الفرع ده')}</p>}
                 {q.join && <p className="text-xs text-sky-700">{L(`With ${q.join.campus.name} (${q.join.waiting}) there is enough for a group`, `مع ${q.join.campus.name} (${q.join.waiting}) تكفّوا جروب`)}</p>}
                 <p className="text-xs text-slate-600">{hint(q)}{q.confirmed !== null && <strong className="text-emerald-700"> · {L(`${q.confirmed} confirmed the time`, `${q.confirmed} أكدوا الميعاد`)}</strong>}</p>
               </div>

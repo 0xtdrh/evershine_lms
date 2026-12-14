@@ -9,6 +9,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { waitingRows } from '@/lib/waiting/count'
 import { checkPermission } from '@/lib/rbac'
 import type { Places } from '@/lib/places/server'
 import { cairoToday, ageOn, cairoYmd } from '@/lib/dates/cairo'
@@ -254,16 +255,19 @@ export async function businessGrowth(user: { id: string; role: string }, places:
     where: { status: 'ACTIVE', isActive: true, kind: { notIn: ['RECORDED'] }, ...(places.all ? {} : { campusId: { in: places.campusIds } }) },
     select: { id: true, className: true, maxStudents: true, levelId: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } },
   })
-  const waiting = await prisma.waitingListEntry.groupBy({ by: ['levelId'], where: { status: 'WAITING', ...(places.all ? {} : { campusId: { in: places.campusIds } }) }, _count: { _all: true } })
-  const waitingBy = new Map(waiting.map((w) => [w.levelId ?? '', w._count._all]))
+  const waiting = await waitingRows(places.all ? {} : { campusId: { in: places.campusIds } })
+  const waitingBy = new Map<string, number>()
+  for (const w of waiting) waitingBy.set(w.levelId ?? '', (waitingBy.get(w.levelId ?? '') ?? 0) + 1)
+  // a level may have children waiting and no group yet, so its name comes from the level itself
+  const waitedLevels = new Map((await prisma.level.findMany({ where: { id: { in: [...waitingBy.keys()].filter(Boolean) } }, select: { id: true, name: true, subject: { select: { name: true } } } })).map((l) => [l.id, `${l.subject.name} — ${l.name}`]))
   const limited = activeGroups.filter((g) => g.maxStudents)
   const seats = limited.reduce((a, g) => a + (g.maxStudents ?? 0), 0), filled = limited.reduce((a, g) => a + Math.min(g._count.enrollments, g.maxStudents ?? 0), 0)
   const full = limited.filter((g) => g._count.enrollments >= (g.maxStudents ?? 0))
   const fullWithWaiting = full.filter((g) => g.levelId && (waitingBy.get(g.levelId) ?? 0) > 0).length
   const capacity = {
     groups: activeGroups.length, limitedGroups: limited.length, seats, filled, fillPct: pct(filled, seats), fullGroups: full.length, fullWithWaiting,
-    waiting: waiting.reduce((a, w) => a + w._count._all, 0),
-    waitingByLevel: waiting.filter((w) => w.levelId).map((w) => ({ level: groups.size ? [...groups.values()].find((g) => g.levelId === w.levelId)?.level ?? w.levelId! : w.levelId!, count: w._count._all })).sort((a, b) => b.count - a.count).slice(0, 8),
+    waiting: waiting.length,
+    waitingByLevel: [...waitingBy].filter(([id]) => id).map(([id, count]) => ({ level: waitedLevels.get(id) ?? '', count })).sort((a, b) => b.count - a.count).slice(0, 8),
     avgPerGroup: activeGroups.length ? r2(activeGroups.reduce((a, g) => a + g._count.enrollments, 0) / activeGroups.length) : null,
   }
 

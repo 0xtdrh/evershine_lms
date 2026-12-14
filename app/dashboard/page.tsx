@@ -27,6 +27,7 @@ import {
   MapPin, School, Wallet, ReceiptText, Banknote, BarChart2, AlertOctagon
 } from 'lucide-react'
 import { TodaySessions } from '@/components/dashboard/TodaySessions'
+import { WaitingNeedsCard } from '@/components/dashboard/WaitingNeedsCard'
 import { HomeNumbersCard } from '@/components/dashboard/HomeNumbersCard'
 import { HomeArranger, useHomeCards } from '@/components/dashboard/HomeArranger'
 import type { HomeCard } from '@/lib/home/cards'
@@ -295,6 +296,7 @@ export default function DashboardPage() {
       {isStaffHome && show('sessions') && <div style={ord('sessions')}><TodaySessions /></div>}
       {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href="/dashboard/accountant/fees" icon={Banknote} need={['fees', 'read']} /></div>}
       {isStaffHome && show('complaints') && <div style={ord('complaints')}><HomeNumbersCard screen="complaints" title={['Open complaints', 'الشكاوى المفتوحة']} href="/dashboard/complaints" icon={AlertOctagon} need={['complaints', 'read']} /></div>}
+      {isStaffHome && show('needs') && <div className="empty:hidden" style={ord('needs')}><WaitingNeedsCard /></div>}
       {isStaffHome && show('insights') && <div style={ord('insights')}><RoleInsights /></div>}
       {/* 6-3: «needed from you» cards (students, staff) */}
       {role !== 'PARENT' && role !== 'GUARDIAN' && show('spotlight') && <div style={ord('spotlight')}><SpotlightCards /></div>}

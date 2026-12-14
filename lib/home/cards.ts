@@ -10,6 +10,7 @@ export const HOME_CARDS = {
   quick: { en: 'Quick buttons', ar: 'الأزرار السريعة' },
   money: { en: 'Money today', ar: 'فلوس النهارده' },
   complaints: { en: 'Open complaints', ar: 'الشكاوى المفتوحة' },
+  needs: { en: 'Groups we can open now', ar: 'جروبات نقدر نفتحها دلوقتي' },
   insights: { en: 'Your numbers', ar: 'أرقامك' },
   spotlight: { en: 'Needed from you', ar: 'مطلوب منك' },
   announcements: { en: 'Announcements', ar: 'الإعلانات' },
@@ -34,9 +35,9 @@ const STAFF_BASE: HomeCard[] = ['tasks', 'quick', 'insights', 'spotlight', 'anno
 export const ROLE_HOME: Record<string, HomeCard[]> = {
   SECRETARY: ['tasks', 'sessions', 'quick', 'spotlight', 'followups', 'announcements', 'insights', 'app', 'numbers', 'shortcuts', 'activity'],
   ACCOUNTANT: ['tasks', 'money', 'quick', 'insights', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
-  BRANCH_MANAGER: ['tasks', 'insights', 'sessions', 'complaints', 'quick', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
-  ADMIN: ['tasks', 'insights', 'quick', 'sessions', 'money', 'complaints', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
-  SUPER_ADMIN: ['tasks', 'insights', 'quick', 'sessions', 'money', 'complaints', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
+  BRANCH_MANAGER: ['tasks', 'needs', 'insights', 'sessions', 'complaints', 'quick', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
+  ADMIN: ['tasks', 'needs', 'insights', 'quick', 'sessions', 'money', 'complaints', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
+  SUPER_ADMIN: ['tasks', 'needs', 'insights', 'quick', 'sessions', 'money', 'complaints', 'spotlight', 'announcements', 'followups', 'app', 'numbers', 'shortcuts', 'activity'],
   // owner's answer (recommended in the design): the instructor starts with «my sessions today»
   TEACHER: ['sessions', 'tasks', 'insights', 'excuses', 'ratings', 'shifts', 'links', 'app'],
 }

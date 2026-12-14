@@ -3886,6 +3886,46 @@ model WaitingPollAnswer {
   @@unique([pollId, studentId])
 }
 
+/// Waiting list batch 5 (14/12): one free session for the children of a queue (lib/waiting/workshop.ts). No money, no place lost. Plain ids on purpose.
+model WaitingWorkshop {
+  id          String    @id @default(cuid())
+  campusId    String    @db.VarChar(40)
+  subjectId   String    @db.VarChar(40)
+  levelId     String    @db.VarChar(40)
+  title       String    @db.VarChar(80)
+  /// YYYY-MM-DD and HH:MM, Cairo
+  date        String    @db.VarChar(10)
+  time        String    @db.VarChar(5)
+  minutes     Int
+  /// null = no limit
+  maxKids     Int?
+  note        String?   @db.VarChar(300)
+  cancelledAt DateTime?
+  createdById String    @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+
+  guests WaitingWorkshopGuest[]
+
+  @@index([levelId, campusId, date])
+}
+
+model WaitingWorkshopGuest {
+  id           String    @id @default(cuid())
+  workshopId   String
+  studentId    String    @db.VarChar(40)
+  /// null = no answer yet
+  coming       Boolean?
+  answeredAt   DateTime?
+  answeredById String?   @db.VarChar(40)
+  /// ticked on the day; null = not ticked
+  came         Boolean?
+
+  workshop WaitingWorkshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@unique([workshopId, studentId])
+  @@index([studentId])
+}
+
 /// Failed sign-in attempts, used to slow down password guessing
 /// (lib/auth/login-throttle.ts). Only failures are stored; rows older than a
 /// day are removed automatically. No relation to User on purpose: attempts on

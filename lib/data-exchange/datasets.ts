@@ -159,14 +159,16 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
     }
     case 'waitingList': {
       const rows = await prisma.waitingListEntry.findMany({
-        where: AND({ status: 'WAITING' }, campusWhere(places), onlyCampus) as Prisma.WaitingListEntryWhereInput,
+        where: waitingWhere(AND(campusWhere(places), onlyCampus) as Prisma.WaitingListEntryWhereInput),
         include: { student: { select: { firstName: true, lastName: true, guardians: { select: { phoneNumber: true }, take: 1 } } }, level: { select: { name: true } }, subject: { select: { name: true } }, campus: { select: { name: true } } },
         orderBy: { createdAt: 'asc' }, take: LIMIT,
       })
       const groups = new Map((await prisma.classSection.findMany({ where: { id: { in: rows.map((r) => r.classSectionId).filter((x): x is string => !!x) } }, select: { id: true, className: true, sectionName: true } })).map((g) => [g.id, groupLabel(g)]))
-      return rows.map((w) => ({
+      // one row per child and queue, the number every screen says; the groups he asked for are together in it
+      const same = (a: (typeof rows)[number], b: (typeof rows)[number]) => a.studentId === b.studentId && a.campusId === b.campusId && a.subjectId === b.subjectId && a.levelId === b.levelId
+      return rows.filter((w, i) => rows.findIndex((x) => same(x, w)) === i).map((w) => ({
         student: fullName(w.student), phone: w.student?.guardians[0]?.phoneNumber ?? '', level: `${w.subject?.name ?? ''} — ${w.level?.name ?? ''}`,
-        group: (w.classSectionId && groups.get(w.classSectionId)) ?? '', campus: w.campus?.name ?? '', since: ymd(w.createdAt),
+        group: rows.filter((x) => same(x, w)).map((x) => x.classSectionId && groups.get(x.classSectionId)).filter(Boolean).join(' / '), campus: w.campus?.name ?? '', since: ymd(w.createdAt),
       }))
     }
     case 'movements': {

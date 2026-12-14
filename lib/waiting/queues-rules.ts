@@ -12,10 +12,13 @@ export interface WaitingSettings {
   needed: Record<string, number>
   /** the city (key of lib/places/egypt.ts) of a place that has none written */
   city: string
+  /** a family that waits is called every so many days */
+  callDays: number
 }
-export const DEFAULT_WAITING: WaitingSettings = { defaultNeeded: 5, needed: {}, city: 'hurghada' }
+export const DEFAULT_WAITING: WaitingSettings = { defaultNeeded: 5, needed: {}, city: 'hurghada', callDays: 30 }
 const count = z.number().int().min(1).max(50)
-export const waitingSettingsSchema = z.object({ defaultNeeded: count.optional(), needed: z.record(z.string().max(40), count.nullable()).optional(), city: z.string().refine((c) => !!cityOf(c), { message: 'Unknown city · مدينة مش معروفة' }).optional() })
+const days = z.number().int().min(7).max(120)
+export const waitingSettingsSchema = z.object({ defaultNeeded: count.optional(), callDays: days.optional(), needed: z.record(z.string().max(40), count.nullable()).optional(), city: z.string().refine((c) => !!cityOf(c), { message: 'Unknown city · مدينة مش معروفة' }).optional() })
 
 /** Saved over the defaults; a level set to null goes back to the general rule. */
 export function mergeWaiting(old: Partial<WaitingSettings> | null | undefined, next?: z.infer<typeof waitingSettingsSchema>): WaitingSettings {
@@ -24,7 +27,8 @@ export function mergeWaiting(old: Partial<WaitingSettings> | null | undefined, n
   for (const [k, v] of Object.entries({ ...(old?.needed ?? {}), ...(next?.needed ?? {}) })) if (ok(v)) needed[k] = v
   const d = next?.defaultNeeded ?? old?.defaultNeeded
   const city = next?.city ?? old?.city
-  return { defaultNeeded: ok(d) ? d : DEFAULT_WAITING.defaultNeeded, needed, city: cityOf(city) ? city! : DEFAULT_WAITING.city }
+  const call = next?.callDays ?? old?.callDays
+  return { callDays: days.safeParse(call).success ? call! : DEFAULT_WAITING.callDays, defaultNeeded: ok(d) ? d : DEFAULT_WAITING.defaultNeeded, needed, city: cityOf(city) ? city! : DEFAULT_WAITING.city }
 }
 
 /** How many open a group: the level's own number > the minimum of the group policies > the general number. */

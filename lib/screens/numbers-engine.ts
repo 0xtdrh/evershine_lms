@@ -183,13 +183,14 @@ async function invoiceNumbers(keys: string[], places: Places) {
 }
 
 async function waitingNumbers(keys: string[], places: Places) {
-  const base = { status: 'WAITING', ...campusWhere(places) }
+  const { waitingCount } = await import('@/lib/waiting/count')
+  const base = campusWhere(places)
   const out: Record<string, Omit<NumberValue, 'key' | 'en' | 'ar'>> = {}
   await Promise.all(keys.map(async (k) => {
-    if (k === 'WAITING') out[k] = { value: await prisma.waitingListEntry.count({ where: base as never }) }
-    if (k === 'WAIT_LONG') out[k] = { value: await prisma.waitingListEntry.count({ where: { ...base, createdAt: { lt: new Date(Date.now() - 14 * DAY) } } as never }) }
-    if (k === 'FOR_GROUP') out[k] = { value: await prisma.waitingListEntry.count({ where: { ...base, classSectionId: { not: null } } as never }) }
-    if (k === 'NEW_WEEK') out[k] = await weekPair((from, to) => prisma.waitingListEntry.count({ where: { ...base, createdAt: { gte: from, ...(to ? { lt: to } : {}) } } as never }))
+    if (k === 'WAITING') out[k] = { value: await waitingCount(base) }
+    if (k === 'WAIT_LONG') out[k] = { value: await waitingCount({ ...base, createdAt: { lt: new Date(Date.now() - 14 * DAY) } }) }
+    if (k === 'FOR_GROUP') out[k] = { value: await waitingCount({ ...base, classSectionId: { not: null } }) }
+    if (k === 'NEW_WEEK') out[k] = await weekPair((from, to) => waitingCount({ ...base, createdAt: { gte: from, ...(to ? { lt: to } : {}) } }))
   }))
   return out
 }

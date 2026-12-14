@@ -37,7 +37,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
     if (type === 'NEXT_MONTH_MONEY' || type === 'RENEWAL_REQUEST') return '/dashboard/parent-home?sheet=renewal'
     if (type === 'FEEDBACK_REQUEST') return '/dashboard/parent-home?sheet=rating'
     if (type === 'WEEKLY_DIGEST') return id ? `/dashboard/week?w=${id}` : '/dashboard/week'
-    if (type === 'GROUP_GATHERING' || type === 'WAITING_POLL') return '/dashboard/parent-home' // the seat offer / «the seat is kept» are there
+    if (type === 'GROUP_GATHERING' || type === 'WAITING_POLL' || type === 'WAITING_LIST') return '/dashboard/parent-home' // the seat offer / «the seat is kept» are there
     if (FAMILY_SESSIONS.includes(type)) return CHILD('sessions')
     if (FAMILY_LEVEL.includes(type)) return CHILD('level')
     if (FAMILY_PROFILE.includes(type)) return CHILD('profile')

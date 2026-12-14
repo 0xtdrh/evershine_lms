@@ -233,7 +233,15 @@ export type ActionInput =
 
 /** The same call in the contact log of the children who wait, so the desk sees it on the queue (never back into this file). */
 async function mirrorCall(guardianId: string | null, channel: 'CALL' | 'WHATSAPP', outcome: string | null, note: string | null, userId: string) {
-  for (const studentId of new Set((await waitsOf(guardianId)).map((w) => w.studentId))) {
+  const waits = await waitsOf(guardianId)
+  for (const studentId of new Set(waits.map((w) => w.studentId))) {
+    // an answer about waiting moves the queue exactly like a call from the list itself
+    const queued = outcome === 'NO_ANSWER' || outcome === 'INTERESTED' ? outcome : null
+    if (queued) {
+      const { logCall } = await import('@/lib/waiting/calls')
+      await logCall({ entryId: waits.find((w) => w.studentId === studentId)!.id, studentId, outcome: queued, note: note ?? undefined, userId, channel, fromCrm: true }).catch((e) => console.error('[CRM_CALL]', e))
+      continue
+    }
     await logContact({ studentId, guardianId, channel, reason: 'WAITING', summary: note || (outcome === 'NO_ANSWER' ? 'No answer · ماردوش' : 'Contacted · اتكلموا'), userId, fromCrm: true }).catch((e) => console.error('[CRM_CALL]', e))
   }
 }

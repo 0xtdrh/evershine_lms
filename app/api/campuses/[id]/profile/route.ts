@@ -7,6 +7,7 @@
 import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { waitingCount } from '@/lib/waiting/count'
 import { errors, successResponse } from '@/lib/api-response'
 import { loadPlaces, teachersOfPlaceWhere } from '@/lib/places/server'
 import { allowsCampus } from '@/lib/places/rules'
@@ -38,7 +39,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     prisma.feePayment.aggregate({ where: { status: 'COMPLETED', paymentDate: { gte: monthStart }, invoice: { student: { campusId: id } } }, _sum: { amount: true } }),
     prisma.refund.findMany({ where: { status: 'APPROVED', approvedAt: { gte: monthStart } }, select: { studentId: true, amount: true } }),
     prisma.feeInvoice.count({ where: { student: { campusId: id }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date() } } }),
-    prisma.waitingListEntry.count({ where: { campusId: id, status: 'WAITING' } }),
+    waitingCount({ campusId: id }),
     campus.managerUserId ? prisma.user.findUnique({ where: { id: campus.managerUserId }, select: { displayName: true, email: true } }) : null,
   ])
   // Refund has no relation to Student: keep only this branch's students.

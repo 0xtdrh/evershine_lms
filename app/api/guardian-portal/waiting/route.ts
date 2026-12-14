@@ -4,9 +4,10 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { guardianOfUser } from '@/lib/accounts/engine'
-import { askRecorded, familyWaits, leaveWait, saveWaitTimes, takeElsewhere } from '@/lib/waiting/family'
+import { askRecorded, entryOf, familyWaits, leaveWait, saveWaitTimes, takeElsewhere } from '@/lib/waiting/family'
 import { familyStepSchema, type FamilyStep } from '@/lib/waiting/family-rules'
 import { WaitingError } from '@/lib/waiting/offers'
+import { answerWorkshop } from '@/lib/waiting/workshop'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
       case 'TIMES': return successResponse(await saveWaitTimes({ ...me, times: v.times }))
       case 'SEAT': return successResponse(await takeElsewhere({ ...me, groupId: v.groupId }))
       case 'RECORDED': return successResponse(await askRecorded(me))
+      case 'WORKSHOP': return successResponse(await answerWorkshop({ id: v.workshopId, studentId: (await entryOf(v.entryId, f.students)).studentId, yes: v.coming, userId: f.userId, students: f.students }))
       case 'LEAVE': return successResponse(await leaveWait({ ...me, reason: v.reason }))
     }
   } catch (e) {

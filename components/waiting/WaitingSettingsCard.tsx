@@ -23,9 +23,9 @@ export function WaitingSettingsCard({ courses }: { courses: { id: string; name: 
   const levels = useQuery({ queryKey: ['levels', course], queryFn: () => fetchApi<{ id: string; name: string }[]>(`/api/levels?subjectId=${course}`), enabled: !!course })
   const save = useMutation({
     mutationFn: () => {
-      const { all, city, ...rest } = edit
+      const { all, city, call, ...rest } = edit
       const needed = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ? Number(v) : null]))
-      return fetchApi('/api/waiting-list/settings', { method: 'PUT', body: JSON.stringify({ ...(all && { defaultNeeded: Number(all) }), ...(city && { city }), needed }) })
+      return fetchApi('/api/waiting-list/settings', { method: 'PUT', body: JSON.stringify({ ...(all && { defaultNeeded: Number(all) }), ...(city && { city }), ...(call && { callDays: Number(call) }), needed }) })
     },
     onSuccess: async () => {
       notify.success(L('Saved', 'اتحفظ'))
@@ -44,6 +44,13 @@ export function WaitingSettingsCard({ courses }: { courses: { id: string; name: 
           <span className="text-xs text-slate-500">{L('Used when the group policies set no minimum', 'بيتحسب لو سياسات الجروبات مفيهاش حد أدنى')}</span>
         </span>
         <input type="number" inputMode="numeric" min={1} max={50} required className={`${field} w-20 text-center`} value={edit.all ?? String(s.defaultNeeded)} onChange={(e) => setEdit({ ...edit, all: e.target.value })} />
+      </label>
+      <label className="flex items-center justify-between gap-3 text-sm">
+        <span>
+          <span className="block font-medium">{L('Call a waiting family every (days)', 'مكالمة للعيلة المستنية كل كام يوم')}</span>
+          <span className="text-xs text-slate-500">{L('Counted from the last time you talked', 'بتتحسب من آخر مرة اتكلمتوا')}</span>
+        </span>
+        <input type="number" inputMode="numeric" min={7} max={120} required className={`${field} w-20 text-center`} value={edit.call ?? String(s.callDays)} onChange={(e) => setEdit({ ...edit, call: e.target.value })} />
       </label>
       <div className="space-y-2">
         <p className="text-sm font-medium">{L('A different number for a level', 'رقم مختلف لمستوى معيّن')}</p>

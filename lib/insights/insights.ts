@@ -6,6 +6,7 @@
 
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
+import { waitingCount } from '@/lib/waiting/count'
 import { cairoYmd, ymdKey, addDays } from '@/lib/dates/cairo'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { prepaidTotal } from '@/lib/wallet/engine'
@@ -124,7 +125,7 @@ export async function secretaryMetrics(campusId?: string | null): Promise<Metric
     prisma.contactLog.count({ where: { followUpAt: { lt: endOfToday }, followUpDoneAt: null, ...(campusId && { campusId }) } }),
     overdue(campusId),
     waitingItems(campusId),
-    prisma.waitingListEntry.count({ where: { status: 'WAITING', ...(campusId && { campusId }) } }),
+    waitingCount(campusId ? { campusId } : {}),
     birthdayPeople({ days: 0, kinds: ['STUDENT'], campusId }),
     sessionCounts(campusId),
   ])

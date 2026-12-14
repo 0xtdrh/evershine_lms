@@ -8,7 +8,7 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, MapPin, MonitorPlay, Share2 } from 'lucide-react'
+import { Clock, Hammer, MapPin, MonitorPlay, Share2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { shareLink } from '@/lib/share-link'
@@ -29,6 +29,7 @@ const DONE: Record<FamilyStep['do'], () => string> = {
   TIMES: () => L('Saved. We look for a group at your times', 'اتسجلت. هندوّر على جروب في مواعيدكم'),
   SEAT: () => L('The seat is kept for you. Answer at the top of the page', 'المكان اتحجز ليكم. ردوا من أول الصفحة'),
   RECORDED: () => L('We got it. The branch will call you', 'وصلنا. الفرع هيكلمكم'),
+  WORKSHOP: () => L('Saved. You can change it until the day', 'اتسجلت. تقدروا تغيّروها لحد يومها'),
   LEAVE: () => L('Done. Come back any time', 'تمام. أهلاً بيكم في أي وقت'),
 }
 
@@ -43,7 +44,7 @@ function WaitingCard({ w }: { w: FamilyWait }) {
       notify.success(DONE[b.do](), { id: 'waiting-card' })
       setSheet(null)
       if (b.do === 'SEAT') window.scrollTo({ top: 0, behavior: 'smooth' })
-      await qc.invalidateQueries({ queryKey: b.do === 'TIMES' || b.do === 'RECORDED' ? KEY : undefined })
+      await qc.invalidateQueries({ queryKey: b.do !== 'SEAT' && b.do !== 'LEAVE' ? KEY : undefined })
     },
     onError: (e: Error) => { notify.error(e.message); void qc.invalidateQueries({ queryKey: KEY }) },
   })
@@ -64,6 +65,18 @@ function WaitingCard({ w }: { w: FamilyWait }) {
         <div className="space-y-1">
           <div className="flex gap-1" aria-hidden>{Array.from({ length: Math.min(g.needed, 12) }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < g.count ? 'bg-emerald-500' : 'bg-slate-200'}`} />)}</div>
           <p className="text-xs text-slate-600">{full ? L('Enough children for a group. We tell you the time as soon as it is ready.', 'العدد كفّى لجروب. هنبلغكم بالميعاد أول ما يجهز.') : L(`${g.count} of ${g.needed} for a new group. We tell you as soon as there is a seat.`, `${g.count} من ${g.needed} لجروب جديد. هنبلغكم أول ما يكون فيه مكان.`)}</p>
+        </div>
+      )}
+      {w.workshop && (
+        <div className="space-y-2 rounded-xl border border-violet-200 bg-violet-50 p-3" data-testid="waiting-workshop">
+          <p className="flex items-center gap-2 text-sm font-bold text-violet-950"><Hammer className="h-4 w-4 shrink-0" aria-hidden />{L(`A free workshop: ${w.workshop.title}`, `ورشة مجانية: ${w.workshop.title}`)}</p>
+          <p className="text-sm text-violet-900">{new Date(`${w.workshop.date}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })} · <span dir="ltr">{w.workshop.time}</span> · {w.branch}{w.workshop.note && <span className="block text-xs">{w.workshop.note}</span>}</p>
+          <div className="flex gap-2">
+            {([[true, L('We are coming', 'جايين')], [false, L('We cannot', 'مش هنقدر')]] as const).map(([coming, text]) => (
+              <button key={text} type="button" aria-pressed={w.workshop!.coming === coming} disabled={send.isPending || w.workshop!.coming === coming} onClick={() => send.mutate({ do: 'WORKSHOP', entryId: w.entryId, workshopId: w.workshop!.id, coming })}
+                className={`min-h-11 flex-1 rounded-xl border text-sm font-bold ${w.workshop!.coming === coming ? 'border-violet-700 bg-violet-700 text-white' : 'border-violet-300 bg-white text-violet-900 disabled:opacity-50'}`}>{w.workshop!.coming === coming ? `✓ ${text}` : text}</button>
+            ))}
+          </div>
         </div>
       )}
       {w.level && (

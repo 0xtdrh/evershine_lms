@@ -113,6 +113,8 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     where: { isActive: true, OR: [{ kind: 'MAIN' }, { kind: 'PARTNER', openToPublic: true }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : []), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' }, classSections: { some: { isActive: true } } }, // S879 (owner 12/12): a place with no group at all (e.g. the company record) is not a branch families can pick
     select: { id: true, name: true }, orderBy: { name: 'asc' },
   })
+  const { isLevelOfferedIn } = await import('@/lib/delivery/catalog')
+  const given = await Promise.all(branches.map(async (b) => linkGroup?.campusId === b.id || shaped.some((g) => g.campusId === b.id) || isLevelOfferedIn(level.id, b.id)))
   const settings = await (await import('@/lib/accounts/engine')).getAccountsSettings()
   // 13/12: the level test was taken before choosing → its answer replaces «learned before?»
   const result = (await (await import('@/lib/tests/path')).familyPaths(guardian.id, [person])).get(person.key)?.level ?? null
@@ -128,7 +130,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     level: { id: level.id, name: level.name, course: level.subject?.name ?? '', perMonth: level.pricingType === 'MONTHLY' },
     code: code?.row ? { code: code.code, kind: code.row.kind, value: code.row.value } : null,
     online: modes.includes('ONLINE') ? shaped.filter((g) => g.online) : null,
-    branch: modes.includes('BRANCH') ? branches.map((b) => ({ ...b, groups: shaped.filter((g) => !g.online && g.campusId === b.id) })) : null,
+    branch: modes.includes('BRANCH') ? branches.filter((_, i) => given[i]).map((b) => ({ ...b, groups: shaped.filter((g) => !g.online && g.campusId === b.id) })) : null,
     recorded: recorded ? {
       plans: [
         ...(recorded.oneTimePrice != null ? [{ plan: 'ONE_TIME' as const, price: Number(recorded.oneTimePrice), days: null as number | null }] : []),

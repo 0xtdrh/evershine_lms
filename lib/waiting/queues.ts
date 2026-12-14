@@ -8,11 +8,15 @@ import { cityOf } from '@/lib/places/egypt'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { resolvePolicy } from '@/lib/groups/policy'
 import { groupSeats } from '@/lib/groups/capacity'
+import { levelOffered, offeredMap } from '@/lib/delivery/catalog'
 import { cairoToday } from '@/lib/dates/cairo'
 import { confirmedByQueue, pollView } from './polls'
 import { busyChildren } from './offers'
+import { lastTalks, demandSoon } from './follow'
+import { ageOut, callDue } from './follow-rules'
 import { offerGroup, sourceText, TURN_ORDER } from './rules'
 import { wantedTimes } from './times'
+import { workshopView } from './workshop'
 import { byWork, DEFAULT_WAITING, joinWith, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, type WaitingSettings } from './queues-rules'
 
 const DAY = 86_400_000
@@ -67,21 +71,27 @@ export async function queues(places: Places, subjectId?: string) {
     prisma.groupPolicy.findMany(),
     openGroups([...new Set(rows.map((r) => r.levelId).filter((x): x is string => !!x))], [...new Set(rows.map((r) => r.campusId))]),
   ])
+  const maybe = rows.filter((r) => callDue({ ...r, talkedAt: null }, settings.callDays, now))
+  const [talked, offered] = await Promise.all([lastTalks([...new Set(maybe.map((r) => r.studentId))]), offeredMap()])
+  const due = new Set(maybe.filter((r) => callDue({ ...r, talkedAt: talked.get(r.studentId) ?? null }, settings.callDays, now)))
   const confirmed = await confirmedByQueue([...map.entries()].map(([key, l]) => ({ key, campusId: l[0].campusId, subjectId: l[0].subjectId, levelId: l[0].levelId })))
   const cards = [...map.entries()].map(([key, list]) => {
     const q = list[0]
     const own = groups.filter((g) => g.campusId === q.campusId && g.levelId === q.levelId)
-    const offered = new Set(list.filter((r) => r.offerUntil && r.offerUntil > now).map((r) => r.studentId))
+    const asked = new Set(list.filter((r) => r.offerUntil && r.offerUntil > now).map((r) => r.studentId))
     const children = new Set(list.map((r) => r.studentId)) // a child is counted once, also when he waits for a group AND the level
-    const waiting = children.size - offered.size
+    const waiting = children.size - asked.size
     const free = freeIn(own)
     const needed = neededFor(settings, q.levelId, resolvePolicy(policies, { campusId: q.campusId, trackId: q.subject.trackId, courseId: q.subjectId, levelId: q.levelId }).minStudents)
     return {
       key, campus: { id: q.campusId, name: q.campus.name }, course: { id: q.subjectId, name: q.subject.name }, level: q.levelId ? { id: q.levelId, name: q.level?.name ?? '' } : null,
       /** said «this time suits us»; null = not asked */
       confirmed: confirmed.get(key) ?? null,
-      waiting, offered: offered.size, needed, free, state: queueState({ levelId: q.levelId, waiting, needed, free }),
-      toCall: new Set(list.filter((r) => r.missedOffers >= 2).map((r) => r.studentId)).size,
+      waiting, offered: asked.size, needed, free, state: queueState({ levelId: q.levelId, waiting, needed, free }),
+      /** due the monthly call, or two offers passed with no answer */
+      toCall: new Set(list.filter((r) => due.has(r)).map((r) => r.studentId)).size,
+      /** the course is no longer given in this place: who waits already stays, nobody new can ask for it */
+      closed: !!q.levelId && !levelOffered(offered, { id: q.levelId, subjectId: q.subjectId, trackId: q.subject.trackId }, q.campusId),
       longest: Math.max(...list.map((r) => Math.floor((now.getTime() - r.createdAt.getTime()) / DAY))),
     }
   })
@@ -113,14 +123,17 @@ export async function oneQueue(places: Places, key: string) {
   })
   const ids = [...new Set(entries.map((e) => e.studentId))]
   const today = new Date(`${cairoToday()}T00:00:00Z`)
-  const [late, unpaidExit, calls, wishes, groups, named, taken] = await Promise.all([
+  const [late, unpaidExit, calls, wishes, groups, named, taken, talked, settings, track, workshop, soon] = await Promise.all([
     prisma.feeInvoice.findMany({ where: { studentId: { in: ids }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: today } }, distinct: ['studentId'], select: { studentId: true } }),
     prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'WITHDRAWN', withdrawalReason: { in: ['NOT_PAID', 'UNPAID_AUTO'] } }, distinct: ['studentId'], select: { studentId: true } }),
     prisma.contactLog.findMany({ where: { studentId: { in: ids }, auto: false, channel: { not: 'SYSTEM' } }, orderBy: { createdAt: 'desc' }, distinct: ['studentId'], select: { studentId: true, channel: true, createdAt: true } }),
     k.levelId ? wantedTimes(k.levelId, ids) : [],
     k.levelId ? openGroups([k.levelId], [k.campusId]) : [],
     prisma.classSection.findMany({ where: { id: { in: entries.flatMap((e) => [e.classSectionId, e.offerGroupId]).filter((x): x is string => !!x) } }, select: { id: true, className: true, sectionName: true } }),
-    busyChildren(ids, k.levelId),
+    busyChildren(ids, k.levelId), lastTalks(ids), waitingSettings(),
+    prisma.academicSubject.findUnique({ where: { id: k.subjectId }, select: { track: { select: { id: true, maxAge: true } } } }),
+    k.levelId ? workshopView({ ...k, levelId: k.levelId }) : null,
+    k.levelId ? demandSoon({ all: false, campusIds: [k.campusId], groupIds: [], primary: k.campusId }) : [],
   ])
   const has = (l: { studentId: string | null }[], id: string) => l.some((x) => x.studentId === id)
   const now = Date.now()
@@ -144,13 +157,21 @@ export async function oneQueue(places: Places, key: string) {
       offerUntil: offer?.offerUntil?.toISOString() ?? null, group: g ? { id: g.id, label: `${g.className} ${g.sectionName}`.trim() } : null,
       /** cannot get an offer now: in a group of this level, or a seat of an incomplete group is offered to him */
       busy: !offer && taken.has(e.studentId),
+      /** no talk for a month, or two offers with no answer */
+      callDue: mine.some((x) => callDue({ createdAt: x.createdAt, missedOffers: x.missedOffers, talkedAt: talked.get(e.studentId) ?? null }, settings.callDays, new Date(now))),
+      /** older than the course while he waits (now, or within two months) */
+      ageOut: ageOut(e.student.dateOfBirth, track?.track?.maxAge ?? null, new Date(now)),
       late: has(late, e.studentId), excluded: has(unpaidExit, e.studentId),
       sibling: sibling ? sibling.student.fullNameAr?.split(' ')[0] || sibling.student.firstName : null,
       lastContact: call ? { channel: call.channel, at: call.createdAt.toISOString() } : null,
       times: wish ? { days: wish.days, band: wish.band } : null,
     }
   })
-  return { ...head, children, poll, groups: groups.filter((g) => g.joinable && (g.free === null || g.free > 0)) }
+  // the track a child who outgrows this one goes to
+  const max = track?.track?.maxAge
+  const nextTrack = max != null && children.some((c) => c.ageOut)
+    ? (await prisma.track.findFirst({ where: { isActive: true, id: { not: track!.track!.id }, minAge: { lte: max + 1 }, OR: [{ maxAge: null }, { maxAge: { gt: max } }] }, orderBy: { minAge: 'desc' }, select: { name: true } }))?.name ?? null : null
+  return { ...head, children, poll, workshop, nextTrack, /** finish the level before this one within a month: expected, not waiting */ soon: soon.find((d) => d.levelId === k.levelId) ?? null, groups: groups.filter((g) => g.joinable && (g.free === null || g.free > 0)) }
 }
 export type QueueDetail = NonNullable<Awaited<ReturnType<typeof oneQueue>>>
 export type QueueCard = Awaited<ReturnType<typeof queues>>[number]
