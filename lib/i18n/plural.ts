@@ -26,6 +26,7 @@ export const AR_NOUN = {
   question: { one: 'سؤال', two: 'سؤالين', few: 'أسئلة' },
   minute: { one: 'دقيقة', two: 'دقيقتين', few: 'دقايق' },
   place: { one: 'مكان', two: 'مكانين', few: 'أماكن' },
+  family: { one: 'عيلة', two: 'عيلتين', few: 'عائلات' },
   child: { one: 'طفل', two: 'طفلين', few: 'أطفال' },
   term: { one: 'ترم', two: 'ترمين', few: 'ترمات' },
   classroom: { one: 'فصل', two: 'فصلين', few: 'فصول' },

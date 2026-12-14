@@ -17,6 +17,7 @@ import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/Sp
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
 import { WelcomeCards } from '@/components/register/WelcomeCards'
 import { NextMonthCard } from '@/components/portal/NextMonthCard'
+import { ReadyPolls, useReadyPolls } from '@/components/portal/ReadyPolls'
 import { GatheringStatus, SeatOffers, TimeVotes, useGathering } from '@/components/portal/GatheringCard'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -322,6 +323,7 @@ export default function ParentHomePage() {
   }, [])
   const qc = useQueryClient()
   const [allNeeds, setAllNeeds] = useState(false)
+  const ready = useReadyPolls()
   const spotCards = useSpotlightCardCount() // «needed from you» cards (a form to fill) count too: never «all done» above them
   const closeSheet = () => { setSheet(null); qc.invalidateQueries({ queryKey: ['parent-home'] }) }
   const hour = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }))
@@ -331,7 +333,7 @@ export default function ParentHomePage() {
   if (!data && isLoading) return <Skeleton />
   if (!data) return <p className="text-sm text-rose-600">{(error as Error)?.message ?? L('Could not load', 'ماقدرناش نحمّل')}</p>
 
-  const asks = (gathering.data?.offers.length ?? 0) + (gathering.data?.votes.filter((v) => !v.answer).length ?? 0) + data.needs.length + spotCards + (firstWeek.data?.items.length ?? 0) + (guarantee.data?.items.length ?? 0)
+  const asks = (ready.data?.filter((p) => !p.answer).length ?? 0) + (gathering.data?.offers.length ?? 0) + (gathering.data?.votes.filter((v) => !v.answer).length ?? 0) + data.needs.length + spotCards + (firstWeek.data?.items.length ?? 0) + (guarantee.data?.items.length ?? 0)
   const wa = data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L('Hello, ', 'أهلاً، ')) : null
   const girlOf = (id: string) => !!data.children.find((c) => c.id === id)?.girl // U01: «ليلى خدت ختم»
   const cancelledOf = (id: string) => data.timeline.find((t) => t.studentId === id && t.status === 'CANCELLED') ?? null
@@ -371,6 +373,7 @@ export default function ParentHomePage() {
           {/* 6-3: cards made by staff (a form to fill, an important note) + the first-week and first-session questions */}
           <SeatOffers />
           <TimeVotes />
+          <ReadyPolls />
           <SpotlightCards />
           <FirstWeekCard />
           <GuaranteeCard />
@@ -384,6 +387,7 @@ export default function ParentHomePage() {
         </section>
       )}
       <TimeVotes answered />
+      <ReadyPolls answered />
 
       {/* registration د5 S420: until the child's first session — when, where, what to bring */}
       <WelcomeCards />

@@ -19,6 +19,7 @@ import { MAX_MISSED } from '@/lib/waiting/rules'
 import type { QueueState } from '@/lib/waiting/queues-rules'
 import type { QueueCard, QueueDetail } from '@/lib/waiting/queues'
 import { ageText, daysText, type Ref } from './ChildrenList'
+import { ChildAnswer, ReadyPanel } from './ReadyPanel'
 
 type Child = QueueDetail['children'][number]
 const STATE: Record<QueueState, { label: () => string; tone: Tone }> = {
@@ -50,8 +51,8 @@ function Meter({ q }: { q: QueueCard }) {
   )
 }
 
-export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOpenGroup, onChild, onAdd }: {
-  selected: string | null; onSelect: (key: string | null) => void; campuses: Ref[]; campusId: string; onCampus: (id: string) => void; canOpenGroup: boolean
+export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOpenGroup, canAsk, onChild, onAdd }: {
+  selected: string | null; onSelect: (key: string | null) => void; campuses: Ref[]; campusId: string; onCampus: (id: string) => void; canOpenGroup: boolean; canAsk: boolean
   onChild: (c: Child, q: QueueDetail) => void; onAdd?: (c: Child, q: QueueDetail) => void
 }) {
   const { dir } = useI18n()
@@ -82,6 +83,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                 </Button>
               )}
             </header>
+            {canAsk && q.level && <ReadyPanel q={q} />}
 
             {q.groups.length > 0 && (
               <section className="space-y-2">
@@ -122,6 +124,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                         {c.times ? `${c.times.days.map(dayName).join(L(', ', '، '))} · ${BAND[c.times.band]?.() ?? ''}` : L('Times not known', 'مواعيده مش معروفة')}
                         {' · '}{c.lastContact ? `${L('last contact', 'آخر تواصل')} ${new Date(c.lastContact.at).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short' })}` : L('never called', 'ماحدش كلّمه')}
                       </p>
+                      {canAsk && <ChildAnswer q={q} studentId={c.studentId} />}
                     </div>
                     {onAdd && <Button size="sm" variant="outline" className="h-10 shrink-0" aria-label={L(`Add ${c.name} to a group`, `ضيف ${c.name} لجروب`)} onClick={() => onAdd(c, q)}><UserPlus className="h-4 w-4" /></Button>}
                   </li>
@@ -154,7 +157,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
               </div>
               <div>
                 <p className="text-2xl font-bold">{q.waiting}{q.level && <span className="text-base font-normal text-slate-500"> / {q.needed}</span>}</p>
-                <p className="text-xs text-slate-600">{hint(q)}</p>
+                <p className="text-xs text-slate-600">{hint(q)}{q.confirmed !== null && <strong className="text-emerald-700"> · {L(`${q.confirmed} confirmed the time`, `${q.confirmed} أكدوا الميعاد`)}</strong>}</p>
               </div>
               <Meter q={q} />
               <p className="flex items-center justify-between text-xs text-slate-500">

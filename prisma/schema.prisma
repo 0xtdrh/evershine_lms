@@ -3846,6 +3846,42 @@ model WaitingEvent {
   @@index([studentId, createdAt])
 }
 
+/// Waiting list batch 2 (14/12): «ready to start?» asked to the families of one queue (lib/waiting/polls.ts). Plain ids on purpose.
+model WaitingPoll {
+  id          String    @id @default(cuid())
+  campusId    String    @db.VarChar(40)
+  subjectId   String    @db.VarChar(40)
+  levelId     String    @db.VarChar(40)
+  /// [{ id: A|B|C, slots: [{ dayOfWeek, time, roomId? }] }]
+  options     Json
+  /// OPEN | CLOSED | USED (its group was opened)
+  status      String    @default("OPEN") @db.VarChar(10)
+  until       DateTime
+  groupId     String?   @db.VarChar(40)
+  createdById String    @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+  closedAt    DateTime?
+
+  answers WaitingPollAnswer[]
+
+  @@index([levelId, campusId, status])
+}
+
+model WaitingPollAnswer {
+  id           String   @id @default(cuid())
+  pollId       String
+  studentId    String   @db.VarChar(40)
+  /// the option ids that suit; [] = none
+  picks        Json
+  /// the parent, or the staff member who wrote it
+  answeredById String   @db.VarChar(40)
+  answeredAt   DateTime
+
+  poll WaitingPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, studentId])
+}
+
 /// Failed sign-in attempts, used to slow down password guessing
 /// (lib/auth/login-throttle.ts). Only failures are stored; rows older than a
 /// day are removed automatically. No relation to User on purpose: attempts on

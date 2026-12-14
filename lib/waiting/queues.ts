@@ -8,6 +8,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { resolvePolicy } from '@/lib/groups/policy'
 import { groupSeats } from '@/lib/groups/capacity'
 import { cairoToday } from '@/lib/dates/cairo'
+import { confirmedByQueue, pollView } from './polls'
 import { sourceText, TURN_ORDER } from './rules'
 import { byWork, DEFAULT_WAITING, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, type WaitingSettings } from './queues-rules'
 
@@ -63,6 +64,7 @@ export async function queues(places: Places, subjectId?: string) {
     prisma.groupPolicy.findMany(),
     openGroups([...new Set(rows.map((r) => r.levelId).filter((x): x is string => !!x))], [...new Set(rows.map((r) => r.campusId))]),
   ])
+  const confirmed = await confirmedByQueue([...map.entries()].map(([key, l]) => ({ key, campusId: l[0].campusId, subjectId: l[0].subjectId, levelId: l[0].levelId, students: l.map((r) => r.studentId) })))
   return [...map.entries()].map(([key, list]) => {
     const q = list[0]
     const own = groups.filter((g) => g.campusId === q.campusId && g.levelId === q.levelId)
@@ -73,6 +75,8 @@ export async function queues(places: Places, subjectId?: string) {
     const needed = neededFor(settings, q.levelId, resolvePolicy(policies, { campusId: q.campusId, trackId: q.subject.trackId, courseId: q.subjectId, levelId: q.levelId }).minStudents)
     return {
       key, campus: { id: q.campusId, name: q.campus.name }, course: { id: q.subjectId, name: q.subject.name }, level: q.levelId ? { id: q.levelId, name: q.level?.name ?? '' } : null,
+      /** said «this time suits us»; null = not asked */
+      confirmed: confirmed.get(key) ?? null,
       waiting, offered: offered.size, needed, free, state: queueState({ levelId: q.levelId, waiting, needed, free }),
       toCall: new Set(list.filter((r) => r.missedOffers >= 2).map((r) => r.studentId)).size,
       longest: Math.max(...list.map((r) => Math.floor((now.getTime() - r.createdAt.getTime()) / DAY))),
@@ -127,7 +131,8 @@ export async function oneQueue(places: Places, key: string) {
       times: wish ? { days: wish.days as number[], band: wish.band } : null,
     }
   })
-  return { ...head, children, groups: groups.filter((g) => g.joinable && (g.free === null || g.free > 0)) }
+  const poll = k.levelId ? await pollView({ ...k, levelId: k.levelId }, ids) : null
+  return { ...head, children, poll, groups: groups.filter((g) => g.joinable && (g.free === null || g.free > 0)) }
 }
 export type QueueDetail = NonNullable<Awaited<ReturnType<typeof oneQueue>>>
 export type QueueCard = Awaited<ReturnType<typeof queues>>[number]

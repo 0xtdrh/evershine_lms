@@ -170,7 +170,7 @@ export default function WaitingListPage() {
 
       {view === 'settings' && <WaitingSettingsCard courses={courses} />}
       {view === 'queues' && (
-        <Queues selected={queue} onSelect={setQueue} campuses={campuses} campusId={wf.campus} onCampus={(campus) => setWf({ campus })} canOpenGroup={can('class_sections', 'create')}
+        <Queues selected={queue} onSelect={setQueue} campuses={campuses} campusId={wf.campus} onCampus={(campus) => setWf({ campus })} canOpenGroup={can('class_sections', 'create')} canAsk={canCancelWish}
           onChild={(c, q) => setSheet({ id: c.entryId, name: c.name, line: `${courseLevel(q.course, q.level)} · ${q.campus.name}`, group: c.group?.label ?? null, offerUntil: c.offerUntil })}
           onAdd={canAddToGroup ? (c, q) => {
             setAddTo({ student: { id: c.studentId, name: c.name, registrationNumber: c.registrationNumber, age: c.age, phone: c.phone, campus: q.campus, registeredAt: '' }, preferCourseId: q.course.id, preferLevelId: q.level?.id })
