@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSchedule, bundlePct, cleanDiscountRules, cleanLine, computePackage, DEFAULT_DISCOUNT_RULES, lineSessions, lineTotal, packageEditable, packageSendable,
-  renewLines, SEED_ITEMS, TEMPLATES, upgradeDifference, type PackageLine,
+  amountText, renewLines, SEED_ITEMS, TEMPLATES, upgradeDifference, type PackageLine,
 } from '@/lib/packages/rules'
 
 const line = (over: Partial<PackageLine> = {}): PackageLine => ({ itemId: null, name: 'Core', nameAr: null, kind: 'PROGRAMME', unit: 'PER_CLASS_MONTH', qty: 4, periods: 4, unitPrice: 1000, minPrice: 800, unitCost: 500, sessions: 4, shape: 'IN_DAY', ...over })
@@ -100,5 +100,12 @@ describe('ready templates', () => {
     const keys = new Set(SEED_ITEMS.map((i) => i.key))
     for (const t of TEMPLATES) for (const l of t.lines) expect(keys.has(l.key), `${t.key}: ${l.key}`).toBe(true)
     expect(new Set(SEED_ITEMS.map((i) => i.key)).size).toBe(SEED_ITEMS.length)
+  })
+})
+
+describe('amountText: how much of an item, in words', () => {
+  it('counts the quantity and the months in Arabic; a fixed item happens once', () => {
+    expect(amountText({ unit: 'FIXED', qty: 1, periods: 1 }).ar).toBe('مرة واحدة')
+    expect(amountText({ unit: 'PER_CLASS_MONTH', qty: 4, periods: 4 }).ar).toContain('4 شهور')
   })
 })

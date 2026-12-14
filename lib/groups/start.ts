@@ -209,8 +209,8 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
     const where = r.action === 'MOVE' ? { en: `moved to ${r.toGroup}`, ar: `اتنقل لـ ${r.toGroup}` } : r.action === 'WAIT' ? { en: 'on the waiting list for the next group', ar: 'في قايمة الانتظار للجروب الجاي' } : { en: 'out of the course', ar: 'خرج من الكورس' }
     const money = r.refunded > 0 ? { en: ` ${r.refunded} EGP went back to your wallet.`, ar: ` ${r.refunded} ج.م رجعت لمحفظتك.` } : { en: '', ar: '' }
     await notifyFamilies([r.studentId], 'BOOKING_UPDATE', (st) => ({
-      title: `${g?.className ?? 'The group'} ${opts.joinedTo ? 'joined another group' : 'was cancelled'} — ${st.firstName} is ${where.en}`, message: `${reason}.${money.en}`,
-      titleAr: `${g?.className ?? 'الجروب'} ${opts.joinedTo ? 'اتجمع مع جروب تاني' : 'اتلغى'} — ${st.firstName} ${where.ar}`, messageAr: `${reason}.${money.ar}`, relatedId: groupId,
+      title: `${g?.className ?? 'The group'} ${opts.joinedTo ? 'joined another group' : 'was cancelled'} — ${st.firstName} is ${where.en}`, message: `${reason.split(' · ')[0]}.${money.en}`,
+      titleAr: `${g?.className ?? 'الجروب'} ${opts.joinedTo ? 'اتجمع مع جروب تاني' : 'اتلغى'} — ${st.firstName} ${where.ar}`, messageAr: `${reason.split(' · ').pop()}.${money.ar}`, relatedId: groupId,
     })).catch(() => 0)
   }
   await notifyUsers(await instructorUserIds(groupId), 'BOOKING_NEW', { title: `${g?.className} ${opts.joinedTo ? 'joined another group' : 'was cancelled'}`, message: opts.joinedTo ? reason.split(' · ')[0] : reason, titleAr: `${g?.className} ${opts.joinedTo ? 'اتجمع مع جروب تاني' : 'اتلغى'}`, messageAr: opts.joinedTo ? reason.split(' · ')[1] : reason, relatedId: groupId }).catch(() => 0)

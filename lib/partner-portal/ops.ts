@@ -8,6 +8,7 @@
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
+import { sessionDay, shortDay } from '@/lib/dates/session-day'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { notifyHoliday, notifySessionCancelled } from '@/lib/notifications/session-events'
@@ -97,8 +98,8 @@ export async function askCancel(ctx: PortalCtx, groupId: unknown, day: unknown, 
   })
   if (v.direct) await applyCancel(ctx.userId, g.id, d!, reason)
   await tellStaff(ctx.partnerId,
-    v.direct ? `Session cancelled by the partner: ${groupName(g)} ${d}` : `${v.urgent ? 'URGENT — ' : ''}The partner asks to cancel a session: ${groupName(g)} ${d}`,
-    v.direct ? `الشريك لغى حصة: ${groupName(g)} ${d}` : `${v.urgent ? 'عاجل — ' : ''}الشريك طالب إلغاء حصة: ${groupName(g)} ${d}`,
+    v.direct ? `Session cancelled by the partner: ${groupName(g)} — ${sessionDay(d!, false)}` : `${v.urgent ? 'URGENT — ' : ''}The partner asks to cancel a session: ${groupName(g)} — ${sessionDay(d!, false)}`,
+    v.direct ? `الشريك لغى حصة: ${groupName(g)} — ${sessionDay(d!, true)}` : `${v.urgent ? 'عاجل — ' : ''}الشريك طالب إلغاء حصة: ${groupName(g)} — ${sessionDay(d!, true)}`,
     reason.slice(0, 180), reason.slice(0, 180))
   return { ok: true, value: { id: row.id, state: row.status, urgent: v.urgent } }
 }
@@ -111,7 +112,7 @@ export async function askDaysOff(ctx: PortalCtx, from: unknown, to: unknown, nam
   if (problem) return bad(problem)
   if ((await prisma.partnerRequest.count({ where: { partnerId: ctx.partnerId, kind: 'DAYS_OFF', status: 'OPEN' } })) >= 10) return bad('Wait until we answer your earlier requests · استنى لما نرد على طلباتك اللي فاتت', 'CONFLICT')
   const row = await prisma.partnerRequest.create({ data: { partnerId: ctx.partnerId, kind: 'DAYS_OFF', side: 'PARTNER', byUserId: ctx.userId, day: from as string, dayTo: to as string, text: label }, select: { id: true } })
-  await tellStaff(ctx.partnerId, `The partner sent its days off: ${label}`, `الشريك بعت أيام إجازته: ${label}`, `${from} → ${to}`, `${from} ← ${to}`)
+  await tellStaff(ctx.partnerId, `The partner sent its days off: ${label}`, `الشريك بعت أيام إجازته: ${label}`, `${shortDay(String(from), false)} → ${shortDay(String(to), false)}`, `من ${shortDay(String(from), true)} لحد ${shortDay(String(to), true)}`)
   return { ok: true, value: row }
 }
 
@@ -213,7 +214,8 @@ export async function decideRequest(userId: string, partnerId: string, id: strin
     }
   }
   const what = r.kind === 'CANCEL' ? { en: 'your request about a session', ar: 'طلبك عن الحصة' } : { en: 'your days off', ar: 'أيام إجازتك' }
-  await tellPartner(partnerId, approve ? `We approved ${what.en}` : `We could not approve ${what.en}`, approve ? `وافقنا على ${what.ar}` : `ماقدرناش نوافق على ${what.ar}`, text.slice(0, 180) || (r.day ?? ''), text.slice(0, 180) || (r.day ?? ''))
+  const whenText = (ar: boolean) => (!r.day ? '' : r.kind === 'CANCEL' || !r.dayTo ? sessionDay(r.day, ar) : ar ? `من ${shortDay(r.day, true)} لحد ${shortDay(r.dayTo, true)}` : `${shortDay(r.day, false)} → ${shortDay(r.dayTo, false)}`)
+  await tellPartner(partnerId, approve ? `We approved ${what.en}` : `We could not approve ${what.en}`, approve ? `وافقنا على ${what.ar}` : `ماقدرناش نوافق على ${what.ar}`, text.slice(0, 180) || whenText(false), text.slice(0, 180) || whenText(true))
   return { ok: true, value: { status: approve ? 'APPROVED' : 'REFUSED' } }
 }
 
@@ -292,7 +294,8 @@ export async function staffOps(partnerId: string) {
   const enrolOf = new Map((!attended.length ? [] : await prisma.studentEnrollment.findMany({ where: { id: { in: [...new Set(attended.map((a) => a.studentEnrollmentId))] } }, select: { id: true, classSectionId: true } })).map((e) => [e.id, e.classSectionId]))
   const heldLogs = await prisma.groupSessionLog.findMany({ where: { sessionDate: { gte: since }, status: 'HELD', taughtByTeacherId: { not: null }, classSectionId: { in: groups.map((g) => g.id) } }, select: { classSectionId: true, sessionDate: true } })
   const users = await prisma.user.findMany({ where: { id: { in: [...new Set([...rows.map((r) => r.byUserId), ...arrivals.map((a) => a.userId)])] } }, select: { id: true, displayName: true, email: true } })
-  const who = (id: string) => { const u = users.find((x) => x.id === id); return u?.displayName || u?.email?.split('@')[0] || '' }
+  const teachers = await prisma.teacher.findMany({ where: { userId: { in: users.map((u) => u.id) } }, select: { userId: true, firstName: true, lastName: true } })
+  const who = (id: string) => { const u = users.find((x) => x.id === id), t = teachers.find((x) => x.userId === id); return u?.displayName || (t ? `${t.firstName} ${t.lastName ?? ''}`.trim() : '') || u?.email?.split('@')[0] || '' }
   const gOf = new Map(groups.map((g) => [g.id, g]))
   const held = new Set<string>()
   for (const a of attended) { const g = enrolOf.get(a.studentEnrollmentId); if (g) held.add(`${g}|${dayOf(a.attendanceDate)}`) }
@@ -351,10 +354,17 @@ export async function noteCollection(ctx: PortalCtx, invoiceId: unknown, p: Coll
   // a group that takes no instalments: the family pays the whole rest at once — say so now, not when we confirm
   const rest = Math.round((Number(inv.totalAmount) - Number(inv.paidAmount)) * 100) / 100
   if (inv.classSection && !inv.classSection.installmentsAllowed && Number(p.amount) < rest - 0.009) return bad(`This group is paid in one go (${rest}) · الجروب ده بيتدفع مرة واحدة (${rest})`)
-  const row = await prisma.partnerCollection.create({
-    data: { partnerId: ctx.partnerId, invoiceId: inv.id, studentId: inv.studentId, childName: childName(inv.student.firstName, inv.student.lastName), amount: Math.round(Number(p.amount) * 100) / 100, method: String(p.method).trim().slice(0, 50), paidOn: String(p.paidOn), byUserId: ctx.userId },
-    select: { id: true },
+  // the invoice row is held while we look again: a double press never notes the same money twice (14/12)
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM FeeInvoice WHERE id = ${inv.id} FOR UPDATE`
+    const again = await tx.partnerCollection.findMany({ where: { invoiceId: inv.id, status: 'PENDING' }, select: { amount: true } })
+    if (again.length > waiting.length) return null
+    return tx.partnerCollection.create({
+      data: { partnerId: ctx.partnerId, invoiceId: inv.id, studentId: inv.studentId, childName: childName(inv.student.firstName, inv.student.lastName), amount: Math.round(Number(p.amount) * 100) / 100, method: String(p.method).trim().slice(0, 50), paidOn: String(p.paidOn), byUserId: ctx.userId },
+      select: { id: true },
+    })
   })
+  if (!row) return bad('Already noted — we will confirm it · اتسجّلت بالفعل وهنأكدها', 'CONFLICT')
   try { await notifyUsers(await usersWithPermission('fees', 'update'), 'PARTNER_MONEY', { title: 'A partner collected a family payment — confirm it', titleAr: 'شريك حصّل دفعة من عيلة — أكّدها', message: `${Number(p.amount)} EGP`, messageAr: `${Number(p.amount)} ج`, relatedId: ctx.partnerId }) } catch { /* never breaks the note */ }
   return { ok: true, value: row }
 }

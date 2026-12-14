@@ -14,8 +14,12 @@ import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { sessionDay, shortDay } from '@/lib/dates/session-day'
+import { methodLabel } from '@/lib/fees/method-label'
 import { notify } from '@/lib/notify'
 import { STATE_LABELS, TOPIC_LABELS, type IssueTopic, type OpsSettings, type RequestState } from '@/lib/partner-portal/ops-rules'
+
+const dayText = (d: string) => L(sessionDay(d, false), sessionDay(d, true))
 
 interface Req { id: string; kind: 'CANCEL' | 'DAYS_OFF' | 'ISSUE'; side: 'PARTNER' | 'STAFF'; group: string | null; place: string | null; day: string | null; dayTo: string | null; urgent: boolean; overLimit: boolean; topic: IssueTopic | null; text: string; status: RequestState; answer: string | null; by: string }
 interface Sess { groupId: string; group: string; day: string; time: string | null; scan: string | null; by: string | null; flag: 'ON_TIME' | 'LATE' | 'NO_SCAN'; partnerSays: 'OK' | 'DISPUTE' | null; note: string | null }
@@ -84,7 +88,7 @@ export function PartnerOpsPanel({ partnerId, canEdit, canManage, canPay }: { par
   const open = d.requests.filter((r) => r.status === 'OPEN')
   const closed = d.requests.filter((r) => r.status !== 'OPEN').slice(0, 12)
   const pending = (d.collections ?? []).filter((c) => c.status === 'PENDING')
-  const when = (r: Req) => (r.day ? (r.dayTo && r.dayTo !== r.day ? `${r.day} ← ${r.dayTo}` : r.day) : '')
+  const when = (r: Req) => (r.day ? (r.dayTo && r.dayTo !== r.day ? L(`${shortDay(r.day, false)} → ${shortDay(r.dayTo, false)}`, `من ${shortDay(r.day, true)} لحد ${shortDay(r.dayTo, true)}`) : dayText(r.day)) : '')
   const num = (k: keyof OpsSettings, label: string) => rules && (
     <label className="text-xs text-slate-600">{label}<Input type="number" className="mt-1 h-9 w-24" value={rules[k]} onChange={(e) => setRules({ ...rules, [k]: Number(e.target.value) })} /></label>
   )
@@ -123,7 +127,7 @@ export function PartnerOpsPanel({ partnerId, canEdit, canManage, canPay }: { par
           <h3 className="font-bold text-slate-900">{L('Family payments the partner collected', 'دفعات أهالي حصّلها الشريك')}</h3>
           {pending.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-white p-3">
-              <span className="text-slate-700"><b>{c.child}</b> · {c.amount} {L('EGP', 'ج')} · {c.method} · {c.paidOn} · {c.invoice} · {c.by}</span>
+              <span className="text-slate-700"><b>{c.child}</b> · {c.amount} {L('EGP', 'ج')} · {L(c.method, methodLabel(c.method, 'ar'))} · {dayText(c.paidOn)} · {c.invoice} · {c.by}</span>
               {canPay && (
                 <span className="flex gap-2">
                   <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(L(`Record ${c.amount} EGP on ${c.invoice}? The family gets the receipt.`, `تسجّل ${c.amount} ج على ${c.invoice}؟ العيلة هيوصلها الإيصال.`))) && act.mutate({ action: 'collect.decide', id: c.id, accept: true })}>{L('Confirm', 'أكّد')}</Button>
@@ -151,7 +155,7 @@ export function PartnerOpsPanel({ partnerId, canEdit, canManage, canPay }: { par
                 <tbody className="divide-y divide-slate-100">
                   {d.sessions.slice(0, 40).map((s) => (
                     <tr key={`${s.groupId}${s.day}`}>
-                      <td className="p-2 tabular-nums">{s.day}</td><td className="p-2">{s.group}</td><td className="p-2 tabular-nums">{s.time ?? '—'}</td>
+                      <td className="p-2 whitespace-nowrap">{dayText(s.day)}</td><td className="p-2">{s.group}</td><td className="p-2 tabular-nums">{s.time ?? '—'}</td>
                       <td className="p-2">{s.flag === 'NO_SCAN' ? <StatusPill tone="wait">{L('No scan', 'من غير تسجيل')}</StatusPill> : <span className="tabular-nums">{s.scan} {s.flag === 'LATE' && <StatusPill tone="bad">{L('Late', 'متأخر')}</StatusPill>} <span className="text-slate-500">{s.by}</span></span>}</td>
                       <td className="p-2">{s.partnerSays === 'DISPUTE' ? <span className="text-rose-700">{s.note}</span> : s.partnerSays === 'OK' ? L('It happened', 'اتعملت') : '—'}</td>
                     </tr>

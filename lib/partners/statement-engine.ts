@@ -7,6 +7,7 @@
 import { withNamedLock } from '@/lib/db/named-lock'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { shortDay } from '@/lib/dates/session-day'
 import { nextInSequence } from '@/lib/ids/sequence'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { dealOutcome } from './deal-engine'
@@ -85,8 +86,8 @@ export async function makeStatement(userId: string, partnerId: string, campusId:
     await notifyUsers((await usersWithPermission('partner_finance', 'approve')).filter((id) => id !== userId), 'PARTNER_STATEMENT', {
       title: `Statement to approve: ${partner?.name ?? ''}`,
       titleAr: `كشف حساب مستني الموافقة: ${partner?.name ?? ''}`,
-      message: `${row.number} (${from.toISOString().slice(0, 10)} → ${to.toISOString().slice(0, 10)}) is waiting for approval.`,
-      messageAr: `${row.number} (${from.toISOString().slice(0, 10)} ← ${to.toISOString().slice(0, 10)}) مستني الموافقة.`,
+      message: `${row.number} (${shortDay(from.toISOString().slice(0, 10), false)} → ${shortDay(to.toISOString().slice(0, 10), false)}) is waiting for approval.`,
+      messageAr: `${row.number} (من ${shortDay(from.toISOString().slice(0, 10), true)} لحد ${shortDay(to.toISOString().slice(0, 10), true)}) مستني الموافقة.`,
       relatedId: partnerId,
     })
   } catch (err) {

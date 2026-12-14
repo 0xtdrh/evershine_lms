@@ -434,7 +434,7 @@ export default function AdmissionsDashboard() {
                   <TableHead>{L('Delivery Mode', 'طريقة الحضور')}</TableHead>
                   <TableHead>{L('Applied Date', 'تاريخ الطلب')}</TableHead>
                   <TableHead>{L('Status', 'الحالة')}</TableHead>
-                  <TableHead className="text-right">{L('Action', 'إجراء')}</TableHead>
+                  <TableHead className="text-end">{L('Action', 'إجراء')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -483,7 +483,7 @@ export default function AdmissionsDashboard() {
                           {tv(req.status)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <div className="flex justify-end gap-2">
                           {req.status === 'PENDING' && (
                             <>
@@ -642,9 +642,9 @@ export default function AdmissionsDashboard() {
                     <div>
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('School Background', 'المدرسة')}</h4>
                       <dl className="space-y-1 text-sm">
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('School', 'المدرسة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.schoolName || '—'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Grade', 'السنة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.regularSchoolGrade || '—'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Prior Experience', 'خبرة سابقة')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.priorProgrammingExperience || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('School', 'المدرسة')}</dt><dd className="font-medium text-slate-900 text-end">{selectedRequest.schoolName || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Grade', 'السنة')}</dt><dd className="font-medium text-slate-900 text-end">{selectedRequest.regularSchoolGrade || '—'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Prior Experience', 'خبرة سابقة')}</dt><dd className="font-medium text-slate-900 text-end">{selectedRequest.priorProgrammingExperience || '—'}</dd></div>
                       </dl>
                     </div>
 
@@ -652,7 +652,7 @@ export default function AdmissionsDashboard() {
                       <h4 className="text-sm font-bold text-slate-900 border-b pb-1 mb-2">{L('Medical & Additional', 'بيانات طبية وإضافية')}</h4>
                       <dl className="space-y-1 text-sm">
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Blood Group', 'فصيلة الدم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.bloodGroup || '—'}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Medical Notes', 'ملاحظات طبية')}</dt><dd className="font-medium text-slate-900 text-right">{selectedRequest.medicalHidden ? L('🔒 There is a note — management only', '🔒 فيه ملاحظة — للإدارة بس') : selectedRequest.medicalNotes || L('None', 'مفيش')}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Medical Notes', 'ملاحظات طبية')}</dt><dd className="font-medium text-slate-900 text-end">{selectedRequest.medicalHidden ? L('🔒 There is a note — management only', '🔒 فيه ملاحظة — للإدارة بس') : selectedRequest.medicalNotes || L('None', 'مفيش')}</dd></div>
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Sibling at Academy', 'أخ / أخت عندنا')}</dt><dd className="font-medium text-slate-900">{selectedRequest.hasSiblingAtAcademy ? 'Yes' : 'No'}</dd></div>
                         {selectedRequest.hasSiblingAtAcademy && selectedRequest.siblingName && (
                           <div className="mt-1 bg-blue-50 p-2 rounded border border-blue-100 text-blue-700 text-xs">
@@ -689,7 +689,7 @@ export default function AdmissionsDashboard() {
                     }}
                     disabled={approveMutation.isPending || declineMutation.isPending}
                   >
-                    {declineMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <XCircle className="w-4 h-4 mr-2" />} {L('Decline', 'رفض')}
+                    {declineMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin me-2" /> : <XCircle className="w-4 h-4 me-2" />} {L('Decline', 'رفض')}
                   </Button>
                   <Button variant="outline" onClick={closeReviewDialog} disabled={approveMutation.isPending}>{L('Cancel', 'إلغاء')}</Button>
                 </div>
@@ -770,7 +770,7 @@ export default function AdmissionsDashboard() {
                     disabled={approveMutation.isPending || declineMutation.isPending || !campusId /* batches are off: the server picks the branch's default batch */}
                     className={`bg-green-600 hover:bg-green-700 text-white min-w-[150px] ${canApprove ? '' : 'hidden'}`}
                   >
-                    {approveMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> {L('Approving...', 'بيوافق...')}</> : <><CheckCircle className="w-4 h-4 mr-2" /> {L('Approve & Enrol', 'وافق وسجّل')}</>}
+                    {approveMutation.isPending ? <><Loader2 className="w-4 h-4 me-2 animate-spin" /> {L('Approving...', 'بيوافق...')}</> : <><CheckCircle className="w-4 h-4 me-2" /> {L('Approve & Enrol', 'وافق وسجّل')}</>}
                   </Button>
                 </DialogFooter>
               </TabsContent>
@@ -801,7 +801,7 @@ export default function AdmissionsDashboard() {
               onClick={() => requestToDelete && deleteMutation.mutate(requestToDelete.id)}
               disabled={deleteMutation.isPending}
             >
-              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Trash2 className="w-4 h-4 mr-2" />}
+              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin me-2" /> : <Trash2 className="w-4 h-4 me-2" />}
               {L('Delete Request', 'امسح الطلب')}
             </Button>
           </DialogFooter>

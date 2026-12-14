@@ -27,6 +27,9 @@ export const AR_NOUN = {
   minute: { one: 'دقيقة', two: 'دقيقتين', few: 'دقايق' },
   place: { one: 'مكان', two: 'مكانين', few: 'أماكن' },
   child: { one: 'طفل', two: 'طفلين', few: 'أطفال' },
+  term: { one: 'ترم', two: 'ترمين', few: 'ترمات' },
+  classroom: { one: 'فصل', two: 'فصلين', few: 'فصول' },
+  piece: { one: 'قطعة', two: 'قطعتين', few: 'قطع' },
   part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
 } satisfies Record<string, ArNoun>
 

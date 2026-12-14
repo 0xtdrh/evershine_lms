@@ -6733,6 +6733,23 @@ check "quiz and homework refusals carry Arabic («EN · AR»)" "$(grep -c ' · [
 check "T07: a stop is told without «your boy» («المكان في المنهج محفوظ»)" "$(grep -c 'ابنك وصل لفين' lib/student-requests/engine.ts)" "0"
 check "PA03: a partner choosing the password reads «partner portal», not «family account»" "$(grep -c 'partner-setup' 'app/partner/setup/[token]/page.tsx')" "1"
 check "partner screens: counts in Arabic, days in Cairo time" "$(grep -c "L('active groups', 'جروب شغال')" app/dashboard/partners/page.tsx)/$(grep -c 'lastSeenAt.slice' components/partner-portal/screens.tsx components/partners/PartnerPortalTab.tsx | awk -F: '{s+=$2} END{print s}')" "0/0"
+echo; echo "== 146. partner screens, second part of the final-test night 14/12: a transfer picture sent twice, children of an old month, unread notices on the home, place form"
+MJ146=$(mktemp); login_jar 01055513401 $pw134 "$MJ146" 10.0.146.11
+pm146() { curl -s -b "$MJ146" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+PX146="{\"action\":\"proof\",\"amount\":100,\"method\":\"InstaPay\",\"paidOn\":\"$(D 0)\",\"reference\":\"IP-146\",\"fileName\":\"t.png\",\"mime\":\"image/png\",\"file\":\"$PNG136\"}"
+A146=$(mktemp); B146=$(mktemp); (pm146 POST /api/partner-portal/money/$S136 "$PX146" > "$A146") & W146=$!; pm146 POST /api/partner-portal/money/$S136 "$PX146" > "$B146"; wait $W146
+check "a transfer picture sent twice at the same moment is kept once (the second press reads «you sent it already»)" "$(cat "$A146" "$B146" | grep -o '"success":true' | wc -l | tr -d ' ')/$(M "SELECT COUNT(*) FROM PartnerPaymentProof WHERE statementId='$S136' AND amount=100")" "1/1"
+check "term report: a past month with no session says 0 children, not today's number" "$(pm146 GET "/api/partner-portal/report?month=$(cairo +%Y-%m)&kind=impact" | jq_ "[m['students'] for m in d['data']['months'][:-1] if m['sessionsHeld']==0 and m['students']!=0]")" "[]"
+check "the partner's home says how many notices nobody there read yet" "$(pm146 GET /api/partner-portal/home | jq_ "d['data']['notices']")" "$(pm146 GET /api/partner-portal/growth | jq_ "len([n for n in d['data']['notices'] if not n['read']])")"
+check "package rows read naturally («4 فصول × 4 شهور», «مرة واحدة»), and the place form leaves out «-» fields nobody wrote" "$(grep -c 'amountText(' components/packages/PackageSheet.tsx | sed 's/^[1-9][0-9]*$/yes/')/$(grep -c 'written(' 'app/dashboard/campuses/[id]/page.tsx' | sed 's/^[1-9][0-9]*$/yes/')" "yes/yes"
+check "Arabic screens: tabs, menus and lists get the screen's direction (everything inside tabs was left-to-right: «1 من 4» read backwards)" "$(grep -c 'Direction.Provider dir={dir}' lib/i18n/client.tsx)" "1"
+check "a group that joined another / was cancelled tells each family in one language" "$(grep -c "reason.split(' · ').pop()" lib/groups/start.ts)" "1"
+WR146='{"kind":"CONTACT","name":"Twice 146","phone":"01077700146","message":"same words","page":"hero"}'
+curl -s -o "$A146" -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.146.1' -d "$WR146" "$B/api/public/website-request" & W146=$!
+curl -s -o "$B146" -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.146.1' -d "$WR146" "$B/api/public/website-request"; wait $W146
+check "a website request sent twice by a double tap is one request (both answers say sent)" "$(cat "$A146" "$B146" | grep -o '"ok":true' | wc -l | tr -d ' ')/$(M "SELECT COUNT(*) FROM LandingInquiry WHERE name='Twice 146'")" "2/1"
+check "website requests screen: the front desk reads its number (no refusal on every open) and the Excel button shows only for who may use it" "$(grep -c "mayExport" app/dashboard/leads/page.tsx)/$(grep -c "checkPermission(role, 'admissions', 'read')" app/api/dashboard/lead-counts/route.ts)" "3/1"
+rm -f "$MJ146" "$A146" "$B146"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

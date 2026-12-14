@@ -25,6 +25,8 @@ export interface Home {
   referral?: { accounts: number; bookings: number; confirmed: number }
   sponsor?: { seats: number }
   contract?: { title: string; endDate: string } | null
+  /** notices from TechNova nobody here read yet (they open on the registration screen) */
+  notices?: number
   week: { done: number; total: number }
 }
 interface P { as: string | null; go: (s: Screen) => void; home: Home }
@@ -42,6 +44,13 @@ export function HomeScreen({ as, go, home }: P) {
           {home.coops.map((c) => <StatusPill key={c} tone="new">{L(COOP_LABELS[c].en, COOP_LABELS[c].ar)}</StatusPill>)}
         </p>
       </div>
+
+      {(home.notices ?? 0) > 0 && (
+        <button type="button" onClick={() => go('register')} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-start">
+          <span className="text-sm font-semibold text-amber-900">{L('News from TechNova', 'إعلان جديد من TechNova')}</span>
+          <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-amber-800 tabular-nums">{home.notices}</span>
+        </button>
+      )}
 
       {home.week.total > 0 && home.week.done < home.week.total && (
         <button type="button" onClick={() => go('start')} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-start">

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { ASK_KINDS, ASK_LABELS, LEAD_KIND_LABELS, LEAD_STATE_LABELS, type LeadKind, type LeadState } from '@/lib/partner-portal/growth-rules'
 import { dayText, Empty, Failed, get, Loading, Num, pctTone, send } from './bits'
@@ -75,12 +76,12 @@ export function RegisterScreen({ as }: { as: string | null }) {
         <Num label={L('Enrolled', 'اتسجّلوا')} value={d.counts.enrolled} tone="good" />
         <Num label={L('Waiting list', 'قائمة الانتظار')} value={d.counts.waiting} tone={d.waitingAsk ? 'wait' : undefined} />
       </div>
-      {d.waitingAsk && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.counts.waiting} children are waiting — enough for a new group. We were told and will call you.`, `فيه ${d.counts.waiting} طفل في الانتظار — يكفّوا جروب جديد. وصلنا تنبيه وهنكلّمك.`)}</p>}
+      {d.waitingAsk && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.counts.waiting} children are waiting — enough for a new group. We were told and will call you.`, `فيه ${arCount(d.counts.waiting, AR_NOUN.child)} في الانتظار — يكفّوا جروب جديد. وصلنا تنبيه وهنكلّمك.`)}</p>}
 
       {(d.brought.students > 0 || d.brought.perStudent > 0) && (
         <section className="rounded-2xl border border-slate-200 bg-white p-3">
           <h3 className="text-sm font-bold text-slate-900">{L('Students you brought', 'الطلاب اللي جبتهم')}</h3>
-          <p className="mt-1 text-sm text-slate-700">{L(`${d.brought.students} joined through you · ${d.brought.active} are in a group now · ${d.brought.counted} stayed ${d.brought.months} month(s) or more`, `${d.brought.students} دخلوا عن طريقك · ${d.brought.active} في جروب دلوقتي · ${d.brought.counted} كمّلوا ${d.brought.months} شهر أو أكتر`)}</p>
+          <p className="mt-1 text-sm text-slate-700">{L(`${d.brought.students} joined through you · ${d.brought.active} are in a group now · ${d.brought.counted} stayed ${d.brought.months} month(s) or more`, `${d.brought.students} دخلوا عن طريقك · ${d.brought.active} في جروب دلوقتي · ${d.brought.counted} كمّلوا ${arCount(d.brought.months, AR_NOUN.month)} أو أكتر`)}</p>
           {d.brought.perStudent > 0 && <p className="mt-1 text-sm font-semibold text-emerald-700">{L(`Your incentive so far: ${d.brought.incentive} EGP (${d.brought.perStudent} for each one who stays)`, `الحافز بتاعك لحد دلوقتي: ${d.brought.incentive} ج (${d.brought.perStudent} لكل واحد يكمّل)`)}</p>}
         </section>
       )}

@@ -84,7 +84,7 @@ export async function partnerReport(partnerId: string, from: Date, to: Date) {
   const ids = groups.map((g) => g.id)
   const [records, logs] = ids.length
     ? await Promise.all([
-        prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: end }, studentEnrollment: { classSectionId: { in: ids } } }, select: { attendanceDate: true, status: true, studentEnrollment: { select: { classSectionId: true } } } }),
+        prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: end }, studentEnrollment: { classSectionId: { in: ids } } }, select: { attendanceDate: true, status: true, studentEnrollmentId: true, studentEnrollment: { select: { classSectionId: true } } } }),
         prisma.groupSessionLog.findMany({ where: { classSectionId: { in: ids }, sessionDate: { gte: from, lte: end } } }),
       ])
     : [[], []]
@@ -92,10 +92,13 @@ export async function partnerReport(partnerId: string, from: Date, to: Date) {
     const rec = records.filter((r) => r.studentEnrollment.classSectionId === g.id)
     const held = new Set([...rec.map((r) => day(r.attendanceDate)), ...logs.filter((l) => l.classSectionId === g.id && l.status === 'HELD').map((l) => day(l.sessionDate))])
     const cancelled = logs.filter((l) => l.classSectionId === g.id && l.status !== 'HELD').length
+    // children of THAT period: who was in a session, and today's list only when the period reaches today (an old month said today's number, 14/12)
+    const children = Math.max(new Set(rec.map((r) => r.studentEnrollmentId)).size, end.getTime() >= Date.now() ? g._count.enrollments : 0)
+    const unnamedNow = g.unnamedHeadcount !== null && (held.size > 0 || end.getTime() >= Date.now())
     const present = rec.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length
     return {
       id: g.id, name: `${g.className} ${g.sectionName}`.trim(), place: p.places.find((x) => x.id === g.campusId)?.name ?? '',
-      level: g.level ? `${g.level.subject?.name ?? ''} › ${g.level.name}` : '', students: g.unnamedHeadcount ?? g._count.enrollments, unnamed: g.unnamedHeadcount !== null,
+      level: g.level ? `${g.level.subject?.name ?? ''} › ${g.level.name}` : '', students: g.unnamedHeadcount === null ? children : unnamedNow ? g.unnamedHeadcount : 0, unnamed: g.unnamedHeadcount !== null,
       sessionsHeld: held.size, sessionsCancelled: cancelled, attendancePct: rec.length ? Math.round((present / rec.length) * 100) : null,
     }
   }).filter((r) => r.sessionsHeld || r.sessionsCancelled || r.students)

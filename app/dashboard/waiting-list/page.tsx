@@ -203,10 +203,10 @@ export default function WaitingListPage() {
   const actions = (s: WStudent, opts: { courseId?: string | null; levelId?: string | null } = {}) => (
     <div className="flex flex-wrap gap-2">
       {canAddToGroup && <Button size="sm" variant="outline" onClick={() => { setAddTo({ student: s, preferCourseId: opts.courseId, preferLevelId: opts.levelId }); setGroupId('') }}>
-        <UserPlus className="mr-1 h-4 w-4" /> {L('Add to group', 'ضيف لجروب')}
+        <UserPlus className="me-1 h-4 w-4" /> {L('Add to group', 'ضيف لجروب')}
       </Button>}
       {canWish && <Button size="sm" variant="ghost" onClick={() => openWish(s, opts.courseId ?? '', opts.levelId ?? null)}>
-        <ListPlus className="mr-1 h-4 w-4" /> {L('Waiting list', 'قايمة الانتظار')}
+        <ListPlus className="me-1 h-4 w-4" /> {L('Waiting list', 'قايمة الانتظار')}
       </Button>}
     </div>
   )
@@ -258,7 +258,7 @@ export default function WaitingListPage() {
                 {data.byLevel.map((b) => (
                   <button
                     key={`${b.course.id}:${b.level?.id ?? '-'}`}
-                    className="rounded-lg border bg-card p-4 text-left transition hover:border-primary"
+                    className="rounded-lg border bg-card p-4 text-start transition hover:border-primary"
                     onClick={() => setBucket({ course: b.course, level: b.level })}
                   >
                     <p className="font-semibold">{b.course.name}</p>
@@ -364,10 +364,10 @@ export default function WaitingListPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canAddToGroup && <Button size="sm" variant="outline" onClick={() => { setAddTo({ student: w.student, preferCourseId: w.course.id, preferLevelId: w.level?.id }); setGroupId('') }}>
-                      <UserPlus className="mr-1 h-4 w-4" /> {L('Add to group', 'ضيف لجروب')}
+                      <UserPlus className="me-1 h-4 w-4" /> {L('Add to group', 'ضيف لجروب')}
                     </Button>}
                     {canCancelWish && <Button size="sm" variant="ghost" disabled={cancelWish.isPending} onClick={() => cancelWish.mutate(w.id)}>
-                      <X className="mr-1 h-4 w-4" /> {L('Remove', 'شيل')}
+                      <X className="me-1 h-4 w-4" /> {L('Remove', 'شيل')}
                     </Button>}
                   </div>
                 </div>
@@ -446,7 +446,7 @@ export default function WaitingListPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddTo(null)}>{L('Cancel', 'إلغاء')}</Button>
             <Button disabled={!groupId || addToGroup.isPending} onClick={() => addToGroup.mutate()}>
-              {addToGroup.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {L('Add', 'ضيف')}
+              {addToGroup.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />} {L('Add', 'ضيف')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -485,7 +485,7 @@ export default function WaitingListPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setWishFor(null)}>{L('Cancel', 'إلغاء')}</Button>
             <Button disabled={!wishForm.subjectId || addWish.isPending} onClick={() => addWish.mutate()}>
-              {addWish.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {L('Save', 'حفظ')}
+              {addWish.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />} {L('Save', 'حفظ')}
             </Button>
           </DialogFooter>
         </DialogContent>

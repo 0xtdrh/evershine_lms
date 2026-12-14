@@ -8,7 +8,7 @@ import { askText } from '@/components/ui/confirm-dialog'
  * 3. Staff Applications (new StaffApplicationRequest)
  *
  * Three-tab layout with status-filtered views, inline actions, and Excel export.
- * RBAC: SUPER_ADMIN | ADMIN only (enforced at API level + sidebar visibility).
+ * Who: admissions:read (the APIs check it); the Excel of the requests is for the admins.
  */
 
 import { useState, useCallback } from 'react'
@@ -133,6 +133,7 @@ type Tab = 'inquiries' | 'admissions' | 'staff'
 
 export default function LeadsPage() {
   useI18n() // re-render on a language switch
+  const { can, role } = useMyPermissions()
   const [activeTab, setActiveTab] = useState<Tab>('inquiries')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
@@ -172,6 +173,9 @@ export default function LeadsPage() {
 
   const currentTab = tabs.find(t => t.id === activeTab)!
 
+  // The Excel button only for who the file really opens for (the front desk has no export, owner 23/11)
+  const mayExport = activeTab === 'admissions' ? can('admissions', 'export') : ['SUPER_ADMIN', 'ADMIN'].includes(role ?? '')
+
   // Export URL builder
   const getExportUrl = () => {
     const params = new URLSearchParams()
@@ -189,13 +193,13 @@ export default function LeadsPage() {
           <h1 className="text-2xl font-bold text-gray-900">{L('Landing Page Leads', 'طلبات الموقع')}</h1>
           <p className="text-sm text-gray-500 mt-1">{L('Manage inquiries, student admissions, and staff applications from the landing page.', 'استفسارات الموقع وطلبات التسجيل وطلبات التوظيف.')}</p>
         </div>
-        <a
+        {mayExport && <a
           href={getExportUrl()}
           className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-700 transition-colors shadow-sm"
         >
           <Download className="w-4 h-4" />
           {L('Download Excel', 'نزّل Excel')}
-        </a>
+        </a>}
       </div>
 
       {/* Tabs */}
@@ -254,7 +258,7 @@ export default function LeadsPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-6 text-center text-gray-500">
           <GraduationCap className="w-12 h-12 mx-auto mb-3 text-gray-300" />
           <p className="font-semibold">{L('Student Admissions', 'طلبات التسجيل')}</p>
-          <p className="text-sm mt-1">{L('Admissions are managed from the', 'طلبات التسجيل بتتدار من')} <a href="/dashboard/admissions" className="text-blue-600 hover:underline font-medium">{L('Admissions page', 'صفحة التسجيل')}</a>{L('. Use the Download Excel button above to export all admission data.', '. استخدم زرار «نزّل Excel» علشان تصدّر كل البيانات.')}</p>
+          <p className="text-sm mt-1">{L('Admissions are managed from the', 'طلبات التسجيل بتتدار من')} <a href="/dashboard/admissions" className="text-blue-600 hover:underline font-medium">{L('Admissions page', 'صفحة التسجيل')}</a>{mayExport && L('. Use the Download Excel button above to export all admission data.', '. استخدم زرار «نزّل Excel» علشان تصدّر كل البيانات.')}</p>
         </div>
       )}
       {activeTab === 'staff' && (

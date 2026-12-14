@@ -180,8 +180,10 @@ export async function transportReport(ym: string) {
   if (!places.length) return { ym, rows: [], total: 0 }
   const held = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: to }, studentEnrollment: { classSection: { campusId: { in: places } } } }, select: { attendanceDate: true, taughtByTeacherId: true, markedByTeacherId: true, studentEnrollment: { select: { classSection: { select: { campusId: true } } } } }, take: 50_000 })
   const due = transportDue(held.map((a) => ({ teacherId: a.taughtByTeacherId ?? a.markedByTeacherId ?? '', campusId: a.studentEnrollment.classSection.campusId, day: dayOf(a.attendanceDate) })).filter((v) => v.teacherId), map)
-  const teachers = await prisma.teacher.findMany({ where: { id: { in: [...due.keys()] } }, select: { id: true, user: { select: { displayName: true } } } })
-  const rows = [...due.entries()].map(([id, v]) => ({ teacherId: id, name: teachers.find((t) => t.id === id)?.user?.displayName ?? '', trips: v.trips, amount: v.amount })).sort((a, b) => b.amount - a.amount)
+  const teachers = await prisma.teacher.findMany({ where: { id: { in: [...due.keys()] } }, select: { id: true, firstName: true, lastName: true, user: { select: { displayName: true } } } })
+  // many instructors have no display name on the account: their own name then (the report showed an empty name, 14/12)
+  const nameOf = (id: string) => { const x = teachers.find((t) => t.id === id); return x ? x.user?.displayName || `${x.firstName} ${x.lastName ?? ''}`.trim() : '' }
+  const rows = [...due.entries()].map(([id, v]) => ({ teacherId: id, name: nameOf(id), trips: v.trips, amount: v.amount })).sort((a, b) => b.amount - a.amount)
   return { ym, rows, total: r2(rows.reduce((n, r) => n + r.amount, 0)) }
 }
 

@@ -100,6 +100,7 @@ export async function portalHome(ctx: PortalCtx) {
     const c = await prisma.partnerContract.findFirst({ where: { partnerId: ctx.partnerId, endDate: { not: null } }, orderBy: { endDate: 'desc' }, select: { endDate: true, title: true } })
     out.contract = c?.endDate ? { title: c.title, endDate: dayOf(c.endDate) } : null
   }
+  out.notices = await (await import('./growth')).unreadNotices(ctx)
   const week = await weekState(ctx)
   return { ...base, ...out, week: { done: week.steps.filter((s) => s.done).length, total: week.steps.length } }
 }

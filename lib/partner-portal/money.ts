@@ -6,6 +6,8 @@
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
+import { sessionDay } from '@/lib/dates/session-day'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { addPayment, approveStatement, makeStatement } from '@/lib/partners/statement-engine'
@@ -57,7 +59,7 @@ export async function shareStatement(id: string, settings?: MoneySettings): Prom
   if (s.status !== 'DRAFT') return bad('Only a draft is sent for review · المسودة بس هي اللي بتتبعت للمراجعة', 'CONFLICT')
   const on = autoApproveDay(cairoToday(), settings ?? (await moneySettings()))
   await prisma.partnerStatement.update({ where: { id }, data: { sharedAt: s.sharedAt ?? new Date(), autoApproveOn: day(on) } })
-  await tellPartner(s.partnerId, `Statement ${s.number} is ready to review`, `كشف الحساب ${s.number} جاهز للمراجعة`, `With no objection it is approved on ${on}.`, `لو مفيش اعتراض هيتعتمد يوم ${on}.`)
+  await tellPartner(s.partnerId, `Statement ${s.number} is ready to review`, `كشف الحساب ${s.number} جاهز للمراجعة`, `With no objection it is approved on ${sessionDay(String(on), false)}.`, `لو مفيش اعتراض هيتعتمد يوم ${sessionDay(String(on), true)}.`)
   return { ok: true, value: { autoApproveOn: on } }
 }
 
@@ -156,10 +158,19 @@ export async function sendProof(ctx: PortalCtx, id: string, p: ProofUpload): Pro
   if (!p.data?.length || p.data.length > PROOF_MAX_BYTES) return bad('The file is empty or above 3 MB · الملف فاضي أو أكبر من 3 ميجا')
   if (!bytesMatchType(mime, p.data)) return bad('The file is not what its name says · الملف مش من النوع اللي اسمه بيقوله')
   const fileName = String(p.fileName ?? 'transfer').replace(/[^\p{L}\p{N}._ -]/gu, '').slice(0, 150) || 'transfer'
-  const row = await prisma.partnerPaymentProof.create({
-    data: { statementId: id, partnerId: ctx.partnerId, byUserId: ctx.userId, amount: Math.round(Number(p.amount) * 100) / 100, method: String(p.method).trim().slice(0, 50), paidOn: String(p.paidOn), reference: String(p.reference ?? '').trim().slice(0, 120) || null, fileName, mime, size: p.data.length, data: Buffer.from(p.data) },
-    select: { id: true },
+  const amount = Math.round(Number(p.amount) * 100) / 100, reference = String(p.reference ?? '').trim().slice(0, 120) || null
+  // the statement row is held while we look again: a double press cannot send the same transfer twice (14/12)
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM PartnerStatement WHERE id = ${id} FOR UPDATE`
+    const waiting = await tx.partnerPaymentProof.findMany({ where: { statementId: id, status: 'PENDING' }, select: { amount: true, paidOn: true, reference: true } })
+    if (waiting.some((w) => Number(w.amount) === amount && w.paidOn === String(p.paidOn) && w.reference === reference)) return null
+    if (proofProblem(s.status, rest, p, cairoToday(), waiting.reduce((x, y) => x + Number(y.amount), 0))) return null
+    return tx.partnerPaymentProof.create({
+      data: { statementId: id, partnerId: ctx.partnerId, byUserId: ctx.userId, amount, method: String(p.method).trim().slice(0, 50), paidOn: String(p.paidOn), reference, fileName, mime, size: p.data.length, data: Buffer.from(p.data) },
+      select: { id: true },
+    })
   })
+  if (!row) return bad('You already sent this transfer — we are checking it · بعتّ التحويل ده قبل كده وبنراجعه', 'CONFLICT')
   await tellStaff(ctx.partnerId, 'PARTNER_MONEY', `Transfer picture on statement ${s.number}`, `صورة تحويل على كشف الحساب ${s.number}`, 'read')
   return { ok: true, value: row }
 }
@@ -308,8 +319,8 @@ export async function partnerMoneyJob(today = cairoToday()) {
     if (blockSuggested(late, settings)) longLate.add(s.partnerId)
     if (!remindDue(late, dayOf(s.remindedAt), today, settings)) continue
     await prisma.partnerStatement.update({ where: { id: s.id }, data: { remindedAt: new Date() } })
-    await tellPartner(s.partnerId, `Statement ${s.number} is waiting for your payment`, `كشف الحساب ${s.number} مستني دفعتك`, `${rest} EGP — ${late} days since it was approved.`, `${rest} ج — بقاله ${late} يوم من الاعتماد.`)
-    await tellStaff(s.partnerId, 'PARTNER_MONEY', `Late: statement ${s.number} (${late} days)`, `متأخر: كشف الحساب ${s.number} (${late} يوم)`)
+    await tellPartner(s.partnerId, `Statement ${s.number} is waiting for your payment`, `كشف الحساب ${s.number} مستني دفعتك`, `${rest} EGP — ${late} days since it was approved.`, `${rest} ج — بقاله ${arCount(late, AR_NOUN.day)} من الاعتماد.`)
+    await tellStaff(s.partnerId, 'PARTNER_MONEY', `Late: statement ${s.number} (${late} days)`, `متأخر: كشف الحساب ${s.number} (${arCount(late, AR_NOUN.day)})`)
     out.reminded++
   }
   out.toBlock = longLate.size ? await prisma.partner.count({ where: { id: { in: [...longLate] }, newGroupsBlockedAt: null } }) : 0

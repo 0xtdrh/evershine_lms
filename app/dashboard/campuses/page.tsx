@@ -279,10 +279,10 @@ export default function CampusesPage() {
       {/* Modern Search Controls */}
       <div className="flex items-center bg-white p-3 rounded-xl border shadow-sm max-w-md">
         <div className="relative w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input
             placeholder={L('Search campuses by name, code or location...', 'دوّر بالاسم أو الكود أو المكان...')}
-            className="pl-9 h-[38px] border-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-semibold placeholder:text-gray-400"
+            className="ps-9 h-[38px] border-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm font-semibold placeholder:text-gray-400"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -475,7 +475,7 @@ export default function CampusesPage() {
                 {L('Cancel', 'إلغاء')}
               </Button>
               <Button type="submit" disabled={createMutation.isPending} className="rounded-xl font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
-                {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                {createMutation.isPending && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
                 {L('Register Branch', 'سجّل الفرع')}
               </Button>
             </DialogFooter>
@@ -564,7 +564,7 @@ export default function CampusesPage() {
 
                 <div className="flex justify-end gap-2 pt-2">
                   <Button type="submit" disabled={editMutation.isPending} className="rounded-xl font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
-                    {editMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    {editMutation.isPending && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
                     {L('Save Changes', 'احفظ التعديلات')}
                   </Button>
                 </div>
@@ -594,7 +594,7 @@ export default function CampusesPage() {
                         }
                       }}
                     >
-                      {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                      {deleteMutation.isPending && <Loader2 className="w-3.5 h-3.5 me-1.5 animate-spin" />}
                       {L('Deactivate Campus', 'أوقف الفرع')}
                     </Button>
                   </div>
@@ -606,10 +606,10 @@ export default function CampusesPage() {
             <TabsContent value="students" className="mt-4 space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div className="relative w-full max-w-xs">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                  <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                   <Input
                     placeholder={L('Search enrolled students...', 'دوّر في الطلاب...')}
-                    className="pl-8 h-[36px] text-xs rounded-xl"
+                    className="ps-8 h-[36px] text-xs rounded-xl"
                     value={studentSearch}
                     onChange={(e) => {
                       setStudentSearch(e.target.value)
@@ -645,7 +645,7 @@ export default function CampusesPage() {
                         <TableHead className="text-xs font-black text-gray-500 uppercase h-10">{L('Grade & Sec', 'الجروب')}</TableHead>
                         <TableHead className="text-xs font-black text-gray-500 uppercase h-10">{L('Phone', 'التليفون')}</TableHead>
                         <TableHead className="text-xs font-black text-gray-500 uppercase h-10">{L('Fee', 'الدفع')}</TableHead>
-                        <TableHead className="text-xs font-black text-gray-500 uppercase h-10 text-right">{L('Action', 'إجراء')}</TableHead>
+                        <TableHead className="text-xs font-black text-gray-500 uppercase h-10 text-end">{L('Action', 'إجراء')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -676,7 +676,7 @@ export default function CampusesPage() {
                               {student.feeStatus}
                             </span>
                           </TableCell>
-                          <TableCell className="py-2.5 text-right space-x-2">
+                          <TableCell className="py-2.5 text-end space-x-2">
                             <button
                               type="button"
                               className="text-[11px] font-black text-amber-700 hover:text-amber-900 inline-flex items-center gap-0.5"
@@ -738,10 +738,10 @@ export default function CampusesPage() {
             <TabsContent value="teachers" className="mt-4 space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div className="relative w-full max-w-xs">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                  <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                   <Input
                     placeholder={L('Search teachers by specialty...', 'دوّر في المدربين بالتخصص...')}
-                    className="pl-8 h-[36px] text-xs rounded-xl"
+                    className="ps-8 h-[36px] text-xs rounded-xl"
                     value={teacherSearch}
                     onChange={(e) => {
                       setTeacherSearch(e.target.value)
@@ -777,7 +777,7 @@ export default function CampusesPage() {
                         <TableHead className="text-xs font-black text-gray-500 uppercase h-10">{L('Designation', 'الوظيفة')}</TableHead>
                         <TableHead className="text-xs font-black text-gray-500 uppercase h-10">{L('Specialization', 'التخصص')}</TableHead>
                         <TableHead className="text-xs font-black text-gray-500 uppercase h-10">{L('Contact', 'التواصل')}</TableHead>
-                        <TableHead className="text-xs font-black text-gray-500 uppercase h-10 text-right">{L('Action', 'إجراء')}</TableHead>
+                        <TableHead className="text-xs font-black text-gray-500 uppercase h-10 text-end">{L('Action', 'إجراء')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -800,7 +800,7 @@ export default function CampusesPage() {
                           <TableCell className="py-2.5 text-gray-500 font-medium text-xs">
                             {teacher.phoneNumber}
                           </TableCell>
-                          <TableCell className="py-2.5 text-right space-x-2">
+                          <TableCell className="py-2.5 text-end space-x-2">
                             <button
                               type="button"
                               className="text-[11px] font-black text-amber-700 hover:text-amber-900 inline-flex items-center gap-0.5"

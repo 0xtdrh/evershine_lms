@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import {
   computePackage, DEFAULT_DISCOUNT_RULES, ITEM_KIND_LABELS, lineTotal, PACKAGE_STATE_LABELS, packageEditable, UNIT_LABELS, unitHasPeriods, upgradeDifference,
@@ -100,7 +101,7 @@ export function PartnerPackages({ partnerId, canEdit, canMoney, canApprove }: { 
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                       <span>{L('Total', 'الإجمالي')}: <b className="tabular-nums">{egp(p.total)}</b>{p.discount > 0 && <span className="text-xs text-slate-500"> ({L('discount', 'خصم')} {egp(p.discount)})</span>}</span>
                       {canMoney && <span className="text-slate-600">{L('Our profit', 'ربحنا')}: <b className={`tabular-nums ${(p.profit ?? 0) < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{egp(p.profit)}</b>{p.marginPct != null && ` (${p.marginPct}%)`}</span>}
-                      {p.sessions > 0 && <span className="text-slate-600">{p.sessions} {L('session(s)', 'حصة')}</span>}
+                      {p.sessions > 0 && <span className="text-slate-600">{L(`${p.sessions} session(s)`, arCount(p.sessions, AR_NOUN.session))}</span>}
                       {prev && <span className="text-xs text-slate-500">{L('difference from the old one', 'الفرق عن القديمة')}: {egp(upgradeDifference(prev.total, p.total))}</span>}
                     </div>
                     {p.belowFloor && !p.floorOk && <p className="mt-1 text-xs font-semibold text-rose-700">{L('Below the lowest price of the catalog — the manager must approve before it is sent.', 'تحت أقل سعر في الكتالوج — لازم موافقة المدير قبل ما تتبعت.')}</p>}
@@ -213,7 +214,7 @@ export function PartnerPackages({ partnerId, canEdit, canMoney, canApprove }: { 
                 <p className="flex justify-between"><span>{L('Profit', 'الربح')}</span><b className={`tabular-nums ${maths.profit < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{egp(maths.profit)}{maths.marginPct != null && ` (${maths.marginPct}%)`}</b></p>
                 <p className="flex justify-between"><span>{L('Lowest total allowed', 'أقل إجمالي مسموح')}</span><span className="tabular-nums">{egp(maths.floor)}</span></p>
                 <p className="flex justify-between"><span>{L('Sessions our instructors give', 'حصص على مدربينا')}</span><span className="tabular-nums">{maths.sessions}</span></p>
-                <p className="text-xs text-slate-600">{L(`Now: ${data.capacity.instructors} instructors give ${data.capacity.weeklySessionsNow} sessions a week.`, `دلوقتي: ${data.capacity.instructors} مدرب بيدّوا ${data.capacity.weeklySessionsNow} حصة في الأسبوع.`)}</p>
+                <p className="text-xs text-slate-600">{L(`Now: ${data.capacity.instructors} instructors give ${data.capacity.weeklySessionsNow} sessions a week.`, `دلوقتي: عدد المدربين ${data.capacity.instructors}، وبيدّوا ${arCount(data.capacity.weeklySessionsNow, AR_NOUN.session)} في الأسبوع.`)}</p>
                 {maths.belowFloor && <p className="text-xs font-bold text-rose-700">{L('Below the lowest price: it will wait for the manager.', 'تحت أقل سعر: هتستنى موافقة المدير.')}</p>}
               </div>
             )}

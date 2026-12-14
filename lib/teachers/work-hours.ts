@@ -7,6 +7,7 @@
 
 import { overlapsBy, toMin } from '@/lib/rooms/rules'
 import type { Mode } from '@/lib/delivery/modes'
+import { travelMinutes, type TravelPair } from '@/lib/groups/schedule-calendar'
 
 export interface WorkHours { dayOfWeek: number; fromTime: string; toTime: string; kind?: string; campusId: string | null; onlineOnly: boolean }
 /** One weekly session the instructor teaches (or would teach). */
@@ -34,20 +35,30 @@ export function teachClash(s: TeachSlot, others: TeachSlot[], minutes: number): 
   return others.find((o) => o.groupId !== s.groupId && o.mode !== 'RECORDED' && o.dayOfWeek === s.dayOfWeek && overlapsBy(s.time, s.minutes || minutes, o.time, o.minutes || minutes)) ?? null
 }
 
-/** A branch session the same day in a different branch (null = fine). */
-export function twoBranchesSameDay(s: TeachSlot, others: TeachSlot[]): TeachSlot | null {
+/**
+ * A branch session the same day in a different branch (null = fine). When the company wrote the travel time between the two
+ * places (partners page), he may teach in both as long as the gap between the sessions covers the road (14/12).
+ */
+export function twoBranchesSameDay(s: TeachSlot, others: TeachSlot[], minutes = 60, travel?: TravelPair[]): TeachSlot | null {
   if (s.mode !== 'BRANCH') return null
-  return others.find((o) => o.groupId !== s.groupId && o.mode === 'BRANCH' && o.dayOfWeek === s.dayOfWeek && o.campusId !== s.campusId) ?? null
+  return others.find((o) => {
+    if (o.groupId === s.groupId || o.mode !== 'BRANCH' || o.dayOfWeek !== s.dayOfWeek || o.campusId === s.campusId) return false
+    const road = travelMinutes(travel, s.campusId, o.campusId)
+    if (!road) return true
+    const a = toMin(s.time), b = toMin(o.time)
+    const gap = a <= b ? b - (a + (s.minutes || minutes)) : a - (b + (o.minutes || minutes))
+    return gap < road
+  }) ?? null
 }
 
 /** The first problem with giving him these sessions, or null. */
-export function teachProblem(hours: WorkHours[], mine: TeachSlot[], others: TeachSlot[], minutes: number):
+export function teachProblem(hours: WorkHours[], mine: TeachSlot[], others: TeachSlot[], minutes: number, travel?: TravelPair[]):
   | { kind: 'HOURS' | 'CLASH' | 'TWO_BRANCHES'; slot: TeachSlot; other?: TeachSlot } | null {
   for (const s of mine) {
     if (!hoursCover(hours, s, minutes)) return { kind: 'HOURS', slot: s }
     const c = teachClash(s, others, minutes)
     if (c) return { kind: 'CLASH', slot: s, other: c }
-    const t = twoBranchesSameDay(s, others)
+    const t = twoBranchesSameDay(s, others, minutes, travel)
     if (t) return { kind: 'TWO_BRANCHES', slot: s, other: t }
   }
   return null

@@ -3,6 +3,7 @@
  * (password chosen from a one-time link, never typed by us), sponsored seats, «the portal is asleep» (S803).
  * Callers check the permission (partners:*); this file checks that things belong to the partner they are asked for.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { createHash, randomBytes } from 'node:crypto'
 import { hash } from '@node-rs/argon2'
 import { prisma } from '@/lib/prisma'
@@ -322,7 +323,7 @@ export async function partnerSleepJob(now = new Date()) {
     if (!to.length) to = (await prisma.user.findMany({ where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] }, isActive: true }, select: { id: true } })).map((u) => u.id)
     await notifyUsers(to, 'PARTNER_PORTAL_ASLEEP', {
       title: `${s.name}: nobody opened the portal for ${s.days} days`, message: 'Call them: a partner who stops looking is drifting away.',
-      titleAr: `${s.name}: محدش فتح البوابة من ${s.days} يوم`, messageAr: 'كلّمهم: الشريك اللي بيبطّل يبص بيبعد.', relatedId: s.id,
+      titleAr: `${s.name}: محدش فتح البوابة من ${arCount(s.days, AR_NOUN.day)}`, messageAr: 'كلّمهم: الشريك اللي بيبطّل يبص بيبعد.', relatedId: s.id,
     })
     await prisma.partner.update({ where: { id: s.id }, data: { portalSleepAlertAt: now } })
     told++

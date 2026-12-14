@@ -9,6 +9,7 @@ import { WEEKDAY } from './labels'
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { Direction } from 'radix-ui'
 import { useSession } from 'next-auth/react'
 import { translate, pick, type Locale, type MessageKey } from './messages'
 
@@ -62,7 +63,8 @@ export function I18nProvider({ children, defaults }: { children: React.ReactNode
     t: (k, v) => translate(locale, k, v),
     pick: (e, a) => pick(locale, e, a),
   }), [locale, dir, setLocale])
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+  // tabs, menus and lists (Radix) ask for the direction here: without it everything inside tabs stayed left-to-right in Arabic (14/12)
+  return <I18nContext.Provider value={value}><Direction.Provider dir={dir}>{children}</Direction.Provider></I18nContext.Provider>
 }
 
 export const useI18n = () => useContext(I18nContext)

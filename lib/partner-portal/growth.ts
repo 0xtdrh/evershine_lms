@@ -7,6 +7,7 @@
  *  - a request / complaint to TechNova goes into the normal complaints system; notices from us to partners.
  * The body never gets a family's mobile back: what it typed is shown masked.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -123,7 +124,7 @@ export async function uploadClassList(ctx: PortalCtx, base64: unknown, check: bo
   const place = (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
   const batch = `${cairoToday()}-${Date.now().toString(36)}`
   const r = await saveLeads(ctx, 'REGISTER', read.good, batch, null, place)
-  if (r.added) await tellStaff(ctx.partnerId, `A partner sent a class list: ${r.added} children`, `شريك بعت قايمة فصل: ${r.added} طفل`)
+  if (r.added) await tellStaff(ctx.partnerId, `A partner sent a class list: ${r.added} children`, `شريك بعت قايمة فصل: ${arCount(r.added, AR_NOUN.child)}`)
   return { ok: true, value: { good: read.good.length, added: r.added, twice: r.twice.length, bad: read.bad } }
 }
 

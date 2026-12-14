@@ -741,7 +741,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               key={g.id}
               type="button"
               onClick={() => setSelectedGroupId(g.id)}
-              className="text-left p-4 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors"
+              className="text-start p-4 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors"
             >
               <div className="flex items-start justify-between gap-2 mb-2">
                 <p className="font-semibold text-slate-900">{g.label}</p>
@@ -976,7 +976,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                         type="button"
                         disabled={addStudentMutation.isPending}
                         onClick={() => addStudentMutation.mutate(s.id)}
-                        className="w-full flex items-center justify-between px-3 py-2 text-sm text-left hover:bg-slate-50"
+                        className="w-full flex items-center justify-between px-3 py-2 text-sm text-start hover:bg-slate-50"
                       >
                         <span className="text-slate-800">{s.firstName} {s.lastName}</span>
                         <span className="text-xs text-slate-400 font-mono">{s.registrationNumber}</span>

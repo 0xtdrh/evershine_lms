@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { createdResponse, errors } from '@/lib/api-response'
 import { HOUR, rateLimit, requestIp } from '@/lib/rate-limit-db'
 import { KIND_LABEL, normalizePhone, websiteRequestSchema } from '@/lib/site/request-rules'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { notifyUsers } from '@/lib/notifications/events'
 
 export async function POST(request: NextRequest) {
@@ -23,11 +24,15 @@ export async function POST(request: NextRequest) {
   if (v.website) return createdResponse({ ok: true }, 'Sent')
 
   try {
-    const row = await prisma.landingInquiry.create({
+    const phone = normalizePhone(v.phone)!
+    // a double tap, or «send» again on a slow line: the same words from the same mobile within 10 minutes are ONE request
+    const row = await withNamedLock(`web-request:${phone}`, async () => {
+      const same = await prisma.landingInquiry.findFirst({ where: { phone, kind: v.kind, message: v.message || '', createdAt: { gte: new Date(Date.now() - 10 * 60_000) } }, select: { id: true } })
+      return same ? null : prisma.landingInquiry.create({
       data: {
         kind: v.kind,
         name: v.name,
-        phone: normalizePhone(v.phone)!,
+        phone,
         email: v.email || null,
         organisation: v.organisation || null,
         topic: v.topic || null,
@@ -41,6 +46,8 @@ export async function POST(request: NextRequest) {
       },
       select: { id: true },
     })
+    }, () => null)
+    if (!row) return createdResponse({ ok: true }, 'Sent')
     try {
       const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'ADMIN', 'MARKETING'] } }, select: { id: true } })
       const k = KIND_LABEL[v.kind]

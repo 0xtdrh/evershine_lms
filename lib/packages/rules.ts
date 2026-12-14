@@ -5,6 +5,8 @@
  * No database here. Engine: lib/packages/engine.ts. Money is rounded to 2 decimals at every step that is shown.
  */
 
+import { arCount, AR_NOUN, type ArNoun } from '@/lib/i18n/plural'
+
 export const ITEM_KINDS = ['PROGRAMME', 'ADDON', 'SERVICE'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 export const ITEM_KIND_LABELS: Record<ItemKind, { en: string; ar: string }> = {
@@ -26,6 +28,16 @@ export const UNIT_LABELS: Record<Unit, { en: string; ar: string; qtyAr: string; 
 }
 export const isUnit = (v: unknown): v is Unit => (UNITS as readonly string[]).includes(v as string)
 export const isItemKind = (v: unknown): v is ItemKind => (ITEM_KINDS as readonly string[]).includes(v as string)
+const QTY_NOUN: Record<Unit, ArNoun | null> = { PER_STUDENT_TERM: AR_NOUN.student, PER_STUDENT_MONTH: AR_NOUN.student, PER_CLASS_MONTH: AR_NOUN.classroom, PER_SESSION: AR_NOUN.session, PER_PIECE: AR_NOUN.piece, FIXED: null }
+/** «4 فصول × 2 شهرين» / «4 classes × 2 months»; an amount paid once says nothing («1 العدد» was read by the body, 14/12). */
+export function amountText(l: { unit: Unit; qty: number; periods: number }): { en: string; ar: string } {
+  const u = UNIT_LABELS[l.unit], noun = QTY_NOUN[l.unit]
+  const en = (n: number, word: string) => `${n} ${n === 1 ? word.toLowerCase().replace(/(ss)es$|s$/, '$1') : word.toLowerCase()}`
+  if (!noun) return l.qty > 1 ? { en: `${l.qty} times`, ar: `${l.qty} مرات` } : { en: 'once', ar: 'مرة واحدة' }
+  const month = l.unit === 'PER_STUDENT_TERM' ? AR_NOUN.term : AR_NOUN.month
+  return { en: en(l.qty, u.qtyEn) + (u.periodEn ? ` × ${en(l.periods, u.periodEn)}` : ''), ar: arCount(l.qty, noun) + (u.periodAr ? ` × ${arCount(l.periods, month)}` : '') }
+}
+
 export const unitHasPeriods = (u: Unit) => UNIT_LABELS[u].periodAr != null
 
 export const STAGES = ['NURSERY', 'PRIMARY', 'PREP', 'SECONDARY', 'ADULTS'] as const

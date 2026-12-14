@@ -14,6 +14,7 @@ import { fetchApi } from '@/lib/api-client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { ITEM_KINDS, ITEM_KIND_LABELS, UNITS, UNIT_LABELS, type DiscountRules, type ItemKind, type Unit } from '@/lib/packages/rules'
 
@@ -68,7 +69,7 @@ function Catalog({ canEdit, canMoney, nm }: { canEdit: boolean; canMoney: boolea
   const set = (patch: Partial<typeof blankItem>) => setEdit((e) => e && { ...e, f: { ...e.f, ...patch } })
   return (
     <div className="space-y-3">
-      {noPrice > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${noPrice} piece(s) have no price yet. Write the price, the lowest price and our cost once — packages use them.`, `${noPrice} قطعة لسه من غير سعر. اكتب السعر وأقل سعر والتكلفة علينا مرة واحدة — الباقات بتاخد منهم.`)}</p>}
+      {noPrice > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${noPrice} piece(s) have no price yet. Write the price, the lowest price and our cost once — packages use them.`, `${arCount(noPrice, AR_NOUN.piece)} لسه من غير سعر. اكتب السعر وأقل سعر والتكلفة علينا مرة واحدة — الباقات بتاخد منهم.`)}</p>}
       {canEdit && !edit && <Button size="sm" onClick={() => setEdit({ id: null, f: blankItem })}><Plus className="me-1 h-4 w-4" />{L('Add a piece', 'ضيف قطعة')}</Button>}
       {edit && f && (
         <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
@@ -98,7 +99,7 @@ function Catalog({ canEdit, canMoney, nm }: { canEdit: boolean; canMoney: boolea
               {list.map((i) => (
                 <li key={i.id} className={`rounded-xl border p-3 ${i.isActive ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50 opacity-70'}`}>
                   <p className="font-semibold text-slate-900">{nm(i)}</p>
-                  <p className="text-xs text-slate-500">{L(UNIT_LABELS[i.unit].en, UNIT_LABELS[i.unit].ar)}{i.sessions ? ` · ${i.sessions} ${L('session(s)', 'حصة')}` : ''}</p>
+                  <p className="text-xs text-slate-500">{L(UNIT_LABELS[i.unit].en, UNIT_LABELS[i.unit].ar)}{i.sessions ? ` · ${L(`${i.sessions} session(s)`, arCount(i.sessions, AR_NOUN.session))}` : ''}</p>
                   <p className="mt-1 text-sm"><b className={`tabular-nums ${i.price === 0 ? 'text-amber-700' : 'text-slate-900'}`}>{i.price === 0 ? L('no price yet', 'لسه من غير سعر') : egp(i.price)}</b>{canMoney && i.price > 0 && <span className="text-xs text-slate-500"> · {L('lowest', 'أقل')} {egp(i.minPrice ?? 0)} · {L('cost', 'تكلفة')} {egp(i.cost ?? 0)}</span>}</p>
                   {canEdit && (
                     <div className="mt-2 flex gap-1.5">

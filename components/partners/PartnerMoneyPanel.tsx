@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { shortDay } from '@/lib/dates/session-day'
+import { methodLabel } from '@/lib/fees/method-label'
 import { notify } from '@/lib/notify'
 import type { MoneySettings } from '@/lib/partner-portal/money-rules'
 
@@ -75,7 +77,7 @@ export function PartnerMoneyPanel({ partnerId, canApprove, canCreate = false, ow
         <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-white p-3">
           <div className="min-w-0">
             <p className="font-semibold text-slate-900">{L('Transfer picture', 'صورة تحويل')} · {p.number}</p>
-            <p className="text-slate-600">{egp(p.amount)} · {p.method} · {p.paidOn}{p.reference ? ` · ${p.reference}` : ''} · {p.by}</p>
+            <p className="text-slate-600">{egp(p.amount)} · {L(p.method, methodLabel(p.method, 'ar'))} · {L(shortDay(p.paidOn, false), shortDay(p.paidOn, true))}{p.reference ? ` · ${p.reference}` : ''} · {p.by}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <a href={`/api/partners/${partnerId}/money/proof/${p.id}`} target="_blank" rel="noopener"><Button size="sm" variant="outline">{L('Open the picture', 'افتح الصورة')}</Button></a>

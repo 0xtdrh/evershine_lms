@@ -5,7 +5,8 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { cleanSlots } from '@/lib/groups/schedule-calendar'
+import { cleanSlots, cleanTravel, travelMinutes } from '@/lib/groups/schedule-calendar'
+import { getSetting } from '@/lib/settings/app-settings'
 import { getRoomsSettings } from '@/lib/rooms/engine'
 import { cleanHours, hoursCover, teachClash, teachProblem, type TeachSlot, type WorkHours } from './work-hours'
 import type { Mode } from '@/lib/delivery/modes'
@@ -38,21 +39,26 @@ export async function teacherSlots(teacherId: string, exceptGroupId?: string): P
   return offers.flatMap((o) => (seen.has(o.classSection.id) ? [] : (seen.add(o.classSection.id), groupTeachSlots(o.classSection))))
 }
 
+/** Travel times between places the company wrote (partners page). */
+export const travelPairs = async () => cleanTravel(await getSetting<unknown>('places.travel', { pairs: [] }))
+
 const DAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const DAY_AR = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت']
 
 /** Message to refuse with when this instructor cannot take this group's sessions, else null. */
 export async function checkTeacherForGroup(teacherId: string, g: GroupRow, slots?: unknown): Promise<string | null> {
-  const [hours, others, settings, teacher] = await Promise.all([
-    teacherHours(teacherId), teacherSlots(teacherId, g.id), getRoomsSettings(),
+  const [hours, others, settings, travel, teacher] = await Promise.all([
+    teacherHours(teacherId), teacherSlots(teacherId, g.id), getRoomsSettings(), travelPairs(),
     prisma.teacher.findUnique({ where: { id: teacherId }, select: { firstName: true, lastName: true } }),
   ])
-  const p = teachProblem(hours, groupTeachSlots(g, slots), others, settings.sessionMinutes)
+  const p = teachProblem(hours, groupTeachSlots(g, slots), others, settings.sessionMinutes, travel)
   if (!p) return null
   const who = `${teacher?.firstName ?? ''} ${teacher?.lastName ?? ''}`.trim()
   const at = `${DAY_EN[p.slot.dayOfWeek]} ${p.slot.time}`, atAr = `${DAY_AR[p.slot.dayOfWeek]} ${p.slot.time}`
   if (p.kind === 'HOURS') return `${who}: ${at} is outside the instructor's working hours · ${who}: ${atAr} برا ساعات العمل المتسجلة للمدرب`
   if (p.kind === 'CLASH') return `${who}: ${at} clashes with ${p.other!.label} · ${who}: ${atAr} متعارض مع ${p.other!.label}`
+  const road = travelMinutes(travel, p.slot.campusId, p.other!.campusId)
+  if (road) return `${who}: ${at} — not enough time to travel from ${p.other!.label} (${road} min) · ${who}: ${atAr} — الوقت مايكفيش المشوار من ${p.other!.label} (${road} دقيقة)`
   return `${who}: ${at} — already teaching in another branch that day (${p.other!.label}) · ${who}: ${atAr} — المدرب في فرع تاني اليوم ده (${p.other!.label})`
 }
 

@@ -52,7 +52,9 @@ function TabsList({
       data-slot="tabs-list"
       data-variant={variant}
       // S117 (owner 30/11): on a phone the tab row is one line that scrolls sideways (no bar), tall enough for a thumb
-      className={cn(tabsListVariants({ variant }), className, "group-data-horizontal/tabs:max-md:h-auto group-data-horizontal/tabs:max-md:min-h-11 group-data-horizontal/tabs:max-md:max-w-full group-data-horizontal/tabs:max-md:flex-nowrap group-data-horizontal/tabs:max-md:justify-start group-data-horizontal/tabs:max-md:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
+      className={cn(tabsListVariants({ variant }), className, "group-data-horizontal/tabs:max-md:h-auto group-data-horizontal/tabs:max-md:min-h-11 group-data-horizontal/tabs:max-md:max-w-full group-data-horizontal/tabs:max-md:flex-nowrap group-data-horizontal/tabs:max-md:justify-start group-data-horizontal/tabs:max-md:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        // many tabs wrap to a second row: the bar grows with them (the row used to sit on the page below, 14/12)
+        "[&.flex-wrap]:h-auto!")}
       {...props}
     />
   )

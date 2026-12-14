@@ -239,8 +239,8 @@ function IssueInvoiceTab() {
           <CardHeader><CardTitle className="text-base">{L('1. Select Student', '1. اختار الطالب')}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input id="student-search" className="pl-9" placeholder={L('Name or reg. number…', 'الاسم أو رقم القيد…')}
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input id="student-search" className="ps-9" placeholder={L('Name or reg. number…', 'الاسم أو رقم القيد…')}
                 value={query} onChange={e => setQuery(e.target.value)} />
             </div>
             {isFetching && <p className="text-xs text-slate-400 flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />{L('Searching…', 'بيدوّر…')}</p>}
@@ -253,7 +253,7 @@ function IssueInvoiceTab() {
               <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y">
                 {results.map(s => (
                   <button key={s.id} onClick={() => { setStudent(s); setQuery('') }}
-                    className="w-full text-left p-3 hover:bg-teal-50 transition-colors">
+                    className="w-full text-start p-3 hover:bg-teal-50 transition-colors">
                     <p className="font-semibold text-sm">{s.firstName} {s.lastName}</p>
                     <p className="text-xs text-slate-500">{s.registrationNumber} · {getCanonicalStudentClassSection(s)} {L('· Due:', '· مستحق:')} <span className="text-red-600 font-semibold">{formatCurrency(s.dueAmount)}</span></p>
                   </button>
@@ -353,7 +353,7 @@ function IssueInvoiceTab() {
           <Button id="issue-invoice-btn" onClick={() => mutation.mutate()}
             disabled={mutation.isPending || !student || !dueDate}
             className="w-full bg-teal-600 hover:bg-teal-700 text-white">
-            {mutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{L('Issuing the invoice…', 'بيعمل الفاتورة…')}</> : L('Issue the invoice', 'اعمل الفاتورة')}
+            {mutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin me-2" />{L('Issuing the invoice…', 'بيعمل الفاتورة…')}</> : L('Issue the invoice', 'اعمل الفاتورة')}
           </Button>
           {!student && <p className="text-xs text-slate-400 text-center">{L('Select a student to enable invoice generation.', 'اختار طالب الأول علشان تعمل الفاتورة.')}</p>}
         </CardContent>
@@ -629,7 +629,7 @@ function PaymentProofsTab() {
           <CardDescription>
             {L('Review uploaded payment receipts. Approve with exact amount or reject with reason.', 'راجع الإيصالات اللي الأهالي رفعوها: وافق بالمبلغ اللي وصل فعلًا، أو ارفض بسبب.')}
             {pendingList.length > 0 && (
-              <Badge variant="destructive" className="ml-2">{pendingList.length} {L('pending', 'مستني')}</Badge>
+              <Badge variant="destructive" className="ms-2">{pendingList.length} {L('pending', 'مستني')}</Badge>
             )}
           </CardDescription>
         </CardHeader>
@@ -834,7 +834,7 @@ function PaymentProofsTab() {
               }
             >
               {actionMutation.isPending ? (
-                <><Loader2 className="w-4 h-4 animate-spin mr-1" /> {L('Processing...', 'بيتعمل…')}</>
+                <><Loader2 className="w-4 h-4 animate-spin me-1" /> {L('Processing...', 'بيتعمل…')}</>
               ) : (
                 actionType === 'APPROVE' ? L('Confirm Approval', 'أكّد الموافقة') : L('Confirm Rejection', 'أكّد الرفض')
               )}

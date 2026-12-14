@@ -3,7 +3,8 @@
 import { Fragment, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
+import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -80,11 +81,16 @@ export default function AttendanceReportPage() {
     enabled: role === 'SUPER_ADMIN',
   })
 
-  const { data: report, isLoading } = useQuery<AttendanceReport>({
+  const { data: report, isLoading, error } = useQuery<AttendanceReport>({
     queryKey: ['attendance-report', campusId, month],
     queryFn: () =>
       fetchApi(`/api/admin/reports/attendance?${new URLSearchParams({ ...(campusId !== 'all' && { campusId }), ...(month && { month }) })}`),
   })
+
+  // the groups with sessions first, the weakest at the top; the ones without any mark sit at the end
+  const groups = [...(report?.groups ?? [])].sort((a, b) => (a.attendanceRate ?? 101) - (b.attendanceRate ?? 101))
+
+  if (error instanceof ApiError && error.status === 403) return <AccessDenied title={L('Attendance Report', 'تقرير الحضور')} message={L('You do not have access to this page.', 'مش عندك صلاحية للصفحة دي.')} />
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-6xl mx-auto">
@@ -212,7 +218,7 @@ export default function AttendanceReportPage() {
                 <Users className="w-4 h-4 text-slate-600" />
                 {L('By group', 'حسب الجروب')}
               </CardTitle>
-              <CardDescription>{L('Tap a group to see its students. An excused absence counts as absent.', 'دوس على الجروب تشوف طلابه. الغياب بعذر محسوب غياب.')}</CardDescription>
+              <CardDescription>{L('The weakest first. Tap a group to see its students. An excused absence counts as absent.', 'الأضعف الأول. دوس على الجروب تشوف طلابه. الغياب بعذر محسوب غياب.')}</CardDescription>
             </CardHeader>
             <CardContent>
               {report.groups.length === 0 ? (
@@ -231,7 +237,7 @@ export default function AttendanceReportPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {report.groups.map((g) => (
+                    {groups.map((g) => (
                       <Fragment key={g.classSectionId}>
                       <TableRow className="cursor-pointer" onClick={() => setOpen(open === g.classSectionId ? null : g.classSectionId)}>
                         <TableCell>

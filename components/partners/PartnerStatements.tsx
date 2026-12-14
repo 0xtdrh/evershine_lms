@@ -12,6 +12,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { shortDay } from '@/lib/dates/session-day'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -31,7 +32,7 @@ interface Statement {
   approvedAt: string | null; payments: Pay[]
 }
 
-const money = (n: number) => `${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
+const money = (n: number) => `${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
 const d10 = (s: string) => s.slice(0, 10)
 const STATUS: Record<string, [string, string, string]> = {
   DRAFT: ['Draft', 'مسودة', 'bg-slate-100 text-slate-700'],
@@ -78,7 +79,7 @@ export function PartnerStatements({ p, perms, owner = false }: { p: PartnerDetai
           <li key={s.id} className="rounded-lg border border-slate-200">
             <button type="button" className="flex w-full flex-wrap items-center gap-2 p-3 text-start" onClick={() => setOpen(open === s.id ? null : s.id)}>
               <span className="font-medium text-slate-900">{s.number}</span>
-              <span className="text-xs text-slate-500">{d10(s.periodFrom)} → {d10(s.periodTo)} · {placeName(s.campusId)}</span>
+              <span className="text-xs text-slate-500">{L(`${shortDay(d10(s.periodFrom), false)} → ${shortDay(d10(s.periodTo), false)}`, `من ${shortDay(d10(s.periodFrom), true)} لحد ${shortDay(d10(s.periodTo), true)}`)} · {placeName(s.campusId)}</span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[s.status]?.[2] ?? ''}`}>{L(STATUS[s.status]?.[0] ?? s.status, STATUS[s.status]?.[1] ?? s.status)}</span>
               <span className={`ms-auto text-sm font-semibold ${s.rest > 0 ? 'text-emerald-700' : s.rest < 0 ? 'text-rose-700' : 'text-slate-500'}`}>{money(s.rest)} · {who(s.rest)}</span>
               {open === s.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -162,7 +163,7 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
       {s.payments.length > 0 && (
         <ul className="space-y-1">
           {s.payments.map((x) => (
-            <li key={x.id} className="flex flex-wrap gap-2"><Wallet className="h-3.5 w-3.5 text-slate-400" />{d10(x.paidAt)} · {x.direction === 'PARTNER_TO_TECHNOVA' ? L('Partner → TechNova', 'الشريك ← TechNova') : L('TechNova → partner', 'TechNova ← الشريك')} · <b>{money(x.amount)}</b> · {x.method}{x.reference ? ` · ${x.reference}` : ''}</li>
+            <li key={x.id} className="flex flex-wrap gap-2"><Wallet className="h-3.5 w-3.5 text-slate-400" />{L(shortDay(d10(x.paidAt), false), shortDay(d10(x.paidAt), true))} · {x.direction === 'PARTNER_TO_TECHNOVA' ? L('Partner → TechNova', 'الشريك ← TechNova') : L('TechNova → partner', 'TechNova ← الشريك')} · <b>{money(x.amount)}</b> · {x.method}{x.reference ? ` · ${x.reference}` : ''}</li>
           ))}
         </ul>
       )}

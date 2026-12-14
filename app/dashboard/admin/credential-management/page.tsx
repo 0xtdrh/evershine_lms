@@ -158,10 +158,10 @@ function ResetCredentialsTab() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
               placeholder={L('Search users…', 'دوّر في المستخدمين…')}
-              className="pl-9"
+              className="ps-9"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -177,7 +177,7 @@ function ResetCredentialsTab() {
                 <button
                   key={u.id}
                   onClick={() => { setSelectedUser(u); setQuery('') }}
-                  className="w-full text-left p-3 hover:bg-slate-50 transition-colors"
+                  className="w-full text-start p-3 hover:bg-slate-50 transition-colors"
                 >
                   <div className="flex items-center justify-between">
                     <p className="font-semibold text-sm text-slate-900">{u.name}</p>
@@ -348,7 +348,7 @@ function ProvisionAccountantTab() {
           
           <div className="md:col-span-2 pt-4 border-t border-slate-100">
             <Button type="submit" disabled={provisionMutation.isPending} className="bg-teal-600 hover:bg-teal-700 text-white w-full sm:w-auto">
-              {provisionMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <UserPlus className="h-4 w-4 mr-2" />}
+              {provisionMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <UserPlus className="h-4 w-4 me-2" />}
               {L('Create Account Manager', 'اعمل حساب المحاسب')}
             </Button>
           </div>

@@ -34,6 +34,14 @@ describe('instructor working hours', () => {
     expect(teachProblem([], [s('g', 0, '19:00', 'B')], [s('x', 0, '16:00', 'A')], 90)?.kind).toBe('TWO_BRANCHES')
     expect(teachProblem([], [s('g', 0, '19:00', 'A')], [s('x', 0, '16:00', 'A')], 90)).toBeNull()
   })
+  it('two places the same day: allowed only when the written travel time fits in the gap (14/12)', () => {
+    const travel = [{ a: 'A', b: 'P', minutes: 45 }], mine = [s('x', 5, '16:00', 'A')]
+    expect(teachProblem([], [s('g', 5, '17:45', 'P')], mine, 60, travel)).toBeNull()
+    expect(teachProblem([], [s('g', 5, '17:30', 'P')], mine, 60, travel)?.kind).toBe('TWO_BRANCHES')
+    expect(teachProblem([], [s('g', 5, '14:15', 'P')], mine, 60, travel)).toBeNull() // before it
+    expect(teachProblem([], [s('g', 5, '14:30', 'P')], mine, 60, travel)?.kind).toBe('TWO_BRANCHES')
+    expect(teachProblem([], [s('g', 5, '20:00', 'B')], mine, 60, travel)?.kind).toBe('TWO_BRANCHES') // no travel written for that pair
+  })
   it('cleans bad rows', () => {
     expect(cleanHours([h(0, '20:00', '14:00'), h(9, '10:00', '11:00'), h(1, '10:00', '11:00')])).toHaveLength(1)
   })

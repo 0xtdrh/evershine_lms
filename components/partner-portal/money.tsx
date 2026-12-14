@@ -13,6 +13,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { PORTAL_STATE_LABELS, PROOF_MAX_BYTES, PROOF_TYPES, type PortalState } from '@/lib/partner-portal/money-rules'
+import { methodLabel } from '@/lib/fees/method-label'
 import { dayText, Empty, Failed, get, Loading, send } from './bits'
 
 type Side = { who: 'YOU_PAY' | 'YOU_GET' | 'EVEN'; amount: number }
@@ -152,7 +153,7 @@ function StatementView({ as, id, back }: { as: string | null; id: string; back: 
           <ul className="divide-y divide-slate-100">
             {s.payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                <span className="text-slate-700">{p.youPaid ? L('You paid', 'دفعت') : L('You received', 'استلمت')} · {p.method}{p.paidOn ? ` · ${dayText(p.paidOn, locale)}` : ''}</span>
+                <span className="text-slate-700">{p.youPaid ? L('You paid', 'دفعت') : L('You received', 'استلمت')} · {L(p.method, methodLabel(p.method, 'ar'))}{p.paidOn ? ` · ${dayText(p.paidOn, locale)}` : ''}</span>
                 <span className="font-semibold tabular-nums text-slate-900">{egp(p.amount)}</span>
               </li>
             ))}
@@ -167,7 +168,7 @@ function StatementView({ as, id, back }: { as: string | null; id: string; back: 
             {s.proofs.map((p) => (
               <li key={p.id} className="px-3 py-2.5 text-sm">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-700">{egp(p.amount)} · {p.method} · {dayText(p.paidOn, locale)}</span>
+                  <span className="text-slate-700">{egp(p.amount)} · {L(p.method, methodLabel(p.method, 'ar'))} · {dayText(p.paidOn, locale)}</span>
                   <StatusPill tone={p.status === 'ACCEPTED' ? 'good' : p.status === 'REJECTED' ? 'bad' : 'wait'}>{p.status === 'ACCEPTED' ? L('Received', 'اتستلمت') : p.status === 'REJECTED' ? L('Not accepted', 'ماتقبلتش') : L('Being checked', 'بتتراجع')}</StatusPill>
                 </div>
                 {p.note && <p className="mt-1 text-xs text-slate-500">{p.note}</p>}

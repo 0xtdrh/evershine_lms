@@ -133,7 +133,7 @@ export interface EndStep { key: string; done: boolean; blocking: boolean; en: st
 export function endingSteps(f: EndingFacts): EndStep[] {
   return [
     { key: 'GROUPS', done: f.activeGroups === 0, blocking: true, en: `Move or finish its ${f.activeGroups} running group(s) (${f.activeStudents} students): move the students to another place, or end the group`, ar: `انقل أو اقفل الـ ${f.activeGroups} جروب الشغّالين (${f.activeStudents} طالب): انقل الطلاب لمكان تاني أو اقفل الجروب` },
-    { key: 'STATEMENTS', done: f.openStatements === 0, blocking: true, en: `Settle its ${f.openStatements} open statement(s)`, ar: `سوّي الـ ${f.openStatements} كشف المفتوحين` },
+    { key: 'STATEMENTS', done: f.openStatements === 0, blocking: true, en: `Settle its ${f.openStatements} open statement(s)`, ar: `قفّل كشوف الحساب المفتوحة (${f.openStatements})` },
     { key: 'COLLECTIONS', done: f.pendingCollections === 0, blocking: true, en: `Confirm or refuse ${f.pendingCollections} family payment(s) it noted`, ar: `أكّد أو ارفض ${f.pendingCollections} دفعة أهالي سجّلها` },
     { key: 'REQUESTS', done: f.openRequests === 0, blocking: false, en: `Answer its ${f.openRequests} open request(s)`, ar: `رد على الـ ${f.openRequests} طلب المفتوحين` },
     { key: 'LEADS', done: f.waitingLeads === 0, blocking: false, en: `Call the ${f.waitingLeads} famil(ies) it sent us`, ar: `كلّم الـ ${f.waitingLeads} عيلة اللي بعتهم` },

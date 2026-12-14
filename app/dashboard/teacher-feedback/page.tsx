@@ -242,7 +242,7 @@ export default function FeedbackHubPage() {
                       key={row.teacher.id}
                       type="button"
                       onClick={() => setSelectedTeacherId(row.teacher.id)}
-                      className={`w-full text-left border rounded-lg p-3 hover:bg-gray-50 transition-colors ${
+                      className={`w-full text-start border rounded-lg p-3 hover:bg-gray-50 transition-colors ${
                         selectedTeacherId === row.teacher.id ? 'ring-2 ring-blue-500' : ''
                       }`}
                     >

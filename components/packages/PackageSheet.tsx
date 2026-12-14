@@ -5,7 +5,7 @@
  * payment schedule. Never our cost / floor / profit. Used by the public offer page (/pk/<token>) and the staff print page.
  */
 import { L, useI18n } from '@/lib/i18n/client'
-import { ITEM_KIND_LABELS, UNIT_LABELS, unitHasPeriods, type Instalment, type ItemKind, type Unit } from '@/lib/packages/rules'
+import { ITEM_KIND_LABELS, UNIT_LABELS, amountText, type Instalment, type ItemKind, type Unit } from '@/lib/packages/rules'
 
 export interface SheetPackage {
   id: string; number: string; title: string
@@ -35,8 +35,7 @@ export function PackageSheet({ p, compact }: { p: SheetPackage; compact?: boolea
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900">{nm(l)}</p>
                   <p className="text-xs text-slate-500">
-                    {l.qty} {L(UNIT_LABELS[l.unit].qtyEn.toLowerCase(), UNIT_LABELS[l.unit].qtyAr.replace('عدد ', ''))}
-                    {unitHasPeriods(l.unit) && ` × ${l.periods} ${L((UNIT_LABELS[l.unit].periodEn ?? '').toLowerCase(), (UNIT_LABELS[l.unit].periodAr ?? '').replace('عدد ', ''))}`}
+                    {L(amountText(l).en, amountText(l).ar)}
                     {!compact && ` × ${egp(l.unitPrice)} ${L(UNIT_LABELS[l.unit].en, UNIT_LABELS[l.unit].ar)}`}
                   </p>
                 </div>

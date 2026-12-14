@@ -23,6 +23,9 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { safeHref } from '@/lib/validation/web-url'
 import { GOVERNORATES, cityLabel, governorate } from '@/lib/places/egypt'
 
+/** «-» = nobody wrote it yet (a partner place is made with its name only). */
+const written = (v: string | null | undefined) => (v && v.trim() !== '-' ? v.trim() : '')
+
 interface Profile {
   campus: {
     id: string; name: string; code: string; address: string; phone: string; email: string
@@ -59,7 +62,7 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
     if (!data) return
     const c = data.campus
     setForm({
-      address: c.address, phone: c.phone, email: c.email, mapUrl: c.mapUrl ?? '', whatsapp: c.whatsapp ?? '', workingHours: c.workingHours ?? '',
+      address: written(c.address), phone: written(c.phone), email: written(c.email), mapUrl: c.mapUrl ?? '', whatsapp: c.whatsapp ?? '', workingHours: c.workingHours ?? '',
       roomsCount: c.roomsCount == null ? '' : String(c.roomsCount), maxStudents: c.maxStudents == null ? '' : String(c.maxStudents),
       managerUserId: c.managerUserId ?? '', profileNotes: c.profileNotes ?? '', governorate: c.governorate ?? '', city: c.city ?? '', openToPublic: c.openToPublic ? '1' : '',
     })
@@ -68,7 +71,8 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
     mutationFn: () => fetchApi(`/api/campuses/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({
-        address: form.address, phone: form.phone, email: form.email,
+        // a partner place starts with «-» for what nobody wrote yet: an unchanged field is not sent, or nothing on this form could ever be saved (14/12)
+        ...Object.fromEntries((['address', 'phone', 'email'] as const).filter((k) => (form[k] ?? '').trim() !== written(data?.campus[k])).map((k) => [k, (form[k] ?? '').trim()])),
         mapUrl: form.mapUrl, whatsapp: form.whatsapp, workingHours: form.workingHours, profileNotes: form.profileNotes,
         managerUserId: form.managerUserId,
         governorate: form.governorate || null, city: form.city || null,
@@ -115,8 +119,8 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
         <CardContent className="text-sm">
           {!editing ? (
             <div className="grid gap-2 md:grid-cols-2">
-              <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-slate-400" /> {c.address}{c.city ? ` · ${cityLabel(c.city, ar)}` : ''}{c.mapUrl && <a href={safeHref(c.mapUrl)} target="_blank" rel="noreferrer" className="ml-1 text-indigo-600 underline">{L('map', 'الخريطة')}</a>}</p>
-              <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" /> {c.phone} · {c.email}</p>
+              <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-slate-400" /> {written(c.address) || L('No address yet', 'لسه مفيش عنوان')}{c.city ? ` · ${cityLabel(c.city, ar)}` : ''}{c.mapUrl && <a href={safeHref(c.mapUrl)} target="_blank" rel="noreferrer" className="ml-1 text-indigo-600 underline">{L('map', 'الخريطة')}</a>}</p>
+              <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" /> {[written(c.phone), written(c.email)].filter(Boolean).join(' · ') || L('No phone yet', 'لسه مفيش تليفون')}</p>
               {c.kind === 'PARTNER' && <p className="flex items-center gap-2"><Users className="h-4 w-4 text-slate-400" /> {c.openToPublic ? L('Open to the public: shown in registration for its city', 'مفتوح للجمهور: بيظهر في التسجيل لعائلات مدينته') : L('Only through its own link', 'التسجيل من اللينك الخاص بيه بس')}</p>}
               <p className="flex items-center gap-2"><MessageCircle className="h-4 w-4 text-slate-400" /> {c.whatsapp ?? '—'}</p>
               <p className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 text-slate-400" /> <span className="whitespace-pre-wrap">{c.workingHours ?? '—'}</span></p>

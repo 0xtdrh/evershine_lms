@@ -127,9 +127,9 @@ async function ownerOf(t: Gathering): Promise<Gathering | null> {
 async function timeProblem(target: NonNullable<Awaited<ReturnType<typeof groupOf>>>, slots: VoteSlot[], joining: string[], ownRooms: boolean): Promise<string | null> {
   const offer = await prisma.subjectOffering.findFirst({ where: { classSectionId: target.id, teacherId: { not: null } }, select: { teacherId: true }, orderBy: { createdAt: 'desc' } })
   if (offer?.teacherId) {
-    const [{ teacherHours, teacherSlots, groupTeachSlots }, { teachProblem }, { getRoomsSettings }] = await Promise.all([import('@/lib/teachers/availability'), import('@/lib/teachers/work-hours'), import('@/lib/rooms/engine')])
+    const [{ teacherHours, teacherSlots, groupTeachSlots, travelPairs }, { teachProblem }, { getRoomsSettings }] = await Promise.all([import('@/lib/teachers/availability'), import('@/lib/teachers/work-hours'), import('@/lib/rooms/engine')])
     const others = (await teacherSlots(offer.teacherId, target.id)).filter((s) => !joining.includes(s.groupId))
-    if (teachProblem(await teacherHours(offer.teacherId), groupTeachSlots(target, slots), others, (await getRoomsSettings()).sessionMinutes)) return 'The instructor is not free then · المدرب مش فاضي في الميعاد ده'
+    if (teachProblem(await teacherHours(offer.teacherId), groupTeachSlots(target, slots), others, (await getRoomsSettings()).sessionMinutes, await travelPairs())) return 'The instructor is not free then · المدرب مش فاضي في الميعاد ده'
   }
   if (ownRooms) return null // the joining group already holds its rooms at its own time
   return (await import('@/lib/rooms/engine')).checkGroupSlots({ id: target.id, campusId: target.campusId, maxStudents: target.maxStudents, minutes: target.sessionMinutes }, slots)
