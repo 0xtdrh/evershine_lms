@@ -3,6 +3,7 @@
  * do not forget us. No group, no invoice, and nobody's place in line changes. The families answer on the waiting card; the desk
  * writes the answer of a family without an account, and ticks who came.
  */
+import { time12 } from '@/lib/groups/slot-text'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus, loadPlaces, type Who } from '@/lib/places/server'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -13,7 +14,7 @@ import type { WorkshopInput } from './follow-rules'
 
 const missing = () => new WaitingError('NOT_FOUND', 'Workshop not found · الورشة مش موجودة', 404)
 const dayText = (w: { date: string; time: string }, ar: boolean) =>
-  `${new Date(`${w.date}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })} ${w.time}`
+  `${new Date(`${w.date}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })} ${time12(w.time, ar)}`
 
 async function tell(studentIds: string[], id: string, text: (child: string) => { title: string; titleAr: string; message: string; messageAr: string }) {
   if (!studentIds.length) return 0

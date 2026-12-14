@@ -5,6 +5,7 @@
  * the whole queue, writes the answer of a family that told us by phone, and ticks who came on the day.
  */
 
+import { time12 } from '@/lib/groups/slot-text'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Hammer, Loader2 } from 'lucide-react'
@@ -89,7 +90,7 @@ export function WorkshopPanel({ q, canEdit }: { q: QueueDetail; canEdit: boolean
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-semibold">{L('Workshop:', 'ورشة:')} {w.title}</h3>
-          <p className="text-sm text-slate-600">{dayText(w.date)} · <span dir="ltr">{w.time}</span> · {L(`${w.minutes} minutes`, arCount(w.minutes, AR_NOUN.minute))}</p>
+          <p className="text-sm text-slate-600">{dayText(w.date)} · {time12(w.time, L('en', 'ar') === 'ar')} · {L(`${w.minutes} minutes`, arCount(w.minutes, AR_NOUN.minute))}</p>
         </div>
         <StatusPill tone={count(true) ? 'good' : 'wait'}>{w.maxKids ? L(`${count(true)} of ${w.maxKids} coming`, `${count(true)} من ${w.maxKids} جايين`) : L(`${count(true)} coming`, `${count(true)} جايين`)}</StatusPill>
       </div>
