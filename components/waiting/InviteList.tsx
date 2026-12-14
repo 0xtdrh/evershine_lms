@@ -16,12 +16,12 @@ const FIT: Record<Fit, { label: () => string; tone: Tone }> = {
   YES: { label: () => L('The time suits him', 'الميعاد يناسبه'), tone: 'good' },
   MAYBE: { label: () => L('Times not known', 'مواعيده مش معروفة'), tone: 'neutral' },
   NO: { label: () => L('The time does not suit', 'الميعاد مش مناسب'), tone: 'bad' },
-  OFFERED: { label: () => L('Has an offer already', 'معروض عليه مكان بالفعل'), tone: 'new' },
+  OFFERED: { label: () => L('Has an offer or a group', 'معاه عرض أو جروب'), tone: 'new' },
 }
 
 /** The ticks of one time and one number of seats. Keep it mounted with key={time} so another time starts fresh. */
 export function useInvite(q: QueueDetail, slots: TimeSlot[], optionId: string | null, seats: number | null) {
-  const list = useMemo(() => q.children.map((c) => ({ ...c, fit: inviteFit({ offered: !!c.offerUntil, times: c.times, answer: q.poll?.answers[c.studentId] ?? null }, slots, optionId) })), [q, slots, optionId])
+  const list = useMemo(() => q.children.map((c) => ({ ...c, fit: inviteFit({ offered: !!c.offerUntil || c.busy, times: c.times, answer: q.poll?.answers[c.studentId] ?? null }, slots, optionId) })), [q, slots, optionId])
   const first = useMemo(() => firstInvited(list, seats), [list, seats])
   const [changed, setChanged] = useState<Record<string, boolean>>({})
   const [reason, setReason] = useState('')

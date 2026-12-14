@@ -124,6 +124,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                       <p className="text-xs text-slate-500">{L('waiting', 'مستني من')} {daysText(c.daysWaiting)}{ageText(c.age)}{c.phone && <> · <a href={`tel:${c.phone}`} className="underline" dir="ltr">{c.phone}</a></>}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {c.offerUntil && <StatusPill tone="good">{c.group ? L(`A seat is kept in ${c.group.label}`, `مكان محجوز في ${c.group.label}`) : L('A seat is kept for him', 'فيه مكان محجوز له')}</StatusPill>}
+                        {c.busy && <StatusPill tone="new">{L('Has an offer in another group, or is in one', 'معاه عرض في جروب تاني، أو جوّه جروب')}</StatusPill>}
                         {c.from && <StatusPill tone="new">{L(`From ${c.from}, agreed to come`, `من ${c.from} ووافق ييجي`)}</StatusPill>}
                         {c.first && <StatusPill tone="new">{L('First in line', 'أول الدور')}</StatusPill>}
                         {c.missedOffers >= MAX_MISSED && <StatusPill tone="bad">{L('Call the family', 'كلّم العيلة')}</StatusPill>}

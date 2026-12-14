@@ -25,19 +25,20 @@ import type { TimeSlot } from '@/lib/waiting/times-rules'
 import { InviteList, useInvite } from './InviteList'
 import { TimePicker } from './TimePicker'
 
-const API = '/api/waiting-list/queues'
+const OPEN = '/api/waiting-list/queues/open'
+const OFFER = '/api/waiting-list/queues/offer'
 const field = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm'
 type Result = { groupId: string; offered: number; left: number; teacherProblem?: string | null }
 
 function useSend(onClose: () => void) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ path, body }: { path: 'open' | 'offer'; body: unknown }) => fetchApi<Result>(`${API}/${path}`, { method: 'POST', body: JSON.stringify(body) }),
+    mutationFn: ({ path, body }: { path: 'open' | 'offer'; body: unknown }) => fetchApi<Result>(path === 'open' ? OPEN : OFFER, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: async (r, v) => {
       const sent = r.offered ? L(`the offer went to ${r.offered}`, `العرض وصل لـ ${arCount(r.offered, AR_NOUN.family)}`) : L('no offer was sent', 'مفيش عروض اتبعتت')
       notify.success(v.path === 'open' ? L(`The group is open and ${sent}`, `الجروب اتفتح، و${sent}`) : L(`Done: ${sent}`, `تمام: ${sent}`), { id: `waiting-${v.path}` })
       if (r.teacherProblem) notify.error(r.teacherProblem)
-      if (r.left > 0) notify.error(L(`${r.left} got no offer: already in a group of this level, has another offer, or the seats ran out`, `${arCount(r.left, AR_NOUN.child)} ماوصلهمش عرض: في جروب لنفس المستوى، أو معاهم عرض تاني، أو الأماكن خلصت`))
+      if (r.left > 0) notify.error(L(`${r.left} got no offer: already in a group of this level, has another offer, or the seats ran out`, `${arCount(r.left, AR_NOUN.child)} ماوصلهمش عرض: في جروب لنفس المستوى، أو معاهم عرض تاني، أو الأماكن خلصت`), { id: 'waiting-left' })
       onClose()
       await Promise.all([qc.invalidateQueries({ queryKey: ['waiting-queues'] }), qc.invalidateQueries({ queryKey: ['groups'] })])
     },
@@ -49,7 +50,7 @@ export function OpenGroupDialog({ q, onClose }: { q: QueueDetail; onClose: () =>
   const { dir } = useI18n()
   const [own, setOwn] = useState<TimeSlot[] | null>(null)
   const [pick, setPick] = useState(0)
-  const plan = useQuery({ queryKey: ['waiting-open', q.key, own], queryFn: () => fetchApi<OpenPlan>(`${API}/open?key=${q.key}${own ? `&slots=${encodeURIComponent(JSON.stringify(own))}` : ''}`), staleTime: 0, retry: false })
+  const plan = useQuery({ queryKey: ['waiting-open', q.key, own], queryFn: () => fetchApi<OpenPlan>(`${OPEN}?key=${q.key}${own ? `&slots=${encodeURIComponent(JSON.stringify(own))}` : ''}`), staleTime: 0, retry: false })
   const p = plan.data
   // the first time that can really be used is chosen
   const chosen = p ? p.options[pick]?.block ? p.options.find((o) => !o.block) : p.options[pick] : undefined

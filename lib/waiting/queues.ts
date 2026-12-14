@@ -10,6 +10,7 @@ import { resolvePolicy } from '@/lib/groups/policy'
 import { groupSeats } from '@/lib/groups/capacity'
 import { cairoToday } from '@/lib/dates/cairo'
 import { confirmedByQueue, pollView } from './polls'
+import { busyChildren } from './offers'
 import { offerGroup, sourceText, TURN_ORDER } from './rules'
 import { wantedTimes } from './times'
 import { byWork, DEFAULT_WAITING, joinWith, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, type WaitingSettings } from './queues-rules'
@@ -112,13 +113,14 @@ export async function oneQueue(places: Places, key: string) {
   })
   const ids = [...new Set(entries.map((e) => e.studentId))]
   const today = new Date(`${cairoToday()}T00:00:00Z`)
-  const [late, unpaidExit, calls, wishes, groups, named] = await Promise.all([
+  const [late, unpaidExit, calls, wishes, groups, named, taken] = await Promise.all([
     prisma.feeInvoice.findMany({ where: { studentId: { in: ids }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: today } }, distinct: ['studentId'], select: { studentId: true } }),
     prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'WITHDRAWN', withdrawalReason: { in: ['NOT_PAID', 'UNPAID_AUTO'] } }, distinct: ['studentId'], select: { studentId: true } }),
     prisma.contactLog.findMany({ where: { studentId: { in: ids }, auto: false, channel: { not: 'SYSTEM' } }, orderBy: { createdAt: 'desc' }, distinct: ['studentId'], select: { studentId: true, channel: true, createdAt: true } }),
     k.levelId ? wantedTimes(k.levelId, ids) : [],
     k.levelId ? openGroups([k.levelId], [k.campusId]) : [],
     prisma.classSection.findMany({ where: { id: { in: entries.flatMap((e) => [e.classSectionId, e.offerGroupId]).filter((x): x is string => !!x) } }, select: { id: true, className: true, sectionName: true } }),
+    busyChildren(ids, k.levelId),
   ])
   const has = (l: { studentId: string | null }[], id: string) => l.some((x) => x.studentId === id)
   const now = Date.now()
@@ -140,6 +142,8 @@ export async function oneQueue(places: Places, key: string) {
       age: e.student.dateOfBirth ? Math.floor((now - e.student.dateOfBirth.getTime()) / (365.25 * DAY)) : null,
       daysWaiting: Math.floor((now - e.createdAt.getTime()) / DAY), first: e.priority > 0, missedOffers: Math.max(...mine.map((x) => x.missedOffers)), notes: row.notes, source: sourceText(e.source),
       offerUntil: offer?.offerUntil?.toISOString() ?? null, group: g ? { id: g.id, label: `${g.className} ${g.sectionName}`.trim() } : null,
+      /** cannot get an offer now: in a group of this level, or a seat of an incomplete group is offered to him */
+      busy: !offer && taken.has(e.studentId),
       late: has(late, e.studentId), excluded: has(unpaidExit, e.studentId),
       sibling: sibling ? sibling.student.fullNameAr?.split(' ')[0] || sibling.student.firstName : null,
       lastContact: call ? { channel: call.channel, at: call.createdAt.toISOString() } : null,
