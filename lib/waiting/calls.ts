@@ -21,7 +21,8 @@ const SUMMARY: Record<CallOutcome, string> = {
 export async function logCall(i: { entryId: string; studentId: string; outcome: CallOutcome; note?: string; userId: string; channel?: 'CALL' | 'WHATSAPP'; /** written in the customer file already */ fromCrm?: boolean }) {
   // a double press is one call
   const last = await prisma.waitingEvent.findFirst({ where: { entryId: i.entryId, kind: 'CALL', userId: i.userId, createdAt: { gte: new Date(Date.now() - 60_000) } }, orderBy: { createdAt: 'desc' }, select: { detail: true } })
-  if ((last?.detail as { outcome?: string } | null)?.outcome === i.outcome) return { logged: true }
+  const before = last?.detail as { outcome?: string; note?: string } | null | undefined
+  if (before && before.outcome === i.outcome && (before.note ?? '') === (i.note ?? '')) return { logged: true }
   await logWaiting([{ entryId: i.entryId, studentId: i.studentId, kind: 'CALL', detail: { outcome: i.outcome, ...(i.note && { note: i.note }) }, userId: i.userId }])
   // interested = may be offered at once; later = his turn comes again after the usual days
   if (i.outcome !== 'NO_ANSWER') await prisma.waitingListEntry.updateMany({ where: { studentId: i.studentId, status: 'WAITING', OR: [{ offerUntil: null }, { offerUntil: { lte: new Date() } }] }, data: { missedOffers: 0, offeredAt: i.outcome === 'LATER' ? new Date() : null } })
