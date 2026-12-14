@@ -6934,8 +6934,10 @@ check "WQ36: the student stops with us → his wait is closed with that reason" 
 WK=$(wgroup 'E2E Queue Ends'); api PATCH /api/groups/$WK '{"maxStudents":1}' >/dev/null; W6=$(wstu Queuef 01055551506); W7=$(wstu Queueg 01055551507); W8=$(wstu Queueh 01055551508)
 api POST /api/groups/$WK/students "{\"studentId\":\"$W6\"}" >/dev/null
 for s in $W7 $W8; do api POST /api/groups/$WK/students "{\"studentId\":\"$s\",\"waitlist\":true}" >/dev/null; sleep 1; done
+WPER=$(M "SELECT GREATEST(1, ROUND(numberOfSessions/numberOfMonths)) FROM Level WHERE id='$WLV'"); WEN=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W6' AND classSectionId='$WK'")
+for i in $(seq 1 $WPER); do api POST /api/enrollment-attendance "{\"classSectionId\":\"$WK\",\"attendanceDate\":\"2026-03-$(printf '%02d' $i)\",\"records\":[{\"studentEnrollmentId\":\"$WEN\",\"status\":\"PRESENT\"}]}" >/dev/null; done; api GET /api/groups/$WK >/dev/null
 wadd $W8 >/dev/null; E7=$(went $W7 "='$WK'"); T7=$(M "SELECT createdAt FROM WaitingListEntry WHERE id='$E7'"); T8=$(M "SELECT MIN(createdAt) FROM WaitingListEntry WHERE studentId='$W8'")
-R=$(api POST /api/groups/$WK/advance-cycle "{\"continuingStudentIds\":[\"$W6\"]}"); WK2=$(echo "$R" | jq_ "d['data']['newGroupId']")
+R=$(api POST /api/groups/$WK/advance-cycle "{\"continuingStudentIds\":[\"$W6\"]}"); WK2=$(echo "$R" | jq_ "d['data']['newGroupId']"); [ -n "$WK2" ] || echo "   advance: $R" | cut -c1-300
 check "WQ15: the month ends → who waited for the group waits for its next month, same place in line" "$([ -n "$WK2" ] && M "SELECT CONCAT(classSectionId='$WK2','-',createdAt='$T7') FROM WaitingListEntry WHERE id='$E7'")/$(wlog $E7)" "1-1/JOIN,MOVE"
 api DELETE /api/student-enrollments/$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W6' AND classSectionId='$WK2'") >/dev/null
 R=$(wopen $E7); api POST /api/groups/$WK2/start '{"action":"CANCEL","reason":"Not enough students","choices":[]}' >/dev/null
