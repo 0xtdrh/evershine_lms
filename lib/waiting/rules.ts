@@ -52,6 +52,21 @@ const DAY = 86_400_000
 
 export type QueueEntry = InLine & { id: string; offeredAt: Date | null; offerUntil: Date | null; missedOffers?: number | null }
 
+/** The group of an offer: the one offered to him, else (offers before batch 2) the full group he waits for. */
+export const offerGroup = (e: { offerGroupId?: string | null; classSectionId: string | null }) => e.offerGroupId ?? e.classSectionId
+/** The seats of this group that are offered now, for the database. */
+export const offeredIn = (groupId: string, now: Date) => ({ status: 'WAITING' as const, offerUntil: { gt: now }, OR: [{ offerGroupId: groupId }, { offerGroupId: null, classSectionId: groupId }] })
+
+/** Families are asked between 9 in the morning and 9 at night: the hours of a night offer start at 9 (phones are silent at night, lib/push). */
+export const DAY_FROM = 9
+export const DAY_TO = 21
+const cairoHour = (d: Date) => Number(d.toLocaleString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hour12: false })) % 24
+export function offerDeadline(now: Date, hours: number): Date {
+  let start = now
+  while (cairoHour(start) >= DAY_TO || cairoHour(start) < DAY_FROM) start = new Date(Math.floor(start.getTime() / 3_600_000 + 1) * 3_600_000)
+  return new Date(start.getTime() + hours * 3_600_000)
+}
+
 /** An offer still waiting for the family's answer. */
 export const offerOpen = (e: Pick<QueueEntry, 'offerUntil'>, now: Date) => !!e.offerUntil && e.offerUntil.getTime() > now.getTime()
 

@@ -15,7 +15,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { getNextStep } from '@/lib/groups/next-step'
-import { byTurn, sourceText } from '@/lib/waiting/rules'
+import { byTurn, sourceText, offerGroup } from '@/lib/waiting/rules'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -85,7 +85,7 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
       waitingListEntries: {
         where: { status: 'WAITING' },
         select: {
-          id: true, notes: true, createdAt: true, campusId: true, classSectionId: true, source: true, priority: true, missedOffers: true, offerUntil: true,
+          id: true, notes: true, createdAt: true, campusId: true, classSectionId: true, offerGroupId: true, source: true, priority: true, missedOffers: true, offerUntil: true,
           subject: { select: { id: true, name: true } },
           level: { select: { id: true, name: true } },
         },
@@ -95,7 +95,7 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
   })
 
   // Phase A: labels of the groups some students wait for (full groups).
-  const waitedGroupIds = [...new Set(students.flatMap((s) => s.waitingListEntries.map((e) => e.classSectionId)).filter((x): x is string => !!x))]
+  const waitedGroupIds = [...new Set(students.flatMap((s) => s.waitingListEntries.flatMap((e) => [e.classSectionId, e.offerGroupId])).filter((x): x is string => !!x))]
   const waitedGroups = waitedGroupIds.length
     ? await prisma.classSection.findMany({ where: { id: { in: waitedGroupIds } }, select: { id: true, className: true, sectionName: true } })
     : []
@@ -124,8 +124,8 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
       turn: { priority: e.priority, createdAt: e.createdAt },
       /** a seat is kept for him until then */
       offerUntil: e.offerUntil && e.offerUntil.getTime() > now ? e.offerUntil.toISOString() : null,
-      /** Phase A: waiting for this specific (full) group */
-      group: e.classSectionId ? groupLabels.get(e.classSectionId) ?? null : null,
+      /** the group whose seat is kept for him, else the full group he waits for */
+      group: groupLabels.get((e.offerUntil && e.offerUntil.getTime() > now ? offerGroup(e) : e.classSectionId) ?? '') ?? null,
       createdAt: e.createdAt.toISOString(),
       daysWaiting: daysSince(e.createdAt),
     }))

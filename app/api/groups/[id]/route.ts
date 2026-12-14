@@ -7,7 +7,7 @@
  *                            Subject Offerings flow — not duplicated here.
  */
 
-import { TURN_ORDER } from '@/lib/waiting/rules'
+import { offeredIn, TURN_ORDER } from '@/lib/waiting/rules'
 import { groupApplies } from '@/lib/groups/applies'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 import { cyclePrice } from '@/lib/pricing/group-price'
@@ -103,7 +103,8 @@ export async function GET(
   const [seats, waitingRows, renewals, extraSessions, applies] = await Promise.all([
     groupSeats(id),
     prisma.waitingListEntry.findMany({
-      where: { classSectionId: id, status: 'WAITING' },
+      // who waits for this group + who was offered a seat in it from the level's queue
+      where: { OR: [{ classSectionId: id, status: 'WAITING' }, offeredIn(id, new Date())] },
       orderBy: TURN_ORDER,
       select: { id: true, createdAt: true, notes: true, offerUntil: true, student: { select: { id: true, firstName: true, lastName: true, registrationNumber: true } } },
     }),

@@ -16,11 +16,11 @@ import { dayName, L, useI18n } from '@/lib/i18n/client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { compactSlots } from '@/lib/groups/slot-text'
 import type { QueueDetail } from '@/lib/waiting/queues'
-import type { TimesSuggestion } from '@/lib/waiting/polls'
+import type { TimesSuggestion } from '@/lib/waiting/times'
 import type { TimeSlot } from '@/lib/waiting/times-rules'
+import { TimePicker } from './TimePicker'
 
 const API = '/api/waiting-list/queues/poll'
-const field = 'h-11 rounded-lg border border-slate-200 bg-white px-2 text-sm'
 
 export function usePollAction() {
   const qc = useQueryClient()
@@ -70,8 +70,6 @@ function AskForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
   const best = useQuery({ queryKey: ['waiting-times', q.key], queryFn: () => fetchApi<TimesSuggestion>(`${API}?key=${q.key}`), staleTime: 0 })
   const [off, setOff] = useState<number[]>([])
   const [own, setOwn] = useState<TimeSlot[]>([])
-  const [day, setDay] = useState('6')
-  const [time, setTime] = useState('17:00')
   const text = (s: TimeSlot[]) => compactSlots(s, dayName, dir === 'rtl')
   if (!best.data) return <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">{best.isError ? (best.error as Error).message : L('Looking for the best times…', 'بندوّر على أحسن مواعيد…')}</p>
   const d = best.data
@@ -90,7 +88,7 @@ function AskForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
             <span className="block text-xs text-slate-500">
               {d.known > 0 && `${L(`suits ${b.fits}`, `يناسب ${b.fits}`)} · `}
               {b.slots.some((s) => s.roomId) && `${[...new Set(b.slots.map((s) => d.rooms[s.roomId ?? '']).filter(Boolean))].join(L(', ', '، '))} · `}
-              {b.teachers.length ? `${L('free:', 'فاضي:')} ${b.teachers.slice(0, 3).join(L(', ', '، '))}` : <span className="text-rose-700">{L('an instructor is needed', 'محتاج مدرب')}</span>}
+              {b.teachers.length ? `${L('free:', 'فاضي:')} ${b.teachers.slice(0, 3).map((t) => t.name).join(L(', ', '، '))}` : <span className="text-rose-700">{L('an instructor is needed', 'محتاج مدرب')}</span>}
             </span>
           </span>
         </label>
@@ -98,15 +96,7 @@ function AskForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
       {d.best.length === 0 && <p className="text-sm text-rose-700">{L('No free room at any of the usual times. Add your own time below.', 'مفيش قاعة فاضية في المواعيد المعتادة. ضيف ميعاد من عندك تحت.')}</p>}
       {d.skipped && <p className="text-xs text-amber-700">{text(d.skipped.slots)}: {L('the room is busy', 'القاعة مشغولة')}{d.skipped.with && ` (${d.skipped.with})`}</p>}
       {d.qualified === 0 && <p className="text-xs text-amber-700">{L('No instructor of this place is qualified for this level yet', 'لسه مفيش مدرب في المكان ده مؤهل للمستوى ده')}</p>}
-      <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-        <p className="text-sm font-medium">{L('Another time', 'ميعاد تاني')}{own.length > 0 && `: ${text(own)}`}</p>
-        <div className="flex flex-wrap gap-2">
-          <select aria-label={L('Day', 'اليوم')} className={field} value={day} onChange={(e) => setDay(e.target.value)}>{[6, 0, 1, 2, 3, 4, 5].map((i) => <option key={i} value={i}>{dayName(i)}</option>)}</select>
-          <input aria-label={L('Time', 'الساعة')} type="time" step={900} className={field} value={time} onChange={(e) => setTime(e.target.value)} />
-          <Button size="sm" variant="outline" className="h-11" disabled={!time} onClick={() => setOwn([...own.filter((s) => s.dayOfWeek !== Number(day)), { dayOfWeek: Number(day), time }])}>{L('Add', 'ضيف')}</Button>
-          {own.length > 0 && <Button size="sm" variant="ghost" className="h-11" onClick={() => setOwn([])}>{L('Clear', 'امسح')}</Button>}
-        </div>
-      </div>
+      <TimePicker label={L('Another time', 'ميعاد تاني')} onChange={setOwn} />
       {options.length > 3 && <p className="text-xs text-rose-700">{L('Three times at most', '3 مواعيد بالكتير')}</p>}
       <div className="flex gap-2">
         <Button className="h-11 flex-1" disabled={act.isPending || !options.length || options.length > 3}

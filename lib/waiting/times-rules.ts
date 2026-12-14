@@ -9,8 +9,9 @@ export interface TimeSlot { dayOfWeek: number; time: string; roomId?: string }
 export interface WantedTimes { studentId: string; days: number[]; band: string }
 /** Why a time cannot be used. */
 export type Block = { kind: 'ROOM'; with: string }
-export interface Candidate { slots: TimeSlot[]; block: Block | null; teachers: string[] }
-export interface Suggestion { slots: TimeSlot[]; fits: number; teachers: string[] }
+export interface Teacher { id: string; name: string }
+export interface Candidate { slots: TimeSlot[]; block: Block | null; teachers: Teacher[] }
+export interface Suggestion { slots: TimeSlot[]; fits: number; teachers: Teacher[] }
 
 /** Days of a week that go together for 1, 2 or 3 sessions: never Friday, at least one free day between two sessions. */
 export function dayPatterns(perWeek: number): number[][] {
@@ -67,9 +68,52 @@ export function pollResult(options: PollOption[], waiting: string[], answers: Po
   return { counts, best, confirmed: best ? counts[best.id] : 0, answered: live.length }
 }
 
+export const sameTimes = (a: { dayOfWeek: number; time: string }[], b: typeof a) => {
+  const key = (l: typeof a) => l.map((s) => `${s.dayOfWeek}-${s.time}`).sort().join()
+  return key(a) === key(b)
+}
+
+// ── whom to invite to a group ───────────────────────────────────────────────
+
+/** YES = he confirmed this time, or it is one of his times · MAYBE = we do not know · NO = it does not suit · OFFERED = a seat is kept for him already */
+export type Fit = 'YES' | 'MAYBE' | 'NO' | 'OFFERED'
+export interface Invitee { offered: boolean; times: { days: number[]; band: string } | null; /** the options he picked; null = not asked or no answer */ answer: string[] | null }
+
+/** `optionId` = the option of the question with exactly this time (null = another time). His answer wins over his old wish. */
+export function inviteFit(c: Invitee, slots: TimeSlot[], optionId: string | null): Fit {
+  if (c.offered) return 'OFFERED'
+  if (optionId && c.answer) return c.answer.includes(optionId) ? 'YES' : 'NO'
+  if (c.times) return suits(c.times, slots) ? 'YES' : 'NO'
+  return 'MAYBE'
+}
+
+/** The names ticked when the screen opens: who confirmed, then who did not say, in turn, as many as the seats (null = all). */
+export function firstInvited(list: { studentId: string; fit: Fit }[], seats: number | null): string[] {
+  const all = [...list.filter((c) => c.fit === 'YES'), ...list.filter((c) => c.fit === 'MAYBE')].map((c) => c.studentId)
+  return all.slice(0, seats ?? all.length)
+}
+
+/** The next free letter for a group with the same name. */
+export function nextSection(used: string[]): string {
+  const taken = new Set(used.map((u) => u.trim().toUpperCase()))
+  for (let i = 0; i < 26; i++) { const l = String.fromCharCode(65 + i); if (!taken.has(l)) return l }
+  return String(used.length + 1)
+}
+
 const slot = z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), roomId: z.string().max(40).optional() })
 export const askSchema = z.object({ key: z.string().max(130), options: z.array(z.array(slot).min(1).max(7)).min(1).max(3), hours: z.number().int().min(12).max(168).default(72) })
 const id = z.string().min(5).max(40)
+const people = z.array(z.string().min(5).max(40)).max(200)
+const inviteShape = { invite: people, /** children the desk took off the list, and why */ skipped: z.object({ ids: people.min(1), reason: z.string().trim().min(3).max(200) }).nullish() }
+export interface InviteInput { invite: string[]; skipped?: { ids: string[]; reason: string } | null }
+export const offerSchema = z.object({ key: z.string().max(130), groupId: z.string().min(5).max(40), ...inviteShape }).refine((v) => v.invite.length > 0, { message: 'Choose at least one child · اختار طفل واحد على الأقل' })
+export interface OpenInput extends InviteInput { key: string; slots: TimeSlot[]; className: string; sectionName: string; maxStudents: number; teacherId?: string | null }
+export const openSchema = z.object({
+  key: z.string().max(130), slots: z.array(slot).min(1).max(7), className: z.string().trim().min(1).max(50), sectionName: z.string().trim().min(1).max(10),
+  maxStudents: z.number().int().min(1).max(100), teacherId: z.string().max(40).nullish(), ...inviteShape,
+})
+export const slotsSchema = z.array(slot).min(1).max(7)
+
 export const pollAnswerSchema = z.object({ pollId: id, studentId: id, picks: z.array(z.enum(POLL_IDS)).max(3) })
 /** what the schemas let through */
 export interface AskInput { key: string; options: TimeSlot[][]; hours: number }

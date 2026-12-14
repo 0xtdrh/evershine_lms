@@ -3805,6 +3805,8 @@ model WaitingListEntry {
   /// د6 S421: a freed seat offered to this (first) family until offerUntil; the seat counts as taken for others meanwhile
   offeredAt            DateTime?
   offerUntil           DateTime?
+  /// batch 2 (14/12): the group of that offer (a new group offered to the queue of the level); null = the group he waits for
+  offerGroupId         String?           @db.VarChar(40)
   /// Waiting list batch 1 (14/12): where it came from (lib/waiting/rules.ts SOURCES); null = before this batch
   source               String?           @db.VarChar(20)
   /// 1 = TechNova cancelled the child's group: first in line

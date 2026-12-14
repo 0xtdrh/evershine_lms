@@ -16,13 +16,14 @@ import { Button } from '@/components/ui/button'
 import { LEAVE_REASONS, leaveText, sourceText, STAFF_LEAVE_REASONS, type LeaveReason } from '@/lib/waiting/rules'
 
 export interface SheetEntry { id: string; name: string; line: string; group: string | null; offerUntil: string | null; leaving?: boolean }
-interface Log { source: [string, string] | null; events: { id: string; kind: string; at: string; by: string | null; detail: { reason?: string; source?: string; until?: string } | null }[] }
+interface Log { source: [string, string] | null; events: { id: string; kind: string; at: string; by: string | null; detail: { reason?: string; source?: string; until?: string; note?: string } | null }[] }
 
 const KIND: Record<string, () => string> = {
   JOIN: () => L('Joined the list', 'دخل القايمة'),
   OFFER: () => L('A seat was offered', 'اتعرض عليه مكان'),
   TAKE: () => L('Took the seat', 'خد المكان'),
   REFUSE: () => L('Left the seat, kept his place in line', 'ساب المكان ودوره محفوظ'),
+  SKIP: () => L('Not chosen for a new group, kept his place in line', 'ماتختارش لجروب جديد ودوره محفوظ'),
   MISS: () => L('No answer, kept his place in line', 'ماردش ودوره محفوظ'),
   PLACE: () => L('Added to a group', 'اتضاف لجروب'),
   LEAVE: () => L('Left the list', 'خرج من القايمة'),
@@ -85,7 +86,7 @@ export function WaitingEntrySheet({ entry, canEdit, onClose, onDone }: { entry: 
               <ul className="space-y-2 text-sm">
                 {(log.data?.events ?? []).map((e) => (
                   <li key={e.id} className="border-b pb-2">
-                    <p>{KIND[e.kind]?.() ?? e.kind}{e.detail?.source ? ` · ${pair(sourceText(e.detail.source))}` : ''}{e.detail?.reason ? ` · ${pair(leaveText(e.detail.reason))}` : ''}</p>
+                    <p>{KIND[e.kind]?.() ?? e.kind}{e.detail?.source ? ` · ${pair(sourceText(e.detail.source))}` : ''}{e.detail?.reason ? ` · ${pair(leaveText(e.detail.reason))}` : ''}{e.detail?.note ? ` · ${e.detail.note}` : ''}</p>
                     <p className="text-xs text-muted-foreground">{when(e.at)}{e.by ? ` · ${e.by}` : ''}</p>
                   </li>
                 ))}

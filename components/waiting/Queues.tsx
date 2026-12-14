@@ -5,6 +5,7 @@
  * what it needs, the groups that have room, then the children in turn.
  */
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Plus, UserPlus } from 'lucide-react'
@@ -19,6 +20,7 @@ import { MAX_MISSED } from '@/lib/waiting/rules'
 import type { QueueState } from '@/lib/waiting/queues-rules'
 import type { QueueCard, QueueDetail } from '@/lib/waiting/queues'
 import { ageText, daysText, type Ref } from './ChildrenList'
+import { OfferSeatsDialog, OpenGroupDialog } from './OpenGroup'
 import { ChildAnswer, ReadyPanel } from './ReadyPanel'
 
 type Child = QueueDetail['children'][number]
@@ -58,6 +60,8 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
   const { dir } = useI18n()
   const list = useQuery({ queryKey: ['waiting-queues', 'all', campusId], queryFn: () => fetchApi<QueueCard[]>(`/api/waiting-list/queues${campusId ? `?campusId=${campusId}` : ''}`) })
   const one = useQuery({ queryKey: ['waiting-queues', selected], queryFn: () => fetchApi<QueueDetail>(`/api/waiting-list/queues?key=${selected}`), enabled: !!selected, retry: false })
+  const [opening, setOpening] = useState(false)
+  const [offering, setOffering] = useState<QueueDetail['groups'][number] | null>(null)
   const Back = dir === 'rtl' ? ArrowRight : ArrowLeft
   const Go = dir === 'rtl' ? ChevronLeft : ChevronRight
 
@@ -77,12 +81,12 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
               </div>
               <p className="text-sm"><strong>{children(q.waiting)}</strong> {L('waiting', q.waiting === 1 ? 'مستني' : 'مستنيين')} · {hint(q)}{q.offered > 0 && ` · ${L(`${q.offered} have an offer`, `${children(q.offered)} معروض عليهم مكان`)}`}</p>
               <Meter q={q} />
-              {canOpenGroup && q.level && (
-                <Button asChild className="h-11 w-full sm:w-auto" variant={q.state === 'READY' ? 'default' : 'outline'}>
-                  <Link href={`/dashboard/groups?create=1&campusId=${q.campus.id}`}><Plus className="me-1 h-4 w-4" />{L('Open a group', 'افتح جروب')}</Link>
-                </Button>
+              {canOpenGroup && canAsk && q.level && (
+                <Button className="h-11 w-full sm:w-auto" variant={q.state === 'READY' || (q.poll?.confirmed ?? 0) >= q.needed ? 'default' : 'outline'} onClick={() => setOpening(true)}><Plus className="me-1 h-4 w-4" />{L('Open a group', 'افتح جروب')}</Button>
               )}
             </header>
+            {opening && <OpenGroupDialog q={q} onClose={() => setOpening(false)} />}
+            {offering && <OfferSeatsDialog q={q} group={offering} onClose={() => setOffering(null)} />}
             {canAsk && q.level && <ReadyPanel q={q} />}
 
             {q.groups.length > 0 && (
@@ -90,13 +94,13 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                 <h3 className="font-semibold">{L('Groups with room', 'جروبات ليها مكان')}</h3>
                 <div className="divide-y rounded-xl border bg-white">
                   {q.groups.map((g) => (
-                    <Link key={g.id} href={`/dashboard/groups?group=${g.id}`} className="flex items-center justify-between gap-2 p-3 hover:bg-slate-50">
-                      <span className="min-w-0">
+                    <div key={g.id} className="flex items-center justify-between gap-2 p-3">
+                      <Link href={`/dashboard/groups?group=${g.id}`} className="min-w-0 hover:underline">
                         <span className="block truncate font-medium">{g.label}</span>
-                        <span className="text-xs text-slate-500">{slotText(g.scheduleSlots) || L('no times yet', 'لسه من غير مواعيد')}</span>
-                      </span>
-                      <StatusPill tone="new">{g.free === null ? L('no limit', 'من غير حد') : places(g.free)}</StatusPill>
-                    </Link>
+                        <span className="text-xs text-slate-500">{slotText(g.scheduleSlots) || L('no times yet', 'لسه من غير مواعيد')} · {g.free === null ? L('no limit', 'من غير حد') : places(g.free)}</span>
+                      </Link>
+                      {canAsk && q.waiting > 0 && <Button size="sm" className="h-11 shrink-0" variant={q.state === 'SEATS' ? 'default' : 'outline'} onClick={() => setOffering(g)}>{L('Offer the seat', 'اعرض المكان')}</Button>}
+                    </div>
                   ))}
                 </div>
               </section>
@@ -112,13 +116,13 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                       <button type="button" className="block min-h-8 max-w-full truncate text-start font-medium hover:underline" onClick={() => onChild(c, q)}>{c.name}</button>
                       <p className="text-xs text-slate-500">{L('waiting', 'مستني من')} {daysText(c.daysWaiting)}{ageText(c.age)}{c.phone && <> · <a href={`tel:${c.phone}`} className="underline" dir="ltr">{c.phone}</a></>}</p>
                       <div className="flex flex-wrap gap-1.5">
-                        {c.offerUntil && <StatusPill tone="good">{L('A seat is kept for him', 'فيه مكان محجوز له')}</StatusPill>}
+                        {c.offerUntil && <StatusPill tone="good">{c.group ? L(`A seat is kept in ${c.group.label}`, `مكان محجوز في ${c.group.label}`) : L('A seat is kept for him', 'فيه مكان محجوز له')}</StatusPill>}
                         {c.first && <StatusPill tone="new">{L('First in line', 'أول الدور')}</StatusPill>}
                         {c.missedOffers >= MAX_MISSED && <StatusPill tone="bad">{L('Call the family', 'كلّم العيلة')}</StatusPill>}
                         {c.late && <StatusPill tone="bad">{L('Has late invoices', 'عليه متأخرات')}</StatusPill>}
                         {c.excluded && <StatusPill tone="bad">{L('Left before without paying', 'خرج قبل كده علشان الدفع')}</StatusPill>}
                         {c.sibling && <StatusPill tone="neutral">{L(`With ${c.sibling} (same family)`, `مع ${c.sibling} (نفس العيلة)`)}</StatusPill>}
-                        {c.group && <StatusPill tone="neutral">{L('Wants', 'عايز')} {c.group.label}</StatusPill>}
+                        {c.group && !c.offerUntil && <StatusPill tone="neutral">{L('Wants', 'عايز')} {c.group.label}</StatusPill>}
                       </div>
                       <p className="text-xs text-slate-500">
                         {c.times ? `${c.times.days.map(dayName).join(L(', ', '، '))} · ${BAND[c.times.band]?.() ?? ''}` : L('Times not known', 'مواعيده مش معروفة')}

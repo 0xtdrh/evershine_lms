@@ -1,4 +1,5 @@
 import { joinQueue, leaveQueue, placeEntry } from '@/lib/waiting/engine'
+import { offerGroup } from '@/lib/waiting/rules'
 import { withNamedLock } from '@/lib/db/named-lock'
 /**
  * Six phases 1-B (2026-11-13): a family books a course from its account (server only).
@@ -276,9 +277,9 @@ export async function place(bookingId: string, actorId: string, holdHours?: numb
 export async function takeQueueOffer(guardianId: string, bookingId: string, actorId: string) {
   const b = await prisma.courseBooking.findUnique({ where: { id: bookingId } })
   if (!b || b.guardianId !== guardianId) throw new BookingError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
-  const e = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { id: true, status: true, classSectionId: true, offerUntil: true } }) : null
-  if (b.status !== 'WAITING' || !e?.classSectionId || e.status !== 'WAITING' || !e.offerUntil || e.offerUntil <= new Date()) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
-  const groupId = e.classSectionId
+  const e = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { id: true, status: true, classSectionId: true, offerGroupId: true, offerUntil: true } }) : null
+  const groupId = e && offerGroup(e)
+  if (b.status !== 'WAITING' || !e || !groupId || e.status !== 'WAITING' || !e.offerUntil || e.offerUntil <= new Date()) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
   await withSeatLock(groupId, async () => {
     if (!(await placeEntry(e.id, groupId, actorId, { offered: true }))) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
     await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'HOLD', waitingEntryId: null, classSectionId: groupId } })

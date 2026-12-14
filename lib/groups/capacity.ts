@@ -19,6 +19,7 @@ import { pickGroupInstructorOffering } from './instructor'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { staffOfPlaceOptions } from '@/lib/places/server'
 import { joinQueue } from '@/lib/waiting/engine'
+import { offeredIn } from '@/lib/waiting/rules'
 
 type Db = Prisma.TransactionClient | typeof prisma
 
@@ -36,7 +37,7 @@ export async function groupSeats(classSectionId: string, db: Db = prisma): Promi
   // 14/12: the same for a seat offered while the group is being completed (it was counted free: somebody else could take it)
   const now = new Date()
   const [queueOffers, gatherOffers] = await Promise.all([
-    waiting ? db.waitingListEntry.count({ where: { classSectionId, status: 'WAITING', offerUntil: { gt: now } } }) : 0,
+    db.waitingListEntry.count({ where: offeredIn(classSectionId, now) }),
     db.gatherOffer.count({ where: { groupId: classSectionId, status: 'OFFERED', offerUntil: { gt: now } } }),
   ])
   const offers = queueOffers + gatherOffers
@@ -92,7 +93,7 @@ export async function queuePosition(entryId: string): Promise<number | null> {
 export async function seatKeptFor(studentId: string, classSectionId: string): Promise<boolean> {
   const now = new Date()
   const [a, b] = await Promise.all([
-    prisma.waitingListEntry.count({ where: { studentId, classSectionId, status: 'WAITING', offerUntil: { gt: now } } }),
+    prisma.waitingListEntry.count({ where: { studentId, ...offeredIn(classSectionId, now) } }),
     prisma.gatherOffer.count({ where: { studentId, groupId: classSectionId, status: 'OFFERED', offerUntil: { gt: now } } }),
   ])
   return a + b > 0

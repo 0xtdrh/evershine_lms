@@ -9,7 +9,8 @@ import { resolvePolicy } from '@/lib/groups/policy'
 import { groupSeats } from '@/lib/groups/capacity'
 import { cairoToday } from '@/lib/dates/cairo'
 import { confirmedByQueue, pollView } from './polls'
-import { sourceText, TURN_ORDER } from './rules'
+import { offerGroup, sourceText, TURN_ORDER } from './rules'
+import { wantedTimes } from './times'
 import { byWork, DEFAULT_WAITING, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, type WaitingSettings } from './queues-rules'
 
 const DAY = 86_400_000
@@ -93,7 +94,7 @@ export async function oneQueue(places: Places, key: string) {
   const entries = await prisma.waitingListEntry.findMany({
     where: { ...k, status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER,
     select: {
-      id: true, studentId: true, notes: true, source: true, priority: true, missedOffers: true, offerUntil: true, createdAt: true, classSectionId: true,
+      id: true, studentId: true, notes: true, source: true, priority: true, missedOffers: true, offerUntil: true, offerGroupId: true, createdAt: true, classSectionId: true,
       student: { select: { firstName: true, lastName: true, fullNameAr: true, registrationNumber: true, dateOfBirth: true, phoneNumber: true, guardians: { select: { id: true, phoneNumber: true } } } },
     },
   })
@@ -103,9 +104,9 @@ export async function oneQueue(places: Places, key: string) {
     prisma.feeInvoice.findMany({ where: { studentId: { in: ids }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: today } }, distinct: ['studentId'], select: { studentId: true } }),
     prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'WITHDRAWN', withdrawalReason: { in: ['NOT_PAID', 'UNPAID_AUTO'] } }, distinct: ['studentId'], select: { studentId: true } }),
     prisma.contactLog.findMany({ where: { studentId: { in: ids }, auto: false, channel: { not: 'SYSTEM' } }, orderBy: { createdAt: 'desc' }, distinct: ['studentId'], select: { studentId: true, channel: true, createdAt: true } }),
-    k.levelId ? prisma.scheduleWish.findMany({ where: { levelId: k.levelId, status: 'OPEN', personKey: { in: ids.map((i) => `s:${i}`) } }, select: { personKey: true, days: true, band: true } }) : [],
+    k.levelId ? wantedTimes(k.levelId, ids) : [],
     k.levelId ? openGroups([k.levelId], [k.campusId]) : [],
-    prisma.classSection.findMany({ where: { id: { in: entries.map((e) => e.classSectionId).filter((x): x is string => !!x) } }, select: { id: true, className: true, sectionName: true } }),
+    prisma.classSection.findMany({ where: { id: { in: entries.flatMap((e) => [e.classSectionId, e.offerGroupId]).filter((x): x is string => !!x) } }, select: { id: true, className: true, sectionName: true } }),
   ])
   const has = (l: { studentId: string | null }[], id: string) => l.some((x) => x.studentId === id)
   const now = Date.now()
@@ -117,8 +118,8 @@ export async function oneQueue(places: Places, key: string) {
     const parents = new Set(e.student.guardians.map((g) => g.id))
     const sibling = entries.find((x) => x.studentId !== e.studentId && x.student.guardians.some((g) => parents.has(g.id)))
     const call = calls.find((c) => c.studentId === e.studentId)
-    const wish = wishes.find((w) => w.personKey === `s:${e.studentId}`)
-    const g = named.find((x) => x.id === row.classSectionId)
+    const wish = wishes.find((w) => w.studentId === e.studentId)
+    const g = named.find((x) => x.id === (offer ? offerGroup(offer) : row.classSectionId))
     return {
       entryId: row.id, studentId: e.studentId, turn: i + 1, name: e.student.fullNameAr || `${e.student.firstName} ${e.student.lastName}`.trim(), registrationNumber: e.student.registrationNumber,
       phone: e.student.guardians[0]?.phoneNumber ?? e.student.phoneNumber ?? null,
@@ -128,7 +129,7 @@ export async function oneQueue(places: Places, key: string) {
       late: has(late, e.studentId), excluded: has(unpaidExit, e.studentId),
       sibling: sibling ? sibling.student.fullNameAr?.split(' ')[0] || sibling.student.firstName : null,
       lastContact: call ? { channel: call.channel, at: call.createdAt.toISOString() } : null,
-      times: wish ? { days: wish.days as number[], band: wish.band } : null,
+      times: wish ? { days: wish.days, band: wish.band } : null,
     }
   })
   const poll = k.levelId ? await pollView({ ...k, levelId: k.levelId }, ids) : null
