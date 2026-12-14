@@ -275,6 +275,13 @@ export async function capacityHint() {
 // ── the offer link ───────────────────────────────────────────────────────────
 const offerState = (o: { status: string; validUntil: Date | null }) => ((o.status === 'SENT' || o.status === 'VIEWED') && o.validUntil && dayOf(o.validUntil)! < cairoToday() ? 'EXPIRED' : o.status)
 
+/** Why a package is not sent: the plain «cannot be sent» left people guessing (final test 14/12). */
+const SEND_REFUSED: Record<string, { en: string; ar: string }> = {
+  SENT: { en: 'already sent; withdraw the open offer first', ar: 'اتبعتت خلاص؛ اسحب العرض المفتوح الأول' },
+  ACCEPTED: { en: 'already accepted; make a new version of it', ar: 'الشريك وافق عليها خلاص؛ اعمل منها إصدار جديد' },
+  REPLACED: { en: 'there is a newer version of it; send that one', ar: 'ليها إصدار أحدث؛ ابعت الإصدار الجديد' },
+  CANCELLED: { en: 'it was cancelled; make a new package', ar: 'اتلغت؛ اعمل باقة جديدة' },
+}
 export async function sendOffer(userId: string, partnerId: string, input: { packageIds?: unknown; validUntil?: unknown }): Promise<Outcome<{ id: string; path: string }>> {
   const ids = [...new Set((Array.isArray(input.packageIds) ? input.packageIds : []).map(String))].slice(0, 3)
   if (!ids.length) return bad('Choose 1 to 3 packages · اختار من باقة لـ 3')
@@ -284,7 +291,7 @@ export async function sendOffer(userId: string, partnerId: string, input: { pack
   for (const r of rows) {
     const v = staffView(r, rules)
     if (r.status === 'SENT') continue // sending again (a new link) is fine
-    if (!packageSendable(r.status, v.belowFloor, v.floorOk)) return bad(v.belowFloor && !v.floorOk ? `${r.number}: below the lowest price — the manager must approve first · ${r.number}: تحت أقل سعر — لازم موافقة المدير الأول` : `${r.number} cannot be sent · ${r.number} ماينفعش تتبعت`, 'CONFLICT')
+    if (!packageSendable(r.status, v.belowFloor, v.floorOk)) return bad(v.belowFloor && !v.floorOk ? `${r.number}: below the lowest price — the manager must approve first · ${r.number}: تحت أقل سعر — لازم موافقة المدير الأول` : `${r.number}: ${SEND_REFUSED[r.status]?.en ?? 'cannot be sent'} · ${r.number}: ${SEND_REFUSED[r.status]?.ar ?? 'ماينفعش تتبعت'}`, 'CONFLICT')
   }
   const validUntil = isDay(input.validUntil) && input.validUntil >= cairoToday() ? day(input.validUntil) : null
   const token = randomBytes(24).toString('base64url')

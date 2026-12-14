@@ -31,9 +31,11 @@ export function PWARegister() {
             }
           }
         } catch {
-          // Registration still works without a version query. The standalone
-          // postbuild copy contains the same BUILD_ID as a fallback.
+          // handled below
         }
+        // Final test 14/12: without the version (weak net, page left quickly) the worker was registered under a second address, and
+        // the next page said «new version» to someone who had just opened the link. The next page registers it properly.
+        if (swUrl === '/sw.js') return;
 
         navigator.serviceWorker
           .register(swUrl, { updateViaCache: 'none' })

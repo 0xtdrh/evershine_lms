@@ -6803,6 +6803,10 @@ check "a name longer than its box says so in both languages and nothing changes 
 check "a student's score, quiz and homework are sent again on a weak net, and the screen says «saved» only when it is" "$(grep -c useSaveScore components/curriculum/H5PFrame.tsx)/$(grep -c useSaveScore components/curriculum/HtmlFrame.tsx)/$(grep -c 'retry: retrySave' components/quizzes/QuizPlayer.tsx)/$(grep -c 'retry: retrySave' components/assignments/AssignmentWork.tsx)" "2/2/1/1"
 check "one tap never deletes a holiday, an extra session, a price, a fee exception or a shared link without asking" "$(for f in app/dashboard/holidays/page.tsx components/groups/ExtraSessionsPanel.tsx components/one-to-one/OneToOnePrices.tsx app/dashboard/fee-types/page.tsx app/dashboard/passport/page.tsx; do grep -cE 'if \(await ask\(' $f; done | awk '$1>0{n++} END{print n+0}')" "5"
 
+check "the app says the number of the build that really runs (the local copies answered an old one, so browsers never updated)" "$([ "$(curl -s "$B/api/version" | jq_ "d['buildId']")" = "$(cat "${NEXT_DIST_DIR:-.next}/BUILD_ID" 2>/dev/null)" ] && echo same)" "same"
+check "a weak net never registers the offline worker twice (a false «new version» on the next page)" "$(grep -c "if (swUrl === '/sw.js') return" components/providers/PWARegister.tsx)" "1"
+check "a package that cannot be sent says why (accepted, replaced, cancelled, sent)" "$(grep -cE "^  (SENT|ACCEPTED|REPLACED|CANCELLED): \{ en: " lib/packages/engine.ts)" "4"
+
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
