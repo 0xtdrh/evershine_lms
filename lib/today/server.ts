@@ -139,6 +139,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     const mine = await c.groups()
     return prisma.renewalRequest.count({ where: { status: 'PENDING', classSectionId: inIds(mine ? running.filter((id) => mine.includes(id)) : running) } })
   },
+  waitingReady: async (c) => (await import('@/lib/waiting/queues')).readyQueues(c.places),
   waitingList: async (c) => prisma.waitingListEntry.count({ where: { status: 'WAITING', ...campusWhere(c.places) } }),
   overdueInvoices: async (c) => prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: day(c.today) }, ...invoiceWhere(c.places) } }),
   lessonsLocked: async (c) => (await import('@/lib/fees-extra/lock-desk')).deskLocksToCall(c.places),

@@ -12,7 +12,7 @@ export const TASK_KEYS = [
   // office / managers
   'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'staffContractsEnding', 'accessReviewDue', 'backupCheckDue', 'certificatesToApprove', 'deskFixList', 'buildPhotos', 'pickupWaiting', 'idCardsToDo', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'groupsAtRisk', 'gatheringsDue', 'periodTimesMissing', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
-  'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingList', 'overdueInvoices', 'lessonsLocked', 'lateInstallments', 'birthdays',
+  'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingReady', 'waitingList', 'overdueInvoices', 'lessonsLocked', 'lateInstallments', 'birthdays',
   // partners / learning
   'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'partnerLeads', 'partnerWaitingGroups', 'partnersAtRisk', 'partnerRenewals', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
@@ -93,6 +93,7 @@ export const TASKS: TaskDef[] = [
   { key: 'missingAttendance', en: "Yesterday's sessions without attendance", ar: 'حصص امبارح من غير حضور', href: '/dashboard/schedule', urgent: true, roles: OFFICE },
   { key: 'groupsToAdvance', en: 'Groups that finished their month (advance them)', ar: 'جروبات خلّصت الشهر (محتاجة ترحيل)', href: '/dashboard/groups', urgent: true, perm: ['class_sections', 'update'], roles: MANAGERS },
   { key: 'renewalsUnanswered', en: 'Parents who did not answer "continuing?"', ar: 'أولياء أمور مردّوش على «مكمّل؟»', href: '/dashboard/renewals', perm: ['renewals', 'update'] },
+  { key: 'waitingReady', en: 'Waiting lists with enough children for a new group', ar: 'طوابير العدد فيها كفّى لجروب جديد', href: '/dashboard/waiting-list', urgent: true, perm: ['waiting_list', 'read'], roles: OFFICE },
   { key: 'waitingList', en: 'Students on the waiting list', ar: 'طلاب في قايمة الانتظار', href: '/dashboard/waiting-list', perm: ['waiting_list', 'read'], roles: OFFICE },
   { key: 'overdueInvoices', en: 'Overdue invoices', ar: 'فواتير متأخرة', href: '/dashboard/accountant/fees', perm: ['fees', 'read'], roles: [...MANAGERS, 'ACCOUNTANT', 'SECRETARY'] },
   { key: 'lessonsLocked', en: 'Lessons closed (or closing tomorrow) for the platform fee', ar: 'دروس مقفولة (أو هتقفل بكرة) علشان رسوم المنصة', href: '/dashboard/locked-lessons', perm: ['fees', 'create'], roles: [...MANAGERS, 'ACCOUNTANT', 'SECRETARY'] },
