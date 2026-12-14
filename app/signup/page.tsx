@@ -42,7 +42,9 @@ export default function SignupPage() {
   const [referral, setReferral] = useState('')
   useEffect(() => {
     try {
-      const r = new URLSearchParams(window.location.search).get('ref')
+      const q = new URLSearchParams(window.location.search)
+      // a friend's link opens the registration first, so his code sits inside callbackUrl
+      const r = q.get('ref') ?? new URLSearchParams((q.get('callbackUrl') ?? '').split('?')[1] ?? '').get('ref')
       if (r) setReferral(r)
       const code = new URLSearchParams(window.location.search).get('partner')
       if (code) fetch(`/api/public/partner-code?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((j) => { if (j?.success) setPartner({ code, name: j.data.name }) }).catch(() => null)

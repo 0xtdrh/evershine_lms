@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
+import { ask } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StatusPill } from '@/components/ui/status-pill'
 import type { QueueDetail } from '@/lib/waiting/queues'
@@ -110,7 +111,7 @@ export function WorkshopPanel({ q, canEdit }: { q: QueueDetail; canEdit: boolean
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>{w.started ? L(`${w.guests.filter((g) => g.came).length} came`, `حضر ${w.guests.filter((g) => g.came).length}`) : L(`${count(null)} did not answer yet`, `${count(null)} لسه ماردوش`)}</span>
-        {canEdit && !w.past && <Button variant="ghost" size="sm" className="h-10" disabled={act.isPending} onClick={() => { if (confirm(L('Cancel the workshop and tell the families?', 'نلغي الورشة ونبلّغ العائلات؟'))) act.mutate({ method: 'PATCH', body: { id: w.id, cancel: true }, said: L('Cancelled, the families are told', 'اتلغت والعائلات اتبلّغت') }) }}>{L('Cancel the workshop', 'الغي الورشة')}</Button>}
+        {canEdit && !w.past && <Button variant="ghost" size="sm" className="h-10" disabled={act.isPending} onClick={async () => { if (await ask(L('Cancel the workshop and tell the families?', 'نلغي الورشة ونبلّغ العائلات؟'), { danger: true })) act.mutate({ method: 'PATCH', body: { id: w.id, cancel: true }, said: L('Cancelled, the families are told', 'اتلغت والعائلات اتبلّغت') }) }}>{L('Cancel the workshop', 'الغي الورشة')}</Button>}
       </div>
     </section>
   )
