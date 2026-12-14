@@ -27,6 +27,7 @@ import { TimePicker } from './TimePicker'
 
 const OPEN = '/api/waiting-list/queues/open'
 const OFFER = '/api/waiting-list/queues/offer'
+const dayMonth = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC', day: 'numeric', month: 'long' })
 const field = 'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm'
 type Result = { groupId: string; offered: number; left: number; teacherProblem?: string | null }
 
@@ -84,7 +85,7 @@ export function OpenGroupDialog({ q, onClose }: { q: QueueDetail; onClose: () =>
               {!p.options.length && <p className="text-sm text-rose-700">{L('No free room at any of the usual times.', 'مفيش قاعة فاضية في المواعيد المعتادة.')}</p>}
               {own ? <Button variant="ghost" size="sm" className="h-10" onClick={() => { setOwn(null); setPick(0) }}>{L('Back to the suggested times', 'ارجع للمواعيد المقترحة')}</Button>
                 : <TimePicker label={L('Another time', 'ميعاد تاني')} done={L('Check it', 'شوفه')} onDone={(s) => { setOwn(s); setPick(0) }} />}
-              {p.period && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{L(`«${p.period.name}» (${p.period.fromDate} – ${p.period.toDate}) has its own times: set this group's times there too after opening it.`, `«${p.period.name}» (${p.period.fromDate} – ${p.period.toDate}) ليها مواعيد خاصة: حط مواعيد الجروب فيها كمان بعد ما تفتحه.`)}</p>}
+              {p.period && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{L(`«${p.period.name}» (${dayMonth(p.period.fromDate)} – ${dayMonth(p.period.toDate)}) has its own times: set this group's times there too after opening it.`, `«${p.period.name}» (${dayMonth(p.period.fromDate)} – ${dayMonth(p.period.toDate)}) ليها مواعيد خاصة: حط مواعيد الجروب فيها كمان بعد ما تفتحه.`)}</p>}
             </section>
             {chosen && <OpenForm key={text(chosen.slots)} q={q} p={p} option={chosen} onClose={onClose} />}
           </div>

@@ -328,7 +328,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             <p className="text-xs text-slate-500">{L('Discounts (brothers and sisters, codes) are taken off the invoice.', 'الخصومات (الإخوات والأكواد) بتتخصم في الفاتورة.')}</p>
           </div>
           {allWaiting ? (
-            <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{L('This group is full: you join the waiting list, and nothing is paid now. We will tell you the moment a seat is free.', 'الجروب ده كامل: هتدخلوا قائمة الانتظار ومش هتدفعوا حاجة دلوقتي. أول ما مكان يفضى هنبلّغكم.')}</p>
+            <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{L('This group is full: you join the waiting list, and nothing is paid now. We will tell you the moment a seat is free.', 'الجروب ده كامل: هتدخلوا قايمة الانتظار ومش هتدفعوا حاجة دلوقتي. أول ما مكان يفضى هنبلّغكم.')}</p>
           ) : <div className="space-y-2">
             <p className="text-sm font-bold text-slate-700">{L('How will you pay?', 'هتدفع إزاي؟')}</p>
             {choices.includes('BRANCH') && <PayOption on={payNow === 'BRANCH'} onClick={() => setPay('BRANCH')} title={t('payTitle')} text={t('payText')} />}
@@ -351,9 +351,9 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
 
       {step === 4 && done && (
         <section className="space-y-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-center motion-safe:animate-in motion-safe:zoom-in-95">
-          <h2 className="text-xl font-bold text-emerald-900">✅ {done.results.length && done.results.every((r) => r.ok && r.status === 'WAITING') ? L('You are on the waiting list', 'دخلتوا قائمة الانتظار') : L('Registered!', 'اتسجّل!')}</h2>
+          <h2 className="text-xl font-bold text-emerald-900">✅ {done.results.length && done.results.every((r) => r.ok && r.status === 'WAITING') ? L('You are on the waiting list', 'دخلتوا قايمة الانتظار') : L('Registered!', 'اتسجّل!')}</h2>
           <ul className="space-y-1 text-sm text-emerald-900">
-            {done.results.map((r, i) => <li key={i}>{kidName(r.child)}: {r.ok ? (r.status === 'REVIEW' || r.status === 'PLACEMENT' ? L('waiting for TechNova to confirm', 'مستني تأكيد TechNova') : r.status === 'WAITING' ? L('on the waiting list — we will tell you when a seat is free', 'في قائمة الانتظار — هنبلّغكم أول ما مكان يفضى') : L('seat held', 'المكان محجوز')) : <span className="text-rose-700">{bi(r.error ?? '')}</span>}</li>)}
+            {done.results.map((r, i) => <li key={i}>{kidName(r.child)}: {r.ok ? (r.status === 'REVIEW' || r.status === 'PLACEMENT' ? L('waiting for TechNova to confirm', 'مستني تأكيد TechNova') : r.status === 'WAITING' ? L('on the waiting list — we will tell you when a seat is free', 'في قايمة الانتظار — هنبلّغكم أول ما مكان يفضى') : L('seat held', 'المكان محجوز')) : <span className="text-rose-700">{bi(r.error ?? '')}</span>}</li>)}
           </ul>
           {done.pay === 'BRANCH' && done.results.some((r) => r.ok && r.status !== 'WAITING') && <p className="text-sm text-emerald-900">{t('donePay')}</p>}
           {/* د5 (owner 6/12): welcome card (S420) → was it easy? (S434) → share / gift → another child (S433) */}

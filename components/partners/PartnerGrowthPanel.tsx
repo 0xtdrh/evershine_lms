@@ -51,7 +51,7 @@ export function PartnerGrowthPanel({ partnerId, canEdit, canManage }: { partnerI
   return (
     <div className="space-y-4 text-sm">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[[L('New, to call', 'جداد محتاجين اتصال'), d.counts.fresh], [L('Enrolled', 'اتسجّلوا'), d.counts.enrolled], [L('Waiting list', 'قائمة الانتظار'), d.counts.waiting], [L('Students it brought', 'طلاب جابهم'), d.brought.students]].map(([label, value]) => (
+        {[[L('New, to call', 'جداد محتاجين اتصال'), d.counts.fresh], [L('Enrolled', 'اتسجّلوا'), d.counts.enrolled], [L('Waiting list', 'قايمة الانتظار'), d.counts.waiting], [L('Students it brought', 'طلاب جابهم'), d.brought.students]].map(([label, value]) => (
           <div key={String(label)} className="rounded-lg border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{value}</p></div>
         ))}
       </div>

@@ -47,7 +47,7 @@ export function InviteList({ v, seats }: { v: ReturnType<typeof useInvite>; seat
             <label className={`flex min-h-11 items-center gap-3 px-3 py-2 text-sm ${c.fit === 'OFFERED' ? 'opacity-60' : 'cursor-pointer'}`}>
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-sky-700" disabled={c.fit === 'OFFERED'} checked={c.fit !== 'OFFERED' && v.on(c.studentId)} onChange={(e) => v.toggle(c.studentId, e.target.checked)} />
               <span className="min-w-0 flex-1 truncate">{c.turn}. {c.name}</span>
-              <StatusPill tone={c.late ? 'bad' : FIT[c.fit].tone}>{c.late ? L('Has late invoices', 'عليه متأخرات') : FIT[c.fit].label()}</StatusPill>
+              <span className="flex shrink-0 flex-wrap justify-end gap-1">{c.late && <StatusPill tone="bad">{L('Has late invoices', 'عليه متأخرات')}</StatusPill>}<StatusPill tone={FIT[c.fit].tone}>{FIT[c.fit].label()}</StatusPill></span>
             </label>
           </li>
         ))}

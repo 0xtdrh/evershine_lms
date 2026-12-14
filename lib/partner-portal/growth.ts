@@ -88,7 +88,7 @@ export async function addLead(ctx: PortalCtx, kind: unknown, raw: LeadInput & { 
   const place = g?.campusId ?? (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
   const r = await saveLeads(ctx, kind as LeadKind, [v.lead], null, g?.id ?? null, place)
   if (!r.added) return bad('This child is already on your list · الطفل ده متسجّل عندك قبل كده', 'CONFLICT')
-  await tellStaff(ctx.partnerId, kind === 'TRIAL' ? 'A partner asked for a trial session' : kind === 'WAITING' ? 'A partner added a child to its waiting list' : 'A partner registered a child', kind === 'TRIAL' ? 'شريك طلب حصة تجريبية' : kind === 'WAITING' ? 'شريك ضاف طفل لقائمة الانتظار' : 'شريك سجّل طفل')
+  await tellStaff(ctx.partnerId, kind === 'TRIAL' ? 'A partner asked for a trial session' : kind === 'WAITING' ? 'A partner added a child to its waiting list' : 'A partner registered a child', kind === 'TRIAL' ? 'شريك طلب حصة تجريبية' : kind === 'WAITING' ? 'شريك ضاف طفل لقايمة الانتظار' : 'شريك سجّل طفل')
   return { ok: true, value: { added: 1 } }
 }
 

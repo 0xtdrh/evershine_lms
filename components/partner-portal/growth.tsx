@@ -76,7 +76,7 @@ export function RegisterScreen({ as }: { as: string | null }) {
       <div className="grid grid-cols-3 gap-2">
         <Num label={L('You sent', 'بعتّهم')} value={d.counts.all} />
         <Num label={L('Enrolled', 'اتسجّلوا')} value={d.counts.enrolled} tone="good" />
-        <Num label={L('Waiting list', 'قائمة الانتظار')} value={d.counts.waiting} tone={d.waitingAsk ? 'wait' : undefined} />
+        <Num label={L('Waiting list', 'قايمة الانتظار')} value={d.counts.waiting} tone={d.waitingAsk ? 'wait' : undefined} />
       </div>
       {d.waitingAsk && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.counts.waiting} children are waiting — enough for a new group. We were told and will call you.`, `فيه ${arCount(d.counts.waiting, AR_NOUN.child)} في الانتظار — يكفّوا جروب جديد. وصلنا تنبيه وهنكلّمك.`)}</p>}
 
