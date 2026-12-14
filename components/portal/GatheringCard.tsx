@@ -24,7 +24,7 @@ interface Data {
   waiting: { studentId: string; child: string; group: string; count: number; min: number; waitUntil: string }[]
 }
 
-export const useGathering = () => useQuery({ queryKey: ['family-gathering'], queryFn: () => fetchApi<Data>('/api/guardian-portal/gathering'), staleTime: 60_000, retry: false })
+export const useGathering = (enabled = true) => useQuery({ enabled, queryKey: ['family-gathering'], queryFn: () => fetchApi<Data>('/api/guardian-portal/gathering'), staleTime: 60_000, retry: false })
 
 export function SeatOffers() {
   const { dir } = useI18n()

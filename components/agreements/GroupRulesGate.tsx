@@ -3,6 +3,7 @@
 /**
  * Rules & policies: blocks the portal of a parent until they accept the rules of each child's group (new group, or the
  * rules changed). One child + group per step; scroll to the end, tick, accept. The general agreements come first.
+ * S995 (owner 14/12): a seat kept for the child has a time limit, so it is answered before the rules.
  */
 
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
@@ -12,7 +13,8 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
-import { ListChecks, Loader2 } from 'lucide-react'
+import { SeatOffers, useGathering } from '@/components/portal/GatheringCard'
+import { Armchair, ListChecks, Loader2 } from 'lucide-react'
 
 interface Pending { groupId: string; studentId: string; student: string; group: string; place: string; level: string; updated: boolean; items: { source: string; en: string; ar: string }[]; hash: string }
 
@@ -26,7 +28,12 @@ export function GroupRulesGate() {
   const box = useRef<HTMLDivElement>(null)
   const current = data?.[0]
   // the general agreements are accepted first (AgreementsGate) — the box exists only while this is true
-  const shown = !!current && !(agreementsLeft ?? []).some((a) => a.blocking)
+  const due = !!current && !(agreementsLeft ?? []).some((a) => a.blocking)
+  const [later, setLater] = useState(false)
+  const seats = useGathering(due)
+  const seatFirst = due && !later && !!seats.data?.offers.length
+  // wait for the answer about seats, so the rules never flash first
+  const shown = due && !seats.isLoading && !seatFirst
 
   useEffect(() => {
     setRead(false)
@@ -60,6 +67,15 @@ export function GroupRulesGate() {
     onError: (e: Error) => { notify.error(e.message); qc.invalidateQueries({ queryKey: ['group-rules-pending'] }) },
   })
 
+  if (seatFirst) return (
+    <div data-turn="2" data-testid="seat-first" className="fixed inset-0 z-[94] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+        <p className="flex items-center gap-2 text-lg font-bold text-slate-900"><Armchair className="h-5 w-5 text-sky-700" />{pick('A seat is waiting for your answer', 'فيه مكان مستني ردك')}</p>
+        <SeatOffers />
+        <Button variant="ghost" className="min-h-11" onClick={() => setLater(true)}>{pick('Later', 'بعدين')}</Button>
+      </div>
+    </div>
+  )
   if (!shown || !current) return null
   return (
     <div data-turn="2" className="fixed inset-0 z-[94] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">

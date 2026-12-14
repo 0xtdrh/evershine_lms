@@ -802,7 +802,7 @@ check "placing the waiting student in the other group closes the wait" "$(M "SEL
 check "manager can add anyway (over the limit)" "$(api POST /api/groups/$CAP/students "{\"studentId\":\"$CC\",\"override\":true}" | jq_ "d['success']")" "True"
 api POST /api/groups/$CAP/students "{\"studentId\":\"$CD\",\"waitlist\":true}" >/dev/null
 for s in $CA $CC; do E=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$s' AND classSectionId='$CAP'"); api DELETE /api/student-enrollments/$E >/dev/null; done
-check "a seat frees up -> staff notified (someone is waiting)" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='GROUP_SEAT_FREE' AND relatedId='$CAP'")" "1"
+check "a seat frees up -> kept for the first child waiting; his family has no account, so the staff are told to call" "$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$CD' AND classSectionId='$CAP' AND offerUntil > UTC_TIMESTAMP()")/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN WaitingListEntry w ON w.id=n.relatedId WHERE n.type='WAITING_CALL' AND w.studentId='$CD'")" "1/1"
 check "a limit of 0 is refused (empty = no limit)" "$(api PATCH /api/groups/$CAP '{"maxStudents":0}' | jq_ "d['success']")" "False"
 
 # D) holidays + extra sessions (calendar keeps the numbering)
@@ -6906,6 +6906,7 @@ check "WQ10 + WQ11: a seat is free → the first child is offered it although hi
 check "WQ12: the kept seat is taken for everybody else" "$(api POST /api/groups/$WG/students "{\"studentId\":\"$W4\"}" | jq_ "d['error']['code']")" "GROUP_FULL"
 check "WQ11: the desk writes «not this one» → his place in line stays, it is not a missed offer, and the next family is asked" "$(api PATCH /api/waiting-list/entries/$E2 '{"offer":"LEAVE"}' | jq_ "d['data']['joined']")/$(M "SELECT CONCAT(status,'-',missedOffers) FROM WaitingListEntry WHERE id='$E2'")/$(wopen $E3)" "False/WAITING-0/1"
 check "WQ11: the family with an account is told and sees ONE offer card on its home" "$(M "SELECT COUNT(*) FROM Notification WHERE type='SEAT_OFFER' AND relatedId='$E3'")/$(wfam GET | jq_ "[(o['id']=='w:$E3', o['studentId']=='$W3') for o in d['data']['offers']]")" "1/[(True, True)]"
+check "S995: an offer is answered before the group rules (it has a time limit)" "$(grep -c 'if (seatFirst) return' components/agreements/GroupRulesGate.tsx)" "1"
 check "WQ26: another family's offer cannot be answered" "$(M "UPDATE WaitingListEntry SET offerUntil=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE id='$E2'"; wfam POST "{\"offerId\":\"w:$E2\",\"take\":true}" | jq_ "d['error']['code']"; M "UPDATE WaitingListEntry SET offerUntil=NULL WHERE id='$E2'")" "NOT_FOUND"
 M "UPDATE WaitingListEntry SET offerUntil=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id='$E3'"; wdaily
 check "WQ08: no answer → his place stays, one missed offer is counted, and he is not asked again the same day" "$(M "SELECT CONCAT(status,'-',missedOffers) FROM WaitingListEntry WHERE id='$E3'")/$(wopen $E3)/$(wlog $E3)" "WAITING-1/0/JOIN,OFFER,MISS"
