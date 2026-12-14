@@ -73,7 +73,7 @@ export function AcademicScopeFilters({
         {showCampusBatch && (
           <>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-600">Branch *</Label>
+              <Label className="text-xs font-semibold text-gray-600">{L('Branch *', 'الفرع *')}</Label>
               <Select
                 value={scope.campusId || undefined}
                 onValueChange={(v) => {
@@ -83,7 +83,7 @@ export function AcademicScopeFilters({
                 disabled={isLoadingCampuses}
               >
                 <SelectTrigger className={compact ? 'h-9' : ''}>
-                  <SelectValue placeholder={isLoadingCampuses ? 'Loading…' : 'Select campus'} />
+                  <SelectValue placeholder={isLoadingCampuses ? L('Loading…', 'بيحمّل…') : L('Select the branch', 'اختار الفرع')} />
                 </SelectTrigger>
                 <SelectContent>
                   {campusOptions.map((c) => (
@@ -101,7 +101,7 @@ export function AcademicScopeFilters({
         {/* Session shift is switched off for TechNova (2026-10-03): the chosen class sets it. */}
         {showClass && (
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-gray-600">Class *</Label>
+            <Label className="text-xs font-semibold text-gray-600">{L('Group *', 'الجروب *')}</Label>
             <Select
               value={scope.classId || undefined}
               disabled={classBlocked || isLoadingClasses || classOptions.length === 0}
@@ -119,7 +119,7 @@ export function AcademicScopeFilters({
                         ? L('Loading…', 'بيحمّل…')
                         : classOptions.length === 0
                           ? L('Nothing here', 'مفيش حاجة هنا')
-                          : 'Select class'
+                          : L('Select the group', 'اختار الجروب')
                   }
                 />
               </SelectTrigger>

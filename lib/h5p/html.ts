@@ -27,6 +27,15 @@ export const HTML_BLOCK_CSP = [
   "base-uri 'none'",
 ].join('; ')
 
+/**
+ * Final test 14/12: the safe frame has no browser storage — a lesson file that only READ localStorage (most files made with an AI
+ * tool do) threw an error on its first line and the whole activity stayed dead. Such a file now gets an empty storage that lives as
+ * long as the page; what must stay is kept with TechNova.save().
+ */
+export const STORAGE_SHIM = `(function(){function M(){var d={},h=Object.prototype.hasOwnProperty;return{getItem:function(k){k=String(k);return h.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}
+['localStorage','sessionStorage'].forEach(function(n){try{window[n].length}catch(e){try{Object.defineProperty(window,n,{value:M(),configurable:true})}catch(x){}}});
+try{document.cookie}catch(e){try{Object.defineProperty(document,'cookie',{get:function(){return ''},set:function(){},configurable:true})}catch(x){}}})();`
+
 export const MAX_STATE_BYTES = 64 * 1024
 export type HtmlMode = 'student' | 'preview'
 
@@ -44,7 +53,7 @@ export function bridgeScript(blockId: string, opts: { mode?: HtmlMode; version?:
   const id = JSON.stringify(blockId)
   const mode = JSON.stringify(opts.mode ?? 'preview')
   const version = JSON.stringify(opts.version ?? '')
-  return `<script>(function(){var B=${id};var MODE=${mode};var VER=${version};var A={};var order=[];var own=false;var restored=null;var gotRestore=false;var cbs=[];
+  return `<script>${STORAGE_SHIM}(function(){var B=${id};var MODE=${mode};var VER=${version};var A={};var order=[];var own=false;var restored=null;var gotRestore=false;var cbs=[];
 function s(m){try{parent.postMessage(Object.assign({source:'tn-h5p',blockId:B},m),'*')}catch(e){}}
 function txt(el){return el?String(el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim().slice(0,300):''}
 function rec(a,silent){if(!a||!a.id)return;var k=String(a.id).slice(0,80);var o=A[k];

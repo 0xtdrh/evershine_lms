@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Loader2, Plus, Printer, Send, Trash2 } from 'lucide-react'
+import { formatDateL } from '@/lib/i18n/money'
 import { Button } from '@/components/ui/button'
 import { ask, askText } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
@@ -145,7 +146,7 @@ export function PartnerPackages({ partnerId, canEdit, canMoney, canApprove }: { 
               <h3 className="text-sm font-bold text-slate-900">{L('Offers sent', 'العروض اللي اتبعتت')}</h3>
               <ul className="space-y-1">{data.offers.map((o) => (
                 <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700">
-                  <span>{o.createdAt.slice(0, 10)} · {o.packageIds.map((id) => data.packages.find((p) => p.id === id)?.title ?? '—').join(' / ')}{o.viewCount > 0 && ` · ${L('opened', 'اتفتح')} ${o.viewCount}×`}{o.decidedName && ` · ${o.decidedName}`}</span>
+                  <span>{formatDateL(o.createdAt)} · {o.packageIds.map((id) => data.packages.find((p) => p.id === id)?.title ?? '—').join(' / ')}{o.viewCount > 0 && ` · ${L('opened', 'اتفتح')} ${o.viewCount}×`}{o.decidedName && ` · ${o.decidedName}`}</span>
                   <StatusPill tone={o.status === 'ACCEPTED' ? 'good' : o.status === 'NOTES' ? 'wait' : o.status === 'DECLINED' || o.status === 'EXPIRED' ? 'bad' : o.status === 'WITHDRAWN' ? 'off' : 'new'}>{L(OFFER_AR[o.status]?.[0] ?? o.status, OFFER_AR[o.status]?.[1] ?? o.status)}</StatusPill>
                   {o.decidedNote && <span className="w-full text-slate-600">«{o.decidedNote}»</span>}
                 </li>

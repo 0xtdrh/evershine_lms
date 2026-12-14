@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { egp } from '@/lib/i18n/money'
+import { egp, formatDateL } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
@@ -102,7 +102,7 @@ export function GroupPricePanel({ groupId, priceOverride, effectivePrice, unname
           <ul className="space-y-1 text-xs">
             {logs.slice(0, 20).map((l) => (
               <li key={l.id} className="flex items-center gap-2">
-                <span className="w-24">{l.sessionDate.slice(0, 10)}</span>
+                <span className="w-24">{formatDateL(l.sessionDate)}</span>
                 <span className={`rounded-full px-2 py-0.5 ${STATUS[l.status]?.[2] ?? ''}`}>{L(STATUS[l.status]?.[0] ?? l.status, STATUS[l.status]?.[1] ?? l.status)}</span>
                 {l.headcount !== null && <span>{L(`${l.headcount} children`, arCount(l.headcount, AR_NOUN.child))}</span>}
                 {l.note && <span className="text-slate-500">{l.note}</span>}

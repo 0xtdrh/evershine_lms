@@ -14,7 +14,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
+import { cairoToday } from '@/lib/dates/cairo'
 import { L } from '@/lib/i18n/client'
+import { formatDateL } from '@/lib/i18n/money'
 import { notify } from '@/lib/notify'
 import { COLOUR_LABELS, type Colour, type EndStep, type Reason } from '@/lib/partners/health-rules'
 
@@ -32,6 +34,41 @@ interface Card {
 interface Ending { active: boolean; steps: EndStep[]; canClose: boolean; accounts: number }
 const TONE: Record<Colour, 'good' | 'wait' | 'bad'> = { GREEN: 'good', YELLOW: 'wait', RED: 'bad' }
 const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${L('EGP', 'ج.م')}`
+
+/**
+ * Who is owed what for the trips of a month. The report existed on the server only: nobody could open it (final test 14/12).
+ * Paying it is a normal pay adjustment of the instructor.
+ */
+function TransportReport({ partnerId }: { partnerId: string }) {
+  const [ym, setYm] = useState(() => cairoToday().slice(0, 7))
+  const { data: r, isLoading, error } = useQuery({
+    queryKey: ['partner-transport', partnerId, ym],
+    queryFn: () => fetchApi<{ rows: { teacherId: string; name: string; trips: number; amount: number }[]; total: number }>(`/api/partners/health?transport=${ym}&partner=${partnerId}`),
+    enabled: /^\d{4}-\d{2}$/.test(ym),
+  })
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-slate-900">{L('Transport report', 'تقرير الانتقالات')}</h4>
+        <Input type="month" value={ym} max={cairoToday().slice(0, 7)} onChange={(e) => setYm(e.target.value)} aria-label={L('Month', 'الشهر')} className="h-9 w-40" />
+      </div>
+      {error ? <p className="mt-2 text-sm text-rose-700">{error.message}</p>
+        : isLoading || !r ? <p className="mt-2 text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
+        : !r.rows.length ? <p className="mt-2 text-sm text-slate-500">{L('No trips to this partner in this month.', 'مفيش مشاوير للشريك ده في الشهر ده.')}</p>
+        : (
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {r.rows.map((x) => (
+              <li key={x.teacherId} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 text-slate-800">{x.name} <span className="text-xs text-slate-500">· {L(`${x.trips} trip(s)`, arCount(x.trips, AR_NOUN.trip))}</span></span>
+                <span className="shrink-0 tabular-nums text-slate-900">{egp(x.amount)}</span>
+              </li>
+            ))}
+            <li className="flex items-center justify-between gap-3 py-2 font-bold"><span>{L('Total', 'الإجمالي')}</span><span className="tabular-nums">{egp(r.total)}</span></li>
+          </ul>
+        )}
+    </div>
+  )
+}
 
 export function PartnerCardPanel({ partnerId, canEdit, canManage }: { partnerId: string; canEdit: boolean; canManage: boolean }) {
   const qc = useQueryClient()
@@ -75,8 +112,8 @@ export function PartnerCardPanel({ partnerId, canEdit, canManage }: { partnerId:
       {d.renewal && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           {d.renewal.daysLeft >= 0
-            ? L(`The contract «${d.renewal.title}» ends in ${d.renewal.daysLeft} day(s) (${d.renewal.endDate}). Prepare the renewal offer.`, `العقد «${d.renewal.title}» بيخلص بعد ${arCount(d.renewal.daysLeft, AR_NOUN.day)} (${d.renewal.endDate}). جهّز عرض التجديد.`)
-            : L(`The contract «${d.renewal.title}» ended on ${d.renewal.endDate}.`, `العقد «${d.renewal.title}» خلص يوم ${d.renewal.endDate}.`)}
+            ? L(`The contract «${d.renewal.title}» ends in ${d.renewal.daysLeft} day(s) (${formatDateL(d.renewal.endDate)}). Prepare the renewal offer.`, `العقد «${d.renewal.title}» بيخلص بعد ${arCount(d.renewal.daysLeft, AR_NOUN.day)} (${formatDateL(d.renewal.endDate)}). جهّز عرض التجديد.`)
+            : L(`The contract «${d.renewal.title}» ended on ${formatDateL(d.renewal.endDate)}.`, `العقد «${d.renewal.title}» خلص يوم ${formatDateL(d.renewal.endDate)}.`)}
           {' '}<Link href={`/reports/partner-contract/${partnerId}`} target="_blank" className="font-semibold underline">{L('Contract draft', 'مسودة العقد')}</Link>
         </div>
       )}
@@ -139,6 +176,7 @@ export function PartnerCardPanel({ partnerId, canEdit, canManage }: { partnerId:
               </li>
             ))}
           </ul>
+          {d.profit && d.places.some((p) => p.transport > 0) && <TransportReport partnerId={partnerId} />}
         </div>
       )}
 

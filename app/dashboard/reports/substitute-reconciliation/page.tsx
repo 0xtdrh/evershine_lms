@@ -1,5 +1,6 @@
 'use client'
 
+import { formatDateL } from '@/lib/i18n/money'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -162,7 +163,7 @@ export default function SubstituteReconciliationPage() {
               <CardContent className="pt-4 space-y-3">
                 <div>
                   <p className="text-sm font-medium text-slate-800 flex flex-wrap items-center gap-1.5">
-                    {row.groupLabel} — {row.date.slice(0, 10)}
+                    {row.groupLabel} — {formatDateL(row.date)}
                     {row.sessionNumber && (
                       <Badge variant="outline" className="text-[10px] text-indigo-600 border-indigo-200">
                         {L('Session', 'حصة')} {row.sessionNumber} {L('of', 'من')} {row.totalSessions}
@@ -235,7 +236,7 @@ export default function SubstituteReconciliationPage() {
           <DialogHeader>
             <DialogTitle>{dialog?.kind === 'bonus' ? L('Add bonus', 'ضيف مكافأة') : L('Add deduction', 'ضيف خصم')}</DialogTitle>
             <DialogDescription>
-              {dialog?.kind === 'bonus' ? dialog.row.substituteTeacher.name : dialog?.row.originalTeacher.name} — {dialog?.row.groupLabel} {L('on', 'يوم')} {dialog?.row.date.slice(0, 10)}
+              {dialog?.kind === 'bonus' ? dialog.row.substituteTeacher.name : dialog?.row.originalTeacher.name} — {dialog?.row.groupLabel} {L('on', 'يوم')} {formatDateL(dialog?.row.date)}
             </DialogDescription>
           </DialogHeader>
           <Input type="number" placeholder={L('Amount', 'المبلغ')} value={amount} onChange={(e) => setAmount(e.target.value)} />

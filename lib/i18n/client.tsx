@@ -94,7 +94,7 @@ export function LanguageSwitch() {
       onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
       className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
       title={locale === 'ar' ? 'English' : 'العربية'}
-      aria-label="Language"
+      aria-label={L('Language', 'اللغة')}
     >
       {locale === 'ar' ? 'EN' : 'عربي'}
     </button>

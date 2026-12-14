@@ -7,6 +7,7 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { formatDateL } from '@/lib/i18n/money'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
@@ -63,7 +64,7 @@ export function GroupRulesPanel({ groupId, canEditRules }: { groupId: string; ca
                 <li key={x.studentId} className="flex flex-wrap gap-2">
                   <span className="font-medium">{x.student}</span>
                   <span className="text-slate-500">{x.parent ?? ''}{x.phone ? ` · ${x.phone}` : ''}</span>
-                  <span className={x.acceptedAt ? 'text-emerald-700' : 'text-amber-700'}>{x.acceptedAt ? `${L('accepted', 'وافق')} ${x.acceptedAt.slice(0, 10)}` : L('not yet', 'لسه')}</span>
+                  <span className={x.acceptedAt ? 'text-emerald-700' : 'text-amber-700'}>{x.acceptedAt ? `${L('accepted', 'وافق')} ${formatDateL(x.acceptedAt)}` : L('not yet', 'لسه')}</span>
                   <a className="ms-auto text-indigo-700 hover:underline" href={`/reports/group-rules/${groupId}?student=${x.studentId}`} target="_blank" rel="noopener">{L('print to sign', 'اطبع للإمضاء')}</a>
                 </li>
               ))}

@@ -30,6 +30,7 @@ export const AR_NOUN = {
   term: { one: 'ترم', two: 'ترمين', few: 'ترمات' },
   classroom: { one: 'فصل', two: 'فصلين', few: 'فصول' },
   piece: { one: 'قطعة', two: 'قطعتين', few: 'قطع' },
+  trip: { one: 'مشوار', two: 'مشوارين', few: 'مشاوير' },
   part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
 } satisfies Record<string, ArNoun>
 

@@ -29,7 +29,7 @@ function View({ k }: { k: string }) {
         {p && (
           <article className="rounded-xl border border-slate-200 bg-white p-6">
             <h1 className="mb-1 text-2xl font-bold text-slate-900">{pick(p.titleEn, p.titleAr)}</h1>
-            <p className="mb-4 text-xs text-slate-500">{pick('Version', 'النسخة')} {p.version} · {p.publishedAt.slice(0, 10)}</p>
+            <p className="mb-4 text-xs text-slate-500">{pick('Version', 'النسخة')} {p.version} · {new Date(p.publishedAt).toLocaleDateString(pick('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
             <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{pick(p.bodyEn, p.bodyAr)}</div>
           </article>
         )}

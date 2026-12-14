@@ -6,6 +6,8 @@
  * Pure (no React): used by lib/api-client.ts when it builds an ApiError, so every screen gets it at once.
  */
 
+import { sessionDay } from '../dates/session-day'
+
 export type Lang = 'en' | 'ar'
 
 const ARABIC = /[؀-ۿ]/
@@ -36,11 +38,11 @@ const KNOWN: Record<string, string> = {
  * New ones are saved «English · عربي»; these patterns show the old rows in Arabic too.
  */
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
-  [/^Absent two sessions in a row \(last: (.+), (\d{4}-\d{2}-\d{2})\)\. Please call the parent\.$/, (m) => `غاب حصتين ورا بعض (آخر حصة: ${m[1]}، ${m[2]}). كلّم ولي الأمر.`],
+  [/^Absent two sessions in a row \(last: (.+), (\d{4}-\d{2}-\d{2})\)\. Please call the parent\.$/, (m) => `غاب حصتين ورا بعض (آخر حصة: ${m[1]}، ${sessionDay(m[2], true)}). كلّم ولي الأمر.`],
   [/^Did not (confirm|read) the announcement "([\s\S]+)" — please call\.$/, (m) => `${m[1] === 'confirm' ? 'ماأكّدش' : 'ماقراش'} الإعلان «${m[2]}» — كلّمهم.`],
-  [/^Wallet top-up ?(\S*): ([\d.,]+) EGP(?:, paid (\d+) invoice\(s\) automatically)?\.$/, (m) => `شحن المحفظة ${m[1]}: ${m[2]} جنيه${m[3] ? `، واتدفع منه ${m[3]} فاتورة تلقائي` : ''}.`],
-  [/^Low wallet balance alert sent in the parent portal \(([\d.,-]+) EGP, next month ([\d.,]+) EGP\)\.$/, (m) => `اتبعت تنبيه «رصيد المحفظة قليل» في بوابة ولي الأمر (الرصيد ${m[1]} جنيه، الشهر الجاي ${m[2]} جنيه).`],
-  [/^Reply to the session report (\S+): ([\s\S]*)$/, (m) => `رد على تقرير حصة ${m[1]}: ${m[2]}`],
+  [/^Wallet top-up ?(\S*): ([\d.,]+) EGP(?:, paid (\d+) invoice\(s\) automatically)?\.$/, (m) => `شحن المحفظة ${m[1]}: ${m[2]} ج.م${m[3] ? `، واتدفع منه ${m[3]} فاتورة تلقائي` : ''}.`],
+  [/^Low wallet balance alert sent in the parent portal \(([\d.,-]+) EGP, next month ([\d.,]+) EGP\)\.$/, (m) => `اتبعت تنبيه «رصيد المحفظة قليل» في بوابة ولي الأمر (الرصيد ${m[1]} ج.م، الشهر الجاي ${m[2]} ج.م).`],
+  [/^Reply to the session report (\S+): ([\s\S]*)$/, (m) => `رد على تقرير حصة ${sessionDay(m[1], true)}: ${m[2]}`],
 ]
 
 function fromPattern(msg: string): string | null {

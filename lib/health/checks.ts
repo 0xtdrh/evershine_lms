@@ -44,7 +44,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
   }
   {
     const dups = await prisma.$queryRawUnsafe<{ firstName: string; lastName: string; d: string; n: bigint }[]>(
-      `SELECT firstName, lastName, MIN(DATE_FORMAT(dateOfBirth,'%Y-%m-%d')) d, COUNT(*) n FROM Student WHERE enrollmentStatus='ACTIVE' GROUP BY firstName, lastName, DATE(dateOfBirth) HAVING COUNT(*) > 1 LIMIT 200`)
+      `SELECT firstName, lastName, MIN(DATE_FORMAT(dateOfBirth,'%d/%m/%Y')) d, COUNT(*) n FROM Student WHERE enrollmentStatus='ACTIVE' GROUP BY firstName, lastName, DATE(dateOfBirth) HAVING COUNT(*) > 1 LIMIT 200`)
     const items: HealthItem[] = []
     for (const d of dups) {
       const rows = await prisma.student.findMany({ where: { ...activeStudent, firstName: d.firstName, lastName: d.lastName }, select: stuSel, take: 5 })
@@ -59,7 +59,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
     const old = new Date(now); old.setFullYear(now.getFullYear() - BIRTH_MAX_AGE)
     const where = { ...activeStudent, OR: [{ dateOfBirth: { gt: young } }, { dateOfBirth: { lt: old } }] }
     const [n, rows] = await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: { ...stuSel, dateOfBirth: true }, take: SAMPLE })])
-    add({ key: 'studentBadBirth', severity: 'MEDIUM', en: `Birth dates that look wrong (younger than ${BIRTH_MIN_AGE} or older than ${BIRTH_MAX_AGE})`, ar: `تواريخ ميلاد شكلها غلط (أصغر من ${BIRTH_MIN_AGE} سنين أو أكبر من ${arCount(BIRTH_MAX_AGE, AR_NOUN.year)})`, fixEn: 'Open the student and correct the birth date (age groups, suggestions and birthdays use it).', fixAr: 'افتح الطالب وصحّح تاريخ الميلاد (الأعمار والاقتراحات وأعياد الميلاد بتعتمد عليه).' }, n, rows.map((s) => ({ id: s.id, label: `${sName(s)} · ${s.dateOfBirth.toISOString().slice(0, 10)}`, href: `/dashboard/students/${s.id}` })))
+    add({ key: 'studentBadBirth', severity: 'MEDIUM', en: `Birth dates that look wrong (younger than ${BIRTH_MIN_AGE} or older than ${BIRTH_MAX_AGE})`, ar: `تواريخ ميلاد شكلها غلط (أصغر من ${BIRTH_MIN_AGE} سنين أو أكبر من ${arCount(BIRTH_MAX_AGE, AR_NOUN.year)})`, fixEn: 'Open the student and correct the birth date (age groups, suggestions and birthdays use it).', fixAr: 'افتح الطالب وصحّح تاريخ الميلاد (الأعمار والاقتراحات وأعياد الميلاد بتعتمد عليه).' }, n, rows.map((s) => ({ id: s.id, label: `${sName(s)} · ${s.dateOfBirth.toLocaleDateString('en-GB', { timeZone: 'UTC' })}`, href: `/dashboard/students/${s.id}` })))
   }
   {
     const where = { isActive: true, students: { some: activeStudent } }

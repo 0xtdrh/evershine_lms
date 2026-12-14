@@ -160,16 +160,40 @@ function SettingsTab({ s, canSave }: { s: MonthCloseSettings; canSave: boolean }
   )
 }
 
+/** Who closed / reopened the month, when and why. It was saved from day one but no screen showed it (final test 14/12). */
+function MonthHistory({ ym, campusId }: { ym: string; campusId: string | null }) {
+  const ar = useI18n().locale === 'ar'
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['month-close-history', ym],
+    queryFn: () => fetchApi<{ id: string; scopeKey: string; action: string; reason: string | null; by: string | null; createdAt: string }[]>(`/api/month-close/history?ym=${ym}`),
+  })
+  // a branch also shows what happened to the whole company: that closes it too
+  const rows = (data ?? []).filter((e) => e.scopeKey === 'ALL' || e.scopeKey === campusId)
+  if (error) return <p className="mt-2 text-xs text-rose-600">{error.message}</p>
+  if (isLoading) return <Loader2 className="mt-2 h-4 w-4 animate-spin text-slate-400" />
+  if (!rows.length) return <p className="mt-2 text-xs text-slate-500">{L('Nothing recorded for this month yet.', 'لسه مفيش حاجة متسجّلة للشهر ده.')}</p>
+  return (
+    <ul className="mt-2 space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+      {rows.map((e) => (
+        <li key={e.id}>
+          <b>{e.action === 'REOPEN' ? L('Reopened', 'اتفتح') : e.action === 'AUTO_LOCK' ? L('Closed automatically', 'اتقفل تلقائي') : L('Closed', 'اتقفل')}</b>
+          {' '}{fmt(e.createdAt, ar)}{e.by ? ` · ${e.by}` : ''}{campusId && e.scopeKey === 'ALL' ? ` · ${L('whole company', 'الشركة كلها')}` : ''}{e.reason ? ` · ${e.reason}` : ''}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function MonthClosePage() {
   const ar = useI18n().locale === 'ar'
   const qc = useQueryClient()
   const [tab, setTab] = useUrlTab()
   const { data, isLoading, error } = useQuery({ queryKey: ['month-close'], queryFn: () => fetchApi<ListData>('/api/month-close?months=12') })
   const [scopeIdx, setScopeIdx] = useState(0)
-  const [open, setOpen] = useState<{ ym: string; kind: 'close' | 'reopen' } | null>(null)
+  const [open, setOpen] = useState<{ ym: string; kind: 'close' | 'reopen' | 'history' } | null>(null)
   const scope = data?.scopes[scopeIdx] ?? data?.scopes[0]
   const rows = (data?.rows ?? []).filter((r) => scope && r.campusId === scope.campusId)
-  const done = () => { setOpen(null); ['month-close', 'month-close-pending', 'today-tasks'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })) }
+  const done = () => { setOpen(null); ['month-close', 'month-close-pending', 'month-close-history', 'today-tasks'].forEach((k) => qc.invalidateQueries({ queryKey: [k] })) }
 
   return (
     <div className="space-y-5">
@@ -206,6 +230,7 @@ export default function MonthClosePage() {
                       {r.status === 'OPEN' && r.reopenReason && <p className="text-xs text-amber-700">{L('Reopened', 'اتفتح')} {fmt(r.reopenedAt, ar)}: {r.reopenReason}</p>}
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      {r.status !== 'NONE' && <Button size="sm" variant="ghost" aria-expanded={open?.ym === r.ym && open.kind === 'history'} onClick={() => setOpen(open?.ym === r.ym && open.kind === 'history' ? null : { ym: r.ym, kind: 'history' })}>{L('History', 'السجل')}</Button>}
                       <Link href={`/reports/month/${r.ym}${scope.campusId ? `?campusId=${scope.campusId}` : ''}`} target="_blank">
                         <Button size="sm" variant="outline"><FileText className="me-1 h-4 w-4" />{L('Monthly report', 'التقرير الشهري')}</Button>
                       </Link>
@@ -215,6 +240,7 @@ export default function MonthClosePage() {
                   </div>
                   {open?.ym === r.ym && open.kind === 'close' && <ClosePanel key={r.scopeKey} ym={r.ym} scope={scope} onDone={done} onBranch={(id) => { const i = data.scopes.findIndex((s) => s.campusId === id); if (i >= 0) { setScopeIdx(i); setOpen({ ym: r.ym, kind: 'close' }) } }} />}
                   {open?.ym === r.ym && open.kind === 'reopen' && <ReopenPanel ym={r.ym} scope={scope} onDone={done} />}
+                  {open?.ym === r.ym && open.kind === 'history' && <MonthHistory ym={r.ym} campusId={scope.campusId} />}
                 </div>
               ))}
             </CardContent></Card>

@@ -1,5 +1,6 @@
 'use client'
 
+import { L } from '@/lib/i18n/client'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -62,10 +63,10 @@ export function CampusBatchHouseFields({
     <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${className}`}>
       {showCampus && (
         <div className="space-y-1.5">
-          <Label>Campus *</Label>
+          <Label>{L('Branch *', 'الفرع *')}</Label>
           <Select value={campusId || undefined} onValueChange={onCampusChange}>
             <SelectTrigger className={campusError ? 'border-destructive' : ''}>
-              <SelectValue placeholder="Select campus" />
+              <SelectValue placeholder={L('Select the branch', 'اختار الفرع')} />
             </SelectTrigger>
             <SelectContent>
               {campuses.map((c) => (

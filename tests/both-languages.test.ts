@@ -7,7 +7,7 @@ import { isLegacyPage } from '@/lib/security/legacy'
  * active screen goes through L('en', 'ar'). The words below are the same in both languages, names of the other-language box in
  * an editor, or the printed documents that are bilingual / English on purpose.
  */
-const SKIP = /landing|site-preview|^app\/page\.tsx|components\/site|components\/ui\/|dashboard\/academic\/|dashboard\/admin\/page|components\/academic|export-smoke|components\/student\/|ExportTemplate|StudentPromotion|StudentAdminToolbar|AdminGuidelinesOverlay|dashboard\/policies|dashboard\/documents|components\/documents|components\/cards\/IdCard|features\/guardian\/FeePaymentDialog|ArcLineBrand/
+const SKIP = /landing|site-preview|^app\/page\.tsx|components\/site|components\/ui\/|dashboard\/academic\/|dashboard\/admin\/page|components\/academic\/(?!AcademicScopeFilters|CampusBatchHouseFields)|export-smoke|components\/student\/|ExportTemplate|StudentPromotion|StudentAdminToolbar|AdminGuidelinesOverlay|dashboard\/policies|dashboard\/documents|components\/documents|components\/cards\/IdCard|features\/guardian\/FeePaymentDialog|ArcLineBrand/
 const SAME = /^(Excel|Promise|Python|Arduino|LMS|Emoji|Ctrl K|Tech|Nova|TechNova|One-to-One|English|(Title|Text) \(English\)|MM-DD|TN[-/].*|NILE-.*|STEM · .*|Ahmed Mohamed Ali Hassan|[A-Z ·-]+ · [\u0600-\u06FF ]+|.*[\u0600-\u06FF].*)$/
 
 function scan() {

@@ -267,7 +267,7 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
             <Num label={L('Certificates', 'شهادات')} value={d.totals.certificates} />
           </div>
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[400px] text-sm">
+            <table className="w-full min-w-[310px] text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="p-2 text-start">{L('Month', 'الشهر')}</th><th className="p-2 text-start">{L('Children', 'أطفال')}</th><th className="p-2 text-start">{L('Sessions', 'حصص')}</th><th className="p-2 text-start">{L('Attendance', 'الحضور')}</th><th className="p-2 text-start">{L('Certificates', 'شهادات')}</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{d.months.map((m) => <tr key={m.ym}><td className="p-2 font-semibold text-slate-900">{monthText(m.ym, locale)}</td><td className="p-2 tabular-nums">{m.students}</td><td className="p-2 tabular-nums">{m.sessionsHeld}</td><td className="p-2 tabular-nums">{pct(m.attendancePct)}</td><td className="p-2 tabular-nums">{m.certificates}</td></tr>)}</tbody>
             </table>

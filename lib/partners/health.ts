@@ -172,11 +172,13 @@ export async function saveTransport(userId: string, partnerId: string, campusId:
   return { ok: true, value: { amount: n } }
 }
 /** Who is owed what for a month (YYYY-MM): trips to partner places × the place's allowance. A report: paying it is a normal pay adjustment. */
-export async function transportReport(ym: string) {
+/** `partnerId` = the places of that partner only (its card); without it, every partner place. */
+export async function transportReport(ym: string, partnerId?: string | null) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return null
   const from = new Date(`${ym}-01T00:00:00.000Z`), to = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0, 23, 59, 59))
   const map = await transportMap()
-  const places = Object.keys(map)
+  let places = Object.keys(map)
+  if (partnerId && places.length) places = (await prisma.campus.findMany({ where: { partnerId, id: { in: places } }, select: { id: true } })).map((c) => c.id)
   if (!places.length) return { ym, rows: [], total: 0 }
   const held = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: to }, studentEnrollment: { classSection: { campusId: { in: places } } } }, select: { attendanceDate: true, taughtByTeacherId: true, markedByTeacherId: true, studentEnrollment: { select: { classSection: { select: { campusId: true } } } } }, take: 50_000 })
   const due = transportDue(held.map((a) => ({ teacherId: a.taughtByTeacherId ?? a.markedByTeacherId ?? '', campusId: a.studentEnrollment.classSection.campusId, day: dayOf(a.attendanceDate) })).filter((v) => v.teacherId), map)

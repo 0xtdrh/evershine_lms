@@ -11,19 +11,31 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
+import { formatDateL } from '@/lib/i18n/money'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { ReleasePanel } from '@/components/recorded/ReleasePanel'
 import { DripEditor, dripPayload, EMPTY_DRIP, type DripForm } from '@/components/recorded/DripEditor'
 
-interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; published?: boolean; videoDevices: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
+interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; giftForProspects?: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; published?: boolean; videoDevices: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
 interface Ref { id: string; name: string }
 interface OpenReport { started: number; finished: number; booked: number; conversionPct: number; rows: { studentId: string; name: string; reg: string; branch: string; startedAt: string; progress: { pct: number } | null; booked: boolean }[] }
 interface LevelRow { id: string; name: string; subject: { name: string } }
 
 const sel = 'h-9 rounded-md border border-slate-200 bg-white px-2 text-sm'
 const lab = 'block text-xs text-slate-500'
+
+/** A gift course for new families: who asked, who finished, who booked after. The numbers had no screen (final test 14/12). */
+function GiftNumbers({ levelId }: { levelId: string }) {
+  const { data: g } = useQuery({ queryKey: ['gift-report', levelId], queryFn: () => fetchApi<{ total: number; fromAccounts: number; fromWebsite: number; finished: number; booked: number }>(`/api/recorded/gift-report/${levelId}`) })
+  return (
+    <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+      🎁 {L('Gift for new families', 'هدية للعائلات الجديدة')}
+      {g && <b>{g.total === 0 ? L(' · nobody took it yet', ' · لسه محدش أخدها') : L(` · ${g.total} took it (${g.fromAccounts} from accounts, ${g.fromWebsite} from the website) · finished ${g.finished} · booked after ${g.booked}`, ` · أخدها ${g.total} (${g.fromAccounts} من الحسابات، ${g.fromWebsite} من الموقع) · خلّصها ${g.finished} · حجز بعدها ${g.booked}`)}</b>}
+    </p>
+  )
+}
 
 /** `levelIds` = only these levels (the courses page shows one course); none = the whole catalogue. */
 export function RecordedCatalogue({ canEdit, onOpen, levelIds }: { canEdit: boolean; onOpen?: (level: string) => void; levelIds?: string[] }) {
@@ -119,9 +131,10 @@ export function RecordedCatalogue({ canEdit, onOpen, levelIds }: { canEdit: bool
           <button type="button" className="mt-1 text-xs font-semibold text-indigo-700 hover:underline" onClick={() => setRelease(release === c.levelId ? null : c.levelId)}>{release === c.levelId ? L('Hide lessons & updates', 'اقفل الدروس والتحديثات') : L('Lessons & updates', 'الدروس والتحديثات')}</button>
           {release === c.levelId && <ReleasePanel levelId={c.levelId} canEdit={canEdit} />}
           {c.examRequired && !c.hasExam && <p className="text-xs font-semibold text-rose-700">{L('The certificate needs a final exam and the curriculum has none yet: nobody can get it until one is added.', 'الشهادة محتاجة امتحان نهائي والمنهج لسه مفيهوش: محدش هياخدها لحد ما يتضاف.')}</p>}
+          {c.giftForProspects && <GiftNumbers levelId={c.levelId} />}
           {c.openToAll && (
             <div className="mt-2 space-y-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-              <p className="flex flex-wrap items-center justify-between gap-2"><span>🎁 {L('Free, open to every student', 'مجاني ومفتوح لكل الطلاب')}{c.openUntil ? L(` · until ${c.openUntil.slice(0, 10)}`, ` · لحد ${c.openUntil.slice(0, 10)}`) : ''}{c.openMinAge || c.openMaxAge ? L(` · ages ${c.openMinAge ?? ''}–${c.openMaxAge ?? ''}`, ` · سن ${c.openMinAge ?? ''}–${c.openMaxAge ?? ''}`) : ''}</span>
+              <p className="flex flex-wrap items-center justify-between gap-2"><span>🎁 {L('Free, open to every student', 'مجاني ومفتوح لكل الطلاب')}{c.openUntil ? L(` · until ${formatDateL(c.openUntil)}`, ` · لحد ${formatDateL(c.openUntil)}`) : ''}{c.openMinAge || c.openMaxAge ? L(` · ages ${c.openMinAge ?? ''}–${c.openMaxAge ?? ''}`, ` · سن ${c.openMinAge ?? ''}–${c.openMaxAge ?? ''}`) : ''}</span>
                 <button type="button" className="font-semibold underline" onClick={() => setReport(report === c.levelId ? null : c.levelId)}>{report === c.levelId ? L('Hide report', 'اقفل التقرير') : L('Report', 'التقرير')}</button></p>
               {report === c.levelId && rep && (
                 <div className="space-y-1">

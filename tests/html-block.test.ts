@@ -103,3 +103,11 @@ describe('a weak net does not lose the student\'s work (final test 14/12)', () =
     expect(retrySave(3, e(0))).toBe(false)
   })
 })
+
+describe('a lesson file that uses the browser storage (final test 14/12)', () => {
+  it('gets an empty storage before its own script runs, instead of an error that kills the activity', () => {
+    const b = bridgeScript('b1', { mode: 'student', version: 'v' })
+    expect(b.indexOf("'localStorage','sessionStorage'")).toBeGreaterThan(0)
+    expect(b.indexOf("'localStorage','sessionStorage'")).toBeLessThan(b.indexOf('window.TechNova='))
+  })
+})

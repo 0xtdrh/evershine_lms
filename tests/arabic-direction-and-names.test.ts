@@ -45,4 +45,12 @@ describe('Arabic screens', () => {
     }
     expect(bad).toEqual([])
   })
+  it('a date on a screen is never the raw 2026-12-14', () => {
+    const bad: string[] = []
+    for (const f of active) fs.readFileSync(f, 'utf8').split('\n').forEach((l, n) => {
+      // a «{…slice(0, 10)}» that is shown (not a value of a date box, not sent to the server)
+      if (/(>|\s|\$)\{[\w.!?]+\.slice\(0, 10\)\}/.test(l) && !l.includes('slice(0, 10)}T') && !/(value|href|min|max|key|body|queryKey)=?[:=]?\s*\{?[`{(]?[^>]*\.slice\(0, 10\)/.test(l)) bad.push(`${f}:${n + 1}`)
+    })
+    expect(bad).toEqual([])
+  })
 })

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { formatDateL } from '@/lib/i18n/money'
 import { fetchApi, ApiError } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -239,7 +240,7 @@ export default function TeacherCapabilitiesPage() {
                 <div key={c.id} className="flex items-center justify-between border border-slate-100 rounded-lg px-3 py-2 text-sm">
                   <div>
                     <p className="font-medium text-slate-800">{c.title} <span className="text-xs text-slate-400">({c.type})</span></p>
-                    <p className="text-xs text-slate-400">{c.institution}{c.dateObtained ? ` · ${c.dateObtained.slice(0, 10)}` : ''}</p>
+                    <p className="text-xs text-slate-400">{c.institution}{c.dateObtained ? ` · ${formatDateL(c.dateObtained)}` : ''}</p>
                   </div>
                   <button aria-label={L('Close', 'اقفل')} disabled={removeCredentialMutation.isPending} onClick={() => removeCredentialMutation.mutate(c.id)} className="text-slate-400 hover:text-red-600">
                     <X className="w-4 h-4" />

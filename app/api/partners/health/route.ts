@@ -1,6 +1,6 @@
 /**
  * Partners B4 (staff): every partner's colour + the areas (partners:read).
- * GET ?transport=YYYY-MM = who is owed what for trips to partner places (partner_finance:read).
+ * GET ?transport=YYYY-MM(&partner=<id>) = who is owed what for trips to partner places (partner_finance:read).
  * PUT { areas } = the list of areas (partners:delete = the managers).
  */
 import type { NextRequest } from 'next/server'
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const ym = request.nextUrl.searchParams.get('transport')
   if (ym) {
     const no = requirePermission(role, 'partner_finance', 'read'); if (no) return no
-    const r = await transportReport(ym)
+    const r = await transportReport(ym, request.nextUrl.searchParams.get('partner'))
     return r ? successResponse(r) : errors.badRequest('Choose a month · اختار شهر')
   }
   const denied = requirePermission(role, 'partners', 'read')

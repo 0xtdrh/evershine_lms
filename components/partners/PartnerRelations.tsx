@@ -2,6 +2,7 @@
 
 /** Partners part 1-B2: people at the partner (contacts, one main) and the log of calls / meetings / visits with follow-ups. */
 
+import { formatDateL } from '@/lib/i18n/money'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -95,8 +96,8 @@ export function PartnerRelations({ partnerId, canEdit }: { partnerId: string; ca
               <li key={x.id} className={`space-y-1 rounded-lg border p-2 ${due ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-semibold">{L(...(KINDS[x.kind] ?? [x.kind, x.kind]))}</span>
-                  <span className="text-slate-500">{x.happenedAt.slice(0, 10)}</span>
-                  {x.followUpAt && <span className={x.followUpDoneAt ? 'text-emerald-700' : 'text-amber-700'}>{L('follow-up', 'متابعة')} {x.followUpAt.slice(0, 10)}{x.followUpDoneAt ? ` ✓` : ''}</span>}
+                  <span className="text-slate-500">{formatDateL(x.happenedAt)}</span>
+                  {x.followUpAt && <span className={x.followUpDoneAt ? 'text-emerald-700' : 'text-amber-700'}>{L('follow-up', 'متابعة')} {formatDateL(x.followUpAt)}{x.followUpDoneAt ? ` ✓` : ''}</span>}
                   {canEdit && (
                     <span className="ms-auto flex gap-1">
                       {x.followUpAt && !x.followUpDoneAt && <Button disabled={doneA.isPending} size="sm" variant="ghost" onClick={() => doneA.mutate(x)}><CheckCircle2 className="me-1 h-4 w-4" />{L('Done', 'خلصت')}</Button>}

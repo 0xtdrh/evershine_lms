@@ -2,6 +2,7 @@
 
 /** x01: manage website items of one kind (products / achievements / media) — add, edit, show / hide, feature, delete. */
 
+import { formatDateL } from '@/lib/i18n/money'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -133,7 +134,7 @@ export function ItemsManager({ kind, canEdit }: { kind: ItemKind; canEdit: boole
                 <img src={it.imageUrl} alt="" className="h-36 w-full object-cover" />
               ) : <div className="flex h-36 items-center justify-center bg-gradient-to-br from-sky-900 to-sky-600 text-sm text-sky-100">{L('No photo', 'مفيش صورة')}</div>}
               <div className="space-y-1 p-3">
-                <p className="text-xs font-semibold text-sky-700">{ar ? cats[it.category]?.ar : cats[it.category]?.en}{it.featured ? ` · ★ ${L('featured', 'مميز')}` : ''}{it.date ? ` · ${it.date.slice(0, 10)}` : ''}</p>
+                <p className="text-xs font-semibold text-sky-700">{ar ? cats[it.category]?.ar : cats[it.category]?.en}{it.featured ? ` · ★ ${L('featured', 'مميز')}` : ''}{it.date ? ` · ${formatDateL(it.date)}` : ''}</p>
                 <p className="font-bold text-slate-900">{ar ? it.titleAr : it.titleEn}</p>
                 {(ar ? it.metaAr : it.metaEn) ? <p className="text-xs text-slate-500">{ar ? it.metaAr : it.metaEn}</p> : null}
                 {canEdit ? (
