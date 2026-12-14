@@ -28,6 +28,7 @@ import {
   ChevronLeft,
   ShieldCheck,
 } from 'lucide-react'
+import { downloadWithMessage } from '@/components/layout/DownloadLinks'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
@@ -80,7 +81,7 @@ export default function TeacherAttendanceImportPage() {
   // ── Template download ──────────────────────────────────────────────────────
 
   const downloadTemplate = () => {
-    window.open('/api/admin/attendance/templates/student', '_blank')
+    void downloadWithMessage('/api/admin/attendance/templates/student')
   }
 
   // ── Import submission ──────────────────────────────────────────────────────

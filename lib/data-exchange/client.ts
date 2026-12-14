@@ -2,11 +2,14 @@
 
 /** Phase 6 browser helpers: download a file from our API (with the session cookie) and save it. */
 
+/** An address that answers with a file to save (Excel, CSV, an export), not with a page or a picture to look at. */
+export const isFileLink = (href: string) => /^\/api\/[^?]*(\/export(\?|$)|\?(.*&)?format=(xlsx|csv)(&|$))/.test(href)
+
 export async function downloadFrom(url: string, fallbackName: string, init?: RequestInit) {
   const res = await fetch(url, { credentials: 'same-origin', ...init })
   if (!res.ok) {
     const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
-    throw new Error(j?.error?.message || `Download failed (${res.status})`)
+    throw new Error(j?.error?.message || `The file did not download (${res.status}). Try again. · الملف مانزلش (${res.status}). جرّب تاني.`)
   }
   const blob = await res.blob()
   const cd = res.headers.get('content-disposition') ?? ''

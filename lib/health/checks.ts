@@ -85,7 +85,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
   // S51: the join date is after the student's first attended session (seen on a real student: joined 13/11, first session 24/10)
   {
     const late = await prisma.$queryRawUnsafe<{ id: string; joined: string; first: string }[]>(
-      `SELECT s.id, DATE_FORMAT(DATE(s.admissionDate + INTERVAL 2 HOUR), '%Y-%m-%d') joined, DATE_FORMAT(MIN(r.attendanceDate), '%Y-%m-%d') first
+      `SELECT s.id, DATE_FORMAT(DATE(s.admissionDate + INTERVAL 2 HOUR), '%d/%m/%Y') joined, DATE_FORMAT(MIN(r.attendanceDate), '%d/%m/%Y') first
        FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id = r.studentEnrollmentId JOIN Student s ON s.id = e.studentId
        WHERE s.enrollmentStatus = 'ACTIVE' GROUP BY s.id, s.admissionDate HAVING DATE(s.admissionDate + INTERVAL 2 HOUR) > MIN(r.attendanceDate) LIMIT 500`)
     const when = new Map(late.map((r) => [r.id, r]))
@@ -154,7 +154,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
     const dup = await prisma.teacherAbsence.groupBy({ by: ['teacherId', 'date', 'classSectionId'], where: { status: { in: ['PENDING', 'APPROVED'] }, teacher: teacherWhere(p) }, _count: { _all: true }, having: { id: { _count: { gt: 1 } } } })
     const ts = dup.length ? await prisma.teacher.findMany({ where: { id: { in: dup.slice(0, SAMPLE).map((d) => d.teacherId) } }, select: { id: true, firstName: true, lastName: true } }) : []
     add({ key: 'absenceDuplicate', severity: 'LOW', en: 'An instructor absence recorded twice for the same day', ar: 'غياب مدرب متسجّل مرتين لنفس اليوم', fixEn: 'Cancel the extra request on the absence requests page.', fixAr: 'الغي الطلب الزيادة من صفحة طلبات الغياب.' }, dup.length,
-      dup.slice(0, SAMPLE).map((d, i) => { const t = ts.find((x) => x.id === d.teacherId); return { id: `${d.teacherId}-${i}`, label: `${t ? `${t.firstName} ${t.lastName}`.trim() : ''} · ${d.date.toISOString().slice(0, 10)}`, href: '/dashboard/absence-requests' } }))
+      dup.slice(0, SAMPLE).map((d, i) => { const t = ts.find((x) => x.id === d.teacherId); return { id: `${d.teacherId}-${i}`, label: `${t ? `${t.firstName} ${t.lastName}`.trim() : ''} · ${d.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })}`, href: '/dashboard/absence-requests' } }))
   }
   {
     const where = { isActive: true, defaultFixedAmount: null, defaultPercentOfStudentPayment: null, defaultPerSessionAmount: null, subjectOfferings: { some: { classSection: { status: 'ACTIVE' as const } } }, ...teacherWhere(p) }

@@ -1,7 +1,21 @@
-import { MutationCache, QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { notify } from './notify'
+import { L } from './i18n/client'
 
-export const queryClient = new QueryClient({
+export const queryClient: QueryClient = new QueryClient({
+  // Final test 14/12: 18 screens stayed empty (or «loading») when the server failed. One message for the whole screen, with a
+  // button that loads again. Only a server fault with nothing on the screen yet: refusals (4xx) belong to the screen itself, and
+  // a stopped database (503) has its own bar.
+  queryCache: new QueryCache({
+    onError: (e, q) => {
+      const status = (e as { status?: number }).status ?? 0
+      if (status < 500 || status === 503 || q.state.data !== undefined || q.meta?.quiet) return
+      notify.error(L('Some of this page did not load', 'جزء من الصفحة ماحمّلش'), {
+        id: 'load-failed', description: e.message,
+        action: { label: L('Try again', 'جرّب تاني'), onClick: () => { void queryClient.refetchQueries({ type: 'active', predicate: (x) => x.state.status === 'error' }) } },
+      })
+    },
+  }),
   // Final test 14/12: 17 buttons (delete a question, cancel a period, stop a share…) said nothing when the server refused. A save
   // without its own onError now shows the reason; work that runs by itself says so with meta: { quiet: true }.
   mutationCache: new MutationCache({

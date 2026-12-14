@@ -113,6 +113,7 @@ import { ActivityPing } from '@/components/layout/ActivityPing'
 import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
 import { DbDownBanner } from '@/components/layout/DbDownBanner'
+import { DownloadLinks } from '@/components/layout/DownloadLinks'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 import { ListMemory } from '@/components/layout/ListMemory'
 // S333 (speed): pieces only some people use load on their own (parents / students / staff), not with every page
@@ -613,6 +614,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <ListMemory />
             <PerfWatch />
             <DbDownBanner />
+            <DownloadLinks />
             {role && <StaffTour role={role} />}
             <IdleSignOut />
             {/* 2026-10-24 (owner): the template's monthly questionnaire (CompulsoryFeedbackBlocker, English, wrong month) is

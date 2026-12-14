@@ -1,5 +1,6 @@
 'use client'
 
+import { downloadWithMessage } from '@/components/layout/DownloadLinks'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState, useMemo } from 'react'
 import { useSession } from 'next-auth/react'
@@ -512,8 +513,7 @@ export default function AccountantReportsPage() {
   const handleExcelExport = () => {
     const downloadParams = new URLSearchParams(ledgerParams)
     downloadParams.set('export', 'excel')
-    window.open(`/api/accountant/reports/expense-ledger?${downloadParams.toString()}`, '_blank')
-    notify.success(L('Unified ledger download started', 'تنزيل الدفتر بدأ'))
+    void downloadWithMessage(`/api/accountant/reports/expense-ledger?${downloadParams.toString()}`)
   }
 
   const handlePLExport = () => {
@@ -521,8 +521,7 @@ export default function AccountantReportsPage() {
     downloadParams.set('export', 'excel')
     if (plYear) downloadParams.set('year', plYear)
     if (plCampusId && plCampusId !== 'all') downloadParams.set('campusId', plCampusId)
-    window.open(`/api/accountant/profit-loss?${downloadParams.toString()}`, '_blank')
-    notify.success(L('P&L export started', 'تصدير الكشف بدأ'))
+    void downloadWithMessage(`/api/accountant/profit-loss?${downloadParams.toString()}`)
   }
 
   const handlePLSuccess = (statement?: ProfitLossStatement) => {
