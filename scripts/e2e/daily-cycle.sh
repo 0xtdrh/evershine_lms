@@ -5697,7 +5697,8 @@ check "every page that shows data refuses a stranger (only the public ones answe
 check "every page that changes data refuses a stranger / parent / student outside their own area; money and accounts untouched" "$(echo "$WP" | grep -E "[0-9]+ calls;" | tail -1 | sed -E 's/^[0-9]+ calls; //')" "0 answered 2xx / 5xx; money & account tables changed: none"
 PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/place-probe.ts "$B" 2>&1); echo "$PP" | grep -E "^BAD" | sed 's/^/   /'
 check "a branch manager cannot open a student / group / invoice of another branch" "$(echo "$PP" | tail -1 | sed -E 's/^[0-9]+ routes opened by a branch manager with another branch.s ids; //')" "0 did not refuse"
-PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/param-probe.ts "$B" 2>&1); echo "$PP" > /d/tn-e2e-param-probe.txt
+# 14/12: the tool once ended without printing anything (like the write probe): asked again only when there is no result at all
+for TRYP in 1 2 3; do PP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/param-probe.ts "$B" 2>&1; echo "exit=$?"); echo "$PP" > /d/tn-e2e-param-probe.txt; echo "$PP" | grep -q "[0-9] crashed" && break; echo "   (address probe ended without a result: $(echo "$PP" | tail -1) - again)"; sleep 5; done
 echo "$PP" | grep "^CRASH" | sed 's/^/   /'
 check "night hunt 7/12: every page that shows data survives nonsense in the address (page -3, limit abc, date 2026-99-99…) — no crash" "$(echo "$PP" | grep -o '[0-9]* crashed' | tail -1)" "0 crashed"
 IP=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/idor-probe.ts "$B" 2>&1); echo "$IP" | grep -E "^LEAK|Error" | sed 's/^/   /'
