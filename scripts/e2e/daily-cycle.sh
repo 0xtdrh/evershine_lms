@@ -7091,7 +7091,7 @@ check "a queue that makes a group is on the manager's home with the month's expe
 api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":null}}" >/dev/null
 # the workshop
 WDY=$(node -p "new Date(Date.now()+3*864e5).toISOString().slice(0,10)"); WSJ="{\"key\":\"$CAMPUS.$WSUB.$WLV\",\"title\":\"E2E robots\",\"date\":\"$WDY\",\"time\":\"17:00\",\"minutes\":90,\"maxKids\":1}"
-WIN0=$(M "SELECT COUNT(*) FROM FeeInvoice"); for i in 1 2; do api POST /api/waiting-list/queues/workshop "$WSJ" > /d/tn-e2e-p$i.txt & done; wait %1 %2 2>/dev/null; sleep 2
+WIN0=$(M "SELECT COUNT(*) FROM FeeInvoice"); (for i in 1 2; do api POST /api/waiting-list/queues/workshop "$WSJ" >/dev/null & done; wait)
 WSID=$(M "SELECT id FROM WaitingWorkshop WHERE title='E2E robots' LIMIT 1")
 check "a workshop for who waits: pressed twice = one workshop; every child of the queue is invited once; the mother is told" "$(M "SELECT COUNT(*) FROM WaitingWorkshop WHERE title='E2E robots'")/$(M "SELECT COUNT(*)=COUNT(DISTINCT studentId) AND COUNT(*)>1 FROM WaitingWorkshopGuest WHERE workshopId='$WSID'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WSID'")" "1/1/1"
 wws() { wfw POST "{\"do\":\"WORKSHOP\",\"entryId\":\"$1\",\"workshopId\":\"$WSID\",\"coming\":$2}"; }
