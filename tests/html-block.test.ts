@@ -110,4 +110,10 @@ describe('a lesson file that uses the browser storage (final test 14/12)', () =>
     expect(b.indexOf("'localStorage','sessionStorage'")).toBeGreaterThan(0)
     expect(b.indexOf("'localStorage','sessionStorage'")).toBeLessThan(b.indexOf('window.TechNova='))
   })
+  it('a turned slide is told to the lesson at once, so closing the page the same second keeps the place (final test 14/12)', () => {
+    const js = injectBridge('<html><head></head><body></body></html>', 'b', { mode: 'student' })
+    expect(js).toContain('last=c;if(gotRestore)autoNow()')
+    // a file that marks its open slide in another way: the only slide that can be seen
+    expect(js).toContain('offsetHeight>0')
+  })
 })

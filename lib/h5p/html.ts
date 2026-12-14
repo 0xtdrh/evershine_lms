@@ -63,9 +63,10 @@ function rec(a,silent){if(!a||!a.id)return;var k=String(a.id).slice(0,80);var o=
 function total(){var n=document.querySelectorAll('.qtext').length;return Math.max(n,order.length)}
 function auto(){var c=0;order.forEach(function(k){if(A[k].firstCorrect)c++});return{score:c,max:total()}}
 function slides(){return [].slice.call(document.querySelectorAll('.slide'))}
-function curSlide(){var all=slides();for(var i=0;i<all.length;i++){if(all[i].classList.contains('active'))return i}return -1}
+function curSlide(){var all=slides();for(var i=0;i<all.length;i++){if(all[i].classList.contains('active'))return i}var v=-1;for(var j=0;j<all.length;j++){if(all[j].offsetHeight>0){if(v>=0)return -1;v=j}}return v}
 function sendState(st){var j;try{j=JSON.stringify(st)}catch(e){return false}if(!j||j.length>${MAX_STATE_BYTES})return false;s({type:'state',state:st,version:VER});return true}
-var autoT=null;function autoSave(){if(own)return;clearTimeout(autoT);autoT=setTimeout(function(){sendState({__auto:1,slide:curSlide(),answers:order.map(function(k){return A[k]})})},400)}
+var autoT=null;function autoNow(){if(own)return;clearTimeout(autoT);sendState({__auto:1,slide:curSlide(),answers:order.map(function(k){return A[k]})})}
+function autoSave(){if(own)return;clearTimeout(autoT);autoT=setTimeout(autoNow,400)}
 function deliver(){if(!gotRestore)return;var info={sameVersion:!restored||restored.version===VER,savedAt:restored&&restored.savedAt||null};var st=restored?restored.state:null;
  while(cbs.length){var f=cbs.shift();try{f(st,info)}catch(e){}}}
 function autoRestore(){if(own||!restored||!restored.state||!restored.state.__auto||restored.version!==VER)return;var st=restored.state;
@@ -93,7 +94,7 @@ window.addEventListener('message',function(e){var d=e&&e.data;if(d==='tn:done'){
   if(!d.ok)b.setAttribute('data-ok','0');var grp=b.parentNode?b.parentNode.querySelectorAll('[data-ok="?"]'):[];[].forEach.call(grp,function(x){x.setAttribute('data-ok','0')});b.__tn=true;b.click();return}
  if(d&&d.type==='tn:restore'&&!gotRestore){gotRestore=true;restored=d.saved||null;deliver();autoRestore()}});
 function ready(){s({type:'ready',version:VER,mode:MODE});
- if(window.MutationObserver){var last=-2;new MutationObserver(function(){var c=curSlide();if(c!==last){last=c;if(gotRestore)autoSave()}}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['class']})}}
+ if(window.MutationObserver){var last=-2;new MutationObserver(function(){var c=curSlide();if(c!==last){last=c;if(gotRestore)autoNow()}}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['class']})}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 })();</script>`
 }

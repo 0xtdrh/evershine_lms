@@ -7,6 +7,7 @@
  */
 
 import { useWatchReport } from './useWatchReport'
+import { FULL_PAGE, useFullScreen } from '@/hooks/use-full-screen'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type Hls from 'hls.js'
 import { fetchApi } from '@/lib/api-client'
@@ -31,7 +32,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0), [duration, setDuration] = useState(0)
   const [muted, setMuted] = useState(false), [volume, setVolume] = useState(1), [canVolume, setCanVolume] = useState(true)
-  const [speed, setSpeed] = useState('1'), [full, setFull] = useState(false), [pageFull, setPageFull] = useState(false), [bar, setBar] = useState(true)
+  const [speed, setSpeed] = useState('1'), [bar, setBar] = useState(true)
 
   // six phases 2: real watch minutes + resume where the student stopped
   useWatchReport(video, blockId, groupId, state === 'ready')
@@ -106,12 +107,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
 
   const toggle = () => { const v = video.current; if (!v) return; if (state !== 'ready') { void start(); return } if (v.paused) void v.play(); else v.pause() }
   const skip = (n: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, Math.min((v.duration || 0) - 0.5, v.currentTime + n)) }
-  const toggleFull = async () => {
-    if (document.fullscreenElement) { await document.exitFullscreen(); return }
-    if (pageFull) { setPageFull(false); return }
-    try { if (!box.current?.requestFullscreen) throw new Error('none'); await box.current.requestFullscreen() } catch { setPageFull(true) }
-  }
-  useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
+  const { full, page: pageFull, toggle: toggleFull } = useFullScreen(box)
 
   const onKey = (e: React.KeyboardEvent) => {
     const v = video.current
@@ -124,7 +120,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
 
   return (
     <div ref={box} tabIndex={0} onKeyDown={onKey} onPointerMove={showBar} onPointerDown={showBar} onContextMenu={(e) => e.preventDefault()}
-      className={`keep-light relative select-none overflow-hidden rounded-lg bg-black outline-none ${pageFull ? 'fixed inset-0 z-50 h-dvh w-screen rounded-none' : full ? 'h-full w-full' : `aspect-video w-full max-w-3xl ${className}`}`}>
+      className={`keep-light select-none overflow-hidden bg-black outline-none ${pageFull ? FULL_PAGE : full ? 'relative h-full w-full' : `relative aspect-video w-full max-w-3xl rounded-lg ${className}`}`}>
       <video ref={video} playsInline disablePictureInPicture disableRemotePlayback className="h-full w-full" onClick={toggle}
         onPlay={() => { setPlaying(true); showBar() }} onPause={() => { setPlaying(false); setBar(true) }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} onLoadedMetadata={(e) => { setDuration(e.currentTarget.duration); e.currentTarget.playbackRate = Number(load('tn_video_speed', '1')) }} onDurationChange={(e) => setDuration(e.currentTarget.duration)}
@@ -155,7 +151,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
             <select aria-label={L('Speed', 'السرعة')} className="h-8 rounded-md border-0 bg-white/15 px-1 text-xs text-white" value={speed} onChange={(e) => { setSpeed(e.target.value); keep('tn_video_speed', e.target.value); if (video.current) video.current.playbackRate = Number(e.target.value) }}>
               {['0.5', '0.75', '1', '1.25', '1.5', '2'].map((x) => <option key={x} value={x} className="text-black">{x}x</option>)}
             </select>
-            <button type="button" className={btn} aria-label={L('Full screen', 'ملء الشاشة')} onClick={() => void toggleFull()}>{full || pageFull ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</button>
+            <button type="button" className={btn} aria-label={L('Full screen', 'ملء الشاشة')} onClick={() => void toggleFull()}>{full ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</button>
           </div>
         </div>
       )}

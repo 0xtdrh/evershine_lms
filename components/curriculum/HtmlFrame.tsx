@@ -17,8 +17,9 @@ import { notify } from '@/lib/notify'
 import { ApiError } from '@/lib/api-client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
+import { FULL_PAGE, useFullScreen } from '@/hooks/use-full-screen'
 import { SaveScoreNote, useSaveScore } from './use-save-score'
-import { CheckCircle2, Maximize2, RotateCcw, XCircle } from 'lucide-react'
+import { CheckCircle2, Maximize2, Minimize2, RotateCcw, XCircle } from 'lucide-react'
 
 interface Ans { id: string; question: string; answer: string; correct: boolean; firstCorrect: boolean; tries: number }
 interface Saved { state: unknown; progress?: number | null; version?: string | null; savedAt?: string | null }
@@ -28,6 +29,7 @@ const previewKey = (blockId: string) => `tn_html_preview_${blockId}`
 export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }: { blockId: string; groupId?: string | null; height?: number; doneButton?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
+  const fs = useFullScreen(box)
   const { data: session } = useSession()
   const [done, setDone] = useState(false)
   const [score, setScore] = useState<{ score: number | null; max: number | null } | null>(null)
@@ -138,13 +140,14 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
   const firstRight = answers.filter((a) => a.firstCorrect).length
   return (
     <div className="space-y-2">
-      <div ref={box} className="relative overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <iframe key={frameKey} ref={ref} src={src} title={L('Lesson file', 'ملف الدرس')} className="block w-full" style={{ height }} sandbox="allow-scripts allow-popups" allow="fullscreen; autoplay" referrerPolicy="no-referrer" />
+      <div ref={box} className={`overflow-hidden bg-white ${fs.page ? FULL_PAGE : fs.full ? 'relative h-full w-full' : 'relative rounded-lg border border-slate-200'}`}>
+        {fs.full && <button type="button" onClick={() => void fs.toggle()} aria-label={L('Close full screen', 'اقفل ملء الشاشة')} className="absolute end-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white"><Minimize2 className="h-5 w-5" /></button>}
+        <iframe key={frameKey} ref={ref} src={src} title={L('Lesson file', 'ملف الدرس')} className="block w-full" style={{ height: fs.full ? '100%' : height }} sandbox="allow-scripts allow-popups" allow="fullscreen; autoplay" referrerPolicy="no-referrer" />
         {name && <span className="pointer-events-none absolute bottom-2 end-2 select-none rounded bg-black/25 px-2 py-0.5 text-[11px] font-semibold text-white">{name}</span>}
       </div>
       {progress != null && <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-label={L('Progress', 'التقدم')}><div className="h-full rounded-full bg-[#1E7FA0]" style={{ width: `${Math.min(100, progress)}%` }} /></div>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" className="min-h-9 gap-1" onClick={() => box.current?.requestFullscreen?.().catch(() => undefined)}><Maximize2 className="h-4 w-4" /> {L('Full screen', 'ملء الشاشة')}</Button>
+        <Button type="button" size="sm" variant="outline" className="min-h-9 gap-1" onClick={() => void fs.toggle()}><Maximize2 className="h-4 w-4" /> {L('Full screen', 'ملء الشاشة')}</Button>
         {doneButton && !done && <Button type="button" size="sm" className="min-h-9 gap-1" onClick={finish}><CheckCircle2 className="h-4 w-4" /> {L('I finished', 'خلّصت')}</Button>}
         <Button type="button" size="sm" variant="ghost" className="min-h-9 gap-1 text-slate-600" onClick={() => void startAgain(true)}><RotateCcw className="h-4 w-4" /> {L('Start again', 'ابدأ من الأول')}</Button>
         {resumed && <span className="text-xs text-sky-700">{L('Continued from where you stopped', 'كمّلت من مكان ما وقفت')}</span>}
