@@ -22,6 +22,8 @@ import {
   FEE_FREQUENCIES, FEE_MODES, FEE_SCOPES, FREQUENCY_LABEL, MODE_LABEL, ON_UNPAID, ON_UNPAID_LABEL, SCOPE_LABEL,
   type FeeFrequency, type FeeMode, type FeeScope, type OnUnpaid,
 } from '@/lib/fees-extra/rules'
+import Link from 'next/link'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Plus, Receipt, Trash2, X } from 'lucide-react'
 
 interface Rule { id: string; scopeType: FeeScope; scopeId: string; mode: FeeMode; amount: number | null; frequency: FeeFrequency | null; onUnpaid: OnUnpaid | null }
@@ -58,7 +60,7 @@ export default function FeeTypesPage() {
       <Tabs value={tab ?? 'fees'} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="fees">{L('Fees', 'الرسوم')}</TabsTrigger>
-          {canEdit && <TabsTrigger value="settings">{L('Pay first', 'الأولوية في الدفع')}</TabsTrigger>}
+          {canEdit && <TabsTrigger value="settings">{L('Settings', 'الإعدادات')}</TabsTrigger>}
         </TabsList>
         <TabsContent value="fees" className="mt-4 space-y-3">
           {(data ?? []).map((t) => (
@@ -70,6 +72,8 @@ export default function FeeTypesPage() {
                 </div>
                 {canEdit && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setEditId(t.id); setForm({ nameEn: t.nameEn, nameAr: t.nameAr, amount: String(t.amount), frequency: t.frequency, isPlatform: t.isPlatform, defaultMode: t.defaultMode, onUnpaid: t.onUnpaid, isActive: t.isActive }) }}>{L('Edit', 'تعديل')}</Button>}
               </div>
+              {t.onUnpaid === 'LOCK_LMS' && t.isActive && <LockHint />}
+              <RecordedSwitch type={t} canEdit={canEdit} onDone={refresh} />
               <Rules type={t} opt={opt} canEdit={canEdit} onDone={refresh} />
             </CardContent></Card>
           ))}
@@ -124,7 +128,7 @@ function Rules({ type, opt, canEdit, onDone }: { type: FeeType; opt?: Opt; canEd
   const items = r.scopeType === 'STUDENT' ? students : opt?.[r.scopeType] ?? []
   return (
     <div className="space-y-1.5">
-      {type.rules.map((rule) => (
+      {type.rules.filter((x) => !isRecordedSwitch(x)).map((rule) => (
         <div key={rule.id} className="flex items-center justify-between rounded border border-slate-100 bg-slate-50 px-2 py-1 text-xs">
           <span>{lab(SCOPE_LABEL[rule.scopeType])}: <b>{nameOf(rule)}</b> → {lab(MODE_LABEL[rule.mode])}{rule.amount !== null ? ` · ${rule.amount} ${L('EGP', 'ج.م')}` : ''}{rule.frequency ? ` · ${lab(FREQUENCY_LABEL[rule.frequency])}` : ''}{rule.onUnpaid ? ` · ${lab(ON_UNPAID_LABEL[rule.onUnpaid])}` : ''}</span>
           {canEdit && <button disabled={del.isPending} type="button" className="text-rose-500" onClick={async () => { if (await ask(L('Delete this exception?', 'تمسح الاستثناء ده؟'))) del.mutate(rule.id) }} aria-label={L('Remove', 'شيل')}><Trash2 className="h-3.5 w-3.5" /></button>}
@@ -148,11 +152,46 @@ function Rules({ type, opt, canEdit, onDone }: { type: FeeType; opt?: Opt; canEd
   )
 }
 
+/** S962: the one-tap «recorded courses without this fee» is a rule too — shown as a switch, not in the list. */
+const isRecordedSwitch = (r: Rule) => r.scopeType === 'RECORDED' && r.mode === 'EXEMPT'
+
+function RecordedSwitch({ type, canEdit, onDone }: { type: FeeType; canEdit: boolean; onDone: () => void }) {
+  const rule = type.rules.find(isRecordedSwitch)
+  const toggle = useMutation({
+    mutationFn: () => rule ? fetchApi(`/api/fee-rules/${rule.id}`, { method: 'DELETE' }) : fetchApi(`/api/fee-types/${type.id}/rules`, { method: 'POST', body: JSON.stringify({ scopeType: 'RECORDED', scopeId: 'ALL', mode: 'EXEMPT' }) }),
+    onSuccess: () => { notify.success(rule ? L('Recorded courses pay this fee now', 'الكورسات المسجّلة بقت بتدفع الرسم ده') : L('Recorded courses are without this fee now', 'الكورسات المسجّلة بقت من غير الرسم ده')); onDone() },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return (
+    <label className="flex min-h-[40px] items-center gap-2 text-xs text-slate-700">
+      <input type="checkbox" className="h-4 w-4" checked={!!rule} disabled={!canEdit || toggle.isPending} onChange={() => toggle.mutate()} />
+      <span><b>{L('Recorded courses without this fee', 'الكورسات المسجّلة من غير الرسم ده')}</b> <span className="text-slate-500">{L('— not charged with them, and never closes them', '— مابيتحسبش معاها ومابيقفلهاش')}</span></span>
+    </label>
+  )
+}
+
+interface FeeSettings { payFirst: 'FEES' | 'TUITION'; keepFinishedOpen: boolean; invoiceDueDays: number }
+const useFeeSettings = () => useQuery({ queryKey: ['fees-settings'], queryFn: () => fetchApi<FeeSettings>('/api/fee-types/settings') })
+
+/** When exactly an unpaid fee closes the lessons, and whether the family can still be warned in time. */
+function LockHint() {
+  const { data } = useFeeSettings()
+  if (!data) return null
+  const d = data.invoiceDueDays
+  return (
+    <p className={`rounded-lg p-2 text-xs ${d < 3 ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-600'}`}>
+      🔒 {L(`The lessons close ${d} day(s) after the invoice is made. The family is warned 3 days and 1 day before.`, `الدروس بتقفل بعد ${arCount(d, AR_NOUN.day)} من الفاتورة، والعيلة بيوصلها تنبيه قبلها بـ 3 أيام وبيوم.`)}
+      {d < 3 && ` ${L('That is too short for the first warning.', 'المدة دي قصيرة على التنبيه الأول.')}`}{' '}
+      <Link href="/dashboard/admin/finance-settings" className="font-semibold text-indigo-700 hover:underline">{L('Change the days', 'غيّر الأيام')}</Link>
+    </p>
+  )
+}
+
 function PayFirst() {
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['fees-settings'], queryFn: () => fetchApi<{ payFirst: 'FEES' | 'TUITION' }>('/api/fee-types/settings') })
+  const { data } = useFeeSettings()
   const save = useMutation({
-    mutationFn: (payFirst: 'FEES' | 'TUITION') => fetchApi('/api/fee-types/settings', { method: 'PUT', body: JSON.stringify({ payFirst }) }),
+    mutationFn: (patch: Partial<Pick<FeeSettings, 'payFirst' | 'keepFinishedOpen'>>) => fetchApi('/api/fee-types/settings', { method: 'PUT', body: JSON.stringify(patch) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['fees-settings'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -160,8 +199,13 @@ function PayFirst() {
     <div className="space-y-2 text-sm">
       <p className="text-slate-600">{L('When the wallet pays automatically and both are open, pay first:', 'لما المحفظة تدفع لوحدها والاتنين مفتوحين، ادفع الأول:')}</p>
       {(['TUITION', 'FEES'] as const).map((v) => (
-        <label key={v} className="flex items-center gap-2"><input type="radio" checked={data?.payFirst === v} onChange={() => save.mutate(v)} />{v === 'TUITION' ? L('the monthly price', 'الشهر') : L('the fees', 'الرسوم')}</label>
+        <label key={v} className="flex items-center gap-2"><input type="radio" checked={data?.payFirst === v} disabled={save.isPending} onChange={() => save.mutate({ payFirst: v })} />{v === 'TUITION' ? L('the monthly price', 'الشهر') : L('the fees', 'الرسوم')}</label>
       ))}
+      <p className="pt-3 font-semibold text-slate-800">{L('When an unpaid fee closes the lessons', 'لما رسم مش مدفوع يقفل الدروس')}</p>
+      <label className="flex min-h-[40px] items-center gap-2">
+        <input type="checkbox" className="h-4 w-4" checked={data?.keepFinishedOpen ?? true} disabled={!data || save.isPending} onChange={(e) => save.mutate({ keepFinishedOpen: e.target.checked })} />
+        {L('Courses the student already finished stay open for revision', 'الكورسات اللي الطالب خلّصها تفضل مفتوحة للمراجعة')}
+      </label>
     </div>
   )
 }

@@ -9,12 +9,12 @@
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { useI18n } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Lock } from 'lucide-react'
 
 interface Item { blockId: string; sessionNumber: number; titleEn: string | null; titleAr: string | null; sessionTitleEn: string; sessionTitleAr: string; finalProject: boolean; dueAt: string | null; maxScore: number; status: string; score: number | null; late: boolean; feedback: string | null; resultsAt?: string | null }
-interface Data { asParent: boolean; studentId: string; groups: { group: { id: string; label: string; courseName: string; levelName: string }; items: Item[] }[] }
+interface Data { asParent: boolean; studentId: string; groups: { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; items: Item[] }[] }
 
 const STYLE: Record<string, string> = {
   TODO: 'border-slate-200 bg-slate-50 text-slate-600', DRAFT: 'border-sky-200 bg-sky-50 text-sky-700', SUBMITTED: 'border-indigo-200 bg-indigo-50 text-indigo-700',
@@ -36,7 +36,7 @@ export function HomeworkList({ studentId, enabled = true }: { studentId?: string
     <>
       {data.groups.map((g) => (
         <Card key={g.group.id}>
-          <CardHeader className="pb-2"><CardTitle className="text-base">{g.group.courseName} — {g.group.levelName}</CardTitle><p className="text-xs text-slate-500">{g.group.label}</p></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="flex flex-wrap items-center gap-2 text-base">{g.group.courseName} — {g.group.levelName}{g.feeLocked && <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><Lock className="h-3 w-3" aria-hidden />{L('closed until paid', 'مقفول لحد الدفع')}</span>}</CardTitle><p className="text-xs text-slate-500">{g.group.label}</p></CardHeader>
           <CardContent className="space-y-2">
             {g.items.map((i) => (
               <Link key={i.blockId} href={`/dashboard/my-assignments/${i.blockId}?g=${g.group.id}${data.asParent ? `&s=${data.studentId}` : ''}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 p-3 hover:bg-slate-50">

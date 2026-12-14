@@ -62,7 +62,13 @@ export async function GET() {
 
     const totalOverdue = invoices.reduce((sum, invoice) => sum + invoice.outstandingAmount, 0)
 
+    // S961: the popup says the truth — are lessons closed for an unpaid platform fee, and for which child
+    const { lockCard } = await import('@/lib/fees-extra/lock')
+    const lessonsLocked: string[] = []
+    for (const s of students) if (invoices.some((i) => i.studentId === s.id) && (await lockCard(s.id, false))?.state === 'LOCKED') lessonsLocked.push(s.firstName)
+
     return NextResponse.json({
+      lessonsLocked,
       hasOverdue: invoices.length > 0,
       totalOverdue,
       overdueCount: invoices.length,

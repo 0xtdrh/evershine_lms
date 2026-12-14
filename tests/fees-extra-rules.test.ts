@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeConsequences, periodKey, resolveFee, type FeeRuleLite, type FeeTypeLite } from '@/lib/fees-extra/rules'
+import { activeConsequences, daysUntil, lockSpares, lockState, periodKey, resolveFee, type FeeRuleLite, type FeeTypeLite } from '@/lib/fees-extra/rules'
 
 const platform: FeeTypeLite = { amount: 100, frequency: 'MONTHLY', defaultMode: 'REQUIRED', onUnpaid: 'LOCK_LMS' }
 
@@ -31,5 +31,42 @@ describe('extra fees + platform fee (FIN-2)', () => {
     const c = (onUnpaid: string, status: string, dueDate: string, paid = 0) => ({ onUnpaid, invoice: { status, dueDate, totalAmount: 100, paidAmount: paid } })
     const now = new Date('2026-10-17T00:00:00Z')
     expect([...activeConsequences([c('LOCK_LMS', 'ISSUED', past), c('BLOCK_NEXT', 'ISSUED', future), c('COUNT_WARNING', 'PAID', past, 100)], now)]).toEqual(['LOCK_LMS'])
+  })
+
+  // S960–S963 (owner 14/12): the lessons lock
+  const now = new Date('2026-12-14T10:00:00Z')
+  const lock = (dueDate: string, graceUntil: string | null = null, status = 'ISSUED') => ({ onUnpaid: 'LOCK_LMS', graceUntil, invoice: { status, dueDate, totalAmount: 100, paidAmount: 0 } })
+  it('recorded courses can be without the fee in one rule; a group or a student still beats it', () => {
+    const rules: FeeRuleLite[] = [
+      { scopeType: 'RECORDED', scopeId: 'ALL', mode: 'EXEMPT', amount: null, frequency: null, onUnpaid: null },
+      { scopeType: 'LEVEL', scopeId: 'L1', mode: 'REQUIRED', amount: 70, frequency: null, onUnpaid: null },
+      { scopeType: 'GROUP', scopeId: 'g9', mode: 'REQUIRED', amount: 40, frequency: null, onUnpaid: null },
+    ]
+    expect(resolveFee(platform, rules, { RECORDED: 'ALL', LEVEL: 'L1' })).toMatchObject({ mode: 'EXEMPT', from: 'RECORDED' })
+    expect(resolveFee(platform, rules, { RECORDED: null, LEVEL: 'L1' })).toMatchObject({ mode: 'REQUIRED', amount: 70 })
+    expect(resolveFee(platform, rules, { RECORDED: 'ALL', GROUP: 'g9' })).toMatchObject({ mode: 'REQUIRED', amount: 40 })
+  })
+  it('locked after the due date, warned within three days, silent before and after paying', () => {
+    expect(lockState([lock('2026-12-13T10:00:00Z')], now)).toMatchObject({ state: 'LOCKED' })
+    expect(lockState([lock('2026-12-17T20:00:00Z')], now)).toMatchObject({ state: 'SOON' })
+    expect(lockState([lock('2026-12-18T10:00:00Z')], now)).toBeNull()
+    expect(lockState([lock('2026-12-13T10:00:00Z', null, 'PAID')], now)).toBeNull()
+    expect(lockState([{ ...lock('2026-12-13T10:00:00Z'), onUnpaid: 'REMIND' }], now)).toBeNull()
+  })
+  it('«open for a week» opens the lessons until that day, and leaves the other consequences', () => {
+    expect(lockState([lock('2026-12-01T10:00:00Z', '2026-12-21T10:00:00Z')], now)).toBeNull()
+    expect(lockState([lock('2026-12-01T10:00:00Z', '2026-12-15T10:00:00Z')], now)).toMatchObject({ state: 'SOON' })
+    expect(lockState([lock('2026-12-01T10:00:00Z', '2026-12-14T09:00:00Z')], now)).toMatchObject({ state: 'LOCKED' })
+    expect([...activeConsequences([lock('2026-12-01T10:00:00Z', '2026-12-21T10:00:00Z'), { ...lock('2026-12-01T10:00:00Z', '2026-12-21T10:00:00Z'), onUnpaid: 'BLOCK_NEXT' }], now)]).toEqual(['BLOCK_NEXT'])
+  })
+  it('days are Cairo calendar days', () => {
+    expect(daysUntil(Date.parse('2026-12-14T21:59:00Z'), now)).toBe(0)
+    expect(daysUntil(Date.parse('2026-12-14T22:30:00Z'), now)).toBe(1) // half past midnight in Cairo
+  })
+  it('finished courses stay open by the setting; an exempt recorded course is never closed', () => {
+    expect(lockSpares({ kind: 'GROUP', finished: true }, { keepFinishedOpen: true, recordedExempt: false })).toBe(true)
+    expect(lockSpares({ kind: 'GROUP', finished: true }, { keepFinishedOpen: false, recordedExempt: false })).toBe(false)
+    expect(lockSpares({ kind: 'RECORDED', finished: false }, { keepFinishedOpen: true, recordedExempt: true })).toBe(true)
+    expect(lockSpares({ kind: 'GROUP', finished: false }, { keepFinishedOpen: true, recordedExempt: true })).toBe(false)
   })
 })

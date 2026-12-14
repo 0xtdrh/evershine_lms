@@ -120,6 +120,7 @@ function attemptForStudent(a: Prisma.QuizAttemptGetPayload<object>, data: QuizDa
 /** A readable correct answer for the result page. */
 import { formulaAnswer as engineFormulaAnswer } from '@/lib/videos/interactive'
 import { predictedEnd } from '@/lib/robot/arena'
+import { lessonLock } from '@/lib/fees-extra/lock'
 const formulaAnswer = engineFormulaAnswer
 export function answerKeyOf(q: QuizQuestion, seed = 'preview'): string {
   const opt = (id: string | number) => { const o = q.options.find((x) => x.id === String(id)); return o ? (o.textEn || o.textAr || o.code || o.id) : String(id) }
@@ -241,6 +242,7 @@ export async function saveAttempt(studentId: string, attemptId: string, answers:
 /** Quizzes of the student's groups (open lessons) with tries and score. */
 export async function studentQuizzes(studentId: string) {
   const out = []
+  const lock = await lessonLock(studentId)
   for (const gid of await studentLessonGroups(studentId)) {
     const gl = await groupLessons(gid, { studentId })
     if (!gl?.edition) continue
@@ -259,7 +261,7 @@ export async function studentQuizzes(studentId: string) {
         waiting: atts.some((x) => x.status === 'SUBMITTED'), result: quizScore(atts.filter((x) => x.status === 'GRADED'), data.scoring), passMark: data.passMark,
       })
     }
-    if (items.length) out.push({ group: { id: gid, label: gl.group.label, courseName: gl.group.courseName, levelName: gl.group.levelName }, items })
+    if (items.length) out.push({ group: { id: gid, label: gl.group.label, courseName: gl.group.courseName, levelName: gl.group.levelName }, feeLocked: lock?.state === 'LOCKED' && (await lock.covers(gl.group)), items })
   }
   return out
 }

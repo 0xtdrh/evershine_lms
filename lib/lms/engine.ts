@@ -29,6 +29,7 @@ import { type AssignmentData } from '@/lib/assignments/rules'
 import { homeworkSeed, stripHomework } from '@/lib/assignments/questions'
 import { parseInteractive, stripInteractive } from '@/lib/videos/interactive'
 import { parseQuiz, quizSummary } from '@/lib/quizzes/engine'
+import { lessonLock, lessonsClosed } from '@/lib/fees-extra/lock'
 
 
 /**
@@ -456,16 +457,18 @@ export async function studentInGroup(studentId: string, groupId: string) {
 /** "My lessons" overview for a student: groups with sessions, open state and progress. */
 export async function studentLessonsOverview(studentId: string) {
   const groupIds = await studentLessonGroups(studentId)
+  const lock = await lessonLock(studentId) // S960: the list itself says which courses are closed for the unpaid fee
   const out = []
   for (const id of groupIds) {
     const gl = await groupLessons(id, { studentId })
     if (!gl?.edition) continue
+    const feeLocked = lock?.state === 'LOCKED' && (await lock.covers(gl.group))
     if (gl.group.kind === 'RECORDED') await (await import('@/lib/recorded/engine')).tryCertificate(studentId, id) // a timed-out or reviewed exam
     const sessionIds = gl.sessions.map((s) => s.id)
     const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId: { in: sessionIds } }, select: { id: true, sessionId: true, audience: true } })
     const done = new Set((await prisma.lessonProgress.findMany({ where: { studentId, sessionId: { in: sessionIds } }, select: { blockId: true } })).map((p) => p.blockId))
     out.push({
-      ...gl,
+      ...gl, feeLocked,
       sessions: gl.sessions.map((s) => {
         const visible = blocks.filter((b) => b.sessionId === s.id && visibleTo(b.audience, 'STUDENT')).map((b) => b.id)
         const doneCount = visible.filter((b) => done.has(b)).length
@@ -481,8 +484,10 @@ export interface LessonAccess { ok: boolean; code?: string; message?: string; gr
 /** Checks that a student may open one curriculum session through one of their groups. */
 export async function studentLessonAccess(studentId: string, groupId: string, sessionId: string): Promise<LessonAccess> {
   if (!(await studentInGroup(studentId, groupId))) return { ok: false, code: 'FORBIDDEN', message: 'Not your group' }
-  // FIN-2: an unpaid platform fee set to "lock the learning platform"
-  if ((await (await import('@/lib/fees-extra/engine')).feeConsequences(studentId)).has('LOCK_LMS')) {
+  // FIN-2: an unpaid platform fee set to "lock the learning platform" (S960: finished courses stay open for revision,
+  // S962: recorded courses without this fee are never closed, S963: staff may open them for a week)
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, kind: true, status: true, levelId: true } })
+  if (g && (await lessonsClosed(studentId, g))) {
     return { ok: false, code: 'FEES_UNPAID', message: 'The platform fee is not paid yet — lessons open again once it is paid. · رسوم المنصة لسه مااتدفعتش — الدروس هتفتح أول ما تتدفع.' }
   }
   const gl = await groupLessons(groupId, { studentId })
@@ -562,7 +567,7 @@ export async function logLessonView(row: { userId: string; studentId?: string | 
 export async function parentLessonsSummary(studentId: string) {
   const groups = await studentLessonsOverview(studentId)
   return groups.map((g) => ({
-    group: g.group, edition: g.edition,
+    group: g.group, edition: g.edition, feeLocked: g.feeLocked,
     sessions: g.sessions.filter((s) => s.open).map((s) => ({ number: s.number, titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn, objectivesAr: s.objectivesAr, items: s.items, done: s.done })),
     total: g.sessions.length,
   }))

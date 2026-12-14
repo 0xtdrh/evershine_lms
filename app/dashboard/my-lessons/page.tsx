@@ -13,11 +13,12 @@ import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Markdown } from '@/components/curriculum/BlockView'
+import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { BookOpen, CheckCircle2, Loader2, Lock } from 'lucide-react'
 
 interface StudentSession { id: string; number: number; titleEn: string; titleAr: string; open: boolean; current: boolean; inThisGroup: boolean; items: number; done: number; lockedReason?: { en: string; ar: string } | null }
-interface StudentGroup { group: { id: string; label: string; courseName: string; levelName: string; status: string }; edition: { number: number } | null; news?: { at: string; added: { number: number; titleEn: string; titleAr: string }[] } | null; access?: { state: string; endsAt: string | null } | null; sessions: StudentSession[] }
-interface ParentGroup { group: { id: string; label: string; courseName: string; levelName: string }; total: number; sessions: { number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; items: number; done: number }[] }
+interface StudentGroup { group: { id: string; label: string; courseName: string; levelName: string; status: string; kind?: string }; feeLocked?: boolean; edition: { number: number } | null; news?: { at: string; added: { number: number; titleEn: string; titleAr: string }[] } | null; access?: { state: string; endsAt: string | null } | null; sessions: StudentSession[] }
+interface ParentGroup { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; total: number; sessions: { number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; items: number; done: number }[] }
 interface MyData { mode: 'STUDENT' | 'PARENT'; kidMode?: boolean; groups: (StudentGroup | ParentGroup)[] }
 interface Child { id: string; firstName: string; lastName: string }
 
@@ -27,10 +28,14 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
     <>
       {groups.map((g) => {
         const open = g.sessions.filter((s) => s.open)
+        const finished = g.group.status === 'COMPLETED' && g.group.kind !== 'RECORDED'
         return (
           <Card key={g.group.id}>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">{g.group.courseName} — {g.group.levelName}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">{g.group.courseName} — {g.group.levelName}
+                {g.feeLocked ? <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><Lock className="h-3 w-3" aria-hidden />{L('closed until paid', 'مقفول لحد الدفع')}</span>
+                  : finished && open.length > 0 ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{L('finished · open for revision', 'خلص · مفتوح للمراجعة')}</span> : null}
+              </CardTitle>
               <p className="text-xs text-slate-500">{g.group.label} · {t('les.progress', { done: open.filter((s) => s.items > 0 && s.done >= s.items).length, total: g.sessions.length })}</p>
               {g.access?.endsAt && <p className="text-xs text-slate-500">{pick('Subscription until', 'الاشتراك لحد')} {new Date(g.access.endsAt).toLocaleDateString(pick('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>}
               {/* S906 (owner 12/12): new lessons were added to this course (shown 14 days) */}
@@ -44,22 +49,23 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
             <CardContent className={`grid gap-2 ${kid ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
               {g.sessions.map((s) => {
                 const finished = s.items > 0 && s.done >= s.items
+                const usable = s.open && !g.feeLocked // S960: a closed course never looks open
                 const title = pick(s.titleEn, s.titleAr) || t('cur.session', { n: s.number })
                 const inner = (
-                  <div className={`flex h-full items-start gap-3 rounded-xl border p-3 ${s.open ? 'border-indigo-100 bg-white hover:shadow-md' : 'border-slate-100 bg-slate-50 opacity-70'} ${kid ? 'p-4' : ''}`}>
-                    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ${kid ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm'} ${finished ? 'bg-emerald-100 text-emerald-700' : s.open ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-500'}`}>
-                      {finished ? <CheckCircle2 className="h-5 w-5" /> : s.open ? s.number : <Lock className="h-4 w-4" />}
+                  <div className={`flex h-full items-start gap-3 rounded-xl border p-3 ${usable ? 'border-indigo-100 bg-white hover:shadow-md' : 'border-slate-100 bg-slate-50 opacity-70'} ${kid ? 'p-4' : ''}`}>
+                    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ${kid ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm'} ${finished ? 'bg-emerald-100 text-emerald-700' : usable ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-500'}`}>
+                      {finished ? <CheckCircle2 className="h-5 w-5" /> : usable ? s.number : <Lock className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0">
                       <span className={`block font-semibold text-slate-800 ${kid ? 'text-lg' : 'text-sm'}`}>{title}</span>
                       <span className="block text-xs text-slate-500">
-                        {!s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : L('Content coming soon', 'المحتوى جاي قريب')}
+                        {s.open && g.feeLocked ? L('Closed until the fee is paid', 'مقفول لحد ما الرسوم تتدفع') : !s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : L('Content coming soon', 'المحتوى جاي قريب')}
                         {s.current ? ` · ${t('les.current')}` : ''}
                       </span>
                     </span>
                   </div>
                 )
-                return s.open ? <Link key={s.id} href={`/dashboard/my-lessons/${s.id}?g=${g.group.id}`}>{inner}</Link> : <div key={s.id}>{inner}</div>
+                return usable ? <Link key={s.id} href={`/dashboard/my-lessons/${s.id}?g=${g.group.id}`}>{inner}</Link> : <div key={s.id}>{inner}</div>
               })}
             </CardContent>
           </Card>
@@ -76,7 +82,7 @@ function ParentView({ groups }: { groups: ParentGroup[] }) {
       {groups.map((g) => (
         <Card key={g.group.id}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">{g.group.courseName} — {g.group.levelName}</CardTitle>
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">{g.group.courseName} — {g.group.levelName}{g.feeLocked && <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><Lock className="h-3 w-3" aria-hidden />{L('closed until paid', 'مقفول لحد الدفع')}</span>}</CardTitle>
             <p className="text-xs text-slate-500">{g.group.label} · {t('les.learned')}: {g.sessions.length} / {g.total}</p>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -120,6 +126,7 @@ export default function MyLessonsPage() {
           ))}
         </div>
       )}
+      <FeeLockCard studentId={child} enabled={!!role && (!isParent || !!child)} />
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
         : error ? <p className="text-sm text-slate-500">{(error as Error).message.includes('switched on') ? t('les.off') : (error as Error).message}</p>
         : !data?.groups.length ? <p className="text-sm text-slate-500">{t('les.none')}</p>

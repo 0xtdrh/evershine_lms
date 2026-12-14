@@ -11,10 +11,10 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { createWithInvoiceNumber } from '@/lib/fees/challan-number'
 import { invoiceDueDate, paymentAccountsSnapshot } from '@/lib/fees/payment-settings'
 import { isUniqueConflictOn } from '@/lib/ids/sequence'
-import { activeConsequences, DEFAULT_FEES_SETTINGS, periodKey, resolveFee, type FeeContext, type FeeFrequency, type FeesSettings, type OnUnpaid } from './rules'
+import { activeConsequences, DEFAULT_FEES_SETTINGS, periodKey, RECORDED_ALL, resolveFee, type FeeContext, type FeeFrequency, type FeesSettings, type OnUnpaid } from './rules'
 
 const KEY = 'fees.settings'
-export const getFeesSettings = () => getSetting<FeesSettings>(KEY, DEFAULT_FEES_SETTINGS)
+export const getFeesSettings = async (): Promise<FeesSettings> => ({ ...DEFAULT_FEES_SETTINGS, ...(await getSetting<Partial<FeesSettings>>(KEY, DEFAULT_FEES_SETTINGS)) })
 export async function saveFeesSettings(v: Partial<FeesSettings>, userId: string) {
   const next = { ...(await getFeesSettings()), ...v }
   await setSetting(KEY, next, userId)
@@ -29,8 +29,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 export async function feeContext(studentId: string, classSectionId: string | null): Promise<FeeContext> {
   const ctx: FeeContext = { STUDENT: studentId }
   if (classSectionId) {
-    const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { id: true, campusId: true, levelId: true, campus: { select: { partnerId: true } }, level: { select: { subjectId: true, subject: { select: { trackId: true } } } } } })
-    if (g) Object.assign(ctx, { GROUP: g.id, CAMPUS: g.campusId, PARTNER: g.campus?.partnerId ?? null, LEVEL: g.levelId, COURSE: g.level?.subjectId ?? null, TRACK: g.level?.subject?.trackId ?? null })
+    const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { id: true, kind: true, campusId: true, levelId: true, campus: { select: { partnerId: true } }, level: { select: { subjectId: true, subject: { select: { trackId: true } } } } } })
+    if (g) Object.assign(ctx, { GROUP: g.id, RECORDED: g.kind === 'RECORDED' ? RECORDED_ALL : null, CAMPUS: g.campusId, PARTNER: g.campus?.partnerId ?? null, LEVEL: g.levelId, COURSE: g.level?.subjectId ?? null, TRACK: g.level?.subject?.trackId ?? null })
   } else {
     const s = await prisma.student.findUnique({ where: { id: studentId }, select: { campusId: true, campus: { select: { partnerId: true } } } })
     if (s) Object.assign(ctx, { CAMPUS: s.campusId, PARTNER: s.campus?.partnerId ?? null })
@@ -125,10 +125,10 @@ export async function addFee(user: { id: string }, studentId: string, feeTypeId:
 
 /** Active consequences of unpaid fees for one student (LOCK_LMS, BLOCK_NEXT, COUNT_WARNING). */
 export async function feeConsequences(studentId: string): Promise<Set<OnUnpaid>> {
-  const charges = await prisma.studentFeeCharge.findMany({ where: { studentId, onUnpaid: { not: 'REMIND' } }, select: { onUnpaid: true, invoiceId: true } })
+  const charges = await prisma.studentFeeCharge.findMany({ where: { studentId, onUnpaid: { not: 'REMIND' } }, select: { onUnpaid: true, invoiceId: true, graceUntil: true } })
   if (!charges.length) return new Set()
   const inv = new Map((await prisma.feeInvoice.findMany({ where: { id: { in: charges.map((c) => c.invoiceId) } }, select: { id: true, status: true, dueDate: true, totalAmount: true, paidAmount: true } })).map((i) => [i.id, i]))
-  return activeConsequences(charges.filter((c) => inv.has(c.invoiceId)).map((c) => { const i = inv.get(c.invoiceId)!; return { onUnpaid: c.onUnpaid, invoice: { status: i.status, dueDate: i.dueDate, totalAmount: num(i.totalAmount), paidAmount: num(i.paidAmount) } } }))
+  return activeConsequences(charges.filter((c) => inv.has(c.invoiceId)).map((c) => { const i = inv.get(c.invoiceId)!; return { onUnpaid: c.onUnpaid, graceUntil: c.graceUntil, invoice: { status: i.status, dueDate: i.dueDate, totalAmount: num(i.totalAmount), paidAmount: num(i.paidAmount) } } }))
 }
 
 /** Students (of a list) who may not move to the next month / level because of an unpaid fee. */

@@ -3,7 +3,7 @@
 import { cycleLabel } from '@/lib/i18n/labels'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CreditCard, Info, X } from 'lucide-react'
+import { AlertTriangle, CreditCard, Info, Lock, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -12,6 +12,8 @@ import { L } from '@/lib/i18n/client'
 import { egp } from '@/lib/i18n/money'
 
 interface OverdueData {
+  /** S961: children whose lessons are closed for an unpaid platform fee */
+  lessonsLocked?: string[]
   hasOverdue: boolean
   totalOverdue: number
   overdueCount: number
@@ -88,9 +90,12 @@ export function FeeOverdueModal() {
   }
 
   const firstInvoice = data?.invoices?.[0]
+  const locked = data?.lessonsLocked ?? []
   const isGuardian = role === 'PARENT' || role === 'GUARDIAN'
-  const destination = isGuardian ? '/dashboard/my-children' : firstInvoice ? `/dashboard/fees/${firstInvoice.id}` : '/dashboard/fees'
-  const shouldShowModal = Boolean(data?.hasOverdue && !pathname?.startsWith('/dashboard/fees') && !isDismissed)
+  const destination = isGuardian ? (data?.overdueCount === 1 && firstInvoice ? `/dashboard/fees?pay=${firstInvoice.id}` : '/dashboard/fees') : firstInvoice ? `/dashboard/fees/${firstInvoice.id}` : '/dashboard/fees'
+  // S961: the learning screens have the lock card itself (FeeLockCard) — never two messages on top of each other
+  const onLearning = ['/dashboard/learning', '/dashboard/my-lessons', '/dashboard/my-quizzes', '/dashboard/my-assignments'].some((x) => pathname?.startsWith(x))
+  const shouldShowModal = Boolean(data?.hasOverdue && !(locked.length && onLearning) && !pathname?.startsWith('/dashboard/fees') && !isDismissed)
 
   if (!shouldShowModal) return null
 
@@ -115,11 +120,11 @@ export function FeeOverdueModal() {
           </button>
           <div className="pointer-events-none absolute inset-0 opacity-5" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E\")" }} />
           <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mb-5 backdrop-blur shadow-inner ring-4 ring-white/30">
-            <AlertTriangle className="w-10 h-10 text-white" />
+            {locked.length ? <Lock className="w-10 h-10 text-white" /> : <AlertTriangle className="w-10 h-10 text-white" />}
           </div>
-          <h2 className="text-2xl font-black text-center mb-1 tracking-tight">{L('Fee Overdue Reminder', 'تذكير بفلوس متأخرة')}</h2>
+          <h2 className="text-2xl font-black text-center mb-1 tracking-tight">{locked.length ? L('Lessons are closed', 'الدروس مقفولة') : L('Fee Overdue Reminder', 'تذكير بفلوس متأخرة')}</h2>
           <p className="text-red-100 text-sm font-medium text-center max-w-xs leading-relaxed">
-            {L('You have an overdue fee reminder. Close this notice to continue using your portal, or open your fee details when convenient.', 'عندك فلوس متأخرة. اقفل التنبيه ده وكمّل، أو افتح الفواتير لما يناسبك.')}
+            {locked.length ? L('The platform fee is not paid. The lessons open again as soon as it is paid.', 'رسوم المنصة لسه مااتدفعتش. الدروس بتفتح تاني أول ما تتدفع.') : L('You have an overdue fee reminder. Close this notice to continue using your portal, or open your fee details when convenient.', 'عندك فلوس متأخرة. اقفل التنبيه ده وكمّل، أو افتح الفواتير لما يناسبك.')}
           </p>
         </div>
 
@@ -146,7 +151,7 @@ export function FeeOverdueModal() {
           <div className="flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 mb-6">
             <Info className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
             <p className="text-xs text-amber-800 font-medium leading-relaxed">
-              {L('This is a reminder only. Your portal access is not blocked. You can close it now and return to it on your next login if the balance remains unpaid.', 'ده تذكير بس، والبوابة مش مقفولة. تقدر تقفله دلوقتي، وهيظهر تاني في الدخول الجاي لو لسه مادفعتش.')}
+              {locked.length ? L(`Closed now: the lessons, homework and quizzes${isGuardian ? ` of ${locked.join(', ')}` : ''}. Sessions at the branch, live classes and everything already done stay as they are.`, `المقفول دلوقتي: الدروس والواجبات والكويزات${isGuardian ? ` بتاعة ${locked.join(' و')}` : ''}. الحصص في الفرع والأونلاين وكل اللي اتعمل قبل كده زي ما هو.`) : L('This is a reminder only. Your portal access is not blocked. You can close it now and return to it on your next login if the balance remains unpaid.', 'ده تذكير بس، والبوابة مش مقفولة. تقدر تقفله دلوقتي، وهيظهر تاني في الدخول الجاي لو لسه مادفعتش.')}
             </p>
           </div>
 

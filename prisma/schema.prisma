@@ -1661,7 +1661,7 @@ model FeeType {
 model FeeRule {
   id        String   @id @default(cuid())
   feeTypeId String
-  scopeType String   @db.VarChar(8) // PARTNER | CAMPUS | TRACK | COURSE | LEVEL | GROUP | STUDENT
+  scopeType String   @db.VarChar(8) // PARTNER | CAMPUS | TRACK | COURSE | LEVEL | RECORDED (scopeId ALL) | GROUP | STUDENT
   scopeId   String
   mode      String   @db.VarChar(8) // REQUIRED | OPTIONAL | EXEMPT
   amount    Decimal? @db.Decimal(10, 2)
@@ -1683,6 +1683,11 @@ model StudentFeeCharge {
   amount    Decimal  @db.Decimal(10, 2)
   onUnpaid  String   @db.VarChar(13)
   createdAt DateTime @default(now())
+  /// S963 (owner 14/12): staff opened the lessons until this moment although the fee is unpaid (with the reason)
+  graceUntil  DateTime?
+  graceReason String?   @db.VarChar(300)
+  graceById   String?
+  graceCount  Int       @default(0)
 
   @@unique([feeTypeId, studentId, periodKey])
   @@index([invoiceId])

@@ -25,6 +25,7 @@ export async function GET() {
   ])
   return successResponse({
     PARTNER: partners, CAMPUS: campuses, TRACK: tracks, COURSE: courses,
+    RECORDED: [{ id: 'ALL', name: 'All recorded courses · كل الكورسات المسجّلة' }],
     LEVEL: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}` })),
     GROUP: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName}`.trim() })),
   })

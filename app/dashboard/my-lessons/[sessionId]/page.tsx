@@ -9,11 +9,12 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { BlockView, Markdown, type Block } from '@/components/curriculum/BlockView'
 import { AssignmentWork } from '@/components/assignments/AssignmentWork'
+import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ArrowRight, Check, Loader2, MessageSquareText, PartyPopper, Volume2 } from 'lucide-react'
 
@@ -65,7 +66,7 @@ export default function LessonPage() {
   })
 
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-  if (error || !data) return <div className="space-y-3"><p className="text-sm text-slate-500">{(error as Error)?.message ?? t('common.error')}</p><Link href="/dashboard/learning?tab=lessons" className="text-sm text-indigo-600">{t('les.back')}</Link></div>
+  if (error || !data) return <div className="space-y-3" dir={dir}>{error instanceof ApiError && error.code === 'FEES_UNPAID' ? <FeeLockCard /> : <p className="text-sm text-slate-500">{(error as Error)?.message ?? t('common.error')}</p>}<Link href="/dashboard/learning?tab=lessons" className="text-sm text-indigo-600">{t('les.back')}</Link></div>
 
   const s = data.session
   const kid = data.kidMode

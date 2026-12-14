@@ -21,6 +21,7 @@ import { groupLessons, studentLessonGroups, studentLessonAccess, studentInGroup,
 import { getLmsSettings } from '@/lib/lms/settings'
 import { ageOn, cairoYmd, arDay } from '@/lib/dates/cairo'
 import { runToolCheck } from './tool-fetch'
+import { lessonLock } from '@/lib/fees-extra/lock'
 import {
   assignmentDataSchema, canSubmit, finalScore, gradeQuestions, manualKinds, manualMax, penaltyFor, percentOf,
   questionsMax, resolvePolicy, rubricScore, stripForStudent, totalMax, POLICY_DEFAULTS, released, releaseAt, codeTestsMax, autoMax, similarity,
@@ -125,11 +126,12 @@ const submissionView = (s: Prisma.AssignmentSubmissionGetPayload<object> | null)
 /** "My assignments": every open assignment of the student's groups with status, due date and grade. */
 export async function studentAssignments(studentId: string) {
   const groupIds = await studentLessonGroups(studentId)
+  const lock = await lessonLock(studentId)
   const out = []
   for (const gid of groupIds) {
     const [list, policy, g] = await Promise.all([
       groupAssignments(gid, { studentId }), policyForGroup(gid),
-      prisma.classSection.findUnique({ where: { id: gid }, select: { className: true, sectionName: true, level: { select: { name: true, subject: { select: { name: true } } } } } }),
+      prisma.classSection.findUnique({ where: { id: gid }, select: { id: true, kind: true, status: true, levelId: true, className: true, sectionName: true, level: { select: { name: true, subject: { select: { name: true } } } } } }),
     ])
     const open = list.filter((a) => a.open)
     if (!open.length) continue
@@ -152,7 +154,7 @@ export async function studentAssignments(studentId: string) {
         })(),
       })
     }
-    out.push({ group: { id: gid, label: `${g?.className ?? ''} ${g?.sectionName ?? ''}`.trim(), courseName: g?.level?.subject?.name ?? '', levelName: g?.level?.name ?? '' }, items })
+    out.push({ group: { id: gid, label: `${g?.className ?? ''} ${g?.sectionName ?? ''}`.trim(), courseName: g?.level?.subject?.name ?? '', levelName: g?.level?.name ?? '' }, feeLocked: !!g && lock?.state === 'LOCKED' && (await lock.covers(g)), items })
   }
   return out
 }

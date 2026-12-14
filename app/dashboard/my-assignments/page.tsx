@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { useI18n } from '@/lib/i18n/client'
 import { ClipboardList } from 'lucide-react'
+import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { HomeworkList } from '@/components/assignments/HomeworkList'
 
 interface Child { id: string; firstName: string }
@@ -28,6 +29,7 @@ export default function MyAssignmentsPage() {
           {children!.map((c) => <button key={c.id} type="button" onClick={() => setChild(c.id)} className={`rounded-full border px-3 py-1 text-sm ${child === c.id ? 'border-violet-400 bg-violet-50 font-semibold text-violet-700' : 'border-slate-200 text-slate-600'}`}>{c.firstName}</button>)}
         </div>
       )}
+      <FeeLockCard studentId={child} enabled={!!role && (!isParent || !!child)} />
       <HomeworkList studentId={child} enabled={!!role && (!isParent || !!child)} />
     </div>
   )

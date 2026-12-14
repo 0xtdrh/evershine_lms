@@ -31,7 +31,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'
 
   if (role && FAMILY.has(role)) {
-    if (type === 'INVOICE_DUE_SOON') return id ? `/dashboard/fees?pay=${id}` : '/dashboard/fees'
+    if (type === 'INVOICE_DUE_SOON' || type === 'LESSONS_LOCK') return id ? `/dashboard/fees?pay=${id}` : '/dashboard/fees'
     if (FAMILY_MONEY.includes(type)) return '/dashboard/fees'
     if (type === 'WALLET_PAYMENT') return id ? `/receipts/${id}` : '/dashboard/fees'
     if (type === 'NEXT_MONTH_MONEY' || type === 'RENEWAL_REQUEST') return '/dashboard/parent-home?sheet=renewal'

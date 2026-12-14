@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (v!.asParent) return errors.forbidden('Parents see the lessons summary only')
   if (!groupId) return errors.badRequest('g (group) is required')
   const r = (await studentLesson(v!.studentId, groupId, sessionId)) as { ok: boolean; code?: string; message?: string; value?: object }
-  if (!r.ok) return r.code === 'LOCKED' ? errorResponse('LOCKED', r.message!, 403) : r.code === 'NOT_FOUND' ? errors.notFound('Lesson') : errors.forbidden(r.message)
+  if (!r.ok) return r.code === 'LOCKED' || r.code === 'FEES_UNPAID' ? errorResponse(r.code, r.message!, 403) : r.code === 'NOT_FOUND' ? errors.notFound('Lesson') : errors.forbidden(r.message)
   await logLessonView({ userId: v!.userId, studentId: v!.studentId, classSectionId: groupId, sessionId, kind: 'SESSION', ip: clientIp(request), userAgent: request.headers.get('user-agent') })
   const [student, settings] = await Promise.all([
     prisma.student.findUnique({ where: { id: v!.studentId }, select: { firstName: true, lastName: true, registrationNumber: true, dateOfBirth: true } }),

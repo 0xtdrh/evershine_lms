@@ -52,9 +52,13 @@ export async function invoiceDueRemindersJob() {
   const invs = open.filter((i) => !inParts.has(i.id))
   if (!invs.length) return { checked: 0, sent: 0 }
   const done = new Set((await prisma.notification.findMany({ where: { type: 'INVOICE_DUE_SOON', relatedId: { in: invs.map((i) => i.id) } }, select: { relatedId: true }, distinct: ['relatedId'] })).map((r) => r.relatedId))
+  // S963: a fee that closes the lessons has its own warning (3 days / 1 day before) — never two messages for one invoice
+  const { lockCard, lockInvoiceIds } = await import('@/lib/fees-extra/lock')
+  const lockIds = await lockInvoiceIds(invs.map((i) => i.id))
   let sent = 0
   for (const inv of invs) {
     if (done.has(inv.id)) continue
+    if (lockIds.has(inv.id) && (await lockCard(inv.studentId, false))) continue
     const left = Number(inv.totalAmount) - Number(inv.paidAmount)
     if (!(left > 0.001)) continue
     const balance = await walletBalance(inv.studentId)

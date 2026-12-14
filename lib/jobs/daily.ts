@@ -96,6 +96,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // S659 (owner 9/12): one morning push for families who got notifications during the quiet hours
   await step('quietSummary', async () => (await import('@/lib/push/engine')).quietSummary())
   // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet
+  // S963 (owner 14/12): 3 days and 1 day before an unpaid platform fee closes the lessons
+  await step('lessonsLock', async () => (await import('@/lib/fees-extra/lock')).lockWarningsJob())
   await step('invoiceDueSoon', async () => (await import('@/lib/fees/due-reminders')).invoiceDueRemindersJob())
   await step('community', async () => (await import('@/lib/community/engine')).communityDailyJob())
   await step('staffFile', async () => (await import('@/lib/staff/hr-engine')).staffFileDailyJob())

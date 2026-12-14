@@ -17,6 +17,10 @@ vi.mock('@/lib/academic/guardian', () => ({
   getChildrenForGuardianUser: mockGetChildrenForGuardianUser,
 }))
 
+// S961: are lessons closed for an unpaid platform fee (its own rules: tests/fees-extra-rules.test.ts)
+const mockLockCard = vi.hoisted(() => vi.fn(async (): Promise<{ state: string } | null> => null))
+vi.mock('@/lib/fees-extra/lock', () => ({ lockCard: mockLockCard }))
+
 import { GET } from '../app/api/student/fees/overdue/route'
 
 describe('student and guardian overdue fee reminder', () => {
@@ -107,5 +111,15 @@ describe('student and guardian overdue fee reminder', () => {
 
     expect(response.status).toBe(401)
     expect(mockPrisma.feeInvoice.findMany).not.toHaveBeenCalled()
+  })
+
+  it('S961: says whose lessons are closed, so the popup never calls it «a reminder only»', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'student-user', role: 'STUDENT' } })
+    mockPrisma.student.findUnique.mockResolvedValue({ id: 'student-1', firstName: 'Adam', lastName: 'H' })
+    mockPrisma.feeInvoice.findMany.mockResolvedValue([{ id: 'i1', challanNumber: 'X', month: 'm', totalAmount: 200, paidAmount: 0, status: 'ISSUED', dueDate: new Date('2026-08-01'), studentId: 'student-1', payments: [] }])
+    mockLockCard.mockResolvedValueOnce({ state: 'LOCKED' })
+    expect((await (await GET()).json()).lessonsLocked).toEqual(['Adam'])
+    mockLockCard.mockResolvedValueOnce({ state: 'SOON' })
+    expect((await (await GET()).json()).lessonsLocked).toEqual([])
   })
 })

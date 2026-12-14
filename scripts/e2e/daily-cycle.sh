@@ -2258,7 +2258,7 @@ api POST /api/groups/$FG/generate-invoices "{\"studentId\":\"$FS2\"}" >/dev/null
 api POST /api/groups/$FG/generate-invoices "{\"studentId\":\"$FS2\"}" >/dev/null & BP3=$!
 wait $BP1 $BP2 $BP3
 check "night hunt 7/12: three «make the invoices» at the same moment bill the student ONCE (a double click used to bill twice)" "$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$FS2' AND classSectionId='$FG' AND status<>'CANCELLED'")" "1"
-check "an optional fee added by hand (kit, once) — and refused the second time" "$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(api GET /api/students/$FS2/fees | jq_ "len(d['data'])")" "True/False/1"
+check "an optional fee added by hand (kit, once) — and refused the second time" "$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(api GET /api/students/$FS2/fees | jq_ "len(d['data']['charges'])")" "True/False/1"
 M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id=(SELECT invoiceId FROM StudentFeeCharge WHERE studentId='$FS2' AND feeTypeId='$FKIT')"
 check "night hunt 7/12: a fee whose invoice was cancelled can be charged again (it used to count as charged for good)" "$(api POST /api/students/$FS2/fees "{\"feeTypeId\":\"$FKIT\"}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM StudentFeeCharge WHERE studentId='$FS2' AND feeTypeId='$FKIT'")" "True/1"
 M "UPDATE FeeInvoice SET dueDate = DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE id='$FINV'"
@@ -2268,6 +2268,20 @@ api POST /api/wallet/topups "{\"studentId\":\"$FS1\",\"amount\":100,\"method\":\
 check "pay-first = fees: a 100 top-up pays the fee before the monthly price" "$(M "SELECT status FROM FeeInvoice WHERE id='$FINV'")/$(M "SELECT CAST(paidAmount AS DECIMAL(10,0)) FROM FeeInvoice WHERE studentId='$FS1' AND classSectionId='$FG' LIMIT 1")" "PAID/0"
 check "paid → the block is lifted" "$(api GET /api/groups/$FG | jq_ "'$FS1' in d['data']['feeBlocked']")" "False"
 api PUT /api/fee-types/settings '{"payFirst":"TUITION"}' >/dev/null
+# S960-S963 (owner 14/12): the lessons lock — its own warning, one week by staff, recorded courses in one tap
+FLK=$(api POST /api/fee-types '{"nameEn":"LMS fee","nameAr":"رسم المنصة","amount":90,"frequency":"MANUAL","isPlatform":true,"defaultMode":"OPTIONAL","onUnpaid":"LOCK_LMS"}' | jq_ "d['data']['id']")
+api POST /api/students/$FS1/fees "{\"feeTypeId\":\"$FLK\"}" >/dev/null
+FLI=$(M "SELECT invoiceId FROM StudentFeeCharge WHERE studentId='$FS1' AND feeTypeId='$FLK'")
+M "UPDATE FeeInvoice SET dueDate = DATE_ADD(NOW(), INTERVAL 3 DAY) WHERE id='$FLI'"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S963: 3 days before the lock the student's card says SOON, and the same day's second daily run adds no second warning" "$(api GET /api/students/$FS1/fees | jq_ "(d['data']['lock']['state'], d['data']['lock']['money']['amount'])")/$(M "SELECT COUNT(*)=COUNT(DISTINCT userId) FROM Notification WHERE type='LESSONS_LOCK' AND relatedId='$FLI'")/$(M "SELECT COUNT(*) FROM Notification WHERE type='INVOICE_DUE_SOON' AND relatedId='$FLI'")" "('SOON', 90)/1/0"
+M "UPDATE FeeInvoice SET dueDate = DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE id='$FLI'"
+check "S960: past the due date → LOCKED; a week needs a reason; the front desk opens it once and not twice; a manager may again" "$(api GET /api/students/$FS1/fees | jq_ "d['data']['lock']['state']")/$(secapi POST /api/students/$FS1/fees/grace '{"reason":""}' | jq_ "d['success']")/$(secapi POST /api/students/$FS1/fees/grace '{"reason":"pays at the end of the month"}' | jq_ "d['success']")/$(api GET /api/students/$FS1/fees | jq_ "d['data']['lock']")/$(secapi POST /api/students/$FS1/fees/grace '{"reason":"again please"}' | jq_ "d['success']")" "LOCKED/False/True/None/False"
+M "UPDATE StudentFeeCharge SET graceUntil = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE invoiceId='$FLI'"
+check "S963: the week is over → LOCKED again; a manager opens it again; who and why are kept" "$(api GET /api/students/$FS1/fees | jq_ "d['data']['lock']['state']")/$(secapi POST /api/students/$FS1/fees/grace '{"reason":"one more time"}' | jq_ "d['success']")/$(api POST /api/students/$FS1/fees/grace '{"reason":"manager agreed"}' | jq_ "d['success']")/$(M "SELECT CONCAT(graceReason,'/',graceCount,'/',graceById='$SA_ID') FROM StudentFeeCharge WHERE invoiceId='$FLI'")" "LOCKED/False/True/manager agreed/2/1"
+check "S963: the lessons-lock question is for families only (visitor 401, staff refused)" "$(curl -s -o /dev/null -w '%{http_code}' $B/api/lessons/lock)/$(api GET /api/lessons/lock | jq_ "d['success']")" "401/False"
+check "S962: recorded courses without the fee in one rule (and off again); S960 finished courses open by default, a setting" "$(api POST /api/fee-types/$FLK/rules '{"scopeType":"RECORDED","scopeId":"ALL","mode":"EXEMPT"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeeRule WHERE feeTypeId='$FLK' AND scopeType='RECORDED'")/$(api GET /api/fee-types/settings | jq_ "d['data']['keepFinishedOpen']")/$(api PUT /api/fee-types/settings '{"keepFinishedOpen":false}' | jq_ "(d['data']['keepFinishedOpen'], d['data']['payFirst'])")/$(api PUT /api/fee-types/settings '{"keepFinishedOpen":true}' | jq_ "d['data']['keepFinishedOpen']")" "True/1/True/(False, 'TUITION')/True"
+M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id='$FLI'"
 YM=$(cairo +%Y-%m); BY=${YM%-*}; BMO=$((10#${YM#*-}))
 api PUT /api/budgets "{\"year\":$BY,\"month\":$BMO,\"campusId\":\"$CAMPUS\",\"categoryId\":\"$TCAT\",\"amount\":100}" >/dev/null
 api POST /api/accountant/expenses "{\"title\":\"E2E rent again\",\"amount\":150,\"categoryId\":\"$TCAT\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\",\"paymentSource\":\"Cash\"}" >/dev/null

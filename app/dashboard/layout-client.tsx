@@ -744,6 +744,7 @@ function NotificationBell() {
       PICKUP_LATE:       { label: 'Pickup', className: 'bg-rose-50 text-rose-700 border-rose-100' },
       NEXT_MONTH_MONEY:  { label: 'Next month', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
       INVOICE_DUE_SOON:  { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
+      LESSONS_LOCK:      { label: 'Finance', className: 'bg-rose-50 text-rose-700 border-rose-100' },
       INSTALLMENT_DUE:   { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
       COMPLAINT_NEW:     { label: 'Complaints', className: 'bg-blue-50 text-blue-700 border-blue-100' },
       COMPLAINT_UPDATE:  { label: 'Your message', className: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
