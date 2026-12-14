@@ -12,7 +12,8 @@ import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { fetchApi } from '@/lib/api-client'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { commonGroup, dobFrom, hasSeat, payChoices, REASON_TEXT, seatsLeftText, type Card } from '@/lib/register/rules'
-import { BAND_TEXT, BANDS, type Band } from '@/lib/register/wish'
+import { shareLink } from '@/lib/share-link'
+import { DayBand, isFull, type DayBandValue } from './DayBand'
 import { cityLabel } from '@/lib/places/egypt'
 import { useRegisterTexts } from './useRegisterTexts'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
@@ -71,6 +72,8 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const [agree, setAgree] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const [referredBy, setReferredBy] = useState('')
+  // «send to a friend» (waiting list, WQ53): the family that sent the link
+  useEffect(() => { setReferredBy(new URLSearchParams(window.location.search).get('ref') ?? '') }, [])
 
   // a signed-in family sees its children at once
   useEffect(() => {
@@ -380,9 +383,7 @@ function ShareWithFriend({ group, refCode }: { group: Card | null; refCode: stri
     const text = L(`Join ${group.title.en} with us at TechNova!`, `تعالى نتعلّم ${group.title.ar} مع بعض في TechNova!`) + (refCode ? L(`
 Register with my code ${refCode}`, `
 سجّل بالكود بتاعي ${refCode}`) : '')
-    try { if (navigator.share) { await navigator.share({ title: 'TechNova', text, url }); return } } catch { /* closed */ }
-    window.open(`https://wa.me/?text=${encodeURIComponent(`${text}
-${url}`)}`, '_blank', 'noopener')
+    await shareLink(text, url)
   }
   return (
     <div className="space-y-2 rounded-2xl border border-emerald-200 bg-white p-3 text-sm text-emerald-900">
@@ -398,15 +399,14 @@ const hasGroupSeat = (c: Card) => c.mode !== 'RECORDED' && hasSeat(c)
 /** S425 (د4): no group with a seat for this child → «when suits you?» (days + time of day); a group at that time is announced. */
 function WishBox({ person, name, courses, campusId }: { person: string; name: string; courses: { slug: string; title: { en: string; ar: string } }[]; campusId: string | null }) {
   const [slug, setSlug] = useState(courses[0]?.slug ?? '')
-  const [days, setDays] = useState<number[]>([])
-  const [band, setBand] = useState<Band | null>(null)
+  const [times, setTimes] = useState<DayBandValue>({ days: [], band: null })
   const [saved, setSaved] = useState<'OPEN' | 'MATCHED' | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const send = async () => {
     setBusy(true); setErr('')
     try {
-      const r = await fetchApi<{ status: 'OPEN' | 'MATCHED' }>('/api/register/wish', { method: 'POST', body: JSON.stringify({ person, slug, campusId, days, band }) })
+      const r = await fetchApi<{ status: 'OPEN' | 'MATCHED' }>('/api/register/wish', { method: 'POST', body: JSON.stringify({ person, slug, campusId, ...times }) })
       setSaved(r.status)
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -416,19 +416,13 @@ function WishBox({ person, name, courses, campusId }: { person: string; name: st
         : L(`Done — we will tell you as soon as a group opens at your time for ${name}.`, `تمام — هنبلّغك أول ما يفتح جروب في الميعاد ده لـ ${name}.`)}
     </p>
   )
-  const chip = (on: boolean) => `min-h-10 rounded-full border px-3 text-sm font-semibold ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`
   return (
     <div className="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-3">
       <p className="text-sm text-indigo-900"><b>{L('When suits you?', 'إمتى ينفعكم؟')}</b> {L(`No group has a seat for ${name} now — tell us the days and time and we will tell you when one opens.`, `مفيش جروب فيه مكان لـ ${name} دلوقتي — قولنا الأيام والوقت، وهنبلّغك أول ما يفتح جروب.`)}</p>
       {courses.length > 1 && <select aria-label={L('Course', 'الكورس')} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" value={slug} onChange={(e) => setSlug(e.target.value)}>{courses.map((c) => <option key={c.slug} value={c.slug}>{L(c.title.en, c.title.ar)}</option>)}</select>}
-      <div className="flex flex-wrap gap-2" role="group" aria-label={L('Days', 'الأيام')}>
-        {[6, 0, 1, 2, 3, 4, 5].map((d) => <button key={d} type="button" aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])} className={chip(days.includes(d))}>{dayName(d)}</button>)}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={L('Time', 'الوقت')}>
-        {BANDS.map((b) => <button key={b} type="button" aria-pressed={band === b} onClick={() => setBand(b)} className={chip(band === b)}>{L(BAND_TEXT[b].en, BAND_TEXT[b].ar)}</button>)}
-      </div>
+      <DayBand value={times} onChange={setTimes} />
       {err && <p role="alert" className="text-sm text-rose-700">{err}</p>}
-      <button type="button" disabled={!slug || !days.length || !band || busy} onClick={send} className="min-h-11 w-full rounded-xl bg-indigo-600 font-bold text-white disabled:opacity-40">{L('Tell me when it opens', 'بلّغني لما يفتح')}</button>
+      <button type="button" disabled={!slug || !isFull(times) || busy} onClick={send} className="min-h-11 w-full rounded-xl bg-indigo-600 font-bold text-white disabled:opacity-40">{L('Tell me when it opens', 'بلّغني لما يفتح')}</button>
     </div>
   )
 }

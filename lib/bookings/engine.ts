@@ -511,6 +511,12 @@ export async function cancelByFamily(guardianId: string, bookingId: string) {
   await release(b.id, 'CANCELLED', 'Cancelled by the family · العيلة لغت الحجز')
 }
 
+/** The family left the waiting list: the bookings that waited there are closed too (their enrolment code goes back). */
+export async function closeWaitingBookings(entryIds: string[]) {
+  const rows = await prisma.courseBooking.findMany({ where: { waitingEntryId: { in: entryIds }, status: 'WAITING' }, select: { id: true } })
+  for (const b of rows) await release(b.id, 'CANCELLED', 'The family left the waiting list · العيلة سابت قايمة الانتظار')
+}
+
 /** Staff approve / reject a booking that waits for them (their places only). */
 /** For a booking waiting for its level: the course's levels and the groups that fit the booking's way / place. */
 export async function placementOptions(bookingId: string) {

@@ -18,7 +18,9 @@ import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/F
 import { WelcomeCards } from '@/components/register/WelcomeCards'
 import { NextMonthCard } from '@/components/portal/NextMonthCard'
 import { ReadyPolls, useReadyPolls } from '@/components/portal/ReadyPolls'
-import { GatheringStatus, SeatOffers, TimeVotes, useGathering } from '@/components/portal/GatheringCard'
+import { GatheringStatus, TimeVotes, useGathering } from '@/components/portal/GatheringCard'
+import { SeatOffers } from '@/components/portal/SeatOffers'
+import { WaitingCards } from '@/components/portal/WaitingCard'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -395,7 +397,7 @@ export default function ParentHomePage() {
       {!data.children.length ? <FamilyAccountCard /> : (
         <section data-tip="kids" aria-label={data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')} className="space-y-2">
           <p className="text-sm font-semibold text-slate-700">{data.self ? L('My courses', 'كورساتي') : L('My children', 'أولادي')}{data.children.length > 1 && <span className="font-normal text-slate-400"> · {L('oldest first, always the same place', 'من الأكبر للأصغر — كل واحد في مكانه')}</span>}</p>
-          {data.children.map((k) => <div key={k.id} className="space-y-2"><KidCard k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} onAbsent={setAbsent} onRenewal={() => setSheet('RENEWAL')} wa={data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L(`Hello, about ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `, `أهلاً، بخصوص ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `)) : null} /><GatheringStatus studentId={k.id} /></div>)}
+          {data.children.map((k) => <div key={k.id} className="space-y-2"><KidCard k={k} today={data.today} ar={ar} cancelled={cancelledOf(k.id)} onAbsent={setAbsent} onRenewal={() => setSheet('RENEWAL')} wa={data.contact?.whatsapp ? whatsappLink(data.contact.whatsapp, L(`Hello, about ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `, `أهلاً، بخصوص ${k.firstName}${k.course ? ` (${k.course}${k.level ? ' · ' + k.level : ''})` : ''}: `)) : null} /><GatheringStatus studentId={k.id} /><WaitingCards studentId={k.id} /></div>)}
         </section>
       )}
 

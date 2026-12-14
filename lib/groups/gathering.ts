@@ -12,7 +12,8 @@
  */
 
 import { placeEntry } from '@/lib/waiting/engine'
-import { answerSeat, busyChildren, openSeatOffers, WaitingError } from '@/lib/waiting/offers'
+import { answerSeat, busyChildren, giveSeatTo, openSeatOffers, siblingsFor, WaitingError } from '@/lib/waiting/offers'
+import type { SeatAnswer } from '@/lib/waiting/family-rules'
 import { TURN_ORDER } from '@/lib/waiting/rules'
 import { prisma } from '@/lib/prisma'
 import { addDays, cairoToday, cairoYmd, ymdKey } from '@/lib/dates/cairo'
@@ -155,11 +156,17 @@ export async function fillGathering(groupId: string): Promise<{ offered: number 
 }
 
 /** The family or staff (phone) answers a seat offer. `students` = the children this person may answer for (null = staff). */
-export async function answerOffer(i: { offerId?: string; take?: boolean; userId: string; students: string[] | null }) {
+export async function answerOffer(i: Partial<SeatAnswer> & { userId: string; students: string[] | null }) {
   // a seat freed in a full group (lib/waiting/offers.ts): the same card, the same answer
   if (i.offerId?.startsWith('w:')) {
     try {
-      return await answerSeat({ entryId: i.offerId.slice(2), take: !!i.take, userId: i.userId, students: i.students })
+      const entryId = i.offerId.slice(2)
+      if (!i.take && i.no === 'NOT_INTERESTED' && i.students) {
+        await (await import('@/lib/waiting/family')).leaveWait({ entryId, reason: 'NOT_INTERESTED', userId: i.userId, students: i.students })
+        return { joined: false }
+      }
+      const given = i.take && i.forStudentId && i.students ? await giveSeatTo({ entryId, studentId: i.forStudentId, userId: i.userId, students: i.students }) : entryId
+      return await answerSeat({ entryId: given, take: !!i.take, userId: i.userId, students: i.students })
     } catch (e) {
       throw e instanceof WaitingError ? new GatherError(e.code, e.message, e.status) : e
     }
@@ -176,6 +183,10 @@ export async function answerOffer(i: { offerId?: string; take?: boolean; userId:
   if (!i.take) {
     await claim('DECLINED')
     await fillGathering(o.groupId)
+    if (i.no === 'NOT_INTERESTED') {
+      const g = await prisma.classSection.findUnique({ where: { id: o.groupId }, select: { levelId: true } })
+      if (g?.levelId) await (await import('@/lib/waiting/family')).leaveLevel({ studentId: o.studentId, levelId: g.levelId }, 'NOT_INTERESTED', i.userId)
+    }
     return { joined: false }
   }
   const { groupSeats, withSeatLock } = await import('./capacity')
@@ -405,7 +416,7 @@ export async function familyGathering(studentIds: string[]) {
   const counts = new Map<string, number>()
   for (const h of held) counts.set(h.groupId, (await studentsIn(h.groupId)).length)
   return {
-    offers: offers.map((o) => ({ id: o.id, studentId: o.studentId, child: name.get(o.studentId) ?? '', group: groupLabel(groups.get(o.groupId) ?? null), branch: groups.get(o.groupId)?.campus?.name ?? '', slots: groups.get(o.groupId)?.scheduleSlots ?? [], until: o.offerUntil.toISOString() })),
+    offers: await Promise.all(offers.map(async (o) => ({ id: o.id, studentId: o.studentId, groupId: o.groupId, siblings: o.id.startsWith('w:') ? await siblingsFor(o.id.slice(2), studentIds) : [], child: name.get(o.studentId) ?? '', group: groupLabel(groups.get(o.groupId) ?? null), branch: groups.get(o.groupId)?.campus?.name ?? '', slots: groups.get(o.groupId)?.scheduleSlots ?? [], until: o.offerUntil.toISOString() }))),
     waiting: mine.flatMap((m) => {
       const h = held.find((x) => x.groupId === m.classSectionId)
       return h ? [{ studentId: m.studentId, child: name.get(m.studentId) ?? '', group: groupLabel(groups.get(h.groupId) ?? null), count: counts.get(h.groupId) ?? 0, min: h.minStudents, waitUntil: h.waitUntil }] : []

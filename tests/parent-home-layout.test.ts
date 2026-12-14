@@ -16,6 +16,7 @@ const ALLOWED: Record<string, string> = {
   useSpotlightCardCount: 'needs your answer (count)',
   ReadyPolls: 'needs your answer: does the time of a new group suit (waiting list, agreed 14/12)', useReadyPolls: 'the count of those questions',
   SeatOffers: 'needs your answer (incomplete group, design agreed 13/12)',
+  WaitingCards: 'a strip under the child while he is in the waiting list (agreed 14/12)',
   TimeVotes: 'needs your answer (which times suit, incomplete group, design agreed 13/12)',
   useGathering: 'needs your answer (count)',
   GatheringStatus: 'a strip under the child while the group is being completed (design agreed 13/12)',

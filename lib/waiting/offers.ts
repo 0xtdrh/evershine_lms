@@ -21,14 +21,14 @@ export class WaitingError extends Error {
 }
 const ended = () => new WaitingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص')
 
-/** Of these children, who cannot be offered a seat of this level now: an open offer somewhere, or already in a group of the level. */
+/** Of these children, who cannot be offered a seat of this level now: an open offer somewhere, or already in a group of the level (a recorded course is not a group). */
 export async function busyChildren(studentIds: string[], levelId: string | null): Promise<Set<string>> {
   if (!studentIds.length) return new Set()
   const now = new Date()
   const [gather, seats, inGroup] = await Promise.all([
     prisma.gatherOffer.findMany({ where: { studentId: { in: studentIds }, status: 'OFFERED', offerUntil: { gt: now } }, select: { studentId: true } }),
     prisma.waitingListEntry.findMany({ where: { studentId: { in: studentIds }, status: 'WAITING', offerUntil: { gt: now }, levelId }, select: { studentId: true } }),
-    levelId ? prisma.studentEnrollment.findMany({ where: { studentId: { in: studentIds }, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, classSection: { levelId, status: 'ACTIVE' } }, select: { studentId: true } }) : [],
+    levelId ? prisma.studentEnrollment.findMany({ where: { studentId: { in: studentIds }, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, classSection: { levelId, status: 'ACTIVE', kind: 'GROUP' } }, select: { studentId: true } }) : [],
   ])
   return new Set([...gather, ...seats, ...inGroup].map((x) => x.studentId))
 }
@@ -178,6 +178,37 @@ export async function openSeatOffers(studentIds: string[]) {
   if (!studentIds.length) return []
   const rows = await prisma.waitingListEntry.findMany({ where: { studentId: { in: studentIds }, status: 'WAITING', offerUntil: { gt: new Date() } }, orderBy: { offerUntil: 'asc' }, select: { id: true, studentId: true, classSectionId: true, offerGroupId: true, offerUntil: true } })
   return rows.filter((r) => offerGroup(r)).map((r) => ({ id: `w:${r.id}`, studentId: r.studentId, groupId: offerGroup(r)!, offerUntil: r.offerUntil! }))
+}
+
+const SIBLING = (e: { levelId: string | null; campusId: string }, groupId: string) => ({ status: 'WAITING' as const, levelId: e.levelId, campusId: e.campusId, student: { isActive: true }, OR: [{ classSectionId: null }, { classSectionId: groupId }] })
+
+/** The other children of the family who wait in the same queue: the parents may give the seat to one of them (WQ19). */
+export async function siblingsFor(entryId: string, students: string[]): Promise<{ studentId: string; child: string }[]> {
+  const e = await prisma.waitingListEntry.findUnique({ where: { id: entryId }, select: { studentId: true, levelId: true, campusId: true, classSectionId: true, offerGroupId: true } })
+  const groupId = e && offerGroup(e)
+  const others = students.filter((s) => s !== e?.studentId)
+  if (!e || !groupId || !others.length) return []
+  const rows = await prisma.waitingListEntry.findMany({ where: { ...SIBLING(e, groupId), studentId: { in: others } }, distinct: ['studentId'], orderBy: TURN_ORDER, select: { studentId: true, student: { select: { firstName: true } } } })
+  const busy = await busyChildren(rows.map((r) => r.studentId), e.levelId)
+  return rows.filter((r) => !busy.has(r.studentId)).map((r) => ({ studentId: r.studentId, child: r.student.firstName }))
+}
+
+/** The seat kept for one child is given to his sibling, until the same hour; the first keeps his place in line. Returns the sibling's entry. */
+export async function giveSeatTo(i: { entryId: string; studentId: string; userId: string; students: string[] }): Promise<string> {
+  const e = await prisma.waitingListEntry.findUnique({ where: { id: i.entryId }, select: { id: true, studentId: true, levelId: true, campusId: true, classSectionId: true, offerGroupId: true, offerUntil: true } })
+  if (!e || !i.students.includes(e.studentId)) throw new WaitingError('NOT_FOUND', 'Offer not found · العرض مش موجود', 404)
+  const now = new Date(), groupId = offerGroup(e), until = e.offerUntil
+  if (!groupId || !until || until <= now) throw ended()
+  if (!(await siblingsFor(e.id, i.students)).some((s) => s.studentId === i.studentId)) throw new WaitingError('NOT_SIBLING', 'This child does not wait in the same queue · الطفل ده مش مستني في نفس الطابور')
+  const to = (await prisma.waitingListEntry.findFirst({ where: { ...SIBLING(e, groupId), studentId: i.studentId }, orderBy: TURN_ORDER, select: { id: true } }))!
+  await prisma.$transaction(async (tx) => {
+    const a = await tx.waitingListEntry.updateMany({ where: { id: e.id, status: 'WAITING', offerUntil: until }, data: { offerUntil: null, missedOffers: 0 } })
+    const b = await tx.waitingListEntry.updateMany({ where: { id: to.id, status: 'WAITING', OR: [{ offerUntil: null }, { offerUntil: { lte: now } }] }, data: { offeredAt: now, offerUntil: until, offerGroupId: groupId } })
+    if (!a.count || !b.count) throw ended()
+  })
+  // no groupId in the first child's line: he is still asked when another seat of this group is free
+  await logWaiting([{ entryId: e.id, studentId: e.studentId, kind: 'REFUSE', detail: { sibling: i.studentId }, userId: i.userId }, { entryId: to.id, studentId: i.studentId, kind: 'OFFER', detail: { groupId, sibling: e.studentId, until: until.toISOString() }, userId: i.userId }])
+  return to.id
 }
 
 /** «Take the seat» / «leave it». students = the children this person answers for (null = the desk, its places checked before). */

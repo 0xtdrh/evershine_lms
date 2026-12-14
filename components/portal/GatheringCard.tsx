@@ -2,7 +2,6 @@
 
 /**
  * Incomplete group at month end (owner 13/12) on the parent home.
- * SeatOffers      — «a seat for X»: take it or leave it (inside «needs your answer»).
  * TimeVotes       — two groups join: which times suit? (tick all that suit, or choose another solution)
  * GatheringStatus — the child's group is being completed: the seat is kept and there is no invoice.
  */
@@ -18,42 +17,14 @@ import type { VoteOption } from '@/lib/groups/gather-join-rules'
 import { VoteForm, type OtherGroup, type VoteBody } from '@/components/groups/incomplete/VoteForm'
 
 interface Vote { gatheringId: string; studentId: string; child: string; group: string; until: string; options: VoteOption[]; others: OtherGroup[]; answer: { picks: string[]; wish: string | null } | null }
+export interface SeatOffer { id: string; groupId: string; studentId: string; child: string; siblings: { studentId: string; child: string }[]; group: string; branch: string; slots: Slot[]; until: string }
 interface Data {
   votes: Vote[]
-  offers: { id: string; studentId: string; child: string; group: string; branch: string; slots: Slot[]; until: string }[]
+  offers: SeatOffer[]
   waiting: { studentId: string; child: string; group: string; count: number; min: number; waitUntil: string }[]
 }
 
 export const useGathering = (enabled = true) => useQuery({ enabled, queryKey: ['family-gathering'], queryFn: () => fetchApi<Data>('/api/guardian-portal/gathering'), staleTime: 60_000, retry: false })
-
-export function SeatOffers() {
-  const { dir } = useI18n()
-  const qc = useQueryClient()
-  const { data } = useGathering()
-  const send = useMutation({
-    mutationFn: (b: { offerId: string; take: boolean }) => fetchApi<{ joined: boolean }>('/api/guardian-portal/gathering', { method: 'POST', body: JSON.stringify(b) }),
-    onSuccess: (r) => { notify.success(r.joined ? L('The seat is yours', 'المكان بقى بتاعكم') : L('Thank you — you stay on the waiting list', 'شكرًا، ومكانكم في قايمة الانتظار زي ما هو')); void qc.invalidateQueries() },
-    onError: (e: Error) => { notify.error(e.message); void qc.invalidateQueries({ queryKey: ['family-gathering'] }) },
-  })
-  if (!data?.offers.length) return null
-  return (
-    <>
-      {data.offers.map((o) => (
-        <div key={o.id} className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50 p-4" data-testid="seat-offer">
-          <div>
-            <p className="font-bold text-sky-950">{L(`A seat for ${o.child}`, `فيه مكان لـ ${o.child}`)}</p>
-            <p className="text-sm text-sky-900">{[o.group, compactSlots(o.slots, dayName, dir === 'rtl'), o.branch].filter(Boolean).join(' · ')}</p>
-            <p className="mt-1 text-xs text-sky-900">{L('Kept for you until', 'محجوز ليك لحد')} {new Date(o.until).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'long', hour: 'numeric', minute: '2-digit' })}</p>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" disabled={send.isPending} onClick={() => send.mutate({ offerId: o.id, take: true })} className="min-h-11 flex-1 rounded-xl bg-sky-700 text-sm font-bold text-white disabled:opacity-60">{L('Take the seat', 'احجز المكان')}</button>
-            <button type="button" disabled={send.isPending} onClick={() => send.mutate({ offerId: o.id, take: false })} className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 disabled:opacity-60">{L('Not this time', 'مش المرة دي')}</button>
-          </div>
-        </div>
-      ))}
-    </>
-  )
-}
 
 function TimeVote({ v }: { v: Vote }) {
   useI18n()

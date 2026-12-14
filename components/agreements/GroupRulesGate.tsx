@@ -13,7 +13,8 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
-import { SeatOffers, useGathering } from '@/components/portal/GatheringCard'
+import { useGathering } from '@/components/portal/GatheringCard'
+import { SeatOffers } from '@/components/portal/SeatOffers'
 import { Armchair, ListChecks, Loader2 } from 'lucide-react'
 
 interface Pending { groupId: string; studentId: string; student: string; group: string; place: string; level: string; updated: boolean; items: { source: string; en: string; ar: string }[]; hash: string }

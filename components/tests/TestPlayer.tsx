@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Share2 } from 'lucide-react'
+import { shareLink } from '@/lib/share-link'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { seatsLeftText, type Card } from '@/lib/register/rules'
@@ -173,8 +174,7 @@ export function ResultCard({ r, showSuggestions, back }: { r: Result; showSugges
 Register with my code ${r.refCode}`, `
 سجّل بالكود بتاعي ${r.refCode}`) : ''
     const text = L(`${r.childName ?? 'My child'}: ${o?.titleEn ?? ''} ${o?.emoji ?? ''} — TechNova`, `${r.childName ?? 'ابني'}: ${o?.titleAr ?? ''} ${o?.emoji ?? ''} — TechNova`) + code
-    try { if (navigator.share) { await navigator.share({ title: 'TechNova', text, url }); return } } catch { /* closed */ }
-    window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener')
+    await shareLink(text, url)
   }
   const registerHref = `/register${o?.courseSlug ? `?course=${encodeURIComponent(o.courseSlug)}&src=test` : '?src=test'}`
   return (

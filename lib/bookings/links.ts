@@ -8,9 +8,12 @@ export async function listingForGroup(groupId: string): Promise<string | null> {
     where: { id: groupId, status: 'ACTIVE', isActive: true, kind: 'GROUP' },
     select: { level: { select: { subjectId: true, subject: { select: { trackId: true } } } } },
   })
-  if (!g?.level) return null
+  return g?.level ? listingForLevel({ subjectId: g.level.subjectId, trackId: g.level.subject?.trackId ?? null }) : null
+}
+
+export async function listingForLevel(l: { subjectId: string; trackId: string | null }): Promise<string | null> {
   const listings = await prisma.courseListing.findMany({
-    where: { show: true, OR: [{ refType: 'COURSE', refId: g.level.subjectId }, ...(g.level.subject?.trackId ? [{ refType: 'TRACK', refId: g.level.subject.trackId }] : [])] },
+    where: { show: true, OR: [{ refType: 'COURSE', refId: l.subjectId }, ...(l.trackId ? [{ refType: 'TRACK', refId: l.trackId }] : [])] },
     select: { slug: true, refType: true },
   })
   return (listings.find((l) => l.refType === 'COURSE') ?? listings[0])?.slug ?? null

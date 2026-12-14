@@ -26,7 +26,7 @@ export async function saveWaitingSettings(next: Parameters<typeof mergeWaiting>[
 }
 
 /** Open groups of these levels with their real seats (offers and unpaid seats count as taken). */
-async function openGroups(levelIds: string[], campusIds: string[]) {
+export async function openGroups(levelIds: string[], campusIds: string[]) {
   if (!levelIds.length) return []
   const rows = await prisma.classSection.findMany({
     where: { levelId: { in: levelIds }, campusId: { in: campusIds }, kind: 'GROUP', status: 'ACTIVE', isActive: true, cancelledAt: null },
