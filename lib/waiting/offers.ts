@@ -34,7 +34,7 @@ export async function busyChildren(studentIds: string[], levelId: string | null)
 }
 
 /** The desk that works on this queue. */
-async function tellDesk(campusId: string, entryId: string, t: { title: string; titleAr: string; message: string; messageAr: string }) {
+export async function tellDesk(campusId: string, entryId: string, t: { title: string; titleAr: string; message: string; messageAr: string }) {
   const { notifyUsers, usersWithPermission } = await import('@/lib/notifications/events')
   await notifyUsers(await usersWithPermission('waiting_list', 'update', campusId), 'WAITING_CALL', { ...t, relatedId: entryId })
 }

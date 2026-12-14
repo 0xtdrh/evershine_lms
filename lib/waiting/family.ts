@@ -8,8 +8,8 @@ import { ALL_PLACES } from '@/lib/places/rules'
 import { cityOf } from '@/lib/places/egypt'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { listingForLevel } from '@/lib/bookings/links'
-import { WaitingError } from './offers'
-import { leaveQueue } from './engine'
+import { busyChildren, keepSeats, tellDesk, WaitingError } from './offers'
+import { leaveQueue, logWaiting } from './engine'
 import { openGroups, queues, waitingSettings } from './queues'
 import { queueKey } from './queues-rules'
 import { TURN_ORDER, type LeaveReason } from './rules'
@@ -19,18 +19,19 @@ import type { FamilyTimes } from './family-rules'
 const notFound = () => new WaitingError('NOT_FOUND', 'Not in the waiting list any more · مابقاش في قايمة الانتظار', 404)
 
 /** Another branch of the same city (or online) with a seat and nobody waiting there before him, and the recorded course. */
-async function meanwhile(w: { studentId: string; campusId: string; subjectId: string; levelId: string; city: string }, slug: string | null) {
-  const [places, recorded, has] = await Promise.all([
+async function meanwhile(w: { id: string; studentId: string; campusId: string; levelId: string; city: string }) {
+  const [places, recorded, has, asked] = await Promise.all([
     prisma.campus.findMany({ where: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] }, partnerId: null, id: { not: w.campusId } }, select: { id: true, name: true, kind: true, city: true } }),
-    slug ? prisma.recordedCourse.findFirst({ where: { levelId: w.levelId, isActive: true }, select: { id: true } }) : null,
+    prisma.recordedCourse.findFirst({ where: { levelId: w.levelId, isActive: true }, select: { id: true } }),
     prisma.studentEnrollment.count({ where: { studentId: w.studentId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, classSection: { kind: 'RECORDED', levelId: w.levelId } } }),
+    prisma.waitingEvent.count({ where: { entryId: w.id, kind: 'ASK' } }),
   ])
   const near = places.filter((p) => p.kind === 'ONLINE' || (cityOf(p.city) ? p.city : w.city) === w.city)
   const queued = new Set((await prisma.waitingListEntry.findMany({ where: { status: 'WAITING', levelId: w.levelId, campusId: { in: near.map((p) => p.id) } }, distinct: ['campusId'], select: { campusId: true } })).map((e) => e.campusId))
-  const groups = slug ? (await openGroups([w.levelId], near.filter((p) => !queued.has(p.id)).map((p) => p.id))).filter((g) => g.joinable && (g.free === null || g.free > 0)).slice(0, 2) : []
+  const groups = (await openGroups([w.levelId], near.filter((p) => !queued.has(p.id)).map((p) => p.id))).filter((g) => g.joinable && (g.free === null || g.free > 0)).slice(0, 2)
   return {
-    groups: groups.map((g) => ({ id: g.id, branch: places.find((p) => p.id === g.campusId)!.name, slots: cleanSlots(g.scheduleSlots), link: `/book/${g.id}` })),
-    recorded: recorded && !has ? `/dashboard/my-children?book=${encodeURIComponent(slug!)}` : null,
+    groups: groups.map((g) => ({ id: g.id, branch: places.find((p) => p.id === g.campusId)!.name, slots: cleanSlots(g.scheduleSlots) })),
+    recorded: !recorded || has ? null : asked ? 'ASKED' as const : 'OPEN' as const,
   }
 }
 
@@ -67,13 +68,15 @@ export async function familyWaits(studentIds: string[], guardianId: string | nul
       gathered: q && (q.state === 'FILLING' || q.state === 'READY') ? { count: q.waiting, needed: q.needed } : null,
       offered: mine.some((x) => x.offerUntil && x.offerUntil > now),
       times: r.levelId ? (await wantedTimes(r.levelId, [r.studentId])).map(({ days, band }) => ({ days, band }))[0] ?? null : null,
-      meanwhile: own && r.levelId ? await meanwhile({ ...r, levelId: r.levelId, city: cityOf(r.campus.city) ? r.campus.city! : settings.city }, slug) : { groups: [], recorded: null },
+      meanwhile: own && r.levelId ? await meanwhile({ ...r, levelId: r.levelId, city: cityOf(r.campus.city) ? r.campus.city! : settings.city }) : { groups: [], recorded: null },
       friend: slug ? { path: `/register?course=${encodeURIComponent(slug)}${refCode ? `&ref=${encodeURIComponent(refCode)}` : ''}`, code: refCode } : null,
     })
   }
   return out
 }
 export type FamilyWait = Awaited<ReturnType<typeof familyWaits>>[number]
+
+const cityFor = async (campusId: string) => { const c = await prisma.campus.findUnique({ where: { id: campusId }, select: { city: true, kind: true, partnerId: true } }); return c?.kind === 'MAIN' && !c.partnerId ? (cityOf(c.city) ? c.city! : (await waitingSettings()).city) : null }
 
 const entryOf = async (entryId: string, students: string[]) => {
   const e = await prisma.waitingListEntry.findUnique({ where: { id: entryId }, select: { id: true, studentId: true, campusId: true, subjectId: true, levelId: true, status: true, subject: { select: { trackId: true } }, student: { select: { firstName: true } } } })
@@ -106,6 +109,33 @@ export async function timesAfterNo(i: { offerId: string; times: FamilyTimes; use
     entryId = o && g?.levelId ? (await prisma.waitingListEntry.findFirst({ where: { studentId: o.studentId, levelId: g.levelId, status: 'WAITING' }, orderBy: TURN_ORDER, select: { id: true } }))?.id : undefined
   }
   return entryId ? saveWaitTimes({ ...i, entryId }) : { saved: false }
+}
+
+/** «A seat in another branch»: it is kept for him like any offer, and the family answers it in «needs your answer». His place in line stays. */
+export async function takeElsewhere(i: { entryId: string; groupId: string; userId: string; students: string[] }) {
+  const e = await entryOf(i.entryId, i.students)
+  const city = await cityFor(e.campusId)
+  const gone = () => new WaitingError('NO_SEAT', 'This seat has just been taken · المكان ده اتاخد حالًا')
+  if (!e.levelId || !city || (await busyChildren([e.studentId], e.levelId)).size) throw gone()
+  if (!(await meanwhile({ ...e, levelId: e.levelId, city })).groups.some((g) => g.id === i.groupId)) throw gone()
+  const g = await prisma.classSection.findUniqueOrThrow({ where: { id: i.groupId }, select: { id: true, className: true, sectionName: true, campusId: true } })
+  if (!(await keepSeats([{ id: e.id, studentId: e.studentId, offeredAt: null }], g, i.userId))) throw gone()
+  return { kept: true }
+}
+
+/** «We start with the recorded course»: the desk is told once and calls the family; he keeps waiting. */
+export async function askRecorded(i: { entryId: string; userId: string; students: string[] }) {
+  const e = await entryOf(i.entryId, i.students)
+  const city = await cityFor(e.campusId)
+  const now = e.levelId && city ? (await meanwhile({ ...e, levelId: e.levelId, city })).recorded : null
+  if (!now) throw new WaitingError('NO_RECORDED', 'No recorded course for this level · مفيش كورس مسجّل للمستوى ده')
+  if (now === 'ASKED') return { asked: true }
+  await logWaiting([{ entryId: e.id, studentId: e.studentId, kind: 'ASK', detail: { recorded: true }, userId: i.userId }])
+  await tellDesk(e.campusId, e.id, {
+    title: `${e.student.firstName}: the family wants the recorded course while waiting`, message: 'Call them with the details. The place in line stays the same.',
+    titleAr: `${e.student.firstName}: العيلة عايزة تبدأ بالكورس المسجّل لحد ما ييجي الدور`, messageAr: 'كلّموهم بالتفاصيل. دوره في القايمة زي ما هو.',
+  })
+  return { asked: true }
 }
 
 /** «We do not wait any more»: every row of this queue closes with the reason, with the booking it came from; a kept seat goes to the next family. */

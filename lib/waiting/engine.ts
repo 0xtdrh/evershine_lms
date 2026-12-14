@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { offerGroup, priorityOf, type LeaveReason, type WaitingSource } from './rules'
 
 type Db = Prisma.TransactionClient | typeof prisma
-export type EventKind = 'JOIN' | 'MOVE' | 'OFFER' | 'TAKE' | 'REFUSE' | 'MISS' | 'SKIP' | 'PLACE' | 'LEAVE' | 'BACK'
+export type EventKind = 'JOIN' | 'MOVE' | 'OFFER' | 'TAKE' | 'REFUSE' | 'MISS' | 'SKIP' | 'PLACE' | 'LEAVE' | 'BACK' | 'ASK'
 
 /** The log never breaks the step itself. */
 export async function logWaiting(rows: { entryId: string; studentId: string; kind: EventKind; detail?: Prisma.InputJsonValue; userId?: string | null }[], db: Db = prisma) {

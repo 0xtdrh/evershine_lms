@@ -22,6 +22,7 @@ const KIND: Record<string, () => string> = {
   JOIN: () => L('Joined the list', 'دخل القايمة'),
   OFFER: () => L('A seat was offered', 'اتعرض عليه مكان'),
   TAKE: () => L('Took the seat', 'خد المكان'),
+  ASK: () => L('The family asked to start with the recorded course', 'العيلة عايزة تبدأ بالكورس المسجّل'),
   REFUSE: () => L('Left the seat, kept his place in line', 'ساب المكان ودوره محفوظ'),
   SKIP: () => L('Not chosen for a new group, kept his place in line', 'ماتختارش لجروب جديد ودوره محفوظ'),
   MISS: () => L('No answer, kept his place in line', 'ماردش ودوره محفوظ'),

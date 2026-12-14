@@ -7,9 +7,8 @@
  */
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, Clock, MapPin, MonitorPlay, Share2 } from 'lucide-react'
+import { Clock, MapPin, MonitorPlay, Share2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { shareLink } from '@/lib/share-link'
@@ -25,6 +24,13 @@ import { DayBand, isFull, type DayBandValue } from '@/components/register/DayBan
 const KEY = ['family-waiting']
 const useWaits = () => useQuery({ queryKey: KEY, queryFn: () => fetchApi<FamilyWait[]>('/api/guardian-portal/waiting'), staleTime: 60_000, retry: false })
 const row = 'flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-800'
+const act = 'min-h-11 shrink-0 px-1 font-semibold text-[#1E7FA0] disabled:opacity-50'
+const DONE: Record<FamilyStep['do'], () => string> = {
+  TIMES: () => L('Saved. We look for a group at your times', 'اتسجلت. هندوّر على جروب في مواعيدكم'),
+  SEAT: () => L('The seat is kept for you. Answer at the top of the page', 'المكان اتحجز ليكم. ردوا من أول الصفحة'),
+  RECORDED: () => L('We got it. The branch will call you', 'وصلنا. الفرع هيكلمكم'),
+  LEAVE: () => L('Done. Come back any time', 'تمام. أهلاً بيكم في أي وقت'),
+}
 
 function WaitingCard({ w }: { w: FamilyWait }) {
   const { dir } = useI18n()
@@ -34,9 +40,10 @@ function WaitingCard({ w }: { w: FamilyWait }) {
   const send = useMutation({
     mutationFn: (b: FamilyStep) => fetchApi('/api/guardian-portal/waiting', { method: 'POST', body: JSON.stringify(b) }),
     onSuccess: async (_r, b) => {
-      notify.success(b.do === 'TIMES' ? L('Saved. We look for a group at your times', 'اتسجلت. هندوّر على جروب في مواعيدكم') : L('Done. Come back any time', 'تمام. أهلاً بيكم في أي وقت'))
+      notify.success(DONE[b.do](), { id: 'waiting-card' })
       setSheet(null)
-      await qc.invalidateQueries({ queryKey: b.do === 'TIMES' ? KEY : undefined })
+      if (b.do === 'SEAT') window.scrollTo({ top: 0, behavior: 'smooth' })
+      await qc.invalidateQueries({ queryKey: b.do === 'TIMES' || b.do === 'RECORDED' ? KEY : undefined })
     },
     onError: (e: Error) => { notify.error(e.message); void qc.invalidateQueries({ queryKey: KEY }) },
   })
@@ -68,9 +75,19 @@ function WaitingCard({ w }: { w: FamilyWait }) {
       )}
       {(w.meanwhile.groups.length > 0 || w.meanwhile.recorded) && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-slate-600">{L('Without waiting', 'من غير انتظار')}</p>
-          {w.meanwhile.groups.map((x) => <a key={x.id} href={x.link} className={row}><MapPin className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden /><span className="min-w-0 flex-1">{[x.branch, compactSlots(x.slots, dayName, dir === 'rtl')].filter(Boolean).join(' · ')}</span><ChevronLeft className="h-4 w-4 shrink-0 text-slate-400 ltr:rotate-180" aria-hidden /></a>)}
-          {w.meanwhile.recorded && <Link href={w.meanwhile.recorded} className={row}><MonitorPlay className="h-4 w-4 shrink-0 text-violet-700" aria-hidden /><span className="min-w-0 flex-1">{L('Start with the recorded course, your place stays', 'ابدأوا بالكورس المسجّل، ودوركم زي ما هو')}</span><ChevronLeft className="h-4 w-4 shrink-0 text-slate-400 ltr:rotate-180" aria-hidden /></Link>}
+          <p className="text-xs font-semibold text-slate-600">{L('Until your turn comes (the place stays)', 'لحد ما ييجي الدور (ودوركم محفوظ)')}</p>
+          {w.meanwhile.groups.map((x) => (
+            <div key={x.id} className={row}>
+              <MapPin className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden /><span className="min-w-0 flex-1">{[x.branch, compactSlots(x.slots, dayName, dir === 'rtl')].filter(Boolean).join(' · ')}</span>
+              <button type="button" disabled={send.isPending} onClick={() => send.mutate({ do: 'SEAT', entryId: w.entryId, groupId: x.id })} className={act}>{L('Keep the seat', 'احجز المكان')}</button>
+            </div>
+          ))}
+          {w.meanwhile.recorded && (
+            <div className={row}>
+              <MonitorPlay className="h-4 w-4 shrink-0 text-violet-700" aria-hidden /><span className="min-w-0 flex-1">{L('Start with the recorded course', 'ابدأوا بالكورس المسجّل')}</span>
+              {w.meanwhile.recorded === 'ASKED' ? <span className="shrink-0 text-xs text-slate-600">{L('We will call you', 'هنكلمكم')}</span> : <button type="button" disabled={send.isPending} onClick={() => send.mutate({ do: 'RECORDED', entryId: w.entryId })} className={act}>{L('We want it', 'عايزينه')}</button>}
+            </div>
+          )}
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -30,10 +30,10 @@ function OfferCard({ seats }: { seats: SeatOffer[] }) {
   const send = useMutation({
     mutationFn: async (list: SeatAnswer[]) => { for (const b of list) await fetchApi('/api/guardian-portal/gathering', { method: 'POST', body: JSON.stringify(b) }) },
     onSuccess: (_r, list) => {
-      notify.success(list.some((b) => b.take) ? L('The seat is yours', 'المكان بقى بتاعكم') : list[0].no === 'NOT_INTERESTED' ? L('Done. Come back any time', 'تمام، خرجتوا من القايمة. أهلاً بيكم في أي وقت') : L('Thank you. Your place in line is the same', 'شكرًا. دوركم زي ما هو'))
+      notify.success(list.some((b) => b.take) ? L('The seat is yours', 'المكان بقى بتاعكم') : list[0].no === 'NOT_INTERESTED' ? L('Done. Come back any time', 'تمام، خرجتوا من القايمة. أهلاً بيكم في أي وقت') : L('Thank you. Your place in line is the same', 'شكرًا. دوركم زي ما هو'), { id: 'seat-answer' })
       void qc.invalidateQueries()
     },
-    onError: (e: Error) => { notify.error(e.message); void qc.invalidateQueries({ queryKey: ['family-gathering'] }) },
+    onError: (e: Error) => { notify.error(e.message, { id: 'seat-answer' }); void qc.invalidateQueries({ queryKey: ['family-gathering'] }) },
   })
   const pick = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : seats.length === 1 ? [id] : c.length < seats.length ? [...c, id] : c))
   const take = () => {

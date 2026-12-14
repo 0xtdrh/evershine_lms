@@ -12,6 +12,10 @@ export type FamilyTimes = z.infer<typeof timesSchema>
 const id = z.string().min(5).max(45)
 export const familyStepSchema = z.discriminatedUnion('do', [
   z.object({ do: z.literal('TIMES'), entryId: id, times: timesSchema }),
+  /** a free seat of another branch, shown on his card */
+  z.object({ do: z.literal('SEAT'), entryId: id, groupId: id }),
+  /** he would like to start with the recorded course: the branch calls */
+  z.object({ do: z.literal('RECORDED'), entryId: id }),
   z.object({ do: z.literal('LEAVE'), entryId: id, reason: z.enum(FAMILY_LEAVE_REASONS) }),
 ])
 export type FamilyStep = z.infer<typeof familyStepSchema>
