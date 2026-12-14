@@ -12,8 +12,9 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers } from '@/lib/notifications/events'
 import { loadPlaces, staffOfPlaceOptions } from '@/lib/places/server'
 import { canonPhone } from '@/lib/forms/rules'
+import { queueKey } from '@/lib/waiting/queues-rules'
 import { DEFAULT_BODY_STAGES, cleanStages, type BodyStage } from './bodies'
-import { staffNames } from '@/lib/contacts/contact-log'
+import { logContact, staffNames } from '@/lib/contacts/contact-log'
 import { DEFAULT_HOURS, addWorkingHours, interest, nextStep, stageOf, workOrder, type EventKind, type JourneyEvent, type WorkHours } from './journey'
 
 type User = { id: string; role: string }
@@ -122,16 +123,19 @@ async function eventsOf(c: { id: string; guardianId: string | null }): Promise<J
   if (!c.guardianId) return out
   const g = await prisma.guardian.findUnique({ where: { id: c.guardianId }, select: { students: { select: { id: true } } } })
   const studentIds = g?.students.map((s) => s.id) ?? []
-  const [bookings, paid, enr, months] = await Promise.all([
+  const [bookings, waits, paid, enr, months] = await Promise.all([
     prisma.courseBooking.findMany({ where: { guardianId: c.guardianId }, select: { status: true, levelId: true, createdAt: true } }),
+    studentIds.length ? prisma.waitingListEntry.findMany({ where: { studentId: { in: studentIds }, status: 'WAITING' }, select: { createdAt: true } }) : [],
     studentIds.length ? prisma.feeInvoice.findMany({ where: { studentId: { in: studentIds }, status: 'PAID' }, select: { updatedAt: true }, orderBy: { updatedAt: 'asc' }, take: 3 }) : [],
     studentIds.length ? prisma.studentEnrollment.findMany({ where: { studentId: { in: studentIds }, status: 'ACTIVE' }, select: { createdAt: true } }) : [],
     studentIds.length ? prisma.feeInvoice.count({ where: { studentId: { in: studentIds }, status: 'PAID' } }) : 0,
   ])
   for (const b of bookings) {
     if (b.levelId) out.push({ kind: 'LEVEL_SET', at: b.createdAt })
-    if (['HOLD', 'CONFIRMED', 'WAITING', 'REVIEW', 'PLACEMENT'].includes(b.status)) out.push({ kind: 'BOOKED', at: b.createdAt })
+    if (['HOLD', 'CONFIRMED', 'REVIEW', 'PLACEMENT'].includes(b.status)) out.push({ kind: 'BOOKED', at: b.createdAt })
   }
+  // a booking that waits has its place in the queue: one of the two is enough
+  for (const w of waits.length ? waits : bookings.filter((b) => b.status === 'WAITING')) out.push({ kind: 'QUEUED', at: w.createdAt })
   if (paid[0]) out.push({ kind: 'PAID', at: paid[0].updatedAt })
   if (enr[0]) out.push({ kind: 'FIRST_SESSION', at: enr[0].createdAt })
   if (months >= 2 && paid[1]) out.push({ kind: 'MONTH_DONE', at: paid[1].updatedAt })
@@ -210,7 +214,7 @@ export async function getContact(user: User, id: string) {
   const forms = await prisma.formResponse.findMany({ where: { OR: [{ phone: c.phone ?? '-' }, ...(c.guardianId ? [{ guardianId: c.guardianId }] : [])] }, select: { id: true, formId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 })
   const formNames = await prisma.formDef.findMany({ where: { id: { in: forms.map((f) => f.formId) } }, select: { id: true, titleEn: true, titleAr: true } })
   return {
-    ...c, heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
+    ...c, waits: await waitsOf(c.guardianId), heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
     events: events.map((e) => ({ ...e, by: e.byUserId ? names.get(e.byUserId) ?? null : null })),
     tasks, opportunities: opps,
     forms: forms.map((f) => ({ ...f, title: formNames.find((n) => n.id === f.formId) ?? null })),
@@ -227,6 +231,13 @@ export type ActionInput =
   | { type: 'TASK_DONE'; taskId: string }
   | { type: 'EDIT'; name?: string; orgName?: string | null; email?: string | null; kind?: Kind; campusId?: string | null; note?: string | null }
 
+/** The same call in the contact log of the children who wait, so the desk sees it on the queue (never back into this file). */
+async function mirrorCall(guardianId: string | null, channel: 'CALL' | 'WHATSAPP', outcome: string | null, note: string | null, userId: string) {
+  for (const studentId of new Set((await waitsOf(guardianId)).map((w) => w.studentId))) {
+    await logContact({ studentId, guardianId, channel, reason: 'WAITING', summary: note || (outcome === 'NO_ANSWER' ? 'No answer · ماردوش' : 'Contacted · اتكلموا'), userId, fromCrm: true }).catch((e) => console.error('[CRM_CALL]', e))
+  }
+}
+
 export async function act(user: User, id: string, a: ActionInput) {
   const c = await prisma.crmContact.findFirst({ where: { AND: [{ id }, await whereFor(user)] } })
   if (!c) throw new CrmError('NOT_FOUND', 'Not found · مش موجود')
@@ -237,6 +248,7 @@ export async function act(user: User, id: string, a: ActionInput) {
       await prisma.crmEvent.create({ data: { contactId: id, kind, outcome: a.outcome ?? null, note: a.note ?? null, byUserId: user.id } })
       if (a.outcome === 'INTERESTED') await prisma.crmEvent.create({ data: { contactId: id, kind: 'REPLY', byUserId: user.id } })
       if (a.channel !== 'NOTE') await prisma.crmContact.update({ where: { id }, data: { lastContactAt: now, ...(c.firstContactAt ? {} : { firstContactAt: now }) } })
+      if (a.channel !== 'NOTE') await mirrorCall(c.guardianId, a.channel, a.outcome ?? null, a.note ?? null, user.id)
       break
     }
     case 'NOT_NOW': {
@@ -308,6 +320,33 @@ export async function todayCounts(user: User) {
 export async function wakeNotNow() {
   const r = await prisma.crmContact.updateMany({ where: { status: 'NOT_NOW', notNowUntil: { lte: new Date() } }, data: { status: 'OPEN' } })
   return r.count
+}
+
+/** A call / WhatsApp logged elsewhere (child's page, waiting list): one line here, and the family counts as contacted. */
+export async function contactedFamily(v: { studentId: string; guardianId?: string | null; channel: 'CALL' | 'WHATSAPP'; outcome: 'ANSWERED' | 'NO_ANSWER' | null; note: string; userId: string | null; logId: string }) {
+  const c = await prisma.crmContact.findFirst({ where: { guardianId: v.guardianId ?? { in: (await guardiansOf([v.studentId])).map((g) => g.id) } }, select: { id: true, firstContactAt: true } })
+  if (!c) return
+  const now = new Date()
+  await prisma.crmEvent.create({ data: { contactId: c.id, kind: v.channel, outcome: v.outcome, note: v.note, refType: 'CONTACT_LOG', refId: v.logId, byUserId: v.userId } })
+  await prisma.crmContact.update({ where: { id: c.id }, data: { lastContactAt: now, ...(c.firstContactAt ? {} : { firstContactAt: now }) } })
+  await refresh(c.id)
+}
+
+const guardiansOf = (studentIds: string[]) => prisma.guardian.findMany({ where: { students: { some: { id: { in: studentIds } } } }, select: { id: true } })
+
+/** A child joined or left a queue: the stage of his family's file follows at once. Never throws. */
+export async function refreshFamilies(studentIds: string[]) {
+  try {
+    const files = await prisma.crmContact.findMany({ where: { guardianId: { in: (await guardiansOf(studentIds)).map((g) => g.id) } }, select: { id: true } })
+    for (const f of files) await refresh(f.id)
+  } catch (e) { console.error('[CRM_WAITING]', e) }
+}
+
+/** The family's children in the waiting list, for its file. */
+async function waitsOf(guardianId: string | null) {
+  if (!guardianId) return []
+  const rows = await prisma.waitingListEntry.findMany({ where: { status: 'WAITING', student: { guardians: { some: { id: guardianId } } } }, orderBy: { createdAt: 'asc' }, select: { id: true, studentId: true, subjectId: true, levelId: true, campusId: true, createdAt: true, student: { select: { firstName: true } }, subject: { select: { name: true } }, level: { select: { name: true } }, campus: { select: { name: true } } } })
+  return rows.map((r) => ({ id: r.id, studentId: r.studentId, child: r.student.firstName, course: [r.subject.name, r.level?.name].filter(Boolean).join(' — '), branch: r.campus.name, since: r.createdAt, queue: queueKey(r.campusId, r.subjectId, r.levelId) }))
 }
 
 export async function contactOfGuardian(guardianId: string) {

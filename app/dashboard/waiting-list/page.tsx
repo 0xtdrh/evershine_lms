@@ -6,7 +6,7 @@ import { useUrlFilters } from '@/hooks/use-url-filters'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, ApiError } from '@/lib/api-client'
 import { FullGroupDialog } from '@/components/groups/FullGroupDialog'
@@ -47,6 +47,8 @@ export default function WaitingListPage() {
   const [tab, setTab] = useUrlTab()
   const view = tab === 'children' || (tab === 'settings' && canSettings) ? tab : 'queues'
   const [queue, setQueue] = useState<string | null>(null)
+  // a link to one queue (the customer's file)
+  useEffect(() => { const q = new URLSearchParams(location.search).get('queue'); if (q) setQueue(q) }, [])
 
   // S110: filters in the link — search, branch, course, waiting a long time
   const [wf, setWf, resetWf] = useUrlFilters({ q: '', campus: '', course: '', long: '' })

@@ -14,6 +14,7 @@ import { sendEmail } from '@/lib/email'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { notifyUsers } from '@/lib/notifications/events'
 import { SYSTEM_EMAILS } from './system-emails'
+import { WAITING_TEMPLATES } from '@/lib/waiting/message-texts'
 import { CHANNELS, PURPOSES, checkTemplate, emailHtml, fill, maySend, pick, whatsappLink, type Channel, type Purpose, type Vars } from './render'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -63,6 +64,7 @@ export const BUILT_IN: (TemplateInput & { key: string })[] = [
     bodyAr: 'أهلاً {parent}، المشكلة اتحلّت ✅ لو لسه في حاجة مش مظبوطة قولنا هنا.' },
   // S489: the old template e-mails (admissions, website messages, job applications)
   ...SYSTEM_EMAILS,
+  ...WAITING_TEMPLATES,
 ]
 
 export async function ensureBuiltIns() {

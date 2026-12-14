@@ -68,6 +68,7 @@ export async function remindUnfinished(now = new Date()) {
 /** The daily job: every sweep of د6. */
 export async function followDaily() {
   const [resume, offers] = [await remindUnfinished(), await expireOffers()]
+  await (await import('@/lib/waiting/messages')).remindEnding().catch((e) => console.error('[WAITING_REMIND]', e))
   // seats nobody heard about: a family that let an offer pass gets its turn again after a week
   await followClosedGroups()
   const again = await offerFreeSeats()

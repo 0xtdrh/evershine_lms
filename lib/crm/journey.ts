@@ -9,12 +9,13 @@ import { cairoOffsetHours } from '../dates/cairo'
 
 // ── the journey (it follows real events) ────────────────────────────────────
 
-export const STAGES = ['KNOWN', 'TRIED', 'CHOSEN', 'BOOKED', 'JOINED', 'FIRST_MONTH', 'CONTINUED'] as const
+export const STAGES = ['KNOWN', 'TRIED', 'CHOSEN', 'WAITING', 'BOOKED', 'JOINED', 'FIRST_MONTH', 'CONTINUED'] as const
 export type Stage = (typeof STAGES)[number]
 export const STAGE_TEXT: Record<Stage, [string, string]> = {
   KNOWN: ['Got to know us', 'اتعرّفوا علينا'],
   TRIED: ['Tried', 'جرّبوا'],
   CHOSEN: ['Track and level set', 'اتحدد المسار والمستوى'],
+  WAITING: ['Waiting for a seat', 'مستنيين مكان'],
   BOOKED: ['Booked', 'حجزوا'],
   JOINED: ['Joined a group', 'دخلوا الجروب'],
   FIRST_MONTH: ['First month done', 'عدّى أول شهر'],
@@ -26,13 +27,13 @@ export type JourneyEvent = { kind: EventKind; at: Date }
 export const EVENT_KINDS = [
   'FORM', 'VISIT', 'CALL', 'WHATSAPP', 'REPLY',
   'GIFT_START', 'GIFT_LESSON', 'GIFT_DONE', 'DEMO_DONE', 'TEST_DONE',
-  'LEVEL_SET', 'BOOKED', 'PAID', 'FIRST_SESSION', 'MONTH_DONE', 'RENEWED',
+  'LEVEL_SET', 'QUEUED', 'BOOKED', 'PAID', 'FIRST_SESSION', 'MONTH_DONE', 'RENEWED',
 ] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 
 const MOVES: Partial<Record<EventKind, Stage>> = {
   GIFT_START: 'TRIED', GIFT_LESSON: 'TRIED', GIFT_DONE: 'TRIED', DEMO_DONE: 'TRIED', TEST_DONE: 'CHOSEN',
-  LEVEL_SET: 'CHOSEN', BOOKED: 'BOOKED', PAID: 'JOINED', FIRST_SESSION: 'JOINED', MONTH_DONE: 'FIRST_MONTH', RENEWED: 'CONTINUED',
+  LEVEL_SET: 'CHOSEN', QUEUED: 'WAITING', BOOKED: 'BOOKED', PAID: 'JOINED', FIRST_SESSION: 'JOINED', MONTH_DONE: 'FIRST_MONTH', RENEWED: 'CONTINUED',
 }
 
 /** The furthest stage reached (a stage never goes back by itself). */
@@ -47,7 +48,7 @@ export function stageOf(events: JourneyEvent[]): Stage {
 const WEIGHT: Record<EventKind, number> = {
   FORM: 20, VISIT: 4, CALL: 6, WHATSAPP: 4, REPLY: 12,
   GIFT_START: 15, GIFT_LESSON: 5, GIFT_DONE: 15, DEMO_DONE: 15, TEST_DONE: 20,
-  LEVEL_SET: 10, BOOKED: 30, PAID: 30, FIRST_SESSION: 10, MONTH_DONE: 10, RENEWED: 20,
+  LEVEL_SET: 10, QUEUED: 30, BOOKED: 30, PAID: 30, FIRST_SESSION: 10, MONTH_DONE: 10, RENEWED: 20,
 }
 /** Each kind counts this many times at most (ten website visits are not ten forms). */
 const CAP: Partial<Record<EventKind, number>> = { VISIT: 5, GIFT_LESSON: 6, CALL: 3, WHATSAPP: 3 }
@@ -117,14 +118,14 @@ export type LeadState = {
   holdUntil: Date | null
 }
 
-export type NextStep = { key: 'CALL_NEW' | 'LATE_FIRST' | 'SEND_CODE' | 'OFFER_TRIAL' | 'SUGGEST_GROUP' | 'REMIND_PAY' | 'FOLLOW_UP' | 'WELCOME' | 'CHECK_IN' | 'NONE'; en: string; ar: string; urgent: boolean; dueAt: Date | null }
+export type NextStep = { key: 'CALL_NEW' | 'LATE_FIRST' | 'SEND_CODE' | 'OFFER_TRIAL' | 'SUGGEST_GROUP' | 'REMIND_PAY' | 'KEEP_WARM' | 'FOLLOW_UP' | 'WELCOME' | 'CHECK_IN' | 'NONE'; en: string; ar: string; urgent: boolean; dueAt: Date | null }
 
 export function nextStep(l: LeadState, now: Date, wh: WorkHours = DEFAULT_HOURS, firstContactHours = 2): NextStep {
   const n = (key: NextStep['key'], en: string, ar: string, urgent = false, dueAt: Date | null = null): NextStep => ({ key, en, ar, urgent, dueAt })
   if (l.lost) return n('NONE', 'Not interested', 'مش مهتمين')
   if (l.notNowUntil && now < l.notNowUntil) return n('NONE', 'Not now — waiting for the agreed day', 'مش دلوقتي — مستنيين المعاد المتفق عليه', false, l.notNowUntil)
   if (l.notNowUntil && now >= l.notNowUntil) return n('FOLLOW_UP', 'The agreed day came — call again', 'جه المعاد المتفق عليه — كلّمهم تاني', true)
-  if (!l.firstContactAt && ['KNOWN', 'TRIED', 'CHOSEN'].includes(l.stage)) {
+  if (!l.firstContactAt && ['KNOWN', 'TRIED', 'CHOSEN', 'WAITING'].includes(l.stage)) {
     const due = addWorkingHours(l.createdAt, firstContactHours, wh)
     return now > due ? n('LATE_FIRST', 'Nobody called yet — late', 'ماحدش كلّمهم لسه — متأخر', true, due) : n('CALL_NEW', 'New — call them', 'جديد — كلّمهم', true, due)
   }
@@ -135,6 +136,7 @@ export function nextStep(l: LeadState, now: Date, wh: WorkHours = DEFAULT_HOURS,
   if (l.stage === 'TRIED' && l.giftDone) return n('SEND_CODE', 'Finished the gift course — send the discount code', 'خلّصوا الكورس الهدية — ابعتلهم كود الخصم', l.heat === 'HOT')
   if (l.stage === 'KNOWN' || (l.stage === 'TRIED' && !l.testDone)) return n('OFFER_TRIAL', 'Offer the gift course / demo lesson / placement test', 'اعرض عليهم الكورس الهدية أو الدرس التجريبي أو اختبار المستوى', l.heat === 'HOT')
   if (l.stage === 'CHOSEN') return n('SUGGEST_GROUP', 'Level set — suggest a group with free seats', 'المستوى اتحدد — اقترح جروب فيه مكان', l.heat !== 'COLD')
+  if (l.stage === 'WAITING') return n('KEEP_WARM', 'Waiting for a seat — see their place in the waiting list', 'مستنيين مكان — شوف دورهم في قايمة الانتظار')
   if (l.stage === 'JOINED') return n('WELCOME', 'Joined — a welcome call in the first week', 'دخلوا الجروب — مكالمة ترحيب أول أسبوع')
   if (l.stage === 'FIRST_MONTH') return n('CHECK_IN', 'First month done — ask how it is going', 'عدّى أول شهر — اسألهم الأمور عاملة إيه')
   return n('NONE', 'Nothing needed now', 'مفيش حاجة مطلوبة دلوقتي')

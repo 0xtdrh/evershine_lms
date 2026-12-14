@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 type Db = Prisma.TransactionClient | typeof prisma
 
 export const CONTACT_CHANNELS = ['CALL', 'WHATSAPP', 'MEETING', 'VISIT', 'SYSTEM'] as const
-export const CONTACT_REASONS = ['PAYMENT', 'ABSENCE', 'BEHAVIOUR', 'LEVEL', 'RENEWAL', 'COMPLAINT', 'OTHER'] as const
+export const CONTACT_REASONS = ['PAYMENT', 'ABSENCE', 'BEHAVIOUR', 'LEVEL', 'RENEWAL', 'COMPLAINT', 'WAITING', 'OTHER'] as const
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number]
 export type ContactReason = (typeof CONTACT_REASONS)[number]
 
@@ -24,12 +24,16 @@ export interface LogContactInput {
   followUpAt?: Date | null
   auto?: boolean
   userId?: string | null
+  /** what happened on the call, for the family's customer file */
+  outcome?: 'ANSWERED' | 'NO_ANSWER' | null
+  /** it was written in the customer file already */
+  fromCrm?: boolean
 }
 
 export async function logContact(input: LogContactInput, db: Db = prisma) {
   const student = await db.student.findUnique({ where: { id: input.studentId }, select: { campusId: true } })
   if (!student) throw new Error('Student not found')
-  return db.contactLog.create({
+  const row = await db.contactLog.create({
     data: {
       studentId: input.studentId,
       guardianId: input.guardianId ?? null,
@@ -43,6 +47,11 @@ export async function logContact(input: LogContactInput, db: Db = prisma) {
       createdById: input.userId ?? null,
     },
   })
+  // a call / WhatsApp of a person is one line in the family's customer file too (4, waiting list: «مرة واحدة»)
+  if (db === prisma && !input.auto && !input.fromCrm && (input.direction ?? 'OUT') === 'OUT' && (input.channel === 'CALL' || input.channel === 'WHATSAPP')) {
+    await import('@/lib/crm/engine').then((m) => m.contactedFamily({ studentId: input.studentId, guardianId: input.guardianId, channel: input.channel as 'CALL' | 'WHATSAPP', outcome: input.outcome ?? null, note: input.summary, userId: input.userId ?? null, logId: row.id })).catch((e) => console.error('[CONTACT_LOG_CRM]', e))
+  }
+  return row
 }
 
 /** For messages the system sends: must never break the main action. */

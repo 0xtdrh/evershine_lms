@@ -12,9 +12,7 @@ import { logWaiting, placeEntry } from './engine'
 import { MAX_MISSED, offerDeadline, offerGroup, TURN_ORDER, whoToOffer } from './rules'
 import { inviteFit, sameTimes, type PollOption } from './times-rules'
 
-const siteUrl = () => (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const labelOf = (g: { className: string; sectionName: string | null } | null | undefined) => (g ? [g.className, g.sectionName].filter(Boolean).join(' ') : '')
-const at = (d: Date, ar: boolean) => d.toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', hour: 'numeric', minute: '2-digit' })
 
 export class WaitingError extends Error {
   constructor(public code: string, message: string, public status = 409) { super(message) }
@@ -117,23 +115,21 @@ export const offerNext = (e: { classSectionId: string | null; offerGroupId: stri
 
 async function tellOffered(entries: { id: string; studentId: string }[], g: { className: string; sectionName: string | null; campusId: string }, until: Date) {
   const { notifyFamilies, notifyGuardian } = await import('@/lib/notifications/events')
+  const { clock: at, familyLink, waitingText } = await import('./messages')
+  const offer = await waitingText('WAIT_OFFER')
+  const names = new Map((await prisma.student.findMany({ where: { id: { in: entries.map((e) => e.studentId) } }, select: { id: true, firstName: true, lastName: true } })).map((s) => [s.id, s]))
   const bookings = new Map((await prisma.courseBooking.findMany({ where: { waitingEntryId: { in: entries.map((e) => e.id) }, status: 'WAITING' }, select: { id: true, guardianId: true, waitingEntryId: true } })).map((b) => [b.waitingEntryId!, b]))
-  const group = labelOf(g), link = `${siteUrl()}/dashboard/parent-home`
+  const group = labelOf(g)
+  const text = (firstName: string) => offer({ child: firstName, group, link: familyLink() }, { when: at(until, false) }, { when: at(until, true) })
   for (const e of entries) {
     const b = bookings.get(e.id)
     if (b) {
-      await notifyGuardian(b.guardianId, 'SEAT_OFFER', {
-        title: `A seat is free for you in ${group}`, message: `It waits for you until ${at(until, false)}. Answer on your home page: ${link}`,
-        titleAr: `فضي مكان ليك في ${group}`, messageAr: `المكان مستنيك لحد ${at(until, true)}. رد من صفحتك الرئيسية: ${link}`, relatedId: b.id,
-      })
+      await notifyGuardian(b.guardianId, 'SEAT_OFFER', { ...text(names.get(e.studentId)?.firstName ?? ''), relatedId: b.id })
       continue
     }
-    const told = await notifyFamilies([e.studentId], 'SEAT_OFFER', (s) => ({
-      title: `A seat for ${s.firstName} in ${group}`, message: `It is kept for you until ${at(until, false)}. Answer on your home page: ${link}`,
-      titleAr: `فيه مكان لـ ${s.firstName} في ${group}`, messageAr: `محجوز ليك لحد ${at(until, true)}. رد من صفحتك الرئيسية: ${link}`, relatedId: e.id,
-    }))
+    const told = await notifyFamilies([e.studentId], 'SEAT_OFFER', (s) => ({ ...text(s.firstName), relatedId: e.id }))
     if (told) continue
-    const s = await prisma.student.findUnique({ where: { id: e.studentId }, select: { firstName: true, lastName: true } })
+    const s = names.get(e.studentId)
     const name = `${s?.firstName ?? ''} ${s?.lastName ?? ''}`.trim()
     await tellDesk(g.campusId, e.id, {
       title: `Call the family of ${name}: a seat is kept for him`, message: `${group}, until ${at(until, false)}. The family has no account: write the answer on the waiting list.`,

@@ -4815,7 +4815,9 @@ if [ -n "$WB" ]; then
   check "S421: a freed seat is offered to the first family in the queue (12 h from the setting), told ONCE, and shown on its booking" "$(M "SELECT CONCAT(offeredAt IS NOT NULL,'/',ROUND(TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), offerUntil)/60)) FROM WaitingListEntry WHERE id='$WE'")/$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$RGG' AND n.type='SEAT_OFFER'")/$(rg GET /api/guardian-portal/family/bookings | jq_ "[b['offerUntil'] is not None for b in d['data'] if b['id']=='$WB']")" "1/12/1/[True]"
   check "د7 «where did they come from»: the website button mark (?src=header) is kept on the booking and counted in the registration report" "$(M "SELECT campaign FROM CourseBooking WHERE id='$WB'")/$(api GET '/api/reports/registration?days=30' | jq_ "any(x['key']=='header' for x in d['data']['bookings']['byCampaign'])")" "header/True"
   check "S421: while offered, the seat is taken for everyone else (the group counts as full)" "$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE classSectionId='$G0' AND status='WAITING' AND offerUntil > UTC_TIMESTAMP()")" "1"
+  api POST /api/enrolment-codes '{"batch":"E2EWAIT","count":1,"kind":"PERCENT","value":20,"maxUses":1}' >/dev/null; M "UPDATE CourseBooking SET code=(SELECT code FROM EnrolmentCode WHERE batch='E2EWAIT' LIMIT 1) WHERE id='$WB'"
   check "S421: another family cannot take it; the family takes it → a normal held booking (invoice + time to pay); a second press is refused" "$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"action":"TAKE_SEAT"}' $B/api/guardian-portal/family/bookings/$WB | jq_ "d['success']")/$(rg POST /api/guardian-portal/family/bookings/$WB '{"action":"TAKE_SEAT"}' | jq_ "(d['data']['status'], d['data']['group']['id']=='$G0')")/$(M "SELECT status FROM WaitingListEntry WHERE id='$WE'")/$(rg POST /api/guardian-portal/family/bookings/$WB '{"action":"TAKE_SEAT"}' | jq_ "d['error']['code']")" "False/('HOLD', True)/PLACED/NO_OFFER"
+  check "WQ40: the discount code he came with is still his after the wait: it is on the invoice" "$(M "SELECT i.discount > 0 FROM CourseBooking b JOIN FeeInvoice i ON i.id=b.invoiceId WHERE b.id='$WB'")" "1"
   rg DELETE /api/guardian-portal/family/bookings/$WB >/dev/null
   api PUT /api/register/settings '{"offerHours":24}' >/dev/null
 else echo "   (S421: the family booking did not wait in the queue — offer checks skipped)"; fi
@@ -6559,6 +6561,9 @@ check "it is a CRM file for our team (source = partner), linked to the row" "$(M
 check "a trial and the waiting list; the viewer and a staff look cannot add" "$(pm138 POST /api/partner-portal/growth '{"action":"lead","kind":"TRIAL","childName":"Lead Two","phone":"01077713802"}' | jq_ "d['success']")/$(pm138 POST /api/partner-portal/growth '{"action":"lead","kind":"WAITING","childName":"Lead Three","phone":"01077713803"}' | jq_ "d['success']")/$(st138 "$VJ138" /api/partner-portal/growth POST '{"action":"lead","kind":"TRIAL","childName":"Lead Nine","phone":"01077713809"}')/$(st138 "$JAR" "/api/partner-portal/growth?as=$PA134" POST '{"action":"lead","kind":"TRIAL","childName":"Lead Nine","phone":"01077713809"}')" "True/True/400/403"
 G138=$(pm138 GET /api/partner-portal/growth)
 check "the body's list: 3 children, mobiles masked (the full number never comes back)" "$(echo "$G138" | jq_ "(d['data']['counts']['all'], d['data']['counts']['waiting'], sorted(l['kind'] for l in d['data']['leads']))")/$(echo "$G138" | grep -c "0107771380")" "(3, 1, ['REGISTER', 'TRIAL', 'WAITING'])/0"
+M "INSERT INTO WaitingListEntry (id, studentId, subjectId, levelId, campusId, status, createdAt, updatedAt) SELECT 'wle-e2e-138', '$K134', l.subjectId, l.id, '$PP134', 'WAITING', UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM Level l LIMIT 1"
+check "WQ43: the body sees who waits for a group at its own place; another body does not" "$(pm138 GET /api/partner-portal/growth | jq_ "[(q['count'], len(q['children'])) for q in d['data']['queues']]")/$(as138 "$BJ138" GET /api/partner-portal/growth | jq_ "d['data']['queues']")" "[(1, 1)]/[]"
+M "DELETE FROM WaitingListEntry WHERE id='wle-e2e-138'"
 check "another body sees none of them" "$(as138 "$BJ138" GET /api/partner-portal/growth | jq_ "d['data']['counts']['all']")" "0"
 # a class list in Excel
 X138=$(mktemp -d)
@@ -7029,6 +7034,50 @@ M "INSERT INTO CourseListing (id, refType, refId, slug, \`show\`, sortOrder, cre
 wadd2 $S3 $CAMPUS >/dev/null; WREF=$(wkid $S3 "w['friend']['code']")
 check "WQ53: the link for a friend opens the registration of the same course with the mother's own referral code" "$(wkid $S3 "('/register?course=' in w['friend']['path'], (w['friend']['code'] or '') in w['friend']['path'])")/$([ "$WREF" = None ] && echo 1 || M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01055551513' AND referralCode='$WREF'")" "(True, True)/1"
 check "leaving from the card: the wait closes with the family's reason" "$(wfw POST "{\"do\":\"LEAVE\",\"entryId\":\"$(M "SELECT id FROM WaitingListEntry WHERE studentId='$S3' AND status='WAITING'")\",\"reason\":\"ELSEWHERE\"}" | jq_ "d['data']['left']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$S3' AND leftReason='ELSEWHERE'")" "1/1"
+
+# batch 4 «الربط»: the level test, the customer file, calls, the messages
+WLB=$(M "SELECT id FROM Level WHERE subjectId='$WSUB' AND id<>'$WLV' ORDER BY \`order\` LIMIT 1")
+if [ -z "$WLB" ]; then api POST /api/levels "{\"subjectId\":\"$WSUB\",\"name\":\"E2E Wait Other\",\"order\":19,\"numberOfMonths\":1,\"numberOfSessions\":4,\"pricingType\":\"MONTHLY\",\"monthlyPrice\":500}" >/dev/null; WLB=$(M "SELECT id FROM Level WHERE subjectId='$WSUB' AND id<>'$WLV' LIMIT 1"); fi
+MTJ=$(api GET /api/message-templates | jq_ "__import__('json').dumps([t for t in d['data'] if t['key']=='WAIT_JOINED'][0])")
+mtw() { echo "$MTJ" | python -c "import sys,json;t=json.load(sys.stdin);print(json.dumps({k:t[k] for k in ('nameEn','nameAr','purpose','channels','isActive','subjectEn','subjectAr','bodyEn')}|{'bodyAr':sys.argv[1]}))" "$1"; }
+MTI=$(echo "$MTJ" | jq_ "d['id']")
+check "the waiting messages are ready templates the team can edit; an unknown variable is refused" "$(api GET /api/message-templates | jq_ "len([t for t in d['data'] if (t['key'] or '').startswith('WAIT_')])")/$(api PATCH /api/message-templates/$MTI "$(mtw 'x {nothing}')" | jq_ "d['error']['code']")" "4/INVALID"
+api PATCH /api/message-templates/$MTI "$(mtw 'E2E-WORDS {branch} {link}')" >/dev/null
+WMU=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01055551513'")
+W12=$(wstu Testmove 01055551551 Queuemum 01055551513)
+api POST /api/crm/import >/dev/null; WCF=$(M "SELECT c.id FROM CrmContact c JOIN Guardian g ON g.id=c.guardianId WHERE g.phoneNumber='01055551513'")
+api POST /api/waiting-list/entries "{\"studentId\":\"$W12\",\"subjectId\":\"$WSUB\",\"levelId\":\"$WLB\",\"campusId\":\"$CAMPUS\"}" >/dev/null; E12=$(M "SELECT id FROM WaitingListEntry WHERE studentId='$W12' AND status='WAITING'")
+check "joining the list: the mother is told once, in the team's edited words" "$(M "SELECT CONCAT(COUNT(*),'/',SUM(messageAr LIKE 'E2E-WORDS%')) FROM Notification WHERE userId='$WMU' AND relatedId='$E12'")" "1/1"
+check "the family's customer file shows the child in the waiting list, with the way to his queue" "$(api GET /api/crm/contacts/$WCF | jq_ "[(w['child'], w['queue']) for w in d['data']['waits'] if w['id']=='$E12']")" "[('Testmove', '$CAMPUS.$WSUB.$WLB')]"
+M "UPDATE WaitingListEntry SET createdAt=UTC_TIMESTAMP() - INTERVAL 20 DAY WHERE id='$E12'"; WD0=$(M "SELECT createdAt FROM WaitingListEntry WHERE id='$E12'")
+wfw POST "{\"do\":\"TIMES\",\"entryId\":\"$E12\",\"times\":{\"days\":[6],\"band\":\"EVENING\"}}" >/dev/null
+TTW=$(api POST /api/tests '{"kind":"LEVEL"}' | jq_ "d['data']['id']"); TSW=$(M "SELECT slug FROM TestDef WHERE id='$TTW'"); api POST /api/tests/$TTW/status '{"status":"PUBLISHED"}' >/dev/null
+M "UPDATE TestDef SET outcomes=JSON_SET(outcomes,'\$[1].levelId','$WLV') WHERE id='$TTW'"
+wtest() { local T; T=$(curl -s -b "$WJ" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"s:$1\"}" $B/api/public/tests/$TSW/start | jq_ "d['data']['token']"); for a in "e1 a" "e2 b" "m1 a" "m2 b"; do set -- $a; curl -s -b "$WJ" -X POST -H 'Content-Type: application/json' -d "{\"questionId\":\"$1\",\"optionId\":\"$2\"}" $B/api/public/tests/attempt/$T; done | grep -c '"key":"l2"'; }
+check "WQ37: the level test says another level → he moves to its queue with the same date; written in his log; the mother is told; his times follow" "$(wtest $W12)/$(M "SELECT CONCAT(levelId='$WLV','-',status,'-',createdAt='$WD0') FROM WaitingListEntry WHERE id='$E12'")/$(M "SELECT CONCAT(kind,'-',JSON_EXTRACT(detail,'\$.level') IS NOT NULL) FROM WaitingEvent WHERE entryId='$E12' ORDER BY createdAt DESC, id DESC LIMIT 1")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$E12'")/$(M "SELECT COUNT(*) FROM ScheduleWish WHERE personKey='s:$W12' AND levelId='$WLV'")" "1/1-WAITING-1/MOVE-1/2/1"
+wtest $W12 >/dev/null
+check "WQ37: the same result again moves nothing and tells nobody" "$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$W12'")/$(M "SELECT COUNT(*) FROM WaitingEvent WHERE entryId='$E12' AND kind='MOVE'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$E12'")" "1/1/2"
+api POST /api/tests/$TTW/status '{"status":"CLOSED"}' >/dev/null
+# calls
+M "UPDATE WaitingListEntry SET missedOffers=2, offeredAt=UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE id='$E12'"
+wcall() { api PATCH /api/waiting-list/entries/$E12 "{\"call\":{\"outcome\":\"$1\",\"note\":\"e2e call\"}}" | jq_ "d['success']"; }
+wcnt() { M "SELECT CONCAT((SELECT COUNT(*) FROM WaitingEvent WHERE entryId='$E12' AND kind='CALL'),'-',(SELECT COUNT(*) FROM ContactLog WHERE studentId='$W12' AND reason='WAITING'),'-',(SELECT COUNT(*) FROM CrmEvent WHERE contactId='$WCF' AND kind='CALL'))"; }
+check "a call with no answer is written, and he still waits for a call before the next offer" "$(wcall NO_ANSWER)/$(wcnt)/$(M "SELECT missedOffers FROM WaitingListEntry WHERE id='$E12'")" "True/1-1-1/2"
+check "WQ41: «still interested» pressed twice = one call in the queue, the contact log and the customer file; he may be offered a seat again" "$(for i in 1 2; do wcall INTERESTED; done | tr -d '\r\n')/$(wcnt)/$(M "SELECT CONCAT(missedOffers,'-',offeredAt IS NULL) FROM WaitingListEntry WHERE id='$E12'")" "TrueTrue/2-2-2/0-1"
+api POST /api/crm/contacts/$WCF '{"type":"ACTIVITY","channel":"CALL","outcome":"INTERESTED","note":"from the customer file"}' >/dev/null
+check "WQ41: a call from the customer file is in the child's contact log too, once, with no second line in the file" "$(wcnt)/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$W12' AND summary='from the customer file'")" "2-3-3/1"
+check "the calls: a wrong outcome is refused, and a family account cannot write one" "$(api PATCH /api/waiting-list/entries/$E12 '{"call":{"outcome":"MAYBE"}}' | jq_ "d['success']")/$(curl -s -b "$WJ" -X PATCH -H 'Content-Type: application/json' -d '{"call":{"outcome":"LATER"}}' $B/api/waiting-list/entries/$E12 | jq_ "d['success']")" "False/False"
+# three hours left
+M "UPDATE WaitingListEntry SET offerGroupId='$JG', offeredAt=UTC_TIMESTAMP() - INTERVAL 20 HOUR, offerUntil=UTC_TIMESTAMP() + INTERVAL 2 HOUR WHERE id='$E12'"; wdaily; wdaily; WH=$(node -p "Number(new Date().toLocaleString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',hour12:false}))%24"); [ "$WH" -ge 9 ] && [ "$WH" -lt 21 ] && WH=1 || WH=0
+check "two hours before the seat goes the family is reminded once (two runs), only between 9 and 21" "$(M "SELECT COUNT(*) FROM WaitingEvent WHERE entryId='$E12' AND kind='REMIND'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$E12' AND type='SEAT_OFFER'")" "$WH/$WH"
+M "UPDATE WaitingListEntry SET offerGroupId=NULL, offeredAt=NULL, offerUntil=NULL WHERE id='$E12'"
+# one more child and the group can start
+WN=$(api GET "/api/waiting-list/queues?key=$CAMPUS.$WSUB.$WLV" | jq_ "len(d['data']['children'])"); api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":$((WN + 2))}}" >/dev/null
+W13=$(wstu Nearone 01055551552 Otherdad 01055551553); wadd $W13 >/dev/null
+check "one more child and the group can start: those who wait are told once, the new one only that he joined" "$(M "SELECT COUNT(*) FROM WaitingEvent WHERE entryId='$E12' AND kind='NEAR'")/$(M "SELECT COUNT(*) FROM WaitingEvent v JOIN WaitingListEntry w ON w.id=v.entryId WHERE w.studentId='$W13' AND v.kind='NEAR'")" "1/0"
+api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":null}}" >/dev/null; api PATCH /api/message-templates/$MTI "$(mtw "$(echo "$MTJ" | jq_ "d['bodyAr']")")" >/dev/null
+# the partner's portal
+check "WQ43: the sample body shows its waiting queue with the children's names and no phone" "$(api GET "/api/partner-portal/growth?as=demo:HOSTING" | jq_ "[(q['count'], len(q['children']), sorted(q)) for q in d['data']['queues']]")" "[(3, 3, ['children', 'count', 'course', 'key', 'needed', 'place'])]"
 
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'

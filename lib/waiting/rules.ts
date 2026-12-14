@@ -67,6 +67,17 @@ export function offerDeadline(now: Date, hours: number): Date {
   return new Date(start.getTime() + hours * 3_600_000)
 }
 
+/** A family that did not answer is reminded once, this long before its seat goes to the next one. */
+const REMIND_HOURS = 3
+const HOUR = 3_600_000
+/** When: 3 hours before the end; an end in the morning is reminded the evening before (the last asking hour), never at night. */
+export function remindAt(until: Date): Date {
+  let t = new Date(until.getTime() - REMIND_HOURS * HOUR)
+  while (cairoHour(t) >= DAY_TO || cairoHour(t) < DAY_FROM) t = new Date(Math.ceil(t.getTime() / HOUR - 1) * HOUR)
+  return t
+}
+export const remindDue = (until: Date, now: Date) => now < until && now >= remindAt(until) && cairoHour(now) >= DAY_FROM && cairoHour(now) < DAY_TO
+
 /** An offer still waiting for the family's answer. */
 export const offerOpen = (e: Pick<QueueEntry, 'offerUntil'>, now: Date) => !!e.offerUntil && e.offerUntil.getTime() > now.getTime()
 

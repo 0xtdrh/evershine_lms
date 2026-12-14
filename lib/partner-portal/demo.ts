@@ -133,6 +133,7 @@ export function demoGrowth(coop: Coop) {
       { id: 'l3', kind: 'WAITING', child: 'يوسف علي', className: null, mobile: '•••••••• 903', state: 'NEW', at: '2026-12-09', fromList: false },
     ],
     counts: { all: 3, enrolled: 1, waiting: 1 },
+    queues: teach ? [{ key: 'q1', course: 'Robotics — Level 1', place: 'المعمل', count: 3, needed: 5, children: ['ملك حسام', 'آدم طارق', 'جنى وليد'] }] : [],
     groups: g.map((x) => ({ id: x.id, name: x.name })),
     brought: { students: 6, active: 5, counted: 4, incentive: 400, perStudent: 100, months: 2 },
     waitingAsk: false, waitingForGroup: 8,

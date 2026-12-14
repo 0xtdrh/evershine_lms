@@ -19,6 +19,8 @@ import { dayText, Empty, Failed, get, Loading, Num, pctTone, send } from './bits
 interface Growth {
   leads: { id: string; kind: LeadKind; child: string; className: string | null; mobile: string; state: LeadState; at: string; fromList: boolean }[]
   counts: { all: number; enrolled: number; waiting: number }
+  /** children waiting for a group at the body's own places */
+  queues: { key: string; course: string; place: string; count: number; needed: number; children: string[] }[]
   groups: { id: string; name: string }[]
   brought: { students: number; active: number; counted: number; incentive: number; perStudent: number; months: number }
   waitingAsk: boolean; waitingForGroup: number
@@ -77,6 +79,18 @@ export function RegisterScreen({ as }: { as: string | null }) {
         <Num label={L('Waiting list', 'قائمة الانتظار')} value={d.counts.waiting} tone={d.waitingAsk ? 'wait' : undefined} />
       </div>
       {d.waitingAsk && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.counts.waiting} children are waiting — enough for a new group. We were told and will call you.`, `فيه ${arCount(d.counts.waiting, AR_NOUN.child)} في الانتظار — يكفّوا جروب جديد. وصلنا تنبيه وهنكلّمك.`)}</p>}
+
+      {d.queues.length > 0 && (
+        <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" data-testid="pp-queues">
+          <h3 className="text-sm font-bold text-slate-900">{L('Waiting for a group at your place', 'مستنيين جروب عندك')}</h3>
+          {d.queues.map((w) => (
+            <details key={w.key} className="rounded-xl border border-slate-200">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm"><span className="min-w-0 font-semibold text-slate-900">{w.course} · {w.place}</span><span className="shrink-0 text-xs text-slate-600">{L(`${w.count} of ${w.needed}`, `${w.count} من ${w.needed}`)}</span></summary>
+              <ol className="list-decimal space-y-1 px-3 pb-3 ps-8 text-sm text-slate-700">{w.children.map((c, i) => <li key={i}>{c}</li>)}</ol>
+            </details>
+          ))}
+        </section>
+      )}
 
       {(d.brought.students > 0 || d.brought.perStudent > 0) && (
         <section className="rounded-2xl border border-slate-200 bg-white p-3">

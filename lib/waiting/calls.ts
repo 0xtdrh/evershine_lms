@@ -1,0 +1,30 @@
+/**
+ * «كلّمت العيلة» from the waiting list (docs/design-waiting-list.md §5, العملاء): one call, written once in the queue's log, the
+ * child's contact log and the family's customer file. The answer also moves the queue: a child whose two offers passed with no
+ * answer is offered a seat again once the family was reached.
+ */
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+import { logContact } from '@/lib/contacts/contact-log'
+import { logWaiting } from './engine'
+
+export const CALL_OUTCOMES = ['INTERESTED', 'LATER', 'NO_ANSWER'] as const
+export type CallOutcome = (typeof CALL_OUTCOMES)[number]
+export const callSchema = z.object({ outcome: z.enum(CALL_OUTCOMES), note: z.string().trim().max(500).optional() })
+
+const SUMMARY: Record<CallOutcome, string> = {
+  INTERESTED: 'Waiting list: still interested · قايمة الانتظار: لسه مهتمين',
+  LATER: 'Waiting list: not this week · قايمة الانتظار: مش الأسبوع ده',
+  NO_ANSWER: 'Waiting list: no answer · قايمة الانتظار: ماردوش',
+}
+
+export async function logCall(i: { entryId: string; studentId: string; outcome: CallOutcome; note?: string; userId: string }) {
+  // a double press is one call
+  const last = await prisma.waitingEvent.findFirst({ where: { entryId: i.entryId, kind: 'CALL', userId: i.userId, createdAt: { gte: new Date(Date.now() - 60_000) } }, orderBy: { createdAt: 'desc' }, select: { detail: true } })
+  if ((last?.detail as { outcome?: string } | null)?.outcome === i.outcome) return { logged: true }
+  await logWaiting([{ entryId: i.entryId, studentId: i.studentId, kind: 'CALL', detail: { outcome: i.outcome, ...(i.note && { note: i.note }) }, userId: i.userId }])
+  // interested = may be offered at once; later = his turn comes again after the usual days
+  if (i.outcome !== 'NO_ANSWER') await prisma.waitingListEntry.updateMany({ where: { studentId: i.studentId, status: 'WAITING', OR: [{ offerUntil: null }, { offerUntil: { lte: new Date() } }] }, data: { missedOffers: 0, offeredAt: i.outcome === 'LATER' ? new Date() : null } })
+  await logContact({ studentId: i.studentId, channel: 'CALL', reason: 'WAITING', summary: [SUMMARY[i.outcome], i.note].filter(Boolean).join(' — '), userId: i.userId, outcome: i.outcome === 'NO_ANSWER' ? 'NO_ANSWER' : 'ANSWERED' })
+  return { logged: true }
+}

@@ -191,8 +191,10 @@ async function myAsks(ctx: PortalCtx) {
 // ── the portal screen ────────────────────────────────────────────────────────
 export async function portalGrowth(ctx: PortalCtx) {
   const s = await growthSettings()
-  const [leads, groups, b, notices, asks] = await Promise.all([
+  const [leads, queues, groups, b, notices, asks] = await Promise.all([
     prisma.partnerLead.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 300, select: { id: true, kind: true, childName: true, className: true, phone: true, status: true, createdAt: true, batch: true } }),
+    // the children waiting for a group at the body's own places (the desk's queues)
+    teaches(ctx.coops) ? import('@/lib/waiting/queues').then((m) => m.partnerQueues(ctx.partnerId)) : [],
     teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId } }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
     brought(ctx.partnerId, s), noticesFor(ctx), myAsks(ctx),
   ])
@@ -200,6 +202,7 @@ export async function portalGrowth(ctx: PortalCtx) {
   return {
     leads: leads.map((l) => ({ id: l.id, kind: l.kind as LeadKind, child: l.childName, className: l.className, mobile: maskMobile(l.phone), state: l.status as LeadState, at: cairoToday(l.createdAt), fromList: !!l.batch })),
     counts: { all: leads.length, enrolled: leads.filter((l) => l.status === 'ENROLLED').length, waiting },
+    queues,
     groups: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName ?? ''}`.trim() })),
     brought: { ...b, perStudent: s.incentivePerStudent, months: s.monthsToCount },
     waitingAsk: openGroupSuggested(waiting, s), waitingForGroup: s.waitingForGroup,

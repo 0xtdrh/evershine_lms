@@ -9,6 +9,8 @@ describe('6-4 CRM — the journey, 🔥, the next step, working hours', () => {
     expect(stageOf([])).toBe('KNOWN')
     expect(stageOf([{ kind: 'FORM', at: now }, { kind: 'GIFT_START', at: now }])).toBe('TRIED')
     expect(stageOf([{ kind: 'BOOKED', at: now }, { kind: 'GIFT_LESSON', at: now }])).toBe('BOOKED')
+    expect(stageOf([{ kind: 'LEVEL_SET', at: now }, { kind: 'QUEUED', at: now }])).toBe('WAITING')
+    expect(stageOf([{ kind: 'QUEUED', at: now }, { kind: 'PAID', at: now }])).toBe('JOINED') // a child of theirs waits for the next level
     expect(stageOf([{ kind: 'PAID', at: now }, { kind: 'MONTH_DONE', at: now }, { kind: 'RENEWED', at: now }])).toBe('CONTINUED')
   })
   it('🔥 grows with actions, caps repeated visits, fades by half in a week', () => {

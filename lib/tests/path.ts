@@ -69,6 +69,8 @@ export async function checkLevelResult(a: { id: string; guardianId: string | nul
   if (!a.guardianId || !a.personKey || !outcome?.levelId) return
   const person = await familyPerson(a.guardianId, a.personKey)
   if (!person?.studentId) return
+  // he waits for another level of this course: to the right queue, same date (docs/design-waiting-list.md, WQ37)
+  await (await import('@/lib/waiting/engine')).moveLevel({ studentId: person.studentId, levelId: outcome.levelId }).catch((e) => console.error('[PATH_WAITING]', e))
   const groups = await prisma.studentEnrollment.findMany({ where: { studentId: person.studentId, status: 'ACTIVE' }, select: { classSection: { select: { levelId: true, className: true } } } })
   const levelIds = groups.map((g) => g.classSection?.levelId).filter(Boolean) as string[]
   if (!levelDiffers(outcome.levelId, levelIds)) return

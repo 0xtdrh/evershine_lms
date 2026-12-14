@@ -155,5 +155,20 @@ export async function oneQueue(places: Places, key: string) {
 export type QueueDetail = NonNullable<Awaited<ReturnType<typeof oneQueue>>>
 export type QueueCard = Awaited<ReturnType<typeof queues>>[number]
 
+/** A partner's own queues for its portal: the same turns and numbers as the desk's, its places only, no phone numbers. */
+export async function partnerQueues(partnerId: string) {
+  const campusIds = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((c) => c.id)
+  if (!campusIds.length) return []
+  const list = await queues({ all: false, campusIds, groupIds: [], primary: null })
+  const rows = await prisma.waitingListEntry.findMany({ where: { campusId: { in: campusIds }, status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER, select: { campusId: true, subjectId: true, levelId: true, studentId: true, student: { select: { firstName: true, lastName: true } } } })
+  return list.map((q) => {
+    const seen = new Set<string>()
+    return {
+      key: q.key, course: [q.course.name, q.level?.name].filter(Boolean).join(' — '), place: q.campus.name, count: q.waiting + q.offered, needed: q.needed,
+      children: rows.filter((r) => queueKey(r.campusId, r.subjectId, r.levelId) === q.key && !seen.has(r.studentId) && seen.add(r.studentId)).map((r) => `${r.student.firstName} ${r.student.lastName ?? ''}`.trim()),
+    }
+  })
+}
+
 /** «شغلك النهارده»: queues with enough children for a new group. */
 export const readyQueues = async (places: Places) => (await queues(places)).filter((q) => q.state === 'READY' || (q.confirmed ?? 0) >= q.needed).length

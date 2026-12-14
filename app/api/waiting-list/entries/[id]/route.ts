@@ -4,6 +4,7 @@
  * PATCH  { status: 'CANCELLED', reason } out, always with a reason · { status: 'WAITING' } back to his old place in line
  *        { levelId } the level once decided · { notes }
  *        { offer: 'TAKE' | 'LEAVE' } the family's answer from a phone call
+ *        { call: { outcome, note? } } the desk called the family (its log, the contact log and the customer file)
  */
 
 import { NextRequest } from 'next/server'
@@ -14,6 +15,7 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
 import { staffNames } from '@/lib/contacts/contact-log'
+import { callSchema, logCall } from '@/lib/waiting/calls'
 import { backInQueue, editEntry, leaveQueue } from '@/lib/waiting/engine'
 import { answerSeat, WaitingError } from '@/lib/waiting/offers'
 import { leaveText, sourceText, STAFF_LEAVE_REASONS } from '@/lib/waiting/rules'
@@ -24,6 +26,7 @@ const bodySchema = z.object({
   levelId: z.string().min(1).nullable().optional(),
   notes: z.string().trim().max(1000).optional(),
   offer: z.enum(['TAKE', 'LEAVE']).optional(),
+  call: callSchema.optional(),
 })
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -43,8 +46,10 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const g = await guard(ctx, 'read')
   if ('response' in g) return g.response
   const events = await prisma.waitingEvent.findMany({ where: { entryId: g.entry.id }, orderBy: { createdAt: 'desc' }, take: 100 })
+  const st = await prisma.student.findUnique({ where: { id: g.entry.studentId }, select: { phoneNumber: true, guardians: { select: { phoneNumber: true }, take: 1 } } })
   const names = await staffNames(events.map((e) => e.userId).filter((x): x is string => !!x))
   return successResponse({
+    phone: st?.guardians[0]?.phoneNumber ?? st?.phoneNumber ?? null,
     source: sourceText(g.entry.source), left: leaveText(g.entry.leftReason),
     events: events.map((e) => ({ id: e.id, kind: e.kind, at: e.createdAt, detail: e.detail, by: e.userId ? names.get(e.userId) ?? null : null })),
   })
@@ -67,6 +72,7 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
       return errors.internal()
     }
   }
+  if (b.call) return successResponse(await logCall({ entryId: entry.id, studentId: entry.studentId, outcome: b.call.outcome!, note: b.call.note, userId: session.user.id }))
   if (b.status === 'CANCELLED') {
     if (!b.reason) return errors.badRequest('Choose why he leaves the list · اختار سبب الخروج من القايمة')
     await leaveQueue({ id: entry.id }, b.reason, session.user.id)

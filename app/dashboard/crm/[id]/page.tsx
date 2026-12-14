@@ -25,6 +25,7 @@ type Contact = {
   step: NextStep & { dueAt: string | null }; owner: { id: string; displayName: string | null } | null; ownerId: string | null; campusId: string | null; guardianId: string | null; partnerId: string | null
   firstSource: string | null; lastSource: string | null; campaign: string | null; notNowUntil: string | null; lostReason: string | null; note: string | null; createdAt: string; firstDueAt: string | null; firstContactAt: string | null
   children: { firstName?: string }[] | null
+  waits: { id: string; child: string; course: string; branch: string; since: string; queue: string }[]
   events: { id: string; kind: string; outcome: string | null; note: string | null; at: string; by: string | null }[]
   tasks: { id: string; title: string; dueAt: string; doneAt: string | null }[]
   forms: { id: string; formId: string; createdAt: string; title: { titleEn: string; titleAr: string } | null }[]
@@ -101,6 +102,17 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
         </ol>
         <p className="text-xs text-slate-500">{L('It moves by itself from what really happens (forms, gift course, test, booking, payment, sessions).', 'بتتحرك لوحدها من اللي بيحصل فعلاً (فورم، كورس هدية، اختبار، حجز، دفع، حصص).')}</p>
       </section>}
+
+      {c.waits.length > 0 && (
+        <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4" data-testid="crm-waits">
+          <h2 className="text-sm font-bold text-slate-700">{L('In the waiting list', 'في قايمة الانتظار')}</h2>
+          {c.waits.map((w) => (
+            <Link key={w.id} href={`/dashboard/waiting-list?queue=${encodeURIComponent(w.queue)}`} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+              <span className="min-w-0"><b>{w.child}</b> · {w.course} · {w.branch}</span><span className="shrink-0 text-xs text-slate-500">{L('since', 'من')} {fmtWhen(w.since)}</span>
+            </Link>
+          ))}
+        </section>
+      )}
 
       {canEdit && (
         <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">

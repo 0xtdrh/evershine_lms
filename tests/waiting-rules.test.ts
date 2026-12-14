@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { byTurn, canOffer, LEAVE_REASONS, leaveText, noteIn, offerOpen, priorityOf, SOURCES, sourceText, STAFF_LEAVE_REASONS, whoToOffer, type QueueEntry, offerDeadline, offerGroup } from '@/lib/waiting/rules'
+import { byTurn, canOffer, LEAVE_REASONS, leaveText, noteIn, offerOpen, priorityOf, SOURCES, sourceText, STAFF_LEAVE_REASONS, whoToOffer, type QueueEntry, offerDeadline, offerGroup, remindAt, remindDue } from '@/lib/waiting/rules'
 import { whoToAsk } from '@/lib/groups/gathering-rules'
 
 const now = new Date('2026-12-14T12:00:00Z')
@@ -69,6 +69,11 @@ describe('an offer (batch 2)', () => {
     expect(cairo(offerDeadline(new Date('2026-12-14T21:20:00Z'), 24))).toBe('Wed 09:00') // 11:20 at night in Cairo
     expect(cairo(offerDeadline(new Date('2026-12-14T03:10:00Z'), 24))).toBe('Tue 09:00')
     expect(cairo(offerDeadline(new Date('2026-12-14T12:20:00Z'), 24))).toBe('Tue 14:20')
+    // the reminder: 3 hours before, and for an end in the morning the evening before (20:00), never at night
+    expect(cairo(remindAt(new Date('2026-12-15T12:20:00Z')))).toBe('Tue 11:20')
+    expect(cairo(remindAt(new Date('2026-12-15T07:00:00Z')))).toBe('Mon 20:00')
+    expect(remindDue(new Date('2026-12-15T07:00:00Z'), new Date('2026-12-14T18:30:00Z'))).toBe(true)
+    expect(remindDue(new Date('2026-12-15T07:00:00Z'), new Date('2026-12-15T02:00:00Z'))).toBe(false)
   })
   it('the group of an offer is the one offered, else the full group he waits for', () => {
     expect([offerGroup({ offerGroupId: 'new', classSectionId: null }), offerGroup({ offerGroupId: 'new', classSectionId: 'full' }), offerGroup({ classSectionId: 'full' })]).toEqual(['new', 'new', 'full'])

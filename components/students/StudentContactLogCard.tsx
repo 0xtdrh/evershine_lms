@@ -35,7 +35,7 @@ interface ContactsData { guardians: { id: string; name: string; phone: string }[
 
 // final test 18/11: in the screen language (the follow-ups page showed Call / System / Other in English)
 export const CHANNEL_LABEL = bi({ CALL: ['📞 Call', '📞 مكالمة'], WHATSAPP: ['💬 WhatsApp', '💬 واتساب'], MEETING: ['🤝 Meeting', '🤝 مقابلة'], VISIT: ['🏫 Visit', '🏫 زيارة'], SYSTEM: ['🤖 System', '🤖 السيستم'] })
-export const REASON_LABEL = bi({ PAYMENT: ['Payment', 'الدفع'], ABSENCE: ['Absence', 'الغياب'], BEHAVIOUR: ['Behaviour', 'السلوك'], LEVEL: ['Level', 'المستوى'], RENEWAL: ['Renewal', 'التجديد'], COMPLAINT: ['Complaint', 'شكوى'], OTHER: ['Other', 'حاجة تانية'] })
+export const REASON_LABEL = bi({ PAYMENT: ['Payment', 'الدفع'], ABSENCE: ['Absence', 'الغياب'], BEHAVIOUR: ['Behaviour', 'السلوك'], LEVEL: ['Level', 'المستوى'], RENEWAL: ['Renewal', 'التجديد'], COMPLAINT: ['Complaint', 'شكوى'], WAITING: ['Waiting list', 'قايمة الانتظار'], OTHER: ['Other', 'حاجة تانية'] })
 
 /** Calls, WhatsApp, meetings and visits with the student's parents, with follow-up dates (phase A). */
 export function StudentContactLogCard({ studentId }: { studentId: string }) {

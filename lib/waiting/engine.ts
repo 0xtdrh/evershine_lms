@@ -8,14 +8,20 @@
  */
 import type { Prisma, WaitingListEntry } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { offerGroup, priorityOf, type LeaveReason, type WaitingSource } from './rules'
+import { FIRST_IN_LINE, offerGroup, offerOpen, priorityOf, type LeaveReason, type WaitingSource } from './rules'
 
 type Db = Prisma.TransactionClient | typeof prisma
-export type EventKind = 'JOIN' | 'MOVE' | 'OFFER' | 'TAKE' | 'REFUSE' | 'MISS' | 'SKIP' | 'PLACE' | 'LEAVE' | 'BACK' | 'ASK'
+export type EventKind = 'JOIN' | 'MOVE' | 'OFFER' | 'TAKE' | 'REFUSE' | 'MISS' | 'SKIP' | 'PLACE' | 'LEAVE' | 'BACK' | 'ASK' | 'CALL' | 'NEAR' | 'REMIND'
+
+/** Steps after which the family's customer file may be in another stage («مستنيين مكان»). */
+const MOVES_FILE: readonly EventKind[] = ['JOIN', 'TAKE', 'PLACE', 'LEAVE', 'BACK']
 
 /** The log never breaks the step itself. */
 export async function logWaiting(rows: { entryId: string; studentId: string; kind: EventKind; detail?: Prisma.InputJsonValue; userId?: string | null }[], db: Db = prisma) {
-  if (rows.length) await db.waitingEvent.createMany({ data: rows }).catch((e) => console.error('[WAITING_EVENT]', e))
+  if (!rows.length) return
+  await db.waitingEvent.createMany({ data: rows }).catch((e) => console.error('[WAITING_EVENT]', e))
+  const moved = rows.filter((r) => MOVES_FILE.includes(r.kind)).map((r) => r.studentId)
+  if (moved.length && db === prisma) await (await import('@/lib/crm/engine')).refreshFamilies(moved)
 }
 
 export interface JoinInput {
@@ -50,6 +56,8 @@ export async function joinQueue(i: JoinInput): Promise<{ id: string; created: bo
     return keep(winner)
   }
   await logWaiting([{ entryId: row.id, studentId: i.studentId, kind: 'JOIN', detail: { source: i.source }, userId: i.userId }])
+  // a child whose group we closed was told already
+  if (!FIRST_IN_LINE.includes(i.source)) await (await import('./messages')).tellJoined(row.id)
   return { id: row.id, created: true }
 }
 
@@ -122,6 +130,50 @@ export async function backInQueue(e: Pick<WaitingListEntry, 'id' | 'studentId'>,
   return c.count
 }
 
+type Row = Pick<WaitingListEntry, 'id' | 'studentId' | 'subjectId' | 'levelId' | 'campusId' | 'createdAt' | 'priority'>
+/** The same wait, for something else (the next month, another level): the date and the place in line stay; waiting there already = one row, with the better place of the two. */
+async function moveRow(r: Row, to: { subjectId: string; levelId: string | null; classSectionId: string | null }, now: Date) {
+  const twin = await prisma.waitingListEntry.findFirst({ where: { studentId: r.studentId, campusId: r.campusId, ...to, status: 'WAITING', id: { not: r.id } }, select: { id: true, createdAt: true, priority: true } })
+  if (twin) {
+    await prisma.waitingListEntry.update({ where: { id: twin.id }, data: { createdAt: r.createdAt < twin.createdAt ? r.createdAt : twin.createdAt, priority: Math.max(r.priority, twin.priority) } })
+    await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { status: 'CANCELLED', leftReason: 'SAME_WAIT', leftAt: now, offerUntil: null } })
+  } else await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { ...to, offeredAt: null, offerUntil: null } })
+  await prisma.courseBooking.updateMany({ where: { waitingEntryId: r.id, status: 'WAITING' }, data: { classSectionId: to.classSectionId, ...(to.levelId !== r.levelId && { levelId: to.levelId }), waitingEntryId: twin?.id ?? r.id } })
+}
+
+/**
+ * The level test says another level than the one he waits for: he goes to the right queue with the date he joined (owner 14/12).
+ * Only waits of the same course; nothing happens when he already learns in that level. A child with a seat offer open is left
+ * to the desk: the family is deciding now.
+ */
+export async function moveLevel(i: { studentId: string; levelId: string }): Promise<number> {
+  const to = await prisma.level.findUnique({ where: { id: i.levelId }, select: { name: true, subjectId: true, subject: { select: { name: true } } } })
+  if (!to) return 0
+  const rows = await prisma.waitingListEntry.findMany({ where: { studentId: i.studentId, status: 'WAITING', subjectId: to.subjectId, OR: [{ levelId: null }, { levelId: { not: i.levelId } }] }, orderBy: { createdAt: 'asc' }, include: { student: { select: { firstName: true } }, level: { select: { name: true } } } })
+  if (!rows.length || (await prisma.studentEnrollment.count({ where: { studentId: i.studentId, status: 'ACTIVE', classSection: { levelId: i.levelId, kind: 'GROUP' } } }))) return 0
+  const now = new Date(), name = rows[0].student.firstName
+  for (const r of rows.filter((x) => offerOpen(x, now))) {
+    await (await import('./offers')).tellDesk(r.campusId, r.id, {
+      title: `${name}: the level test says ${to.name}`, message: `A seat is offered to him in ${r.level?.name ?? 'another level'} now. Call the family before they answer.`,
+      titleAr: `${name}: اختبار المستوى طلّعه ${to.name}`, messageAr: `معروض عليه مكان في ${r.level?.name ?? 'مستوى تاني'} دلوقتي. كلّموا العيلة قبل ما يردوا.`,
+    })
+  }
+  const move = rows.filter((x) => !offerOpen(x, now))
+  if (!move.length) return 0
+  const personKey = `s:${i.studentId}`
+  for (const r of move) {
+    await moveRow(r, { subjectId: to.subjectId, levelId: i.levelId, classSectionId: null }, now)
+    // the times that suit him follow
+    if (r.levelId && !(await prisma.scheduleWish.count({ where: { personKey, levelId: i.levelId, status: { in: ['OPEN', 'MATCHED'] } } }))) await prisma.scheduleWish.updateMany({ where: { personKey, levelId: r.levelId, status: 'OPEN' }, data: { levelId: i.levelId } })
+  }
+  await logWaiting(move.map((r) => ({ entryId: r.id, studentId: r.studentId, kind: 'MOVE' as const, detail: { level: to.name, fromLevel: r.level?.name ?? null } })))
+  await (await import('@/lib/notifications/events')).notifyFamilies([i.studentId], 'WAITING_LIST', (s) => ({
+    title: `${s.firstName} now waits for ${to.subject.name} — ${to.name}`, message: 'This is his level in the test. The date he joined the list stays the same.',
+    titleAr: `${s.firstName} بقى في قايمة ${to.subject.name} — ${to.name}`, messageAr: 'ده المستوى اللي طلع في الاختبار. تاريخ دخول القايمة زي ما هو.', relatedId: move[0].id,
+  })).catch((e) => console.error('[WAITING_LEVEL]', e))
+  return move.length
+}
+
 /**
  * The group somebody waits for is closed (its month ended, or we cancelled it): nobody stays tied to a group that is gone.
  * The wait follows the group into its next month; with no next month it becomes a wait for any group of the level. The place
@@ -142,15 +194,7 @@ export async function followQueue(groupId: string): Promise<number> {
     next = log?.newClassSectionId ?? null
   }
   if (next === groupId) return 0 // still open
-  for (const r of rows) {
-    const twin = await prisma.waitingListEntry.findFirst({ where: { studentId: r.studentId, subjectId: r.subjectId, levelId: r.levelId, campusId: r.campusId, classSectionId: next, status: 'WAITING' }, select: { id: true, createdAt: true, priority: true } })
-    if (twin) {
-      // he waits there already: one row stays, with the better place of the two
-      await prisma.waitingListEntry.update({ where: { id: twin.id }, data: { createdAt: r.createdAt < twin.createdAt ? r.createdAt : twin.createdAt, priority: Math.max(r.priority, twin.priority) } })
-      await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { status: 'CANCELLED', leftReason: 'SAME_WAIT', leftAt: now, offerUntil: null } })
-    } else await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { classSectionId: next, offeredAt: null, offerUntil: null } })
-    await prisma.courseBooking.updateMany({ where: { waitingEntryId: r.id, status: 'WAITING' }, data: { classSectionId: next, waitingEntryId: twin?.id ?? r.id } })
-  }
+  for (const r of rows) await moveRow(r, { subjectId: r.subjectId, levelId: r.levelId, classSectionId: next }, now)
   await prisma.waitingListEntry.updateMany({ where: { id: { in: guests.map((g) => g.id) }, status: 'WAITING' }, data: { offerUntil: null, offeredAt: null } })
   await logWaiting(rows.map((r) => ({ entryId: r.id, studentId: r.studentId, kind: 'MOVE' as const, detail: { from: groupId, to: next } })))
   const offered = [...rows, ...guests].filter((r) => r.offerUntil && r.offerUntil > now)
