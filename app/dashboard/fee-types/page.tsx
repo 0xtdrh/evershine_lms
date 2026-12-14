@@ -170,7 +170,7 @@ function RecordedSwitch({ type, canEdit, onDone }: { type: FeeType; canEdit: boo
   )
 }
 
-interface FeeSettings { payFirst: 'FEES' | 'TUITION'; keepFinishedOpen: boolean; invoiceDueDays: number }
+interface FeeSettings { payFirst: 'FEES' | 'TUITION'; keepFinishedOpen: boolean; walletBeforeLock: boolean; invoiceDueDays: number }
 const useFeeSettings = () => useQuery({ queryKey: ['fees-settings'], queryFn: () => fetchApi<FeeSettings>('/api/fee-types/settings') })
 
 /** When exactly an unpaid fee closes the lessons, and whether the family can still be warned in time. */
@@ -191,7 +191,7 @@ function PayFirst() {
   const qc = useQueryClient()
   const { data } = useFeeSettings()
   const save = useMutation({
-    mutationFn: (patch: Partial<Pick<FeeSettings, 'payFirst' | 'keepFinishedOpen'>>) => fetchApi('/api/fee-types/settings', { method: 'PUT', body: JSON.stringify(patch) }),
+    mutationFn: (patch: Partial<Pick<FeeSettings, 'payFirst' | 'keepFinishedOpen' | 'walletBeforeLock'>>) => fetchApi('/api/fee-types/settings', { method: 'PUT', body: JSON.stringify(patch) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['fees-settings'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -205,6 +205,10 @@ function PayFirst() {
       <label className="flex min-h-[40px] items-center gap-2">
         <input type="checkbox" className="h-4 w-4" checked={data?.keepFinishedOpen ?? true} disabled={!data || save.isPending} onChange={(e) => save.mutate({ keepFinishedOpen: e.target.checked })} />
         {L('Courses the student already finished stay open for revision', 'الكورسات اللي الطالب خلّصها تفضل مفتوحة للمراجعة')}
+      </label>
+      <label className="flex min-h-[40px] items-center gap-2">
+        <input type="checkbox" className="h-4 w-4" checked={data?.walletBeforeLock ?? false} disabled={!data || save.isPending} onChange={(e) => save.mutate({ walletBeforeLock: e.target.checked })} />
+        {L('One day before the lessons close, the wallet pays the fee by itself if it covers it (it can be refunded)', 'قبل القفل بيوم، المحفظة تدفع الرسم لوحدها لو فيها اللي يكفي (وممكن يترد)')}
       </label>
     </div>
   )

@@ -7,6 +7,7 @@ import { pageRole } from '@/components/layout/PageSeed'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
+import { FamilyFeeBox } from '@/components/lessons/FamilyFeePay'
 import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
 import { StudentInvoicesHiddenNote } from '@/components/portal/StudentPortalWalletCard'
 import { cycleLabel } from '@/lib/i18n/labels'
@@ -329,6 +330,7 @@ export default function FeesManagementPage() {
       />
 
       {/* phase 2 (28/11): «الفلوس» for parents = the wallet first, then the invoices */}
+      {isFamily && <FamilyFeeBox />}
       {isFamily && <div id="wallets"><ParentWalletCard /></div>}
       {role === 'STUDENT' && <StudentInvoicesHiddenNote />}
       {/* screens batch 3 (owner 4/12): staff get the one frame — header, key numbers, «waiting for you» line */}

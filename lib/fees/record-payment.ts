@@ -194,6 +194,7 @@ export async function recordPayment(input: RecordPaymentInput): Promise<RecordPa
     await afterPaymentRecorded(result.id) // automatic WhatsApp receipt, if switched on
     // Phase D: the first paid invoice of a referred student earns the referrer's reward. Never breaks the payment.
     if (invoiceStatus === 'PAID') {
+      await (await import('@/lib/fees-extra/lock')).announceReopened(invoice.id) // S965: the lessons are open again
       try {
         const { rewardReferralIfDue } = await import('@/lib/referrals/engine')
         await rewardReferralIfDue(invoice.studentId, input.receivedBy)

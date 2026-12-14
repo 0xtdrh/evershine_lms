@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeConsequences, daysUntil, lockSpares, lockState, periodKey, resolveFee, type FeeRuleLite, type FeeTypeLite } from '@/lib/fees-extra/rules'
+import { activeConsequences, daysUntil, dueAfterLock, lockedSpans, lockOutcome, lockSpares, lockState, periodKey, resolveFee, type FeeRuleLite, type FeeTypeLite } from '@/lib/fees-extra/rules'
 
 const platform: FeeTypeLite = { amount: 100, frequency: 'MONTHLY', defaultMode: 'REQUIRED', onUnpaid: 'LOCK_LMS' }
 
@@ -68,5 +68,34 @@ describe('extra fees + platform fee (FIN-2)', () => {
     expect(lockSpares({ kind: 'GROUP', finished: true }, { keepFinishedOpen: false, recordedExempt: false })).toBe(false)
     expect(lockSpares({ kind: 'RECORDED', finished: false }, { keepFinishedOpen: true, recordedExempt: true })).toBe(true)
     expect(lockSpares({ kind: 'GROUP', finished: false }, { keepFinishedOpen: true, recordedExempt: true })).toBe(false)
+  })
+
+  // S968 + S970 (owner 14/12)
+  const D = (x: string) => new Date(x)
+  it('S968: the closed time is the time between the due date and the payment, without the week opened by staff', () => {
+    expect(lockedSpans({ dueDate: '2026-12-01T00:00:00Z', paidAt: '2026-12-04T00:00:00Z' }, now)).toEqual([{ from: D('2026-12-01T00:00:00Z'), to: D('2026-12-04T00:00:00Z') }])
+    expect(lockedSpans({ dueDate: '2026-12-05T00:00:00Z', paidAt: '2026-12-04T00:00:00Z' }, now)).toEqual([]) // paid in time
+    expect(lockedSpans({ dueDate: '2026-12-10T00:00:00Z', paidAt: null }, now)).toEqual([{ from: D('2026-12-10T00:00:00Z'), to: now }])
+    // closed on the 1st, opened on the 3rd for 7 days, paid on the 12th → closed 1–3 and 10–12
+    expect(lockedSpans({ dueDate: '2026-12-01T00:00:00Z', graceUntil: '2026-12-10T00:00:00Z', paidAt: '2026-12-12T00:00:00Z' }, now)).toEqual([
+      { from: D('2026-12-01T00:00:00Z'), to: D('2026-12-03T00:00:00Z') }, { from: D('2026-12-10T00:00:00Z'), to: D('2026-12-12T00:00:00Z') }])
+  })
+  it('S968: a homework gets back only the closed time it lived through, and two fees at once count once', () => {
+    const span = (a: string, b: string) => ({ from: D(a), to: D(b) })
+    const due = D('2026-12-05T00:00:00Z'), opened = D('2026-11-28T00:00:00Z')
+    expect(dueAfterLock(due, opened, [])).toEqual(due)
+    expect(dueAfterLock(due, opened, [span('2026-12-03T00:00:00Z', '2026-12-08T00:00:00Z')])).toEqual(D('2026-12-10T00:00:00Z'))
+    expect(dueAfterLock(due, opened, [span('2026-12-06T00:00:00Z', '2026-12-08T00:00:00Z')])).toEqual(due) // it was already late
+    expect(dueAfterLock(due, D('2026-12-04T00:00:00Z'), [span('2026-12-01T00:00:00Z', '2026-12-04T12:00:00Z')])).toEqual(D('2026-12-05T12:00:00Z')) // only since it opened
+    expect(dueAfterLock(due, opened, [span('2026-12-01T00:00:00Z', '2026-12-03T00:00:00Z'), span('2026-12-02T00:00:00Z', '2026-12-04T00:00:00Z')])).toEqual(D('2026-12-08T00:00:00Z'))
+  })
+  it('S970: paid before any warning / after the warning / only after the lock / still closed / not due yet', () => {
+    const o = (dueDate: string, paidAt: string | null, graceUntil: string | null = null) => lockOutcome({ dueDate, paidAt, graceUntil }, now)
+    expect(o('2026-12-10T10:00:00Z', '2026-12-02T10:00:00Z')).toBe('EARLY')
+    expect(o('2026-12-10T10:00:00Z', '2026-12-08T10:00:00Z')).toBe('AFTER_WARNING')
+    expect(o('2026-12-10T10:00:00Z', '2026-12-12T10:00:00Z')).toBe('AFTER_LOCK')
+    expect(o('2026-12-10T10:00:00Z', null)).toBe('LOCKED')
+    expect(o('2026-12-20T10:00:00Z', null)).toBe('WAITING')
+    expect(o('2026-12-10T10:00:00Z', null, '2026-12-17T10:00:00Z')).toBe('WAITING') // opened by staff
   })
 })

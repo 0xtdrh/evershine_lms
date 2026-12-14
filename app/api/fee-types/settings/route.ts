@@ -11,7 +11,7 @@ import { getFinanceSettings } from '@/lib/fees/payment-settings'
 import type { FeesSettings } from '@/lib/fees-extra/rules'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
-const schema = z.object({ payFirst: z.enum(['FEES', 'TUITION']).optional(), keepFinishedOpen: z.boolean().optional() })
+const schema = z.object({ payFirst: z.enum(['FEES', 'TUITION']).optional(), keepFinishedOpen: z.boolean().optional(), walletBeforeLock: z.boolean().optional() })
 
 export async function GET() {
   const session = await auth()

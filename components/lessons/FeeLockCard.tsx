@@ -13,6 +13,7 @@ import { CalendarClock, CreditCard, Hourglass, Lock } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { egp } from '@/lib/i18n/money'
+import { FamilyFeePay } from './FamilyFeePay'
 import type { LockCard } from '@/lib/fees-extra/lock'
 
 const dayText = (iso: string) => new Date(iso).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' })
@@ -53,7 +54,8 @@ export function FeeLockCard({ studentId = null, enabled = true }: { studentId?: 
         <p className="min-w-0 flex-1 text-sm text-amber-900">
           <b>{L(`Lessons close ${when}`, `الدروس هتقفل ${when}`)}</b> {L(`if «${fee}» is not paid`, `لو «${fee}» مااتدفعتش`)}{money ? ` · ${egp(money.amount)}` : ''}
         </p>
-        {payHref && <Link href={payHref} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-sm font-bold text-white hover:bg-amber-700"><CreditCard className="h-4 w-4" aria-hidden />{L('Pay now', 'ادفع دلوقتي')}</Link>}
+        {payHref && isParent && <FamilyFeePay studentId={studentId} payHref={payHref} tone="bg-amber-600 hover:bg-amber-700" />}
+        {payHref && !isParent && <Link href={payHref} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-sm font-bold text-white hover:bg-amber-700"><CreditCard className="h-4 w-4" aria-hidden />{L('Pay now', 'ادفع دلوقتي')}</Link>}
       </section>
     )
   }
@@ -75,7 +77,8 @@ export function FeeLockCard({ studentId = null, enabled = true }: { studentId?: 
               <p className="text-2xl font-black text-slate-900">{egp(money.amount)}</p>
               {money.wallet > 0 && <p className="text-xs text-slate-500">{L(`The wallet has ${egp(money.wallet)}`, `المحفظة فيها ${egp(money.wallet)}`)}</p>}
             </div>
-            {payHref && <Link href={payHref} className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 font-bold text-white hover:bg-rose-700 sm:w-auto"><CreditCard className="h-5 w-5" aria-hidden />{L('Pay now', 'ادفع دلوقتي')}</Link>}
+            {payHref && isParent && <FamilyFeePay studentId={studentId} payHref={payHref} />}
+            {payHref && !isParent && <Link href={payHref} className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 font-bold text-white hover:bg-rose-700 sm:w-auto"><CreditCard className="h-5 w-5" aria-hidden />{L('Pay now', 'ادفع دلوقتي')}</Link>}
           </div>
         ) : (
           <p className="text-sm font-semibold text-slate-800">{isParent ? L('The payment is with the other parent in your family account.', 'الدفع عند ولي الأمر التاني في حساب العيلة.') : L('Tell your parents — they can pay it from their account.', 'قول لبابا أو ماما — يقدروا يدفعوها من حسابهم.')}</p>

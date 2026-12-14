@@ -5,10 +5,10 @@
  * Server-only. Pure rules in ./rules.ts (lockState, lockSpares).
  */
 import { prisma } from '@/lib/prisma'
-import { walletBalance } from '@/lib/refunds/engine'
+import { payFromWallet, walletBalance } from '@/lib/refunds/engine'
 import { notifyFamilies } from '@/lib/notifications/events'
 import { FeeError, getFeesSettings } from './engine'
-import { daysUntil, GRACE_DAYS, isUnpaid, LOCK_WARN_DAYS, lockAt, lockSpares, lockState, RECORDED_ALL } from './rules'
+import { daysUntil, GRACE_DAYS, isUnpaid, LOCK_WARN_DAYS, lockAt, lockedSpans, lockSpares, lockState, RECORDED_ALL, type LockSpan } from './rules'
 
 const num = (v: unknown) => Number(v ?? 0)
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -26,7 +26,7 @@ async function lockCharges(where: { studentId?: string | { in: string[] } }) {
 type LockCharge = Awaited<ReturnType<typeof lockCharges>>[number]
 
 /** Is this fee switched off for recorded courses (S962)? Then it never closes a recorded course either. */
-async function recordedExempt(charges: LockCharge[]) {
+async function recordedExempt(charges: { feeTypeId: string }[]) {
   const rules = await prisma.feeRule.findMany({ where: { feeTypeId: { in: charges.map((c) => c.feeTypeId) }, scopeType: 'RECORDED', scopeId: RECORDED_ALL, mode: 'EXEMPT' }, select: { feeTypeId: true } })
   const ids = new Set(rules.map((r) => r.feeTypeId))
   return charges.every((c) => ids.has(c.feeTypeId))
@@ -67,6 +67,18 @@ export async function closedGroups(studentId: string, groups: LockGroup[]): Prom
   return out
 }
 
+/** Wallet money free to spend: money waiting for a withdrawal the parent asked for stays in the wallet. */
+export async function usableWallet(studentId: string): Promise<number> {
+  const out = num((await prisma.walletWithdrawal.aggregate({ where: { studentId, status: 'PENDING' }, _sum: { amount: true } }))._sum.amount)
+  return r2(Math.max(0, (await walletBalance(studentId)) - out))
+}
+
+/** The student's groups whose lessons this lock can close (used to know whether anything closes at all). */
+const lessonGroups = async (studentId: string): Promise<LockGroup[]> => (await prisma.studentEnrollment.findMany({
+  where: { studentId, status: { in: ['ACTIVE', 'PROMOTED', 'RETAINED', 'GRADUATED'] }, classSection: { levelId: { not: null } } },
+  select: { classSection: { select: { id: true, kind: true, status: true, levelId: true } } },
+})).map((e) => e.classSection)
+
 export interface LockCard {
   state: 'LOCKED' | 'SOON'
   /** when the lessons close / closed (ISO) */
@@ -84,12 +96,8 @@ export interface LockCard {
 export async function lockCard(studentId: string, seesMoney: boolean): Promise<LockCard | null> {
   const l = await lessonLock(studentId)
   if (!l) return null
-  const enr = await prisma.studentEnrollment.findMany({
-    where: { studentId, status: { in: ['ACTIVE', 'PROMOTED', 'RETAINED', 'GRADUATED'] }, classSection: { levelId: { not: null } } },
-    select: { classSection: { select: { id: true, kind: true, status: true, levelId: true } } },
-  })
   let any = false
-  for (const e of enr) if (await l.covers(e.classSection)) { any = true; break }
+  for (const g of await lessonGroups(studentId)) if (await l.covers(g)) { any = true; break }
   if (!any) return null
   const type = await prisma.feeType.findUnique({ where: { id: l.due[0].feeTypeId }, select: { nameEn: true, nameAr: true } })
   const invoices = [...new Map(l.due.map((c) => [c.invoiceId, c.invoice])).values()].sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
@@ -97,7 +105,7 @@ export async function lockCard(studentId: string, seesMoney: boolean): Promise<L
   if (seesMoney) {
     const pending = num((await prisma.walletTopUp.aggregate({ where: { studentId, status: 'PENDING' }, _sum: { amount: true } }))._sum.amount)
     const amount = r2(invoices.reduce((s, i) => s + i.totalAmount - i.paidAmount, 0))
-    const wallet = r2(Math.max(0, await walletBalance(studentId)))
+    const wallet = await usableWallet(studentId)
     // «we are checking your receipt» only when that receipt is enough — a smaller one still leaves something to pay
     money = { amount, invoiceId: invoices[0].id, invoices: invoices.length, wallet, checking: (pending > 0 && pending + wallet + 0.001 >= amount) || invoices.every((i) => i.proofStatus === 'PENDING') }
   }
@@ -160,4 +168,80 @@ export async function lockWarningsJob(now = new Date()) {
 /** Invoices that close lessons when unpaid: their own warning replaces the ordinary «due in two days» reminder. */
 export async function lockInvoiceIds(invoiceIds: string[]): Promise<Set<string>> {
   return new Set((await prisma.studentFeeCharge.findMany({ where: { invoiceId: { in: invoiceIds }, onUnpaid: 'LOCK_LMS' }, select: { invoiceId: true } })).map((c) => c.invoiceId))
+}
+
+/** S965: the fee that closed the lessons is paid → the family and the student hear that they are open again. Never breaks a payment. */
+export async function announceReopened(invoiceId: string, now = new Date()) {
+  try {
+    const charges = await prisma.studentFeeCharge.findMany({ where: { invoiceId, onUnpaid: 'LOCK_LMS' } })
+    if (!charges.length) return
+    const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { status: true, dueDate: true, studentId: true } })
+    if (inv?.status !== 'PAID' || Math.max(inv.dueDate.getTime(), ...charges.map((c) => c.graceUntil?.getTime() ?? 0)) >= now.getTime()) return // it was never closed
+    if ((await lessonLock(inv.studentId, now))?.state === 'LOCKED') return // another fee still closes them
+    const settings = await getFeesSettings()
+    const exempt = await recordedExempt(charges.map((c) => ({ feeTypeId: c.feeTypeId })))
+    let closedSomething = false
+    for (const g of await lessonGroups(inv.studentId)) if (!lockSpares({ kind: g.kind, finished: await isFinished(inv.studentId, g) }, { keepFinishedOpen: settings.keepFinishedOpen, recordedExempt: exempt })) { closedSomething = true; break }
+    if (!closedSomething) return
+    await notifyFamilies([inv.studentId], 'LESSONS_OPEN', (s) => ({
+      title: `${s.firstName}'s lessons are open again`, titleAr: `دروس ${s.firstName} اتفتحت تاني`,
+      message: 'Thank you, the platform fee is paid. The lessons, homework and quizzes are open — continue from where you stopped.', messageAr: 'شكرًا، رسوم المنصة اتدفعت. الدروس والواجبات والكويزات مفتوحة — كمّل من مكان ما وقفت.',
+      relatedId: inv.studentId,
+    }), { includeStudent: true })
+  } catch (e) { console.error('[LESSONS_REOPENED]', e) }
+}
+
+/** S968: when this student's lessons of this group were closed (empty for nearly everybody: one small query). */
+export async function lockedSpansOf(studentId: string, g: LockGroup, now = new Date()): Promise<LockSpan[]> {
+  const charges = await prisma.studentFeeCharge.findMany({ where: { studentId, onUnpaid: 'LOCK_LMS' } })
+  if (!charges.length) return []
+  const inv = new Map((await prisma.feeInvoice.findMany({
+    where: { id: { in: charges.map((c) => c.invoiceId) }, status: { not: 'CANCELLED' }, dueDate: { lt: now } },
+    select: { id: true, status: true, dueDate: true, payments: { where: { status: 'COMPLETED' }, select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 } },
+  })).map((i) => [i.id, i]))
+  const late = charges.filter((c) => inv.has(c.invoiceId))
+  if (!late.length) return []
+  const [settings, exempt] = await Promise.all([getFeesSettings(), recordedExempt(late)])
+  if (lockSpares({ kind: g.kind, finished: await isFinished(studentId, g) }, { keepFinishedOpen: settings.keepFinishedOpen, recordedExempt: exempt })) return []
+  return late.flatMap((c) => { const i = inv.get(c.invoiceId)!; return lockedSpans({ dueDate: i.dueDate, graceUntil: c.graceUntil, paidAt: i.status === 'PAID' ? i.payments[0]?.createdAt ?? i.dueDate : null }, now) })
+}
+
+/** The unpaid invoices behind a student's lock, the oldest first (what opens the lessons). */
+export async function lockInvoices(studentId: string): Promise<{ id: string; left: number; issuedBy: string }[]> {
+  const st = lockState(await lockCharges({ studentId }))
+  if (!st) return []
+  const ids = [...new Set(st.due.map((c) => c.invoiceId))]
+  return (await prisma.feeInvoice.findMany({ where: { id: { in: ids } }, select: { id: true, totalAmount: true, paidAmount: true, issuedBy: true }, orderBy: { dueDate: 'asc' } }))
+    .map((i) => ({ id: i.id, left: r2(num(i.totalAmount) - num(i.paidAmount)), issuedBy: i.issuedBy }))
+}
+
+/** Pays everything behind the lock from the student's own wallet — all of it or nothing. */
+export async function payLockFromWallet(studentId: string, userId: string | null, remarks: string): Promise<number> {
+  const list = await lockInvoices(studentId)
+  const total = r2(list.reduce((s, i) => s + i.left, 0))
+  if (!(total > 0) || (await usableWallet(studentId)) + 0.001 < total) return 0
+  let paid = 0
+  for (const i of list) {
+    const r = await payFromWallet(i.id, userId ?? i.issuedBy, i.left, { remarks, allowPartial: true })
+    if (!('payment' in r)) break
+    paid = r2(paid + r.amount)
+  }
+  return paid
+}
+
+/** S971 (a switch, off at first): one day before the lessons close, a wallet that covers the fee pays it. */
+export async function walletBeforeLockJob(now = new Date()) {
+  if (!(await getFeesSettings()).walletBeforeLock) return { off: true }
+  const ids = [...new Set((await lockCharges({})).filter((c) => daysUntil(lockAt(c), now) <= 1).map((c) => c.studentId))]
+  let paid = 0
+  for (const id of ids) {
+    const amount = await payLockFromWallet(id, null, 'Platform fee paid from the wallet before the lessons close').catch((e) => { console.error('[WALLET_BEFORE_LOCK]', id, e); return 0 })
+    if (!amount) continue
+    paid++
+    await notifyFamilies([id], 'WALLET_PAYMENT', (s) => ({
+      title: `${amount} EGP paid from ${s.firstName}'s wallet`, titleAr: `اتدفع ${amount} ج.م من محفظة ${s.firstName}`,
+      message: 'The platform fee was paid from the wallet so the lessons stay open.', messageAr: 'رسوم المنصة اتدفعت من المحفظة علشان الدروس تفضل مفتوحة.', relatedId: null,
+    }), { includeStudent: false })
+  }
+  return { checked: ids.length, paid }
 }

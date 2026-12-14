@@ -11,7 +11,7 @@ const CHILD = (tab: 'sessions' | 'level' | 'profile') => `/dashboard/my-children
 
 const FAMILY_SESSIONS = ['ATTENDANCE_ABSENT', 'ATTENDANCE_LATE', 'EXCUSE_DECIDED', 'SESSION_CANCELLED', 'SESSION_SUBSTITUTE', 'HOLIDAY',
   'MAKEUP_SESSION', 'SESSION_MODE', 'PERFECT_ATTENDANCE', 'SCHEDULE_PERIOD', 'ONE_TO_ONE_SESSION', 'ONE_TO_ONE_BOOKED']
-const FAMILY_LEVEL = ['RESULT_PUBLISHED', 'REPORT_READY', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'LESSON_OPENED',
+const FAMILY_LEVEL = ['RESULT_PUBLISHED', 'REPORT_READY', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'LESSON_OPENED', 'LESSONS_OPEN',
   'PLATFORM_INACTIVE', 'BUILD_PHOTO_REVIEWED']
 const FAMILY_PROFILE = ['PICKUP', 'PICKUP_LATE', 'ID_CARD_FAMILY', 'PROFILE_UPDATE', 'PROFILE_RECAP']
 const FAMILY_MONEY = ['INVOICE_NEW', 'INSTALLMENT_DUE', 'PAYMENT_VOIDED', 'LOW_BALANCE', 'REFUND_DONE']
@@ -44,7 +44,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
     return null
   }
   if (role === 'STUDENT') {
-    if (type === 'LESSON_OPENED' || type.startsWith('ASSIGNMENT_') || type === 'PLATFORM_INACTIVE') return '/dashboard/my-lessons'
+    if (type === 'LESSON_OPENED' || type === 'LESSONS_OPEN' || type.startsWith('ASSIGNMENT_') || type === 'PLATFORM_INACTIVE') return '/dashboard/my-lessons'
     return null
   }
   return null

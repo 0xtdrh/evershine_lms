@@ -21,7 +21,8 @@ import { groupLessons, studentLessonGroups, studentLessonAccess, studentInGroup,
 import { getLmsSettings } from '@/lib/lms/settings'
 import { ageOn, cairoYmd, arDay } from '@/lib/dates/cairo'
 import { runToolCheck } from './tool-fetch'
-import { lessonLock } from '@/lib/fees-extra/lock'
+import { lessonLock, lockedSpansOf } from '@/lib/fees-extra/lock'
+import { dueAfterLock, type LockSpan } from '@/lib/fees-extra/rules'
 import {
   assignmentDataSchema, canSubmit, finalScore, gradeQuestions, manualKinds, manualMax, penaltyFor, percentOf,
   questionsMax, resolvePolicy, rubricScore, stripForStudent, totalMax, POLICY_DEFAULTS, released, releaseAt, codeTestsMax, autoMax, similarity,
@@ -89,7 +90,15 @@ export async function groupAssignments(groupId: string, opts: { studentId?: stri
 }
 
 /** The student's own due date: + extension days when the lesson's day was an excused absence. */
-async function studentDue(groupId: string, studentId: string, a: GroupAssignment, policy: AssignmentPolicy): Promise<Date | null> {
+async function studentDue(groupId: string, studentId: string, a: GroupAssignment, policy: AssignmentPolicy, spans: LockSpan[]): Promise<Date | null> {
+  const base = await excusedDue(groupId, studentId, a, policy)
+  if (!base || !spans.length) return base
+  // S968: the time the lessons were closed for the unpaid platform fee is given back (opened = its lesson's day when that is before the deadline, else a week before)
+  const day = (await groupLessons(groupId))?.sessions.find((s) => s.number === a.sessionNumber)?.scheduledAt
+  return dueAfterLock(base, day && new Date(day) < base ? new Date(day) : new Date(base.getTime() - 7 * DAY), spans)
+}
+
+async function excusedDue(groupId: string, studentId: string, a: GroupAssignment, policy: AssignmentPolicy): Promise<Date | null> {
   if (!a.dueAt || !policy.excuseExtensionDays) return a.dueAt
   const gl = await groupLessons(groupId)
   const when = gl?.sessions.find((s) => s.number === a.sessionNumber)?.scheduledAt
@@ -136,13 +145,14 @@ export async function studentAssignments(studentId: string) {
     const open = list.filter((a) => a.open)
     if (!open.length) continue
     const subs = await prisma.assignmentSubmission.findMany({ where: { studentId, classSectionId: gid, blockId: { in: open.map((a) => a.blockId) } } })
+    const spans = g ? await lockedSpansOf(studentId, g) : []
     const items = []
     for (const a of open) {
       const sub = subs.find((s) => s.blockId === a.blockId) ?? null
       items.push({
         blockId: a.blockId, sessionId: a.sessionId, sessionNumber: a.sessionNumber, titleEn: a.titleEn, titleAr: a.titleAr,
         sessionTitleEn: a.sessionTitleEn, sessionTitleAr: a.sessionTitleAr, finalProject: a.data.finalProject,
-        dueAt: await studentDue(gid, studentId, a, policy), maxScore: totalMax(a.data),
+        dueAt: await studentDue(gid, studentId, a, policy, spans), maxScore: totalMax(a.data),
         status: sub?.status ?? 'TODO', late: sub?.late ?? false,
         ...(() => {
           const vis = visibility(policy, a, sub)
@@ -174,7 +184,8 @@ export async function studentAssignment(studentId: string, groupId: string, bloc
     prisma.student.findUnique({ where: { id: studentId }, select: { dateOfBirth: true } }),
     getLmsSettings(),
   ])
-  const dueAt = await studentDue(groupId, studentId, a, policy)
+  const group = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, kind: true, status: true, levelId: true } })
+  const dueAt = await studentDue(groupId, studentId, a, policy, group ? await lockedSpansOf(studentId, group) : [])
   let check = canSubmit({ now: new Date(), dueAt, policy, status: sub?.status ?? null, attempt: sub?.attempt ?? 0 })
   const age = student?.dateOfBirth ? ageOn(student.dateOfBirth, cairoYmd()) : null
   const vis = visibility(policy, { dueAt, nextSessionAt: a.nextSessionAt }, sub)

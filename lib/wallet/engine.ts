@@ -114,9 +114,10 @@ export async function withdrawalAllowed(studentId: string): Promise<boolean> {
 /**
  * Pays the student's open invoices from the wallet: `preferInvoiceId` first,
  * then the oldest. Stops at the first invoice that cannot be paid (strict
- * oldest-first). Never throws.
+ * oldest-first). Never throws. `exact` = the parent sent the money FOR that invoice: it goes first, before the
+ * «fees first / month first» setting (14/12: a receipt for the platform fee was spent on the month and the lessons stayed closed).
  */
-export async function autoPay(studentId: string, opts: { userId: string; preferInvoiceId?: string | null }) {
+export async function autoPay(studentId: string, opts: { userId: string; preferInvoiceId?: string | null; exact?: boolean }) {
   const paid: { invoiceId: string; paymentId: string; amount: number; receiptNumber: string }[] = []
   try {
     const invoices = await prisma.feeInvoice.findMany({
@@ -131,7 +132,8 @@ export async function autoPay(studentId: string, opts: { userId: string; preferI
     const { feeInvoiceIds, getFeesSettings } = await import('@/lib/fees-extra/engine')
     const [feeIds, feeSettings] = await Promise.all([feeInvoiceIds(studentId), getFeesSettings()])
     const rank = (id: string) => (feeIds.has(id) ? (feeSettings.payFirst === 'FEES' ? 0 : 1) : (feeSettings.payFirst === 'FEES' ? 1 : 0))
-    list.sort((a, b) => rank(a.id) - rank(b.id) || (a.id === opts.preferInvoiceId ? -1 : b.id === opts.preferInvoiceId ? 1 : 0))
+    const exact = (id: string) => (opts.exact && id === opts.preferInvoiceId ? 0 : 1)
+    list.sort((a, b) => exact(a.id) - exact(b.id) || rank(a.id) - rank(b.id) || (a.id === opts.preferInvoiceId ? -1 : b.id === opts.preferInvoiceId ? 1 : 0))
     // hunt 8/12: money waiting for a withdrawal the parent asked for stays in the wallet (it is not spent automatically)
     const pendingOut = Number((await prisma.walletWithdrawal.aggregate({ where: { studentId, status: 'PENDING' }, _sum: { amount: true } }))._sum.amount ?? 0)
     for (const inv of list) {
@@ -206,7 +208,7 @@ async function applyPromo(studentId: string, amount: number, userId: string) {
 
 async function afterTopUp(studentId: string, topUpId: string, amount: number, userId: string, opts: { promo: boolean; preferInvoiceId?: string | null }) {
   const bonus = opts.promo ? await applyPromo(studentId, amount, userId) : null
-  const payments = await autoPay(studentId, { userId, preferInvoiceId: opts.preferInvoiceId })
+  const payments = await autoPay(studentId, { userId, preferInvoiceId: opts.preferInvoiceId, exact: !!opts.preferInvoiceId })
   const t = await prisma.walletTopUp.findUnique({ where: { id: topUpId }, select: { topUpNumber: true } })
   await logSystemContact({ studentId, channel: 'SYSTEM', direction: 'IN', reason: 'PAYMENT', summary: `Wallet top-up ${t?.topUpNumber ?? ''}: ${amount} EGP${payments.length ? `, paid ${payments.length} invoice(s) automatically` : ''}. · شحن المحفظة ${t?.topUpNumber ?? ''}: ${amount} جنيه${payments.length ? `، واتدفع منه ${arCount(payments.length, AR_NOUN.invoice)} تلقائي` : ''}.` })
   return { bonus, payments, balance: await walletBalance(studentId) }

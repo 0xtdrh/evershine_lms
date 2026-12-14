@@ -117,10 +117,46 @@ export function lockSpares(group: { kind?: string | null; finished: boolean }, s
   return (group.finished && s.keepFinishedOpen) || (group.kind === 'RECORDED' && s.recordedExempt)
 }
 
+export interface LockSpan { from: Date; to: Date }
+
+/** S968: the times the lessons were really closed for one charge (the «open for a week» days are not closed). paidAt null = still unpaid. */
+export function lockedSpans(c: { dueDate: Date | string; graceUntil?: Date | string | null; paidAt: Date | string | null }, now = new Date()): LockSpan[] {
+  const due = at(c.dueDate), end = c.paidAt ? at(c.paidAt) : now.getTime()
+  const raw = c.graceUntil ? [[due, Math.min(end, at(c.graceUntil) - GRACE_DAYS * 86_400_000)], [Math.max(due, at(c.graceUntil)), end]] : [[due, end]]
+  return raw.filter(([a, b]) => b > a).map(([a, b]) => ({ from: new Date(a), to: new Date(b) }))
+}
+
+/** S968: a homework whose time ran while the lessons were closed gets that time back. openAt = when the homework opened. */
+export function dueAfterLock(dueAt: Date, openAt: Date, spans: LockSpan[]): Date {
+  // spans that touch each other (two unpaid fees) count once
+  const list: { from: number; to: number }[] = []
+  for (const s of [...spans].sort((a, b) => a.from.getTime() - b.from.getTime())) {
+    const last = list[list.length - 1], from = Math.max(s.from.getTime(), openAt.getTime()), to = s.to.getTime()
+    if (to <= from) continue
+    if (last && from <= last.to) last.to = Math.max(last.to, to)
+    else list.push({ from, to })
+  }
+  let due = dueAt.getTime()
+  for (const s of list) if (s.from < due) due += s.to - s.from
+  return new Date(due)
+}
+
+export type LockOutcome = 'EARLY' | 'AFTER_WARNING' | 'AFTER_LOCK' | 'LOCKED' | 'WAITING'
+/** S970: how one platform fee ended — paid before any warning / after the warning / only after the lock, or still closed / not due yet. */
+export function lockOutcome(c: { dueDate: Date | string; graceUntil?: Date | string | null; paidAt: Date | string | null }, now = new Date()): LockOutcome {
+  const closes = Math.max(at(c.dueDate), c.graceUntil ? at(c.graceUntil) : 0)
+  if (!c.paidAt) return closes < now.getTime() ? 'LOCKED' : 'WAITING'
+  const paid = new Date(c.paidAt)
+  if (paid.getTime() > closes) return 'AFTER_LOCK'
+  return daysUntil(at(c.dueDate), paid) > LOCK_WARN_DAYS[0] ? 'EARLY' : 'AFTER_WARNING'
+}
+
 export interface FeesSettings {
   /** what the wallet pays first when both are open: the fees or the monthly price */
   payFirst: 'FEES' | 'TUITION'
   /** S960: an unpaid platform fee never closes the lessons of a course the student already finished (revision) */
   keepFinishedOpen: boolean
+  /** S971: one day before the lessons close, a wallet that covers the platform fee pays it by itself (off until the owner says yes) */
+  walletBeforeLock: boolean
 }
-export const DEFAULT_FEES_SETTINGS: FeesSettings = { payFirst: 'TUITION', keepFinishedOpen: true }
+export const DEFAULT_FEES_SETTINGS: FeesSettings = { payFirst: 'TUITION', keepFinishedOpen: true, walletBeforeLock: false }

@@ -92,6 +92,7 @@ import { MonitorPlay, UserX,
   PlayCircle,
   TrendingUp as TrendingUpIcon,
   Search,
+  Lock,
 } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
@@ -186,6 +187,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Reception',       href: '/dashboard/reception',      icon: Search,          roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['students', 'read']] },
   { name: 'Pickup',          href: '/dashboard/pickup',         icon: Baby,            roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['attendance', 'read']] },
   { name: 'Who May Leave',   href: '/dashboard/churn',          icon: TrendingUpIcon,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['students', 'read']] },
+  { name: 'Closed Lessons',  href: '/dashboard/locked-lessons', icon: Lock,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'create']] },
   { name: 'Family Invoice',  href: '/dashboard/family-invoice', icon: CreditCard,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Family Accounts', href: '/dashboard/family-accounts', icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['family_accounts', 'read']] },
   { name: 'Enrolment Codes', href: '/dashboard/enrolment-codes', icon: BadgePercent,    roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['discounts', 'read']] },
@@ -745,6 +747,7 @@ function NotificationBell() {
       NEXT_MONTH_MONEY:  { label: 'Next month', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
       INVOICE_DUE_SOON:  { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
       LESSONS_LOCK:      { label: 'Finance', className: 'bg-rose-50 text-rose-700 border-rose-100' },
+      LESSONS_OPEN:      { label: 'Academics', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
       INSTALLMENT_DUE:   { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
       COMPLAINT_NEW:     { label: 'Complaints', className: 'bg-blue-50 text-blue-700 border-blue-100' },
       COMPLAINT_UPDATE:  { label: 'Your message', className: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
