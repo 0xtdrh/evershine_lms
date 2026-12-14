@@ -36,7 +36,7 @@ const BAND: Record<string, () => string> = { MORNING: () => L('morning', 'الص
 /** one sentence under the number: what is missing or what is free */
 function hint(q: QueueCard) {
   if (q.state === 'READY') return L(`A group needs ${q.needed}`, `الجروب محتاج ${q.needed}`)
-  if (q.state === 'SEATS') return q.free === null ? L('An open group has no limit', 'فيه جروب مفتوح من غير حد أقصى') : L(`${places(q.free)} free in open groups`, `${places(q.free)} فاضي في جروبات مفتوحة`)
+  if (q.state === 'SEATS') return q.free === null ? L('An open group has no limit', 'فيه جروب مفتوح من غير حد أقصى') : L(`${places(q.free)} free in open groups`, `فيه ${places(q.free)} في جروبات مفتوحة`)
   if (q.state === 'LEVEL') return L('Decide the level to join a queue', 'حدّد المستوى علشان يدخلوا طابور')
   return L(`${Math.max(0, q.needed - q.waiting)} more to open a group`, `ناقص ${Math.max(0, q.needed - q.waiting)} علشان نفتح جروب`)
 }
@@ -74,7 +74,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                 <div><h2 className="text-lg font-semibold">{title(q)}</h2><p className="text-sm text-slate-600">{q.campus.name}</p></div>
                 <StatusPill tone={STATE[q.state].tone}>{STATE[q.state].label()}</StatusPill>
               </div>
-              <p className="text-sm"><strong>{children(q.waiting)}</strong> {L('waiting', 'مستنيين')} · {hint(q)}{q.offered > 0 && ` · ${L(`${q.offered} have an offer`, `${children(q.offered)} معروض عليهم مكان`)}`}</p>
+              <p className="text-sm"><strong>{children(q.waiting)}</strong> {L('waiting', q.waiting === 1 ? 'مستني' : 'مستنيين')} · {hint(q)}{q.offered > 0 && ` · ${L(`${q.offered} have an offer`, `${children(q.offered)} معروض عليهم مكان`)}`}</p>
               <Meter q={q} />
               {canOpenGroup && q.level && (
                 <Button asChild className="h-11 w-full sm:w-auto" variant={q.state === 'READY' ? 'default' : 'outline'}>
@@ -93,7 +93,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                         <span className="block truncate font-medium">{g.label}</span>
                         <span className="text-xs text-slate-500">{slotText(g.scheduleSlots) || L('no times yet', 'لسه من غير مواعيد')}</span>
                       </span>
-                      <StatusPill tone={g.joinable ? 'new' : 'off'}>{g.joinable ? (g.free === null ? L('no limit', 'من غير حد') : places(g.free)) : L(`month ${g.month}, started long ago`, `شهر ${g.month}، بدأ من بدري`)}</StatusPill>
+                      <StatusPill tone="new">{g.free === null ? L('no limit', 'من غير حد') : places(g.free)}</StatusPill>
                     </Link>
                   ))}
                 </div>
@@ -147,7 +147,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.data.map((q) => (
-            <button key={q.key} type="button" onClick={() => onSelect(q.key)} data-state={q.state} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-start transition hover:border-sky-600">
+            <button key={q.key} type="button" onClick={() => { onSelect(q.key); window.scrollTo({ top: 0 }) }} data-state={q.state} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-start transition hover:border-sky-600">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0"><p className="font-semibold">{title(q)}</p><p className="text-xs text-slate-500">{q.campus.name}</p></div>
                 <StatusPill tone={STATE[q.state].tone}>{STATE[q.state].label()}</StatusPill>

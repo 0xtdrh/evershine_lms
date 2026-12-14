@@ -237,7 +237,7 @@ export const ATTENTION: Record<Screen, string[]> = {
   tasks: ['workMine', 'workTeamLate'],
   attendance: ['missingAttendance', 'noSubstitute', 'excuses'],
   invoices: ['proofs', 'overdueInvoices', 'lateInstallments'],
-  waiting: ['waitingList'],
+  waiting: ['waitingReady'], // the count itself is already the first number of the screen
   crm: ['crmLate', 'crmMine', 'crmTasks'],
   complaints: ['complaintsLate', 'complaintsMine'],
   renewals: ['renewalsUnanswered', 'groupsToAdvance'],

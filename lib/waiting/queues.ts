@@ -33,8 +33,7 @@ async function openGroups(levelIds: string[], campusIds: string[]) {
   return Promise.all(rows.map(async (g) => {
     const s = await groupSeats(g.id)
     return {
-      id: g.id, label: `${g.className} ${g.sectionName}`.trim(), campusId: g.campusId, levelId: g.levelId, month: g.currentCycleNumber,
-      started: !!g.startDate, scheduleSlots: g.scheduleSlots, count: s.count, max: s.max, free: s.free, joinable: stillOpen({ cycle: g.currentCycleNumber, startDate: g.startDate }, now),
+      id: g.id, label: `${g.className} ${g.sectionName}`.trim(), campusId: g.campusId, levelId: g.levelId, scheduleSlots: g.scheduleSlots, count: s.count, max: s.max, free: s.free, joinable: stillOpen({ cycle: g.currentCycleNumber, startDate: g.startDate }, now),
     }
   }))
 }
@@ -128,7 +127,7 @@ export async function oneQueue(places: Places, key: string) {
       times: wish ? { days: wish.days as number[], band: wish.band } : null,
     }
   })
-  return { ...head, children, groups: groups.filter((g) => g.free === null || g.free > 0).sort((a, b) => Number(b.joinable) - Number(a.joinable)) }
+  return { ...head, children, groups: groups.filter((g) => g.joinable && (g.free === null || g.free > 0)) }
 }
 export type QueueDetail = NonNullable<Awaited<ReturnType<typeof oneQueue>>>
 export type QueueCard = Awaited<ReturnType<typeof queues>>[number]

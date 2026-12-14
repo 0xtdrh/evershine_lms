@@ -158,8 +158,8 @@ export default function WaitingListPage() {
         help={L('Students waiting for a group, per course and level.', 'الطلاب المستنيين جروب، لكل كورس ومستوى.')}
         more={[{ label: L('Groups', 'الجروبات'), href: '/dashboard/groups', icon: UsersRound }]}
       />
-      <ScreenNumbers screen="waiting" campusId={wf.campus || undefined} />
-      <AttentionLine screen="waiting" />
+      {/* one open queue = its own page: the numbers of the whole list stay out of the way */}
+      {!(view === 'queues' && queue) && <><ScreenNumbers screen="waiting" campusId={wf.campus || undefined} /><AttentionLine screen="waiting" /></>}
       <Tabs value={view} onValueChange={(v) => { setTab(v); setQueue(null) }}>
         <TabsList>
           <TabsTrigger value="queues">{L('Queues', 'الطوابير')}</TabsTrigger>
