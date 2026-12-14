@@ -78,13 +78,13 @@ export async function offerFreedSeats(groupId: string) {
 async function tellOffered(entries: { id: string; studentId: string }[], g: { className: string; sectionName: string | null; campusId: string }, until: Date) {
   const { notifyFamilies, notifyGuardian } = await import('@/lib/notifications/events')
   const bookings = new Map((await prisma.courseBooking.findMany({ where: { waitingEntryId: { in: entries.map((e) => e.id) }, status: 'WAITING' }, select: { id: true, guardianId: true, waitingEntryId: true } })).map((b) => [b.waitingEntryId!, b]))
-  const group = labelOf(g), link = `${siteUrl()}/dashboard/my-children`
+  const group = labelOf(g), link = `${siteUrl()}/dashboard/parent-home`
   for (const e of entries) {
     const b = bookings.get(e.id)
     if (b) {
       await notifyGuardian(b.guardianId, 'SEAT_OFFER', {
-        title: `A seat is free for you in ${group}`, message: `It waits for you until ${at(until, false)}. Open «My bookings» and press «Take the seat»: ${link}#family`,
-        titleAr: `فضي مكان ليك في ${group}`, messageAr: `المكان مستنيك لحد ${at(until, true)}. افتح «حجوزاتي» واضغط «احجز المكان»: ${link}#family`, relatedId: b.id,
+        title: `A seat is free for you in ${group}`, message: `It waits for you until ${at(until, false)}. Answer on your home page: ${link}`,
+        titleAr: `فضي مكان ليك في ${group}`, messageAr: `المكان مستنيك لحد ${at(until, true)}. رد من صفحتك الرئيسية: ${link}`, relatedId: b.id,
       })
       continue
     }
@@ -168,7 +168,13 @@ export async function answerSeat(i: { entryId: string; take: boolean; userId: st
     const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { status: true, cancelledAt: true } })
     if (g?.status !== 'ACTIVE' || g.cancelledAt) throw ended()
     if (!(await placeEntry(e.id, groupId, i.userId, { offered: true }))) throw ended()
-    await (await import('@/lib/groups/gathering')).seatStudent(e.studentId, groupId)
+    try {
+      await (await import('@/lib/groups/gathering')).seatStudent(e.studentId, groupId)
+    } catch (err) {
+      // no seat after all: he is back in line, with his offer
+      await prisma.waitingListEntry.updateMany({ where: { id: e.id, status: 'PLACED' }, data: { status: 'WAITING', placedClassSectionId: null, placedAt: null, offerUntil: e.offerUntil } })
+      throw err
+    }
   })
   await (await import('@/lib/groups/generate-invoices')).generateMissingCycleInvoices(groupId, i.userId, e.studentId)
   await (await import('@/lib/groups/entry')).holdUntilPaid(e.studentId, groupId).catch((err) => console.error('[SEAT_OFFER] hold until paid', err))
