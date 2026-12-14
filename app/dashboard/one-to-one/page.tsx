@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
+import { sessionDay } from '@/lib/dates/session-day'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -61,7 +62,7 @@ function Postpone({ r, onDone }: { r: Row; onDone: () => void }) {
     <details className="w-full text-xs">
       <summary className="cursor-pointer text-indigo-600">{L('Move a session', 'أجّل حصة')}</summary>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select className={sel} aria-label={L('Session', 'الحصة')} value={date} onChange={(e) => setDate(e.target.value)}><option value="">{L('Session', 'الحصة')}</option>{r.upcoming.map((s) => <option key={s.date} value={s.date}>{s.date} {s.time}</option>)}</select>
+        <select className={sel} aria-label={L('Session', 'الحصة')} value={date} onChange={(e) => setDate(e.target.value)}><option value="">{L('Session', 'الحصة')}</option>{r.upcoming.map((s) => <option key={s.date} value={s.date}>{L(sessionDay(s.date, false), sessionDay(s.date, true))} {s.time}</option>)}</select>
         <Input type="date" aria-label={L('New date', 'الميعاد الجديد')} className="h-9 w-40" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
         <Input type="time" aria-label={L('New time', 'الوقت الجديد')} className="h-9 w-28" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
         <label className="flex items-center gap-1"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> {L('Outside the rules (not counted for the family)', 'خارج القواعد (مش محسوبة على الأهل)')}</label>
@@ -112,7 +113,7 @@ function ChangeForm({ r, onDone }: { r: Row; onDone: () => void }) {
         </div>
         {!!r.upcoming?.length && (
           <div className="flex flex-wrap items-center gap-2">
-            <select className={sel} aria-label={L('Session', 'الحصة')} value={lenDate} onChange={(e) => setLenDate(e.target.value)}><option value="">{L('One session', 'حصة واحدة')}</option>{r.upcoming.map((s) => <option key={s.date} value={s.date}>{s.date} {s.time}{s.minutes ? ` (${s.minutes})` : ''}</option>)}</select>
+            <select className={sel} aria-label={L('Session', 'الحصة')} value={lenDate} onChange={(e) => setLenDate(e.target.value)}><option value="">{L('One session', 'حصة واحدة')}</option>{r.upcoming.map((s) => <option key={s.date} value={s.date}>{L(sessionDay(s.date, false), sessionDay(s.date, true))} {s.time}{s.minutes ? ` (${s.minutes})` : ''}</option>)}</select>
             <Input type="number" min={10} aria-label={L('Minutes of this session', 'دقايق الحصة دي')} placeholder={L('min', 'دقيقة')} className="h-9 w-20" value={lenMin} onChange={(e) => setLenMin(e.target.value)} />
             <Button size="sm" variant="outline" disabled={!lenDate || len.isPending} onClick={() => len.mutate()}>{L('Length of this session', 'مدة الحصة دي')}</Button>
           </div>
@@ -223,7 +224,7 @@ function EventRow({ e, onDone }: { e: Ev; onDone: () => void }) {
   return (
     <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm">
       <div className="space-y-1">
-        <p className="font-semibold">👤 {e.name} · {e.date}</p>
+        <p className="font-semibold">👤 {e.name} · {L(sessionDay(e.date, false), sessionDay(e.date, true))}</p>
         <p className="text-xs text-rose-700">{e.kind === 'CHANGE' ? L('The family asks for a change', 'الأهل طالبين تغيير') : e.kind === 'RELEASE' ? L('The fixed time was released: set a new time in the list, or close this.', 'الميعاد الثابت اتلغى: حدد ميعاد جديد من القايمة أو اقفل ده.') : e.state === 'WAITING_SUB' ? L('The family asked for a substitute', 'الأهل طلبوا مدرب بديل') : L('The instructor cannot come; waiting for the family', 'المدرب اعتذر؛ مستنيين رد الأهل')}{e.note ? ` · ${e.note}` : ''}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

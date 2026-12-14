@@ -11,9 +11,11 @@ const PAGES_EXACT = ['/dashboard/admin']
 const PAGES = [
   '/dashboard/admin/role-assumptions', '/dashboard/admin/attendance-import', '/dashboard/classes', '/dashboard/attendance/legacy',
   '/dashboard/teachers/attendance', '/dashboard/exams', '/dashboard/results', '/dashboard/report-cards', '/dashboard/promotions',
-  '/dashboard/timetable', '/dashboard/queries', '/dashboard/calendar', '/dashboard/enrollment',
+  '/dashboard/timetable', '/dashboard/accountant/design-docs', '/dashboard/academics', '/dashboard/queries', '/dashboard/calendar', '/dashboard/enrollment',
   '/dashboard/teacher/tasks', '/dashboard/teacher/daily-scores', '/dashboard/teacher/grade-entry', '/dashboard/teacher/grading',
   '/dashboard/teacher/targets', '/dashboard/teacher/results', '/dashboard/teacher/monthly-monitoring', '/dashboard/teacher/leaves',
+  // final test 14/12: English screens of the template nobody links to; the old «my announcements» sent without the approval step
+  '/dashboard/api-tester', '/dashboard/penalty-assessments', '/dashboard/teacher/announcements', '/dashboard/teacher-feedback',
 ]
 
 /** APIs only the old screens call. A trailing `$` = that exact path only (its other sub-paths are used by active screens). */
@@ -25,10 +27,17 @@ export const LEGACY_APIS = [
   '/api/exams', '/api/grading-schemes', '/api/promotions/bulk', '/api/queries', '/api/results',
   '/api/student-portal/attendance', '/api/student-portal/electives', '/api/student-portal/enrollment',
   '/api/student-portal/roll-number-slip', '/api/student-portal/targets', '/api/subject-enrollments', '/api/subject-offerings',
-  '/api/teacher-portal/attendance$', '/api/teacher-portal/attendance/export', '/api/teacher-portal/monthly-monitoring', '/api/teacher-portal/result-card-config',
+  '/api/teacher-portal/announcements', '/api/penalty-assessments', '/api/feedback/admin', '/api/teacher-portal/attendance$', '/api/teacher-portal/attendance/export', '/api/teacher-portal/monthly-monitoring', '/api/teacher-portal/result-card-config',
   '/api/teacher-portal/result-sessions', '/api/teacher-portal/results', '/api/teacher-portal/student-leaves',
   '/api/teacher-portal/targets', '/api/teacher-portal/tasks', '/api/teacher-portal/timetable-requests',
   '/api/teachers/attendance', '/api/timetable',
+  // final test 14/12: routes of the template that no screen calls any more (kept for the Super Admin, closed for everyone else)
+  '/api/academic-upgrades/comparison', '/api/academic-upgrades/enrollment', '/api/academic-upgrades/targets', '/api/admin/backfill-student-enrollments', '/api/admin/backfill-subject-enrollments',
+  '/api/admin/diagnose-student', '/api/assessments', '/api/dashboard/stats',
+  '/api/feedback/questions', '/api/guardian/announcements',
+  '/api/guardian/notifications', '/api/leaves/activity', '/api/policies', '/api/teacher-attendance/check-in', '/api/teacher-portal/availability',
+  '/api/teacher-portal/feedback', '/api/teacher-portal/grade-entry', '/api/teacher-portal/grading-schema', '/api/teacher-portal/grading-schemas', '/api/teacher-portal/leaves',
+  '/api/teacher-portal/my-classes',
 ]
 
 const under = (path: string, p: string) => (p.endsWith('$') ? path === p.slice(0, -1) : path === p || path.startsWith(p + '/'))

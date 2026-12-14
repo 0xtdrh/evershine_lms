@@ -148,7 +148,7 @@ interface Collect {
   notes: { id: string; child: string; amount: number; method: string; paidOn: string; status: 'PENDING' | 'CONFIRMED' | 'REFUSED'; note: string | null; receipt: string | null }[]
   canAct: boolean
 }
-const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 
 export function CollectScreen({ as, home }: { as: string | null; home: { today: string } }) {
   const { locale } = useI18n()

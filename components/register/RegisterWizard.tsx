@@ -27,7 +27,7 @@ type Mode = 'FAMILY' | 'STAFF'
 type Path = { token: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null }
 type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
 type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
-type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; enrolled?: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
+type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; enrolled?: { slug: string; title: { en: string; ar: string } }[]; waiting?: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
 type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[]; refCode?: string | null }
 
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
@@ -295,7 +295,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                 )
               })()}
               {!s.all.length ? (
-                <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{s.enrolled?.length ? L(`${kidName(i)} is in ${s.enrolled.map((c) => c.title.en || c.title.ar).join(', ')} now. No other course for this age has a place right now.`, `${kidName(i)} متسجّل دلوقتي في ${s.enrolled.map((c) => c.title.ar || c.title.en).join('، ')}. مفيش كورس تاني للسن ده فيه مكان دلوقتي.`) : L('No course is open for this age right now. Send the request and we will call you.', 'مفيش كورس مفتوح للسن ده دلوقتي. كلّمنا وهنرتّب لك.')}</p>
+                <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{s.waiting?.length ? L(`${kidName(i)} already has a booking for ${s.waiting.map((c) => c.title.en || c.title.ar).join(', ')}. We will call you about it — see «My bookings».`, `فيه حجز باسم ${kidName(i)} في ${s.waiting.map((c) => c.title.ar || c.title.en).join('، ')} ومستني رد TechNova. تابعه من «حجوزاتي».`) : s.enrolled?.length ? L(`${kidName(i)} is in ${s.enrolled.map((c) => c.title.en || c.title.ar).join(', ')} now. No other course for this age has a place right now.`, `${kidName(i)} متسجّل دلوقتي في ${s.enrolled.map((c) => c.title.ar || c.title.en).join('، ')}. مفيش كورس تاني للسن ده فيه مكان دلوقتي.`) : L('No course is open for this age right now. Send the request and we will call you.', 'مفيش كورس مفتوح للسن ده دلوقتي. كلّمنا وهنرتّب لك.')}</p>
               ) : (
                 <>
                   {(more === i ? s.all : s.top).map((c) => <CardView key={c.key} c={c} on={pick[i]?.key === c.key} onPick={() => { setPick(pick.map((p, j) => (j === i ? c : p))); if (together && sug.length > 1) setTogether(false) }} />)}

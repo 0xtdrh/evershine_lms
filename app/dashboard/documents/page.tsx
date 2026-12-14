@@ -329,7 +329,7 @@ export default function DocumentsPage() {
         const s = raw?.data ?? raw
         if (s?.id) {
           setSelectedStudent(s as Student)
-          if (preselectDoc && ['id_card', 'bonafide', 'birthday', 'result_card', 'performance_card'].includes(preselectDoc)) {
+          if (preselectDoc && ['id_card', 'student_profile', 'bonafide', 'birthday', 'result_card', 'performance_card'].includes(preselectDoc)) {
             setDocType(preselectDoc)
           }
           setSearch(s.registrationNumber)
@@ -349,7 +349,7 @@ export default function DocumentsPage() {
         const s = (raw as { data?: Student })?.data ?? (raw as Student)
         if (s?.id) {
           setSelectedStudent(s)
-          if (preselectDoc && ['id_card', 'bonafide', 'birthday', 'result_card', 'performance_card', 'reports'].includes(preselectDoc)) {
+          if (preselectDoc && ['id_card', 'student_profile', 'bonafide', 'birthday', 'result_card', 'performance_card', 'reports'].includes(preselectDoc)) {
             setDocType(preselectDoc)
           }
           setSearch(s.registrationNumber)
@@ -1038,7 +1038,7 @@ export default function DocumentsPage() {
                       </div>
                     )}
                     {teacherSearch.length >= 2 && !isTeacherSearchLoading && teacherSearchResults.length === 0 && (
-                      <p className="text-[10px] text-gray-400 text-center py-2">No staff found matching "{teacherSearch}"</p>
+                      <p className="text-[10px] text-gray-400 text-center py-2">{L(`No staff found matching "${teacherSearch}"`, `مفيش حد باسم «${teacherSearch}»`)}</p>
                     )}
                   </>
                 ) : (
@@ -1099,7 +1099,7 @@ export default function DocumentsPage() {
                     <div className="relative">
                       <Search className="absolute left-3 top-2 h-4 w-4 text-gray-400" />
                       <Input
-                        placeholder={`Search ${administrationRole === 'SUPER_ADMIN' ? 'super administrators' : 'account managers'}...`}
+                        placeholder={administrationRole === 'SUPER_ADMIN' ? L('Search super administrators…', 'دوّر في السوبر أدمن…') : L('Search account managers…', 'دوّر في مديري الحسابات…')}
                         value={administrationSearch}
                         onChange={(e) => setAdministrationSearch(e.target.value)}
                         className="pl-9 text-xs h-9 sm:h-10 bg-white border-red-200 focus:border-red-500"

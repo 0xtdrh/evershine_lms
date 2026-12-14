@@ -29,7 +29,7 @@ export function StudentRatingCard() {
       <CardContent className="space-y-2">
         {data.sessions.map((s) => (
           <div key={`${s.classSectionId}|${s.date}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-            <span>{s.group} · {new Date(`${s.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' })}</span>
+            <span>{s.group} · {new Date(`${s.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: '2-digit', month: 'short' })}</span>
             <SessionRatingForm questions={s.questions} mode="STARS" busy={rate.isPending} onSend={(answers, comment) => rate.mutate({ classSectionId: s.classSectionId, sessionDate: s.date, answers, comment })} />
           </div>
         ))}

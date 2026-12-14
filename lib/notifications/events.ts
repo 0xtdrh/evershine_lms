@@ -15,6 +15,7 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { checkPermission } from '@/lib/rbac'
+import { daysInWords } from '@/lib/dates/in-words'
 
 export type Audience = 'PARENT' | 'STAFF'
 export interface EventDef { key: string; label: string; description: string; audience: Audience }
@@ -182,7 +183,7 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
     if (!g?.userId || g.isActive === false) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
-    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? `${c.titleAr}\n${c.messageAr ?? ''}` : `${c.title}\n${c.message}`)
+    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`)
     return true
   } catch (err) {
     console.error('[NOTIFY_GUARDIAN]', key, err)
@@ -220,7 +221,7 @@ export async function notifyFamilies(
       const users = new Set<string>()
       const acc = await accessRowsOf(s.id)
       const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
-      for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) { users.add(g.userId); if (g.phoneNumber) whatsapp.push({ phone: g.phoneNumber, text: c.titleAr ? `${c.titleAr}\n${c.messageAr ?? ''}` : `${c.title}\n${c.message}` }) }
+      for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) { users.add(g.userId); if (g.phoneNumber) whatsapp.push({ phone: g.phoneNumber, text: c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}` }) }
       if (opts.includeStudent && s.userId) users.add(s.userId)
       for (const userId of users) rows.push({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })
     }

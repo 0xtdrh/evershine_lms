@@ -233,7 +233,7 @@ export default function LeavesPage() {
               <CardContent className="space-y-4">
                 <div className="bg-white border border-amber-200/50 p-4 rounded-xl text-sm space-y-1.5">
                   <p className="font-bold text-slate-800">{reviewTarget.applicantName} <span className="text-xs font-normal text-slate-500">({reviewTarget.applicantRole})</span></p>
-                  <p className="text-xs text-slate-500">{L('Type:', 'النوع:')} <strong>{statusName(reviewTarget.leaveType)}</strong> &nbsp;|&nbsp; {new Date(reviewTarget.startDate).toLocaleDateString('en-GB')} → {new Date(reviewTarget.endDate).toLocaleDateString('en-GB')}</p>
+                  <p className="text-xs text-slate-500">{L('Type:', 'النوع:')} <strong>{statusName(reviewTarget.leaveType)}</strong> &nbsp;|&nbsp; {new Date(reviewTarget.startDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} → {new Date(reviewTarget.endDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</p>
                   <p className="text-slate-600 italic text-xs mt-1">&ldquo;{reviewTarget.reason}&rdquo;</p>
                 </div>
                 <div>

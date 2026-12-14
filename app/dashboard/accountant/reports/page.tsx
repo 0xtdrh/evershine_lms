@@ -294,8 +294,8 @@ function PLCard({ statement, onRecreate }: { statement: ProfitLossStatement; onR
           <div className="min-w-0">
             <p className="font-black text-gray-900 text-sm">{statement.periodLabel}</p>
             <p className="text-[11px] text-gray-400">
-              {new Date(statement.periodStart).toLocaleDateString('en-GB')} —{' '}
-              {new Date(statement.periodEnd).toLocaleDateString('en-GB')}
+              {new Date(statement.periodStart).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} —{' '}
+              {new Date(statement.periodEnd).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}
             </p>
           </div>
         </div>
@@ -797,7 +797,7 @@ export default function AccountantReportsPage() {
                       {ledgerEntries.map((entry) => (
                         <tr key={entry.id} className="hover:bg-gray-50/50 transition-colors">
                           <td className="px-5 py-3 text-gray-500">
-                            {new Date(entry.date).toLocaleDateString('en-GB')}
+                            {new Date(entry.date).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}
                           </td>
                           <td className="px-5 py-3">
                             <Badge

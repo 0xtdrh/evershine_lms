@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { STATUS_NAMES, statusName } from '@/lib/i18n/status'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent } from '@/components/ui/card'
@@ -35,8 +36,18 @@ const FIELD_AR: Record<string, string> = {
   allowed: 'مسموح', name: 'الاسم', key: 'المفتاح', address: 'العنوان', dateOfBirth: 'تاريخ الميلاد', refundedAmount: 'المسترد',
 }
 
-const MARK: Record<string, [string, string]> = { PRESENT: ['Present', 'حاضر'], ABSENT: ['Absent', 'غايب'], LATE: ['Late', 'متأخر'], EXCUSED: ['Excused', 'بعذر'] }
-const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : MARK[String(v)] ? L(...MARK[String(v)]) : String(v))
+/** A stored value in words: states from the shared list, yes / no, dates in Cairo time (they were PARTIALLY_PAID and 2026-12-14T02:…Z). */
+const show = (v: unknown): string => {
+  if (v === null || v === undefined || v === '') return '—'
+  if (v === true || v === 'true') return L('yes', 'أيوه')
+  if (v === false || v === 'false') return L('no', 'لأ')
+  if (typeof v === 'object') return JSON.stringify(v)
+  const t = String(v)
+  if (STATUS_NAMES[t]) return statusName(t)
+  if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(t)) return t
+  const day = t.includes('T00:00:00') // a plain day (no time)
+  return new Date(t).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), day ? { dateStyle: 'medium', timeZone: 'UTC' } : { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })
+}
 
 /** Where to open the record, when there is a page for it. */
 function linkOf(type: string, id: string | null) {

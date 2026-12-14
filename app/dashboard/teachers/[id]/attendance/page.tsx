@@ -506,7 +506,7 @@ export default function TeacherAttendancePage() {
               <p className="text-sm font-bold text-gray-800">
                 Mark attendance for{' '}
                 <span className="text-indigo-700">
-                  {new Date(pendingDate + 'T00:00:00').toLocaleDateString('en-GB', {
+                  {new Date(pendingDate + 'T00:00:00').toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), {
                     weekday: 'long',
                     day: 'numeric',
                     month: 'long',

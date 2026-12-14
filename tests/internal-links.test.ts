@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { isLegacyPage } from '@/lib/security/legacy'
 
 const root = join(__dirname, '..')
 const walk = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
@@ -20,6 +21,17 @@ describe('links inside the system', () => {
         const url = m[1].replace(/\$\{[^}]*\}/g, 'X').replace(/\/$/, '')
         if (!pages.some((p) => p.test(url))) bad.push(`${f}: ${m[1]}`)
       }
+    }
+    expect(bad).toEqual([])
+  })
+
+  // 14/12: the student's «my results» tile opened an English page of the old template
+  it('no active screen opens an old page that is closed (the menu and the old screens themselves aside)', () => {
+    const skip = ['app/dashboard/layout-client.tsx', 'app/dashboard/admin/page.tsx', 'components/students/StudentAdminToolbar.tsx', 'components/students/StudentPromotionPanel.tsx']
+    const bad: string[] = []
+    for (const f of [...walk('app'), ...walk('components')].filter((x) => /\.tsx$/.test(x) && !skip.includes(x))) {
+      if (isLegacyPage(f.replace(/^app/, '').replace(/\/[^/]+$/, ''))) continue
+      for (const m of readFileSync(join(root, f), 'utf8').matchAll(/[`'"](\/dashboard[a-zA-Z0-9\-/]*)/g)) if (isLegacyPage(m[1].replace(/\/$/, ''))) bad.push(`${f}: ${m[1]}`)
     }
     expect(bad).toEqual([])
   })

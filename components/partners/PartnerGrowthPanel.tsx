@@ -56,7 +56,7 @@ export function PartnerGrowthPanel({ partnerId, canEdit, canManage }: { partnerI
         ))}
       </div>
       {d.waitingAsk && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">{L(`${d.counts.waiting} children wait at this partner — open a new group?`, `فيه ${arCount(d.counts.waiting, AR_NOUN.child)} في الانتظار عند الشريك ده — نفتح جروب جديد؟`)} <a className="font-semibold underline" href="/dashboard/groups?create=1">{L('Add group', 'ضيف جروب')}</a></p>}
-      <p className="text-slate-600">{L(`Of the ${d.brought.students} it brought: ${d.brought.active} are in a group now, ${d.brought.counted} stayed ${d.settings.monthsToCount} month(s) or more`, `من الـ ${d.brought.students} اللي جابهم: ${d.brought.active} في جروب دلوقتي، و${d.brought.counted} كمّلوا ${arCount(d.settings.monthsToCount, AR_NOUN.month)} أو أكتر`)}{d.settings.incentivePerStudent > 0 && <b className="text-emerald-700"> · {L(`incentive due: ${d.brought.incentive} EGP`, `الحافز المستحق: ${d.brought.incentive} ج`)}</b>}</p>
+      <p className="text-slate-600">{L(`Of the ${d.brought.students} it brought: ${d.brought.active} are in a group now, ${d.brought.counted} stayed ${d.settings.monthsToCount} month(s) or more`, `من الـ ${d.brought.students} اللي جابهم: ${d.brought.active} في جروب دلوقتي، و${d.brought.counted} كمّلوا ${arCount(d.settings.monthsToCount, AR_NOUN.month)} أو أكتر`)}{d.settings.incentivePerStudent > 0 && <b className="text-emerald-700"> · {L(`incentive due: ${d.brought.incentive} EGP`, `الحافز المستحق: ${d.brought.incentive} ج.م`)}</b>}</p>
 
       <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">

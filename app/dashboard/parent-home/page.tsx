@@ -100,7 +100,7 @@ function startsIn(date: string, time: string, today: string): string | null {
   if (d <= 0) return d > -90 ? L('now', 'دلوقتي') : null
   if (d < 60) return L(`in ${d} min`, d === 1 ? 'بعد دقيقة' : d === 2 ? 'بعد دقيقتين' : d <= 10 ? `بعد ${d} دقايق` : `بعد ${arCount(d, AR_NOUN.minute)}`)
   const h = Math.round(d / 60)
-  return L(h === 1 ? 'in 1 hour' : `in ${h} hours`, h === 1 ? 'بعد ساعة' : h === 2 ? 'بعد ساعتين' : `بعد ${h} ساعات`)
+  return L(h === 1 ? 'in 1 hour' : `in ${h} hours`, h === 1 ? 'بعد ساعة' : h === 2 ? 'بعد ساعتين' : `بعد ${arCount(h, AR_NOUN.hour)}`)
 }
 
 function whenLabel(date: string, today: string, ar: boolean) {
@@ -122,7 +122,7 @@ function NeedRow({ n, ar, onOpen }: { n: Need; ar: boolean; onOpen: (k: 'RENEWAL
       <div className={`${base} ${n.late ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`} data-testid="pay-all">
         <Receipt className={`h-5 w-5 shrink-0 ${n.late ? 'text-rose-600' : 'text-amber-600'}`} aria-hidden />
         <div className="min-w-0">
-          <p className={`truncate text-sm font-semibold ${n.late ? 'text-rose-800' : 'text-amber-900'}`}>{L(`Your children's fees · ${money(n.amount)} EGP`, `مصاريف ولادك · ${money(n.amount)} ج`)}</p>
+          <p className={`truncate text-sm font-semibold ${n.late ? 'text-rose-800' : 'text-amber-900'}`}>{L(`Your children's fees · ${money(n.amount)} EGP`, `مصاريف ولادك · ${money(n.amount)} ج.م`)}</p>
           <p className={`truncate text-xs ${n.late ? 'text-rose-700' : 'text-amber-800'}`}>{n.parts.map((x) => `${x.child} ${money(x.amount)}`).join(' + ')}{n.late ? L(' · late', ' · فيه متأخر') : n.daysLeft === 0 ? L(' · due today', ' · آخر يوم النهارده') : ''}</p>
         </div>
         <button type="button" onClick={() => onOpen('PAY')} className={`${btn} text-white`} style={{ background: NAVY }}>{L('Pay', 'ادفع')}</button>
@@ -134,7 +134,7 @@ function NeedRow({ n, ar, onOpen }: { n: Need; ar: boolean; onOpen: (k: 'RENEWAL
       <div className={`${base} ${n.late ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
         <Receipt className={`h-5 w-5 shrink-0 ${n.late ? 'text-rose-600' : 'text-amber-600'}`} aria-hidden />
         <div className="min-w-0">
-          <p className={`truncate text-sm font-semibold ${n.late ? 'text-rose-800' : 'text-amber-900'}`}>{L(`${n.child}'s fees · ${money(n.amount)} EGP`, `مصاريف ${n.child} · ${money(n.amount)} ج`)}</p>
+          <p className={`truncate text-sm font-semibold ${n.late ? 'text-rose-800' : 'text-amber-900'}`}>{L(`${n.child}'s fees · ${money(n.amount)} EGP`, `مصاريف ${n.child} · ${money(n.amount)} ج.م`)}</p>
           <p className={`text-xs ${n.late ? 'text-rose-700' : 'text-amber-800'}`}>{n.late ? L(`${-n.daysLeft} day(s) late`, `متأخرة ${-n.daysLeft} يوم`) : n.daysLeft === 0 ? L('due today', 'آخر يوم النهارده') : L(`${n.daysLeft} day(s) left`, `باقي ${arCount(n.daysLeft, AR_NOUN.day)}`)}</p>
         </div>
         <Link href={`/dashboard/fees/${n.id}`} className={`${btn} text-white`} style={{ background: NAVY }}>{L('Pay', 'ادفع')}</Link>
@@ -182,7 +182,8 @@ function nowHref(n: KidNow, id: string): string {
 function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid; today: string; ar: boolean; cancelled: { date: string; time: string } | null; onAbsent: (k: Kid) => void; onRenewal: () => void; wa?: string | null }) {
   const router = useRouter()
   const Chevron = ar ? ChevronLeft : ChevronRight
-  const soon = k.next ? startsIn(k.next.date, k.next.time, today) : null
+  // the same session the line names: a child with two sessions today got the hours of the other one (14/12)
+  const soon = k.now?.kind === 'LATER_TODAY' ? startsIn(today, k.now.time, today) : k.next ? startsIn(k.next.date, k.next.time, today) : null
   const att = k.attendancePct
   const pill = 'rounded-lg px-2.5 py-1 text-xs font-medium'
   const go = (e: React.SyntheticEvent, href: string) => { e.preventDefault(); e.stopPropagation(); router.push(href) }
@@ -196,7 +197,7 @@ function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid;
       : k.waiting ? L('Waiting for the group to start', k.girl ? 'مستنية الجروب يبدأ' : 'مستني الجروب يبدأ') : k.course ? L('No sessions coming', 'مفيش حصص جاية') : k.pause?.started ? '' /* U05: a frozen / stopped child is not «no group yet» — the pause line says it */ : L('No group yet', 'لسه مفيش جروب')
   // at most two badges, the most useful first (homework is not repeated when the status line already says it)
   const badges = [
-    k.due != null && k.course && k.due > 0 ? <span key="due" className={`${pill} bg-amber-50 text-amber-800`}>{L(`Owes ${money(k.due)} EGP`, `${k.girl ? 'عليها' : 'عليه'} ${money(k.due)} ج`)}</span> : null,
+    k.due != null && k.course && k.due > 0 ? <span key="due" className={`${pill} bg-amber-50 text-amber-800`}>{L(`Owes ${money(k.due)} EGP`, `${k.girl ? 'عليها' : 'عليه'} ${money(k.due)} ج.م`)}</span> : null,
     att != null ? <span key="att" className={`${pill} ${att >= 80 ? 'bg-emerald-50 text-emerald-800' : att >= 60 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'}`}>{L(`Attendance ${att}%`, `حضور ${att}%`)}</span> : null,
     k.homeworkOpen > 0 && k.now?.kind !== 'HOMEWORK_DUE' ? <span key="hw" className={`${pill} bg-sky-50 text-sky-800`}>{L(`${k.homeworkOpen} homework`, k.homeworkOpen === 1 ? 'واجب واحد' : `${k.homeworkOpen} واجب`)}</span> : null,
     k.newStamps > 0 ? <span key="st" className={`${pill} bg-violet-50 text-violet-800`}>{k.newStamps === 1 ? L('New stamp', 'ختم جديد') : L(`${k.newStamps} new stamps`, `${k.newStamps} أختام جديدة`)}</span> : null,

@@ -39,7 +39,7 @@ export function ProjectSuggestions() {
 }
 
 interface Money { budget: number | null; spent: number; left: number | null; over: boolean; linked: { id: string; title: string; amount: number; date: string }[]; pickable: { id: string; title: string; amount: number; date: string }[]; canLink: boolean; canBudget: boolean }
-const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ${L('EGP', 'جنيه')}`
+const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`
 
 export function ProjectMoney({ projectId }: { projectId: string }) {
   const qc = useQueryClient()

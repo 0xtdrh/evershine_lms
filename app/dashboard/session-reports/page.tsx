@@ -39,7 +39,7 @@ interface SessionData { students: { id: string; name: string; attendance: string
 
 const DAY = 86_400_000
 const ymd = (d: Date) => cairoToday(d)
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (iso: string) => new Date(iso).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 const missingText = (m: Missing) => m.key === 'HOMEWORK_UNGRADED' ? L(`${m.count} homework not graded`, `${m.count} واجب ماتصححش`) : L(`${m.count} quiz answers to review`, `${m.count} إجابة كويز للمراجعة`)
 
 function Students({ row }: { row: Row }) {
@@ -179,7 +179,7 @@ export default function SessionReportsPage() {
                 <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-start" onClick={() => setOpen(open === r.id ? null : r.id)}>
                   <div>
                     <p className="font-medium text-slate-800">{r.group} <span className="text-xs font-normal text-slate-400">· {r.course} · {r.level} · {r.campus}</span></p>
-                    <p className="text-xs text-slate-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB')}{r.sessionNumber ? ` · ${L('session', 'حصة')} ${r.sessionNumber}` : ''}{r.teacher ? ` · ${r.teacher}` : ''}</p>
+                    <p className="text-xs text-slate-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}{r.sessionNumber ? ` · ${L('session', 'حصة')} ${r.sessionNumber}` : ''}{r.teacher ? ` · ${r.teacher}` : ''}</p>
                   </div>
                   <span className="flex flex-wrap items-center gap-2 text-xs">
                     {r.missing.map((m) => <span key={m.key} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-700">{missingText(m)}</span>)}
@@ -203,7 +203,7 @@ export default function SessionReportsPage() {
             </CardHeader>
             <CardContent className="space-y-1 text-sm">
               {!data?.noAttendance.length ? <p className="text-slate-500">{L('None.', 'مفيش.')}</p> : data.noAttendance.map((m) => (
-                <p key={`${m.groupId}-${m.date}`}>{m.group} · {new Date(`${m.date}T00:00:00Z`).toLocaleDateString('en-GB')}{m.sessionNumber ? ` · ${L('session', 'حصة')} ${m.sessionNumber}` : ''}</p>
+                <p key={`${m.groupId}-${m.date}`}>{m.group} · {new Date(`${m.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}{m.sessionNumber ? ` · ${L('session', 'حصة')} ${m.sessionNumber}` : ''}</p>
               ))}
             </CardContent>
           </Card>
@@ -212,7 +212,7 @@ export default function SessionReportsPage() {
             <CardContent className="space-y-1 text-sm">
               {!incomplete.length ? <p className="text-slate-500">{L('None.', 'مفيش.')}</p> : incomplete.map((r) => (
                 <div key={r.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{r.group} · {new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB')}{r.teacher ? ` · ${r.teacher}` : ''}</span>
+                  <span>{r.group} · {new Date(`${r.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}{r.teacher ? ` · ${r.teacher}` : ''}</span>
                   <span className="flex flex-wrap gap-1 text-xs">{r.missing.map((m) => (
                     <Link key={m.key} href={m.key === 'HOMEWORK_UNGRADED' ? '/dashboard/assignments' : '/dashboard/quizzes'} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-700 hover:underline">{missingText(m)}</Link>
                   ))}</span>

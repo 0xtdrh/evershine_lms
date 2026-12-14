@@ -29,7 +29,7 @@ interface Ref { id: string; name?: string; label?: string; partner?: { name: str
 interface Settings { validityMonths: number; emergencyOnBack: boolean; replacementFeeTypeId: string | null; digitalForParents: boolean; digitalForStudents: boolean }
 interface HistoryRow { id: string; code: string; action: string; reason: string | null; createdAt: string }
 
-const dmy = (iso: string) => new Date(iso).toLocaleDateString('en-GB')
+const dmy = (iso: string) => new Date(iso).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))
 
 export default function CardsPage() {
   useI18n()
@@ -283,7 +283,7 @@ function HistoryDialog({ card, onClose }: { card: IdCardData; onClose: () => voi
             {(data ?? []).map((h) => (
               <li key={h.id} className="flex gap-2 border-b border-slate-100 py-1">
                 <span className="w-20 font-medium">{ACTION[h.action]?.() ?? h.action}</span>
-                <span className="text-slate-500">{new Date(h.createdAt).toLocaleString('en-GB')}</span>
+                <span className="text-slate-500">{new Date(h.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'))}</span>
                 <span className="ms-auto font-mono text-xs text-slate-500">{h.code}</span>
                 {h.reason && <span className="text-slate-600">· {h.reason}</span>}
               </li>

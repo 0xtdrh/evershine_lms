@@ -29,7 +29,7 @@ interface WalletData {
   accounts: PayAccount[]
 }
 
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const r2 = (n: number) => Math.round(n * 100) / 100
 
 

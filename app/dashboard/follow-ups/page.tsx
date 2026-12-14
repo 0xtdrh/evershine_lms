@@ -51,7 +51,7 @@ export default function FollowUpsPage() {
                 <span className="ml-1 text-xs text-slate-400">{r.student?.registrationNumber}</span>
               </p>
               <p className="text-xs text-slate-500">
-                {L('Follow-up', 'متابعة')} {new Date(r.followUpAt).toLocaleDateString('en-GB')} · {CHANNEL_LABEL[r.channel] ?? r.channel} · {REASON_LABEL[r.reason] ?? r.reason}{r.by ? ` · ${L('by', 'من')} ${r.by}` : ''}
+                {L('Follow-up', 'متابعة')} {new Date(r.followUpAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} · {CHANNEL_LABEL[r.channel] ?? r.channel} · {REASON_LABEL[r.reason] ?? r.reason}{r.by ? ` · ${L('by', 'من')} ${r.by}` : ''}
               </p>
               <p className="mt-0.5 text-slate-700">{localizeMessage(r.summary, browserLang())}</p>
               {r.guardian && <p className="text-xs text-slate-500">{r.guardian.name} · {r.guardian.phone}</p>}

@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { UserX, TrendingDown, Settings2 } from 'lucide-react'
 
 interface Row { studentId: string; name: string; reg: string; campus: string; days: number; stage: number; lastLesson: string | null }
-interface ListData { settings: { on: boolean; days: number[] }; list: Row[]; canExits: boolean; canSettings: boolean }
+interface ListData { settings: { on: boolean; days: number[] }; list: Row[]; canQuiet: boolean; canExits: boolean; canSettings: boolean }
 interface Lesson { id: string; number: number; title: string; opened: number; done: number; pctOfStart: number | null; dropFromPrev: number | null }
 interface Part { id: string; order: number; type: string; title: string; reached: number; done: number; stopPct: number | null; flag: boolean; video: boolean }
 interface Exits { lessons: Lesson[]; parts: { session: number; title: string; rows: Part[] } | null; students: number }
@@ -155,10 +155,10 @@ export default function LearningFollowUpPage() {
   const { data, isLoading, error } = useQuery({ queryKey: ['learning-follow-up'], queryFn: () => fetchApi<ListData>('/api/learning-follow-up') })
   if (isLoading) return <PageSkeleton variant="list" rows={5} />
   if (error || !data) return <p className="p-4 text-sm text-rose-600">{(error as Error)?.message ?? L('Could not load', 'مقدرناش نحمّل')}</p>
-  const tabs: [string, string, React.ReactNode][] = [['quiet', L('Stopped coming', 'بطّلوا يدخلوا'), <UserX key="q" className="h-4 w-4" />]]
+  const tabs: [string, string, React.ReactNode][] = data.canQuiet ? [['quiet', L('Stopped coming', 'بطّلوا يدخلوا'), <UserX key="q" className="h-4 w-4" />]] : []
   if (data.canExits) tabs.push(['exits', L('Where they stop', 'بيقفوا فين'), <TrendingDown key="e" className="h-4 w-4" />])
   if (data.canSettings) tabs.push(['settings', L('Settings', 'الإعدادات'), <Settings2 key="s" className="h-4 w-4" />])
-  const t = tabs.some((x) => x[0] === tab) ? tab! : 'quiet'
+  const t = tabs.some((x) => x[0] === tab) ? tab! : tabs[0]?.[0]
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-3 sm:p-4">
       <div>

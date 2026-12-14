@@ -48,7 +48,7 @@ function ExcuseList({ status }: { status: 'PENDING' | 'ALL' }) {
         <div key={e.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
           <div className="min-w-0">
             <p className="font-semibold text-slate-800">{e.student} <span className="text-xs font-normal text-slate-400">{e.registrationNumber}</span></p>
-            <p className="text-xs text-slate-500">{e.group} {L('· session', '· حصة')} {new Date(`${e.sessionDate}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' })}</p>
+            <p className="text-xs text-slate-500">{e.group} {L('· session', '· حصة')} {new Date(`${e.sessionDate}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: '2-digit', month: 'short' })}</p>
             <p className="mt-1 text-slate-700">{e.reason}</p>
             {e.decisionNote && <p className="text-xs text-slate-500">{L('Note:', 'ملاحظة:')} {e.decisionNote}</p>}
           </div>

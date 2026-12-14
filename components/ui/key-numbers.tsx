@@ -15,7 +15,7 @@ import { UP_IS_BAD, changeTone, type Screen } from '@/lib/screens/numbers'
 export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; upIsBad?: boolean; active?: boolean; onClick?: () => void; href?: string; hint?: string }
 
 /** Whole pounds for a number card (the screens below keep the piastres). */
-export const cardMoney = (v: number, ar: boolean) => { const s = Math.round(v).toLocaleString('en-US'); return ar ? `${s} ج` : `EGP ${s}` }
+export const cardMoney = (v: number, ar: boolean) => { const s = Math.round(v).toLocaleString('en-US'); return ar ? `${s} ج.م` : `EGP ${s}` }
 /** Long values get a smaller font instead of spilling out of the card. */
 const sizeFor = (v: unknown) => { const n = String(v ?? '').length; return n > 12 ? 'text-base md:text-lg' : n > 9 ? 'text-lg md:text-xl' : 'text-xl md:text-2xl' }
 

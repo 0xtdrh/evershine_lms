@@ -589,7 +589,7 @@ export default function CampusesPage() {
                       disabled={deleteMutation.isPending}
                       className="rounded-xl border-red-200 text-red-700 hover:bg-red-100/50 hover:text-red-800 font-bold shrink-0 text-xs h-[38px]"
                       onClick={async () => {
-                        if ((await ask(`Are you absolutely sure you want to deactivate ${selectedCampus.name}?`))) {
+                        if ((await ask(L(`Stop the branch ${selectedCampus.name}? It leaves the lists; its records stay.`, `توقّف فرع «${selectedCampus.name}»؟ هيختفي من القوايم، وسجلاته هتفضل.`)))) {
                           deleteMutation.mutate()
                         }
                       }}

@@ -12,6 +12,7 @@ import { CheckCircle2, Circle, FileText, Paperclip, Trash2, Upload } from 'lucid
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { formatDateL } from '@/lib/i18n/money'
 import { ask } from '@/components/ui/confirm-dialog'
 import { CONTRACT_AR, CONTRACT_TYPES, DOC_AR, DOC_KINDS, DOC_MAX_BYTES, DOC_TYPES } from '@/lib/staff/hr-rules'
 
@@ -57,7 +58,7 @@ export function OnboardingPanel({ userId, self }: { userId: string; self: boolea
       {data.tasks.length > 0 && (
         <div className="space-y-1 border-t border-slate-100 pt-2">
           <p className="text-xs font-semibold text-slate-600">{L('First-week tasks', 'مهام أول أسبوع')}</p>
-          {data.tasks.map((t) => <p key={t.id} className="flex justify-between gap-2 text-xs"><span className={t.status === 'DONE' ? 'text-slate-400 line-through' : 'text-slate-700'}>{t.title}</span><span className="shrink-0 text-slate-400">{t.dueDate}</span></p>)}
+          {data.tasks.map((t) => <p key={t.id} className="flex justify-between gap-2 text-xs"><span className={t.status === 'DONE' ? 'text-slate-400 line-through' : 'text-slate-700'}>{t.title}</span><span className="shrink-0 text-slate-400">{t.dueDate ? formatDateL(`${t.dueDate}T12:00:00Z`) : ''}</span></p>)}
           <Link href="/dashboard/work" className="text-xs text-indigo-700">{L('Open Tasks & Projects', 'افتح المهام والمشاريع')}</Link>
         </div>
       )}
@@ -100,9 +101,9 @@ export function StaffFilePanel({ userId }: { userId: string }) {
       <p className="font-semibold text-slate-800">{L('Staff file', 'ملف الموظف')}</p>
       {data.alerts.map((a) => (
         <p key={a.key} className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          {a.kind === 'PROBATION_ENDING' ? L(`Probation ends on ${a.date} (${a.days} days): confirm or end.`, `فترة الاختبار بتخلص ${a.date} (فاضل ${arCount(a.days, AR_NOUN.day)}): ثبّت أو أنهي.`)
-            : a.kind === 'CONTRACT_ENDED' ? L(`The contract ended on ${a.date}.`, `العقد خلص ${a.date}.`)
-              : L(`The contract ends on ${a.date} (${a.days} days): renew or end.`, `العقد بيخلص ${a.date} (فاضل ${arCount(a.days, AR_NOUN.day)}): جدّد أو أنهي.`)}
+          {a.kind === 'PROBATION_ENDING' ? L(`Probation ends on ${formatDateL(`${a.date}T12:00:00Z`)} (${a.days} days): confirm or end.`, `فترة الاختبار بتخلص ${formatDateL(`${a.date}T12:00:00Z`)} (فاضل ${arCount(a.days, AR_NOUN.day)}): ثبّت أو أنهي.`)
+            : a.kind === 'CONTRACT_ENDED' ? L(`The contract ended on ${formatDateL(`${a.date}T12:00:00Z`)}.`, `العقد خلص ${formatDateL(`${a.date}T12:00:00Z`)}.`)
+              : L(`The contract ends on ${formatDateL(`${a.date}T12:00:00Z`)} (${a.days} days): renew or end.`, `العقد بيخلص ${formatDateL(`${a.date}T12:00:00Z`)} (فاضل ${arCount(a.days, AR_NOUN.day)}): جدّد أو أنهي.`)}
         </p>
       ))}
       <div className="grid gap-2 sm:grid-cols-2">

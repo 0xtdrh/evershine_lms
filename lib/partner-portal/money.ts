@@ -237,7 +237,7 @@ export async function decideProof(userId: string, partnerId: string, proofId: st
   }
   const pay = await prisma.partnerStatementPayment.findFirst({ where: { statementId: p.statementId, note: `Transfer picture ${proofId}` }, select: { id: true } })
   if (pay) await prisma.partnerPaymentProof.update({ where: { id: proofId }, data: { paymentId: pay.id } })
-  await tellPartner(partnerId, `We received your payment on ${number}`, `استلمنا دفعتك على ${number}`, `${Number(p.amount)} EGP`, `${Number(p.amount)} ج`)
+  await tellPartner(partnerId, `We received your payment on ${number}`, `استلمنا دفعتك على ${number}`, `${Number(p.amount)} EGP`, `${Number(p.amount)} ج.م`)
   return { ok: true, value: { status: 'ACCEPTED' } }
 }
 
@@ -319,7 +319,7 @@ export async function partnerMoneyJob(today = cairoToday()) {
     if (blockSuggested(late, settings)) longLate.add(s.partnerId)
     if (!remindDue(late, dayOf(s.remindedAt), today, settings)) continue
     await prisma.partnerStatement.update({ where: { id: s.id }, data: { remindedAt: new Date() } })
-    await tellPartner(s.partnerId, `Statement ${s.number} is waiting for your payment`, `كشف الحساب ${s.number} مستني دفعتك`, `${rest} EGP — ${late} days since it was approved.`, `${rest} ج — بقاله ${arCount(late, AR_NOUN.day)} من الاعتماد.`)
+    await tellPartner(s.partnerId, `Statement ${s.number} is waiting for your payment`, `كشف الحساب ${s.number} مستني دفعتك`, `${rest} EGP — ${late} days since it was approved.`, `${rest} ج.م — بقاله ${arCount(late, AR_NOUN.day)} من الاعتماد.`)
     await tellStaff(s.partnerId, 'PARTNER_MONEY', `Late: statement ${s.number} (${late} days)`, `متأخر: كشف الحساب ${s.number} (${arCount(late, AR_NOUN.day)})`)
     out.reminded++
   }

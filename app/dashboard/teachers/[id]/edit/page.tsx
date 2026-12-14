@@ -40,6 +40,7 @@ import { SESSION_SHIFT_BADGE_CLASS, SESSION_SHIFT_LABELS, formatClassWithShift, 
 import { CampusBatchHouseFields } from '@/components/academic/CampusBatchHouseFields'
 import { isPlacementScopeReady, performanceHouseRequired } from '@/lib/academic/hierarchy'
 import { STAFF_DESIGNATIONS } from '@/lib/constants/staff-designations'
+import { designationLabel } from '@/lib/i18n/designations'
 import { DateInput } from '@/components/ui/date-input'
 import { shiftName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -689,7 +690,7 @@ export default function EditTeacherPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {STAFF_DESIGNATIONS.map((d) => (
-                    <SelectItem key={d} value={d}>{d}</SelectItem>
+                    <SelectItem key={d} value={d}>{designationLabel(d)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

@@ -80,7 +80,7 @@ function SkillsCard({ data }: { data: LevelData }) {
           {data.skills.map((s) => (
             <span key={s.id} className="inline-flex items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
               {s.nameEn}{s.nameAr ? ` · ${s.nameAr}` : ''}
-              {data.can.delete && <button disabled={del.isPending} type="button" aria-label="Remove" onClick={() => del.mutate(s.id)}><Trash2 className="h-3 w-3" /></button>}
+              {data.can.delete && <button disabled={del.isPending} type="button" aria-label={L('Remove', 'شيل')} onClick={() => del.mutate(s.id)}><Trash2 className="h-3 w-3" /></button>}
             </span>
           ))}
           {!data.skills.length && <span className="text-xs text-slate-400">{L('No skills yet.', 'لسه مفيش مهارات.')}</span>}

@@ -60,7 +60,7 @@ export function ChildCard({ k }: { k: ChildKid }) {
           <span className="text-slate-600">{L('This month’s fees', 'مصاريف الشهر')}</span>
           {k.due > 0
             ? <span className="flex items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${k.dueLate ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'}`}>{L(`${k.due} EGP due`, `عليه ${k.due} ج`)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${k.dueLate ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'}`}>{L(`${k.due} EGP due`, `عليه ${k.due} ج.م`)}</span>
                 {k.payInvoiceId && <Link href={`/dashboard/fees/${k.payInvoiceId}`} className="inline-flex min-h-9 items-center rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white">{L('Pay', 'ادفع')}</Link>}
               </span>
             : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">{L('Paid', 'مدفوع')}</span>}

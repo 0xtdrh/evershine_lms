@@ -31,7 +31,7 @@ interface Card {
 }
 interface Ending { active: boolean; steps: EndStep[]; canClose: boolean; accounts: number }
 const TONE: Record<Colour, 'good' | 'wait' | 'bad'> = { GREEN: 'good', YELLOW: 'wait', RED: 'bad' }
-const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${L('EGP', 'ج')}`
+const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${L('EGP', 'ج.م')}`
 
 export function PartnerCardPanel({ partnerId, canEdit, canManage }: { partnerId: string; canEdit: boolean; canManage: boolean }) {
   const qc = useQueryClient()

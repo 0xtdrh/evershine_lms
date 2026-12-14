@@ -212,7 +212,7 @@ export default function EditStudentPage() {
       notify.error(L('A new password is required when resetting credentials', 'لازم تكتب باسورد جديد'))
       return
     }
-    if (!(await ask('Are you sure you want to update login credentials for this student?'))) return
+    if (!(await ask(L('Change the sign-in details of this student?', 'تغيّر بيانات دخول الطالب ده؟')))) return
 
     setIsResetting(true)
     try {

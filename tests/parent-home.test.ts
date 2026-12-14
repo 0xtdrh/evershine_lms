@@ -66,7 +66,7 @@ describe('«أولادي» piece 2 (9/12)', () => {
     expect(kidStatus(base)).toMatchObject({ tone: 'good', ar: 'كله تمام' })
     expect(kidStatus({ ...base, homeworkOpen: 2 }).ar).toBe('عليه واجبين')
     expect(kidStatus({ ...base, homeworkOpen: 2, absentMonth: 2 }).ar).toBe('غاب مرتين الشهر ده')
-    expect(kidStatus({ ...base, absentMonth: 3, due: 850, dueLate: true })).toMatchObject({ tone: 'bad', ar: 'عليه 850 ج متأخرة' })
+    expect(kidStatus({ ...base, absentMonth: 3, due: 850, dueLate: true })).toMatchObject({ tone: 'bad', ar: 'عليه 850 ج.م متأخرة' })
     expect(kidStatus({ ...base, due: 850, dueLate: false }).tone).toBe('good') // money not late yet → the money line says it
     expect(kidStatus({ ...base, due: 850, dueLate: true, pause: { state: 'FROZEN', started: true } }).ar).toBe('متجمّد دلوقتي')
     expect(kidStatus({ ...base, pause: { state: 'FROZEN', started: false } }).tone).toBe('good') // asked, not started yet

@@ -102,7 +102,7 @@ export default function BusinessGrowthPage() {
             {d.headline.map((h) => (
               <Card key={h.en}><CardContent className="p-4">
                 <p className="text-xs text-slate-500">{L(h.en, h.ar)}</p>
-                <p className="text-2xl font-extrabold text-slate-900">{fmt(h.now, ar)}{h.en.includes('%') && h.now != null ? '%' : ''}{h.money && h.now != null ? <span className="text-sm font-medium text-slate-500"> {L('EGP', 'ج')}</span> : null}</p>
+                <p className="text-2xl font-extrabold text-slate-900">{fmt(h.now, ar)}{h.en.includes('%') && h.now != null ? '%' : ''}{h.money && h.now != null ? <span className="text-sm font-medium text-slate-500"> {L('EGP', 'ج.م')}</span> : null}</p>
                 <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500"><span>{L('vs last month', 'عن الشهر اللي فات')} <Delta v={h.vsPrev} /></span><span>{L('vs a year ago', 'عن السنة اللي فاتت')} <Delta v={h.vsYear} /></span></div>
               </CardContent></Card>
             ))}

@@ -49,7 +49,8 @@ describe('old template screens: Super Admin only', () => {
       expect(isLegacyApi(a), a).toBe(false)
   })
   it('no active screen calls a locked API', () => {
-    const legacyDirs = ['admin/role-assumptions', 'admin/attendance-import', 'classes', 'attendance/legacy', 'academic', 'teachers/attendance', 'exams', 'results', 'report-cards', 'promotions', 'timetable', 'queries', 'calendar', 'enrollment', 'teacher/tasks', 'teacher/daily-scores', 'teacher/grade-entry', 'teacher/grading', 'teacher/targets', 'teacher/results', 'teacher/monthly-monitoring', 'teacher/leaves'].map((d) => path.join('app', 'dashboard', d) + path.sep)
+    const legacyDirs = ['admin/role-assumptions', 'admin/attendance-import', 'classes', 'attendance/legacy', 'academic', 'accountant/design-docs', 'api-tester', 'penalty-assessments', 'teacher/announcements', 'teacher-feedback', 'academics', 'teachers/attendance', 'exams', 'results', 'report-cards', 'promotions', 'timetable', 'queries', 'calendar', 'enrollment', 'teacher/tasks', 'teacher/daily-scores', 'teacher/grade-entry', 'teacher/grading', 'teacher/targets', 'teacher/results', 'teacher/monthly-monitoring', 'teacher/leaves'].map((d) => path.join('app', 'dashboard', d) + path.sep)
+    const idUnder = (u: string) => fs.readdirSync(path.join('app', ...u.split('/').filter(Boolean))).some((d) => d.startsWith('[')) // /api/teachers/${id}: an id, not a route name
     const bad: string[] = []
     const walk = (dir: string) => {
       for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -58,6 +59,8 @@ describe('old template screens: Super Admin only', () => {
         if (!/\.tsx?$/.test(f.name) || legacyDirs.some((d) => p.startsWith(d)) || p === path.join('app', 'dashboard', 'admin', 'page.tsx')) continue
         const t = fs.readFileSync(p, 'utf8')
         for (const m of t.matchAll(/['"`](\/api\/[a-zA-Z0-9\-/]+)/g)) if (isLegacyApi(m[1].replace(/\/$/, ''))) bad.push(`${p}: ${m[1]}`)
+        // an address finished by code (`/api/admin/reports/${type}`) may open any route right under it
+        for (const m of t.matchAll(/['"`](\/api\/[a-zA-Z0-9\-/]+\/)\$\{/g)) for (const l of LEGACY_APIS) if (l.startsWith(m[1]) && !l.slice(m[1].length).includes('/') && !idUnder(m[1])) bad.push(`${p}: ${m[1]}… → ${l}`)
       }
     }
     for (const r of ['app', 'components', 'hooks']) walk(r)

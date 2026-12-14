@@ -272,7 +272,7 @@ function Types({ canEdit }: { canEdit: boolean }) {
               <div className="font-medium">{t.name} · {valueText(t)}{t.editableValue ? ` (editable${t.maxValue != null ? `, max ${Number(t.maxValue)}` : ''})` : ''}{!t.isActive && ' · off'}</div>
               <div className="text-xs text-muted-foreground">
                 {KIND[t.kind]} · {DURATION[t.duration]} · {t.autoApply ? L('automatic', 'تلقائي') : APPROVAL[t.approvalMode]} · {scopeName(t)}
-                {t.stackable ? ' · combines with others' : ' · not combined with others'}
+                {t.stackable ? L(' · combines with others', ' · بيتجمع مع خصم تاني') : L(' · not combined with others', ' · مابيتجمعش مع خصم تاني')}
                 {(t.validFrom || t.validTo) && ` · ${t.validFrom ? t.validFrom.slice(0, 10) : '…'} → ${t.validTo ? t.validTo.slice(0, 10) : '…'}`}
                 {t._count ? ` · ${L('used on', 'اتطبق على')} ${L(`${t._count.invoiceDiscounts} invoice(s)`, arCount(t._count.invoiceDiscounts, AR_NOUN.invoice))}` : ''}
               </div>
@@ -280,7 +280,7 @@ function Types({ canEdit }: { canEdit: boolean }) {
             {canEdit && (
               <div className="flex gap-1">
                 <Button size="icon" variant="ghost" onClick={() => setEditing(t)} aria-label={L('Edit', 'تعديل')}><Pencil className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" onClick={async () => { if ((await ask(`Delete "${t.name}"?`))) remove.mutate(t.id) }} aria-label={L('Delete', 'امسح')}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                <Button size="icon" variant="ghost" onClick={async () => { if ((await ask(L(`Delete "${t.name}"?`, `تمسح «${t.name}»؟`)))) remove.mutate(t.id) }} aria-label={L('Delete', 'امسح')}><Trash2 className="h-4 w-4 text-red-600" /></Button>
               </div>
             )}
           </div>

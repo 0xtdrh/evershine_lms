@@ -55,7 +55,7 @@ interface Level { id: string; subjectId: string; name: string; order: number }
 interface GroupOption { id: string; label: string; campus: Ref; course: Ref | null; level: Ref | null; displayStatus: 'ACTIVE' | 'UPCOMING' | 'COMPLETED'; studentCount: number; maxStudents?: number | null }
 
 const days = (n: number | null) => (n == null ? '—' : n === 1 ? '1 day' : `${n} days`)
-const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString('en-GB') : '—')
+const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn')) : '—')
 const courseLevel = (course: Ref | null, level: Ref | null) =>
   course ? `${course.name} — ${level ? level.name : 'level not decided'}` : '—'
 
@@ -438,7 +438,7 @@ export default function WaitingListPage() {
               <SelectContent>
                 {groupChoices.map((g) => (
                   <SelectItem key={g.id} value={g.id}>
-                    {g.label} — {courseLevel(g.course, g.level)} ({g.displayStatus === 'UPCOMING' ? 'not started' : 'running'}, {g.studentCount}{g.maxStudents ? `/${g.maxStudents}` : ''}{g.maxStudents && g.studentCount >= g.maxStudents ? ' · full' : ''})
+                    {g.label} — {courseLevel(g.course, g.level)} ({g.displayStatus === 'UPCOMING' ? L('not started', 'لسه مابدأش') : L('running', 'شغال')}, {g.studentCount}{g.maxStudents ? `/${g.maxStudents}` : ''}{g.maxStudents && g.studentCount >= g.maxStudents ? L(' · full', ' · كامل') : ''})
                   </SelectItem>
                 ))}
               </SelectContent>

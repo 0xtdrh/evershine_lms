@@ -55,7 +55,7 @@ function View({ studentId }: { studentId: string }) {
         <LanguageSwitch />
       </div>
       {isLoading || !s ? <p className="text-center text-sm text-gray-500">{pick('Loading…', 'بيحمّل…')}</p> : (
-        <div className="mx-auto max-w-3xl bg-white p-6 text-sm text-black shadow print:shadow-none" data-document-page>
+        <div className="mx-auto max-w-3xl overflow-x-auto bg-white p-3 text-sm sm:p-6 print:p-6 text-black shadow print:shadow-none" data-document-page>
           <div className="mb-3 flex items-start justify-between border-b border-black pb-2">
             <div>
               <div className="text-lg font-bold">{s.company.companyName}</div>

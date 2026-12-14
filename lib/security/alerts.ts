@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { notifyUsers } from '@/lib/notifications/events'
+import { accountName } from '@/lib/staff/account-name'
 
 export type SecurityKind = 'ACCOUNT_LOCKED' | 'MASS_VIEW' | 'NEW_ADMIN' | 'ROLE_RAISED' | 'PERMISSIONS' | 'BACKUP_DOWNLOAD' | 'WIPE' | 'MONTH_REOPEN' | 'FULL_EXPORT' | 'ADMIN_LOCKED' | 'ADMIN_RESET' | 'BACKUP_NEAR_LIMIT' | 'PAYMENT_VOID' | 'MAINTENANCE' | 'TEMP_GRANT' | 'STAFF_ENDED' | 'MONEY_RULES' | 'PARENT_PHONE'
 
@@ -35,8 +36,8 @@ export async function securityAlert(kind: SecurityKind, detail: { actorId?: stri
     const admins = await prisma.user.findMany({ where: { role: 'SUPER_ADMIN', isActive: true }, select: { id: true } })
     let who = ''
     if (detail.actorId) {
-      const u = await prisma.user.findUnique({ where: { id: detail.actorId }, select: { email: true } })
-      who = u?.email ?? ''
+      const u = await prisma.user.findUnique({ where: { id: detail.actorId }, select: { displayName: true } })
+      who = u ? accountName(u) : ''
     }
     const t = TEXT[kind]
     await notifyUsers(admins.map((a) => a.id), 'SECURITY_ALERT', {

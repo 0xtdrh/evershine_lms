@@ -28,7 +28,7 @@ export function StudentReportsList({ studentId, family = false }: { studentId: s
     <div key={`${e.kind}-${e.classSectionId}`} className="flex items-stretch gap-2">
     <a href={`/reports/student/${studentId}?kind=${e.kind}&group=${e.classSectionId}`} target="_blank" rel="noopener noreferrer"
       className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
-      <div><p className="font-medium text-slate-800">{titleOf(e)}</p><p className="text-xs text-slate-500">{e.subtitle}{e.date ? ` · ${new Date(`${e.date}T00:00:00Z`).toLocaleDateString('en-GB')}` : ''}</p></div>
+      <div><p className="font-medium text-slate-800">{titleOf(e)}</p><p className="text-xs text-slate-500">{e.subtitle}{e.date ? ` · ${new Date(`${e.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}` : ''}</p></div>
       <span className="text-xs font-semibold text-indigo-700">{isNew(e.date) && <span className="me-2 rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">{L('New', 'جديد')}</span>}{L('Open', 'افتح')}</span>
     </a>
     {family && <a href={share(e)} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-16 items-center justify-center rounded-lg border border-emerald-200 px-2 text-xs font-semibold text-emerald-700" data-testid="report-share">{L('WhatsApp', 'واتساب')}</a>}
@@ -49,7 +49,7 @@ export function StudentReportsList({ studentId, family = false }: { studentId: s
                 className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
                 <div>
                   <p className="font-medium text-slate-800">{isNew(e.date) && <span className="me-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] text-sky-800">{L('New', 'جديد')}</span>}{e.star && '⭐ '}{e.course}{e.level ? ` · ${e.level}` : ''}{e.sessionNumber ? ` — ${L('session', 'حصة')} ${e.sessionNumber}` : ''}</p>
-                  <p className="text-xs text-slate-500">{e.group} · {new Date(`${e.date}T00:00:00Z`).toLocaleDateString('en-GB')}{e.status !== 'SENT' ? ` · ${L('draft', 'مسودة')}` : ''}</p>
+                  <p className="text-xs text-slate-500">{e.group} · {new Date(`${e.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}{e.status !== 'SENT' ? ` · ${L('draft', 'مسودة')}` : ''}</p>
                 </div>
                 <span className="text-xs font-semibold text-indigo-700">{L('Open', 'افتح')}</span>
               </a>

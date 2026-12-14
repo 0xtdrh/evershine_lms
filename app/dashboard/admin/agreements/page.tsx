@@ -79,7 +79,7 @@ function StatusView({ id, canRemind }: { id: string; canRemind: boolean }) {
   const { data } = useQuery({ queryKey: ['agreement-status', id], queryFn: () => fetchApi<Status>(`/api/agreements/${id}`) })
   const remind = useMutation({
     mutationFn: () => fetchApi<{ reminded: number }>(`/api/agreements/${id}`, { method: 'POST', body: JSON.stringify({ action: 'remind' }) }),
-    onSuccess: (r) => notify.success(`Reminder sent to ${r.reminded}`),
+    onSuccess: (r) => notify.success(L(`Reminder sent to ${r.reminded}`, `التذكير اتبعت لـ ${r.reminded}`)),
     onError: (e: Error) => notify.error(e.message),
   })
   if (!data) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
@@ -96,7 +96,7 @@ function StatusView({ id, canRemind }: { id: string; canRemind: boolean }) {
         {rows.map((r) => (
           <div key={r.userId} className="flex flex-wrap justify-between gap-2 rounded border border-slate-100 px-2 py-1.5">
             <span>{r.name} <span className="text-xs text-slate-400">{r.contact}</span></span>
-            <span className="text-xs text-slate-500">{r.acceptedAt ? new Date(r.acceptedAt).toLocaleString('en-GB') : 'not yet'}</span>
+            <span className="text-xs text-slate-500">{r.acceptedAt ? new Date(r.acceptedAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn')) : L('not yet', 'لسه')}</span>
           </div>
         ))}
         {!rows.length && <p className="text-slate-500">{L('Nobody.', 'ولا حد.')}</p>}
@@ -138,7 +138,7 @@ export default function AgreementsPage() {
                   <span>{a.titleEn} <span className="text-sm font-normal text-slate-400" dir="rtl">· {a.titleAr}</span></span>
                   <span className={`rounded-full border px-2 py-0.5 text-xs ${a.isActive ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{a.isActive ? 'On' : 'Off'}</span>
                 </CardTitle>
-                <CardDescription>{AUD[a.audience]} {L('· version', '· نسخة')} {a.version} · {a.mandatory ? 'mandatory' : 'optional'}{a.isPublic ? ' · public page' : ''} · {a.acceptedCurrent} {L('accepted this version', 'وافقوا على النسخة دي')}</CardDescription>
+                <CardDescription>{AUD[a.audience]} {L('· version', '· نسخة')} {a.version} · {a.mandatory ? L('mandatory', 'لازم الموافقة') : L('optional', 'اختيارية')}{a.isPublic ? L(' · public page', ' · على صفحة عامة') : ''} · {a.acceptedCurrent} {L('accepted this version', 'وافقوا على النسخة دي')}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 {canEdit && <Button size="sm" variant="outline" onClick={() => setEdit(a)}>{L('Edit', 'تعديل')}</Button>}
@@ -153,7 +153,7 @@ export default function AgreementsPage() {
       <p className="text-xs text-slate-500">{L('Public policies (ticked "Public page") are at', 'السياسات العامة (اللي عليها «صفحة عامة») موجودة على')} <a className="text-indigo-700 hover:underline" href="/policies" target="_blank" rel="noopener">/policies</a> {L('— no login needed (Paymob asks for the refund policy and the terms on the website).', '— من غير تسجيل دخول (Paymob بيطلب سياسة الاسترداد والشروط على الموقع).')}</p>
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null) }}>
         <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
-          <DialogHeader><DialogTitle>{edit === 'new' ? 'New agreement' : 'Edit agreement'}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{edit === 'new' ? L('New agreement', 'اتفاقية جديدة') : L('Edit agreement', 'عدّل الاتفاقية')}</DialogTitle></DialogHeader>
           {edit && <Editor a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} takenKeys={(data ?? []).map((x) => x.key)} />}
         </DialogContent>
       </Dialog>

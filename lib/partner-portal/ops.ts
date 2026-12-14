@@ -365,7 +365,7 @@ export async function noteCollection(ctx: PortalCtx, invoiceId: unknown, p: Coll
     })
   })
   if (!row) return bad('Already noted — we will confirm it · اتسجّلت بالفعل وهنأكدها', 'CONFLICT')
-  try { await notifyUsers(await usersWithPermission('fees', 'update'), 'PARTNER_MONEY', { title: 'A partner collected a family payment — confirm it', titleAr: 'شريك حصّل دفعة من عيلة — أكّدها', message: `${Number(p.amount)} EGP`, messageAr: `${Number(p.amount)} ج`, relatedId: ctx.partnerId }) } catch { /* never breaks the note */ }
+  try { await notifyUsers(await usersWithPermission('fees', 'update'), 'PARTNER_MONEY', { title: 'A partner collected a family payment — confirm it', titleAr: 'شريك حصّل دفعة من عيلة — أكّدها', message: `${Number(p.amount)} EGP`, messageAr: `${Number(p.amount)} ج.م`, relatedId: ctx.partnerId }) } catch { /* never breaks the note */ }
   return { ok: true, value: row }
 }
 

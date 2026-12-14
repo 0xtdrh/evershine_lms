@@ -24,7 +24,7 @@ export default function DataPrintPage({ params }: { params: Promise<{ key: strin
     queryFn: () => fetchApi<{ rows: Record<string, unknown>[]; count: number }>(`/api/data/${key}/export?format=json&for=pdf&${qs}`),
     enabled: !!d,
   })
-  if (!d) return <p className="p-6 text-center text-sm">Not found</p>
+  if (!d) return <p className="p-6 text-center text-sm">مش موجود · Not found</p>
   const all = exportFields(d)
   // columns that are empty in every row are left out, so wide tables (students: 23 columns) fit the page
   const fields = data?.rows.length ? all.filter((f) => data.rows.some((r) => r[f.key] !== null && r[f.key] !== undefined && r[f.key] !== '')) : all

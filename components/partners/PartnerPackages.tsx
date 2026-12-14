@@ -33,7 +33,7 @@ interface Item { id: string; kind: PackageLine['kind']; name: string; nameAr: st
 interface Template { id: string; key: string | null; name: string; nameAr: string | null; hintAr: string | null }
 interface Draft { id: string | null; title: string; lines: PackageLine[]; choices: PackageChoices; parts: { pct: string; dueDate: string }[]; startDate: string; endDate: string; note: string; templateKey: string | null }
 
-const egp = (n: number | null | undefined) => (n == null ? '—' : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`)
+const egp = (n: number | null | undefined) => (n == null ? '—' : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`)
 const tone = (s: PackageState) => (s === 'ACCEPTED' ? 'good' : s === 'NEEDS_OK' ? 'bad' : s === 'SENT' ? 'new' : s === 'DRAFT' ? 'wait' : 'off')
 const OFFER_AR: Record<string, [string, string]> = { SENT: ['Sent', 'اتبعت'], VIEWED: ['Opened', 'اتفتح'], ACCEPTED: ['Accepted', 'اتوافق عليه'], NOTES: ['Sent notes', 'بعتوا ملاحظات'], DECLINED: ['Declined', 'اترفض'], EXPIRED: ['Expired', 'انتهى'], WITHDRAWN: ['Withdrawn', 'اتسحب'] }
 const blank = (): Draft => ({ id: null, title: '', lines: [], choices: { fullYear: false, early: false, extra: 0 }, parts: [], startDate: '', endDate: '', note: '', templateKey: null })

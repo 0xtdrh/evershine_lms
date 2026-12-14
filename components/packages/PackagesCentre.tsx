@@ -21,7 +21,7 @@ import { ITEM_KINDS, ITEM_KIND_LABELS, UNITS, UNIT_LABELS, type DiscountRules, t
 interface Item { id: string; kind: ItemKind; name: string; nameAr: string | null; unit: Unit; price: number; minPrice: number | null; cost: number | null; sessions: number | null; isActive: boolean }
 interface Template { id: string; name: string; nameAr: string | null; hintAr: string | null; lines: { itemId: string; qty: number; periods: number }[] }
 interface Report { rows: { key: string; name: string; nameAr: string | null; sold: number; partners: number; total: number; avgTotal: number; profit: number; avgProfit: number; marginPct: number | null }[]; states: Record<string, number> }
-const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const TABS = ['catalog', 'ready', 'rules', 'report'] as const
 
 export function PackagesCentre() {

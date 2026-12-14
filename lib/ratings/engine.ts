@@ -15,6 +15,7 @@ import { DEFAULT_PER_SESSION, DEFAULT_QUESTIONS, cleanPerSession, cleanQuestions
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoYmd, ageOn } from '@/lib/dates/cairo'
+import { daysInWords } from '@/lib/dates/in-words'
 import { sessionsPerCycle, cyclesInLevel } from '@/lib/groups/cycle-rules'
 import { pickGroupInstructorOffering } from '@/lib/groups/instructor'
 import { notifyUsers, managerUserIds } from '@/lib/notifications/events'
@@ -57,14 +58,14 @@ export async function pendingSessionRatings(studentId: string) {
  * Low rating: managers are told, and (phase D) a complaint is opened in the sender's name so it is followed
  * until closed (it also writes the contact log, reason COMPLAINT).
  */
-async function lowRatingAlert(studentId: string, text: string, by: { userId: string; role: 'STUDENT' | 'PARENT'; topic: 'SESSION' | 'INSTRUCTOR' | 'OTHER'; classSectionId?: string | null }) {
+async function lowRatingAlert(studentId: string, text: string, textAr: string, by: { userId: string; role: 'STUDENT' | 'PARENT'; topic: 'SESSION' | 'INSTRUCTOR' | 'OTHER'; classSectionId?: string | null }) {
   const s = await prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, campusId: true } })
   if (!s) return
-  await notifyUsers(await managerUserIds(s.campusId), 'LOW_RATING', { title: 'Low rating', titleAr: 'تقييم قليل', message: `${s.firstName} ${s.lastName}: ${text}. A complaint was opened to follow it up.`, messageAr: `${s.firstName} ${s.lastName}: ${text}. اتفتحت شكوى علشان نتابعها.`, relatedId: studentId })
+  await notifyUsers(await managerUserIds(s.campusId), 'LOW_RATING', { title: 'Low rating', titleAr: 'تقييم قليل', message: `${s.firstName} ${s.lastName}: ${text}. A complaint was opened to follow it up.`, messageAr: `${s.firstName} ${s.lastName}: ${textAr}. اتفتحت شكوى علشان نتابعها.`, relatedId: studentId })
   const u = await prisma.user.findUnique({ where: { id: by.userId }, select: { displayName: true, email: true, guardian: { select: { firstName: true, lastName: true } } } })
   const senderName = u?.guardian ? `${u.guardian.firstName} ${u.guardian.lastName}`.trim() : u?.displayName ?? `${s.firstName} ${s.lastName}`
   const { createComplaint } = await import('@/lib/complaints/engine')
-  await createComplaint({ senderUserId: by.userId, senderName, senderRole: by.role, kind: 'COMPLAINT', topic: by.topic, body: `Low rating: ${text}`, studentId, classSectionId: by.classSectionId ?? null, source: 'AUTO_RATING' })
+  await createComplaint({ senderUserId: by.userId, senderName, senderRole: by.role, kind: 'COMPLAINT', topic: by.topic, body: `تقييم قليل: ${textAr} · Low rating: ${text}`, studentId, classSectionId: by.classSectionId ?? null, source: 'AUTO_RATING' })
 }
 
 export interface FeedbackOutcome { ok: boolean; code?: number; message?: string }
@@ -86,7 +87,7 @@ export async function rateSession(input: { studentId: string; classSectionId: st
   await prisma.sessionFeedback.create({
     data: { studentId: input.studentId, classSectionId: input.classSectionId, sessionDate: new Date(`${input.sessionDate}T00:00:00.000Z`), rating, answers: input.answers ?? undefined, comment: input.comment?.slice(0, 500) || null, byUserId: input.userId, byRole: input.byRole },
   })
-  if (low) await lowRatingAlert(input.studentId, `session ${input.sessionDate} in ${g.group} rated ${detail}${input.comment ? ` — "${input.comment.slice(0, 200)}"` : ''}`, { userId: input.userId, role: input.byRole, topic: 'SESSION', classSectionId: input.classSectionId })
+  if (low) await lowRatingAlert(input.studentId, `session ${input.sessionDate} in ${g.group} rated ${detail}${input.comment ? ` — "${input.comment.slice(0, 200)}"` : ''}`, `قيّم حصة ${daysInWords(input.sessionDate)} في ${g.group} بـ ${detail}${input.comment ? ` — «${input.comment.slice(0, 200)}»` : ''}`, { userId: input.userId, role: input.byRole, topic: 'SESSION', classSectionId: input.classSectionId })
   return { ok: true }
 }
 
@@ -156,7 +157,7 @@ export async function submitSurvey(input: { studentId: string; classSectionId: s
     },
   })
   if (ratings.some((r) => r <= 2)) {
-    await lowRatingAlert(input.studentId, `parent rated ${pending.group}: sessions ${input.sessionsRating}/5, instructor ${input.teacherRating}/5, TechNova ${input.companyRating}/5${input.comment ? ` — "${input.comment.slice(0, 200)}"` : ''}`, { userId: input.userId, role: 'PARENT', topic: input.teacherRating <= 2 ? 'INSTRUCTOR' : input.sessionsRating <= 2 ? 'SESSION' : 'OTHER', classSectionId: input.classSectionId })
+    await lowRatingAlert(input.studentId, `parent rated ${pending.group}: sessions ${input.sessionsRating}/5, instructor ${input.teacherRating}/5, TechNova ${input.companyRating}/5${input.comment ? ` — "${input.comment.slice(0, 200)}"` : ''}`, `ولي الأمر قيّم ${pending.group}: الحصص ${input.sessionsRating}/5، المدرب ${input.teacherRating}/5، TechNova ${input.companyRating}/5${input.comment ? ` — «${input.comment.slice(0, 200)}»` : ''}`, { userId: input.userId, role: 'PARENT', topic: input.teacherRating <= 2 ? 'INSTRUCTOR' : input.sessionsRating <= 2 ? 'SESSION' : 'OTHER', classSectionId: input.classSectionId })
   }
   return { ok: true }
 }

@@ -18,8 +18,8 @@ describe('S663 pay through the wallet', () => {
 
 describe('S661 invoice due soon', () => {
   it('says what is left after the wallet', () => {
-    expect(dueSoonText('Ali', 850, 200).messageAr).toBe('850 ج. المحفظة فيها 200، باقي 650 ج.')
-    expect(dueSoonText('Mona', 850, 0, true).messageAr).toBe('باقي 850 ج عليها.')
+    expect(dueSoonText('Ali', 850, 200).messageAr).toBe('850 ج.م. المحفظة فيها 200، باقي 650 ج.م.')
+    expect(dueSoonText('Mona', 850, 0, true).messageAr).toBe('باقي 850 ج.م عليها.')
     expect(dueSoonText('Ali', 850, 900).messageAr).toContain('ادفع منها بضغطة')
   })
 })

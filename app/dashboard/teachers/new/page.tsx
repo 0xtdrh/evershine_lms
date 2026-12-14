@@ -20,6 +20,7 @@ import { z } from 'zod'
 import { CampusBatchHouseFields } from '@/components/academic/CampusBatchHouseFields'
 import { isPlacementScopeReady, performanceHouseRequired } from '@/lib/academic/hierarchy'
 import { STAFF_DESIGNATIONS, isTeachingDesignation, isNonTeachingDesignation } from '@/lib/constants/staff-designations'
+import { designationLabel } from '@/lib/i18n/designations'
 import { DateInput } from '@/components/ui/date-input'
 import { L, useI18n } from '@/lib/i18n/client'
 
@@ -381,7 +382,7 @@ export default function NewTeacherPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {STAFF_DESIGNATIONS.map((d) => (
-                    <SelectItem key={d} value={d}>{d}</SelectItem>
+                    <SelectItem key={d} value={d}>{designationLabel(d)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -468,7 +469,7 @@ export default function NewTeacherPage() {
                   <p className="text-xs text-gray-400 animate-pulse">{L('Fetching available classes...', 'بيحمّل…')}</p>
                 ) : classes.length === 0 ? (
                   <p className="text-xs text-amber-600 bg-amber-50 p-3 rounded-lg border border-amber-200">
-                    {L('No classes found for this campus', 'مفيش فصول في الفرع ده')}{selectedBatchId ? ' and batch' : ''}. Create classes under Classes first (Morning and Evening are separate entries).
+                    {L('No classes found for this campus', 'مفيش فصول في الفرع ده')}.
                   </p>
                 ) : (
                   <div className="space-y-6">

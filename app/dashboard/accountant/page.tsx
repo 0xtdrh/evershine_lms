@@ -223,18 +223,18 @@ export default function AccountantDashboardPage() {
 
       <Card className="border-slate-200 bg-white shadow-sm">
         <CardHeader>
-          <CardTitle className="text-base">{L('Account manager finance blueprint', 'دليل الحسابات')}</CardTitle>
-          <CardDescription>{L('Open the new frontend design guide for pricing, payments, proofs, and payroll workflows.', 'دليل الأسعار والدفع والإيصالات والمرتبات.')}</CardDescription>
+          <CardTitle className="text-base">{L('Accounts guide', 'دليل الحسابات')}</CardTitle>
+          <CardDescription>{L('Payments, receipts, expenses and salaries.', 'الدفع والإيصالات والمصاريف والمرتبات.')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-slate-600 max-w-2xl">
-              {L('This page makes the accountant finance spec visible in the LMS UI and links finance staff directly to the new implementation guide.', 'الدليل ده بيشرح شغل الحسابات خطوة بخطوة.')}
+              {L('Your work step by step, from the user guide.', 'الدليل ده بيشرح شغل الحسابات خطوة بخطوة.')}
             </p>
           </div>
           <Button asChild className="bg-teal-600 text-white hover:bg-teal-700 gap-2">
-            <Link href="/dashboard/accountant/design-docs" className="flex items-center gap-2">
-              <FileText className="w-4 h-4" /> {L('Open Finance Blueprint', 'افتح الدليل')}
+            <Link href="/dashboard/guide" className="flex items-center gap-2">
+              <FileText className="w-4 h-4" /> {L('Open the guide', 'افتح الدليل')}
             </Link>
           </Button>
         </CardContent>

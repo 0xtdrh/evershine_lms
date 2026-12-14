@@ -77,7 +77,7 @@ export function GroupCapacityPanel({
           {waiting.map((w) => (
             <div key={w.id} className="rounded-lg border border-amber-100 bg-amber-50/50 px-2.5 py-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-800">#{w.position} {w.student.name} <span className="text-xs text-slate-400">{w.student.registrationNumber} {L('· since', '· من')} {new Date(w.since).toLocaleDateString('en-GB')}</span>
+                <span className="text-slate-800">#{w.position} {w.student.name} <span className="text-xs text-slate-400">{w.student.registrationNumber} {L('· since', '· من')} {new Date(w.since).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</span>
                   {w.offerUntil && <span className="ms-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">{L('seat offered until', 'المكان معروض عليه لحد')} {new Date(w.offerUntil).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
                 </span>
                 <span className="flex gap-1.5">

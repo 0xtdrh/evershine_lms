@@ -54,7 +54,7 @@ const STATUS_CLASS: Record<string, string> = {
   PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
   REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
 }
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 // final test wave 2 (12/12): the refund lines were English on the Arabic screen
 const REFUND_STATUS: Record<string, [string, string]> = { PENDING: ['waiting', 'مستني موافقة'], APPROVED: ['approved', 'اتوافق'], REJECTED: ['rejected', 'اترفض'], CANCELLED: ['cancelled', 'اتلغى'] }
 

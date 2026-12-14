@@ -23,13 +23,13 @@ export function dueSoonText(firstName: string, left: number, balance: number, gi
     return {
       title: `${firstName}'s invoice is due in ${DUE_SOON_DAYS} days`, titleAr: `فاتورة ${firstName} معادها بعد يومين`,
       message: `${n(left)} EGP. The wallet has enough — pay from it in one tap.`,
-      messageAr: `${n(left)} ج. المحفظة فيها كفاية — ادفع منها بضغطة.`,
+      messageAr: `${n(left)} ج.م. المحفظة فيها كفاية — ادفع منها بضغطة.`,
     }
   }
   return {
     title: `${firstName}'s invoice is due in ${DUE_SOON_DAYS} days`, titleAr: `فاتورة ${firstName} معادها بعد يومين`,
     message: inWallet > 0 ? `${n(left)} EGP. The wallet has ${n(inWallet)}, ${n(missing)} left to pay.` : `${n(left)} EGP left to pay.`,
-    messageAr: inWallet > 0 ? `${n(left)} ج. المحفظة فيها ${n(inWallet)}، باقي ${n(missing)} ج.` : `باقي ${n(left)} ج ${girl ? 'عليها' : 'عليه'}.`,
+    messageAr: inWallet > 0 ? `${n(left)} ج.م. المحفظة فيها ${n(inWallet)}، باقي ${n(missing)} ج.م.` : `باقي ${n(left)} ج.م ${girl ? 'عليها' : 'عليه'}.`,
   }
 }
 

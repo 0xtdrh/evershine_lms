@@ -72,8 +72,8 @@ function RequestAdminDialog({ student, open, onClose }: RequestDialogProps) {
         method: 'POST',
         body: JSON.stringify({
           type: 'OTHER',
-          title: `${requestType === 'SUSPEND' ? 'Suspension' : requestType === 'RE_ENROLL' ? 'Re-Enrolment' : requestType === 'WITHDRAW' ? 'Withdrawal' : 'Student Action'} Request — ${student?.registrationNumber}`,
-          description: `Student: ${student?.firstName} ${student?.lastName} (${student?.registrationNumber})\nClass: ${student?.class?.name ?? 'N/A'}\nCampus: ${student?.campus?.name}\n\nReason:\n${reason}`,
+          title: `${requestType === 'SUSPEND' ? L('Pause request', 'طلب إيقاف') : requestType === 'RE_ENROLL' ? L('Re-enrolment request', 'طلب رجوع') : requestType === 'WITHDRAW' ? L('Withdrawal request', 'طلب انسحاب') : L('Student request', 'طلب بخصوص طالب')} — ${student?.registrationNumber}`,
+          description: [`${L('Student', 'الطالب')}: ${student?.firstName} ${student?.lastName} (${student?.registrationNumber})`, `${L('Branch', 'الفرع')}: ${student?.campus?.name ?? '—'}`, '', `${L('Reason', 'السبب')}:`, reason].join('\n'),
         }),
       }),
     onSuccess: () => {

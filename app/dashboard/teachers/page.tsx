@@ -28,6 +28,7 @@ import { motion } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
 import { EmptyState } from '@/components/shared/empty-state'
 import { useMemo } from 'react'
+import { designationLabel } from '@/lib/i18n/designations'
 import { getDesignationBadge } from '@/lib/constants/staff-designations'
 import {
   Dialog,
@@ -77,7 +78,7 @@ export default function TeachersPage() {
   const limit = 20
 
   const handleDelete = async (id: string, name: string) => {
-    if (!(await ask(`Are you sure you want to deactivate ${name}'s profile?`))) return
+    if (!(await ask(L(`Stop ${name}'s file? The sign-in closes; the records stay.`, `توقّف ملف ${name}؟ الدخول هيتقفل، والسجلات هتفضل.`)))) return
     setDeletingTeacherId(id)
     try {
       await fetchApi(`/api/teachers/${id}`, { method: 'DELETE' })
@@ -451,7 +452,3 @@ function TeacherDetailsDialog({ teacherId, onClose }: { teacherId: string | null
     </Dialog>
   )
 }
-
-/** Job titles as stored (English) → Arabic on Arabic screens (2026-10-20). */
-const DESIGNATION_AR: Record<string, string> = { Teacher: 'مدرب', Instructor: 'مدرب', 'Senior Teacher': 'مدرب أول', 'Head of Department': 'رئيس قسم', Coordinator: 'منسق', Principal: 'مدير', 'Vice Principal': 'نائب المدير', Librarian: 'أمين مكتبة', 'Lab Assistant': 'مساعد معمل', Accountant: 'محاسب', Clerk: 'موظف إداري', Receptionist: 'استقبال', 'Security Guard': 'أمن', Sweeper: 'عامل نظافة', Driver: 'سواق', Other: 'أخرى' }
-const designationLabel = (d: string) => L(d, DESIGNATION_AR[d] ?? d)

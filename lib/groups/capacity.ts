@@ -113,7 +113,7 @@ export async function notifySeatFreed(classSectionId: string) {
         title: 'A seat is free',
         titleAr: 'فيه مكان فاضي',
         message: `${label}: ${seats.free ?? 'a'} seat(s) free, ${seats.waiting} student(s) waiting`,
-        messageAr: `${label}: ${seats.free ?? 'فيه'} مكان فاضي، و${arCount(seats.waiting, AR_NOUN.student)} مستنيين`,
+        messageAr: `${label}: ${seats.free == null ? 'فيه مكان' : arCount(seats.free, AR_NOUN.place)} فاضي، وفي الانتظار ${arCount(seats.waiting, AR_NOUN.student)}`,
         type: 'GROUP_SEAT_FREE',
         relatedId: classSectionId,
       })),

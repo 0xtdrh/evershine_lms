@@ -18,7 +18,7 @@ interface Row {
   price: number; discounts: Line[]; discount: number; fees: Line[]; total: number; wallet: number; covered: number; toPay: number
 }
 
-const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ${L('EGP', 'ج')}`
+const egp = (n: number) => `${Math.round(n).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })
 
 export function NextMonthCard({ names, compact = false }: { names?: Record<string, string>; compact?: boolean }) {

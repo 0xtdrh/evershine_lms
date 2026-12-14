@@ -422,7 +422,7 @@ export default function ResultsPage() {
   useEffect(() => {
     if (sessionStatus !== 'authenticated' || !isAcademicEnginePrimary()) return
     if (role === 'TEACHER') router.replace('/dashboard/teacher/results')
-    else if (role === 'STUDENT') router.replace('/dashboard/academics')
+    else if (role === 'STUDENT') router.replace('/dashboard/profile')
     else if (role === 'PARENT' || role === 'GUARDIAN') router.replace('/dashboard/my-children')
   }, [sessionStatus, role, router])
 

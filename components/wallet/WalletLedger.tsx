@@ -39,7 +39,7 @@ export function WalletLedger({ rows, max = 10 }: { rows: LedgerRow[]; max?: numb
       {rows.slice(0, max).map((t) => (
         <div key={t.id} className="flex items-center justify-between gap-2 text-xs">
           <span className="min-w-0 truncate text-slate-600">
-            {new Date(t.createdAt).toLocaleDateString('en-GB')} · {walletType(t.type)}
+            {new Date(t.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} · {walletType(t.type)}
             {t.note && noteText(t.note) !== walletType(t.type) && <span className="text-slate-400"> · {noteText(t.note)}</span>}
             {t.type === 'TOPUP' && t.topUpId && <Link href={`/topups/${t.topUpId}`} className="ms-1 text-indigo-600 underline">{L('receipt', 'الإيصال')}</Link>}
             {t.type === 'PAYMENT' && t.paymentId && <Link href={`/receipts/${t.paymentId}`} className="ms-1 text-indigo-600 underline">{L('receipt', 'الإيصال')}</Link>}

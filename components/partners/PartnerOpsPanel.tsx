@@ -128,10 +128,10 @@ export function PartnerOpsPanel({ partnerId, canEdit, canManage, canPay }: { par
           <h3 className="font-bold text-slate-900">{L('Family payments the partner collected', 'دفعات أهالي حصّلها الشريك')}</h3>
           {pending.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-white p-3">
-              <span className="text-slate-700"><b>{c.child}</b> · {c.amount} {L('EGP', 'ج')} · {L(c.method, methodLabel(c.method, 'ar'))} · {dayText(c.paidOn)} · {c.invoice} · {c.by}</span>
+              <span className="text-slate-700"><b>{c.child}</b> · {c.amount} {L('EGP', 'ج.م')} · {L(c.method, methodLabel(c.method, 'ar'))} · {dayText(c.paidOn)} · {c.invoice} · {c.by}</span>
               {canPay && (
                 <span className="flex gap-2">
-                  <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(L(`Record ${c.amount} EGP on ${c.invoice}? The family gets the receipt.`, `تسجّل ${c.amount} ج على ${c.invoice}؟ العيلة هيوصلها الإيصال.`))) && act.mutate({ action: 'collect.decide', id: c.id, accept: true })}>{L('Confirm', 'أكّد')}</Button>
+                  <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(L(`Record ${c.amount} EGP on ${c.invoice}? The family gets the receipt.`, `تسجّل ${c.amount} ج.م على ${c.invoice}؟ العيلة هيوصلها الإيصال.`))) && act.mutate({ action: 'collect.decide', id: c.id, accept: true })}>{L('Confirm', 'أكّد')}</Button>
                   <Button size="sm" variant="ghost" className="text-rose-600" disabled={act.isPending} onClick={async () => { const note = await askText(L('Why is it refused? (the partner reads it)', 'ليه مرفوضة؟ (الشريك هيقراه)')); if (note?.trim()) act.mutate({ action: 'collect.decide', id: c.id, accept: false, note }) }}>{L('Refuse', 'ارفض')}</Button>
                 </span>
               )}

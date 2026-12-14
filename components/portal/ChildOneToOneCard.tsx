@@ -17,6 +17,7 @@ import { Plus, Trash2, UserCheck } from 'lucide-react'
 import { PLAN_LABEL, quote, type Plan, type PriceRow } from '@/lib/one-to-one/rules'
 import { suggestParentPresent } from '@/lib/one-to-one/request-rules'
 import { sessionDay } from '@/lib/dates/session-day'
+import { time12 } from '@/lib/groups/slot-text'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface PlanRow { plan: Plan; sessions: number; price: number; siblingPrice: number | null; minutes: number | null }
@@ -37,6 +38,7 @@ const stateText = (s: string) => ({
 interface Booking { id: string; level: string; sessions: { date: string; time: string; mode: string; minutes?: number | null }[]; postponesLeft: number; postponesPerMonth: number; cancelHours: number; apologies: { id: string; date: string }[] }
 
 function MyBookings({ studentId }: { studentId: string }) {
+  const ar = useI18n().locale === 'ar'
   const qc = useQueryClient()
   const { data } = useQuery({ queryKey: ['portal-one-to-one-sessions', studentId], queryFn: () => fetchApi<Booking[]>(`/api/guardian-portal/one-to-one/sessions?studentId=${studentId}`), enabled: !!studentId })
   const [f, setF] = useState<Record<string, { date?: string; newDate?: string; newTime?: string }>>({})
@@ -69,7 +71,15 @@ function MyBookings({ studentId }: { studentId: string }) {
                 </div>
               </div>
             ))}
-            <p className="text-slate-600">{b.sessions.map((s) => `${dayName(new Date(`${s.date}T00:00:00Z`).getUTCDay())} ${s.date} ${s.time}${s.minutes ? ` (${L(`${s.minutes} min`, arCount(s.minutes, AR_NOUN.minute))})` : ''}`).join('، ') || L('No coming sessions', 'مفيش حصص جاية')}</p>
+            {b.sessions.length === 0 ? <p className="text-slate-600">{L('No coming sessions', 'مفيش حصص جاية')}</p> : (
+              <ul className="space-y-1">{b.sessions.map((s) => (
+                <li key={s.date} className="flex flex-wrap items-center gap-x-2 text-slate-600">
+                  <span className="font-medium text-slate-800">{sessionDay(s.date, ar)}</span><span>{time12(s.time, ar)}</span>
+                  {s.minutes ? <span>{L(`${s.minutes} min`, arCount(s.minutes, AR_NOUN.minute))}</span> : null}
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.mode === 'ONLINE' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-600'}`}>{s.mode === 'ONLINE' ? L('online', 'أونلاين') : L('in the branch', 'في الفرع')}</span>
+                </li>
+              ))}</ul>
+            )}
             {b.sessions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <select className={sel} aria-label={L('Session to move', 'الحصة اللي هتتأجل')} value={f[b.id]?.date ?? ''} onChange={(e) => set(b.id, { date: e.target.value })}><option value="">{L('Move a session', 'أجّل حصة')}</option>{b.sessions.map((s) => <option key={s.date} value={s.date}>{L(sessionDay(s.date, false), sessionDay(s.date, true))} {s.time}</option>)}</select>

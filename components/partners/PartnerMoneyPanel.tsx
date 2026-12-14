@@ -28,7 +28,7 @@ export interface StaffMoney {
 }
 export const moneyKey = (partnerId: string) => ['partner-money', partnerId]
 export const useStaffMoney = (partnerId: string) => useQuery({ queryKey: moneyKey(partnerId), queryFn: () => fetchApi<StaffMoney>(`/api/partners/${partnerId}/money`) })
-const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 
 export function PartnerMoneyPanel({ partnerId, canApprove, canCreate = false, owner }: { partnerId: string; canApprove: boolean; canCreate?: boolean; owner: boolean }) {
   const qc = useQueryClient()
@@ -82,7 +82,7 @@ export function PartnerMoneyPanel({ partnerId, canApprove, canCreate = false, ow
           </div>
           <div className="flex flex-wrap gap-2">
             <a href={`/api/partners/${partnerId}/money/proof/${p.id}`} target="_blank" rel="noopener"><Button size="sm" variant="outline">{L('Open the picture', 'افتح الصورة')}</Button></a>
-            {canApprove && <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(L(`Record ${p.amount} EGP as received on ${p.number}?`, `تسجّل ${p.amount} ج كمبلغ مستلم على ${p.number}؟`))) && act.mutate({ action: 'proof.decide', proofId: p.id, accept: true })}>{L('Received', 'اتستلمت')}</Button>}
+            {canApprove && <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(L(`Record ${p.amount} EGP as received on ${p.number}?`, `تسجّل ${p.amount} ج.م كمبلغ مستلم على ${p.number}؟`))) && act.mutate({ action: 'proof.decide', proofId: p.id, accept: true })}>{L('Received', 'اتستلمت')}</Button>}
             {canApprove && <Button size="sm" variant="ghost" className="text-rose-600" disabled={act.isPending} onClick={async () => { const note = await askText(L('Why is it refused? (the partner reads it)', 'ليه مرفوضة؟ (الشريك هيقراه)')); if (note?.trim()) act.mutate({ action: 'proof.decide', proofId: p.id, accept: false, note }) }}>{L('Refuse', 'ارفض')}</Button>}
           </div>
         </div>

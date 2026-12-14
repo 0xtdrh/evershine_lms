@@ -32,7 +32,7 @@ interface Statement {
   approvedAt: string | null; payments: Pay[]
 }
 
-const money = (n: number) => `${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const money = (n: number) => `${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const d10 = (s: string) => s.slice(0, 10)
 const STATUS: Record<string, [string, string, string]> = {
   DRAFT: ['Draft', 'مسودة', 'bg-slate-100 text-slate-700'],

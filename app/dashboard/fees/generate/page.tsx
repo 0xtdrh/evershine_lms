@@ -353,7 +353,7 @@ export default function GenerateChallanPage() {
                 <div className="flex justify-between text-gray-500 mb-1">
                   <span>{L('Due:', 'آخر ميعاد:')}</span>
                   <span className="font-medium text-gray-900">
-                    {new Date(dueDate + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {new Date(dueDate + 'T00:00:00').toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>
                 </div>
               </div>

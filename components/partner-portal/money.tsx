@@ -29,7 +29,7 @@ interface One extends Card {
   canObject: boolean; canProof: boolean
 }
 
-const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const sideText = (s: Side) => (s.who === 'EVEN' ? L('Nothing open', 'مفيش حاجة مفتوحة') : s.who === 'YOU_PAY' ? L('You pay', 'عليك') : L('You receive', 'ليك'))
 const TONE: Record<PortalState, 'wait' | 'bad' | 'good' | 'off' | 'neutral'> = { REVIEW: 'wait', OBJECTED: 'bad', DUE: 'neutral', PARTLY: 'wait', PAID: 'good', MOVED: 'off' }
 const METHODS = [{ v: 'Bank Transfer', ar: 'تحويل بنكي' }, { v: 'InstaPay', ar: 'إنستاباي' }, { v: 'Wallet', ar: 'محفظة موبايل' }, { v: 'Cash', ar: 'كاش' }]

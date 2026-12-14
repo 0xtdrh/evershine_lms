@@ -35,7 +35,7 @@ interface Settings { paymobFeePercent: number; paymobFeeFixed: number; withdrawF
 interface Rule { kind: 'MIN_TOPUP' | 'WITHDRAW'; scopeType: string; scopeId: string | null; minAmount: number | null; allowed: boolean }
 interface Ref { id: string; name: string }
 
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 // final test wave 2 (12/12): the withdrawal card showed PENDING / APPROVED in English
 const WD_STATUS: Record<string, [string, string]> = { PENDING: ['waiting', 'مستني موافقة'], APPROVED: ['approved', 'اتوافق'], REJECTED: ['rejected', 'اترفض'], PAID: ['paid', 'اتصرف'], CANCELLED: ['cancelled', 'اتلغى'] }
 
@@ -178,7 +178,7 @@ function ApproveTab({ canApprove, onDone }: { canApprove: boolean; onDone: () =>
           <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
             <span>
               <Link href={`/dashboard/students/${t.student.id}`} className="font-medium hover:underline">{t.student.name}</Link> <span className="text-xs text-slate-400">{t.student.registrationNumber}</span>
-              <span className="block text-xs text-slate-500">{money(t.amount)} · {new Date(t.createdAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}{t.remarks ? ` · ${t.remarks}` : ''}</span>
+              <span className="block text-xs text-slate-500">{money(t.amount)} · {new Date(t.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' })}{t.remarks ? ` · ${t.remarks}` : ''}</span>
             </span>
             <span className="flex gap-1.5">
               {t.proofUrl && <a href={t.proofUrl} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-7 text-xs">{L('View receipt', 'شوف الإيصال')}</Button></a>}
@@ -307,7 +307,7 @@ function SettingsTab() {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">{L('Withdrawals allowed?', 'السحب مسموح؟')}</CardTitle><CardDescription>No rule = allowed (with approval). A student needs every group to allow it.</CardDescription></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">{L('Withdrawals allowed?', 'السحب مسموح؟')}</CardTitle><CardDescription>{L('No rule = allowed (with approval). A student needs every group to allow it.', 'من غير قاعدة = مسموح (بعد موافقة). ولو الطالب في أكتر من جروب، لازم كلهم يسمحوا.')}</CardDescription></CardHeader>
         <CardContent className="space-y-2">
           {rules.map((r, i) => (r.kind === 'WITHDRAW' ? ruleRow(r, i) : null))}
           <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => setRules([...rules, { kind: 'WITHDRAW', scopeType: 'ALL', scopeId: null, minAmount: null, allowed: false }])}><Plus className="h-3.5 w-3.5" /> {L('Add rule', 'ضيف قاعدة')}</Button>

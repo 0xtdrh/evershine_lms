@@ -104,7 +104,7 @@ export default function BirthdaysPage() {
       </div>
 
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : !data?.people.length ? (
-        <Card><CardContent className="py-10 text-center text-sm text-slate-500">{L('No birthdays', 'مفيش أعياد ميلاد')} {range === 'today' ? 'today' : 'in this period'}.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-slate-500">{range === 'today' ? L('No birthdays today.', 'مفيش أعياد ميلاد النهارده.') : L('No birthdays in this period.', 'مفيش أعياد ميلاد في الفترة دي.')}</CardContent></Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {data.people.map((p) => {

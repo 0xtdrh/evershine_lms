@@ -108,7 +108,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold text-slate-800">{data.student?.firstName} {data.student?.lastName} <span className="text-xs font-normal text-slate-400">{data.student?.registrationNumber}</span></p>
-        <span className="text-xs text-slate-500">{L('try', 'محاولة')} {s.attempt}{s.submittedAt ? ` · ${new Date(s.submittedAt).toLocaleString('en-GB')}` : ''}{s.late ? ` · ${L('late', 'متأخر')}${s.latePenaltyPct ? ` (−${s.latePenaltyPct}%)` : ''}` : ''}{s.inClass ? L(' · done in class', ' · اتعمل في الحصة') : ''}</span>
+        <span className="text-xs text-slate-500">{L('try', 'محاولة')} {s.attempt}{s.submittedAt ? ` · ${new Date(s.submittedAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'))}` : ''}{s.late ? ` · ${L('late', 'متأخر')}${s.latePenaltyPct ? ` (−${s.latePenaltyPct}%)` : ''}` : ''}{s.inClass ? L(' · done in class', ' · اتعمل في الحصة') : ''}</span>
       </div>
       {a?.instructionsEn && <details className="text-xs"><summary className="cursor-pointer text-slate-500">{L('Instructions', 'المطلوب')}</summary><Markdown text={a.instructionsEn} /></details>}
 

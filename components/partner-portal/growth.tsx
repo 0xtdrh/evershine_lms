@@ -82,7 +82,7 @@ export function RegisterScreen({ as }: { as: string | null }) {
         <section className="rounded-2xl border border-slate-200 bg-white p-3">
           <h3 className="text-sm font-bold text-slate-900">{L('Students you brought', 'الطلاب اللي جبتهم')}</h3>
           <p className="mt-1 text-sm text-slate-700">{L(`${d.brought.students} joined through you · ${d.brought.active} are in a group now · ${d.brought.counted} stayed ${d.brought.months} month(s) or more`, `${d.brought.students} دخلوا عن طريقك · ${d.brought.active} في جروب دلوقتي · ${d.brought.counted} كمّلوا ${arCount(d.brought.months, AR_NOUN.month)} أو أكتر`)}</p>
-          {d.brought.perStudent > 0 && <p className="mt-1 text-sm font-semibold text-emerald-700">{L(`Your incentive so far: ${d.brought.incentive} EGP (${d.brought.perStudent} for each one who stays)`, `الحافز بتاعك لحد دلوقتي: ${d.brought.incentive} ج (${d.brought.perStudent} لكل واحد يكمّل)`)}</p>}
+          {d.brought.perStudent > 0 && <p className="mt-1 text-sm font-semibold text-emerald-700">{L(`Your incentive so far: ${d.brought.incentive} EGP (${d.brought.perStudent} for each one who stays)`, `الحافز بتاعك لحد دلوقتي: ${d.brought.incentive} ج.م (${d.brought.perStudent} لكل واحد يكمّل)`)}</p>}
         </section>
       )}
 

@@ -7,10 +7,14 @@ import { followUpUser } from '@/lib/followup/http'
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const { error, user } = await followUpUser('read')
-  if (error) return error
+  // 14/12: the curriculum team (an instructor who edits lessons) may open «where they stop» only: no students list for them
+  const { user } = await followUpUser('read')
+  if (!user) {
+    const only = await followUpUser('exits')
+    return only.error ?? successResponse({ settings: { on: true, days: [] }, list: [], canQuiet: false, canExits: true, canSettings: false })
+  }
   try {
-    const r = await quietList(user!)
-    return successResponse({ ...r, canExits: checkPermission(user!.role as never, 'learning_followup', 'approve') || checkPermission(user!.role as never, 'curriculum', 'update'), canSettings: checkPermission(user!.role as never, 'learning_followup', 'update') })
+    const r = await quietList(user)
+    return successResponse({ ...r, canQuiet: true, canExits: checkPermission(user!.role as never, 'learning_followup', 'approve') || checkPermission(user!.role as never, 'curriculum', 'update'), canSettings: checkPermission(user!.role as never, 'learning_followup', 'update') })
   } catch (e) { console.error('[FOLLOWUP_LIST]', e); return errors.internal() }
 }

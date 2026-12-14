@@ -106,7 +106,7 @@ export async function notifyNextMonth(): Promise<number> {
       const egp = (x: number) => Math.round(x).toLocaleString('en-US')
       n += await notifyUsers(users, 'NEXT_MONTH_MONEY', {
         title: `${s.firstName}'s next month: about ${egp(card.toPay)} EGP`, message: `Estimate ${egp(card.total)} EGP${card.covered ? `, your wallet covers ${egp(card.covered)}` : ''}. Details on the home page.`,
-        titleAr: `الشهر الجاي لـ ${s.firstName}: حوالي ${egp(card.toPay)} ج`, messageAr: `التقدير ${egp(card.total)} ج${card.covered ? `، والمحفظة هتغطي ${egp(card.covered)} ج` : ''}. التفاصيل في الرئيسية.`,
+        titleAr: `الشهر الجاي لـ ${s.firstName}: حوالي ${egp(card.toPay)} ج.م`, messageAr: `التقدير ${egp(card.total)} ج.م${card.covered ? `، والمحفظة هتغطي ${egp(card.covered)} ج.م` : ''}. التفاصيل في الرئيسية.`,
         relatedId: r.id,
       })
     }

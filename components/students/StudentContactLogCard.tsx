@@ -101,7 +101,7 @@ export function StudentContactLogCard({ studentId }: { studentId: string }) {
             <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{localizeMessage(r.summary, browserLang())}</p>
             {r.followUpAt && (
               <p className={`mt-1 flex items-center gap-2 text-xs ${r.followUpDoneAt ? 'text-emerald-700' : new Date(r.followUpAt) < new Date() ? 'font-semibold text-rose-600' : 'text-amber-700'}`}>
-                {L('Follow-up', 'متابعة')} {new Date(r.followUpAt).toLocaleDateString('en-GB')}{r.followUpDoneAt ? ' · done' : ''}
+                {L('Follow-up', 'متابعة')} {new Date(r.followUpAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}{r.followUpDoneAt ? L(' · done', ' · خلصت') : ''}
                 {!r.followUpDoneAt && canUpdate && (
                   <button disabled={done.isPending} type="button" className="inline-flex items-center gap-0.5 underline" onClick={() => done.mutate(r.id)}><Check className="h-3 w-3" /> {L('Mark done', 'تم')}</button>
                 )}

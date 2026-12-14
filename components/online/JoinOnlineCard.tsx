@@ -10,7 +10,7 @@ import { L } from '@/lib/i18n/client'
 import { Video } from 'lucide-react'
 
 interface Row { groupId: string; group: string; start: string; opensAt: string; canJoin: boolean; joinedAt: string | null; sessionNumber: number | null; byChild?: boolean }
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+const time = (iso: string) => new Date(iso).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit' })
 
 /** S59 (owner 28/11): on a parent's screen (childName given) the words name the child — «دخّل يوسف الحصة», «يوسف دخل 9:48» — and an older
  * child with an own account joins from their own page (no button for the parent). */

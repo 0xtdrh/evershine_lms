@@ -120,7 +120,7 @@ function Comments({ data, onChange }: { data: SessionData; onChange: () => void 
           <div key={c.id} className={`rounded-lg border p-2 ${c.resolved ? 'border-slate-100 opacity-60' : 'border-amber-200 bg-amber-50/40'}`}>
             <p className="whitespace-pre-wrap text-slate-700">{c.body}</p>
             <p className="mt-1 flex justify-between text-xs text-slate-400">
-              <span>{c.authorName} · {new Date(c.createdAt).toLocaleString('en-GB')}</span>
+              <span>{c.authorName} · {new Date(c.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'))}</span>
               <button disabled={resolve.isPending} type="button" className="text-indigo-600" onClick={() => resolve.mutate({ id: c.id, resolved: !c.resolved })}>{c.resolved ? L('Open again', 'افتحه تاني') : L('Mark solved', 'اتحل')}</button>
             </p>
           </div>
@@ -219,10 +219,10 @@ export default function CurriculumSessionPage() {
                 <span>{blockTypeLabel(b.type as BlockType)} · {t(`cur.audience.${b.audience}` as 'cur.audience.BOTH')}</span>
                 {isEdit && (
                   <span className="flex items-center gap-1">
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={i === 0 || reorder.isPending} onClick={() => reorder.mutate(moveInOrder(ids, b.id, 'up'))} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={i === ids.length - 1 || reorder.isPending} onClick={() => reorder.mutate(moveInOrder(ids, b.id, 'down'))} aria-label="Down"><ArrowDown className="h-4 w-4" /></Button>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setEditing({ id: b.id, draft: { type: b.type as BlockType, audience: b.audience, titleEn: b.titleEn ?? '', titleAr: b.titleAr ?? '', data: b.data } })} aria-label="Edit"><Pencil className="h-4 w-4" /></Button>
-                    <Button disabled={delBlock.isPending} size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-600" onClick={async () => { if ((await ask(L('Remove this content?', 'تشيل المحتوى ده؟')))) delBlock.mutate(b.id) }} aria-label="Remove"><Trash2 className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={i === 0 || reorder.isPending} onClick={() => reorder.mutate(moveInOrder(ids, b.id, 'up'))} aria-label={L('Up', 'لفوق')}><ArrowUp className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={i === ids.length - 1 || reorder.isPending} onClick={() => reorder.mutate(moveInOrder(ids, b.id, 'down'))} aria-label={L('Down', 'لتحت')}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setEditing({ id: b.id, draft: { type: b.type as BlockType, audience: b.audience, titleEn: b.titleEn ?? '', titleAr: b.titleAr ?? '', data: b.data } })} aria-label={L('Edit', 'عدّل')}><Pencil className="h-4 w-4" /></Button>
+                    <Button disabled={delBlock.isPending} size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-600" onClick={async () => { if ((await ask(L('Remove this content?', 'تشيل المحتوى ده؟')))) delBlock.mutate(b.id) }} aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></Button>
                   </span>
                 )}
               </div>

@@ -53,7 +53,7 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
           <div className="min-w-0">
             <p className="font-black text-gray-900 text-sm">{slip.month}</p>
             <p className="text-[11px] text-gray-400">
-              {new Date(slip.salaryPeriodStart).toLocaleDateString('en-GB')} — {new Date(slip.salaryPeriodEnd).toLocaleDateString('en-GB')}
+              {new Date(slip.salaryPeriodStart).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} — {new Date(slip.salaryPeriodEnd).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}
             </p>
           </div>
         </div>

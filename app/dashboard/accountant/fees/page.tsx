@@ -721,7 +721,7 @@ function PaymentProofsTab() {
                     {/* Upload time */}
                     {inv.proofUploadedAt && (
                       <p className="text-[10px] text-slate-400">
-                        {L('Uploaded', 'اترفع')} {new Date(inv.proofUploadedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
+                        {L('Uploaded', 'اترفع')} {new Date(inv.proofUploadedAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { dateStyle: 'medium', timeStyle: 'short' })}
                       </p>
                     )}
 

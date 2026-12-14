@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Loader2, Star } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { sessionDay } from '@/lib/dates/session-day'
 import { RatingQuestionsCard } from '@/components/ratings/RatingQuestionsCard'
 
 interface Overview {
@@ -96,7 +97,7 @@ export default function RatingsPage() {
                   <div key={s.id} className={`rounded-lg border p-2.5 text-sm ${Math.min(s.sessionsRating, s.teacherRating, s.companyRating) <= 2 ? 'border-rose-200 bg-rose-50/40' : 'border-slate-100'}`}>
                     <div className="flex flex-wrap justify-between gap-2">
                       <Link href={`/dashboard/students/${s.studentId}`} className="font-medium text-indigo-700 hover:underline">{s.student}</Link>
-                      <span className="text-xs text-slate-400">{new Date(s.createdAt).toLocaleDateString('en-GB')} · {s.kind === 'LEVEL' ? 'level' : 'month'}</span>
+                      <span className="text-xs text-slate-400">{new Date(s.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} · {s.kind === 'LEVEL' ? L('level', 'نهاية مستوى') : L('month', 'نهاية شهر')}</span>
                     </div>
                     <p className="text-xs text-slate-500">{s.group} · {s.instructor}</p>
                     <p className="text-xs">{L('Sessions', 'الحصص')} {s.sessionsRating}{L('/5 · Instructor', '/5 · المدرب')} {s.teacherRating}/5 · TechNova {s.companyRating}/5</p>
@@ -112,7 +113,7 @@ export default function RatingsPage() {
                 {data.lowSessions.map((s) => (
                   <div key={s.id} className="rounded-lg border border-rose-100 p-2.5 text-sm">
                     <Link href={`/dashboard/students/${s.studentId}`} className="font-medium text-indigo-700 hover:underline">{s.student}</Link>
-                    <p className="text-xs text-slate-500">{s.group} · {s.date} {L('· by', '· من')} {s.byRole === 'PARENT' ? 'parent' : 'student'}</p>
+                    <p className="text-xs text-slate-500">{s.group} · {L(sessionDay(s.date, false), sessionDay(s.date, true))} {L('· by', '· من')} {s.byRole === 'PARENT' ? L('parent', 'ولي الأمر') : L('student', 'الطالب')}</p>
                     {s.comment && <p className="mt-1 text-slate-700">“{s.comment}”</p>}
                   </div>
                 ))}

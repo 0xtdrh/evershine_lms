@@ -647,7 +647,7 @@ export default function AdmissionsDashboard() {
                       <dl className="space-y-1 text-sm">
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Blood Group', 'فصيلة الدم')}</dt><dd className="font-medium text-slate-900">{selectedRequest.bloodGroup || '—'}</dd></div>
                         <div className="flex justify-between"><dt className="text-slate-500">{L('Medical Notes', 'ملاحظات طبية')}</dt><dd className="font-medium text-slate-900 text-end">{selectedRequest.medicalHidden ? L('🔒 There is a note — management only', '🔒 فيه ملاحظة — للإدارة بس') : selectedRequest.medicalNotes || L('None', 'مفيش')}</dd></div>
-                        <div className="flex justify-between"><dt className="text-slate-500">{L('Sibling at Academy', 'أخ / أخت عندنا')}</dt><dd className="font-medium text-slate-900">{selectedRequest.hasSiblingAtAcademy ? 'Yes' : 'No'}</dd></div>
+                        <div className="flex justify-between"><dt className="text-slate-500">{L('Sibling at Academy', 'أخ / أخت عندنا')}</dt><dd className="font-medium text-slate-900">{selectedRequest.hasSiblingAtAcademy ? L('Yes', 'أيوه') : L('No', 'لأ')}</dd></div>
                         {selectedRequest.hasSiblingAtAcademy && selectedRequest.siblingName && (
                           <div className="mt-1 bg-blue-50 p-2 rounded border border-blue-100 text-blue-700 text-xs">
                             <strong>{L('Sibling:', 'الأخ / الأخت:')}</strong> {selectedRequest.siblingName} ({selectedRequest.siblingClass || '—'})

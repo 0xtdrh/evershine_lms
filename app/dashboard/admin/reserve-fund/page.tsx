@@ -243,7 +243,7 @@ export default function ReserveFundPage() {
                   {entries.map((entry) => (
                     <tr key={entry.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-5 py-4 text-gray-500">
-                        {new Date(entry.transactionDate).toLocaleDateString('en-GB')}
+                        {new Date(entry.transactionDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}
                       </td>
                       <td className="px-5 py-4">
                         <span className="font-bold text-slate-800">{entry.periodLabel}</span>

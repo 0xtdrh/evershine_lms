@@ -88,6 +88,7 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
   let courses: PublicCourse[]
   let age: number | null = null
   let enrolled: PublicCourse[] = [] // the courses this child learns in now
+  let waiting: PublicCourse[] = [] // booked already, waiting for TechNova / the payment (final test 14/12: the screen said «no course is open for this age»)
   if (q.guardianId && q.person) {
     const person = (await familyOf(q.guardianId)).find((p) => p.key === q.person)
     if (!person) throw new RegisterError('NOT_FOUND', 'Not in the family · مش في العيلة', 404)
@@ -100,7 +101,7 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
       where: { guardianId: q.guardianId, status: { in: OPEN_STATUSES }, OR: [...(person.memberId ? [{ memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
       select: { listingSlug: true },
     })).map((b) => b.listingSlug))
-    if (person.memberId || person.studentId) courses = courses.filter((c) => !openSlugs.has(c.slug))
+    if (person.memberId || person.studentId) { waiting = courses.filter((c) => openSlugs.has(c.slug)); courses = courses.filter((c) => !openSlugs.has(c.slug)) }
   } else {
     if (!q.dob && q.age == null) throw new RegisterError('INVALID', 'Choose the date of birth · اختار تاريخ الميلاد')
     age = q.dob ? ageOn(q.dob, today) : q.age!
@@ -128,7 +129,7 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
   }
   let all = rankCards((await Promise.all(courses.map((c) => cardsForCourse(c, q.partnerId ?? null, today)))).flat(), { campusId: q.campusId || area?.branchIds[0] || null })
   if (area && !q.showAll) all = all.filter((c) => c.mode !== 'BRANCH' || (area!.covered && area!.branchIds.includes(c.campusId ?? '')))
-  all = withReasons(all, { siblingGroupIds: q.guardianId && q.person ? await siblingGroups(q.guardianId, q.person) : [], campusId: q.campusId || area?.branchIds[0] || null })
+  all = withReasons(all, { siblingGroupIds: q.guardianId ? await siblingGroups(q.guardianId, q.person ?? null) : [], campusId: q.campusId || area?.branchIds[0] || null })
   // S426: the instructor's first name (+ photo when allowed) — suggest() is only reached signed in (family / desk / a family's test result)
   const teachers = await groupInstructors([...new Set(all.map((c) => c.groupId).filter(Boolean) as string[])])
   all = all.map((c) => ({ ...c, instructor: c.groupId ? teachers.get(c.groupId) ?? null : null }))
@@ -138,13 +139,14 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
     all,
     courses: courses.map((c) => ({ slug: c.slug, title: c.title, minAge: c.minAge, maxAge: c.maxAge })),
     enrolled: enrolled.map((c) => ({ slug: c.slug, title: c.title })),
+    waiting: waiting.map((c) => ({ slug: c.slug, title: c.title })),
     branches: area && !q.showAll ? branches.filter((b) => area!.branchIds.includes(b.id)) : branches,
     area,
   }
 }
 
 /** d4: the groups the person's brothers and sisters learn in now (for the «same group as his brother» reason). */
-async function siblingGroups(guardianId: string, personKey: string): Promise<string[]> {
+async function siblingGroups(guardianId: string, /** null = a new child typed in now: everybody in the family is a brother / sister (B45, 14/12) */ personKey: string | null): Promise<string[]> {
   const others = (await familyOf(guardianId)).filter((p) => p.key !== personKey)
   const ids = others.filter((p) => p.studentId).map((p) => p.studentId!)
   const memberIds = others.filter((p) => p.memberId).map((p) => p.memberId!)

@@ -105,6 +105,7 @@ import { SpotlightBar, SpotlightPopup } from '@/components/spotlight/SpotlightVi
 import { PolicyLinks } from '@/components/policies/PolicyLinks'
 import { AgreementsGate } from '@/components/agreements/AgreementsGate'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
+import { daysInWords } from '@/lib/dates/in-words'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { HubTabs } from '@/components/layout/HubTabs'
 import type { HubKey } from '@/lib/navigation/sections'
@@ -453,7 +454,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <div className="h-screen flex items-center justify-center bg-gray-50">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-gray-500">Loading your workspace...</p>
+          <p className="text-sm text-gray-500">{L('Opening your pages…', 'بيفتح صفحاتك…')}</p>
         </div>
       </div>
     )
@@ -856,7 +857,7 @@ function NotificationBell() {
       <button
         onClick={() => setOpen(o => !o)}
         className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors"
-        aria-label="Notifications"
+        aria-label={L('Notifications', 'التنبيهات')}
       >
         <Bell className="w-5 h-5 text-gray-600" />
         {unreadCount > 0 && (
@@ -963,7 +964,7 @@ function NotificationBell() {
                               )}
                             </div>
                             <p className={`text-[13px] leading-snug break-words mt-0.5 ${!n.isRead ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'}`}>
-                              {(ar && n.titleAr) || n.title}
+                              {ar && n.titleAr ? daysInWords(n.titleAr) : n.title}
                             </p>
                           </div>
                           <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap flex-shrink-0 mt-0.5">
@@ -971,7 +972,7 @@ function NotificationBell() {
                           </span>
                         </div>
                         <p className={`text-xs mt-1.5 leading-relaxed whitespace-pre-wrap break-words ${!n.isRead ? 'text-slate-700 font-normal' : 'text-slate-500 font-normal'}`}>
-                          {(ar && n.titleAr && n.messageAr) || n.message}
+                          {ar && n.titleAr ? daysInWords(n.messageAr || n.message) : n.message}
                         </p>
                         {/* S591: the notification opens the thing itself (one rule with the phone notification: lib/notifications/links.ts) */}
                         {(() => {

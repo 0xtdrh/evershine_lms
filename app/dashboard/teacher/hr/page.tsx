@@ -49,10 +49,10 @@ function LiveClock() {
   return (
     <div className="text-center">
       <p className="text-4xl font-mono font-bold tracking-wider text-slate-900">
-        {time.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
+        {time.toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
       </p>
       <p className="text-sm text-slate-500 mt-1">
-        {time.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        {time.toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       </p>
     </div>
   )
@@ -91,7 +91,7 @@ function hrStatusMeta(status?: string | null) {
 }
 
 function formatCheckInTime(value?: string | null) {
-  return value ? new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true }) : null
+  return value ? new Date(value).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit', hour12: true }) : null
 }
 
 function hrStatusStripeClass(status?: string | null) {
@@ -335,7 +335,7 @@ export default function TeacherHRPage() {
                         <TableBody>
                           {checkInData!.history.map((r) => (
                             <TableRow key={r.id}>
-                              <TableCell className="font-medium">{new Date(r.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</TableCell>
+                              <TableCell className="font-medium">{new Date(r.date).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short' })}</TableCell>
                               <TableCell>{shiftName(r.shift)}</TableCell>
                               <TableCell>
                                 <Badge variant="outline" className={
@@ -348,7 +348,7 @@ export default function TeacherHRPage() {
                                 </Badge>
                               </TableCell>
                               <TableCell>
-                                {r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true }) : r.remarks ?? '—'}
+                                {r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit', hour12: true }) : r.remarks ?? '—'}
                               </TableCell>
                               <TableCell>{r.lateMinutes > 0 ? L(`${r.lateMinutes} min`, `${arCount(r.lateMinutes, AR_NOUN.minute)}`) : '—'}</TableCell>
                               <TableCell className="text-right">{r.penaltyAmount > 0 ? egp(r.penaltyAmount) : '—'}</TableCell>
@@ -386,7 +386,7 @@ export default function TeacherHRPage() {
                     {salarySlips?.map((slip) => (
                       <TableRow key={slip.id}>
                         <TableCell className="font-medium text-gray-900">{L(slip.month, (() => { const d = new Date(`1 ${slip.month} UTC`); return isNaN(d.getTime()) ? slip.month : d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }) })())}</TableCell>
-                        <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString('en-GB')}</TableCell>
+                        <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</TableCell>
                         <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{({ PAID: L('Paid', 'اتصرف'), ISSUED: L('Issued', 'اتطلعت'), CANCELLED: L('Cancelled', 'اتلغت') } as Record<string, string>)[slip.status] ?? slip.status}</span></TableCell>
                         <TableCell className="text-right font-medium text-gray-900">{egp(Number(slip.netSalary))}</TableCell>
                       </TableRow>
@@ -454,7 +454,7 @@ export default function TeacherHRPage() {
                         <p className="text-sm text-gray-600 mt-1 whitespace-pre-line">{app.description}</p>
                         {app.adminReply && (<div className="mt-3 p-3 bg-gray-50 rounded-md border text-sm text-gray-800"><strong>{L('Admin Reply:', 'رد الإدارة:')}</strong> {app.adminReply}</div>)}
                       </div>
-                      <div className="text-xs text-gray-400 md:text-right flex items-start gap-1 justify-end"><Calendar className="w-3.5 h-3.5" />{new Date(app.createdAt).toLocaleDateString('en-GB')}</div>
+                      <div className="text-xs text-gray-400 md:text-right flex items-start gap-1 justify-end"><Calendar className="w-3.5 h-3.5" />{new Date(app.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</div>
                     </div>
                   ))}
                 </div>

@@ -35,6 +35,7 @@ import { useSession } from 'next-auth/react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { egp } from '@/lib/i18n/money'
 import { L, useI18n } from '@/lib/i18n/client'
+import { designationLabel } from '@/lib/i18n/designations'
 
 // Shape returned by GET /api/dashboard
 interface DashboardData {
@@ -280,7 +281,7 @@ export default function DashboardPage() {
             </div>
           )}
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-            {role === 'STUDENT' ? L('Student Portal', 'بوابة الطالب') : L('Welcome back', 'أهلاً بيك')}{session?.user?.name ? `، ${session.user.name.split(' ')[0]}` : ''}
+            {role === 'STUDENT' ? L('Student Portal', 'بوابة الطالب') : L('Welcome back', 'أهلاً بيك')}{session?.user?.name ? `${L(', ', '، ')}${session.user.name.split(' ')[0]}` : ''}
           </h1>
         </div>
         <p className="text-gray-500 mt-1">
@@ -327,10 +328,10 @@ export default function DashboardPage() {
                   <Award className="w-4 h-4" /> {L('My Results', 'نتايجي')}
                 </Link>
                 <Link
-                  href="/dashboard/documents?doc=student_profile"
+                  href="/dashboard/profile"
                   className="inline-flex items-center gap-2 rounded-lg bg-indigo-500/80 px-4 py-2 text-sm font-semibold text-white border border-indigo-400 hover:bg-indigo-500 transition-colors shadow-sm"
                 >
-                  <BookOpen className="w-4 h-4" /> {L('Academic Profile', 'الملف الدراسي')}
+                  <BookOpen className="w-4 h-4" /> {L('My profile', 'بروفايلي')}
                 </Link>
               </div>
               <div className="flex flex-wrap gap-4">
@@ -404,7 +405,7 @@ export default function DashboardPage() {
                 )}
                 <div className="text-center sm:text-left">
                   <h2 className="text-2xl font-black mb-1">{teacherProfile?.firstName} {teacherProfile?.lastName}</h2>
-                  <p className="text-indigo-100 font-semibold text-sm">{teacherProfile?.designation} • {teacherProfile?.specialization || 'Generalist'}</p>
+                  <p className="text-indigo-100 font-semibold text-sm">{[teacherProfile?.designation ? designationLabel(teacherProfile.designation) : '', teacherProfile?.specialization].filter(Boolean).join(' • ')}</p>
                   
                   <div className="flex flex-wrap justify-center sm:justify-start gap-4 mt-4">
                     <div className="bg-white/10 backdrop-blur-md rounded-lg py-1.5 px-3 border border-white/20 text-center sm:text-left">
@@ -414,7 +415,7 @@ export default function DashboardPage() {
                     <div className="bg-white/10 backdrop-blur-md rounded-lg py-1.5 px-3 border border-white/20 text-center sm:text-left">
                       <p className="text-[9px] text-indigo-100 uppercase font-bold tracking-wider">{L('Joining Date', 'تاريخ التعيين')}</p>
                       <p className="font-bold text-sm">
-                        {teacherProfile?.joiningDate ? new Date(teacherProfile.joiningDate).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' }) : '--'}
+                        {teacherProfile?.joiningDate ? new Date(teacherProfile.joiningDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                       </p>
                     </div>
                   </div>
@@ -563,10 +564,10 @@ export default function DashboardPage() {
           <StatCard
             title={L('My Results', 'نتايجي')}
             value={L('View →', 'افتح ←')}
-            sub={L('Latest results', 'آخر النتايج')}
+            sub={L('On my learning journey', 'على رحلة التعلّم')}
             icon={Award}
             color="text-indigo-600"
-            href="/dashboard/academics"
+            href="/dashboard/profile"
           />
           <StatCard
             title={L('Fee Status', 'حالة الدفع')}
@@ -693,7 +694,7 @@ export default function DashboardPage() {
                         <p className="text-xs text-gray-500">{s.registrationNumber} · {s.campus.name}</p>
                       </div>
                       <div className="text-xs text-gray-400 flex-shrink-0">
-                        {new Date(s.admissionDate).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' })}
+                        {new Date(s.admissionDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { month: 'short', day: 'numeric' })}
                       </div>
                     </Link>
                   ))}

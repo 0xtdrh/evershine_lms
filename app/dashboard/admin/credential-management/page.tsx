@@ -202,7 +202,7 @@ function ResetCredentialsTab() {
           <CardTitle className="text-base">{L('2. Security Override', '2. التغيير')}</CardTitle>
           <CardDescription>
             {selectedUser 
-              ? L(`Update credentials for ${selectedUser.name} (${selectedUser.role}).`, `غيّر بيانات دخول ${selectedUser.name} (${selectedUser.role}).`)
+              ? L(`Update credentials for ${selectedUser.name} (${roleName(selectedUser.role, 'en')}).`, `غيّر بيانات دخول ${selectedUser.name} (${roleName(selectedUser.role, 'ar')}).`)
               : L('Select a user to perform a security override.', 'اختار المستخدم الأول.')}
           </CardDescription>
         </CardHeader>

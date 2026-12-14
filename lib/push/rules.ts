@@ -6,6 +6,7 @@
 
 import { notificationHref } from '@/lib/notifications/links'
 import { cairoOffsetHours } from '@/lib/dates/cairo'
+import { daysInWords } from '@/lib/dates/in-words'
 
 export interface PushRow { userId: string; title: string; message: string; titleAr?: string | null; messageAr?: string | null; type: string; relatedId?: string | null }
 export interface PushPayload { title: string; body: string; url: string; tag: string }
@@ -20,8 +21,8 @@ export function urlFor(type: string, relatedId?: string | null, role?: string | 
 /** What the phone shows (Arabic first — the families' language). */
 export function payloadOf(r: PushRow, role?: string | null): PushPayload {
   return {
-    title: cut((r.titleAr || r.title || 'TechNova').trim(), 60),
-    body: cut((r.messageAr || r.message || '').trim(), 160),
+    title: cut(daysInWords((r.titleAr || r.title || 'TechNova').trim()), 60),
+    body: cut(daysInWords((r.messageAr || r.message || '').trim()), 160),
     url: urlFor(r.type, r.relatedId, role),
     tag: `${r.type}:${r.relatedId ?? ''}`.slice(0, 64),
   }
