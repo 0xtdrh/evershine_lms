@@ -10,6 +10,8 @@ import { I18nProvider, L, LanguageSwitch } from '@/lib/i18n/client'
 import type { DealLine } from '@/lib/partners/deal'
 import type { ManualLine } from '@/lib/partners/statement'
 import { Printer } from 'lucide-react'
+import { egp, formatDateL } from '@/lib/i18n/money'
+import { methodLabel } from '@/lib/fees/method-label'
 import { cairoToday } from '@/lib/dates/cairo'
 
 interface S {
@@ -19,7 +21,8 @@ interface S {
   payments: { id: string; direction: string; amount: number; method: string; paidAt: string; reference: string | null }[]
 }
 
-const money = (n: number) => `${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
+const money = (n: number) => egp(Math.abs(Math.round(n * 100) / 100))
+const day = (d: string) => formatDateL(d.slice(0, 10))
 const who = (n: number) => (n > 0 ? L('owed by the partner to TechNova', 'على الشريك لـ TechNova') : n < 0 ? L('owed by TechNova to the partner', 'على TechNova للشريك') : L('settled', 'متسوّي'))
 
 function View({ id }: { id: string }) {
@@ -39,7 +42,7 @@ function View({ id }: { id: string }) {
             <img src="/brand/bglogo.png" alt="TechNova" className="h-10 w-auto" />
             <div className="text-end">
               <h1 className="text-lg font-bold" style={{ color: '#1B4F8A' }}>{L('Statement', 'كشف حساب')} {s.number}</h1>
-              <p className="text-xs text-gray-600">{s.partner.name}{s.placeName ? ` · ${s.placeName}` : ''} · {s.periodFrom.slice(0, 10)} → {s.periodTo.slice(0, 10)}</p>
+              <p className="text-xs text-gray-600">{s.partner.name}{s.placeName ? ` · ${s.placeName}` : ''} · {day(s.periodFrom)} → {day(s.periodTo)}</p>
               {s.status === 'DRAFT' && <p className="text-xs font-bold text-red-600">{L('DRAFT — not approved', 'مسودة — مش معتمد')}</p>}
             </div>
           </div>
@@ -59,7 +62,7 @@ function View({ id }: { id: string }) {
               <tr><td>{L('This period', 'الفترة دي')}</td><td className="text-end font-semibold">{money(s.periodBalance)} — {who(s.periodBalance)}</td></tr>
               {s.previousBalance !== 0 && <tr><td>{L('Carried from earlier statements', 'مترحّل من كشوف قبل كده')}</td><td className="text-end font-semibold">{money(s.previousBalance)} — {who(s.previousBalance)}</td></tr>}
               <tr className="border-t"><td className="font-bold">{L('Total', 'الإجمالي')}</td><td className="text-end font-bold">{money(s.totalDue)} — {who(s.totalDue)}</td></tr>
-              {s.payments.map((p) => <tr key={p.id} className="text-xs text-gray-600"><td>{L('Paid', 'اتدفع')} {p.paidAt.slice(0, 10)} · {p.method}{p.reference ? ` · ${p.reference}` : ''}</td><td className="text-end">{money(p.amount)}</td></tr>)}
+              {s.payments.map((p) => <tr key={p.id} className="text-xs text-gray-600"><td>{L('Paid', 'اتدفع')} {day(p.paidAt)} · {L(p.method, methodLabel(p.method, 'ar'))}{p.reference ? ` · ${p.reference}` : ''}</td><td className="text-end">{money(p.amount)}</td></tr>)}
               {s.status !== 'DRAFT' && <tr className="border-t"><td className="font-bold">{L('Left', 'الباقي')}</td><td className="text-end font-bold">{money(s.rest)} — {who(s.rest)}</td></tr>}
             </tbody>
           </table>

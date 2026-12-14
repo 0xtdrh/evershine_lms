@@ -146,7 +146,8 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
 
     try {
       const errorData = await response.json()
-      errorMessage = errorData.error?.message || errorData.message || errorMessage
+      // a few older routes answer { error: 'a sentence' } — its reason was lost and the person saw «Request failed (400)»
+      errorMessage = (typeof errorData.error === 'string' ? errorData.error : errorData.error?.message) || errorData.message || errorMessage
       code = errorData.error?.code || code
 
       // Preserve field-level details from Zod validation errors
@@ -170,6 +171,14 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
 
     // final test 14/11: show the server's message in the screen language ("EN · AR" pairs, common English messages)
     const lang = browserLang()
+    // final test 14/12: the older English-only refusals have their Arabic in a list that is loaded only here (no screen gets heavier)
+    if (lang === 'ar') {
+      try {
+        const { serverMessageAr } = await import('./i18n/server-messages-ar')
+        errorMessage = serverMessageAr(errorMessage) ?? errorMessage
+        fieldErrors = fieldErrors.map((f) => ({ ...f, message: serverMessageAr(f.message) ?? f.message }))
+      } catch { /* the list did not load (weak net): the English sentence is still shown */ }
+    }
     const fields = fieldErrors.map((f) => ({ ...f, message: localizeFieldMessage(f.message, lang) }))
     // S327: name the fields and say what to do; the screen colours them red (components/layout/FieldErrorMarker.tsx)
     if (fields.length) announceFieldErrors(fields)

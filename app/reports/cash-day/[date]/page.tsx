@@ -159,7 +159,7 @@ function View({ date }: { date: string }) {
     try {
       const url = accountId ? `/api/treasury/daily/${accountId}?date=${date}&format=xlsx` : `/api/treasury/daily?date=${date}${campusId ? `&campusId=${campusId}` : ''}&format=xlsx`
       const res = await fetch(url)
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message || 'Export failed')
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message || L('The export failed', 'التصدير مانفعش'))
       const href = URL.createObjectURL(await res.blob())
       const a = document.createElement('a'); a.href = href; a.download = `cash-close-${date}.xlsx`; a.click(); URL.revokeObjectURL(href)
     } catch (e) { notify.error((e as Error).message) }

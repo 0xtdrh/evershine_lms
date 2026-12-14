@@ -160,7 +160,7 @@ export function PaymentProofUploadModal({
 
         const uploadJson = await uploadRes.json().catch(() => null)
         if (!uploadRes.ok || !uploadJson?.secure_url) {
-          const message = uploadJson?.error?.message || uploadJson?.message || 'Cloudinary upload failed'
+          const message = uploadJson?.error?.message || uploadJson?.message || L('The picture was not uploaded, try again', 'الصورة مااترفعتش، جرّب تاني')
           throw new Error(message)
         }
 

@@ -11,9 +11,9 @@ const reviewSchema = z.object({
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     if (session.user.role !== 'SUPER_ADMIN') {
-      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'Forbidden · مالكش صلاحية هنا' }, { status: 403 })
     }
 
     const { id } = await params
@@ -22,7 +22,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.flatten() }, { status: 400 })
 
     const existing = await prisma.profileChangeRequest.findUnique({ where: { id } })
-    if (!existing) return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
+    if (!existing) return NextResponse.json({ success: false, error: 'Request not found · الطلب مش موجود' }, { status: 404 })
 
     const updated = await prisma.$transaction(async (tx) => {
       const requestRecord = await tx.profileChangeRequest.update({
@@ -54,6 +54,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ success: true, data: updated })
   } catch (error) {
     console.error('[PROFILE_REQUESTS_PATCH]', error)
-    return NextResponse.json({ success: false, error: 'Failed to review request' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to review request · مااتحفظش، جرّب تاني' }, { status: 500 })
   }
 }

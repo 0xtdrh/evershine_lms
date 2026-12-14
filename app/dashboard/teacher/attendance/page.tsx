@@ -279,7 +279,7 @@ export default function TeacherAttendancePage() {
       const name = data.student ? `${data.student.firstName} ${data.student.lastName}` : 'Student'
       notify.success(data.alreadyMarked ? `${name} was already marked present` : `${name} marked present`)
     },
-    onError: (e: Error) => notify.error(e.message || 'Unable to record student-card attendance'),
+    onError: (e: Error) => notify.error(e.message || L('The card was not recorded, try again', 'الكارت مااتسجّلش، جرّب تاني')),
   })
 
   /* ── Export ── */
@@ -304,7 +304,7 @@ export default function TeacherAttendancePage() {
       }
       const blob = await res.blob()
       if (blob.size === 0) {
-        throw new Error('No attendance data to export for this class/date')
+        throw new Error(L('No attendance to export for this group and date', 'مفيش حضور يتصدّر للجروب والتاريخ ده'))
       }
       // Try to trigger download in a user-initiated event
       const url  = window.URL.createObjectURL(blob)

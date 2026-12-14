@@ -276,7 +276,7 @@ export default function GroupsPage() {
       )
       return res.teachers
     },
-    enabled: !!detail?.campusId,
+    enabled: !!detail?.campusId && perm('teachers', 'read'),
   })
   // Guarantee the currently-assigned instructor always appears as a
   // selectable option, even if for-selection's own filtering (campus,
@@ -477,7 +477,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       queryClient.invalidateQueries({ queryKey: ['group-detail', selectedGroupId] })
       setIsLastSessionOfCycle(res.isLastSessionOfCycle)
       if (res.flaggedForNonPayment.length > 0) {
-        notify.error(`${res.flaggedForNonPayment.join(', ')} — payment overdue past the halfway point`)
+        notify.error(L(`${res.flaggedForNonPayment.join(', ')} — still not paid and half the month is gone`, `${res.flaggedForNonPayment.join('، ')} — لسه مادفعوش ونص الشهر عدّى`))
       }
     },
   })

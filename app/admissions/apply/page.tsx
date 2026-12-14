@@ -23,6 +23,7 @@ import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { useQuery } from '@tanstack/react-query'
 import { DEFAULT_ADMISSION_RULES, type AdmissionRules } from '@/lib/admissions/rules'
 import { DateInput } from '@/components/ui/date-input'
+import { browserLang, localizeFieldMessage } from '@/lib/i18n/api-messages'
 
 type ApiFieldError = { field: string; message: string }
 
@@ -162,7 +163,9 @@ function AdmissionForm() {
         notify.error(data.error || L('Submission failed', 'الطلب مااتبعتش'), { id: toastId })
         if (data.fieldErrors) {
           const apiErrs: Record<string, string> = {}
-          data.fieldErrors.forEach((fe: ApiFieldError) => { apiErrs[fe.field] = fe.message })
+          const lang = browserLang()
+          const { serverMessageAr } = await import('@/lib/i18n/server-messages-ar')
+          data.fieldErrors.forEach((fe: ApiFieldError) => { apiErrs[fe.field] = (lang === 'ar' && serverMessageAr(fe.message)) || localizeFieldMessage(fe.message, lang) })
           setErrors(apiErrs)
           // Jump to first step with error
           const stepMap: Record<string, number> = {
@@ -615,7 +618,7 @@ function AdmissionForm() {
                         </div>
                         <dl className="p-5 space-y-3 text-sm">
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Name', 'الاسم')}</dt><dd className="font-semibold text-slate-900">{formData.firstName} {formData.lastName}</dd></div>
-                          <div className="flex justify-between"><dt className="text-slate-500">{L('Name (Arabic)', 'الاسم (عربي)')}</dt><dd className={`font-semibold ${formData.fullNameAr ? 'text-slate-900' : 'text-red-600'}`}>{formData.fullNameAr || 'Missing — go back to Step 2'}</dd></div>
+                          <div className="flex justify-between"><dt className="text-slate-500">{L('Name (Arabic)', 'الاسم (عربي)')}</dt><dd className={`font-semibold ${formData.fullNameAr ? 'text-slate-900' : 'text-red-600'}`}>{formData.fullNameAr || L('Missing — go back to Step 2', 'ناقص — ارجع للخطوة 2')}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Father', 'الأب')}</dt><dd className="font-medium text-slate-800">{formData.fatherName}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('DOB', 'الميلاد')}</dt><dd className="font-medium text-slate-800">{formData.dateOfBirth ? formData.dateOfBirth.split('-').reverse().join('/') : '—'}</dd></div>
                           <div className="flex justify-between"><dt className="text-slate-500">{L('Phone', 'التليفون')}</dt><dd className="font-medium text-slate-800">{formData.phoneNumber || '—'}</dd></div>

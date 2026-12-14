@@ -174,6 +174,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
   const { can } = useMyPermissions()
   const isStaff = !!role && !['TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
   const canEditStudent = isStaff && can('students', 'update')
+  const seesAttendance = !!role && (!isStaff || can('attendance', 'read')) // the accountant opens the file for the money
   const qc = useQueryClient()
 
   const { data: student, isLoading, error } = useQuery<StudentDetail>({
@@ -190,7 +191,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
   const { data: attendanceData } = useQuery({
     queryKey: ['student-attendance', id],
     queryFn: () => fetchPaginatedApi<AttendanceRecord>(`/api/attendance?studentId=${id}&limit=30`),
-    enabled: !!id,
+    enabled: !!id && seesAttendance,
   })
 
   const { data: engineAttendanceRaw } = useQuery({
@@ -199,7 +200,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
       fetchApi<Array<{ id: string; attendanceDate: string; status: string; studentEnrollment?: { classSection?: { className: string; sectionName: string } } }>>(
         `/api/enrollment-attendance?studentId=${id}&limit=30`
       ),
-    enabled: !!id,
+    enabled: !!id && seesAttendance,
   })
   const engineAttendance = Array.isArray(engineAttendanceRaw)
     ? engineAttendanceRaw
@@ -380,7 +381,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           </Card>
 
           {/* Attendance summary */}
-          <Card>
+          {seesAttendance && <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <CalendarCheck className="w-4 h-4 text-purple-600" />
@@ -395,7 +396,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               ))}
             </CardContent>
-          </Card>
+          </Card>}
         </div>
 
         {/* Right: tabs (owner 21/11: organise the screen, and show only what fits this student) */}

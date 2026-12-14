@@ -38,9 +38,9 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!session?.user) return NextResponse.json({ success: false, error: 'Please sign in again · ادخل على حسابك تاني' }, { status: 401 })
     if (!['SUPER_ADMIN', 'ACCOUNTANT', 'ADMIN', 'GUARDIAN'].includes(session.user.role)) {
-      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'You cannot change these details yourself · مش من صلاحياتك تغيّر البيانات دي بنفسك' }, { status: 403 })
     }
 
     const formData = await request.formData()
@@ -51,7 +51,7 @@ export async function PATCH(request: Request) {
     if (displayName !== undefined && displayName !== null && displayName !== '') {
       if (displayName.length < 2 || displayName.length > 80) {
         return NextResponse.json(
-          { success: false, error: 'Display name must be between 2 and 80 characters' },
+          { success: false, error: 'The name is between 2 and 80 letters · الاسم من 2 لـ 80 حرف' },
           { status: 400 }
         )
       }
@@ -113,7 +113,7 @@ export async function PATCH(request: Request) {
       } catch (uploadErr) {
         console.error('[PROFILE_PICTURE_UPLOAD]', uploadErr)
         return NextResponse.json(
-          { success: false, error: 'Failed to upload profile picture. Please try again.' },
+          { success: false, error: 'The photo was not uploaded, try again · الصورة مااترفعتش، جرّب تاني' },
           { status: 500 }
         )
       }
@@ -154,6 +154,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true, data: user })
   } catch (error) {
     console.error('[PROFILE_ME_PATCH]', error)
-    return NextResponse.json({ success: false, error: 'Failed to update profile' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Your details were not saved, try again · بياناتك مااتحفظتش، جرّب تاني' }, { status: 500 })
   }
 }

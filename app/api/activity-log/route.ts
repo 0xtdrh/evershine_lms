@@ -5,7 +5,7 @@ import { auth } from '@/lib/auth'
 export async function GET() {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
 
     const auditLogs = await prisma.auditLog.findMany({
       where: { userId: session.user.id },
@@ -16,6 +16,6 @@ export async function GET() {
     return NextResponse.json({ success: true, data: auditLogs })
   } catch (error) {
     console.error('[ACTIVITY_LOG_GET]', error)
-    return NextResponse.json({ success: false, error: 'Failed to load activity log' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to load activity log · السجل ماجاش، جرّب تاني' }, { status: 500 })
   }
 }

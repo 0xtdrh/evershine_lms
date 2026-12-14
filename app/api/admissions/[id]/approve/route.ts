@@ -51,7 +51,7 @@ export async function POST(
   try {
     const session = await auth()
     if (!session) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
     const role = session.user.role as Role
     if (!checkPermission(role, 'admissions', 'approve')) {
@@ -76,15 +76,15 @@ export async function POST(
     } = approveSchema.parse(body)
 
     if (totalAcademicFee < admissionFee + courseFee) {
-      return NextResponse.json({ success: false, error: 'Total academic fee must be equal or greater than admission fee plus course fee' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Total academic fee must be equal or greater than admission fee plus course fee · إجمالي المصاريف لازم يساوي رسوم التقديم + الكورس أو أكتر' }, { status: 400 })
     }
 
     const request = await prisma.admissionRequest.findUnique({ where: { id } })
     if (!request) {
-      return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: 'Request not found · الطلب مش موجود' }, { status: 404 })
     }
     if (request.status !== 'PENDING') {
-      return NextResponse.json({ success: false, error: 'Request is already processed' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Request is already processed · الطلب ده خلص قبل كده' }, { status: 400 })
     }
 
     const batchId = await resolveBatchId(campusId, requestedBatchId)
@@ -92,11 +92,11 @@ export async function POST(
     const campus = await prisma.campus.findUnique({ where: { id: campusId }, select: { name: true, code: true } })
 
     if (!batch || !campus) {
-      return NextResponse.json({ success: false, error: 'Invalid batch or campus selection' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Invalid batch or campus selection · الفرع اللي اخترته مش مظبوط' }, { status: 400 })
     }
 
     if (!allowsCampus(await loadPlaces(session.user), campusId)) {
-      return NextResponse.json({ success: false, error: 'You can approve admissions only for your own places.' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'You can approve admissions only for your own places. · تقدر توافق على طلبات أماكنك بس.' }, { status: 403 })
     }
 
     // Duplicate-student warning (2026-11-07): the child may already be registered. The screen asks, then sends confirmNotDuplicate.
@@ -126,7 +126,7 @@ export async function POST(
         select: { id: true },
       })
       if (existingRoll) {
-        return NextResponse.json({ success: false, error: 'Roll number already assigned in this class/batch' }, { status: 409 })
+        return NextResponse.json({ success: false, error: 'Roll number already assigned in this class/batch · الرقم ده مع طالب تاني' }, { status: 409 })
       }
     }
 
@@ -143,7 +143,7 @@ export async function POST(
           })
         : null
       if (existingSectionRoll) {
-        return NextResponse.json({ success: false, error: 'Roll number already assigned in this academic section' }, { status: 409 })
+        return NextResponse.json({ success: false, error: 'Roll number already assigned in this academic section · الرقم ده مع طالب تاني في الجروب' }, { status: 409 })
       }
     }
 
@@ -450,7 +450,7 @@ export async function POST(
       )
     }
     console.error('[ADMISSIONS_APPROVE]', error)
-    return NextResponse.json({ success: false, error: 'Failed to approve admission' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to approve admission · الموافقة مااتسجّلتش، جرّب تاني' }, { status: 500 })
   }
 }
 

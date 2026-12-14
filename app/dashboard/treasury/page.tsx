@@ -402,7 +402,7 @@ function Categories() {
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Input className="h-9 w-56" placeholder="English name" value={f.nameEn} onChange={(e) => setF({ ...f, nameEn: e.target.value })} />
+        <Input className="h-9 w-56" placeholder={L('English name', 'الاسم بالإنجليزي')} value={f.nameEn} onChange={(e) => setF({ ...f, nameEn: e.target.value })} />
         <Input className="h-9 w-56" dir="rtl" placeholder="الاسم بالعربي" value={f.nameAr} onChange={(e) => setF({ ...f, nameAr: e.target.value })} />
         <Button size="sm" className="h-9" disabled={f.nameEn.trim().length < 2 || f.nameAr.trim().length < 2 || save.isPending} onClick={() => save.mutate(f)}>{L('Add category', 'إضافة بند')}</Button>
       </div>

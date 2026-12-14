@@ -6,7 +6,7 @@ export async function GET() {
   try {
     const session = await auth()
     if (!session || session.user.role !== 'STUDENT') {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
 
     const student = await prisma.student.findUnique({
@@ -26,7 +26,7 @@ export async function GET() {
     })
 
     if (!student) {
-      return NextResponse.json({ success: false, error: 'Student profile not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: 'Student profile not found · ملف الطالب مش موجود' }, { status: 404 })
     }
 
     return NextResponse.json({
@@ -41,6 +41,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error('[STUDENT_PROFILE_GET]', error)
-    return NextResponse.json({ success: false, error: 'Failed to fetch student profile' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to fetch student profile · بيانات الطالب ماجاتش، جرّب تاني' }, { status: 500 })
   }
 }

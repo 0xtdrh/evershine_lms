@@ -12,11 +12,11 @@ import { checkPublic } from '@/lib/certificates/engine'
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ certificateNumber: string }> }) {
   const limited = await rateLimit(`verify:ip:${requestIp(req)}`, 20, 10 * MINUTE)
-  if (!limited.ok) return NextResponse.json({ success: false, error: 'Too many requests. Please try again later.' }, { status: 429 })
+  if (!limited.ok) return NextResponse.json({ success: false, error: 'Too many requests. Please try again later. · طلبات كتير. جرّب كمان شوية.' }, { status: 429 })
   const { certificateNumber } = await params
   const view = await checkPublic(decodeURIComponent(certificateNumber), req.nextUrl.searchParams.get('c'))
   if (!view) {
-    return NextResponse.json({ success: false, valid: false, error: 'No certificate found with this number.' }, { status: 404 })
+    return NextResponse.json({ success: false, valid: false, error: 'No certificate found with this number. · مفيش شهادة بالرقم ده.' }, { status: 404 })
   }
   return NextResponse.json({ success: true, valid: view.valid, data: view })
 }

@@ -66,13 +66,13 @@ async function run(p: Places): Promise<HealthCheck[]> {
     const ids = (await prisma.$queryRawUnsafe<{ id: string }[]>(
       `SELECT id FROM Guardian WHERE isActive = 1 AND (phoneNumber NOT REGEXP '^\\\\+?[0-9]{10,15}$' OR (phoneNumber REGEXP '^01' AND CHAR_LENGTH(phoneNumber) <> 11)) LIMIT 1000`)).map((r) => r.id)
     const rows = ids.length ? await prisma.guardian.findMany({ where: { ...where, id: { in: ids } }, select: { id: true, firstName: true, lastName: true, phoneNumber: true, students: { select: { id: true }, take: 1 } }, take: 500 }) : []
-    add({ key: 'guardianBadPhone', severity: 'HIGH', en: 'Parents whose phone number looks wrong or incomplete', ar: 'أولياء أمور رقم تليفونهم ناقص أو شكله غلط', fixEn: 'Call or ask the family and correct the number (it is their portal login and WhatsApp).', fixAr: 'كلّم الأسرة وصحّح الرقم (ده دخولهم للبوابة والواتساب).' }, rows.length, rows.slice(0, SAMPLE).map((g) => ({ id: g.id, label: `${g.firstName} ${g.lastName}`.trim() + ` · ${g.phoneNumber}`, href: g.students[0] ? `/dashboard/students/${g.students[0].id}` : '/dashboard/guardians' })))
+    add({ key: 'guardianBadPhone', severity: 'HIGH', en: 'Parents whose phone number looks wrong or incomplete', ar: 'أولياء أمور رقم تليفونهم ناقص أو شكله غلط', fixEn: 'Call or ask the family and correct the number (it is their portal login and WhatsApp).', fixAr: 'كلّم الأسرة وصحّح الرقم (ده دخولهم للبوابة والواتساب).' }, rows.length, rows.slice(0, SAMPLE).map((g) => ({ id: g.id, label: `${g.firstName} ${g.lastName}`.trim() + ` · ${g.phoneNumber}`, href: g.students[0] ? `/dashboard/students/${g.students[0].id}` : `/dashboard/family-accounts?q=${encodeURIComponent(g.phoneNumber)}` })))
   }
   if (p.all) {
     // a parent account with no student and no child waiting to book (no place to limit it by: only for people who see every place)
     const where = { isActive: true, students: { none: {} }, members: { none: {} } }
     const [n, rows] = await Promise.all([prisma.guardian.count({ where }), prisma.guardian.findMany({ where, select: { id: true, firstName: true, lastName: true, phoneNumber: true }, take: SAMPLE })])
-    add({ key: 'guardianNoStudent', severity: 'LOW', en: 'Parents with no student and no child added', ar: 'أولياء أمور من غير طالب ولا طفل متضاف', fixEn: 'Link the parent to their child, or stop the account if it was made by mistake.', fixAr: 'اربط ولي الأمر بابنه، أو وقّف الحساب لو اتعمل بالغلط.' }, n, rows.map((g) => ({ id: g.id, label: `${g.firstName} ${g.lastName}`.trim() + ` · ${g.phoneNumber}`, href: '/dashboard/guardians' })))
+    add({ key: 'guardianNoStudent', severity: 'LOW', en: 'Parents with no student and no child added', ar: 'أولياء أمور من غير طالب ولا طفل متضاف', fixEn: 'Link the parent to their child, or stop the account if it was made by mistake.', fixAr: 'اربط ولي الأمر بابنه، أو وقّف الحساب لو اتعمل بالغلط.' }, n, rows.map((g) => ({ id: g.id, label: `${g.firstName} ${g.lastName}`.trim() + ` · ${g.phoneNumber}`, href: `/dashboard/family-accounts?q=${encodeURIComponent(g.phoneNumber)}` })))
   }
   {
     const twice = await prisma.$queryRawUnsafe<{ studentId: string; levelId: string }[]>(

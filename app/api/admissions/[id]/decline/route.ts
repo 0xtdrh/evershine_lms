@@ -18,11 +18,11 @@ export async function POST(
   try {
     const session = await auth()
     if (!session) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
     const role = session.user.role as Role
     if (!checkPermission(role, 'admissions', 'update')) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
 
     const { id } = await params;
@@ -31,13 +31,13 @@ export async function POST(
 
     const request = await prisma.admissionRequest.findUnique({ where: { id } })
     if (!request) {
-      return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: 'Request not found · الطلب مش موجود' }, { status: 404 })
     }
     if (request.status !== 'PENDING') {
-      return NextResponse.json({ success: false, error: 'Request is already processed' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Request is already processed · الطلب ده خلص قبل كده' }, { status: 400 })
     }
     if (request.preferredCampusId && !allowsCampus(await loadPlaces(session.user), request.preferredCampusId)) {
-        return NextResponse.json({ success: false, error: 'You can decline admissions only for your assigned campus.' }, { status: 403 })
+        return NextResponse.json({ success: false, error: 'You can decline admissions only for your assigned campus. · تقدر ترفض طلبات أماكنك بس.' }, { status: 403 })
     }
 
     // Mark Request as Declined
@@ -50,7 +50,7 @@ export async function POST(
       }
     })
     if (claimed.count !== 1) {
-      return NextResponse.json({ success: false, error: 'Request is already processed' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Request is already processed · الطلب ده خلص قبل كده' }, { status: 400 })
     }
     const updatedRequest = await prisma.admissionRequest.findUniqueOrThrow({ where: { id } })
 
@@ -80,9 +80,9 @@ export async function POST(
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: 'Validation failed' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Validation failed · راجع البيانات' }, { status: 400 })
     }
     console.error('[ADMISSIONS_DECLINE]', error)
-    return NextResponse.json({ success: false, error: 'Failed to decline admission' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to decline admission · الطلب مااترفضش، جرّب تاني' }, { status: 500 })
   }
 }

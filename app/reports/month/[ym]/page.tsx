@@ -12,6 +12,7 @@ import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { FileSpreadsheet, Printer } from 'lucide-react'
+import { formatDateL } from '@/lib/i18n/money'
 import { cairoToday } from '@/lib/dates/cairo'
 import { monthName } from '@/lib/month-close/rules'
 import type { MonthReport } from '@/lib/month-close/report'
@@ -61,7 +62,7 @@ function View({ ym }: { ym: string }) {
   const excel = async () => {
     try {
       const res = await fetch(`/api/month-close/report?${qs}&format=xlsx`)
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message || 'Export failed')
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message || L('The export failed', 'التصدير مانفعش'))
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a'); a.href = url; a.download = `monthly-report-${ym}.xlsx`; a.click(); URL.revokeObjectURL(url)
     } catch (e) { notify.error((e as Error).message) }
@@ -89,7 +90,7 @@ function View({ ym }: { ym: string }) {
               <h1 className="text-lg font-bold" style={{ color: BLUE }}>{L('Monthly financial report', 'التقرير المالي الشهري')}</h1>
               <p className="text-xs text-gray-600">{monthName(r.ym, lang)} · {r.placeName ?? L('Whole company', 'الشركة كلها')}</p>
               <p className={`text-[11px] ${data.frozen ? 'text-emerald-700' : 'text-amber-700'}`}>
-                {data.frozen ? `🔒 ${L('Month closed — saved copy of', 'الشهر مقفول — نسخة محفوظة يوم')} ${data.lockedAt?.slice(0, 10)}` : L('Month not closed — numbers can still change', 'الشهر مش مقفول — الأرقام لسه ممكن تتغير')}
+                {data.frozen ? `🔒 ${L('Month closed — saved copy of', 'الشهر مقفول — نسخة محفوظة يوم')} ${formatDateL(data.lockedAt?.slice(0, 10))}` : L('Month not closed — numbers can still change', 'الشهر مش مقفول — الأرقام لسه ممكن تتغير')}
               </p>
             </div>
           </div>
@@ -171,7 +172,7 @@ function View({ ym }: { ym: string }) {
               <Lines rows={r.accounts.map((a) => ({ label: a.name, amount: a.balance }))} />
             </Section>
           )}
-          <p className="mt-6 text-center text-xs text-gray-400">TechNova · {L('made', 'اتعمل')} {r.generatedAt.slice(0, 10)} · {L('printed', 'اتطبع')} {cairoToday()}</p>
+          <p className="mt-6 text-center text-xs text-gray-400">TechNova · {L('made', 'اتعمل')} {formatDateL(r.generatedAt.slice(0, 10))} · {L('printed', 'اتطبع')} {cairoToday()}</p>
         </div>
       )}
     </div>

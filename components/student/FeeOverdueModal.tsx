@@ -50,7 +50,7 @@ export function FeeOverdueModal() {
     retry: false,
     queryFn: async () => {
       const response = await fetch('/api/student/fees/overdue', { cache: 'no-store' })
-      if (!response.ok) throw new Error('Unable to load fee reminder')
+      if (!response.ok) throw new Error(L('The fees did not load', 'المصاريف ماجاتش'))
       return response.json() as Promise<OverdueData>
     },
   })

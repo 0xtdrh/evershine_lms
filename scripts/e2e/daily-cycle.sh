@@ -2909,10 +2909,12 @@ HN '["ONE_TO_ONE"]'
 check "a holiday for One-to-One stops it" "$(ONSCH)" "0"
 M "DELETE FROM Holiday WHERE name='E2E 1:1 off'"
 echo "== 79. One-to-One: change time / instructor / length, hold, carry, instructor preference (a02 M3 batch 3 part 3, 2026-11-02)"
-check "staff change the fixed time" "$(api PATCH /api/one-to-one/$RG '{"slots":[{"dayOfWeek":1,"time":"05:30","mode":"BRANCH"}]}' | jq_ "d['success']")/$(M "SELECT JSON_EXTRACT(scheduleSlots,'\$[0].dayOfWeek') FROM ClassSection WHERE id='$RG'")" "True/1"
+# never today's weekday: «E2E Lessons» is moved to the CURRENT time, so Monday 05:30 clashed when the run started Monday 04:06 (14/12)
+MON79=$([ "$(cairo +%w)" = 1 ] && echo 0 || echo 1); THU79=$([ "$(cairo +%w)" = 4 ] && echo 5 || echo 4)
+check "staff change the fixed time" "$(api PATCH /api/one-to-one/$RG "{\"slots\":[{\"dayOfWeek\":$MON79,\"time\":\"05:30\",\"mode\":\"BRANCH\"}]}" | jq_ "d['success']")/$(M "SELECT JSON_EXTRACT(scheduleSlots,'\$[0].dayOfWeek') FROM ClassSection WHERE id='$RG'")" "True/$MON79"
 check "…a clash with his other sessions is refused" "$(api PATCH /api/one-to-one/$RG '{"slots":[{"dayOfWeek":3,"time":"07:00","mode":"BRANCH"}]}' | jq_ "d['error']['code']")" "TEACHER_PROBLEM"
 check "staff change the instructor" "$(api PATCH /api/one-to-one/$RG "{\"teacherId\":\"$EW\"}" | jq_ "d['success']")/$(M "SELECT teacherId='$EW' FROM SubjectOffering WHERE classSectionId='$RG'")" "True/1"
-check "a released time: a new one is set and the note closes" "$(api PATCH /api/one-to-one/$ODB '{"slots":[{"dayOfWeek":4,"time":"05:30","mode":"BRANCH"}]}' | jq_ "d['success']")/$(M "SELECT JSON_LENGTH(scheduleSlots) FROM ClassSection WHERE id='$ODB'")/$(M "SELECT state FROM OneToOneEvent WHERE classSectionId='$ODB' AND kind='RELEASE'")" "True/1/DONE"
+check "a released time: a new one is set and the note closes" "$(api PATCH /api/one-to-one/$ODB "{\"slots\":[{\"dayOfWeek\":$THU79,\"time\":\"05:30\",\"mode\":\"BRANCH\"}]}" | jq_ "d['success']")/$(M "SELECT JSON_LENGTH(scheduleSlots) FROM ClassSection WHERE id='$ODB'")/$(M "SELECT state FROM OneToOneEvent WHERE classSectionId='$ODB' AND kind='RELEASE'")" "True/1/DONE"
 api POST /api/one-to-one/prices "{\"levelId\":\"$CVL\",\"plan\":\"PACKAGE\",\"sessions\":3,\"price\":750,\"minutes\":60}" >/dev/null
 # a weekday 3 days from today: «E2E Lessons D» is moved to the CURRENT time, so a fixed Monday 03:00 clashed when the run passed Monday ~02:00 (8/12)
 BKD=$(python -c "import datetime;print(datetime.date.fromisoformat('$(D 3)').isoweekday() % 7)")
@@ -6762,6 +6764,20 @@ SB146=$(M "SELECT CONCAT(COUNT(*),'/',SUM(isActive),'/',MD5(GROUP_CONCAT(name OR
 check "the old setup tool never closes branches or partner places, nor changes tracks, once the company is working (it closed them all)" "$(api POST /api/admin/setup | jq_ "d['success']")/$([ "$SB146" = "$(M "SELECT CONCAT(COUNT(*),'/',SUM(isActive),'/',MD5(GROUP_CONCAT(name ORDER BY id))) FROM Campus")" ] && echo same)/$([ "$ST146" = "$(M "SELECT MD5(GROUP_CONCAT(name,IFNULL(minAge,''),isActive ORDER BY id)) FROM Track")" ] && echo same)" "True/same/same"
 check "a One-to-One or a recorded course whose student left still says who (the card had no name)" "$(api GET '/api/one-to-one?status=ALL' | jq_ "all(r['students'] or r['leftNames'] for r in d['data'])")/$(grep -c 'leftName: out' lib/recorded/engine.ts)/$(grep -c 'r.leftName' app/dashboard/recorded/page.tsx)" "True/1/1"
 rm -f "$MJ146" "$A146" "$B146"
+echo; echo "== 147. refusals speak the screen's language, and say why (final test 14/12, small batch)"
+A147=$(mktemp); B147=$(mktemp)
+T147='{"key":"E147","ar":"قالب 147","days":3,"tasks":[{"ar":"خطوة واحدة","day":1}]}'
+(api PUT /api/work/templates "$T147" > "$A147") & W147=$!; api PUT /api/work/templates "$T147" > "$B147"; wait $W147
+check "a project template saved twice at the same moment: both answers are fine and it is kept once (the second said «unexpected error»)" "$(cat "$A147" "$B147" | grep -o '"success":true' | wc -l | tr -d ' ')/$(M "SELECT COUNT(*) FROM WorkTemplate WHERE \`key\`='E147'")" "2/1"
+M "DELETE FROM WorkTemplate WHERE \`key\`='E147'"
+AP147=$(M "SELECT id FROM AdmissionRequest WHERE status<>'PENDING' LIMIT 1"); [ -n "$AP147" ] || AP147=none
+check "declining an admission request that is already decided gives the reason in both languages" "$(api POST /api/admissions/$AP147/decline '{"reason":"Not suitable now"}' | jq_ "any('ء'<=c<='ي' for c in str(d['error'])) and ' · ' in str(d['error'])")" "True"
+check "the shared request helper reads a reason written as plain text (it said «Request failed (400)») and loads the Arabic list only on a refusal" "$(grep -c "typeof errorData.error === 'string'" lib/api-client.ts)/$(grep -c "await import('./i18n/server-messages-ar')" lib/api-client.ts)" "1/1"
+CG147=$(M "SELECT id FROM ClassSection WHERE status='COMPLETED' AND completedAt IS NOT NULL AND completedAt < NOW() - INTERVAL 2 DAY ORDER BY completedAt LIMIT 1"); [ -n "$CG147" ] || { CG147=$(M "SELECT id FROM ClassSection WHERE status='COMPLETED' ORDER BY createdAt LIMIT 1"); M "UPDATE ClassSection SET completedAt = NOW() - INTERVAL 3 DAY WHERE id='$CG147'"; }
+check "a group whose month is closed: the attendance screen says so before anyone marks the whole list (the refusal came only on save)" "$(api GET "/api/enrollment-attendance/roster?classSectionId=$CG147&date=$(D 0)" | jq_ "((d['data'].get('notice') or {}).get('code'), 'cycle' in str((d['data'].get('notice') or {}).get('message')) or 'sessions' in str((d['data'].get('notice') or {}).get('message')))")" "('CYCLE_FULL', True)"
+TN147=$(M "SELECT CONCAT(firstName,' ',lastName) FROM Teacher WHERE lastName<>'' AND lastName NOT LIKE '% %' AND firstName NOT LIKE '% %' AND isActive=1 LIMIT 1")
+check "an instructor is found by the whole name (the name on a branch page opens the list searched; it opened a missing page)" "$(api GET "/api/teachers?page=1&limit=20&search=$(python -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$TN147")" | jq_ "len(d['data'])>=1")" "True"
+rm -f "$A147" "$B147"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

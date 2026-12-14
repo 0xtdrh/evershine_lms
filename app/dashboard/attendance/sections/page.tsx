@@ -36,6 +36,7 @@ import { fadeUp, staggerContainer } from '@/lib/animations'
 import { EmptyState } from '@/components/shared/empty-state'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
+import { shortDay } from '@/lib/dates/session-day'
 import { ask } from '@/components/ui/confirm-dialog'
 import { daysBefore, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { MedicalMark } from '@/components/students/MedicalMark'
@@ -423,7 +424,7 @@ export default function SectionAttendancePage() {
                           date === s.date ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        Session {s.sessionNumber} · {s.date}
+                        {L('Session', 'حصة')} {s.sessionNumber} · {L(shortDay(s.date, false), shortDay(s.date, true))}
                       </button>
                     ))}
                   </div>
@@ -446,7 +447,7 @@ export default function SectionAttendancePage() {
                                 onClick={() => setOpenPastCycleId((v) => (v === cycle.id ? null : cycle.id))}
                                 className="text-xs font-medium text-slate-700"
                               >
-                                {cycle.label} — {new Date(cycle.completedAt).toLocaleDateString('en-GB')}
+                                {cycle.label} — {L(shortDay(String(cycle.completedAt).slice(0, 10), false), shortDay(String(cycle.completedAt).slice(0, 10), true))}
                               </button>
                               {openPastCycleId === cycle.id && (
                                 <div className="flex flex-wrap gap-1.5 mt-2">
@@ -462,7 +463,7 @@ export default function SectionAttendancePage() {
                                           date === s.date ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                                         }`}
                                       >
-                                        Session {s.sessionNumber} · {s.date}
+                                        {L('Session', 'حصة')} {s.sessionNumber} · {L(shortDay(s.date, false), shortDay(s.date, true))}
                                       </button>
                                     ))
                                   )}
@@ -539,7 +540,7 @@ export default function SectionAttendancePage() {
               <CardDescription>
                 {L(`${roster?.enrollments?.length ?? 0} students`, arCount(roster?.enrollments?.length ?? 0, AR_NOUN.student))}
                 {/* follows what is marked on the screen (live test: the count did not change while marking) */}
-                {!!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
+                {!roster?.notice && !!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
               </CardDescription>
             </div>
             <Button

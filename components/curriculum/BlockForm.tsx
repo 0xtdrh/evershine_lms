@@ -27,7 +27,7 @@ const MAX_MB = 100
 
 /** Uploads one file straight to Cloudinary (private) with a server signature. */
 export async function uploadCurriculumFile(file: File): Promise<Media> {
-  if (file.size > MAX_MB * 1024 * 1024) throw new Error(`The file is larger than ${MAX_MB} MB`)
+  if (file.size > MAX_MB * 1024 * 1024) throw new Error(L(`The file is larger than ${MAX_MB} MB`, `الملف أكبر من ${MAX_MB} ميجا`))
   const s = await fetchApi<Sign>('/api/curriculum/media/sign', { method: 'POST' })
   const fd = new FormData()
   fd.append('file', file)

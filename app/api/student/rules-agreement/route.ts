@@ -16,13 +16,13 @@ export async function GET(request: NextRequest) {
     })
 
     if (!student) {
-      return NextResponse.json({ error: 'Student profile not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Student profile not found · ملف الطالب مش موجود' }, { status: 404 })
     }
 
     return NextResponse.json({ rulesAccepted: student.rulesAccepted })
   } catch (error) {
     console.error('Rules agreement GET error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Internal server error · حصلت مشكلة، جرّب تاني' }, { status: 500 })
   }
 }
 
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   try {
     const session = await auth()
     if (!session?.user?.id || session.user.role !== 'STUDENT') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
 
     // Update rulesAccepted to true
@@ -59,6 +59,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, rulesAccepted: student.rulesAccepted })
   } catch (error) {
     console.error('Rules agreement POST error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Internal server error · حصلت مشكلة، جرّب تاني' }, { status: 500 })
   }
 }

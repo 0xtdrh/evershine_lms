@@ -221,7 +221,7 @@ export default function NewTeacherPage() {
   const onInvalid = (errors: any) => {
     console.error('Validation errors:', errors)
     const errorList = Object.keys(errors)
-      .map(key => `${errors[key].message || 'Invalid value'}`)
+      .map(key => `${errors[key].message || L('Check this field', 'راجع الخانة دي')}`)
       .join(', ')
     notify.error(L('Required Fields Missing', 'فيه خانات لازم تتملا'), {
       description: L(`Please fill all required fields correctly: ${errorList}`, `راجع الخانات المطلوبة: ${errorList}`),

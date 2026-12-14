@@ -59,7 +59,7 @@ const THIS_MONTH = academicMonthLabel(MONTHS[new Date().getMonth()], AY)
 
 async function downloadExcel(url: string, filename: string) {
   const res = await fetch(url, { credentials: 'same-origin' })
-  if (!res.ok) throw new Error('Export failed')
+  if (!res.ok) throw new Error(L('The export failed, try again', 'التصدير مانفعش، جرّب تاني'))
   const blob = await res.blob()
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename })
   a.click(); URL.revokeObjectURL(a.href)

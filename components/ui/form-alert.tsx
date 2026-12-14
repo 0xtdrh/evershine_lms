@@ -21,6 +21,7 @@
 
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { L } from '@/lib/i18n/client'
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -208,7 +209,7 @@ export function FormAlert({
       {onDismiss && (
         <button
           type="button"
-          aria-label="Dismiss notification"
+          aria-label={L('Close', 'اقفل')}
           onClick={onDismiss}
           className={cn(
             'ml-auto shrink-0 flex items-center justify-center',

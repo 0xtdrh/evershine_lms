@@ -12,21 +12,21 @@ export async function DELETE(
   try {
     const session = await auth()
     if (!session) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
     const role = session.user.role as Role
     if (!checkPermission(role, 'admissions', 'delete')) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
 
     const { id } = await params;
 
     const request = await prisma.admissionRequest.findUnique({ where: { id } })
     if (!request) {
-      return NextResponse.json({ success: false, error: 'Request not found' }, { status: 404 })
+      return NextResponse.json({ success: false, error: 'Request not found · الطلب مش موجود' }, { status: 404 })
     }
     if (request.preferredCampusId && !allowsCampus(await loadPlaces(session.user), request.preferredCampusId)) {
-        return NextResponse.json({ success: false, error: 'You can delete admissions only for their assigned campus.' }, { status: 403 })
+        return NextResponse.json({ success: false, error: 'You can delete admissions only for their assigned campus. · تقدر تمسح طلبات أماكنك بس.' }, { status: 403 })
     }
 
     await prisma.admissionRequest.delete({
@@ -55,6 +55,6 @@ export async function DELETE(
     })
   } catch (error) {
     console.error('[ADMISSIONS_DELETE]', error)
-    return NextResponse.json({ success: false, error: 'Failed to delete admission request' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to delete admission request · الطلب مااتمسحش، جرّب تاني' }, { status: 500 })
   }
 }

@@ -12,9 +12,9 @@ const requestSchema = z.object({
 export async function GET() {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     if (session.user.role !== 'SUPER_ADMIN') {
-      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'Forbidden · مالكش صلاحية هنا' }, { status: 403 })
     }
 
     const requests = await prisma.profileChangeRequest.findMany({
@@ -26,16 +26,16 @@ export async function GET() {
     return NextResponse.json({ success: true, data: requests })
   } catch (error) {
     console.error('[PROFILE_REQUESTS_GET]', error)
-    return NextResponse.json({ success: false, error: 'Failed to load requests' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to load requests · الطلبات ماجاتش، جرّب تاني' }, { status: 500 })
   }
 }
 
 export async function POST(request: Request) {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     if (session.user.role !== 'STUDENT') {
-      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'Forbidden · مالكش صلاحية هنا' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.flatten() }, { status: 400 })
 
     const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-    if (!user) return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 })
+    if (!user) return NextResponse.json({ success: false, error: 'User not found · الحساب مش موجود' }, { status: 404 })
 
     const reqRecord = await prisma.profileChangeRequest.create({
       data: {
@@ -59,6 +59,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, data: reqRecord })
   } catch (error) {
     console.error('[PROFILE_REQUESTS_POST]', error)
-    return NextResponse.json({ success: false, error: 'Failed to create request' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to create request · الطلب مااتبعتش، جرّب تاني' }, { status: 500 })
   }
 }

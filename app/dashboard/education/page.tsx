@@ -6,6 +6,7 @@
  * levels finished and pass %, settings (weights — 0 = not counted — and limits).
  */
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -141,6 +142,7 @@ function SettingsTab({ s }: { s: Settings }) {
 }
 
 export default function EducationStatsPage() {
+  const { can } = useMyPermissions()
   useI18n()
   const [tab, setTab] = useUrlTab()
   const { data, isLoading, error } = useQuery({ queryKey: ['education'], queryFn: () => fetchApi<Data>('/api/education') })
@@ -176,7 +178,7 @@ export default function EducationStatsPage() {
           <Table rows={data.byGroup} title={L('Groups (average · excellent · needs support)', 'الجروبات (المتوسط · متميز · محتاج دعم)')} />
           <Table rows={data.byCampus} title={L('Branches', 'الفروع')} />
           <Table rows={data.byTeacher} title={L('Instructors', 'المدربين')} />
-          <p className="text-xs text-slate-500">{L('Hardest lessons and where students stop:', 'أصعب الدروس والطلاب بيقفوا فين:')} <Link href="/dashboard/learning-follow-up?tab=exits" className="text-indigo-600 underline">{L('Learning follow-up', 'متابعة التعلّم')}</Link></p>
+          {(can('learning_followup', 'approve') || can('curriculum', 'update')) && <p className="text-xs text-slate-500">{L('Hardest lessons and where students stop:', 'أصعب الدروس والطلاب بيقفوا فين:')} <Link href="/dashboard/learning-follow-up?tab=exits" className="text-indigo-600 underline">{L('Learning follow-up', 'متابعة التعلّم')}</Link></p>}
         </>
       )}
       {(t === 'support' || t === 'all') && (

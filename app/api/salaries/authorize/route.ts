@@ -15,10 +15,10 @@ const schema = z.object({
 async function POST_(request: Request) {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+    if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     // SECURITY: previously any logged-in user could mark a salary slip APPROVED + PAID.
     if (!checkPermission(session.user.role, 'salaries', 'approve')) {
-      return NextResponse.json({ success: false, error: 'You do not have permission to authorize salaries' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'You do not have permission to authorize salaries · مالكش صلاحية تعتمد المرتبات' }, { status: 403 })
     }
     const approverId = session.user.id
 
@@ -27,10 +27,10 @@ async function POST_(request: Request) {
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.flatten() }, { status: 400 })
 
     const slip = await prisma.salarySlip.findUnique({ where: { id: parsed.data.salarySlipId } })
-    if (!slip) return NextResponse.json({ success: false, error: 'Salary slip not found' }, { status: 404 })
+    if (!slip) return NextResponse.json({ success: false, error: 'Salary slip not found · القسيمة مش موجودة' }, { status: 404 })
 
     if (slip.issuedById === approverId) {
-      return NextResponse.json({ success: false, error: 'Self-authorization is not allowed' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Self-authorization is not allowed · ماينفعش تعتمد مرتبك بنفسك' }, { status: 400 })
     }
     // hunt 8/12: nobody approves (and so marks PAID) their OWN salary — the Super Admin's is still allowed (top of the company)
     if (slip.employeeId === approverId && session.user.role !== 'SUPER_ADMIN') {
@@ -38,7 +38,7 @@ async function POST_(request: Request) {
     }
     // …and only for staff of the approver's places
     if (!(await canSeeUser(session.user, slip.employeeId))) {
-      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'Forbidden · مالكش صلاحية هنا' }, { status: 403 })
     }
 
     const issuer = slip.issuedById
@@ -79,7 +79,7 @@ async function POST_(request: Request) {
     return NextResponse.json({ success: true, data: authorization })
   } catch (error) {
     console.error('[SALARY_AUTHORIZE_POST]', error)
-    return NextResponse.json({ success: false, error: 'Failed to authorize salary' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to authorize salary · المرتب مااتعتمدش، جرّب تاني' }, { status: 500 })
   }
 }
 

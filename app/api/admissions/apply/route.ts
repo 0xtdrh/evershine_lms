@@ -93,7 +93,7 @@ async function tooManyFromIp(ip: string) {
 
 const TOO_MANY = () =>
   NextResponse.json(
-    { success: false, error: 'Too many applications right now. Please try again later or contact the administration.' },
+    { success: false, error: 'Too many applications right now. Please try again later or contact the administration. · فيه طلبات كتير دلوقتي. جرّب كمان شوية أو كلّم الإدارة.' },
     { status: 429 }
   )
 
@@ -121,7 +121,7 @@ export async function POST(req: Request) {
     })
     if (existingRequest) {
       return NextResponse.json(
-        { success: false, error: 'A pending application with this phone number already exists. Please contact the administration.' },
+        { success: false, error: 'A pending application with this phone number already exists. Please contact the administration. · فيه طلب بنفس الرقم مستني الرد. كلّم الإدارة.' },
         { status: 400 }
       )
     }
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
     })
     if (existingStudent) {
       return NextResponse.json(
-        { success: false, error: 'A student with this phone number is already enrolled at TechNova.' },
+        { success: false, error: 'A student with this phone number is already enrolled at TechNova. · فيه طالب بنفس الرقم مشترك معانا في TechNova بالفعل.' },
         { status: 400 }
       )
     }
@@ -150,12 +150,12 @@ export async function POST(req: Request) {
       if (!message.startsWith('Invalid image') && !message.startsWith('Image too large')) {
         console.error('[admissions.apply] Personal photo upload failed', imgErr)
         return NextResponse.json(
-          { success: false, error: 'Photo upload failed. Please try again or contact administration.' },
+          { success: false, error: 'Photo upload failed. Please try again or contact administration. · الصورة مااترفعتش. جرّب تاني أو كلّم الإدارة.' },
           { status: 500 }
         )
       }
       return NextResponse.json(
-        { success: false, error: `Photo error: ${message}` },
+        { success: false, error: `Photo error: ${message} · مشكلة في الصورة، جرّب صورة تانية` },
         { status: 400 }
       )
     }
@@ -265,7 +265,7 @@ export async function POST(req: Request) {
     }
     console.error('[ADMISSIONS_APPLY_POST]', error)
     return NextResponse.json(
-      { success: false, error: 'Failed to submit application. Please try again later.' },
+      { success: false, error: 'Failed to submit application. Please try again later. · الطلب مااتبعتش. جرّب كمان شوية.' },
       { status: 500 }
     )
   }

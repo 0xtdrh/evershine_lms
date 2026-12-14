@@ -82,7 +82,7 @@ export function PlacePeople({ places }: { places: { id: string; name: string }[]
                 <Link href={`/dashboard/groups?group=${g.id}`} className="font-medium text-indigo-700 hover:underline">{g.name}</Link>
                 <span className="text-xs text-slate-500">{g.level ?? ''}{places.length > 1 ? ` · ${g.campus.name}` : ''}</span>
                 <span className="text-xs text-slate-600">· {g.students} {g.unnamed ? L('children (no names)', 'طفل (من غير أسماء)') : L('students', 'طالب')}</span>
-                <span className="text-xs text-slate-600">· {g.instructor ? <Link className="hover:underline" href={`/dashboard/teachers/${g.instructor.id}`}>{g.instructor.name}</Link> : L('no instructor', 'من غير مدرب')}</span>
+                <span className="text-xs text-slate-600">· {g.instructor ? <Link className="hover:underline" href={`/dashboard/teachers?q=${encodeURIComponent(g.instructor.name)}`}>{g.instructor.name}</Link> : L('no instructor', 'من غير مدرب')}</span>
                 {g.status !== 'ACTIVE' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{L('Finished', 'خلص')}</span>}
                 {g.status === 'ACTIVE' && !g.started && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">{L('Not started', 'لسه مابدأش')}</span>}
                 {can('class_sections', 'delete') && <button type="button" className="ms-auto text-slate-400 hover:text-rose-600" title={L('Remove group', 'شيل الجروب')} onClick={async () => (await ask(L(`Remove the group ${g.name}?`, `تشيل الجروب ${g.name}؟`))) && delGroup.mutate(g.id)}><Trash2 className="h-4 w-4" /></button>}
@@ -131,7 +131,7 @@ export function PlacePeople({ places }: { places: { id: string; name: string }[]
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {data.instructors.filter((t) => match(t.name)).map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                <Link href={`/dashboard/teachers/${t.id}`} className="font-medium text-indigo-700 hover:underline">{t.name}</Link>
+                <Link href={`/dashboard/teachers?q=${encodeURIComponent(t.name)}`} className="font-medium text-indigo-700 hover:underline">{t.name}</Link>
                 <span className="text-xs text-slate-500">{t.phone ?? ''} · {L('main place', 'مكانه الأساسي')}: {t.primary.name}{t.allPlaces ? ` · ${L('every place', 'كل الأماكن')}` : ''}</span>
                 <span className="text-xs text-slate-600">· {t.groups} {L('groups here', 'جروب هنا')}</span>
                 {can('teachers', 'update') && !t.allPlaces && t.primary.id !== target && t.places.includes(target) && (

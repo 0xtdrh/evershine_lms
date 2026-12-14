@@ -29,7 +29,9 @@ export async function saveTemplate(user: User, raw: unknown) {
   const r = cleanTemplate(raw)
   if (r.ok === false) throw new WorkError('INVALID', `Check: ${r.problems.join(', ')} · راجع: الاسم، الأيام، والمهام`)
   const { key, ...data } = r.value
-  await prisma.workTemplate.upsert({ where: { key }, create: { key, data: data as object, active: true, updatedById: user.id }, update: { data: data as object, active: true, updatedById: user.id } })
+  const save = () => prisma.workTemplate.upsert({ where: { key }, create: { key, data: data as object, active: true, updatedById: user.id }, update: { data: data as object, active: true, updatedById: user.id } })
+  // two presses at the same moment: the second one finds the row just made → it saves over it
+  await save().catch((e: { code?: string }) => { if (e?.code === 'P2002') return save(); throw e })
   return { key }
 }
 

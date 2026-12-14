@@ -196,7 +196,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       {(title && block.type !== 'LINK') || canExpand ? (
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold text-slate-800">{block.type !== 'LINK' ? title : ''}</h3>
-          {canExpand && <button type="button" className={btn} onClick={open} aria-label={L('Full screen', 'ملء الشاشة')} title="Full screen"><Maximize2 className="h-4 w-4" /></button>}
+          {canExpand && <button type="button" className={btn} onClick={open} aria-label={L('Full screen', 'ملء الشاشة')} title={L('Full screen', 'ملء الشاشة')}><Maximize2 className="h-4 w-4" /></button>}
         </div>
       ) : null}
       <div className="relative">{body}{watermark && !d.protected && <Watermark text={watermark} moving={FILL_TYPES.includes(block.type)} />}</div>

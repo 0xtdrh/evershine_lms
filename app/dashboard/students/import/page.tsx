@@ -167,7 +167,7 @@ export default function StudentImportPage() {
               .filter((r) => !r.success)
               .map((r) => ({
                 ...parsedRows[r.row - 1],
-                importError: r.error ?? 'Unknown error',
+                importError: r.error ?? L('Something went wrong', 'حصلت مشكلة'),
                 importRow: r.row,
               }))
             downloadStudentImportFailuresExcel(failedRows)

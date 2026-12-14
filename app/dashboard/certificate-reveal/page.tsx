@@ -375,7 +375,7 @@ export default function CertificateRevealPage() {
       <Dialog open={!!selectedBatchId} onOpenChange={(o) => { if (!o) closeBatchDialog() }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{batchDetail?.batch.label ?? 'Print batch'}</DialogTitle>
+            <DialogTitle>{batchDetail?.batch.label ?? L('Print batch', 'دفعة طباعة')}</DialogTitle>
             <DialogDescription>
               {batchDetail && (
                 <>

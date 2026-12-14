@@ -254,7 +254,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Groups Schedule', href: '/dashboard/schedule', icon: CalendarClock, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['class_sections', 'read']] },
   { name: 'Groups Financials', href: '/dashboard/reports/groups-financials', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['fees', 'read']] },
   { name: 'Absence Requests', href: '/dashboard/absence-requests', icon: AlertOctagon, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['teacher_absences', 'approve']] },
-  { name: 'Substitute Reconciliation', href: '/dashboard/reports/substitute-reconciliation', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['fees', 'update']] },
+  { name: 'Substitute Reconciliation', href: '/dashboard/reports/substitute-reconciliation', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'], perm: [['salaries', 'read']] },
   { name: 'My Schedule', href: '/dashboard/teacher/my-schedule', icon: CalendarClock, roles: ['TEACHER'] },
   { name: 'One-to-One Requests', href: '/dashboard/teacher/one-to-one-offers', icon: UserCheck, roles: ['TEACHER'] },
   { name: 'My Calendar', href: '/dashboard/schedule', icon: CalendarDays, roles: ['TEACHER'] },
@@ -559,7 +559,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           <button
             className="md:hidden p-2 rounded-xl hover:bg-gray-100 transition-colors"
             onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation"
+            aria-label={L('Open the menu', 'افتح القايمة')}
           >
             <Menu className="w-5 h-5 text-gray-600" />
           </button>
@@ -576,7 +576,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <NotificationBell />
             <div className="hidden sm:flex md:max-lg:hidden items-center gap-3 pl-3 border-l border-gray-200">
               <div className="text-right">
-                <p className="text-sm font-semibold text-gray-800 leading-tight">{birthdayToday && <span className="mr-1" title="Happy birthday!">🎂</span>}{session?.user?.name ?? session?.user?.email}</p>
+                <p className="text-sm font-semibold text-gray-800 leading-tight">{birthdayToday && <span className="mr-1" title={L('Happy birthday!', 'كل سنة وإنت طيب!')}>🎂</span>}{session?.user?.name ?? session?.user?.email}</p>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${roleBadge.className}`}>
                   {roleBadge.label}
                 </span>

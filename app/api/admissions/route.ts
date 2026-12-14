@@ -12,11 +12,11 @@ export async function GET(req: Request) {
   try {
     const session = await auth()
     if (!session) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
     const role = session.user.role as Role
     if (!checkPermission(role, 'admissions', 'read')) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ success: false, error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
 
     const { searchParams } = new URL(req.url)
@@ -72,6 +72,6 @@ export async function GET(req: Request) {
     })
   } catch (error) {
     console.error('[ADMISSIONS_GET]', error)
-    return NextResponse.json({ success: false, error: 'Failed to fetch admission requests' }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Failed to fetch admission requests · الطلبات ماجاتش، جرّب تاني' }, { status: 500 })
   }
 }

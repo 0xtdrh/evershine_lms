@@ -23,7 +23,7 @@ function SharedView({ token }: { token: string }) {
   const ar = locale === 'ar'
   const { data, error, isLoading } = useQuery({
     queryKey: ['passport-share', token],
-    queryFn: async () => { const r = await fetch(`/api/passport/public/${token}`); const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || 'Not found'); return j.data as Shared },
+    queryFn: async () => { const r = await fetch(`/api/passport/public/${token}`); const j = await r.json(); if (!r.ok) throw new Error(j?.error?.message || L('Not found', 'اللينك مش موجود')); return j.data as Shared },
     retry: false,
   })
   // S36 (28/11): the tab title in the page's language

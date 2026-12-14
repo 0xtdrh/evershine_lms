@@ -23,7 +23,6 @@ import { notify } from '@/lib/notify'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { BirthdayCertificate } from '@/components/documents/BirthdayCertificate'
-import { sessionShiftFormalLabel } from '@/lib/validation/shift'
 import { buildDocumentFileName, exportPreviewDocument, waitForDocumentPreviewReady, type DocumentType } from '@/lib/documents/export-preview'
 import { DOCUMENT_PALETTE, documentUsesAttendanceQr } from '@/lib/pdf/document-design'
 import { getCanonicalStudentClassSection, getCanonicalStudentRollNumber, getCanonicalStudentShift, type EnrollmentRecord } from '@/lib/academic/record-formatters'
@@ -279,7 +278,7 @@ export default function DocumentsPage() {
       url += '&includeEnrollments=true'
       return fetchPaginatedApi<Student>(url)
     },
-    enabled: search.length >= 2 || browseByClass,
+    enabled: !isStudent && (search.length >= 2 || browseByClass), // a student only prints their own papers
   })
   const searchResults = searchData?.data ?? []
 
@@ -527,7 +526,7 @@ export default function DocumentsPage() {
       }
 
       if (!selectedStudent && !isStaffDoc && docType !== 'reports' && docType !== 'exports') {
-        throw new Error('A document subject is required for document generation')
+        throw new Error(L('Choose who the document is for', 'اختار المستند لمين'))
       }
 
       const fileName = buildDocumentFileName(docType, reportSubtype, safeIdentifier)
@@ -679,7 +678,7 @@ export default function DocumentsPage() {
       }
 
       if (!data || data.length === 0) {
-        notify.error(`No records found in database to export for: ${typeLabels[type]}`)
+        notify.error(L(`Nothing to export: ${typeLabels[type]}`, `مفيش حاجة تتصدّر: ${typeLabels[type]}`))
         return
       }
 
@@ -694,10 +693,10 @@ export default function DocumentsPage() {
         downloadFeesMasterExcel(data)
       }
 
-      notify.success(`✅ ${typeLabels[type]} exported successfully as Excel`)
+      notify.success(L(`${typeLabels[type]}: the Excel file is ready`, `${typeLabels[type]}: ملف الإكسيل جاهز`))
     } catch (err) {
       console.error(`[Master Export ${type}] Error:`, err)
-      notify.error(`Failed to export master data for ${type}. Please check permissions or connection.`)
+      notify.error(L('The export failed. Check the internet and try again.', 'التصدير مانفعش. اتأكد من النت وجرّب تاني.'))
     } finally {
       setIsExportingMaster(prev => ({ ...prev, [type]: false }))
     }
@@ -708,7 +707,7 @@ export default function DocumentsPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-12">
         <AccessDenied
-          title="Documents access denied"
+          title={L('You cannot open documents', 'مالكش صلاحية على المستندات')}
           message="Only academy administrators and students may access document generation."
         />
       </div>
@@ -1422,17 +1421,12 @@ export default function DocumentsPage() {
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">TN-{new Date().getFullYear().toString().slice(-2)}-{selectedStudent.registrationNumber.slice(-4)}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Course', 'الكورس')}</div>
+                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Group', 'الجروب')}</div>
                              <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudentClassSection}</div>
                           </div>
                           <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Group', 'الجروب')}</div>
-                             <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
-                             <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudent.shift ? sessionShiftFormalLabel(selectedStudent.shift) : 'N/A'}</div>
-                          </div>
-                          <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Session', 'الحصة')}</div>
+                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Year', 'السنة')}</div>
                              <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
                              <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</div>
                           </div>
@@ -1671,10 +1665,7 @@ export default function DocumentsPage() {
                           <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>, is a bonafide student of TechNova.
                         </p>
                         <p>
-                          The student is currently active in <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong>
-                          {getCanonicalStudentShift(selectedStudent) !== '—' && (
-                            <> (<strong className="font-black text-gray-900">{sessionShiftFormalLabel(getCanonicalStudentShift(selectedStudent) as 'MORNING' | 'EVENING')}</strong>)</>
-                          )}{' '}
+                          The student is currently active in <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong>{' '}
                           under Registration Number <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> and Roll Number{' '}
                           <strong className="font-black text-gray-900">{selectedStudentRollNumber}</strong> for the academic session{' '}
                           <strong className="font-black text-gray-900">{new Date().getFullYear()}&ndash;{new Date().getFullYear() + 1}</strong>.

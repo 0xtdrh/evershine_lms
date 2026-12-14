@@ -84,6 +84,10 @@ export async function cycleFullRefusal(classSectionId: string, date: string) {
   return msg ? errorResponse('CYCLE_FULL', msg, 409) : null
 }
 
+const CLOSED_MESSAGE = "This group's cycle is closed. Record attendance in the group of the next cycle · الشهر ده اتقفل. سجّل الحضور في جروب الشهر الجاي"
+/** The group was closed before this day: its students moved on to the group of the next month. */
+const closedAfter = (g: { status: string; completedAt: Date | null }, day: string) => g.status === 'COMPLETED' && !!g.completedAt && new Date(day) > g.completedAt
+
 /**
  * Every check before a group's session is marked (one rule for the attendance screen and the Excel import):
  * who may touch the group, group waiting for its minimum, closed cycle, a day that did not come yet, the month's
@@ -96,9 +100,7 @@ export async function markRefusal(user: SessionUser, classSectionId: string, act
   if (noAccess) return noAccess
   const blocked = await (await import('@/lib/groups/start')).attendanceBlock(classSectionId)
   if (blocked) return errorResponse('GROUP_NOT_READY', blocked, 409)
-  if (group.status === 'COMPLETED' && attendanceDate && group.completedAt && new Date(attendanceDate) > group.completedAt) {
-    return errors.conflict("This group's cycle is closed. Record attendance in the group of the next cycle · الشهر ده اتقفل. سجّل الحضور في جروب الشهر الجاي")
-  }
+  if (attendanceDate && closedAfter(group, attendanceDate)) return errors.conflict(CLOSED_MESSAGE)
   if (attendanceDate && attendanceDate.slice(0, 10) > cairoToday()) {
     return errorResponse('FUTURE_DATE', 'This day has not come yet · اليوم ده لسه ماجاش — الحضور بيتسجّل يوم الحصة أو بعدها', 400)
   }
@@ -114,6 +116,9 @@ export async function markRefusal(user: SessionUser, classSectionId: string, act
 export async function attendanceNotice(classSectionId: string, date: string): Promise<{ code: 'GROUP_NOT_READY' | 'CYCLE_FULL'; message: string } | null> {
   const blocked = await (await import('@/lib/groups/start')).attendanceBlock(classSectionId)
   if (blocked) return { code: 'GROUP_NOT_READY', message: blocked }
+  // a closed group: say it before anyone marks the whole list (14/12)
+  const group = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { status: true, completedAt: true } })
+  if (group && closedAfter(group, date)) return { code: 'CYCLE_FULL', message: CLOSED_MESSAGE }
   const full = await cycleFullMessage(classSectionId, date)
   return full ? { code: 'CYCLE_FULL', message: full } : null
 }

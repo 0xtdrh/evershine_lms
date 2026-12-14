@@ -348,13 +348,7 @@ export default function AdmissionsDashboard() {
 
   const declineMutation = useMutation({
     mutationFn: async ({ id, reason }: { id: string, reason: string }) => {
-      const res = await fetch(`/api/admissions/${id}/decline`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason })
-      })
-      if (!res.ok) throw new Error('Failed to decline request')
-      return res.json()
+      return fetchApi(`/api/admissions/${id}/decline`, { method: 'POST', body: JSON.stringify({ reason }) })
     },
     onSuccess: () => {
       notify.success(L('Admission request declined', 'طلب التسجيل اترفض'))

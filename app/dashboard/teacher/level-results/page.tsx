@@ -140,7 +140,7 @@ export default function LevelResultsPage() {
       queryClient.invalidateQueries({ queryKey: ['level-results'] })
       setDraft((prev) => { const next = { ...prev }; delete next[row.studentEnrollmentId]; return next })
       if (res?.certificateIssued) {
-        notify.success(`🎉 ${row.student.firstName} passed! A certificate has been issued (hidden until the ceremony).`)
+        notify.success(L(`${row.student.firstName} passed. The certificate is issued (hidden until the ceremony).`, `${row.student.firstName} نجح. الشهادة طلعت (مخفية لحد الحفلة).`))
       } else {
         notify.success(L('Scores saved', 'الدرجات اتحفظت'))
       }

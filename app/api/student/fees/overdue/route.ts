@@ -9,7 +9,7 @@ export async function GET() {
     const session = await auth()
     const role = session?.user?.role
     if (!session?.user?.id || !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized · ادخل على حسابك تاني' }, { status: 401 })
     }
 
     const students = role === 'STUDENT'
@@ -70,6 +70,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error('Fee Overdue GET Error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Internal server error · حصلت مشكلة، جرّب تاني' }, { status: 500 })
   }
 }

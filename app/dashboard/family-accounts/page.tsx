@@ -16,6 +16,7 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
+import { useUrlSearch } from '@/hooks/use-url-search'
 import { whatsappNumber } from '@/lib/students/portal-password'
 import { BookingRules, StaffBookings } from '@/components/family/StaffBookings'
 
@@ -58,7 +59,7 @@ export default function FamilyAccountsPage() {
   const { can, role } = useMyPermissions()
   const [tab, setTab] = useUrlTab()
   const [filter, setFilter] = useState('ALL')
-  const [q, setQ] = useState('')
+  const [q, setQ] = useUrlSearch()
   const [open, setOpen] = useState<string | null>(null)
   const list = useQuery({ queryKey: ['family-accounts', filter, q], queryFn: () => fetchApi<Row[]>(`/api/family-accounts?filter=${filter}&q=${encodeURIComponent(q)}`) })
   const isAdmin = role === 'SUPER_ADMIN' || role === 'ADMIN'

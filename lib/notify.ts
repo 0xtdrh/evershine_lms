@@ -12,6 +12,7 @@
  */
 
 import { toast } from 'sonner'
+import { browserLang, localizeMessage } from './i18n/api-messages'
 
 // ─── Internal defaults ────────────────────────────────────────────────────────
 
@@ -59,6 +60,12 @@ export interface LoadingNotifyOptions {
   errorDescription?: string
 }
 
+/**
+ * Final test 14/12: some screens (uploads, downloads) read the server's answer themselves, so its «English · عربي» sentence arrived
+ * here whole. An error / a warning is always shown in the screen language only.
+ */
+const inScreenLanguage = (text: string | undefined) => (text ? localizeMessage(text, browserLang()) : text)
+
 // ─── Core notify facade ──────────────────────────────────────────────────────
 
 export const notify = {
@@ -81,13 +88,19 @@ export const notify = {
    * Use for: API failures, validation failures, critical system errors.
    */
   error(title: string, options: NotifyOptions = {}) {
-    return toast.error(title, {
-      description: options.description,
+    const shown = inScreenLanguage(title) ?? title
+    const rest = {
+      description: inScreenLanguage(options.description),
       duration: options.duration ?? ERROR_DURATION,
       action: getActionOption(options.action),
       cancel: getCancelOption(options.cancel),
-      id: options.id,
-    })
+    }
+    const id = toast.error(shown, { ...rest, id: options.id })
+    // still English on an Arabic screen: the older sentences have their Arabic in a list loaded only when needed
+    if (browserLang() === 'ar' && /^[^؀-ۿ]*[A-Za-z][^؀-ۿ]*$/.test(shown)) {
+      void import('./i18n/server-messages-ar').then(({ serverMessageAr }) => { const ar = serverMessageAr(shown); if (ar) toast.error(ar, { ...rest, id }) }).catch(() => undefined)
+    }
+    return id
   },
 
   /**
@@ -95,8 +108,8 @@ export const notify = {
    * Use for: non-blocking issues, deprecations, potential data-loss operations.
    */
   warning(title: string, options: NotifyOptions = {}) {
-    return toast.warning(title, {
-      description: options.description,
+    return toast.warning(inScreenLanguage(title) ?? title, {
+      description: inScreenLanguage(options.description),
       duration: options.duration ?? BASE_DURATION,
       action: getActionOption(options.action),
       cancel: getCancelOption(options.cancel),

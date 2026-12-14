@@ -87,7 +87,7 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
   const f = (k: string) => ({ value: form[k] ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value }) })
 
   if (isLoading) return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>
-  if (error || !data) return <p className="text-sm text-rose-600">{(error as Error)?.message ?? 'Not found'}</p>
+  if (error || !data) return <p className="text-sm text-rose-600">{(error as Error)?.message ?? L('Not found', 'مش موجود')}</p>
   const c = data.campus
   const s = data.stats
   const tiles: [string, string, string][] = [

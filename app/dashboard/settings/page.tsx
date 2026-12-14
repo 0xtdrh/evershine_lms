@@ -35,7 +35,11 @@ import {
 import { notify } from '@/lib/notify'
 import { campusLabel } from '@/lib/places/label'
 import { L, useI18n } from '@/lib/i18n/client'
+import { browserLang, localizeMessage } from '@/lib/i18n/api-messages'
 import { roleName } from '@/lib/i18n/roles'
+
+/** The server's answer (a sentence or { message }) in the screen language */
+const said = (e: unknown) => localizeMessage(typeof e === 'string' ? e : (e as { message?: string } | null)?.message, browserLang())
 
 export default function SettingsPage() {
   useI18n() // re-render on a language switch
@@ -190,7 +194,7 @@ export default function SettingsPage() {
         const result = await fetch('/api/profile/me', { credentials: 'include' })
         const json = await result.json()
         if (!result.ok || !json.success) {
-          throw new Error(json.error?.message ?? json.error ?? L('Failed to load profile data', 'بيانات الحساب ماجاتش'))
+          throw new Error(said(json.error) || L('Failed to load profile data', 'بيانات الحساب ماجاتش'))
         }
 
         const profile = json.data ?? { displayName: session?.user?.name ?? '', profilePictureUrl: '' }
@@ -199,7 +203,7 @@ export default function SettingsPage() {
         setProfileImagePreview(profile.profilePictureUrl ?? '')
       } catch (err: any) {
         if (!mounted) return
-        setProfileError(err.message || 'Unable to load your profile details')
+        setProfileError(err.message || L('Your details did not load', 'بياناتك ماجاتش'))
       } finally {
         if (mounted) setProfileLoading(false)
       }
@@ -260,12 +264,12 @@ export default function SettingsPage() {
           setProfileImagePreview('')
           setDisplayName('')
         } else {
-          throw new Error(result.error || 'Update failed')
+          throw new Error(said(result.error) || L('Not saved, try again', 'مااتحفظش، جرّب تاني'))
         }
       }
     } catch (err: any) {
-      setIdentityNotice(err.message || 'Unable to update profile identity')
-      notify.error(L('Unable to update profile identity', 'معرفناش نحدّث الحساب'))
+      setIdentityNotice(err.message || L('Not saved, try again', 'مااتحفظش، جرّب تاني'))
+      notify.error(L('Not saved, try again', 'معرفناش نحدّث الحساب'))
     } finally {
       setIdentitySaving(false)
     }
@@ -285,8 +289,8 @@ export default function SettingsPage() {
         notify.success(L('Profile change requested', 'اتبعت طلب التغيير'))
       }
     } catch (err: any) {
-      setIdentityNotice(err.message || 'Unable to request profile update')
-      notify.error(L('Unable to request profile update', 'معرفناش نبعت الطلب'))
+      setIdentityNotice(err.message || L('The request was not sent, try again', 'الطلب مااتبعتش، جرّب تاني'))
+      notify.error(L('The request was not sent, try again', 'معرفناش نبعت الطلب'))
     } finally {
       setIdentityRequestSaving(false)
     }
@@ -364,7 +368,7 @@ export default function SettingsPage() {
       setNewPassword('')
       refetch()
     } catch (err: any) {
-      setCredentialsError(err.message || 'Failed to update credentials')
+      setCredentialsError(err.message || L('Not saved, try again', 'مااتحفظش، جرّب تاني'))
     } finally {
       setIsResetting(false)
     }
@@ -413,7 +417,7 @@ export default function SettingsPage() {
       setAdminDepartment('')
       refetchAdmins(); refetchAdminsSummary()
     } catch (err: any) {
-      setAdminSubmitError(err.message || 'Could not provision new administrative account.')
+      setAdminSubmitError(err.message || L('The account was not made, try again', 'الحساب مااتعملش، جرّب تاني'))
     } finally {
       setIsCreatingAdmin(false)
     }
@@ -446,7 +450,7 @@ export default function SettingsPage() {
       setEditingAdmin(null)
       refetchAdmins(); refetchAdminsSummary()
     } catch (err: any) {
-      setAdminSubmitError(err.message || 'Could not save administrative assignments.')
+      setAdminSubmitError(err.message || L('Not saved, try again', 'مااتحفظش، جرّب تاني'))
     } finally {
       setIsSavingAdminEdit(false)
     }

@@ -336,7 +336,7 @@ export default function DashboardPage() {
               <div className="flex flex-wrap gap-4">
                 <div className="bg-white/10 backdrop-blur-md rounded-lg p-3 border border-white/20">
                   <p className="text-xs text-blue-100 uppercase font-bold tracking-wider mb-1">{L('Registration No', 'رقم القيد')}</p>
-                  <p className="font-mono font-bold text-lg">{studentProfile?.registrationNumber || 'EA/2026/...'}</p>
+                  <p className="font-mono font-bold text-lg">{studentProfile?.registrationNumber || '—'}</p>
                 </div>
                 <div className="bg-white/10 backdrop-blur-md rounded-lg p-3 border border-white/20">
                   <p className="text-xs text-blue-100 uppercase font-bold tracking-wider mb-1">{L('Current Status', 'الحالة')}</p>
@@ -442,7 +442,7 @@ export default function DashboardPage() {
                       .filter((c: any) => c?.class)
                       .map((c: any, index: number) => (
                         <span key={c.classId ?? c.class?.id ?? `teacher-class-${index}`} className="inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
-                          {c.class?.name ?? 'Unknown class'} {c.isClassTeacher ? '👑' : ''}
+                          {c.class?.name ?? L('No group', 'من غير جروب')} {c.isClassTeacher ? '👑' : ''}
                         </span>
                       ))
                   ) : (

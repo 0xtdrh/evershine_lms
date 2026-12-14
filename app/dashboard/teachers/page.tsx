@@ -39,6 +39,7 @@ import {
 import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { egp } from '@/lib/i18n/money'
+import { useUrlSearch } from '@/hooks/use-url-search'
 import { TeacherAccessSettings } from '@/components/teachers/TeacherAccessSettings'
 
 interface Teacher {
@@ -62,7 +63,7 @@ interface Teacher {
 
 export default function TeachersPage() {
   useI18n() // re-render on a language switch
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useUrlSearch()
   const [page, setPage] = useState(1)
   const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null)
   const [deletingTeacherId, setDeletingTeacherId] = useState<string | null>(null)
@@ -80,7 +81,7 @@ export default function TeachersPage() {
     setDeletingTeacherId(id)
     try {
       await fetchApi(`/api/teachers/${id}`, { method: 'DELETE' })
-      notify.success(`${name}'s profile deactivated successfully`)
+      notify.success(L(`${name}: stopped`, `${name}: اتوقف`))
       queryClient.invalidateQueries({ queryKey: ['teachers'] })
     } catch (err: any) {
       notify.error(L('Failed to deactivate staff member', 'إيقاف الموظف فشل'), { description: err.message })

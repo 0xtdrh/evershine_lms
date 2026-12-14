@@ -270,9 +270,9 @@ export function StudentEnrollmentsPanel({
                 <SelectContent>
                   {sections.length === 0 && !sectionsLoading ? (
                     <div className="py-4 px-3 text-center text-xs text-gray-500">
-                      <p>{L('No active class sections available.', 'مفيش فصول.')}</p>
-                      <Link href="/dashboard/academic-engine" className="text-indigo-600 underline font-medium mt-1 inline-block">
-                        {L('Create sections in Academic Engine', 'اعمل فصول من الشاشة القديمة')}
+                      <p>{L('No active groups.', 'مفيش جروبات شغالة.')}</p>
+                      <Link href="/dashboard/groups" className="text-indigo-600 underline font-medium mt-1 inline-block">
+                        {L('Open the groups page', 'افتح صفحة الجروبات')}
                       </Link>
                     </div>
                   ) : (

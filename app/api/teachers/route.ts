@@ -77,6 +77,8 @@ export async function GET(request: NextRequest) {
         ...containsVariants('lastName', search),
         { employeeId: { contains: search } },
         ...containsVariants('specialization', search),
+        // the whole name («Mona Khaled»): every word is in the first or the last name
+        ...(search.trim().includes(' ') ? [{ AND: search.trim().split(/\s+/).slice(0, 5).map((w) => ({ OR: [...containsVariants('firstName', w), ...containsVariants('lastName', w)] })) }] : []),
       ],
     }),
   }

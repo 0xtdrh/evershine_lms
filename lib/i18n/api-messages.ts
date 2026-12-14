@@ -127,7 +127,9 @@ export function validationSummary(fields: { field: string; message: string }[], 
     const label = fieldLabel(f.field, lang)
     if (seen.has(label)) continue
     seen.add(label)
-    parts.push(f.message ? `${label} (${f.message})` : label)
+    // final test 14/12: a field with no Arabic name («days After») — its Arabic sentence already says which one
+    if (lang === 'ar' && f.message && ARABIC.test(f.message) && !ARABIC.test(label)) parts.push(f.message)
+    else parts.push(f.message ? `${label} (${f.message})` : label)
   }
   const shown = parts.slice(0, 4).join(lang === 'ar' ? '، ' : ', ') + (parts.length > 4 ? (lang === 'ar' ? ` و${parts.length - 4} كمان` : ` and ${parts.length - 4} more`) : '')
   return lang === 'ar' ? `راجع الخانات اللي باللون الأحمر: ${shown}` : `Check the fields in red: ${shown}`

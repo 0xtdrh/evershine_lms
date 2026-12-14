@@ -56,7 +56,7 @@ function View({ id }: { id: string }) {
   const excel = async () => {
     try {
       const r = await fetch(`/api/teachers/${id}/pay-statement?${qs}&format=xlsx`)
-      if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message || 'Export failed')
+      if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message || L('The export failed', 'التصدير مانفعش'))
       const url = URL.createObjectURL(await r.blob())
       const a = document.createElement('a'); a.href = url; a.download = `pay-statement-${month}.xlsx`; a.click(); URL.revokeObjectURL(url)
     } catch (e) { notify.error((e as Error).message) }
