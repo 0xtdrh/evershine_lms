@@ -79,9 +79,12 @@ export async function cancelWorkshop(user: Who, id: string) {
   const w = await ours(user, id)
   const done = await prisma.waitingWorkshop.updateMany({ where: { id, cancelledAt: null, date: { gte: cairoToday() } }, data: { cancelledAt: new Date() } })
   if (done.count) {
-    await tell(await oneChildPerFamily(w.guests.filter((g) => g.coming !== false).map((g) => g.studentId)), id, () => ({
-      title: `The workshop is cancelled: ${w.title}`, message: `${dayText(w, false)}. Your place in the waiting list is the same.`,
-      titleAr: `الورشة اتلغت: ${w.title}`, messageAr: `${dayText(w, true)}. دوركم في قايمة الانتظار زي ما هو.`,
+    const ids = await oneChildPerFamily(w.guests.filter((g) => g.coming !== false).map((g) => g.studentId))
+    const waiting = new Set((await prisma.waitingListEntry.findMany({ where: { studentId: { in: ids }, status: 'WAITING' }, select: { studentId: true } })).map((e) => e.studentId))
+    // a child who has his seat by now is not told about a place in line
+    for (const waits of [true, false]) await tell(ids.filter((x) => waiting.has(x) === waits), id, () => ({
+      title: `The workshop is cancelled: ${w.title}`, message: `${dayText(w, false)}.${waits ? ' Your place in the waiting list is the same.' : ''}`,
+      titleAr: `الورشة اتلغت: ${w.title}`, messageAr: `${dayText(w, true)}.${waits ? ' دوركم في قايمة الانتظار زي ما هو.' : ''}`,
     }))
   }
   return { cancelled: true }
