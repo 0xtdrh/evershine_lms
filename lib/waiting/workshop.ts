@@ -63,11 +63,22 @@ const ours = async (user: Who, id: string) => {
   return w
 }
 
+/** The same words for brothers and sisters are said once: one child for each family. */
+async function oneChildPerFamily(studentIds: string[]) {
+  const rows = await prisma.student.findMany({ where: { id: { in: studentIds } }, select: { id: true, guardians: { select: { id: true } } } })
+  const told = new Set<string>()
+  return rows.filter((s) => {
+    if (s.guardians.length && s.guardians.every((g) => told.has(g.id))) return false
+    s.guardians.forEach((g) => told.add(g.id))
+    return true
+  }).map((s) => s.id)
+}
+
 export async function cancelWorkshop(user: Who, id: string) {
   const w = await ours(user, id)
   const done = await prisma.waitingWorkshop.updateMany({ where: { id, cancelledAt: null, date: { gte: cairoToday() } }, data: { cancelledAt: new Date() } })
   if (done.count) {
-    await tell(w.guests.filter((g) => g.coming !== false).map((g) => g.studentId), id, () => ({
+    await tell(await oneChildPerFamily(w.guests.filter((g) => g.coming !== false).map((g) => g.studentId)), id, () => ({
       title: `The workshop is cancelled: ${w.title}`, message: `${dayText(w, false)}. Your place in the waiting list is the same.`,
       titleAr: `الورشة اتلغت: ${w.title}`, messageAr: `${dayText(w, true)}. دوركم في قايمة الانتظار زي ما هو.`,
     }))

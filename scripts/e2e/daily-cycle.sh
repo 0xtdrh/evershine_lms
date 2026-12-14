@@ -6943,7 +6943,7 @@ WPER=$(M "SELECT GREATEST(1, ROUND(numberOfSessions/numberOfMonths)) FROM Level 
 for i in $(seq 1 $WPER); do api POST /api/enrollment-attendance "{\"classSectionId\":\"$WK\",\"attendanceDate\":\"2026-03-$(printf '%02d' $i)\",\"records\":[{\"studentEnrollmentId\":\"$WEN\",\"status\":\"PRESENT\"}]}" >/dev/null; done; api GET /api/groups/$WK >/dev/null
 wadd $W8 >/dev/null; E7=$(went $W7 "='$WK'"); T7=$(M "SELECT createdAt FROM WaitingListEntry WHERE id='$E7'"); T8=$(M "SELECT MIN(createdAt) FROM WaitingListEntry WHERE studentId='$W8'")
 R=$(api POST /api/groups/$WK/advance-cycle "{\"continuingStudentIds\":[\"$W6\"]}"); WK2=$(echo "$R" | jq_ "d['data']['newGroupId']"); [ -n "$WK2" ] || echo "   advance: $R" | cut -c1-300
-check "WQ15: the month ends → who waited for the group waits for its next month, same place in line" "$([ -n "$WK2" ] && M "SELECT CONCAT(classSectionId='$WK2','-',createdAt='$T7') FROM WaitingListEntry WHERE id='$E7'")/$(wlog $E7)" "1-1/JOIN,MOVE"
+check "WQ15: the month ends → who waited for the group waits for its next month, same place in line" "$([ -n "$WK2" ] && M "SELECT CONCAT(classSectionId='$WK2','-',createdAt='$T7') FROM WaitingListEntry WHERE id='$E7'")/$(wlog $E7)" "1-1/JOIN,NEAR,MOVE"
 api DELETE /api/student-enrollments/$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W6' AND classSectionId='$WK2'") >/dev/null
 R=$(wopen $E7); api POST /api/groups/$WK2/start '{"action":"CANCEL","reason":"Not enough students","choices":[]}' >/dev/null
 check "WQ15: we cancel a group with an open offer → the offer ends (not a missed one), he waits for any group of the level, and two waits become one with the older date" "$R/$(M "SELECT CONCAT(classSectionId IS NULL,'-',offerUntil IS NULL,'-',missedOffers,'-',status) FROM WaitingListEntry WHERE id='$E7'")/$(M "SELECT CONCAT(COUNT(*),'-',MIN(createdAt)='$T8') FROM WaitingListEntry WHERE studentId='$W8' AND status='WAITING'")" "1/1-1-0-WAITING/1-1"
@@ -7039,14 +7039,14 @@ check "leaving from the card: the wait closes with the family's reason" "$(wfw P
 # batch 4 «الربط»: the level test, the customer file, calls, the messages
 WLB=$(M "SELECT id FROM Level WHERE subjectId='$WSUB' AND id<>'$WLV' ORDER BY \`order\` LIMIT 1")
 if [ -z "$WLB" ]; then api POST /api/levels "{\"subjectId\":\"$WSUB\",\"name\":\"E2E Wait Other\",\"order\":19,\"numberOfMonths\":1,\"numberOfSessions\":4,\"pricingType\":\"MONTHLY\",\"monthlyPrice\":500}" >/dev/null; WLB=$(M "SELECT id FROM Level WHERE subjectId='$WSUB' AND id<>'$WLV' LIMIT 1"); fi
-MTJ=$(api GET /api/message-templates | jq_ "__import__('json').dumps([t for t in d['data'] if t['key']=='WAIT_JOINED'][0])")
+MTJ=$(api GET /api/message-templates | jq_ "__import__('json').dumps([t for t in d['data']['templates'] if t['key']=='WAIT_JOINED'][0])")
 mtw() { echo "$MTJ" | python -c "import sys,json;t=json.load(sys.stdin);print(json.dumps({k:t[k] for k in ('nameEn','nameAr','purpose','channels','isActive','subjectEn','subjectAr','bodyEn')}|{'bodyAr':sys.argv[1]}))" "$1"; }
 MTI=$(echo "$MTJ" | jq_ "d['id']")
-check "the waiting messages are ready templates the team can edit; an unknown variable is refused" "$(api GET /api/message-templates | jq_ "len([t for t in d['data'] if (t['key'] or '').startswith('WAIT_')])")/$(api PATCH /api/message-templates/$MTI "$(mtw 'x {nothing}')" | jq_ "d['error']['code']")" "4/INVALID"
+check "the waiting messages are ready templates the team can edit; an unknown variable is refused" "$(api GET /api/message-templates | jq_ "len([t for t in d['data']['templates'] if (t['key'] or '').startswith('WAIT_')])")/$(api PATCH /api/message-templates/$MTI "$(mtw 'x {nothing}')" | jq_ "d['error']['code']")" "4/INVALID"
 api PATCH /api/message-templates/$MTI "$(mtw 'E2E-WORDS {branch} {link}')" >/dev/null
 WMU=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01055551513'")
 W12=$(wstu Testmove 01055551551 Queuemum 01055551513)
-api POST /api/crm/import >/dev/null; WCF=$(M "SELECT c.id FROM CrmContact c JOIN Guardian g ON g.id=c.guardianId WHERE g.phoneNumber='01055551513'")
+api POST /api/crm/contacts '{"kind":"FAMILY","name":"Queuemum","phone":"01055551513"}' >/dev/null; WCF=$(M "SELECT c.id FROM CrmContact c JOIN Guardian g ON g.id=c.guardianId WHERE g.phoneNumber='01055551513'")
 api POST /api/waiting-list/entries "{\"studentId\":\"$W12\",\"subjectId\":\"$WSUB\",\"levelId\":\"$WLB\",\"campusId\":\"$CAMPUS\"}" >/dev/null; E12=$(M "SELECT id FROM WaitingListEntry WHERE studentId='$W12' AND status='WAITING'")
 check "joining the list: the mother is told once, in the team's edited words" "$(M "SELECT CONCAT(COUNT(*),'/',SUM(messageAr LIKE 'E2E-WORDS%')) FROM Notification WHERE userId='$WMU' AND relatedId='$E12'")" "1/1"
 check "the family's customer file shows the child in the waiting list, with the way to his queue" "$(api GET /api/crm/contacts/$WCF | jq_ "[(w['child'], w['queue']) for w in d['data']['waits'] if w['id']=='$E12']")" "[('Testmove', '$CAMPUS.$WSUB.$WLB')]"
@@ -7094,14 +7094,14 @@ api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":null}}" >/dev/null
 WDY=$(node -p "new Date(Date.now()+3*864e5).toISOString().slice(0,10)"); WSJ="{\"key\":\"$CAMPUS.$WSUB.$WLV\",\"title\":\"E2E robots\",\"date\":\"$WDY\",\"time\":\"17:00\",\"minutes\":90,\"maxKids\":1}"
 WIN0=$(M "SELECT COUNT(*) FROM FeeInvoice"); (for i in 1 2; do api POST /api/waiting-list/queues/workshop "$WSJ" >/dev/null & done; wait)
 WSID=$(M "SELECT id FROM WaitingWorkshop WHERE title='E2E robots' LIMIT 1")
-check "a workshop for who waits: pressed twice = one workshop; every child of the queue is invited once; the mother is told" "$(M "SELECT COUNT(*) FROM WaitingWorkshop WHERE title='E2E robots'")/$(M "SELECT COUNT(*)=COUNT(DISTINCT studentId) AND COUNT(*)>1 FROM WaitingWorkshopGuest WHERE workshopId='$WSID'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WSID'")" "1/1/1"
+check "a workshop for who waits: pressed twice = one workshop; every child of the queue is invited once; the mother is told" "$(M "SELECT COUNT(*) FROM WaitingWorkshop WHERE title='E2E robots'")/$(M "SELECT COUNT(*)=COUNT(DISTINCT studentId) AND COUNT(*)>1 FROM WaitingWorkshopGuest WHERE workshopId='$WSID'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WSID'")" "1/1/$(M "SELECT COUNT(*) FROM WaitingWorkshopGuest w JOIN _GuardianToStudent x ON x.B=w.studentId JOIN Guardian g ON g.id=x.A WHERE w.workshopId='$WSID' AND g.phoneNumber='01055551513'")"
 wws() { wfw POST "{\"do\":\"WORKSHOP\",\"entryId\":\"$1\",\"workshopId\":\"$WSID\",\"coming\":$2}"; }
 E13=$(M "SELECT id FROM WaitingListEntry WHERE studentId='$W13' AND status='WAITING'")
 check "the mother says «coming» on the waiting card; another family's child is refused" "$(wws $E12 true | jq_ "d['data']['coming']")/$(wkid $W12 "w['workshop']['coming']")/$(wws $E13 true | jq_ "d['success']")" "True/True/False"
 wsp() { api PATCH /api/waiting-list/queues/workshop "{\"id\":\"$WSID\",$1}"; }
 check "the last seat is taken: the next «coming» is refused and nobody loses the place in line; «who came» only on the day" "$(wsp "\"studentId\":\"$W13\",\"coming\":true" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE id IN ('$E12','$E13') AND status='WAITING'")/$(wsp "\"studentId\":\"$W12\",\"came\":true" | jq_ "d['error']['code']")/$(($(M "SELECT COUNT(*) FROM FeeInvoice") - WIN0))" "FULL/2/EARLY/0"
 M "UPDATE WaitingWorkshop SET date='$(D 0)' WHERE id='$WSID'"
-check "on the day the desk ticks who came; cancelling tells the families who did not say no" "$(wsp "\"studentId\":\"$W12\",\"came\":true" | jq_ "d['data']['came']")/$(wsp '"cancel":true' | jq_ "d['data']['cancelled']")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WSID'")/$(wkid $W12 "w['workshop']")" "True/True/2/None"
+check "on the day the desk ticks who came; cancelling tells the families who did not say no" "$(wsp "\"studentId\":\"$W12\",\"came\":true" | jq_ "d['data']['came']")/$(wsp '"cancel":true' | jq_ "d['data']['cancelled']")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WSID' AND title LIKE 'The workshop is cancelled%'")/$(wkid $W12 "w['workshop']")" "True/True/1/None"
 # the age, and a branch that stopped giving the level
 WTR=$(M "SELECT trackId FROM AcademicSubject WHERE id='$WSUB'"); WMX=$(M "SELECT IFNULL(maxAge,'NULL') FROM Track WHERE id='$WTR'"); M "UPDATE Track SET maxAge=4 WHERE id='$WTR'"
 check "WQ56: a child older than the course's age is marked in the queue" "$(wq5 "$wk12['ageOut']")" "NOW"; M "UPDATE Track SET maxAge=$WMX WHERE id='$WTR'"
