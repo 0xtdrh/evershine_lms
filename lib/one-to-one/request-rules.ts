@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * a02 M3 batch 2 — parent requests: pure rules (tests/one-to-one.test.ts).
  * A request goes to one qualified, free instructor at a time. No answer in `replyHours` or a decline → the next one.
@@ -68,7 +69,7 @@ export function suggestParentPresent(age: number | null, slots: { mode?: string 
 
 /** Why a family may not postpone this session now, or null. */
 export function postponeProblem(hoursBefore: number, usedThisMonth: number, s: Pick<OneToOneSettings, 'cancelHours' | 'postponesPerMonth'>): string | null {
-  if (hoursBefore < s.cancelHours) return `A session can be moved up to ${s.cancelHours} hours before it · الحصة بتتأجل قبلها بـ ${s.cancelHours} ساعة على الأقل`
+  if (hoursBefore < s.cancelHours) return `A session can be moved up to ${s.cancelHours} hours before it · الحصة بتتأجل قبلها بـ ${arCount(s.cancelHours, AR_NOUN.hour)} على الأقل`
   if (usedThisMonth >= s.postponesPerMonth) return `${s.postponesPerMonth} postponements a month are already used · خلصت التأجيلات بتوع الشهر (${s.postponesPerMonth})`
   return null
 }

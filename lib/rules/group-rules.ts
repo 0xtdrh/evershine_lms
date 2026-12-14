@@ -130,7 +130,7 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
   if (i.oneToOne) {
     const o = i.oneToOne
     add(`One-to-One: a session can be moved up to ${o.cancelHours} hours before it, ${o.postponesPerMonth} times a month.`, `One-to-One: الحصة بتتأجل قبلها بـ ${arCount(o.cancelHours, AR_NOUN.hour)} على الأقل، و${o.postponesPerMonth === 1 ? 'مرة واحدة' : o.postponesPerMonth === 2 ? 'مرتين' : `${o.postponesPerMonth} ${o.postponesPerMonth <= 10 ? 'مرات' : 'مرة'}`} في الشهر.`)
-    add(`One-to-One: the instructor waits ${o.noShowWaitMinutes} minutes; a session missed without notice counts as used.`, `One-to-One: المدرب بيستنى ${o.noShowWaitMinutes} دقيقة، والحصة اللي تتفوت من غير إبلاغ بتتحسب.`)
+    add(`One-to-One: the instructor waits ${o.noShowWaitMinutes} minutes; a session missed without notice counts as used.`, `One-to-One: المدرب بيستنى ${arCount(o.noShowWaitMinutes, AR_NOUN.minute)}، والحصة اللي تتفوت من غير إبلاغ بتتحسب.`)
     add(`One-to-One: after ${o.noShowLimit} sessions missed without notice the fixed time is released.`, `One-to-One: بعد ${arCount(o.noShowLimit, AR_NOUN.session)} غياب من غير إبلاغ الميعاد الثابت بيتلغي.`)
     add('One-to-One: when the instructor cannot come, you choose a substitute or a new date; it does not use up your postponements.', 'One-to-One: لو المدرب اعتذر، بتختار مدرب بديل أو ميعاد جديد، ومش بيتحسب من تأجيلاتك.')
   }

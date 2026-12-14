@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
@@ -183,7 +184,7 @@ export default function StudentsListPage() {
       downloadStudentsMasterExcel(rows as StudentRows)
       notify.success(L('Student register exported', 'سجل الطلاب اتصدّر'))
     } catch (err: unknown) {
-      notify.error(err instanceof Error ? err.message : 'Export failed')
+      notify.error(err instanceof Error ? err.message : L('Export failed', 'التصدير فشل'))
     } finally {
       setExporting(false)
     }
@@ -198,7 +199,7 @@ export default function StudentsListPage() {
       notify.success(L('Student suspended', 'الطالب اتوقف'))
       queryClient.invalidateQueries({ queryKey: ['students'] })
     } catch (err: unknown) {
-      notify.error(err instanceof Error ? err.message : 'Failed to suspend')
+      notify.error(err instanceof Error ? err.message : L('Failed to suspend', 'ماتوقفش'))
     } finally {
       setSuspendingId(null)
     }
@@ -305,7 +306,7 @@ export default function StudentsListPage() {
             { key: 'fee', compact: true, header: L('Fee', 'الدفع'), cell: (student) => <StatusPill status={student.feeStatus}>{feeWord(student.feeStatus)}</StatusPill> },
             { key: 'contact', header: L('Last contact', 'آخر تواصل'), className: 'text-xs text-gray-500', cell: (student) => student.lastContactAt ? (() => {
               const days = Math.floor((Date.now() - new Date(student.lastContactAt).getTime()) / 86_400_000)
-              return <span className={days > 30 ? 'text-amber-700' : ''}>{days === 0 ? L('today', 'النهارده') : `${L('', 'من')} ${days} ${L('day(s) ago', 'يوم')}`.trim()}</span>
+              return <span className={days > 30 ? 'text-amber-700' : ''}>{days === 0 ? L('today', 'النهارده') : `${L('', 'من')} ${L(`${days} day(s) ago`, arCount(days, AR_NOUN.day))}`.trim()}</span>
             })() : <span className="text-gray-300">{L('never', 'ولا مرة')}</span> },
             { key: 'actions', hideInPanel: true, align: 'end', header: L('Actions', 'إجراءات'), cell: (student) => (
               <div className="flex justify-end gap-1">

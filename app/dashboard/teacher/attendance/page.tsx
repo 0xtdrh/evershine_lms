@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attendance/AttendanceNotice'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -218,7 +219,7 @@ export default function TeacherAttendancePage() {
   const saveChecked = async () => {
     if (isOldAttendanceDay(date, cairoToday())) {
       const d = daysBefore(date, cairoToday())
-      const ok = await ask(L(`This day was ${d} days ago. Change its attendance? Your name is recorded with the change.`, `اليوم ده كان من ${d} يوم. متأكد إنك عايز تعدّل حضوره؟ اسمك هيتسجّل مع التعديل.`), { title: L('An old day', 'يوم قديم'), yes: L('Yes, save', 'أيوه، احفظ'), no: L('Cancel', 'إلغاء') })
+      const ok = await ask(L(`This day was ${d} days ago. Change its attendance? Your name is recorded with the change.`, `اليوم ده كان من ${arCount(d, AR_NOUN.day)}. متأكد إنك عايز تعدّل حضوره؟ اسمك هيتسجّل مع التعديل.`), { title: L('An old day', 'يوم قديم'), yes: L('Yes, save', 'أيوه، احفظ'), no: L('Cancel', 'إلغاء') })
       if (!ok) return
     }
     saveMutation.mutate()

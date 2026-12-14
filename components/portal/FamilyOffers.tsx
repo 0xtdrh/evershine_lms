@@ -4,6 +4,7 @@
  * 6-7 on the parent home: «How was the first session?» (first-session guarantee, 3 answers) and «A gift for <child>»
  * (the gift course for children not learning yet; progress, the reward code, the placement test link).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -81,10 +82,10 @@ export function GiftCards() {
       {data.flatMap((p) => p.items.map((g) => (
         <div key={`${p.person}:${g.levelId}`} className="space-y-2 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-pink-50 p-4">
           <p className="font-bold text-amber-950">🎁 {L(`A gift for ${p.firstName}`, `هدية لـ ${p.firstName}`)}</p>
-          <p className="text-sm text-slate-700">{g.title}{g.lessons ? L(` · ${g.lessons} lessons`, ` · ${g.lessons} درس`) : ''}</p>
+          <p className="text-sm text-slate-700">{g.title}{g.lessons ? L(` · ${g.lessons} lessons`, ` · ${arCount(g.lessons, AR_NOUN.lesson)}`) : ''}</p>
           {!g.opened && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {g.seatsLeft != null && <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">{L(`${g.seatsLeft} seats left`, `فاضل ${g.seatsLeft} مكان`)}</span>}
+              {g.seatsLeft != null && <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">{L(`${g.seatsLeft} seats left`, `فاضل ${arCount(g.seatsLeft, AR_NOUN.place)}`)}</span>}
               {g.endsAt && <Countdown to={g.endsAt} />}
             </div>
           )}

@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       take: limit,
       orderBy: { timestamp: 'desc' },
       include: {
-        user: { select: { email: true, role: true } },
+        user: { select: { email: true, role: true, displayName: true } },
       },
     }),
   ])

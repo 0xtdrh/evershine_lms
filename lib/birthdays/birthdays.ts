@@ -10,6 +10,7 @@
  * Server-only.
  */
 
+import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { cairoYmd, daysUntilBirthday, ageOn, addDays, type Ymd } from '@/lib/dates/cairo'
 import { forChild, notifyFamilies, notifyUsers, branchStaffUserIds, isEventOn } from '@/lib/notifications/events'
@@ -103,7 +104,7 @@ export async function birthdayPeople(opts: { from?: Ymd; days: number; kinds?: P
       const campusId = p?.campusId ?? null
       if (opts.campusId && campusId && campusId !== opts.campusId) continue
       const phone = (u.secretary?.phoneNumber ?? u.accountant?.phoneNumber ?? u.marketingStaff?.phoneNumber) || null
-      push({ kind: 'STAFF', id: u.id, userId: u.id, name: p ? `${p.firstName} ${p.lastName}` : u.displayName ?? u.email, role: u.role.replace('_', ' ').toLowerCase(), dob: u.dateOfBirth!, campusId, campus: campusId ? campuses.get(campusId) ?? null : null, phone, groups: [], children: [] })
+      push({ kind: 'STAFF', id: u.id, userId: u.id, name: p ? `${p.firstName} ${p.lastName}` : accountName(u), role: u.role.replace('_', ' ').toLowerCase(), dob: u.dateOfBirth!, campusId, campus: campusId ? campuses.get(campusId) ?? null : null, phone, groups: [], children: [] })
     }
   }
   return out.sort((a, b) => a.daysAway - b.daysAway || a.name.localeCompare(b.name))

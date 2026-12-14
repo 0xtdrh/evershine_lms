@@ -2,6 +2,7 @@
 
 /** P2: "A year at TechNova" — the last 12 months in numbers (sessions, hours, projects, stamps, certificates, quotes). */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -27,7 +28,7 @@ export default function RecapPage() {
       <div className="rounded-3xl bg-gradient-to-br from-pink-500 via-indigo-600 to-slate-900 p-6 text-center text-white">
         <p className="text-sm uppercase tracking-[0.3em] text-white/70">TechNova</p>
         <h1 className="mt-2 text-3xl font-bold">{L(`${data.name}'s year at TechNova`, `سنة ${data.name} في TechNova`)} 🎉</h1>
-        <p className="mt-1 text-white/80">{L(`${data.years} year(s) with us`, `${data.years} سنة معانا`)}</p>
+        <p className="mt-1 text-white/80">{L(`${data.years} year(s) with us`, `${arCount(data.years, AR_NOUN.year)} معانا`)}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {tiles.map(([icon, n, label], i) => (

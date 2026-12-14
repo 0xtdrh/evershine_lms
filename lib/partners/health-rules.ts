@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * Partners B4 (owner 11/12): the partner's health (green / yellow / red), what one partner brings in, the areas map with
  * exclusivity, the orderly ending and the instructors' transport allowance — the pure rules. No database here.
@@ -31,13 +32,13 @@ export function healthOf(f: HealthFacts): Health {
   const reasons: Reason[] = []
   const add = (key: string, weight: number, en: string, ar: string) => reasons.push({ key, weight, en, ar })
   if (f.newGroupsBlocked) add('BLOCKED', 40, 'New groups are stopped (money late for long)', 'الجروبات الجديدة موقوفة (فلوس متأخرة بقالها كتير)')
-  if (f.lateDays >= 30) add('LATE_LONG', 35, `Money ${f.lateDays} days late`, `فلوس متأخرة ${f.lateDays} يوم`)
-  else if (f.lateDays >= 7) add('LATE', 15, `Money ${f.lateDays} days late`, `فلوس متأخرة ${f.lateDays} يوم`)
+  if (f.lateDays >= 30) add('LATE_LONG', 35, `Money ${f.lateDays} days late`, `فلوس متأخرة ${arCount(f.lateDays, AR_NOUN.day)}`)
+  else if (f.lateDays >= 7) add('LATE', 15, `Money ${f.lateDays} days late`, `فلوس متأخرة ${arCount(f.lateDays, AR_NOUN.day)}`)
   if (f.activeGroups === 0) add('NO_GROUPS', 30, 'No running group', 'مفيش جروب شغّال')
   if (f.attendancePct != null && f.attendancePct < 60) add('ATTENDANCE_LOW', 25, `Attendance ${f.attendancePct}%`, `الحضور ${f.attendancePct}%`)
   else if (f.attendancePct != null && f.attendancePct < 75) add('ATTENDANCE', 10, `Attendance ${f.attendancePct}%`, `الحضور ${f.attendancePct}%`)
   if (f.contractDaysLeft != null && f.contractDaysLeft < 0) add('CONTRACT_ENDED', 25, 'The contract ended', 'العقد خلص')
-  else if (f.contractDaysLeft != null && f.contractDaysLeft <= 30) add('CONTRACT_ENDING', 10, `The contract ends in ${f.contractDaysLeft} day(s)`, `العقد بيخلص بعد ${f.contractDaysLeft} يوم`)
+  else if (f.contractDaysLeft != null && f.contractDaysLeft <= 30) add('CONTRACT_ENDING', 10, `The contract ends in ${f.contractDaysLeft} day(s)`, `العقد بيخلص بعد ${arCount(f.contractDaysLeft, AR_NOUN.day)}`)
   if (!f.hasContract) add('NO_CONTRACT', 10, 'No contract on file', 'مفيش عقد متسجّل')
   if (f.oldRequests > 0) add('REQUESTS', Math.min(15, 5 * f.oldRequests), `${f.oldRequests} request(s) waiting for us for days`, `${f.oldRequests} طلب مستني ردّنا من أيام`)
   if (f.openIssues >= 3) add('ISSUES', 10, `${f.openIssues} open problems`, `${f.openIssues} مشاكل مفتوحة`)
@@ -132,7 +133,7 @@ export interface EndStep { key: string; done: boolean; blocking: boolean; en: st
 /** What must be finished before a partner is closed. The close itself is allowed only when no blocking step is open. */
 export function endingSteps(f: EndingFacts): EndStep[] {
   return [
-    { key: 'GROUPS', done: f.activeGroups === 0, blocking: true, en: `Move or finish its ${f.activeGroups} running group(s) (${f.activeStudents} students): move the students to another place, or end the group`, ar: `انقل أو اقفل الـ ${f.activeGroups} جروب الشغّالين (${f.activeStudents} طالب): انقل الطلاب لمكان تاني أو اقفل الجروب` },
+    { key: 'GROUPS', done: f.activeGroups === 0, blocking: true, en: `Move or finish its ${f.activeGroups} running group(s) (${f.activeStudents} students): move the students to another place, or end the group`, ar: `انقل أو اقفل الـ ${arCount(f.activeGroups, AR_NOUN.group)} الشغّالين (${arCount(f.activeStudents, AR_NOUN.student)}): انقل الطلاب لمكان تاني أو اقفل الجروب` },
     { key: 'STATEMENTS', done: f.openStatements === 0, blocking: true, en: `Settle its ${f.openStatements} open statement(s)`, ar: `قفّل كشوف الحساب المفتوحة (${f.openStatements})` },
     { key: 'COLLECTIONS', done: f.pendingCollections === 0, blocking: true, en: `Confirm or refuse ${f.pendingCollections} family payment(s) it noted`, ar: `أكّد أو ارفض ${f.pendingCollections} دفعة أهالي سجّلها` },
     { key: 'REQUESTS', done: f.openRequests === 0, blocking: false, en: `Answer its ${f.openRequests} open request(s)`, ar: `رد على الـ ${f.openRequests} طلب المفتوحين` },

@@ -2,6 +2,7 @@
 
 /** S224 pilot (owner 4/12): the live lessons of the last 30 days — group, lesson, instructor, how many joined, attendance saved,
  *  how long, and the instructor's one-tap opinion. Managers of the places (learning_followup:approve). */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -34,7 +35,7 @@ export default function LiveLessonsPage() {
       {data.map((r) => (
         <Link key={r.id} href={`/dashboard/live/${r.id}`} className="block rounded-2xl border border-slate-200 bg-white p-3 text-sm hover:border-indigo-300">
           <div className="flex items-center justify-between gap-2"><span className="font-semibold text-slate-900">{r.group}</span><span className="text-xl">{r.feedback ? FACE[r.feedback] : r.open ? '🔴' : ''}</span></div>
-          <p className="text-xs text-slate-500">{r.lesson} · {r.by} · {when(r.startedAt)}{r.minutes !== null ? ` · ${r.minutes} ${L('min', 'دقيقة')}` : ` · ${L('running now', 'شغالة دلوقتي')}`}</p>
+          <p className="text-xs text-slate-500">{r.lesson} · {r.by} · {when(r.startedAt)}{r.minutes !== null ? ` · ${L(`${r.minutes} min`, arCount(r.minutes, AR_NOUN.minute))}` : ` · ${L('running now', 'شغالة دلوقتي')}`}</p>
           <p className="mt-1 text-xs text-slate-600">{r.joined} {L('joined', 'دخلوا')} · {r.attendanceSaved ? L('attendance saved', 'الحضور اتحفظ') : L('attendance not saved', 'الحضور لسه ماتحفظش')}</p>
           {r.feedbackNote && <p className="mt-1 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">«{r.feedbackNote}»</p>}
         </Link>

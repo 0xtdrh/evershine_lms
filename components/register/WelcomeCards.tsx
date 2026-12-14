@@ -6,6 +6,7 @@
  * The desk sends the same text on WhatsApp with one click (owner: «يتبعت على الواتس»); the family also gets it by itself
  * once the booking is confirmed. Engine: lib/register/welcome-engine.ts.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarPlus, MapPin, MessageCircle } from 'lucide-react'
@@ -101,7 +102,7 @@ export function RegisterFeedbackSummary() {
       <h3 className="font-bold text-slate-900">{L('Was registering easy?', 'كان التسجيل سهل؟')}</h3>
       {!data.count ? <p className="text-sm text-slate-500">{L('No answers yet. Families answer on the «done» screen.', 'لسه مفيش ردود. العيلات بترد في شاشة «اتسجّل».')}</p> : (
         <>
-          <p className="text-sm text-slate-700">{L(`Average ${data.average}/5 from ${data.count} answers (last ${data.days} days)`, `المتوسط ${data.average}/5 من ${data.count} رد (آخر ${data.days} يوم)`)}{data.low ? L(` · ${data.low} found it hard → a call task was opened`, ` · ${data.low} لقوه صعب ← اتفتحت مهمة مكالمة`) : ''}</p>
+          <p className="text-sm text-slate-700">{L(`Average ${data.average}/5 from ${data.count} answers (last ${data.days} days)`, `المتوسط ${data.average}/5 من ${data.count} رد (آخر ${arCount(data.days, AR_NOUN.day)})`)}{data.low ? L(` · ${data.low} found it hard → a call task was opened`, ` · ${data.low} لقوه صعب ← اتفتحت مهمة مكالمة`) : ''}</p>
           <div className="flex gap-3 text-sm">{data.byScore.map((n, i) => <span key={i}>{faces[i]} {n}</span>)}</div>
         </>
       )}

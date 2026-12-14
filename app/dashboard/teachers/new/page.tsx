@@ -224,7 +224,7 @@ export default function NewTeacherPage() {
       .map(key => `${errors[key].message || 'Invalid value'}`)
       .join(', ')
     notify.error(L('Required Fields Missing', 'فيه خانات لازم تتملا'), {
-      description: `Please fill all required fields correctly: ${errorList}`,
+      description: L(`Please fill all required fields correctly: ${errorList}`, `راجع الخانات المطلوبة: ${errorList}`),
     })
   }
 

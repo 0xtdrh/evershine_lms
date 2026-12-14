@@ -7,6 +7,7 @@
  * APIs GET/POST /api/guardian-portal/family/book.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -200,7 +201,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
                 <legend className="mb-2 text-sm font-semibold text-slate-900">2. {L('Which plan?', 'أنهي نظام؟')}</legend>
                 <div className="grid gap-2">{o.recorded!.plans.map((p) => (
                   <button key={p.plan} type="button" onClick={() => setPlan(p.plan)} className={opt(plan === p.plan)}>
-                    <b className="block text-sm">{p.plan === 'ONE_TIME' ? L('Pay once — yours for good', 'تدفع مرة واحدة — ليك على طول') : L(`Subscription — ${p.days} days`, `اشتراك — ${p.days} يوم`)}</b>
+                    <b className="block text-sm">{p.plan === 'ONE_TIME' ? L('Pay once — yours for good', 'تدفع مرة واحدة — ليك على طول') : L(`Subscription — ${p.days} days`, `اشتراك — ${arCount(p.days, AR_NOUN.day)}`)}</b>
                     <span className="text-xs text-slate-600"><span dir="ltr">{p.price.toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}</span>
                   </button>
                 ))}</div>

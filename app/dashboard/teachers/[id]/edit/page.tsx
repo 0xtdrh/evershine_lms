@@ -41,6 +41,7 @@ import { CampusBatchHouseFields } from '@/components/academic/CampusBatchHouseFi
 import { isPlacementScopeReady, performanceHouseRequired } from '@/lib/academic/hierarchy'
 import { STAFF_DESIGNATIONS } from '@/lib/constants/staff-designations'
 import { DateInput } from '@/components/ui/date-input'
+import { shiftName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
 
 // ── Zod schema (permissive client-side validation for edit/update form)
@@ -290,7 +291,7 @@ export default function EditTeacherPage() {
       notify.error(L('Email is required', 'الإيميل مطلوب'))
       return
     }
-    if (!(await ask('Are you sure you want to update login credentials for this teacher?'))) return
+    if (!(await ask(L('Change the sign-in details of this instructor?', 'تغيّر بيانات دخول المدرب ده؟')))) return
 
     setIsResetting(true)
     try {
@@ -306,7 +307,7 @@ export default function EditTeacherPage() {
       setResetPassword('')
       queryClient.invalidateQueries({ queryKey: ['teacher-detail', id] })
     } catch (err: any) {
-      notify.error(err.message || 'Failed to reset credentials')
+      notify.error(err.message || L('Failed to reset credentials', 'بيانات الدخول ماتغيّرتش'))
     } finally {
       setIsResetting(false)
     }
@@ -347,8 +348,8 @@ export default function EditTeacherPage() {
     if (!placementReady) {
       notify.error(
         houseRequired
-          ? 'Select campus, batch, and performance house before assigning classes'
-          : 'Select campus and batch before assigning classes'
+          ? L('Choose the branch first', 'اختار الفرع الأول')
+          : L('Choose the branch first', 'اختار الفرع الأول')
       )
       return
     }
@@ -379,7 +380,7 @@ export default function EditTeacherPage() {
       refetchAssignments()
       queryClient.invalidateQueries({ queryKey: ['teacher-detail', id] })
     } catch (err: any) {
-      notify.error(err.message || 'Failed to assign class')
+      notify.error(err.message || L('Failed to assign class', 'الجروب ماتحددش'))
     } finally {
       setIsAssigning(false)
     }
@@ -390,7 +391,7 @@ export default function EditTeacherPage() {
     academicYear: string,
     className: string
   ) => {
-    if (!(await ask(`Remove assignment to ${className}?`))) return
+    if (!(await ask(L(`Remove ${className} from this instructor?`, `تشيل ${className} من المدرب ده؟`)))) return
     try {
       // Send the right identifier depending on the assignment source
       const payload: Record<string, string> = { academicYear }
@@ -407,7 +408,7 @@ export default function EditTeacherPage() {
       refetchAssignments()
       queryClient.invalidateQueries({ queryKey: ['teacher-detail', id] })
     } catch (err: any) {
-      notify.error(err.message || 'Failed to remove assignment')
+      notify.error(err.message || L('Failed to remove assignment', 'ماتشالش'))
     }
   }
 
@@ -447,7 +448,7 @@ export default function EditTeacherPage() {
           description: err.message,
         })
       } else {
-        const message = err instanceof Error ? err.message : 'An unexpected error occurred'
+        const message = err instanceof Error ? err.message : L('An unexpected error occurred', 'حصل خطأ مش متوقع')
         notify.error(L('Failed to update teacher', 'التعديل ماحصلش'), { description: message })
       }
     } finally {
@@ -518,7 +519,7 @@ export default function EditTeacherPage() {
               watch('isActive') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
             }`}
           >
-            {watch('isActive') ? 'Active' : 'Suspended'}
+            {watch('isActive') ? L('Active', 'شغّال') : L('Suspended', 'موقوف')}
           </span>
         </div>
       </div>
@@ -558,7 +559,7 @@ export default function EditTeacherPage() {
               <div>
                 <p className="text-sm font-semibold text-gray-800">{L('Profile Photo', 'صورة الملف')}</p>
                 <p className="text-xs text-gray-400 mt-0.5">{L('Click to replace. JPEG, PNG accepted.', 'دوس علشان تغيّرها. JPEG أو PNG.')}</p>
-                <p className="text-[10px] text-gray-300 mt-2 font-mono">CNIC: {teacher.cnic} (immutable)</p>
+                <p className="text-[10px] text-gray-300 mt-2 font-mono">{L('National ID:', 'الرقم القومي:')} {teacher.cnic}</p>
               </div>
             </div>
 
@@ -770,7 +771,7 @@ export default function EditTeacherPage() {
                       key={s}
                       className={`text-xs font-bold px-2.5 py-1 rounded-full border ${SESSION_SHIFT_BADGE_CLASS[s]}`}
                     >
-                      {SESSION_SHIFT_LABELS[s]}
+                      {shiftName(s)}
                     </span>
                   ))
                 ) : (
@@ -828,7 +829,7 @@ export default function EditTeacherPage() {
                         </span>
                         {shiftCode && (
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${SESSION_SHIFT_BADGE_CLASS[shiftCode]}`}>
-                            {SESSION_SHIFT_LABELS[shiftCode]}
+                            {shiftName(shiftCode)}
                           </span>
                         )}
                         {a.deliveryMode && a.deliveryMode !== 'PHYSICAL' && (
@@ -838,7 +839,7 @@ export default function EditTeacherPage() {
                         )}
                         <span className="text-xs text-gray-500">{a.academicYear}</span>
                         {a.isClassTeacher && (
-                          <span className="text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-bold">INCHARGE</span>
+                          <span className="text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-bold">{L('In charge', 'المسؤول')}</span>
                         )}
                         {a.studentCount !== undefined && a.studentCount > 0 && (
                           <span className="text-[10px] text-gray-400">{a.studentCount} students</span>
@@ -882,7 +883,7 @@ export default function EditTeacherPage() {
                       {/* WHY dynamic: Renders all shifts from the canonical SESSION_SHIFT_LABELS
                           map instead of hardcoding. This ensures NIGHT shift is always visible. */}
                       {(Object.keys(SESSION_SHIFT_LABELS) as SessionShift[]).map((code) => (
-                        <SelectItem key={code} value={code}>{SESSION_SHIFT_LABELS[code]}</SelectItem>
+                        <SelectItem key={code} value={code}>{shiftName(code)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -897,10 +898,10 @@ export default function EditTeacherPage() {
                     <SelectTrigger className="h-9">
                       <SelectValue placeholder={
                         !selectedCampusId
-                          ? 'Select campus above'
+                          ? L('Choose the branch above', 'اختار الفرع من فوق')
                           : availableClasses.length === 0
-                            ? `No ${SESSION_SHIFT_LABELS[assignShift]?.replace(/[^\w\s]/g, '').trim().toLowerCase()} classes${selectedBatchId ? ' for this batch' : ''} — create them in Academic Engine`
-                            : 'Select class section'
+                            ? L('No groups here yet', 'لسه مفيش جروبات هنا')
+                            : L('Choose the group', 'اختار الجروب')
                       } />
                     </SelectTrigger>
                     <SelectContent>

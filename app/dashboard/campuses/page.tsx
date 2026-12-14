@@ -153,7 +153,7 @@ export default function CampusesPage() {
       setCodeTouched(false)
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to create campus')
+      notify.error(err.message || L('Failed to create campus', 'المكان ماتضافش'))
     }
   })
 
@@ -170,7 +170,7 @@ export default function CampusesPage() {
       setIsManageModalOpen(false)
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to update campus details')
+      notify.error(err.message || L('Failed to update campus details', 'بيانات المكان ماتحفظتش'))
     }
   })
 
@@ -196,7 +196,7 @@ export default function CampusesPage() {
       setIsManageModalOpen(false)
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to deactivate campus')
+      notify.error(err.message || L('Failed to deactivate campus', 'المكان ماتقفلش'))
     }
   })
 

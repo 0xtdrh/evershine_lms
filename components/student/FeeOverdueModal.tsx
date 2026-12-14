@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { L } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 
 interface OverdueData {
   hasOverdue: boolean
@@ -132,12 +133,12 @@ export function FeeOverdueModal() {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-sm font-bold text-red-800">{L('Total Amount Due', 'إجمالي المطلوب')}</span>
-              <span className="text-2xl font-black text-red-600">{L('EGP', 'ج.م')} {data.totalOverdue.toLocaleString('en-US')}</span>
+              <span className="text-2xl font-black text-red-600">{egp(data.totalOverdue)}</span>
             </div>
             {isGuardian && data.invoices.slice(0, 2).map((invoice) => (
               <div key={invoice.id} className="mt-3 flex items-center justify-between gap-3 border-t border-red-100 pt-3 text-xs text-red-700">
                 <span className="truncate">{invoice.studentName || L('Student', 'الطالب')} · {L(invoice.month, cycleLabel(invoice.month, 'ar'))}</span>
-                <span className="shrink-0 font-bold">{L('EGP', 'ج.م')} {invoice.outstandingAmount.toLocaleString('en-US')}</span>
+                <span className="shrink-0 font-bold">{egp(invoice.outstandingAmount)}</span>
               </div>
             ))}
           </div>

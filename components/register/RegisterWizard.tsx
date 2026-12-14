@@ -433,7 +433,7 @@ function WishBox({ person, name, courses, campusId }: { person: string; name: st
   )
 }
 function modeText(c: Card) {
-  if (c.mode === 'RECORDED') return `🎬 ${L('Recorded', 'مسجّل')}${c.days ? ` · ${L(`${c.days} days`, `${c.days} يوم`)}` : ''}`
+  if (c.mode === 'RECORDED') return `🎬 ${L('Recorded', 'مسجّل')}${c.days ? ` · ${L(`${c.days} days`, `${arCount(c.days, AR_NOUN.day)}`)}` : ''}`
   const days = c.slots.map((s) => `${dayName(s.dayOfWeek)} ${to12(s.time)}`).join(' · ')
   return `${c.mode === 'ONLINE' ? `💻 ${L('Live online', 'أونلاين لايف')}` : `🏫 ${c.campusName}${c.partnerPlace ? ` (${L('partner place', 'مكان شريك')})` : ''}`}${c.groupName ? ` · ${c.groupName}` : ''}${days ? ` · ${days}` : ''}`
 }

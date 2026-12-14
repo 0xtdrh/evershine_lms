@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Banknote, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
+import { statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 
 interface SalarySlip {
   id: string
@@ -57,9 +59,9 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
         </div>
         <div className="flex items-center gap-3 shrink-0">
           <Badge className={`text-xs font-bold border ${slip.status === 'ISSUED' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'}`}>
-            {slip.status}
+            {statusName(slip.status)}
           </Badge>
-          <span className="font-black text-indigo-900 text-sm">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString('en-US')}</span>
+          <span className="font-black text-indigo-900 text-sm">{egp(Number(slip.netSalary))}</span>
           {open ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
         </div>
       </button>
@@ -72,7 +74,7 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                 <div className="bg-gray-50 rounded-xl p-3">
                   <p className="text-[10px] text-gray-400 uppercase font-bold mb-0.5">{L('Basic Salary', 'المرتب الأساسي')}</p>
-                  <p className="font-black text-gray-900">{L('EGP', 'ج.م')} {Number(slip.basicSalary).toLocaleString('en-US')}</p>
+                  <p className="font-black text-gray-900">{egp(Number(slip.basicSalary))}</p>
                 </div>
                 {Number(slip.overtimeAmount) > 0 && (
                   <div className="bg-emerald-50 rounded-xl p-3">
@@ -97,7 +99,7 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
                       <div key={i} className="flex justify-between bg-gray-50 rounded-lg px-3 py-2 text-xs">
                         <span className="text-gray-600 font-bold">{cf.label}</span>
                         <span className={`font-black ${cf.isDeduction ? 'text-red-600' : 'text-emerald-700'}`}>
-                          {cf.isDeduction ? '-' : '+'} {L('EGP', 'ج.م')} {Number(cf.value).toLocaleString('en-US')}
+                          {cf.isDeduction ? '-' : '+'} {egp(Number(cf.value))}
                         </span>
                       </div>
                     ))}
@@ -109,7 +111,7 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
               <div className="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-xl p-4 text-white grid grid-cols-3 text-center gap-2">
                 <div>
                   <p className="text-[10px] text-indigo-200 uppercase font-bold">{L('Gross', 'الإجمالي')}</p>
-                  <p className="font-black text-sm">{L('EGP', 'ج.م')} {Number(slip.totalAdditions).toLocaleString('en-US')}</p>
+                  <p className="font-black text-sm">{egp(Number(slip.totalAdditions))}</p>
                 </div>
                 <div>
                   <p className="text-[10px] text-indigo-200 uppercase font-bold">{L('Deductions', 'الخصومات')}</p>
@@ -117,7 +119,7 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
                 </div>
                 <div>
                   <p className="text-[10px] text-indigo-200 uppercase font-bold">{L('Net Payable', 'الصافي')}</p>
-                  <p className="font-black text-lg">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString('en-US')}</p>
+                  <p className="font-black text-lg">{egp(Number(slip.netSalary))}</p>
                 </div>
               </div>
 

@@ -95,7 +95,7 @@ export function TodaySessions({ teacher = false, onPick }: { teacher?: boolean; 
         </ul>
       )}
       {sessions.length > SHOWN && (
-        <Link href="/dashboard/schedule" className="mt-2 block text-center text-xs font-semibold text-sky-700">{L(`All ${sessions.length} sessions in the calendar`, `كل الـ ${sessions.length} حصة في الجدول`)}</Link>
+        <Link href="/dashboard/schedule" className="mt-2 block text-center text-xs font-semibold text-sky-700">{L(`All ${sessions.length} sessions in the calendar`, `كل الـ ${arCount(sessions.length, AR_NOUN.session)} في الجدول`)}</Link>
       )}
     </section>
   )

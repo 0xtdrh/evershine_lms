@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { WalletLedger, type LedgerRow } from '@/components/wallet/WalletLedger'
 import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
+import { egp } from '@/lib/i18n/money'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { L } from '@/lib/i18n/client'
 
 interface WalletData {
@@ -63,16 +65,17 @@ export function StudentWalletCard({ studentId }: { studentId: string }) {
     onSuccess: (r) => {
       const t = r as { topUpId?: string; topUpNumber?: string; payments?: unknown[]; bonus?: number | null }
       if (mode === 'topup') {
-        notify.success(`Topped up (${t.topUpNumber})${t.payments?.length ? ` · ${t.payments.length} invoice(s) paid` : ''}${t.bonus ? ` · bonus ${t.bonus} EGP on the next invoice` : ''}`)
+        const n = t.payments?.length ?? 0
+        notify.success([L(`Topped up (${t.topUpNumber})`, `اتشحن (${t.topUpNumber})`), n && L(`invoices paid: ${n}`, `اتدفع ${arCount(n, AR_NOUN.invoice)}`), t.bonus && L(`bonus ${egp(t.bonus)} on the next invoice`, `هدية ${egp(t.bonus)} على الفاتورة الجاية`)].filter(Boolean).join(' · '))
         if (t.topUpId) window.open(`/topups/${t.topUpId}`, '_blank')
-      } else notify.success(mode === 'transfer' ? 'Moved to the sibling' : 'Withdrawal requested — waiting for approval')
+      } else notify.success(mode === 'transfer' ? L('Moved to the sibling', 'اتنقل لمحفظة الأخ') : L('Withdrawal requested — waiting for approval', 'طلب السحب اتبعت — مستني موافقة'))
       close(); refresh()
     },
-    onError: (e: Error) => notify.error(e.message || 'Could not do it'),
+    onError: (e: Error) => notify.error(e.message || L('Could not do it', 'ماتمّش')),
   })
 
   if (error || !data) return null
-  const title = mode === 'topup' ? 'Top up the wallet' : mode === 'transfer' ? 'Move to a sibling' : 'Ask for a withdrawal'
+  const title = mode === 'topup' ? L('Top up the wallet', 'شحن المحفظة') : mode === 'transfer' ? L('Move to a sibling', 'تحويل لأخ / أخت') : L('Ask for a withdrawal', 'طلب سحب')
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -100,15 +103,15 @@ export function StudentWalletCard({ studentId }: { studentId: string }) {
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
-              {mode === 'topup' && `The wallet then pays open invoices automatically, oldest first.${data.minimumTopUp ? ` Minimum ${data.minimumTopUp} EGP.` : ''}`}
-              {mode === 'transfer' && `Balance ${data.balance} EGP.`}
-              {mode === 'withdraw' && 'Needs approval. The fee depends on how the money goes back.'}
+              {mode === 'topup' && L('The wallet then pays open invoices automatically, oldest first.', 'المحفظة بعدها بتدفع الفواتير المفتوحة لوحدها، الأقدم الأول.') + (data.minimumTopUp ? L(` Minimum ${egp(data.minimumTopUp)}.`, ` أقل مبلغ ${egp(data.minimumTopUp)}.`) : '')}
+              {mode === 'transfer' && L(`Balance ${egp(data.balance)}.`, `الرصيد ${egp(data.balance)}.`)}
+              {mode === 'withdraw' && L('Needs approval. The fee depends on how the money goes back.', 'محتاج موافقة. والرسوم حسب طريقة رجوع الفلوس.')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">
             <div className="space-y-1"><Label>{L('Amount (EGP)', 'المبلغ (ج.م)')}</Label><Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
             {(mode === 'topup' || mode === 'withdraw') && (
-              <div className="space-y-1"><Label>{mode === 'topup' ? 'Paid by' : 'Money goes back by'}</Label><PaymentMethodSelect value={method} onValueChange={setMethod} /></div>
+              <div className="space-y-1"><Label>{mode === 'topup' ? L('Paid by', 'اتدفع عن طريق') : L('Money goes back by', 'الفلوس ترجع عن طريق')}</Label><PaymentMethodSelect value={method} onValueChange={setMethod} /></div>
             )}
             {mode === 'topup' && <div className="space-y-1"><Label>{L('Transaction no. (optional)', 'رقم العملية (اختياري)')}</Label><Input value={ref} onChange={(e) => setRef(e.target.value)} /></div>}
             {mode === 'transfer' && (

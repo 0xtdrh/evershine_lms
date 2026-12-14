@@ -71,7 +71,8 @@ export async function staffNames(userIds: string[]): Promise<Map<string, string>
     prisma.guardian.findMany(who),
   ])
   // final test 18/11: a parent's reply showed as "guardian_0111…@technova.local" — an internal sign-in address, never a name
-  const m = new Map(users.map((u) => [u.id, u.displayName || (u.email.endsWith('.local') ? '—' : u.email)]))
+  // 14/12 (owner: names only): an account with no name is «الإدارة», never its sign-in e-mail
+  const m = new Map(users.map((u) => [u.id, u.displayName || (u.email.endsWith('.local') ? '—' : 'الإدارة')]))
   for (const p of profiles.flat()) m.set(p.userId, `${p.firstName} ${p.lastName}`.trim())
   return m
 }

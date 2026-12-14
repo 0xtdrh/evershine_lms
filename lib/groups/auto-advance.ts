@@ -10,6 +10,7 @@
  *     cancels the unpaid invoice (lateNotContinuing).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { getRenewalSettings } from './renewal'
 import { syncGroupProgress } from './sync-progress'
@@ -67,7 +68,7 @@ export async function autoAdvanceGroups(opts: { onlyGroupId?: string } = {}): Pr
       })).catch(() => null)
       const left = leftOut.length ? ` · ${leftOut.length} left out` : ''
       await notifyUsers(await usersWithPermission('class_sections', 'update', g.campusId), 'GROUP_AUTO_MOVED', {
-        title: `${name}: moved to next month (${continuing.length})${left}`, titleAr: `${name}: اتنقل للشهر الجاي (${continuing.length} طالب)${leftOut.length ? ` · ${leftOut.length} مااتنقلوش` : ''}`,
+        title: `${name}: moved to next month (${continuing.length})${left}`, titleAr: `${name}: اتنقل للشهر الجاي (${arCount(continuing.length, AR_NOUN.student)})${leftOut.length ? ` · ${leftOut.length} مااتنقلوش` : ''}`,
         message: leftOut.length ? 'Some students were left out (not continuing / open request / unpaid fee): check them.' : 'Everyone continued.',
         messageAr: leftOut.length ? 'فيه طلاب مااتنقلوش (مش مكمّلين / طلب مفتوح / رسوم مش مدفوعة): راجعهم.' : 'الكل كمّل.', relatedId: newGroupId ?? g.id,
       }).catch(() => null)

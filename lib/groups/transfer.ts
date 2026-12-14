@@ -18,6 +18,7 @@ import { transferClosed } from './transfer-lock'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { isUniqueConflictOn } from '@/lib/ids/sequence'
 import { groupContext, typeMatchesScope } from '@/lib/discounts/engine'
@@ -539,12 +540,11 @@ export async function listTransfers(studentId: string) {
   const rows = await prisma.groupTransfer.findMany({ where: { studentId }, orderBy: { createdAt: 'desc' } })
   const groupIds = [...new Set(rows.flatMap((r) => [r.fromClassSectionId, r.toClassSectionId]))]
   const userIds = [...new Set(rows.map((r) => r.createdById))]
-  const [groups, users] = await Promise.all([
+  const [groups, names] = await Promise.all([
     prisma.classSection.findMany({ where: { id: { in: groupIds } }, select: { id: true, className: true, sectionName: true, campus: { select: { name: true } }, level: { select: { name: true, subject: { select: { name: true } } } } } }),
-    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } }),
+    staffNames(userIds), // the person's name, never the sign-in e-mail
   ])
   const g = new Map(groups.map((x) => [x.id, { label: `${x.className} ${x.sectionName}`.trim(), course: x.level?.subject?.name ?? null, level: x.level?.name ?? null, campus: x.campus?.name ?? null }]))
-  const u = new Map(users.map((x) => [x.id, x.email]))
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.createdAt,
@@ -558,6 +558,6 @@ export async function listTransfers(studentId: string) {
     cancelledAmount: Number(r.cancelledAmount),
     discountDecisions: r.discountDecisions,
     reason: r.reason,
-    by: u.get(r.createdById) ?? null,
+    by: names.get(r.createdById) ?? null,
   }))
 }

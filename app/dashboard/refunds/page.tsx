@@ -119,7 +119,7 @@ function RefundList({ status, canApprove }: { status: string; canApprove: boolea
       } else notify.success(v.action === 'approve' ? L('Refund approved', 'الاسترداد اتوافق عليه') : L('Refund rejected', 'الاسترداد اترفض'))
       qc.invalidateQueries()
     },
-    onError: (err: Error) => notify.error(err.message || 'Could not save'),
+    onError: (err: Error) => notify.error(err.message || L('Could not save', 'ماتحفظش')),
   })
   return (
     <Card>
@@ -167,7 +167,7 @@ function Rules({ canEdit }: { canEdit: boolean }) {
   const save = useMutation({
     mutationFn: (rs: Rule[]) => fetchApi<Rule[]>('/api/refunds/rules', { method: 'PUT', body: JSON.stringify({ rules: rs }) }),
     onSuccess: (rs) => { notify.success(L('Refund rules saved', 'قواعد الاسترداد اتحفظت')); setRules(rs); qc.invalidateQueries({ queryKey: ['refund-rules'] }) },
-    onError: (err: Error) => notify.error(err.message || 'Could not save'),
+    onError: (err: Error) => notify.error(err.message || L('Could not save', 'ماتحفظش')),
   })
   const listFor = useMemo(() => (scope: string) => {
     if (scope === 'TRACK') return options?.tracks ?? []

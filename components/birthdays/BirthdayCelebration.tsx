@@ -9,6 +9,7 @@
  * No sound. Nothing moves when the device asks for reduced motion. Not printed.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
@@ -113,8 +114,8 @@ export function BirthdayCelebration() {
   const names = kids.map((k) => k.name).join(L(' & ', ' و'))
   const title = self ? L(`Happy Birthday, ${self.name}! 🎂`, `كل سنة وإنت طيب يا ${self.name}! 🎂`) : L(`Today is ${names}'s birthday! 🎉`, `النهارده عيد ميلاد ${names}! 🎉`)
   const sub = self
-    ? (self.turns ? L(`You are ${self.turns} today. `, `النهارده تمّيت ${self.turns} سنة. `) : '') + L('Everyone at TechNova wishes you a wonderful year full of joy, learning and new inventions.', 'كلنا في TechNova بنتمنالك سنة حلوة مليانة فرحة وتعلّم واختراعات جديدة.')
-    : kids.map((k) => L(`${k.name} turns ${k.turns} today.`, `${k.name} تم ${k.turns} سنة النهارده.`)).join(' ') + L(' All of us at TechNova wish them a wonderful year.', ' كلنا في TechNova بنتمناله سنة حلوة.')
+    ? (self.turns ? L(`You are ${self.turns} today. `, `النهارده تمّيت ${arCount(self.turns, AR_NOUN.year)}. `) : '') + L('Everyone at TechNova wishes you a wonderful year full of joy, learning and new inventions.', 'كلنا في TechNova بنتمنالك سنة حلوة مليانة فرحة وتعلّم واختراعات جديدة.')
+    : kids.map((k) => L(`${k.name} turns ${k.turns} today.`, `${k.name} تم ${arCount(k.turns, AR_NOUN.year)} النهارده.`)).join(' ') + L(' All of us at TechNova wish them a wonderful year.', ' كلنا في TechNova بنتمناله سنة حلوة.')
   const cards = [...(self?.studentId ? [{ id: self.studentId, name: self.name }] : []), ...kids.map((k) => ({ id: k.studentId, name: k.name }))]
 
   return (

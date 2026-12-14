@@ -1,4 +1,5 @@
 'use client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { clearOfflineCopies } from '@/lib/portal/offline-copy'
 import { notify } from '@/lib/notify'
 
@@ -838,9 +839,9 @@ function NotificationBell() {
       const diffMs = now.getTime() - past.getTime()
       const diffMins = Math.floor(diffMs / 60000)
       if (diffMins < 1) return ar ? 'دلوقتي' : 'Just now'
-      if (diffMins < 60) return ar ? `من ${diffMins} دقيقة` : `${diffMins}m ago`
+      if (diffMins < 60) return ar ? `من ${arCount(diffMins, AR_NOUN.minute)}` : `${diffMins}m ago`
       const diffHours = Math.floor(diffMins / 60)
-      if (diffHours < 24) return ar ? `من ${diffHours} ساعة` : `${diffHours}h ago`
+      if (diffHours < 24) return ar ? `من ${arCount(diffHours, AR_NOUN.hour)}` : `${diffHours}h ago`
       const diffDays = Math.floor(diffHours / 24)
       if (diffDays === 1) return ar ? 'امبارح' : 'Yesterday'
       if (diffDays < 7) return ar ? `من ${diffDays} أيام` : `${diffDays}d ago`

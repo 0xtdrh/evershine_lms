@@ -73,7 +73,7 @@ export function PartnerContracts({ p, canEdit, canDelete }: { p: PartnerDetail; 
       fd.append('folder', s.folder); fd.append('allowed_formats', s.allowedFormats); fd.append('type', s.type)
       const res = await fetch(`https://api.cloudinary.com/v1_1/${s.cloudName}/auto/upload`, { method: 'POST', body: fd })
       const j = await res.json()
-      if (!res.ok) throw new Error(j?.error?.message || 'Upload failed')
+      if (!res.ok) throw new Error(j?.error?.message || L('Upload failed', 'الرفع فشل'))
       await fetchApi(`/api/partner-contracts/${contractId}/files`, { method: 'POST', body: JSON.stringify({ publicId: j.public_id, resourceType: j.resource_type, format: j.format, bytes: j.bytes, originalName: file.name }) })
       notify.success(L('File added', 'الملف اتضاف'))
       refresh()

@@ -5,6 +5,7 @@
  * WHERE each permission comes from, last activity, and the buttons: stop / activate, sign out everywhere, reset password
  * (credential management), change title (Super Admin), end of service (S307: one button with hand-over).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import Link from 'next/link'
 import { use, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -57,7 +58,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const title = useMutation({ mutationFn: (titleId: string | null) => fetchApi(`/api/users/${id}/job-title`, { method: 'PUT', body: JSON.stringify({ titleId }) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() }, onError: err })
   const endService = useMutation({
     mutationFn: () => fetchApi<{ tasks: number; crm: number; crmTasks: number; groups: number; grants: number }>(`/api/staff/${id}/end-service`, { method: 'POST', body: JSON.stringify({ ...end, handTo: end.handTo || null }) }),
-    onSuccess: (r) => { notify.success(L(`Service ended. Moved: ${r.tasks} tasks, ${r.crm + r.crmTasks} CRM, ${r.groups} groups.`, `الخدمة اتنهت. اتنقل: ${r.tasks} مهمة، ${r.crm + r.crmTasks} CRM، ${r.groups} جروب.`)); setEnding(false); refresh() },
+    onSuccess: (r) => { notify.success(L(`Service ended. Moved: ${r.tasks} tasks, ${r.crm + r.crmTasks} CRM, ${r.groups} groups.`, `الخدمة اتنهت. اتنقل: ${arCount(r.tasks, AR_NOUN.task)}، ${r.crm + r.crmTasks} CRM، ${arCount(r.groups, AR_NOUN.group)}.`)); setEnding(false); refresh() },
     onError: err,
   })
 

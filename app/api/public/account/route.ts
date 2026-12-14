@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   for (const l of [tries, made]) {
     if (!l.ok) {
       const mins = Math.max(1, Math.ceil((l.resetAt - Date.now()) / 60_000))
-      return errorResponse('RATE_LIMITED', `Too many sign-ups from this network. Try again in ${mins} minute(s) · محاولات كتير من الشبكة دي. جرّب تاني بعد ${mins} دقيقة`, 429, [{ retryAfter: new Date(l.resetAt).toISOString() }])
+      return errorResponse('RATE_LIMITED', `Too many sign-ups from this network. Try again in ${mins} minute(s) · محاولات كتير من الشبكة دي. جرّب تاني بعد ${arCount(mins, AR_NOUN.minute)}`, 429, [{ retryAfter: new Date(l.resetAt).toISOString() }])
     }
   }
   const settings = await getAccountsSettings()

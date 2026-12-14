@@ -4,6 +4,7 @@
  * Staff profile extras (owner 4/12): S306 «استلام موظف جديد» (steps + first-week tasks + a follow-up task for the manager)
  * and S310 «ملف الموظف» (hire date, contract, probation, papers kept privately in our database, alerts before the end).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -99,9 +100,9 @@ export function StaffFilePanel({ userId }: { userId: string }) {
       <p className="font-semibold text-slate-800">{L('Staff file', 'ملف الموظف')}</p>
       {data.alerts.map((a) => (
         <p key={a.key} className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          {a.kind === 'PROBATION_ENDING' ? L(`Probation ends on ${a.date} (${a.days} days): confirm or end.`, `فترة الاختبار بتخلص ${a.date} (فاضل ${a.days} يوم): ثبّت أو أنهي.`)
+          {a.kind === 'PROBATION_ENDING' ? L(`Probation ends on ${a.date} (${a.days} days): confirm or end.`, `فترة الاختبار بتخلص ${a.date} (فاضل ${arCount(a.days, AR_NOUN.day)}): ثبّت أو أنهي.`)
             : a.kind === 'CONTRACT_ENDED' ? L(`The contract ended on ${a.date}.`, `العقد خلص ${a.date}.`)
-              : L(`The contract ends on ${a.date} (${a.days} days): renew or end.`, `العقد بيخلص ${a.date} (فاضل ${a.days} يوم): جدّد أو أنهي.`)}
+              : L(`The contract ends on ${a.date} (${a.days} days): renew or end.`, `العقد بيخلص ${a.date} (فاضل ${arCount(a.days, AR_NOUN.day)}): جدّد أو أنهي.`)}
         </p>
       ))}
       <div className="grid gap-2 sm:grid-cols-2">

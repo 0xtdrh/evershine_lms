@@ -4,6 +4,7 @@
  * says what the staff member should do now; the first contact is due 2 WORKING hours after a family arrives.
  * Tests: tests/crm-journey.test.ts.
  */
+import { SOURCE_LABEL, type VisitSource } from '../site/visit-rules'
 import { cairoOffsetHours } from '../dates/cairo'
 
 // ── the journey (it follows real events) ────────────────────────────────────
@@ -142,4 +143,20 @@ export function nextStep(l: LeadState, now: Date, wh: WorkHours = DEFAULT_HOURS,
 /** «Your work today» order: urgent first, then the hottest, then the oldest. */
 export function workOrder<T extends { step: NextStep; score: number; createdAt: Date }>(rows: T[]): T[] {
   return [...rows].filter((r) => r.step.key !== 'NONE').sort((a, b) => Number(b.step.urgent) - Number(a.step.urgent) || b.score - a.score || a.createdAt.getTime() - b.createdAt.getTime())
+}
+
+/** Where a customer came from, in plain words (the file showed «REGISTER» and «TEST:track-x», final test 14/12). Unknown = as it is. */
+const SOURCE_NAMES: Record<string, [en: string, ar: string]> = {
+  SIGNUP: ['Family account on the website', 'حساب العيلة من الموقع'], REGISTER: ['Registration page', 'صفحة التسجيل'], CALLBACK: ['«Call me» on the website', '«كلّموني» من الموقع'],
+  BRANCH_DESK: ['Registered at the branch', 'تسجيل في الفرع'], PARTNER: ['Through a partner', 'عن طريق شريك'], STAFF: ['Added by the team', 'ضافه موظف'],
+  WEBSITE: ['Website request', 'طلب من الموقع'], FAMILY_ACCOUNT: ['Family account', 'حساب العيلة'], WINBACK: ['Win-back', 'رجوع طالب قديم'], TEST: ['Track / level test', 'اختبار المسار أو المستوى'],
+  FORM: ['A form', 'فورم'], FAMILY: ['Family account', 'حساب العيلة'],
+}
+export function sourceName(source: string | null | undefined, ar: boolean): string {
+  if (!source) return '—'
+  const [head] = source.split(':')
+  const known = SOURCE_NAMES[head.toUpperCase()]
+  if (known) return known[ar ? 1 : 0]
+  const site = SOURCE_LABEL[source.toUpperCase() as VisitSource]
+  return site ? (ar ? site.ar : site.en) : source
 }

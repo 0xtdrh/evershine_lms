@@ -12,6 +12,7 @@ import { KeyRound } from 'lucide-react'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { AccessDenied } from '@/components/AccessDenied'
 import { ask } from '@/components/ui/confirm-dialog'
 import { RESOURCE_META, resourceName, roleName, ACTION_AR } from '@/lib/admin/permission-labels'
@@ -76,7 +77,7 @@ export default function TemporaryPermissionsPage() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-slate-600">{L('Until', 'لحد')}</span>
           <input type="datetime-local" className="h-11 rounded-xl border border-slate-200 px-3" value={endsAt} min={inDays(0)} max={inDays(30)} onChange={(e) => setEndsAt(e.target.value)} />
-          {[1, 3, 7, 14].map((n) => <button key={n} type="button" onClick={() => setEndsAt(inDays(n))} className="h-9 rounded-lg border border-slate-200 px-2 text-xs">{L(`${n} day(s)`, `${n} يوم`)}</button>)}
+          {[1, 3, 7, 14].map((n) => <button key={n} type="button" onClick={() => setEndsAt(inDays(n))} className="h-9 rounded-lg border border-slate-200 px-2 text-xs">{L(`${n} day(s)`, arCount(n, AR_NOUN.day))}</button>)}
         </div>
         <input className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" maxLength={300} placeholder={L('Why? (e.g. the accountant is on leave)', 'ليه؟ (مثلاً المحاسب في أجازة)')} value={reason} onChange={(e) => setReason(e.target.value)} />
         <button type="button" disabled={!user || !resource || !actions.length || reason.trim().length < 3 || give.isPending} onClick={async () => { if (await ask(L(`Give ${user!.name || user!.email} this permission until ${fmt(new Date(endsAt).toISOString())}?`, `تدي ${user!.name || user!.email} الصلاحية دي لحد ${fmt(new Date(endsAt).toISOString())}؟`), { yes: L('Give', 'إدّي') })) give.mutate() }} className="min-h-11 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{L('Give the permission', 'إدّي الصلاحية')}</button>

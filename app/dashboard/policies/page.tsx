@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -18,6 +19,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 import { campusLabel } from '@/lib/places/label'
 
 type FeePolicy = {
@@ -130,7 +132,7 @@ export default function PoliciesPage() {
         }),
       }),
     onSuccess: () => {
-      notify.success(editingFeeId ? 'Fee penalty policy updated' : 'Fee penalty policy created')
+      notify.success(editingFeeId ? L('Fee penalty policy updated', 'سياسة غرامة المصاريف اتعدّلت') : L('Fee penalty policy created', 'سياسة غرامة المصاريف اتعملت'))
       setEditingFeeId(null)
       qc.invalidateQueries({ queryKey: ['fee-policies'] })
     },
@@ -182,7 +184,7 @@ export default function PoliciesPage() {
         }),
       }),
     onSuccess: () => {
-      notify.success(editingTeacherId ? 'Teacher lateness policy updated' : 'Teacher lateness policy created')
+      notify.success(editingTeacherId ? L('Teacher lateness policy updated', 'سياسة تأخير المدربين اتعدّلت') : L('Teacher lateness policy created', 'سياسة تأخير المدربين اتعملت'))
       setEditingTeacherId(null)
       qc.invalidateQueries({ queryKey: ['teacher-policies'] })
     },
@@ -272,10 +274,10 @@ export default function PoliciesPage() {
                         onChange={(e) => setFeeForm({ ...feeForm, leavePenaltyAmount: Number(e.target.value) })} />
                     </div>
                   </div>
-                  <p className="text-xs text-indigo-500 mt-1.5">Approved student leave is recorded for reporting only. Student penalties are based on ABSENT attendance, not leave approvals. Emergency &amp; Sick leaves are exempt.</p>
+                  <p className="text-xs text-indigo-500 mt-1.5">{L('Approved student leave is recorded for reporting only. Student penalties are based on absence, not leave. Emergency and sick leave are exempt.', 'إجازة الطالب بتتسجّل للتقارير بس. غرامة الطالب على الغياب مش على الإجازة. الإجازة الطارئة والمرضي من غير غرامة.')}</p>
                 </div>
                 <Button onClick={() => createFee.mutate()} disabled={createFee.isPending}>
-                  {createFee.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : editingFeeId ? 'Update fee policy' : 'Save fee policy'}
+                  {createFee.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : editingFeeId ? L('Update fee policy', 'احفظ التعديل') : L('Save fee policy', 'احفظ السياسة')}
                 </Button>
                 {editingFeeId && <Button variant="outline" onClick={() => setEditingFeeId(null)}>{L('Cancel edit', 'إلغاء التعديل')}</Button>}
               </CardContent>
@@ -305,15 +307,15 @@ export default function PoliciesPage() {
                       {feePolicies!.map((p: FeePolicy) => (
                         <TableRow key={p.id}>
                           <TableCell className="text-sm">
-                            {p.campus?.name ?? 'Global'}
+                            {p.campus?.name ?? L('Everywhere', 'كل الأماكن')}
                           </TableCell>
-                          <TableCell>{p.graceDays}d</TableCell>
+                          <TableCell>{L(`${p.graceDays} days`, arCount(p.graceDays, AR_NOUN.day))}</TableCell>
                           <TableCell>
-                            {p.penaltyType === 'FIXED' ? `EGP ${p.penaltyValue}` : `${p.penaltyValue}%`}
-                            {p.maxPenalty != null ? ` (max ${p.maxPenalty})` : ''}
+                            {p.penaltyType === 'FIXED' ? egp(p.penaltyValue) : `${p.penaltyValue}%`}
+                            {p.maxPenalty != null ? L(` (max ${p.maxPenalty})`, ` (بحد أقصى ${p.maxPenalty})`) : ''}
                           </TableCell>
                           <TableCell className="text-indigo-700 font-semibold">{p.allowedLeavesPerMonth ?? 1}{L('/mo', '/شهر')}</TableCell>
-                          <TableCell className="text-red-600 font-semibold">{L('EGP', 'ج.م')} {Number(p.leavePenaltyAmount ?? 0).toLocaleString('en-US')}</TableCell>
+                          <TableCell className="text-red-600 font-semibold">{egp(Number(p.leavePenaltyAmount ?? 0))}</TableCell>
                           <TableCell>
                             <Button size="sm" variant="outline" className="mr-2" onClick={() => {
                               setEditingFeeId(p.id)
@@ -396,10 +398,10 @@ export default function PoliciesPage() {
                         onChange={(e) => setTeacherForm({ ...teacherForm, leavePenaltyAmount: Number(e.target.value) })} />
                     </div>
                   </div>
-                  <p className="text-xs text-emerald-600 mt-1.5">A late check-in after the configured grace and beyond free passes creates a pending salary assessment. One approved leave/month is allowed by default; excess approved leave creates a pending assessment. Emergency &amp; Sick leaves are exempt.</p>
+                  <p className="text-xs text-emerald-600 mt-1.5">{L('Arriving late after the grace time and the free passes makes a salary deduction that waits for approval. One approved leave a month is free; more than that also makes one. Emergency and sick leave are exempt.', 'التأخير بعد فترة السماح والمرات المجانية بيعمل خصم من المرتب مستني موافقة. إجازة واحدة في الشهر مسموحة، والزيادة بتعمل خصم مستني برضه. الإجازة الطارئة والمرضي من غير خصم.')}</p>
                 </div>
                 <Button onClick={() => createTeacher.mutate()} disabled={createTeacher.isPending}>
-                  {createTeacher.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : editingTeacherId ? 'Update teacher policy' : 'Save teacher policy'}
+                  {createTeacher.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : editingTeacherId ? L('Update teacher policy', 'احفظ التعديل') : L('Save teacher policy', 'احفظ السياسة')}
                 </Button>
                 {editingTeacherId && <Button variant="outline" onClick={() => setEditingTeacherId(null)}>{L('Cancel edit', 'إلغاء التعديل')}</Button>}
               </CardContent>
@@ -428,14 +430,14 @@ export default function PoliciesPage() {
                     <TableBody>
                       {teacherPolicies!.map((p: TeacherPolicy) => (
                         <TableRow key={p.id}>
-                          <TableCell>{p.campus?.name ?? 'Global'}</TableCell>
+                          <TableCell>{p.campus?.name ?? L('Everywhere', 'كل الأماكن')}</TableCell>
                           <TableCell className="text-sm">
                             {L('After', 'بعد')} {p.lateThreshold} {L('lates/mo:', 'تأخير/شهر:')}{' '}
-                            {p.penaltyType === 'FIXED' ? `EGP ${p.penaltyValue}` : `${p.penaltyValue}% salary`}
+                            {p.penaltyType === 'FIXED' ? egp(p.penaltyValue) : L(`${p.penaltyValue}% salary`, `${p.penaltyValue}% من المرتب`)}
                             {p.repeatMultiplier ? ` ×${p.repeatMultiplier}` : ''}
                           </TableCell>
                           <TableCell className="text-emerald-700 font-semibold">{p.allowedLeavesPerMonth ?? 1}{L('/mo', '/شهر')}</TableCell>
-                          <TableCell className="text-red-600 font-semibold">{L('EGP', 'ج.م')} {Number(p.leavePenaltyAmount ?? 0).toLocaleString('en-US')}</TableCell>
+                          <TableCell className="text-red-600 font-semibold">{egp(Number(p.leavePenaltyAmount ?? 0))}</TableCell>
                           <TableCell className="text-emerald-700 font-semibold">{p.lateGraceMinutes ?? 25}m / {p.freeLatePasses ?? 0}</TableCell>
                           <TableCell>
                             <Button size="sm" variant="outline" className="mr-2" onClick={() => {

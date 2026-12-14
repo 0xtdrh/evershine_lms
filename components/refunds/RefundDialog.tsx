@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { Loader2 } from 'lucide-react'
+import { egp } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 
 interface Suggestion {
@@ -28,7 +30,7 @@ interface Suggestion {
   maxRefundable: number
 }
 
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
+const money = (n: number) => egp(n)
 
 /** Refund for one invoice: the system suggests the amount, staff confirm. */
 export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -80,7 +82,7 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{L('Refund', 'استرداد')}</DialogTitle>
-          <DialogDescription>Money back, or credit in the student&apos;s wallet for the next invoices.</DialogDescription>
+          <DialogDescription>{L("Money back, or credit in the student's wallet for the next invoices.", 'فلوس ترجع، أو رصيد في محفظة الطالب للفواتير الجاية.')}</DialogDescription>
         </DialogHeader>
         {isLoading || !s ? (
           <p className="text-sm text-muted-foreground">{L('Calculating…', 'بيحسب…')}</p>
@@ -94,7 +96,7 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
               <div className="flex justify-between"><span>{L('Paid on this invoice', 'المدفوع على الفاتورة دي')}</span><span className="font-mono">{money(s.netPaid)}</span></div>
               <div className="flex justify-between">
                 <span>
-                  {s.sessionsCounted} {L('session(s)', 'حصة')} {s.basis === 'OPENED' ? L('lesson(s) opened', 'درس اتفتح') : s.basis === 'HELD' ? L('held', 'اتعملت') : L('attended', 'حضرها')}
+                  {L(`${s.sessionsCounted} session(s)`, arCount(s.sessionsCounted, AR_NOUN.session))} {s.basis === 'OPENED' ? L('lesson(s) opened', 'درس اتفتح') : s.basis === 'HELD' ? L('held', 'اتعملت') : L('attended', 'حضرها')}
                   {s.sessionsInCycle ? ` × ${money(s.perSession)}` : ''}
                 </span>
                 <span className="font-mono">- {money(s.deduction)}</span>

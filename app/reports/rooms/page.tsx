@@ -5,6 +5,7 @@
  * Every room of a place × weekday with the groups in it, hours booked per week. Data: /api/places/[campusId]/rooms.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -50,7 +51,7 @@ function View() {
             <img src="/brand/bglogo.png" alt="TechNova" className="h-10 w-auto" />
             <div className="text-end">
               <h1 className="text-lg font-bold" style={{ color: '#1B4F8A' }}>{L('Room usage', 'إشغال القاعات')}</h1>
-              <p className="text-xs text-gray-600">{data.campus.name} · {L('a session =', 'الحصة =')} {data.settings.sessionMinutes} {L('min', 'دقيقة')}</p>
+              <p className="text-xs text-gray-600">{data.campus.name} · {L('a session =', 'الحصة =')} {L(`${data.settings.sessionMinutes} min`, arCount(data.settings.sessionMinutes, AR_NOUN.minute))}</p>
             </div>
           </div>
           {data.campus.roomMode !== 'FIXED' && <p className="py-6 text-center text-gray-500">{data.campus.roomMode === 'DAILY' ? L('This place keeps only a number of rooms per day.', 'المكان ده مسجّل عدد قاعات لكل يوم بس.') : L('This place does not keep rooms.', 'المكان ده مش مسجّل قاعاته.')}</p>}
@@ -73,7 +74,7 @@ function View() {
                   })}
                 </tbody>
               </table>
-              {data.unplaced > 0 && <p className="mt-2 text-xs text-amber-700">⚠ {L(`${data.unplaced} weekly branch session(s) have no room.`, `${data.unplaced} حصة أسبوعية في الفرع ملهاش قاعة.`)}</p>}
+              {data.unplaced > 0 && <p className="mt-2 text-xs text-amber-700">⚠ {L(`${data.unplaced} weekly branch session(s) have no room.`, `${arCount(data.unplaced, AR_NOUN.session)} أسبوعية في الفرع ملهاش قاعة.`)}</p>}
             </div>
           )}
           <p className="mt-6 text-center text-xs text-gray-400">TechNova · {cairoToday()}</p>

@@ -50,7 +50,7 @@ export function StudentAdminToolbar({
       qc.invalidateQueries({ queryKey: ['student', studentId] })
       router.refresh()
     } catch (err: unknown) {
-      notify.error(err instanceof Error ? err.message : 'Failed')
+      notify.error(err instanceof Error ? err.message : L('Failed', 'ماتمّش'))
     } finally {
       setBusy(false)
     }
@@ -64,7 +64,7 @@ export function StudentAdminToolbar({
       qc.invalidateQueries({ queryKey: ['student', studentId] })
       router.refresh()
     } catch (err: unknown) {
-      notify.error(err instanceof Error ? err.message : 'Failed')
+      notify.error(err instanceof Error ? err.message : L('Failed', 'ماتمّش'))
     } finally {
       setBusy(false)
     }

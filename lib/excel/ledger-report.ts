@@ -9,6 +9,7 @@ export interface LedgerEntry {
   id: string
   type: string       // "OPERATIONAL_EXPENSE" | "SALARY"
   category: string   // e.g. "UTILITIES", "SALARY"
+  categoryAr?: string // the same name in Arabic (screen only)
   payee: string      // Payee name / employee name
   method: string     // Cash, Bank Transfer, etc.
   reference: string  // transaction ID, account number, cheque number

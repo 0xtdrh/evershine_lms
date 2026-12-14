@@ -1,4 +1,5 @@
 /** 6-4 CRM: the people a file can be given to + the places (inside the viewer's places). crm:read. */
+import { accountName } from '@/lib/staff/account-name'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { prisma } from '@/lib/prisma'
 import { successResponse } from '@/lib/api-response'
@@ -17,6 +18,6 @@ export async function GET() {
       prisma.campus.findMany({ where: p.all ? {} : { id: { in: p.campusIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     ])
     const names = await staffNames(people.map((u) => u.id)) // the person's name, never the e-mail
-    return successResponse({ people: people.map((u) => ({ id: u.id, name: names.get(u.id) || u.displayName || u.email, role: u.role })), campuses, me: user!.id })
+    return successResponse({ people: people.map((u) => ({ id: u.id, name: names.get(u.id) || accountName(u), role: u.role })), campuses, me: user!.id })
   } catch (e) { return fail(e) }
 }

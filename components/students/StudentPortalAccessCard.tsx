@@ -66,7 +66,7 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
         body: JSON.stringify(t.target === 'guardian' ? { target: 'guardian', guardianId: t.guardianId } : { target: 'student' }),
       }),
     onSuccess: (r) => setIssued(r),
-    onError: (err: Error) => notify.error(err.message || 'Could not create a temporary password'),
+    onError: (err: Error) => notify.error(err.message || L('Could not create a temporary password', 'الباسورد المؤقت ماتعملش')),
   })
 
   if (!perms?.permissions?.account_management?.includes('update') && !perms?.permissions?.students?.includes('update')) return null
@@ -154,7 +154,7 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2">
                 <div className="min-w-0">
-                  <div className="text-xs text-muted-foreground">{issued.target === 'guardian' ? 'Login (phone)' : 'Login'}</div>
+                  <div className="text-xs text-muted-foreground">{issued.target === 'guardian' ? L('Login (phone)', 'الدخول (الموبايل)') : L('Login', 'الدخول')}</div>
                   <div className="break-all font-mono text-sm">{issued.loginId}</div>
                   <div className="mt-1 text-xs text-muted-foreground">{L('Password', 'الباسورد')}</div>
                   <div className="select-all font-mono text-lg font-semibold">{issued.password}</div>
@@ -193,7 +193,7 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
                     </a>
                   </Button>
                 ) : (
-                  <span className="self-center text-xs text-muted-foreground">No valid phone number for WhatsApp; copy the message instead.</span>
+                  <span className="self-center text-xs text-muted-foreground">{L('No valid phone number for WhatsApp; copy the message instead.', 'مفيش رقم واتساب صحيح — انسخ الرسالة بدل كده.')}</span>
                 )}
               </div>
             </div>

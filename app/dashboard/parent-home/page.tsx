@@ -9,6 +9,7 @@
  * 3) the children (light cards, fixed order oldest first + highlight S588) → «أولادي».  4) new this week.  5) getting started.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Thumb } from '@/components/ui/thumb'
 import { AppCard } from '@/components/pwa/AppCard'
 import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
@@ -97,7 +98,7 @@ function startsIn(date: string, time: string, today: string): string | null {
   const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
   const d = toMin(time) - toMin(now)
   if (d <= 0) return d > -90 ? L('now', 'دلوقتي') : null
-  if (d < 60) return L(`in ${d} min`, d === 1 ? 'بعد دقيقة' : d === 2 ? 'بعد دقيقتين' : d <= 10 ? `بعد ${d} دقايق` : `بعد ${d} دقيقة`)
+  if (d < 60) return L(`in ${d} min`, d === 1 ? 'بعد دقيقة' : d === 2 ? 'بعد دقيقتين' : d <= 10 ? `بعد ${d} دقايق` : `بعد ${arCount(d, AR_NOUN.minute)}`)
   const h = Math.round(d / 60)
   return L(h === 1 ? 'in 1 hour' : `in ${h} hours`, h === 1 ? 'بعد ساعة' : h === 2 ? 'بعد ساعتين' : `بعد ${h} ساعات`)
 }
@@ -134,7 +135,7 @@ function NeedRow({ n, ar, onOpen }: { n: Need; ar: boolean; onOpen: (k: 'RENEWAL
         <Receipt className={`h-5 w-5 shrink-0 ${n.late ? 'text-rose-600' : 'text-amber-600'}`} aria-hidden />
         <div className="min-w-0">
           <p className={`truncate text-sm font-semibold ${n.late ? 'text-rose-800' : 'text-amber-900'}`}>{L(`${n.child}'s fees · ${money(n.amount)} EGP`, `مصاريف ${n.child} · ${money(n.amount)} ج`)}</p>
-          <p className={`text-xs ${n.late ? 'text-rose-700' : 'text-amber-800'}`}>{n.late ? L(`${-n.daysLeft} day(s) late`, `متأخرة ${-n.daysLeft} يوم`) : n.daysLeft === 0 ? L('due today', 'آخر يوم النهارده') : L(`${n.daysLeft} day(s) left`, `باقي ${n.daysLeft} يوم`)}</p>
+          <p className={`text-xs ${n.late ? 'text-rose-700' : 'text-amber-800'}`}>{n.late ? L(`${-n.daysLeft} day(s) late`, `متأخرة ${-n.daysLeft} يوم`) : n.daysLeft === 0 ? L('due today', 'آخر يوم النهارده') : L(`${n.daysLeft} day(s) left`, `باقي ${arCount(n.daysLeft, AR_NOUN.day)}`)}</p>
         </div>
         <Link href={`/dashboard/fees/${n.id}`} className={`${btn} text-white`} style={{ background: NAVY }}>{L('Pay', 'ادفع')}</Link>
       </div>

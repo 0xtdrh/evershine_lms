@@ -43,6 +43,7 @@ import { getCanonicalStudentClassSection, type EnrollmentRecord } from '@/lib/ac
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { useAfterPayment } from '@/lib/fees/use-after-payment'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
@@ -434,11 +435,11 @@ export default function FeesManagementPage() {
               </Link>
             ) },
             { key: 'month', header: L('Month', 'الشهر'), className: 'text-sm', cell: (fee) => L(fee.month, cycleLabel(fee.month, 'ar')) },
-            { key: 'total', header: L('Total', 'الإجمالي'), className: 'text-sm font-medium', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.totalAmount).toLocaleString('en-US')}` },
-            { key: 'paid', header: L('Paid', 'المدفوع'), className: 'text-sm text-green-700', cell: (fee) => `${L('EGP', 'ج.م')} ${Number(fee.paidAmount).toLocaleString('en-US')}` },
+            { key: 'total', header: L('Total', 'الإجمالي'), className: 'text-sm font-medium', cell: (fee) => egp(Number(fee.totalAmount)) },
+            { key: 'paid', header: L('Paid', 'المدفوع'), className: 'text-sm text-green-700', cell: (fee) => egp(Number(fee.paidAmount)) },
             { key: 'balance', compact: true, header: L('Balance', 'الباقي'), cell: (fee) => {
               const balance = feeBalance(fee)
-              return <span className={`text-sm font-medium ${balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>{balance > 0 ? `${L('EGP', 'ج.م')} ${balance.toLocaleString('en-US')}` : '—'}</span>
+              return <span className={`text-sm font-medium ${balance > 0 ? 'text-red-600' : 'text-gray-400'}`}>{balance > 0 ? egp(balance) : '—'}</span>
             } },
             { key: 'due', compact: true, header: L('Due date', 'ميعاد الدفع'), cell: (fee) => (
               <span className={`text-xs ${feeOverdue(fee) ? 'text-red-600 font-medium' : 'text-gray-500'}`}>

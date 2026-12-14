@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * Step 4 (owner 4/12, docs/design-step4.md) — temporary permissions, pure rules.
  * A Super Admin or an Admin gives a staff member an extra permission until a date (max 30 days); it ends by itself.
@@ -27,7 +28,7 @@ export function grantProblem(g: GrantInput, now: Date, granterHas: (resource: st
   if (!g.actions.length) return 'Pick at least one action · اختار صلاحية واحدة على الأقل'
   if (g.reason.trim().length < 3) return 'Write the reason · اكتب السبب'
   if (g.endsAt.getTime() <= now.getTime()) return 'The end must be in the future · النهاية لازم تكون بعد دلوقتي'
-  if (g.endsAt.getTime() - now.getTime() > MAX_DAYS * DAY + 60_000) return `At most ${MAX_DAYS} days · ${MAX_DAYS} يوم بالكتير`
+  if (g.endsAt.getTime() - now.getTime() > MAX_DAYS * DAY + 60_000) return `At most ${MAX_DAYS} days · ${arCount(MAX_DAYS, AR_NOUN.day)} بالكتير`
   if (g.granter.role !== 'SUPER_ADMIN') {
     const missing = g.actions.filter((a) => !granterHas(g.resource, a))
     if (missing.length) return `You do not have this permission yourself (${missing.join(', ')}) · الصلاحية دي مش عندك إنت نفسك`

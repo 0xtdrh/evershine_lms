@@ -87,13 +87,13 @@ export default function TeacherCapabilitiesPage() {
       notify.success(L('Added', 'اتضاف'))
       setQualTrackId(''); setQualCourseId(''); setQualLevelId('')
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to add')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to add', 'ماتضافش'))),
   })
 
   const removeQualifiedMutation = useMutation({
     mutationFn: (rowId: string) => fetchApi(`/api/teachers/${params.id}/qualified-subjects?rowId=${rowId}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teacher-qualified', params.id] }),
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to remove')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to remove', 'ماتشالش'))),
   })
 
   // ── Credentials ───────────────────────────────────────────────────────
@@ -123,13 +123,13 @@ export default function TeacherCapabilitiesPage() {
       notify.success(L('Added', 'اتضاف'))
       setCredTitle(''); setCredInstitution(''); setCredDate('')
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to add')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to add', 'ماتضافش'))),
   })
 
   const removeCredentialMutation = useMutation({
     mutationFn: (rowId: string) => fetchApi(`/api/teachers/${params.id}/credentials?rowId=${rowId}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['teacher-credentials', params.id] }),
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to remove')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to remove', 'ماتشالش'))),
   })
 
   return (

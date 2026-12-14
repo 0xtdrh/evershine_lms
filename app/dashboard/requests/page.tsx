@@ -6,6 +6,7 @@
  * parent) for himself. Mobile first.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -49,7 +50,7 @@ function SuggestionList({ items, pick, value }: { items: Suggestion[]; pick: (id
           <p className="text-sm font-semibold text-slate-900">{g.label} · {g.online ? L('Online', 'أونلاين') : g.place}</p>
           <p className="text-xs text-slate-500">{slotText(g.slots) || '—'}</p>
           <p className={`mt-1 text-xs ${g.fit === 'SAME_POINT' ? 'text-emerald-700' : 'text-slate-600'}`}>
-            {g.fit === 'SAME_POINT' ? L('At the same point ✓', 'عند نفس النقطة ✓') : g.gap > 0 ? L(`${g.gap} session(s) ahead — the missed lessons open for catching up`, `سابق بـ ${g.gap} حصة — الدروس اللي فاتت بتتفتح يذاكرها`) : L(`${-g.gap} session(s) behind — repeats a little`, `ورا بـ ${-g.gap} حصة — هيعيد شوية`)}
+            {g.fit === 'SAME_POINT' ? L('At the same point ✓', 'عند نفس النقطة ✓') : g.gap > 0 ? L(`${g.gap} session(s) ahead — the missed lessons open for catching up`, `سابق بـ ${arCount(g.gap, AR_NOUN.session)} — الدروس اللي فاتت بتتفتح يذاكرها`) : L(`${-g.gap} session(s) behind — repeats a little`, `ورا بـ ${-g.gap} حصة — هيعيد شوية`)}
             {g.full ? ` · ${L('full: waiting list', 'مليان: انتظار')}` : ''}
           </p>
         </button>
@@ -172,7 +173,7 @@ export default function RequestsPage() {
                 <option value="">{L('Why?', 'ليه؟')}</option>
                 {REASONS.map((r) => <option key={r} value={r}>{L(REASON_LABEL[r].en, REASON_LABEL[r].ar)}</option>)}
               </select>
-              {kind === 'FREEZE' && <label className="block space-y-1 text-sm"><span>{L(`Expected return day (up to ${v.settings.freezeMaxDays} days)`, `يوم الرجوع المتوقع (لحد ${v.settings.freezeMaxDays} يوم)`)}</span><DateInput className="h-11 w-full" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} /></label>}
+              {kind === 'FREEZE' && <label className="block space-y-1 text-sm"><span>{L(`Expected return day (up to ${v.settings.freezeMaxDays} days)`, `يوم الرجوع المتوقع (لحد ${arCount(v.settings.freezeMaxDays, AR_NOUN.day)})`)}</span><DateInput className="h-11 w-full" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} /></label>}
               {kind !== 'CHANGE' && (
                 <div className="space-y-1 text-sm">
                   <label className="flex min-h-10 items-center gap-2"><input type="radio" checked={timing === 'CYCLE_END'} onChange={() => setTiming('CYCLE_END')} /> {L(`At the end of the paid month${g?.endsAt ? ` (${day(g.endsAt, ar)})` : ''}`, `آخر الشهر المدفوع${g?.endsAt ? ` (${day(g.endsAt, ar)})` : ''}`)}</label>

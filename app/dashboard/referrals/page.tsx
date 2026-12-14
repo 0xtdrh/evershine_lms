@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Award, Gift, Loader2 } from 'lucide-react'
+import { egp } from '@/lib/i18n/money'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface Report {
@@ -108,7 +109,7 @@ export default function ReferralsPage() {
                       <td>{r.student ? <Link href={`/dashboard/students/${r.student.id}`} className="text-indigo-700 hover:underline">{r.student.name}</Link> : '—'}</td>
                       <td>{r.referrer?.name ?? '—'} <span className="text-xs text-slate-400">{r.referrer?.phone}</span></td>
                       <td className="font-mono text-xs">{r.code}</td>
-                      <td>{r.status === 'REWARDED' ? (r.reward ? `🎁 ${r.reward} EGP` : L('paid ✓', 'دفع ✓')) : r.status === 'PENDING' ? L('waiting for first payment', 'مستني أول دفعة') : r.status === 'REVOKED' ? L('reward taken back (money returned)', 'المكافأة اتسحبت (الفلوس اترجعت)') : r.status}</td>
+                      <td>{r.status === 'REWARDED' ? (r.reward ? `🎁 ${egp(r.reward)}` : L('paid ✓', 'دفع ✓')) : r.status === 'PENDING' ? L('waiting for first payment', 'مستني أول دفعة') : r.status === 'REVOKED' ? L('reward taken back (money returned)', 'المكافأة اتسحبت (الفلوس اترجعت)') : r.status}</td>
                     </tr>
                   ))}
                 </tbody>

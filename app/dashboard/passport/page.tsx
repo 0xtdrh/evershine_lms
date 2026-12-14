@@ -250,7 +250,7 @@ export default function PassportPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base"><Share2 className="h-4 w-4" /> {L('Share the passport', 'شارك الجواز')}</CardTitle>
-            <CardDescription>{L(`A link for a school or family, open for ${p.shareDays} days; you can stop it any time. It never shows phone numbers, money, grades or attendance.`, `لينك لمدرسة أو للعيلة، مفتوح ${p.shareDays} يوم وتقدر توقفه في أي وقت. عمره ما بيظهر فيه أرقام تليفونات ولا فلوس ولا درجات ولا حضور.`)}</CardDescription>
+            <CardDescription>{L(`A link for a school or family, open for ${p.shareDays} days; you can stop it any time. It never shows phone numbers, money, grades or attendance.`, `لينك لمدرسة أو للعيلة، مفتوح ${arCount(p.shareDays, AR_NOUN.day)} وتقدر توقفه في أي وقت. عمره ما بيظهر فيه أرقام تليفونات ولا فلوس ولا درجات ولا حضور.`)}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex flex-wrap items-center gap-4">

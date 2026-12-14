@@ -9,8 +9,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Loader2, ArrowLeft, Download, Eye } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
-import { formatCurrency } from '@/lib/utils'
+import { formatMoneyL as formatCurrency } from '@/lib/i18n/money'
 import { FeeDownloadPreview, type FeeInvoicePreview } from '@/components/fees/FeeDownloadPreview'
+import { statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface FeeDownloadPageProps {
@@ -128,7 +129,7 @@ export default function FeeDownloadPage({ params }: FeeDownloadPageProps) {
               </div>
               <div className="rounded-3xl bg-white p-4 border border-slate-200">
                 <p className="text-xs uppercase tracking-[0.32em] text-slate-500">{L('Status', 'الحالة')}</p>
-                <p className="mt-2 font-semibold text-slate-900">{invoice.status}</p>
+                <p className="mt-2 font-semibold text-slate-900">{statusName(invoice.status)}</p>
               </div>
             </div>
           </div>

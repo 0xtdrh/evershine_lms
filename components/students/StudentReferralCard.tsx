@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Gift } from 'lucide-react'
+import { egp } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 
 interface Ref { id: string; code: string; status: string; reward: number; createdAt: string; referrer: { name: string; phone: string } | null }
@@ -30,8 +31,8 @@ export function StudentReferralCard({ studentId, canLink }: { studentId: string;
       <CardContent className="text-sm">
         {data ? (
           <p>
-            {L('Referred by', 'رشّحه')} <strong>{data.referrer?.name ?? '—'}</strong> ({data.referrer?.phone}) · code {data.code} ·{' '}
-            {data.status === 'REWARDED' ? (data.reward ? `reward ${data.reward} EGP given` : 'done (no reward was switched on)') : 'reward when the first invoice is paid'}
+            {L('Referred by', 'رشّحه')} <strong>{data.referrer?.name ?? '—'}</strong> ({data.referrer?.phone}) · {L('code', 'كود')} {data.code} ·{' '}
+            {data.status === 'REWARDED' ? (data.reward ? L(`reward ${egp(data.reward)} given`, `المكافأة ${egp(data.reward)} اتدفعت`) : L('done (no reward was switched on)', 'تمّ (المكافأة ماكانتش مفتوحة)')) : L('reward when the first invoice is paid', 'المكافأة لما أول فاتورة تتدفع')}
           </p>
         ) : (
           <div className="flex flex-wrap items-center gap-2">

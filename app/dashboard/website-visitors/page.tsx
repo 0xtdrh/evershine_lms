@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fetchApi } from '@/lib/api-client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { L, useI18n } from '@/lib/i18n/client'
 import { SOURCE_LABEL, type VisitSource } from '@/lib/site/visit-rules'
 import { KIND_LABEL, type RequestKind } from '@/lib/site/request-rules'
@@ -82,7 +83,7 @@ export default function WebsiteVisitorsPage() {
           <Link href="/dashboard/website" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{L('Website', 'الموقع')}</Link>
           <Link href="/dashboard/leads" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{L('Website requests', 'طلبات الموقع')}</Link>
           <div className="flex rounded-lg border border-slate-200 p-0.5" role="group" aria-label={L('Period', 'المدة')}>
-            {RANGES.map((d) => <button key={d} type="button" onClick={() => setDays(d)} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${days === d ? 'bg-sky-700 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{d === 365 ? L('Year', 'سنة') : L(`${d} days`, `${d} يوم`)}</button>)}
+            {RANGES.map((d) => <button key={d} type="button" onClick={() => setDays(d)} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${days === d ? 'bg-sky-700 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{d === 365 ? L('Year', 'سنة') : L(`${d} days`, arCount(d, AR_NOUN.day))}</button>)}
           </div>
         </div>
       </div>

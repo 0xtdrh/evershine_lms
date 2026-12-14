@@ -2,9 +2,11 @@
 
 /** Partners part 1-B2: numbers and things that need attention, on top of the partners page, + Excel exports. */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
+import { egp } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,7 +22,7 @@ interface Overview {
   drafts: { id: string; number: string; partnerId: string; partner: string }[]
 }
 
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP`
+const money = (n: number) => egp(Math.round(n))
 const MISSING: Record<string, [string, string]> = { place: ['no place', 'مفيش مكان'], contact: ['no contact', 'مفيش مسؤول'], contract: ['no contract', 'مفيش عقد'] }
 
 export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }) {
@@ -30,7 +32,7 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
     <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{label}</p><p className={`text-xl font-bold ${tone}`}>{value}</p></CardContent></Card>
   )
   const attention = [
-    ...o.ending.map((e) => ({ key: `e${e.partnerId}${e.contract}`, href: `/dashboard/partners/${e.partnerId}`, text: `${e.partner}: ${e.contract} — ${e.state === 'ENDED' ? L('ended', 'انتهى') : `${L('ends in', 'بينتهي بعد')} ${e.daysLeft} ${L('days', 'يوم')}`}` })),
+    ...o.ending.map((e) => ({ key: `e${e.partnerId}${e.contract}`, href: `/dashboard/partners/${e.partnerId}`, text: `${e.partner}: ${e.contract} — ${e.state === 'ENDED' ? L('ended', 'انتهى') : `${L('ends in', 'بينتهي بعد')} ${L(`${e.daysLeft} days`, arCount(e.daysLeft, AR_NOUN.day))}`}` })),
     ...o.followUps.map((f) => ({ key: `f${f.id}`, href: `/dashboard/partners/${f.partnerId}`, text: `${L('Follow up', 'متابعة')} — ${f.partner}: ${f.summary.slice(0, 80)}` })),
     ...o.drafts.map((d) => ({ key: `d${d.id}`, href: `/dashboard/partners/${d.partnerId}`, text: `${L('Statement waiting', 'كشف مستني')} ${d.number} — ${d.partner}` })),
     ...o.notStarted.map((n) => ({ key: `n${n.partnerId}`, href: `/dashboard/partners/${n.partnerId}`, text: `${n.partner}: ${L('contract signed but no running group', 'العقد ماضي ومفيش جروب شغال')}` })),

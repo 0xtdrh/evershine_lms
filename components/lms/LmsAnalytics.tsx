@@ -5,6 +5,7 @@
  * (WhatsApp to the parent, written to the contact log), hardest questions, weekly activity. Data: /api/lms/analytics.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -177,7 +178,7 @@ export function LmsAnalytics() {
 
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : error ? <p className="text-sm text-rose-600">{(error as Error).message}</p> : s && <>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label={L('Students who opened lessons', 'طلبة فتحوا الدروس')} value={show(s.openPct)} hint={`${s.students} ${L('students', 'طالب')} · ${s.groups} ${L('groups', 'جروب')}`} bad={s.openPct != null && s.openPct < 40} />
+          <Stat label={L('Students who opened lessons', 'طلبة فتحوا الدروس')} value={show(s.openPct)} hint={`${L(`${s.students} students`, arCount(s.students, AR_NOUN.student))} · ${L(`${s.groups} groups`, arCount(s.groups, AR_NOUN.group))}`} bad={s.openPct != null && s.openPct < 40} />
           <Stat label={L('Homework on time', 'واجبات في معادها')} value={show(s.onTimePct)} hint={s.homeworkDue ? `${L('late', 'متأخر')} ${show(s.latePct)} · ${L('not handed in', 'ماتسلّمش')} ${show(s.missingPct)}` : L('no homework was due', 'مكانش فيه واجبات مطلوبة')} bad={s.onTimePct != null && s.onTimePct < 50} />
           <Stat label={L('Average homework / quiz score', 'متوسط الواجبات / الكويزات')} value={`${show(s.homeworkAvg)} / ${show(s.quizAvg)}`} bad={(s.homeworkAvg != null && s.homeworkAvg < 50) || (s.quizAvg != null && s.quizAvg < 50)} />
           <Stat label={L('Interactive activities average', 'متوسط الأنشطة التفاعلية')} value={show(s.activitiesAvg ?? null)} bad={s.activitiesAvg != null && s.activitiesAvg < 50} />

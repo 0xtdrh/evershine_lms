@@ -50,6 +50,7 @@ import { GroupSessionModePanel } from '@/components/groups/GroupSessionModePanel
 import { ExtraSessionsPanel, type ExtraSessionRow } from '@/components/groups/ExtraSessionsPanel'
 import { GroupMonthsPanel } from '@/components/groups/GroupMonthsPanel'
 import { FullGroupDialog } from '@/components/groups/FullGroupDialog'
+import { statusName } from '@/lib/i18n/status'
 import { L, useI18n, dayName } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
@@ -306,7 +307,7 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
         assignInstructorMutation.mutate({ teacherId: v, force: true })
         return
       }
-      notify.error(apiErrorMessage(err, 'Failed to assign instructor'))
+      notify.error(apiErrorMessage(err, L('Failed to assign instructor', 'المدرب ماتحددش')))
     },
   })
 
@@ -451,7 +452,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
         updateGroupMutation.mutate(true)
         return
       }
-      notify.error(apiErrorMessage(err, 'Failed to update group'))
+      notify.error(apiErrorMessage(err, L('Failed to update group', 'الجروب ماتحفظش')))
     },
   })
 
@@ -463,7 +464,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       queryClient.invalidateQueries({ queryKey: ['group-detail', selectedGroupId] })
       notify.success(L('Status updated', 'الحالة اتحدّثت'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to update status')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to update status', 'الحالة ماتغيّرتش'))),
   })
 
   // ── Automatic progress sync (replaces the old manual button) ─────────
@@ -514,7 +515,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       else setSelectedGroupId(null)
     },
     onError: (err: unknown) => {
-      notify.error(apiErrorMessage(err, 'Failed to advance the cycle'))
+      notify.error(apiErrorMessage(err, L('Failed to advance the cycle', 'الشهر الجديد ماتفتحش')))
       setConfirmAdvance(false)
     },
   })
@@ -575,7 +576,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       queryClient.invalidateQueries({ queryKey: ['group-financials', selectedGroupId] })
       notify.success(L('Group pay rule updated', 'قاعدة أجر الجروب اتحدّثت'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to update pay rule')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to update pay rule', 'طريقة الحساب ماتحفظتش'))),
   })
 
   const [adjustmentForm, setAdjustmentForm] = useState({ amount: '', reason: '' })
@@ -590,7 +591,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       notify.success(L('Adjustment added', 'التسوية اتضافت'))
       setAdjustmentForm({ amount: '', reason: '' })
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to add adjustment')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to add adjustment', 'التعديل ماتضافش'))),
   })
 
   const generateInvoicesMutation = useMutation({
@@ -600,7 +601,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       if (res.generated > 0) notify.success(`${res.generated} invoice${res.generated === 1 ? '' : 's'} generated`)
       else notify.success(L('Everyone already has an invoice for this cycle', 'الكل عنده فاتورة للشهر ده'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to generate invoices')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to generate invoices', 'الفواتير ماطلعتش'))),
   })
   const deleteGroupMutation = useMutation({
     mutationFn: () => fetchApi(`/api/groups/${selectedGroupId}`, { method: 'DELETE' }),
@@ -611,7 +612,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       setSelectedGroupId(null)
     },
     onError: (err: unknown) => {
-      notify.error(apiErrorMessage(err, 'Failed to delete group'))
+      notify.error(apiErrorMessage(err, L('Failed to delete group', 'الجروب ماتمسحش')))
       setConfirmDelete(false)
     },
   })
@@ -649,7 +650,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
         setFullTarget({ groupId: selectedGroupId, studentId, message: err.message })
         return
       }
-      notify.error(apiErrorMessage(err, 'Failed to add student'))
+      notify.error(apiErrorMessage(err, L('Failed to add student', 'الطالب ماتضافش')))
     },
   })
   const [fullTarget, setFullTarget] = useState<{ groupId: string; studentId: string; message: string } | null>(null)
@@ -661,7 +662,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       queryClient.invalidateQueries({ queryKey: ['groups'] })
       notify.success(L('Student removed from group', 'الطالب اتشال من الجروب'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to remove student')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to remove student', 'الطالب ماتشالش'))),
   })
 
   return (
@@ -748,7 +749,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 {statusBadge(g.displayStatus)}
               </div>
               <p className="text-sm text-slate-600">
-                {g.course?.name ?? 'No course set'}{g.level && ` · ${g.level.name}`}
+                {g.course?.name ?? L('No course set', 'من غير كورس')}{g.level && ` · ${g.level.name}`}
               </p>
               <div className="mt-3 space-y-1 text-xs text-slate-500">
                 <p className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {g.campus.name}</p>
@@ -757,7 +758,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 {g.scheduleSlots && g.scheduleSlots.length > 0 && (
                   <p className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5" />
-                    {g.scheduleSlots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}${s.mode && s.mode !== 'BRANCH' ? ` ${MODE_ICON[s.mode]}` : ''}`).join(', ')}
+                    {g.scheduleSlots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}${s.mode && s.mode !== 'BRANCH' ? ` ${MODE_ICON[s.mode]}` : ''}`).join(L(', ', '، '))}
                   </p>
                 )}
               </div>
@@ -993,7 +994,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                       <p className="text-xs text-slate-400">{L('Weekly schedule', 'الجدول الأسبوعي')}</p>
                       <p className="text-slate-800">
                         {detail.scheduleSlots && detail.scheduleSlots.length > 0
-                          ? detail.scheduleSlots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}${s.mode && s.mode !== 'BRANCH' ? ` ${MODE_ICON[s.mode]}` : ''}`).join(', ')
+                          ? detail.scheduleSlots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}${s.mode && s.mode !== 'BRANCH' ? ` ${MODE_ICON[s.mode]}` : ''}`).join(L(', ', '، '))
                           : L('No schedule yet — add it from Edit', 'لسه مفيش مواعيد — ضيفها من «تعديل»')}
                       </p>
                     </div>
@@ -1081,7 +1082,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
         <DialogContent fullOnMobile className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{L('Financials —', 'الحسابات —')} {detail?.label}</DialogTitle>
-            <DialogDescription>Every invoice generated for this group, and what&apos;s been paid.</DialogDescription>
+            <DialogDescription>{L('Every invoice of this group, and what was paid.', 'كل فواتير الجروب واللي اتدفع منها.')}</DialogDescription>
           </DialogHeader>
 
           {isFinancialsLoading ? (
@@ -1117,14 +1118,14 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   <p className="text-xs text-slate-500">
                     {L('Fixed', 'ثابت')} {financials.teacherPay.fixedAmount.toLocaleString('en-US')}
                     {financials.teacherPay.percentOfStudentPayment != null && ` · ${financials.teacherPay.percentOfStudentPayment}% of payments = ${financials.teacherPay.percentAmount.toLocaleString('en-US')}`}
-                    {financials.teacherPay.perSessionAmount != null && !financials.teacherPay.onlineSessions && ` · ${financials.teacherPay.sessionsCounted} ${L('sessions', 'حصة')} × ${financials.teacherPay.perSessionAmount} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
+                    {financials.teacherPay.perSessionAmount != null && !financials.teacherPay.onlineSessions && ` · ${L(`${financials.teacherPay.sessionsCounted} sessions`, arCount(financials.teacherPay.sessionsCounted, AR_NOUN.session))} × ${financials.teacherPay.perSessionAmount} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.onlineSessions && ` · ${L('branch', 'فرع')} ${financials.teacherPay.sessionsCounted - financials.teacherPay.onlineSessions} × ${financials.teacherPay.perSessionAmount ?? 0} + ${L('online', 'أونلاين')} ${financials.teacherPay.onlineSessions} × ${financials.teacherPay.onlinePerSessionAmount ?? 0} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.recordedSessions && ` · ${L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} ${financials.teacherPay.recordedSessions}`}
                     {financials.teacherPay.groupOnline && ` · 💻 ${L('online group', 'جروب أونلاين')}`}
                     {financials.teacherPay.adjustmentsTotal !== 0 && ` · adjustments ${financials.teacherPay.adjustmentsTotal.toLocaleString('en-US')}`}
                   </p>
                   <p className="text-[10px] text-slate-400">
-                    {financials.teacherPay.source === 'GROUP_OVERRIDE' ? 'Using this group\u2019s own rule' : 'Using instructor\u2019s default rule'}
+                    {financials.teacherPay.source === 'GROUP_OVERRIDE' ? L('This group has its own rule', 'الجروب ده له حساب لوحده') : L('The instructor’s usual rule', 'حساب المدرب المعتاد')}
                   </p>
 
                   {financials.teacherPay.adjustments.length > 0 && (
@@ -1139,7 +1140,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   )}
 
                   {canSetPay && <details className="text-xs">
-                    <summary className="cursor-pointer text-indigo-600">Set this group&apos;s pay rule</summary>
+                    <summary className="cursor-pointer text-indigo-600">{L('Set the pay rule of this group', 'حدد حساب المدرب في الجروب ده')}</summary>
                     <div className="mt-2 space-y-2">
                       <div className="flex gap-2">
                         <Input placeholder={L('Fixed', 'ثابت')} type="number" value={payForm.fixedAmount} onChange={(e) => setPayForm({ ...payForm, fixedAmount: e.target.value })} className="h-8 text-xs" />
@@ -1224,7 +1225,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                                   'text-rose-700 border-rose-200'
                                 }
                               >
-                                {inv.status}
+                                {statusName(inv.status)}
                               </Badge>
                             </div>
                             <p className="text-slate-400 mt-0.5">

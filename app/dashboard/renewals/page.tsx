@@ -92,18 +92,18 @@ export default function RenewalsPage() {
   const save = useMutation({
     mutationFn: () => fetchApi(`/api/renewals/${answer!.row.requestId}`, { method: 'PATCH', body: JSON.stringify({ answer: answer!.value, reason: answer!.value === 'NO' ? reason : null, note: note.trim() || null }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setAnswer(null); setNote(''); qc.invalidateQueries({ queryKey: ['renewals'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   const saveSettings = useMutation({
     mutationFn: () => fetchApi('/api/renewals/settings', { method: 'PUT', body: JSON.stringify({ sessionsBefore: Number(before) }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['renewals'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   // F14 (owner 29/11): the finished month moves by itself (no answer = continuing)
   const saveAuto = useMutation({
     mutationFn: (autoAdvance: boolean) => fetchApi('/api/renewals/settings', { method: 'PUT', body: JSON.stringify({ autoAdvance }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['renewals'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   const logWhatsApp = (row: StudentRow) => {
     // Written to the student's contact log (fire and forget).

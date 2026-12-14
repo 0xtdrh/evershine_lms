@@ -6,6 +6,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import { syncMovements } from './sync'
 import { movementNote } from './salary-note'
@@ -24,16 +25,7 @@ function dayBounds(day: string) {
 }
 
 async function peopleNames(ids: string[]): Promise<Map<string, string>> {
-  const uniq = [...new Set(ids.filter(Boolean))]
-  if (!uniq.length) return new Map()
-  const users = await prisma.user.findMany({
-    where: { id: { in: uniq } },
-    select: { id: true, email: true, admin: { select: { firstName: true, lastName: true } }, teacher: { select: { firstName: true, lastName: true } } },
-  })
-  return new Map(users.map((u) => {
-    const p = u.admin ?? u.teacher
-    return [u.id, p ? `${p.firstName} ${p.lastName}`.trim() : u.email]
-  }))
+  return staffNames(ids) // one place for names (secretaries and accountants showed as their e-mail here)
 }
 
 export interface AccountSheet extends DailySheet {

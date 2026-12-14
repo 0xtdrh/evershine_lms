@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Cake, Loader2, MessageCircle, Printer } from 'lucide-react'
+import { roleName } from '@/lib/i18n/roles'
 import { L, useI18n } from '@/lib/i18n/client'
 import { campusLabel } from '@/lib/places/label'
 
@@ -53,7 +54,7 @@ export default function BirthdaysPage() {
     if (p.kind !== 'STUDENT') return
     fetch('/api/contact-logs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: p.id, channel: 'WHATSAPP', reason: 'OTHER', summary: 'Birthday greeting sent on WhatsApp.', auto: true }) }).catch(() => undefined)
   }
-  const when = (p: Person) => (p.daysAway === 0 ? 'Today 🎉' : p.daysAway === 1 ? 'Tomorrow' : new Date(`${data?.today}T00:00:00Z`).getTime() ? new Date(Date.parse(`${data?.today}T00:00:00Z`) + p.daysAway * 86_400_000).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }) : '')
+  const when = (p: Person) => (p.daysAway === 0 ? L('Today 🎉', 'النهارده 🎉') : p.daysAway === 1 ? L('Tomorrow', 'بكرة') : new Date(`${data?.today}T00:00:00Z`).getTime() ? new Date(Date.parse(`${data?.today}T00:00:00Z`) + p.daysAway * 86_400_000).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }) : '')
 
   return (
     <div className="space-y-6">
@@ -117,8 +118,8 @@ export default function BirthdaysPage() {
                         {p.kind === 'STUDENT' ? <Link href={`/dashboard/students/${p.id}`} className="hover:underline">{p.name}</Link> : p.name}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {p.kind === 'STAFF' && p.role ? `${p.role} · ` : ''}
-                        {p.kind === 'GUARDIAN' && p.children.length ? `parent of ${p.children.join(', ')} · ` : ''}
+                        {p.kind === 'STAFF' && p.role ? `${roleName(p.role, L('en', 'ar') === 'ar' ? 'ar' : 'en')} · ` : ''}
+                        {p.kind === 'GUARDIAN' && p.children.length ? L(`parent of ${p.children.join(', ')} · `, `ولي أمر ${p.children.join('، ')} · `) : ''}
                         {p.groups.length ? `${p.groups.map((g) => g.label).join(', ')} · ` : ''}{p.campus ?? ''}
                       </p>
                     </div>
@@ -129,7 +130,7 @@ export default function BirthdaysPage() {
                     {wa && (
                       <Button asChild size="sm" className="h-8 gap-1 bg-emerald-600 hover:bg-emerald-700">
                         <a href={`https://wa.me/${wa}?text=${encodeURIComponent(p.greeting)}`} target="_blank" rel="noopener noreferrer" onClick={() => logWhatsApp(p)}>
-                          <MessageCircle className="h-3.5 w-3.5" /> {p.kind === 'STUDENT' ? 'Greet the parent on WhatsApp' : 'Greet on WhatsApp'}
+                          <MessageCircle className="h-3.5 w-3.5" /> {p.kind === 'STUDENT' ? L('Greet the parent on WhatsApp', 'عايد على ولي الأمر واتساب') : L('Greet on WhatsApp', 'عايد واتساب')}
                         </a>
                       </Button>
                     )}

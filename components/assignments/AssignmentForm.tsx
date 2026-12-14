@@ -132,7 +132,7 @@ function CodeConfig({ data, set }: { data: Record<string, unknown>; set: (p: Rec
               <textarea dir="ltr" className="h-14 flex-1 rounded-md border border-slate-200 bg-white p-1 font-mono text-xs" placeholder={L('expected output', 'الناتج المتوقع')} value={t.expected} onChange={(e) => setCode({ tests: code.tests.map((x) => (x.id === t.id ? { ...x, expected: e.target.value } : x)) })} />
               <Input type="number" min={0} className="h-8 w-16" value={t.points} onChange={(e) => setCode({ tests: code.tests.map((x) => (x.id === t.id ? { ...x, points: Number(e.target.value) || 0 } : x)) })} />
               <label className="flex items-center gap-1 pt-2 text-xs" title={L('The student never sees the expected output; graded on the server when handed in', 'الطالب مش بيشوف الناتج المتوقع؛ بيتصحح على السيرفر لما يسلّم')}><input type="checkbox" checked={!!(t as { hidden?: boolean }).hidden} onChange={(e) => setCode({ tests: code.tests.map((x) => (x.id === t.id ? { ...x, hidden: e.target.checked } : x)) })} /> {L('hidden', 'مخفي')}</label>
-              <button type="button" aria-label="Remove test" onClick={() => setCode({ tests: code.tests.filter((x) => x.id !== t.id) })}><Trash2 className="h-4 w-4 text-slate-400" /></button>
+              <button type="button" aria-label={L('Remove test', 'شيل الاختبار')} onClick={() => setCode({ tests: code.tests.filter((x) => x.id !== t.id) })}><Trash2 className="h-4 w-4 text-slate-400" /></button>
             </div>
           ))}
           <Button type="button" size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setCode({ tests: [...code.tests, { id: uid(), input: '', expected: '', points: 1 }] })}><Plus className="h-3 w-3" /> {L('Test', 'اختبار')}</Button>
@@ -171,7 +171,7 @@ function ToolConfig({ data, set }: { data: Record<string, unknown>; set: (p: Rec
             </Select>
             {def && def.param !== 'none' && <Input className="h-8 w-40" type={def.param === 'number' ? 'number' : 'text'} placeholder={def.param === 'number' ? 'N' : L('value', 'القيمة')} value={r.value ?? ''} onChange={(e) => setRules(rules.map((x) => (x.id === r.id ? { ...x, value: def.param === 'number' ? Number(e.target.value) : e.target.value } : x)))} />}
             <label className="flex items-center gap-1 text-xs">{L('Points', 'الدرجة')} <Input type="number" min={0} className="h-8 w-16" value={r.points} onChange={(e) => setRules(rules.map((x) => (x.id === r.id ? { ...x, points: Number(e.target.value) || 0 } : x)))} /></label>
-            <button type="button" aria-label="Remove check" onClick={() => setRules(rules.filter((x) => x.id !== r.id))}><Trash2 className="h-4 w-4 text-slate-400" /></button>
+            <button type="button" aria-label={L('Remove check', 'شيل الفحص')} onClick={() => setRules(rules.filter((x) => x.id !== r.id))}><Trash2 className="h-4 w-4 text-slate-400" /></button>
           </div>
         )
       })}

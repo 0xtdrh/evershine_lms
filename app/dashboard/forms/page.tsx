@@ -3,6 +3,7 @@
 /**
  * 6-1 forms: the forms of my places + «new form» from 30+ ready templates (or empty). RBAC `forms`.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -96,7 +97,7 @@ export default function FormsPage() {
                     <span className="text-2xl">{t.icon}</span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-slate-900">{L(t.titleEn, t.titleAr)}</span>
-                      <span className="block text-xs text-slate-500">{t.questions} {L('question(s)', 'سؤال')}</span>
+                      <span className="block text-xs text-slate-500">{L(`${t.questions} question(s)`, arCount(t.questions, AR_NOUN.question))}</span>
                     </span>
                   </button>
                 ))}

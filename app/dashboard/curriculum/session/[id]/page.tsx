@@ -2,6 +2,7 @@
 
 /** LMS L1: one curriculum session — edit texts and content blocks (draft only), preview as instructor / student, review comments. */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
 import { HomeActivityCard } from '@/components/curriculum/HomeActivityCard'
@@ -196,7 +197,7 @@ export default function CurriculumSessionPage() {
             {data.nextId && <Button size="sm" variant="ghost" asChild><Link href={`/dashboard/curriculum/session/${data.nextId}`}><ChevronRight className="h-4 w-4 rtl:rotate-180" /></Link></Button>}
           </div>
         </div>
-        {s.durationMin ? <p className="text-xs text-slate-500">{s.durationMin} {L('min', 'دقيقة')}</p> : null}
+        {s.durationMin ? <p className="text-xs text-slate-500">{L(`${s.durationMin} min`, arCount(s.durationMin, AR_NOUN.minute))}</p> : null}
       </div>
 
       <div className="flex flex-wrap gap-2">

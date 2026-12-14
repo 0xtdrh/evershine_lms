@@ -6,6 +6,7 @@
  * Media comes as a signed link made by the server; video download / right-click is switched off.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useWatchReport } from '@/components/videos/useWatchReport'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -146,7 +147,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
         <div className="space-y-1 rounded-lg border border-sky-100 bg-sky-50/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold uppercase text-sky-700"><ListChecks className="h-4 w-4" /> {d.kind === 'FINAL' ? t('qz.final') : t('qz.quiz')}</p>
           <Markdown text={pick(d.instructionsEn as string, d.instructionsAr as string)} />
-          <p className="text-xs text-slate-500">{qn} {L('question(s)', 'سؤال')}{Number(d.timeLimitMin) ? ` · ${d.timeLimitMin} ${L('min', 'دقيقة')}` : ''}</p>
+          <p className="text-xs text-slate-500">{L(`${qn} question(s)`, arCount(qn, AR_NOUN.question))}{Number(d.timeLimitMin) ? ` · ${L(`${d.timeLimitMin} min`, arCount(Number(d.timeLimitMin), AR_NOUN.minute))}` : ''}</p>
         </div>
       )
       break
@@ -157,7 +158,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
         <div className="space-y-2 rounded-lg border border-violet-100 bg-violet-50/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold uppercase text-violet-700"><ClipboardList className="h-4 w-4" /> {t('hw.homework')}{d.finalProject ? ` · ${t('hw.finalProject')}` : ''}</p>
           <Markdown text={pick(d.instructionsEn as string, d.instructionsAr as string)} />
-          <p className="text-xs text-slate-500">{[(d.kinds as string[] | undefined)?.join(', '), qs ? `${qs} ${L('question(s)', 'سؤال')}` : '', d.gradingMode as string].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-slate-500">{[(d.kinds as string[] | undefined)?.join(', '), qs ? `${L(`${qs} question(s)`, arCount(qs, AR_NOUN.question))}` : '', d.gradingMode as string].filter(Boolean).join(' · ')}</p>
         </div>
       )
       break
@@ -176,12 +177,12 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
           <span className="flex items-center gap-1">
             {ZOOM_TYPES.includes(block.type) && (
               <>
-                <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))} aria-label="Smaller"><ZoomOut className="h-4 w-4" /></button>
+                <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))} aria-label={L('Smaller', 'أصغر')}><ZoomOut className="h-4 w-4" /></button>
                 <span className="w-12 text-center text-xs text-slate-500">{Math.round(zoom * 100)}%</span>
-                <button type="button" className={btn} onClick={() => setZoom((z) => Math.min(3, z + 0.25))} aria-label="Bigger"><ZoomIn className="h-4 w-4" /></button>
+                <button type="button" className={btn} onClick={() => setZoom((z) => Math.min(3, z + 0.25))} aria-label={L('Bigger', 'أكبر')}><ZoomIn className="h-4 w-4" /></button>
               </>
             )}
-            <button type="button" className={btn} onClick={close} aria-label="Close"><X className="h-4 w-4" /></button>
+            <button type="button" className={btn} onClick={close} aria-label={L('Close', 'اقفل')}><X className="h-4 w-4" /></button>
           </span>
         </div>
         <div className={`flex-1 overflow-auto p-4 ${fill ? 'flex' : ''}`}>
@@ -195,7 +196,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       {(title && block.type !== 'LINK') || canExpand ? (
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-semibold text-slate-800">{block.type !== 'LINK' ? title : ''}</h3>
-          {canExpand && <button type="button" className={btn} onClick={open} aria-label="Full screen" title="Full screen"><Maximize2 className="h-4 w-4" /></button>}
+          {canExpand && <button type="button" className={btn} onClick={open} aria-label={L('Full screen', 'ملء الشاشة')} title="Full screen"><Maximize2 className="h-4 w-4" /></button>}
         </div>
       ) : null}
       <div className="relative">{body}{watermark && !d.protected && <Watermark text={watermark} moving={FILL_TYPES.includes(block.type)} />}</div>

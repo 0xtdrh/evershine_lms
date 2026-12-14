@@ -3,6 +3,7 @@
  * The parent's child and the instructor's own offer are checked here; staff use their places.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
@@ -162,7 +163,7 @@ async function advance(id: string, settings?: OneToOneSettings) {
   const t = await prisma.teacher.findUnique({ where: { id: next }, select: { userId: true } })
   await notifyUsers([t?.userId], 'ONE_TO_ONE_OFFER', {
     title: 'New One-to-One request', message: `${await levelLabel(r.levelId)} · ${WHEN(slots)}. Please answer within ${s.replyHours} hours.`,
-    titleAr: 'طلب One-to-One جديد', messageAr: `${await levelLabel(r.levelId)} · ${WHEN_AR(slots)}. رد في خلال ${s.replyHours} ساعة.`, relatedId: id,
+    titleAr: 'طلب One-to-One جديد', messageAr: `${await levelLabel(r.levelId)} · ${WHEN_AR(slots)}. رد في خلال ${arCount(s.replyHours, AR_NOUN.hour)}.`, relatedId: id,
   })
 }
 

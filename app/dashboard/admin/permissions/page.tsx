@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -98,13 +99,13 @@ export default function PermissionsPage() {
       notify.success(L('Permission override removed.', 'الاستثناء اتلغى.'))
       queryClient.invalidateQueries({ queryKey: ['admin-permission-matrix'] })
     },
-    onError: (err) => notify.error(err instanceof Error ? err.message : 'Unable to remove override.'),
+    onError: (err) => notify.error(err instanceof Error ? err.message : L('Unable to remove override.', 'الاستثناء ماتشالش.')),
   })
 
   const createOverrideMutation = useMutation({
     mutationFn: () => {
       if (!selectedResource || !selectedAction || !selectedRole) {
-        throw new Error('Please select role, resource, and action.')
+        throw new Error(L('Choose the role, the screen and the action.', 'اختار الدور والشاشة والصلاحية.'))
       }
       return fetchApi('/api/admin/permissions', {
         method: 'POST',
@@ -122,7 +123,7 @@ export default function PermissionsPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-permission-matrix'] })
       setReason('')
     },
-    onError: (err) => notify.error(err instanceof Error ? err.message : 'Unable to save override.'),
+    onError: (err) => notify.error(err instanceof Error ? err.message : L('Unable to save override.', 'الاستثناء ماتحفظش.')),
   })
 
   // Batches and houses are switched off for TechNova (2026-10-03): not shown.
@@ -383,7 +384,7 @@ export default function PermissionsPage() {
                             </Badge>
                           )}
                           <Badge variant="outline" className="text-[10px] font-semibold">
-                            {visibleResources.length} {L('resources', 'جزء')}
+                            {L(`${visibleResources.length} resources`, arCount(visibleResources.length, AR_NOUN.part))}
                           </Badge>
                         </div>
                       </div>

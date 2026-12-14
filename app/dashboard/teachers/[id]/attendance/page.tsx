@@ -43,7 +43,10 @@ import {
 } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { SESSION_SHIFT_LABELS, type SessionShift } from '@/lib/validation/shift'
+import type { SessionShift } from '@/lib/validation/shift'
+import { L } from '@/lib/i18n/client'
+import { shiftName, statusName } from '@/lib/i18n/status'
+import { sessionDay } from '@/lib/dates/session-day'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 // WHY: Mirrors the Prisma AttendanceStatus enum exactly — ON_LEAVE is not defined
@@ -226,7 +229,7 @@ export default function TeacherAttendancePage() {
       setPendingDate(null)
     },
     onSuccess: (_, { date, status }) => {
-      notify.success(`Attendance marked: ${status} for ${date}`)
+      notify.success(L(`Attendance saved: ${statusName(status)} · ${sessionDay(date, false)}`, `الحضور اتسجّل: ${statusName(status)} · ${sessionDay(date, true)}`))
       queryClient.invalidateQueries({ queryKey: attendanceKey })
     },
     onError: (err: unknown, { date }) => {
@@ -236,7 +239,7 @@ export default function TeacherAttendancePage() {
         delete next[date]
         return next
       })
-      notify.error('Failed to mark attendance', { description: getErrorMessage(err, 'Please try again') })
+      notify.error(L('Failed to mark attendance', 'الحضور ماتسجلش'), { description: getErrorMessage(err, L('Please try again', 'جرّب تاني')) })
     },
   })
 
@@ -321,7 +324,7 @@ export default function TeacherAttendancePage() {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center text-sm text-red-600">
-          Teacher not found or access denied.
+          {L('Instructor not found, or you may not open this page.', 'المدرب مش موجود، أو مش مسموح لك تفتح الصفحة.')}
         </div>
       </div>
     )
@@ -355,7 +358,7 @@ export default function TeacherAttendancePage() {
 
       <div className="bg-white rounded-xl border shadow-sm p-4 flex flex-col sm:flex-row sm:items-end gap-3">
         <div className="space-y-1.5 flex-1 max-w-xs">
-          <Label>Coaching Session</Label>
+          <Label>{L('Work shift', 'وردية الشغل')}</Label>
           <Select
             value={sessionShift}
             onValueChange={(v) => {
@@ -368,13 +371,13 @@ export default function TeacherAttendancePage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="MORNING">{SESSION_SHIFT_LABELS.MORNING}</SelectItem>
-              <SelectItem value="EVENING">{SESSION_SHIFT_LABELS.EVENING}</SelectItem>
+              <SelectItem value="MORNING">{shiftName('MORNING')}</SelectItem>
+              <SelectItem value="EVENING">{shiftName('EVENING')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <p className="text-xs text-gray-500 sm:pb-2">
-          Calendar shows <strong>{SESSION_SHIFT_LABELS[sessionShift]}</strong> attendance only.
+          {L('The calendar shows this shift only:', 'التقويم بيعرض الوردية دي بس:')} <strong>{shiftName(sessionShift)}</strong>
         </p>
       </div>
 
@@ -382,10 +385,10 @@ export default function TeacherAttendancePage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {(
           [
-            { label: 'Present',      count: stats.present, ...STATUS_CONFIG.PRESENT },
-            { label: 'Absent',       count: stats.absent,  ...STATUS_CONFIG.ABSENT  },
-            { label: 'Late',         count: stats.late,    ...STATUS_CONFIG.LATE    },
-            { label: 'Excused',      count: stats.excused, ...STATUS_CONFIG.EXCUSED },
+            { label: L('Present', 'حاضر'),      count: stats.present, ...STATUS_CONFIG.PRESENT },
+            { label: L('Absent', 'غايب'),       count: stats.absent,  ...STATUS_CONFIG.ABSENT  },
+            { label: L('Late', 'متأخر'),         count: stats.late,    ...STATUS_CONFIG.LATE    },
+            { label: L('Excused', 'بعذر'),      count: stats.excused, ...STATUS_CONFIG.EXCUSED },
           ] as Array<{ label: string; count: number; color: string; bg: string; border: string; Icon: typeof CheckCircle2 }>
         ).map((s) => (
           <div
@@ -480,7 +483,7 @@ export default function TeacherAttendancePage() {
                         <span
                           className={`mt-0.5 text-[8px] font-bold px-1.5 py-0.5 rounded ${cfg.bg} ${cfg.color} leading-none`}
                         >
-                          {cfg.label === 'Excused' ? 'EXC' : cfg.label.substring(0, 3).toUpperCase()}
+                          {statusName(status)}
                         </span>
                       )}
 
@@ -523,7 +526,7 @@ export default function TeacherAttendancePage() {
 
             <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr]">
               <div className="space-y-1">
-                <Label className="text-xs">Observed arrival time</Label>
+                <Label className="text-xs">{L('Observed arrival time', 'وصل الساعة كام')}</Label>
                 <Input
                   type="time"
                   value={attendanceForm.checkInTime}
@@ -531,12 +534,12 @@ export default function TeacherAttendancePage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Penalty override (EGP)</Label>
+                <Label className="text-xs">{L('Penalty (EGP)', 'الغرامة (ج.م)')}</Label>
                 <Input
                   type="number"
                   min={0}
                   value={attendanceForm.penaltyAmount}
-                  placeholder="Auto"
+                  placeholder={L('Automatic', 'تلقائي')}
                   onChange={(event) => setAttendanceForm((prev) => ({ ...prev, penaltyAmount: event.target.value }))}
                 />
               </div>
@@ -547,15 +550,15 @@ export default function TeacherAttendancePage() {
                   onChange={(event) => setAttendanceForm((prev) => ({ ...prev, isPenaltyApplied: !event.target.checked }))}
                   className="h-4 w-4 rounded border-gray-300"
                 />
-                Remove penalty
+                {L('Remove penalty', 'شيل الغرامة')}
               </label>
             </div>
 
             <div className="mt-3 space-y-1">
-              <Label className="text-xs">Admin remarks</Label>
+              <Label className="text-xs">{L('Admin remarks', 'ملاحظات الإدارة')}</Label>
               <Input
                 value={attendanceForm.remarks}
-                placeholder="Optional note for this correction"
+                placeholder={L('Optional note for this correction', 'ملاحظة على التعديل (اختياري)')}
                 onChange={(event) => setAttendanceForm((prev) => ({ ...prev, remarks: event.target.value }))}
               />
             </div>
@@ -579,15 +582,14 @@ export default function TeacherAttendancePage() {
                     ].join(' ')}
                   >
                     <cfg.Icon className="w-3.5 h-3.5" />
-                    {cfg.label}
+                    {statusName(status)}
                   </button>
                 )
               })}
             </div>
 
             <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
-              HR attendance is campus-level. Arrival within the configured grace window is present; later arrival is present but late unless marked absent.
-              Penalties are calculated from the active teacher penalty policy and can be removed or overridden by SuperAdmin/Admin.
+              {L('Arriving inside the grace time counts as present; after it, as late. The penalty comes from the lateness policy, and the office can change or remove it.', 'الوصول جوه فترة السماح بيتحسب حاضر، وبعدها متأخر. الغرامة بتيجي من سياسة التأخير، والإدارة تقدر تغيّرها أو تشيلها.')}
             </p>
           </div>
         )}
@@ -595,13 +597,13 @@ export default function TeacherAttendancePage() {
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400">
-        <span className="font-semibold text-gray-500">Legend:</span>
+        <span className="font-semibold text-gray-500">{L('Colours:', 'الألوان:')}</span>
         {(Object.keys(STATUS_CONFIG) as AttendanceStatus[]).map((s) => {
           const cfg = STATUS_CONFIG[s]
           return (
             <span key={s} className={`flex items-center gap-1 font-medium ${cfg.color}`}>
               <span className={`w-2.5 h-2.5 rounded-sm ${cfg.bg} ${cfg.border} border inline-block`} />
-              {cfg.label}
+              {statusName(s)}
             </span>
           )
         })}

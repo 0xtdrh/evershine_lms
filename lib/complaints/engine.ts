@@ -12,6 +12,7 @@
  * Server-only.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -221,7 +222,7 @@ export async function sweepComplaints(force = false) {
       const hours = support.types[c.kind as ComplaintKind]?.replyHours ?? settings.replyHours
       await notifyUsers(whoToEscalate(support.types[c.kind as ComplaintKind]?.supervisorIds ?? [], await managerUserIds(c.campusId)), 'COMPLAINT_ESCALATED', {
         title: `No reply in ${hours} h — ${c.number ?? ''}`.trim(),
-        titleAr: `مفيش رد من ${hours} ساعة — ${c.number ?? ''}`.trim(),
+        titleAr: `مفيش رد من ${arCount(hours, AR_NOUN.hour)} — ${c.number ?? ''}`.trim(),
         message: `${c.complainantName}: ${(c.body ?? c.description).slice(0, 140)}`,
         relatedId: c.id,
       })

@@ -91,8 +91,8 @@ export function QuestionInput({ q, value, onChange, disabled, attemptId, htmlSrc
               <div key={id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
                 <span className="w-5 text-xs text-slate-400">{i + 1}</span>
                 <span className={`flex-1 ${q.type === 'PARSONS' ? 'whitespace-pre font-mono text-xs' : ''}`} dir={q.type === 'PARSONS' ? 'ltr' : undefined}>{pick(it.textEn, it.textAr)}</span>
-                <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label="Up"><ArrowUp className="h-4 w-4" /></Button>
-                <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={disabled || i === order.length - 1} onClick={() => move(i, 1)} aria-label="Down"><ArrowDown className="h-4 w-4" /></Button>
+                <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={L('Up', 'فوق')}><ArrowUp className="h-4 w-4" /></Button>
+                <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={disabled || i === order.length - 1} onClick={() => move(i, 1)} aria-label={L('Down', 'تحت')}><ArrowDown className="h-4 w-4" /></Button>
               </div>
             )
           })}
@@ -127,7 +127,7 @@ export function QuestionInput({ q, value, onChange, disabled, attemptId, htmlSrc
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {t('code.runTests')}
             </Button>
           )}
-          {!!v.results?.length && <div className="space-y-1">{q.tests.map((tc, i) => { const r = v.results!.find((x) => x.id === tc.id); return <p key={tc.id} dir="ltr" className="flex items-center gap-1 text-xs">{tc.hidden ? <span className="text-slate-500">🔒 Test {i + 1}: {L('hidden test — graded when you hand in', 'اختبار مخفي — بيتصحح لما تسلّم')}</span> : <>{r?.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />} Test {i + 1}: expected {tc.expected}</>}</p> })}</div>}
+          {!!v.results?.length && <div className="space-y-1">{q.tests.map((tc, i) => { const r = v.results!.find((x) => x.id === tc.id); return <p key={tc.id} className="flex items-center gap-1 text-xs">{tc.hidden ? <span className="text-slate-500">🔒 {L('Test', 'اختبار')} {i + 1}: {L('hidden test — graded when you hand in', 'اختبار مخفي — بيتصحح لما تسلّم')}</span> : <>{r?.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />} {L('Test', 'اختبار')} {i + 1}: {L('expected', 'المفروض يطلع')} <bdi>{tc.expected}</bdi></>}</p> })}</div>}
         </div>
       )
     }

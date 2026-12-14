@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -21,6 +22,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { BadgePercent, Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { GiveDiscountDialog, valueText, type DiscountTypeOption } from '@/components/discounts/GiveDiscountDialog'
 import { ApplyToInvoicesDialog, type AffectedInvoice } from '@/components/discounts/ApplyToInvoicesDialog'
+import { statusName } from '@/lib/i18n/status'
+import { egp } from '@/lib/i18n/money'
+import { bi } from '@/lib/i18n/bilingual'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
 
@@ -57,9 +61,9 @@ interface Rules { allowStacking: boolean; maxTotalPercent: number | null; siblin
 interface Report { total: number; byType: Row[]; byGroup: Row[]; byStaff: Row[] }
 interface Row { name: string; amount: number; count: number }
 
-const KIND = { MANUAL: 'Manual', SIBLING: 'Siblings', PROMO: 'Limited-time offer', OTHER: 'Other' } as Record<string, string>
-const DURATION = { EVERY_CYCLE: 'Every month', FIRST_CYCLE: 'First month only', ONE_TIME: 'One time' } as Record<string, string>
-const APPROVAL = { STAFF: 'Any staff member', MANAGER: 'Manager only', STAFF_WITH_APPROVAL: 'Staff requests, manager approves' } as Record<string, string>
+const KIND = bi({ MANUAL: ['Manual', 'يدوي'], SIBLING: ['Siblings', 'إخوات'], PROMO: ['Limited-time offer', 'عرض لفترة'], OTHER: ['Other', 'حاجة تانية'] })
+const DURATION = bi({ EVERY_CYCLE: ['Every month', 'كل شهر'], FIRST_CYCLE: ['First month only', 'أول شهر بس'], ONE_TIME: ['One time', 'مرة واحدة'] })
+const APPROVAL = bi({ STAFF: ['Any staff member', 'أي حد من الموظفين'], MANAGER: ['Manager only', 'المدير بس'], STAFF_WITH_APPROVAL: ['Staff requests, manager approves', 'الموظف يطلب والمدير يوافق'] })
 const STATUS_CLASS: Record<string, string> = {
   ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -122,12 +126,12 @@ export default function DiscountsPage() {
 
 function who(a: Assignment) {
   if (a.student) return `${a.student.firstName} ${a.student.lastName} (${a.student.registrationNumber})`
-  if (a.group) return `Whole group ${a.group.name}`
+  if (a.group) return L(`Whole group ${a.group.name}`, `جروب ${a.group.name} كله`)
   return '—'
 }
 function where(a: Assignment) {
-  if (a.student && a.group) return `group ${a.group.name}`
-  if (a.track) return `track ${a.track.name}`
+  if (a.student && a.group) return L(`group ${a.group.name}`, `جروب ${a.group.name}`)
+  if (a.track) return L(`track ${a.track.name}`, `تراك ${a.track.name}`)
   return a.student ? 'all groups' : ''
 }
 
@@ -143,7 +147,7 @@ function Requests() {
       qc.invalidateQueries({ queryKey: ['discounts'] })
       if (v.action === 'approve' && r.affectedInvoices?.length) setAsk({ id: r.assignment.id, invoices: r.affectedInvoices })
     },
-    onError: (err: Error) => notify.error(err.message || 'Could not save'),
+    onError: (err: Error) => notify.error(err.message || L('Could not save', 'ماتحفظش')),
   })
   return (
     <Card>
@@ -154,7 +158,7 @@ function Requests() {
         {data?.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm">
             <div className="min-w-0">
-              <div className="font-medium">{a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : `${a.value} EGP`}</div>
+              <div className="font-medium">{a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : egp(a.value)}</div>
               <div className="text-xs text-muted-foreground">{who(a)} {where(a) && `· ${where(a)}`} {L('· by', '· من')} {a.requestedBy ?? '—'}{a.reason ? ` · ${a.reason}` : ''}</div>
             </div>
             <div className="flex gap-2">
@@ -190,7 +194,7 @@ function Given({ canGive, canEnd }: { canGive: boolean; canEnd: boolean }) {
   const end = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/discounts/${id}`, { method: 'PATCH', body: JSON.stringify({ action: 'end' }) }),
     onSuccess: () => { notify.success(L('Stopped from the next invoice', 'اتوقف من الفاتورة الجاية')); qc.invalidateQueries({ queryKey: ['discounts'] }) },
-    onError: (err: Error) => notify.error(err.message || 'Could not stop it'),
+    onError: (err: Error) => notify.error(err.message || L('Could not stop it', 'ماتوقفش')),
   })
   return (
     <Card>
@@ -216,13 +220,13 @@ function Given({ canGive, canEnd }: { canGive: boolean; canEnd: boolean }) {
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm">
             <div className="min-w-0">
               <div className="font-medium">
-                {a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : `${a.value} EGP`}
-                <span className={`ml-2 rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[a.status] ?? ''}`}>{a.status}</span>
+                {a.discountType.name} · {a.discountType.valueType === 'PERCENT' ? `${a.value}%` : egp(a.value)}
+                <span className={`ml-2 rounded border px-1.5 py-0.5 text-xs ${STATUS_CLASS[a.status] ?? ''}`}>{statusName(a.status)}</span>
               </div>
               <div className="text-xs text-muted-foreground">
                 {who(a)} {where(a) && `· ${where(a)}`} {L('· by', '· من')} {a.requestedBy ?? '—'}
-                {a.approvedBy && a.approvedBy !== a.requestedBy ? ` · approved by ${a.approvedBy}` : ''}
-                {a.reason ? ` · ${a.reason}` : ''}{a.rejectedReason ? ` · rejected: ${a.rejectedReason}` : ''}
+                {a.approvedBy && a.approvedBy !== a.requestedBy ? L(` · approved by ${a.approvedBy}`, ` · وافق ${a.approvedBy}`) : ''}
+                {a.reason ? ` · ${a.reason}` : ''}{a.rejectedReason ? L(` · rejected: ${a.rejectedReason}`, ` · اترفض: ${a.rejectedReason}`) : ''}
               </div>
             </div>
             {canEnd && (a.status === 'ACTIVE' || a.status === 'PENDING') && (
@@ -243,8 +247,8 @@ function Types({ canEdit }: { canEdit: boolean }) {
   const { data: options } = useQuery({ queryKey: ['discount-options'], queryFn: () => fetchApi<Options>('/api/discounts/options') })
   const remove = useMutation({
     mutationFn: (id: string) => fetchApi<{ deactivated?: boolean }>(`/api/discount-types/${id}`, { method: 'DELETE' }),
-    onSuccess: (r) => { notify.success(r?.deactivated ? 'Already used: switched off instead of deleted' : 'Deleted'); qc.invalidateQueries({ queryKey: ['discount-types'] }) },
-    onError: (err: Error) => notify.error(err.message || 'Could not delete'),
+    onSuccess: (r) => { notify.success(r?.deactivated ? L('Already used: switched off instead of deleted', 'الخصم ده اتستخدم قبل كده، فاتقفل بدل ما يتمسح') : L('Deleted', 'اتمسح')); qc.invalidateQueries({ queryKey: ['discount-types'] }) },
+    onError: (err: Error) => notify.error(err.message || L('Could not delete', 'ماتمسحش')),
   })
   const scopeName = (t: TypeRow) => {
     if (t.scopeType === 'ALL' || !t.scopeId) return 'Everywhere'
@@ -267,10 +271,10 @@ function Types({ canEdit }: { canEdit: boolean }) {
             <div className="min-w-0">
               <div className="font-medium">{t.name} · {valueText(t)}{t.editableValue ? ` (editable${t.maxValue != null ? `, max ${Number(t.maxValue)}` : ''})` : ''}{!t.isActive && ' · off'}</div>
               <div className="text-xs text-muted-foreground">
-                {KIND[t.kind]} · {DURATION[t.duration]} · {t.autoApply ? 'automatic' : APPROVAL[t.approvalMode]} · {scopeName(t)}
+                {KIND[t.kind]} · {DURATION[t.duration]} · {t.autoApply ? L('automatic', 'تلقائي') : APPROVAL[t.approvalMode]} · {scopeName(t)}
                 {t.stackable ? ' · combines with others' : ' · not combined with others'}
                 {(t.validFrom || t.validTo) && ` · ${t.validFrom ? t.validFrom.slice(0, 10) : '…'} → ${t.validTo ? t.validTo.slice(0, 10) : '…'}`}
-                {t._count ? ` · ${L('used on', 'اتطبق على')} ${t._count.invoiceDiscounts} ${L('invoice(s)', 'فاتورة')}` : ''}
+                {t._count ? ` · ${L('used on', 'اتطبق على')} ${L(`${t._count.invoiceDiscounts} invoice(s)`, arCount(t._count.invoiceDiscounts, AR_NOUN.invoice))}` : ''}
               </div>
             </div>
             {canEdit && (
@@ -306,7 +310,7 @@ function TypeDialog({ value, options, onClose }: { value: Partial<TypeRow>; opti
         : fetchApi('/api/discount-types', { method: 'POST', body: JSON.stringify(body) })
     },
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['discount-types'] }); onClose() },
-    onError: (err: Error) => notify.error(err.message || 'Could not save'),
+    onError: (err: Error) => notify.error(err.message || L('Could not save', 'ماتحفظش')),
   })
   const scopeList = useMemo(() => {
     if (t.scopeType === 'TRACK') return options?.tracks ?? []
@@ -335,21 +339,21 @@ function TypeDialog({ value, options, onClose }: { value: Partial<TypeRow>; opti
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{t.id ? 'Edit discount type' : 'New discount type'}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{t.id ? L('Edit discount type', 'تعديل نوع الخصم') : L('New discount type', 'نوع خصم جديد')}</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
             <Label>{L('Name', 'الاسم')}</Label>
             <Input value={t.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder={L('e.g. Siblings, Summer offer, Manual', 'مثلاً: إخوات، عرض الصيف، يدوي')} />
           </div>
-          {pick('Kind', t.kind, (v) => set({ kind: v, ...(v === 'SIBLING' ? { autoApply: true } : {}) }), Object.entries(KIND).map(([value, label]) => ({ value, label })))}
-          {pick('Value type', t.valueType, (v) => set({ valueType: v as 'PERCENT' | 'FIXED' }), [{ value: 'PERCENT', label: 'Percentage (%)' }, { value: 'FIXED', label: 'Fixed amount (EGP)' }])}
+          {pick(L('Kind', 'النوع'), t.kind, (v) => set({ kind: v, ...(v === 'SIBLING' ? { autoApply: true } : {}) }), Object.entries(KIND).map(([value, label]) => ({ value, label })))}
+          {pick(L('Value type', 'نوع القيمة'), t.valueType, (v) => set({ valueType: v as 'PERCENT' | 'FIXED' }), [{ value: 'PERCENT', label: L('Percentage (%)', 'نسبة (%)') }, { value: 'FIXED', label: L('Fixed amount (EGP)', 'مبلغ ثابت (ج.م)') }])}
           <div className="space-y-1">
-            <Label>{L('Value (', 'القيمة (')}{t.valueType === 'PERCENT' ? '%' : 'EGP'})</Label>
+            <Label>{L('Value (', 'القيمة (')}{t.valueType === 'PERCENT' ? '%' : L('EGP', 'ج.م')})</Label>
             <Input type="number" min={0} value={t.value ?? ''} onChange={(e) => set({ value: e.target.value })} />
           </div>
-          {pick('How long', t.duration, (v) => set({ duration: v }), Object.entries(DURATION).map(([value, label]) => ({ value, label })))}
+          {pick(L('How long', 'لمدة قد إيه'), t.duration, (v) => set({ duration: v }), Object.entries(DURATION).map(([value, label]) => ({ value, label })))}
           <div className="sm:col-span-2">
-            {check('Staff may change the value when giving it', t.editableValue, (v) => set({ editableValue: v }))}
+            {check(L('Staff may change the value when giving it', 'الموظف يقدر يغيّر القيمة وهو بيديه'), t.editableValue, (v) => set({ editableValue: v }))}
           </div>
           {t.editableValue && (
             <div className="space-y-1">
@@ -358,14 +362,14 @@ function TypeDialog({ value, options, onClose }: { value: Partial<TypeRow>; opti
             </div>
           )}
           <div className="sm:col-span-2">
-            {check('Automatic (the system applies it, no one gives it by hand)', t.autoApply, (v) => set({ autoApply: v }),
-              t.kind === 'SIBLING' ? 'Siblings: who gets it is set in the Rules tab.' : 'Applies to everyone in "Where" during its dates.')}
+            {check(L('Automatic (the system applies it, no one gives it by hand)', 'تلقائي (السيستم بيطبّقه، محدش بيديه بإيده)'), t.autoApply, (v) => set({ autoApply: v }),
+              t.kind === 'SIBLING' ? L('Siblings: who gets it is set in the Rules tab.', 'الإخوات: مين ياخده بيتحدد من تبويب القواعد.') : L('Applies to everyone in "Where" during its dates.', 'بيتطبّق على كل اللي في «فين» في التواريخ بتاعته.'))}
           </div>
-          {!t.autoApply && pick('Who can give it', t.approvalMode, (v) => set({ approvalMode: v }), Object.entries(APPROVAL).map(([value, label]) => ({ value, label })))}
-          {pick('Where', t.scopeType, (v) => set({ scopeType: v, scopeId: null }), [
-            { value: 'ALL', label: 'Everywhere' }, { value: 'TRACK', label: 'A track' }, { value: 'COURSE', label: 'A course' }, { value: 'LEVEL', label: 'A level' }, { value: 'GROUP', label: 'A group' },
+          {!t.autoApply && pick(L('Who can give it', 'مين يقدر يديه'), t.approvalMode, (v) => set({ approvalMode: v }), Object.entries(APPROVAL).map(([value, label]) => ({ value, label })))}
+          {pick(L('Where', 'فين'), t.scopeType, (v) => set({ scopeType: v, scopeId: null }), [
+            { value: 'ALL', label: L('Everywhere', 'في كل حتة') }, { value: 'TRACK', label: L('A track', 'تراك') }, { value: 'COURSE', label: L('A course', 'كورس') }, { value: 'LEVEL', label: L('A level', 'مستوى') }, { value: 'GROUP', label: L('A group', 'جروب') },
           ])}
-          {t.scopeType !== 'ALL' && pick('Which one', t.scopeId ?? undefined, (v) => set({ scopeId: v }), scopeList.map((x) => ({ value: x.id, label: x.name })))}
+          {t.scopeType !== 'ALL' && pick(L('Which one', 'أنهي واحد'), t.scopeId ?? undefined, (v) => set({ scopeId: v }), scopeList.map((x) => ({ value: x.id, label: x.name })))}
           <div className="space-y-1">
             <Label>{L('From (optional)', 'من (اختياري)')}</Label>
             <DateInput value={t.validFrom ? String(t.validFrom).slice(0, 10) : ''} onChange={(e) => set({ validFrom: e.target.value || null })} />
@@ -375,9 +379,9 @@ function TypeDialog({ value, options, onClose }: { value: Partial<TypeRow>; opti
             <DateInput value={t.validTo ? String(t.validTo).slice(0, 10) : ''} onChange={(e) => set({ validTo: e.target.value || null })} />
           </div>
           <div className="space-y-2 sm:col-span-2">
-            {check('Can be combined with other discounts', t.stackable, (v) => set({ stackable: v }), 'If not, it only applies alone (when it is the better deal). Combining must also be allowed in Rules.')}
-            {check('Also on One-to-One', !!t.appliesToOneToOne, (v) => set({ appliesToOneToOne: v }), 'Off = this discount never touches a One-to-One. On + "applied automatically" = it applies by itself.')}
-            {check('Active', t.isActive, (v) => set({ isActive: v }))}
+            {check(L('Can be combined with other discounts', 'ينفع يتجمع مع خصومات تانية'), t.stackable, (v) => set({ stackable: v }), L('If not, it only applies alone (when it is the better deal). Combining must also be allowed in Rules.', 'لو لأ: بيتطبّق لوحده لما يكون هو الأحسن. ولازم التجميع يكون مسموح في القواعد كمان.'))}
+            {check(L('Also on One-to-One', 'كمان على One-to-One'), !!t.appliesToOneToOne, (v) => set({ appliesToOneToOne: v }), L('Off = this discount never touches a One-to-One. On + "applied automatically" = it applies by itself.', 'مقفول = الخصم ده مابيقربش من One-to-One. مفتوح ومعاه «تلقائي» = بيتطبّق لوحده.'))}
+            {check(L('Active', 'شغّال'), t.isActive, (v) => set({ isActive: v }))}
           </div>
         </div>
         <div className="flex justify-end gap-2">
@@ -446,7 +450,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
   const save = useMutation({
     mutationFn: (v: Rules) => fetchApi<Rules>('/api/discounts/rules', { method: 'PUT', body: JSON.stringify(v) }),
     onSuccess: () => { notify.success(L('Rules saved', 'القواعد اتحفظت')); qc.invalidateQueries({ queryKey: ['discount-rules'] }) },
-    onError: (err: Error) => notify.error(err.message || 'Could not save'),
+    onError: (err: Error) => notify.error(err.message || L('Could not save', 'ماتحفظش')),
   })
   if (!r) return <p className="text-sm text-muted-foreground">{L('Loading…', 'بيحمّل…')}</p>
   return (

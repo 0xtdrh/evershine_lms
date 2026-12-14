@@ -26,6 +26,7 @@ import { ArrowLeft, AlertCircle, Loader2, UserPlus, Info } from 'lucide-react'
 import Link from 'next/link'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { L, useI18n } from '@/lib/i18n/client'
 
 type Campus = { id: string; name: string }
@@ -256,7 +257,7 @@ export default function AdmissionPage() {
           notify.error(L('Admission failed', 'التسجيل ماتمّش'), { description: err.message })
         }
       } else {
-        notify.error(L('Unexpected error', 'حصل خطأ'), { description: 'Please try again or contact support.' })
+        notify.error(L('Unexpected error', 'حصل خطأ'), { description: L('Please try again or contact support.', 'جرّب تاني أو كلّم الإدارة.') })
       }
     } finally {
       notDuplicate.current = false
@@ -643,7 +644,7 @@ export default function AdmissionPage() {
                     <SelectItem key={s.id} value={s.id}>
                       <span className="font-medium">{s.className}-{s.sectionName}</span>
                       {s._count?.enrollments !== undefined && (
-                        <span className="text-muted-foreground ml-2 text-xs">({s._count.enrollments} {L('students)', 'طالب)')}</span>
+                        <span className="text-muted-foreground ml-2 text-xs">({L(`${s._count.enrollments} students`, arCount(s._count.enrollments, AR_NOUN.student))})</span>
                       )}
                     </SelectItem>
                   ))}

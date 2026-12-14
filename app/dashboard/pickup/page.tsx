@@ -6,6 +6,7 @@
  * to a parent (recorded, the family is told). Tab settings: pickup age (owner: 8), minutes before «nobody came».
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Baby, Check, Clock, Loader2, Phone } from 'lucide-react'
@@ -83,7 +84,7 @@ function Waiting({ r }: { r: Row }) {
         <div className="min-w-0">
           <div className="text-lg font-bold text-slate-900">{r.name}</div>
           <div className="text-xs text-slate-500">{r.group}</div>
-          <div className={`mt-0.5 inline-flex items-center gap-1 text-xs font-semibold ${r.alerted ? 'text-rose-700' : 'text-amber-700'}`}><Clock className="h-3.5 w-3.5" aria-hidden />{L(`waiting ${late} min`, `مستني من ${late} دقيقة`)}</div>
+          <div className={`mt-0.5 inline-flex items-center gap-1 text-xs font-semibold ${r.alerted ? 'text-rose-700' : 'text-amber-700'}`}><Clock className="h-3.5 w-3.5" aria-hidden />{L(`waiting ${late} min`, `مستني من ${arCount(late, AR_NOUN.minute)}`)}</div>
         </div>
       </div>
       <div className="space-y-2">

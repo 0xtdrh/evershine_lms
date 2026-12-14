@@ -4,6 +4,7 @@
  * DELETE /api/campuses/[id]  — soft delete
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { allowsCampus } from '@/lib/places/rules'
 import { loadPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -113,7 +114,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
     prisma.studentEnrollment.count({ where: { status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, classSection: { campusId: id, status: 'ACTIVE', isActive: true } } }),
   ])
   if (groups > 0 || students > 0) {
-    return errorResponse('CAMPUS_HAS_GROUPS', `${existing.name} still has ${groups} running group(s) with ${students} student(s). Move them to another branch (or finish the groups) first. · الفرع لسه فيه ${groups} جروب شغال و${students} طالب. انقلهم لفرع تاني (أو اقفل الجروبات) الأول.`, 409)
+    return errorResponse('CAMPUS_HAS_GROUPS', `${existing.name} still has ${groups} running group(s) with ${students} student(s). Move them to another branch (or finish the groups) first. · الفرع لسه فيه ${arCount(groups, AR_NOUN.group)} شغال و${arCount(students, AR_NOUN.student)}. انقلهم لفرع تاني (أو اقفل الجروبات) الأول.`, 409)
   }
 
   await prisma.$transaction(async (tx) => {

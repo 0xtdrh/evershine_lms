@@ -77,7 +77,7 @@ export default function TeacherCompensationPage() {
         }),
       }),
     onSuccess: () => notify.success(L('Pay settings saved', 'إعدادات الأجر اتحفظت')),
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to save pay settings')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to save pay settings', 'إعدادات المرتب ماتحفظتش'))),
   })
 
   return (

@@ -52,11 +52,11 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
     mutationFn: ({ id, phone }: { id: string; phone: string }) =>
       fetchApi(`/api/guardians/${id}/phone`, { method: 'PATCH', body: JSON.stringify({ phoneNumber: phone }) }),
     onSuccess: () => {
-      notify.success(L('Phone updated', 'التليفون اتحدّث'), { description: 'The parent now signs in with the new number.' })
+      notify.success(L('Phone updated', 'التليفون اتحدّث'), { description: L('The parent now signs in with the new number.', 'ولي الأمر هيدخل بالرقم الجديد.') })
       qc.invalidateQueries({ queryKey: ['student', studentId] })
       setEditing(null)
     },
-    onError: (err: Error) => notify.error(err.message || 'Could not update the phone'),
+    onError: (err: Error) => notify.error(err.message || L('Could not update the phone', 'الرقم ماتغيّرش')),
   })
 
   const unlinkMutation = useMutation({
@@ -66,7 +66,7 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
       notify.success(L('Guardian unlinked', 'ولي الأمر اتشال'))
       qc.invalidateQueries({ queryKey: ['student', studentId] })
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to unlink'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to unlink', 'ماتفصلش')),
   })
 
   const linkMutation = useMutation({
@@ -84,7 +84,7 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
       setShowForm(false)
       setForm({ firstName: '', lastName: '', phoneNumber: '', email: '', relationship: 'Father' })
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to link guardian'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to link guardian', 'ولي الأمر ماتربطش')),
   })
 
   return (
@@ -155,7 +155,7 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
                 className="text-red-600 hover:text-red-700 h-8 px-2"
                 disabled={unlinkMutation.isPending}
                 onClick={async () => {
-                  if (!(await ask(`Unlink ${g.firstName} ${g.lastName} from this student?`))) return
+                  if (!(await ask(L(`Unlink ${g.firstName} ${g.lastName} from this student?`, `تفصل ${g.firstName} ${g.lastName} عن الطالب ده؟`)))) return
                   unlinkMutation.mutate(g.id)
                 }}
               >

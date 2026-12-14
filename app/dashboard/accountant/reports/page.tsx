@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchPaginatedApi, fetchApi } from '@/lib/api-client'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatMoneyL as formatCurrency, formatDateL as formatDate } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,7 @@ import { notify } from '@/lib/notify'
 import { motion, AnimatePresence } from 'framer-motion'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
+import { methodLabel } from '@/lib/fees/method-label'
 import { campusLabel } from '@/lib/places/label'
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
@@ -39,6 +40,7 @@ interface LedgerEntry {
   date: string
   type: 'OPERATIONAL_EXPENSE' | 'SALARY'
   category: string
+  categoryAr?: string
   payee: string
   method: string
   reference: string
@@ -130,7 +132,7 @@ function GeneratePLModal({
       notify.success(L('P&L Statement generated successfully', 'الكشف اتعمل'))
       onSuccess(createdStatement)
     } catch (err: any) {
-      notify.error(err?.message ?? 'Failed to generate P&L statement')
+      notify.error(err?.message ?? L('Failed to generate P&L statement', 'كشف الأرباح والخسائر ماتعملش'))
     } finally {
       setSubmitting(false)
     }
@@ -305,7 +307,7 @@ function PLCard({ statement, onRecreate }: { statement: ProfitLossStatement; onR
                 : 'bg-red-100 text-red-700 border-red-200'
             }`}
           >
-            {statement.grossMargin >= 0 ? 'Surplus' : 'Deficit'}
+            {statement.grossMargin >= 0 ? L('Surplus', 'فايض') : L('Deficit', 'عجز')}
           </Badge>
           <span className="font-black text-slate-900 text-sm">
             {formatCurrency(statement.grossMargin)}
@@ -805,17 +807,17 @@ export default function AccountantReportsPage() {
                                   : 'bg-amber-50 text-amber-700 border-amber-100'
                               }`}
                             >
-                              {entry.type === 'SALARY' ? 'Salary' : 'Expense'}
+                              {entry.type === 'SALARY' ? L('Salary', 'مرتب') : L('Expense', 'مصروف')}
                             </Badge>
                           </td>
                           <td className="px-5 py-3 text-gray-700 font-medium">
-                            {entry.category}
+                            {L(entry.category, entry.categoryAr ?? entry.category)}
                           </td>
                           <td className="px-5 py-3 text-slate-900 font-bold">
                             {entry.payee}
                           </td>
                           <td className="px-5 py-3 text-gray-500 font-mono text-xs">
-                            {entry.method} {entry.reference && `(${entry.reference})`}
+                            {methodLabel(entry.method, L('en', 'ar'))} {entry.reference && `(${entry.reference})`}
                           </td>
                           <td className="px-5 py-3 text-right font-black text-slate-900">
                             {formatCurrency(entry.amount)}
@@ -866,7 +868,7 @@ export default function AccountantReportsPage() {
               </div>
 
               <div className="flex items-center gap-2 text-xs text-gray-400">
-                {plYear ? `Filtered by ${plYear}` : 'Showing latest financial snapshots'}
+                {plYear ? L(`Year ${plYear}`, `سنة ${plYear}`) : L('The latest statements', 'آخر الكشوف')}
                 {plCampusId && `· Campus selected`}
               </div>
 

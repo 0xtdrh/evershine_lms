@@ -47,7 +47,7 @@ async function uploadFile(file: File, studentId: string | null): Promise<FileRef
   for (const [k, v] of Object.entries({ file, api_key: s.apiKey, timestamp: String(s.timestamp), signature: s.signature, folder: s.folder, allowed_formats: s.allowedFormats, type: s.type })) fd.append(k, v as Blob | string)
   const res = await fetch(`https://api.cloudinary.com/v1_1/${s.cloudName}/auto/upload`, { method: 'POST', body: fd })
   const j = await res.json()
-  if (!res.ok) throw new Error(j?.error?.message || 'Upload failed')
+  if (!res.ok) throw new Error(j?.error?.message || L('Upload failed', 'الرفع فشل'))
   return { publicId: j.public_id, resourceType: j.resource_type, format: j.format, bytes: j.bytes, originalName: file.name.slice(0, 200) }
 }
 
@@ -270,7 +270,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
               <Link2 className="h-4 w-4 text-slate-400" />
               {editable ? <Input className="h-9" dir="ltr" placeholder="https://scratch.mit.edu/projects/…" value={l} onChange={(e) => touch(setLinks)(links.map((x, j) => (j === i ? e.target.value : x)))} />
                 : <a href={l} target="_blank" rel="noopener noreferrer" className="truncate text-sm text-indigo-600 underline">{l}</a>}
-              {editable && <button type="button" aria-label="Remove" onClick={() => touch(setLinks)(links.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-slate-400" /></button>}
+              {editable && <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => touch(setLinks)(links.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-slate-400" /></button>}
             </div>
           ))}
           {editable && links.length < 5 && <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setLinks([...links, ''])}><Link2 className="h-4 w-4" /> {t('hw.addLink')}</Button>}
@@ -284,7 +284,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
               <span key={f.publicId} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs">
                 <FileText className="h-3 w-3" />
                 {f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer" className="max-w-[160px] truncate text-indigo-600 underline">{f.originalName ?? `file ${i + 1}`}</a> : <span className="max-w-[160px] truncate">{f.originalName ?? `file ${i + 1}`}</span>}
-                {editable && <button type="button" aria-label="Remove" onClick={() => { dirty.current = true; setFiles(files.filter((_, j) => j !== i)) }}><Trash2 className="h-3 w-3 text-slate-400" /></button>}
+                {editable && <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => { dirty.current = true; setFiles(files.filter((_, j) => j !== i)) }}><Trash2 className="h-3 w-3 text-slate-400" /></button>}
               </span>
             ))}
           </div>

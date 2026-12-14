@@ -133,7 +133,7 @@ export default function EditStudentPage() {
       router.push(`/dashboard/students/${id}`)
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to update profile')
+      notify.error(err.message || L('Failed to update profile', 'البيانات ماتحفظتش'))
     }
   })
 
@@ -236,7 +236,7 @@ export default function EditStudentPage() {
       setResetPassword('')
       queryClient.invalidateQueries({ queryKey: ['student', id] })
     } catch (err: any) {
-      notify.error(err.message || 'Failed to reset credentials')
+      notify.error(err.message || L('Failed to reset credentials', 'بيانات الدخول ماتغيّرتش'))
     } finally {
       setIsResetting(false)
     }

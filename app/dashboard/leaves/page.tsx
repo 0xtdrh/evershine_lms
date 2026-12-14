@@ -19,6 +19,8 @@ import { notify } from '@/lib/notify'
 import { CalendarDays, FileText, CheckCircle, X, XCircle, Clock, User, UserCheck, ArrowRight, ShieldAlert, Inbox, Loader2, Trash2, Lock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
+import { statusName } from '@/lib/i18n/status'
+import { roleName } from '@/lib/i18n/roles'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
 
@@ -60,7 +62,7 @@ type ReviewPayload = {
 }
 
 const getApiMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'An unexpected error occurred.'
+  error instanceof Error ? error.message : L('An unexpected error occurred.', 'حصل خطأ مش متوقع.')
 
 export default function LeavesPage() {
   useI18n() // re-render on a language switch
@@ -123,7 +125,7 @@ export default function LeavesPage() {
     mutationFn: (d) => fetchApi('/api/leaves', { method: 'POST', body: JSON.stringify(d) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leaves'] })
-      notify.success(L('Application Submitted', 'الطلب اتبعت'), { description: 'Your request is awaiting admin review.' })
+      notify.success(L('Application Submitted', 'الطلب اتبعت'), { description: L('Your request is awaiting admin review.', 'طلبك مستني مراجعة الإدارة.') })
       setStartDate(''); setEndDate(''); setReason('')
     },
     onError: (e: unknown) => notify.error(L('Submission Failed', 'الإرسال فشل'), { description: getApiMessage(e) }),
@@ -134,12 +136,12 @@ export default function LeavesPage() {
       fetchApi(`/api/leaves/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['leaves'] })
-      const action = vars.data.status === 'APPROVED' ? 'Approved' : 'Rejected'
-      const summary = vars.data.status === 'APPROVED'
-        ? 'The applicant has been notified and the decision is now final.'
-        : 'The applicant has been notified and may reapply with updated details.'
-      notify.success(`Request ${action}`, { description: 'The applicant has been notified.' })
-      setActionFeedback(`Leave request has been ${action.toLowerCase()} successfully. ${summary}`)
+      const ok = vars.data.status === 'APPROVED'
+      const told = ok
+        ? L('Approved. The person was told, and the decision is final.', 'اتوافق على الإجازة، وصاحبها اتبلّغ، والقرار نهائي.')
+        : L('Rejected. The person was told, and can ask again with other details.', 'الإجازة اترفضت، وصاحبها اتبلّغ ويقدر يطلب تاني بتفاصيل تانية.')
+      notify.success(told)
+      setActionFeedback(told)
       setReviewId(null); setRemarks('')
     },
     onError: (e: unknown) => notify.error(L('Review Failed', 'المراجعة فشلت'), { description: getApiMessage(e) }),
@@ -149,8 +151,8 @@ export default function LeavesPage() {
     mutationFn: (id: string) => fetchApi(`/api/leaves/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leaves'] })
-      notify.success(L('Request Removed', 'الطلب اتشال'), { description: 'The request has been deleted successfully.' })
-      setActionFeedback('The pending leave request has been withdrawn and removed from your history.')
+      notify.success(L('Request Removed', 'الطلب اتشال'), { description: L('The request has been deleted successfully.', 'الطلب اتمسح.') })
+      setActionFeedback(L('The request was withdrawn.', 'الطلب اتسحب واتشال.'))
     },
     onError: (e: unknown) => notify.error(L('Delete Failed', 'المسح فشل'), { description: getApiMessage(e) }),
   })
@@ -158,10 +160,10 @@ export default function LeavesPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!startDate || !endDate || !reason.trim()) {
-      notify.error(L('Missing Fields', 'في خانات ناقصة'), { description: 'Fill in all required fields.' }); return
+      notify.error(L('Missing Fields', 'في خانات ناقصة'), { description: L('Fill in all required fields.', 'املا الخانات المطلوبة.') }); return
     }
     if (new Date(endDate) < new Date(startDate)) {
-      notify.error(L('Invalid Dates', 'التواريخ غلط'), { description: 'End date must be after start date.' }); return
+      notify.error(L('Invalid Dates', 'التواريخ غلط'), { description: L('End date must be after start date.', 'تاريخ النهاية لازم يبقى بعد البداية.') }); return
     }
     setIsSubmitting(true)
     try { await submitMutation.mutateAsync({ leaveType, startDate, endDate, reason }) }
@@ -231,7 +233,7 @@ export default function LeavesPage() {
               <CardContent className="space-y-4">
                 <div className="bg-white border border-amber-200/50 p-4 rounded-xl text-sm space-y-1.5">
                   <p className="font-bold text-slate-800">{reviewTarget.applicantName} <span className="text-xs font-normal text-slate-500">({reviewTarget.applicantRole})</span></p>
-                  <p className="text-xs text-slate-500">{L('Type:', 'النوع:')} <strong>{reviewTarget.leaveType}</strong> &nbsp;|&nbsp; {new Date(reviewTarget.startDate).toLocaleDateString('en-GB')} → {new Date(reviewTarget.endDate).toLocaleDateString('en-GB')}</p>
+                  <p className="text-xs text-slate-500">{L('Type:', 'النوع:')} <strong>{statusName(reviewTarget.leaveType)}</strong> &nbsp;|&nbsp; {new Date(reviewTarget.startDate).toLocaleDateString('en-GB')} → {new Date(reviewTarget.endDate).toLocaleDateString('en-GB')}</p>
                   <p className="text-slate-600 italic text-xs mt-1">&ldquo;{reviewTarget.reason}&rdquo;</p>
                 </div>
                 <div>
@@ -333,10 +335,10 @@ export default function LeavesPage() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-slate-800 text-sm">{r.applicantName}</span>
-                            <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-500">{r.applicantRole}</span>
-                            <span className="px-2 py-0.5 rounded bg-indigo-50 text-[10px] font-bold text-indigo-600">{r.leaveType}</span>
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-500">{roleName(r.applicantRole, L('en', 'ar') === 'ar' ? 'ar' : 'en')}</span>
+                            <span className="px-2 py-0.5 rounded bg-indigo-50 text-[10px] font-bold text-indigo-600">{statusName(r.leaveType)}</span>
                           </div>
-                          <p className="text-xs text-slate-500">{new Date(r.startDate).toLocaleDateString('en-GB')} → {new Date(r.endDate).toLocaleDateString('en-GB')}</p>
+                          <p className="text-xs text-slate-500">{new Date(r.startDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })} – {new Date(r.endDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                           <p className="text-xs text-slate-600 italic">&ldquo;{r.reason}&rdquo;</p>
                         </div>
                         <div className="flex gap-2 shrink-0">
@@ -408,26 +410,26 @@ export default function LeavesPage() {
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-slate-800 text-sm">{r.applicantName}</span>
-                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-500">{r.applicantRole}</span>
-                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">{r.leaveType}</span>
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-500">{roleName(r.applicantRole, L('en', 'ar') === 'ar' ? 'ar' : 'en')}</span>
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">{statusName(r.leaveType)}</span>
                             </div>
-                            <p className="text-xs text-slate-500 mt-0.5">{new Date(r.startDate).toLocaleDateString('en-GB')} → {new Date(r.endDate).toLocaleDateString('en-GB')}</p>
-                            <p className="text-xs text-slate-500">{L('Submitted on', 'اتبعت يوم')} {new Date(r.createdAt).toLocaleDateString('en-GB')}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{new Date(r.startDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })} – {new Date(r.endDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
+                            <p className="text-xs text-slate-500">{L('Submitted on', 'اتبعت يوم')} {new Date(r.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                           </div>
                           <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${STATUS_STYLES[r.status]}`}>
-                            <Icon className="w-3.5 h-3.5" />{r.status}
+                            <Icon className="w-3.5 h-3.5" />{statusName(r.status)}
                           </span>
                         </div>
                         <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs">
-                          <p className="text-slate-600">Reason: &ldquo;{r.reason}&rdquo;</p>
+                          <p className="text-slate-600">{L('Reason:', 'السبب:')} &ldquo;{r.reason}&rdquo;</p>
                           <p className="mt-2 text-[11px] text-slate-500">
                             {r.status === 'PENDING'
                               ? isAdmin
-                                ? 'Awaiting your review.'
-                                : 'Awaiting administrative decision.'
+                                ? L('Awaiting your review.', 'مستني مراجعتك.')
+                                : L('Awaiting administrative decision.', 'مستني قرار الإدارة.')
                               : r.status === 'APPROVED'
-                                ? 'This request has been approved.'
-                                : 'This request has been rejected.'}
+                                ? L('This request has been approved.', 'الطلب اتوافق عليه.')
+                                : L('This request has been rejected.', 'الطلب اترفض.')}
                           </p>
                           {r.reviewedName && (
                             <p className="mt-1.5 text-indigo-700 flex items-center gap-1 border-t border-slate-200/50 pt-1.5">

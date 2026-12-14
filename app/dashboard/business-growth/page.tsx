@@ -15,6 +15,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Download, Loader2, Printer, Target, 
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { Button } from '@/components/ui/button'
@@ -84,7 +85,7 @@ export default function BusinessGrowthPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <select aria-label={L('Months', 'الشهور')} value={months} onChange={(e) => setMonths(Number(e.target.value))} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm">
-            {[6, 12, 24].map((m) => <option key={m} value={m}>{L(`Last ${m} months`, `آخر ${m} شهر`)}</option>)}
+            {[6, 12, 24].map((m) => <option key={m} value={m}>{L(`Last ${m} months`, `آخر ${arCount(m, AR_NOUN.month)}`)}</option>)}
           </select>
           <Button size="sm" variant="outline" className="gap-1" onClick={() => window.print()}><Printer className="h-4 w-4" /> {L('Print', 'طباعة')}</Button>
           {can('business_growth', 'export') && <Button size="sm" variant="outline" className="gap-1" asChild><a href={`/api/business-growth?months=${months}&format=xlsx`}><Download className="h-4 w-4" /> Excel</a></Button>}

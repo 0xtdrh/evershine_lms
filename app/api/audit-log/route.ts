@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { visibleUserIds } from '@/lib/places/server'
 import { AUDITED_MODELS } from '@/lib/audit/auto'
 import { isDay } from '@/lib/http/query'
+import { changedEnrollments, namedChanges } from '@/lib/attendance/old-date'
 
 export const dynamic = 'force-dynamic'
 // a REAL day only: «2026-99-99» passed the old pattern and crashed the page (night hunt 7/12)
@@ -42,8 +43,12 @@ export async function GET(request: NextRequest) {
   })
   const more = rows.length > PAGE
   const names = await staffNames(rows.map((r) => r.userId).filter((x): x is string => !!x))
+  const enrolled = [...new Set(rows.flatMap((r) => changedEnrollments(r.changes)))]
+  const students = new Map((enrolled.length
+    ? await prisma.studentEnrollment.findMany({ where: { id: { in: enrolled } }, select: { id: true, student: { select: { firstName: true, lastName: true, registrationNumber: true } } } })
+    : []).map((e) => [e.id, `${e.student.firstName} ${e.student.lastName} (${e.student.registrationNumber})`]))
   return successResponse({
-    rows: rows.slice(0, PAGE).map((r) => ({ id: r.id, at: r.timestamp, action: r.action, entityType: r.entityType, entityId: r.entityId, changes: r.changes, userId: r.userId, who: (r.userId ? names.get(r.userId) : null) || r.user?.displayName || r.user?.email || '—', whoRole: r.user?.role ?? null })),
+    rows: rows.slice(0, PAGE).map((r) => ({ id: r.id, at: r.timestamp, action: r.action, entityType: r.entityType, entityId: r.entityId, changes: namedChanges(r.changes, students), userId: r.userId, who: (r.userId ? names.get(r.userId) : null) || r.user?.displayName || r.user?.email || '—', whoRole: r.user?.role ?? null })),
     next: more ? rows[PAGE - 1].id : null,
     types: [...AUDITED_MODELS].sort(),
   })

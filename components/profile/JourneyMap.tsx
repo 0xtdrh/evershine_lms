@@ -7,6 +7,7 @@
  * The picture keeps its own colours in dark mode (keep-light).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Thumb } from '@/components/ui/thumb'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -156,7 +157,7 @@ export function JourneyMap({ islands, journey, canBook, onBook, booking, look = 
                   {full && l.left && (
                     <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm">
                       <p className="font-bold">{L("What's left?", 'ناقصك إيه؟')}</p>
-                      {l.left.sessions > 0 && <p>{L(`${l.left.sessions} more session(s)`, `${l.left.sessions} حصة كمان`)}</p>}
+                      {l.left.sessions > 0 && <p>{L(`${l.left.sessions} more session(s)`, `${arCount(l.left.sessions, AR_NOUN.session)} كمان`)}</p>}
                       {l.left.homework > 0 && <p>{L(`${l.left.homework} homework to hand in`, `${l.left.homework} واجب لسه ما اتسلمش`)}</p>}
                       {l.left.finalResult && <p>{L('The final result of the level', 'النتيجة النهائية للمستوى')}</p>}
                     </div>

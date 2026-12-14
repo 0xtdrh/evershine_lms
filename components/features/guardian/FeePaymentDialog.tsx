@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { PaymentAccountsList } from '@/components/fees/PaymentAccountsList'
 import { PayOnlineButton } from '@/components/fees/PayOnlineButton'
 import { L } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 
 interface FeePaymentDialogProps {
   open: boolean
@@ -52,7 +53,7 @@ export function FeePaymentDialog({ open, onOpenChange, studentId, invoice }: Fee
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      if (!invoice || !file) throw new Error('Missing invoice or file')
+      if (!invoice || !file) throw new Error(L('Choose the receipt picture first', 'اختار صورة الإيصال الأول'))
 
       const formData = new FormData()
       formData.append('file', file)
@@ -65,20 +66,20 @@ export function FeePaymentDialog({ open, onOpenChange, studentId, invoice }: Fee
 
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error?.message || data.message || 'Failed to upload proof')
+        throw new Error(data.error?.message || data.message || L('Failed to upload proof', 'الإيصال ماترفعش'))
       }
 
       return data
     },
     onSuccess: (data) => {
-      notify.success(data.message || 'Payment proof submitted successfully')
+      notify.success(data.message || L('Payment proof submitted successfully', 'الإيصال اتبعت'))
       queryClient.invalidateQueries({ queryKey: ['guardian-child-academic', studentId] })
       onOpenChange(false)
       setFile(null)
       setRemarks('')
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to upload proof')
+      notify.error(err.message || L('Failed to upload proof', 'الإيصال ماترفعش'))
     },
   })
 
@@ -106,7 +107,7 @@ export function FeePaymentDialog({ open, onOpenChange, studentId, invoice }: Fee
             </div>
             <div className="flex justify-between items-center">
               <span className="text-sm font-medium text-slate-500">{L('Remaining Due', 'المتبقي')}</span>
-              <span className="font-bold text-red-600">{L('EGP', 'ج.م')} {remainingAmount.toLocaleString('en-US')}</span>
+              <span className="font-bold text-red-600">{egp(remainingAmount)}</span>
             </div>
           </div>
         )}

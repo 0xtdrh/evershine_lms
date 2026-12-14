@@ -209,10 +209,10 @@ function IssueInvoiceTab() {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!student) throw new Error('Select a student first')
-      if (!dueDate) throw new Error('Set a due date')
+      if (!student) throw new Error(L('Select a student first', 'اختار الطالب الأول'))
+      if (!dueDate) throw new Error(L('Set a due date', 'حدد آخر ميعاد للدفع'))
       const valid = items.filter(it => it.description && parseFloat(it.amount) > 0)
-      if (!valid.length) throw new Error('Add at least one item with an amount')
+      if (!valid.length) throw new Error(L('Add at least one item with an amount', 'ضيف بند واحد على الأقل بمبلغ'))
       await fetchApi('/api/accountant/fees/invoices', {
         method: 'POST',
         body: JSON.stringify({
@@ -224,12 +224,12 @@ function IssueInvoiceTab() {
       })
     },
     onSuccess: () => {
-      notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: `Challan generated for ${student?.firstName} ${student?.lastName}` })
+      notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: L(`For ${student?.firstName} ${student?.lastName}`, `للطالب ${student?.firstName} ${student?.lastName}`) })
       queryClient.invalidateQueries({ queryKey: ['accountant-fees'] })
       setStudent(null); setQuery(''); setItems([{ description: 'Tuition Fee', amount: '' }])
       setDiscount('0'); setNotes(''); setDueDate('')
     },
-    onError: (e: unknown) => notify.error(L('Invoice failed', 'الفاتورة ماتعملتش'), { description: e instanceof Error ? e.message : 'Unknown error' }),
+    onError: (e: unknown) => notify.error(L('Invoice failed', 'الفاتورة ماتعملتش'), { description: e instanceof Error ? e.message : L('Unknown error', 'حصل خطأ') }),
   })
 
   return (
@@ -401,7 +401,7 @@ function DefaultersTab({ campuses, classes, selectedCampusId, selectedClassId, s
             <div className="space-y-1">
               <Label>{L('Campus', 'الفرع')}</Label>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                {campuses.find(c => c.id === selectedCampusId)?.name ?? 'Current campus'}
+                {campuses.find(c => c.id === selectedCampusId)?.name ?? L('Current branch', 'الفرع الحالي')}
               </div>
             </div>
           ) : null}
@@ -480,7 +480,7 @@ function PaidFeesTab({ campuses, classes, selectedCampusId, selectedClassId, set
             <div className="space-y-1">
               <Label>{L('Campus', 'الفرع')}</Label>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                {campuses.find(c => c.id === selectedCampusId)?.name ?? 'Current campus'}
+                {campuses.find(c => c.id === selectedCampusId)?.name ?? L('Current branch', 'الفرع الحالي')}
               </div>
             </div>
           ) : null}
@@ -578,8 +578,8 @@ function PaymentProofsTab() {
     onSuccess: (res) => {
       if (actionType === 'APPROVE' && res?.paymentId) {
         const paymentId = res.paymentId
-        notify.success(`Payment approved — receipt ${res.receiptNumber ?? ''}`, {
-          action: { label: 'Receipt', onClick: () => window.open(`/receipts/${paymentId}`, '_blank') },
+        notify.success(L(`Payment approved — receipt ${res.receiptNumber ?? ''}`, `الدفعة اتوافق عليها — إيصال ${res.receiptNumber ?? ''}`), {
+          action: { label: L('Receipt', 'الإيصال'), onClick: () => window.open(`/receipts/${paymentId}`, '_blank') },
         })
       } else {
         notify.success(actionType === 'APPROVE' ? L('Payment approved!', 'الدفع اتوافق عليه!') : L('Payment rejected.', 'الإيصال اترفض.'))

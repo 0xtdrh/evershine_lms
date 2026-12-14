@@ -7,6 +7,7 @@
  * - nobody came N minutes after → the family and the branch desk are told once.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -214,11 +215,11 @@ export async function pickupLateSweep(now = new Date()) {
     await notifyFamilies([l.studentId], 'PICKUP_LATE', (s) => ({
       title: `${s.firstName} is still waiting`, titleAr: `${s.firstName} لسه ${forChild(s, 'مستني', 'مستنية')}`,
       message: `The session ended ${set.alertMinutes} minutes ago and nobody collected ${s.firstName} yet.`,
-      messageAr: `الحصة خلصت من ${set.alertMinutes} دقيقة ولسه محدش استلم ${s.firstName}.`, relatedId: l.id,
+      messageAr: `الحصة خلصت من ${arCount(set.alertMinutes, AR_NOUN.minute)} ولسه محدش استلم ${s.firstName}.`, relatedId: l.id,
     }))
     await notifyUsers(await placeDeskUserIds(l.campusId), 'PICKUP_LATE', {
       title: 'A child is still waiting', titleAr: 'طفل لسه مستني حد يستلمه', message: `Nobody collected a child ${set.alertMinutes} minutes after the session.`,
-      messageAr: `محدش استلم طفل بعد ${set.alertMinutes} دقيقة من نهاية الحصة. شوف شاشة الاستلام.`, relatedId: l.id,
+      messageAr: `محدش استلم طفل بعد ${arCount(set.alertMinutes, AR_NOUN.minute)} من نهاية الحصة. شوف شاشة الاستلام.`, relatedId: l.id,
     })
   }
   return n

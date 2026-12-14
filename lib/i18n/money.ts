@@ -13,6 +13,12 @@ export function formatMoneyL(n?: number | string | null): string {
   return `${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م`
 }
 
+/** Short amount, no forced decimals: «800 ج.م» / «EGP 800» (the number first in Arabic, like the rest of the system). */
+export const egp = (n?: number | string | null): string => {
+  const v = (Number(n ?? 0) || 0).toLocaleString('en-US')
+  return L(`EGP ${v}`, `${v} ج.م`)
+}
+
 export function formatDateL(d?: string | Date | null): string {
   if (!d || L('en', 'ar') !== 'ar') return dateEn(d)
   const dt = d instanceof Date ? d : new Date(d)

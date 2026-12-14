@@ -5,7 +5,7 @@ function formatStatus(status: string) {
   return status
     .replace(/[_-]/g, ' ')
     .toLowerCase()
-    .replace(/\w/g, (char) => char.toUpperCase())
+    .replace(/\b\w/g, (char) => char.toUpperCase())
 }
 
 function getStatusBadge(status: string) {

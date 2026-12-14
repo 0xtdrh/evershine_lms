@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -44,7 +45,7 @@ export function ApplyToInvoicesDialog({
     onSuccess: (r) => {
       const ok = r.results.filter((x) => x.ok).length
       const failed = r.results.filter((x) => !x.ok)
-      if (ok) notify.success(L(`Discount applied to ${ok} invoice(s)`, `الخصم اتطبق على ${ok} فاتورة`))
+      if (ok) notify.success(L(`Discount applied to ${ok} invoice(s)`, `الخصم اتطبق على ${arCount(ok, AR_NOUN.invoice)}`))
       if (failed.length) notify.error(failed[0].reason || L('Some invoices could not be changed', 'فيه فواتير ماتغيرتش'))
       qc.invalidateQueries()
       onDone()
@@ -84,7 +85,7 @@ export function ApplyToInvoicesDialog({
           <Button variant="outline" onClick={onDone}>{L('No, only future invoices', 'لأ، الفواتير الجاية بس')}</Button>
           <Button onClick={() => apply.mutate()} disabled={selected.length === 0 || apply.isPending}>
             {apply.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {L('Yes, apply to', 'أيوه، طبّقه على')} {selected.length} {L('invoice(s)', 'فاتورة')}
+            {L('Yes, apply to', 'أيوه، طبّقه على')} {L(`${selected.length} invoice(s)`, arCount(selected.length, AR_NOUN.invoice))}
           </Button>
         </div>
       </DialogContent>

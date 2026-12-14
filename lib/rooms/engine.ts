@@ -82,7 +82,7 @@ export async function checkGroupSlots(g: { id: string; campusId: string; maxStud
     const counts = new Map((await prisma.roomDayCount.findMany({ where: { campusId: g.campusId } })).map((c) => [c.dayOfWeek, c.count]))
     for (const s of slots) {
       const over = dailyOverflow({ groupId: g.id, label: '', dayOfWeek: s.dayOfWeek, time: s.time, minutes: g.minutes }, others, counts, settings.sessionMinutes)
-      if (over) return msg(`${dayName(s.dayOfWeek)} ${s.time}: the place has ${over.have} room(s) that day and ${over.used} sessions would be at once`, `${dayAr(s.dayOfWeek)} ${s.time}: المكان ليه ${over.have} قاعة اليوم ده و${over.used} حصص هتبقى في نفس الوقت`)
+      if (over) return msg(`${dayName(s.dayOfWeek)} ${s.time}: the place has ${over.have} room(s) that day and ${over.used} sessions would be at once`, `${dayAr(s.dayOfWeek)} ${s.time}: المكان ليه ${arCount(over.have, AR_NOUN.room)} اليوم ده و${over.used} حصص هتبقى في نفس الوقت`)
     }
     return null
   }

@@ -163,7 +163,7 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
           </details>
         )}
       </>}
-      {!!data.counts && data.counts.total > data.counts.shown && <p className="text-center text-xs text-slate-500">{L(`Showing ${data.counts.shown} of ${data.counts.total} tasks.`, `ظاهر ${data.counts.shown} من ${data.counts.total} مهمة.`)}</p>}
+      {!!data.counts && data.counts.total > data.counts.shown && <p className="text-center text-xs text-slate-500">{L(`Showing ${data.counts.shown} of ${data.counts.total} tasks.`, `ظاهر ${data.counts.shown} من ${arCount(data.counts.total, AR_NOUN.task)}.`)}</p>}
     </div>
   )
 }

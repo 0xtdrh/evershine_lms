@@ -73,7 +73,7 @@ describe('owner 5/12 — first week of a new family', () => {
     expect(needsStaff('HAPPY')).toBe(false)
     expect(needsStaff('TALK') && needsStaff('UNHAPPY')).toBe(true)
     expect(summaryText('Ali', 2, 2).ar).toContain('حضور كامل')
-    expect(summaryText('Ali', 1, 2).ar).toBe('أول أسبوع لـ Ali: حضر 1 من 2 حصة.')
+    expect(summaryText('Ali', 1, 2).ar).toBe('أول أسبوع لـ Ali: حضر 1 من 2 حصتين.')
     expect(firstWeekReport([{ askedAt: joined, answer: 'HAPPY' }, { askedAt: joined, answer: null }, { askedAt: null, answer: null }])).toMatchObject({ families: 3, asked: 2, answered: 1, happy: 1, answerPct: 50 })
   })
 })

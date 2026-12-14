@@ -167,7 +167,7 @@ function SettingsTab() {
       if (sig.allowedFormats) fd.append('allowed_formats', sig.allowedFormats)
       const r = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, { method: 'POST', body: fd })
       const j = await r.json()
-      if (!r.ok) throw new Error(j?.error?.message || 'Upload failed')
+      if (!r.ok) throw new Error(j?.error?.message || L('Upload failed', 'الرفع فشل'))
       setS((x) => (x ? { ...x, [key]: j.secure_url } : x))
     } catch (e) { notify.error((e as Error).message) }
   }

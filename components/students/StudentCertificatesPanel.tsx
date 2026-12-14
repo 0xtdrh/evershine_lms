@@ -32,7 +32,7 @@ export function StudentCertificatesPanel({ studentId }: { studentId: string }) {
       fetchApi(`/api/certificates/${id}/reveal`, { method: 'PATCH', body: JSON.stringify({ isRevealed }) }),
     onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({ queryKey: ['student-certificates', studentId] })
-      notify.success(vars.isRevealed ? 'Certificate revealed' : 'Certificate hidden again')
+      notify.success(vars.isRevealed ? L('Certificate revealed', 'الشهادة ظهرت للأسرة') : L('Certificate hidden again', 'الشهادة اتخبّت تاني'))
     },
     onError: () => notify.error(L('Failed to update certificate visibility', 'تحديث الشهادة فشل')),
   })

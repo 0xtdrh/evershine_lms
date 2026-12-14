@@ -11,6 +11,7 @@
  *   groups covered as a substitute; parent own children; student own.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { canSeeGroup, groupWhere, requestPlaces } from '@/lib/places/server'
 import { Prisma, type Role } from '@prisma/client'
 import { logContact } from '@/lib/contacts/contact-log'
@@ -138,7 +139,7 @@ async function deliver(reportId: string, byUserId: string | null): Promise<boole
   const low = r.students.filter((x) => hasLowScore(x.scores as Scores | null))
   if (low.length) {
     const g = await prisma.classSection.findUnique({ where: { id: r.classSectionId }, select: { campusId: true } })
-    await notifyUsers(await managerUserIds(g?.campusId), 'SESSION_SCORE_LOW', { title: 'Low session rating', titleAr: 'تقييم حصة قليل', message: `${label} (${date}): ${low.length} student(s) got a low rating from the instructor. Families do not see it until you release it.`, messageAr: `${label} (${date}): ${low.length} طالب تقييمهم قليل من المدرب. ولي الأمر مش هيشوفه غير لما توافق.`, relatedId: r.id })
+    await notifyUsers(await managerUserIds(g?.campusId), 'SESSION_SCORE_LOW', { title: 'Low session rating', titleAr: 'تقييم حصة قليل', message: `${label} (${date}): ${low.length} student(s) got a low rating from the instructor. Families do not see it until you release it.`, messageAr: `${label} (${date}): ${arCount(low.length, AR_NOUN.student)} تقييمهم قليل من المدرب. ولي الأمر مش هيشوفه غير لما توافق.`, relatedId: r.id })
   }
   return true
 }

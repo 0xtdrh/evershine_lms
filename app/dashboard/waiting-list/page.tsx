@@ -27,6 +27,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { campusLabel } from '@/lib/places/label'
 import { WantedTimes, useWantedTimes } from '@/components/register/WantedTimes'
 
@@ -144,7 +145,7 @@ export default function WaitingListPage() {
         setFullTarget({ groupId, studentId: addTo!.student.id, message: err.message })
         return
       }
-      notify.error(err.message || 'Could not add the student')
+      notify.error(err.message || L('Could not add the student', 'الطالب ماتضافش'))
     },
   })
   const [fullTarget, setFullTarget] = useState<{ groupId: string; studentId: string; message: string } | null>(null)
@@ -177,7 +178,7 @@ export default function WaitingListPage() {
       setWishFor(null)
       refresh()
     },
-    onError: (err: Error) => notify.error(err.message || 'Could not add to the waiting list'),
+    onError: (err: Error) => notify.error(err.message || L('Could not add to the waiting list', 'ماتضافش لقايمة الانتظار')),
   })
   const cancelWish = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/waiting-list/entries/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'CANCELLED' }) }),
@@ -185,7 +186,7 @@ export default function WaitingListPage() {
       notify.success(L('Removed from the waiting list', 'اتشال من قايمة الانتظار'))
       refresh()
     },
-    onError: (err: Error) => notify.error(err.message || 'Could not remove'),
+    onError: (err: Error) => notify.error(err.message || L('Could not remove', 'ماتشالش')),
   })
 
   // ── One course / level list ───────────────────────────────────────────
@@ -266,7 +267,7 @@ export default function WaitingListPage() {
                     <div className="mt-3 flex flex-wrap gap-2 text-xs">
                       <Badge variant="secondary">{b.wishes} {L('want it', 'عايزينه')}</Badge>
                       <Badge variant="secondary">{b.finishedNext} {L('should move up to it', 'المفروض يطلعوا له')}</Badge>
-                      <Badge variant="outline">{b.upcomingStudents} {L('in', 'في')} {b.upcomingGroups} {L('group(s) not started', 'جروب لسه مابدأش')}</Badge>
+                      <Badge variant="outline">{L(`${b.upcomingStudents} in ${b.upcomingGroups} group(s) not started`, `${arCount(b.upcomingStudents, AR_NOUN.student)} في ${arCount(b.upcomingGroups, AR_NOUN.group)} لسه مابدأش`)}</Badge>
                     </div>
                   </button>
                 ))}
@@ -282,7 +283,7 @@ export default function WaitingListPage() {
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">{group.label}</CardTitle>
                   <CardDescription>
-                    {courseLevel(group.course, group.level)} {L('· Month', '· شهر')} {group.cycleNumber} · {group.campus.name} · {students.length} {L('student(s)', 'طالب')}
+                    {courseLevel(group.course, group.level)} {L('· Month', '· شهر')} {group.cycleNumber} · {group.campus.name} · {L(`${students.length} student(s)`, arCount(students.length, AR_NOUN.student))}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -413,7 +414,7 @@ export default function WaitingListPage() {
                 <h3 className="mb-2 font-semibold">{L('In groups that have not started', 'في جروبات لسه مابدأتش')}</h3>
                 {bucketDetail.upcoming.map((g) => (
                   <div key={g.group.id} className="border-b py-2">
-                    <p className="font-medium">{g.group.label} · {g.students.length} {L('student(s)', 'طالب')}</p>
+                    <p className="font-medium">{g.group.label} · {L(`${g.students.length} student(s)`, arCount(g.students.length, AR_NOUN.student))}</p>
                     <p className="text-xs text-muted-foreground">{g.students.map((s) => s.name).join('، ')}</p>
                   </div>
                 ))}

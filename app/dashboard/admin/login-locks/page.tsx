@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -31,7 +32,7 @@ export default function LoginLocksPage() {
       notify.success(L('Unlocked', 'اتفتح'))
       qc.invalidateQueries({ queryKey: ['login-locks'] })
     },
-    onError: (err: Error) => notify.error(err.message || 'Could not unlock'),
+    onError: (err: Error) => notify.error(err.message || L('Could not unlock', 'القفل ماتفتحش')),
   })
 
   if (status === 'loading') return null
@@ -47,7 +48,7 @@ export default function LoginLocksPage() {
           <h1 className="flex items-center gap-2 text-2xl font-semibold"><LockKeyhole className="h-6 w-6" /> {L('Login locks', 'قفل الدخول')}</h1>
           {r && (
             <p className="text-sm text-muted-foreground">
-              {L(`Sign-in pauses for ${r.lockMinutes} minutes: ${r.maxFailsPerDevice} wrong passwords on one account from the same device pause that device only (a stranger who knows the number cannot lock the parent out); ${r.maxFailsPerAccount} from several devices pause the account everywhere (the Super Admins are told); ${r.maxFailsPerIp} on any accounts from one device pause that device. It unlocks by itself; unlock early here if a real user is waiting.`, `الدخول بيقف ${r.lockMinutes} دقيقة: ${r.maxFailsPerDevice} باسورد غلط على حساب من نفس الجهاز بيقفل الجهاز ده بس (اللي يعرف الرقم مايقدرش يقفل ولي الأمر برّه)؛ ${r.maxFailsPerAccount} من أكتر من جهاز بيقفل الحساب من كل مكان (والسوبر أدمن بيتبلّغ)؛ ${r.maxFailsPerIp} على أي حسابات من جهاز واحد بيقفل الجهاز. بيتفتح لوحده، وتقدر تفتحه بدري من هنا لو حد حقيقي مستني.`)}
+              {L(`Sign-in pauses for ${r.lockMinutes} minutes: ${r.maxFailsPerDevice} wrong passwords on one account from the same device pause that device only (a stranger who knows the number cannot lock the parent out); ${r.maxFailsPerAccount} from several devices pause the account everywhere (the Super Admins are told); ${r.maxFailsPerIp} on any accounts from one device pause that device. It unlocks by itself; unlock early here if a real user is waiting.`, `الدخول بيقف ${arCount(r.lockMinutes, AR_NOUN.minute)}: ${r.maxFailsPerDevice} باسورد غلط على حساب من نفس الجهاز بيقفل الجهاز ده بس (اللي يعرف الرقم مايقدرش يقفل ولي الأمر برّه)؛ ${r.maxFailsPerAccount} من أكتر من جهاز بيقفل الحساب من كل مكان (والسوبر أدمن بيتبلّغ)؛ ${r.maxFailsPerIp} على أي حسابات من جهاز واحد بيقفل الجهاز. بيتفتح لوحده، وتقدر تفتحه بدري من هنا لو حد حقيقي مستني.`)}
             </p>
           )}
         </div>

@@ -15,6 +15,7 @@ import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { paymentDetailsRowsFromSnapshot } from '@/lib/fees/payment-details'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 import { DateInput } from '@/components/ui/date-input'
 
 interface FeeItem {
@@ -193,7 +194,7 @@ export default function GenerateChallanPage() {
                           onClick={() => { setSelectedStudent(s); setStudentSearch('') }}
                         >
                           <p className="font-medium text-sm">{s.firstName} {s.lastName}</p>
-                          <p className="text-xs text-gray-500">{s.registrationNumber} · {s.campus.name} · {s.class?.name ?? 'No class'}</p>
+                          <p className="text-xs text-gray-500">{s.registrationNumber} · {s.campus.name} · {s.class?.name ?? L('No group', 'من غير جروب')}</p>
                         </button>
                       ))}
                     </div>
@@ -361,7 +362,7 @@ export default function GenerateChallanPage() {
                 {items.map((item, idx) => (
                   <div key={idx} className="flex justify-between text-gray-700">
                     <span className="truncate pr-2">{item.description || '—'}</span>
-                    <span className="font-medium flex-shrink-0">{L('EGP', 'ج.م')} {Number(item.amount).toLocaleString('en-US')}</span>
+                    <span className="font-medium flex-shrink-0">{egp(Number(item.amount))}</span>
                   </div>
                 ))}
                 {(admissionFee > 0 || courseFee > 0) && (
@@ -370,18 +371,18 @@ export default function GenerateChallanPage() {
                     {admissionFee > 0 && (
                       <div className="flex justify-between">
                         <span>{L('Admission Fee', 'مصاريف التسجيل')}</span>
-                        <span className="font-mono">{L('EGP', 'ج.م')} {admissionFee.toLocaleString('en-US')}</span>
+                        <span className="font-mono">{egp(admissionFee)}</span>
                       </div>
                     )}
                     {courseFee > 0 && (
                       <div className="flex justify-between">
                         <span>{L('Course Fee', 'مصاريف الكورس')}</span>
-                        <span className="font-mono">{L('EGP', 'ج.م')} {courseFee.toLocaleString('en-US')}</span>
+                        <span className="font-mono">{egp(courseFee)}</span>
                       </div>
                     )}
                     <div className="flex justify-between border-t border-slate-200 pt-2 mt-2 font-semibold text-slate-900">
                       <span>{L('Total Academic Fee', 'إجمالي المصاريف')}</span>
-                      <span className="font-mono">{L('EGP', 'ج.م')} {totalAcademicFee.toLocaleString('en-US')}</span>
+                      <span className="font-mono">{egp(totalAcademicFee)}</span>
                     </div>
                   </div>
                 )}
@@ -399,7 +400,7 @@ export default function GenerateChallanPage() {
                 )}
                 <div className="flex justify-between font-bold text-sm text-gray-900 border-t pt-2 mt-1">
                   <span>{L('Total', 'الإجمالي')}</span>
-                  <span>{L('EGP', 'ج.م')} {total.toLocaleString('en-US')}</span>
+                  <span>{egp(total)}</span>
                 </div>
               </div>
 
@@ -413,7 +414,7 @@ export default function GenerateChallanPage() {
                 disabled={!selectedStudent || items.length === 0 || isSubmitting}
                 onClick={handleSubmit}
               >
-                {isSubmitting ? 'Generating...' : 'Generate Challan'}
+                {isSubmitting ? L('Making it…', 'بتتعمل…') : L('Make the invoice', 'اعمل الفاتورة')}
               </Button>
             </CardContent>
           </Card>

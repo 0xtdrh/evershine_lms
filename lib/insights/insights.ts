@@ -4,13 +4,14 @@
  * Server-only.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cairoYmd, ymdKey, addDays } from '@/lib/dates/cairo'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { prepaidTotal } from '@/lib/wallet/engine'
 import { birthdayPeople } from '@/lib/birthdays/birthdays'
 
-export interface Metric { key: string; label: string; labelAr?: string; value: number | string; hint?: string; hintAr?: string; href?: string; tone?: 'good' | 'warn' | 'bad' }
+export interface Metric { key: string; label: string; labelAr?: string; value: number | string; /** money in Arabic («800 ج.م»); left out = the same value in both languages */ valueAr?: string; hint?: string; hintAr?: string; href?: string; tone?: 'good' | 'warn' | 'bad' }
 
 const num = (v: unknown) => Number(v ?? 0)
 const money = (n: number) => `${Math.round(n).toLocaleString('en-US')} EGP`
@@ -86,14 +87,14 @@ export async function managerMetrics(campusId?: string | null): Promise<Metric[]
   const collectionPct = invoiced ? Math.round((collected / invoiced) * 100) : null
   const waitingTotal = waiting.topups + waiting.proofs + waiting.excuses + waiting.withdrawals
   return [
-    { key: 'income', label: 'Income this month', labelAr: 'دخل الشهر', value: money(income), hint: 'payments − approved refunds', hintAr: 'المدفوعات − الاسترداد', href: '/dashboard/accountant/reports' },
+    { key: 'income', label: 'Income this month', labelAr: 'دخل الشهر', value: money(income), valueAr: moneyAr(income), hint: 'payments − approved refunds', hintAr: 'المدفوعات − الاسترداد', href: '/dashboard/accountant/reports' },
     { key: 'collection', label: 'Collected of this month\'s invoices', labelAr: 'المحصّل من فواتير الشهر', value: collectionPct == null ? '—' : `${collectionPct}%`, hint: `${money(collected)} of ${money(invoiced)}`, hintAr: `${moneyAr(collected)} من ${moneyAr(invoiced)}`, tone: collectionPct == null ? undefined : collectionPct >= 80 ? 'good' : collectionPct >= 50 ? 'warn' : 'bad', href: '/dashboard/fees' },
     { key: 'students', label: 'Active students', labelAr: 'الطلاب النشطين', value: active.length, hint: `${newStudents} new this month`, hintAr: `${newStudents} جديد الشهر ده`, href: '/dashboard/students' },
     { key: 'renewal', label: 'Renewal (last 60 days)', labelAr: 'التجديد (آخر 60 يوم)', value: renewalPct == null ? '—' : `${renewalPct}%`, hint: `${yes} continuing · ${no} not`, hintAr: `${yes} مكمّلين · ${no} لأ`, tone: renewalPct == null ? undefined : renewalPct >= 80 ? 'good' : renewalPct >= 60 ? 'warn' : 'bad', href: '/dashboard/renewals' },
     { key: 'overdue', label: 'Overdue invoices', labelAr: 'فواتير متأخرة', value: od.count, hint: money(od.amount), hintAr: moneyAr(od.amount), tone: od.count ? 'warn' : 'good', href: '/dashboard/fees' },
-    { key: 'prepaid', label: 'Prepaid in wallets', labelAr: 'رصيد المحافظ', value: money(prepaid), href: '/dashboard/wallet' },
+    { key: 'prepaid', label: 'Prepaid in wallets', labelAr: 'رصيد المحافظ', value: money(prepaid), valueAr: moneyAr(prepaid), href: '/dashboard/wallet' },
     { key: 'sessions', label: 'Sessions today', labelAr: 'حصص النهارده', value: sessions.today, hint: sessions.missingYesterday ? `${sessions.missingYesterday} without attendance yesterday` : 'all of yesterday recorded', hintAr: sessions.missingYesterday ? `${sessions.missingYesterday} من غير حضور امبارح` : 'حضور امبارح كله متسجل', tone: sessions.missingYesterday ? 'warn' : 'good', href: '/dashboard/schedule' },
-    { key: 'waiting', label: 'Waiting for you', labelAr: 'مستنياك', value: waitingTotal, hint: `${waiting.proofs + waiting.topups} receipts · ${waiting.excuses} excuses · ${waiting.withdrawals} withdrawals`, hintAr: `${waiting.proofs + waiting.topups} إيصال · ${waiting.excuses} عذر · ${waiting.withdrawals} سحب`, tone: waitingTotal ? 'warn' : 'good' },
+    { key: 'waiting', label: 'Waiting for you', labelAr: 'مستنياك', value: waitingTotal, hint: `${waiting.proofs + waiting.topups} receipts · ${waiting.excuses} excuses · ${waiting.withdrawals} withdrawals`, hintAr: `${waiting.proofs + waiting.topups} إيصال · ${arCount(waiting.excuses, AR_NOUN.excuse)} · ${waiting.withdrawals} سحب`, tone: waitingTotal ? 'warn' : 'good' },
   ]
 }
 
@@ -107,12 +108,12 @@ export async function accountantMetrics(campusId?: string | null): Promise<Metri
     waitingItems(campusId),
   ])
   return [
-    { key: 'today', label: 'Collected today', labelAr: 'المحصّل النهارده', value: money(num(todayPay._sum.amount)), hint: `${todayPay._count._all} payments`, hintAr: `${todayPay._count._all} دفعة` },
-    { key: 'month', label: 'Collected this month', labelAr: 'المحصّل الشهر ده', value: money(num(monthPay._sum.amount)) },
+    { key: 'today', label: 'Collected today', labelAr: 'المحصّل النهارده', value: money(num(todayPay._sum.amount)), valueAr: moneyAr(num(todayPay._sum.amount)), hint: `${todayPay._count._all} payments`, hintAr: `${todayPay._count._all} دفعة` },
+    { key: 'month', label: 'Collected this month', labelAr: 'المحصّل الشهر ده', value: money(num(monthPay._sum.amount)), valueAr: moneyAr(num(monthPay._sum.amount)) },
     { key: 'overdue', label: 'Overdue invoices', labelAr: 'فواتير متأخرة', value: od.count, hint: money(od.amount), hintAr: moneyAr(od.amount), tone: od.count ? 'warn' : 'good', href: '/dashboard/fees' },
     { key: 'receipts', label: 'Receipts to check', labelAr: 'إيصالات للمراجعة', value: waiting.proofs + waiting.topups, tone: waiting.proofs + waiting.topups ? 'warn' : 'good', href: '/dashboard/wallet' },
     { key: 'withdrawals', label: 'Withdrawals waiting', labelAr: 'طلبات سحب مستنية', value: waiting.withdrawals, tone: waiting.withdrawals ? 'warn' : 'good', href: '/dashboard/wallet' },
-    { key: 'prepaid', label: 'Prepaid in wallets', labelAr: 'رصيد المحافظ', value: money(prepaid), href: '/dashboard/wallet' },
+    { key: 'prepaid', label: 'Prepaid in wallets', labelAr: 'رصيد المحافظ', value: money(prepaid), valueAr: moneyAr(prepaid), href: '/dashboard/wallet' },
   ]
 }
 

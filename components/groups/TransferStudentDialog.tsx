@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -261,7 +262,7 @@ export function TransferStudentDialog({
                   <div className="space-y-0.5 rounded-lg border border-slate-200 px-3 py-2">
                     <Row k={`${L('Paid on', 'المدفوع على')} ${inv.challanNumber}`} v={money(inv.netPaid)} />
                     <Row
-                      k={`${inv.sessionsCounted} ${L('session(s)', 'حصة')} ${inv.basis === 'HELD' ? L('held', 'اتعملت') : L('attended', 'حضرها')} × ${money(inv.perSession)}${inv.sessionsInCycle ? ` (${L('of', 'من')} ${inv.sessionsInCycle})` : ''}`}
+                      k={`${L(`${inv.sessionsCounted} session(s)`, arCount(inv.sessionsCounted, AR_NOUN.session))} ${inv.basis === 'HELD' ? L('held', 'اتعملت') : L('attended', 'حضرها')} × ${money(inv.perSession)}${inv.sessionsInCycle ? ` (${L('of', 'من')} ${inv.sessionsInCycle})` : ''}`}
                       v={`− ${money(inv.consumed)}`}
                     />
                     <Row k={L('Credit left over', 'الباقي له')} v={money(inv.credit)} strong />

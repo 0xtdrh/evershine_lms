@@ -125,7 +125,7 @@ export default function CertificateRevealPage() {
       if (err instanceof ApiError && err.fieldErrors.length > 0) {
         notify.error(err.fieldErrors.map((fe) => fe.message).join(' · '))
       } else {
-        notify.error(err instanceof Error ? err.message : 'Failed to update this print batch')
+        notify.error(err instanceof Error ? err.message : L('Failed to update this print batch', 'دفعة الطباعة ماتغيّرتش'))
       }
     },
   })
@@ -168,7 +168,7 @@ export default function CertificateRevealPage() {
       }
       pdf.save(`${safeFilename(batchDetail.batch.label)}.pdf`)
     } catch (err) {
-      notify.error(err instanceof Error ? err.message : 'Failed to generate PDF')
+      notify.error(err instanceof Error ? err.message : L('Failed to generate PDF', 'ملف الـ PDF ماتعملش'))
     } finally {
       setIsRedownloading(false)
     }
@@ -204,7 +204,7 @@ export default function CertificateRevealPage() {
       if (err instanceof ApiError && err.fieldErrors.length > 0) {
         notify.error(err.fieldErrors.map((fe) => fe.message).join(' · '))
       } else {
-        notify.error(err instanceof Error ? err.message : 'Failed to generate PDF')
+        notify.error(err instanceof Error ? err.message : L('Failed to generate PDF', 'ملف الـ PDF ماتعملش'))
       }
     } finally {
       setIsPrinting(false)

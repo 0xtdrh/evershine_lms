@@ -87,7 +87,7 @@ function HomeworkRules({ canEdit, levels }: { canEdit: boolean; levels: { id: st
     <Card>
       <CardHeader className="pb-2"><CardTitle className="text-base">{L('Homework rules', 'قواعد الواجبات')}</CardTitle><CardDescription>{L('Late hand-ins, penalty, handing in again, extra days after an excused absence. A level or a single group (Grade homework page) can have its own.', 'التسليم المتأخر، والخصم، وإعادة التسليم، والأيام الزيادة بعد الغياب بعذر. ممكن مستوى أو جروب (من صفحة تصحيح الواجبات) يبقى له قواعده.')}</CardDescription></CardHeader>
       <CardContent className="space-y-4">
-        {canEdit ? <PolicyForm key={JSON.stringify(data.company)} value={data.company} onSave={(p) => save.mutate({ company: p })} /> : <p className="text-sm text-slate-500">{JSON.stringify(data.company)}</p>}
+        {canEdit ? <PolicyForm key={JSON.stringify(data.company)} value={data.company} onSave={(p) => save.mutate({ company: p })} /> : <PolicyForm value={data.company} />}
         {canEdit && (
           <div className="space-y-2 border-t border-slate-100 pt-3">
             <Select value={level} onValueChange={setLevel}>

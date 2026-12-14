@@ -6,6 +6,7 @@
  *  secretary task → branch manager). «Where they stop» (S81): lessons funnel, parts of a lesson, a video minute by minute.
  *  «Settings»: the days of the steps.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -45,7 +46,7 @@ function Quiet({ data }: { data: ListData }) {
               <span className="font-semibold text-slate-900">{r.name}</span>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[2]}`}>{L(st[0], st[1])}</span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">{r.campus} · {L(`${r.days} days without lessons`, `${r.days} يوم من غير دروس`)}{r.lastLesson ? ` · ${L('last lesson', 'آخر درس')}: ${r.lastLesson}` : ''}</p>
+            <p className="mt-1 text-xs text-slate-500">{r.campus} · {L(`${r.days} days without lessons`, `${arCount(r.days, AR_NOUN.day)} من غير دروس`)}{r.lastLesson ? ` · ${L('last lesson', 'آخر درس')}: ${r.lastLesson}` : ''}</p>
           </Link>
         )
       })}
@@ -94,7 +95,7 @@ function ExitsTab() {
           {(levels.data?.levels ?? []).map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
         <select className={box} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          {[30, 90, 180, 365].map((n) => <option key={n} value={n}>{L(`Last ${n} days`, `آخر ${n} يوم`)}</option>)}
+          {[30, 90, 180, 365].map((n) => <option key={n} value={n}>{L(`Last ${n} days`, `آخر ${arCount(n, AR_NOUN.day)}`)}</option>)}
         </select>
       </div>
       {!levelId && <p className="py-6 text-center text-sm text-slate-500">{L('Pick a level to see where its students stop.', 'اختار مستوى عشان تشوف طلابه بيقفوا فين.')}</p>}

@@ -82,7 +82,7 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
       }),
     }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setEditing(false); qc.invalidateQueries({ queryKey: ['campus-profile', id] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   const f = (k: string) => ({ value: form[k] ?? '', onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value }) })
 

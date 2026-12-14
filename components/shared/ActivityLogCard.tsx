@@ -1,10 +1,14 @@
 'use client'
 
+import { accountName } from '@/lib/staff/account-name'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { History, Sparkles } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { L, useI18n } from '@/lib/i18n/client'
+import { AUDIT_ACTION, AUDIT_TYPE_AR } from '@/lib/audit/labels'
+import { roleName } from '@/lib/i18n/roles'
 
 interface ActivityEntry {
   id: string
@@ -12,7 +16,7 @@ interface ActivityEntry {
   entityType: string
   changes: unknown
   timestamp: string
-  user?: { email: string; role: string }
+  user?: { email: string; role: string; displayName?: string | null }
 }
 
 interface ActivityLogCardProps {
@@ -26,11 +30,13 @@ function formatChange(changes: unknown): string {
   if (!changes || typeof changes !== 'object') return ''
   const changeRecords = Object.entries(changes as Record<string, unknown>)
     .slice(0, 3)
-    .map(([key, value]) => `${key}: ${String(value)}`)
+    .map(([key, value]) => `${key}: ${value && typeof value === 'object' ? Object.keys(value).slice(0, 4).join(', ') || '—' : String(value ?? '—')}`)
   return changeRecords.join(' · ')
 }
 
 export function ActivityLogCard({ apiUrl, title, description, emptyText = 'No activity recorded yet.' }: ActivityLogCardProps) {
+  const { locale } = useI18n()
+  const ar = locale === 'ar'
   const { data: raw, isLoading } = useQuery({
     queryKey: ['activity-log', apiUrl],
     queryFn: () => fetchApi<ActivityEntry[]>(apiUrl),
@@ -67,14 +73,14 @@ export function ActivityLogCard({ apiUrl, title, description, emptyText = 'No ac
               <li key={entry.id} className="group rounded-2xl border border-slate-200 bg-slate-50 p-4 hover:border-slate-300 transition-colors">
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span className="font-semibold text-slate-700">{entry.action}</span>
-                    <span>• {entry.entityType}</span>
-                    <span>• {new Date(entry.timestamp).toLocaleString('en-GB')}</span>
+                    <span className="font-semibold text-slate-700">{AUDIT_ACTION[entry.action] ? L(AUDIT_ACTION[entry.action][0], AUDIT_ACTION[entry.action][1]) : entry.action}</span>
+                    <span>• {ar ? AUDIT_TYPE_AR[entry.entityType] ?? entry.entityType : entry.entityType}</span>
+                    <span>• {new Date(entry.timestamp).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })}</span>
                   </div>
-                  <p className="text-sm text-slate-700 line-clamp-2">{formatChange(entry.changes) || 'Recorded action without details.'}</p>
+                  <p className="text-sm text-slate-700 line-clamp-2">{formatChange(entry.changes) || L('Recorded action without details.', 'اتسجل من غير تفاصيل.')}</p>
                   {entry.user && (
                     <p className="text-[11px] text-slate-500">
-                      By {entry.user.email} · {entry.user.role}
+                      {accountName(entry.user)} · {roleName(entry.user.role, ar ? 'ar' : 'en')}
                     </p>
                   )}
                 </div>

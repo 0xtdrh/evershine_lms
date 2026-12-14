@@ -5,6 +5,7 @@
  * Used by Recorded courses (all levels) and by the courses page (one course) — 13/12.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -106,7 +107,7 @@ export function RecordedCatalogue({ canEdit, onOpen, levelIds }: { canEdit: bool
             {onOpen ? <button type="button" className="text-xs font-semibold text-indigo-700 hover:underline" onClick={() => onOpen(c.level)}>{countOf(c.level)} {L('enrolled', 'مشترك')} ←</button> : <span className="text-xs text-slate-500">{countOf(c.level)} {L('enrolled', 'مشترك')}</span>}
           </p>
           <p className="text-slate-600">
-            {c.subscriptionPrice != null && `${L('Subscription', 'اشتراك')} ${c.subscriptionPrice.toLocaleString('en-US')} / ${c.subscriptionDays} ${L('days', 'يوم')}`}
+            {c.subscriptionPrice != null && `${L('Subscription', 'اشتراك')} ${c.subscriptionPrice.toLocaleString('en-US')} / ${L(`${c.subscriptionDays} days`, arCount(c.subscriptionDays, AR_NOUN.day))}`}
             {c.subscriptionPrice != null && c.oneTimePrice != null && ' · '}
             {c.oneTimePrice != null && `${L('One-time', 'مرة واحدة')} ${c.oneTimePrice.toLocaleString('en-US')}`}
             {` · ${c.openMode === 'ALL' ? L('all open', 'مفتوحة كلها') : L('in order', 'بالترتيب')}`}

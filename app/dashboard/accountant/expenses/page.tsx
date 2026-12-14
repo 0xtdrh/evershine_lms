@@ -173,7 +173,7 @@ export default function AccountantExpensesPage() {
       setEditingExpense(null)
     },
     onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Unable to update expense.'
+      const message = error instanceof Error ? error.message : L('The expense was not saved.', 'المصروف ماتحفظش.')
       notify.error(L('Update failed', 'التعديل ماتمّش'), { description: message })
     },
   })
@@ -188,7 +188,7 @@ export default function AccountantExpensesPage() {
       notify.success(L('Expense deleted successfully', 'المصروف اتمسح'))
     },
     onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Unable to delete expense.'
+      const message = error instanceof Error ? error.message : L('The expense was not deleted.', 'المصروف ماتمسحش.')
       notify.error(L('Deletion failed', 'المسح ماتمّش'), { description: message })
     },
   })
@@ -268,7 +268,7 @@ export default function AccountantExpensesPage() {
     try {
       const exportUrl = `/api/accountant/expenses/export${exportQueryString ? `?${exportQueryString}` : ''}`
       const response = await fetch(exportUrl, { credentials: 'same-origin' })
-      if (!response.ok) throw new Error('Unable to generate the expense export.')
+      if (!response.ok) throw new Error(L('The export could not be made.', 'ملف التصدير ماتعملش.'))
 
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
@@ -279,7 +279,7 @@ export default function AccountantExpensesPage() {
       window.URL.revokeObjectURL(url)
       notify.success(L('Expense export downloaded', 'ملف المصاريف نزل'))
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The export could not be created.'
+      const message = error instanceof Error ? error.message : L('The export could not be made.', 'ملف التصدير ماتعملش.')
       notify.error(L('Unable to export expenses', 'التصدير ماتمّش'), { description: message })
     }
   }
@@ -320,7 +320,7 @@ export default function AccountantExpensesPage() {
       setForm({ title: '', description: '', amount: '', category: 'UTILITIES', date: cairoToday(), paymentSource: '', paymentReference: '', notes: '', campusId: '' })
     },
     onError: (error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Please review the form values and try again.'
+      const message = error instanceof Error ? error.message : L('Please check what you typed and try again.', 'راجع اللي كتبته وجرّب تاني.')
       notify.error(L('Unable to record expense', 'المصروف ماتسجلش'), { description: message })
     },
   })

@@ -683,7 +683,7 @@ check "discount moved with the student: new invoice 850 - 10%" "$(inv $TA $TG2)"
 check "credit paid onto the new invoice from the wallet, with a receipt" "$(M "SELECT CONCAT(source,'/',CAST(amount AS DOUBLE),'/',receiptNumber LIKE 'TN-RCPT-%') FROM FeePayment WHERE invoiceId='$(invid $TA $TG2)'")" "WALLET/637.5/1"
 check "wallet back to zero" "$(api GET /api/students/$TA/wallet | jq_ "d['data']['balance']")" "0"
 check "discount assignment now points at the new group" "$(M "SELECT classSectionId FROM DiscountAssignment WHERE id='$A_TG'")" "$TG2"
-check "transfer history: 1 move, by the secretary" "$(api GET /api/students/$TA/transfer | jq_ "'%s/%s/%s' % (len(d['data']), d['data'][0]['to']['label'], d['data'][0]['by'])")" "1/E2E Move Other D/sec@e2e.local"
+check "transfer history: 1 move, with who did it (a name, never the sign-in e-mail)" "$(api GET /api/students/$TA/transfer | jq_ "'%s/%s/%s' % (len(d['data']), d['data'][0]['to']['label'], bool(d['data'][0]['by']) and '@' not in d['data'][0]['by'])")" "1/E2E Move Other D/True"
 check "moving again from the old group is refused" "$(api POST /api/students/$TA/transfer "{\"fromClassSectionId\":\"$TG1\",\"toClassSectionId\":\"$TG3\",\"creditTo\":\"WALLET\"}" | jq_ "d['success']")" "False"
 check "moving to the group they are already in is refused" "$(api POST /api/students/$TA/transfer "{\"fromClassSectionId\":\"$TG2\",\"toClassSectionId\":\"$TG2\",\"creditTo\":\"WALLET\"}" | jq_ "d['success']")" "False"
 R=$(api POST /api/students/$TB/transfer "{\"fromClassSectionId\":\"$TG1\",\"toClassSectionId\":\"$TG3\",\"creditTo\":\"WALLET\"}")
@@ -6737,6 +6737,8 @@ echo; echo "== 146. partner screens, second part of the final-test night 14/12: 
 MJ146=$(mktemp); login_jar 01055513401 $pw134 "$MJ146" 10.0.146.11
 pm146() { curl -s -b "$MJ146" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
 PX146="{\"action\":\"proof\",\"amount\":100,\"method\":\"InstaPay\",\"paidOn\":\"$(D 0)\",\"reference\":\"IP-146\",\"fileName\":\"t.png\",\"mime\":\"image/png\",\"file\":\"$PNG136\"}"
+# the statement was closed by the sections before: open it again with 500 left
+M "UPDATE PartnerStatement SET status='PARTIAL', totalDue=(SELECT x.s FROM (SELECT IFNULL(SUM(amount),0)+500 s FROM PartnerStatementPayment WHERE statementId='$S136') x), sharedAt=IFNULL(sharedAt,NOW()) WHERE id='$S136'"
 A146=$(mktemp); B146=$(mktemp); (pm146 POST /api/partner-portal/money/$S136 "$PX146" > "$A146") & W146=$!; pm146 POST /api/partner-portal/money/$S136 "$PX146" > "$B146"; wait $W146
 check "a transfer picture sent twice at the same moment is kept once (the second press reads «you sent it already»)" "$(cat "$A146" "$B146" | grep -o '"success":true' | wc -l | tr -d ' ')/$(M "SELECT COUNT(*) FROM PartnerPaymentProof WHERE statementId='$S136' AND amount=100")" "1/1"
 check "term report: a past month with no session says 0 children, not today's number" "$(pm146 GET "/api/partner-portal/report?month=$(cairo +%Y-%m)&kind=impact" | jq_ "[m['students'] for m in d['data']['months'][:-1] if m['sessionsHeld']==0 and m['students']!=0]")" "[]"
@@ -6749,6 +6751,14 @@ curl -s -o "$A146" -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-F
 curl -s -o "$B146" -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.146.1' -d "$WR146" "$B/api/public/website-request"; wait $W146
 check "a website request sent twice by a double tap is one request (both answers say sent)" "$(cat "$A146" "$B146" | grep -o '"ok":true' | wc -l | tr -d ' ')/$(M "SELECT COUNT(*) FROM LandingInquiry WHERE name='Twice 146'")" "2/1"
 check "website requests screen: the front desk reads its number (no refusal on every open) and the Excel button shows only for who may use it" "$(grep -c "mayExport" app/dashboard/leads/page.tsx)/$(grep -c "checkPermission(role, 'admissions', 'read')" app/api/dashboard/lead-counts/route.ts)" "3/1"
+check "the change log names the students of a late attendance correction (it kept a list and the page crashed)" "$(M "SELECT COUNT(*) FROM AuditLog WHERE entityType='EnrollmentAttendance' AND changes LIKE '%oldDate%'" | sed 's/^[1-9][0-9]*$/some/')/$(api GET "/api/audit-log?type=EnrollmentAttendance" | jq_ "[type(r['changes'].get('changed',{})).__name__ for r in d['data']['rows'] if isinstance(r['changes'].get('changed',{}),list)]")" "some/[]"
+# a new expense category of the owner keeps its own name in the accountant's ledger (it said MISCELLANEOUS)
+EL146=$(curl -s -b "$JAR" "$B/api/accountant/reports/expense-ledger?startDate=2020-01-01&endDate=2030-12-31")
+check "the expense ledger gives every line its category name in both languages (never the database key)" "$(echo "$EL146" | grep -c '"category":"[A-Z_]*_[A-Z_]*"')/$(echo "$EL146" | grep -c '"success":true')" "0/1"
+check "pages outside the dashboard that speak Arabic have the language provider (live lesson, refund receipt)" "$(grep -c "<I18nProvider>" app/live/layout.tsx)/$(grep -c "<I18nProvider>" "app/refunds/[id]/page.tsx")" "1/1"
+SB146=$(M "SELECT CONCAT(COUNT(*),'/',SUM(isActive),'/',MD5(GROUP_CONCAT(name ORDER BY id))) FROM Campus"); ST146=$(M "SELECT MD5(GROUP_CONCAT(name,IFNULL(minAge,''),isActive ORDER BY id)) FROM Track")
+check "the old setup tool never closes branches or partner places, nor changes tracks, once the company is working (it closed them all)" "$(api POST /api/admin/setup | jq_ "d['success']")/$([ "$SB146" = "$(M "SELECT CONCAT(COUNT(*),'/',SUM(isActive),'/',MD5(GROUP_CONCAT(name ORDER BY id))) FROM Campus")" ] && echo same)/$([ "$ST146" = "$(M "SELECT MD5(GROUP_CONCAT(name,IFNULL(minAge,''),isActive ORDER BY id)) FROM Track")" ] && echo same)" "True/same/same"
+check "a One-to-One or a recorded course whose student left still says who (the card had no name)" "$(api GET '/api/one-to-one?status=ALL' | jq_ "all(r['students'] or r['leftNames'] for r in d['data'])")/$(grep -c 'leftName: out' lib/recorded/engine.ts)/$(grep -c 'r.leftName' app/dashboard/recorded/page.tsx)" "True/1/1"
 rm -f "$MJ146" "$A146" "$B146"
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'

@@ -19,6 +19,7 @@
  * (a broken limiter must never lock everyone out).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { clientIpFrom } from '@/lib/http/client-ip'
 
@@ -90,7 +91,7 @@ export async function recordLoginFailure(identifier: string, ip: string): Promis
     const all = await prisma.loginAttempt.findMany({ where: { identifier, createdAt: { gte: new Date(Date.now() - LOCK_MS) } }, select: { id: true }, take: MAX_FAILS_PER_ACCOUNT + 1 })
     if (all.length === MAX_FAILS_PER_ACCOUNT) {
       const { securityAlert } = await import('@/lib/security/alerts')
-      await securityAlert('ACCOUNT_LOCKED', { text: `${identifier}: ${MAX_FAILS_PER_ACCOUNT} wrong passwords from several devices in ${LOCK_MINUTES} min — paused everywhere for ${LOCK_MINUTES} min (unlock: Sign-in locks)`, textAr: `${identifier}: ${MAX_FAILS_PER_ACCOUNT} باسورد غلط من أكتر من جهاز في ${LOCK_MINUTES} دقيقة — اتقفل من كل الأجهزة ${LOCK_MINUTES} دقيقة (الفتح: صفحة أقفال الدخول)` })
+      await securityAlert('ACCOUNT_LOCKED', { text: `${identifier}: ${MAX_FAILS_PER_ACCOUNT} wrong passwords from several devices in ${LOCK_MINUTES} min — paused everywhere for ${LOCK_MINUTES} min (unlock: Sign-in locks)`, textAr: `${identifier}: ${MAX_FAILS_PER_ACCOUNT} باسورد غلط من أكتر من جهاز في ${arCount(LOCK_MINUTES, AR_NOUN.minute)} — اتقفل من كل الأجهزة ${arCount(LOCK_MINUTES, AR_NOUN.minute)} (الفتح: صفحة أقفال الدخول)` })
     }
     await prisma.loginAttempt.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_HOURS * 3_600_000) } } })
   } catch (err) {

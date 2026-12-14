@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -42,7 +43,7 @@ export default function RegistrationReportPage() {
     <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1"><h1 className="text-xl font-bold text-slate-900">{L('Registration report', 'تقرير التسجيل')}</h1><p className="text-sm text-slate-500">{L('From the first visit to the first session.', 'من أول زيارة لحد أول حصة.')}</p></div>
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">{[7, 30, 90].map((d) => <button key={d} type="button" onClick={() => setDays(d)} className={`min-h-10 rounded-lg px-3 ${days === d ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{L(`${d} days`, `${d} يوم`)}</button>)}</div>
+        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">{[7, 30, 90].map((d) => <button key={d} type="button" onClick={() => setDays(d)} className={`min-h-10 rounded-lg px-3 ${days === d ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{L(`${d} days`, arCount(d, AR_NOUN.day))}</button>)}</div>
       </div>
       {isLoading || !data || !f ? <PageSkeleton variant="list" rows={4} title={false} /> : (
         <>

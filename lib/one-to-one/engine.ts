@@ -234,7 +234,7 @@ export async function listOneToOne(user: Who, opts: { campusId?: string | null; 
       id: true, className: true, sectionName: true, status: true, scheduleSlots: true, oneToOnePlan: true, cycleSessions: true, carriedSessions: true, campusId: true, levelId: true, priceOverride: true, sessionMinutes: true, currentCycleNumber: true,
       startDate: true, currentCycleStartDate: true, campus: { select: { id: true, name: true } },
       level: { select: { id: true, name: true, numberOfSessions: true, numberOfMonths: true, pricingType: true, subject: { select: { name: true } } } },
-      enrollments: { where: { status: 'ACTIVE' }, select: { student: { select: { id: true, firstName: true, lastName: true } } } },
+      enrollments: { select: { status: true, student: { select: { id: true, firstName: true, lastName: true } } } },
       subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { id: true, firstName: true, lastName: true } } } },
     },
   })
@@ -259,7 +259,9 @@ export async function listOneToOne(user: Who, opts: { campusId?: string | null; 
     return {
       id: g.id, status: g.status, plan: g.oneToOnePlan, price: num(g.priceOverride), minutes: g.sessionMinutes, slots: g.scheduleSlots,
       campus: g.campus, level: g.level ? { id: g.level.id, name: g.level.name, course: g.level.subject?.name ?? '' } : null,
-      students: g.enrollments.map((e) => ({ id: e.student.id, name: `${e.student.firstName} ${e.student.lastName}`.trim() })),
+      students: g.enrollments.filter((e) => e.status === 'ACTIVE').map((e) => ({ id: e.student.id, name: `${e.student.firstName} ${e.student.lastName}`.trim() })),
+      // nobody is in it any more (stopped / moved): say who left, the card had no name (14/12)
+      leftNames: g.enrollments.some((e) => e.status === 'ACTIVE') ? [] : g.enrollments.map((e) => `${e.student.firstName} ${e.student.lastName}`.trim()),
       teacher: t ? { id: t.id, name: `${t.firstName} ${t.lastName}`.trim() } : null,
       sessionsDone: done, sessionsTotal: total, sessionsLeft: Math.max(0, total - done), finished: total > 0 && done >= total, upcoming: up.get(g.id) ?? [],
       carried: g.carriedSessions ?? 0, canCarry: g.status === 'ACTIVE' && canCarryNow(start ? start.toISOString().slice(0, 10) : null, cairoToday(), total - done), released: g.status === 'ACTIVE' && !cleanSlots(g.scheduleSlots).length,

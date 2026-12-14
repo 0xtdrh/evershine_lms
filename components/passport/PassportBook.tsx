@@ -6,6 +6,7 @@
  * Used by the dashboard passport, the share link and (paper look) the print pages. Always light: it is paper.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { L } from '@/lib/i18n/client'
 import { editionNumber, mrzLines, sealSvg } from '@/lib/passport/book'
 
@@ -121,7 +122,7 @@ export function DataPage({ look, ar, name, nameAr, number, edition, reg, joinedA
         <div className="grid min-w-0 flex-1 grid-cols-2 content-start gap-x-3 gap-y-2">
           <Field en="Name" ar="الاسم" value={<span className="block truncate">{ar && nameAr ? nameAr : name}</span>} wide />
           {nameAr && !ar && <Field en="Arabic name" ar="بالعربي" value={<span dir="rtl">{nameAr}</span>} wide />}
-          <Field en="Age" ar="السن" value={b?.age != null ? (ar ? `${b.age} سنة` : `${b.age} years`) : null} />
+          <Field en="Age" ar="السن" value={b?.age != null ? (ar ? `${arCount(b.age, AR_NOUN.year)}` : `${b.age} years`) : null} />
           <Field en="Place" ar="المكان" value={ar ? b?.placeAr : b?.placeEn} />
           <Field en="School" ar="المدرسة" value={b?.school} wide />
           <Field en="Joined" ar="الانضمام" value={b?.showJoined !== false && joinedAt ? day(joinedAt, ar) : null} />

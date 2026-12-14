@@ -40,7 +40,7 @@ export default function WipeTestDataPage() {
       setTyped('')
       qc.invalidateQueries()
     },
-    onError: (err: Error) => notify.error(err.message || 'Nothing was deleted'),
+    onError: (err: Error) => notify.error(err.message || L('Nothing was deleted', 'مفيش حاجة اتمسحت')),
   })
 
   if (status === 'loading') return null

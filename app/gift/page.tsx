@@ -4,6 +4,7 @@
  * 6-7-أ (S87, S88): the gift courses for new families on the website — seats left + countdown; a small form (parent, mobile, child).
  * No password link on the page (owner security rule): TechNova calls and sends the family account link on WhatsApp.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -62,9 +63,9 @@ function View() {
           <section key={g.levelId} className={`space-y-3 rounded-3xl border-2 bg-white p-5 shadow-sm ${pick?.levelId === g.levelId ? 'border-amber-400' : 'border-transparent'}`}>
             <p className="text-lg font-bold text-slate-900">{g.title}</p>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              {g.lessons ? <span className="rounded-full bg-slate-100 px-2 py-0.5">{L(`${g.lessons} lessons`, `${g.lessons} درس`)}</span> : null}
+              {g.lessons ? <span className="rounded-full bg-slate-100 px-2 py-0.5">{L(`${g.lessons} lessons`, `${arCount(g.lessons, AR_NOUN.lesson)}`)}</span> : null}
               {(g.minAge || g.maxAge) && <span className="rounded-full bg-slate-100 px-2 py-0.5">{L(`Ages ${g.minAge ?? ''}–${g.maxAge ?? ''}`, `سن ${g.minAge ?? ''}–${g.maxAge ?? ''}`)}</span>}
-              {g.seatsLeft != null && <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">{L(`${g.seatsLeft} seats left`, `فاضل ${g.seatsLeft} مكان`)}</span>}
+              {g.seatsLeft != null && <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">{L(`${g.seatsLeft} seats left`, `فاضل ${arCount(g.seatsLeft, AR_NOUN.place)}`)}</span>}
               {g.endsAt && <Countdown to={g.endsAt} />}
             </div>
             {g.rewardPercent ? <p className="text-sm text-amber-800">{L(`Finish it and get ${g.rewardPercent}% off the full course`, `خلّصه وخد خصم ${g.rewardPercent}% على الكورس الكامل`)}</p> : null}

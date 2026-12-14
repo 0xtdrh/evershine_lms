@@ -11,6 +11,7 @@
  *   POST — SUPER_ADMIN, ADMIN only (teachers cannot self-mark)
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { canSeeTeacher } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -224,7 +225,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         title: 'Attendance updated',
         message: `${dateKey(attendanceDate)} ${SESSION_SHIFT_LABELS[shift]} marked ${resolved.hrStatus}${resolved.lateMinutes > 0 ? ` (${resolved.lateMinutes} min late)` : ''}${resolved.penaltyAmount > 0 ? ` with EGP ${resolved.penaltyAmount.toFixed(0)} penalty` : ''}.`,
         titleAr: 'الحضور اتعدّل',
-        messageAr: `حضورك يوم ${dateKey(attendanceDate)} اتعدّل: ${resolved.hrStatus}${resolved.lateMinutes > 0 ? ` (متأخر ${resolved.lateMinutes} دقيقة)` : ''}`,
+        messageAr: `حضورك يوم ${dateKey(attendanceDate)} اتعدّل: ${resolved.hrStatus}${resolved.lateMinutes > 0 ? ` (متأخر ${arCount(resolved.lateMinutes, AR_NOUN.minute)})` : ''}`,
         type: 'ATTENDANCE_ALERT',
       },
     })

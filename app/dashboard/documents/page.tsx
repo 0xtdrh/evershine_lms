@@ -450,19 +450,19 @@ export default function DocumentsPage() {
   // Handle PDF Generation & Download
   const handleDownloadDocument = async () => {
     if (!documentCaptureRef.current) {
-      notify.error('Preview container is not initialized.')
+      notify.error(L('Preview container is not initialized.', 'المعاينة لسه ماجهزتش — استنى لحظة وجرّب تاني.'))
       return
     }
     if (!selectedStudent && !isStaffDoc && docType !== 'reports' && docType !== 'exports') {
-      notify.error('Please select a student to generate their document.')
+      notify.error(L('Please select a student to generate their document.', 'اختار الطالب الأول.'))
       return
     }
     if (isTeacherDoc && !selectedTeacher) {
-      notify.error('Please select a staff member to generate their document.')
+      notify.error(L('Please select a staff member to generate their document.', 'اختار الموظف الأول.'))
       return
     }
     if (isAdministrationDoc && !selectedAdministrationUser) {
-      notify.error('Please select an administration user to generate their document.')
+      notify.error(L('Please select an administration user to generate their document.', 'اختار حساب الإدارة الأول.'))
       return
     }
 
@@ -483,18 +483,18 @@ export default function DocumentsPage() {
       const safeIdentifier = selectedStudent?.registrationNumber ?? selectedStudent?.id ?? selectedTeacher?.employeeId ?? selectedAdministrationUser?.id ?? 'unknown'
 
       if (docType === 'reports' && !liveReport) {
-        notify.error('Report data is still loading. Please wait and try again.')
+        notify.error(L('Report data is still loading. Please wait and try again.', 'بيانات التقرير لسه بتحمّل — استنى لحظة وجرّب تاني.'))
         setIsGenerating(false)
         return
       }
 
       if (docType === 'result_card') {
         if (isTermResultsLoading || !activeTermResult) {
-          notify.error('The selected exam result is still loading. Please wait and try again.')
+          notify.error(L('The selected exam result is still loading. Please wait and try again.', 'النتيجة لسه بتحمّل — استنى لحظة وجرّب تاني.'))
           return
         }
         if (subjectsToRender.length === 0) {
-          notify.error('This exam has no subject marks to export yet.')
+          notify.error(L('This exam has no subject marks to export yet.', 'الامتحان ده لسه مفيهوش درجات.'))
           return
         }
         await waitForDocumentPreviewReady(documentCaptureRef.current, { timeoutMs: 20_000 })
@@ -552,8 +552,8 @@ export default function DocumentsPage() {
           photo: administrationProfileDataUrl || undefined,
           colorMode,
         })
-        notify.success('Administration card downloaded', {
-          description: 'The two-sided directory card was generated from the selected account record.',
+        notify.success(L('Administration card downloaded', 'كارت الإدارة نزل'), {
+          description: L('The two-sided directory card was generated from the selected account record.', 'الكارت بوشين، ومعمول من بيانات الحساب اللي اخترته.'),
         })
         setIsGenerating(false)
         return
@@ -562,8 +562,8 @@ export default function DocumentsPage() {
       // Use the DOM-based html2canvas capture engine to render the high-res Tailwind layout
       await exportPreviewDocument(documentCaptureRef.current, fileName, colorMode)
 
-      notify.success('Document Generated Successfully', {
-        description: 'High-resolution PDF downloaded to your device.',
+      notify.success(L('Document Generated Successfully', 'المستند نزل'), {
+        description: L('High-resolution PDF downloaded to your device.', 'ملف PDF بجودة عالية نزل على جهازك.'),
       })
 
       // Backend audit log (non-blocking — must not fail the PDF download)
@@ -591,8 +591,8 @@ export default function DocumentsPage() {
             })
           } catch (auditError) {
             console.warn('Document audit log failed:', auditError)
-            notify.warning('PDF saved', {
-              description: 'Download succeeded, but the server record could not be saved.',
+            notify.warning(L('PDF saved', 'ملف PDF نزل'), {
+              description: L('Download succeeded, but the server record could not be saved.', 'الملف نزل، بس ماتسجلش في السجل.'),
             })
           }
         }
@@ -617,8 +617,8 @@ export default function DocumentsPage() {
             })
           } catch (auditError) {
             console.warn('Teacher document audit log failed:', auditError)
-            notify.warning('PDF saved', {
-              description: 'Download succeeded, but the server record could not be saved.',
+            notify.warning(L('PDF saved', 'ملف PDF نزل'), {
+              description: L('Download succeeded, but the server record could not be saved.', 'الملف نزل، بس ماتسجلش في السجل.'),
             })
           }
         }
@@ -637,7 +637,7 @@ export default function DocumentsPage() {
   //      sortable, filterable, and importable into finance/HR tools.
   const handleDownloadExcel = async () => {
     if (!liveReport) {
-      notify.error('Report data is not loaded yet. Please wait a moment.')
+      notify.error(L('Report data is not loaded yet. Please wait a moment.', 'بيانات التقرير لسه بتحمّل — استنى لحظة.'))
       return
     }
 
@@ -650,14 +650,14 @@ export default function DocumentsPage() {
       })
 
       const reportLabels: Record<string, string> = {
-        fees: 'Fees Outstanding Deficit Report',
-        attendance: 'Campus Attendance & Presence Report',
-        performance: 'Academic Grade Distribution Report',
+        fees: L('Fees Outstanding Deficit Report', 'تقرير المبالغ المتأخرة'),
+        attendance: L('Campus Attendance & Presence Report', 'تقرير حضور الفروع'),
+        performance: L('Academic Grade Distribution Report', 'تقرير توزيع الدرجات'),
       }
-      notify.success(`✅ ${reportLabels[reportSubtype]} exported as Excel`)
+      notify.success(L(`${reportLabels[reportSubtype]} — Excel downloaded`, `${reportLabels[reportSubtype]} — ملف Excel نزل`))
     } catch (err) {
       console.error('[Excel Export] Error:', err)
-      notify.error('Excel export failed. Ensure xlsx is installed: npm install xlsx@0.18.5')
+      notify.error(L('The Excel file could not be made — try again.', 'ملف Excel ماتعملش — جرّب تاني.'))
     } finally {
       setIsExporting(false)
     }
@@ -921,7 +921,7 @@ export default function DocumentsPage() {
                     <div className="relative">
                       <Search className="absolute left-3 top-2 h-4 w-4 text-gray-400" />
                       <Input
-                        placeholder="Search student..."
+                        placeholder={L('Search student...', 'دوّر على طالب…')}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         className="pl-9 text-xs h-9 sm:h-10 bg-white"
@@ -1014,7 +1014,7 @@ export default function DocumentsPage() {
                     <div className="relative">
                       <Search className="absolute left-3 top-2 h-4 w-4 text-gray-400" />
                       <Input
-                        placeholder="Search teacher by name or ID..."
+                        placeholder={L('Search teacher by name or ID...', 'دوّر على مدرب بالاسم أو الكود…')}
                         value={teacherSearch}
                         onChange={(e) => setTeacherSearch(e.target.value)}
                         className="pl-9 text-xs h-9 sm:h-10 bg-white border-emerald-200 focus:border-emerald-500"
@@ -1071,7 +1071,7 @@ export default function DocumentsPage() {
                     </div>
                     <div>
                       <label className="text-[9px] text-gray-500 font-bold uppercase block mb-0.5">{L('Principal Name', 'اسم المدير')}</label>
-                      <Input value={expPrincipalName} onChange={e => setExpPrincipalName(e.target.value)} className="text-xs h-8 bg-white" placeholder="Principal name" />
+                      <Input value={expPrincipalName} onChange={e => setExpPrincipalName(e.target.value)} className="text-xs h-8 bg-white" placeholder={L('Principal name', 'اسم المدير')} />
                     </div>
                     <div>
                       <label className="text-[9px] text-gray-500 font-bold uppercase block mb-0.5">{L('Responsibilities (one per line, max 6)', 'المسؤوليات (واحدة في كل سطر، حتى 6)')}</label>
@@ -1080,7 +1080,7 @@ export default function DocumentsPage() {
                         onChange={e => setExpResponsibilities(e.target.value)}
                         rows={4}
                         className="w-full text-[10px] border border-gray-200 rounded-lg p-2 resize-none focus:outline-none focus:border-emerald-400 bg-white"
-                        placeholder="One responsibility per line..."
+                        placeholder={L('One responsibility per line...', 'مسؤولية واحدة في كل سطر…')}
                       />
                     </div>
                   </div>
@@ -1145,12 +1145,12 @@ export default function DocumentsPage() {
                     onValueChange={(val: string) => setReportSubtype(val as 'fees' | 'attendance' | 'performance')}
                   >
                     <SelectTrigger className="text-xs h-9 sm:h-10 bg-white">
-                      <SelectValue placeholder="Select Report Type" />
+                      <SelectValue placeholder={L('Select Report Type', 'اختار نوع التقرير')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="fees" className="text-xs">{L('Fees Outstanding Deficit Report', 'تقرير الفلوس المتأخرة')}</SelectItem>
-                      <SelectItem value="attendance" className="text-xs">{L('Campus Attendance & Presence Report', 'تقرير الحضور')}</SelectItem>
-                      <SelectItem value="performance" className="text-xs">{L('Academic Grade Distribution Report', 'تقرير توزيع الدرجات')}</SelectItem>
+                      <SelectItem value="fees" className="text-xs">{L(L('Fees Outstanding Deficit Report', 'تقرير المبالغ المتأخرة'), 'تقرير الفلوس المتأخرة')}</SelectItem>
+                      <SelectItem value="attendance" className="text-xs">{L(L('Campus Attendance & Presence Report', 'تقرير حضور الفروع'), 'تقرير الحضور')}</SelectItem>
+                      <SelectItem value="performance" className="text-xs">{L(L('Academic Grade Distribution Report', 'تقرير توزيع الدرجات'), 'تقرير توزيع الدرجات')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2079,7 +2079,7 @@ export default function DocumentsPage() {
 
                       <div className="w-full text-center mt-3 mb-1">
                         <h1 className="text-[16px] font-black uppercase tracking-[0.2em] text-[#1e3a8a] border-b border-[#1e3a8a] inline-block pb-0.5">
-                          {reportSubtype === 'fees' ? 'Fees Outstanding Deficit Report' : reportSubtype === 'attendance' ? 'Campus Attendance & Presence Report' : 'Academic Grade Distribution Report'}
+                          {reportSubtype === 'fees' ? L('Fees Outstanding Deficit Report', 'تقرير المبالغ المتأخرة') : reportSubtype === 'attendance' ? L('Campus Attendance & Presence Report', 'تقرير حضور الفروع') : L('Academic Grade Distribution Report', 'تقرير توزيع الدرجات')}
                         </h1>
                       </div>
 

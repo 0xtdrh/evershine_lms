@@ -9,6 +9,12 @@ export const AUDIT_TYPE_AR: Record<string, string> = {
   LocationPermissionOverride: 'صلاحية مكان', Partner: 'شريك', PartnerDeal: 'اتفاق شريك', CurriculumEdition: 'نسخة منهج', Agreement: 'اتفاقية',
   GroupRule: 'قاعدة جروب', WalletTopUp: 'شحن محفظة', MoneyTransfer: 'تحويل بين الحسابات', CashCount: 'جرد خزنة', Budget: 'ميزانية', ExpenseCategoryDef: 'بند مصاريف',
   Announcement: 'إعلان',
+  EnrollmentAttendance: 'حضور جروب', UserCredentials: 'بيانات دخول', UserPassword: 'كلمة سر', UserRole: 'دور موظف', SubjectOffering: 'مدرب الجروب',
+  JobTitle: 'مسمى وظيفي', JobTitlePermission: 'صلاحية مسمى وظيفي', TemporaryGrant: 'صلاحية مؤقتة', StaffFile: 'ملف موظف', StaffDocument: 'ورق موظف', FormDef: 'فورم',
+  PartnerStatement: 'كشف حساب شريك', PartnerPaymentProof: 'إيصال تحويل شريك', GroupEntry: 'دخول جروب بعد الدفع', GroupTransfer: 'نقل طالب لجروب',
+  SECRETARYProfile: 'بيانات سكرتيرة', ACCOUNTANTProfile: 'بيانات محاسب', AccountantProfile: 'بيانات محاسب', ADMINProfile: 'بيانات أدمن', BRANCH_MANAGERProfile: 'بيانات مدير فرع',
+  Admission: 'طلب تسجيل', GuardianAccess: 'دخول ولي أمر', FinanceSettings: 'إعدادات الفلوس', Room: 'قاعة', TestDataWipe: 'مسح بيانات التجربة', CertificateReveal: 'إظهار شهادة',
+  Referral: 'ترشيح', DatabaseBackup: 'نسخة احتياطية', LeaveRequest: 'طلب إجازة', TeacherAttendance: 'حضور مدرب', TeacherDocument: 'ورق مدرب', StudentBulkImport: 'استيراد طلاب',
 }
 
 export const AUDIT_ACTION: Record<string, [en: string, ar: string, tone: string]> = {

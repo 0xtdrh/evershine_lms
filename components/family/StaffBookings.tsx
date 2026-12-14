@@ -1,4 +1,5 @@
 'use client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { askText } from '@/components/ui/confirm-dialog'
 
 /**
@@ -60,7 +61,7 @@ export function StaffBookings({ canUpdate }: { canUpdate: boolean }) {
                 <td className="p-2">{ar ? b.course.ar : b.course.en}{b.level ? <span className="block text-xs text-slate-500">{b.level}</span> : null}{b.code ? <span className="block text-xs text-violet-700" dir="ltr">{b.code}</span> : null}</td>
                 <td className="p-2">{ar ? WAY[b.mode]?.[1] : WAY[b.mode]?.[0]}{b.group ? <span className="block text-xs text-slate-500">{b.group.name} · {b.group.campus}</span> : null}</td>
                 <td className="p-2">{b.invoice ? <><span dir="ltr">{b.invoice.number}</span><span className="block text-xs text-slate-500">{b.invoice.paid} / {b.invoice.total}{b.invoice.proofStatus === 'PENDING' ? ` · ${L('receipt to check', 'إيصال للمراجعة')}` : ''}</span></> : '—'}</td>
-                <td className="p-2">{ar ? b.statusText.ar : b.statusText.en}{(b.attended ?? 0) > 0 && b.invoice && b.invoice.paid < b.invoice.total ? <span className="mt-0.5 block w-fit rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">⚠️ {L(`Not paid · attended ${b.attended}`, `مادفعش وبيحضر · ${b.attended} حصة`)}</span> : null}{b.status === 'HOLD' && b.holdUntil ? <span className="block text-xs text-amber-700">{L('until', 'لحد')} {new Date(b.holdUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> : null}</td>
+                <td className="p-2">{ar ? b.statusText.ar : b.statusText.en}{(b.attended ?? 0) > 0 && b.invoice && b.invoice.paid < b.invoice.total ? <span className="mt-0.5 block w-fit rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">⚠️ {L(`Not paid · attended ${b.attended}`, `مادفعش وبيحضر · ${arCount(b.attended, AR_NOUN.session)}`)}</span> : null}{b.status === 'HOLD' && b.holdUntil ? <span className="block text-xs text-amber-700">{L('until', 'لحد')} {new Date(b.holdUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> : null}</td>
                 <td className="p-2 whitespace-nowrap">
                   <a href={`/reports/booking/${b.id}`} target="_blank" rel="noopener noreferrer" className="me-1 text-xs text-blue-700 underline">{L('Summary', 'الملخص')}</a>
                   {canUpdate && b.status === 'REVIEW' ? <><button type="button" onClick={() => void act(b.id, 'APPROVE')} className="me-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white">{L('Approve', 'وافق')}</button><button type="button" onClick={() => void act(b.id, 'REJECT')} className="rounded-lg border border-slate-300 px-2 py-1 text-xs">{L('Reject', 'ارفض')}</button></> : null}
@@ -96,7 +97,7 @@ export function BookingRules() {
       <p className="text-xs text-slate-600">{L('Without a rule: automatically, and the seat is held 48 hours for payment. A more specific rule wins (group > level > course > track > branch > company).', 'من غير قاعدة: أوتوماتيك، والمكان بيتحجز 48 ساعة للدفع. القاعدة الأدق بتكسب (جروب > مستوى > كورس > تراك > فرع > الشركة).')}</p>
       {data.rules.length ? <ul className="space-y-1">{data.rules.map((x) => (
         <li key={x.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1">
-          <span>{SCOPE[x.scopeType]}{nameOf(x) ? `: ${nameOf(x)}` : ''} — {x.confirm === 'STAFF' ? L('staff approve first', 'الموظف يوافق الأول') : L('automatic after payment', 'أوتوماتيك بعد الدفع')}{x.holdHours ? ` · ${L(`hold ${x.holdHours} h`, `حجز ${x.holdHours} ساعة`)}` : ''}</span>
+          <span>{SCOPE[x.scopeType]}{nameOf(x) ? `: ${nameOf(x)}` : ''} — {x.confirm === 'STAFF' ? L('staff approve first', 'الموظف يوافق الأول') : L('automatic after payment', 'أوتوماتيك بعد الدفع')}{x.holdHours ? ` · ${L(`hold ${x.holdHours} h`, `حجز ${arCount(x.holdHours, AR_NOUN.hour)}`)}` : ''}</span>
           <button type="button" onClick={() => void del(x.id)} className="text-xs text-red-700">{L('Remove', 'شيل')}</button>
         </li>
       ))}</ul> : null}

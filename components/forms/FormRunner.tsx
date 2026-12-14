@@ -5,6 +5,7 @@
  * Reads the source from the link (?src= &c= &ref=), reports the steps reached (S126), keeps the answers while the page is
  * open (sessionStorage, so a reload keeps them), and shows the thank-you screen (+ the password link of a new family account).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Loader2, PartyPopper } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
@@ -118,7 +119,7 @@ export function FormRunner({ form, prefill, preview = false, placesLeft }: { for
     <div className="space-y-4">
       {steps.length > 1 && (
         <div className="space-y-1" aria-label={L('Progress', 'التقدّم')}>
-          <div className="flex justify-between text-xs text-slate-500"><span>{L(`Step ${stepIdx + 1} of ${steps.length}`, `خطوة ${stepIdx + 1} من ${steps.length}`)}</span>{placesLeft != null && <span className="font-semibold text-amber-700">{L(`${placesLeft} places left`, `فاضل ${placesLeft} مكان`)}</span>}</div>
+          <div className="flex justify-between text-xs text-slate-500"><span>{L(`Step ${stepIdx + 1} of ${steps.length}`, `خطوة ${stepIdx + 1} من ${steps.length}`)}</span>{placesLeft != null && <span className="font-semibold text-amber-700">{L(`${placesLeft} places left`, `فاضل ${arCount(placesLeft, AR_NOUN.place)}`)}</span>}</div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className={`h-full rounded-full transition-all duration-300 ${kids ? 'bg-gradient-to-r from-amber-400 to-pink-500' : 'bg-indigo-600'}`} style={{ width: `${Math.max(6, pct)}%` }} /></div>
         </div>
       )}

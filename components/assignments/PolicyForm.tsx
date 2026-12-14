@@ -21,10 +21,10 @@ export const LATE_LABEL: Record<string, string> = { ALLOWED: 'Late is fine (not 
 const LATE_AR: Record<string, string> = { ALLOWED: 'التأخير عادي (من غير علامة)', MARK_LATE: 'مسموح ويتعلّم متأخر', CLOSED: 'مقفول بعد آخر ميعاد' }
 export const lateLabel = (k: string) => L(LATE_LABEL[k] ?? k, LATE_AR[k] ?? k)
 
-export function PolicyForm({ value, onSave, onReset }: { value: Policy; onSave: (p: Policy) => void; onReset?: () => void }) {
+export function PolicyForm({ value, onSave, onReset }: { value: Policy; /** left out = the rules are shown, not changed (they were a line of code for an instructor, 14/12) */ onSave?: (p: Policy) => void; onReset?: () => void }) {
   const [p, setP] = useState(value)
   return (
-    <div className="space-y-2 text-sm">
+    <fieldset disabled={!onSave} className="space-y-2 text-sm">
       <label className="flex flex-wrap items-center gap-2">{L('After the due date', 'بعد آخر ميعاد')}
         <Select value={p.late} onValueChange={(v) => setP({ ...p, late: v })}><SelectTrigger className="h-8 w-60"><SelectValue /></SelectTrigger><SelectContent>{Object.keys(LATE_LABEL).map((k) => <SelectItem key={k} value={k}>{lateLabel(k)}</SelectItem>)}</SelectContent></Select>
       </label>
@@ -41,8 +41,8 @@ export function PolicyForm({ value, onSave, onReset }: { value: Policy; onSave: 
         <Select value={p.gallery ?? 'GROUP'} onValueChange={(v) => setP({ ...p, gallery: v })}><SelectTrigger className="h-8 w-56"><SelectValue /></SelectTrigger><SelectContent>{Object.keys(GALLERY_LABEL).map((k) => <SelectItem key={k} value={k}>{L(GALLERY_LABEL[k], GALLERY_AR[k])}</SelectItem>)}</SelectContent></Select>
       </label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={p.parentCanSubmit} onChange={(e) => setP({ ...p, parentCanSubmit: e.target.checked })} /> {L('Parents may hand in for young children (kid-mode age)', 'ولي الأمر يقدر يسلّم بدل الطفل الصغير (سن وضع الأطفال)')}</label>
-      <div className="flex gap-2"><Button size="sm" onClick={() => onSave({ ...p, showAnswers: p.showAnswers ?? 'AFTER_DUE', showGrades: p.showGrades ?? 'IMMEDIATE', gallery: p.gallery ?? 'GROUP' })}>{L('Save', 'حفظ')}</Button>{onReset && <Button size="sm" variant="ghost" onClick={onReset}>{L('Use the default', 'استخدم الافتراضي')}</Button>}</div>
-    </div>
+      {onSave && <div className="flex gap-2"><Button size="sm" onClick={() => onSave({ ...p, showAnswers: p.showAnswers ?? 'AFTER_DUE', showGrades: p.showGrades ?? 'IMMEDIATE', gallery: p.gallery ?? 'GROUP' })}>{L('Save', 'حفظ')}</Button>{onReset && <Button size="sm" variant="ghost" onClick={onReset}>{L('Use the default', 'استخدم الافتراضي')}</Button>}</div>}
+    </fieldset>
   )
 }
 

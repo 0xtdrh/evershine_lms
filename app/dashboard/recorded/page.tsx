@@ -5,6 +5,7 @@
  * catalogue (price and days per level, lessons open or in order, exam required, certificate shown at once). `?student=<id>` opens enrolling.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { RecordedCatalogue } from '@/components/recorded/RecordedCatalogue'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -24,7 +25,7 @@ import { filterRecorded, summarizeByCourse, type RecordedFilter } from '@/lib/re
 
 interface Row {
   id: string; plan: string; price: number | null; endsAt: string | null; state: 'OPEN' | 'NOT_PAID' | 'EXPIRED'; campus: { id: string; name: string }; level: string
-  student: { id: string; name: string } | null; unpaidRenewal: boolean
+  student: { id: string; name: string } | null; leftName?: string | null; unpaidRenewal: boolean
   progress: { done: number; total: number; pct: number; hasExam: boolean; examScore: number | null; passMark: number | null; certificate: { certificateNumber: string; isRevealed: boolean } | null } | null
 }
 interface Course { id: string; levelId: string; level: string; subscriptionPrice: number | null; subscriptionDays: number | null; oneTimePrice: number | null; openMode: string; examRequired: boolean; autoReveal: boolean; isActive: boolean; hasExam: boolean; unprotectedVideos: number; published?: boolean; videoDevices: number | null; openToAll?: boolean; openCampusIds?: string[] | null; openTrackIds?: string[] | null; openMinAge?: number | null; openMaxAge?: number | null; openFrom?: string | null; openUntil?: string | null; upsellLevelId?: string | null }
@@ -104,7 +105,7 @@ function List({ canRenew, level, setLevel }: { canRenew: boolean; level: string;
       {shown.map((r) => (
         <Card key={r.id}><CardContent className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm">
           <div className="min-w-0 space-y-1">
-            <p className="font-semibold">{r.student ? <Link className="text-indigo-700 hover:underline" href={`/dashboard/students/${r.student.id}`}>{r.student.name}</Link> : '—'} · {r.level}</p>
+            <p className="font-semibold">{r.student ? <Link className="text-indigo-700 hover:underline" href={`/dashboard/students/${r.student.id}`}>{r.student.name}</Link> : r.leftName ? <>{r.leftName} <span className="rounded bg-slate-100 px-1.5 text-xs font-normal text-slate-500">{L('left', 'ساب الكورس')}</span></> : '—'} · {r.level}</p>
             <p className="text-slate-600">{campusLabel(r.campus)} · {r.plan === 'ONE_TIME' ? L('One-time purchase', 'شراء مرة واحدة') : L('Subscription', 'اشتراك')}{r.endsAt ? ` · ${L('until', 'لحد')} ${date(r.endsAt)}` : ''}</p>
             {r.progress && (
               <p className="text-slate-600">
@@ -162,7 +163,7 @@ function Enrol({ startStudent, onDone }: { startStudent: string | null; onDone: 
         <label className="space-y-1"><span className={lab}>{L('Plan', 'النظام')}</span>
           <select className={sel} value={plan} disabled={!course} onChange={(e) => setPlan(e.target.value)}>
             <option value="">—</option>
-            {course?.subscriptionPrice != null && <option value="SUBSCRIPTION">{L(`Subscription ${course.subscriptionDays} days`, `اشتراك ${course.subscriptionDays} يوم`)} · {course.subscriptionPrice.toLocaleString('en-US')} {L('EGP', 'ج.م')}</option>}
+            {course?.subscriptionPrice != null && <option value="SUBSCRIPTION">{L(`Subscription ${course.subscriptionDays} days`, `اشتراك ${arCount(course.subscriptionDays, AR_NOUN.day)}`)} · {course.subscriptionPrice.toLocaleString('en-US')} {L('EGP', 'ج.م')}</option>}
             {course?.oneTimePrice != null && <option value="ONE_TIME">{L('One-time purchase', 'شراء مرة واحدة')} · {course.oneTimePrice.toLocaleString('en-US')} {L('EGP', 'ج.م')}</option>}
           </select></label>
       </div>

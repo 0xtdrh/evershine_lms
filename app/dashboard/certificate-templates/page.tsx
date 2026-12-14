@@ -38,7 +38,7 @@ const blank = (): TemplateDesign => ({
 async function uploadImage(file: File, kind: 'BACKGROUND' | 'SIGNATURE'): Promise<string> {
   const res = await fetch('/api/certificate-assets', { method: 'POST', headers: { 'x-kind': kind, 'Content-Type': file.type || 'application/octet-stream' }, body: file })
   const j = await res.json().catch(() => null)
-  if (!res.ok || !j?.success) throw new Error(j?.error?.message ?? 'Upload failed')
+  if (!res.ok || !j?.success) throw new Error(j?.error?.message ?? L('Upload failed', 'الرفع فشل'))
   return j.data.url as string
 }
 

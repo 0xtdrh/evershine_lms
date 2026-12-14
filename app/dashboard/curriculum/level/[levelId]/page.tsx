@@ -195,7 +195,7 @@ export default function CurriculumLevelPage() {
                 <span><span className="font-semibold text-slate-500">{s.number}.</span> {pick(s.titleEn, s.titleAr) || <span className="italic text-slate-400">{L('no title yet', 'لسه مالهاش عنوان')}</span>}</span>
                 <span className="flex items-center gap-2 text-xs text-slate-500">
                   {s.openComments > 0 && <span className="inline-flex items-center gap-0.5 text-amber-600"><MessageSquare className="h-3 w-3" />{s.openComments}</span>}
-                  {L(`${s.blockCount} item(s)`, s.blockCount === 0 ? 'فاضية' : arCount(s.blockCount, AR_NOUN.item))}{s.durationMin ? ` · ${s.durationMin} ${L('min', 'دقيقة')}` : ''}
+                  {L(`${s.blockCount} item(s)`, s.blockCount === 0 ? 'فاضية' : arCount(s.blockCount, AR_NOUN.item))}{s.durationMin ? ` · ${L(`${s.durationMin} min`, arCount(s.durationMin, AR_NOUN.minute))}` : ''}
                 </span>
               </Link>
             ))}

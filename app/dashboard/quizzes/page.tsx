@@ -11,6 +11,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { CodeBlock } from '@/components/quizzes/CodeBlock'
+import { typeLabel } from '@/components/quizzes/QuestionEditor'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,7 +45,7 @@ function Review({ attemptId, onDone }: { attemptId: string; onDone: () => void }
         const a = data.answers?.[q.id] as { code?: string; results?: { id: string; passed: boolean }[] } | string | undefined
         return (
           <div key={q.id} className={`space-y-1 rounded-lg border p-2 ${d?.review ? 'border-violet-300 bg-violet-50/40' : 'border-slate-100'}`}>
-            <p className="text-xs text-slate-500">Q{i + 1} · {q.type} · {d?.points ?? 0}/{q.points}</p>
+            <p className="text-xs text-slate-500">{L('Q', 'س')}{i + 1} · {typeLabel(q.type)} · {d?.points ?? 0}/{q.points}</p>
             <p>{q.textEn}</p>
             {q.type === 'WRITE_CODE' ? (
               <>
@@ -111,7 +112,7 @@ function Analysis({ groupId, blockId }: { groupId: string; blockId: string }) {
   return (
     <table className="w-full text-xs">
       <thead><tr className="text-start text-slate-500"><th className="p-1 text-start">{L('Question (hardest first)', 'السؤال (الأصعب الأول)')}</th><th className="p-1">{L('Answered', 'جاوبوا')}</th><th className="p-1">{L('Correct', 'صح')}</th><th className="p-1 text-start">{L('Most chosen wrong answer', 'أكتر إجابة غلط اتختارت')}</th></tr></thead>
-      <tbody>{data.map((r) => <tr key={r.id} className="border-t border-slate-100"><td className="p-1">{r.textEn || r.type}</td><td className="p-1 text-center">{r.answered}</td><td className={`p-1 text-center font-semibold ${(r.percentCorrect ?? 100) < 50 ? 'text-rose-600' : 'text-emerald-700'}`}>{r.percentCorrect ?? '—'}%</td><td className="p-1">{r.commonWrong ?? '—'}</td></tr>)}</tbody>
+      <tbody>{data.map((r) => <tr key={r.id} className="border-t border-slate-100"><td className="p-1">{r.textEn || typeLabel(r.type)}</td><td className="p-1 text-center">{r.answered}</td><td className={`p-1 text-center font-semibold ${(r.percentCorrect ?? 100) < 50 ? 'text-rose-600' : 'text-emerald-700'}`}>{r.percentCorrect ?? '—'}%</td><td className="p-1">{r.commonWrong ?? '—'}</td></tr>)}</tbody>
     </table>
   )
 }

@@ -33,6 +33,7 @@ import type { HomeCard } from '@/lib/home/cards'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { egp } from '@/lib/i18n/money'
 import { L, useI18n } from '@/lib/i18n/client'
 
 // Shape returned by GET /api/dashboard
@@ -524,8 +525,8 @@ export default function DashboardPage() {
                     title={L('Reserve Fund', 'الاحتياطي')}
                     value={`${(data?.finance.reserveFundBalance ?? 0).toLocaleString('en-US')} ${L('EGP', 'ج.م')}`}
                     sub={data?.finance.latestReserveContribution
-                      ? `Latest: EGP ${data.finance.latestReserveContribution.amount.toLocaleString('en-US')} for ${data.finance.latestReserveContribution.periodLabel}`
-                      : 'No reserve allocations yet'}
+                      ? L(`Latest: ${egp(data.finance.latestReserveContribution.amount)} for ${data.finance.latestReserveContribution.periodLabel}`, `آخر إضافة: ${egp(data.finance.latestReserveContribution.amount)} عن ${data.finance.latestReserveContribution.periodLabel}`)
+                      : L('No reserve allocations yet', 'لسه مفيش إضافات')}
                     icon={Wallet}
                     color="text-teal-700"
                     href="/dashboard/admin/reserve-fund"

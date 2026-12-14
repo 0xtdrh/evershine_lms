@@ -13,6 +13,7 @@
  *    next invoice), low-balance alerts
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -207,7 +208,7 @@ async function afterTopUp(studentId: string, topUpId: string, amount: number, us
   const bonus = opts.promo ? await applyPromo(studentId, amount, userId) : null
   const payments = await autoPay(studentId, { userId, preferInvoiceId: opts.preferInvoiceId })
   const t = await prisma.walletTopUp.findUnique({ where: { id: topUpId }, select: { topUpNumber: true } })
-  await logSystemContact({ studentId, channel: 'SYSTEM', direction: 'IN', reason: 'PAYMENT', summary: `Wallet top-up ${t?.topUpNumber ?? ''}: ${amount} EGP${payments.length ? `, paid ${payments.length} invoice(s) automatically` : ''}. · شحن المحفظة ${t?.topUpNumber ?? ''}: ${amount} جنيه${payments.length ? `، واتدفع منه ${payments.length} فاتورة تلقائي` : ''}.` })
+  await logSystemContact({ studentId, channel: 'SYSTEM', direction: 'IN', reason: 'PAYMENT', summary: `Wallet top-up ${t?.topUpNumber ?? ''}: ${amount} EGP${payments.length ? `, paid ${payments.length} invoice(s) automatically` : ''}. · شحن المحفظة ${t?.topUpNumber ?? ''}: ${amount} جنيه${payments.length ? `، واتدفع منه ${arCount(payments.length, AR_NOUN.invoice)} تلقائي` : ''}.` })
   return { bonus, payments, balance: await walletBalance(studentId) }
 }
 

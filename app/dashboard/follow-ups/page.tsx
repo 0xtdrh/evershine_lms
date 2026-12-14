@@ -34,7 +34,7 @@ export default function FollowUpsPage() {
   const done = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/contact-logs/${id}`, { method: 'PATCH', body: JSON.stringify({ followUpDone: true }) }),
     onSuccess: () => { notify.success(L('Done', 'تم')); qc.invalidateQueries({ queryKey: ['follow-ups'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   // `total` = the real number from the server (the rows are capped)
   const section = (title: string, rows: Row[], tone: string, total = rows.length) => (

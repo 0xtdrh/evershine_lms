@@ -273,12 +273,13 @@ export async function listEnrolled(user: Who, opts: { campusId?: string | null }
   const places = await requestPlaces(user as never, opts.campusId ?? null)
   const groups = await prisma.classSection.findMany({
     where: { kind: KIND_RECORDED, isActive: true, ...groupWhere(places) }, orderBy: { createdAt: 'desc' }, take: 500,
-    select: { id: true, accessPlan: true, accessEndsAt: true, accessPeriod: true, accessApplied: true, priceOverride: true, campus: { select: { id: true, name: true } }, level: { select: { id: true, name: true, subject: { select: { name: true } } } }, enrollments: { where: { status: 'ACTIVE' }, select: { studentId: true, student: { select: { firstName: true, lastName: true } } } } },
+    select: { id: true, accessPlan: true, accessEndsAt: true, accessPeriod: true, accessApplied: true, priceOverride: true, campus: { select: { id: true, name: true } }, level: { select: { id: true, name: true, subject: { select: { name: true } } } }, enrollments: { orderBy: { createdAt: 'desc' }, select: { status: true, studentId: true, student: { select: { firstName: true, lastName: true } } } } },
   })
   return Promise.all(groups.map(async (g) => {
     const a = (await recordedAccess(g.id))!
-    const e = g.enrollments[0]
+    const e = g.enrollments.find((x) => x.status === 'ACTIVE'), out = e ? null : g.enrollments[0]
     return {
+      leftName: out ? `${out.student.firstName} ${out.student.lastName}`.trim() : null, // the student left: the row had no name (14/12)
       id: g.id, plan: g.accessPlan, price: num(g.priceOverride), endsAt: a.endsAt, state: a.state,
       campus: g.campus, level: g.level ? `${g.level.subject?.name ?? ''} — ${g.level.name}` : '', student: e ? { id: e.studentId, name: `${e.student.firstName} ${e.student.lastName}`.trim() } : null,
       unpaidRenewal: a.applied < (g.accessPeriod ?? 1), progress: e ? await progressOf(e.studentId, g.id) : null,

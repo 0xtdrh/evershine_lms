@@ -2,6 +2,7 @@
 
 /** LMS L1: add / edit form of one curriculum content block (type-specific fields + upload to private Cloudinary). */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ProtectedUploader, type UploadedVideo } from '@/components/videos/ProtectedUploader'
 import { InteractiveEditor } from '@/components/videos/InteractiveEditor'
 import { useState } from 'react'
@@ -206,7 +207,7 @@ export function BlockForm({ value, onChange, subjectId }: { value: BlockDraft; o
           {htmlCheck && (
             <div className="space-y-1 rounded-lg border border-sky-200 bg-sky-50 p-2 text-xs text-slate-700">
               <p className="font-semibold text-slate-900">{L('File check', 'فحص الملف')}</p>
-              <p>{L(`${htmlCheck.slides} slide(s) · ${htmlCheck.questions} question(s) found (answers are saved by themselves) · ${(htmlCheck.bytes / 1024 / 1024).toFixed(1)} MB (${(htmlCheck.gzBytes / 1024 / 1024).toFixed(1)} MB stored)`, `${htmlCheck.slides} شريحة · لقيت ${htmlCheck.questions} سؤال (الإجابات بتتسجل لوحدها) · ${(htmlCheck.bytes / 1024 / 1024).toFixed(1)} ميجا (${(htmlCheck.gzBytes / 1024 / 1024).toFixed(1)} ميجا بعد الضغط)`)}</p>
+              <p>{L(`${htmlCheck.slides} slide(s) · ${htmlCheck.questions} question(s) found (answers are saved by themselves) · ${(htmlCheck.bytes / 1024 / 1024).toFixed(1)} MB (${(htmlCheck.gzBytes / 1024 / 1024).toFixed(1)} MB stored)`, `${htmlCheck.slides} شريحة · لقيت ${arCount(htmlCheck.questions, AR_NOUN.question)} (الإجابات بتتسجل لوحدها) · ${(htmlCheck.bytes / 1024 / 1024).toFixed(1)} ميجا (${(htmlCheck.gzBytes / 1024 / 1024).toFixed(1)} ميجا بعد الضغط)`)}</p>
               {htmlCheck.usesTechNova && <p className="text-emerald-700">{L('The file talks to TechNova (save / answers / done).', 'الملف بيكلّم TechNova (حفظ / إجابات / خلّصت).')}</p>}
               {htmlCheck.blocked.length > 0 ? <p className="text-rose-700">{L(`Will be blocked (from outside): ${htmlCheck.blocked.join(', ')} — put these inside the file.`, `هيتمنع (جاي من برا): ${htmlCheck.blocked.join('، ')} — حطه جوه الملف.`)}</p> : <p className="text-emerald-700">{L('Nothing from outside: it works offline in the closed frame.', 'مفيش حاجة من برا: هيشتغل كامل في الإطار المقفول.')}</p>}
             </div>

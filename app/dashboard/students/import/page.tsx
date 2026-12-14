@@ -19,6 +19,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface ImportResult {
   results: Array<{
@@ -58,14 +59,14 @@ export default function StudentImportPage() {
     setPreviewCount(rows.length)
     setOutcome(null)
     if (rows.length === 0) notify.error(L('No valid rows found — check headers match the template', 'مفيش سطور صحيحة — اتأكد إن العناوين زي النموذج'))
-    else notify.success(`Parsed ${rows.length} student row(s)`)
+    else notify.success(L(`${rows.length} student row(s) read`, `${arCount(rows.length, AR_NOUN.student)} في الملف`))
   }
 
   const runImport = async () => {
     const validated = studentBulkImportSchema.safeParse({ rows: parsedRows })
     if (!validated.success) {
       notify.error(L('Validation failed', 'في أخطاء'), {
-        description: validated.error.errors[0]?.message ?? 'Check required columns',
+        description: validated.error.errors[0]?.message ?? L('Check required columns', 'راجع الأعمدة المطلوبة'),
       })
       return
     }
@@ -77,9 +78,9 @@ export default function StudentImportPage() {
       })
       const data = (res as { data?: ImportResult }).data ?? res
       setOutcome(data)
-      notify.success(`Created ${data.created}, failed ${data.failed}`)
+      notify.success(L(`Created ${data.created}, failed ${data.failed}`, `اتسجّل ${data.created}، واترفض ${data.failed}`))
     } catch (err: unknown) {
-      notify.error(err instanceof Error ? err.message : 'Import failed')
+      notify.error(err instanceof Error ? err.message : L('Import failed', 'الاستيراد فشل'))
     } finally {
       setImporting(false)
     }
@@ -152,7 +153,7 @@ export default function StudentImportPage() {
             onClick={runImport}
           >
             {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-            {importing ? 'Importing…' : 'Run import'}
+            {importing ? L('Importing…', 'بيستورد…') : L('Run import', 'ابدأ الاستيراد')}
           </Button>
         </CardContent>
       </Card>

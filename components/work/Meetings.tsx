@@ -83,7 +83,7 @@ export function Meetings({ canCreate, people }: { canCreate: boolean; people: { 
         <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
           <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="block w-full text-start">
             <p className="font-semibold text-slate-900">🗓️ {r.title}</p>
-            <p className="text-[11px] text-slate-500">{when(r.date)}{r.attendees ? ` · ${L(`${r.attendees} people`, arCount(r.attendees, PERSON))}` : ''} · {L(`${r.decisions} decision(s)`, arCount(r.decisions, DECISION))}{r.open ? ` · ${L(`${r.open} still open`, `${r.open} لسه`)}` : ''}</p>
+            <p className="text-[11px] text-slate-500">{when(r.date)}{r.attendees ? ` · ${L(`${r.attendees} people`, arCount(r.attendees, PERSON))}` : ''} · {(r.decisions ? L(`${r.decisions} decision(s)`, arCount(r.decisions, DECISION)) : L('no decisions', 'من غير قرارات'))}{r.open ? ` · ${L(`${r.open} still open`, `${r.open} لسه`)}` : ''}</p>
           </button>
           {open === r.id && m && m.id === r.id && (
             <div className="mt-2 space-y-2 border-t border-slate-100 pt-2">

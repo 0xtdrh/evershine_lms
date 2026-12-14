@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -13,7 +14,7 @@ export function BirthdayBanner() {
   if (!data || (!data.self && !data.children.length)) return null
   const lines = [
     ...(data.self ? [{ text: L(`Happy birthday, ${data.self.name}! 🎂`, `كل سنة وإنت طيب يا ${data.self.name}! 🎂`), sub: L('Everyone at TechNova wishes you a wonderful year full of joy, learning and new inventions.', 'كلنا في TechNova بنتمنالك سنة حلوة مليانة فرحة وتعلّم واختراعات جديدة.'), card: data.self.studentId }] : []),
-    ...data.children.map((c) => ({ text: L(`Happy birthday to ${c.name}! 🎉`, `عيد ميلاد سعيد يا ${c.name}! 🎉`), sub: L(`${c.name} turns ${c.turns} today. All of us at TechNova wish ${c.name} a wonderful year.`, `${c.name} تم ${c.turns} سنة النهارده. كلنا في TechNova بنتمناله سنة حلوة.`), card: c.studentId })),
+    ...data.children.map((c) => ({ text: L(`Happy birthday to ${c.name}! 🎉`, `عيد ميلاد سعيد يا ${c.name}! 🎉`), sub: L(`${c.name} turns ${c.turns} today. All of us at TechNova wish ${c.name} a wonderful year.`, `${c.name} تم ${arCount(c.turns, AR_NOUN.year)} النهارده. كلنا في TechNova بنتمناله سنة حلوة.`), card: c.studentId })),
   ]
   return (
     <div className="relative overflow-hidden rounded-2xl border-2 border-pink-200 bg-gradient-to-r from-pink-50 via-amber-50 to-indigo-50 p-5">

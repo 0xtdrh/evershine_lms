@@ -8,6 +8,7 @@
  * page» picks from the parts that are on no page yet; ready-made splits fill everything at once. Saved as { blockId: n }.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -137,7 +138,7 @@ export function SessionDisplayCard({ sessionId, display, blocks, canEdit, onSave
               )
             })}
             {canEdit && <button type="button" onClick={() => { setCount(count + 1); setAdding(count + 1) }} className="flex min-h-10 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white text-xs text-slate-600"><Plus className="h-4 w-4" /> {L('New page', 'صفحة جديدة')}</button>}
-            {loose.length > 0 && <p className="text-[11px] text-amber-700">{L(`${loose.length} part(s) on no page — they show on the last page.`, `${loose.length} جزء مش في أي صفحة — هيظهروا في آخر صفحة.`)}</p>}
+            {loose.length > 0 && <p className="text-[11px] text-amber-700">{L(`${loose.length} part(s) on no page — they show on the last page.`, `${arCount(loose.length, AR_NOUN.part)} مش في أي صفحة — هيظهروا في آخر صفحة.`)}</p>}
             <p className="text-[11px] text-slate-500">{L('Inside a page the parts keep the lesson order.', 'جوه الصفحة الأجزاء بتظهر بترتيب الدرس.')}</p>
           </div>
         )}

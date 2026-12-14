@@ -16,7 +16,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
-import { STAGES, type Heat, type NextStep } from '@/lib/crm/journey'
+import { STAGES, sourceName, type Heat, type NextStep } from '@/lib/crm/journey'
 import { BodyPanels } from '@/components/crm/BodyPanels'
 import { EVENT_TEXT, HEAT_CLASS, KIND_TEXT, LOST_TEXT, OUTCOME_TEXT, STATUS_TEXT, fmtWhen, heatBadge, stageText, t3, type Options } from '@/components/crm/labels'
 
@@ -37,7 +37,7 @@ const inp = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-s
 const wa = (p: string) => `https://wa.me/${p.replace(/^0/, '20').replace(/\D/g, '')}`
 
 export default function CrmContactPage({ params }: { params: Promise<{ id: string }> }) {
-  useI18n()
+  const ar = useI18n().locale === 'ar'
   const { id } = use(params)
   const qc = useQueryClient()
   const { can, ready } = useMyPermissions()
@@ -73,7 +73,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
           {c.phone && <span dir="ltr">📱 {c.phone}</span>}
           {c.email && <span dir="ltr">✉️ {c.email}</span>}
           {c.children?.length ? <span>👧 {c.children.map((x) => x.firstName).filter(Boolean).join('، ')}</span> : null}
-          <span>{L('Came from', 'جه من')}: {c.firstSource ?? '—'}{c.lastSource && c.lastSource !== c.firstSource ? ` → ${c.lastSource}` : ''}</span>
+          <span>{L('Came from', 'جه من')}: {sourceName(c.firstSource, ar)}{c.lastSource && c.lastSource !== c.firstSource ? `${ar ? ' ← ' : ' → '}${sourceName(c.lastSource, ar)}` : ''}</span>
           {c.status !== 'OPEN' && <span className="rounded bg-slate-100 px-1.5">{t3(STATUS_TEXT, c.status)}{c.status === 'NOT_NOW' && c.notNowUntil ? ` — ${fmtWhen(c.notNowUntil)}` : ''}{c.status === 'LOST' && c.lostReason ? ` — ${t3(LOST_TEXT, c.lostReason)}` : ''}</span>}
           {c.guardianId && <Link href="/dashboard/family-accounts" className="font-semibold text-indigo-600">{L('Has a family account', 'عنده حساب عيلة')}</Link>}
         </div>

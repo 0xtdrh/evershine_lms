@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * Item 6 batch 6-5 (owner 1/12): pure rules for schools / companies / partners and family care.
  *  - Deal stages are set by the manager (CRM settings); every open deal sits in one stage with a chance %.
@@ -67,8 +68,8 @@ export function familyHealth(f: HealthFacts): Health {
   let score = 100
   const reasons: Health['reasons'] = []
   if (f.attendancePct != null && f.attendancePct < 75) { const cut = f.attendancePct < 50 ? 35 : 20; score -= cut; reasons.push({ en: `Attendance ${f.attendancePct}%`, ar: `الحضور ${f.attendancePct}%` }) }
-  if (f.daysSinceAttended != null && f.daysSinceAttended >= 14) { score -= 20; reasons.push({ en: `No session for ${f.daysSinceAttended} days`, ar: `مفيش حضور من ${f.daysSinceAttended} يوم` }) }
-  if (f.overdueDays > 0) { const cut = f.overdueDays > 14 ? 25 : 10; score -= cut; reasons.push({ en: `Payment late ${f.overdueDays} days`, ar: `الدفع متأخر ${f.overdueDays} يوم` }) }
+  if (f.daysSinceAttended != null && f.daysSinceAttended >= 14) { score -= 20; reasons.push({ en: `No session for ${f.daysSinceAttended} days`, ar: `مفيش حضور من ${arCount(f.daysSinceAttended, AR_NOUN.day)}` }) }
+  if (f.overdueDays > 0) { const cut = f.overdueDays > 14 ? 25 : 10; score -= cut; reasons.push({ en: `Payment late ${f.overdueDays} days`, ar: `الدفع متأخر ${arCount(f.overdueDays, AR_NOUN.day)}` }) }
   if (f.openComplaints > 0) { score -= 20; reasons.push({ en: `${f.openComplaints} open complaint(s)`, ar: `${f.openComplaints} شكوى مفتوحة` }) }
   if (f.lowRatings > 0) { score -= 15; reasons.push({ en: 'Low rating', ar: 'تقييم ضعيف' }) }
   if (f.renewalNo) { score -= 40; reasons.push({ en: 'Said they will not continue', ar: 'قالوا مش هيكمّلوا' }) }

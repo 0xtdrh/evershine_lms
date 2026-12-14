@@ -4,6 +4,7 @@
  * DELETE /api/teachers/[id]  — soft delete (sets isActive=false)
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { allowsCampus } from '@/lib/places/rules'
 import { canSeeTeacher, loadPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -161,7 +162,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
     const places = await loadPlaces(session.user as never)
     const running = await prisma.classSection.findMany({ where: { status: 'ACTIVE', isActive: true, subjectOfferings: { some: { teacherId: id } } }, select: { campusId: true } })
     const outside = running.filter((g) => !allowsCampus(places, g.campusId)).length
-    if (outside) return errorResponse('OTHER_PLACES', `This instructor teaches ${outside} running group(s) in places you do not manage. Ask the admin · المدرب ده بيدّي ${outside} جروب شغال في أماكن مش تبعك. كلّم الإدارة`, 403)
+    if (outside) return errorResponse('OTHER_PLACES', `This instructor teaches ${outside} running group(s) in places you do not manage. Ask the admin · المدرب ده بيدّي ${arCount(outside, AR_NOUN.group)} شغال في أماكن مش تبعك. كلّم الإدارة`, 403)
   }
 
   await prisma.$transaction(async (tx) => {
@@ -190,6 +191,6 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
   // final test X11: say how many running groups were left without an instructor (they also show in Data health)
   const orphaned = await prisma.classSection.count({ where: { status: 'ACTIVE', isActive: true, subjectOfferings: { some: { teacherId: id } } } })
   return successResponse({ id, groupsWithoutInstructor: orphaned }, orphaned
-    ? `Teacher deactivated. ${orphaned} running group(s) now need a new instructor · المدرب اتوقف. فيه ${orphaned} جروب شغال محتاج مدرب جديد.`
+    ? `Teacher deactivated. ${orphaned} running group(s) now need a new instructor · المدرب اتوقف. فيه ${arCount(orphaned, AR_NOUN.group)} شغال محتاج مدرب جديد.`
     : 'Teacher deactivated successfully')
 }

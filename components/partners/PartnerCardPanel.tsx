@@ -4,6 +4,7 @@
  * Partners B4 (staff): the partner's one-page card — health (colour + reasons), key numbers, renewal, what it brings
  * in (money right only), its area + exclusivity, the transport allowance per place, the contract draft and the orderly ending.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -67,14 +68,14 @@ export function PartnerCardPanel({ partnerId, canEdit, canManage }: { partnerId:
           [L('Running groups', 'جروبات شغّالة'), String(d.facts.activeGroups)],
           [L('Students', 'طلاب'), String(d.students)],
           [L('Attendance (30 days)', 'الحضور (30 يوم)'), d.facts.attendancePct == null ? '—' : `${d.facts.attendancePct}%`],
-          [L('Money late', 'فلوس متأخرة'), d.facts.lateDays ? L(`${d.facts.lateDays} day(s)`, `${d.facts.lateDays} يوم`) : L('none', 'مفيش')],
+          [L('Money late', 'فلوس متأخرة'), d.facts.lateDays ? L(`${d.facts.lateDays} day(s)`, `${arCount(d.facts.lateDays, AR_NOUN.day)}`) : L('none', 'مفيش')],
         ].map(([k, v]) => <div key={k} className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{k}</p><p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{v}</p></div>)}
       </div>
 
       {d.renewal && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           {d.renewal.daysLeft >= 0
-            ? L(`The contract «${d.renewal.title}» ends in ${d.renewal.daysLeft} day(s) (${d.renewal.endDate}). Prepare the renewal offer.`, `العقد «${d.renewal.title}» بيخلص بعد ${d.renewal.daysLeft} يوم (${d.renewal.endDate}). جهّز عرض التجديد.`)
+            ? L(`The contract «${d.renewal.title}» ends in ${d.renewal.daysLeft} day(s) (${d.renewal.endDate}). Prepare the renewal offer.`, `العقد «${d.renewal.title}» بيخلص بعد ${arCount(d.renewal.daysLeft, AR_NOUN.day)} (${d.renewal.endDate}). جهّز عرض التجديد.`)
             : L(`The contract «${d.renewal.title}» ended on ${d.renewal.endDate}.`, `العقد «${d.renewal.title}» خلص يوم ${d.renewal.endDate}.`)}
           {' '}<Link href={`/reports/partner-contract/${partnerId}`} target="_blank" className="font-semibold underline">{L('Contract draft', 'مسودة العقد')}</Link>
         </div>
@@ -95,7 +96,7 @@ export function PartnerCardPanel({ partnerId, canEdit, canManage }: { partnerId:
             <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{L('Left', 'الباقي')}</p><p className={`mt-1 text-lg font-bold tabular-nums ${d.profit.net < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{egp(d.profit.net)}{d.profit.marginPct != null && <span className="ms-1 text-xs font-normal text-slate-500">{d.profit.marginPct}%</span>}</p></div>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            {L(`Families ${egp(d.profit.parts.familyIncome)} · from the partner ${egp(d.profit.parts.fromPartner)} · to the partner ${egp(d.profit.parts.toPartner)} · instructors ${egp(d.profit.parts.instructorCost)} · transport ${egp(d.profit.parts.transport)} · ${d.profit.sessions} session(s).`, `من الأهالي ${egp(d.profit.parts.familyIncome)} · من الشريك ${egp(d.profit.parts.fromPartner)} · للشريك ${egp(d.profit.parts.toPartner)} · مدربين ${egp(d.profit.parts.instructorCost)} · انتقالات ${egp(d.profit.parts.transport)} · ${d.profit.sessions} حصة.`)}
+            {L(`Families ${egp(d.profit.parts.familyIncome)} · from the partner ${egp(d.profit.parts.fromPartner)} · to the partner ${egp(d.profit.parts.toPartner)} · instructors ${egp(d.profit.parts.instructorCost)} · transport ${egp(d.profit.parts.transport)} · ${d.profit.sessions} session(s).`, `من الأهالي ${egp(d.profit.parts.familyIncome)} · من الشريك ${egp(d.profit.parts.fromPartner)} · للشريك ${egp(d.profit.parts.toPartner)} · مدربين ${egp(d.profit.parts.instructorCost)} · انتقالات ${egp(d.profit.parts.transport)} · ${arCount(d.profit.sessions, AR_NOUN.session)}.`)}
             {d.profit.rough && <> {L('Rough: some sessions have no per-session rate, their cost is not counted.', 'تقريبي: فيه حصص مالهاش سعر بالحصة، تكلفتها مش محسوبة.')}</>}
           </p>
         </div>

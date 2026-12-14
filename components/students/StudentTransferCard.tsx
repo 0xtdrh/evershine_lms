@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowRightLeft } from 'lucide-react'
 import { TransferStudentDialog } from '@/components/groups/TransferStudentDialog'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface TransferRow {
   id: string
@@ -78,12 +79,12 @@ export function StudentTransferCard({ studentId, studentName, groups }: { studen
               <div key={t.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
                 <p className="font-medium text-slate-800">{name(t.from)} → {name(t.to)}</p>
                 <p>
-                  {new Date(t.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })} · {t.sessionsCounted} {L('session(s) kept (', 'حصة اتحسبت (')}{money(t.consumedAmount)})
+                  {new Date(t.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })} · {L(`${t.sessionsCounted} session(s)`, arCount(t.sessionsCounted, AR_NOUN.session))} {L('counted (', 'اتحسبت (')}{money(t.consumedAmount)})
                   {t.creditAmount > 0 && ` · ${L('credit', 'رصيد')} ${money(t.creditAmount)} → ${t.creditTo === 'NEW_INVOICE' ? L(`new invoice (${money(t.creditApplied)})`, `الفاتورة الجديدة (${money(t.creditApplied)})`) : L('wallet', 'المحفظة')}`}
                   {t.cancelledAmount > 0 && ` · ${money(t.cancelledAmount)} ${L('cancelled', 'اتلغى')}`}
                   {t.by && ` · ${L('by', 'بواسطة')} ${t.by}`}
                 </p>
-                {t.reason && <p className="italic">{t.reason}</p>}
+                {t.reason && <p className="italic">{t.reason === 'Request Change the time / way' ? L('From the family’s request: change the time / way', 'من طلب العيلة: تغيير المعاد أو الطريقة') : t.reason}</p>}
               </div>
             ))}
           </div>

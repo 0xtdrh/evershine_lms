@@ -4,6 +4,7 @@
  * Partners B2: the money screen of the portal (the body's manager). One number at the top (what is open between us),
  * the statements, and inside a statement: how it was computed, «I have an objection», and the transfer picture.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, FileWarning, Upload } from 'lucide-react'
@@ -56,7 +57,7 @@ export function MoneyScreen({ as }: { as: string | null }) {
       <h2 className="text-lg font-bold text-slate-900">{L('Money between us', 'الفلوس بيننا')}</h2>
       <BigSide s={d.balance} label={L('Open now (approved statements)', 'المفتوح دلوقتي (الكشوف المعتمدة)')} />
       {d.newGroupsStopped && <p className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{L('New groups are stopped until the late statement is paid.', 'الجروبات الجديدة موقوفة لحد ما الكشف المتأخر يتدفع.')}</p>}
-      {d.toReview > 0 && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.toReview} statement(s) to review. With no objection in ${d.autoApproveDays} days it is approved.`, `${d.toReview} كشف مستني مراجعتك. لو مفيش اعتراض خلال ${d.autoApproveDays} يوم بيتعتمد.`)}</p>}
+      {d.toReview > 0 && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.toReview} statement(s) to review. With no objection in ${d.autoApproveDays} days it is approved.`, `${d.toReview} كشف مستني مراجعتك. لو مفيش اعتراض خلال ${arCount(d.autoApproveDays, AR_NOUN.day)} بيتعتمد.`)}</p>}
       {!d.statements.length ? <Empty>{L('No statements yet', 'لسه مفيش كشوف حساب')}</Empty> : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {d.statements.map((s) => (

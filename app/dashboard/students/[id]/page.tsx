@@ -35,6 +35,7 @@ import { StudentReportsList } from '@/components/reports/StudentReportsList'
 import { StudentReferralCard } from '@/components/students/StudentReferralCard'
 import { StudentMarketingFlag } from '@/components/students/StudentMarketingFlag'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { invoiceStatusText } from '@/lib/i18n/labels'
@@ -358,16 +359,16 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
             <CardContent className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">{L('Total Fee', 'إجمالي المطلوب')}</span>
-                <span className="font-medium">{L('EGP', 'ج.م')} {Number(student.totalFeeAmount).toLocaleString('en-US')}</span>
+                <span className="font-medium">{egp(Number(student.totalFeeAmount))}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">{L('Paid', 'المدفوع')}</span>
-                <span className="font-medium text-green-700">{L('EGP', 'ج.م')} {Number(student.paidAmount).toLocaleString('en-US')}</span>
+                <span className="font-medium text-green-700">{egp(Number(student.paidAmount))}</span>
               </div>
               <div className="flex justify-between text-sm font-semibold border-t pt-2">
                 <span className="text-gray-600">{L('Due', 'المتبقي')}</span>
                 <span className={Number(student.dueAmount) > 0 ? 'text-red-600' : 'text-gray-400'}>
-                  {L('EGP', 'ج.م')} {Number(student.dueAmount).toLocaleString('en-US')}
+                  {egp(Number(student.dueAmount))}
                 </span>
               </div>
               <Link href={`/dashboard/fees?studentId=${student.id}`}>
@@ -484,7 +485,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                             <p className="text-xs font-mono text-gray-400">{f.challanNumber}</p>
                           </div>
                           <div className="text-end">
-                            <p className="text-sm font-medium">{L('EGP', 'ج.م')} {Number(f.totalAmount).toLocaleString('en-US')}</p>
+                            <p className="text-sm font-medium">{egp(Number(f.totalAmount))}</p>
                             <span className={`text-xs ${f.status === 'PAID' ? 'text-green-600' : f.status === 'OVERDUE' ? 'text-red-600' : 'text-yellow-600'}`}>{L(invoiceStatusText(f.status, 'en'), invoiceStatusText(f.status, 'ar'))}</span>
                           </div>
                         </div>

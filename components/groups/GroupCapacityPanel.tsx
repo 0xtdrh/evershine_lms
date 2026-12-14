@@ -39,7 +39,7 @@ export function GroupCapacityPanel({
   const save = useMutation({
     mutationFn: () => fetchApi(`/api/groups/${groupId}`, { method: 'PATCH', body: JSON.stringify({ maxStudents: max.trim() ? Number(max) : null }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   const { data: others, isFetching } = useQuery({
     queryKey: ['groups-available', levelId, groupId],
@@ -50,7 +50,7 @@ export function GroupCapacityPanel({
     mutationFn: ({ studentId, toGroupId }: { studentId: string; toGroupId: string }) =>
       fetchApi(`/api/groups/${toGroupId}/students`, { method: 'POST', body: JSON.stringify({ studentId }) }),
     onSuccess: () => { notify.success(L('Student added to the group', 'الطالب اتضاف للجروب')); setOpenFor(null); refresh() },
-    onError: (e: Error) => notify.error(e.message || 'Could not add the student'),
+    onError: (e: Error) => notify.error(e.message || L('Could not add the student', 'الطالب ماتضافش')),
   })
 
   return (

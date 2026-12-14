@@ -16,6 +16,9 @@ function isChunkError(err: Error): boolean {
   )
 }
 
+/** This page replaces the whole layout (no language provider): the language comes from the cookie, Arabic when nothing was chosen. */
+const isEnglish = () => typeof document !== 'undefined' && /(?:^|; )tn-lang=en/.test(document.cookie)
+
 export default function GlobalError({
   error,
   reset,
@@ -53,14 +56,16 @@ export default function GlobalError({
   }, [countdown])
 
   const isChunk = isChunkError(error)
+  const en = isEnglish()
+  const t = (e: string, a: string) => (en ? e : a)
 
   // User-friendly message — never expose internal chunk/module paths
   const userMessage = isChunk
-    ? 'The page needs to reload to load the latest version. This happens automatically after an update.'
-    : 'We could not load this page safely. Please refresh or try again.'
+    ? t('The page needs to reload to load the latest version. This happens automatically after an update.', 'فيه نسخة أحدث من السيستم. الصفحة هتتحدّث لوحدها دلوقتي.')
+    : t('We could not load this page safely. Please refresh or try again.', 'الصفحة مافتحتش صح. جرّب تاني، ولو فضلت كده قول للإدارة — الغلطة اتسجلت عندنا.')
 
   return (
-    <html lang="en">
+    <html lang={en ? 'en' : 'ar'} dir={en ? 'ltr' : 'rtl'} suppressHydrationWarning>
       <body className="min-h-screen bg-slate-50 text-slate-900">
         <main className="flex min-h-screen items-center justify-center p-4">
           <div
@@ -70,7 +75,7 @@ export default function GlobalError({
               <AlertTriangle className="h-8 w-8" />
             </div>
             <h1 className="mt-6 text-2xl font-black text-slate-900">
-              {isChunk ? 'Update Available' : 'Something went wrong'}
+              {isChunk ? t('Update available', 'فيه تحديث جديد') : t('Something went wrong', 'حصلت مشكلة')}
             </h1>
             <p className="mt-3 text-sm text-slate-600 leading-relaxed">
               {userMessage}
@@ -78,13 +83,13 @@ export default function GlobalError({
 
             {isChunk && countdown !== null && (
               <p className="mt-2 rounded-2xl bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-blue-700 font-medium">
-                Reloading automatically in {countdown}s…
+                {t(`Reloading automatically in ${countdown}s…`, `هتتحدّث لوحدها بعد ${countdown} ث…`)}
               </p>
             )}
 
             {!isChunk && error.digest && (
               <p className="mt-2 rounded-2xl bg-slate-50 px-4 py-3 text-xs text-slate-400 font-mono">
-                Ref: {error.digest}
+                {t('Ref', 'رقم الغلطة')}: <span dir="ltr">{error.digest}</span>
               </p>
             )}
 
@@ -93,7 +98,7 @@ export default function GlobalError({
               className="mt-6 inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800 active:scale-95"
             >
               <RefreshCcw className="h-4 w-4" />
-              {isChunk ? 'Reload now' : 'Try again'}
+              {isChunk ? t('Reload now', 'حدّث دلوقتي') : t('Try again', 'جرّب تاني')}
             </button>
           </div>
         </main>

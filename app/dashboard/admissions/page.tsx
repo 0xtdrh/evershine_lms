@@ -342,7 +342,7 @@ export default function AdmissionsDashboard() {
         if ((await ask(`${err.message}\n\n${L('Approve anyway as a NEW student?', 'توافق برضه كطالب جديد؟')}`))) approveMutation.mutate(true)
         return
       }
-      notify.error(err.message || 'Failed to approve admission')
+      notify.error(err.message || L('Failed to approve admission', 'الطلب ماتوافقش عليه'))
     }
   })
 
@@ -373,7 +373,7 @@ export default function AdmissionsDashboard() {
       queryClient.invalidateQueries({ queryKey: ['admissions'] })
       setRequestToDelete(null)
     },
-    onError: (err: any) => notify.error(err.message || 'Failed to delete request')
+    onError: (err: any) => notify.error(err.message || L('Failed to delete request', 'الطلب ماتمسحش'))
   })
 
   const handleApprove = () => {

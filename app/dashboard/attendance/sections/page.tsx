@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { SavedTick, useSavedFlash } from '@/components/ui/motion'
@@ -131,7 +132,7 @@ export default function SectionAttendancePage() {
   const saveChecked = async () => {
     if (isOldAttendanceDay(date, cairoToday())) {
       const d = daysBefore(date, cairoToday())
-      const ok = await ask(L(`This day was ${d} days ago. Change its attendance? Your name is recorded with the change.`, `اليوم ده كان من ${d} يوم. متأكد إنك عايز تعدّل حضوره؟ اسمك هيتسجّل مع التعديل.`), { title: L('An old day', 'يوم قديم'), yes: L('Yes, save', 'أيوه، احفظ'), no: L('Cancel', 'إلغاء') })
+      const ok = await ask(L(`This day was ${d} days ago. Change its attendance? Your name is recorded with the change.`, `اليوم ده كان من ${arCount(d, AR_NOUN.day)}. متأكد إنك عايز تعدّل حضوره؟ اسمك هيتسجّل مع التعديل.`), { title: L('An old day', 'يوم قديم'), yes: L('Yes, save', 'أيوه، احفظ'), no: L('Cancel', 'إلغاء') })
       if (!ok) return
     }
     saveMutation.mutate()
@@ -536,7 +537,7 @@ export default function SectionAttendancePage() {
             <div>
               <CardTitle className="text-base">{L('Students', 'الطلاب')}</CardTitle>
               <CardDescription>
-                {roster?.enrollments?.length ?? 0} {L('students', 'طالب')}
+                {L(`${roster?.enrollments?.length ?? 0} students`, arCount(roster?.enrollments?.length ?? 0, AR_NOUN.student))}
                 {/* follows what is marked on the screen (live test: the count did not change while marking) */}
                 {!!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
               </CardDescription>

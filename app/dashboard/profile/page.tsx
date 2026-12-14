@@ -6,6 +6,7 @@
  * staff ?s=<studentId>.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useSession } from 'next-auth/react'
 import { CertificateWall } from '@/components/certificates/CertificateWall'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -129,7 +130,7 @@ export default function ProfilePage() {
 
       {tab === 'journey' && p.recap && (
         <Link href={`/dashboard/profile/recap?s=${studentId}`} className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-600 p-4 text-white">
-          <span className="flex items-center gap-2 font-semibold"><Sparkles className="h-5 w-5" /> {L(`${p.recap.years} year(s) at TechNova — see the year in numbers!`, `${p.recap.years} سنة في TechNova — شوف السنة بالأرقام!`)}</span><span>→</span>
+          <span className="flex items-center gap-2 font-semibold"><Sparkles className="h-5 w-5" /> {L(`${p.recap.years} year(s) at TechNova — see the year in numbers!`, `${arCount(p.recap.years, AR_NOUN.year)} في TechNova — شوف السنة بالأرقام!`)}</span><span>→</span>
         </Link>
       )}
 

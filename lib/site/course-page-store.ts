@@ -1,5 +1,6 @@
 /** The course page — draft, publish, older versions, photos and videos. Server only. Rules: lib/site/course-page.ts. */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { staffNames } from '@/lib/contacts/contact-log'
@@ -112,7 +113,7 @@ export async function restoreVersion(r: Ref, userId: string, versionId: string) 
 export async function addMedia(r: Ref, userId: string, v: z.infer<typeof mediaSchema>) {
   await ensureListing(r, userId)
   const rows = await prisma.courseMedia.findMany({ where: { refType: r.kind, refId: r.id }, select: { sortOrder: true, isCover: true, kind: true } })
-  if (rows.length >= MAX_MEDIA) throw new CoursePageError(`At most ${MAX_MEDIA} photos and videos for a course · أقصى حاجة ${MAX_MEDIA} صورة وفيديو للكورس`)
+  if (rows.length >= MAX_MEDIA) throw new CoursePageError(`At most ${MAX_MEDIA} photos and videos for a course · أقصى حاجة ${arCount(MAX_MEDIA, AR_NOUN.photo)} وفيديو للكورس`)
   const { consent, ...data } = v
   return prisma.courseMedia.create({ data: {
     ...(data as Required<typeof data>), refType: r.kind, refId: r.id, sortOrder: Math.max(-1, ...rows.map((x) => x.sortOrder)) + 1, createdById: userId,

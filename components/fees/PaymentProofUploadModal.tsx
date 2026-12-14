@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { FileText, ImageIcon, Upload, Loader2 } from 'lucide-react'
 import { PaymentAccountsList } from '@/components/fees/PaymentAccountsList'
 import { L } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 
 export interface FeeInvoiceSummary {
   id: string
@@ -80,7 +81,7 @@ export function PaymentProofUploadModal({
     }
 
     if (file.size > maxFileSize) {
-      notify.error(`File must be smaller than ${Math.round(maxFileSize / 1024 / 1024)}MB`)
+      notify.error(L(`The file must be smaller than ${Math.round(maxFileSize / 1024 / 1024)} MB`, `الملف لازم يبقى أصغر من ${Math.round(maxFileSize / 1024 / 1024)} MB`))
       event.target.value = ''
       setProofFile(null)
       return
@@ -124,7 +125,7 @@ export function PaymentProofUploadModal({
         return
       }
       if (n > remaining) {
-        notify.error(`Amount can't exceed the remaining balance of ${remaining.toLocaleString('en-US')}`)
+        notify.error(L(`The amount is more than what is left (${egp(remaining)})`, `المبلغ أكبر من الفاضل (${egp(remaining)})`))
         return
       }
       parsedAmount = n
@@ -140,7 +141,7 @@ export function PaymentProofUploadModal({
       if (uploadStrategy === 'signed') {
         const sigRes = await fetchApi<UploadSignatureResponse>('/api/upload?folder=challans')
         if (!sigRes.cloudName || !sigRes.signature) {
-          throw new Error('Upload signature is invalid')
+          throw new Error(L('The upload did not work, try again', 'الرفع ماتمّش، جرّب تاني'))
         }
 
         const cloudinaryForm = new FormData()
@@ -184,7 +185,7 @@ export function PaymentProofUploadModal({
 
         const payload = await response.json().catch(() => null)
         if (!response.ok) {
-          throw new Error(payload?.error?.message || payload?.message || 'Upload failed')
+          throw new Error(payload?.error?.message || payload?.message || L('Upload failed', 'الرفع فشل'))
         }
       }
 
@@ -193,7 +194,7 @@ export function PaymentProofUploadModal({
       invalidateSuccessQueries()
       onOpenChange(false)
     } catch (error: any) {
-      notify.error(error?.message || 'Failed to submit payment proof')
+      notify.error(error?.message || L('Failed to submit payment proof', 'الإيصال ماتبعتش'))
     } finally {
       setIsUploading(false)
     }
@@ -226,7 +227,7 @@ export function PaymentProofUploadModal({
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-slate-700">
             <div className="rounded-2xl bg-white p-3 border border-slate-200">
               <p className="text-xs text-slate-500">{L('Remaining Due', 'المتبقي')}</p>
-              <p className="font-semibold text-red-600">{L('EGP', 'ج.م')} {remaining.toLocaleString('en-US')}</p>
+              <p className="font-semibold text-red-600">{egp(remaining)}</p>
             </div>
             <div className="rounded-2xl bg-white p-3 border border-slate-200">
               <p className="text-xs text-slate-500">{L('Attachment', 'المرفق')}</p>

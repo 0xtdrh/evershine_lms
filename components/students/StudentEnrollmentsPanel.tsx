@@ -141,7 +141,7 @@ export function StudentEnrollmentsPanel({
       setClassSectionId('')
       setRollNumber('')
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to add enrollment'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to add enrollment', 'القيد ماتضافش')),
   })
 
   const updateMutation = useMutation({
@@ -155,7 +155,7 @@ export function StudentEnrollmentsPanel({
       qc.invalidateQueries({ queryKey: ['student-enrollments', studentId] })
       setEditingId(null)
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to update enrollment'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to update enrollment', 'القيد ماتحفظش')),
   })
 
   // WHY soft-delete via WITHDRAWN status:
@@ -169,7 +169,7 @@ export function StudentEnrollmentsPanel({
       qc.invalidateQueries({ queryKey: ['student-enrollments', studentId] })
       qc.invalidateQueries({ queryKey: ['student', studentId] })
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to withdraw enrollment'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to withdraw enrollment', 'القيد ماتشالش')),
   })
 
   // Re-enroll: create a fresh enrollment for the same student in the same or different section
@@ -186,7 +186,7 @@ export function StudentEnrollmentsPanel({
       setReEnrollingId(null)
       setReEnrollRoll('')
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to re-enroll'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to re-enroll', 'ماترجعش')),
   })
 
   // WHY explicit mutation: auto-enrollment of mandatory subjects is a write operation
@@ -199,7 +199,7 @@ export function StudentEnrollmentsPanel({
       notify.success(L('Mandatory subjects enrolled successfully', 'المواد الإجبارية اتسجلت'))
       qc.invalidateQueries({ queryKey: ['student-enrollments', studentId] })
     },
-    onError: (err: Error) => notify.error(err.message || 'Failed to auto-enroll subjects'),
+    onError: (err: Error) => notify.error(err.message || L('Failed to auto-enroll subjects', 'الكورسات ماتضافتش')),
   })
 
   // ── Handler helpers ──────────────────────────────────────────────────────
@@ -214,7 +214,7 @@ export function StudentEnrollmentsPanel({
       notify.error(L('Cannot withdraw from a locked academic year.', 'مش هينفع السحب من سنة دراسية مقفولة.'))
       return
     }
-    if (!(await ask(`Withdraw ${e.classSection.className}-${e.classSection.sectionName} enrollment?\nHistorical attendance and marks will be preserved.`))) return
+    if (!(await ask(L(`Take the student out of ${e.classSection.className} ${e.classSection.sectionName}?\nOld attendance and marks stay.`, `تخرّج الطالب من ${e.classSection.className} ${e.classSection.sectionName}؟\nالحضور والدرجات القديمة بتفضل.`)))) return
     withdrawMutation.mutate(e.id)
   }
 
@@ -255,7 +255,7 @@ export function StudentEnrollmentsPanel({
                 className="h-6 text-[10px] px-2 text-indigo-600 hover:text-indigo-800"
                 onClick={() => setFilterByCampus((v) => !v)}
               >
-                {filterByCampus ? 'Show all campus sections' : 'Filter by student campus'}
+                {filterByCampus ? L('Show the groups of every branch', 'اعرض جروبات كل الفروع') : L('Only the student’s branch', 'فرع الطالب بس')}
               </Button>
             </div>
             <div className="space-y-1">

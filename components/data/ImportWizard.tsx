@@ -43,7 +43,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
       form.append('file', file)
       const res = await fetch(`/api/data/${d.key}/import`, { method: 'POST', body: form, credentials: 'same-origin' })
       const j = (await res.json()) as { success: boolean; data?: Preview; error?: { message?: string } }
-      if (!j.success || !j.data) throw new Error(j.error?.message || 'Upload failed')
+      if (!j.success || !j.data) throw new Error(j.error?.message || L('Upload failed', 'الرفع فشل'))
       setPreview(j.data)
       setResults(null)
     } catch (e) {

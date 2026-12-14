@@ -83,7 +83,7 @@ function RequestAdminDialog({ student, open, onClose }: RequestDialogProps) {
       onClose()
     },
     onError: (err: any) => {
-      notify.error(err.message || 'Failed to send request')
+      notify.error(err.message || L('Failed to send request', 'الطلب ماتبعتش'))
     },
   })
 
@@ -146,7 +146,7 @@ function RequestAdminDialog({ student, open, onClose }: RequestDialogProps) {
             <Button type="button" variant="outline" onClick={onClose}>{L('Cancel', 'إلغاء')}</Button>
             <Button type="submit" disabled={mutation.isPending} className="gap-2">
               <SendHorizonal className="w-4 h-4" />
-              {mutation.isPending ? 'Sending...' : 'Send to Admin'}
+              {mutation.isPending ? L('Sending…', 'بيتبعت…') : L('Send to the office', 'ابعت للإدارة')}
             </Button>
           </DialogFooter>
         </form>
@@ -577,7 +577,7 @@ export default function TeacherMyStudentsPage() {
                     <div className="flex flex-col items-center gap-2">
                       <Users className="w-7 h-7 text-gray-300" />
                       <span className="text-sm">
-                        {search ? `No students found for "${search}"` : 'No students found'}
+                        {search ? L(`No students found for "${search}"`, `مفيش طالب باسم «${search}»`) : L('No students found', 'مفيش طلاب')}
                       </span>
                     </div>
                   </TableCell>

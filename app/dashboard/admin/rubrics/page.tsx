@@ -65,7 +65,7 @@ function Editor({ start, courses, onClose }: { start: ReturnType<typeof blank>; 
                 <td className="w-48 border border-slate-200 p-1">
                   <Input className="h-8" placeholder={L('Criterion', 'المعيار')} value={c.titleEn} onChange={(e) => setC(i, { titleEn: e.target.value })} />
                   <Input className="mt-1 h-8" dir="rtl" placeholder="المعيار" value={c.titleAr} onChange={(e) => setC(i, { titleAr: e.target.value })} />
-                  <button type="button" className="mt-1 text-rose-600" aria-label="Remove line" onClick={() => setR({ ...r, criteria: r.criteria.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" /></button>
+                  <button type="button" className="mt-1 text-rose-600" aria-label={L('Remove line', 'شيل السطر')} onClick={() => setR({ ...r, criteria: r.criteria.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" /></button>
                 </td>
                 {c.levels.map((l, k) => (
                   <td key={k} className="min-w-[150px] border border-slate-200 p-1">

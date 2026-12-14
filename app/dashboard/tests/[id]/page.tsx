@@ -4,6 +4,7 @@
  * 6-6: build one test — questions (text, picture, answers; points per result for a track test, the right answer + level for a
  * placement test), results (title, text, emoji, picture, course to book), settings, publish / close, share link, who took it.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { use, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Plus, Trash2 } from 'lucide-react'
@@ -188,7 +189,7 @@ function Answers({ id, outcomes }: { id: string; outcomes: TestOutcome[] }) {
       {data.started > data.rows.length && <p className="text-xs text-slate-500">{L(`Showing the newest ${data.rows.length} of ${data.started}`, `بيظهر أحدث ${data.rows.length} من ${data.started}`)}</p>}
       {!data.rows.length ? <p className="py-6 text-center text-sm text-slate-400">{L('Nobody yet.', 'لسه محدش.')}</p> : data.rows.map((r) => (
         <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
-          <p className="flex justify-between gap-2"><b className="text-slate-900">{r.childName ?? '—'}{r.age != null ? ` · ${L(`${r.age} y`, `${r.age} سنة`)}` : ''}</b><span>{r.finishedAt ? title(r.outcomeKey) : <span className="text-amber-700">{L('Did not finish', 'ماخلّصش')}</span>}</span></p>
+          <p className="flex justify-between gap-2"><b className="text-slate-900">{r.childName ?? '—'}{r.age != null ? ` · ${L(`${r.age} y`, `${arCount(r.age, AR_NOUN.year)}`)}` : ''}</b><span>{r.finishedAt ? title(r.outcomeKey) : <span className="text-amber-700">{L('Did not finish', 'ماخلّصش')}</span>}</span></p>
           <p className="text-xs text-slate-500">{r.name ?? ''} {r.phone ? <span dir="ltr">{r.phone}</span> : null} · {new Date(r.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
         </div>
       ))}

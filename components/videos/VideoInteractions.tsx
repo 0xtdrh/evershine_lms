@@ -7,6 +7,7 @@
  * chapters, and shows the summary + «my answers» + «try again» at the end. Staff = preview (graded, nothing saved).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fetchApi } from '@/lib/api-client'
@@ -212,7 +213,7 @@ function InteractivePanel({ items, settled, ctl, noSkip, showScore, mine, ended,
         {chapters.map((c) => <span key={c.id} className="absolute -top-0.5 h-4 w-0.5 bg-slate-400" style={{ left: `${Math.min(100, (c.at / d) * 100)}%` }} />)}
       </div>
       <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
-        <span>{L(`${qs.length} question(s) inside the video`, `${qs.length} سؤال جوه الفيديو`)}</span>
+        <span>{L(`${qs.length} question(s) inside the video`, `${arCount(qs.length, AR_NOUN.question)} جوه الفيديو`)}</span>
         <span className="text-emerald-700">{L(`${qs.filter((q) => settled.has(q.id)).length} answered`, `اتجاوب ${qs.filter((q) => settled.has(q.id)).length}`)}</span>
         {noSkip && <span>{L('No skipping past a question', 'مفيش تخطي لسؤال')}</span>}
       </p>

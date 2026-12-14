@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { CheckCircle2, Circle, Loader2, Wand2 } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { ask } from '@/components/ui/confirm-dialog'
 
-interface Step { key: string; title: string; status: 'DONE' | 'TODO'; detail: string }
+interface Step { key: string; title: string; titleAr: string; detailAr: string; status: 'DONE' | 'TODO'; detail: string }
 
 export default function InitialSetupPage() {
   useI18n() // re-render on a language switch
@@ -30,7 +31,7 @@ export default function InitialSetupPage() {
       notify.success(L('Setup applied', 'الإعداد اتطبّق'))
       qc.invalidateQueries()
     },
-    onError: (err: Error) => notify.error(err.message || 'Setup failed'),
+    onError: (err: Error) => notify.error(err.message || L('Setup failed', 'التجهيز ماتمّش')),
   })
 
   if (status === 'loading') return null
@@ -45,12 +46,12 @@ export default function InitialSetupPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold"><Wand2 className="h-6 w-6" /> {L('Initial Setup', 'الإعداد الأولي')}</h1>
           <p className="text-sm text-muted-foreground">
-            Sets TechNova&apos;s base data. Review the list, then apply. Safe to run again: finished steps are skipped.
+            {L("Sets TechNova's base data. Review the list, then apply. Finished steps are skipped.", 'بيظبط البيانات الأساسية. راجع القايمة وبعدين نفّذ. اللي خلص مابيتعملش تاني.')}
           </p>
         </div>
-        <Button onClick={() => apply.mutate()} disabled={apply.isPending || isLoading || todo === 0}>
+        <Button onClick={async () => { if (await ask(L(`Apply ${todo} step(s) to the whole system?`, `تنفّذ الخطوات اللي فاضلة (${todo}) على السيستم كله؟`))) apply.mutate() }} disabled={apply.isPending || isLoading || todo === 0}>
           {apply.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {todo === 0 ? 'Everything is set up' : `Apply ${todo} step(s)`}
+          {todo === 0 ? L('Everything is set up', 'كل حاجة جاهزة') : L(`Apply what is left (${todo})`, `نفّذ اللي فاضل (${todo})`)}
         </Button>
       </div>
 
@@ -70,10 +71,10 @@ export default function InitialSetupPage() {
                     ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                     : <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />}
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{s.title}</p>
-                    <p className="text-xs text-muted-foreground">{s.detail}</p>
+                    <p className="font-medium">{L(s.title, s.titleAr)}</p>
+                    <p className="text-xs text-muted-foreground">{L(s.detail, s.detailAr)}</p>
                   </div>
-                  <Badge variant={s.status === 'DONE' ? 'secondary' : 'outline'}>{s.status === 'DONE' ? 'Done' : 'To do'}</Badge>
+                  <Badge variant={s.status === 'DONE' ? 'secondary' : 'outline'}>{s.status === 'DONE' ? L('Done', 'تمّ') : L('To do', 'لسه')}</Badge>
                 </div>
               ))}
             </div>

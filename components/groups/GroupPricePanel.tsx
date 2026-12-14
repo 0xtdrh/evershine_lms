@@ -5,10 +5,12 @@
  * class): number of children + recording each session as held / cancelled by the partner.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
+import { egp } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,7 +59,7 @@ export function GroupPricePanel({ groupId, priceOverride, effectivePrice, unname
       <div className="flex flex-wrap items-center gap-2">
         <BadgeDollarSign className="h-4 w-4 text-indigo-600" />
         <span className="font-medium">{L('Price of a cycle', 'سعر الدورة')}:</span>
-        <span>{effectivePrice === null ? '-' : `${effectivePrice} EGP`}</span>
+        <span>{effectivePrice === null ? '-' : egp(effectivePrice)}</span>
         <span className="text-xs text-slate-500">{priceOverride !== null ? L('(this group’s own price)', '(سعر خاص بالجروب)') : L('(place / level price)', '(سعر المكان / المستوى)')}</span>
         {canEditPrice && (
           <span className="ms-auto flex items-center gap-1">
@@ -101,7 +103,7 @@ export function GroupPricePanel({ groupId, priceOverride, effectivePrice, unname
               <li key={l.id} className="flex items-center gap-2">
                 <span className="w-24">{l.sessionDate.slice(0, 10)}</span>
                 <span className={`rounded-full px-2 py-0.5 ${STATUS[l.status]?.[2] ?? ''}`}>{L(STATUS[l.status]?.[0] ?? l.status, STATUS[l.status]?.[1] ?? l.status)}</span>
-                {l.headcount !== null && <span>{l.headcount} {L('children', 'طفل')}</span>}
+                {l.headcount !== null && <span>{L(`${l.headcount} children`, arCount(l.headcount, AR_NOUN.child))}</span>}
                 {l.note && <span className="text-slate-500">{l.note}</span>}
                 {canRecord && <button disabled={del.isPending} type="button" className="ms-auto text-slate-400 hover:text-rose-600" onClick={() => del.mutate(l.id)}><Trash2 className="h-3.5 w-3.5" /></button>}
               </li>

@@ -314,7 +314,7 @@ function CapacityView({ lang }: { lang: 'en' | 'ar' }) {
               </li>
             ))}
           </ul>
-          {p.seats.unknown > 0 && <p className="text-xs text-slate-400">{L(`${p.seats.unknown} group(s) have no limit and no room — not counted in seats.`, `${p.seats.unknown} جروب مالهمش حد ولا قاعة — مش محسوبين في الكراسي.`)}</p>}
+          {p.seats.unknown > 0 && <p className="text-xs text-slate-400">{L(`${p.seats.unknown} group(s) have no limit and no room — not counted in seats.`, `${arCount(p.seats.unknown, AR_NOUN.group)} مالهمش حد ولا قاعة — مش محسوبين في الكراسي.`)}</p>}
         </section>
       ))}
     </div>

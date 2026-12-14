@@ -12,6 +12,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { notify } from '@/lib/notify'
 import { Loader2, Clock } from 'lucide-react'
+import { statusName } from '@/lib/i18n/status'
+import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
 
 function apiErrorMessage(err: unknown, fallback: string): string {
@@ -112,7 +114,7 @@ export default function MySchedulePage() {
       setReason('')
       setIsForceMajeure(false)
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to submit')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to submit', 'الطلب ماتبعتش'))),
   })
 
   const cancelMutation = useMutation({
@@ -122,7 +124,7 @@ export default function MySchedulePage() {
       queryClient.invalidateQueries({ queryKey: ['my-week', teacherId] })
       notify.success(L('Request cancelled', 'الطلب اتلغى'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to cancel')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to cancel', 'الإلغاء ماتمّش'))),
   })
 
   if (!teacherId) {
@@ -166,8 +168,8 @@ export default function MySchedulePage() {
                           <Clock className="w-3 h-3 text-slate-400" /> {s.time} · {s.className} {s.sectionName}
                           {s.isSubstituteCoverageHere && (
                             <Badge variant="outline" className="text-[10px] text-indigo-600 border-indigo-200">
-                              {L('Substitute', 'بديل')}{s.coveringForName ? ` for ${s.coveringForName}` : ''}
-                              {s.sessionNumber ? ` · Session ${s.sessionNumber} of ${s.totalSessions}` : ''}
+                              {L('Substitute', 'بديل')}{s.coveringForName ? L(` for ${s.coveringForName}`, ` بدل ${s.coveringForName}`) : ''}
+                              {s.sessionNumber ? L(` · Session ${s.sessionNumber} of ${s.totalSessions}`, ` · حصة ${s.sessionNumber} من ${s.totalSessions}`) : ''}
                             </Badge>
                           )}
                           {s.isCancelled && <Badge variant="outline" className="text-[10px] text-rose-600 border-rose-200">{L('Cancelled', 'اتلغت')}</Badge>}
@@ -178,7 +180,7 @@ export default function MySchedulePage() {
                         <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-200">{L('Not started yet', 'لسه مابدأتش')}</Badge>
                       ) : s.absenceStatus ? (
                         <div className="flex flex-col items-end gap-0.5">
-                          <Badge variant="outline" className="text-[10px]">{s.absenceStatus}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{statusName(s.absenceStatus)}</Badge>
                           <button
                             className="text-[10px] text-indigo-600 hover:text-indigo-700 underline underline-offset-2"
                             onClick={() => openSessionPicker(s.classSectionId)}
@@ -209,11 +211,11 @@ export default function MySchedulePage() {
             {myAbsences.map((a) => (
               <div key={a.id} className="flex items-center justify-between border border-slate-100 rounded-lg px-3 py-2 text-sm">
                 <div>
-                  <p className="text-slate-800">{a.date.slice(0, 10)} — {a.scope === 'FULL_DAY' ? 'Whole day' : a.classSection ? `${a.classSection.className} ${a.classSection.sectionName}` : 'Session'}</p>
+                  <p className="text-slate-800">{sessionDay(a.date.slice(0, 10), L('en', 'ar') === 'ar')} — {a.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : a.classSection ? `${a.classSection.className} ${a.classSection.sectionName}` : L('Session', 'حصة')}</p>
                   <p className="text-xs text-slate-400">{a.reason}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[10px]">{a.status}</Badge>
+                  <Badge variant="outline" className="text-[10px]">{statusName(a.status)}</Badge>
                   {(a.status === 'PENDING' || a.status === 'APPROVED') && (
                     <Button size="sm" variant="ghost" className="h-6 text-[10px] text-red-600" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(a.id)}>
                       {L('Cancel', 'إلغاء')}
@@ -231,7 +233,7 @@ export default function MySchedulePage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{L('Which session?', 'أنهي حصة؟')}</DialogTitle>
-            <DialogDescription>Pick exactly one remaining session in this group&apos;s current cycle.</DialogDescription>
+            <DialogDescription>{L('Pick one of the sessions left this month.', 'اختار حصة واحدة من الحصص اللي فاضلة في الشهر ده.')}</DialogDescription>
           </DialogHeader>
           {remainingLoading ? (
             <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
@@ -242,7 +244,7 @@ export default function MySchedulePage() {
               {remainingSessions.map((rs) => (
                 <label key={rs.date} className="flex items-center gap-2 border border-slate-100 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
                   <input type="radio" name="session-pick" checked={pickedDate === rs.date} onChange={() => setPickedDate(rs.date)} />
-                  {L('Session', 'حصة')} {rs.sessionNumber} {L('of', 'من')} {rs.totalSessions} — {rs.date} · {rs.time}
+                  {L('Session', 'حصة')} {rs.sessionNumber} {L('of', 'من')} {rs.totalSessions} — {sessionDay(rs.date, L('en', 'ar') === 'ar')} · {rs.time}
                 </label>
               ))}
             </div>
@@ -257,9 +259,9 @@ export default function MySchedulePage() {
       <Dialog open={!!excuseTarget} onOpenChange={(open) => !open && setExcuseTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{excuseTarget?.wholeDay ? 'Excuse whole day' : 'Excuse this session'}</DialogTitle>
+            <DialogTitle>{excuseTarget?.wholeDay ? L('Excuse whole day', 'اعتذر عن اليوم كله') : L('Excuse this session', 'اعتذر عن الحصة دي')}</DialogTitle>
             <DialogDescription>
-              {excuseTarget?.date} {L('— needs at least 6 hours notice unless force-majeure.', '— لازم قبلها بـ 6 ساعات على الأقل إلا لو ظرف قهري.')}
+              {excuseTarget ? sessionDay(excuseTarget.date.slice(0, 10), L('en', 'ar') === 'ar') : ''} {L('— needs at least 6 hours notice unless force-majeure.', '— لازم قبلها بـ 6 ساعات على الأقل إلا لو ظرف قهري.')}
             </DialogDescription>
           </DialogHeader>
           <Textarea placeholder={L('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)} />

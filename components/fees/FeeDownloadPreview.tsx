@@ -1,6 +1,6 @@
 'use client'
 
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatMoneyL as formatCurrency, formatDateL as formatDate } from '@/lib/i18n/money'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'

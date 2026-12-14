@@ -2,6 +2,7 @@
 
 /** Six phases 2: a student's video watching (family page / the student's learning page): minutes this week, videos watched, recent. */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useQuery } from '@tanstack/react-query'
 import { PlayCircle } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
@@ -22,8 +23,8 @@ export function StudentWatchCard({ studentId }: { studentId?: string }) {
           <div key={g.groupId} className="rounded-xl bg-slate-50 p-3 text-sm">
             <p className="font-semibold text-slate-900">{g.course ? `${g.course} · ` : ''}{g.level ?? g.group}</p>
             <div className="mt-1 flex flex-wrap gap-3 text-slate-700">
-              <span>{L(`${g.weekMinutes} min this week`, `${g.weekMinutes} دقيقة الأسبوع ده`)}</span>
-              <span>{L(`${g.watchedVideos} of ${g.totalVideos} videos watched`, `${g.watchedVideos} من ${g.totalVideos} فيديو اتشافوا`)}</span>
+              <span>{L(`${g.weekMinutes} min this week`, `${arCount(g.weekMinutes, AR_NOUN.minute)} الأسبوع ده`)}</span>
+              <span>{L(`${g.watchedVideos} of ${g.totalVideos} videos watched`, `${g.watchedVideos} من ${arCount(g.totalVideos, AR_NOUN.video)} اتشافوا`)}</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden><div className="h-full rounded-full bg-indigo-500" style={{ width: `${g.totalVideos ? Math.round((g.watchedVideos / g.totalVideos) * 100) : 0}%` }} /></div>
             {g.recent.length ? (

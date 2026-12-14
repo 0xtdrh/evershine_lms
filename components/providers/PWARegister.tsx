@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { notify } from '@/lib/notify'
 import { catchInstallOffer } from '@/components/pwa/install'
+import { L } from '@/lib/i18n/client'
 
 // step 2 (5/12): keep the browser's «install» offer from the first moment (the «download the app» buttons use it)
 if (typeof window !== 'undefined') catchInstallOffer()
@@ -47,7 +48,7 @@ export function PWARegister() {
                   if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
                     // A new service worker version has been installed, inform user to reload
                     const ar = document.documentElement.lang === 'ar'
-                    notify.info(ar ? 'فيه نسخة جديدة' : 'New Version Available', {
+                    notify.info(ar ? 'فيه نسخة جديدة' : L('New Version Available', 'فيه نسخة جديدة'), {
                       description: ar ? 'السيستم اتحدّث. دوس «تحديث» علشان تشتغل على آخر نسخة.' : 'A new update is ready. Click to refresh.',
                       action: {
                         label: ar ? 'تحديث' : 'Refresh',
@@ -76,15 +77,15 @@ export function PWARegister() {
 
       // Track connectivity events and alert user dynamically
       const handleOnline = () => {
-        notify.success('Connection Restored', {
-          description: 'You are back online. All systems are synchronized.',
+        notify.success(L('Connection Restored', 'النت رجع'), {
+          description: L('You are back online.', 'انت متصل دلوقتي، وكل حاجة شغالة.'),
           duration: 4000
         });
       };
 
       const handleOffline = () => {
-        notify.warning('Working Offline', {
-          description: 'You are currently offline. Critical pages and actions will fall back to cached views.',
+        notify.warning(L('Working Offline', 'مفيش نت'), {
+          description: L('You can still open the last pages you saw. Nothing is saved until the internet is back.', 'تقدر تشوف آخر صفحات فتحتها، بس مفيش حاجة هتتحفظ لحد ما النت يرجع.'),
           duration: 6000
         });
       };

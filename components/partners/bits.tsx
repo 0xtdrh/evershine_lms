@@ -2,6 +2,7 @@
 
 /** M1 partners — small shared pieces (type label, contract state badge). */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { L } from '@/lib/i18n/client'
 import { PARTNER_KIND_LABELS, type PartnerKind } from '@/lib/partners/rules'
 
@@ -16,5 +17,5 @@ export function ContractBadge({ state, daysLeft }: { state: string; daysLeft: nu
     NOT_STARTED: ['Not started', 'لسه مبدأش', 'bg-slate-100 text-slate-600'],
   }
   const [en, ar, cls] = map[state] ?? [state, state, 'bg-slate-100 text-slate-600']
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{L(en, ar)}{state === 'ENDING_SOON' && daysLeft !== null ? ` · ${daysLeft} ${L('days', 'يوم')}` : ''}</span>
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{L(en, ar)}{state === 'ENDING_SOON' && daysLeft !== null ? ` · ${L(`${daysLeft} days`, arCount(daysLeft, AR_NOUN.day))}` : ''}</span>
 }

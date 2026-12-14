@@ -73,7 +73,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
             <SelectContent><SelectItem value="python">Python</SelectItem><SelectItem value="javascript">JavaScript</SelectItem><SelectItem value="arduino">Arduino</SelectItem><SelectItem value="text">{L('Text', 'نص')}</SelectItem></SelectContent>
           </Select>
         )}
-        {onRemove && <button type="button" className="ms-auto text-rose-600" aria-label="Remove question" onClick={onRemove}><Trash2 className="h-4 w-4" /></button>}
+        {onRemove && <button type="button" className="ms-auto text-rose-600" aria-label={L('Remove question', 'شيل السؤال')} onClick={onRemove}><Trash2 className="h-4 w-4" /></button>}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Input placeholder={L('Question (English)', 'السؤال (إنجليزي)')} value={q.textEn} onChange={(e) => set({ textEn: e.target.value })} />
@@ -92,7 +92,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
         <div className="space-y-1">
           {q.options.map((o, k) => (
             <div key={o.id} className="flex items-start gap-2">
-              <input className="mt-2" type={q.type === 'MULTI' ? 'checkbox' : 'radio'} name={`c-${q.id}`} title="Correct" checked={q.correct.includes(o.id)}
+              <input className="mt-2" type={q.type === 'MULTI' ? 'checkbox' : 'radio'} name={`c-${q.id}`} title={L('Correct', 'الصح')} checked={q.correct.includes(o.id)}
                 onChange={(e) => set({ correct: q.type === 'MULTI' ? (e.target.checked ? [...q.correct, o.id] : q.correct.filter((x) => x !== o.id)) : [o.id] })} />
               {q.type === 'CHOOSE_CODE' ? (
                 <textarea dir="ltr" className={`${area} h-20 flex-1 font-mono`} placeholder={`${L('Code', 'كود')} ${k + 1}`} value={o.code ?? ''} onChange={(e) => set({ options: q.options.map((x) => (x.id === o.id ? { ...x, code: e.target.value } : x)) })} />
@@ -102,7 +102,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
                   <Input className="h-8" dir="rtl" placeholder={`اختيار ${k + 1}`} value={o.textAr} onChange={(e) => set({ options: q.options.map((x) => (x.id === o.id ? { ...x, textAr: e.target.value } : x)) })} />
                 </>
               )}
-              <button type="button" className="mt-2" aria-label="Remove choice" onClick={() => set({ options: q.options.filter((x) => x.id !== o.id), correct: q.correct.filter((x) => x !== o.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
+              <button type="button" className="mt-2" aria-label={L('Remove choice', 'شيل الاختيار')} onClick={() => set({ options: q.options.filter((x) => x.id !== o.id), correct: q.correct.filter((x) => x !== o.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
             </div>
           ))}
           <button type="button" className="text-xs text-indigo-600" onClick={() => set({ options: [...q.options, { id: uid(), textEn: '', textAr: '' }] })}>{L('+ choice', '+ اختيار')}</button>
@@ -139,7 +139,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
               <span className="w-5 text-xs text-slate-400">{k + 1}.</span>
               <Input className={`h-8 ${q.type === 'PARSONS' ? 'font-mono' : ''}`} dir={q.type === 'PARSONS' ? 'ltr' : undefined} value={it.textEn} onChange={(e) => set({ items: q.items.map((x) => (x.id === it.id ? { ...x, textEn: e.target.value } : x)) })} />
               {q.type === 'ORDER' && <Input className="h-8" dir="rtl" placeholder="عربي" value={it.textAr} onChange={(e) => set({ items: q.items.map((x) => (x.id === it.id ? { ...x, textAr: e.target.value } : x)) })} />}
-              <button type="button" aria-label="Remove" onClick={() => set({ items: q.items.filter((x) => x.id !== it.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
+              <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => set({ items: q.items.filter((x) => x.id !== it.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
             </div>
           ))}
           <button type="button" className="text-xs text-indigo-600" onClick={() => set({ items: [...q.items, { id: uid(), textEn: '', textAr: '' }] })}>{q.type === 'PARSONS' ? L('+ line', '+ سطر') : L('+ item', '+ عنصر')}</button>
@@ -152,7 +152,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
               <textarea dir={q.type === 'MATCH_CODE' ? 'ltr' : undefined} className={`${area} h-10 flex-1 ${q.type === 'MATCH_CODE' ? 'font-mono' : ''}`} placeholder={q.type === 'MATCH_CODE' ? L('code', 'الكود') : L('left', 'اليمين')} value={p.left} onChange={(e) => set({ pairs: q.pairs.map((x) => (x.id === p.id ? { ...x, left: e.target.value } : x)) })} />
               <span className="pt-2">↔</span>
               <textarea className={`${area} h-10 flex-1`} placeholder={q.type === 'MATCH_CODE' ? L('output', 'الناتج') : L('right', 'الشمال')} value={p.right} onChange={(e) => set({ pairs: q.pairs.map((x) => (x.id === p.id ? { ...x, right: e.target.value } : x)) })} />
-              <button type="button" className="pt-2" aria-label="Remove" onClick={() => set({ pairs: q.pairs.filter((x) => x.id !== p.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
+              <button type="button" className="pt-2" aria-label={L('Remove', 'شيل')} onClick={() => set({ pairs: q.pairs.filter((x) => x.id !== p.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
             </div>
           ))}
           <button type="button" className="text-xs text-indigo-600" onClick={() => set({ pairs: [...q.pairs, { id: uid(), left: '', right: '' }] })}>{L('+ pair', '+ زوج')}</button>
@@ -167,7 +167,7 @@ export function QuestionEditor({ q, onChange, onRemove, index, subjectId, types 
               <textarea dir="ltr" className={`${area} h-12 flex-1 font-mono`} placeholder={L('input', 'المدخل')} value={t.input} onChange={(e) => set({ tests: q.tests.map((x) => (x.id === t.id ? { ...x, input: e.target.value } : x)) })} />
               <textarea dir="ltr" className={`${area} h-12 flex-1 font-mono`} placeholder={L('expected output', 'الناتج المتوقع')} value={t.expected} onChange={(e) => set({ tests: q.tests.map((x) => (x.id === t.id ? { ...x, expected: e.target.value } : x)) })} />
               <label className="flex items-center gap-1 pt-2 text-[11px] text-slate-500" title={L('The student does not see the expected output', 'الطالب مش بيشوف الناتج المتوقع')}><input type="checkbox" checked={!!t.hidden} onChange={(e) => set({ tests: q.tests.map((x) => (x.id === t.id ? { ...x, hidden: e.target.checked } : x)) })} /> {L('Hidden', 'مخفي')}</label>
-              <button type="button" className="pt-2" aria-label="Remove" onClick={() => set({ tests: q.tests.filter((x) => x.id !== t.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
+              <button type="button" className="pt-2" aria-label={L('Remove', 'شيل')} onClick={() => set({ tests: q.tests.filter((x) => x.id !== t.id) })}><Trash2 className="h-3 w-3 text-slate-400" /></button>
             </div>
           ))}
           <Button type="button" size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => set({ tests: [...q.tests, { id: uid(), input: '', expected: '', points: 1 }] })}><Plus className="h-3 w-3" /> {L('Test', 'اختبار')}</Button>

@@ -62,7 +62,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {data.sleep?.accounts ? (data.sleep.asleep
-            ? <StatusPill tone="bad">{L(`Portal asleep: ${data.sleep.days} days without a visit`, `البوابة نايمة: ${data.sleep.days} يوم من غير دخول`)}</StatusPill>
+            ? <StatusPill tone="bad">{L(`Portal asleep: ${data.sleep.days} days without a visit`, `البوابة نايمة: ${arCount(data.sleep.days, AR_NOUN.day)} من غير دخول`)}</StatusPill>
             : <StatusPill tone="good">{L('The partner uses the portal', 'الشريك بيستخدم البوابة')}</StatusPill>)
             : <StatusPill tone="wait">{L('No portal account yet', 'لسه مفيش حساب بوابة')}</StatusPill>}
           {setup && (setup.ready ? <StatusPill tone="good">{L('Ready to start', 'جاهز للبداية')}</StatusPill> : <StatusPill tone="wait">{L(`Check before the start ${setup.done}/${setup.total}`, `الفحص قبل البداية ${setup.done}/${setup.total}`)}</StatusPill>)}

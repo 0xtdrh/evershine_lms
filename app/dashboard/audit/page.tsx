@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { FileClock, Loader2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { AUDIT_ACTION, AUDIT_TYPE_AR } from '@/lib/audit/labels'
+import { arCount } from '@/lib/i18n/plural'
 
 interface Row { id: string; at: string; action: string; entityType: string; entityId: string | null; changes: unknown; who: string; whoRole: string | null }
 interface Page { rows: Row[]; next: string | null; types: string[] }
@@ -34,7 +35,8 @@ const FIELD_AR: Record<string, string> = {
   allowed: 'مسموح', name: 'الاسم', key: 'المفتاح', address: 'العنوان', dateOfBirth: 'تاريخ الميلاد', refundedAmount: 'المسترد',
 }
 
-const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v))
+const MARK: Record<string, [string, string]> = { PRESENT: ['Present', 'حاضر'], ABSENT: ['Absent', 'غايب'], LATE: ['Late', 'متأخر'], EXCUSED: ['Excused', 'بعذر'] }
+const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : MARK[String(v)] ? L(...MARK[String(v)]) : String(v))
 
 /** Where to open the record, when there is a page for it. */
 function linkOf(type: string, id: string | null) {
@@ -107,12 +109,12 @@ export default function AuditPage() {
                 </div>
                 {c.changed && (
                   <ul className="space-y-0.5 text-xs">
-                    {Object.entries(c.changed).map(([f, [o, n]]) => (
+                    {Object.entries(c.changed).filter(([, v]) => Array.isArray(v)).map(([f, [o, n]]) => (
                       <li key={f} className="flex flex-wrap gap-1"><span className="font-semibold text-slate-600">{ar ? FIELD_AR[f] ?? f : f}:</span> <span className="text-rose-700 line-through">{show(o)}</span> <span>←</span> <span className="text-emerald-700">{show(n)}</span></li>
                     ))}
                   </ul>
                 )}
-                {c.count != null && <p className="text-xs text-slate-600">{L(`${c.count} rows`, `${c.count} سطر`)}{c.fields?.length ? ` · ${c.fields.map((f) => (ar ? FIELD_AR[f] ?? f : f)).join('، ')}` : ''}</p>}
+                {c.count != null && <p className="text-xs text-slate-600">{L(`${c.count} rows`, arCount(c.count, { one: 'سطر', two: 'سطرين', few: 'سطور' }))}{c.fields?.length ? ` · ${c.fields.map((f) => (ar ? FIELD_AR[f] ?? f : f)).join('، ')}` : ''}</p>}
                 {(c.after || c.before) && !c.changed && (
                   <details className="text-xs text-slate-500"><summary className="cursor-pointer">{L('Details', 'التفاصيل')}</summary>
                     <ul className="mt-1 space-y-0.5">{Object.entries(c.after ?? c.before ?? {}).filter(([, v]) => v !== null && v !== '').slice(0, 30).map(([f, v]) => <li key={f}><span className="font-semibold">{ar ? FIELD_AR[f] ?? f : f}:</span> {show(v)}</li>)}</ul>

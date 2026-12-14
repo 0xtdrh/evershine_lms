@@ -43,13 +43,13 @@ export default function HolidaysPage() {
       method: 'POST',
       body: JSON.stringify({ appliesTo: ways.length ? ways : null, date: form.date, toDate: form.toDate || null, name: form.name, campusId: form.campusId === 'ALL' ? null : form.campusId || session?.user?.campusId || null }),
     }),
-    onSuccess: (r) => { notify.success(r.added ? `${r.added} day(s) added` : 'Already a holiday'); setForm({ ...form, date: '', toDate: '', name: '' }); qc.invalidateQueries({ queryKey: ['holidays'] }); qc.invalidateQueries({ queryKey: ['groups-schedule'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not add it'),
+    onSuccess: (r) => { notify.success(r.added ? `${r.added} day(s) added` : L('Already a holiday', 'اليوم ده إجازة بالفعل')); setForm({ ...form, date: '', toDate: '', name: '' }); qc.invalidateQueries({ queryKey: ['holidays'] }); qc.invalidateQueries({ queryKey: ['groups-schedule'] }) },
+    onError: (e: Error) => notify.error(e.message || L('Could not add it', 'ماتضافش')),
   })
   const remove = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/holidays/${id}`, { method: 'DELETE' }),
     onSuccess: () => { notify.success(L('Removed', 'اتشالت')); qc.invalidateQueries({ queryKey: ['holidays'] }); qc.invalidateQueries({ queryKey: ['groups-schedule'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not remove it'),
+    onError: (e: Error) => notify.error(e.message || L('Could not remove it', 'ماتشالش')),
   })
   return (
     <div className="space-y-4">

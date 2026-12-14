@@ -7,6 +7,7 @@
  *  - RulesTab: when certificates come out / show, per company / branch / track / course / level (S694) + unpaid invoice (S691).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, CheckCheck, Sparkles, Plus, Trash2, Award } from 'lucide-react'
@@ -94,7 +95,7 @@ export function GroupTab({ canIssue, canUpdate }: { canIssue: boolean; canUpdate
   const bulk = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi<{ issued?: number; skipped?: number; done?: number }>('/api/certificates/bulk', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r) => {
-      if (r.issued != null) notify.success(L(`${r.issued} issued`, `طلع ${r.issued} شهادة`))
+      if (r.issued != null) notify.success(L(`${r.issued} issued`, `طلع ${arCount(r.issued, AR_NOUN.certificate)}`))
       else notify.success(L(`${r.done} done`, `اتعمل ${r.done}`))
       qc.invalidateQueries({ queryKey: ['cert-candidates', groupId] }); qc.invalidateQueries({ queryKey: ['certificates'] })
     },
@@ -274,7 +275,7 @@ export function EventTab({ canIssue }: { canIssue: boolean }) {
   const go = useMutation({
     mutationFn: () => fetchApi<{ issued: number; had: number; refused: number }>('/api/certificates/bulk', { method: 'POST', body: JSON.stringify({ action: 'event', name, date, type, ceremonyDate: when === 'CEREMONY' ? ceremonyDate : null, studentIds: Object.keys(picked) }) }),
     onSuccess: (r) => {
-      notify.success(L(`${r.issued} issued${r.had ? ` · ${r.had} already had one` : ''}`, `طلع ${r.issued} شهادة${r.had ? ` · ${r.had} كان معاهم` : ''}`))
+      notify.success(L(`${r.issued} issued${r.had ? ` · ${r.had} already had one` : ''}`, `طلع ${arCount(r.issued, AR_NOUN.certificate)}${r.had ? ` · ${r.had} كان معاهم` : ''}`))
       setPicked({}); qc.invalidateQueries({ queryKey: ['certificates'] })
     },
     onError: (e: Error) => notify.error(String(e.message).split(' | ').reverse()[0]),
@@ -315,9 +316,9 @@ export function EventTab({ canIssue }: { canIssue: boolean }) {
           </ul>
         </div>
       ) : cand.isLoading && groupId ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : null}
-      {n ? <p className="text-sm text-slate-600">{L(`${n} students picked (from every group you opened)`, `اتختار ${n} طالب (من كل الجروبات اللي فتحتها)`)}: {Object.values(picked).slice(0, 8).join('، ')}{n > 8 ? '…' : ''}</p> : null}
+      {n ? <p className="text-sm text-slate-600">{L(`${n} students picked (from every group you opened)`, `اتختار ${arCount(n, AR_NOUN.student)} (من كل الجروبات اللي فتحتها)`)}: {Object.values(picked).slice(0, 8).join('، ')}{n > 8 ? '…' : ''}</p> : null}
       <button type="button" disabled={!n || name.trim().length < 3 || (when === 'CEREMONY' && !ceremonyDate) || go.isPending} onClick={() => go.mutate()} className={`${btn} bg-indigo-600 text-white`}>
-        {go.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{L(`Issue ${n} certificates`, `طلّع ${n} شهادة`)}
+        {go.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}{L(`Issue ${n} certificates`, `طلّع ${arCount(n, AR_NOUN.certificate)}`)}
       </button>
     </div>
   )

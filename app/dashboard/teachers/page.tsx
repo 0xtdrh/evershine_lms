@@ -37,6 +37,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { egp } from '@/lib/i18n/money'
 import { TeacherAccessSettings } from '@/components/teachers/TeacherAccessSettings'
 
 interface Teacher {
@@ -202,7 +204,7 @@ export default function TeachersPage() {
                       <span className="text-xs font-bold text-blue-600" title={t.campus.code}>{t.campus.name}</span>
                     </TableCell>
                     <TableCell className="text-sm text-gray-600">{t.qualification}</TableCell>
-                    <TableCell className="text-sm">{L(`${t.experienceYears}y`, `${t.experienceYears} سنة`)}</TableCell>
+                    <TableCell className="text-sm">{L(`${t.experienceYears}y`, arCount(t.experienceYears, AR_NOUN.year))}</TableCell>
                     <TableCell>
                       <span className={`inline-flex text-xs px-2 py-0.5 rounded-full font-medium ${t.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                         {t.isActive ? L('Active', 'شغال') : L('Suspended', 'موقوف')}
@@ -437,7 +439,7 @@ function TeacherDetailsDialog({ teacherId, onClose }: { teacherId: string | null
                 {Number(teacher.monthlySalary) > 0 && (
                   <div>
                     <span className="text-gray-500 block font-medium">{L('Monthly Salary', 'المرتب الشهري')}</span>
-                    <span className="font-bold text-gray-800">{L('EGP', 'ج.م')} {Number(teacher.monthlySalary).toLocaleString('en-US')}</span>
+                    <span className="font-bold text-gray-800">{egp(Number(teacher.monthlySalary))}</span>
                   </div>
                 )}
               </div>

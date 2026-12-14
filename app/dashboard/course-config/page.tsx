@@ -112,7 +112,7 @@ export default function CourseConfigPage() {
       setTrackDialogOpen(false)
       setTrackForm({ name: '', minAge: '', maxAge: '', description: '', color: '#1d4ed8' })
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to create track')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to create track', 'التراك ماتضافش'))),
   })
 
   // ── Navigation: selected track → its courses → a selected course's levels ─
@@ -189,7 +189,7 @@ export default function CourseConfigPage() {
       const id = (created as { id?: string } | null)?.id
       if (id) setSelectedCourseId(id)
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to create course')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to create course', 'الكورس ماتضافش'))),
   })
 
   const updateCourseMutation = useMutation({
@@ -206,7 +206,7 @@ export default function CourseConfigPage() {
       notify.success(L('Course updated', 'الكورس اتحدّث'))
       setCourseDialogOpen(false)
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to update course')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to update course', 'الكورس ماتحفظش'))),
   })
 
   const deleteCourseMutation = useMutation({
@@ -219,7 +219,7 @@ export default function CourseConfigPage() {
       if (selectedCourseId === deleteCourseTarget?.id) setSelectedCourseId('')
     },
     onError: (err: unknown) => {
-      notify.error(apiErrorMessage(err, 'Failed to delete course'))
+      notify.error(apiErrorMessage(err, L('Failed to delete course', 'الكورس ماتمسحش')))
       setDeleteCourseTarget(null)
     },
   })
@@ -265,7 +265,7 @@ export default function CourseConfigPage() {
       setLevelDialogOpen(false)
       setLevelForm({ name: '', order: '', numberOfMonths: '', numberOfSessions: '', pricingType: 'MONTHLY', monthlyPrice: '', fullLevelPrice: '' })
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to create level')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to create level', 'المستوى ماتضافش'))),
   })
 
   return (
@@ -601,7 +601,7 @@ function TrackColour({ track }: { track: Track }) {
   const save = useMutation({
     mutationFn: () => fetchApi(`/api/tracks/${track.id}`, { method: 'PATCH', body: JSON.stringify({ color }) }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['tracks'] }); notify.success(L('Colour saved', 'اتحفظ اللون')) },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to save the colour')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to save the colour', 'اللون ماتحفظش'))),
   })
   return (
     <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">

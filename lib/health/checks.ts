@@ -4,6 +4,7 @@
  * Server-only.
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { loadPlaces, groupWhere, studentWhere, invoiceWhere, teacherWhere, type Places } from '@/lib/places/server'
 
@@ -58,7 +59,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
     const old = new Date(now); old.setFullYear(now.getFullYear() - BIRTH_MAX_AGE)
     const where = { ...activeStudent, OR: [{ dateOfBirth: { gt: young } }, { dateOfBirth: { lt: old } }] }
     const [n, rows] = await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: { ...stuSel, dateOfBirth: true }, take: SAMPLE })])
-    add({ key: 'studentBadBirth', severity: 'MEDIUM', en: `Birth dates that look wrong (younger than ${BIRTH_MIN_AGE} or older than ${BIRTH_MAX_AGE})`, ar: `تواريخ ميلاد شكلها غلط (أصغر من ${BIRTH_MIN_AGE} سنين أو أكبر من ${BIRTH_MAX_AGE} سنة)`, fixEn: 'Open the student and correct the birth date (age groups, suggestions and birthdays use it).', fixAr: 'افتح الطالب وصحّح تاريخ الميلاد (الأعمار والاقتراحات وأعياد الميلاد بتعتمد عليه).' }, n, rows.map((s) => ({ id: s.id, label: `${sName(s)} · ${s.dateOfBirth.toISOString().slice(0, 10)}`, href: `/dashboard/students/${s.id}` })))
+    add({ key: 'studentBadBirth', severity: 'MEDIUM', en: `Birth dates that look wrong (younger than ${BIRTH_MIN_AGE} or older than ${BIRTH_MAX_AGE})`, ar: `تواريخ ميلاد شكلها غلط (أصغر من ${BIRTH_MIN_AGE} سنين أو أكبر من ${arCount(BIRTH_MAX_AGE, AR_NOUN.year)})`, fixEn: 'Open the student and correct the birth date (age groups, suggestions and birthdays use it).', fixAr: 'افتح الطالب وصحّح تاريخ الميلاد (الأعمار والاقتراحات وأعياد الميلاد بتعتمد عليه).' }, n, rows.map((s) => ({ id: s.id, label: `${sName(s)} · ${s.dateOfBirth.toISOString().slice(0, 10)}`, href: `/dashboard/students/${s.id}` })))
   }
   {
     const where = { isActive: true, students: { some: activeStudent } }

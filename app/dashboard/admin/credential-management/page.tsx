@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { notify } from '@/lib/notify'
 import { Search, ShieldAlert, KeyRound, UserPlus, Loader2, RefreshCw } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { roleName } from '@/lib/i18n/roles'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -121,8 +122,8 @@ function ResetCredentialsTab() {
 
   const resetMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedUser) throw new Error('No user selected')
-      if (!newEmail && !newPassword) throw new Error('Provide a new email or new password')
+      if (!selectedUser) throw new Error(L('No user selected', 'اختار الشخص الأول'))
+      if (!newEmail && !newPassword) throw new Error(L('Type a new e-mail or password', 'اكتب إيميل أو باسورد جديد'))
       
       await fetchApi('/api/users/reset-credentials', {
         method: 'POST',
@@ -135,7 +136,7 @@ function ResetCredentialsTab() {
     },
     onSuccess: () => {
       notify.success(L('Credentials reset successfully', 'بيانات الدخول اتغيّرت'), {
-        description: `Updated access for ${selectedUser?.name}`,
+        description: selectedUser?.name,
       })
       queryClient.invalidateQueries({ queryKey: ['system-users-search'] })
       setSelectedUser(null)
@@ -144,7 +145,7 @@ function ResetCredentialsTab() {
       setQuery('')
     },
     onError: (e: unknown) => {
-      notify.error(L('Reset failed', 'التغيير فشل'), { description: e instanceof Error ? e.message : 'Unknown error' })
+      notify.error(L('Reset failed', 'التغيير فشل'), { description: e instanceof Error ? e.message : L('Unknown error', 'حصل خطأ') })
     },
   })
 
@@ -182,7 +183,7 @@ function ResetCredentialsTab() {
                   <div className="flex items-center justify-between">
                     <p className="font-semibold text-sm text-slate-900">{u.name}</p>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
-                      {u.role}
+                      {roleName(u.role, L('en', 'ar') as 'en' | 'ar')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">{u.email}</p>
@@ -293,7 +294,7 @@ function ProvisionAccountantTab() {
       setFormData({ firstName: '', lastName: '', email: '', password: '', phoneNumber: '', campusId: '', employeeId: '' })
     },
     onError: (e: unknown) => {
-      notify.error(L('Provisioning failed', 'عمل الحساب فشل'), { description: e instanceof Error ? e.message : 'Unknown error' })
+      notify.error(L('Provisioning failed', 'عمل الحساب فشل'), { description: e instanceof Error ? e.message : L('Unknown error', 'حصل خطأ') })
     },
   })
 

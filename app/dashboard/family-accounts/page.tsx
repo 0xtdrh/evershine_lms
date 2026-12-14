@@ -7,6 +7,7 @@
  * APIs /api/family-accounts*. RBAC family_accounts (read / create / update), places (lib/accounts/staff.ts).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -151,7 +152,7 @@ function AccountPanel({ id, canUpdate }: { id: string; canUpdate: boolean }) {
         {link ? <LinkBox path={link} phone={a.phoneNumber} name={a.firstName} /> : null}
         <div>
           <h3 className="mb-1 font-semibold text-slate-900">{L('Family', 'العيلة')}</h3>
-          {data.people.length ? <ul className="space-y-1 text-sm">{data.people.map((p) => <li key={p.key}>{p.firstName} {p.lastName}{p.age != null ? ` · ${L(`${p.age} y`, `${p.age} سنة`)}` : ''}{p.registrationNumber ? <span className="ms-1 text-emerald-700" dir="ltr">{p.registrationNumber}</span> : <span className="ms-1 text-slate-500">{L('(not registered yet)', '(لسه مش متسجل)')}</span>}</li>)}</ul> : <p className="text-sm text-slate-500">{L('No children added yet.', 'لسه مفيش أولاد.')}</p>}
+          {data.people.length ? <ul className="space-y-1 text-sm">{data.people.map((p) => <li key={p.key}>{p.firstName} {p.lastName}{p.age != null ? ` · ${L(`${p.age} y`, `${arCount(p.age, AR_NOUN.year)}`)}` : ''}{p.registrationNumber ? <span className="ms-1 text-emerald-700" dir="ltr">{p.registrationNumber}</span> : <span className="ms-1 text-slate-500">{L('(not registered yet)', '(لسه مش متسجل)')}</span>}</li>)}</ul> : <p className="text-sm text-slate-500">{L('No children added yet.', 'لسه مفيش أولاد.')}</p>}
         </div>
       </div>
       <div className="space-y-3">

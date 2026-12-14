@@ -4,6 +4,7 @@
  * Partners B2-b (staff): the day-to-day with one partner — its requests (cancel a session, its days off), problems both
  * ways, the QR the instructor scans in each hall (S795) with the «no scan» flags, and the family payments the body noted.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
@@ -148,7 +149,7 @@ export function PartnerOpsPanel({ partnerId, canEdit, canManage, canPay }: { par
         {d.places.map((p) => <PlaceQr key={p.id} partnerId={partnerId} place={p} canEdit={canEdit} />)}
         {d.sessions.length > 0 && (
           <>
-            <p className="text-xs text-slate-500">{L(`Last 30 days: ${d.sessions.length} session(s), ${d.noScan} with no scan (they still count), ${d.disputes} the partner disputes.`, `آخر 30 يوم: ${d.sessions.length} حصة، ${d.noScan} من غير تسجيل وصول (محسوبة برضه)، ${d.disputes} الشريك معترض عليها.`)}</p>
+            <p className="text-xs text-slate-500">{L(`Last 30 days: ${d.sessions.length} session(s), ${d.noScan} with no scan (they still count), ${d.disputes} the partner disputes.`, `آخر 30 يوم: ${arCount(d.sessions.length, AR_NOUN.session)}، ${d.noScan} من غير تسجيل وصول (محسوبة برضه)، ${d.disputes} الشريك معترض عليها.`)}</p>
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <table className="w-full min-w-[520px] text-start text-xs">
                 <thead className="bg-slate-50 text-slate-500"><tr><th className="p-2 text-start">{L('Day', 'اليوم')}</th><th className="p-2 text-start">{L('Group', 'الجروب')}</th><th className="p-2 text-start">{L('Session', 'الحصة')}</th><th className="p-2 text-start">{L('Arrived', 'الوصول')}</th><th className="p-2 text-start">{L('The partner says', 'الشريك بيقول')}</th></tr></thead>

@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * Business growth (p14, owner 2026-11-10): the company's numbers month by month. PURE maths only, the engine
  * (./engine.ts) loads grouped rows from the database. Tests: tests/business-calc.test.ts.
@@ -153,7 +154,7 @@ export function attention(i: {
   if (L?.attendancePct != null && L.attendancePct < 75) out.push({ key: 'attendance', level: 'warn', en: `Attendance was ${L.attendancePct}% in ${L.ym}.`, ar: `الحضور كان ${L.attendancePct}% في ${L.ym}.`, href: '/dashboard/reports/attendance' })
   if (L?.collectionPct != null && L.collectionPct < 80) out.push({ key: 'collection', level: 'warn', en: `Only ${L.collectionPct}% of ${L.ym}'s invoices are paid.`, ar: `${L.collectionPct}% بس من فواتير ${L.ym} اتدفعت.`, href: '/dashboard/fees' })
   if (i.overdue > 0 && L && i.overdue > L.income * 0.1) out.push({ key: 'overdue', level: 'bad', en: `${Math.round(i.overdue)} EGP of invoices are overdue.`, ar: `${Math.round(i.overdue)} جنيه فواتير متأخرة.`, href: '/dashboard/fees' })
-  if (i.fullWithWaiting > 0) out.push({ key: 'capacity', level: 'warn', en: `${i.fullWithWaiting} full group(s) have a waiting list: open a new group?`, ar: `${i.fullWithWaiting} جروب مليان وعليه قايمة انتظار: نفتح جروب جديد؟`, href: '/dashboard/waiting-list' })
+  if (i.fullWithWaiting > 0) out.push({ key: 'capacity', level: 'warn', en: `${i.fullWithWaiting} full group(s) have a waiting list: open a new group?`, ar: `${arCount(i.fullWithWaiting, AR_NOUN.group)} مليان وعليه قايمة انتظار: نفتح جروب جديد؟`, href: '/dashboard/waiting-list' })
   if (L?.rating != null && L.ratings >= 5 && L.rating < 3.5) out.push({ key: 'rating', level: 'warn', en: `Session rating average was ${L.rating} / 5.`, ar: `متوسط تقييم الحصص ${L.rating} من 5.`, href: '/dashboard/ratings' })
   if (L && B && L.complaints > B.complaints && L.complaints >= 3) out.push({ key: 'complaints', level: 'warn', en: `Complaints went up: ${B.complaints} → ${L.complaints}.`, ar: `الشكاوى زادت: ${B.complaints} ← ${L.complaints}.`, href: '/dashboard/complaints' })
   const yoy = change(L?.newStudents ?? null, i.yearAgo?.newStudents ?? null)

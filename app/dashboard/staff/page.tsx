@@ -5,6 +5,7 @@
  * two-step, running temporary permissions. Filters: title, role, branch, status. «New staff» for office roles + accountant
  * (Super Admin); instructors are added from the instructors page (their profile has more fields).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -34,7 +35,7 @@ const STATUS: Record<S['status'], [string, string, string]> = { ACTIVE: ['Workin
 const ago = (d: string | null) => {
   if (!d) return L('never', 'ولا مرة')
   const days = Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000)
-  return days <= 0 ? L('today', 'النهارده') : days === 1 ? L('yesterday', 'امبارح') : L(`${days} days ago`, `من ${days} يوم`)
+  return days <= 0 ? L('today', 'النهارده') : days === 1 ? L('yesterday', 'امبارح') : L(`${days} days ago`, `من ${arCount(days, AR_NOUN.day)}`)
 }
 const blank = { firstName: '', lastName: '', email: '', password: '', phoneNumber: '', role: 'SECRETARY', campusId: '', titleId: '' }
 

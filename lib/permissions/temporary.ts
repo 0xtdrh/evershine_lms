@@ -3,6 +3,7 @@
  * Active grants are added to the person's permissions in lib/permission-context.ts (on top, never taking anything away).
  * Every grant tells the Super Admins (security alert); the person is told when it starts and a day before it ends.
  */
+import { accountName } from '@/lib/staff/account-name'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { prisma } from '@/lib/prisma'
 import { checkPermission, type Action } from '@/lib/rbac'
@@ -37,7 +38,7 @@ export async function createGrant(granter: { id: string; role: string }, v: { us
   const row = await prisma.temporaryGrant.create({ data: { userId: target.id, resource: v.resource, actions: v.actions, endsAt: v.endsAt, reason: v.reason.trim().slice(0, 300), grantedById: granter.id } })
   forgetPermissionContext(target.id)
   const until = v.endsAt.toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-  await securityAlert('TEMP_GRANT', { actorId: granter.id, text: `${target.displayName || target.email}: ${v.resource} [${v.actions.join(', ')}] until ${v.endsAt.toISOString()} — ${v.reason}`, textAr: `${target.displayName || target.email}: ${label(v.resource, v.actions)} لحد ${until} — ${v.reason}` })
+  await securityAlert('TEMP_GRANT', { actorId: granter.id, text: `${accountName(target)}: ${v.resource} [${v.actions.join(', ')}] until ${v.endsAt.toISOString()} — ${v.reason}`, textAr: `${accountName(target)}: ${label(v.resource, v.actions)} لحد ${until} — ${v.reason}` })
   await notifyUsers([target.id], 'SECURITY_ALERT', { title: 'You have a temporary permission', titleAr: 'اتدّتلك صلاحية مؤقتة', message: `${v.resource} (${v.actions.join(', ')}) until ${v.endsAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, messageAr: `${label(v.resource, v.actions)} لحد ${until}` }).catch(() => 0)
   return row
 }

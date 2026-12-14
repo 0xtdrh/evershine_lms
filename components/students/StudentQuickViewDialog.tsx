@@ -135,7 +135,7 @@ export function StudentQuickViewDialog({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <InfoCard icon={<MapPin className="h-4 w-4" />} label={L('Branch', 'الفرع')} value={student.campus.name} accent="from-indigo-50 to-blue-50" />
-              <InfoCard icon={<GraduationCap className="h-4 w-4" />} label={L('Class', 'الجروب')} value={student.class?.name ?? 'Not assigned yet'} accent="from-emerald-50 to-green-50" />
+              <InfoCard icon={<GraduationCap className="h-4 w-4" />} label={L('Class', 'الجروب')} value={student.class?.name ?? L('Not in a group yet', 'لسه من غير جروب')} accent="from-emerald-50 to-green-50" />
               <InfoCard icon={<Phone className="h-4 w-4" />} label={L('Contact', 'التواصل')} value={student.phoneNumber} accent="from-amber-50 to-orange-50" />
               <InfoCard icon={<ShieldCheck className="h-4 w-4" />} label={L('Enrollment', 'الحالة')} value={student.enrollmentStatus.replace('_', ' ')} accent="from-violet-50 to-fuchsia-50" />
             </div>

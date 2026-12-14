@@ -10,6 +10,7 @@
  * money rows never clash silently: the merge stops instead.
  */
 
+import { accountName } from '@/lib/staff/account-name'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { Prisma, type Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -256,7 +257,7 @@ export async function listMerges(user: User, status: 'PENDING' | 'DONE' | 'ALL' 
   const all = (places as { all?: boolean }).all
   const ids = all ? null : new Set((places as { campusIds?: string[] }).campusIds ?? [])
   const users = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.flatMap((r) => [r.requestedById, r.decidedById].filter(Boolean) as string[]))] } }, select: { id: true, displayName: true, email: true } })
-  const nameOf = new Map(users.map((u) => [u.id, u.displayName ?? u.email]))
+  const nameOf = new Map(users.map((u) => [u.id, accountName(u)]))
   return rows.filter((r) => !ids || !r.campusId || ids.has(r.campusId)).map((r) => ({ ...r, requestedBy: nameOf.get(r.requestedById) ?? null, decidedBy: r.decidedById ? nameOf.get(r.decidedById) ?? null : null }))
 }
 

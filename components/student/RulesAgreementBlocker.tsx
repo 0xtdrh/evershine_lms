@@ -75,7 +75,7 @@ export function RulesAgreementBlocker() {
         throw new Error(result.error || 'Failed to submit agreement')
       }
     } catch (e: any) {
-      notify.error(e.message || 'An error occurred. Please try again.')
+      notify.error(e.message || L('An error occurred. Please try again.', 'حصل خطأ. جرّب تاني.'))
     } finally {
       setIsSubmitting(false)
     }

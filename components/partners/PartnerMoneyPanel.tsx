@@ -4,6 +4,7 @@
  * Partners B2 (staff): what waits for us on a partner's money — objections from the portal, transfer pictures to check,
  * late statements (the owner may stop new groups), and the rules (how many days before a statement approves itself…).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Settings2 } from 'lucide-react'
@@ -60,7 +61,7 @@ export function PartnerMoneyPanel({ partnerId, canApprove, canCreate = false, ow
       {d.late.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
           <p className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-4 w-4" />{L('Late statements', 'كشوف متأخرة')}</p>
-          <ul className="mt-1 space-y-0.5">{d.late.map((l) => <li key={l.id} className="flex flex-wrap gap-x-2"><bdi className="font-semibold tabular-nums">{l.number}</bdi><bdi>{egp(l.rest)}</bdi><bdi>{L(`${l.days} day(s) late`, `متأخر ${l.days} يوم`)}</bdi></li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{d.late.map((l) => <li key={l.id} className="flex flex-wrap gap-x-2"><bdi className="font-semibold tabular-nums">{l.number}</bdi><bdi>{egp(l.rest)}</bdi><bdi>{L(`${l.days} day(s) late`, `متأخر ${arCount(l.days, AR_NOUN.day)}`)}</bdi></li>)}</ul>
           {owner && d.blockSuggested && !d.newGroupsBlockedAt && (
             <Button size="sm" variant="outline" className="mt-2" disabled={act.isPending} onClick={async () => (await ask(L('Stop new groups at this partner until it pays? Running groups continue.', 'توقف الجروبات الجديدة عند الشريك ده لحد ما يدفع؟ الجروبات الشغالة بتكمّل.'))) && act.mutate({ action: 'block', blocked: true })}>{L('Stop new groups', 'وقّف الجروبات الجديدة')}</Button>
           )}

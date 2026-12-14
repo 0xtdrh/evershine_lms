@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * Partners B3 (owner 11/12): registration from the portal, «students you brought», the monthly and term reports, requests
  * to TechNova and notices to partners — the pure rules. No database here.
@@ -89,7 +90,7 @@ export function readClassList(rows: unknown[][], today: string): { good: Lead[];
   rows[0].forEach((h, i) => { const t = String(h ?? '').trim(); const hit = HEAD.find(([, re]) => re.test(t)); if (hit && !cols.has(hit[0])) cols.set(hit[0], i) })
   if (!cols.has('childName') || !cols.has('phone')) return { good: [], bad: [], problem: 'The first row must have «child name» and «mobile» columns · أول صف لازم يبقى فيه عمود «اسم الطفل» وعمود «الموبايل»' }
   const body = rows.slice(1).map((r, i) => ({ r, row: i + 2 })).filter(({ r }) => r.some((c) => String(c ?? '').trim() !== ''))
-  if (body.length > CLASS_LIST_MAX) return { good: [], bad: [], problem: `At most ${CLASS_LIST_MAX} children in one file · أقصى عدد ${CLASS_LIST_MAX} طفل في الملف الواحد` }
+  if (body.length > CLASS_LIST_MAX) return { good: [], bad: [], problem: `At most ${CLASS_LIST_MAX} children in one file · أقصى عدد ${arCount(CLASS_LIST_MAX, AR_NOUN.child)} في الملف الواحد` }
   const good: Lead[] = [], bad: { row: number; message: string }[] = [], seen = new Set<string>()
   for (const { r, row } of body) {
     const pick = (k: keyof LeadInput) => (cols.has(k) ? r[cols.get(k)!] : undefined)

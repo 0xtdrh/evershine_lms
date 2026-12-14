@@ -20,7 +20,7 @@ export function ReportCard() {
   return (
     <Card data-testid="gathering-report"><CardContent className="space-y-2 pt-4">
       <h2 className="font-semibold text-slate-900">{L('Last 6 months', 'آخر 6 شهور')}</h2>
-      <p className="text-sm text-slate-600">{L(`${d.filled + d.joined + d.started} of ${d.total} groups were saved, with ${d.savedStudents} student(s) in them.`, `اتنقذ ${d.filled + d.joined + d.started} من ${d.total} جروب، وكان فيهم ${arCount(d.savedStudents, AR_NOUN.student)}.`)}</p>
+      <p className="text-sm text-slate-600">{L(`${d.filled + d.joined + d.started} of ${d.total} groups were saved, with ${d.savedStudents} student(s) in them.`, `اتنقذ ${d.filled + d.joined + d.started} من ${arCount(d.total, AR_NOUN.group)}، وكان فيهم ${arCount(d.savedStudents, AR_NOUN.student)}.`)}</p>
       <dl className="divide-y divide-slate-100 text-sm">{rows.map(([k, n]) => <div key={k} className="flex justify-between py-2"><dt className="text-slate-700">{k}</dt><dd className="font-semibold text-slate-900">{n}</dd></div>)}</dl>
     </CardContent></Card>
   )

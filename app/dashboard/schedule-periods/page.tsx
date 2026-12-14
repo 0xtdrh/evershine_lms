@@ -5,6 +5,7 @@
  * List of periods → open one (?id=) → each group's period times, «move them all», clashes, «tell the families».
  * After the period every group goes back to its normal times by itself (the session maths reads the periods).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Suspense, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -70,7 +71,7 @@ function SchedulePeriodsPage() {
                 <span className="text-xs text-slate-500">{day(p.fromDate)} – {day(p.toDate)} · {p.campusName ?? L('Whole company', 'الشركة كلها')}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1 text-xs">
-                <StatusPill tone={p.decided >= p.groups ? 'good' : 'wait'}>{L(`${p.decided} of ${p.groups} groups set`, `${p.decided} من ${p.groups} جروب`)}</StatusPill>
+                <StatusPill tone={p.decided >= p.groups ? 'good' : 'wait'}>{L(`${p.decided} of ${p.groups} groups set`, `${p.decided} من ${arCount(p.groups, AR_NOUN.group)}`)}</StatusPill>
                 {p.noticeSentAt && <span className="text-emerald-700">✓ {L('Families told', 'الأهالي اتبلّغوا')}</span>}
               </span>
             </button>
@@ -162,7 +163,7 @@ function PeriodView({ id, onBack, onChanged }: { id: string; onBack: () => void;
   })
   const tell = useMutation({
     mutationFn: () => fetchApi<{ groups: number; sent: number }>(`/api/schedule-periods/${id}/notify`, { method: 'POST' }),
-    onSuccess: (r) => { notify.success(L(`Families of ${r.groups} group(s) told`, `أهالي ${r.groups} جروب اتبلّغوا`)); after() },
+    onSuccess: (r) => { notify.success(L(`Families of ${r.groups} group(s) told`, `أهالي ${arCount(r.groups, AR_NOUN.group)} اتبلّغوا`)); after() },
     onError: (e: Error) => notify.error(e.message),
   })
   const cancel = useMutation({
@@ -182,7 +183,7 @@ function PeriodView({ id, onBack, onChanged }: { id: string; onBack: () => void;
             <h2 className="text-lg font-bold text-slate-900">{p.name}</h2>
             <p className="text-sm text-slate-600">{day(p.fromDate)} – {day(p.toDate)}</p>
           </div>
-          <StatusPill tone={data.missing ? 'wait' : 'good'}>{data.missing ? L(`${data.missing} group(s) without times`, `${data.missing} جروب من غير مواعيد`) : L('Every group set', 'كل الجروبات اتحددت')}</StatusPill>
+          <StatusPill tone={data.missing ? 'wait' : 'good'}>{data.missing ? L(`${data.missing} group(s) without times`, `${arCount(data.missing, AR_NOUN.group)} من غير مواعيد`) : L('Every group set', 'كل الجروبات اتحددت')}</StatusPill>
         </div>
         <p className="text-xs text-slate-500">{L(`A group without period times keeps its normal times. Families are told ${p.noticeDays} days before and the day before; after the period they get «back to the normal times».`, `الجروب اللي ملوش مواعيد في الفترة بيفضل على مواعيده العادية. الأهالي بيتبلّغوا قبلها بـ ${p.noticeDays} أيام وقبلها بيوم، وبعد الفترة بيوصلهم «رجعنا للمواعيد العادية».`)}</p>
         {can('schedule_periods', 'update') && (

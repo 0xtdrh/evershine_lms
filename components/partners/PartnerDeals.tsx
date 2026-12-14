@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
+import { egp } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,7 @@ interface Preview {
 }
 
 const d10 = (s: string | null) => (s ? s.slice(0, 10) : '')
-const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} EGP`
+const money = (n: number) => egp(n)
 const blank = (): Omit<DealRow, 'id'> => ({ title: '', campusId: null, contractId: null, collector: 'TECHNOVA', components: [{ kind: 'PERCENT', value: 30, base: 'NET' }], extras: [], countPartnerCancelled: true, period: 'MONTH', validFrom: cairoToday(), validTo: null, notes: '', isActive: true })
 
 function summary(d: Pick<DealRow, 'collector' | 'components'>) {
@@ -144,7 +145,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
                   {COMPONENT_KINDS.map((k) => <option key={k} value={k}>{L(KIND_LABELS[k].en, KIND_LABELS[k].ar)}</option>)}
                 </select>
                 <Input type="number" min={0} className="h-9 w-28" value={c.value} onChange={(e) => setComp(i, { value: Number(e.target.value) })} />
-                <span className="text-xs text-slate-500">{c.kind === 'PERCENT' ? '%' : 'EGP'}</span>
+                <span className="text-xs text-slate-500">{c.kind === 'PERCENT' ? '%' : L('EGP', 'ج.م')}</span>
                 {c.kind === 'PERCENT' && (
                   <select className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs" value={c.base ?? 'NET'} onChange={(e) => setComp(i, { base: e.target.value as 'NET' | 'GROSS' })}>
                     <option value="NET">{L('of net revenue (after refunds)', 'من صافي الإيراد (بعد الاسترداد)')}</option>

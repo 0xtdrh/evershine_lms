@@ -22,6 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { Wallet, Search, Check, X, Plus, Trash2 } from 'lucide-react'
+import { egp } from '@/lib/i18n/money'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { L, useI18n } from '@/lib/i18n/client'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { DateInput } from '@/components/ui/date-input'
@@ -104,11 +106,12 @@ function TopUpTab({ onDone }: { onDone: () => void }) {
   const send = useMutation({
     mutationFn: () => fetchApi<{ topUpId: string; topUpNumber: string; payments: unknown[]; bonus: number | null; balance: number }>('/api/wallet/topups', { method: 'POST', body: JSON.stringify({ studentId: student!.id, amount: Number(amount), method, transactionId: ref.trim() || null, remarks: remarks.trim() || null }) }),
     onSuccess: (r) => {
-      notify.success(`Topped up (${r.topUpNumber})${r.payments.length ? ` · ${r.payments.length} invoice(s) paid` : ''}${r.bonus ? ` · bonus ${r.bonus} EGP` : ''} · balance ${r.balance} EGP`)
+      const n = r.payments.length
+      notify.success([L(`Topped up (${r.topUpNumber})`, `اتشحن (${r.topUpNumber})`), n && L(`invoices paid: ${n}`, `اتدفع ${arCount(n, AR_NOUN.invoice)}`), r.bonus && L(`bonus ${egp(r.bonus)}`, `هدية ${egp(r.bonus)}`), L(`balance ${egp(r.balance)}`, `الرصيد ${egp(r.balance)}`)].filter(Boolean).join(' · '))
       window.open(`/topups/${r.topUpId}`, '_blank')
       setAmount(''); setRef(''); setRemarks(''); onDone()
     },
-    onError: (e: Error) => notify.error(e.message || 'Could not top up'),
+    onError: (e: Error) => notify.error(e.message || L('Could not top up', 'الشحن ماتمّش')),
   })
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -162,8 +165,8 @@ function ApproveTab({ canApprove, onDone }: { canApprove: boolean; onDone: () =>
   const { data } = useQuery({ queryKey: ['wallet-topups', 'PENDING'], queryFn: () => fetchApi<{ topUps: TopUpRow[] }>('/api/wallet/topups?status=PENDING') })
   const act = useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) => fetchApi<{ topUpNumber?: string; payments?: unknown[] }>(`/api/wallet/topups/${id}`, { method: 'PATCH', body: JSON.stringify({ action, reason }) }),
-    onSuccess: (r, v) => { notify.success(v.action === 'approve' ? `Approved (${r?.topUpNumber})${r?.payments?.length ? ` · ${r.payments.length} invoice(s) paid` : ''}` : 'Rejected'); onDone() },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onSuccess: (r, v) => { const n = r?.payments?.length ?? 0; notify.success(v.action === 'approve' ? [L(`Approved (${r?.topUpNumber})`, `اتوافق عليه (${r?.topUpNumber})`), n && L(`invoices paid: ${n}`, `اتدفع ${arCount(n, AR_NOUN.invoice)}`)].filter(Boolean).join(' · ') : L('Rejected', 'اترفض')); onDone() },
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   const rows = data?.topUps ?? []
   return (
@@ -198,8 +201,8 @@ function WithdrawalsTab({ canApprove, onDone }: { canApprove: boolean; onDone: (
   const { data } = useQuery({ queryKey: ['wallet-withdrawals', all], queryFn: () => fetchApi<WithdrawalRow[]>(`/api/wallet/withdrawals?status=${all ? 'ALL' : 'PENDING'}`) })
   const act = useMutation({
     mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) => fetchApi(`/api/wallet/withdrawals/${id}`, { method: 'PATCH', body: JSON.stringify({ action, reason }) }),
-    onSuccess: (_r, v) => { notify.success(v.action === 'approve' ? 'Approved — pay the money back' : 'Rejected'); onDone() },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onSuccess: (_r, v) => { notify.success(v.action === 'approve' ? L('Approved — pay the money back', 'اتوافق عليه — رجّع الفلوس') : L('Rejected', 'اترفض')); onDone() },
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   return (
     <Card>
@@ -245,7 +248,7 @@ function SettingsTab() {
       await fetchApi('/api/wallet/rules', { method: 'PUT', body: JSON.stringify({ rules }) })
     },
     onSuccess: () => { notify.success(L('Wallet settings saved', 'إعدادات المحفظة اتحفظت')); qc.invalidateQueries({ queryKey: ['wallet-settings'] }); qc.invalidateQueries({ queryKey: ['wallet-rules'] }) },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   if (!s) return <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
   const scopeOptions = (type: string): { id: string; name: string }[] =>
@@ -254,7 +257,7 @@ function SettingsTab() {
     <div key={i} className="flex flex-wrap items-center gap-2">
       <Select value={r.scopeType} onValueChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, scopeType: v, scopeId: null } : x)))}>
         <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
-        <SelectContent>{['ALL', 'TRACK', 'COURSE', 'LEVEL', 'GROUP'].map((t) => <SelectItem key={t} value={t}>{t === 'ALL' ? 'Everyone' : t.charAt(0) + t.slice(1).toLowerCase()}</SelectItem>)}</SelectContent>
+        <SelectContent>{['ALL', 'TRACK', 'COURSE', 'LEVEL', 'GROUP'].map((t) => <SelectItem key={t} value={t}>{({ ALL: L('Everyone', 'الكل'), TRACK: L('Track', 'تراك'), COURSE: L('Course', 'كورس'), LEVEL: L('Level', 'مستوى'), GROUP: L('Group', 'جروب') } as Record<string, string>)[t]}</SelectItem>)}</SelectContent>
       </Select>
       {r.scopeType !== 'ALL' && (
         <Select value={r.scopeId ?? ''} onValueChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, scopeId: v } : x)))}>

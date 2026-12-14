@@ -29,7 +29,10 @@ import {
   Lock
 } from 'lucide-react'
 import { AccessDenied } from '@/components/AccessDenied'
+import { statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp, formatDateL } from '@/lib/i18n/money'
+import { roleName } from '@/lib/i18n/roles'
 
 interface SalarySlip {
   id: string
@@ -62,7 +65,7 @@ export default function SalariesPage() {
   const queryClient = useQueryClient()
   const userRole = session?.user?.role ?? ''
   const isAdmin = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN'
-  const preparedBy = session?.user?.name ?? 'Account Manager'
+  const preparedBy = session?.user?.name ?? L('Accounts', 'الحسابات')
 
   const getAllowanceAmount = (slip: SalarySlip) => {
     const basic = Number(slip.basicSalary) || 0
@@ -118,7 +121,7 @@ export default function SalariesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['salaries'] })
       notify.success(L('Salary Slip Generated', 'القسيمة اتعملت'), {
-        description: 'Slip has been compiled and saved into the payroll registries.',
+        description: L('The slip is saved.', 'القسيمة اتحفظت.'),
       })
       setEmployeeId('')
       setBasicSalary('')
@@ -169,7 +172,7 @@ export default function SalariesPage() {
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!employeeId || !month || !basicSalary) {
-      notify.error(L('Incomplete Fields', 'في خانات ناقصة'), { description: 'Select an employee, specify payroll month, and provide basic salary.' })
+      notify.error(L('Incomplete Fields', 'في خانات ناقصة'), { description: L('Select an employee, specify payroll month, and provide basic salary.', 'اختار الموظف وشهر المرتب واكتب الأساسي.') })
       return
     }
 
@@ -211,7 +214,7 @@ export default function SalariesPage() {
       })
 
       notify.success(L('PDF Download Complete', 'الـ PDF اتنزّل'), {
-        description: 'Official verified salary slip PDF saved to your device.',
+        description: L('The slip is saved on your device.', 'القسيمة نزلت على جهازك.'),
       })
     } catch (err) {
       console.error(err)
@@ -321,7 +324,7 @@ export default function SalariesPage() {
                           {L('Official Voucher', 'قسيمة رسمية')}
                         </span>
                         <p className="text-[10px] text-slate-500 font-sans mt-1">
-                          Voucher: #SAL-{selectedSlip.id.substring(3, 9).toUpperCase()}
+                          {L('Voucher', 'إيصال رقم')}: #SAL-{selectedSlip.id.substring(3, 9).toUpperCase()}
                         </p>
                       </div>
                     </div>
@@ -334,7 +337,7 @@ export default function SalariesPage() {
                           {selectedSlip.employeeName}
                         </p>
                         <p className="text-[11px] text-slate-600">
-                          {L('Role:', 'الوظيفة:')} <span className="font-semibold">{selectedSlip.employeeRole}</span>
+                          {L('Role:', 'الوظيفة:')} <span className="font-semibold">{roleName(selectedSlip.employeeRole, L('en', 'ar') as 'en' | 'ar')}</span>
                         </p>
                         <p className="text-[11px] text-slate-600">
                           {L('Disbursed:', 'اتصرف:')} <span className="font-semibold">{selectedSlip.month}</span>
@@ -346,14 +349,14 @@ export default function SalariesPage() {
                       <div className="space-y-1 text-right">
                         <p className="text-slate-500">{L('Issued by:', 'صادر من:')}</p>
                         <p className="font-bold text-slate-800">
-                          Main Branch Campus
+                          TechNova
                         </p>
                         <p className="text-[10px] text-slate-500">
-                          {L('Date Issued:', 'تاريخ الإصدار:')} {new Date(selectedSlip.createdAt).toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' })}
+                          {L('Date Issued:', 'تاريخ الإصدار:')} {formatDateL(selectedSlip.createdAt)}
                         </p>
                         <p className="text-[10px] text-emerald-700 font-bold uppercase flex items-center justify-end gap-1 mt-1">
                           <CheckCircle className="w-3.5 h-3.5" />
-                          {L('Disbursement', 'الصرف')} {selectedSlip.status}
+                          {L('Disbursement', 'الصرف')}: {statusName(selectedSlip.status)}
                         </p>
                       </div>
                     </div>
@@ -390,7 +393,7 @@ export default function SalariesPage() {
                             {L('Net Disbursed Take-home Salary', 'صافي المرتب')}
                           </td>
                           <td className="p-2 border border-slate-300 text-right text-slate-950 font-extrabold underline decoration-double">
-                            {L('EGP', 'ج.م')} {Number(selectedSlip.netSalary).toLocaleString('en-US')} /-
+                            {egp(Number(selectedSlip.netSalary))} /-
                           </td>
                         </tr>
                       </tbody>
@@ -630,10 +633,10 @@ export default function SalariesPage() {
                         <div className="flex items-center gap-3 shrink-0">
                           <div className="text-right">
                             <p className="text-xs font-bold text-slate-900">
-                              {L('EGP', 'ج.م')} {Number(s.netSalary).toLocaleString('en-US')}
+                              {egp(Number(s.netSalary))}
                             </p>
                             <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full uppercase">
-                              {s.status}
+                              {statusName(s.status)}
                             </span>
                           </div>
                           

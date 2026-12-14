@@ -1,3 +1,4 @@
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 /**
  * S360 (screens, owner 5/12): a long form keeps a draft in this browser while it is filled, so a lost connection, a
  * closed tab or a wrong tap never loses the work. Pure parts: what is kept (never pictures, passwords or files) and how
@@ -30,5 +31,5 @@ export function savedAgo(savedAt: number, now: number): { en: string; ar: string
   if (s < 5) return { en: 'just now', ar: 'دلوقتي' }
   if (s < 60) return { en: `${s} s ago`, ar: `من ${s} ثانية` }
   const m = Math.round(s / 60)
-  return { en: `${m} min ago`, ar: `من ${m} دقيقة` }
+  return { en: `${m} min ago`, ar: `من ${arCount(m, AR_NOUN.minute)}` }
 }

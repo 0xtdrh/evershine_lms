@@ -16,6 +16,6 @@ describe('S360 form drafts', () => {
   it('says how long ago', () => {
     expect(savedAgo(1000, 3000).ar).toBe('دلوقتي')
     expect(savedAgo(0, 20_000).ar).toBe('من 20 ثانية')
-    expect(savedAgo(0, 180_000).ar).toBe('من 3 دقيقة')
+    expect(savedAgo(0, 180_000).ar).toBe('من 3 دقايق')
   })
 })

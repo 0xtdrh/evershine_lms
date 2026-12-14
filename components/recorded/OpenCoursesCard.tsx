@@ -5,6 +5,7 @@
  * no invoice). Joined ones show the progress; from half way «liked it? book the full course».
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -36,7 +37,7 @@ export function OpenCoursesCard({ parent = false }: { parent?: boolean }) {
           {parent && <p className="text-xs font-semibold text-slate-600">{c.child}</p>}
           {c.available.map((a) => (
             <div key={a.levelId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3">
-              <span className="min-w-0 text-sm"><b className="block text-slate-900">{a.title}</b><span className="text-xs text-slate-500">{a.lessons ? L(`${a.lessons} lessons`, `${a.lessons} درس`) : ''}{a.until ? L(` · open until ${day(a.until)}`, ` · مفتوح لحد ${day(a.until)}`) : ''}</span></span>
+              <span className="min-w-0 text-sm"><b className="block text-slate-900">{a.title}</b><span className="text-xs text-slate-500">{a.lessons ? L(`${a.lessons} lessons`, `${arCount(a.lessons, AR_NOUN.lesson)}`) : ''}{a.until ? L(` · open until ${day(a.until)}`, ` · مفتوح لحد ${day(a.until)}`) : ''}</span></span>
               <Button className="min-h-10 gap-1" disabled={join.isPending} onClick={() => join.mutate({ studentId: c.studentId, levelId: a.levelId })}><PlayCircle className="h-4 w-4" /> {L('Start', 'ابدأ')}</Button>
             </div>
           ))}

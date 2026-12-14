@@ -31,7 +31,7 @@ interface Row {
   id: string; status: string; plan: Plan | null; price: number | null; minutes: number | null
   slots: { dayOfWeek: number; time: string; mode?: string }[] | null
   campus: { id: string; name: string }; level: { id: string; name: string; course: string } | null
-  students: { id: string; name: string }[]; teacher: { id: string; name: string } | null
+  students: { id: string; name: string }[]; leftNames?: string[]; teacher: { id: string; name: string } | null
   sessionsDone: number; sessionsTotal: number; sessionsLeft: number; finished: boolean
   upcoming?: { date: string; time: string; mode: string; minutes: number | null }[]
   carried?: number; canCarry?: boolean; released?: boolean
@@ -140,10 +140,10 @@ function List({ canRenew, ar }: { canRenew: boolean; ar: boolean }) {
       {(data ?? []).map((r) => (
         <Card key={r.id}><CardContent className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm">
           <div className="min-w-0 space-y-1">
-            <p className="font-semibold">👤 {r.students.map((s) => <Link key={s.id} className="me-2 text-indigo-700 hover:underline" href={`/dashboard/students/${s.id}`}>{s.name}</Link>)}{r.students.length === 2 && <span className="text-xs font-normal text-slate-500">{L('(siblings, same session)', '(أخين في نفس الحصة)')}</span>}</p>
+            <p className="font-semibold">👤 {!!r.leftNames?.length && <>{r.leftNames.join(' + ')} <span className="rounded bg-slate-100 px-1.5 text-xs font-normal text-slate-500">{L('left', 'ساب الحصص')}</span></>}{r.students.map((s) => <Link key={s.id} className="me-2 text-indigo-700 hover:underline" href={`/dashboard/students/${s.id}`}>{s.name}</Link>)}{r.students.length === 2 && <span className="text-xs font-normal text-slate-500">{L('(siblings, same session)', '(أخين في نفس الحصة)')}</span>}</p>
             <p className="text-slate-600">{r.level ? `${r.level.course} — ${r.level.name}` : '—'} · {campusLabel(r.campus)}</p>
             <p className="text-slate-600">{L('Instructor', 'المدرب')}: {r.teacher?.name ?? '—'} · {(r.slots ?? []).map((s) => `${dayName(s.dayOfWeek)} ${s.time} (${way(s.mode)})`).join('، ') || '—'}</p>
-            <p className="text-slate-600">{planText(r.plan, ar)}{r.price != null ? ` · ${r.price.toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : ''}{r.minutes ? ` · ${r.minutes} ${L('min', 'دقيقة')}` : ''}</p>
+            <p className="text-slate-600">{planText(r.plan, ar)}{r.price != null ? ` · ${r.price.toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : ''}{r.minutes ? ` · ${L(`${r.minutes} min`, arCount(r.minutes, AR_NOUN.minute))}` : ''}</p>
           </div>
           <div className="flex flex-col items-end gap-2">
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.finished ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>

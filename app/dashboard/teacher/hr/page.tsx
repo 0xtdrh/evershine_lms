@@ -1,5 +1,6 @@
 'use client'
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -13,10 +14,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { notify } from '@/lib/notify'
 import { Wallet, FileText, Send, Calendar, Clock, CheckCircle, XCircle, UserCheck, Loader2, AlertTriangle, ShieldCheck, ShieldAlert, Timer, Info } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { SESSION_SHIFT_LABELS } from '@/lib/validation/shift'
 import type { SessionShift } from '@/lib/validation/shift'
 import { useSession } from 'next-auth/react'
+import { shiftName, statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 
 interface SalarySlip { id: string; month: string; netSalary: number; status: string; createdAt: string }
 interface Application { id: string; title: string; description: string; type: string; status: string; createdAt: string; adminReply: string | null }
@@ -30,7 +32,6 @@ type CheckInData = {
   teacher: { id: string; name: string }; defaultShift: string; shifts: ShiftInfo[]; monthlyStats: MonthlyStats
   history: Array<{ id: string; date: string; shift: string; status: string; hrStatus: string | null; lateMinutes: number; penaltyAmount: number; checkInTime: string | null; remarks: string | null }>
 }
-const shiftWord = (c: string) => L(SESSION_SHIFT_LABELS[c as keyof typeof SESSION_SHIFT_LABELS] ?? c, ({ MORNING: '🌅 صباحي', EVENING: '🌆 مسائي', NIGHT: '🌙 ليلي' } as Record<string, string>)[c] ?? (SESSION_SHIFT_LABELS[c as keyof typeof SESSION_SHIFT_LABELS] ?? c))
 type HrTab = 'checkin' | 'salary' | 'applications'
 const HR_TABS: Array<readonly [HrTab, typeof UserCheck, string]> = [
   ['checkin', UserCheck, 'My Attendance Record'],
@@ -79,13 +80,13 @@ function detectActiveShift(shifts: ShiftInfo[]): ShiftInfo | null {
 function hrStatusMeta(status?: string | null) {
   switch (status) {
     case 'LATE':
-      return { label: 'Marked late', className: 'bg-amber-50 text-amber-800 border border-amber-200', Icon: AlertTriangle }
+      return { label: L('Marked late', 'متسجّل متأخر'), className: 'bg-amber-50 text-amber-800 border border-amber-200', Icon: AlertTriangle }
     case 'ABSENT':
-      return { label: 'Marked absent', className: 'bg-red-50 text-red-800 border border-red-200', Icon: XCircle }
+      return { label: L('Marked absent', 'متسجّل غايب'), className: 'bg-red-50 text-red-800 border border-red-200', Icon: XCircle }
     case 'LEAVE':
-      return { label: 'Marked leave', className: 'bg-blue-50 text-blue-800 border border-blue-200', Icon: ShieldCheck }
+      return { label: L('Marked leave', 'متسجّل إجازة'), className: 'bg-blue-50 text-blue-800 border border-blue-200', Icon: ShieldCheck }
     default:
-      return { label: 'Marked present', className: 'bg-emerald-50 text-emerald-800 border border-emerald-200', Icon: CheckCircle }
+      return { label: L('Marked present', 'متسجّل حاضر'), className: 'bg-emerald-50 text-emerald-800 border border-emerald-200', Icon: CheckCircle }
   }
 }
 
@@ -146,7 +147,7 @@ export default function TeacherHRPage() {
   const applyMutation = useMutation({
     mutationFn: (data: typeof formData) => fetchApi('/api/teacher-portal/applications', { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => { notify.success(L('Application submitted successfully', 'الطلب اتبعت')); queryClient.invalidateQueries({ queryKey: ['teacher-applications'] }); setIsApplying(false); setFormData({ type: 'LEAVE', title: '', description: '' }) },
-    onError: (err: unknown) => notify.error(getErrorMessage(err, 'Failed to submit application')),
+    onError: (err: unknown) => notify.error(getErrorMessage(err, L('Failed to submit application', 'الطلب ماتبعتش'))),
   })
 
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); applyMutation.mutate(formData) }
@@ -208,7 +209,7 @@ export default function TeacherHRPage() {
                     </div>
                     {activeShift && (
                       <Badge variant="outline" className="text-sm px-3 py-1 font-medium">
-                        {shiftWord(activeShift.code)} · {activeShift.startTime} – {activeShift.endTime}
+                        {shiftName(activeShift.code)} · {activeShift.startTime} – {activeShift.endTime}
                       </Badge>
                     )}
                   </div>
@@ -227,7 +228,7 @@ export default function TeacherHRPage() {
                           {formatCheckInTime(activeShift.today.checkInTime) ? ` · ${formatCheckInTime(activeShift.today.checkInTime)}` : ''}
                         </div>
                         <p className="text-xs text-slate-500">
-                          {activeShift.today.lateMinutes > 0 ? L(`${activeShift.today.lateMinutes} min late`, `متأخر ${activeShift.today.lateMinutes} دقيقة`) : L('Recorded by campus administration', 'سجّلته إدارة الفرع')}
+                          {activeShift.today.lateMinutes > 0 ? L(`${activeShift.today.lateMinutes} min late`, `متأخر ${arCount(activeShift.today.lateMinutes, AR_NOUN.minute)}`) : L('Recorded by campus administration', 'سجّلته إدارة الفرع')}
                           {activeShift.today.penaltyAmount > 0 ? L(` · Penalty: EGP ${activeShift.today.penaltyAmount}`, ` · جزاء: ${activeShift.today.penaltyAmount} ج.م`) : ''}
                         </p>
                       </div>
@@ -235,7 +236,7 @@ export default function TeacherHRPage() {
                       <div className="space-y-3">
                         <p className="text-sm text-slate-500">
                           {L('Attendance is recorded by campus administration.', 'الحضور بتسجّله إدارة الفرع.')}
-                          {activeShift ? L(` Grace period: ${activeShift.lateGraceMinutes} minutes after shift start.`, ` السماح: ${activeShift.lateGraceMinutes} دقيقة بعد بداية الوردية.`) : ''}
+                          {activeShift ? L(` Grace period: ${activeShift.lateGraceMinutes} minutes after shift start.`, ` السماح: ${arCount(activeShift.lateGraceMinutes, AR_NOUN.minute)} بعد بداية الوردية.`) : ''}
                         </p>
                         <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200">
                           {L('Not marked yet', 'لسه ماتسجلش')}
@@ -251,12 +252,12 @@ export default function TeacherHRPage() {
                       return (
                         <div key={s.code} className={`flex items-center justify-between p-3 rounded-lg border text-sm ${hrStatusCardClass(s.today?.hrStatus)}`}>
                           <div>
-                            <p className="font-medium text-slate-800">{shiftWord(s.code)}</p>
+                            <p className="font-medium text-slate-800">{shiftName(s.code)}</p>
                             <p className="text-xs text-slate-500">{s.startTime} – {s.endTime}</p>
                           </div>
                           {s.today ? (
                             <Badge variant="outline" className={`text-xs ${meta.className}`}>
-                              {formatCheckInTime(s.today.checkInTime) ?? meta.label.replace('Marked ', '')}
+                              {formatCheckInTime(s.today.checkInTime) ?? statusName(s.today.status)}
                             </Badge>
                           ) : (
                             <span className="text-xs text-slate-400">—</span>
@@ -291,7 +292,7 @@ export default function TeacherHRPage() {
                     <p className={`text-xs font-medium mt-1 ${graceRemaining > 0 ? 'text-blue-600' : 'text-orange-600'}`}>{L('Grace Left', 'السماح الباقي')}</p>
                   </div>
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
-                    <p className="text-2xl font-bold text-slate-700">{L('EGP', 'ج.م')} {stats.totalPenalty}</p>
+                    <p className="text-2xl font-bold text-slate-700">{egp(stats.totalPenalty)}</p>
                     <p className="text-xs text-slate-500 font-medium mt-1">{L('Total Penalty', 'إجمالي الجزاءات')}</p>
                   </div>
                 </div>
@@ -335,7 +336,7 @@ export default function TeacherHRPage() {
                           {checkInData!.history.map((r) => (
                             <TableRow key={r.id}>
                               <TableCell className="font-medium">{new Date(r.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</TableCell>
-                              <TableCell>{SESSION_SHIFT_LABELS[r.shift as SessionShift] ?? r.shift}</TableCell>
+                              <TableCell>{shiftName(r.shift)}</TableCell>
                               <TableCell>
                                 <Badge variant="outline" className={
                                   r.hrStatus === 'PRESENT' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
@@ -349,8 +350,8 @@ export default function TeacherHRPage() {
                               <TableCell>
                                 {r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true }) : r.remarks ?? '—'}
                               </TableCell>
-                              <TableCell>{r.lateMinutes > 0 ? `${r.lateMinutes} min` : '—'}</TableCell>
-                              <TableCell className="text-right">{r.penaltyAmount > 0 ? `EGP ${r.penaltyAmount}` : '—'}</TableCell>
+                              <TableCell>{r.lateMinutes > 0 ? L(`${r.lateMinutes} min`, `${arCount(r.lateMinutes, AR_NOUN.minute)}`) : '—'}</TableCell>
+                              <TableCell className="text-right">{r.penaltyAmount > 0 ? egp(r.penaltyAmount) : '—'}</TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
@@ -387,7 +388,7 @@ export default function TeacherHRPage() {
                         <TableCell className="font-medium text-gray-900">{L(slip.month, (() => { const d = new Date(`1 ${slip.month} UTC`); return isNaN(d.getTime()) ? slip.month : d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }) })())}</TableCell>
                         <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString('en-GB')}</TableCell>
                         <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{({ PAID: L('Paid', 'اتصرف'), ISSUED: L('Issued', 'اتطلعت'), CANCELLED: L('Cancelled', 'اتلغت') } as Record<string, string>)[slip.status] ?? slip.status}</span></TableCell>
-                        <TableCell className="text-right font-medium text-gray-900">{L('EGP', 'ج.م')} {Number(slip.netSalary).toLocaleString('en-US')}</TableCell>
+                        <TableCell className="text-right font-medium text-gray-900">{egp(Number(slip.netSalary))}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -403,7 +404,7 @@ export default function TeacherHRPage() {
         <div className="space-y-6">
           <div className="flex justify-end">
             <Button onClick={() => setIsApplying(!isApplying)} className="gap-2">
-              {isApplying ? 'Cancel Application' : <><Send className="w-4 h-4" /> {L('New Application', 'طلب جديد')}</>}
+              {isApplying ? L('Cancel', 'إلغاء') : <><Send className="w-4 h-4" /> {L('New Application', 'طلب جديد')}</>}
             </Button>
           </div>
           {isApplying && (
@@ -427,7 +428,7 @@ export default function TeacherHRPage() {
                     <div className="space-y-2"><Label>{L('Subject / Title *', 'العنوان *')}</Label><Input required placeholder={L('e.g. Sick leave for 2 days', 'مثلاً: إجازة مرضي يومين')} value={formData.title} onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))} /></div>
                   </div>
                   <div className="space-y-2"><Label>{L('Details / Reason *', 'التفاصيل / السبب *')}</Label><Textarea required rows={4} placeholder={L('Provide detailed reasons for your application...', 'اكتب السبب بالتفصيل...')} value={formData.description} onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))} /></div>
-                  <div className="flex justify-end pt-2"><Button type="submit" disabled={applyMutation.isPending}>{applyMutation.isPending ? 'Submitting...' : 'Submit to Admin'}</Button></div>
+                  <div className="flex justify-end pt-2"><Button type="submit" disabled={applyMutation.isPending}>{applyMutation.isPending ? L('Sending…', 'بيتبعت…') : L('Send to the office', 'ابعت للإدارة')}</Button></div>
                 </form>
               </CardContent>
             </Card>
@@ -443,10 +444,10 @@ export default function TeacherHRPage() {
                     <div key={app.id} className="p-4 border rounded-lg bg-white shadow-sm flex flex-col md:flex-row gap-4 justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-700">{app.type.replace('_', ' ')}</span>
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-700">{statusName(app.type)}</span>
                           <span className={`text-xs font-medium flex items-center gap-1 ${app.status === 'APPROVED' ? 'text-green-600' : app.status === 'REJECTED' ? 'text-red-600' : 'text-yellow-600'}`}>
                             {app.status === 'APPROVED' ? <CheckCircle className="w-3.5 h-3.5" /> : app.status === 'REJECTED' ? <XCircle className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                            {app.status}
+                            {statusName(app.status)}
                           </span>
                         </div>
                         <h3 className="font-semibold text-gray-900">{app.title}</h3>

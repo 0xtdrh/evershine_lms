@@ -4,6 +4,7 @@
  * are suggested (only qualified AND free instructors).
  */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cleanSlots, cleanTravel, travelMinutes } from '@/lib/groups/schedule-calendar'
 import { getSetting } from '@/lib/settings/app-settings'
@@ -58,7 +59,7 @@ export async function checkTeacherForGroup(teacherId: string, g: GroupRow, slots
   if (p.kind === 'HOURS') return `${who}: ${at} is outside the instructor's working hours · ${who}: ${atAr} برا ساعات العمل المتسجلة للمدرب`
   if (p.kind === 'CLASH') return `${who}: ${at} clashes with ${p.other!.label} · ${who}: ${atAr} متعارض مع ${p.other!.label}`
   const road = travelMinutes(travel, p.slot.campusId, p.other!.campusId)
-  if (road) return `${who}: ${at} — not enough time to travel from ${p.other!.label} (${road} min) · ${who}: ${atAr} — الوقت مايكفيش المشوار من ${p.other!.label} (${road} دقيقة)`
+  if (road) return `${who}: ${at} — not enough time to travel from ${p.other!.label} (${road} min) · ${who}: ${atAr} — الوقت مايكفيش المشوار من ${p.other!.label} (${arCount(road, AR_NOUN.minute)})`
   return `${who}: ${at} — already teaching in another branch that day (${p.other!.label}) · ${who}: ${atAr} — المدرب في فرع تاني اليوم ده (${p.other!.label})`
 }
 

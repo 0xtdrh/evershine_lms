@@ -161,7 +161,7 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
                 <span className="font-semibold text-slate-500">{s.number}.</span> {pick(s.titleEn, s.titleAr)}
                 <span className={`ms-2 rounded-full border px-1.5 text-[10px] ${s.open ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{s.open ? L('open', 'مفتوح') : L('locked', 'مقفول')}{s.override ? L(' (by hand)', ' (يدوي)') : ''}</span>
                 {data.notes.filter((n) => n.sessionNumber === s.number).map((n) => (
-                  <span key={n.id} className="mt-1 flex items-start gap-1 text-xs text-amber-800">📝 {n.body}{n.url ? ` (${n.url})` : ''} <button disabled={delNote.isPending} type="button" aria-label="Remove note" onClick={() => delNote.mutate(n.id)}><Trash2 className="h-3 w-3" /></button></span>
+                  <span key={n.id} className="mt-1 flex items-start gap-1 text-xs text-amber-800">📝 {n.body}{n.url ? ` (${n.url})` : ''} <button disabled={delNote.isPending} type="button" aria-label={L('Remove note', 'شيل الملاحظة')} onClick={() => delNote.mutate(n.id)}><Trash2 className="h-3 w-3" /></button></span>
                 ))}
               </span>
               <span className="flex items-center gap-1">

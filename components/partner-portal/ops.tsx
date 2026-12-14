@@ -4,6 +4,7 @@
  * Partners B2-b: the portal's «requests» screen (this session cannot be held, our days off, problems) and «family
  * payments» (only while the body is the one that collects).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarOff, CalendarX2, CheckCircle2, MessageSquareWarning } from 'lucide-react'
@@ -71,8 +72,8 @@ export function OpsScreen({ as }: { as: string | null }) {
       {form === 'cancel' && (
         <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
           <p className="text-xs text-slate-600">{d.cancelRule === 'DIRECT'
-            ? L(`By our agreement a session is cancelled at once with ${d.noticeHours} hours notice, up to ${d.cancelPerMonth} a month (used: ${d.cancelledThisMonth}). It is made up later and the families are told.`, `حسب اتفاقنا الحصة بتتلغي على طول لو قبلها بـ ${d.noticeHours} ساعة، لحد ${d.cancelPerMonth} في الشهر (اتستخدم: ${d.cancelledThisMonth}). بتتعوّض بعدين والأهالي بيتبلّغوا.`)
-            : L(`TechNova answers your request. Less than ${d.noticeHours} hours before the session it goes as urgent. A cancelled session is made up and the families are told.`, `TechNova بترد على طلبك. لو قبل الحصة بأقل من ${d.noticeHours} ساعة بيتبعت عاجل. الحصة الملغية بتتعوّض والأهالي بيتبلّغوا.`)}</p>
+            ? L(`By our agreement a session is cancelled at once with ${d.noticeHours} hours notice, up to ${d.cancelPerMonth} a month (used: ${d.cancelledThisMonth}). It is made up later and the families are told.`, `حسب اتفاقنا الحصة بتتلغي على طول لو قبلها بـ ${arCount(d.noticeHours, AR_NOUN.hour)}، لحد ${d.cancelPerMonth} في الشهر (اتستخدم: ${d.cancelledThisMonth}). بتتعوّض بعدين والأهالي بيتبلّغوا.`)
+            : L(`TechNova answers your request. Less than ${d.noticeHours} hours before the session it goes as urgent. A cancelled session is made up and the families are told.`, `TechNova بترد على طلبك. لو قبل الحصة بأقل من ${arCount(d.noticeHours, AR_NOUN.hour)} بيتبعت عاجل. الحصة الملغية بتتعوّض والأهالي بيتبلّغوا.`)}</p>
           <label className="block text-xs text-slate-600">{L('Group', 'الجروب')}
             <select value={f.groupId} onChange={(e) => setF({ ...f, groupId: e.target.value })} className={field}>
               <option value="">{L('Choose', 'اختار')}</option>

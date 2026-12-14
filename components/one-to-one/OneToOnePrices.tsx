@@ -66,7 +66,7 @@ export function OneToOnePrices({ canEdit, levelIds }: { canEdit: boolean; levelI
       <div className="space-y-2">
         {(rows ?? []).map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-            <p><b>{lv.get(r.levelId) ?? '—'}</b> · {r.scopeKey === 'ALL' ? L('everywhere', 'كل الأماكن') : pl.get(r.scopeKey) ?? '—'} · {planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` (${L(`${r.sessions} sessions`, arCount(r.sessions, AR_NOUN.session))})` : ''} · <b>{r.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</b>{r.siblingPrice != null ? ` · ${L(`each sibling ${r.siblingPrice.toLocaleString('en-US')}`, `لكل أخ ${r.siblingPrice.toLocaleString('en-US')} ج.م`)}` : ''}{r.minutes ? ` · ${r.minutes} ${L('min', 'دقيقة')}` : ''}</p>
+            <p><b>{lv.get(r.levelId) ?? '—'}</b> · {r.scopeKey === 'ALL' ? L('everywhere', 'كل الأماكن') : pl.get(r.scopeKey) ?? '—'} · {planText(r.plan, ar)}{r.plan !== 'SESSION' ? ` (${L(`${r.sessions} sessions`, arCount(r.sessions, AR_NOUN.session))})` : ''} · <b>{r.price.toLocaleString('en-US')} {L('EGP', 'ج.م')}</b>{r.siblingPrice != null ? ` · ${L(`each sibling ${r.siblingPrice.toLocaleString('en-US')}`, `لكل أخ ${r.siblingPrice.toLocaleString('en-US')} ج.م`)}` : ''}{r.minutes ? ` · ${L(`${r.minutes} min`, arCount(r.minutes, AR_NOUN.minute))}` : ''}</p>
             {canEdit && <Button disabled={del.isPending} size="sm" variant="ghost" onClick={() => del.mutate(r.id)}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
           </div>
         ))}

@@ -2,6 +2,7 @@
 
 /** a02 M4: parent tab: this child's recorded courses: until when, progress, and renewing a subscription (the invoice goes to the Invoices tab). */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -38,7 +39,7 @@ export function ChildRecordedCard({ studentId, courses }: { studentId: string; c
           </div>
           {c.canRenew && (
             <Button size="sm" disabled={renew.isPending} onClick={() => renew.mutate(c.id)}>
-              {L('Renew', 'جدّد')} · {(c.price ?? 0).toLocaleString('en-US')} {L('EGP', 'ج.م')} / {c.days} {L('days', 'يوم')}
+              {L('Renew', 'جدّد')} · {(c.price ?? 0).toLocaleString('en-US')} {L('EGP', 'ج.م')} / {L(`${c.days} days`, arCount(c.days, AR_NOUN.day))}
             </Button>
           )}
         </CardContent></Card>

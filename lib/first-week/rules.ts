@@ -7,6 +7,7 @@
  *  3. SUMMARY: N days after the first session (default 7) a short summary: sessions attended of those held.
  * Settings: AppSetting `firstWeek.settings` (every step on by default).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { z } from 'zod'
 
 export const FIRST_WEEK_ANSWERS = ['HAPPY', 'TALK', 'UNHAPPY'] as const
@@ -55,7 +56,7 @@ export function summaryText(firstName: string, attended: number, held: number): 
   const all = held > 0 && attended >= held
   return {
     en: `${firstName}'s first week: attended ${attended} of ${held} session(s).${all ? ' Full attendance — well done!' : ''}`,
-    ar: `أول أسبوع لـ ${firstName}: حضر ${attended} من ${held} حصة.${all ? ' حضور كامل — برافو!' : ''}`,
+    ar: `أول أسبوع لـ ${firstName}: حضر ${attended} من ${arCount(held, AR_NOUN.session)}.${all ? ' حضور كامل — برافو!' : ''}`,
   }
 }
 

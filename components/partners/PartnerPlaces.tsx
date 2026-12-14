@@ -2,6 +2,7 @@
 
 /** M1: the places of a partner (each one works like a branch: groups, students, staff). Add / edit / stop. */
 
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -56,7 +57,7 @@ export function PartnerPlaces({ p, canEdit }: { p: PartnerDetail; canEdit: boole
             <MapPin className="h-4 w-4 text-indigo-600" />
             <Link href={`/dashboard/campuses/${pl.id}`} className="font-medium text-slate-900 hover:underline">{pl.name}</Link>
             <span className="text-xs text-slate-500">{pl.code}</span>
-            <span className="text-xs text-slate-600">· {pl.activeGroups} {L('active groups', 'جروب شغال')} · {pl.students} {L('students', 'طالب')}</span>
+            <span className="text-xs text-slate-600">· {pl.activeGroups} {L('active groups', 'جروب شغال')} · {L(`${pl.students} students`, arCount(pl.students, AR_NOUN.student))}</span>
             {!pl.isActive && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{L('Stopped', 'موقوف')}</span>}
             {pl.isActive && !hasMoneyPlace(pl.id) && (
               <Link href="/dashboard/admin/finance-settings#accounts" className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:underline">

@@ -4,6 +4,7 @@
  * Rules (pure) in lib/cards/rules.ts.
  */
 
+import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { loadPlaces, canSeeGroup, studentWhere, campusWhere } from '@/lib/places/server'
@@ -122,7 +123,7 @@ export async function staffCards(user: Who, q: { campusId?: string | null; userI
       await log('STAFF', u.id, code, 'ISSUED', user.id)
     }
     out.push({
-      kind: 'STAFF', id: u.id, code, nameEn: p ? `${p.firstName} ${p.lastName}`.trim() : u.displayName || u.email, nameAr: null, number,
+      kind: 'STAFF', id: u.id, code, nameEn: p ? `${p.firstName} ${p.lastName}`.trim() : accountName(u), nameAr: null, number,
       place: p?.campus?.name ?? '', role: ROLE_LABEL[u.role] ?? u.role, track: null, color: STAFF_COLOR,
       photo: u.teacher?.profilePicture ?? null, emergency: null,
       issuedAt: issued.toISOString(), validUntil: validUntil(issued, settings.validityMonths).toISOString(),
@@ -179,7 +180,7 @@ export async function checkCard(scanned: string, viewer: Who | null): Promise<{ 
     const until = u?.cardIssuedAt ? validUntil(u.cardIssuedAt, settings.validityMonths) : null
     const state = cardState({ found: !!u, active: !!u?.isActive, expiresAt: until, now })
     const staffViewer = viewer && !['STUDENT', 'PARENT', 'GUARDIAN'].includes(viewer.role)
-    return { state, kind: u ? 'STAFF' : null, validUntil: until?.toISOString() ?? null, ...(u && staffViewer ? { person: { name: u.displayName || u.email, number: u.role, place: '', photo: null, href: '/dashboard/teachers' } } : {}) }
+    return { state, kind: u ? 'STAFF' : null, validUntil: until?.toISOString() ?? null, ...(u && staffViewer ? { person: { name: accountName(u), number: u.role, place: '', photo: null, href: '/dashboard/teachers' } } : {}) }
   }
   const s = await prisma.student.findFirst({
     where: { idCardQRCode: code },

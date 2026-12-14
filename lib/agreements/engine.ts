@@ -12,6 +12,7 @@
  * Server-only.
  */
 
+import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { isModuleOn } from '@/lib/platform/settings'
 
@@ -70,7 +71,7 @@ export async function agreementStatus(agreementId: string) {
   const acc = await prisma.agreementAcceptance.findMany({ where: { agreementId: a.id, version: a.version }, select: { userId: true, acceptedAt: true, ip: true, userAgent: true } })
   const accMap = new Map(acc.map((x) => [x.userId, x]))
   const name = (u: (typeof users)[number]) =>
-    u.guardian ? `${u.guardian.firstName} ${u.guardian.lastName}`.trim() : u.student ? `${u.student.firstName} ${u.student.lastName}` : u.displayName ?? u.email
+    u.guardian ? `${u.guardian.firstName} ${u.guardian.lastName}`.trim() : u.student ? `${u.student.firstName} ${u.student.lastName}` : accountName(u)
   const rows = users.map((u) => ({
     userId: u.id, name: name(u), role: u.role,
     contact: u.guardian?.phoneNumber ?? u.student?.registrationNumber ?? u.email,

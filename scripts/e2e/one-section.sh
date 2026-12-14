@@ -4,11 +4,12 @@
 #   E2E_PROD=1 bash scripts/e2e/one-section.sh 144 "D:/TechNovaBackups/<backup>.sql.gz"
 set -u
 S=scripts/e2e/daily-cycle.sh; OUT=scripts/e2e/.tmp-one-section.sh; N="$1"; shift
-a=$(grep -n '^echo "== 1\. admission"' $S | cut -d: -f1); from=$(grep -n "^echo \"== $N\. " $S | cut -d: -f1)
-[ -n "$from" ] || { echo "no section $N"; exit 1; }
-to=$(awk -v f="$from" 'NR>f && /^echo "== /{print NR; exit}' $S)
+a=$(grep -n '^echo "== 1\. admission"' $S | cut -d: -f1)
+# several sections in order: 134,136,146
+for n in ${N//,/ }; do grep -qE "^(echo; )?echo \"== $n\. " $S || { echo "no section $n"; exit 1; }; done
+section() { local from to; from=$(grep -nE "^(echo; )?echo \"== $1\. " $S | cut -d: -f1); to=$(awk -v f="$from" 'NR>f && /^(echo; )?echo "== /{print NR; exit}' $S); sed -n "$from,$((to-1))p" $S | tr -d '\r'; }
 { sed -n "1,$((a-1))p" $S | tr -d '\r'
-  for f in 'login_jar()' 'secapi()' 'cairo()' 'tapi()' 'fapi()' 'PA()' ; do
+  for f in 'login_jar()' 'secapi()' 'cairo()' 'D()' 'tapi()' 'fapi()' 'PA()' ; do
     l=$(grep -n "^$f" $S | head -1 | cut -d: -f1)
     if [ "$f" = 'login_jar()' ]; then sed -n "$l,$((l+3))p" $S; else sed -n "${l}p" $S; fi
   done | tr -d '\r'
@@ -32,8 +33,12 @@ check "a family account" "$(PA '{"who":"PARENT","firstName":"Famdad","lastName":
 FJ=$(mktemp); login_jar 01033344455 famPass2026 "$FJ" 10.8.2.1
 M "UPDATE Track SET minAge=8, maxAge=12 WHERE id='$TR100'" # like the full run: another published track for the same age
 M "INSERT INTO CourseListing (id, refType, refId, slug, \`show\`, sortOrder, createdAt, updatedAt) SELECT 'e2e-listing-100','TRACK','$TR100','e2e-track',1,0,NOW(),NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM CourseListing WHERE refId='$TR100')"
+# values the partner sections read from earlier ones (the first setup also makes the Nova levels)
+api POST /api/admin/setup >/dev/null
+NLEVEL=$(M "SELECT l.id FROM Level l JOIN AcademicSubject s ON s.id=l.subjectId WHERE s.code LIKE 'NOVA-%' ORDER BY s.code, l.\`order\` LIMIT 1")
+SA_ID=$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' ORDER BY createdAt LIMIT 1"); GID=none; ST2=none; ST3=none; ACCE=refund-acc@e2e.local
 SEED
-  sed -n "$from,$((to-1))p" $S | tr -d '\r'
+  for n in ${N//,/ }; do section "$n"; done
   echo 'echo; echo "RESULT: $PASS passed, $FAIL failed"; [ $FAIL -eq 0 ]'
 } > $OUT
 bash -n $OUT && bash $OUT "$@"; rc=$?; rm -f $OUT; exit $rc

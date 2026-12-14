@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { notify } from '@/lib/notify'
 import { Loader2 } from 'lucide-react'
+import { statusName } from '@/lib/i18n/status'
+import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
 
 function apiErrorMessage(err: unknown, fallback: string): string {
@@ -58,7 +60,7 @@ export default function MySubstitutionsPage() {
       queryClient.invalidateQueries({ queryKey: ['my-substitutions', teacherId] })
       notify.success(L('Response recorded', 'ردّك اتسجل'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to respond')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to respond', 'الرد ماتسجلش'))),
   })
 
   if (session?.user?.role !== 'TEACHER') {
@@ -102,7 +104,7 @@ export default function MySubstitutionsPage() {
                               </Button>
                             </div>
                           ) : (
-                            <Badge variant="outline" className="text-[10px]">{s.status === 'CONFIRMED' ? L('Accepted', 'موافق') : s.status === 'DECLINED' ? L('Declined', 'رفضت') : s.status}</Badge>
+                            <Badge variant="outline" className="text-[10px]">{s.status === 'CONFIRMED' ? L('Accepted', 'موافق') : s.status === 'DECLINED' ? L('Declined', 'رفضت') : statusName(s.status)}</Badge>
                           )}
                         </div>
                       ))}
@@ -121,13 +123,13 @@ export default function MySubstitutionsPage() {
               <div className="space-y-2">
                 {data.asAbsent.map((day) => (
                   <Card key={day.date}>
-                    <CardHeader className="py-3"><CardTitle className="text-sm">{new Date(day.date).toLocaleDateString('en-GB')}</CardTitle></CardHeader>
+                    <CardHeader className="py-3"><CardTitle className="text-sm">{sessionDay(day.date.slice(0, 10), L('en', 'ar') === 'ar')}</CardTitle></CardHeader>
                     <CardContent className="space-y-2 pt-0">
                       {day.items.map((it) => (
                         <div key={it.id} className="border border-slate-100 rounded-lg px-3 py-2 text-sm">
                           <div className="flex items-center justify-between">
-                            <p className="text-slate-800">{it.scope === 'FULL_DAY' ? 'Whole day' : `${it.groupLabel}${it.sessionNumber ? ` · Session ${it.sessionNumber} of ${it.totalSessions}` : ''}`}</p>
-                            <Badge variant="outline" className="text-[10px]">{it.status}</Badge>
+                            <p className="text-slate-800">{it.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : `${it.groupLabel}${it.sessionNumber ? L(` · Session ${it.sessionNumber} of ${it.totalSessions}`, ` · حصة ${it.sessionNumber} من ${it.totalSessions}`) : ''}`}</p>
+                            <Badge variant="outline" className="text-[10px]">{statusName(it.status)}</Badge>
                           </div>
                           <p className="text-xs text-slate-400">{it.reason}</p>
                           {it.substitutes.map((s, i) => (

@@ -4,6 +4,7 @@
  * S309 direct manager (User.managerUserId), S307 end of service (one button: stop, sign out, end temporary grants,
  * hand open tasks / CRM / groups to a chosen person — history stays).
  */
+import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { DEFAULT_PERMISSION_MATRIX, rolePagePermission } from '@/lib/rbac'
@@ -32,7 +33,7 @@ async function loadUsers(where: Record<string, unknown>) {
   return prisma.user.findMany({ where, select: userSelect, orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }], take: 1000 })
 }
 const profileOf = (u: Row) => u.admin ?? u.branchManager ?? u.secretary ?? u.marketingStaff ?? u.accountant ?? u.teacher ?? null
-const nameOf = (u: Row) => { const p = profileOf(u); return p ? `${p.firstName} ${p.lastName}`.trim() : u.displayName || u.email }
+const nameOf = (u: Row) => { const p = profileOf(u); return p ? `${p.firstName} ${p.lastName}`.trim() : accountName(u) }
 
 async function onLeaveToday(ids: string[]) {
   if (!ids.length) return new Set<string>()

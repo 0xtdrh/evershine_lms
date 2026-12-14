@@ -35,6 +35,7 @@ import {
 import { notify } from '@/lib/notify'
 import { campusLabel } from '@/lib/places/label'
 import { L, useI18n } from '@/lib/i18n/client'
+import { roleName } from '@/lib/i18n/roles'
 
 export default function SettingsPage() {
   useI18n() // re-render on a language switch
@@ -189,7 +190,7 @@ export default function SettingsPage() {
         const result = await fetch('/api/profile/me', { credentials: 'include' })
         const json = await result.json()
         if (!result.ok || !json.success) {
-          throw new Error(json.error?.message ?? json.error ?? 'Failed to load profile data')
+          throw new Error(json.error?.message ?? json.error ?? L('Failed to load profile data', 'بيانات الحساب ماجاتش'))
         }
 
         const profile = json.data ?? { displayName: session?.user?.name ?? '', profilePictureUrl: '' }
@@ -280,7 +281,7 @@ export default function SettingsPage() {
           method: 'POST',
           body: JSON.stringify({ requestedField: 'displayName', proposedValue: displayName.trim() || undefined, reason: 'Requested profile update' }),
         })
-        setIdentityNotice('Your request has been submitted for review by a Super Admin.')
+        setIdentityNotice(L('Your request was sent to the Super Admin.', 'طلبك اتبعت للمدير العام يراجعه.'))
         notify.success(L('Profile change requested', 'اتبعت طلب التغيير'))
       }
     } catch (err: any) {
@@ -344,7 +345,7 @@ export default function SettingsPage() {
     if (!selectedUser) return
 
     if (!newEmail && !newPassword) {
-      setCredentialsError('Please provide a new email or password to reset')
+      setCredentialsError(L('Type a new e-mail or password', 'اكتب إيميل أو باسورد جديد'))
       return
     }
 
@@ -382,7 +383,7 @@ export default function SettingsPage() {
     setAdminSubmitError(null)
 
     if (!adminFirstName || !adminLastName || !adminEmail || !adminPassword || (adminRole !== 'MARKETING' && !adminCampusId)) {
-      setAdminSubmitError('Please complete all required fields.')
+      setAdminSubmitError(L('Please complete all required fields.', 'املا الخانات المطلوبة.'))
       return
     }
 
@@ -425,7 +426,7 @@ export default function SettingsPage() {
     if (!editingAdmin) return
 
     if (!editFirstName || !editLastName || (editRole !== 'MARKETING' && !editCampusId)) {
-      setAdminSubmitError('First Name, Last Name, and Campus are required fields.')
+      setAdminSubmitError(L('First name, last name and branch are required.', 'الاسم الأول والأخير والفرع مطلوبين.'))
       return
     }
 
@@ -441,7 +442,7 @@ export default function SettingsPage() {
           department: editDepartment || null,
         }),
       })
-      notify.success(L('Admin Updated', 'الحساب اتحدّث'), { description: 'Administrator profile assignments saved successfully.' })
+      notify.success(L('Admin Updated', 'الحساب اتحدّث'), { description: L('Administrator profile assignments saved successfully.', 'بيانات الحساب اتحفظت.') })
       setEditingAdmin(null)
       refetchAdmins(); refetchAdminsSummary()
     } catch (err: any) {
@@ -454,12 +455,12 @@ export default function SettingsPage() {
   // Toggle Admin Account access status
   const handleToggleAdminStatus = async (adminUser: any) => {
     if (session?.user?.id === adminUser.id) {
-      notify.error(L('Safety Gate', 'تنبيه'), { description: 'You cannot deactivate your own account.' })
+      notify.error(L('Safety Gate', 'تنبيه'), { description: L('You cannot deactivate your own account.', 'ماينفعش توقف حسابك إنت.') })
       return
     }
 
     const nextStatus = !adminUser.isActive
-    const confirmation = (await ask(`Are you sure you want to ${nextStatus ? 'reactivate' : 'suspend'} admin access for ${adminUser.name}?`))
+    const confirmation = (await ask(nextStatus ? L(`Let ${adminUser.name} sign in again?`, `ترجّع دخول ${adminUser.name}؟`) : L(`Stop ${adminUser.name} from signing in?`, `توقف دخول ${adminUser.name}؟`)))
     if (!confirmation) return
 
     try {
@@ -469,7 +470,7 @@ export default function SettingsPage() {
           isActive: nextStatus,
         }),
       })
-      notify.success(L('Status Updated', 'الحالة اتغيّرت'), { description: `Access status for ${adminUser.name} has been updated.` })
+      notify.success(L('Status Updated', 'الحالة اتغيّرت'), { description: adminUser.name })
       await queryClient.invalidateQueries({ queryKey: ['admin-users-search'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-accounts-list'] })
     } catch (err: any) {
@@ -480,12 +481,12 @@ export default function SettingsPage() {
   // Toggle User Account access status (Students, Teachers, Accountants, Guardians, Parents, Admins)
   const handleToggleUserStatus = async (targetUser: any) => {
     if (session?.user?.id === targetUser.id) {
-      notify.error(L('Safety Gate', 'تنبيه'), { description: 'You cannot deactivate your own account.' })
+      notify.error(L('Safety Gate', 'تنبيه'), { description: L('You cannot deactivate your own account.', 'ماينفعش توقف حسابك إنت.') })
       return
     }
 
     const nextStatus = !targetUser.isActive
-    const confirmation = (await ask(`Are you sure you want to ${nextStatus ? 'reactivate' : 'suspend'} access for ${targetUser.name}?`))
+    const confirmation = (await ask(nextStatus ? L(`Let ${targetUser.name} sign in again?`, `ترجّع دخول ${targetUser.name}؟`) : L(`Stop ${targetUser.name} from signing in?`, `توقف دخول ${targetUser.name}؟`)))
     if (!confirmation) return
 
     try {
@@ -495,7 +496,7 @@ export default function SettingsPage() {
           isActive: nextStatus,
         }),
       })
-      notify.success(L('Status Updated', 'الحالة اتغيّرت'), { description: `Access status for ${targetUser.name} has been updated.` })
+      notify.success(L('Status Updated', 'الحالة اتغيّرت'), { description: targetUser.name })
       await queryClient.invalidateQueries({ queryKey: ['admin-users-search'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-accounts-list'] })
     } catch (err: any) {
@@ -591,7 +592,7 @@ export default function SettingsPage() {
                       <Label className="text-xs font-bold text-gray-700">{L('User Role', 'الدور')}</Label>
                       <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 border rounded-lg max-w-xs transition-colors hover:bg-gray-100/50">
                         <Shield className="w-4 h-4 text-indigo-600 animate-pulse" />
-                        <span className="text-xs font-bold text-gray-700">{session?.user?.role}</span>
+                        <span className="text-xs font-bold text-gray-700">{roleName(session?.user?.role, L('en', 'ar') as 'en' | 'ar')}</span>
                       </div>
                     </div>
 
@@ -830,7 +831,7 @@ export default function SettingsPage() {
                               <td className="px-4 py-3.5 font-mono text-[11px] text-gray-500">{u.email}</td>
                               <td className="px-4 py-3.5">
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                  {u.role}
+                                  {roleName(u.role, L('en', 'ar') as 'en' | 'ar')}
                                 </span>
                               </td>
                               <td className="px-4 py-3.5">
@@ -851,7 +852,7 @@ export default function SettingsPage() {
                                       : 'bg-rose-50 text-rose-700 border-rose-200 shadow-rose-50'
                                   }`}
                                 >
-                                  {u.isActive ? 'Active' : 'Suspended'}
+                                  {u.isActive ? L('Active', 'شغّال') : L('Suspended', 'موقوف')}
                                 </button>
                               </td>
                               <td className="px-4 py-3.5 text-right">
@@ -1041,13 +1042,7 @@ export default function SettingsPage() {
                                         ? 'bg-amber-50/80 border-amber-200 text-amber-800 shadow-amber-50/50' 
                                         : 'bg-indigo-50/80 border-indigo-200 text-indigo-800 shadow-indigo-50/50'
                                     }`}>
-                                      {{
-                                        SUPER_ADMIN: 'Super Admin',
-                                        ADMIN: 'Admin',
-                                        BRANCH_MANAGER: 'Branch Manager',
-                                        SECRETARY: 'Secretary',
-                                        MARKETING: 'Marketing',
-                                      }[u.role as string] ?? u.role}
+                                      {roleName(u.role, L('en', 'ar') as 'en' | 'ar')}
                                     </span>
                                   </td>
                                   <td className="px-4 py-3.5">
@@ -1068,7 +1063,7 @@ export default function SettingsPage() {
                                           : 'bg-rose-50 text-rose-700 border-rose-200 shadow-rose-50'
                                       }`}
                                     >
-                                      {u.isActive ? 'Active' : 'Suspended'}
+                                      {u.isActive ? L('Active', 'شغّال') : L('Suspended', 'موقوف')}
                                     </button>
                                   </td>
                                   <td className="px-4 py-3.5 text-right">
@@ -1135,7 +1130,7 @@ export default function SettingsPage() {
                 <DialogTitle className="text-base font-black text-gray-900">{L('Reset Credentials', 'غيّر الدخول')}</DialogTitle>
               </div>
               <DialogDescription className="text-xs text-gray-500">
-                {L('Updating credentials for', 'تغيير الدخول لـ')} <span className="font-bold text-gray-800">{selectedUser.name}</span> ({selectedUser.role}).
+                {L('Updating credentials for', 'تغيير الدخول لـ')} <span className="font-bold text-gray-800">{selectedUser.name}</span> ({roleName(selectedUser.role, L('en', 'ar') as 'en' | 'ar')}).
               </DialogDescription>
             </DialogHeader>
 

@@ -17,6 +17,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { notify } from '@/lib/notify'
 import { Loader2, Clock, AlertTriangle } from 'lucide-react'
+import { statusName } from '@/lib/i18n/status'
+import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { StaffAbsenceForm } from '@/components/teachers/StaffAbsenceForm'
@@ -81,12 +83,12 @@ export default function AbsenceRequestsPage() {
       fetchApi(`/api/teacher-absences/${id}/respond`, { method: 'POST', body: JSON.stringify({ decision, rejectionReason }) }),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['teacher-absences'] })
-      notify.success(vars.decision === 'APPROVE' ? 'Approved' : 'Rejected')
+      notify.success(vars.decision === 'APPROVE' ? L('Approved', 'اتوافق على الطلب') : L('Rejected', 'الطلب اترفض'))
       setRejectDialogId(null)
       setRejectionReason('')
       if (vars.decision === 'APPROVE') setSubstituteDialogId(vars.id)
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to respond')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to respond', 'الرد ماتسجلش'))),
   })
 
   const shown = rows.filter((r) => {
@@ -116,7 +118,7 @@ export default function AbsenceRequestsPage() {
       queryClient.invalidateQueries({ queryKey: ['teacher-absences'] })
       notify.success(L('Substitute requested — awaiting their acceptance', 'اتطلب بديل — مستنيين موافقته'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to assign substitute')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to assign substitute', 'طلب البديل ماتمّش'))),
   })
 
   const noSubstituteMutation = useMutation({
@@ -128,9 +130,9 @@ export default function AbsenceRequestsPage() {
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['substitute-suggestions', substituteDialogId] })
       queryClient.invalidateQueries({ queryKey: ['teacher-absences'] })
-      notify.success(vars.action === 'CANCEL_SESSION' ? 'Session cancelled' : 'Marked as continuing without a substitute')
+      notify.success(vars.action === 'CANCEL_SESSION' ? L('Session cancelled', 'الحصة اتلغت') : L('Marked as continuing without a substitute', 'اتسجّل إنها هتكمل من غير بديل'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to save')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to save', 'ماتحفظش'))),
   })
 
   const cancelMutation = useMutation({
@@ -139,7 +141,7 @@ export default function AbsenceRequestsPage() {
       queryClient.invalidateQueries({ queryKey: ['teacher-absences'] })
       notify.success(L('Request cancelled', 'الطلب اتلغى'))
     },
-    onError: (err: unknown) => notify.error(apiErrorMessage(err, 'Failed to cancel')),
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to cancel', 'الإلغاء ماتمّش'))),
   })
 
   return (
@@ -181,7 +183,7 @@ export default function AbsenceRequestsPage() {
                       {row.isForceMajeure && <Badge variant="outline" className="text-rose-600 border-rose-200 text-[10px]">{L('Force majeure', 'ظرف قهري')}</Badge>}
                       {isUrgent(row) && <Badge variant="outline" className="text-amber-700 border-amber-300 text-[10px] gap-1"><AlertTriangle className="w-3 h-3" /> {L('Urgent', 'عاجل')}</Badge>}
                     </p>
-                    <p className="text-xs text-slate-500 flex items-center gap-1"><Clock className="w-3 h-3" /> {row.date.slice(0, 10)} · {row.scope === 'FULL_DAY' ? 'Whole day' : row.classSection ? `${row.classSection.className} ${row.classSection.sectionName}` : 'One session'}</p>
+                    <p className="text-xs text-slate-500 flex items-center gap-1"><Clock className="w-3 h-3" /> {sessionDay(row.date.slice(0, 10), L('en', 'ar') === 'ar')} · {row.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : row.classSection ? `${row.classSection.className} ${row.classSection.sectionName}` : L('One session', 'حصة واحدة')}</p>
                   </div>
                 </div>
                 <p className="text-sm text-slate-600">{row.reason}</p>
@@ -214,7 +216,7 @@ export default function AbsenceRequestsPage() {
                     ) : (
                       row.substitutes.map((s, i) => (
                         <p key={i} className="text-xs text-slate-500">
-                          {L('Substitute:', 'البديل:')} {s.substituteTeacher.firstName} {s.substituteTeacher.lastName} — <Badge variant="outline" className="text-[10px]">{s.status}</Badge>
+                          {L('Substitute:', 'البديل:')} {s.substituteTeacher.firstName} {s.substituteTeacher.lastName} — <Badge variant="outline" className="text-[10px]">{statusName(s.status)}</Badge>
                         </p>
                       ))
                     )}

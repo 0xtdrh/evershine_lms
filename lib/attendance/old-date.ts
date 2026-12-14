@@ -15,6 +15,22 @@ export function isOldAttendanceDay(day: string, today: string): boolean {
   return daysBefore(day, today) > OLD_ATTENDANCE_DAYS
 }
 
+/** The change log keeps those changes as a list; its screen wants «name: before → after» (a list crashed the page, final test 14/12). */
+export function namedChanges(changes: unknown, names: Map<string, string>): unknown {
+  const c = changes as { changed?: unknown } | null
+  if (!c || typeof c !== 'object' || !Array.isArray(c.changed)) return changes
+  return {
+    ...c,
+    changed: Object.fromEntries((c.changed as { enrollmentId?: string; from?: unknown; to?: unknown }[]).map((x, i) => [names.get(x.enrollmentId ?? '') ?? x.enrollmentId ?? String(i + 1), [x.from ?? null, x.to ?? null]])),
+  }
+}
+
+/** The enrollments named in one change-log row. */
+export const changedEnrollments = (changes: unknown): string[] => {
+  const list = (changes as { changed?: unknown } | null)?.changed
+  return Array.isArray(list) ? list.map((x: { enrollmentId?: string }) => x?.enrollmentId).filter((x): x is string => !!x) : []
+}
+
 /** before → after for the students whose status really changed (new rows have before = null) */
 export function attendanceChanges(before: Map<string, string>, after: { studentEnrollmentId: string; status: string }[]) {
   return after

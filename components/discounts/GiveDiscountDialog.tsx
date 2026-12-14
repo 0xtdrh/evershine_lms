@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Loader2 } from 'lucide-react'
 import { ApplyToInvoicesDialog, type AffectedInvoice } from './ApplyToInvoicesDialog'
+import { egp } from '@/lib/i18n/money'
 import { L } from '@/lib/i18n/client'
 
 export interface DiscountTypeOption {
@@ -30,7 +31,7 @@ export interface DiscountTypeOption {
 
 const DURATION: Record<string, () => string> = { EVERY_CYCLE: () => L('every month', 'كل شهر'), FIRST_CYCLE: () => L('first month only', 'أول شهر بس'), ONE_TIME: () => L('one time', 'مرة واحدة') }
 export const valueText = (t: { valueType: string; value: number | string }) =>
-  t.valueType === 'PERCENT' ? `${Number(t.value)}%` : `${Number(t.value).toLocaleString('en-US')} EGP`
+  t.valueType === 'PERCENT' ? `${Number(t.value)}%` : egp(t.value)
 
 /**
  * Give a discount. `student` fixed -> optional group/track; no student -> a

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addWorkingHours, interest, nextStep, stageOf, workOrder, type LeadState } from '@/lib/crm/journey'
+import { addWorkingHours, interest, nextStep, sourceName, stageOf, workOrder, type LeadState } from '@/lib/crm/journey'
 
 const d = (s: string) => new Date(s)
 const now = d('2026-12-01T12:00:00Z') // Tuesday 14:00 Cairo
@@ -43,5 +43,16 @@ describe('6-4 CRM — the journey, 🔥, the next step, working hours', () => {
       { id: 'd', step: s('CALL_NEW', true), score: 10, createdAt: d('2026-11-10') },
     ]
     expect(workOrder(rows).map((r) => r.id)).toEqual(['d', 'b', 'a'])
+  })
+})
+
+describe('where a customer came from, in plain words', () => {
+  it('never shows a code on the screen', () => {
+    expect(sourceName('REGISTER', true)).toBe('صفحة التسجيل')
+    expect(sourceName('TEST:track-vsvp', true)).toBe('اختبار المسار أو المستوى')
+    expect(sourceName('FORM:ask-us', false)).toBe('A form')
+    expect(sourceName('GOOGLE', true)).toBe('جوجل')
+    expect(sourceName('summer-flyer', true)).toBe('summer-flyer')
+    expect(sourceName(null, true)).toBe('—')
   })
 })

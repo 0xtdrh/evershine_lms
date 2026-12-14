@@ -59,7 +59,7 @@ export default function BackupsPage() {
       notify.success(L(`Backup created: ${result.tables} tables, ${result.totalRows} rows`, `النسخة اتعملت: ${result.tables} جدول، ${result.totalRows} صف`))
       queryClient.invalidateQueries({ queryKey: ['admin-backups'] })
     },
-    onError: (err: Error) => notify.error(err.message || 'Backup failed'),
+    onError: (err: Error) => notify.error(err.message || L('Backup failed', 'النسخة الاحتياطية ماتعملتش')),
   })
 
   if (status === 'loading') return null

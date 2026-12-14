@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatMoneyL as formatCurrency, formatDateL as formatDate } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -66,7 +66,7 @@ export default function AccountantDashboardPage() {
   const exportSummary = async () => {
     try {
       const response = await fetch('/api/accountant/expenses/export', { credentials: 'same-origin' })
-      if (!response.ok) throw new Error('Unable to generate the expense export.')
+      if (!response.ok) throw new Error(L('The export could not be made.', 'ملف التصدير ماتعملش.'))
 
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
@@ -77,7 +77,7 @@ export default function AccountantDashboardPage() {
       window.URL.revokeObjectURL(url)
       notify.success(L('Expense report downloaded', 'تقرير المصاريف اتنزّل'))
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The export could not be created.'
+      const message = error instanceof Error ? error.message : L('The export could not be made.', 'ملف التصدير ماتعملش.')
       notify.error(L('Unable to export expenses', 'تصدير المصاريف ماحصلش'), { description: message })
     }
   }
@@ -292,7 +292,7 @@ export default function AccountantDashboardPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {isLoading ? (
-            <p className="text-sm text-slate-500">Loading recent records…</p>
+            <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
           ) : expenses.length === 0 ? (
             <p className="text-sm text-slate-500">{L('No expenses recorded yet for this campus.', 'لسه مفيش مصاريف اتسجلت.')}</p>
           ) : (
@@ -304,8 +304,8 @@ export default function AccountantDashboardPage() {
                     <Badge variant="secondary">{item.category}</Badge>
                     {item.isApproved && <Badge className="bg-emerald-100 text-emerald-700">{L('Approved', 'معتمد')}</Badge>}
                   </div>
-                  <p className="text-sm text-slate-500">{item.notes || 'No additional notes provided.'}</p>
-                  <p className="text-xs text-slate-400">Recorded on {formatDate(item.date)} by {item.accountant?.firstName || 'Accountant'} {item.accountant?.lastName || ''}</p>
+                  <p className="text-sm text-slate-500">{item.notes || L('No notes.', 'من غير ملاحظات.')}</p>
+                  <p className="text-xs text-slate-400">{L('Recorded', 'اتسجّل')} {formatDate(item.date)} · {item.accountant?.firstName || L('Accountant', 'المحاسب')} {item.accountant?.lastName || ''}</p>
                 </div>
                 <div className="text-right text-sm font-semibold text-slate-900">{formatCurrency(item.amount)}</div>
               </div>

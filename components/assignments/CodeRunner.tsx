@@ -39,7 +39,7 @@ export function useCodeRunner(language: 'python' | 'javascript' | 'arduino') {
       const w = worker.current!
       const id = Math.random().toString(36).slice(2)
       const limit = language === 'python' && !warm.current ? 45_000 : 6_000 // first Python run downloads Pyodide
-      const timer = setTimeout(() => { w.terminate(); worker.current = null; resolve({ ok: false, out: 'Time limit reached (endless loop?)', timeout: true }) }, limit)
+      const timer = setTimeout(() => { w.terminate(); worker.current = null; resolve({ ok: false, out: L('Time limit reached (endless loop?)', 'الوقت خلص (ممكن اللوب مابيخلصش؟)'), timeout: true }) }, limit)
       w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(timer); warm.current = true; resolve({ ok: e.data.ok, out: e.data.out }) }
       w.postMessage({ id, code, input })
     })
@@ -98,7 +98,7 @@ export function CodeWork({ language, code, onCode, tests, toolCheck, disabled, r
         <>
           <div className="flex flex-wrap items-center gap-2">
             <textarea dir="ltr" className="h-9 min-w-[160px] flex-1 rounded-md border border-slate-200 bg-white p-1 font-mono text-xs" placeholder={t('code.input')} value={input} onChange={(e) => setInput(e.target.value)} />
-            <Button type="button" size="sm" variant="outline" className="gap-1" disabled={busy} onClick={async () => { setBusy(true); const r = await run(code, input); setOutput(r.out || (r.ok ? '' : 'Error')); setBusy(false) }}>
+            <Button type="button" size="sm" variant="outline" className="gap-1" disabled={busy} onClick={async () => { setBusy(true); const r = await run(code, input); setOutput(r.out || (r.ok ? '' : L('Error', 'فيه غلط'))); setBusy(false) }}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} {t('code.run')}
             </Button>
             {tests.length > 0 && (
@@ -116,8 +116,8 @@ export function CodeWork({ language, code, onCode, tests, toolCheck, disabled, r
                   <div key={tc.id} className="flex items-start gap-2 text-xs" dir="ltr">
                     {tc.hidden ? <span className="h-4 w-4 shrink-0 text-center text-slate-400">?</span> : r?.passed ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <XCircle className="h-4 w-4 shrink-0 text-rose-600" />}
                     {tc.hidden
-                      ? <span>Test {i + 1} · {L('hidden test — checked when you hand in', 'اختبار مخفي — بيتصحح لما تسلّم')} ({tc.points})</span>
-                      : <span>Test {i + 1}{tc.input ? ` · input: ${tc.input.replace(/\n/g, ' ⏎ ')}` : ''} · expected: <b>{tc.expected}</b>{r && !r.passed ? ` · got: ${normalizeOutput(r.output).slice(0, 80) || '—'}` : ''} ({tc.points})</span>}
+                      ? <span>{L('Test', 'اختبار')} {i + 1} · {L('hidden test — checked when you hand in', 'اختبار مخفي — بيتصحح لما تسلّم')} ({tc.points})</span>
+                      : <span>{L('Test', 'اختبار')} {i + 1}{tc.input ? ` · ${L('input', 'الداخل')}: ${tc.input.replace(/\n/g, ' ⏎ ')}` : ''} · {L('expected', 'المطلوب')}: <b>{tc.expected}</b>{r && !r.passed ? ` · ${L('got', 'طلع')}: ${normalizeOutput(r.output).slice(0, 80) || '—'}` : ''} ({tc.points})</span>}
                   </div>
                 )
               })}

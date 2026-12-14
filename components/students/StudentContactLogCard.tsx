@@ -73,7 +73,7 @@ export function StudentContactLogCard({ studentId }: { studentId: string }) {
         }),
       }),
     onSuccess: () => { notify.success(L('Contact logged', 'التواصل اتسجل')); setOpen(false); setForm({ ...form, summary: '', followUpAt: '' }); refresh() },
-    onError: (e: Error) => notify.error(e.message || 'Could not save'),
+    onError: (e: Error) => notify.error(e.message || L('Could not save', 'ماتحفظش')),
   })
   const done = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/contact-logs/${id}`, { method: 'PATCH', body: JSON.stringify({ followUpDone: true }) }),

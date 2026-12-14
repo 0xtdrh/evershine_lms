@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Card, CardContent } from '@/components/ui/card'
 import { Gauge } from 'lucide-react'
 import type { PerfLine } from '@/lib/perf/rules'
@@ -44,7 +45,7 @@ export function SpeedCard() {
         <div className="flex gap-1">
           {[1, 7, 30].map((d) => (
             <button key={d} type="button" onClick={() => setDays(d)} className={`rounded-md border px-2 py-1 text-xs ${d === days ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'text-slate-600'}`}>
-              {d === 1 ? L('Today', 'النهارده') : L(`${d} days`, `${d} يوم`)}
+              {d === 1 ? L('Today', 'النهارده') : L(`${d} days`, arCount(d, AR_NOUN.day))}
             </button>
           ))}
         </div>

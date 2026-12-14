@@ -2,6 +2,7 @@
  * S711 (owner 11/12): certificates waiting for a manager's approval longer than `approvalRemindDays` → the branch
  * managers of the student's branch are reminded (Admins when the branch has none). Once per certificate (event REMIND).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { notifyUsers } from '@/lib/notifications/events'
 import { getCertSettings } from './settings'
@@ -27,7 +28,7 @@ export async function remindApprovals(): Promise<{ certificates: number; people:
     const to = bms.length ? bms.map((b) => b.userId) : (await prisma.user.findMany({ where: { role: 'ADMIN', isActive: true }, select: { id: true } })).map((u) => u.id)
     people += await notifyUsers(to, 'CERT_APPROVAL_WAITING', {
       title: 'Certificates waiting for you', message: `${ids.length} certificate(s) have waited more than ${approvalRemindDays} days for your approval.`,
-      titleAr: 'شهادات مستنياك', messageAr: `${ids.length} شهادة مستنية موافقتك من أكتر من ${approvalRemindDays} أيام.`,
+      titleAr: 'شهادات مستنياك', messageAr: `${arCount(ids.length, AR_NOUN.certificate)} مستنية موافقتك من أكتر من ${approvalRemindDays} أيام.`,
     })
     for (const id of ids) await logCertEvent(id, 'REMIND', null)
   }

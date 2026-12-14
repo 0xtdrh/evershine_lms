@@ -88,7 +88,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
           for (const [k, v] of Object.entries({ file: new File([blob], `voice.${ext}`), api_key: sig.apiKey, timestamp: String(sig.timestamp), signature: sig.signature, folder: sig.folder, allowed_formats: sig.allowedFormats, type: sig.type })) fd.append(k, v as Blob | string)
           const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`, { method: 'POST', body: fd })
           const j = await res.json()
-          if (!res.ok) throw new Error(j?.error?.message || 'Upload failed')
+          if (!res.ok) throw new Error(j?.error?.message || L('Upload failed', 'الرفع فشل'))
           setAudio({ publicId: j.public_id, resourceType: j.resource_type === 'video' ? 'video' : 'raw', format: j.format })
           notify.success(L('Voice note ready — it is saved with the grade', 'الرسالة الصوتية جاهزة — هتتحفظ مع الدرجة'))
         } catch (e) { notify.error((e as Error).message) } finally { setUploadingAudio(false) }
@@ -202,7 +202,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
         {(audio === undefined ? s.feedbackAudio : audio) && (
           <span className="flex items-center gap-1">
             {audio === undefined && s.feedbackAudio ? <audio controls src={s.feedbackAudio} className="h-8" /> : <span className="text-emerald-700">{L('new voice note ✓', 'رسالة صوتية جديدة ✓')}</span>}
-            <button type="button" aria-label="Remove voice note" onClick={() => setAudio(null)}><Trash2 className="h-3 w-3 text-slate-400" /></button>
+            <button type="button" aria-label={L('Remove voice note', 'شيل الرسالة الصوتية')} onClick={() => setAudio(null)}><Trash2 className="h-3 w-3 text-slate-400" /></button>
           </span>
         )}
         <label className="flex items-center gap-1"><input type="checkbox" checked={gallery} onChange={(e) => setGallery(e.target.checked)} /> {L('Show in the projects gallery ⭐', 'اعرضه في معرض المشاريع ⭐')}</label>

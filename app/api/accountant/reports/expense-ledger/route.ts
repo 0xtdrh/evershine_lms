@@ -19,6 +19,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { buildLedgerReport, LedgerEntry } from '@/lib/excel/ledger-report'
 import { getExpenseColumnSupport } from '@/lib/accounting/expense-columns'
 import { cairoToday } from '@/lib/dates/cairo'
+import { expenseCategoryNamer } from '@/lib/treasury/expense-category'
 
 const querySchema = z.object({
   startDate: z.string().date().optional(),
@@ -69,6 +70,7 @@ export async function GET(req: NextRequest) {
         id: true,
         date: true,
         category: true,
+        categoryId: true,
         title: true,
         amount: true,
         ...(supportedExpenseColumns.paymentSource ? { paymentSource: true } : {}),
@@ -105,13 +107,15 @@ export async function GET(req: NextRequest) {
 
     const unifiedEntries: LedgerEntry[] = []
 
-    // Map general expenses
+    // Map general expenses (the owner's own category names: the old fixed key said MISCELLANEOUS for every new category)
+    const nameOf = await expenseCategoryNamer()
     for (const exp of expenses) {
       unifiedEntries.push({
         date: exp.date,
         id: exp.id,
         type: 'OPERATIONAL_EXPENSE',
-        category: exp.category,
+        category: nameOf(exp).en,
+        categoryAr: nameOf(exp).ar,
         payee: exp.title,
         method: exp.paymentSource ?? 'Cash',
         reference: exp.paymentReference ?? '',
@@ -126,6 +130,7 @@ export async function GET(req: NextRequest) {
         id: slip.id,
         type: 'SALARY',
         category: 'Salary',
+        categoryAr: 'مرتب',
         payee: slip.employeeName,
         method: slip.paymentSource ?? 'Cash',
         reference: slip.accountNumber ?? '',

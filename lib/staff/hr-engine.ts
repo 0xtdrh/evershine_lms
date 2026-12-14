@@ -4,6 +4,8 @@
  * manager), S308 access review every 3 months (sensitive exceptions, running temporary grants, risky titles, unused accounts;
  * each removable with one click). Who: account_management:update inside your places (Super Admin everything).
  */
+import { accountName } from '@/lib/staff/account-name'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -87,13 +89,13 @@ export async function staffFileDailyJob() {
     const due = fileAlerts({ contractEnd: f.contractEnd, probationEnd: f.probationEnd, alerted }, today)
     if (!due.length) continue
     const manager = await directManagerOf(f.userId)
-    const who = u.displayName || u.email
+    const who = accountName(u)
     for (const a of due) {
       const [title, titleAr] = a.kind === 'PROBATION_ENDING' ? ['Probation ending', 'فترة الاختبار بتخلص'] : a.kind === 'CONTRACT_ENDED' ? ['Contract ended', 'العقد خلص'] : ['Contract ending', 'العقد قرّب يخلص']
       await notifyUsers([...bosses, manager], 'STAFF_FILE', {
         title, titleAr, relatedId: f.userId,
         message: `${who}: ${a.date}${a.days >= 0 ? ` (${a.days} days left)` : ''}. Decide: renew, confirm or end.`,
-        messageAr: `${who}: ${a.date}${a.days >= 0 ? ` (فاضل ${a.days} يوم)` : ''}. قرّر: تجديد أو تثبيت أو إنهاء.`,
+        messageAr: `${who}: ${a.date}${a.days >= 0 ? ` (فاضل ${arCount(a.days, AR_NOUN.day)})` : ''}. قرّر: تجديد أو تثبيت أو إنهاء.`,
       })
       sent++
     }

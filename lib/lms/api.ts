@@ -29,7 +29,7 @@ export async function portalLessonViewer(studentIdParam?: string | null): Promis
     if (!(await (await import('@/lib/family/access')).parentMay(session.user.id, studentIdParam, 'LEARNING'))) return { err: errors.forbidden() }
     return { v: { userId: session.user.id, role, studentId: studentIdParam, asParent: true } }
   }
-  return { err: errors.forbidden('Lessons are for students and parents') }
+  return { err: errors.forbidden('Lessons are for students and parents · الدروس للطلاب وأولياء أمورهم بس') }
 }
 
 export const clientIp = (request: Request) => clientIpFrom(request.headers)

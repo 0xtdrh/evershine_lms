@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { L } from '@/lib/i18n/client'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 
@@ -18,10 +19,10 @@ export function TeamReport() {
   const { data, isLoading } = useQuery({ queryKey: ['work-report', days], queryFn: () => fetchApi<Report>(`/api/work/report?days=${days}`) })
   return (
     <div className="space-y-3">
-      <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">{[7, 30, 90].map((d) => <button key={d} type="button" onClick={() => setDays(d)} className={`min-h-10 flex-1 rounded-lg ${days === d ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{L(`${d} days`, `${d} يوم`)}</button>)}</div>
+      <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">{[7, 30, 90].map((d) => <button key={d} type="button" onClick={() => setDays(d)} className={`min-h-10 flex-1 rounded-lg ${days === d ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{L(`${d} days`, arCount(d, AR_NOUN.day))}</button>)}</div>
       {isLoading || !data ? <PageSkeleton variant="list" rows={4} title={false} /> : (
         <>
-          <p className="text-sm text-slate-600">{L(`${data.total} tasks · ${data.done} done`, `${data.total} مهمة · ${data.done} خلصت`)}</p>
+          <p className="text-sm text-slate-600">{L(`${data.total} tasks · ${data.done} done`, `${arCount(data.total, AR_NOUN.task)} · ${data.done} خلصت`)}</p>
           <section className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
             <h2 className="font-bold text-slate-900">{L('Each person', 'كل موظف')}</h2>
             {!data.people.length && <p className="text-slate-400">—</p>}

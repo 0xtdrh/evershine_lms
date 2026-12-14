@@ -5,6 +5,7 @@
  * Edits stay as a draft until «Save»; «Move them all» changes the shown groups at once (+hours and / or one time, only inside a
  * time range). Branch and online groups are shown together with a switch to split them (owner's answer 3).
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -102,11 +103,11 @@ export function PeriodGroups({ groups, clashes, canEdit, saving, onSave, onClear
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900">{g.name}</p>
-                  <p className="text-xs text-slate-500">{g.campus.name} · {g.teacher?.name ?? L('No instructor', 'من غير مدرب')} · {g.students} {L('student(s)', 'طالب')}{g.online ? ` · ${L('online', 'أونلاين')}` : ''}</p>
+                  <p className="text-xs text-slate-500">{g.campus.name} · {g.teacher?.name ?? L('No instructor', 'من غير مدرب')} · {L(`${g.students} student(s)`, arCount(g.students, AR_NOUN.student))}{g.online ? ` · ${L('online', 'أونلاين')}` : ''}</p>
                 </div>
                 {dirty ? <StatusPill tone="wait">{L('Not saved', 'مش محفوظ')}</StatusPill> : g.decided ? <StatusPill tone="good">{c.off ? L('No sessions', 'مفيش حصص') : L('Set', 'اتحددت')}</StatusPill> : <StatusPill tone="neutral">{L('Normal times', 'مواعيده العادية')}</StatusPill>}
               </div>
-              <p className="text-xs text-slate-500">{L('Normal', 'العادي')}: {text(g.normal, g.minutes) || '—'} · {L(`session ${g.minutes} min`, `الحصة ${g.minutes} دقيقة`)}</p>
+              <p className="text-xs text-slate-500">{L('Normal', 'العادي')}: {text(g.normal, g.minutes) || '—'} · {L(`session ${g.minutes} min`, `الحصة ${arCount(g.minutes, AR_NOUN.minute)}`)}</p>
               {canEdit ? (
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={c.off} onChange={(e) => set(g.id, { off: e.target.checked, slots: c.slots })} /> {L('No sessions in this period', 'مفيش حصص في الفترة دي')}</label>
@@ -135,7 +136,7 @@ export function PeriodGroups({ groups, clashes, canEdit, saving, onSave, onClear
 
       {canEdit && changed > 0 && (
         <div className="sticky bottom-20 z-10 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 shadow-lg md:bottom-4">
-          <span className="text-sm text-amber-900">{L(`${changed} group(s) changed`, `${changed} جروب اتعدّل`)}</span>
+          <span className="text-sm text-amber-900">{L(`${changed} group(s) changed`, `${arCount(changed, AR_NOUN.group)} اتعدّل`)}</span>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setDraft({})}>{L('Undo', 'تراجع')}</Button>
             <Button size="sm" disabled={saving} onClick={() => void onSave(Object.entries(draft).map(([classSectionId, v]) => ({ classSectionId, ...v }))).then(() => setDraft({}), () => undefined)}>{L('Save', 'احفظ')}</Button>

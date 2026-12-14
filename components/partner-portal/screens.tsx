@@ -173,7 +173,7 @@ function GroupView({ as, id, back }: { as: string | null; id: string; back: () =
                   <li key={s.key} className="flex items-center justify-between gap-3 px-3 py-2.5">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900">{s.name}</p>
-                      <p className="text-xs text-slate-500">{s.total ? L(`${s.present} of ${s.total} sessions`, `${s.present} من ${s.total} حصة`) : L('No record yet', 'لسه مفيش تسجيل')}</p>
+                      <p className="text-xs text-slate-500">{s.total ? L(`${s.present} of ${s.total} sessions`, `${s.present} من ${arCount(s.total, AR_NOUN.session)}`) : L('No record yet', 'لسه مفيش تسجيل')}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="flex gap-1">{s.last.map((st, i) => <span key={i} title={`${dayText(q.data!.dates[i], locale)}: ${statusWord(st)}`} className={`h-2.5 w-2.5 rounded-full ${st ? STATUS_DOT[st] ?? 'bg-slate-300' : 'bg-slate-200'}`} />)}</span>
