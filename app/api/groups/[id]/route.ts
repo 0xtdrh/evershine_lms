@@ -249,6 +249,14 @@ export async function PATCH(
     }
   }
 
+  // WQ16 (14/12): seats already offered are promised to their families: the limit never goes below them, or the group would end up over it
+  if (parsed.data.maxStudents != null) {
+    const now = await groupSeats(id)
+    if (now.offers && parsed.data.maxStudents < now.count) {
+      return errorResponse('SEATS_OFFERED', `${now.count} seats are taken, ${now.offers} of them offered to families who have not answered yet: wait for them or end their offers first · ${now.count} أماكن محجوزة، منهم ${now.offers} معروضين على عائلات لسه ماردتش: استنى ردهم أو انهي العرض الأول`, 409)
+    }
+  }
+
   // a02 batch 3: rooms — no room booked twice, no group bigger than its room (Super Admin may force; logged)
   if (parsed.data.scheduleSlots !== undefined || parsed.data.maxStudents !== undefined) {
     const problem = await checkGroupSlots(
