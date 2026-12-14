@@ -54,7 +54,7 @@ export function ReadyPanel({ q }: { q: QueueDetail }) {
         ))}
       </ul>
       <p className="text-xs text-slate-500">
-        {L(`${p.answered} of ${q.children.length} answered`, `ردّ ${p.answered} من ${q.children.length}`)} · {p.ended ? L('the time to answer has ended', 'مدة الرد خلصت') : `${L('until', 'لحد')} ${new Date(p.until).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'long', hour: 'numeric', minute: '2-digit' })}`}
+        {L(`${p.answered} of ${p.asked} answered`, `ردّ ${p.answered} من ${p.asked}`)} · {p.ended ? L('the time to answer has ended', 'مدة الرد خلصت') : `${L('until', 'لحد')} ${new Date(p.until).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'long', hour: 'numeric', minute: '2-digit' })}`}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" className="h-10" onClick={() => setAsking(true)}>{L('Ask about other times', 'اسأل عن مواعيد تانية')}</Button>
@@ -70,12 +70,20 @@ function AskForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
   const best = useQuery({ queryKey: ['waiting-times', q.key], queryFn: () => fetchApi<TimesSuggestion>(`${API}?key=${q.key}`), staleTime: 0 })
   const [off, setOff] = useState<number[]>([])
   const [own, setOwn] = useState<TimeSlot[]>([])
+  const [join, setJoin] = useState(!!q.join)
   const text = (s: TimeSlot[]) => compactSlots(s, dayName, dir === 'rtl')
   if (!best.data) return <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">{best.isError ? (best.error as Error).message : L('Looking for the best times…', 'بندوّر على أحسن مواعيد…')}</p>
   const d = best.data
+  const asked = q.waiting + q.offered + (join && q.join ? q.join.waiting : 0)
   const options = [...d.best.filter((_, i) => !off.includes(i)).map((b) => b.slots), ...(own.length ? [own] : [])]
   return (
     <section className="space-y-3 rounded-2xl border border-sky-300 bg-white p-4" data-testid="ask-form">
+      {q.join && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-sky-50 p-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 accent-sky-700" checked={join} onChange={(e) => setJoin(e.target.checked)} />
+          <span>{L(`Ask the families of ${q.join.campus.name} too (${q.join.waiting}): would they come here?`, `اسأل كمان عائلات ${q.join.campus.name} (${q.join.waiting}): ييجوا هنا؟`)}<span className="block text-xs text-slate-600">{L('Nobody moves without a yes, and their place there stays', 'مفيش حد بيتنقل من غير موافقته، ودوره هناك محفوظ')}</span></span>
+        </label>
+      )}
       <div>
         <h3 className="font-semibold">{L('Which times do we ask about?', 'نسألهم عن أنهي مواعيد؟')}</h3>
         <p className="text-xs text-slate-500">{d.known ? L(`We know the times of ${d.known} of ${d.waiting}`, `عارفين مواعيد ${arCount(d.known, AR_NOUN.child)} من ${d.waiting}`) : L('No family told us its times yet', 'لسه مفيش عيلة قالت مواعيدها')}</p>
@@ -100,8 +108,8 @@ function AskForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
       {options.length > 3 && <p className="text-xs text-rose-700">{L('Three times at most', '3 مواعيد بالكتير')}</p>}
       <div className="flex gap-2">
         <Button className="h-11 flex-1" disabled={act.isPending || !options.length || options.length > 3}
-          onClick={() => act.mutate({ method: 'POST', body: { key: q.key, options }, done: L('The families are asked', 'السؤال اتبعت للعائلات') }, { onSuccess: onClose })}>
-          {act.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{L(`Ask ${q.children.length} families`, `اسأل ${arCount(q.children.length, AR_NOUN.family)}`)}
+          onClick={() => act.mutate({ method: 'POST', body: { key: q.key, options, join: join && !!q.join }, done: L('The families are asked', 'السؤال اتبعت للعائلات') }, { onSuccess: onClose })}>
+          {act.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{L(`Ask ${asked} families`, `اسأل ${arCount(asked, AR_NOUN.family)}`)}
         </Button>
         <Button variant="outline" className="h-11" onClick={onClose}>{L('Cancel', 'إلغاء')}</Button>
       </div>

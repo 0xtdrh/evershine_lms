@@ -22,8 +22,9 @@ export async function queueOf(user: Who, key: string) {
 }
 export type Queue = Awaited<ReturnType<typeof queueOf>>
 
-export const waitingIn = async (q: Queue) =>
-  (await prisma.waitingListEntry.findMany({ where: { ...q, status: 'WAITING', student: { isActive: true } }, distinct: ['studentId'], select: { studentId: true } })).map((e) => e.studentId)
+/** The children of a queue; `also` = the branch whose queue was asked together with it. */
+export const waitingIn = async (q: Queue, also?: string | null) =>
+  (await prisma.waitingListEntry.findMany({ where: { ...q, campusId: { in: [q.campusId, ...(also ? [also] : [])] }, status: 'WAITING', student: { isActive: true } }, distinct: ['studentId'], select: { studentId: true } })).map((e) => e.studentId)
 
 /** The times the families of these children asked for (also the ones a group was already found for). */
 export async function wantedTimes(levelId: string, studentIds: string[]): Promise<WantedTimes[]> {

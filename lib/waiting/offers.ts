@@ -74,14 +74,16 @@ const QUEUE_SELECT = { id: true, studentId: true, createdAt: true, priority: tru
  */
 async function levelLine(g: OfferGroupRow & { levelId: string | null; scheduleSlots: unknown }) {
   if (!g.levelId) return []
-  const rows = await prisma.waitingListEntry.findMany({ where: { levelId: g.levelId, campusId: g.campusId, classSectionId: null, status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER, select: QUEUE_SELECT })
+  const poll = await prisma.waitingPoll.findFirst({ where: { groupId: g.id }, include: { answers: true } })
+  // the branch that was asked too: only its children who said yes
+  const guests = poll?.fromCampusId ? poll.answers.filter((a) => (a.picks as string[]).length).map((a) => a.studentId) : []
+  const rows = await prisma.waitingListEntry.findMany({ where: { levelId: g.levelId, OR: [{ campusId: g.campusId }, ...(guests.length ? [{ campusId: poll!.fromCampusId!, studentId: { in: guests } }] : [])], classSectionId: null, status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER, select: QUEUE_SELECT })
   if (!rows.length) return []
   const { wantedTimes } = await import('./times')
   const slots = cleanSlots(g.scheduleSlots)
-  const [log, wanted, poll] = await Promise.all([
+  const [log, wanted] = await Promise.all([
     prisma.waitingEvent.findMany({ where: { entryId: { in: rows.map((r) => r.id) }, kind: { in: ['SKIP', 'REFUSE'] } }, select: { entryId: true, detail: true } }),
     wantedTimes(g.levelId, rows.map((r) => r.studentId)),
-    prisma.waitingPoll.findFirst({ where: { groupId: g.id }, include: { answers: true } }),
   ])
   const said = new Set(log.filter((e) => (e.detail as { groupId?: string } | null)?.groupId === g.id).map((e) => e.entryId))
   const picked = ((poll?.options ?? []) as unknown as PollOption[]).find((o) => sameTimes(o.slots, slots))?.id ?? null

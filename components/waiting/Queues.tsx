@@ -85,6 +85,9 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                 <Button className="h-11 w-full sm:w-auto" variant={q.state === 'READY' || (q.poll?.confirmed ?? 0) >= q.needed ? 'default' : 'outline'} onClick={() => setOpening(true)}><Plus className="me-1 h-4 w-4" />{L('Open a group', 'افتح جروب')}</Button>
               )}
             </header>
+            {q.join && !q.poll && (
+              <p className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900" data-testid="join-hint">{L(`${children(q.join.waiting)} wait for the same level in ${q.join.campus.name}: together you have enough for a group. Ask them if they would come here.`, `في ${q.join.campus.name} ${children(q.join.waiting)} مستنيين نفس المستوى: مع بعض تكفّوا جروب. اسألهم ييجوا هنا.`)}</p>
+            )}
             {opening && <OpenGroupDialog q={q} onClose={() => setOpening(false)} />}
             {offering && <OfferSeatsDialog q={q} group={offering} onClose={() => setOffering(null)} />}
             {canAsk && q.level && <ReadyPanel q={q} />}
@@ -117,6 +120,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                       <p className="text-xs text-slate-500">{L('waiting', 'مستني من')} {daysText(c.daysWaiting)}{ageText(c.age)}{c.phone && <> · <a href={`tel:${c.phone}`} className="underline" dir="ltr">{c.phone}</a></>}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {c.offerUntil && <StatusPill tone="good">{c.group ? L(`A seat is kept in ${c.group.label}`, `مكان محجوز في ${c.group.label}`) : L('A seat is kept for him', 'فيه مكان محجوز له')}</StatusPill>}
+                        {c.from && <StatusPill tone="new">{L(`From ${c.from}, agreed to come`, `من ${c.from} ووافق ييجي`)}</StatusPill>}
                         {c.first && <StatusPill tone="new">{L('First in line', 'أول الدور')}</StatusPill>}
                         {c.missedOffers >= MAX_MISSED && <StatusPill tone="bad">{L('Call the family', 'كلّم العيلة')}</StatusPill>}
                         {c.late && <StatusPill tone="bad">{L('Has late invoices', 'عليه متأخرات')}</StatusPill>}
@@ -161,6 +165,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
               </div>
               <div>
                 <p className="text-2xl font-bold">{q.waiting}{q.level && <span className="text-base font-normal text-slate-500"> / {q.needed}</span>}</p>
+                {q.join && <p className="text-xs text-sky-700">{L(`With ${q.join.campus.name} (${q.join.waiting}) there is enough for a group`, `مع ${q.join.campus.name} (${q.join.waiting}) تكفّوا جروب`)}</p>}
                 <p className="text-xs text-slate-600">{hint(q)}{q.confirmed !== null && <strong className="text-emerald-700"> · {L(`${q.confirmed} confirmed the time`, `${q.confirmed} أكدوا الميعاد`)}</strong>}</p>
               </div>
               <Meter q={q} />

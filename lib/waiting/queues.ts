@@ -4,6 +4,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { allowsCampus, campusWhere, type Places } from '@/lib/places/rules'
+import { cityOf } from '@/lib/places/egypt'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { resolvePolicy } from '@/lib/groups/policy'
 import { groupSeats } from '@/lib/groups/capacity'
@@ -11,7 +12,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { confirmedByQueue, pollView } from './polls'
 import { offerGroup, sourceText, TURN_ORDER } from './rules'
 import { wantedTimes } from './times'
-import { byWork, DEFAULT_WAITING, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, type WaitingSettings } from './queues-rules'
+import { byWork, DEFAULT_WAITING, joinWith, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, type WaitingSettings } from './queues-rules'
 
 const DAY = 86_400_000
 const KEY = 'waiting.settings'
@@ -51,7 +52,7 @@ export async function queues(places: Places, subjectId?: string) {
     where: { status: 'WAITING', student: { isActive: true }, ...(subjectId && { subjectId }), ...campusWhere(places) },
     select: {
       studentId: true, campusId: true, subjectId: true, levelId: true, createdAt: true, offerUntil: true, missedOffers: true,
-      campus: { select: { name: true } }, subject: { select: { name: true, trackId: true } }, level: { select: { name: true } },
+      campus: { select: { name: true, kind: true, partnerId: true, city: true } }, subject: { select: { name: true, trackId: true } }, level: { select: { name: true } },
     },
   })
   const map = new Map<string, typeof rows>()
@@ -65,8 +66,8 @@ export async function queues(places: Places, subjectId?: string) {
     prisma.groupPolicy.findMany(),
     openGroups([...new Set(rows.map((r) => r.levelId).filter((x): x is string => !!x))], [...new Set(rows.map((r) => r.campusId))]),
   ])
-  const confirmed = await confirmedByQueue([...map.entries()].map(([key, l]) => ({ key, campusId: l[0].campusId, subjectId: l[0].subjectId, levelId: l[0].levelId, students: l.map((r) => r.studentId) })))
-  return [...map.entries()].map(([key, list]) => {
+  const confirmed = await confirmedByQueue([...map.entries()].map(([key, l]) => ({ key, campusId: l[0].campusId, subjectId: l[0].subjectId, levelId: l[0].levelId })))
+  const cards = [...map.entries()].map(([key, list]) => {
     const q = list[0]
     const own = groups.filter((g) => g.campusId === q.campusId && g.levelId === q.levelId)
     const offered = new Set(list.filter((r) => r.offerUntil && r.offerUntil > now).map((r) => r.studentId))
@@ -82,6 +83,14 @@ export async function queues(places: Places, subjectId?: string) {
       toCall: new Set(list.filter((r) => r.missedOffers >= 2).map((r) => r.studentId)).size,
       longest: Math.max(...list.map((r) => Math.floor((now.getTime() - r.createdAt.getTime()) / DAY))),
     }
+  })
+  const sides = cards.map((c) => {
+    const p = map.get(c.key)![0].campus
+    return { key: c.key, campus: c.campus, campusId: c.campus.id, levelId: c.level?.id ?? null, waiting: c.waiting, needed: c.needed, state: c.state, own: p.kind === 'MAIN' && !p.partnerId, city: cityOf(p.city) ? p.city! : settings.city }
+  })
+  return cards.map((c, i) => {
+    const j = joinWith(sides[i], sides)
+    return { ...c, /** a short queue in another branch of the same city: together they make a group */ join: j && { campus: j.campus, waiting: j.waiting } }
   }).sort(byWork)
 }
 
@@ -91,10 +100,13 @@ export async function oneQueue(places: Places, key: string) {
   if (!k || !allowsCampus(places, k.campusId)) return null
   const head = (await queues(places, k.subjectId)).find((q) => q.key === key)
   if (!head) return null
+  const poll = k.levelId ? await pollView({ ...k, levelId: k.levelId }) : null
+  // children of the other branch that was asked too: only who said yes to a time here
+  const guests = poll?.fromCampusId ? Object.entries(poll.answers).filter(([, picks]) => picks.length).map(([id]) => id) : []
   const entries = await prisma.waitingListEntry.findMany({
-    where: { ...k, status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER,
+    where: { subjectId: k.subjectId, levelId: k.levelId, OR: [{ campusId: k.campusId }, ...(guests.length ? [{ campusId: poll!.fromCampusId!, studentId: { in: guests } }] : [])], status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER,
     select: {
-      id: true, studentId: true, notes: true, source: true, priority: true, missedOffers: true, offerUntil: true, offerGroupId: true, createdAt: true, classSectionId: true,
+      id: true, studentId: true, notes: true, source: true, priority: true, missedOffers: true, offerUntil: true, offerGroupId: true, createdAt: true, classSectionId: true, campusId: true, campus: { select: { name: true } },
       student: { select: { firstName: true, lastName: true, fullNameAr: true, registrationNumber: true, dateOfBirth: true, phoneNumber: true, guardians: { select: { id: true, phoneNumber: true } } } },
     },
   })
@@ -121,6 +133,8 @@ export async function oneQueue(places: Places, key: string) {
     const wish = wishes.find((w) => w.studentId === e.studentId)
     const g = named.find((x) => x.id === (offer ? offerGroup(offer) : row.classSectionId))
     return {
+      /** waits in another branch and agreed to come here */
+      from: e.campusId === k.campusId ? null : e.campus.name,
       entryId: row.id, studentId: e.studentId, turn: i + 1, name: e.student.fullNameAr || `${e.student.firstName} ${e.student.lastName}`.trim(), registrationNumber: e.student.registrationNumber,
       phone: e.student.guardians[0]?.phoneNumber ?? e.student.phoneNumber ?? null,
       age: e.student.dateOfBirth ? Math.floor((now - e.student.dateOfBirth.getTime()) / (365.25 * DAY)) : null,
@@ -132,11 +146,10 @@ export async function oneQueue(places: Places, key: string) {
       times: wish ? { days: wish.days, band: wish.band } : null,
     }
   })
-  const poll = k.levelId ? await pollView({ ...k, levelId: k.levelId }, ids) : null
   return { ...head, children, poll, groups: groups.filter((g) => g.joinable && (g.free === null || g.free > 0)) }
 }
 export type QueueDetail = NonNullable<Awaited<ReturnType<typeof oneQueue>>>
 export type QueueCard = Awaited<ReturnType<typeof queues>>[number]
 
 /** «شغلك النهارده»: queues with enough children for a new group. */
-export const readyQueues = async (places: Places) => (await queues(places)).filter((q) => q.state === 'READY').length
+export const readyQueues = async (places: Places) => (await queues(places)).filter((q) => q.state === 'READY' || (q.confirmed ?? 0) >= q.needed).length

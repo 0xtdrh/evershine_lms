@@ -20,12 +20,11 @@ import { nextSection, sameTimes, type InviteInput, type OpenInput, type TimeSlot
 /** What the desk sees before it opens a group. `slots` = a time it typed itself. */
 export async function openPlan(user: Who, key: string, i: { slots?: TimeSlot[] | null; seesMoney: boolean }) {
   const q = await queueOf(user, key)
-  const ids = await waitingIn(q)
   const t = await timesOf(q)
   const className = `${t.level.subject.name} — ${t.level.name}`.slice(0, 50)
   const today = cairoToday()
   const [poll, last, names, period, levelRow] = await Promise.all([
-    pollView(q, ids),
+    pollView(q),
     prisma.classSection.findFirst({ where: { levelId: q.levelId, maxStudents: { not: null } }, orderBy: { createdAt: 'desc' }, select: { maxStudents: true } }),
     prisma.classSection.findMany({ where: { campusId: q.campusId, className }, select: { sectionName: true } }),
     prisma.schedulePeriod.findFirst({ where: { status: 'ACTIVE', toDate: { gte: today }, OR: [{ campusId: null }, { campusId: q.campusId }] }, orderBy: { fromDate: 'asc' }, select: { name: true, fromDate: true, toDate: true } }),
@@ -43,8 +42,8 @@ export async function openPlan(user: Who, key: string, i: { slots?: TimeSlot[] |
 export type OpenPlan = Awaited<ReturnType<typeof openPlan>>
 
 /** Keeps a seat for the children the desk chose, in its order; who is already busy (an open offer, in a group) is left out. */
-async function invite(q: Queue, group: { id: string; className: string; sectionName: string; campusId: string; levelId: string | null }, i: InviteInput, userId: string) {
-  const rows = await prisma.waitingListEntry.findMany({ where: { ...q, status: 'WAITING', student: { isActive: true }, studentId: { in: [...i.invite, ...(i.skipped?.ids ?? [])] } }, orderBy: TURN_ORDER, select: { id: true, studentId: true, classSectionId: true, offeredAt: true } })
+async function invite(q: Queue & { also?: string | null }, group: { id: string; className: string; sectionName: string; campusId: string; levelId: string | null }, i: InviteInput, userId: string) {
+  const rows = await prisma.waitingListEntry.findMany({ where: { levelId: q.levelId, subjectId: q.subjectId, campusId: { in: [q.campusId, ...(q.also ? [q.also] : [])] }, status: 'WAITING', student: { isActive: true }, studentId: { in: [...i.invite, ...(i.skipped?.ids ?? [])] } }, orderBy: TURN_ORDER, select: { id: true, studentId: true, classSectionId: true, offeredAt: true } })
   // a child may wait for a full group and for the level: the offer goes on the level row
   const rowOf = (studentId: string) => rows.find((r) => r.studentId === studentId && !r.classSectionId) ?? rows.find((r) => r.studentId === studentId)
   const some = (ids: string[]) => [...new Set(ids)].map(rowOf).filter((r): r is NonNullable<typeof r> => !!r)
@@ -55,17 +54,21 @@ async function invite(q: Queue, group: { id: string; className: string; sectionN
   return { offered, left: i.invite.length - offered }
 }
 
+/** The other branch whose queue was asked with this one (its children who said yes may be invited). */
+const askedToo = async (q: Queue) => (await prisma.waitingPoll.findFirst({ where: { ...q, status: 'OPEN' }, orderBy: { createdAt: 'desc' }, select: { fromCampusId: true } }))?.fromCampusId ?? null
+
 /** «Offer the seat»: an open group of this queue that still has room. */
 export async function offerSeats(user: Who, i: InviteInput & { key: string; groupId: string }) {
   const q = await queueOf(user, i.key)
   const g = await prisma.classSection.findFirst({ where: { id: i.groupId, campusId: q.campusId, levelId: q.levelId, kind: 'GROUP', status: 'ACTIVE', isActive: true, cancelledAt: null }, select: { id: true, className: true, sectionName: true, campusId: true, levelId: true, currentCycleNumber: true, startDate: true } })
   if (!g || !stillOpen({ cycle: g.currentCycleNumber, startDate: g.startDate }, new Date())) throw new WaitingError('NOT_FOUND', 'This group takes no new children · الجروب ده مابقاش بياخد أطفال جداد', 404)
-  return { groupId: g.id, ...(await invite(q, g, i, user.id)) }
+  return { groupId: g.id, ...(await invite({ ...q, also: await askedToo(q) }, g, i, user.id)) }
 }
 
 /** The group, its times, its instructor, then the offers. Nothing is left half made when the time is refused. */
 export async function openGroup(user: Who, i: OpenInput, ctx: { origin: string; cookie: string }) {
   const q = await queueOf(user, i.key)
+  const also = await askedToo(q)
   const plan = (await timesOf(q)).check(i.slots, i.maxStudents)
   if (plan.block) throw new WaitingError('ROOM_PROBLEM', `No free room at this time${plan.block.with ? ` (${plan.block.with})` : ''} · مفيش قاعة فاضية في الميعاد ده${plan.block.with ? ` (${plan.block.with})` : ''}`)
   if (i.teacherId && !plan.teachers.some((t) => t.id === i.teacherId)) {
@@ -79,7 +82,7 @@ export async function openGroup(user: Who, i: OpenInput, ctx: { origin: string; 
   const groupId = String(made.data!.id)
 
   // the queue answers these families: «a group at your time» is not sent to them on top of the offer
-  const ids = await waitingIn(q)
+  const ids = await waitingIn(q, also)
   const wishes = await prisma.scheduleWish.findMany({ where: { levelId: q.levelId, status: 'OPEN', personKey: { in: ids.map((x) => `s:${x}`) } }, select: { id: true, personKey: true } })
   await prisma.scheduleWish.updateMany({ where: { id: { in: wishes.map((w) => w.id) }, status: 'OPEN' }, data: { status: 'MATCHED', matchedGroupId: groupId, matchedAt: new Date() } })
   const reopen = (list: typeof wishes) => prisma.scheduleWish.updateMany({ where: { id: { in: list.map((w) => w.id) }, matchedGroupId: groupId }, data: { status: 'OPEN', matchedGroupId: null, matchedAt: null } })
@@ -96,7 +99,7 @@ export async function openGroup(user: Who, i: OpenInput, ctx: { origin: string; 
   const poll = await prisma.waitingPoll.findFirst({ where: { ...q, status: 'OPEN' }, orderBy: { createdAt: 'desc' } })
   if (poll && (poll.options as unknown as { slots: TimeSlot[] }[]).some((o) => sameTimes(o.slots, plan.slots))) await prisma.waitingPoll.updateMany({ where: { id: poll.id, status: 'OPEN' }, data: { status: 'USED', groupId, closedAt: new Date() } })
 
-  const r = await invite(q, { id: groupId, className: i.className, sectionName: i.sectionName, campusId: q.campusId, levelId: q.levelId }, i, user.id)
+  const r = await invite({ ...q, also }, { id: groupId, className: i.className, sectionName: i.sectionName, campusId: q.campusId, levelId: q.levelId }, i, user.id)
   await reopen(wishes.filter((w) => !i.invite.includes(w.personKey.slice(2))))
   return { groupId, ...r, /** the group is open; only its instructor could not be set */ teacherProblem: teacher && !teacher.ok ? teacher.message : null }
 }

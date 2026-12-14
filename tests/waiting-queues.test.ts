@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byWork, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen } from '@/lib/waiting/queues-rules'
+import { byWork, mergeWaiting, neededFor, parseQueueKey, queueKey, queueState, stillOpen, joinWith, type JoinSide } from '@/lib/waiting/queues-rules'
 
 const q = (waiting: number, free: number | null, needed = 5, levelId: string | null = 'l') => queueState({ levelId, waiting, needed, free })
 
@@ -20,8 +20,9 @@ describe('what a queue needs (docs/design-waiting-list.md, batch 2)', () => {
     expect([neededFor(s, 'a', 4), neededFor(s, 'b', 4), neededFor(s, 'b', null), neededFor(s, null, null)]).toEqual([3, 4, 6, 6])
   })
   it('settings: broken numbers fall back, null clears a level', () => {
-    expect(mergeWaiting({ defaultNeeded: 0, needed: { a: 99, b: 4 } }, { needed: { b: null } })).toEqual({ defaultNeeded: 5, needed: {} })
-    expect(mergeWaiting(null)).toEqual({ defaultNeeded: 5, needed: {} })
+    expect(mergeWaiting({ defaultNeeded: 0, needed: { a: 99, b: 4 } }, { needed: { b: null } })).toEqual({ defaultNeeded: 5, needed: {}, city: 'hurghada' })
+    expect(mergeWaiting(null)).toEqual({ defaultNeeded: 5, needed: {}, city: 'hurghada' })
+    expect([mergeWaiting({ city: 'cairo' }).city, mergeWaiting({ city: 'nowhere' }).city, mergeWaiting({ city: 'cairo' }, { city: 'luxor' }).city]).toEqual(['cairo', 'hurghada', 'luxor'])
   })
   it('order: work first, then the longest line', () => {
     const c = (state: 'READY' | 'SEATS' | 'FILLING', waiting: number, longest = 1) => ({ state, waiting, longest })
@@ -37,4 +38,18 @@ describe('what a queue needs (docs/design-waiting-list.md, batch 2)', () => {
     expect(parseQueueKey('c1.s1')).toBeNull()
     expect(parseQueueKey("c1.s1.' OR 1")).toBeNull()
   })
+})
+
+describe('two short queues in one city (owner 14/12: only the same city)', () => {
+  const side = (campusId: string, waiting: number, o: Partial<JoinSide> = {}): JoinSide => ({ key: `${campusId}.s.l`, campusId, levelId: 'l', waiting, needed: 6, state: 'FILLING', own: true, city: 'hurghada', ...o })
+  const a = side('a', 3), b = side('b', 3)
+  it('WQ49: 3 + 3 in one city = told once', () => expect([joinWith(a, [a, b])?.campusId, joinWith(b, [a, b])]).toEqual(['b', null]))
+  it('WQ50: another city, a partner, another level, or still not enough → nothing', () => {
+    for (const x of [side('b', 3, { city: 'cairo' }), side('b', 3, { own: false }), side('b', 3, { levelId: 'l2' }), side('b', 2)]) expect(joinWith(a, [a, x])).toBeNull()
+  })
+  it('a queue that can open alone, or has free seats, is left alone', () => {
+    expect(joinWith(side('a', 6, { state: 'READY' }), [b])).toBeNull()
+    expect(joinWith(a, [a, side('b', 2, { state: 'SEATS' }), side('c', 3, { state: 'READY' })])).toBeNull()
+  })
+  it('the longer queue keeps the group; the shortest that is enough joins it', () => expect(joinWith(side('a', 4), [side('b', 3), side('c', 2)])?.campusId).toBe('c'))
 })

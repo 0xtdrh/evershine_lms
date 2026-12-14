@@ -101,7 +101,7 @@ export function nextSection(used: string[]): string {
 }
 
 const slot = z.object({ dayOfWeek: z.number().int().min(0).max(6), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), roomId: z.string().max(40).optional() })
-export const askSchema = z.object({ key: z.string().max(130), options: z.array(z.array(slot).min(1).max(7)).min(1).max(3), hours: z.number().int().min(12).max(168).default(72) })
+export const askSchema = z.object({ key: z.string().max(130), options: z.array(z.array(slot).min(1).max(7)).min(1).max(3), hours: z.number().int().min(12).max(168).default(72), /** ask the suggested queue of the other branch too */ join: z.boolean().optional() })
 const id = z.string().min(5).max(40)
 const people = z.array(z.string().min(5).max(40)).max(200)
 const inviteShape = { invite: people, /** children the desk took off the list, and why */ skipped: z.object({ ids: people.min(1), reason: z.string().trim().min(3).max(200) }).nullish() }
@@ -116,7 +116,7 @@ export const slotsSchema = z.array(slot).min(1).max(7)
 
 export const pollAnswerSchema = z.object({ pollId: id, studentId: id, picks: z.array(z.enum(POLL_IDS)).max(3) })
 /** what the schemas let through */
-export interface AskInput { key: string; options: TimeSlot[][]; hours: number }
+export interface AskInput { key: string; options: TimeSlot[][]; hours: number; join?: boolean }
 export interface PollAnswerInput { pollId: string; studentId: string; picks: string[] }
 
 export const pollPatchSchema = z.union([pollAnswerSchema, z.object({ pollId: id, close: z.literal(true) })])

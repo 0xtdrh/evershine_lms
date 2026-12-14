@@ -36,6 +36,7 @@ function ReadyPoll({ p }: { p: FamilyPoll }) {
       <div>
         <p className="font-bold text-sky-950">{L(`Ready to start? A new group for ${p.child}`, `جاهزين تبدأوا؟ جروب جديد لـ ${p.child}`)}</p>
         <p className="text-sm text-sky-900">{p.course} · {p.branch}</p>
+        {p.away && <p className="mt-1 text-sm font-medium text-amber-800">{L('In this branch, not yours. If it is far, say no: your place in your branch stays.', 'في الفرع ده، مش في فرعكم. لو بعيد عليكم قولوا مش مناسب، ودوركم في فرعكم زي ما هو.')}</p>}
       </div>
       {edit ? (
         <>

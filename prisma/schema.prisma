@@ -3854,6 +3854,8 @@ model WaitingPoll {
   campusId    String    @db.VarChar(40)
   subjectId   String    @db.VarChar(40)
   levelId     String    @db.VarChar(40)
+  /// the queue of another branch in the same city that was asked too («come to this branch?»); null = this queue only
+  fromCampusId String?  @db.VarChar(40)
   /// [{ id: A|B|C, slots: [{ dayOfWeek, time, roomId? }] }]
   options     Json
   /// OPEN | CLOSED | USED (its group was opened)

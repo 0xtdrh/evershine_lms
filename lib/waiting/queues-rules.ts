@@ -3,16 +3,19 @@
  * A queue = one course level in one place. Engine: lib/waiting/queues.ts.
  */
 import { z } from 'zod'
+import { cityOf } from '@/lib/places/egypt'
 
 export interface WaitingSettings {
   /** children needed to open a new group when no group policy says it */
   defaultNeeded: number
   /** levelId → children needed for this level (wins over everything) */
   needed: Record<string, number>
+  /** the city (key of lib/places/egypt.ts) of a place that has none written */
+  city: string
 }
-export const DEFAULT_WAITING: WaitingSettings = { defaultNeeded: 5, needed: {} }
+export const DEFAULT_WAITING: WaitingSettings = { defaultNeeded: 5, needed: {}, city: 'hurghada' }
 const count = z.number().int().min(1).max(50)
-export const waitingSettingsSchema = z.object({ defaultNeeded: count.optional(), needed: z.record(z.string().max(40), count.nullable()).optional() })
+export const waitingSettingsSchema = z.object({ defaultNeeded: count.optional(), needed: z.record(z.string().max(40), count.nullable()).optional(), city: z.string().refine((c) => !!cityOf(c), { message: 'Unknown city · مدينة مش معروفة' }).optional() })
 
 /** Saved over the defaults; a level set to null goes back to the general rule. */
 export function mergeWaiting(old: Partial<WaitingSettings> | null | undefined, next?: z.infer<typeof waitingSettingsSchema>): WaitingSettings {
@@ -20,7 +23,8 @@ export function mergeWaiting(old: Partial<WaitingSettings> | null | undefined, n
   const needed: Record<string, number> = {}
   for (const [k, v] of Object.entries({ ...(old?.needed ?? {}), ...(next?.needed ?? {}) })) if (ok(v)) needed[k] = v
   const d = next?.defaultNeeded ?? old?.defaultNeeded
-  return { defaultNeeded: ok(d) ? d : DEFAULT_WAITING.defaultNeeded, needed }
+  const city = next?.city ?? old?.city
+  return { defaultNeeded: ok(d) ? d : DEFAULT_WAITING.defaultNeeded, needed, city: cityOf(city) ? city! : DEFAULT_WAITING.city }
 }
 
 /** How many open a group: the level's own number > the minimum of the group policies > the general number. */
@@ -49,6 +53,21 @@ export const byWork = (a: { state: QueueState; waiting: number; longest: number 
 export const JOIN_DAYS = 14
 export const stillOpen = (g: { cycle: number; startDate: Date | null }, now: Date) =>
   g.cycle === 1 && (!g.startDate || now.getTime() - g.startDate.getTime() <= JOIN_DAYS * 86_400_000)
+
+/** A queue, as far as joining two of them needs to know. `own` = a TechNova branch (a partner's children never mix, an online place is not a branch). */
+export interface JoinSide { key: string; campusId: string; levelId: string | null; waiting: number; needed: number; state: QueueState; own: boolean; city: string }
+
+/**
+ * Two short queues of the same level in two branches of ONE city that make a group together (owner 14/12: only the same city).
+ * Told on the longer one (that is where the group would be): the shortest help that is enough, else the longest queue.
+ */
+export function joinWith<T extends JoinSide>(q: JoinSide, all: T[]): T | null {
+  const short = (x: JoinSide) => x.own && !!x.levelId && x.state === 'FILLING' && x.waiting > 0
+  if (!short(q)) return null
+  const can = all.filter((x) => x.campusId !== q.campusId && x.levelId === q.levelId && x.city === q.city && short(x) && x.waiting + q.waiting >= q.needed
+    && (q.waiting > x.waiting || (q.waiting === x.waiting && q.key < x.key)))
+  return can.sort((a, b) => a.waiting - b.waiting)[0] ?? null
+}
 
 /** The address of a queue: place . course . level ('-' = not decided). */
 export const queueKey = (campusId: string, subjectId: string, levelId: string | null) => `${campusId}.${subjectId}.${levelId ?? '-'}`
