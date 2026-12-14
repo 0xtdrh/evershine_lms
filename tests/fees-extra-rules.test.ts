@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeConsequences, daysUntil, dueAfterLock, lockedSpans, lockOutcome, lockSpares, lockState, periodKey, resolveFee, type FeeRuleLite, type FeeTypeLite } from '@/lib/fees-extra/rules'
+import { activeConsequences, daysUntil, dueAfterLock, givenBack, lockOutcome, lockSpares, lockState, lockedSpans, lockingCharges, periodEnd, periodKey, resolveFee, type FeeRuleLite, type FeeTypeLite } from '@/lib/fees-extra/rules'
 
 const platform: FeeTypeLite = { amount: 100, frequency: 'MONTHLY', defaultMode: 'REQUIRED', onUnpaid: 'LOCK_LMS' }
 
@@ -68,6 +68,37 @@ describe('extra fees + platform fee (FIN-2)', () => {
     expect(lockSpares({ kind: 'GROUP', finished: true }, { keepFinishedOpen: false, recordedExempt: false })).toBe(false)
     expect(lockSpares({ kind: 'RECORDED', finished: false }, { keepFinishedOpen: true, recordedExempt: true })).toBe(true)
     expect(lockSpares({ kind: 'GROUP', finished: false }, { keepFinishedOpen: true, recordedExempt: true })).toBe(false)
+  })
+
+  // S973 (owner 14/12): a platform fee given back = a month that is not paid
+  const ch = (id: string, createdAt: string, status: string, o: { key?: string; refundedAt?: string; dueDate?: string } = {}) => ({
+    id, feeTypeId: 'f', onUnpaid: 'LOCK_LMS', periodKey: o.key ?? '2026-12', createdAt, refundedAt: o.refundedAt ?? null, graceUntil: null as string | null,
+    invoice: { status, dueDate: o.dueDate ?? '2026-12-08T10:00:00Z', totalAmount: 100, paidAmount: status === 'PAID' ? 100 : 0, refundedAmount: o.refundedAt ? 100 : 0 },
+  })
+  const state = (l: ReturnType<typeof ch>[], at = now) => lockState(lockingCharges(l, at), at)
+  it('S973: given back → closed from that moment, even before the due date, until its month ends', () => {
+    const back = ch('a', '2026-12-01T10:00:00Z', 'PAID', { refundedAt: '2026-12-12T10:00:00Z', dueDate: '2026-12-20T10:00:00Z' })
+    expect(state([back])).toMatchObject({ state: 'LOCKED', lockAt: new Date('2026-12-12T10:00:00Z') })
+    expect(state([back], new Date('2026-12-31T21:00:00Z'))).toMatchObject({ state: 'LOCKED' })
+    expect(state([back], new Date('2026-12-31T22:30:00Z'))).toBeNull() // January in Cairo
+    expect(state([ch('a', '2026-12-01T10:00:00Z', 'PAID')])).toBeNull()
+    expect(state([{ ...back, graceUntil: '2026-12-30T10:00:00Z' }])).toBeNull() // opened by staff
+  })
+  it('S973: charged again → closed until the new one is paid, then open; a small part given back closes nothing', () => {
+    const back = ch('a', '2026-12-01T10:00:00Z', 'PAID', { refundedAt: '2026-12-12T10:00:00Z' })
+    const again = state([back, ch('b', '2026-12-13T10:00:00Z', 'ISSUED', { dueDate: '2026-12-20T10:00:00Z' })])
+    expect(again).toMatchObject({ state: 'LOCKED' })
+    expect(again!.due.map((c) => c.id)).toEqual(['b'])
+    expect(state([back, ch('b', '2026-12-13T10:00:00Z', 'PAID')])).toBeNull()
+    expect(givenBack({ status: 'PAID', paidAmount: 100, refundedAmount: 20 })).toBe(false)
+    expect(givenBack({ status: 'PAID', paidAmount: 100, refundedAmount: 80 })).toBe(true)
+  })
+  it('S973: when a period ends', () => {
+    expect(periodEnd('2026-12', now)).toEqual(new Date('2026-12-31T22:00:00Z'))
+    expect(periodEnd('2026-12~abc', now)).toEqual(new Date('2026-12-31T22:00:00Z'))
+    expect(periodEnd('Y:2026', now)).toEqual(new Date('2026-12-31T22:00:00Z'))
+    expect(periodEnd('M:abc', '2026-12-14T10:00:00Z')).toEqual(new Date('2026-12-31T22:00:00Z'))
+    expect(periodEnd('L:x', now)).toBeNull()
   })
 
   // S968 + S970 (owner 14/12)

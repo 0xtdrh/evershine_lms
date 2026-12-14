@@ -203,8 +203,8 @@ function PayFirst() {
       ))}
       <p className="pt-3 font-semibold text-slate-800">{L('When an unpaid fee closes the lessons', 'لما رسم مش مدفوع يقفل الدروس')}</p>
       <label className="flex min-h-[40px] items-center gap-2">
-        <input type="checkbox" className="h-4 w-4" checked={data?.keepFinishedOpen ?? true} disabled={!data || save.isPending} onChange={(e) => save.mutate({ keepFinishedOpen: e.target.checked })} />
-        {L('Courses the student already finished stay open for revision', 'الكورسات اللي الطالب خلّصها تفضل مفتوحة للمراجعة')}
+        <input type="checkbox" className="h-4 w-4" checked={data?.keepFinishedOpen ?? false} disabled={!data || save.isPending} onChange={(e) => save.mutate({ keepFinishedOpen: e.target.checked })} />
+        {L('Keep the courses the student already finished open (off = no lesson shows, old or new)', 'سيب الكورسات اللي الطالب خلّصها مفتوحة (مقفول = مايظهرش أي درس، قديم أو جديد)')}
       </label>
       <label className="flex min-h-[40px] items-center gap-2">
         <input type="checkbox" className="h-4 w-4" checked={data?.walletBeforeLock ?? false} disabled={!data || save.isPending} onChange={(e) => save.mutate({ walletBeforeLock: e.target.checked })} />

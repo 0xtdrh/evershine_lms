@@ -24,7 +24,7 @@ async function family(userId: string) {
   const kids = []
   for (const c of await getChildrenForGuardianUser(userId, 'MONEY')) {
     const lock = await lockCard(c.id, true)
-    if (!lock?.money) continue
+    if (!lock?.money || lock.refunded) continue // S973: a fee given back has no invoice to pay
     const plan = payPlan(lock.money.amount, lock.money.wallet, await minimumTopUp(c.id))
     kids.push({ studentId: c.id, name: c.firstName, state: lock.state, at: lock.at, amount: lock.money.amount, wallet: lock.money.wallet, checking: lock.money.checking, covered: plan.kind === 'WALLET', transfer: plan.topUp })
   }

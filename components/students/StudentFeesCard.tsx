@@ -29,7 +29,7 @@ export function StudentFeesCard({ studentId }: { studentId: string }) {
   const { data: types } = useQuery({ queryKey: ['fee-types'], queryFn: () => fetchApi<FeeType[]>('/api/fee-types'), enabled: can('fees', 'create') })
   const [pick, setPick] = useState('')
   const add = useMutation({
-    mutationFn: () => fetchApi(`/api/students/${studentId}/fees`, { method: 'POST', body: JSON.stringify({ feeTypeId: pick }) }),
+    mutationFn: (id: string) => fetchApi(`/api/students/${studentId}/fees`, { method: 'POST', body: JSON.stringify({ feeTypeId: id }) }),
     onSuccess: () => { notify.success(L('Fee added (its own invoice)', 'الرسم اتضاف (في فاتورة لوحده)')); setPick(''); qc.invalidateQueries({ queryKey: ['student-extra-fees', studentId] }); qc.invalidateQueries({ queryKey: ['student-fees', studentId] }) },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -53,7 +53,8 @@ export function StudentFeesCard({ studentId }: { studentId: string }) {
         {lock && (
           <div data-testid="staff-fee-lock" className={`flex flex-wrap items-center gap-2 rounded-xl border p-2.5 text-xs ${lock.state === 'LOCKED' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
             <Lock className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1 font-semibold">{lock.state === 'LOCKED' ? L(`Lessons closed since ${day(lock.at)}`, `الدروس مقفولة من ${day(lock.at)}`) : lock.grace ? L(`Opened by staff until ${day(lock.at)}`, `مفتوحة من عندنا لحد ${day(lock.at)}`) : L(`Lessons close on ${day(lock.at)}`, `الدروس هتقفل يوم ${day(lock.at)}`)}{lock.money ? ` · ${lock.money.amount.toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : ''}</span>
+            <span className="min-w-0 flex-1 font-semibold">{lock.refunded && !lock.grace ? L(`The platform fee was given back on ${day(lock.at)} — the lessons are closed`, `رسوم المنصة رجعت يوم ${day(lock.at)} — الدروس مقفولة`) : lock.state === 'LOCKED' ? L(`Lessons closed since ${day(lock.at)}`, `الدروس مقفولة من ${day(lock.at)}`) : lock.grace ? L(`Opened by staff until ${day(lock.at)}`, `مفتوحة من عندنا لحد ${day(lock.at)}`) : L(`Lessons close on ${day(lock.at)}`, `الدروس هتقفل يوم ${day(lock.at)}`)}{lock.money ? ` · ${lock.money.amount.toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : ''}</span>
+            {lock.refunded && can('fees', 'create') && <Button size="sm" className="h-9" disabled={add.isPending} onClick={() => add.mutate(lock.feeTypeId)}>{L('Add the fee again', 'ضيف الرسوم تاني')}</Button>}
             {can('fees', 'create') && <Button size="sm" variant="outline" className="h-9 gap-1.5 bg-white" disabled={grace.isPending} onClick={askGrace}><LockOpen className="h-3.5 w-3.5" aria-hidden />{L('Open for a week', 'افتح له أسبوع')}</Button>}
           </div>
         )}
@@ -71,7 +72,7 @@ export function StudentFeesCard({ studentId }: { studentId: string }) {
               <option value="">{L('Add a fee…', 'إضافة رسم…')}</option>
               {active.map((t) => <option key={t.id} value={t.id}>{ar ? t.nameAr : t.nameEn} · {t.amount} {L('EGP', 'ج.م')}</option>)}
             </select>
-            <Button size="sm" className="h-8" disabled={!pick || add.isPending} onClick={() => add.mutate()}>{L('Add', 'إضافة')}</Button>
+            <Button size="sm" className="h-8" disabled={!pick || add.isPending} onClick={() => add.mutate(pick)}>{L('Add', 'إضافة')}</Button>
           </div>
         )}
       </CardContent>

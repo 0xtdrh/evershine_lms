@@ -164,7 +164,10 @@ export async function studentAssignments(studentId: string) {
         })(),
       })
     }
-    out.push({ group: { id: gid, label: `${g?.className ?? ''} ${g?.sectionName ?? ''}`.trim(), courseName: g?.level?.subject?.name ?? '', levelName: g?.level?.name ?? '' }, feeLocked: !!g && lock?.state === 'LOCKED' && (await lock.covers(g)), items })
+    const feeLocked = !!g && lock?.state === 'LOCKED' && (await lock.covers(g))
+    // owner 14/12: closed for the platform fee → the homework still to do is hidden with its lesson; handed-in work and its grade stay
+    const shown = feeLocked ? items.filter((i) => i.status !== 'TODO') : items
+    out.push({ group: { id: gid, label: `${g?.className ?? ''} ${g?.sectionName ?? ''}`.trim(), courseName: g?.level?.subject?.name ?? '', levelName: g?.level?.name ?? '' }, feeLocked, hidden: items.length - shown.length, items: shown })
   }
   return out
 }

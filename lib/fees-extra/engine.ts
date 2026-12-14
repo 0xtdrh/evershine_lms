@@ -11,7 +11,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { createWithInvoiceNumber } from '@/lib/fees/challan-number'
 import { invoiceDueDate, paymentAccountsSnapshot } from '@/lib/fees/payment-settings'
 import { isUniqueConflictOn } from '@/lib/ids/sequence'
-import { activeConsequences, DEFAULT_FEES_SETTINGS, periodKey, RECORDED_ALL, resolveFee, type FeeContext, type FeeFrequency, type FeesSettings, type OnUnpaid } from './rules'
+import { activeConsequences, DEFAULT_FEES_SETTINGS, givenBack, periodKey, RECORDED_ALL, resolveFee, type FeeContext, type FeeFrequency, type FeesSettings, type OnUnpaid } from './rules'
 
 const KEY = 'fees.settings'
 export const getFeesSettings = async (): Promise<FeesSettings> => ({ ...DEFAULT_FEES_SETTINGS, ...(await getSetting<Partial<FeesSettings>>(KEY, DEFAULT_FEES_SETTINGS)) })
@@ -115,7 +115,13 @@ export async function addFee(user: { id: string }, studentId: string, feeTypeId:
   const ctx = await feeContext(studentId, student.enrollments[0]?.classSectionId ?? null)
   const r = resolveFee({ amount: num(t.amount), frequency: t.frequency as FeeFrequency, defaultMode: t.defaultMode, onUnpaid: t.onUnpaid }, t.rules.map((x) => ({ ...x, amount: x.amount === null ? null : num(x.amount) })), ctx)
   const key = periodKey(r.frequency, { date: new Date(), levelId: ctx.LEVEL }) ?? `M:${Date.now().toString(36)}`
-  if (await liveCharge(t.id, studentId, key)) throw new FeeError('Already charged for this period')
+  const live = await liveCharge(t.id, studentId, key)
+  if (live) {
+    // S973: the fee of this period was given back → staff may ask for it again; the old charge keeps its history under another key
+    const inv = await prisma.feeInvoice.findUnique({ where: { id: live.invoiceId }, select: { status: true, paidAmount: true, refundedAmount: true } })
+    if (!inv || !givenBack({ status: inv.status, paidAmount: num(inv.paidAmount), refundedAmount: num(inv.refundedAmount) })) throw new FeeError('Already charged for this period · الرسم ده مطلوب قبل كده عن نفس المدة')
+    await prisma.studentFeeCharge.update({ where: { id: live.id }, data: { periodKey: `${key}~${Date.now().toString(36)}`.slice(0, 40) } })
+  }
   const id = await createFeesInvoice(studentId, [{ feeTypeId: t.id, name: `${t.nameEn} / ${t.nameAr}`, amount: amount ?? r.amount, periodKey: key, onUnpaid: r.onUnpaid }], { issuedBy: user.id, levelId: ctx.LEVEL, academicYear: student.academicYear, label: `Fee — ${t.nameEn}` })
   if (!id) throw new FeeError('Nothing to charge')
   const { autoPay } = await import('@/lib/wallet/engine')

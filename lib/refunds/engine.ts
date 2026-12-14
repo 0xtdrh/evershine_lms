@@ -282,7 +282,7 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
           changes: { status: 'APPROVED', refundNumber, amount, method: r.method, invoiceId: r.invoiceId, withdrawStudent: r.withdrawStudent },
         },
       })
-      return { studentId: r.studentId, method: r.method, amount, requestedById: r.requestedById, refundNumber, withdrewFrom: r.withdrawStudent && inv.classSectionId ? inv.classSectionId : null }
+      return { studentId: r.studentId, invoiceId: r.invoiceId, method: r.method, amount, requestedById: r.requestedById, refundNumber, withdrewFrom: r.withdrawStudent && inv.classSectionId ? inv.classSectionId : null }
     })
     if (out.requestedById !== userId) await notifyUser(out.requestedById, 'Refund approved', `Refund ${out.refundNumber} was approved`, refundId, { title: 'الاسترداد اتوافق عليه', message: `الاسترداد ${out.refundNumber} اتوافق عليه` })
     if (out.withdrewFrom) await notifySeatFreed(out.withdrewFrom)
@@ -292,10 +292,13 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
     {
       const m = Number(out.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })
       const toWallet = out.method === 'WALLET'
+      // S973 (owner 14/12): a month whose platform fee was given back is not paid — its lessons close, and the family is told here
+      const closes = await (await import('@/lib/fees-extra/lock')).refundCloses(out.invoiceId).catch(() => false)
+      const extra = closes ? [' It was the platform fee, so the lessons on the platform are closed for now.', ' دي كانت رسوم المنصة، فالدروس على المنصة مقفولة مؤقتًا.'] : ['', '']
       await notifyFamilies([out.studentId], 'REFUND_DONE', (st) => ({
         title: 'Money refunded', titleAr: 'فلوس رجعت',
-        message: toWallet ? `${m} EGP for ${st.firstName} went back to the wallet (${out.refundNumber}).` : `${m} EGP for ${st.firstName} was given back (${out.refundNumber}).`,
-        messageAr: toWallet ? `رجع ${m} ج.م في محفظة ${st.firstName} (${out.refundNumber}).` : `اترجع ${m} ج.م لـ ${st.firstName} (${out.refundNumber}).`,
+        message: (toWallet ? `${m} EGP for ${st.firstName} went back to the wallet (${out.refundNumber}).` : `${m} EGP for ${st.firstName} was given back (${out.refundNumber}).`) + extra[0],
+        messageAr: (toWallet ? `رجع ${m} ج.م في محفظة ${st.firstName} (${out.refundNumber}).` : `اترجع ${m} ج.م لـ ${st.firstName} (${out.refundNumber}).`) + extra[1],
         relatedId: refundId,
       }))
     }

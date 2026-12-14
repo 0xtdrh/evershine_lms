@@ -468,8 +468,9 @@ export async function studentLessonsOverview(studentId: string) {
     const blocks = await prisma.curriculumBlock.findMany({ where: { sessionId: { in: sessionIds } }, select: { id: true, sessionId: true, audience: true } })
     const done = new Set((await prisma.lessonProgress.findMany({ where: { studentId, sessionId: { in: sessionIds } }, select: { blockId: true } })).map((p) => p.blockId))
     out.push({
-      ...gl, feeLocked,
-      sessions: gl.sessions.map((s) => {
+      ...gl, feeLocked, total: gl.sessions.length, news: feeLocked ? null : gl.news,
+      // owner 14/12: while the platform fee is unpaid no lesson shows at all — old or new, not even its name
+      sessions: feeLocked ? [] : gl.sessions.map((s) => {
         const visible = blocks.filter((b) => b.sessionId === s.id && visibleTo(b.audience, 'STUDENT')).map((b) => b.id)
         const doneCount = visible.filter((b) => done.has(b)).length
         return { ...s, items: visible.length, done: doneCount }
@@ -569,6 +570,6 @@ export async function parentLessonsSummary(studentId: string) {
   return groups.map((g) => ({
     group: g.group, edition: g.edition, feeLocked: g.feeLocked,
     sessions: g.sessions.filter((s) => s.open).map((s) => ({ number: s.number, titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn, objectivesAr: s.objectivesAr, items: s.items, done: s.done })),
-    total: g.sessions.length,
+    total: g.total,
   }))
 }

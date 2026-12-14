@@ -70,7 +70,7 @@ export function periodKey(frequency: FeeFrequency, at: { date: Date; levelId?: s
   }
 }
 
-export interface ChargeLite { onUnpaid: string; graceUntil?: Date | string | null; invoice: { status: string; dueDate: Date | string; totalAmount: number; paidAmount: number } }
+export interface ChargeLite { onUnpaid: string; graceUntil?: Date | string | null; /** S973: the fee of this period was given back then */ refundedAt?: Date | string | null; invoice: { status: string; dueDate: Date | string; totalAmount: number; paidAmount: number } }
 const at = (d: Date | string) => new Date(d).getTime()
 export const isUnpaid = (i: ChargeLite['invoice']) => ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(i.status) && i.totalAmount - i.paidAmount > 0.001
 
@@ -92,8 +92,8 @@ export const LOCK_WARN_DAYS = [3, 1] as const
 /** «Open for a week» */
 export const GRACE_DAYS = 7
 
-/** The moment this unpaid charge closes the lessons: its due date, or the end of the days staff gave. */
-export const lockAt = (c: Pick<ChargeLite, 'graceUntil' | 'invoice'>) => Math.max(at(c.invoice.dueDate), c.graceUntil ? at(c.graceUntil) : 0)
+/** The moment this charge closes the lessons: its due date (or the moment the fee was given back), or the end of the days staff gave. */
+export const lockAt = (c: Pick<ChargeLite, 'graceUntil' | 'invoice' | 'refundedAt'>) => Math.max(c.refundedAt ? at(c.refundedAt) : at(c.invoice.dueDate), c.graceUntil ? at(c.graceUntil) : 0)
 
 const cairoYmd = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
 /** Calendar days (Cairo) from now until that moment: 0 = today. */
@@ -104,7 +104,7 @@ export const daysUntil = (ms: number, now = new Date()) => Math.round((Date.pars
  * closes within 3 days; null = nothing to say. `due` = the charges that cause it (what to pay to open again).
  */
 export function lockState<T extends ChargeLite>(charges: T[], now = new Date()): { state: 'LOCKED' | 'SOON'; lockAt: Date; due: T[] } | null {
-  const open = charges.filter((c) => c.onUnpaid === 'LOCK_LMS' && isUnpaid(c.invoice))
+  const open = charges.filter((c) => c.onUnpaid === 'LOCK_LMS' && (isUnpaid(c.invoice) || !!c.refundedAt))
   const locked = open.filter((c) => lockAt(c) < now.getTime())
   if (locked.length) return { state: 'LOCKED', lockAt: new Date(Math.min(...locked.map(lockAt))), due: locked }
   const soon = open.filter((c) => daysUntil(lockAt(c), now) <= LOCK_WARN_DAYS[0])
@@ -115,6 +115,42 @@ export function lockState<T extends ChargeLite>(charges: T[], now = new Date()):
 /** A group whose lessons stay open although the fee is unpaid: a finished one (setting), or a recorded course without this fee. */
 export function lockSpares(group: { kind?: string | null; finished: boolean }, s: { keepFinishedOpen: boolean; recordedExempt: boolean }) {
   return (group.finished && s.keepFinishedOpen) || (group.kind === 'RECORDED' && s.recordedExempt)
+}
+
+// ── S973 (owner 14/12): a platform fee that was given back = a month that is not paid ─────────────────────────
+
+/** The money of this paid invoice went back to the family (all of it, or most of it when a refund rule keeps a small part). */
+export const givenBack = (i: { status: string; paidAmount: number; refundedAmount: number }) => i.status === 'PAID' && i.paidAmount > 0 && i.refundedAmount > 0.001 && i.refundedAmount * 2 >= i.paidAmount
+
+/** When the period of a charge ends (Cairo midnight): the month, the year; null = no end (a level, once). A fee added by hand counts for its month. */
+export function periodEnd(key: string, createdAt: Date | string): Date | null {
+  const year = /^Y:(\d{4})/.exec(key)
+  if (year) return new Date(Date.UTC(Number(year[1]) + 1, 0, 1) - 2 * 3_600_000)
+  const month = /^(\d{4})-(\d{2})/.exec(key.startsWith('M:') ? cairoYmd(at(createdAt)) : key)
+  return month ? new Date(Date.UTC(Number(month[1]), Number(month[2]), 1) - 2 * 3_600_000) : null
+}
+
+export interface PeriodCharge extends ChargeLite { feeTypeId: string; periodKey: string; createdAt: Date | string; invoice: ChargeLite['invoice'] & { refundedAmount: number } }
+
+/** The refund that still keeps the lessons closed before this charge: same fee, given back, its period not over. */
+export function refundBefore<T extends PeriodCharge>(all: T[], c: Pick<PeriodCharge, 'feeTypeId' | 'createdAt'>, now = new Date()): T | null {
+  const earlier = all.filter((x) => x.feeTypeId === c.feeTypeId && at(x.createdAt) < at(c.createdAt)).sort((a, b) => at(b.createdAt) - at(a.createdAt))
+  const last = earlier.find((x) => !isUnpaid(x.invoice)) // the last one that was paid: still paid, or given back?
+  if (!last?.refundedAt || !givenBack(last.invoice)) return null
+  const end = periodEnd(last.periodKey, last.createdAt)
+  return end && end.getTime() <= now.getTime() ? null : last
+}
+
+/**
+ * What can close the lessons, from ALL the charges of one student (`refundedAt` filled for the platform fees given back):
+ * every unpaid one — already closed when the fee before it was given back — and a given-back one nothing replaced yet.
+ */
+export function lockingCharges<T extends PeriodCharge>(all: T[], now = new Date()): T[] {
+  return all.flatMap((c) => {
+    if (isUnpaid(c.invoice)) return [{ ...c, refundedAt: refundBefore(all, c, now)?.refundedAt ?? null }]
+    const replaced = all.some((x) => x.feeTypeId === c.feeTypeId && at(x.createdAt) > at(c.createdAt))
+    return !replaced && refundBefore(all, { feeTypeId: c.feeTypeId, createdAt: new Date(at(c.createdAt) + 1) }, now) ? [c] : []
+  })
 }
 
 export interface LockSpan { from: Date; to: Date }
@@ -141,7 +177,7 @@ export function dueAfterLock(dueAt: Date, openAt: Date, spans: LockSpan[]): Date
   return new Date(due)
 }
 
-export type LockOutcome = 'EARLY' | 'AFTER_WARNING' | 'AFTER_LOCK' | 'LOCKED' | 'WAITING'
+export type LockOutcome = 'EARLY' | 'AFTER_WARNING' | 'AFTER_LOCK' | 'LOCKED' | 'WAITING' | 'REFUNDED'
 /** S970: how one platform fee ended — paid before any warning / after the warning / only after the lock, or still closed / not due yet. */
 export function lockOutcome(c: { dueDate: Date | string; graceUntil?: Date | string | null; paidAt: Date | string | null }, now = new Date()): LockOutcome {
   const closes = Math.max(at(c.dueDate), c.graceUntil ? at(c.graceUntil) : 0)
@@ -154,9 +190,9 @@ export function lockOutcome(c: { dueDate: Date | string; graceUntil?: Date | str
 export interface FeesSettings {
   /** what the wallet pays first when both are open: the fees or the monthly price */
   payFirst: 'FEES' | 'TUITION'
-  /** S960: an unpaid platform fee never closes the lessons of a course the student already finished (revision) */
+  /** S960: an unpaid platform fee does not close the lessons of a finished course (revision). Off (owner 14/12): while the fee is unpaid no lesson shows, old or new */
   keepFinishedOpen: boolean
   /** S971: one day before the lessons close, a wallet that covers the platform fee pays it by itself (off until the owner says yes) */
   walletBeforeLock: boolean
 }
-export const DEFAULT_FEES_SETTINGS: FeesSettings = { payFirst: 'TUITION', keepFinishedOpen: true, walletBeforeLock: false }
+export const DEFAULT_FEES_SETTINGS: FeesSettings = { payFirst: 'TUITION', keepFinishedOpen: false, walletBeforeLock: false }

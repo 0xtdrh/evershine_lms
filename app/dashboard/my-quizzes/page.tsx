@@ -13,7 +13,7 @@ import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { ListChecks, Loader2, Lock } from 'lucide-react'
 
 interface Item { blockId: string; sessionNumber: number; titleEn: string | null; titleAr: string | null; kind: string; timeLimitMin: number; used: number; allowed: number; inProgress: boolean; waiting: boolean; result: { score: number; max: number; percent: number } | null; passMark: number }
-interface Data { asParent: boolean; studentId: string; groups: { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; items: Item[] }[] }
+interface Data { asParent: boolean; studentId: string; groups: { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; hidden?: number; items: Item[] }[] }
 interface Child { id: string; firstName: string }
 
 export default function MyQuizzesPage() {
@@ -39,6 +39,7 @@ export default function MyQuizzesPage() {
           <Card key={g.group.id}>
             <CardHeader className="pb-2"><CardTitle className="text-base">{g.group.courseName} — {g.group.levelName}</CardTitle><p className="text-xs text-slate-500">{g.group.label}</p></CardHeader>
             <CardContent className="space-y-2">
+              {g.feeLocked && !!g.hidden && <p className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><Lock className="h-4 w-4 shrink-0 text-rose-500" aria-hidden />{L(`Quizzes not done yet (${g.hidden}) show again once the platform fee is paid.`, `الكويزات اللي لسه (${g.hidden}) ترجع تظهر أول ما رسوم المنصة تتدفع.`)}</p>}
               {g.items.map((i) => {
                 const inner = <>
                   <span>

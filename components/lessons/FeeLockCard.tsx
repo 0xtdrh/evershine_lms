@@ -32,15 +32,28 @@ export function FeeLockCard({ studentId = null, enabled = true }: { studentId?: 
   const { money } = lock
   const closed = lock.state === 'LOCKED'
   const fee = L(lock.nameEn, lock.nameAr)
-  const payHref = money ? (isParent ? `/dashboard/fees?pay=${money.invoiceId}` : `/dashboard/fees/${money.invoiceId}`) : null
+  const payHref = money && !lock.refunded ? (isParent ? `/dashboard/fees?pay=${money.invoiceId}` : `/dashboard/fees/${money.invoiceId}`) : null
 
-  if (money?.checking) {
+  if (money?.checking && !lock.refunded) {
     return (
       <section dir={dir} data-testid="fee-lock" data-state="CHECKING" className="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700"><Hourglass className="h-5 w-5" aria-hidden /></span>
         <div>
           <h2 className="font-bold text-sky-900">{L('We got the receipt and are checking it', 'الإيصال وصلنا وبنراجعه')}</h2>
           <p className="mt-0.5 text-sm text-sky-800">{closed ? L('The lessons open by themselves as soon as it is confirmed.', 'الدروس هتفتح لوحدها أول ما يتأكد.') : L('Nothing else is needed from you.', 'مش مطلوب منك حاجة تاني.')}</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (lock.refunded && closed) {
+    return (
+      <section dir={dir} data-testid="fee-lock" data-state="REFUNDED" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600"><Lock className="h-6 w-6" aria-hidden /></span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-rose-900">{L('The lessons are closed for now', 'الدروس مقفولة مؤقتًا')}</h2>
+          <p className="mt-0.5 text-sm text-rose-800">{L(`«${fee}» was given back on ${dayText(lock.at)}, so this period is not paid.`, `«${fee}» رجعت ${dayText(lock.at)}، فالمدة دي مش مدفوعة.`)}</p>
+          <p className="mt-2 text-sm font-semibold text-slate-800">{L('To open them again, ask your branch to add the fee.', 'لو عايز تفتحها تاني، اطلب من الفرع يضيف الرسوم.')}</p>
         </div>
       </section>
     )

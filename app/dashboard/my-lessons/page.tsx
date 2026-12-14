@@ -11,16 +11,26 @@ import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Markdown } from '@/components/curriculum/BlockView'
 import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { BookOpen, CheckCircle2, Loader2, Lock } from 'lucide-react'
 
 interface StudentSession { id: string; number: number; titleEn: string; titleAr: string; open: boolean; current: boolean; inThisGroup: boolean; items: number; done: number; lockedReason?: { en: string; ar: string } | null }
-interface StudentGroup { group: { id: string; label: string; courseName: string; levelName: string; status: string; kind?: string }; feeLocked?: boolean; edition: { number: number } | null; news?: { at: string; added: { number: number; titleEn: string; titleAr: string }[] } | null; access?: { state: string; endsAt: string | null } | null; sessions: StudentSession[] }
+interface StudentGroup { group: { id: string; label: string; courseName: string; levelName: string; status: string; kind?: string }; feeLocked?: boolean; total: number; edition: { number: number } | null; news?: { at: string; added: { number: number; titleEn: string; titleAr: string }[] } | null; access?: { state: string; endsAt: string | null } | null; sessions: StudentSession[] }
 interface ParentGroup { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; total: number; sessions: { number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; items: number; done: number }[] }
 interface MyData { mode: 'STUDENT' | 'PARENT'; kidMode?: boolean; groups: (StudentGroup | ParentGroup)[] }
 interface Child { id: string; firstName: string; lastName: string }
+
+/** Owner 14/12: while the platform fee is unpaid no lesson shows, old or new — one line instead of the list. */
+function HiddenLessons({ n }: { n: number }) {
+  return (
+    <p data-testid="lessons-hidden" className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+      <Lock className="h-4 w-4 shrink-0 text-rose-500" aria-hidden />{L(`${n} lessons show again once the platform fee is paid.`, `${arCount(n, AR_NOUN.lesson)} — ترجع تظهر أول ما رسوم المنصة تتدفع.`)}
+    </p>
+  )
+}
 
 function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) {
   const { t, pick } = useI18n()
@@ -36,7 +46,7 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
                 {g.feeLocked ? <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><Lock className="h-3 w-3" aria-hidden />{L('closed until paid', 'مقفول لحد الدفع')}</span>
                   : finished && open.length > 0 ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{L('finished · open for revision', 'خلص · مفتوح للمراجعة')}</span> : null}
               </CardTitle>
-              <p className="text-xs text-slate-500">{g.group.label} · {t('les.progress', { done: open.filter((s) => s.items > 0 && s.done >= s.items).length, total: g.sessions.length })}</p>
+              <p className="text-xs text-slate-500">{g.group.label}{!g.feeLocked && <> · {t('les.progress', { done: open.filter((s) => s.items > 0 && s.done >= s.items).length, total: g.sessions.length })}</>}</p>
               {g.access?.endsAt && <p className="text-xs text-slate-500">{pick('Subscription until', 'الاشتراك لحد')} {new Date(g.access.endsAt).toLocaleDateString(pick('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>}
               {/* S906 (owner 12/12): new lessons were added to this course (shown 14 days) */}
               {g.news && g.news.added.length > 0 && (
@@ -46,10 +56,10 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
                 </div>
               )}
             </CardHeader>
-            <CardContent className={`grid gap-2 ${kid ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+            {g.feeLocked ? <CardContent><HiddenLessons n={g.total} /></CardContent> : <CardContent className={`grid gap-2 ${kid ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
               {g.sessions.map((s) => {
                 const finished = s.items > 0 && s.done >= s.items
-                const usable = s.open && !g.feeLocked // S960: a closed course never looks open
+                const usable = s.open
                 const title = pick(s.titleEn, s.titleAr) || t('cur.session', { n: s.number })
                 const inner = (
                   <div className={`flex h-full items-start gap-3 rounded-xl border p-3 ${usable ? 'border-indigo-100 bg-white hover:shadow-md' : 'border-slate-100 bg-slate-50 opacity-70'} ${kid ? 'p-4' : ''}`}>
@@ -59,7 +69,7 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
                     <span className="min-w-0">
                       <span className={`block font-semibold text-slate-800 ${kid ? 'text-lg' : 'text-sm'}`}>{title}</span>
                       <span className="block text-xs text-slate-500">
-                        {s.open && g.feeLocked ? L('Closed until the fee is paid', 'مقفول لحد ما الرسوم تتدفع') : !s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : L('Content coming soon', 'المحتوى جاي قريب')}
+                        {!s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : L('Content coming soon', 'المحتوى جاي قريب')}
                         {s.current ? ` · ${t('les.current')}` : ''}
                       </span>
                     </span>
@@ -67,7 +77,7 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
                 )
                 return usable ? <Link key={s.id} href={`/dashboard/my-lessons/${s.id}?g=${g.group.id}`}>{inner}</Link> : <div key={s.id}>{inner}</div>
               })}
-            </CardContent>
+            </CardContent>}
           </Card>
         )
       })}
@@ -83,7 +93,7 @@ function ParentView({ groups }: { groups: ParentGroup[] }) {
         <Card key={g.group.id}>
           <CardHeader className="pb-2">
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">{g.group.courseName} — {g.group.levelName}{g.feeLocked && <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><Lock className="h-3 w-3" aria-hidden />{L('closed until paid', 'مقفول لحد الدفع')}</span>}</CardTitle>
-            <p className="text-xs text-slate-500">{g.group.label} · {t('les.learned')}: {g.sessions.length} / {g.total}</p>
+            <p className="text-xs text-slate-500">{g.group.label}{!g.feeLocked && <> · {t('les.learned')}: {g.sessions.length} / {g.total}</>}</p>
           </CardHeader>
           <CardContent className="space-y-2">
             {g.sessions.map((s) => (
@@ -92,7 +102,7 @@ function ParentView({ groups }: { groups: ParentGroup[] }) {
                 {pick(s.objectivesEn, s.objectivesAr) && <Markdown text={pick(s.objectivesEn, s.objectivesAr)} />}
               </div>
             ))}
-            {!g.sessions.length && <p className="text-sm text-slate-500">{t('les.none')}</p>}
+            {g.feeLocked ? <HiddenLessons n={g.total} /> : !g.sessions.length && <p className="text-sm text-slate-500">{t('les.none')}</p>}
           </CardContent>
         </Card>
       ))}

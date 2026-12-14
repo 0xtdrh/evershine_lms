@@ -28,6 +28,9 @@ interface Suggestion {
   suggested: number
   pending: number
   maxRefundable: number
+  /** S973 */
+  hasGroup?: boolean
+  closesLessons?: boolean
 }
 
 const money = (n: number) => egp(n)
@@ -88,19 +91,19 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
           <p className="text-sm text-muted-foreground">{L('Calculating…', 'بيحسب…')}</p>
         ) : !s.allowed ? (
           <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            {L('Refunds are not allowed for this group (Refunds › Rules).', 'الاسترداد مش مسموح في الجروب ده (الاسترداد › القواعد).')}
+            {s.hasGroup === false ? L('Your refund rules do not allow giving this fee back (Refunds › Rules).', 'قواعد الاسترداد عندك مابتسمحش بترجيع الرسم ده (الاسترداد › القواعد).') : L('Refunds are not allowed for this group (Refunds › Rules).', 'الاسترداد مش مسموح في الجروب ده (الاسترداد › القواعد).')}
           </p>
         ) : (
           <div className="space-y-3 text-sm">
             <div className="space-y-1 rounded-lg border bg-muted/30 p-3">
               <div className="flex justify-between"><span>{L('Paid on this invoice', 'المدفوع على الفاتورة دي')}</span><span className="font-mono">{money(s.netPaid)}</span></div>
-              <div className="flex justify-between">
+              {s.hasGroup !== false && <div className="flex justify-between">
                 <span>
                   {L(`${s.sessionsCounted} session(s)`, arCount(s.sessionsCounted, AR_NOUN.session))} {s.basis === 'OPENED' ? L('lesson(s) opened', 'درس اتفتح') : s.basis === 'HELD' ? L('held', 'اتعملت') : L('attended', 'حضرها')}
                   {s.sessionsInCycle ? ` × ${money(s.perSession)}` : ''}
                 </span>
                 <span className="font-mono">- {money(s.deduction)}</span>
-              </div>
+              </div>}
               <div className="flex justify-between"><span>{L('Admin fee', 'مصاريف إدارية')}</span><span className="font-mono">- {money(s.adminFee)}</span></div>
               <div className="flex justify-between border-t pt-1 font-semibold"><span>{L('Suggested', 'المقترح')}</span><span className="font-mono">{money(s.suggested)}</span></div>
               {s.pending > 0 && <p className="text-xs text-amber-700">{money(s.pending)} {L('already waiting for approval on this invoice.', 'مستني موافقة على الفاتورة دي.')}</p>}
@@ -123,10 +126,11 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
                 <PaymentMethodSelect value={payout} onValueChange={setPayout} />
               </div>
             )}
-            <label className="flex items-center gap-2">
+            {s.closesLessons && <p data-testid="refund-closes" className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">{L('This is the platform fee: once it is given back, the student’s lessons close until it is paid again or its period ends. The family is told.', 'دي رسوم المنصة: أول ما ترجع، دروس الطالب بتقفل لحد ما تتدفع تاني أو مدتها تخلص. والعيلة بتتبلّغ.')}</p>}
+            {s.hasGroup !== false && <label className="flex items-center gap-2">
               <input type="checkbox" checked={withdraw} onChange={(e) => setWithdraw(e.target.checked)} />
               {L('Also remove the student from this group', 'وشيل الطالب من الجروب ده كمان')}
-            </label>
+            </label>}
             <div className="space-y-1">
               <Label>{L('Reason', 'السبب')}</Label>
               <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />

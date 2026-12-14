@@ -261,7 +261,10 @@ export async function studentQuizzes(studentId: string) {
         waiting: atts.some((x) => x.status === 'SUBMITTED'), result: quizScore(atts.filter((x) => x.status === 'GRADED'), data.scoring), passMark: data.passMark,
       })
     }
-    if (items.length) out.push({ group: { id: gid, label: gl.group.label, courseName: gl.group.courseName, levelName: gl.group.levelName }, feeLocked: lock?.state === 'LOCKED' && (await lock.covers(gl.group)), items })
+    if (!items.length) continue
+    const feeLocked = lock?.state === 'LOCKED' && (await lock.covers(gl.group))
+    const shown = feeLocked ? items.filter((i) => i.result || i.waiting) : items // owner 14/12: only what is already done shows while the fee is unpaid
+    out.push({ group: { id: gid, label: gl.group.label, courseName: gl.group.courseName, levelName: gl.group.levelName }, feeLocked, hidden: items.length - shown.length, items: shown })
   }
   return out
 }
