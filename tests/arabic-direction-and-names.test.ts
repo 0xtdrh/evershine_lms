@@ -53,4 +53,11 @@ describe('Arabic screens', () => {
     })
     expect(bad).toEqual([])
   })
+  it('a menu that opens under a button follows the language (end-0, never right-0): the bell was half off the screen in Arabic', () => {
+    const bad: string[] = []
+    for (const f of active) fs.readFileSync(f, 'utf8').split('\n').forEach((l, n) => {
+      if (/\babsolute\b/.test(l) && /\b(right|left)-0\b/.test(l) && /\btop-full\b/.test(l)) bad.push(`${f}:${n + 1}`)
+    })
+    expect(bad).toEqual([])
+  })
 })

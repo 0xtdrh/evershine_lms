@@ -874,7 +874,7 @@ function NotificationBell() {
 
       {open && (
           <div
-            className="motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150 absolute right-0 top-full mt-2 w-96 sm:w-[440px] bg-white border border-slate-200 rounded-2xl shadow-xl z-[9999] overflow-hidden"
+            className="motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150 fixed inset-x-2 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[440px] bg-white border border-slate-200 rounded-2xl shadow-xl z-[9999] overflow-hidden"
           >
             <div className="flex flex-col border-b border-slate-100 bg-slate-50/50">
               <div className="flex items-center justify-between px-4 pt-3.5 pb-2">

@@ -11,7 +11,7 @@ export const queryClient: QueryClient = new QueryClient({
       const status = (e as { status?: number }).status ?? 0
       if (status < 500 || status === 503 || q.state.data !== undefined || q.meta?.quiet) return
       notify.error(L('Some of this page did not load', 'جزء من الصفحة ماحمّلش'), {
-        id: 'load-failed', description: e.message,
+        id: 'load-failed', description: e.message, duration: 30_000, // the screen under it looks empty: time to read it and press
         action: { label: L('Try again', 'جرّب تاني'), onClick: () => { void queryClient.refetchQueries({ type: 'active', predicate: (x) => x.state.status === 'error' }) } },
       })
     },
