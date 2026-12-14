@@ -200,9 +200,9 @@ export default function GroupsSchedulePage() {
       </div>
 
       <div className="no-print flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => move(-1)} aria-label={L('Previous', 'السابق')}><ChevronLeft className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => move(-1)} aria-label={L('Previous', 'السابق')}><ChevronLeft className="h-4 w-4 rtl:rotate-180" /></Button>
         <Button variant="outline" size="sm" className="h-8" onClick={() => setAnchor(iso(new Date()))}>{L('Today', 'النهارده')}</Button>
-        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => move(1)} aria-label={L('Next', 'التالي')}><ChevronRight className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => move(1)} aria-label={L('Next', 'التالي')}><ChevronRight className="h-4 w-4 rtl:rotate-180" /></Button>
         <span className="mr-2 text-sm font-semibold text-slate-800">{periodText}</span>
         {!isTeacher && (
           <FilterSelect value={campus} onChange={(v) => { setCampus(v); setTrack(ALL); setCourse(ALL) }} all={L('All branches', 'كل الفروع')} items={options.campuses} />

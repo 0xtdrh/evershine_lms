@@ -20,7 +20,7 @@ export default function BirthdayCardPage({ params }: { params: Promise<{ student
     <div className="keep-light min-h-screen bg-gray-100 py-6 print:bg-white print:py-0">
       <style>{'@media print { @page { size: A4; margin: 0; } body { background: #fff; } }'}</style>
       <div className="mx-auto mb-4 flex max-w-xl flex-wrap justify-center gap-2 px-4 print:hidden">
-        <Button variant="outline" onClick={() => (history.length > 1 ? history.back() : (window.location.href = '/dashboard'))}><ArrowLeft className="mr-2 h-4 w-4" /> رجوع · Back</Button>
+        <Button variant="outline" onClick={() => (history.length > 1 ? history.back() : (window.location.href = '/dashboard'))}><ArrowLeft className="mr-2 h-4 w-4 rtl:rotate-180" /> رجوع · Back</Button>
         <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> اطبع / احفظ PDF · Print</Button>
       </div>
       {isLoading || !data ? <p className="text-center text-sm text-gray-500">بيحمّل… · Loading…</p> : (

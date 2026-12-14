@@ -426,7 +426,7 @@ export function StudentEnrollmentsPanel({
                           {updateMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                           {L('Save', 'حفظ')}
                         </Button>
-                        <Button size="sm" variant="ghost" className="h-8" onClick={() => setEditingId(null)}>
+                        <Button aria-label={L('Close', 'اقفل')} size="sm" variant="ghost" className="h-8" onClick={() => setEditingId(null)}>
                           <X className="w-3.5 h-3.5" />
                         </Button>
                       </div>
@@ -506,7 +506,7 @@ export function StudentEnrollmentsPanel({
                             >
                               {reEnrollMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7" onClick={() => setReEnrollingId(null)}>
+                            <Button aria-label={L('Close', 'اقفل')} size="sm" variant="ghost" className="h-7" onClick={() => setReEnrollingId(null)}>
                               <X className="w-3 h-3" />
                             </Button>
                           </div>

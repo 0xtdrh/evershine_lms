@@ -48,3 +48,22 @@ export function takeRecentBusy(): boolean {
   return Date.now() - at < KEEP_MS
 }
 export const BUSY_MESSAGE = 'Another operation is running on the same account right now — nothing was saved, try again in a second · فيه عملية تانية على نفس الحساب دلوقتي — مفيش حاجة اتحفظت، جرّب تاني بعد ثانية'
+
+/**
+ * Final test 14/12: a text longer than its column (a short box holds 191 letters) or a number too big for it. Many boxes have no
+ * limit of their own, so the person saw «unexpected error» and the owner got a fault report. `errors.internal()` says it plainly.
+ */
+const tooLong = new Map<string, number>()
+export const isTooLong = (e: unknown) => ['P2000', 'P2020'].includes((e as { code?: string } | null)?.code ?? '')
+export function noteTooLong() {
+  tooLong.set(currentActorId() ?? 'system', Date.now())
+  if (tooLong.size > 500) tooLong.delete(tooLong.keys().next().value as string)
+}
+export function takeRecentTooLong(): boolean {
+  const key = currentActorId() ?? 'system'
+  const at = tooLong.get(key)
+  if (at === undefined) return false
+  tooLong.delete(key)
+  return Date.now() - at < KEEP_MS
+}
+export const TOO_LONG_MESSAGE = 'One of the boxes is too long (a short box takes 191 letters) — nothing was saved, shorten it and try again · فيه خانة مكتوب فيها أطول من المسموح (الخانة القصيرة بتاخد 191 حرف). مفيش حاجة اتسجّلت، قصّرها وجرّب تاني'

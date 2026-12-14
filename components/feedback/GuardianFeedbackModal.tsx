@@ -236,7 +236,7 @@ export function GuardianFeedbackModal() {
               : isLastStep
               ? 'Submit Feedback'
               : 'Next Step'}
-            {!isLastStep && <ChevronRight className="w-4 h-4 ml-2" />}
+            {!isLastStep && <ChevronRight className="w-4 h-4 ml-2 rtl:rotate-180" />}
           </Button>
         </div>
       </div>

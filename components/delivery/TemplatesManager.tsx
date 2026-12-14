@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { L, useI18n } from '@/lib/i18n/client'
+import { ask } from '@/components/ui/confirm-dialog'
 import { MODES, MODE_LABEL, type Mode } from '@/lib/delivery/modes'
 import { patternText } from '@/lib/delivery/templates'
 import { LayoutTemplate, Plus, Trash2, X } from 'lucide-react'
@@ -55,7 +56,7 @@ export function TemplatesManager({ canEdit }: { canEdit: boolean }) {
         {templates.map((t) => (
           <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
             <span><b>{ar && t.nameAr ? t.nameAr : t.name}</b> <span className="ms-2 text-base">{show(t.pattern)}</span> <span className="text-xs text-slate-500">({patternText(t.pattern, ar ? 'ar' : 'en')})</span></span>
-            {canEdit && <button disabled={del.isPending} type="button" aria-label={L('Remove', 'شيل')} className="text-rose-600" onClick={() => del.mutate(t.id)}><Trash2 className="h-4 w-4" /></button>}
+            {canEdit && <button disabled={del.isPending} type="button" aria-label={L('Remove', 'شيل')} className="text-rose-600" onClick={async () => { if (await ask(L('Remove this template?', 'تشيل القالب ده؟'))) del.mutate(t.id) }}><Trash2 className="h-4 w-4" /></button>}
           </div>
         ))}
         {canEdit && (

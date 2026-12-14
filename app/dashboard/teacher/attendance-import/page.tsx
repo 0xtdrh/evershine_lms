@@ -133,7 +133,7 @@ export default function TeacherAttendanceImportPage() {
             href="/dashboard/teacher/attendance"
             className="inline-flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-800 font-medium mb-2 transition-colors"
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
+            <ChevronLeft className="w-3.5 h-3.5 rtl:rotate-180" />
             {L('Back to Attendance', 'رجوع للحضور')}
           </Link>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
@@ -307,7 +307,7 @@ export default function TeacherAttendanceImportPage() {
                     ) : (
                       <>
                         {L('Start Import', 'ابدأ الاستيراد')}
-                        <ArrowRight className="w-4 h-4" />
+                        <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                       </>
                     )}
                   </Button>

@@ -6,6 +6,7 @@ import { withPoolLimits } from './db-url'
 import { withCacheFlush } from './cache/flush-on-write'
 import { withPushOnNotify } from './push/auto'
 import { isDbDownError, noteDbDown } from './db/down'
+import { isTooLong, noteTooLong } from './month-close/refusal'
 
 // WHY singleton: Next.js hot reload creates new module instances on each change.
 // Without this, development exhausts the MySQL connection pool.
@@ -53,7 +54,7 @@ function createPrismaClient(): PrismaClient {
   const watched = base.$extends({
     query: {
       async $allOperations({ args, query }) {
-        try { return await query(args) } catch (e) { if (isDbDownError(e)) noteDbDown(); throw e }
+        try { return await query(args) } catch (e) { if (isDbDownError(e)) noteDbDown(); else if (isTooLong(e)) noteTooLong(); throw e }
       },
     },
   }) as unknown as PrismaClient

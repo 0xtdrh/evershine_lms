@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { L, useI18n } from '@/lib/i18n/client'
+import { ask } from '@/components/ui/confirm-dialog'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import {
@@ -126,7 +127,7 @@ function Rules({ type, opt, canEdit, onDone }: { type: FeeType; opt?: Opt; canEd
       {type.rules.map((rule) => (
         <div key={rule.id} className="flex items-center justify-between rounded border border-slate-100 bg-slate-50 px-2 py-1 text-xs">
           <span>{lab(SCOPE_LABEL[rule.scopeType])}: <b>{nameOf(rule)}</b> → {lab(MODE_LABEL[rule.mode])}{rule.amount !== null ? ` · ${rule.amount} ${L('EGP', 'ج.م')}` : ''}{rule.frequency ? ` · ${lab(FREQUENCY_LABEL[rule.frequency])}` : ''}{rule.onUnpaid ? ` · ${lab(ON_UNPAID_LABEL[rule.onUnpaid])}` : ''}</span>
-          {canEdit && <button disabled={del.isPending} type="button" className="text-rose-500" onClick={() => del.mutate(rule.id)} aria-label="remove"><Trash2 className="h-3.5 w-3.5" /></button>}
+          {canEdit && <button disabled={del.isPending} type="button" className="text-rose-500" onClick={async () => { if (await ask(L('Delete this exception?', 'تمسح الاستثناء ده؟'))) del.mutate(rule.id) }} aria-label={L('Remove', 'شيل')}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
       ))}
       {canEdit && !open && <button type="button" className="text-xs font-semibold text-indigo-700 hover:underline" onClick={() => setOpen(true)}>+ {L('Add an exception', 'إضافة استثناء')}</button>}

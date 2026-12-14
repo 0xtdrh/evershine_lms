@@ -416,7 +416,7 @@ export default function ResetPasswordPage() {
             href="/login"
             className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-slate-600 hover:text-blue-700 transition-colors w-full py-2.5 rounded-xl hover:bg-blue-50"
           >
-            <ArrowLeft className="w-4 h-4" aria-hidden />
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden />
             {L('Back to sign in', 'ارجع لصفحة الدخول')}
           </Link>
         </div>

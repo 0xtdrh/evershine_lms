@@ -86,7 +86,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
               {!d.isActive && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{L('Stopped', 'موقوف')}</span>}
               <span className="ms-auto flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => setCheckFor(checkFor === d.id ? null : d.id)}><Calculator className="me-1 h-4 w-4" />{L('Check a month', 'احسب شهر')}</Button>
-                {canEdit && <Button size="sm" variant="ghost" onClick={() => open(d)}><Pencil className="h-4 w-4" /></Button>}
+                {canEdit && <Button aria-label={L('Edit', 'عدّل')} size="sm" variant="ghost" onClick={() => open(d)}><Pencil className="h-4 w-4" /></Button>}
               </span>
             </div>
             {checkFor === d.id && (
@@ -160,7 +160,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
                   </span>
                 )}
                 {c.kind === 'PER_HOUR' && <><Input type="number" min={0.25} step={0.25} className="h-9 w-20" value={c.hoursPerSession ?? 1} onChange={(e) => setComp(i, { hoursPerSession: Number(e.target.value) })} /><span className="text-xs text-slate-500">{L('hours / session', 'ساعة للحصة')}</span></>}
-                <button type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setF({ ...f, components: f.components.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
+                <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setF({ ...f, components: f.components.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
             <Button size="sm" variant="ghost" onClick={() => setF({ ...f, components: [...f.components, { kind: 'FIXED_MONTHLY', value: 0 }] })}><Plus className="me-1 h-4 w-4" />{L('Add piece', 'ضيف قطعة')}</Button>
@@ -193,7 +193,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
                 <select className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs" value={x.payer} onChange={(e) => setExtra(i, { payer: e.target.value as DealExtra['payer'] })}>
                   <option value="PARTNER">{L('the partner pays', 'الشريك يدفعها')}</option><option value="TECHNOVA">{L('TechNova pays', 'TechNova تدفعها')}</option>
                 </select>
-                <button type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setF({ ...f, extras: (f.extras ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
+                <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setF({ ...f, extras: (f.extras ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
             <Button size="sm" variant="ghost" onClick={() => setF({ ...f, extras: [...(f.extras ?? []), { label: '', amount: 0, per: 'MONTH', payer: 'PARTNER' }] })}><Plus className="me-1 h-4 w-4" />{L('Add extra', 'ضيف إضافة')}</Button>

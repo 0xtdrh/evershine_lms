@@ -81,7 +81,7 @@ export function TeacherPlacesCard({ teacherId }: { teacherId: string }) {
               <select className="h-8 rounded border border-slate-200 px-1" value={e.kind} onChange={(x) => setPeriod(i, { kind: x.target.value as Period['kind'] })}><option value="TEACHER">{L('Instructor', 'مدرب')}</option><option value="TRAINEE">{L('Trainee (no pay)', 'متدرب (من غير مرتب)')}</option></select>
               {L('from', 'من')} <DateInput className="h-8 w-36" value={e.fromDate} onChange={(x) => setPeriod(i, { fromDate: x.target.value })} />
               {L('to', 'لحد')} <DateInput className="h-8 w-36" value={e.toDate ?? ''} onChange={(x) => setPeriod(i, { toDate: x.target.value || null })} />
-              <Button type="button" size="sm" variant="ghost" onClick={() => setD({ ...d, employment: d.employment.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
+              <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" onClick={() => setD({ ...d, employment: d.employment.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
             </div>
           ))}
           <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setD({ ...d, employment: [...d.employment, { employer: 'TECHNOVA', kind: 'TEACHER', fromDate: cairoToday(), toDate: null }] })}><Plus className="h-3 w-3" /> {L('Period', 'فترة')}</Button>

@@ -187,7 +187,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
         className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b bg-gradient-to-r from-indigo-600 to-blue-600 text-white">
           <h2 className="font-black text-lg">{L('Issue Salary Slip', 'اطلع قسيمة مرتب')}</h2>
-          <button onClick={onClose} className="hover:opacity-70"><X className="w-5 h-5" /></button>
+          <button aria-label={L('Close', 'اقفل')} onClick={onClose} className="hover:opacity-70"><X className="w-5 h-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-6 space-y-5">
           {/* Employee search */}
@@ -286,7 +286,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
                   <option value="addition">{L('+ Addition', '+ إضافة')}</option>
                   <option value="deduction">{L('- Deduction', '- خصم')}</option>
                 </select>
-                <button type="button" onClick={() => removeCustomField(i)} className="text-red-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+                <button aria-label={L('Close', 'اقفل')} type="button" onClick={() => removeCustomField(i)} className="text-red-400 hover:text-red-600"><X className="w-4 h-4" /></button>
               </div>
             ))}
           </div>

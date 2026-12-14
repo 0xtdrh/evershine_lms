@@ -102,7 +102,7 @@ export default function CampusProfilePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-4">
-      <Link href="/dashboard/campuses" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="h-4 w-4" /> {L('Branches', 'الفروع')}</Link>
+      <Link href="/dashboard/campuses" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {L('Branches', 'الفروع')}</Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Building2 className="h-5 w-5 text-indigo-600" /> {c.name} <span className="text-sm font-normal text-slate-500">{c.code}</span></h1>
         {canEdit && !editing && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> {L('Edit details', 'عدّل البيانات')}</Button>}

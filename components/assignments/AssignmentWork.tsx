@@ -10,7 +10,7 @@ import { QuestionInput, type PQ } from '@/components/quizzes/QuizPlayer'
 import { CodeBlock } from '@/components/quizzes/CodeBlock'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, retrySave } from '@/lib/api-client'
 import { localizeMessage } from '@/lib/i18n/api-messages'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -81,6 +81,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
   const body = (submit: boolean, codeResults?: TestResult[] | null) => JSON.stringify({ groupId, blockId, studentId: studentId ?? null, text: text || null, links: links.filter(Boolean), files: files.map(({ url: _u, ...f }) => f), answers, code: data?.assignment.kinds.includes('CODE') ? code : undefined, codeResults: codeResults ?? undefined, submit })
 
   const save = useMutation({
+    retry: retrySave,
     mutationFn: async (submit: boolean) => {
       // the author's code tests run in this browser right before handing in
       let res = results

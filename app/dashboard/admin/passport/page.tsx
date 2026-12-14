@@ -137,7 +137,7 @@ function EventScan({ stamp, onClose }: { stamp: Stamp; onClose: () => void }) {
       <p className="text-slate-600">{L('Scan the student card with the camera, or with a USB scanner into the box (it presses Enter by itself).', 'اعمل scan لكارت الطالب بالكاميرا، أو بجهاز scanner في الخانة (هو بيدوس Enter لوحده).')}</p>
       <div className="flex gap-2">
         <Input autoFocus value={code} placeholder="TN-QR-…" onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') scan(code) }} />
-        <Button variant="outline" onClick={() => setCam(true)}><ScanLine className="h-4 w-4" /></Button>
+        <Button aria-label={L('Scan with the camera', 'صوّر بالكاميرا')} variant="outline" onClick={() => setCam(true)}><ScanLine className="h-4 w-4" /></Button>
       </div>
       <div className="max-h-64 space-y-1 overflow-y-auto">{log.map((x, i) => <p key={i} className="text-xs">{x}</p>)}</div>
       <Button variant="outline" onClick={onClose}>{L('Done', 'خلصت')}</Button>

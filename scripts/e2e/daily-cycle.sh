@@ -54,6 +54,8 @@ bad()  { FAIL=$((FAIL+1)); echo "  ❌ $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected '$3', got '$2')"; fi; }
 jq_() { python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null; }
 # S68 (30/11): the body goes through stdin — on Windows an Arabic command-line argument reaches the server as «????»
+# the sign-in token, asked again if the machine was too busy to start the tool (w43, 14/12: an empty token looked like a broken two-step sign-in)
+csrf_() { local x i; for i in 1 2 3 4; do x=$(curl -s "$@" "$B/api/auth/csrf" | sed -n 's/.*"csrfToken":"\([^"]*\)".*/\1/p'); [ -n "$x" ] && break; sleep 1; done; printf '%s' "$x"; }
 api() { if [ -n "${3:-}" ]; then printf '%s' "$3" | curl -s -b "$JAR" -X "$1" -H 'Content-Type: application/json' --data-binary @- "$B$2"; else curl -s -b "$JAR" -X "$1" "$B$2"; fi; }
 
 cleanup() {
@@ -116,7 +118,7 @@ DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL
 fi
 APP_PID=${APP_PID:-$!}
 for i in $(seq 1 120); do [ "$(curl -s -o /dev/null -w '%{http_code}' $B/api/auth/csrf)" = "200" ] && break; sleep 3; done
-tok=$(curl -s -c "$JAR" -b "$JAR" $B/api/auth/csrf | jq_ "d['csrfToken']")
+tok=$(csrf_ -c "$JAR" -b "$JAR" )
 curl -s -o /dev/null -c "$JAR" -b "$JAR" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$tok" --data-urlencode "email=$SA_EMAIL" --data-urlencode "password=E2eAdmin123" --data-urlencode "callbackUrl=$B/dashboard"
 check "super admin logged in" "$(api GET /api/auth/session | jq_ "d['user']['role']")" "SUPER_ADMIN"
 # F14 (29/11): the daily job would move finished months by itself; the earlier sections test the manual step → OFF until 111f
@@ -242,7 +244,7 @@ check "new group is on the next level" "$(M "SELECT levelId FROM ClassSection WH
 echo "== 8. parent portal"
 GJAR="$(mktemp)"
 login_as() { # id pw jar -> prints redirect Location
-  local t; t=$(curl -s -c "$3" -b "$3" $B/api/auth/csrf | jq_ "d['csrfToken']")
+  local t; t=$(csrf_ -c "$3" -b "$3" )
   curl -s -o /dev/null -D - -c "$3" -b "$3" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$t" --data-urlencode "email=$1" --data-urlencode "password=$2" --data-urlencode "callbackUrl=$B/dashboard" | grep -i '^location' | tr -d '\r'
 }
 PHONE=01088880001
@@ -326,7 +328,7 @@ check "new admission after wipe starts at TN/YYYY/0001" "$(api POST /api/student
 
 echo "== 13. login throttling (wrong-password lockout)"
 login_ip() { # id pw ip -> prints redirect Location (fresh cookie jar each time)
-  local j; j=$(mktemp); local t; t=$(curl -s -c "$j" -b "$j" -H "X-Forwarded-For: $3" $B/api/auth/csrf | jq_ "d['csrfToken']")
+  local j; j=$(mktemp); local t; t=$(csrf_ -c "$j" -b "$j" -H "X-Forwarded-For: $3" )
   curl -s -o /dev/null -D - -c "$j" -b "$j" -H "X-Forwarded-For: $3" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$t" --data-urlencode "email=$1" --data-urlencode "password=$2" --data-urlencode "callbackUrl=$B/dashboard" | grep -i '^location' | tr -d '\r'; rm -f "$j"
 }
 M "DELETE FROM LoginAttempt"
@@ -383,7 +385,7 @@ check "old parent password stops working after a new one" "$(R2=$(api POST /api/
 
 echo "== 15. security hardening"
 login_jar() { # id pw jar ip
-  local t; t=$(curl -s -c "$3" -b "$3" -H "X-Forwarded-For: $4" $B/api/auth/csrf | jq_ "d['csrfToken']")
+  local t; t=$(csrf_ -c "$3" -b "$3" -H "X-Forwarded-For: $4" )
   curl -s -o /dev/null -c "$3" -b "$3" -H "X-Forwarded-For: $4" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$t" --data-urlencode "email=$1" --data-urlencode "password=$2" --data-urlencode "callbackUrl=$B/dashboard"
 }
 code_with() { curl -s -o /dev/null -w '%{http_code}' -b "$1" "$B$2"; }
@@ -396,7 +398,7 @@ check "parent session works" "$(code_with "$PJ" /api/me/permissions)" "200"
 check "student session works" "$(code_with "$SJ" /api/me/permissions)" "200"
 # final test X05: a parent who types the phone in Arabic digits signs in too
 # (the phone is sent percent-encoded: Windows curl garbles Arabic characters typed on its command line)
-PJA=$(mktemp); TA=$(curl -s -c "$PJA" -b "$PJA" -H "X-Forwarded-For: 10.0.0.83" $B/api/auth/csrf | jq_ "d['csrfToken']")
+PJA=$(mktemp); TA=$(csrf_ -c "$PJA" -b "$PJA" -H "X-Forwarded-For: 10.0.0.83" )
 curl -s -o /dev/null -c "$PJA" -b "$PJA" -H "X-Forwarded-For: 10.0.0.83" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$TA" --data "email=%D9%A0%D9%A1%D9%A0%D9%A7%D9%A7%D9%A7%D9%A7%D9%A0%D9%A0%D9%A0%D9%A3" --data-urlencode "password=$PW3" --data-urlencode "callbackUrl=$B/dashboard"
 check "X05: sign-in with the phone in Arabic digits works" "$(code_with "$PJA" /api/me/permissions)" "200"
 check "student cannot get an upload signature for staff folders" "$(code_with "$SJ" '/api/upload?folder=students')" "403"
@@ -3251,7 +3253,7 @@ check "a parent may still use an 8-character password" "$(api POST /api/users/re
 echo "== 85. Security part 2: two-step sign-in (on / off, roles, spare codes, reset), idle sign-out (2026-11-06)"
 TOTP() { python -c "import sys,hmac,hashlib,struct,time,base64;s=sys.argv[1];k=base64.b32decode(s+'='*(-len(s)%8));t=int(time.time()//30)+int(sys.argv[2]);m=hmac.new(k,struct.pack('>Q',t),hashlib.sha1).digest();o=m[-1]&15;print('%06d'%((struct.unpack('>I',m[o:o+4])[0]&0x7fffffff)%1000000))" "$1" "${2:-0}"; }
 LOGIN_OTP() { # email pw otp jar ip -> Location header
-  local t; t=$(curl -s -c "$4" -b "$4" -H "X-Forwarded-For: $5" $B/api/auth/csrf | jq_ "d['csrfToken']")
+  local t; t=$(csrf_ -c "$4" -b "$4" -H "X-Forwarded-For: $5" )
   curl -s -o /dev/null -D - -c "$4" -b "$4" -H "X-Forwarded-For: $5" -X POST $B/api/auth/callback/credentials --data-urlencode "csrfToken=$t" --data-urlencode "email=$1" --data-urlencode "password=$2" --data-urlencode "otp=$3" --data-urlencode "callbackUrl=$B/dashboard" | grep -i '^location' | tr -d '\r'
 }
 check "a secretary cannot read or change the sign-in security settings" "$(secapi GET /api/security/settings | jq_ "d['success']")/$(secapi PUT /api/security/settings '{"twoFactorEnabled":true}' | jq_ "d['success']")" "False/False"
@@ -4014,7 +4016,7 @@ echo "== 111. Security part of the final test: signed-out session refused, no se
 SOJ=$(mktemp); login_jar m0admin@e2e.local E2eAdm12345 "$SOJ" 10.0.2.30
 SOCOPY=$(mktemp); cp "$SOJ" "$SOCOPY"
 check "signed in: the session works" "$(curl -s -o /dev/null -w '%{http_code}' -b "$SOJ" $B/api/students?limit=1)" "200"
-SOT=$(curl -s -b "$SOJ" -c "$SOJ" $B/api/auth/csrf | jq_ "d['csrfToken']")
+SOT=$(csrf_ -b "$SOJ" -c "$SOJ" )
 curl -s -o /dev/null -b "$SOJ" -c "$SOJ" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-urlencode "csrfToken=$SOT" --data-urlencode "callbackUrl=$B/login" $B/api/auth/signout
 check "after signing out, a copy of the old session cookie is refused (was valid for 8 h)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$SOCOPY" $B/api/students?limit=1)" "401"
 SO2=$(mktemp); login_jar m0admin@e2e.local E2eAdm12345 "$SO2" 10.0.2.31
@@ -6794,6 +6796,12 @@ M "DELETE FROM CourseBooking WHERE id='e2e-148'"
 check "the «a seat is free» message counts places and children in plain Arabic; the old English finance page is closed and not linked" "$(grep -c 'arCount(seats.free, AR_NOUN.place)' lib/groups/capacity.ts)/$(grep -rl 'accountant/design-docs' app components | wc -l | tr -d ' ')/$(grep -c "accountant/design-docs" lib/security/legacy.ts)" "1/0/1"
 check "«where they stop»: an instructor who may not edit lessons is refused; the secretary keeps the list tab; the students list never goes to the curriculum team" "$(tapi GET /api/learning-follow-up | jq_ "d['success']")/$(secapi GET /api/learning-follow-up | jq_ "d['data']['canQuiet']")/$(grep -c "list: \[\], canQuiet: false" app/api/learning-follow-up/route.ts)" "False/True/1"
 check "old template routes no screen calls are closed: an instructor's old «my announcements» (sent with no approval) and an old list; the documents reports stay open" "$(M "SELECT COUNT(*) FROM Announcement WHERE title='e2e old way'")/$(tapi POST /api/teacher-portal/announcements '{"title":"e2e old way","content":"no approval here","classId":"x"}' | jq_ "d['success']")/$(secapi GET /api/policies | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM Announcement WHERE title='e2e old way'")/$(api GET /api/admin/reports/fees | jq_ "d['success']")" "0/False/False/0/True"
+echo; echo "== 149. a weak net and long texts (final test 14/12, seventh batch)"
+C149=$(M "SELECT id FROM AcademicSubject LIMIT 1"); N149=$(M "SELECT name FROM AcademicSubject WHERE id='$C149'"); L149=$(printf 'a%.0s' $(seq 1 400))
+check "a name longer than its box says so in both languages and nothing changes (it said «unexpected error»)" "$(api PATCH /api/academic-subjects/$C149 "{\"name\":\"$L149\"}" >/dev/null; api GET /api/me/last-refusal | grep -c '"TOO_LONG".*too long.*أطول من المسموح')/$(api GET /api/me/last-refusal | grep -c '"code":null')/$([ "$(M "SELECT name FROM AcademicSubject WHERE id='$C149'")" = "$N149" ] && echo same)" "1/1/same"
+check "a student's score, quiz and homework are sent again on a weak net, and the screen says «saved» only when it is" "$(grep -c useSaveScore components/curriculum/H5PFrame.tsx)/$(grep -c useSaveScore components/curriculum/HtmlFrame.tsx)/$(grep -c 'retry: retrySave' components/quizzes/QuizPlayer.tsx)/$(grep -c 'retry: retrySave' components/assignments/AssignmentWork.tsx)" "2/2/1/1"
+check "one tap never deletes a holiday, an extra session, a price, a fee exception or a shared link without asking" "$(for f in app/dashboard/holidays/page.tsx components/groups/ExtraSessionsPanel.tsx components/one-to-one/OneToOnePrices.tsx app/dashboard/fee-types/page.tsx app/dashboard/passport/page.tsx; do grep -cE 'if \(await ask\(' $f; done | awk '$1>0{n++} END{print n+0}')" "5"
+
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

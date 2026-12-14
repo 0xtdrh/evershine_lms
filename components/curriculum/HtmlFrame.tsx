@@ -13,8 +13,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { L } from '@/lib/i18n/client'
+import { notify } from '@/lib/notify'
+import { ApiError } from '@/lib/api-client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
+import { SaveScoreNote, useSaveScore } from './use-save-score'
 import { CheckCircle2, Maximize2, RotateCcw, XCircle } from 'lucide-react'
 
 interface Ans { id: string; question: string; answer: string; correct: boolean; firstCorrect: boolean; tries: number }
@@ -34,6 +37,8 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
   const [resumed, setResumed] = useState(false)
   const [frameKey, setFrameKey] = useState(0)
   const sent = useRef(0)
+  // S108: the score counted by the server replaces the file's own
+  const saver = useSaveScore<{ server?: boolean; score: number | null; maxScore: number | null }>('/api/h5p/result', (d) => { if (d?.server) setScore({ score: d.score, max: d.maxScore }) })
   const fallback = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<{ state?: unknown; progress?: number; version?: string } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -85,9 +90,7 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
     const now = Date.now()
     if (now - sent.current < 800) return
     sent.current = now
-    fetch('/api/h5p/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, score: s, maxScore: max, completed: true, details: details ?? [] }) })
-      // S108: the score counted by the server replaces the file's own
-      .then((r) => r.json()).then((j) => { if (j?.data?.server) setScore({ score: j.data.score, max: j.data.maxScore }) }).catch(() => undefined)
+    void saver.send({ groupId, blockId, score: s, maxScore: max, completed: true, details: details ?? [] })
   }
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -104,7 +107,9 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
       if (m.type === 'check' && groupId) {
         const c = m as unknown as { k: number; question?: string; answer?: string }
         fetch('/api/h5p/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, k: c.k, question: c.question, answer: c.answer }) })
-          .then((r) => r.json()).then((j) => { if (j?.success) ref.current?.contentWindow?.postMessage({ type: 'tn:verdict', k: c.k, ok: j.data.ok, right: j.data.right }, '*') }).catch(() => undefined)
+          .then((r) => r.json()).then((j) => { if (j?.success) ref.current?.contentWindow?.postMessage({ type: 'tn:verdict', k: c.k, ok: j.data.ok, right: j.data.right }, '*'); else throw new ApiError(j?.error?.message ?? '', 1, 'REFUSED') })
+          // the tap did not arrive: free the option (it stayed dead for good) and say so
+          .catch((e) => { ref.current?.contentWindow?.postMessage({ type: 'tn:verdict-fail', k: c.k }, '*'); notify.error((e instanceof ApiError && e.message) || L('Your answer did not reach us — tap it again', 'إجابتك ماوصلتش، دوس عليها تاني'), { id: 'tn-tap' }) })
       }
     }
     window.addEventListener('message', onMsg)
@@ -144,7 +149,8 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
         <Button type="button" size="sm" variant="ghost" className="min-h-9 gap-1 text-slate-600" onClick={() => void startAgain(true)}><RotateCcw className="h-4 w-4" /> {L('Start again', 'ابدأ من الأول')}</Button>
         {resumed && <span className="text-xs text-sky-700">{L('Continued from where you stopped', 'كمّلت من مكان ما وقفت')}</span>}
         {answers.length > 0 && <span className="text-xs text-slate-600">{L(`Questions answered: ${answers.length} · right first time: ${firstRight}`, `أسئلة اتجاوبت: ${answers.length} · صح من أول مرة: ${firstRight}`)}</span>}
-        {done && <span className="text-xs font-medium text-emerald-700">{score?.max ? `${L('Score', 'الدرجة')}: ${score.score ?? 0} / ${score.max} · ` : ''}{groupId ? L('Done — saved', 'خلصت — اتسجّلت') : L('Preview — not saved', 'معاينة — مش بتتسجل')}</span>}
+        {done && <span className="text-xs font-medium text-emerald-700">{score?.max ? `${L('Score', 'الدرجة')}: ${score.score ?? 0} / ${score.max} · ` : ''}{groupId ? L('Done', 'خلصت') : L('Preview — not saved', 'معاينة — مش بتتسجل')}</span>}
+        {done && groupId && <SaveScoreNote s={saver} />}
         {!groupId && !done && <span className="text-xs text-slate-500">{L('Try as a student: saving works in this tab only, nothing is kept', 'جرّب كطالب: الحفظ شغال في التاب ده بس، ومفيش حاجة بتتسجل')}</span>}
         {answers.length > 0 && <button type="button" className="text-xs font-medium text-[#1E7FA0] underline" onClick={() => setShow(!show)}>{show ? L('Hide my answers', 'اخفي إجاباتي') : L('My answers', 'إجاباتي')}</button>}
       </div>

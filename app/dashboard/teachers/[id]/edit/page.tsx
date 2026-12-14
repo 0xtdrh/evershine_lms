@@ -504,8 +504,8 @@ export default function EditTeacherPage() {
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link href="/dashboard/teachers">
-          <Button variant="outline" size="icon" className="h-9 w-9">
-            <ArrowLeft className="w-4 h-4" />
+          <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon" className="h-9 w-9">
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           </Button>
         </Link>
         <div>
@@ -956,7 +956,7 @@ export default function EditTeacherPage() {
         <FormActionBar>
           <Link href="/dashboard/teachers">
             <Button type="button" variant="outline" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
               {L('Cancel', 'إلغاء')}
             </Button>
           </Link>

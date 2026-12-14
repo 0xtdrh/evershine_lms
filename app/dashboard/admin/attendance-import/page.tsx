@@ -233,7 +233,7 @@ export default function AdminAttendanceImportPage() {
                     ) : (
                       <>
                         Start Ingestion
-                        <ArrowRight className="w-4 h-4" />
+                        <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                       </>
                     )}
                   </Button>

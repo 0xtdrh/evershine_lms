@@ -268,7 +268,7 @@ export function CompulsoryFeedbackBlocker() {
             className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-12 px-8 rounded-xl"
           >
             {isSubmitting ? 'Submitting...' : isLastStep ? 'Submit Feedback' : 'Next Step'}
-            {!isLastStep && <ChevronRight className="w-4 h-4 ml-2" />}
+            {!isLastStep && <ChevronRight className="w-4 h-4 ml-2 rtl:rotate-180" />}
           </Button>
         </div>
       </div>

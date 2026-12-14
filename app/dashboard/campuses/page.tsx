@@ -714,7 +714,7 @@ export default function CampusesPage() {
                         onClick={() => setStudentPage((p) => p - 1)}
                         className="h-8 rounded-lg gap-1 border-gray-200 text-xs font-bold text-gray-500"
                       >
-                        <ArrowLeft className="w-3.5 h-3.5" /> {L('Previous', 'السابق')}
+                        <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" /> {L('Previous', 'السابق')}
                       </Button>
                       <span className="text-[11px] font-bold text-gray-400">
                         {L('Page', 'صفحة')} {studentPage} {L('of', 'من')} {studentsData.pagination.totalPages}
@@ -726,7 +726,7 @@ export default function CampusesPage() {
                         onClick={() => setStudentPage((p) => p + 1)}
                         className="h-8 rounded-lg gap-1 border-gray-200 text-xs font-bold text-gray-500"
                       >
-                        {L('Next', 'التالي')} <ArrowRight className="w-3.5 h-3.5" />
+                        {L('Next', 'التالي')} <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
                       </Button>
                     </div>
                   )}
@@ -838,7 +838,7 @@ export default function CampusesPage() {
                         onClick={() => setTeacherPage((p) => p - 1)}
                         className="h-8 rounded-lg gap-1 border-gray-200 text-xs font-bold text-gray-500"
                       >
-                        <ArrowLeft className="w-3.5 h-3.5" /> {L('Previous', 'السابق')}
+                        <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" /> {L('Previous', 'السابق')}
                       </Button>
                       <span className="text-[11px] font-bold text-gray-400">
                         {L('Page', 'صفحة')} {teacherPage} {L('of', 'من')} {teachersData.pagination.totalPages}
@@ -850,7 +850,7 @@ export default function CampusesPage() {
                         onClick={() => setTeacherPage((p) => p + 1)}
                         className="h-8 rounded-lg gap-1 border-gray-200 text-xs font-bold text-gray-500"
                       >
-                        {L('Next', 'التالي')} <ArrowRight className="w-3.5 h-3.5" />
+                        {L('Next', 'التالي')} <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
                       </Button>
                     </div>
                   )}

@@ -484,7 +484,7 @@ export default function AdmissionsDashboard() {
                               {(canApprove || canDecline) && <Button size="sm" onClick={() => openReviewDialog(req)} className="gap-2">
                                 {L('Review & Assign', 'راجع وسكّن')} <CheckCircle className="w-4 h-4" />
                               </Button>}
-                                {canDeleteRequest && <Button
+                                {canDeleteRequest && <Button aria-label={L('Delete', 'امسح')}
                                   size="sm"
                                   variant="ghost"
                                   className="text-red-600 hover:text-red-700 hover:bg-red-50"

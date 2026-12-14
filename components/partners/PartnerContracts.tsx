@@ -97,11 +97,11 @@ export function PartnerContracts({ p, canEdit, canDelete }: { p: PartnerDetail; 
               <span className="text-xs text-slate-500">{day(c.startDate)} → {c.endDate ? day(c.endDate) : L('no end date', 'من غير نهاية')} · {L('alert', 'تنبيه')} {c.alertDaysBefore} {L('days before', 'يوم قبلها')}</span>
               {canEdit && (
                 <span className="ms-auto flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => open(c)}><Pencil className="h-4 w-4" /></Button>
+                  <Button aria-label={L('Edit', 'عدّل')} size="sm" variant="ghost" onClick={() => open(c)}><Pencil className="h-4 w-4" /></Button>
                   <Button size="sm" variant="outline" disabled={uploading === c.id} onClick={() => { target.current = c.id; fileInput.current?.click() }}>
                     {uploading === c.id ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <Paperclip className="me-1 h-4 w-4" />}{L('Add photo / PDF', 'ضيف صورة / PDF')}
                   </Button>
-                  {canDelete && <Button disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={async () => (await ask(L('Delete this contract and its files?', 'تمسح العقد ده وملفاته؟'))) && del.mutate(c.id)}><Trash2 className="h-4 w-4" /></Button>}
+                  {canDelete && <Button aria-label={L('Delete', 'امسح')} disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={async () => (await ask(L('Delete this contract and its files?', 'تمسح العقد ده وملفاته؟'))) && del.mutate(c.id)}><Trash2 className="h-4 w-4" /></Button>}
                 </span>
               )}
             </div>

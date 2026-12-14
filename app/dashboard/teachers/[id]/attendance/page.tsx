@@ -337,8 +337,8 @@ export default function TeacherAttendancePage() {
       {/* Header */}
       <div className="flex items-center gap-3">
         <Link href="/dashboard/teachers">
-          <Button variant="outline" size="icon" className="h-9 w-9 flex-shrink-0">
-            <ArrowLeft className="w-4 h-4" />
+          <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon" className="h-9 w-9 flex-shrink-0">
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           </Button>
         </Link>
         <div className="min-w-0">
@@ -409,14 +409,14 @@ export default function TeacherAttendancePage() {
 
         {/* Month navigator */}
         <div className="flex items-center justify-between px-5 py-3 border-b bg-gray-50">
-          <Button variant="ghost" size="icon" onClick={prevMonth} className="h-8 w-8">
-            <ChevronLeft className="w-4 h-4" />
+          <Button aria-label={L('Previous', 'اللي قبله')} variant="ghost" size="icon" onClick={prevMonth} className="h-8 w-8">
+            <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
           </Button>
           <div className="text-sm font-bold text-gray-800">
             {MONTH_NAMES[viewMonth]} {viewYear}
           </div>
-          <Button variant="ghost" size="icon" onClick={nextMonth} className="h-8 w-8">
-            <ChevronRight className="w-4 h-4" />
+          <Button aria-label={L('Next', 'اللي بعده')} variant="ghost" size="icon" onClick={nextMonth} className="h-8 w-8">
+            <ChevronRight className="w-4 h-4 rtl:rotate-180" />
           </Button>
         </div>
 

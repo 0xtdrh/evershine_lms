@@ -87,7 +87,7 @@ function Receipt({ id }: { id: string }) {
 
       <div className="mx-auto mb-4 flex max-w-xl flex-wrap justify-center gap-2 px-4 print:hidden">
         <Button variant="outline" onClick={() => history.length > 1 ? history.back() : (window.location.href = '/dashboard')}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> {L('Back', 'رجوع')}
+          <ArrowLeft className="mr-2 h-4 w-4 rtl:rotate-180" /> {L('Back', 'رجوع')}
         </Button>
         <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> {L('Print', 'اطبع')} ({paper})</Button>
         {r.whatsappTo ? (

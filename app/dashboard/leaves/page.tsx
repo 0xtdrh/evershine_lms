@@ -208,7 +208,7 @@ export default function LeavesPage() {
         <Card className="border-l-4 border-emerald-500 bg-emerald-50/80 p-4 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <p className="text-sm text-emerald-800 leading-6">{actionFeedback}</p>
-            <Button size="sm" variant="ghost" className="text-emerald-700 hover:text-emerald-900" onClick={() => setActionFeedback(null)}>
+            <Button aria-label={L('Close', 'اقفل')} size="sm" variant="ghost" className="text-emerald-700 hover:text-emerald-900" onClick={() => setActionFeedback(null)}>
               <X className="w-4 h-4" />
             </Button>
           </div>
@@ -304,7 +304,7 @@ export default function LeavesPage() {
                       className="w-full text-sm rounded-lg border border-slate-300/80 p-3 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all" />
                   </div>
                   <Button type="submit" disabled={isSubmitting} className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-2.5 flex items-center justify-center gap-2">
-                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>{L('Submit Application', 'ابعت الطلب')}</span><ArrowRight className="w-4 h-4" /></>}
+                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>{L('Submit Application', 'ابعت الطلب')}</span><ArrowRight className="w-4 h-4 rtl:rotate-180" /></>}
                   </Button>
                 </form>
               </CardContent>
@@ -346,7 +346,7 @@ export default function LeavesPage() {
                             onClick={() => { setReviewId(r.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
                             {L('Evaluate', 'راجع')}
                           </Button>
-                          <Button disabled={deleteMutation.isPending} size="sm" variant="ghost" className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 h-auto"
+                          <Button aria-label={L('Delete', 'امسح')} disabled={deleteMutation.isPending} size="sm" variant="ghost" className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 h-auto"
                             onClick={async () => { if ((await ask(L('Remove this request and notify the applicant?', 'تشيل الطلب ده وتبلّغ صاحبه؟')))) deleteMutation.mutate(r.id) }}>
                             <Trash2 className="w-4 h-4" />
                           </Button>

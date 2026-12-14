@@ -102,7 +102,7 @@ export default function FeeDownloadPage({ params }: FeeDownloadPageProps) {
       <div className="flex flex-wrap items-center gap-3">
           <Link href={`/dashboard/fees/${id}`} className="inline-flex">
             <Button variant="outline" size="sm" className="gap-2">
-              <ArrowLeft className="h-4 w-4" /> {L('Back', 'رجوع')}
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {L('Back', 'رجوع')}
             </Button>
           </Link>
           <Button variant="secondary" size="sm" className="gap-2" onClick={() => router.refresh()}>

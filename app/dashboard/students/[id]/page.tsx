@@ -250,8 +250,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
       <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white/95 p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link href="/dashboard/students">
-            <Button variant="outline" size="icon" className="h-9 w-9">
-              <ArrowLeft className="w-4 h-4" />
+            <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon" className="h-9 w-9">
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </Link>
           <div>

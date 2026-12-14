@@ -241,7 +241,7 @@ export default function NewTeacherPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/dashboard/teachers">
-          <Button variant="outline" size="icon"><ArrowLeft className="w-4 h-4" /></Button>
+          <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon"><ArrowLeft className="w-4 h-4 rtl:rotate-180" /></Button>
         </Link>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">{L('Add Staff Member', 'ضيف موظف')}</h1>

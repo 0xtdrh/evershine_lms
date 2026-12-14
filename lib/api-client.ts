@@ -40,6 +40,12 @@ export interface ApiFieldError {
  * `fieldErrors` is populated for 400 VALIDATION_ERROR responses, allowing callers
  * to map errors back to individual form fields via react-hook-form's setError.
  */
+/** For a student's answers on a weak net: the same save is tried again 3 times unless the server really refused it. */
+export const retrySave = (tries: number, e: unknown) => {
+  const status = e instanceof ApiError ? e.status : 0
+  return tries < 3 && (status === 0 || status === 408 || status === 429 || status >= 500)
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -166,7 +172,14 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
         }
       }
     } catch {
-      // Non-JSON error body — keep the default message
+      // an empty 500: the route stopped without an answer. Ask why (too long, a closed month…), and never show «Request failed (500)»
+      if (response.status === 500 && typeof window !== 'undefined') {
+        errorMessage = (options.method ?? 'GET').toUpperCase() === 'GET' ? 'This did not load. Try again; if it happens again, tell the administration · دي ماحمّلتش. جرّب تاني، ولو اتكررت بلّغ الإدارة' : 'Something went wrong and it was not saved. Try again; if it happens again, tell the administration · حصلت مشكلة وماتسجّلتش. جرّب تاني، ولو اتكررت بلّغ الإدارة'
+        try {
+          const why = await fetch('/api/me/last-refusal', { credentials: 'include' }).then((r) => r.json())
+          if (why?.data?.message) { errorMessage = why.data.message; code = why.data.code }
+        } catch { /* the general sentence stays */ }
+      }
     }
 
     // final test 14/11: show the server's message in the screen language ("EN · AR" pairs, common English messages)

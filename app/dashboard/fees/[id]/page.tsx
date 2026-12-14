@@ -489,8 +489,8 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 p-4 bg-white rounded-xl border shadow-sm no-print">
         <div className="flex items-center gap-3">
           <Link href="/dashboard/fees">
-            <Button variant="outline" size="icon">
-              <ArrowLeft className="w-4 h-4" />
+            <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon">
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
             </Button>
           </Link>
           <div>
@@ -989,7 +989,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 <div key={index} className="grid grid-cols-[1fr_140px_auto] gap-2">
                   <Input value={item.description} onChange={(e) => setEditItems((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, description: e.target.value } : row))} required />
                   <Input type="number" min="0.01" step="0.01" value={item.amount} onChange={(e) => setEditItems((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, amount: e.target.value } : row))} required />
-                  <Button type="button" variant="outline" size="icon" disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, rowIndex) => rowIndex !== index))}><Trash2 className="w-4 h-4" /></Button>
+                  <Button aria-label={L('Delete', 'امسح')} type="button" variant="outline" size="icon" disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, rowIndex) => rowIndex !== index))}><Trash2 className="w-4 h-4" /></Button>
                 </div>
               ))}
               <Button type="button" variant="outline" size="sm" onClick={() => setEditItems((current) => [...current, { description: '', amount: '' }])}>{L('Add fee item', 'ضيف بند')}</Button>

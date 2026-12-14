@@ -17,6 +17,7 @@ import QRCode from 'qrcode'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { ask } from '@/components/ui/confirm-dialog'
 import { Watermark } from '@/components/curriculum/Watermark'
 import { StampBadge, stampPng } from '@/components/passport/StampBadge'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -265,8 +266,8 @@ export default function PassportPage() {
                 <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 p-2 text-xs">
                   <Input readOnly value={url} className="h-8 flex-1 font-mono text-xs" />
                   <span className="text-slate-500">{L('until', 'لحد')} {day(s.expiresAt, ar)} · {s.views} {L('views', 'مشاهدة')}</span>
-                  <Button size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(url).then(() => notify.success(L('Copied', 'اتنسخ'))) }}><Copy className="h-3 w-3" /></Button>
-                  <Button disabled={stop.isPending} size="sm" variant="ghost" onClick={() => stop.mutate(s.id)}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
+                  <Button aria-label={L('Copy', 'انسخ')} size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(url).then(() => notify.success(L('Copied', 'اتنسخ'))) }}><Copy className="h-3 w-3" /></Button>
+                  <Button aria-label={L('Delete', 'امسح')} disabled={stop.isPending} size="sm" variant="ghost" onClick={async () => { if (await ask(L('Stop this link? Whoever has it cannot open the passport any more.', 'توقّف اللينك ده؟ اللي معاه مش هيقدر يفتح الجواز تاني.'))) stop.mutate(s.id) }}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
                 </div>
               )
             })}

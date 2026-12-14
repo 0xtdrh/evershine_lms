@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
+import { ask as confirmAsk } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -148,7 +149,7 @@ export function ChildOneToOneCard({ studentId }: { studentId: string }) {
                   <p className="font-semibold">{r.students.join(' + ')} · {r.level}</p>
                   <p className="text-slate-600">{r.slots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}`).join('، ')} · {stateText(r.state)}</p>
                 </div>
-                {(r.state === 'OFFERED' || r.state === 'NO_TEACHER') && <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate(r.id)}>{L('Cancel', 'إلغاء')}</Button>}
+                {(r.state === 'OFFERED' || r.state === 'NO_TEACHER') && <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={async () => { if (await confirmAsk(L('Cancel this request?', 'تلغي الطلب ده؟'))) cancel.mutate(r.id) }}>{L('Cancel', 'إلغاء')}</Button>}
               </div>
             ))}
           </CardContent>
@@ -181,7 +182,7 @@ export function ChildOneToOneCard({ studentId }: { studentId: string }) {
                     <select className={sel} value={s.dayOfWeek} onChange={(e) => setSlot(i, { dayOfWeek: Number(e.target.value) })}>{[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{dayName(d)}</option>)}</select>
                     <Input type="time" className="h-9 w-32" value={s.time} onChange={(e) => setSlot(i, { time: e.target.value })} />
                     <select className={sel} value={s.mode} onChange={(e) => setSlot(i, { mode: e.target.value as Slot['mode'] })}><option value="BRANCH">{L('In the branch', 'في الفرع')}</option><option value="ONLINE">{L('Online', 'أونلاين')}</option></select>
-                    {slots.length > 1 && <Button type="button" size="sm" variant="ghost" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
+                    {slots.length > 1 && <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
                   </div>
                 ))}
                 <Button type="button" size="sm" variant="outline" onClick={() => setSlots([...slots, { dayOfWeek: 2, time: '16:00', mode: 'BRANCH' }])}><Plus className="me-1 h-3 w-3" />{L('Another weekly time', 'ميعاد تاني في الأسبوع')}</Button>

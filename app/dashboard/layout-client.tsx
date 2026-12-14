@@ -502,7 +502,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <Link href="/dashboard" className="flex items-center gap-3">
               <AcademyLogo variant="compact" className="h-10" />
             </Link>
-            <button className="md:hidden p-1 rounded-md hover:bg-gray-100" onClick={() => setSidebarOpen(false)}>
+            <button aria-label={L('Close', 'اقفل')} className="md:hidden p-1 rounded-md hover:bg-gray-100" onClick={() => setSidebarOpen(false)}>
               <X className="w-4 h-4 text-gray-500" />
             </button>
           </div>

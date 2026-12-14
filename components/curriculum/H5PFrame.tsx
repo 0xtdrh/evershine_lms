@@ -7,12 +7,15 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { L } from '@/lib/i18n/client'
+import { SaveScoreNote, useSaveScore } from './use-save-score'
 
 export function H5PFrame({ blockId, groupId, height = 640, onSaved }: { blockId: string; groupId?: string | null; height?: number; onSaved?: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [h, setH] = useState(height)
   const [last, setLast] = useState<{ score: number | null; max: number | null } | null>(null)
   const saved = useRef(0)
+  const save = useSaveScore('/api/h5p/result', onSaved)
+  const { send } = save
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (!ref.current || e.source !== ref.current.contentWindow) return
@@ -25,18 +28,18 @@ export function H5PFrame({ blockId, groupId, height = 640, onSaved }: { blockId:
         const now = Date.now()
         if (now - saved.current < 800) return
         saved.current = now
-        fetch('/api/h5p/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, score: m.score ?? null, maxScore: m.max ?? null, completed: !!m.completed }) })
-          .then(() => onSaved?.()).catch(() => undefined)
+        void send({ groupId, blockId, score: m.score ?? null, maxScore: m.max ?? null, completed: !!m.completed })
       }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [blockId, groupId, onSaved])
+  }, [blockId, groupId, send])
   const src = `/api/h5p/${blockId}/play${groupId ? `?g=${encodeURIComponent(groupId)}` : ''}`
   return (
     <div className="space-y-1">
       <iframe ref={ref} src={src} title="H5P" className="w-full rounded-lg border border-slate-200 bg-white" style={{ height: h }} sandbox="allow-scripts allow-popups allow-forms" allow="fullscreen; autoplay" />
-      {last?.max ? <p className="text-xs font-medium text-emerald-700">{L('Score', 'الدرجة')}: {last.score ?? 0} / {last.max}{groupId ? ` · ${L('saved', 'اتسجّلت')}` : ` · ${L('preview — not saved', 'معاينة — مش بتتسجل')}`}</p> : null}
+      {last?.max ? <p className="text-xs font-medium text-emerald-700">{L('Score', 'الدرجة')}: {last.score ?? 0} / {last.max}{groupId ? '' : ` · ${L('preview — not saved', 'معاينة — مش بتتسجل')}`}</p> : null}
+      {groupId && <SaveScoreNote s={save} />}
     </div>
   )
 }

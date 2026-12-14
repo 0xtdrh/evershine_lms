@@ -22,6 +22,8 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const digest = typeof err === 'object' && err !== null && 'digest' in err ? String((err as { digest: unknown }).digest) : ''
     if (/^NEXT_(NOT_FOUND|REDIRECT|HTTP_ERROR_FALLBACK)/.test(digest)) return
+    // a text too long / a closed month is the person's to fix and the screen says so: not a fault to report (final test 14/12)
+    if (['P2000', 'P2020', 'MONTH_LOCKED'].includes(String((err as { code?: unknown } | null)?.code ?? ''))) return
     const { reportError } = await import('./lib/errors/report')
     const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err)
     await reportError({ kind: 'SERVER', where: `${request.method} ${request.path}`, message: digest && !(err instanceof Error) ? `${message} (${digest})` : message })

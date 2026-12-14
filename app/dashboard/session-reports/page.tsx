@@ -91,7 +91,7 @@ function SettingsCard() {
             <div key={p.id} className="flex flex-wrap items-center gap-2">
               <Input className="h-8 w-64" value={p.en} maxLength={80} placeholder={L('English', 'إنجليزي')} onChange={(e) => setPhrase(i, { en: e.target.value })} />
               <Input className="h-8 w-64" dir="rtl" value={p.ar} maxLength={80} placeholder="عربي" onChange={(e) => setPhrase(i, { ar: e.target.value })} />
-              <Button type="button" size="sm" variant="ghost" onClick={() => setS({ ...s, phrases: s.phrases.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4 text-rose-500" /></Button>
+              <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" onClick={() => setS({ ...s, phrases: s.phrases.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4 text-rose-500" /></Button>
             </div>
           ))}
           <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setS({ ...s, phrases: [...s.phrases, { id: `p${Date.now().toString(36)}`, en: '', ar: '' }] })}><Plus className="h-4 w-4" /> {L('Phrase', 'جملة')}</Button>
@@ -102,7 +102,7 @@ function SettingsCard() {
             <div key={c.id} className="flex gap-2">
               <Input className="h-8 text-xs" dir="rtl" placeholder="عربي" value={c.ar} onChange={(e) => setS({ ...s, criteria: s.criteria.map((x, j) => (j === i ? { ...x, ar: e.target.value } : x)) })} />
               <Input className="h-8 text-xs" dir="ltr" placeholder="English" value={c.en} onChange={(e) => setS({ ...s, criteria: s.criteria.map((x, j) => (j === i ? { ...x, en: e.target.value } : x)) })} />
-              <Button type="button" size="sm" variant="ghost" disabled={s.criteria.length < 2} onClick={() => setS({ ...s, criteria: s.criteria.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4 text-rose-500" /></Button>
+              <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" disabled={s.criteria.length < 2} onClick={() => setS({ ...s, criteria: s.criteria.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4 text-rose-500" /></Button>
             </div>
           ))}
           <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setS({ ...s, criteria: [...s.criteria, { id: `c${Date.now().toString(36)}`, en: '', ar: '' }] })}><Plus className="h-4 w-4" /> {L('Add', 'ضيف')}</Button>

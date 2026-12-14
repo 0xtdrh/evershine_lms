@@ -130,7 +130,7 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
                     onClick={() => phoneMutation.mutate({ id: g.id, phone: editing.phone })}>
                     {phoneMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setEditing(null)}>
+                  <Button aria-label={L('Close', 'اقفل')} size="sm" variant="ghost" className="h-8 px-2" onClick={() => setEditing(null)}>
                     <X className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -149,7 +149,7 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
               {g.email && <p className="text-xs text-gray-400">{g.email}</p>}
             </div>
             {canManage && (
-              <Button
+              <Button aria-label={L('Unlink', 'فك الربط')}
                 variant="ghost"
                 size="sm"
                 className="text-red-600 hover:text-red-700 h-8 px-2"

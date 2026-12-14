@@ -67,7 +67,7 @@ export function PartnerPlaces({ p, canEdit }: { p: PartnerDetail; canEdit: boole
             {canEdit && (
               <span className="ms-auto flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => setPricesFor(pricesFor === pl.id ? null : pl.id)}>{L('Special prices', 'أسعار خاصة')}</Button>
-                <Button size="sm" variant="ghost" onClick={() => open(pl)}><Pencil className="h-4 w-4" /></Button>
+                <Button aria-label={L('Edit', 'عدّل')} size="sm" variant="ghost" onClick={() => open(pl)}><Pencil className="h-4 w-4" /></Button>
                 <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(pl)}>{pl.isActive ? L('Stop', 'وقّف') : L('Start', 'شغّل')}</Button>
               </span>
             )}

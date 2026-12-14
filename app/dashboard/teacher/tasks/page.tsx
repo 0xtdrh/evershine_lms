@@ -1161,12 +1161,12 @@ export default function TeacherTasksPage() {
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" className="h-8 w-8 p-0 rounded-lg"
                 onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
               </Button>
               <span className="text-xs sm:text-sm font-semibold text-slate-700 px-2">{page} / {pagination.totalPages}</span>
               <Button variant="outline" size="sm" className="h-8 w-8 p-0 rounded-lg"
                 onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))} disabled={page >= pagination.totalPages}>
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
               </Button>
             </div>
           </div>

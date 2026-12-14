@@ -640,7 +640,7 @@ export default function SalariesPage() {
                             </span>
                           </div>
                           
-                          <Button 
+                          <Button aria-label={L('Print', 'اطبع')} 
                             size="sm" 
                             variant="ghost" 
                             className="h-8 w-8 p-0 text-slate-450 hover:text-indigo-600 hover:bg-indigo-50"

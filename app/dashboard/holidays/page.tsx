@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CalendarOff, Loader2, Trash2 } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { ask } from '@/components/ui/confirm-dialog'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -100,7 +101,7 @@ export default function HolidaysPage() {
                 {' · '}{h.name}
                 <span className="ms-2 text-xs text-slate-500">{h.campus ? h.campus.name : L('Whole company', 'الشركة كلها')}{Array.isArray(h.appliesTo) && h.appliesTo.length ? ` · ${L('off', 'إجازة')}: ${h.appliesTo.map((w) => ({ BRANCH: L('branch sessions', 'حصص الفرع'), ONLINE: L('online sessions', 'حصص الأونلاين'), ONE_TO_ONE: 'One-to-One' } as Record<string, string>)[w] ?? w).join('، ')}` : ''}</span>
               </span>
-              {canDelete && <button disabled={remove.isPending} type="button" className="text-rose-500 hover:text-rose-700" onClick={() => remove.mutate(h.id)} aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button>}
+              {canDelete && <button disabled={remove.isPending} type="button" className="text-rose-500 hover:text-rose-700" onClick={async () => { if (await ask(L('Remove this holiday? Its sessions come back on their normal days.', 'تشيل الإجازة دي؟ حصصها هترجع في مواعيدها العادية.'))) remove.mutate(h.id) }} aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button>}
             </div>
           ))}
         </CardContent>

@@ -147,7 +147,7 @@ function GeneratePLModal({
       >
         <div className="flex items-center justify-between px-6 py-4 border-b bg-gradient-to-r from-teal-600 to-emerald-600 text-white">
           <h2 className="font-black text-lg">{L('Generate P&L Snapshot', 'اعمل كشف أرباح وخسائر')}</h2>
-          <button onClick={onClose} className="hover:opacity-70">
+          <button aria-label={L('Close', 'اقفل')} onClick={onClose} className="hover:opacity-70">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -315,7 +315,7 @@ function PLCard({ statement, onRecreate }: { statement: ProfitLossStatement; onR
           {open ? (
             <ChevronRight className="w-4 h-4 text-gray-400 rotate-90 transition-transform" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-gray-400 transition-transform" />
+            <ChevronRight className="w-4 h-4 text-gray-400 transition-transform rtl:rotate-180" />
           )}
         </div>
       </button>

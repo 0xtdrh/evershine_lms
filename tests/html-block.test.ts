@@ -89,3 +89,17 @@ describe('S84-b resume, versions, modes, upload check', () => {
     expect(c.usesTechNova).toBe(true)
   })
 })
+
+import { ApiError, retrySave } from '@/lib/api-client'
+
+describe('a weak net does not lose the student\'s work (final test 14/12)', () => {
+  it('a tap whose answer never arrived is free to be tapped again', () => {
+    expect(bridgeScript('b1', { mode: 'student', version: 'v' })).toContain("d.type==='tn:verdict-fail'){delete pend[d.k];return}")
+  })
+  it('a save is tried again 3 times on no net / a busy server, never after a real refusal', () => {
+    const e = (status: number) => new ApiError('x', status, 'X')
+    expect([0, 429, 500, 503].map((s) => retrySave(0, e(s)))).toEqual([true, true, true, true])
+    expect([400, 403, 404, 409].map((s) => retrySave(0, e(s)))).toEqual([false, false, false, false])
+    expect(retrySave(3, e(0))).toBe(false)
+  })
+})

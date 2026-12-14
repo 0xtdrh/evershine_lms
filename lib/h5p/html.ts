@@ -79,6 +79,7 @@ document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e
  b.__tn=false;
  rec({id:'s'+n+':'+q.slice(0,40),question:(n?'('+n+') ':'')+q,answer:ans,correct:b.getAttribute('data-ok')==='1'})},true);
 window.addEventListener('message',function(e){var d=e&&e.data;if(d==='tn:done'){window.TechNova.done();return}
+ if(d&&d.type==='tn:verdict-fail'){delete pend[d.k];return}
  if(d&&d.type==='tn:verdict'){var b=pend[d.k];delete pend[d.k];if(!b)return;(d.right||[]).forEach(function(r){var x=document.querySelector('[data-tnk="'+r+'"]');if(x)x.setAttribute('data-ok','1')});
   if(!d.ok)b.setAttribute('data-ok','0');var grp=b.parentNode?b.parentNode.querySelectorAll('[data-ok="?"]'):[];[].forEach.call(grp,function(x){x.setAttribute('data-ok','0')});b.__tn=true;b.click();return}
  if(d&&d.type==='tn:restore'&&!gotRestore){gotRestore=true;restored=d.saved||null;deliver();autoRestore()}});

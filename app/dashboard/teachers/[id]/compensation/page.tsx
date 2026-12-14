@@ -83,7 +83,7 @@ export default function TeacherCompensationPage() {
   return (
     <div className="p-4 sm:p-6 max-w-lg mx-auto space-y-4">
       <Button variant="ghost" size="sm" className="gap-1 text-slate-500 -ml-2" onClick={() => router.back()}>
-        <ChevronLeft className="w-4 h-4" /> {L('Back', 'رجوع')}
+        <ChevronLeft className="w-4 h-4 rtl:rotate-180" /> {L('Back', 'رجوع')}
       </Button>
 
       {isLoading ? (

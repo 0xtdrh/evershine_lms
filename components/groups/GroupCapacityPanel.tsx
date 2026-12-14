@@ -97,7 +97,7 @@ export function GroupCapacityPanel({
                     <div key={g.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2 py-1 text-xs">
                       <span>{g.label} · {slots(g.scheduleSlots)}{g.teacher ? ` · ${g.teacher}` : ''} · {g.free == null ? 'no limit' : `${g.free} free`}{g.campus ? ` · ${g.campus.name}` : ''}</span>
                       <Button size="sm" variant="ghost" className="h-6 gap-1 text-[11px] text-indigo-600" disabled={place.isPending} onClick={() => place.mutate({ studentId: w.student.id, toGroupId: g.id })}>
-                        {L('Put in this group', 'حطه في الجروب ده')} <ArrowRight className="h-3 w-3" />
+                        {L('Put in this group', 'حطه في الجروب ده')} <ArrowRight className="h-3 w-3 rtl:rotate-180" />
                       </Button>
                     </div>
                   ))}

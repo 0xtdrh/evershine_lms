@@ -141,7 +141,7 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
                 <option value="PARTNER">{L('the partner pays', 'الشريك يدفعه')}</option><option value="TECHNOVA">{L('TechNova pays', 'TechNova تدفعه')}</option>
               </select>
               <Input className="h-8 w-48" placeholder={L('Reason', 'السبب')} value={l.reason ?? ''} onChange={(e) => setManual(manual.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)))} />
-              <button type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setManual(manual.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button>
+              <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setManual(manual.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
           <Button size="sm" variant="ghost" onClick={() => setManual([...manual, { label: '', amount: 0, payer: 'TECHNOVA', reason: '' }])}><Plus className="me-1 h-4 w-4" />{L('Add line', 'ضيف بند')}</Button>
@@ -158,7 +158,7 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
         {draft && perms.approve && <Button size="sm" disabled={approve.isPending} onClick={async () => (await ask(L('Approve? The numbers will be frozen.', 'تعتمد؟ الأرقام هتتقفل.'))) && approve.mutate()}><CheckCircle2 className="me-1 h-4 w-4" />{L('Approve', 'اعتمد')}</Button>}
         {draft && <ShareLine partnerId={partnerId} statementId={s.id} canSend={perms.update} />}
         <a href={`/reports/partner-statement/${s.id}`} target="_blank" rel="noopener"><Button size="sm" variant="outline">{L('Print / PDF', 'اطبع / PDF')}</Button></a>
-        {draft && perms.create && <Button disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={async () => (await ask(L('Delete this draft?', 'تمسح المسودة دي؟'))) && del.mutate()}><Trash2 className="h-4 w-4" /></Button>}
+        {draft && perms.create && <Button aria-label={L('Delete', 'امسح')} disabled={del.isPending} size="sm" variant="ghost" className="text-rose-600" onClick={async () => (await ask(L('Delete this draft?', 'تمسح المسودة دي؟'))) && del.mutate()}><Trash2 className="h-4 w-4" /></Button>}
       </div>
       {s.payments.length > 0 && (
         <ul className="space-y-1">

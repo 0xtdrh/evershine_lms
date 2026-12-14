@@ -363,10 +363,10 @@ export default function CourseConfigPage() {
                       <p className="text-xs text-slate-400">{c.code} · {L(`${c._count?.levels ?? 0} levels`, arCount(c._count?.levels ?? 0, { one: 'مستوى', two: 'مستويين', few: 'مستويات' }))}</p>
                     </button>
                     <div className="flex items-center gap-1">
-                      {can('subject_offerings', 'update') && <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEditCourse(c)}>
+                      {can('subject_offerings', 'update') && <Button aria-label={L('Edit', 'عدّل')} size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEditCourse(c)}>
                         <Pencil className="w-3.5 h-3.5 text-slate-500" />
                       </Button>}
-                      {can('subject_offerings', 'delete') && <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setDeleteCourseTarget(c)}>
+                      {can('subject_offerings', 'delete') && <Button aria-label={L('Delete', 'امسح')} size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setDeleteCourseTarget(c)}>
                         <Trash2 className="w-3.5 h-3.5 text-red-500" />
                       </Button>}
                     </div>
@@ -384,7 +384,7 @@ export default function CourseConfigPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <Button variant="ghost" size="sm" className="text-xs -ml-2 mb-1 gap-1 text-slate-500" onClick={() => setSelectedCourseId('')}>
-                <ChevronLeft className="w-3.5 h-3.5" /> {L('Back to courses', 'رجوع للكورسات')}
+                <ChevronLeft className="w-3.5 h-3.5 rtl:rotate-180" /> {L('Back to courses', 'رجوع للكورسات')}
               </Button>
               <CardTitle className="text-base">{L('Levels for', 'مستويات')} {selectedCourse.name}</CardTitle>
             </div>

@@ -948,7 +948,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                               <ArrowRightLeft className="w-3.5 h-3.5" /> {L('Move', 'نقل')}
                             </Button>
                           )}
-                          {canRemoveStudents && <Button
+                          {canRemoveStudents && <Button aria-label={L('Close', 'اقفل')}
                             size="sm" variant="ghost" className="h-6 w-6 p-0"
                             disabled={removeStudentMutation.isPending}
                             onClick={async () => {
@@ -1443,7 +1443,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                       {roomsHere.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.capacity})</option>)}
                     </select>
                   )}
-                  <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setScheduleSlots(scheduleSlots.filter((_, idx) => idx !== i))}>
+                  <Button aria-label={L('Close', 'اقفل')} size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setScheduleSlots(scheduleSlots.filter((_, idx) => idx !== i))}>
                     <X className="w-3.5 h-3.5 text-red-500" />
                   </Button>
                 </div>

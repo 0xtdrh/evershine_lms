@@ -326,7 +326,7 @@ function IssueInvoiceTab() {
                   placeholder="0" />
               </div>
               {items.length > 1 && (
-                <Button variant="ghost" size="icon" onClick={() => setItems(p => p.filter((_, j) => j !== i))}
+                <Button aria-label={L('Delete', 'امسح')} variant="ghost" size="icon" onClick={() => setItems(p => p.filter((_, j) => j !== i))}
                   className="text-red-500 hover:bg-red-50">
                   <Trash2 className="h-4 w-4" />
                 </Button>

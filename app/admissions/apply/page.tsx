@@ -715,7 +715,7 @@ function AdmissionForm() {
           <div className="px-6 py-4 sm:px-8 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 bg-gradient-to-b from-slate-50 to-slate-100">
             {step > 1 ? (
               <Button type="button" variant="outline" onClick={handlePrev} disabled={isSubmitting} className="w-full sm:w-auto border-slate-300 text-slate-700 hover:bg-white transition-all">
-                <ArrowLeft className="w-4 h-4 mr-2" /> {L('Back', 'رجوع')}
+                <ArrowLeft className="w-4 h-4 mr-2 rtl:rotate-180" /> {L('Back', 'رجوع')}
               </Button>
             ) : (
               <Link href="/" className="w-full sm:w-auto">
@@ -728,7 +728,7 @@ function AdmissionForm() {
             {/* 2026-10-23 (live test): was `step < 6` after the form went to 5 steps → the submit button never showed */}
             {step < totalSteps ? (
               <Button type="button" onClick={handleNext} className="w-full sm:w-auto text-white shadow-lg transition-all hover:shadow-xl" style={{ background: 'linear-gradient(135deg, #1B4F8A, #3b82f6)' }}>
-                {L('Next Step', 'الخطوة الجاية')} <ArrowRight className="w-4 h-4 ml-2" />
+                {L('Next Step', 'الخطوة الجاية')} <ArrowRight className="w-4 h-4 ml-2 rtl:rotate-180" />
               </Button>
             ) : (
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto">

@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { L, useI18n } from '@/lib/i18n/client'
+import { ask } from '@/components/ui/confirm-dialog'
 import { MODES, MODE_LABEL, type Mode } from '@/lib/delivery/modes'
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 
@@ -96,7 +97,7 @@ export function VariantsManager({ levelId, variants, selected, onSelect, canEdit
           <p className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
             {L('Used for:', 'بيتستخدم لـ:')} <b>{where(v)}</b>
             {canEdit && <button type="button" className="text-indigo-700" onClick={() => setForm(v)} aria-label={L('Edit', 'تعديل')}><Pencil className="h-3.5 w-3.5" /></button>}
-            {canDelete && <button disabled={del.isPending} type="button" className="text-rose-600" onClick={() => del.mutate(v.id)} aria-label={L('Remove', 'شيل')}><Trash2 className="h-3.5 w-3.5" /></button>}
+            {canDelete && <button disabled={del.isPending} type="button" className="text-rose-600" onClick={async () => { if (await ask(L('Remove this version?', 'تشيل النسخة دي؟'))) del.mutate(v.id) }} aria-label={L('Remove', 'شيل')}><Trash2 className="h-3.5 w-3.5" /></button>}
           </p>
         )
       })()}

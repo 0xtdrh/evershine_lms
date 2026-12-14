@@ -225,7 +225,7 @@ export function AuthLayout({ children, pageType }: AuthLayoutProps) {
                   href={cfg.back.href}
                   className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-blue-700 transition-colors rounded-xl py-1.5 px-3 hover:bg-blue-50"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
                   {cfg.back.label}
                 </Link>
               </motion.div>

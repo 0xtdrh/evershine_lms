@@ -159,7 +159,7 @@ export default function GenerateChallanPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/dashboard/fees">
-          <Button variant="outline" size="icon"><ArrowLeft className="w-4 h-4" /></Button>
+          <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon"><ArrowLeft className="w-4 h-4 rtl:rotate-180" /></Button>
         </Link>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">{L('Generate Fee Challan', 'اعمل فاتورة')}</h1>
@@ -296,7 +296,7 @@ export default function GenerateChallanPage() {
                         min={0}
                       />
                     </div>
-                    <Button
+                    <Button aria-label={L('Delete', 'امسح')}
                       variant="ghost"
                       size="icon"
                       className="h-9 w-9 text-red-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0"

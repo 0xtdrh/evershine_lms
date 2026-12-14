@@ -485,7 +485,7 @@ export default function CalendarPage() {
               onClick={prevMonth}
               className="p-2 hover:bg-white border rounded-xl shadow-sm transition-all"
             >
-              <ChevronLeft className="w-5 h-5 text-gray-600" />
+              <ChevronLeft className="w-5 h-5 text-gray-600 rtl:rotate-180" />
             </button>
             <h2 className="text-lg font-black text-gray-900 tracking-tight">
               {MONTH_NAMES[viewDate.getMonth()]} {viewDate.getFullYear()}
@@ -494,7 +494,7 @@ export default function CalendarPage() {
               onClick={nextMonth}
               className="p-2 hover:bg-white border rounded-xl shadow-sm transition-all"
             >
-              <ChevronRight className="w-5 h-5 text-gray-600" />
+              <ChevronRight className="w-5 h-5 text-gray-600 rtl:rotate-180" />
             </button>
           </div>
 

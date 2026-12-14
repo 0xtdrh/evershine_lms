@@ -135,7 +135,7 @@ export default function TeacherCapabilitiesPage() {
   return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-4">
       <Button variant="ghost" size="sm" className="gap-1 text-slate-500 -ml-2" onClick={() => router.back()}>
-        <ChevronLeft className="w-4 h-4" /> {L('Back', 'رجوع')}
+        <ChevronLeft className="w-4 h-4 rtl:rotate-180" /> {L('Back', 'رجوع')}
       </Button>
 
       {/* Teaching capabilities */}
@@ -155,7 +155,7 @@ export default function TeacherCapabilitiesPage() {
               {qualified.map((q) => (
                 <Badge key={q.id} variant="outline" className="gap-1.5 pr-1">
                   {q.track ? `${L('Track', 'تراك')}: ${q.track.name}` : q.subject ? `${L('Course', 'كورس')}: ${q.subject.name}` : `${q.level?.subject.name} — ${q.level?.name}`}
-                  <button disabled={removeQualifiedMutation.isPending} onClick={() => removeQualifiedMutation.mutate(q.id)} className="hover:text-red-600">
+                  <button aria-label={L('Close', 'اقفل')} disabled={removeQualifiedMutation.isPending} onClick={() => removeQualifiedMutation.mutate(q.id)} className="hover:text-red-600">
                     <X className="w-3 h-3" />
                   </button>
                 </Badge>
@@ -241,7 +241,7 @@ export default function TeacherCapabilitiesPage() {
                     <p className="font-medium text-slate-800">{c.title} <span className="text-xs text-slate-400">({c.type})</span></p>
                     <p className="text-xs text-slate-400">{c.institution}{c.dateObtained ? ` · ${c.dateObtained.slice(0, 10)}` : ''}</p>
                   </div>
-                  <button disabled={removeCredentialMutation.isPending} onClick={() => removeCredentialMutation.mutate(c.id)} className="text-slate-400 hover:text-red-600">
+                  <button aria-label={L('Close', 'اقفل')} disabled={removeCredentialMutation.isPending} onClick={() => removeCredentialMutation.mutate(c.id)} className="text-slate-400 hover:text-red-600">
                     <X className="w-4 h-4" />
                   </button>
                 </div>

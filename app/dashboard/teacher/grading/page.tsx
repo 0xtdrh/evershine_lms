@@ -24,7 +24,7 @@ export default function TeacherGradingRedirectPage() {
         </p>
         <Button className="mt-8 inline-flex items-center justify-center gap-2" onClick={() => router.push('/dashboard/teacher/grade-entry')}>
           Open Grade Entry
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4 rtl:rotate-180" />
         </Button>
       </div>
     </div>

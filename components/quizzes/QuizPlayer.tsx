@@ -9,7 +9,7 @@
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, retrySave } from '@/lib/api-client'
 import { localizeMessage } from '@/lib/i18n/api-messages'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -198,6 +198,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
     return out
   }
   const save = useMutation({
+    retry: retrySave,
     mutationFn: (submit: boolean) => fetchApi<{ status: string; score: number | null }>(`/api/quizzes/attempts/${active!.id}`, { method: 'PUT', body: JSON.stringify({ answers: submit ? fillOrders(answers) : answers, submit }) }),
     onSuccess: (_r, submit) => { dirty.current = false; if (submit) { notify.success(t('hw.handedIn')); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-quizzes'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) } },
     onError: (e: Error) => { notify.error(e.message); qc.invalidateQueries({ queryKey: key }) },

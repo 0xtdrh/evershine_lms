@@ -410,7 +410,7 @@ function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar
             <Input type="time" className="h-9 w-32" value={s.time} onChange={(e) => setSlot(i, { time: e.target.value })} />
             <select className={sel} value={s.mode} onChange={(e) => setSlot(i, { mode: e.target.value as Slot['mode'], roomId: '' })}><option value="BRANCH">{L('In the branch', 'في الفرع')}</option><option value="ONLINE">{L('Online', 'أونلاين')}</option></select>
             {s.mode === 'BRANCH' && !!rooms?.rooms?.length && <select className={sel} value={s.roomId} onChange={(e) => setSlot(i, { roomId: e.target.value })}><option value="">{L('Room', 'القاعة')}</option>{rooms.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
-            {slots.length > 1 && <Button type="button" size="sm" variant="ghost" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
+            {slots.length > 1 && <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
           </div>
         ))}
         <Button type="button" size="sm" variant="outline" onClick={() => setSlots([...slots, { dayOfWeek: 2, time: '16:00', mode: 'BRANCH', roomId: '' }])}><Plus className="me-1 h-3 w-3" />{L('Another weekly time', 'ميعاد تاني في الأسبوع')}</Button>

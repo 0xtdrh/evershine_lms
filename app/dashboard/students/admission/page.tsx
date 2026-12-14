@@ -308,8 +308,8 @@ export default function AdmissionPage() {
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link href="/dashboard/students">
-          <Button variant="outline" size="icon">
-            <ArrowLeft className="w-4 h-4" />
+          <Button aria-label={L('Back', 'رجوع')} variant="outline" size="icon">
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           </Button>
         </Link>
         <div>

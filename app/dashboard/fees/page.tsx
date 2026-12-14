@@ -551,12 +551,12 @@ export default function FeesManagementPage() {
               {((page - 1) * limit) + 1}–{Math.min(page * limit, pagination.total)} {L('of', 'من')} {pagination.total}
             </p>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="h-8 w-8 p-0 border-slate-200">
-                <ChevronLeft className="w-4 h-4" />
+              <Button aria-label={L('Previous', 'اللي قبله')} variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="h-8 w-8 p-0 border-slate-200">
+                <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
               </Button>
               <span className="text-sm font-semibold px-2">{page} / {pagination.totalPages}</span>
-              <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))} disabled={page >= pagination.totalPages} className="h-8 w-8 p-0 border-slate-200">
-                <ChevronRight className="w-4 h-4" />
+              <Button aria-label={L('Next', 'اللي بعده')} variant="outline" size="sm" onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))} disabled={page >= pagination.totalPages} className="h-8 w-8 p-0 border-slate-200">
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
               </Button>
             </div>
           </div>

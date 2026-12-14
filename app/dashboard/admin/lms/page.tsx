@@ -58,7 +58,7 @@ function ToolsCard({ canEdit }: { canEdit: boolean }) {
                 <SelectTrigger className="h-8 w-48 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="INLINE">{L('Inside the lesson', 'جوه الدرس')}</SelectItem><SelectItem value="NEW_TAB">{L('New tab ↗', 'تاب جديد ↗')}</SelectItem></SelectContent>
               </Select>
-              {canEdit && <Button type="button" size="sm" variant="ghost" onClick={() => setRows((xs) => (xs ?? []).filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
+              {canEdit && <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" onClick={() => setRows((xs) => (xs ?? []).filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
             </div>
           ))}
           {canEdit && <div className="flex gap-2">
