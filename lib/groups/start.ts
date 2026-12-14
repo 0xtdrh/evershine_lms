@@ -9,6 +9,7 @@
  * otherwise everyone (or only those who paid enough, when the policy says so).
  */
 
+import { joinQueue } from '@/lib/waiting/engine'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { forChild, notifyFamilies, notifyUsers } from '@/lib/notifications/events'
@@ -198,7 +199,7 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
       }
     }
     if (choice.action === 'WAIT' || (choice.action === 'MOVE' && !toGroup)) {
-      if (g?.level) await prisma.waitingListEntry.create({ data: { studentId, subjectId: g.level.subjectId, levelId: g.levelId, campusId: g.campusId, notes: `Group ${g.className} was cancelled · الجروب اتلغى`, createdById: staff.id } })
+      if (g?.level) await joinQueue({ studentId, subjectId: g.level.subjectId, levelId: g.levelId, campusId: g.campusId, source: 'GROUP_CANCELLED', userId: staff.id })
     }
     await prisma.courseBooking.updateMany({ where: { studentId, classSectionId: groupId, status: { in: ['REVIEW', 'PLACEMENT', 'HOLD', 'WAITING', 'CONFIRMED'] } }, data: { status: 'CANCELLED', reason: `The group was cancelled${toGroup ? `; moved to ${toGroup}` : ''} · الجروب اتلغى${toGroup ? `؛ اتنقل لـ ${toGroup}` : ''}`, holdUntil: null } })
     result.push({ studentId, refunded, action: toGroup ? 'MOVE' : choice.action === 'LEAVE' ? 'LEAVE' : 'WAIT', toGroup })

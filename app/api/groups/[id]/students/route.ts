@@ -9,6 +9,7 @@
  * Otherwise, creates a fresh enrollment as usual.
  */
 
+import { placeInQueue } from '@/lib/waiting/engine'
 import { canSeeGroup } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -16,7 +17,7 @@ import { prisma } from '@/lib/prisma'
 import { generateMissingCycleInvoices } from '@/lib/groups/generate-invoices'
 import { errors, createdResponse, errorResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
-import { groupSeats, queuePosition, waitForGroup, withSeatLock } from '@/lib/groups/capacity'
+import { groupSeats, queuePosition, seatKeptFor, waitForGroup, withSeatLock } from '@/lib/groups/capacity'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import type { Role } from '@prisma/client'
@@ -65,7 +66,8 @@ export async function POST(
   // X07: the check and the insert run together under the group's seat lock (two families, one last seat)
   const seatResult = await withSeatLock(id, async () => {
   const seats = await groupSeats(id)
-  if (seats.full) {
+  // 14/12: a seat kept for this child (an offer waiting for his answer) is his seat
+  if (seats.full && !(seats.max != null && seats.count <= seats.max && (await seatKeptFor(parsed.data.studentId, id)))) {
     if (parsed.data.waitlist) {
       const w = await waitForGroup(parsed.data.studentId, id, session.user.id)
       return { response: createdResponse({ waitlisted: true, entryId: w.id, position: await queuePosition(w.id) }, 'The group is full: the student is on its waiting list') }
@@ -105,15 +107,7 @@ export async function POST(
   // decided yet) is now fulfilled. Must never break adding the student.
   if (group.level) {
     try {
-      await prisma.waitingListEntry.updateMany({
-        where: {
-          studentId: parsed.data.studentId,
-          status: 'WAITING',
-          subjectId: group.level.subjectId,
-          OR: [{ levelId: null }, { levelId: group.levelId }],
-        },
-        data: { status: 'PLACED', placedClassSectionId: id, placedAt: new Date() },
-      })
+      await placeInQueue({ studentId: parsed.data.studentId, subjectId: group.level.subjectId, levelId: group.levelId, groupId: id, userId: session.user.id })
     } catch (err) {
       console.error('[WAITING_LIST_MARK_PLACED]', err)
     }

@@ -15,6 +15,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { getNextStep } from '@/lib/groups/next-step'
+import { byTurn, sourceText } from '@/lib/waiting/rules'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -68,6 +69,7 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
               startDate: true,
               completedAt: true,
               currentCycleNumber: true,
+              kind: true,
               scheduleSlots: true,
               campus: { select: { id: true, name: true } },
               level: {
@@ -83,7 +85,7 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
       waitingListEntries: {
         where: { status: 'WAITING' },
         select: {
-          id: true, notes: true, createdAt: true, campusId: true, classSectionId: true,
+          id: true, notes: true, createdAt: true, campusId: true, classSectionId: true, source: true, priority: true, missedOffers: true, offerUntil: true,
           subject: { select: { id: true, name: true } },
           level: { select: { id: true, name: true } },
         },
@@ -110,11 +112,18 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
     registeredAt: s.admissionDate.toISOString(),
   })
   const shapeWishes = (s: (typeof students)[number]) =>
-    s.waitingListEntries.map((e) => ({
+    [...s.waitingListEntries].sort(byTurn).map((e) => ({
       id: e.id,
       course: e.subject,
       level: e.level,
       notes: e.notes,
+      source: sourceText(e.source),
+      /** TechNova closed the child's group: first in line */
+      first: e.priority > 0,
+      missedOffers: e.missedOffers,
+      turn: { priority: e.priority, createdAt: e.createdAt },
+      /** a seat is kept for him until then */
+      offerUntil: e.offerUntil && e.offerUntil.getTime() > now ? e.offerUntil.toISOString() : null,
       /** Phase A: waiting for this specific (full) group */
       group: e.classSectionId ? groupLabels.get(e.classSectionId) ?? null : null,
       createdAt: e.createdAt.toISOString(),
@@ -135,7 +144,8 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
     if (started.length) continue
 
     if (running.length) {
-      for (const g of running) {
+      // a One-to-One or a recorded course is not a group that waits to start
+      for (const g of running.filter((x) => x.kind === 'GROUP')) {
         const entry = upcomingByGroup.get(g.id) ?? {
           group: {
             id: g.id,
@@ -202,7 +212,7 @@ export async function buildWaitingList(opts: { campusId?: string; studentWhere?:
 
   const wishes = students.flatMap((s) =>
     shapeWishes(s).map((w) => ({ ...w, student: shapeStudent(s) }))
-  )
+  ).sort((a, b) => byTurn(a.turn, b.turn))
 
   // One waiting list per course / level.
   type Bucket = {

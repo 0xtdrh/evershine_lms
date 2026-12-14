@@ -3,6 +3,7 @@
  * PATCH /api/students/[id] — update student details (Admin/Super Admin only)
  */
 
+import { studentLeft } from '@/lib/waiting/engine'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -279,6 +280,9 @@ export async function DELETE(
       },
     })
   })
+
+  // 14/12: he does not wait for a place any more; a seat kept for him goes to the next family
+  await studentLeft(id, session.user.id).catch((e) => console.error('[STUDENT_LEFT_QUEUE]', e))
 
   return successResponse({ id }, 'Student suspended successfully')
 }

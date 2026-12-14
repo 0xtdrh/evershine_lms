@@ -11,6 +11,9 @@
  *   atRiskGroups()     — early alert: running groups whose answers already say the next month will miss students.
  */
 
+import { placeEntry } from '@/lib/waiting/engine'
+import { answerSeat, busyChildren, openSeatOffers, WaitingError } from '@/lib/waiting/offers'
+import { TURN_ORDER } from '@/lib/waiting/rules'
 import { prisma } from '@/lib/prisma'
 import { addDays, cairoToday, cairoYmd, ymdKey } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -106,7 +109,7 @@ async function queueFor(t: { groupId: string; levelId: string; campusId: string 
   const prev = await previousOf(t.groupId)
   return prisma.waitingListEntry.findMany({
     where: { status: 'WAITING', levelId: t.levelId, campusId: t.campusId, OR: [{ classSectionId: null }, { classSectionId: { in: [t.groupId, ...(prev ? [prev] : [])] } }] },
-    select: { id: true, studentId: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 100,
+    select: { id: true, studentId: true, createdAt: true, priority: true }, orderBy: TURN_ORDER, take: 100,
   })
 }
 
@@ -127,14 +130,13 @@ export async function fillGathering(groupId: string): Promise<{ offered: number 
     studentsIn(groupId), prisma.gatherOffer.findMany({ where: { gatheringId: t.id }, select: { entryId: true, status: true, offerUntil: true } }), queueFor(t), gatherSettings(),
     prisma.classSection.findUnique({ where: { id: groupId }, select: { className: true, sectionName: true, scheduleSlots: true } }),
   ])
-  // a child with an open offer for another incomplete group is not asked twice at the same time
-  const busy = (await prisma.gatherOffer.findMany({ where: { status: 'OFFERED', offerUntil: { gt: now }, studentId: { in: queue.map((q) => q.studentId) } }, select: { studentId: true } })).map((o) => o.studentId)
-  // …nor one who already studies this level in another group
-  const placed = (await prisma.studentEnrollment.findMany({ where: { studentId: { in: queue.map((q) => q.studentId) }, status: { in: [...IN_GROUP] }, classSection: { levelId: t.levelId, status: 'ACTIVE' } }, select: { studentId: true } })).map((e) => e.studentId)
+  // a child with an open offer (another incomplete group, or a freed seat in a full one) is not asked twice at the same time,
+  // nor one who already studies this level
+  const busy = [...(await busyChildren(queue.map((q) => q.studentId), t.levelId))]
   // the students of groups that join this one fill seats too
   const joining = (await Promise.all((await prisma.groupGathering.findMany({ where: { joinGroupId: groupId, status: 'OPEN' }, select: { groupId: true } })).map((j) => studentsIn(j.groupId)))).flat().length
   const refused = await refusedThisTime(groupId, (g?.scheduleSlots ?? []) as unknown as VoteSlot[])
-  const next = whoToAsk(queue, { missing: t.minStudents - inGroup.length - joining, openOffers: offers.filter((o) => o.status === 'OFFERED' && o.offerUntil > now).length, asked: offers.map((o) => o.entryId), inGroup: [...inGroup, ...busy, ...placed, ...refused] })
+  const next = whoToAsk(queue, { missing: t.minStudents - inGroup.length - joining, openOffers: offers.filter((o) => o.status === 'OFFERED' && o.offerUntil > now).length, asked: offers.map((o) => o.entryId), inGroup: [...inGroup, ...busy, ...refused] })
   if (!next.length) return { offered: 0 }
   const until = new Date(now.getTime() + s.offerHours * H)
   const made = []
@@ -154,6 +156,14 @@ export async function fillGathering(groupId: string): Promise<{ offered: number 
 
 /** The family or staff (phone) answers a seat offer. `students` = the children this person may answer for (null = staff). */
 export async function answerOffer(i: { offerId?: string; take?: boolean; userId: string; students: string[] | null }) {
+  // a seat freed in a full group (lib/waiting/offers.ts): the same card, the same answer
+  if (i.offerId?.startsWith('w:')) {
+    try {
+      return await answerSeat({ entryId: i.offerId.slice(2), take: !!i.take, userId: i.userId, students: i.students })
+    } catch (e) {
+      throw e instanceof WaitingError ? new GatherError(e.code, e.message, e.status) : e
+    }
+  }
   const o = await prisma.gatherOffer.findUnique({ where: { id: i.offerId } })
   if (!o || (i.students && !i.students.includes(o.studentId))) throw new GatherError('NOT_FOUND', 'Offer not found · العرض مش موجود', 404)
   const ended = () => new GatherError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
@@ -171,7 +181,9 @@ export async function answerOffer(i: { offerId?: string; take?: boolean; userId:
   const { groupSeats, withSeatLock } = await import('./capacity')
   await withSeatLock(o.groupId, async () => {
     const g = await prisma.classSection.findUnique({ where: { id: o.groupId }, select: { status: true, cancelledAt: true } })
-    if (g?.status !== 'ACTIVE' || g.cancelledAt || (await groupSeats(o.groupId)).full) throw ended()
+    // his own kept seat is in the count
+    const seats = await groupSeats(o.groupId)
+    if (g?.status !== 'ACTIVE' || g.cancelledAt || (seats.max != null && seats.count > seats.max)) throw ended()
     await claim('ACCEPTED')
     await enrol(o)
   })
@@ -199,7 +211,7 @@ export async function seatStudent(studentId: string, groupId: string) {
 
 async function enrol(o: { studentId: string; groupId: string; entryId: string }) {
   await seatStudent(o.studentId, o.groupId)
-  await prisma.waitingListEntry.update({ where: { id: o.entryId }, data: { status: 'PLACED', placedClassSectionId: o.groupId, placedAt: new Date(), offerUntil: null } })
+  await placeEntry(o.entryId, o.groupId, null)
   // a booking that was waiting for a place follows the child into the group (the bookings sweep attaches its invoice)
   await prisma.courseBooking.updateMany({ where: { waitingEntryId: o.entryId, status: 'WAITING' }, data: { status: 'HOLD', classSectionId: o.groupId, waitingEntryId: null } })
 }
@@ -382,7 +394,7 @@ export async function atRiskGroups(user: { id: string; role: string; campusId?: 
 export async function familyGathering(studentIds: string[]) {
   if (!studentIds.length) return { offers: [], waiting: [] }
   const [offers, mine, kids] = await Promise.all([
-    prisma.gatherOffer.findMany({ where: { studentId: { in: studentIds }, status: 'OFFERED', offerUntil: { gt: new Date() } }, orderBy: { offerUntil: 'asc' } }),
+    Promise.all([openSeatOffers(studentIds), prisma.gatherOffer.findMany({ where: { studentId: { in: studentIds }, status: 'OFFERED', offerUntil: { gt: new Date() } }, orderBy: { offerUntil: 'asc' }, select: { id: true, studentId: true, groupId: true, offerUntil: true } })]).then((l) => l.flat().sort((a, b) => a.offerUntil.getTime() - b.offerUntil.getTime())),
     prisma.studentEnrollment.findMany({ where: { studentId: { in: studentIds }, status: { in: [...IN_GROUP] } }, select: { studentId: true, classSectionId: true } }),
     prisma.student.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true } }),
   ])

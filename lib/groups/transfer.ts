@@ -14,6 +14,7 @@
  *    keep their share of the counted sessions only
  */
 
+import { placeInQueue } from '@/lib/waiting/engine'
 import { transferClosed } from './transfer-lock'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import type { Prisma } from '@prisma/client'
@@ -404,10 +405,7 @@ export async function executeTransfer(input: ExecuteTransferInput): Promise<Exec
 
       // ── waiting list: a wish for the new group's course is fulfilled ──
       if (p.to.course) {
-        await tx.waitingListEntry.updateMany({
-          where: { studentId: input.studentId, status: 'WAITING', subjectId: p.to.course.id, OR: [{ levelId: null }, { levelId: p.to.levelId }] },
-          data: { status: 'PLACED', placedClassSectionId: input.toClassSectionId, placedAt: new Date() },
-        })
+        await placeInQueue({ studentId: input.studentId, subjectId: p.to.course.id, levelId: p.to.levelId, groupId: input.toClassSectionId, userId: input.userId }, tx)
       }
 
       const transfer = await tx.groupTransfer.create({

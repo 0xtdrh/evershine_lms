@@ -3,6 +3,7 @@
  * Engine: lib/groups/gathering.ts. Only groups that HAVE a minimum (group policies) are touched.
  */
 
+import { byTurn } from '@/lib/waiting/rules'
 import { z } from 'zod'
 import { daysBetween } from './start-rules'
 
@@ -38,14 +39,14 @@ export function riskOf(a: Answers, min: number | null): { expected: number; miss
   return { expected, missing, atRisk: missing > 0 }
 }
 
-export interface WaitingEntry { id: string; studentId: string; createdAt: Date }
+export interface WaitingEntry { id: string; studentId: string; createdAt: Date; /** 1 = we closed the child's group: first (lib/waiting/rules.ts) */ priority?: number }
 
 /** The next families to ask, oldest first: never asked for this group, not in it, and no more open offers than empty seats. */
 export function whoToAsk(entries: WaitingEntry[], i: { missing: number; openOffers: number; asked: string[]; inGroup: string[] }): WaitingEntry[] {
   const asked = new Set(i.asked)
   const seen = new Set(i.inGroup)
   const out: WaitingEntry[] = []
-  for (const e of [...entries].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
+  for (const e of [...entries].sort(byTurn)) {
     if (out.length >= i.missing - i.openOffers) break
     if (asked.has(e.id) || seen.has(e.studentId)) continue
     seen.add(e.studentId) // the same child waiting twice is asked once

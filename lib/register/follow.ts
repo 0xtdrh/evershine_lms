@@ -3,7 +3,7 @@
  * Engine: lib/register/follow-engine.ts.
  * - «help me choose»: one call task per family every HELP_ME_EVERY_H hours.
  * - S417 «finish your registration»: a family that stopped, once, RESUME_AFTER_H hours after its last step, within a week.
- * - S421 the queue moves by itself: a freed seat is offered to the first family in line for N hours, then to the next.
+ * - S421 the queue moves by itself: rules in lib/waiting/rules.ts since 14/12.
  * - S422 where people stop: per way in (family account / branch desk).
  */
 import { z } from 'zod'
@@ -29,33 +29,6 @@ export function resumeDue(r: { guardianId: string | null; finishedAt: Date | nul
   if (!r.guardianId || r.finishedAt || r.remindedAt || !r.stepAt) return false
   if (now.getTime() - r.stepAt.getTime() < RESUME_AFTER_H * H) return false
   return now.getTime() - r.createdAt.getTime() <= RESUME_WITHIN_DAYS * 24 * H
-}
-
-// ── S421 ─────────────────────────────────────────────────────────────────────
-
-export type QueueEntry = { id: string; createdAt: Date; offeredAt: Date | null; offerUntil: Date | null; family: boolean }
-
-/** An offer still waiting for the family's answer. */
-export const offerOpen = (e: Pick<QueueEntry, 'offerUntil'>, now: Date) => !!e.offerUntil && e.offerUntil.getTime() > now.getTime()
-
-/**
- * Who gets the freed seats now: the first entries in line (oldest first) that were never offered a seat, as many as the
- * free seats. `freeSeats` comes from groupSeats, which already counts the open offers as taken (null = no limit = all). An entry the staff added by hand (not from a family booking) stops the line —
- * the staff decide for it (owner question 3 parked; default = staff keep their own entries).
- */
-export function whoToOffer(queue: QueueEntry[], freeSeats: number | null, now: Date): string[] {
-  const line = [...queue].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-  let room = freeSeats ?? line.length
-  const out: string[] = []
-  for (const e of line) {
-    if (room <= 0) break
-    if (offerOpen(e, now)) continue
-    if (e.offeredAt) continue // offered before and let it pass: never offered again (the family can still ask the branch)
-    if (!e.family) break
-    out.push(e.id)
-    room--
-  }
-  return out
 }
 
 // ── S422 ─────────────────────────────────────────────────────────────────────

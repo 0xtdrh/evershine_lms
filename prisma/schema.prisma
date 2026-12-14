@@ -3805,6 +3805,15 @@ model WaitingListEntry {
   /// د6 S421: a freed seat offered to this (first) family until offerUntil; the seat counts as taken for others meanwhile
   offeredAt            DateTime?
   offerUntil           DateTime?
+  /// Waiting list batch 1 (14/12): where it came from (lib/waiting/rules.ts SOURCES); null = before this batch
+  source               String?           @db.VarChar(20)
+  /// 1 = TechNova cancelled the child's group: first in line
+  priority             Int               @default(0)
+  /// offers that ended with no answer (2 = a phone call)
+  missedOffers         Int               @default(0)
+  /// why it left (lib/waiting/rules.ts LEAVE_REASONS)
+  leftReason           String?           @db.VarChar(20)
+  leftAt               DateTime?
   createdById          String
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
@@ -3818,6 +3827,23 @@ model WaitingListEntry {
   @@index([studentId, status])
   @@index([campusId, status])
   @@index([classSectionId, status])
+}
+
+/// Waiting list batch 1 (14/12): what happened to one child in the queue (lib/waiting/engine.ts). Plain ids on purpose.
+model WaitingEvent {
+  id        String   @id @default(cuid())
+  entryId   String   @db.VarChar(40)
+  studentId String   @db.VarChar(40)
+  /// JOIN | OFFER | TAKE | REFUSE | MISS | PLACE | LEAVE | BACK
+  kind      String   @db.VarChar(10)
+  /// source, group, until, reason …
+  detail    Json?
+  /// null = the system
+  userId    String?  @db.VarChar(40)
+  createdAt DateTime @default(now())
+
+  @@index([entryId, createdAt])
+  @@index([studentId, createdAt])
 }
 
 /// Failed sign-in attempts, used to slow down password guessing

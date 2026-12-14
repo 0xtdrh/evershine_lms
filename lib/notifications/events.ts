@@ -117,6 +117,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'REGISTER_WELCOME', label: 'Welcome card', description: 'Parent: the booking is confirmed — first session, place + map, what to bring (registration د5; WhatsApp too when connected)', audience: 'PARENT' },
   { key: 'REGISTER_RESUME', label: 'Finish your registration', description: 'Parent: started registering a child a day ago and did not finish — once, with the link (registration د6 S417; WhatsApp too when connected)', audience: 'PARENT' },
   { key: 'SEAT_OFFER', label: 'A seat is free for you', description: 'Parent: first in the queue of a full group — the seat waits for them for some hours, then goes to the next family (registration د6 S421; WhatsApp too)', audience: 'PARENT' },
+  { key: 'WAITING_CALL', label: 'Waiting list: call the family', description: 'Office: a seat is kept for a child whose family has no account, or two offers passed with no answer', audience: 'STAFF' },
   { key: 'GROUP_GATHERING', label: 'Completing a group', description: 'Parent: next month misses students — the seat is kept without an invoice, or a free seat is offered to a waiting child', audience: 'PARENT' },
   { key: 'GROUP_GATHERING_STAFF', label: 'Next month misses students', description: 'Office: a next month under its minimum, and the day its wait ends', audience: 'STAFF' },
   { key: 'SCHEDULE_PERIOD', label: 'Temporary times', description: 'Parent and student: the group times for a period (sent days before + the day before), and «back to the normal times» after it (1-ج)', audience: 'PARENT' },

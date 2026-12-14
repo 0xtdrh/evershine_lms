@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { answersForStep, helpMeAllowed, helpMeSchema, offerOpen, resumeDue, stopsByMode, whoToOffer, type QueueEntry } from '@/lib/register/follow'
+import { answersForStep, helpMeAllowed, helpMeSchema, resumeDue, stopsByMode } from '@/lib/register/follow'
 import { DEFAULT_ARTICLES } from '@/lib/support/faq-defaults'
 import { mergeSettings } from '@/lib/register/settings'
 
 const now = new Date('2026-12-07T12:00:00Z')
 const ago = (h: number) => new Date(now.getTime() - h * 3_600_000)
-const later = (h: number) => new Date(now.getTime() + h * 3_600_000)
 
 describe('registration د6 — «help me choose»', () => {
   it('one call task a day per family', () => {
@@ -33,26 +32,8 @@ describe('registration د6 — S417 «finish your registration»', () => {
   })
 })
 
-describe('registration د6 — S421 the queue moves by itself', () => {
-  const e = (id: string, h: number, p: Partial<QueueEntry> = {}): QueueEntry => ({ id, createdAt: ago(h), offeredAt: null, offerUntil: null, family: true, ...p })
-  it('the first in line gets the free seat; two seats → the first two', () => {
-    expect(whoToOffer([e('b', 2), e('a', 5)], 1, now)).toEqual(['a'])
-    expect(whoToOffer([e('a', 5), e('b', 2), e('c', 1)], 2, now)).toEqual(['a', 'b'])
-  })
-  it('an open offer is skipped (its seat is already counted taken); an ended one never comes back', () => {
-    expect(whoToOffer([e('a', 5, { offeredAt: ago(1), offerUntil: later(5) }), e('b', 2)], 1, now)).toEqual(['b'])
-    expect(whoToOffer([e('a', 5, { offeredAt: ago(30), offerUntil: null }), e('b', 2)], 1, now)).toEqual(['b'])
-  })
-  it('no free seat → nobody; an entry the staff added stops the line (they decide)', () => {
-    expect(whoToOffer([e('a', 5)], 0, now)).toEqual([])
-    expect(whoToOffer([e('s', 9, { family: false }), e('a', 5)], 1, now)).toEqual([])
-  })
-  it('offer open until its time', () => {
-    expect(offerOpen({ offerUntil: later(1) }, now)).toBe(true)
-    expect(offerOpen({ offerUntil: ago(1) }, now)).toBe(false)
-    expect(offerOpen({ offerUntil: null }, now)).toBe(false)
-  })
-  it('the offer hours setting: 1–72, default 24', () => {
+describe('registration د6 — the offer hours setting', () => {
+  it('1–72, default 24', () => {
     expect(mergeSettings(null).offerHours).toBe(24)
     expect(mergeSettings({ offerHours: 6 } as never).offerHours).toBe(6)
     expect(mergeSettings({ offerHours: 500 } as never).offerHours).toBe(24)

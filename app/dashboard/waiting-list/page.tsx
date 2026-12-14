@@ -29,12 +29,15 @@ import { AttentionLine } from '@/components/ui/attention-line'
 import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { campusLabel } from '@/lib/places/label'
+import { StatusPill } from '@/components/ui/status-pill'
+import { WaitingEntrySheet, type SheetEntry } from '@/components/waiting/WaitingEntrySheet'
+import { MAX_MISSED, noteIn } from '@/lib/waiting/rules'
 import { WantedTimes, useWantedTimes } from '@/components/register/WantedTimes'
 
 // ── Types (match lib/waiting-list/build.ts) ─────────────────────────────────
 interface Ref { id: string; name: string }
 interface WStudent { id: string; name: string; registrationNumber: string; age: number | null; phone: string | null; campus: Ref; registeredAt: string }
-interface Wish { id: string; course: Ref; level: Ref | null; notes: string | null; createdAt: string; daysWaiting: number | null; group?: { id: string; label: string } | null }
+interface Wish { id: string; course: Ref; level: Ref | null; notes: string | null; source: [string, string] | null; first: boolean; missedOffers: number; offerUntil: string | null; createdAt: string; daysWaiting: number | null; group?: { id: string; label: string } | null }
 interface WaitingData {
   byLevel: Array<{ course: Ref; level: Ref | null; wishes: number; finishedNext: number; upcomingStudents: number; upcomingGroups: number }>
   upcomingGroups: Array<{
@@ -54,10 +57,10 @@ interface Course { id: string; name: string }
 interface Level { id: string; subjectId: string; name: string; order: number }
 interface GroupOption { id: string; label: string; campus: Ref; course: Ref | null; level: Ref | null; displayStatus: 'ACTIVE' | 'UPCOMING' | 'COMPLETED'; studentCount: number; maxStudents?: number | null }
 
-const days = (n: number | null) => (n == null ? '—' : n === 1 ? '1 day' : `${n} days`)
+const days = (n: number | null) => (n == null ? '—' : n === 0 ? L('today', 'النهارده') : L(n === 1 ? '1 day' : `${n} days`, arCount(n, AR_NOUN.day)))
 const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn')) : '—')
 const courseLevel = (course: Ref | null, level: Ref | null) =>
-  course ? `${course.name} — ${level ? level.name : 'level not decided'}` : '—'
+  course ? `${course.name} — ${level ? level.name : L('level not decided', 'المستوى لسه ماتحددش')}` : '—'
 
 function StudentCell({ s }: { s: WStudent }) {
   return (
@@ -65,7 +68,7 @@ function StudentCell({ s }: { s: WStudent }) {
       <p className="font-medium truncate">{s.name}</p>
       <p className="text-xs text-muted-foreground truncate">
         {s.registrationNumber}
-        {s.age != null ? ` · ${s.age} yrs` : ''}
+        {s.age != null ? ` · ${L(`${s.age} yrs`, arCount(s.age, AR_NOUN.year))}` : ''}
         {s.phone ? ` · ${s.phone}` : ''}
       </p>
     </div>
@@ -73,7 +76,7 @@ function StudentCell({ s }: { s: WStudent }) {
 }
 
 export default function WaitingListPage() {
-  useI18n() // re-render on a language switch
+  const { dir } = useI18n() // re-render on a language switch
   const { data: session } = useSession()
   const role = session?.user?.role as string | undefined
   const { can } = useMyPermissions()
@@ -180,14 +183,10 @@ export default function WaitingListPage() {
     },
     onError: (err: Error) => notify.error(err.message || L('Could not add to the waiting list', 'ماتضافش لقايمة الانتظار')),
   })
-  const cancelWish = useMutation({
-    mutationFn: (id: string) => fetchApi(`/api/waiting-list/entries/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'CANCELLED' }) }),
-    onSuccess: () => {
-      notify.success(L('Removed from the waiting list', 'اتشال من قايمة الانتظار'))
-      refresh()
-    },
-    onError: (err: Error) => notify.error(err.message || L('Could not remove', 'ماتشالش')),
-  })
+  // one child: the seat kept for him, what happened, out of the list with a reason
+  const [sheet, setSheet] = useState<SheetEntry | null>(null)
+  const openSheet = (w: Wish & { student: WStudent }, leaving = false) =>
+    setSheet({ id: w.id, name: w.student.name, line: `${courseLevel(w.course, w.level)} · ${w.student.campus.name}`, group: w.group?.label ?? null, offerUntil: w.offerUntil, leaving })
 
   // ── One course / level list ───────────────────────────────────────────
   const [bucket, setBucket] = useState<{ course: Ref; level: Ref | null } | null>(null)
@@ -336,7 +335,7 @@ export default function WaitingListPage() {
                     <p className="text-xs">
                       <span className="text-muted-foreground">{L('Should join next:', 'المفروض يدخل بعد كده:')} </span>
                       {f.next ? (
-                        <strong>{f.next.course.name} — {f.next.level.name}{f.next.kind === 'NEXT_MONTH' ? ` · Month ${f.next.cycleNumber}` : ''}</strong>
+                        <strong>{f.next.course.name} — {f.next.level.name}{f.next.kind === 'NEXT_MONTH' ? L(` · Month ${f.next.cycleNumber}`, ` · شهر ${f.next.cycleNumber}`) : ''}</strong>
                       ) : (
                         <span>{L('Track finished — nothing after this level', 'التراك خلص — مفيش حاجة بعد المستوى ده')}</span>
                       )}
@@ -355,19 +354,25 @@ export default function WaitingListPage() {
               {data.wishes.map((w) => (
                 <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
                   <div className="min-w-0 space-y-1">
-                    <StudentCell s={w.student} />
+                    <button type="button" className="block text-start hover:underline" onClick={() => openSheet(w)}><StudentCell s={w.student} /></button>
                     <p className="text-xs"><strong>{courseLevel(w.course, w.level)}</strong> · {w.student.campus.name} {L('· waiting', '· مستني من')} {days(w.daysWaiting)}{w.group && <> · <span className="font-semibold text-amber-700">{L('waiting for full group', 'مستني جروب مليان')} {w.group.label}</span></>}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {w.offerUntil && <StatusPill tone="good">{L('A seat is kept for him', 'فيه مكان محجوز له')}</StatusPill>}
+                      {w.first && <StatusPill tone="new">{L('First in line', 'أول الدور')}</StatusPill>}
+                      {w.missedOffers >= MAX_MISSED && <StatusPill tone="bad">{L('Call the family', 'كلّم العيلة')}</StatusPill>}
+                      {w.source && <span className="text-xs text-muted-foreground">{L(w.source[0], w.source[1])}</span>}
+                    </div>
                     {/* S355: the note is changed right here */}
                     {canCancelWish
-                      ? <div className="text-xs text-muted-foreground"><InlineText label={L('Note', 'ملاحظة')} value={w.notes ?? ''} placeholder={L('+ note', '+ ملاحظة')}
+                      ? <div className="text-xs text-muted-foreground"><InlineText label={L('Note', 'ملاحظة')} value={noteIn(w.notes, dir === 'rtl')} placeholder={L('+ note', '+ ملاحظة')}
                           onSave={async (v) => { await fetchApi(`/api/waiting-list/entries/${w.id}`, { method: 'PATCH', body: JSON.stringify({ notes: v }) }); queryClient.invalidateQueries({ queryKey: ['waiting-list'] }) }} /></div>
-                      : w.notes && <p className="text-xs text-muted-foreground">{w.notes}</p>}
+                      : w.notes && <p className="text-xs text-muted-foreground">{noteIn(w.notes, dir === 'rtl')}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canAddToGroup && <Button size="sm" variant="outline" onClick={() => { setAddTo({ student: w.student, preferCourseId: w.course.id, preferLevelId: w.level?.id }); setGroupId('') }}>
                       <UserPlus className="me-1 h-4 w-4" /> {L('Add to group', 'ضيف لجروب')}
                     </Button>}
-                    {canCancelWish && <Button size="sm" variant="ghost" disabled={cancelWish.isPending} onClick={() => cancelWish.mutate(w.id)}>
+                    {canCancelWish && <Button size="sm" variant="ghost" onClick={() => openSheet(w, true)}>
                       <X className="me-1 h-4 w-4" /> {L('Remove', 'شيل')}
                     </Button>}
                   </div>
@@ -491,6 +496,7 @@ export default function WaitingListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <WaitingEntrySheet entry={sheet} canEdit={canCancelWish} onClose={() => setSheet(null)} onDone={refresh} />
       <FullGroupDialog target={fullTarget} onClose={() => setFullTarget(null)} onDone={() => { setAddTo(null); setGroupId(''); refresh() }} />
     </PageFrame>
   )

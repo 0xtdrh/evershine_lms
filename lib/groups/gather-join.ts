@@ -12,6 +12,7 @@
  * The vote sits on the TARGET's gathering while the target waits too; when the target already runs, on the joining group's.
  */
 
+import { joinQueue } from '@/lib/waiting/engine'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { addDays, cairoToday, cairoYmd, ymdKey } from '@/lib/dates/cairo'
@@ -311,7 +312,7 @@ async function leaveSeat(studentId: string, g: NonNullable<Awaited<ReturnType<ty
     }
   }
   const level = await prisma.level.findUnique({ where: { id: g.levelId! }, select: { subjectId: true } })
-  if (level) await prisma.waitingListEntry.create({ data: { studentId, subjectId: level.subjectId, levelId: g.levelId, campusId: g.campusId, notes: `${groupLabel(g)}: the new time does not suit · الميعاد الجديد مش مناسب${note ? ` — ${note}` : ''}`, createdById: actorId } })
+  if (level) await joinQueue({ studentId, subjectId: level.subjectId, levelId: g.levelId, campusId: g.campusId, source: 'TIME_CHANGED', notes: note, userId: actorId })
   await tell('on the waiting list, we call you when a suitable time opens', 'في قايمة الانتظار، وهنكلّمكم أول ما ميعاد مناسب يفتح')
 }
 

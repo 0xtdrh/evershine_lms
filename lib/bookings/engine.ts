@@ -1,3 +1,4 @@
+import { joinQueue, leaveQueue, placeEntry } from '@/lib/waiting/engine'
 import { withNamedLock } from '@/lib/db/named-lock'
 /**
  * Six phases 1-B (2026-11-13): a family books a course from its account (server only).
@@ -279,8 +280,7 @@ export async function takeQueueOffer(guardianId: string, bookingId: string, acto
   if (b.status !== 'WAITING' || !e?.classSectionId || e.status !== 'WAITING' || !e.offerUntil || e.offerUntil <= new Date()) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
   const groupId = e.classSectionId
   await withSeatLock(groupId, async () => {
-    const took = await prisma.waitingListEntry.updateMany({ where: { id: e.id, status: 'WAITING', offerUntil: { gt: new Date() } }, data: { status: 'CANCELLED', offerUntil: null, notes: 'Took the offered seat from the family account · خد المكان المعروض من حساب العيلة' } })
-    if (!took.count) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
+    if (!(await placeEntry(e.id, groupId, actorId, { offered: true }))) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
     await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'HOLD', waitingEntryId: null, classSectionId: groupId } })
     await placeUnlocked(b.id, actorId)
   })
@@ -309,11 +309,11 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     groupId = r.groupId
   } else if (!groupId) {
     const level = await prisma.level.findUnique({ where: { id: b.levelId! }, select: { subjectId: true } })
-    const w = await prisma.waitingListEntry.create({ data: { studentId, subjectId: level!.subjectId, levelId: b.levelId, campusId: b.campusId!, notes: 'Booked from the family account: no group time fits · حجز من حساب العيلة: مفيش ميعاد مناسب', createdById: actorId } })
+    const w = await joinQueue({ studentId, subjectId: level!.subjectId, levelId: b.levelId, campusId: b.campusId!, source: 'BOOKING', userId: actorId })
     await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'WAITING', waitingEntryId: w.id, decidedAt: b.status === 'REVIEW' ? new Date() : undefined } })
     return
   } else if ((await groupSeats(groupId)).full) {
-    const w = await waitForGroup(studentId, groupId, actorId, 'Booked from the family account · حجز من حساب العيلة')
+    const w = await waitForGroup(studentId, groupId, actorId)
     await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'WAITING', waitingEntryId: w.id } })
     return
   } else {
@@ -435,7 +435,7 @@ async function release(bookingId: string, status: BookingStatus, reason: string,
     if (b.invoiceId) await prisma.feeInvoice.updateMany({ where: { id: b.invoiceId, paidAmount: 0 }, data: { status: 'CANCELLED', notes: `Booking ${status.toLowerCase()} · الحجز ${status === 'EXPIRED' ? 'انتهى' : 'اتلغى'}` } })
     await notifySeatFreed(b.classSectionId).catch(() => null)
   }
-  if (b.waitingEntryId) await prisma.waitingListEntry.updateMany({ where: { id: b.waitingEntryId, status: 'WAITING' }, data: { status: 'CANCELLED' } })
+  if (b.waitingEntryId) await leaveQueue({ id: b.waitingEntryId }, 'BOOKING_ENDED', deciderId)
   if (b.code && !paidSomething) await giveBackCode(b).catch((e) => console.warn('[BOOKING] code not given back', e))
   await tellFamily(b.id)
 }

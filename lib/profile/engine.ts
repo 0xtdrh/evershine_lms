@@ -6,6 +6,7 @@
  * Cloudinary files shown through signed links.
  */
 
+import { joinQueue } from '@/lib/waiting/engine'
 import type { Prisma, Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -307,8 +308,7 @@ export async function levelInterest(user: User, studentId: string, levelId: stri
   const l = await prisma.level.findUnique({ where: { id: levelId }, select: { id: true, name: true, subjectId: true } })
   const st = await prisma.student.findUnique({ where: { id: studentId }, select: { campusId: true, firstName: true, lastName: true } })
   if (!l || !st) return fail('NOT_FOUND', 'Level not found')
-  const exists = await prisma.waitingListEntry.findFirst({ where: { studentId, levelId, status: 'WAITING' } })
-  if (!exists) await prisma.waitingListEntry.create({ data: { studentId, subjectId: l.subjectId, levelId, campusId: st.campusId, notes: 'Parent asked from the TechNova map (profile).', createdById: user.id } })
+  await joinQueue({ studentId, subjectId: l.subjectId, levelId, campusId: st.campusId, source: 'MAP', userId: user.id })
   try {
     await notifyUsers(await usersWithPermission('renewals', 'update', st.campusId), 'NEXT_LEVEL_WISH', { title: 'Level wanted', titleAr: 'طلب مستوى', message: `${st.firstName} ${st.lastName}: the parent wants ${l.name} (TechNova map). See the waiting list.`, messageAr: `${st.firstName} ${st.lastName}: ولي الأمر عايز ${l.name} (من الخريطة). شوف قايمة الانتظار.`, relatedId: studentId })
   } catch { /* never break */ }

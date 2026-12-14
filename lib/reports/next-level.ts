@@ -5,11 +5,11 @@
  * Branch staff who handle renewals get a notification. Server-only.
  */
 
+import { joinQueue } from '@/lib/waiting/engine'
 import { prisma } from '@/lib/prisma'
 import { respondRenewal } from '@/lib/groups/renewal'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 
-const NOTE = 'Parent asked for the next level from the level report.'
 
 async function nextLevelOf(groupId: string) {
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, status: true, campusId: true, className: true, sectionName: true, level: { select: { id: true, order: true, subjectId: true } } } })
@@ -45,8 +45,7 @@ export async function requestNextLevel(studentId: string, groupId: string, userI
     }
     via = 'RENEWAL'
   } else {
-    const exists = await prisma.waitingListEntry.findFirst({ where: { studentId, subjectId: x.g.level!.subjectId, levelId: x.next?.id ?? null, status: 'WAITING' } })
-    if (!exists) await prisma.waitingListEntry.create({ data: { studentId, subjectId: x.g.level!.subjectId, levelId: x.next?.id ?? null, campusId: x.g.campusId, notes: NOTE, createdById: userId } })
+    await joinQueue({ studentId, subjectId: x.g.level!.subjectId, levelId: x.next?.id ?? null, campusId: x.g.campusId, source: 'NEXT_LEVEL', userId })
     via = 'WAITING_LIST'
   }
   try {

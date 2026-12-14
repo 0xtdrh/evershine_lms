@@ -6876,6 +6876,61 @@ check "the app says the number of the build that really runs (the local copies a
 check "a weak net never registers the offline worker twice (a false «new version» on the next page)" "$(grep -c "if (swUrl === '/sw.js') return" components/providers/PWARegister.tsx)" "1"
 check "a package that cannot be sent says why (accepted, replaced, cancelled, sent)" "$(grep -cE "^  (SENT|ACCEPTED|REPLACED|CANCELLED): \{ en: " lib/packages/engine.ts)" "4"
 
+echo; echo "== 150. Waiting list batch 1 (owner 14/12): one door, one offer system, whose turn, reasons and the child's log"
+CAMPUS=$(M "SELECT id FROM Campus WHERE isActive=1 ORDER BY createdAt LIMIT 1"); BATCH=$(M "SELECT id FROM Batch WHERE campusId='$CAMPUS' LIMIT 1"); SHIFT=$(M "SELECT id FROM Shift LIMIT 1")
+WLV=$(M "SELECT id FROM Level WHERE pricingType='MONTHLY' AND numberOfMonths>=2 AND IFNULL(monthlyPrice,0)>0 ORDER BY \`order\` LIMIT 1"); WSUB=$(M "SELECT subjectId FROM Level WHERE id='$WLV'")
+wgroup() { api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"batchId\":\"$BATCH\",\"shiftId\":\"$SHIFT\",\"className\":\"$1\",\"sectionName\":\"Q\",\"levelId\":\"$WLV\"}" >/dev/null; M "SELECT id FROM ClassSection WHERE className='$1'"; }
+wstu() { api POST /api/students "$(stu "$1" "$2" "${3:-}" "${4:-}" | sed 's/}$/,"confirmNotDuplicate":true}/')" | jq_ "d['data']['id']"; }
+wadd() { api POST /api/waiting-list/entries "{\"studentId\":\"$1\",\"subjectId\":\"$WSUB\",\"levelId\":\"$WLV\",\"campusId\":\"$CAMPUS\"}"; }
+went() { M "SELECT id FROM WaitingListEntry WHERE studentId='$1' AND classSectionId$2 ORDER BY createdAt LIMIT 1"; }
+wlog() { M "SELECT GROUP_CONCAT(kind ORDER BY createdAt, id) FROM WaitingEvent WHERE entryId='$1'"; }
+wopen() { M "SELECT COUNT(*) FROM WaitingListEntry WHERE id='$1' AND status='WAITING' AND offerUntil > UTC_TIMESTAMP()"; }
+wdaily() { curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; }
+W1=$(wstu Queuea 01055551501); W2=$(wstu Queueb 01055551502); W3=$(wstu Queuec 01055551503 Queuemum 01055551513); W4=$(wstu Queued 01055551504)
+R=$(wadd $W4 | jq_ "d['success']"); E4=$(went $W4 ' IS NULL')
+check "WQ35: the staff add a child → the row says where it came from and its log starts; asking again is refused" "$R/$(M "SELECT source FROM WaitingListEntry WHERE id='$E4'")/$(wlog $E4)/$(wadd $W4 | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$W4'")" "True/STAFF/JOIN/False/1"
+check "WQ24: out of the list needs a reason; putting him back keeps his place in line" "$(T0=$(M "SELECT createdAt FROM WaitingListEntry WHERE id='$E4'"); echo "$(api PATCH /api/waiting-list/entries/$E4 '{"status":"CANCELLED"}' | jq_ "d['success']")/$(api PATCH /api/waiting-list/entries/$E4 '{"status":"CANCELLED","reason":"TIME"}' | jq_ "d['success']")/$(M "SELECT CONCAT(status,'-',leftReason) FROM WaitingListEntry WHERE id='$E4'")/$(api PATCH /api/waiting-list/entries/$E4 '{"status":"WAITING"}' | jq_ "d['success']")/$(M "SELECT CONCAT(status,'-',IFNULL(leftReason,'none'),'-',createdAt='$T0') FROM WaitingListEntry WHERE id='$E4'")")" "False/True/CANCELLED-TIME/True/WAITING-none-1"
+check "WQ24: the child's log says what happened, when and who (names, never an e-mail)" "$(api GET /api/waiting-list/entries/$E4 | jq_ "([e['kind'] for e in d['data']['events']], d['data']['source'][0], any('@' in (e['by'] or '') for e in d['data']['events']))")" "(['BACK', 'LEAVE', 'JOIN'], 'Added by the staff', False)"
+# a full group of one seat: b waits first (no account), then c (his mother has an account)
+WG=$(wgroup 'E2E Queue'); api PATCH /api/groups/$WG '{"maxStudents":1}' >/dev/null
+api POST /api/groups/$WG/students "{\"studentId\":\"$W1\"}" >/dev/null
+for s in $W2 $W3; do api POST /api/groups/$WG/students "{\"studentId\":\"$s\",\"waitlist\":true}" >/dev/null; sleep 1; done
+E2=$(went $W2 "='$WG'"); E3=$(went $W3 "='$WG'")
+WPW=$(api POST /api/students/$W3/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01055551513'")\"}" | jq_ "d['data']['password']")
+WJ=$(mktemp); login_jar 01055551513 "$WPW" "$WJ" 10.0.0.181
+curl -s -b "$WJ" -X POST -H 'Content-Type: application/json' -d "{\"currentPassword\":\"$WPW\",\"newPassword\":\"QueueE2e2026\",\"confirmPassword\":\"QueueE2e2026\"}" $B/api/users/change-password >/dev/null
+WJ=$(mktemp); login_jar 01055551513 QueueE2e2026 "$WJ" 10.0.0.182
+wfam() { curl -s -b "$WJ" -X "$1" -H 'Content-Type: application/json' ${2:+-d "$2"} $B/api/guardian-portal/gathering; }
+api DELETE /api/student-enrollments/$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W1' AND classSectionId='$WG'") >/dev/null
+check "WQ10 + WQ11: a seat is free → the first child is offered it although his family has no account, and the desk is told to call" "$(wopen $E2)/$(wopen $E3)/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WAITING_CALL' AND relatedId='$E2'")" "1/0/1"
+check "WQ12: the kept seat is taken for everybody else" "$(api POST /api/groups/$WG/students "{\"studentId\":\"$W4\"}" | jq_ "d['error']['code']")" "GROUP_FULL"
+check "WQ11: the desk writes «not this one» → his place in line stays, it is not a missed offer, and the next family is asked" "$(api PATCH /api/waiting-list/entries/$E2 '{"offer":"LEAVE"}' | jq_ "d['data']['joined']")/$(M "SELECT CONCAT(status,'-',missedOffers) FROM WaitingListEntry WHERE id='$E2'")/$(wopen $E3)" "False/WAITING-0/1"
+check "WQ11: the family with an account is told and sees ONE offer card on its home" "$(M "SELECT COUNT(*) FROM Notification WHERE type='SEAT_OFFER' AND relatedId='$E3'")/$(wfam GET | jq_ "[(o['id']=='w:$E3', o['studentId']=='$W3') for o in d['data']['offers']]")" "1/[(True, True)]"
+check "WQ26: another family's offer cannot be answered" "$(M "UPDATE WaitingListEntry SET offerUntil=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE id='$E2'"; wfam POST "{\"offerId\":\"w:$E2\",\"take\":true}" | jq_ "d['error']['code']"; M "UPDATE WaitingListEntry SET offerUntil=NULL WHERE id='$E2'")" "NOT_FOUND"
+M "UPDATE WaitingListEntry SET offerUntil=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id='$E3'"; wdaily
+check "WQ08: no answer → his place stays, one missed offer is counted, and he is not asked again the same day" "$(M "SELECT CONCAT(status,'-',missedOffers) FROM WaitingListEntry WHERE id='$E3'")/$(wopen $E3)/$(wlog $E3)" "WAITING-1/0/JOIN,OFFER,MISS"
+M "UPDATE WaitingListEntry SET offeredAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY) WHERE id='$E3'"; wdaily
+check "WQ08: the seat is still free a week later → his turn comes again" "$(wopen $E3)" "1"
+M "UPDATE WaitingListEntry SET offerUntil=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id='$E3'"; wdaily
+M "UPDATE WaitingListEntry SET offeredAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY) WHERE id='$E3'"; wdaily
+check "WQ09: two offers with no answer → the desk is told to call and no third offer goes out before that" "$(M "SELECT missedOffers FROM WaitingListEntry WHERE id='$E3'")/$(wopen $E3)/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WAITING_CALL' AND relatedId='$E3'")" "2/0/1"
+M "UPDATE WaitingListEntry SET missedOffers=0 WHERE id='$E3'"; wdaily
+check "WQ13: a minute after the time ends the answer is refused, the child stays in line" "$(M "UPDATE WaitingListEntry SET offerUntil=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE) WHERE id='$E3'"; wfam POST "{\"offerId\":\"w:$E3\",\"take\":true}" | jq_ "d['error']['code']")/$(M "SELECT status FROM WaitingListEntry WHERE id='$E3'"; M "UPDATE WaitingListEntry SET offerUntil=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE id='$E3'")" "NO_OFFER/WAITING"
+R=$(wfam POST "{\"offerId\":\"w:$E3\",\"take\":true}")
+check "WQ12: the mother takes the seat → in the group with one invoice, off the list; a second press does nothing" "$(echo "$R" | jq_ "d['data']['joined']")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE studentId='$W3' AND classSectionId='$WG' AND status IN ('ACTIVE','AWAITING_PAYMENT')")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$W3' AND classSectionId='$WG' AND status<>'CANCELLED'")/$(M "SELECT status FROM WaitingListEntry WHERE id='$E3'")/$(wfam POST "{\"offerId\":\"w:$E3\",\"take\":true}" | jq_ "d['error']['code']")" "True/1/1/PLACED/NO_OFFER"
+# a seat offered while a group is being completed is a taken seat too
+api PATCH /api/groups/$WG '{"maxStudents":2}' >/dev/null; M "UPDATE WaitingListEntry SET offerUntil=NULL WHERE classSectionId='$WG'"
+M "INSERT INTO GatherOffer (id,gatheringId,groupId,entryId,studentId,status,offerUntil) VALUES ('e2e-go-150','e2e-gg-150','$WG','e2e-none','$W1','OFFERED',DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY))"
+check "WQ33: a seat offered to complete a group is counted as taken, except for the child it is kept for" "$(api POST /api/groups/$WG/students "{\"studentId\":\"$W4\"}" | jq_ "d['error']['code']")/$(api POST /api/groups/$WG/students "{\"studentId\":\"$W1\"}" | jq_ "d['success']")" "GROUP_FULL/True"
+M "DELETE FROM GatherOffer WHERE id='e2e-go-150'"
+# we cancel a group: its children go to the front
+WC=$(wgroup 'E2E Queue Closed'); W5=$(wstu Queuee 01055551505); api POST /api/groups/$WC/students "{\"studentId\":\"$W5\"}" >/dev/null
+api POST /api/groups/$WC/start "{\"action\":\"CANCEL\",\"reason\":\"Not enough students\",\"choices\":[{\"studentId\":\"$W5\",\"action\":\"WAIT\"}]}" >/dev/null
+check "WQ34: we cancelled his group → he is first in line, before the ones who waited longer" "$(M "SELECT CONCAT(source,'-',priority) FROM WaitingListEntry WHERE studentId='$W5' AND status='WAITING'")/$(api GET /api/waiting-list | jq_ "(lambda ids: ids.index('$W5') < ids.index('$W4'))([w['student']['id'] for w in d['data']['wishes']])")" "GROUP_CANCELLED-1/True"
+api DELETE /api/students/$W5 >/dev/null
+check "WQ36: the student stops with us → his wait is closed with that reason" "$(M "SELECT CONCAT(status,'-',leftReason) FROM WaitingListEntry WHERE studentId='$W5' ORDER BY createdAt DESC LIMIT 1")" "CANCELLED-STUDENT_LEFT"
+check "WQ35: ten presses at the same moment make one row" "$(M "DELETE FROM WaitingListEntry WHERE studentId='$W1'"; for i in 1 2 3 4 5 6 7 8 9 10; do wadd $W1 >/dev/null & done; wait; M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$W1' AND status='WAITING'")" "1"
+
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

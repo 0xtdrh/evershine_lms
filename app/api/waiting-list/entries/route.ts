@@ -11,7 +11,8 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errors, createdResponse } from '@/lib/api-response'
-import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
+import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { joinQueue } from '@/lib/waiting/engine'
 import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
@@ -53,21 +54,10 @@ export async function POST(request: NextRequest) {
     if (!level || level.subjectId !== subjectId) return errors.badRequest('This level does not belong to the chosen course')
   }
 
-  const duplicate = await prisma.waitingListEntry.findFirst({
-    where: { studentId, subjectId, levelId: levelId ?? null, status: 'WAITING' },
-    select: { id: true },
-  })
-  if (duplicate) return errors.conflict('This student is already on the waiting list for this course/level')
+  // the same wish in any place of his is the same wait
+  const duplicate = await prisma.waitingListEntry.count({ where: { studentId, subjectId, levelId: levelId ?? null, status: 'WAITING' } })
+  if (duplicate) return errors.conflict('This student is already on the waiting list for this course/level · الطالب في قايمة انتظار المستوى ده بالفعل')
 
-  const entry = await prisma.waitingListEntry.create({
-    data: {
-      studentId,
-      subjectId,
-      levelId: levelId ?? null,
-      campusId: targetCampusId,
-      notes: notes || null,
-      createdById: session.user.id,
-    },
-  })
+  const entry = await joinQueue({ studentId, subjectId, levelId: levelId ?? null, campusId: targetCampusId, source: 'STAFF', notes, userId: session.user.id })
   return createdResponse(entry, 'Added to the waiting list')
 }
