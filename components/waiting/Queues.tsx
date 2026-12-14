@@ -37,7 +37,11 @@ const slotText = (slots: unknown) => (Array.isArray(slots) ? (slots as { dayOfWe
 const BAND: Record<string, () => string> = { MORNING: () => L('morning', 'الصبح'), AFTERNOON: () => L('afternoon', 'العصر'), EVENING: () => L('evening', 'المغرب') }
 
 /** one sentence under the number: what is missing or what is free */
+/** Everybody already has an offer: nothing to do here until the families answer. */
+const allOffered = (q: QueueCard) => q.waiting === 0 && q.offered > 0
+
 function hint(q: QueueCard) {
+  if (allOffered(q)) return L('Waiting for the families to answer', 'مستنيين رد العائلات')
   if (q.state === 'READY') return L(`A group needs ${q.needed}`, `الجروب محتاج ${q.needed}`)
   if (q.state === 'SEATS') return q.free === null ? L('An open group has no limit', 'فيه جروب مفتوح من غير حد أقصى') : L(`${places(q.free)} free in open groups`, `فيه ${places(q.free)} في جروبات مفتوحة`)
   if (q.state === 'LEVEL') return L('Decide the level to join a queue', 'حدّد المستوى علشان يدخلوا طابور')
@@ -79,9 +83,9 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                 <div><h2 className="text-lg font-semibold">{title(q)}</h2><p className="text-sm text-slate-600">{q.campus.name}</p></div>
                 <StatusPill tone={STATE[q.state].tone}>{STATE[q.state].label()}</StatusPill>
               </div>
-              <p className="text-sm"><strong>{children(q.waiting)}</strong> {L('waiting', q.waiting === 1 ? 'مستني' : 'مستنيين')} · {hint(q)}{q.offered > 0 && ` · ${L(`${q.offered} have an offer`, `${children(q.offered)} معروض عليهم مكان`)}`}</p>
+              <p className="text-sm"><strong>{children(q.waiting)}</strong> {L('waiting', q.waiting === 1 ? 'مستني' : 'مستنيين')} · {hint(q)}{q.offered > 0 && ` · ${L(`${q.offered} have an offer`, `${children(q.offered)} ${q.offered === 1 ? 'معروض عليه' : 'معروض عليهم'} مكان`)}`}</p>
               <Meter q={q} />
-              {canOpenGroup && canAsk && q.level && (
+              {canOpenGroup && canAsk && q.level && !allOffered(q) && (
                 <Button className="h-11 w-full sm:w-auto" variant={q.state === 'READY' || (q.poll?.confirmed ?? 0) >= q.needed ? 'default' : 'outline'} onClick={() => setOpening(true)}><Plus className="me-1 h-4 w-4" />{L('Open a group', 'افتح جروب')}</Button>
               )}
             </header>
@@ -90,7 +94,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
             )}
             {opening && <OpenGroupDialog q={q} onClose={() => setOpening(false)} />}
             {offering && <OfferSeatsDialog q={q} group={offering} onClose={() => setOffering(null)} />}
-            {canAsk && q.level && <ReadyPanel q={q} />}
+            {canAsk && q.level && !allOffered(q) && <ReadyPanel q={q} />}
 
             {q.groups.length > 0 && (
               <section className="space-y-2">
@@ -171,7 +175,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
               <Meter q={q} />
               <p className="flex items-center justify-between text-xs text-slate-500">
                 <span>
-                  {L('longest wait', 'أطول انتظار')} {daysText(q.longest)}{q.offered > 0 && ` · ${L(`${q.offered} offered`, `${q.offered} معروض عليهم`)}`}
+                  {L('longest wait', 'أطول انتظار')} {daysText(q.longest)}{q.offered > 0 && ` · ${L(`${q.offered} offered`, `${q.offered} ${q.offered === 1 ? 'معروض عليه' : 'معروض عليهم'}`)}`}
                   {q.toCall > 0 && <span className="text-rose-700"> · {L(`${q.toCall} to call`, `${q.toCall} محتاجين مكالمة`)}</span>}
                 </span>
                 <Go className="h-4 w-4" />

@@ -499,7 +499,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       <aside
-          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] flex flex-col md:sticky md:bottom-auto md:h-screen md:!translate-x-0 shadow-soft-lg md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
+          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] md:z-30 flex flex-col md:sticky md:bottom-auto md:h-screen md:!translate-x-0 shadow-soft-lg md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
         >
           <div className="flex items-center justify-between h-16 px-5 border-b border-gray-100 flex-shrink-0">
             <Link href="/dashboard" className="flex items-center gap-3">

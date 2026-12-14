@@ -35,8 +35,9 @@ function useSend(onClose: () => void) {
     mutationFn: ({ path, body }: { path: 'open' | 'offer'; body: unknown }) => fetchApi<Result>(`${API}/${path}`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: async (r, v) => {
       const sent = r.offered ? L(`the offer went to ${r.offered}`, `العرض وصل لـ ${arCount(r.offered, AR_NOUN.family)}`) : L('no offer was sent', 'مفيش عروض اتبعتت')
-      notify.success(v.path === 'open' ? L(`The group is open and ${sent}`, `الجروب اتفتح، و${sent}`) : L(`Done: ${sent}`, `تمام: ${sent}`))
+      notify.success(v.path === 'open' ? L(`The group is open and ${sent}`, `الجروب اتفتح، و${sent}`) : L(`Done: ${sent}`, `تمام: ${sent}`), { id: `waiting-${v.path}` })
       if (r.teacherProblem) notify.error(r.teacherProblem)
+      if (r.left > 0) notify.error(L(`${r.left} got no offer: already in a group of this level, has another offer, or the seats ran out`, `${arCount(r.left, AR_NOUN.child)} ماوصلهمش عرض: في جروب لنفس المستوى، أو معاهم عرض تاني، أو الأماكن خلصت`))
       onClose()
       await Promise.all([qc.invalidateQueries({ queryKey: ['waiting-queues'] }), qc.invalidateQueries({ queryKey: ['groups'] })])
     },
@@ -118,7 +119,7 @@ function OpenForm({ q, p, option, onClose }: { q: QueueDetail; p: OpenPlan; opti
       </section>
       <InviteList v={v} seats={max} />
       {p.price !== null && v.invite.length > 0 && <p className="text-xs text-slate-600">{L('If all of them join:', 'لو كلهم دخلوا:')} {egp(v.invite.length * p.price)}</p>}
-      <div className="sticky bottom-0 space-y-1 bg-white pt-2">
+      <div className="sticky -bottom-4 -mb-4 space-y-1 bg-white pb-4 pt-2">
         <Button className="h-11 w-full" disabled={send.isPending || !v.ready || !name.trim() || !section.trim() || !(max >= 1)}
           onClick={() => send.mutate({ path: 'open', body: { key: q.key, slots: option.slots, className: name, sectionName: section, maxStudents: max, teacherId: teacherId || null, ...v.body } })}>
           {send.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
