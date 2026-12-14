@@ -7039,7 +7039,7 @@ check "leaving from the card: the wait closes with the family's reason" "$(wfw P
 # batch 4 «الربط»: the level test, the customer file, calls, the messages
 WLB=$(M "SELECT id FROM Level WHERE subjectId='$WSUB' AND id<>'$WLV' ORDER BY \`order\` LIMIT 1")
 if [ -z "$WLB" ]; then api POST /api/levels "{\"subjectId\":\"$WSUB\",\"name\":\"E2E Wait Other\",\"order\":19,\"numberOfMonths\":1,\"numberOfSessions\":4,\"pricingType\":\"MONTHLY\",\"monthlyPrice\":500}" >/dev/null; WLB=$(M "SELECT id FROM Level WHERE subjectId='$WSUB' AND id<>'$WLV' LIMIT 1"); fi
-MTJ=$(api GET /api/message-templates | jq_ "__import__('json').dumps([t for t in d['data']['templates'] if t['key']=='WAIT_JOINED'][0])")
+MTJ=$(api GET /api/message-templates | PYTHONUTF8=1 jq_ "__import__('json').dumps([t for t in d['data']['templates'] if t['key']=='WAIT_JOINED'][0])")
 mtw() { echo "$MTJ" | python -c "import sys,json;t=json.load(sys.stdin);print(json.dumps({k:t[k] for k in ('nameEn','nameAr','purpose','channels','isActive','subjectEn','subjectAr','bodyEn')}|{'bodyAr':sys.argv[1]}))" "$1"; }
 MTI=$(echo "$MTJ" | jq_ "d['id']")
 check "the waiting messages are ready templates the team can edit; an unknown variable is refused" "$(api GET /api/message-templates | jq_ "len([t for t in d['data']['templates'] if (t['key'] or '').startswith('WAIT_')])")/$(api PATCH /api/message-templates/$MTI "$(mtw 'x {nothing}')" | jq_ "d['error']['code']")" "4/INVALID"
@@ -7076,7 +7076,7 @@ M "UPDATE WaitingListEntry SET offerGroupId=NULL, offeredAt=NULL, offerUntil=NUL
 WN=$(api GET "/api/waiting-list/queues?key=$CAMPUS.$WSUB.$WLV" | jq_ "len(d['data']['children'])"); api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":$((WN + 2))}}" >/dev/null
 W13=$(wstu Nearone 01055551552 Otherdad 01055551553); wadd $W13 >/dev/null
 check "one more child and the group can start: those who wait are told once, the new one only that he joined" "$(M "SELECT COUNT(*) FROM WaitingEvent WHERE entryId='$E12' AND kind='NEAR'")/$(M "SELECT COUNT(*) FROM WaitingEvent v JOIN WaitingListEntry w ON w.id=v.entryId WHERE w.studentId='$W13' AND v.kind='NEAR'")" "1/0"
-api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":null}}" >/dev/null; api PATCH /api/message-templates/$MTI "$(mtw "$(echo "$MTJ" | jq_ "d['bodyAr']")")" >/dev/null
+api PUT /api/waiting-list/settings "{\"needed\":{\"$WLV\":null}}" >/dev/null; api PATCH /api/message-templates/$MTI "$(mtw "$(echo "$MTJ" | PYTHONUTF8=1 jq_ "d['bodyAr']")")" >/dev/null
 # batch 5: the monthly call, the results, one number, the workshop, the age, a course the branch does not give
 wq5() { api GET "/api/waiting-list/queues?key=$CAMPUS.$WSUB.$WLV" | jq_ "$1"; }
 wk12="[c for c in d['data']['children'] if c['studentId']=='$W12'][0]"
