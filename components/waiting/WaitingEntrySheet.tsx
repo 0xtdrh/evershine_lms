@@ -26,6 +26,7 @@ const KIND: Record<string, () => string> = {
   MISS: () => L('No answer, kept his place in line', 'ماردش ودوره محفوظ'),
   PLACE: () => L('Added to a group', 'اتضاف لجروب'),
   LEAVE: () => L('Left the list', 'خرج من القايمة'),
+  MOVE: () => L('His group closed: he waits for the next one', 'جروبه اتقفل: مستني اللي بعده'),
   BACK: () => L('Back in the list', 'رجع القايمة'),
 }
 const when = (d: string) => new Date(d).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })

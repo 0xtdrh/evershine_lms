@@ -25,9 +25,10 @@ export const LEAVE_REASONS = {
   MISTAKE: ['Added by mistake', 'اتضاف غلط'],
   BOOKING_ENDED: ['The family cancelled the booking', 'العيلة لغت الحجز'],
   STUDENT_LEFT: ['The student left TechNova', 'الطالب ساب TechNova'],
+  SAME_WAIT: ['Already waiting for the same level', 'مستني نفس المستوى بالفعل'],
 } as const satisfies Record<string, readonly [string, string]>
 export type LeaveReason = keyof typeof LEAVE_REASONS
-/** The ones a person picks; the other two are written by the system. */
+/** The ones a person picks; the others are written by the system. */
 export const STAFF_LEAVE_REASONS = ['NOT_INTERESTED', 'TIME', 'PRICE', 'ELSEWHERE', 'NO_ANSWER', 'MISTAKE'] as const satisfies readonly LeaveReason[]
 
 export const sourceText = (s: string | null | undefined): readonly [string, string] | null => (s && s in SOURCES ? SOURCES[s as WaitingSource] : null)

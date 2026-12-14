@@ -9,7 +9,7 @@
  * otherwise everyone (or only those who paid enough, when the policy says so).
  */
 
-import { joinQueue } from '@/lib/waiting/engine'
+import { followQueue, joinQueue } from '@/lib/waiting/engine'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { forChild, notifyFamilies, notifyUsers } from '@/lib/notifications/events'
@@ -215,6 +215,7 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
     })).catch(() => 0)
   }
   await notifyUsers(await instructorUserIds(groupId), 'BOOKING_NEW', { title: `${g?.className} ${opts.joinedTo ? 'joined another group' : 'was cancelled'}`, message: opts.joinedTo ? reason.split(' · ')[0] : reason, titleAr: `${g?.className} ${opts.joinedTo ? 'اتجمع مع جروب تاني' : 'اتلغى'}`, messageAr: opts.joinedTo ? reason.split(' · ')[1] : reason, relatedId: groupId }).catch(() => 0)
+  await followQueue(groupId).catch((e) => console.error('[CANCEL_GROUP] its waiting list', e))
   return { cancelled: true, students: result }
 }
 

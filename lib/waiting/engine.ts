@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { priorityOf, type LeaveReason, type WaitingSource } from './rules'
 
 type Db = Prisma.TransactionClient | typeof prisma
-export type EventKind = 'JOIN' | 'OFFER' | 'TAKE' | 'REFUSE' | 'MISS' | 'PLACE' | 'LEAVE' | 'BACK'
+export type EventKind = 'JOIN' | 'MOVE' | 'OFFER' | 'TAKE' | 'REFUSE' | 'MISS' | 'PLACE' | 'LEAVE' | 'BACK'
 
 /** The log never breaks the step itself. */
 export async function logWaiting(rows: { entryId: string; studentId: string; kind: EventKind; detail?: Prisma.InputJsonValue; userId?: string | null }[], db: Db = prisma) {
@@ -121,6 +121,55 @@ export async function backInQueue(e: Pick<WaitingListEntry, 'id' | 'studentId'>,
   const c = await prisma.waitingListEntry.updateMany({ where: { id: e.id, status: 'CANCELLED' }, data: { status: 'WAITING', leftReason: null, leftAt: null, missedOffers: 0, offeredAt: null, offerUntil: null } })
   if (c.count) await logWaiting([{ entryId: e.id, studentId: e.studentId, kind: 'BACK', userId }])
   return c.count
+}
+
+/**
+ * The group somebody waits for is closed (its month ended, or we cancelled it): nobody stays tied to a group that is gone.
+ * The wait follows the group into its next month; with no next month it becomes a wait for any group of the level. The place
+ * in line is the same date. A seat offered in the closed group ends (not a missed offer) and its family is told.
+ */
+export async function followQueue(groupId: string): Promise<number> {
+  const now = new Date()
+  await prisma.gatherOffer.updateMany({ where: { groupId, status: 'OFFERED' }, data: { status: 'CLOSED' } })
+  const rows = await prisma.waitingListEntry.findMany({ where: { classSectionId: groupId, status: 'WAITING' }, orderBy: { createdAt: 'asc' }, select: { id: true, studentId: true, subjectId: true, levelId: true, campusId: true, createdAt: true, priority: true, offerUntil: true } })
+  if (!rows.length) return 0
+  let next: string | null = groupId
+  for (let i = 0; next && i < 24; i++) { // an old wait may be several months behind
+    const g: { status: string; cancelledAt: Date | null } | null = await prisma.classSection.findUnique({ where: { id: next }, select: { status: true, cancelledAt: true } })
+    if (g?.status === 'ACTIVE' && !g.cancelledAt) break
+    const log: { newClassSectionId: string | null } | null = g?.cancelledAt ? null : await prisma.groupCycleLog.findFirst({ where: { classSectionId: next, type: 'MONTH_COMPLETED', newClassSectionId: { not: null } }, orderBy: { completedAt: 'desc' }, select: { newClassSectionId: true } })
+    next = log?.newClassSectionId ?? null
+  }
+  if (next === groupId) return 0 // still open
+  for (const r of rows) {
+    const twin = await prisma.waitingListEntry.findFirst({ where: { studentId: r.studentId, subjectId: r.subjectId, levelId: r.levelId, campusId: r.campusId, classSectionId: next, status: 'WAITING' }, select: { id: true, createdAt: true, priority: true } })
+    if (twin) {
+      // he waits there already: one row stays, with the better place of the two
+      await prisma.waitingListEntry.update({ where: { id: twin.id }, data: { createdAt: r.createdAt < twin.createdAt ? r.createdAt : twin.createdAt, priority: Math.max(r.priority, twin.priority) } })
+      await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { status: 'CANCELLED', leftReason: 'SAME_WAIT', leftAt: now, offerUntil: null } })
+    } else await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { classSectionId: next, offeredAt: null, offerUntil: null } })
+    await prisma.courseBooking.updateMany({ where: { waitingEntryId: r.id, status: 'WAITING' }, data: { classSectionId: next, waitingEntryId: twin?.id ?? r.id } })
+  }
+  await logWaiting(rows.map((r) => ({ entryId: r.id, studentId: r.studentId, kind: 'MOVE' as const, detail: { from: groupId, to: next } })))
+  const offered = rows.filter((r) => r.offerUntil && r.offerUntil > now)
+  if (offered.length) {
+    const { notifyFamilies } = await import('@/lib/notifications/events')
+    await notifyFamilies(offered.map((r) => r.studentId), 'SEAT_OFFER', (s) => ({
+      title: `The seat kept for ${s.firstName} is not available any more`, message: 'This group has closed. Your place in line is the same, and we tell you when the next seat is free.',
+      titleAr: `المكان اللي كان محجوز لـ ${s.firstName} مابقاش متاح`, messageAr: 'الجروب ده اتقفل. دورك زي ما هو، وهنبلغك أول ما مكان يفضى.', relatedId: groupId,
+    })).catch((e) => console.error('[WAITING_FOLLOW]', e))
+  }
+  if (next) await (await import('./offers')).offerFreedSeats(next)
+  return rows.length
+}
+
+/** Daily: waits still tied to a closed group (from before 14/12, or a close that was interrupted). */
+export async function followClosedGroups() {
+  const groups = await prisma.waitingListEntry.findMany({ where: { status: 'WAITING', classSectionId: { not: null } }, distinct: ['classSectionId'], select: { classSectionId: true } })
+  const closed = await prisma.classSection.findMany({ where: { id: { in: groups.map((g) => g.classSectionId!) }, OR: [{ status: 'COMPLETED' }, { cancelledAt: { not: null } }] }, select: { id: true } })
+  let moved = 0
+  for (const g of closed) moved += await followQueue(g.id).catch((e) => { console.error('[WAITING_FOLLOW]', g.id, e); return 0 })
+  return moved
 }
 
 /** The level once it is decided, and the staff's note. */

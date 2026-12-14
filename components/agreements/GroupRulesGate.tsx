@@ -68,7 +68,7 @@ export function GroupRulesGate() {
   })
 
   if (seatFirst) return (
-    <div data-turn="2" data-testid="seat-first" className="fixed inset-0 z-[94] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
+    <div data-turn="2" data-testid="seat-first" className="fixed inset-0 z-[94] flex items-center justify-center bg-black/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
         <p className="flex items-center gap-2 text-lg font-bold text-slate-900"><Armchair className="h-5 w-5 text-sky-700" />{pick('A seat is waiting for your answer', 'فيه مكان مستني ردك')}</p>
         <SeatOffers />
@@ -78,7 +78,7 @@ export function GroupRulesGate() {
   )
   if (!shown || !current) return null
   return (
-    <div data-turn="2" className="fixed inset-0 z-[94] flex items-center justify-center bg-slate-900/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
+    <div data-turn="2" className="fixed inset-0 z-[94] flex items-center justify-center bg-black/60 p-3 print:hidden" dir={dir} role="dialog" aria-modal="true">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="border-b border-slate-100 p-5">
           <p className="flex items-center gap-2 text-lg font-bold text-slate-900"><ListChecks className="h-5 w-5 text-indigo-600" />{pick('Group rules', 'قواعد الجروب')}</p>

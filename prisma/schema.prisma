@@ -3834,7 +3834,7 @@ model WaitingEvent {
   id        String   @id @default(cuid())
   entryId   String   @db.VarChar(40)
   studentId String   @db.VarChar(40)
-  /// JOIN | OFFER | TAKE | REFUSE | MISS | PLACE | LEAVE | BACK
+  /// JOIN | MOVE | OFFER | TAKE | REFUSE | MISS | PLACE | LEAVE | BACK
   kind      String   @db.VarChar(10)
   /// source, group, until, reason …
   detail    Json?

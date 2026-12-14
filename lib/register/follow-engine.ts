@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { RegisterError } from './engine'
 import { familyCallTask } from './crm-task'
 import { helpMeAllowed, resumeDue, RESUME_AFTER_H, RESUME_WITHIN_DAYS, type HelpMeInput } from './follow'
+import { followClosedGroups } from '@/lib/waiting/engine'
 import { expireOffers, offerFreeSeats } from '@/lib/waiting/offers'
 import type { Who } from './http'
 
@@ -68,6 +69,7 @@ export async function remindUnfinished(now = new Date()) {
 export async function followDaily() {
   const [resume, offers] = [await remindUnfinished(), await expireOffers()]
   // seats nobody heard about: a family that let an offer pass gets its turn again after a week
+  await followClosedGroups()
   const again = await offerFreeSeats()
   return { reminded: resume.sent, offersEnded: offers.ended, offered: offers.offered + again }
 }

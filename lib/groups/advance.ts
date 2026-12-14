@@ -5,6 +5,7 @@
  * Moved out of the route file unchanged (owner rule: one system).
  */
 
+import { followQueue } from '@/lib/waiting/engine'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import { canSeeGroup } from '@/lib/places/server'
 import { z } from 'zod'
@@ -115,6 +116,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       }),
     ])
     await (await import('./gather-join')).followJoin(id, null).catch((e) => console.error('[ADVANCE] a group waiting for this one', e))
+    await followQueue(id).catch((e) => console.error('[ADVANCE] its waiting list', e))
     return successResponse({ action: 'GROUP_COMPLETED', newGroupId: null })
   }
   // WHY the level's own subject: when moving to the next course, invoice
@@ -266,6 +268,8 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   await onCycleClosed(id)
   await (await import('./gather-join')).followJoin(id, newGroup.id).catch((e) => console.error('[ADVANCE] a group waiting for this one', e))
   if (plan !== 'NORMAL') await gathering.announceGathering(newGroup.id)
+  // 14/12: who waited for this full group waits for its next month
+  await followQueue(id).catch((e) => console.error('[ADVANCE] its waiting list', e))
 
   return successResponse({ action: cycleLogType, newGroupId: newGroup.id, ...(plan !== 'NORMAL' && { gathering: plan }) })
 }

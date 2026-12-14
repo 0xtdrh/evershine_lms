@@ -6930,6 +6930,16 @@ api POST /api/groups/$WC/start "{\"action\":\"CANCEL\",\"reason\":\"Not enough s
 check "WQ34: we cancelled his group → he is first in line, before the ones who waited longer" "$(M "SELECT CONCAT(source,'-',priority) FROM WaitingListEntry WHERE studentId='$W5' AND status='WAITING'")/$(api GET /api/waiting-list | jq_ "(lambda ids: ids.index('$W5') < ids.index('$W4'))([w['student']['id'] for w in d['data']['wishes']])")" "GROUP_CANCELLED-1/True"
 api DELETE /api/students/$W5 >/dev/null
 check "WQ36: the student stops with us → his wait is closed with that reason" "$(M "SELECT CONCAT(status,'-',leftReason) FROM WaitingListEntry WHERE studentId='$W5' ORDER BY createdAt DESC LIMIT 1")" "CANCELLED-STUDENT_LEFT"
+# WQ15: the group somebody waits for is closed while a seat is offered to him
+WK=$(wgroup 'E2E Queue Ends'); api PATCH /api/groups/$WK '{"maxStudents":1}' >/dev/null; W6=$(wstu Queuef 01055551506); W7=$(wstu Queueg 01055551507); W8=$(wstu Queueh 01055551508)
+api POST /api/groups/$WK/students "{\"studentId\":\"$W6\"}" >/dev/null
+for s in $W7 $W8; do api POST /api/groups/$WK/students "{\"studentId\":\"$s\",\"waitlist\":true}" >/dev/null; sleep 1; done
+wadd $W8 >/dev/null; E7=$(went $W7 "='$WK'"); T7=$(M "SELECT createdAt FROM WaitingListEntry WHERE id='$E7'"); T8=$(M "SELECT MIN(createdAt) FROM WaitingListEntry WHERE studentId='$W8'")
+R=$(api POST /api/groups/$WK/advance-cycle "{\"continuingStudentIds\":[\"$W6\"]}"); WK2=$(echo "$R" | jq_ "d['data']['newGroupId']")
+check "WQ15: the month ends → who waited for the group waits for its next month, same place in line" "$([ -n "$WK2" ] && M "SELECT CONCAT(classSectionId='$WK2','-',createdAt='$T7') FROM WaitingListEntry WHERE id='$E7'")/$(wlog $E7)" "1-1/JOIN,MOVE"
+api DELETE /api/student-enrollments/$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W6' AND classSectionId='$WK2'") >/dev/null
+R=$(wopen $E7); api POST /api/groups/$WK2/start '{"action":"CANCEL","reason":"Not enough students","choices":[]}' >/dev/null
+check "WQ15: we cancel a group with an open offer → the offer ends (not a missed one), he waits for any group of the level, and two waits become one with the older date" "$R/$(M "SELECT CONCAT(classSectionId IS NULL,'-',offerUntil IS NULL,'-',missedOffers,'-',status) FROM WaitingListEntry WHERE id='$E7'")/$(M "SELECT CONCAT(COUNT(*),'-',MIN(createdAt)='$T8') FROM WaitingListEntry WHERE studentId='$W8' AND status='WAITING'")" "1/1-1-0-WAITING/1-1"
 check "WQ35: ten presses at the same moment make one row" "$(M "DELETE FROM WaitingListEntry WHERE studentId='$W1'"; for i in 1 2 3 4 5 6 7 8 9 10; do wadd $W1 >/dev/null & done; wait; M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$W1' AND status='WAITING'")" "1"
 
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
