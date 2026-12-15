@@ -11,7 +11,8 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
-import { canSeeStudent } from '@/lib/places/server'
+import { canSeeStudent, loadPlaces } from '@/lib/places/server'
+import { allowsGroup } from '@/lib/places/rules'
 import { updateStudentSchema } from '@/lib/validation/student'
 import { syncGuardianPhonesAfterStudentEdit } from '@/lib/students/guardian-phone'
 import { enrollmentInclude } from '@/lib/students/enrollment-sync'
@@ -96,7 +97,13 @@ export async function GET(
   const forRole = role === 'TEACHER'
     ? { ...shaped, email: null, user: shaped.user ? { ...shaped.user, email: '' } : shaped.user, guardians: (shaped.guardians ?? []).map((g) => ({ ...g, email: null })) }
     : shaped
-  return successResponse(seesFees(session.user.role) ? forRole : withoutFeeFields(forRole))
+  // test 16/12: each enrolment says whether its group is in the viewer's places (the page shows «bring back» only there)
+  const viewerPlaces = await loadPlaces(session.user)
+  const withMine = {
+    ...forRole,
+    enrollments: (forRole.enrollments ?? []).map((e) => ({ ...e, inMyPlaces: viewerPlaces.all || allowsGroup(viewerPlaces, { id: e.classSection.id, campusId: e.classSection.campusId }) })),
+  }
+  return successResponse(seesFees(session.user.role) ? withMine : withoutFeeFields(withMine))
 }
 
 export async function PATCH(

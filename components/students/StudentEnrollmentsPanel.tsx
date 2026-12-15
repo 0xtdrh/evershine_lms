@@ -22,6 +22,8 @@ export interface StudentEnrollmentRow {
   status: string
   /** S957: why the student left (TRANSFERRED cannot be brought back here) */
   withdrawalReason?: string | null
+  /** test 16/12: false = the group is in a place the viewer does not work in (no «bring back») */
+  inMyPlaces?: boolean
   deliveryMode: string
   academicYear: { id: string; name: string; isActive: boolean; isLocked: boolean }
   classSection: {

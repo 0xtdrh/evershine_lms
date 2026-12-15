@@ -680,7 +680,8 @@ export async function generatePdfBlob({
           pdf.addPage([formatWidth, formatHeight], pageOrientation)
         }
 
-        pdf.addImage(imgData, 'PNG', 0, 0, formatWidth, formatHeight)
+        // S1042 (test 16/12): without compression jsPDF stores the picture raw (a one-page letter = 24 MB); FAST = same sharpness, a fraction of the size
+        pdf.addImage(imgData, 'PNG', 0, 0, formatWidth, formatHeight, undefined, 'FAST')
         if (lightCopy) {
           // the same picture, smaller (≤ 1240 px wide ≈ 150 dpi on A4) and as JPEG: a few hundred KB instead of many MB
           const k = Math.min(1, 1240 / finalCanvas.width)

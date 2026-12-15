@@ -7195,6 +7195,12 @@ gd() { curl -s -b "$GDJ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3
 M "UPDATE StudentEnrollment SET status='WITHDRAWN', withdrawalReason='STOPPED' WHERE id='$RIE'"
 check "owner 15/12: a secretary brings a child back to his group (group_students), the same enrollment" "$(gd POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE studentId=(SELECT studentId FROM StudentEnrollment WHERE id='$RIE') AND classSectionId='$RIG'")" "ACTIVE/1"
 check "owner 15/12: …but she still cannot edit the group itself (name, times, price stay with class_sections:update)" "$(gd PATCH /api/groups/$RIG '{"maxStudents":99}' | jq_ "d['success']")/$(M "SELECT IFNULL(maxStudents,'none') FROM ClassSection WHERE id='$RIG'")" "False/none"
+# test 16/12: a group in another place — no «bring back» flag on the student page, and the server refuses in Arabic
+RIOTHER=$(M "SELECT id FROM Campus WHERE id<>'$RICMP' ORDER BY createdAt LIMIT 1"); RIST=$(M "SELECT studentId FROM StudentEnrollment WHERE id='$RIE'")
+M "UPDATE ClassSection SET campusId='$RIOTHER' WHERE id='$RIG'"; M "UPDATE StudentEnrollment SET status='WITHDRAWN', withdrawalReason='STOPPED' WHERE id='$RIE'"
+RIMINE=$(api GET /api/students/$RIST | jq_ "[e.get('inMyPlaces') for e in d['data']['enrollments'] if e['id']=='$RIE'][0]")
+check "test 16/12: another place's group — the admin may bring back, the place-bound secretary is refused in Arabic" "$RIMINE/$(gd POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['error']['code'] + ('/ar' if 'مش شغال فيه' in d['error']['message'] else '/en')")/$(M "SELECT status FROM StudentEnrollment WHERE id='$RIE'")" "True/FORBIDDEN/ar/WITHDRAWN"
+M "UPDATE ClassSection SET campusId='$RICMP' WHERE id='$RIG'"; gd POST /api/student-enrollments/$RIE/reinstate '{}' >/dev/null
 rm -f "$GDJ"
 # S958: the partners' transport on the staff salaries screen
 TTX=$(M "SELECT id FROM Teacher ORDER BY createdAt LIMIT 1")

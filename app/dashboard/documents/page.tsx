@@ -1174,9 +1174,9 @@ export default function DocumentsPage() {
             </Card>
           )}
 
-          {/* Action Trigger Card */}
+          {/* Action Trigger Card — S1043 (test 16/12): no longer sticky on a phone (it slid over the preview and its button could not be pressed) */}
           {docType !== 'exports' && (
-            <Card className="rounded-xl border shadow-sm bg-white overflow-hidden sticky bottom-4 md:bottom-auto">
+            <Card className="rounded-xl border shadow-sm bg-white overflow-hidden">
               <CardContent className="pt-3 sm:pt-6 space-y-2 sm:space-y-3">
 
                         <div className="flex items-center justify-between gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-bold text-gray-600">
@@ -1624,7 +1624,7 @@ export default function DocumentsPage() {
                         </div>
                         <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
                           <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
-                          <p className="mt-2 text-indigo-600 font-mono">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
+                          <p className="mt-2 text-indigo-600 tabular-nums">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                         </div>
                       </div>
 
@@ -1959,7 +1959,7 @@ export default function DocumentsPage() {
                           </div>
                           <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
                             <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
-                            <p className="mt-2 text-indigo-600 font-mono">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
+                            <p className="mt-2 text-indigo-600 tabular-nums">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                           </div>
                         </div>
 
@@ -2599,7 +2599,7 @@ export default function DocumentsPage() {
                         </div>
                         <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
                           <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
-                          <p className="mt-2 text-emerald-700 font-mono">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
+                          <p className="mt-2 text-emerald-700 tabular-nums">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                         </div>
                       </div>
 

@@ -33,7 +33,7 @@ export async function POST(
   })
   if (!enrollment) return errors.notFound('Enrollment')
 
-  if (!(await canSeeGroup(session.user, enrollment.classSectionId))) return errors.forbidden()
+  if (!(await canSeeGroup(session.user, enrollment.classSectionId))) return errors.forbidden('This group is in a place you do not work in · الجروب ده في مكان إنت مش شغال فيه')
 
   if (enrollment.status !== 'WITHDRAWN') {
     return errors.conflict('This enrollment is not withdrawn, so there is nothing to reinstate')
