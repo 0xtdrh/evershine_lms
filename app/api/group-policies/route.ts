@@ -40,7 +40,8 @@ async function names(ruleGroupIds: string[] = []) {
 export async function GET() {
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  const denied = requirePermission(session.user.role as Role, 'class_sections', 'read')
+  // test 15/12: the list holds every branch's rules + group names, and the page is for admins → not every instructor
+  const denied = requirePermission(session.user.role as Role, 'group_entry', 'read') && requirePermission(session.user.role as Role, 'group_start', 'read')
   if (denied) return denied
   const rows = await prisma.groupPolicy.findMany({ orderBy: { createdAt: 'asc' } })
   const options = await names(rows.filter((r) => r.scopeType === 'GROUP' && r.scopeId).map((r) => r.scopeId as string))

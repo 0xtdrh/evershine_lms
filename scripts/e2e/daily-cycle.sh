@@ -3986,6 +3986,9 @@ rm -f "$FJ5" "$IJ"
 echo "== 106. Joining a group only after payment, staff 'let in without payment', family reminders (six phases E, 2026-11-13)"
 check "a group rule 'only after payment' is saved; a secretary cannot change group policies" "$(api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$JG\",\"entry\":\"AFTER_PAYMENT\"}" | jq_ "d['data']['entry']")/$(secapi PUT /api/group-policies '{"scopeType":"COMPANY","entry":"NOW"}' | jq_ "d['success']")" "AFTER_PAYMENT/False"
 FJ6=$(mktemp); login_jar 01033344455 famPass2026 "$FJ6" 10.8.8.1
+TJGP=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJGP" 10.8.8.2
+check "test 15/12: an instructor cannot read the group policies list (every branch's rules); the secretary still can" "$(curl -s -o /dev/null -w '%{http_code}' -b "$TJGP" "$B/api/group-policies")/$(secapi GET /api/group-policies | jq_ "'ok' if d['success'] else 'no'")" "403/ok"
+rm -f "$TJGP"
 f6() { curl -s -b "$FJ6" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
 SEATS0=$(api GET /api/groups/$JG | jq_ "d['data']['seats']['count']")
 FM7=$(f6 POST /api/guardian-portal/family/members "{\"firstName\":\"Paylater\",\"lastName\":\"Accounttest\",\"dob\":\"$Y9-08-08\",\"gender\":\"MALE\"}" | jq_ "d['data']['id']")
