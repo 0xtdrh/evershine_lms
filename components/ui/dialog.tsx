@@ -71,9 +71,12 @@ function DialogContent({
   const typed = React.useRef(false)
   const asking = React.useRef(false)
   const closer = React.useRef<HTMLButtonElement>(null)
-  const confirmClose = (e: { preventDefault: () => void }) => {
+  const confirmClose = (e: { preventDefault: () => void; detail?: unknown }) => {
     if (!keepTyped || !typed.current) return
     e.preventDefault()
+    // a tap on the question itself (on a touch screen Radix reports it AFTER the answer) never asks again
+    const t = (e.detail as { originalEvent?: Event } | null | undefined)?.originalEvent?.target as Element | null | undefined
+    if (t && typeof t.closest === 'function' && t.closest('[data-tn-ask]')) return
     if (asking.current) return
     asking.current = true
     void ask(L('Close without saving? What you typed will be lost.', 'تقفل من غير حفظ؟ اللي كتبته هيضيع.'), { yes: L('Close', 'اقفل'), no: L('Stay', 'خليني'), danger: true }).then((ok) => {
