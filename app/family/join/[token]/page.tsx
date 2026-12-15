@@ -52,12 +52,14 @@ export default function FamilyJoinPage({ params }: { params: Promise<{ token: st
     }
   }
 
-  const roleAr = (r: Info['role']) => (r === 'FATHER' ? 'الأب' : 'الأم')
   return (
     // S972 (owner 15/12): the invited parent sees WHO invited them, not «TechNova made your family account»
     <AuthLayout pageType="family-join"
       title={info && info !== 'bad' && info.from
         ? L(`${info.from} invited you to follow the children together`, info.role === 'FATHER' ? `${info.from} دعتك تتابع الأولاد معاها` : `${info.from} دعاك تتابعي الأولاد معاه`)
+        : undefined}
+      sub={info && info !== 'bad' && info.role === 'MOTHER'
+        ? L('Choose a password to follow lessons, attendance and payments from your own account.', 'اختاري باسورد علشان تتابعي الحصص والحضور والفلوس من حسابك.')
         : undefined}>
       {info === null ? <p className="text-center text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
         : info === 'bad' ? (
@@ -69,11 +71,11 @@ export default function FamilyJoinPage({ params }: { params: Promise<{ token: st
           <div className="space-y-4">
             <p className="text-sm text-slate-700">
               {L(`Hello ${info.firstName}! ${info.from} invited you, as the ${info.role === 'FATHER' ? 'father' : 'mother'}, to follow: ${info.children.join(', ')}.`,
-                `أهلاً ${info.firstName}! ${info.from} دعاك بصفتك ${roleAr(info.role)} تتابع: ${info.children.join('، ')}.`)}
+                (info.role === 'MOTHER' ? `أهلاً ${info.firstName}! ${info.from} دعاكي بصفتك الأم تتابعي: ${info.children.join('، ')}.` : `أهلاً ${info.firstName}! ${info.from} دعتك بصفتك الأب تتابع: ${info.children.join('، ')}.`))}
             </p>
-            <p className="text-xs text-slate-500">{L('You will see attendance, invoices, reports and lessons, and you can pay.', 'هتشوف الحضور والفواتير والتقارير والدروس، وتقدر تدفع.')}</p>
+            <p className="text-xs text-slate-500">{L('You will see attendance, invoices, reports and lessons, and you can pay.', info.role === 'MOTHER' ? 'هتشوفي الحضور والفواتير والتقارير والدروس، وتقدري تدفعي.' : 'هتشوف الحضور والفواتير والتقارير والدروس، وتقدر تدفع.')}</p>
             {info.signedIn ? (
-              <Button className="min-h-11 w-full" disabled={busy} onClick={() => accept()}>{L('Accept and follow the children', 'اقبل وتابع الأولاد')}</Button>
+              <Button className="min-h-11 w-full" disabled={busy} onClick={() => accept()}>{L('Accept and follow the children', info.role === 'MOTHER' ? 'اقبلي وتابعي الأولاد' : 'اقبل وتابع الأولاد')}</Button>
             ) : info.hasAccount ? (
               <div className="space-y-2 text-sm">
                 <p className="text-slate-700">{L(`Your mobile (…${info.phoneEnd}) already has an account. Sign in, then you come back here to accept.`, `رقم موبايلك (…${info.phoneEnd}) عليه حساب. ادخل بيه، وهترجع هنا تقبل.`)}</p>

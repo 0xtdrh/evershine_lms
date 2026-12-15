@@ -33,6 +33,7 @@ export const AR_NOUN = {
   piece: { one: 'قطعة', two: 'قطعتين', few: 'قطع' },
   trip: { one: 'مشوار', two: 'مشوارين', few: 'مشاوير' },
   part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
+  staff: { one: 'موظف', two: 'موظفين', few: 'موظفين' },
 } satisfies Record<string, ArNoun>
 
 /** "6 طلاب", "2 طالبين", "12 طالب", "1 طالب" (the number is part of the text). */

@@ -148,7 +148,7 @@ export function WaitingCards({ studentId }: { studentId: string }) {
     // S1000: brothers and sisters in the same line → one card, under the child who is first in line
     const sibs = all.filter((x) => x.queue === w.queue && x.studentId !== w.studentId)
     const lead = sibs.filter((x) => x.turn < w.turn).sort((a, b) => a.turn - b.turn)[0]
-    if (lead) return <p key={w.entryId} data-testid="waiting-with-sibling" className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">{L(`${w.child} waits with ${lead.child} (${w.course}): one card under ${lead.child}`, `${w.child} مستني مع ${lead.child} (${w.course}): كارت واحد تحت ${lead.child}`)}</p>
+    if (lead) return <p key={w.entryId} data-testid="waiting-with-sibling" className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">{L(`${w.child} is waiting with ${lead.child} for ${w.course}: see ${lead.child}'s card`, `${w.child} ${w.girl ? 'مستنية' : 'مستني'} مع ${lead.child} في ${w.course}: التفاصيل في كارت ${lead.child}`)}</p>
     return <WaitingCard key={w.entryId} w={w} others={sibs} />
   })}</>
 }

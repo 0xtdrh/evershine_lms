@@ -332,6 +332,12 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     // six phases E: an "after payment" group keeps the seat but the child joins only when paid (the booking tells the family)
     await (await import('@/lib/groups/entry')).holdUntilPaid(studentId, groupId, { tellFamily: false }).catch((e) => console.error('[BOOKING] hold until paid', e))
     await (await import('@/lib/groups/start')).checkReady(groupId).catch(() => false)
+    // W11 (final test, 15/12): the family booked a group itself → the child's other waits for this course (same level, or
+    // level not decided) are answered, the same as when the desk adds him (it never blocks the booking)
+    try {
+      const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { levelId: true, level: { select: { subjectId: true } } } })
+      if (g?.level) await (await import('@/lib/waiting/engine')).placeInQueue({ studentId, subjectId: g.level.subjectId, levelId: g.levelId, groupId, userId: actorId ?? null })
+    } catch (e) { console.error('[BOOKING] close waits', e) }
     // final test 14/11 (L02): the family already ticked "I agree to the course rules" in the booking — record it as the
     // group-rules acceptance so the rules window does not pop up again right after booking.
     await rulesAcceptedAtBooking(b.guardianId, studentId, groupId).catch((e) => console.error('[BOOKING] rules acceptance', e))
@@ -391,7 +397,12 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
     }
     if (b.status === 'WAITING') {
       const w = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { status: true, placedClassSectionId: true } }) : null
-      if (w?.status === 'PLACED') await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), classSectionId: w.placedClassSectionId ?? b.classSectionId } })
+      if (w?.status === 'PLACED') {
+        // W11: the child already has a confirmed booking in that group (the family booked it) → this wait is answered, not a second booking
+        const twin = w.placedClassSectionId && b.studentId ? await prisma.courseBooking.findFirst({ where: { id: { not: b.id }, studentId: b.studentId, classSectionId: w.placedClassSectionId, status: 'CONFIRMED' }, select: { id: true } }) : null
+        if (twin) await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'booked another group of this course' } })
+        else await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), classSectionId: w.placedClassSectionId ?? b.classSectionId } })
+      }
       if (w?.status === 'CANCELLED') await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'removed from the waiting list' } })
       continue
     }
