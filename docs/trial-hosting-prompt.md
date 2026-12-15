@@ -16,6 +16,16 @@ already exists (evershine-lms-technova.vercel.app); every push to `main` deploys
 lose data STOPS the build (that is wanted). Full background: CLAUDE.md in the repo.
 
 ## Your job — part 1: trial hosting (Vercel + a free MySQL)
+0. KEEP THE TWO COPIES APART (owner rule 15/12 — the most important point):
+   - The owner and the main Claude session work on LOCAL copies (localhost:3000 = his database on port 3410, localhost:3100
+     = the test database on 3420). The training copy is ONLY Vercel + TiDB. Never connect the two.
+   - Vercel → Settings → Git → **Production Branch = `training`** (not `main`). The main session pushes to `main` many times
+     a day; the training site changes only when the main session moves `training` forward, after a batch is tested and
+     never during a training session. Ask the owner before each such update.
+   - The TiDB address lives ONLY in Vercel. Never write it into `D:\evershine_lms\.env` or any file on this computer,
+     and never point a local copy at it (and never point Vercel at ports 3410 / 3420).
+   - Data goes ONE way only, once: the training seed file → TiDB. Nothing from TiDB ever comes back to the local copies;
+     staff feedback comes back as a written list, not as data.
 1. The old database (Aiven) is switched off. Make a FREE TiDB Cloud Serverless (Starter) cluster, region AWS Frankfurt
    (eu-central-1, close to Vercel fra1). The owner makes the account himself (never type his passwords or card numbers).
 2. Load the training data: file `D:\TechNovaBackups\training\training-seed-2026-12-15.sql(.gz)` (a copy of the TEST
@@ -27,7 +37,7 @@ lose data STOPS the build (that is wanted). Full background: CLAUDE.md in the re
    - keep `NEXTAUTH_SECRET`, `NEXTAUTH_URL` (= the vercel address), `CRON_SECRET` as they are. NEVER change
      `NEXTAUTH_SECRET` / `VIDEO_KEY_SECRET` later (it breaks sign-ins and protected videos).
    - Leave WhatsApp, Paymob and e-mail keys EMPTY: a training copy must never message real families or take real money.
-4. Redeploy from Vercel (Deployments → Redeploy). If the build stops at the schema step, copy the message to the owner and
+4. Deploy the `training` branch (Deployments → Redeploy, or the deploy that starts after changing the Production Branch). If the build stops at the schema step, copy the message to the owner and
    stop — do not use DB_PUSH_ALLOW_DATA_LOSS; the main Claude session will look at it.
 5. Check: `/api/health`, sign-in as the Super Admin, the home page, one group, one invoice. (`staticAssets: false` on
    /api/health is normal on Vercel.)
