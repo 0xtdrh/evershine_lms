@@ -186,7 +186,7 @@ function Rules({ canEdit }: { canEdit: boolean }) {
       <CardHeader>
         <CardTitle className="text-base">{L('Refund rules', 'قواعد الاسترداد')}</CardTitle>
         <CardDescription>
-          {L('The most specific rule wins (group › level › course › track › everywhere). With no rule, refunds are allowed with no admin fee and attended sessions are deducted.', 'القاعدة الأدق هي اللي بتمشي (جروب › مستوى › كورس › تراك › الكل). من غير قاعدة، الاسترداد مسموح من غير مصاريف إدارية والحصص اللي حضرها بتتخصم.')}
+          {L('The most specific rule wins (group › level › course › track › teaching way › place › partner › everywhere). With no rule, refunds are allowed with no admin fee and attended sessions are deducted.', 'القاعدة الأدق هي اللي بتمشي (جروب › مستوى › كورس › تراك › طريقة التعليم › مكان › شريك › الكل). من غير قاعدة، الاسترداد مسموح من غير مصاريف إدارية والحصص اللي حضرها بتتخصم.')}
           {' '}{L('Platform fees follow only their own line («Platform fees»); with no such line they can always be given back.', 'رسوم المنصة ليها سطرها لوحدها («رسوم المنصة»)، ومن غيره بتترجع عادي حتى لو الاسترداد ممنوع.')}
         </CardDescription>
       </CardHeader>

@@ -1,5 +1,6 @@
 'use client'
 
+import { methodLabel } from '@/lib/fees/method-label'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -379,7 +380,7 @@ export default function AccountantExpensesPage() {
                   <Select value={editForm.paymentSource} onValueChange={(value) => setEditForm((prev) => ({ ...prev, paymentSource: value }))}>
                     <SelectTrigger id="edit-paymentSource"><SelectValue placeholder={L('Select payment method', 'اختار طريقة الدفع')} /></SelectTrigger>
                     <SelectContent>
-                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{method}</SelectItem>)}
+                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{methodLabel(method, L('en', 'ar'))}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -477,7 +478,7 @@ export default function AccountantExpensesPage() {
                   <Select value={form.paymentSource} onValueChange={(value) => setForm((prev) => ({ ...prev, paymentSource: value }))}>
                     <SelectTrigger id="paymentSource"><SelectValue placeholder={L('Select payment method', 'اختار طريقة الدفع')} /></SelectTrigger>
                     <SelectContent>
-                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{method}</SelectItem>)}
+                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{methodLabel(method, L('en', 'ar'))}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>

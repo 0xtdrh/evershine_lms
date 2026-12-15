@@ -12,7 +12,7 @@ import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { policySchema } from '@/lib/groups/policy'
 
-async function names() {
+async function names(ruleGroupIds: string[] = []) {
   const [campuses, tracks, courses, levels, groups] = await Promise.all([
     prisma.campus.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.track.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
@@ -20,10 +20,20 @@ async function names() {
     prisma.level.findMany({ where: { isActive: true }, select: { id: true, name: true, subject: { select: { name: true } } }, orderBy: { name: 'asc' } }),
     prisma.classSection.findMany({ where: { status: 'ACTIVE', isActive: true, kind: 'GROUP' }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 300 }),
   ])
+  // rules review 15/12: a rule on a finished (or hidden) group showed its code — name those too, marked «finished»
+  const known = new Set(groups.map((g) => g.id))
+  const missing = [...new Set(ruleGroupIds)].filter((id) => !known.has(id))
+  const old = missing.length
+    ? await prisma.classSection.findMany({ where: { id: { in: missing } }, select: { id: true, className: true, sectionName: true, status: true } })
+    : []
+  const nameOfGroup = (g: { className: string | null; sectionName: string | null }) => [g.className, g.sectionName].filter(Boolean).join(' ')
   return {
     CAMPUS: campuses, TRACK: tracks, COURSE: courses,
     LEVEL: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}` })),
-    GROUP: groups.map((g) => ({ id: g.id, name: [g.className, g.sectionName].filter(Boolean).join(' ') })),
+    GROUP: [
+      ...groups.map((g) => ({ id: g.id, name: nameOfGroup(g) })),
+      ...old.map((g) => ({ id: g.id, name: `${nameOfGroup(g)} (${g.status === 'COMPLETED' ? 'خلص · finished' : 'مقفول · closed'})`, finished: true })),
+    ],
   }
 }
 
@@ -32,7 +42,8 @@ export async function GET() {
   if (error || !session) return error!
   const denied = requirePermission(session.user.role as Role, 'class_sections', 'read')
   if (denied) return denied
-  const [rows, options] = await Promise.all([prisma.groupPolicy.findMany({ orderBy: { createdAt: 'asc' } }), names()])
+  const rows = await prisma.groupPolicy.findMany({ orderBy: { createdAt: 'asc' } })
+  const options = await names(rows.filter((r) => r.scopeType === 'GROUP' && r.scopeId).map((r) => r.scopeId as string))
   return successResponse({ rows, options, canEdit: ['SUPER_ADMIN', 'ADMIN'].includes(session.user.role), canStartAnyway: session.user.role === 'SUPER_ADMIN' })
 }
 

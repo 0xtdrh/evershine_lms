@@ -25,6 +25,7 @@ import { Wallet, Search, Check, X, Plus, Trash2 } from 'lucide-react'
 import { egp } from '@/lib/i18n/money'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { L, useI18n } from '@/lib/i18n/client'
+import { methodLabel } from '@/lib/fees/method-label'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { DateInput } from '@/components/ui/date-input'
 
@@ -288,7 +289,7 @@ function SettingsTab() {
             const f = s.withdrawFees[m.name] ?? { type: 'FIXED' as const, value: 0 }
             return (
               <div key={m.name} className="flex items-center gap-2">
-                <span className="w-36 text-xs">{m.name}</span>
+                <span className="w-36 text-xs">{methodLabel(m.name, L('en', 'ar'))}</span>
                 <Select value={f.type} onValueChange={(v) => setS({ ...s, withdrawFees: { ...s.withdrawFees, [m.name]: { ...f, type: v as 'FIXED' | 'PERCENT' } } })}>
                   <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="FIXED">{L('EGP', 'ج.م')}</SelectItem><SelectItem value="PERCENT">%</SelectItem></SelectContent>

@@ -579,7 +579,7 @@ export default function DocumentsPage() {
         }
         const nm = names[docType] ?? ['Document', 'وثيقة']
         try {
-          await uploadPaper(selectedStudent.id, pdfBlob, { kind: 'ISSUED', title: `${L(nm[0], nm[1])} — ${new Date().toLocaleDateString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' })}`, fileName: `${fileName}.pdf`, familyVisible: showFamily && canDo('student_papers', 'update') })
+          await uploadPaper(selectedStudent.id, pdfBlob.light ?? pdfBlob, { kind: 'ISSUED', title: `${L(nm[0], nm[1])} — ${new Date().toLocaleDateString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' })}`, fileName: `${fileName}.pdf`, familyVisible: showFamily && canDo('student_papers', 'update') })
           notify.success(showFamily ? L('Kept in the file and shown to the parents', 'اتحفظت في ملف الطالب وظاهرة لولي الأمر') : L('Kept in the student file (office only)', 'اتحفظت في ملف الطالب (للمكتب بس)'))
         } catch (e) {
           notify.warning(L('The PDF downloaded, but it was not kept in the file', 'الـ PDF نزل، بس ماتحفظش في ملف الطالب'), { description: e instanceof Error ? e.message : undefined })
@@ -1628,7 +1628,7 @@ export default function DocumentsPage() {
                         </div>
                         <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
                           <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
-                          <p className="mt-2 text-indigo-600 font-mono">Date: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                          <p className="mt-2 text-indigo-600 font-mono">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                         </div>
                       </div>
 
@@ -1684,10 +1684,12 @@ export default function DocumentsPage() {
                       <div className="w-full text-[13px] text-gray-800 space-y-4 leading-relaxed text-start mt-6 relative z-10 font-medium">
                         {isAr ? (<>
                         <p>
-                          نشهد بأن <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>، ولي أمره <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>، رقم القيد <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>، طالب في TechNova.
+                          نشهد بأن <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>، ولي أمره <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>، رقم القيد <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>، {selectedStudent.gender === 'FEMALE' ? 'طالبة' : 'طالب'} في TechNova.
                         </p>
                         <p>
-                          الطالب حاليًا في جروب <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong> برقم قيد <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> للعام <strong className="font-black text-gray-900">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</strong>.
+                          {selectedStudentClassSection && selectedStudentClassSection !== '—'
+                            ? <>{selectedStudent.gender === 'FEMALE' ? 'الطالبة حاليًا في جروب' : 'الطالب حاليًا في جروب'} <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong></>
+                            : (selectedStudent.gender === 'FEMALE' ? 'الطالبة مسجّلة عندنا' : 'الطالب مسجّل عندنا')} برقم قيد <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> للعام <strong className="font-black text-gray-900">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</strong>.
                         </p>
                         <p>
                           وخلال فترة دراسته عندنا كان مجتهد ومنضبط وأخلاقه كويسة، وسلوكه ممتاز.
@@ -1962,7 +1964,7 @@ export default function DocumentsPage() {
                           </div>
                           <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
                             <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
-                            <p className="mt-2 text-indigo-600 font-mono">Date: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                            <p className="mt-2 text-indigo-600 font-mono">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                           </div>
                         </div>
 
@@ -2102,7 +2104,7 @@ export default function DocumentsPage() {
                       {/* Report Category */}
                       <div className="w-full flex justify-between items-center mt-3 text-[9px] font-bold text-gray-500 bg-gray-50 px-3 py-1.5 rounded border border-gray-200 shadow-sm">
                         <span>{L('Serial no.: ', 'الرقم المسلسل: ')}<strong className="text-[#1e3a8a] font-black">TN/REP/{reportSubtype.toUpperCase()}/{new Date().getFullYear()}</strong></span>
-                        <span>{L('Date: ', 'التاريخ: ')}<strong className="text-gray-800">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</strong></span>
+                        <span>{L('Date: ', 'التاريخ: ')}<strong className="text-gray-800">{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}</strong></span>
                       </div>
 
                       <div className="w-full text-center mt-3 mb-1">
@@ -2602,7 +2604,7 @@ export default function DocumentsPage() {
                         </div>
                         <div className="text-right text-[9px] text-gray-500 font-bold space-y-0.5">
                           <p>{L('📍 El Kawthar, Hurghada', '📍 الكوثر، الغردقة')}</p>
-                          <p className="mt-2 text-emerald-700 font-mono">Date: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                          <p className="mt-2 text-emerald-700 font-mono">{L('Date: ', 'التاريخ: ')}{new Date().toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
                         </div>
                       </div>
 

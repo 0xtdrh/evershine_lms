@@ -16,7 +16,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { GatherSettings } from '@/components/groups/incomplete/GatherSettings'
 
 type Row = { id: string; scopeType: string; scopeId: string | null; entry: string | null; minStudents: number | null; countPaidOnly: boolean | null; minPartPercent: number | null; alertDays: number | null; nextMonthKeepDays: number | null; startAnyway: boolean | null }
-type Data = { rows: Row[]; options: Record<string, { id: string; name: string }[]>; canEdit: boolean; canStartAnyway: boolean }
+type Data = { rows: Row[]; options: Record<string, { id: string; name: string; finished?: boolean }[]>; canEdit: boolean; canStartAnyway: boolean }
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 const tri = (v: boolean | null) => (v === null ? '' : v ? 'yes' : 'no')
@@ -78,7 +78,7 @@ export default function GroupPoliciesPage() {
           <p className="text-xs text-slate-500">{L('Leave a field empty to take it from above.', 'سيب الخانة فاضية علشان تاخدها من اللي فوق.')}</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-sm">{L('For', 'على')}<select className={input} value={f.scopeType} onChange={(e) => setF({ ...f, scopeType: e.target.value, scopeId: '' })}>{Object.entries(SCOPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            {f.scopeType !== 'COMPANY' ? <label className="text-sm">{SCOPE[f.scopeType]}<select className={input} value={f.scopeId} onChange={(e) => setF({ ...f, scopeId: e.target.value })}><option value="">—</option>{(data.options[f.scopeType] ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : null}
+            {f.scopeType !== 'COMPANY' ? <label className="text-sm">{SCOPE[f.scopeType]}<select className={input} value={f.scopeId} onChange={(e) => setF({ ...f, scopeId: e.target.value })}><option value="">—</option>{(data.options[f.scopeType] ?? []).filter((o) => !o.finished || o.id === f.scopeId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : null}
             <label className="text-sm">{L('Joining the group', 'الدخول للجروب')}<select className={input} value={f.entry} onChange={(e) => setF({ ...f, entry: e.target.value })}><option value="">{L('(from above)', '(من اللي فوق)')}</option><option value="NOW">{L('At once — seat held until paid', 'على طول — المكان محجوز لحد الدفع')}</option><option value="AFTER_PAYMENT">{L('Only after payment', 'بعد الدفع بس')}</option></select></label>
             <label className="text-sm">{L('Minimum students to start', 'أقل عدد للبداية')}<input type="number" min={1} className={input} value={f.minStudents} onChange={(e) => setF({ ...f, minStudents: e.target.value })} /></label>
             <label className="text-sm">{L('Who counts toward the minimum', 'مين بيتحسب في العدد')}<select className={input} value={f.countPaidOnly} onChange={(e) => setF({ ...f, countPaidOnly: e.target.value })}><option value="">{L('(from above — paid only when "after payment")', '(من اللي فوق — اللي دفع بس لو «بعد الدفع»)')}</option><option value="yes">{L('Only those who paid', 'اللي دفع بس')}</option><option value="no">{L('Everyone in the group', 'كل اللي في الجروب')}</option></select></label>

@@ -326,7 +326,12 @@ export interface GeneratePdfOptions {
   format?: 'a4' | [number, number]
   /** Color mode for the generated PDF. 'color' or 'bw' (black & white) */
   colorMode?: 'color' | 'bw'
+  /** NG25: also make a light copy (JPEG, ~150 dpi) from the same capture, returned as `blob.light` — kept in the student's papers */
+  lightCopy?: boolean
 }
+
+/** a PDF blob that may carry its light copy (NG25) */
+export type PdfBlob = Blob & { light?: Blob }
 
 /**
  * Generates a PDF from a DOM element and returns it as a Blob.
@@ -338,7 +343,8 @@ export async function generatePdfBlob({
   scale = 3, // High scale for print quality
   format,
   colorMode = 'color',
-}: GeneratePdfOptions): Promise<Blob> {
+  lightCopy = false,
+}: GeneratePdfOptions): Promise<PdfBlob> {
   const docFormat = format || [320, 510]
   const pdfWidth = docFormat === 'a4' ? 595 : docFormat[0]
   const pdfHeight = docFormat === 'a4' ? 842 : docFormat[1]
@@ -455,6 +461,7 @@ export async function generatePdfBlob({
     captureTargets.length > 0 ? captureTargets : pageTargets.length > 0 ? pageTargets : [clonedElement]
 
   let pdf: jsPDF | null = null
+  let light: jsPDF | null = null
 
   try {
     await prepareElementForCapture(clonedElement)
@@ -657,6 +664,23 @@ export async function generatePdfBlob({
         }
 
         pdf.addImage(imgData, 'PNG', 0, 0, formatWidth, formatHeight)
+        if (lightCopy) {
+          // the same picture, smaller (≤ 1240 px wide ≈ 150 dpi on A4) and as JPEG: a few hundred KB instead of many MB
+          const k = Math.min(1, 1240 / finalCanvas.width)
+          const small = document.createElement('canvas')
+          small.width = Math.max(1, Math.round(finalCanvas.width * k))
+          small.height = Math.max(1, Math.round(finalCanvas.height * k))
+          const sctx = small.getContext('2d')
+          if (sctx) {
+            sctx.fillStyle = '#ffffff'
+            sctx.fillRect(0, 0, small.width, small.height)
+            sctx.drawImage(finalCanvas, 0, 0, small.width, small.height)
+            const jpg = small.toDataURL('image/jpeg', 0.82)
+            if (!light) light = new jsPDF({ orientation: pageOrientation, unit: outputUnit as any, format: [formatWidth, formatHeight] })
+            else light.addPage([formatWidth, formatHeight], pageOrientation)
+            light.addImage(jpg, 'JPEG', 0, 0, formatWidth, formatHeight)
+          }
+        }
       } finally {
         targetEl.style.borderRadius = originalBorderRadius
         targetEl.style.boxShadow = originalBoxShadow
@@ -679,7 +703,9 @@ export async function generatePdfBlob({
     throw new Error('PDF capture failed: no render targets found.')
   }
 
-  return pdf.output('blob')
+  const out: PdfBlob = pdf.output('blob')
+  if (light) out.light = (light as jsPDF).output('blob')
+  return out
 }
 
 export async function generateBirthdayCertificate(options: {
@@ -875,7 +901,7 @@ export async function generateIDCard(studentData: {
 /**
  * Convenience method to generate and immediately trigger a browser download
  */
-export async function downloadPdf(options: GeneratePdfOptions): Promise<Blob> {
+export async function downloadPdf(options: GeneratePdfOptions): Promise<PdfBlob> {
   const blob = await generatePdfBlob(options)
   const url = URL.createObjectURL(blob)
   
