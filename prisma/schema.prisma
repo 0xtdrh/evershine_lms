@@ -3974,6 +3974,22 @@ model PaymentVoid {
 }
 
 /// Security part 3 (2026-11-07): what the browser reported the page protection (CSP) would block / blocked. Grouped, place only (no full links).
+/// S1012 (owner 15/12): «I have a note» — staff / families write what bothered them in the TRAINING copy (TRAINING_MODE=1 only).
+/// Plain ids (no FK). status NEW | DONE.
+model TrainingNote {
+  id        String   @id @default(cuid())
+  userId    String   @db.VarChar(40)
+  userName  String   @db.VarChar(120)
+  role      String   @db.VarChar(30)
+  page      String   @db.VarChar(191)
+  screen    String   @db.VarChar(20)
+  text      String   @db.Text
+  status    String   @default("NEW") @db.VarChar(10)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 model CspReport {
   id        String   @id @default(cuid())
   directive String   @db.VarChar(64)
