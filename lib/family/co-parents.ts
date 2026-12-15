@@ -145,11 +145,13 @@ export async function acceptInvite(token: string, by: { userId?: string | null; 
   const r = await openInvite(token)
   if (!r) return fail(410, 'This invite has expired or was used. Ask for a new one · الدعوة دي انتهت أو اتستخدمت. اطلب واحدة جديدة', 'LINK_BAD')
   const role = r.role === 'MOTHER' ? 'MOTHER' : 'FATHER'
+  // test 16/12: the mother's invite speaks to her in the feminine, refusals too
+  const she = role === 'MOTHER'
   let guardianId: string
   let newAccount = false
   if (by.userId) {
     const g = await guardianOf(by.userId)
-    if (!g) return fail(403, 'Sign in with a parent account · ادخل بحساب ولي أمر', 'NOT_PARENT')
+    if (!g) return fail(403, she ? 'Sign out, then open the invite again · اخرجي من الحساب ده وافتحي الدعوة تاني (ده مش حساب ولي أمر)' : 'Sign out, then open the invite again · اخرج من الحساب ده وافتح الدعوة تاني (ده مش حساب ولي أمر)', 'NOT_PARENT')
     if (!samePhone(g.phoneNumber, r.phone)) return fail(403, 'This invite is for another mobile number · الدعوة دي لرقم موبايل تاني', 'OTHER_PHONE')
     if (parentRole(g.relationship) === 'OTHER') await prisma.guardian.update({ where: { id: g.id }, data: { relationship: ROLE_TEXT[role].rel } })
     guardianId = g.id
