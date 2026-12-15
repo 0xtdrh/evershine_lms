@@ -17,6 +17,7 @@ import { withNamedLock } from '@/lib/db/named-lock'
 import { hash } from '@node-rs/argon2'
 import { startAt } from '@/lib/tests/pair'
 import { prisma } from '@/lib/prisma'
+import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
 import { cyclePrice } from '@/lib/pricing/group-price'
@@ -87,15 +88,12 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
   if (!level) throw new BookingError('NOT_FOUND', 'This course has no level yet · الكورس ده لسه مالوش مستوى', 404)
   const modes = effectiveModes({ level: level.allowedModes, course: level.subject?.allowedModes, track: level.subject?.track?.allowedModes }).modes
 
+  const partnerOnly = await partnerOnlyFor(guardian.partnerId)
   const groups = await prisma.classSection.findMany({
     where: {
       levelId: level.id, status: 'ACTIVE', isActive: true, kind: 'GROUP',
-      OR: [
-        { campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } },
-        { campus: { isActive: true, kind: 'PARTNER', openToPublic: true } }, // owner 6/12: open partner places
-        ...(guardian.partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId: guardian.partnerId } }] : []),
-        ...(linkGroup ? [{ id: linkGroup.id }] : []),
-      ],
+      // owner 6/12: open partner places too; W20 (owner 15/12): a partner-link family sees only its partner's places
+      OR: [...bookableGroupPlaces(guardian.partnerId ?? null, partnerOnly), ...(linkGroup ? [{ id: linkGroup.id }] : [])],
     },
     select: { id: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, priceOverride: true, installmentsAllowed: true, campus: { select: { id: true, name: true, kind: true } } },
     take: 60,
@@ -110,7 +108,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     }
   }))
   const branches = await prisma.campus.findMany({
-    where: { isActive: true, OR: [{ kind: 'MAIN' }, { kind: 'PARTNER', openToPublic: true }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : []), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' }, classSections: { some: { isActive: true } } }, // S879 (owner 12/12): a place with no group at all (e.g. the company record) is not a branch families can pick
+    where: { isActive: true, OR: [...(partnerOnly ? [{ kind: 'PARTNER', partnerId: partnerOnly }] : [{ kind: 'MAIN' }, { kind: 'PARTNER', openToPublic: true }, ...(guardian.partnerId ? [{ kind: 'PARTNER', partnerId: guardian.partnerId }] : [])]), ...(linkGroup ? [{ id: linkGroup.campusId }] : [])], NOT: { kind: 'ONLINE' }, classSections: { some: { isActive: true } } }, // S879 (owner 12/12): a place with no group at all (e.g. the company record) is not a branch families can pick
     select: { id: true, name: true }, orderBy: { name: 'asc' },
   })
   const { isLevelOfferedIn } = await import('@/lib/delivery/catalog')
@@ -244,7 +242,7 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
         userId: user.id, registrationNumber: reg, admissionNumber: reg, firstName: m.firstName, lastName: m.lastName,
         fatherName: m.isSelf ? m.lastName : guardian.firstName, dateOfBirth: m.dateOfBirth, gender: m.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
         address: guardian.city ?? '-', city: guardian.city ?? '-', phoneNumber: guardian.phoneNumber, emergencyContact: guardian.phoneNumber,
-        schoolName: m.school, priorProgrammingExperience: m.experience, campusId, batchId, rollNumber: reg.replace(/\//g, '-'),
+        schoolName: m.school, priorProgrammingExperience: m.experience, fullNameEn: m.nameEn ?? null, campusId, batchId, rollNumber: reg.replace(/\//g, '-'),
         deliveryMode: online ? 'ONLINE' : 'PHYSICAL', academicYear: `${year}-${year + 1}`, sourceOfInfo: 'WEBSITE',
         idCardQRCode: `TN-QR-${reg.replace(/\//g, '-')}`, guardians: { connect: { id: guardian.id } },
       },

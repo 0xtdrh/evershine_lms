@@ -69,7 +69,7 @@ export interface StaffIssueInput {
 /** One certificate. `sourceKey` (automatic ones) = never twice (kept in snapshot.source). */
 export async function issueStaffCertificate(byUserId: string, input: StaffIssueInput) {
   if (!STAFF_CERT_KINDS.includes(input.kind)) throw new CertificateError('BAD', 'Pick the kind', 'اختار النوع', 400)
-  const t = await prisma.teacher.findUnique({ where: { id: input.teacherId }, select: { id: true, userId: true, firstName: true, lastName: true, campusId: true } })
+  const t = await prisma.teacher.findUnique({ where: { id: input.teacherId }, select: { id: true, userId: true, firstName: true, lastName: true, campusId: true, user: { select: { nameEn: true } } } })
   if (!t?.userId) throw new CertificateError('NOT_FOUND', 'Instructor not found', 'المدرب مش موجود', 404)
   const scopeType = input.kind === 'QUALIFICATION' ? (input.scopeType ?? null) : null
   const scopeId = scopeType ? (input.scopeId ?? null) : null
@@ -99,7 +99,7 @@ export async function issueStaffCertificate(byUserId: string, input: StaffIssueI
           data: {
             certificateNumber, verifyCode: makeVerifyCode((n) => randomBytes(n)), teacherId: t.id, userId: t.userId!, kind: input.kind, title,
             scopeType, scopeId, issuedOn, validUntil: validUntilOf(issuedOn, months), issuedById: byUserId, note: input.sourceKey ?? input.note?.slice(0, 300) ?? null,
-            snapshot: { name: `${t.firstName} ${t.lastName}`.trim(), scopeName: sName, qualificationAdded },
+            snapshot: { name: `${t.firstName} ${t.lastName}`.trim(), nameEn: t.user?.nameEn ?? null, scopeName: sName, qualificationAdded }, // S1008: the English name when the instructor wrote it
           },
           select: { id: true, certificateNumber: true, title: true },
         })

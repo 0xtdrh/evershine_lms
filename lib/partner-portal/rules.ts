@@ -201,12 +201,12 @@ export function attendancePct(present: number, total: number): number | null {
 export function trainerLabel(firstName: string | null | undefined, showFirstName: boolean): { en: string; ar: string } {
   return showFirstName && firstName ? { en: firstName, ar: firstName } : { en: 'TechNova instructor', ar: 'مدرب TechNova' }
 }
-export interface PartnerSwitches { showTrainerName?: boolean; official?: boolean; noNames?: boolean; seasonal?: boolean; cancelRule?: 'ASK' | 'DIRECT' | 'CLOSED'; sleepDays?: number }
+export interface PartnerSwitches { /** W20: families from this partner's link see TechNova branches too */ showOurBranches?: boolean; showTrainerName?: boolean; official?: boolean; noNames?: boolean; seasonal?: boolean; cancelRule?: 'ASK' | 'DIRECT' | 'CLOSED'; sleepDays?: number }
 export function cleanSwitches(raw: unknown): PartnerSwitches {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const days = Number(o.sleepDays)
   return {
-    showTrainerName: o.showTrainerName === true, official: o.official === true, noNames: o.noNames === true, seasonal: o.seasonal === true,
+    showOurBranches: o.showOurBranches === true, showTrainerName: o.showTrainerName === true, official: o.official === true, noNames: o.noNames === true, seasonal: o.seasonal === true,
     cancelRule: o.cancelRule === 'DIRECT' || o.cancelRule === 'CLOSED' ? o.cancelRule : 'ASK',
     ...(Number.isFinite(days) && days >= 3 && days <= 90 && { sleepDays: Math.round(days) }),
   }

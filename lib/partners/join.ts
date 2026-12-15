@@ -44,3 +44,26 @@ export async function joinStats(partnerId: string) {
   ])
   return { accounts: families.length, bookings, confirmed }
 }
+
+/**
+ * W20 (owner 15/12): a family that came through a partner's link books only in that partner's places (plus online and
+ * recorded courses, which belong to no place) — unless the partner's switch «show TechNova branches too» is on.
+ * Answers null when the family has no partner, or the partner shows our branches too.
+ */
+export async function partnerOnlyFor(partnerId: string | null | undefined): Promise<string | null> {
+  if (!partnerId) return null
+  const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { switches: true } })
+  if (!p) return null
+  const sw = p.switches && typeof p.switches === 'object' ? (p.switches as Record<string, unknown>) : {}
+  return sw.showOurBranches === true ? null : partnerId
+}
+
+/** The campus filter of the groups a family may book (see partnerOnlyFor). */
+export function bookableGroupPlaces(partnerId: string | null, only: string | null) {
+  if (only) return [{ campus: { isActive: true, kind: 'ONLINE' } }, { campus: { isActive: true, kind: 'PARTNER', partnerId: only } }]
+  return [
+    { campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } },
+    { campus: { isActive: true, kind: 'PARTNER', openToPublic: true } },
+    ...(partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId } }] : []),
+  ]
+}

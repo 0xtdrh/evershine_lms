@@ -256,7 +256,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Ratings', href: '/dashboard/ratings', icon: Star, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['ratings', 'read']] },
   { name: 'Birthdays', href: '/dashboard/birthdays', icon: Cake, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'TEACHER'], perm: [['birthdays', 'read']] },
   { name: 'Groups Schedule', href: '/dashboard/schedule', icon: CalendarClock, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['class_sections', 'read']] },
-  { name: 'Groups Financials', href: '/dashboard/reports/groups-financials', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['fees', 'read']] },
+  { name: 'Groups Financials', href: '/dashboard/reports/groups-financials', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Absence Requests', href: '/dashboard/absence-requests', icon: AlertOctagon, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['teacher_absences', 'approve']] },
   { name: 'Substitute Reconciliation', href: '/dashboard/reports/substitute-reconciliation', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'], perm: [['salaries', 'read']] },
   { name: 'My Schedule', href: '/dashboard/teacher/my-schedule', icon: CalendarClock, roles: ['TEACHER'] },

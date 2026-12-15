@@ -16,7 +16,8 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  const denied = requirePermission(session.user.role as Role, 'students', 'read')
+  // NB46 (owner 15/12): school numbers are sales data → the CRM team only (instructors and accountants are refused)
+  const denied = requirePermission(session.user.role as Role, 'students', 'read') ?? requirePermission(session.user.role as Role, 'crm', 'read')
   if (denied) return denied
   return successResponse(await unlinkedNames(session.user))
 }

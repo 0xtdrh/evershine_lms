@@ -30,6 +30,7 @@ import { TodaySessions } from '@/components/dashboard/TodaySessions'
 import { WaitingNeedsCard } from '@/components/dashboard/WaitingNeedsCard'
 import { HomeNumbersCard } from '@/components/dashboard/HomeNumbersCard'
 import { HomeArranger, useHomeCards } from '@/components/dashboard/HomeArranger'
+import { EnglishNameCard } from '@/components/dashboard/EnglishNameCard'
 import type { HomeCard } from '@/lib/home/cards'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
@@ -290,6 +291,8 @@ export default function DashboardPage() {
         </p>
       </div>
       {isStaffHome && <div className="-mt-3 flex justify-end print:hidden"><HomeArranger role={role!} /></div>}
+      {/* S1008 (owner 15/12): the English name until it is written (students, instructors, staff) */}
+      {(isStaffHome || role === 'STUDENT') && <EnglishNameCard student={role === 'STUDENT'} />}
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
       {isStaffHome && show('quick') && <div style={ord('quick')}><QuickActions /></div>}
       {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}

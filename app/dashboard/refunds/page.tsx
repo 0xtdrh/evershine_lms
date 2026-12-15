@@ -187,6 +187,7 @@ function Rules({ canEdit }: { canEdit: boolean }) {
         <CardTitle className="text-base">{L('Refund rules', 'قواعد الاسترداد')}</CardTitle>
         <CardDescription>
           {L('The most specific rule wins (group › level › course › track › everywhere). With no rule, refunds are allowed with no admin fee and attended sessions are deducted.', 'القاعدة الأدق هي اللي بتمشي (جروب › مستوى › كورس › تراك › الكل). من غير قاعدة، الاسترداد مسموح من غير مصاريف إدارية والحصص اللي حضرها بتتخصم.')}
+          {' '}{L('Platform fees follow only their own line («Platform fees»); with no such line they can always be given back.', 'رسوم المنصة ليها سطرها لوحدها («رسوم المنصة»)، ومن غيره بتترجع عادي حتى لو الاسترداد ممنوع.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -195,10 +196,10 @@ function Rules({ canEdit }: { canEdit: boolean }) {
             <Select value={r.scopeType} onValueChange={(v) => set(i, { scopeType: v, scopeId: null })} disabled={!canEdit}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {['ALL', 'TRACK', 'COURSE', 'LEVEL', 'GROUP', 'ONE_TO_ONE', 'RECORDED', 'MODE', 'CAMPUS', 'PARTNER'].map((s) => <SelectItem key={s} value={s}>{({ ALL: L('Everywhere', 'كل حاجة'), TRACK: L('Track', 'مسار'), COURSE: L('Course', 'كورس'), LEVEL: L('Level', 'مستوى'), GROUP: L('Group', 'جروب'), ONE_TO_ONE: 'One-to-One', RECORDED: L('Recorded courses', 'الكورسات المسجلة'), MODE: L('Online / branch', 'أونلاين / فرع'), CAMPUS: L('Place', 'مكان'), PARTNER: L('Partner', 'شريك') } as Record<string, string>)[s]}</SelectItem>)}
+                {['ALL', 'TRACK', 'COURSE', 'LEVEL', 'GROUP', 'ONE_TO_ONE', 'RECORDED', 'MODE', 'CAMPUS', 'PARTNER', 'PLATFORM'].map((s) => <SelectItem key={s} value={s}>{({ PLATFORM: L('Platform fees', 'رسوم المنصة'), ALL: L('Everywhere', 'كل حاجة'), TRACK: L('Track', 'مسار'), COURSE: L('Course', 'كورس'), LEVEL: L('Level', 'مستوى'), GROUP: L('Group', 'جروب'), ONE_TO_ONE: 'One-to-One', RECORDED: L('Recorded courses', 'الكورسات المسجلة'), MODE: L('Online / branch', 'أونلاين / فرع'), CAMPUS: L('Place', 'مكان'), PARTNER: L('Partner', 'شريك') } as Record<string, string>)[s]}</SelectItem>)}
               </SelectContent>
             </Select>
-            {r.scopeType !== 'ALL' && r.scopeType !== 'ONE_TO_ONE' && r.scopeType !== 'RECORDED' ? (
+            {r.scopeType !== 'ALL' && r.scopeType !== 'ONE_TO_ONE' && r.scopeType !== 'RECORDED' && r.scopeType !== 'PLATFORM' ? (
               <Select value={r.scopeId ?? undefined} onValueChange={(v) => set(i, { scopeId: v })} disabled={!canEdit}>
                 <SelectTrigger className="sm:col-span-2"><SelectValue placeholder={L('Which one', 'أنهي واحد')} /></SelectTrigger>
                 <SelectContent>{listFor(r.scopeType).map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>

@@ -9,6 +9,7 @@
  *    numbers, the instructor's first name (S426), installments (S432); «someone recommended us?» (S419).
  */
 import { prisma } from '@/lib/prisma'
+import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
 import { cyclePrice } from '@/lib/pricing/group-price'
@@ -29,14 +30,13 @@ export class RegisterError extends Error {
 
 /** Owner 6/12: a partner place switched «open to the public» is offered like a branch (by city); others only by their link. */
 const OPEN_PARTNER_PLACE = { kind: 'PARTNER', openToPublic: true }
-const OPEN_PARTNER_GROUP = { campus: { isActive: true, ...OPEN_PARTNER_PLACE } }
 
 /** d4 (owner 6/12): only a signed-in family or the branch desk registers — a visitor makes an account first or asks for a call. */
 type Actor = { kind: 'FAMILY'; guardianId: string } | { kind: 'STAFF'; userId: string }
 
 // ── screen 2: the cards ──────────────────────────────────────────────────────
 
-async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: string): Promise<Card[]> {
+async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: string, partnerOnly: string | null = null): Promise<Card[]> {
   const level = (await courseLevels(c))[0]
   if (!level) return []
   const modes = effectiveModes({ level: level.allowedModes, course: level.subject?.allowedModes, track: level.subject?.track?.allowedModes }).modes
@@ -46,7 +46,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
     const groups = await prisma.classSection.findMany({
       where: {
         levelId: level.id, status: 'ACTIVE', isActive: true, kind: 'GROUP',
-        OR: [{ campus: { isActive: true, kind: { in: ['MAIN', 'ONLINE'] } } }, OPEN_PARTNER_GROUP, ...(partnerId ? [{ campus: { isActive: true, kind: 'PARTNER', partnerId } }] : [])],
+        OR: bookableGroupPlaces(partnerId, partnerOnly), // W20 (owner 15/12): a partner-link family sees only its partner's places
       },
       select: { id: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, priceOverride: true, installmentsAllowed: true, campus: { select: { id: true, name: true, kind: true } } },
       take: 40,
@@ -84,6 +84,8 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
 
 /** The cards for one child: by age (a visitor) or by the family's own rules (a known child: opened courses, already learning). */
 export async function suggest(q: { dob?: string | null; age?: number | null; guardianId?: string | null; person?: string | null; campusId?: string | null; slug?: string | null; partnerId?: string | null; byCity?: boolean; showAll?: boolean }) {
+  // W20: only the family itself is held to its partner's places (the desk books anywhere, owner 12/12)
+  const partnerOnly = q.byCity ? await partnerOnlyFor(q.partnerId) : null
   const today = cairoToday()
   let courses: PublicCourse[]
   let age: number | null = null
@@ -113,7 +115,7 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
   if (q.slug) courses = courses.filter((c) => c.slug === q.slug)
   // TechNova branches first, then partner places open to the public (owner 6/12)
   // S879 (owner 12/12): a place with no group at all (the «TechNova Company» record) is not offered as a branch
-  const branches = await prisma.campus.findMany({ where: { isActive: true, OR: [{ kind: 'MAIN' }, OPEN_PARTNER_PLACE], classSections: { some: { isActive: true } } }, select: { id: true, name: true, kind: true, governorate: true, city: true }, orderBy: [{ kind: 'asc' }, { name: 'asc' }] })
+  const branches = await prisma.campus.findMany({ where: { isActive: true, OR: partnerOnly ? [{ kind: 'PARTNER', partnerId: partnerOnly }] : [{ kind: 'MAIN' }, OPEN_PARTNER_PLACE], classSections: { some: { isActive: true } } }, select: { id: true, name: true, kind: true, governorate: true, city: true }, orderBy: [{ kind: 'asc' }, { name: 'asc' }] })
   // Registration د1 (owner 6/12): a family sees the branches of its city; no branch there = online / recorded only
   // (+ «tell me when you open here»). A partner-link family keeps its partner's places; staff at the desk see everything.
   let area: { city: string | null; covered: boolean; branchIds: string[] } | null = null
@@ -127,7 +129,7 @@ export async function suggest(q: { dob?: string | null; age?: number | null; gua
       area = { city: key, covered, branchIds: inCity.map((b) => b.id) }
     }
   }
-  let all = rankCards((await Promise.all(courses.map((c) => cardsForCourse(c, q.partnerId ?? null, today)))).flat(), { campusId: q.campusId || area?.branchIds[0] || null })
+  let all = rankCards((await Promise.all(courses.map((c) => cardsForCourse(c, q.partnerId ?? null, today, partnerOnly)))).flat(), { campusId: q.campusId || area?.branchIds[0] || null })
   if (area && !q.showAll) all = all.filter((c) => c.mode !== 'BRANCH' || (area!.covered && area!.branchIds.includes(c.campusId ?? '')))
   all = withReasons(all, { siblingGroupIds: q.guardianId ? await siblingGroups(q.guardianId, q.person ?? null) : [], campusId: q.campusId || area?.branchIds[0] || null })
   // S426: the instructor's first name (+ photo when allowed) — suggest() is only reached signed in (family / desk / a family's test result)

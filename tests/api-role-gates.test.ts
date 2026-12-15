@@ -39,6 +39,7 @@ const ALLOWED: Record<string, string> = {
   'reception': 'permission + office roles only',
   'referrals/mine': 'family own',
   'staff/me/guide-read': 'staff own',
+  'me/english-name': 'S1008: the person writes only their OWN English name; parents are sent to their children\'s card',
   'student-enrollments/[id]/auto-enroll-subjects': 'old template tool',
   'screens/[screen]/numbers': 'families never (staff screens); each screen then needs its list permission',
   'search': 'families never (staff search box); each kind of result then needs its list permission',

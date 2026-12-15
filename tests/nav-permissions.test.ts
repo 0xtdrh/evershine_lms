@@ -52,7 +52,8 @@ describe('menu links follow permissions (piece د)', () => {
   it('a permission given on top of the role opens the link; taken away hides it', () => {
     const item = NAV_ITEMS.find((n) => n.name === 'Groups Financials')!
     const sec = { ...(M.SECRETARY as Record<string, string[]>) }
-    expect(isNavItemVisible(item, 'SECRETARY', sec as never)).toBe(false) // the front desk has fees:read by default but not the link
+    expect(isNavItemVisible(item, 'SECRETARY', sec as never)).toBe(true) // NG19 (owner 15/12): the front desk sees it (her branch, no pay / profit)
+    expect(isNavItemVisible(item, 'SECRETARY', { ...sec, fees: [] } as never)).toBe(false) // fees:read taken away hides it
     const bm = { ...(M.BRANCH_MANAGER as Record<string, string[]>), fees: [] }
     expect(isNavItemVisible(item, 'BRANCH_MANAGER', bm as never)).toBe(false)
     // marketing has no «certificates» by default: giving it «approve certificates» opens the certificate designer link (9-ب batch 3)

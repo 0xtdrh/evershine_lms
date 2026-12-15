@@ -85,7 +85,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
           <span className="text-xs text-slate-500">{CATEGORY_LABELS[p.category]?.examplesAr}</span>
         </label>
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
-          {([['showTrainerName', L('Show the instructor’s first name', 'يشوف الاسم الأول للمدرب')], ['noNames', L('Children without names (numbers only)', 'الأطفال من غير أسماء (أرقام بس)')], ['official', L('Official body', 'جهة رسمية')], ['seasonal', L('Seasonal', 'موسمي')]] as const).map(([k, label]) => (
+          {([['showOurBranches', L('Families from its link see TechNova branches too', 'العائلات اللي جاية من لينكه تشوف فروع TechNova كمان')], ['showTrainerName', L('Show the instructor’s first name', 'يشوف الاسم الأول للمدرب')], ['noNames', L('Children without names (numbers only)', 'الأطفال من غير أسماء (أرقام بس)')], ['official', L('Official body', 'جهة رسمية')], ['seasonal', L('Seasonal', 'موسمي')]] as const).map(([k, label]) => (
             <label key={k} className="flex items-center gap-1.5"><input type="checkbox" disabled={!canEdit || act.isPending} checked={!!sw[k]} onChange={(e) => saveCoop({ switches: { ...sw, [k]: e.target.checked } })} />{label}</label>
           ))}
           <label className="flex items-center gap-1.5"><input type="checkbox" disabled={!canEdit || act.isPending} checked={p.setupRequired} onChange={(e) => saveCoop({ setupRequired: e.target.checked })} />{L('No group before the check is finished', 'مايتفتحش جروب قبل ما الفحص يخلص')}</label>

@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
-  const denied = requirePermission(session.user.role as Role, 'students', 'read')
+  // NB46 (owner 15/12): school numbers are sales data → the CRM team only (instructors and accountants are refused)
+  const denied = requirePermission(session.user.role as Role, 'students', 'read') ?? requirePermission(session.user.role as Role, 'crm', 'read')
   if (denied) return denied
   const months = Math.min(24, Math.max(1, Number(req.nextUrl.searchParams.get('months')) || 6))
   return successResponse(await schoolStats(session.user, months, req.nextUrl.searchParams.get('city')))

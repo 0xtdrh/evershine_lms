@@ -97,7 +97,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('quietSummary', async () => (await import('@/lib/push/engine')).quietSummary())
   // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet
   // S963 (owner 14/12): 3 days and 1 day before an unpaid platform fee closes the lessons
-  // S971 (off until the owner switches it on): the wallet pays first, then whoever is left is warned
+  // S971 (on since the owner's yes 15/12; a switch in Fees & charges): the wallet pays first, then whoever is left is warned
   await step('walletBeforeLock', async () => (await import('@/lib/fees-extra/lock')).walletBeforeLockJob())
   await step('lessonsLock', async () => (await import('@/lib/fees-extra/lock')).lockWarningsJob())
   await step('invoiceDueSoon', async () => (await import('@/lib/fees/due-reminders')).invoiceDueRemindersJob())

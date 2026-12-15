@@ -192,7 +192,7 @@ export interface FeesSettings {
   payFirst: 'FEES' | 'TUITION'
   /** S960: an unpaid platform fee does not close the lessons of a finished course (revision). Off (owner 14/12): while the fee is unpaid no lesson shows, old or new */
   keepFinishedOpen: boolean
-  /** S971: one day before the lessons close, a wallet that covers the platform fee pays it by itself (off until the owner says yes) */
+  /** S971: one day before the lessons close, a wallet that covers the platform fee pays it by itself (owner said yes 15/12: ON by default) */
   walletBeforeLock: boolean
 }
-export const DEFAULT_FEES_SETTINGS: FeesSettings = { payFirst: 'TUITION', keepFinishedOpen: false, walletBeforeLock: false }
+export const DEFAULT_FEES_SETTINGS: FeesSettings = { payFirst: 'TUITION', keepFinishedOpen: false, walletBeforeLock: true }

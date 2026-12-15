@@ -26,12 +26,12 @@ export default async function StaffCertificatePrint({ params }: { params: Promis
   const who = { id: session.user.id as string, role: session.user.role as string }
   const allowed = !!c && c.status === 'VALID' && (c.userId === who.id || (checkPermission(who.role as never, 'certificates', 'read') && (await canSeeTeacher(who, c.teacherId))))
   if (!c || !allowed) return <p dir="rtl" style={{ padding: 32, fontFamily: 'sans-serif' }}>الشهادة دي مش متاحة للطباعة · Not available</p>
-  const snap = (c.snapshot ?? {}) as { name?: string; scopeName?: string | null }
+  const snap = (c.snapshot ?? {}) as { name?: string; nameEn?: string | null; scopeName?: string | null }
   const designs = await listDesigns()
   const pick = pickTemplate(designs, { type: 'STAFF' })
   const design = pick.template?.design ?? plainDesign((await getCertSettings()).language)
   const qr = await QRCode.toDataURL(verifyUrl(siteBase(), c.certificateNumber, c.verifyCode), { errorCorrectionLevel: 'H', type: 'image/png', width: 300, margin: 2 })
-  const data = { number: c.certificateNumber, title: c.title, nameAr: snap.name ?? null, nameEn: snap.name ?? '', course: snap.scopeName ?? null, level: null, track: null, campus: null, issuedOn: c.issuedOn, finalScore: null }
+  const data = { number: c.certificateNumber, title: c.title, nameAr: snap.name ?? null, nameEn: snap.nameEn || snap.name || '', course: snap.scopeName ?? null, level: null, track: null, campus: null, issuedOn: c.issuedOn, finalScore: null }
   const o = design.orientation
   return (
     <div className="tn-cert-print keep-light" data-orientation={o}>

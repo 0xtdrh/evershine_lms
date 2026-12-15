@@ -113,10 +113,10 @@ export function ProfileGapsCard() {
   const qc = useQueryClient()
   const { data } = useQuery({ queryKey: ['profile-gaps'], queryFn: () => fetchApi<{ person: string; firstName: string; missing: string[] }[]>('/api/guardian-portal/profile-gaps'), staleTime: 300_000, retry: false })
   const [open, setOpen] = useState<string | null>(null)
-  const [v, setV] = useState({ school: '', experience: '' })
+  const [v, setV] = useState({ school: '', experience: '', nameEn: '' })
   const save = useMutation({
-    mutationFn: (person: string) => fetchApi('/api/guardian-portal/profile-gaps', { method: 'POST', body: JSON.stringify({ person, school: v.school || null, experience: v.experience || null }) }),
-    onSuccess: () => { setOpen(null); setV({ school: '', experience: '' }); qc.invalidateQueries({ queryKey: ['profile-gaps'] }); notify.success(L('Saved — thank you', 'اتحفظ — شكراً')) },
+    mutationFn: (person: string) => fetchApi('/api/guardian-portal/profile-gaps', { method: 'POST', body: JSON.stringify({ person, school: v.school || null, experience: v.experience || null, nameEn: v.nameEn || null }) }),
+    onSuccess: () => { setOpen(null); setV({ school: '', experience: '', nameEn: '' }); qc.invalidateQueries({ queryKey: ['profile-gaps'] }); notify.success(L('Saved — thank you', 'اتحفظ — شكراً')) },
     onError: (e: Error) => notify.error(e.message),
   })
   // «Later» hides it for 14 days on this phone (it must never nag)
@@ -130,11 +130,17 @@ export function ProfileGapsCard() {
           <p className="text-xs text-slate-500">{L('It helps the instructor know the child — one minute.', 'بيساعد المدرب يعرف الطفل — دقيقة واحدة.')}</p>
           {open === p.person ? (
             <div className="space-y-2">
+              {p.missing.includes('nameEn') && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-slate-600">{L(`${p.firstName}'s full name in English (for the certificate)`, `اسم ${p.firstName} الكامل بالإنجليزي (للشهادة)`)}</span>
+                  <input dir="ltr" lang="en" autoCapitalize="words" aria-label={L('Name in English', 'الاسم بالإنجليزي')} placeholder="Youssef Ahmed Mohamed" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={v.nameEn} onChange={(e) => setV({ ...v, nameEn: e.target.value })} />
+                </label>
+              )}
               {p.missing.includes('school') && <input aria-label={L('School', 'المدرسة')} placeholder={L('School name', 'اسم المدرسة')} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={v.school} onChange={(e) => setV({ ...v, school: e.target.value })} />}
               {p.missing.includes('experience') && <textarea aria-label={L('Experience', 'الخبرة')} placeholder={L('Did they learn coding / robotics before? (optional)', 'اتعلم برمجة أو روبوتات قبل كده؟ (اختياري)')} className="min-h-16 w-full rounded-xl border border-slate-200 p-3 text-sm" value={v.experience} onChange={(e) => setV({ ...v, experience: e.target.value })} />}
               <div className="flex gap-2">
                 <button type="button" onClick={() => { setOpen(null); setLater(true); try { localStorage.setItem('tn_gaps_later', String(Date.now())) } catch { /* private mode */ } }} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700">{L('Later', 'بعدين')}</button>
-                <button type="button" disabled={save.isPending || (!v.school.trim() && !v.experience.trim())} onClick={() => save.mutate(p.person)} className="min-h-11 flex-1 rounded-xl bg-indigo-600 text-sm font-bold text-white disabled:opacity-40">{L('Save', 'احفظ')}</button>
+                <button type="button" disabled={save.isPending || (!v.school.trim() && !v.experience.trim() && !v.nameEn.trim())} onClick={() => save.mutate(p.person)} className="min-h-11 flex-1 rounded-xl bg-indigo-600 text-sm font-bold text-white disabled:opacity-40">{L('Save', 'احفظ')}</button>
               </div>
             </div>
           ) : <button type="button" onClick={() => setOpen(p.person)} className="min-h-11 w-full rounded-xl border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-700">{L('Complete it', 'كمّله')}</button>}

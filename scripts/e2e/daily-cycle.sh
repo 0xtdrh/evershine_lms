@@ -2243,6 +2243,9 @@ else
   check "grace test found an instructor group with a student only there" "none" "found"
 fi
 api PUT /api/accountant/salary-slips/settings '{"teacherSeesOwnSlips":true}' >/dev/null
+check "NB46 (owner 15/12): school numbers are closed to instructors and accountants; the front desk opens them" "$(tchapi GET /api/schools/stats | jq_ "d['success']")/$(accapi GET /api/schools/stats | jq_ "d['success']")/$(secapi GET /api/schools/stats | jq_ "d['success']")" "False/False/True"
+check "NG19 (owner 15/12): the front desk opens the groups money report — never instructor pay or profit" "$(secapi GET /api/reports/groups-financials-summary | jq_ "(d['success'], d['data']['company']['teacherPay'], d['data']['company']['profit'])")" "(True, None, None)"
+check "S1008: an instructor writes an English name — Arabic refused, the name tidied and kept" "$(tchapi GET /api/me/english-name | jq_ "d['data']['applies']")/$(tchapi PUT /api/me/english-name '{"nameEn":"أحمد"}' | jq_ "d['success']")/$(tchapi PUT /api/me/english-name '{"nameEn":"ahmed  YOUSSEF"}' | jq_ "d['data']['nameEn']")/$(tchapi GET /api/me/english-name | jq_ "d['data']['nameEn']")" "True/False/Ahmed Youssef/Ahmed Youssef"
 rm -f "$TJ2"
 rm -f "$ACJ"
 TJ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ" 10.0.1.95 >/dev/null
@@ -2298,14 +2301,22 @@ check "S966: the front desk sees the closed student with the amount and the pare
 FLYM=$(M "SELECT DATE_FORMAT(DATE_ADD(dueDate, INTERVAL 2 HOUR),'%Y-%m') FROM FeeInvoice WHERE id='$FLI'")
 check "S970: the month in numbers counts him as still closed; a wrong month is refused" "$(api GET "/api/locked-lessons?month=$FLYM" | jq_ "(d['data']['counts']['LOCKED']['count']>=1, d['data']['opened']>=1)")/$(api GET "/api/locked-lessons?month=2026-13" | jq_ "d['success']")" "(True, True)/False"
 M "INSERT INTO WalletTransaction (id, studentId, amount, type, note, createdById, createdAt) VALUES ('e2elockw1', '$FS1', 90, 'ADJUSTMENT', 'e2e', '$SA_ID', NOW(3))"
+check "S971 (owner 15/12): the switch is ON by default" "$(api GET /api/fee-types/settings | jq_ "d['data']['walletBeforeLock']")" "True"
+api PUT /api/fee-types/settings '{"walletBeforeLock":false}' >/dev/null
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
-check "S971: the switch is off at first — the daily job does not touch the wallet" "$(api GET /api/fee-types/settings | jq_ "d['data']['walletBeforeLock']")/$(M "SELECT status='PAID' FROM FeeInvoice WHERE id='$FLI'")" "False/0"
+check "S971: switched off — the daily job does not touch the wallet" "$(api GET /api/fee-types/settings | jq_ "d['data']['walletBeforeLock']")/$(M "SELECT status='PAID' FROM FeeInvoice WHERE id='$FLI'")" "False/0"
 api PUT /api/fee-types/settings '{"walletBeforeLock":true}' >/dev/null
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "S971 + S965: switched on, the wallet pays the fee, the lessons are open and the family hears it once; the month says «paid after the lock»" "$(M "SELECT status FROM FeeInvoice WHERE id='$FLI'")/$(api GET /api/students/$FS1/fees | jq_ "d['data']['lock']")/$(M "SELECT COUNT(*)>0 AND COUNT(*)=COUNT(DISTINCT userId) AND SUM(userId=(SELECT userId FROM Student WHERE id='$FS1'))=1 FROM Notification WHERE type='LESSONS_OPEN' AND relatedId='$FS1'")/$(api GET "/api/locked-lessons?month=$FLYM" | jq_ "d['data']['counts']['AFTER_LOCK']['count']>=1")" "PAID/None/1/True"
 api PUT /api/fee-types/settings '{"walletBeforeLock":false}' >/dev/null
 FLP=$(M "SELECT id FROM FeePayment WHERE invoiceId='$FLI' AND status='COMPLETED' LIMIT 1")
 check "S973: the refund window says before the refund that it closes the lessons" "$(api GET "/api/refunds/suggest?invoiceId=$FLI" | jq_ "(0 < d['data']['suggested'] <= 90, d['data']['closesLessons'], d['data']['hasGroup'])")" "(True, True, False)"
+RRSAVE=$(api GET /api/refunds/rules | python -c "import sys,json;d=json.load(sys.stdin)['data'];print(json.dumps({'rules':[{k:r[k] for k in ('scopeType','scopeId','allowed','adminFeeType','adminFeeValue','deductBasis','untilDaysBeforeFirst','note')} for r in d]}))")
+api PUT /api/refunds/rules '{"rules":[{"scopeType":"ALL","allowed":false,"adminFeeType":"FIXED","adminFeeValue":0,"deductBasis":"ATTENDED"}]}' >/dev/null
+check "S974 (owner 15/12): the company says «no refunds» but a platform fee can still be given back" "$(api GET "/api/refunds/suggest?invoiceId=$FLI" | jq_ "(d['data']['allowed'], d['data']['rule']['scopeType'])")" "(True, 'PLATFORM')"
+api PUT /api/refunds/rules '{"rules":[{"scopeType":"ALL","allowed":true,"adminFeeType":"FIXED","adminFeeValue":0,"deductBasis":"ATTENDED"},{"scopeType":"PLATFORM","allowed":false,"adminFeeType":"FIXED","adminFeeValue":0,"deductBasis":"ATTENDED"}]}' >/dev/null
+check "S974: its own line «platform fees: not allowed» closes it, and that line needs no place" "$(api GET "/api/refunds/suggest?invoiceId=$FLI" | jq_ "d['data']['allowed']")/$(api GET /api/refunds/rules | jq_ "[r['scopeId'] for r in d['data'] if r['scopeType']=='PLATFORM']")" "False/[None]"
+api PUT /api/refunds/rules "$RRSAVE" >/dev/null
 check "S973 (owner 14/12): the platform fee goes back to the wallet in full → its month is not paid: the lessons close again, nothing to pay on that invoice, and the family is told" "$(api POST /api/refunds "{\"invoiceId\":\"$FLI\",\"amount\":90,\"method\":\"WALLET\",\"reason\":\"e2e platform fee\"}" | jq_ "d['success']")/$(M "SELECT CAST(refundedAmount AS DECIMAL(10,0)) FROM FeeInvoice WHERE id='$FLI'")/$(api GET /api/students/$FS1/fees | jq_ "(d['data']['lock']['state'], d['data']['lock']['refunded'], d['data']['lock']['money']['checking'])")/$(secapi GET /api/locked-lessons | jq_ "[(r['state'], r['refunded']) for r in d['data']['rows'] if r['studentId']=='$FS1']")/$(api GET "/api/locked-lessons?month=$FLYM" | jq_ "d['data']['counts']['REFUNDED']['count']>=1")" "True/90/('LOCKED', True, False)/[('LOCKED', True)]/True"
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "S973: the wallet never pays a fee that was given back by itself" "$(M "SELECT COUNT(*) FROM FeePayment WHERE invoiceId='$FLI' AND status='COMPLETED'")/$(M "SELECT CAST(SUM(amount) AS DECIMAL(10,0))>=90 FROM WalletTransaction WHERE studentId='$FS1'")" "1/1"
@@ -3902,6 +3913,12 @@ check "a family signing up with it is tied to the partner" "$(PA4 "{\"who\":\"PA
 PJ=$(mktemp); login_jar 01044455566 joinPass2026 "$PJ" 10.8.6.2
 PM=$(curl -s -b "$PJ" -X POST -H 'Content-Type: application/json' -d "{\"firstName\":\"Partnerkid\",\"lastName\":\"Jointest\",\"dob\":\"$Y10-01-01\",\"gender\":\"MALE\"}" $B/api/guardian-portal/family/members | jq_ "d['data']['id']")
 check "…and its booking options include the partner's place" "$(curl -s -b "$PJ" "$B/api/guardian-portal/family/book?person=m:$PM&slug=e2e-course" | jq_ "any(b['id']=='$PCAMP' for b in (d['data']['branch'] or []))")/$(f4 GET "/api/guardian-portal/family/book?person=m:$FM6&slug=e2e-course" 2>/dev/null | jq_ "any(b['id']=='$PCAMP' for b in ((d.get('data') or {}).get('branch') or []))")" "True/False"
+check "W20 (owner 15/12): a family from a partner's link sees only that partner's places — no TechNova branch" "$(curl -s -b "$PJ" "$B/api/guardian-portal/family/book?person=m:$PM&slug=e2e-course" | jq_ "sorted(set(b['id']=='$PCAMP' for b in (d['data']['branch'] or [])))")" "[True]"
+PSW=$(api GET /api/partners/$PRT/portal | python -c "import sys,json;print(json.dumps(json.load(sys.stdin)['data']['partner']['switches']))")
+api POST /api/partners/$PRT/portal "{\"action\":\"coop.save\",\"switches\":$(echo "$PSW" | python -c "import sys,json;d=json.load(sys.stdin);d['showOurBranches']=True;print(json.dumps(d))")}" >/dev/null
+check "W20: the partner's switch «show TechNova branches too» opens our branches for its families" "$(curl -s -b "$PJ" "$B/api/guardian-portal/family/book?person=m:$PM&slug=e2e-course" | jq_ "(any(b['id']=='$PCAMP' for b in d['data']['branch']), any(b['id']!='$PCAMP' for b in d['data']['branch']))")" "(True, True)"
+api POST /api/partners/$PRT/portal "{\"action\":\"coop.save\",\"switches\":$PSW}" >/dev/null
+check "S1008 (owner 15/12): the parent card asks the child's English name; Arabic letters are refused, a good name is tidied and kept" "$(curl -s -b "$PJ" $B/api/guardian-portal/profile-gaps | jq_ "any('nameEn' in p['missing'] for p in d['data'] if p['person']=='m:$PM')")/$(curl -s -b "$PJ" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"m:$PM\",\"nameEn\":\"بارتنر كيد\"}" $B/api/guardian-portal/profile-gaps | jq_ "d['success']")/$(curl -s -b "$PJ" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"m:$PM\",\"nameEn\":\"partnerkid   JOINTEST\"}" $B/api/guardian-portal/profile-gaps | jq_ "d['success']")/$(M "SELECT nameEn FROM FamilyMember WHERE id='$PM'")" "True/False/True/Partnerkid Jointest"
 check "the staff list shows partner families" "$(api GET '/api/family-accounts?filter=PARTNER' | jq_ "[r['partnerName'] is not None for r in d['data'] if r['phoneNumber']=='01044455566']")" "[True]"
 api POST /api/partners/$PRT/join '{"action":"off"}' >/dev/null
 check "a stopped code: the link opens the normal sign-up, and signing up with it is refused" "$(curl -s -o /dev/null -w '%{redirect_url}' $B/join/p/$PCODE | grep -c partner=)/$(PA4 "{\"who\":\"PARENT\",\"firstName\":\"Latemom\",\"lastName\":\"Jointest\",\"phone\":\"01044455577\",\"password\":\"joinPass2026\",\"city\":\"Hurghada\",\"agree\":true,\"partnerCode\":\"$PCODE\"}" 10.8.6.3 | jq_ "d['error']['code']")" "0/BAD_PARTNER"
@@ -3910,6 +3927,7 @@ check "a group's booking link opens the booking of that group inside the account
 LKR=$(curl -s -b "$PJ" "$B/api/guardian-portal/family/book?person=m:$PM&slug=e2e-course&group=$JG")
 check "opened from the link: the group is chosen for the family" "$(echo "$LKR" | jq_ "d['data']['link']['groupId']=='$JG'")" "True"
 curl -s -b "$PJ" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"m:$PM\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"groupId\":\"$JG\",\"link\":\"$JG\",\"agree\":true}" $B/api/guardian-portal/family/book >/dev/null
+check "S1008: the first booking copies the child's English name to the student file" "$(M "SELECT s.fullNameEn FROM FamilyMember m JOIN Student s ON s.id=m.studentId WHERE m.id='$PM'")" "Partnerkid Jointest"
 check "a booking from the link is counted for the group" "$(M "SELECT source FROM CourseBooking WHERE classSectionId='$JG' AND guardianId=(SELECT id FROM Guardian WHERE phoneNumber='01044455566') LIMIT 1")/$(api GET /api/groups/$JG/booking-link | jq_ "(d['data']['slug'], d['data']['bookings'] >= 1)")" "GROUP_LINK/('e2e-course', True)"
 check "an instructor cannot read group booking links or partner codes' families" "$(tapi GET /api/groups/$JG/booking-link | jq_ "d['success']")" "False"
 rm -f "$FJ4" "$PJ"

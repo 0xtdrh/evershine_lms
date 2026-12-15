@@ -303,6 +303,8 @@ model User {
   emailVerified          Boolean                  @default(false)
   emailVerifiedAt        DateTime?
   displayName            String?
+  /// S1008 (owner 15/12): staff and instructors have an English name too (certificates, cards)
+  nameEn                 String?   @db.VarChar(120)
   /// 2026-10-19 staff ID card: the code in its QR (TN-STF-…); a new one on replacement (the old card stops working)
   cardCode               String?                  @unique @db.VarChar(80)
   cardIssuedAt           DateTime?
@@ -964,6 +966,8 @@ model FamilyMember {
   gender      String   @db.VarChar(10)
   school      String?  @db.VarChar(120)
   experience  String?  @db.VarChar(300)
+  /// S1008 (owner 15/12): the child's full name in English (certificates); copied to Student.fullNameEn at the first booking
+  nameEn      String?  @db.VarChar(120)
   isSelf      Boolean  @default(false)
   studentId   String?  @unique
   createdAt   DateTime @default(now())
