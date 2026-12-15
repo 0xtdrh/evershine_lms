@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { notify } from '@/lib/notify'
 // S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import { AcademyLogo } from '@/components/AcademyLogo'
+import { TransportBonusCard } from '@/components/salaries/TransportBonusCard'
 import { 
   Banknote, 
   Download, 
@@ -659,6 +660,8 @@ export default function SalariesPage() {
               )}
             </CardContent>
           </Card>
+          {/* S958: partner transport → a bonus with one tap */}
+          <div className="mt-6"><TransportBonusCard /></div>
         </div>
       </div>
     </div>

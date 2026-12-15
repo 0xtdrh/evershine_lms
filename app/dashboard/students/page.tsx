@@ -135,7 +135,7 @@ export default function StudentsListPage() {
   if (/^\d{4}-\d{2}-\d{2}$/.test(sf.since)) params.set('createdFrom', sf.since)
   if (sf.nogroup === '1') params.set('noGroup', '1')
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['students', page, search, feeStatusFilter, enrollmentFilter, campusFilter, batchFilter, classSectionFilter, sf.since, sf.nogroup],
     queryFn: () => fetchPaginatedApi<Student>(`/api/students?${params.toString()}`),
     staleTime: 30_000,
@@ -277,7 +277,7 @@ export default function StudentsListPage() {
           loading={isLoading}
           rows={students}
           rowKey={(s) => s.id}
-          empty={<ListEmpty icon={ICONS.student} title={L('No students yet', 'لسه مفيش طلاب')} filtered={Object.values(sf).some(Boolean)} onClear={() => resetSf()}
+          empty={<ListEmpty failed={isError} onRetry={() => { void refetch() }} icon={ICONS.student} title={L('No students yet', 'لسه مفيش طلاب')} filtered={Object.values(sf).some(Boolean)} onClear={() => resetSf()}
             hint={L('Register the first student — or bring a list from Excel (Import).', 'سجّل أول طالب — أو هات القايمة من Excel (استيراد).')}
             action={canAdmit ? { label: L('Register a student', 'سجّل طالب'), href: '/dashboard/students/admission', icon: Plus } : null} />}
           columns={[

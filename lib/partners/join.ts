@@ -33,7 +33,10 @@ export async function partnerByJoinCode(raw: string | null | undefined) {
   const code = raw ? normalizeCode(raw) : ''
   if (!code) return null
   const p = await prisma.partner.findFirst({ where: { joinCode: code }, select: { id: true, name: true, isActive: true, joinActive: true } })
-  return p && p.isActive && p.joinActive ? { id: p.id, name: p.name } : null
+  if (!(p && p.isActive && p.joinActive)) return null
+  // S1007 (owner 15/12): the sign-up page fills the governorate + city from the partner's place
+  const place = await prisma.campus.findFirst({ where: { partnerId: p.id, isActive: true, governorate: { not: null } }, orderBy: { createdAt: 'asc' }, select: { governorate: true, city: true } }).catch(() => null)
+  return { id: p.id, name: p.name, governorate: place?.governorate ?? null, city: place?.city ?? null }
 }
 
 export async function joinStats(partnerId: string) {

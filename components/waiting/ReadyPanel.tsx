@@ -5,6 +5,7 @@
  * families → who confirmed. The desk writes the answer of a family that told us by phone (in the line below).
  */
 
+import { QualifyLink } from './QualifyLink'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, MessageCircleQuestion } from 'lucide-react'
@@ -103,7 +104,7 @@ function AskForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
       ))}
       {d.best.length === 0 && <p className="text-sm text-rose-700">{L('No free room at any of the usual times. Add your own time below.', 'مفيش قاعة فاضية في المواعيد المعتادة. ضيف ميعاد من عندك تحت.')}</p>}
       {d.skipped && <p className="text-xs text-amber-700">{text(d.skipped.slots)}: {L('the room is busy', 'القاعة مشغولة')}{d.skipped.with && ` (${d.skipped.with})`}</p>}
-      {d.qualified === 0 && <p className="text-xs text-amber-700">{L('No instructor of this place is qualified for this level yet', 'لسه مفيش مدرب في المكان ده مؤهل للمستوى ده')}</p>}
+      {d.qualified === 0 && <p className="text-xs text-amber-700">{L('No instructor of this place is qualified for this level yet', 'لسه مفيش مدرب في المكان ده مؤهل للمستوى ده')} <QualifyLink /></p>}
       <TimePicker label={L('Another time', 'ميعاد تاني')} onChange={setOwn} />
       {options.length > 3 && <p className="text-xs text-rose-700">{L('Three times at most', '3 مواعيد بالكتير')}</p>}
       <div className="flex gap-2">

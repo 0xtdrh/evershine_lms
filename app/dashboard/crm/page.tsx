@@ -49,7 +49,7 @@ export default function CrmPage() {
     if (p.get('late') || p.get('owner') || p.get('q')) setF((x) => ({ ...x, q: p.get('q') ?? '', late: p.get('late') ? '1' : '', owner: p.get('owner') ?? '' }))
   }, [])
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
-  const { data, isLoading } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; lateCount?: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && !tab })
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['crm', qs], queryFn: () => fetchApi<{ total: number; lateCount?: number; rows: Row[] }>(`/api/crm/contacts?${qs}`), enabled: ready && can('crm', 'read') && !tab })
   const { data: opts } = useQuery({ queryKey: ['crm-options'], queryFn: () => fetchApi<Options>('/api/crm/options'), enabled: ready && can('crm', 'read'), staleTime: 300_000 })
   if (ready && !can('crm', 'read')) return <AccessDenied title={L('Customer follow-up', 'متابعة العملاء')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   // the real number from the server (every matching file), not the late ones among the rows shown
@@ -100,7 +100,7 @@ export default function CrmPage() {
             onReset={() => setF({ q: f.q, kind: '', status: '', heat: '', owner: '', stage: '', late: '' })}
           />
           {isLoading ? <PageSkeleton variant="list" rows={5} title={false} /> : !data?.rows.length ? (
-            <ListEmpty icon={ICONS.crm} title={L('Nobody here yet', 'لسه مفيش حد هنا')} filtered={[f.kind, f.status, f.heat, f.owner, f.stage, f.late, f.q].some(Boolean)}
+            <ListEmpty failed={isError} onRetry={() => { void refetch() }} icon={ICONS.crm} title={L('Nobody here yet', 'لسه مفيش حد هنا')} filtered={[f.kind, f.status, f.heat, f.owner, f.stage, f.late, f.q].some(Boolean)}
               onClear={() => setF({ q: '', kind: '', status: '', heat: '', owner: '', stage: '', late: '' })}
               hint={L('Forms, website requests and new accounts land here by themselves. A call or a visit? Add the person yourself.', 'الفورمات وطلبات الموقع والحسابات الجديدة بتنزل هنا لوحدها. حد اتصل أو زار؟ ضيفه بنفسك.')}
               action={can('crm', 'create') ? { label: L('New contact', 'عميل جديد'), onClick: () => setAdding(true), icon: Plus } : null} />

@@ -5549,6 +5549,8 @@ model Partner {
   setupRequired      Boolean             @default(false)
   /// Partners B1: who looks after this partner on our side (User id)
   accountManagerId   String?             @db.VarChar(40)
+  /// S1006 (owner 15/12): the branch that looks after this partner — its staff see the partner's places without a hand-given permission
+  leadCampusId       String?             @db.VarChar(40)
   /// S803: when we were last told «nobody from this partner opened the portal»
   portalSleepAlertAt DateTime?
   programmes         PartnerProgramme[]

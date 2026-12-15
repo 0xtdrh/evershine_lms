@@ -12,14 +12,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { fetchApi } from '@/lib/api-client'
-import { L } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
+import { roleName } from '@/lib/i18n/roles'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { notify } from '@/lib/notify'
 import { CATEGORIES, CATEGORY_LABELS, COOP_LABELS, COOPS, ROLE_LABELS, SHAPE_LABELS, SHAPES, shapesFor, type Category, type Coop, type PartnerRole, type PartnerSwitches, type Shape } from '@/lib/partner-portal/rules'
 
 interface Data {
-  partner: { id: string; name: string; kind: string; category: Category; coops: Coop[]; switches: PartnerSwitches; setupRequired: boolean }
+  partner: { id: string; name: string; kind: string; category: Category; coops: Coop[]; switches: PartnerSwitches; setupRequired: boolean; accountManagerId?: string | null; leadCampusId?: string | null }
+  lead?: { branches: { id: string; name: string }[]; staff: { id: string; name: string; role: string }[] }
   setup: { rows: { key: string; ar: string; en: string; auto: boolean; done: boolean }[]; done: number; total: number; ready: boolean; required: boolean } | null
   programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean }[]
   groups: { id: string; name: string; programmeId: string | null; intensive: boolean }[]
@@ -36,6 +38,7 @@ const Box = ({ title, hint, children }: { title: string; hint?: string; children
 )
 
 export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; canEdit: boolean }) {
+  const { locale } = useI18n()
   const qc = useQueryClient()
   const key = ['partner-portal', partnerId]
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/partners/${partnerId}/portal`) })
@@ -69,6 +72,24 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
         </div>
         <a href={`/partner?as=${partnerId}`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"><Eye className="h-4 w-4" />{L('See the portal as the partner', 'شوف البوابة زي الشريك')}</a>
       </div>
+
+      {/* S1006 (owner 15/12): the branch + the person who look after this partner (they see its places with no hand-given permission) */}
+      <Box title={L('Who looks after this partner', 'المسؤول عن الشريك')} hint={L('The staff of the branch in charge and the person in charge see the partner’s places, groups, requests and queues — no permission to give by hand.', 'فريق الفرع المسؤول والشخص المسؤول بيشوفوا أماكن الشريك وجروباته وطلباته وطوابيره من غير ما تدّيهم صلاحية بالإيد.')}>
+        <div className="grid gap-2 sm:grid-cols-2" data-testid="partner-lead">
+          <label className="space-y-1 text-sm"><span className="block text-slate-600">{L('Branch in charge', 'الفرع المسؤول')}</span>
+            <select className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" disabled={!canEdit || act.isPending} value={p.leadCampusId ?? ''} onChange={(e) => saveCoop({ leadCampusId: e.target.value })} data-testid="lead-branch">
+              <option value="">{L('— none —', '— مفيش —')}</option>
+              {(data.lead?.branches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm"><span className="block text-slate-600">{L('Person in charge', 'الشخص المسؤول')}</span>
+            <select className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" disabled={!canEdit || act.isPending} value={p.accountManagerId ?? ''} onChange={(e) => saveCoop({ accountManagerId: e.target.value })} data-testid="lead-person">
+              <option value="">{L('— none —', '— مفيش —')}</option>
+              {(data.lead?.staff ?? []).map((u) => <option key={u.id} value={u.id}>{u.name} · {roleName(u.role, locale === 'ar' ? 'ar' : 'en')}</option>)}
+            </select>
+          </label>
+        </div>
+      </Box>
 
       <Box title={L('How we work together', 'نوع التعاون')} hint={L('It decides which screens the partner gets. A body may have more than one.', 'هو اللي بيحدد الشاشات اللي الشريك بيشوفها. الجهة ممكن يبقى ليها أكتر من نوع.')}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

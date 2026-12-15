@@ -266,7 +266,7 @@ export async function wizardCreate(userId: string, input: WizardInput): Promise<
   return { ok: true, value: { id, links, warnings } }
 }
 
-export async function saveCoop(partnerId: string, patch: { category?: unknown; coops?: unknown; switches?: unknown; setupRequired?: unknown; accountManagerId?: unknown }): Promise<Outcome> {
+export async function saveCoop(partnerId: string, patch: { category?: unknown; coops?: unknown; switches?: unknown; setupRequired?: unknown; accountManagerId?: unknown; leadCampusId?: unknown }): Promise<Outcome> {
   const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { id: true } })
   if (!p) return bad('Partner not found · الجهة مش موجودة', 'NOT_FOUND')
   const data: Record<string, unknown> = {}
@@ -274,7 +274,17 @@ export async function saveCoop(partnerId: string, patch: { category?: unknown; c
   if (patch.coops !== undefined) { const c = cleanCoops(patch.coops, []); if (!c.length) return bad('Choose how we work together · اختار نوع التعاون'); data.coops = c }
   if (patch.switches !== undefined) data.switches = cleanSwitches(patch.switches) as object
   if (typeof patch.setupRequired === 'boolean') data.setupRequired = patch.setupRequired
-  if (patch.accountManagerId !== undefined) data.accountManagerId = clip(patch.accountManagerId, 40) || null
+  // S1006: the person in charge = an active staff account; the branch in charge = one of OUR branches (not a partner place)
+  if (patch.accountManagerId !== undefined) {
+    const uid = clip(patch.accountManagerId, 40) || null
+    if (uid && !(await prisma.user.count({ where: { id: uid, isActive: true, role: { notIn: ['STUDENT', 'PARENT', 'GUARDIAN'] } } }))) return bad('Choose a staff member · اختار حد من الفريق')
+    data.accountManagerId = uid
+  }
+  if (patch.leadCampusId !== undefined) {
+    const cid = clip(patch.leadCampusId, 40) || null
+    if (cid && !(await prisma.campus.count({ where: { id: cid, isActive: true, kind: 'MAIN' } }))) return bad('Choose one of our branches · اختار فرع من فروعنا')
+    data.leadCampusId = cid
+  }
   await prisma.partner.update({ where: { id: partnerId }, data })
   return { ok: true, value: null }
 }
@@ -329,4 +339,15 @@ export async function partnerSleepJob(now = new Date()) {
     told++
   }
   return told
+}
+
+/** S1006: who may be put in charge of a partner — our branches + the active staff (names only, never an e-mail). */
+export async function leadOptions() {
+  const [branches, staff] = await Promise.all([
+    prisma.campus.findMany({ where: { isActive: true, kind: 'MAIN' }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER', 'ACCOUNTANT', 'MARKETING'] as never } }, select: { id: true, displayName: true, role: true }, orderBy: { displayName: 'asc' }, take: 300 }),
+  ])
+  const names = await (await import('@/lib/contacts/contact-log')).staffNames(staff.map((u) => u.id))
+  const rows = staff.map((u) => ({ id: u.id, name: names.get(u.id) || u.displayName || '—', role: u.role as string }))
+  return { branches, staff: rows.sort((a, b) => a.name.localeCompare(b.name, 'ar')) }
 }

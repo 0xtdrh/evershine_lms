@@ -192,7 +192,7 @@ export default function GroupsPage() {
   const myCampusId = session?.user?.campusId as string | undefined
   const isCampusLocked = role !== 'SUPER_ADMIN'
 
-  const { data: groups = [], isLoading } = useQuery<GroupSummary[]>({
+  const { data: groups = [], isLoading, isError: groupsFailed, refetch: refetchGroups } = useQuery<GroupSummary[]>({
     queryKey: ['groups'],
     queryFn: () => fetchApi('/api/groups'),
   })
@@ -732,7 +732,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       {isLoading ? (
         <PageSkeleton variant="cards" rows={6} title={false} />
       ) : filtered.length === 0 ? (
-        <ListEmpty icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
+        <ListEmpty failed={groupsFailed} onRetry={() => { void refetchGroups() }} icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
           title={gf.status === 'COMPLETED' ? L('No finished groups yet', 'لسه مفيش جروبات خلصت') : L('No running groups yet', 'لسه مفيش جروبات شغالة')}
           hint={L('Make a group (level, times, instructor), then add students to it.', 'اعمل جروب (المستوى والمواعيد والمدرب) وبعدين ضيف عليه الطلاب.')}
           action={canCreateGroups && gf.status !== 'COMPLETED' ? { label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus } : null} />
@@ -795,6 +795,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 text-slate-400" />
                     {detail.enrollments.filter((e) => e.status === 'ACTIVE').length}{detail.maxStudents ? `/${detail.maxStudents}` : ''} {L('students', 'طالب')}
                     {applies?.awaitingCount ? <span className="text-amber-600"> · +{applies.awaitingCount} {L('waiting to pay', 'مستني الدفع')}</span> : null}
+                    {/* S1002 (owner 15/12): seats offered to families who have not answered yet — why a group looks «full» */}
+                    {detail.seats?.offers ? <span data-testid="group-offered" className="text-sky-700"> · +{detail.seats.offers} {L('offered', 'معروضين')}</span> : null}
                   </span>
                   {nextSession && <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-slate-400" />{L('Next session', 'الحصة الجاية')}: {nextSession}</span>}
                   {detail.ends && detail.level && (
@@ -904,6 +906,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 <p className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-1.5">
                   <GraduationCap className="w-4 h-4 text-indigo-600" />
                   {L('Students (', 'الطلاب (')}{detail.enrollments.filter((e) => e.status === 'ACTIVE').length}{detail.maxStudents ? `/${detail.maxStudents}` : ''})
+                  {detail.seats?.offers ? <span className="text-xs font-normal text-sky-700">{L(` + ${detail.seats.offers} offered to the waiting list`, ` + ${detail.seats.offers} معروضين على قايمة الانتظار`)}</span> : null}
                 </p>
                 <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 sm:max-h-56 sm:overflow-y-auto mb-2">
                   {detail.enrollments.filter((e) => e.status === 'ACTIVE').length === 0 ? (

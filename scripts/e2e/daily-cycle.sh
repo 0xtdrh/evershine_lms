@@ -3909,6 +3909,16 @@ JN=$(api POST /api/partners/$PRT/join '{"action":"create"}')
 PCODE=$(echo "$JN" | jq_ "d['data']['joinCode']")
 check "the partner gets a join code + link" "$(echo "$JN" | jq_ "(d['success'], d['data']['path'] == '/join/p/' + d['data']['joinCode'], d['data']['joinActive'])")" "(True, True, True)"
 check "the link opens the sign-up with the partner; the sign-up page knows the partner's name" "$(curl -s -o /dev/null -w '%{redirect_url}' $B/join/p/$PCODE | grep -o "/signup?partner=$PCODE")/$(curl -s "$B/api/public/partner-code?code=$PCODE" | jq_ "d['success']")" "/signup?partner=$PCODE/True"
+# S1006: the branch in charge of a partner sees its places with no permission given by hand
+LBJ=$(mktemp); login_jar m0secb@e2e.local E2eSecB12345 "$LBJ" 10.0.9.61 >/dev/null
+lbsee() { curl -s -b "$LBJ" "$B/api/places/mine" | jq_ "'$PCAMP' in [p['id'] for p in d['data']['places']]"; }
+LB0=$(lbsee)
+lead() { api POST /api/partners/$PRT/portal "{\"action\":\"coop.save\",$1}" | jq_ "d['success']"; }
+LBAD=$(lead "\"leadCampusId\":\"$PCAMP\"")/$(lead '"accountManagerId":"nobody-at-all"')/$(curl -s -b "$LBJ" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"coop.save\",\"leadCampusId\":\"$PB\"}" $B/api/partners/$PRT/portal | jq_ "d['success']")
+lead "\"leadCampusId\":\"$PB\"" >/dev/null; sleep 31
+check "S1006: a partner place is closed to another branch's front desk; a partner place / an unknown person / the desk itself cannot be put in charge; once its branch is in charge it opens" "$LB0/$LBAD/$(lbsee)/$(api GET /api/partners/$PRT/portal | jq_ "(d['data']['partner']['leadCampusId']=='$PB', len(d['data']['lead']['branches'])>0)")" "False/False/False/False/True/(True, True)"
+lead '"leadCampusId":""' >/dev/null
+check "S1007: the partner code also gives the governorate / city of the partner's place (the sign-up fills them; null when the place has none)" "$(curl -s "$B/api/public/partner-code?code=$PCODE" | jq_ "('governorate' in d['data'], 'city' in d['data'])")" "(True, True)"
 PA4() { curl -s -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: $2" -d "$1" $B/api/public/account; }
 check "a family signing up with it is tied to the partner" "$(PA4 "{\"who\":\"PARENT\",\"firstName\":\"Partnermom\",\"lastName\":\"Jointest\",\"phone\":\"01044455566\",\"password\":\"joinPass2026\",\"city\":\"Hurghada\",\"agree\":true,\"partnerCode\":\"$PCODE\"}" 10.8.6.1 | jq_ "d['success']")/$(M "SELECT CONCAT(signupSource,'/',partnerId='$PRT') FROM Guardian WHERE phoneNumber='01044455566'")" "True/PARTNER/1"
 PJ=$(mktemp); login_jar 01044455566 joinPass2026 "$PJ" 10.8.6.2
@@ -7143,6 +7153,28 @@ wsp() { api PATCH /api/waiting-list/queues/workshop "{\"id\":\"$WSID\",$1}"; }
 check "the last seat is taken: the next «coming» is refused and nobody loses the place in line; «who came» only on the day" "$(wsp "\"studentId\":\"$W13\",\"coming\":true" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE id IN ('$E12','$E13') AND status='WAITING'")/$(wsp "\"studentId\":\"$W12\",\"came\":true" | jq_ "d['error']['code']")/$(($(M "SELECT COUNT(*) FROM FeeInvoice") - WIN0))" "FULL/2/EARLY/0"
 M "UPDATE WaitingWorkshop SET date='$(D 0)' WHERE id='$WSID'"
 check "on the day the desk ticks who came; cancelling tells the families who did not say no" "$(wsp "\"studentId\":\"$W12\",\"came\":true" | jq_ "d['data']['came']")/$(wsp '"cancel":true' | jq_ "d['data']['cancelled']")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WSID' AND title LIKE 'The workshop is cancelled%'")/$(wkid $W12 "w['workshop']")" "True/True/1/None"
+# batch 5 (owner 15/12): S1003 late joiner invited, S1004 day-before reminder + desk, S1000 brothers share the line
+WDY2=$(node -p "new Date(Date.now()+3*864e5).toISOString().slice(0,10)")
+api POST /api/waiting-list/queues/workshop "{\"key\":\"$CAMPUS.$WSUB.$WLV\",\"title\":\"E2E late\",\"date\":\"$WDY2\",\"time\":\"17:00\",\"minutes\":60}" >/dev/null
+WS2=$(M "SELECT id FROM WaitingWorkshop WHERE title='E2E late' LIMIT 1")
+W14=$(wstu Latejoin 01055551554 Latemum 01055551555); wadd $W14 >/dev/null; wadd $W14 >/dev/null
+check "S1003: a child who joins the line after the invites is invited to its coming workshop, once (joining twice = one guest)" "$(M "SELECT COUNT(*) FROM WaitingWorkshopGuest WHERE workshopId='$WS2' AND studentId='$W14'")" "1"
+api PATCH /api/waiting-list/queues/workshop "{\"id\":\"$WS2\",\"studentId\":\"$W12\",\"coming\":true}" >/dev/null
+M "UPDATE WaitingWorkshop SET date='$(D 1)', createdAt=UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE id='$WS2'"; wdaily; wdaily
+check "S1004: the day before, the family that said «coming» is reminded once (two runs) and the desk is told once who did not answer" "$(M "SELECT COUNT(*) FROM Notification WHERE userId='$WMU' AND relatedId='$WS2' AND title LIKE 'Tomorrow:%'")/$(M "SELECT COUNT(DISTINCT userId)>0 AND COUNT(*)=COUNT(DISTINCT userId) FROM Notification WHERE relatedId='$WS2' AND title LIKE 'Not answered yet:%'")" "1/1"
+api PATCH /api/waiting-list/queues/workshop "{\"id\":\"$WS2\",\"cancel\":true}" >/dev/null
+W15=$(wstu Sibtwo 01055551556 Queuemum 01055551513); wadd $W15 >/dev/null
+check "S1000: two children of one family in the same line come with the same queue (one card on the parent home)" "$(wfw GET | jq_ "len(set(w['queue'] for w in d['data'] if w['studentId'] in ('$W12','$W15')))==1 and len([w for w in d['data'] if w['studentId'] in ('$W12','$W15')])==2")" "True"
+check "W01 + S1001: the family's course cards carry every way with its state, and «next level» only for a course the child learns" "$(curl -s -b "$WJ" "$B/api/guardian-portal/family/courses?person=s:$W12" | jq_ "(all('ways' in c and 'next' in c for c in d['data']['courses']), any(c['ways'] for c in d['data']['courses']), all(c['next'] is None for c in d['data']['courses'] if c['fit']!='ENROLLED'))")" "(True, True, True)"
+# S957: «bring back» a child who left a running group (not a moved one, not a finished group, not a family)
+RIE=$(M "SELECT e.id FROM StudentEnrollment e JOIN ClassSection c ON c.id=e.classSectionId WHERE e.status='ACTIVE' AND c.status='ACTIVE' AND c.isActive=1 AND c.maxStudents IS NULL AND c.kind='GROUP' ORDER BY e.createdAt LIMIT 1"); RIG=$(M "SELECT classSectionId FROM StudentEnrollment WHERE id='$RIE'")
+M "UPDATE StudentEnrollment SET status='WITHDRAWN', withdrawalReason='TRANSFERRED' WHERE id='$RIE'"; RT=$(api POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['error']['code']")
+M "UPDATE StudentEnrollment SET withdrawalReason='STOPPED' WHERE id='$RIE'"; M "UPDATE ClassSection SET status='COMPLETED' WHERE id='$RIG'"; RC=$(api POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['error']['code']"); M "UPDATE ClassSection SET status='ACTIVE' WHERE id='$RIG'"
+RF=$(curl -s -b "$WJ" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' $B/api/student-enrollments/$RIE/reinstate)
+check "S957: a moved child / a finished group are refused, a family is refused, then the child comes back to the same enrollment" "$RT/$RC/$RF/$(api POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['data']['status']")/$(M "SELECT CONCAT(status,'-',IFNULL(withdrawalReason,'none')) FROM StudentEnrollment WHERE id='$RIE'")" "TRANSFERRED/GROUP_ENDED/403/ACTIVE/ACTIVE-none"
+# S958: the partners' transport on the staff salaries screen
+TTX=$(M "SELECT id FROM Teacher ORDER BY createdAt LIMIT 1")
+check "S958: the transport report answers for a month, a wrong month is refused, no trips = nothing to turn into a bonus, a family is refused" "$(api GET "/api/teachers/transport?month=$(D 0 | cut -c1-7)" | jq_ "d['success']")/$(api GET "/api/teachers/transport?month=2026-13" | jq_ "d['success']")/$(api POST /api/teachers/transport "{\"month\":\"2020-01\",\"teacherId\":\"$TTX\"}" | jq_ "d['error']['code']")/$(curl -s -b "$WJ" -o /dev/null -w '%{http_code}' "$B/api/teachers/transport?month=2020-01")" "True/False/NOT_FOUND/403"
 # the age, and a branch that stopped giving the level
 WTR=$(M "SELECT trackId FROM AcademicSubject WHERE id='$WSUB'"); WMX=$(M "SELECT IFNULL(maxAge,'NULL') FROM Track WHERE id='$WTR'"); M "UPDATE Track SET maxAge=4 WHERE id='$WTR'"
 check "WQ56: a child older than the course's age is marked in the queue" "$(wq5 "$wk12['ageOut']")" "NOW"; M "UPDATE Track SET maxAge=$WMX WHERE id='$WTR'"

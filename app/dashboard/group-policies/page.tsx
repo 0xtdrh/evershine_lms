@@ -16,7 +16,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { GatherSettings } from '@/components/groups/incomplete/GatherSettings'
 
 type Row = { id: string; scopeType: string; scopeId: string | null; entry: string | null; minStudents: number | null; countPaidOnly: boolean | null; minPartPercent: number | null; alertDays: number | null; nextMonthKeepDays: number | null; startAnyway: boolean | null }
-type Data = { rows: Row[]; options: Record<string, { id: string; name: string; finished?: boolean }[]>; canEdit: boolean; canStartAnyway: boolean }
+type Data = { rows: Row[]; options: Record<string, { id: string; name: string; finished?: boolean; ended?: 'COMPLETED' | 'CLOSED' }[]>; canEdit: boolean; canStartAnyway: boolean }
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 const tri = (v: boolean | null) => (v === null ? '' : v ? 'yes' : 'no')
@@ -31,7 +31,13 @@ export default function GroupPoliciesPage() {
   const [f, setF] = useState(empty)
   const SCOPE: Record<string, string> = { COMPANY: L('Whole company', 'الشركة كلها'), CAMPUS: L('Branch / place', 'فرع / مكان'), TRACK: L('Track', 'تراك'), COURSE: L('Course', 'كورس'), LEVEL: L('Level', 'مستوى'), GROUP: L('Group', 'جروب') }
   if (!data) return <p className="p-6 text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
-  const nameOf = (r: Row) => (r.scopeType === 'COMPANY' ? '' : data.options[r.scopeType]?.find((o) => o.id === r.scopeId)?.name ?? r.scopeId)
+  const nameOf = (r: Row) => {
+    if (r.scopeType === 'COMPANY') return ''
+    const o = data.options[r.scopeType]?.find((x) => x.id === r.scopeId)
+    if (!o) return r.scopeId
+    // rules review 15/12: a finished / closed group is marked in the screen's language only
+    return o.ended ? `${o.name} (${o.ended === 'COMPLETED' ? L('finished', 'خلص') : L('closed', 'مقفول')})` : o.name
+  }
   const edit = (r: Row) => setF({ scopeType: r.scopeType, scopeId: r.scopeId ?? '', entry: r.entry ?? '', minStudents: r.minStudents?.toString() ?? '', countPaidOnly: tri(r.countPaidOnly), minPartPercent: r.minPartPercent?.toString() ?? '', alertDays: r.alertDays?.toString() ?? '', nextMonthKeepDays: r.nextMonthKeepDays?.toString() ?? '', startAnyway: tri(r.startAnyway) })
   const save = async () => {
     try {

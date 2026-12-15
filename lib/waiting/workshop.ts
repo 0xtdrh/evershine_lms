@@ -117,3 +117,67 @@ export async function invitedTo(studentIds: string[]) {
   const rows = await prisma.waitingWorkshopGuest.findMany({ where: { studentId: { in: studentIds }, workshop: { cancelledAt: null, date: { gte: cairoToday() } } }, include: { workshop: true } })
   return rows.map(({ workshop: w, ...g }) => ({ studentId: g.studentId, campusId: w.campusId, levelId: w.levelId, id: w.id, title: w.title, date: w.date, time: w.time, minutes: w.minutes, note: w.note, coming: g.coming }))
 }
+
+/**
+ * S1003 (owner 15/12): a child who joins the line AFTER the invites went out is invited to the coming workshop of that
+ * line too, while it still has a free seat. Called by joinQueue; never throws (joining must not fail because of it).
+ */
+export async function inviteLateJoiner(entryId: string): Promise<boolean> {
+  try {
+    const e = await prisma.waitingListEntry.findUnique({ where: { id: entryId }, select: { studentId: true, campusId: true, subjectId: true, levelId: true } })
+    if (!e?.levelId || !e.campusId) return false
+    const w = await prisma.waitingWorkshop.findFirst({ where: { campusId: e.campusId, subjectId: e.subjectId, levelId: e.levelId, cancelledAt: null, date: { gt: cairoToday() } }, orderBy: { date: 'asc' } })
+    if (!w) return false
+    if (w.maxKids && (await prisma.waitingWorkshopGuest.count({ where: { workshopId: w.id, coming: true } })) >= w.maxKids) return false
+    const had = await prisma.waitingWorkshopGuest.findUnique({ where: { workshopId_studentId: { workshopId: w.id, studentId: e.studentId } } })
+    if (had) return false
+    await prisma.waitingWorkshopGuest.create({ data: { workshopId: w.id, studentId: e.studentId } })
+    const place = (await prisma.campus.findUnique({ where: { id: w.campusId }, select: { name: true } }))?.name ?? ''
+    await tell([e.studentId], w.id, (child) => ({
+      title: `A free workshop for ${child}: ${w.title}`, message: `${dayText(w, false)}, ${place}. Are you coming? Answer on your home page: ${familyLink()}`,
+      titleAr: `ورشة مجانية لـ ${child}: ${w.title}`, messageAr: `${dayText(w, true)}، ${place}. جايين؟ ردوا من صفحتكم الرئيسية: ${familyLink()}`,
+    }))
+    return true
+  } catch (err) {
+    console.error('[WAITING_WORKSHOP_LATE]', err)
+    return false
+  }
+}
+
+const dayAfter = (ymd: string) => new Date(new Date(`${ymd}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10)
+const REMIND_EN = 'Tomorrow: '
+const DESK_EN = 'Not answered yet: '
+
+/**
+ * S1004 (owner 15/12): the day before a workshop — a reminder to the families who said «we are coming», and one line to
+ * the desk with the children who did not answer yet (to call them). Once per workshop (the notifications sent are the mark);
+ * a workshop made in the last 12 hours is not reminded (the invite just went out).
+ */
+export async function remindWorkshops(now = new Date()): Promise<{ reminded: number; deskTold: number }> {
+  const tomorrow = dayAfter(cairoToday())
+  const list = await prisma.waitingWorkshop.findMany({ where: { date: tomorrow, cancelledAt: null, createdAt: { lt: new Date(now.getTime() - 12 * 3_600_000) } }, include: { guests: true } })
+  let reminded = 0, deskTold = 0
+  for (const w of list) {
+    const sent = await prisma.notification.count({ where: { relatedId: w.id, title: { startsWith: REMIND_EN } } })
+    if (!sent) {
+      const coming = await oneChildPerFamily(w.guests.filter((g) => g.coming === true).map((g) => g.studentId))
+      const place = (await prisma.campus.findUnique({ where: { id: w.campusId }, select: { name: true } }))?.name ?? ''
+      reminded += await tell(coming, w.id, (child) => ({
+        title: `${REMIND_EN}${w.title}`, message: `${child}'s free workshop is tomorrow, ${dayText(w, false)}, ${place}. See you!`,
+        titleAr: `بكرة: ${w.title}`, messageAr: `ورشة ${child} المجانية بكرة، ${dayText(w, true)}، ${place}. مستنيينكم!`,
+      }))
+    }
+    const open = w.guests.filter((g) => g.coming === null)
+    if (open.length && !(await prisma.notification.count({ where: { relatedId: w.id, title: { startsWith: DESK_EN } } }))) {
+      const kids = await prisma.student.findMany({ where: { id: { in: open.map((g) => g.studentId) } }, select: { firstName: true, lastName: true, fullNameAr: true } })
+      const names = kids.map((s) => s.fullNameAr || `${s.firstName} ${s.lastName}`.trim())
+      const { tellDesk } = await import('./offers')
+      await tellDesk(w.campusId, w.id, {
+        title: `${DESK_EN}${w.title} (tomorrow)`, message: `${open.length} families did not answer the workshop invite yet: ${names.join(', ')}. Call them today.`,
+        titleAr: `لسه ماردوش: ${w.title} (بكرة)`, messageAr: `${open.length} عيلة لسه ماردتش على دعوة الورشة: ${names.join('، ')}. كلّمهم النهارده.`,
+      })
+      deskTold++
+    }
+  }
+  return { reminded, deskTold }
+}

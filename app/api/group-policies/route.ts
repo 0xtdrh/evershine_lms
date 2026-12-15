@@ -32,7 +32,7 @@ async function names(ruleGroupIds: string[] = []) {
     LEVEL: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}` })),
     GROUP: [
       ...groups.map((g) => ({ id: g.id, name: nameOfGroup(g) })),
-      ...old.map((g) => ({ id: g.id, name: `${nameOfGroup(g)} (${g.status === 'COMPLETED' ? 'خلص · finished' : 'مقفول · closed'})`, finished: true })),
+      ...old.map((g) => ({ id: g.id, name: nameOfGroup(g), finished: true, ended: g.status === 'COMPLETED' ? 'COMPLETED' : 'CLOSED' })),
     ],
   }
 }

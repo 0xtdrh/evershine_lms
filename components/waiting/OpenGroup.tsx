@@ -7,6 +7,7 @@
  * The families answer from their home page; nobody is put in a group without a yes.
  */
 
+import { QualifyLink } from './QualifyLink'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
@@ -51,11 +52,13 @@ export function OpenGroupDialog({ q, onClose }: { q: QueueDetail; onClose: () =>
   const { dir } = useI18n()
   const [own, setOwn] = useState<TimeSlot[] | null>(null)
   const [pick, setPick] = useState(0)
+  const [otherOpen, setOtherOpen] = useState(false)
   const plan = useQuery({ queryKey: ['waiting-open', q.key, own], queryFn: () => fetchApi<OpenPlan>(`${OPEN}?key=${q.key}${own ? `&slots=${encodeURIComponent(JSON.stringify(own))}` : ''}`), staleTime: 0, retry: false })
   const p = plan.data
   // the first time that can really be used is chosen
   const chosen = p ? p.options[pick]?.block ? p.options.find((o) => !o.block) : p.options[pick] : undefined
   const text = (s: TimeSlot[]) => compactSlots(s, dayName, dir === 'rtl')
+  const hasConfirmed = !!p?.options.some((o) => (o.confirmed ?? 0) > 0)
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -84,7 +87,10 @@ export function OpenGroupDialog({ q, onClose }: { q: QueueDetail; onClose: () =>
               ))}
               {!p.options.length && <p className="text-sm text-rose-700">{L('No free room at any of the usual times.', 'مفيش قاعة فاضية في المواعيد المعتادة.')}</p>}
               {own ? <Button variant="ghost" size="sm" className="h-10" onClick={() => { setOwn(null); setPick(0) }}>{L('Back to the suggested times', 'ارجع للمواعيد المقترحة')}</Button>
-                : <TimePicker label={L('Another time', 'ميعاد تاني')} done={L('Check it', 'شوفه')} onDone={(s) => { setOwn(s); setPick(0) }} />}
+                // S998 (owner 15/12): with confirmed times the «another time» picker stays closed (a shorter screen on the phone)
+                : hasConfirmed && !otherOpen
+                  ? <Button variant="outline" size="sm" className="h-10" data-testid="open-other-time" onClick={() => setOtherOpen(true)}>{L('+ Another time', '+ ميعاد تاني')}</Button>
+                  : <TimePicker label={L('Another time', 'ميعاد تاني')} done={L('Check it', 'شوفه')} onDone={(s) => { setOwn(s); setPick(0) }} />}
               {p.period && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{L(`«${p.period.name}» (${dayMonth(p.period.fromDate)} – ${dayMonth(p.period.toDate)}) has its own times: set this group's times there too after opening it.`, `«${p.period.name}» (${dayMonth(p.period.fromDate)} – ${dayMonth(p.period.toDate)}) ليها مواعيد خاصة: حط مواعيد الجروب فيها كمان بعد ما تفتحه.`)}</p>}
             </section>
             {chosen && <OpenForm key={text(chosen.slots)} q={q} p={p} option={chosen} onClose={onClose} />}
@@ -111,7 +117,7 @@ function OpenForm({ q, p, option, onClose }: { q: QueueDetail; p: OpenPlan; opti
             <option value="">{L('Choose later', 'هنحدده بعدين')}</option>
             {option.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
-          {!option.teachers.length && <span className="text-xs text-amber-700">{p.qualified ? L('Every qualified instructor is busy at this time', 'كل المدربين المؤهلين مشغولين في الميعاد ده') : L('No instructor of this place is qualified for this level yet', 'لسه مفيش مدرب في المكان ده مؤهل للمستوى ده')}</span>}
+          {!option.teachers.length && <span className="text-xs text-amber-700">{p.qualified ? L('Every qualified instructor is busy at this time', 'كل المدربين المؤهلين مشغولين في الميعاد ده') : L('No instructor of this place is qualified for this level yet', 'لسه مفيش مدرب في المكان ده مؤهل للمستوى ده')}{!p.qualified && <QualifyLink />}</span>}
         </label>
         <label className="col-span-2 space-y-1 sm:col-span-1"><span>{L('Group name', 'اسم الجروب')}</span><input className={field} maxLength={50} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <div className="col-span-2 grid grid-cols-2 gap-3 sm:col-span-1">

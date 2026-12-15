@@ -54,7 +54,11 @@ export default function FamilyJoinPage({ params }: { params: Promise<{ token: st
 
   const roleAr = (r: Info['role']) => (r === 'FATHER' ? 'الأب' : 'الأم')
   return (
-    <AuthLayout pageType="account-setup">
+    // S972 (owner 15/12): the invited parent sees WHO invited them, not «TechNova made your family account»
+    <AuthLayout pageType="family-join"
+      title={info && info !== 'bad' && info.from
+        ? L(`${info.from} invited you to follow the children together`, info.role === 'FATHER' ? `${info.from} دعتك تتابع الأولاد معاها` : `${info.from} دعاك تتابعي الأولاد معاه`)
+        : undefined}>
       {info === null ? <p className="text-center text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
         : info === 'bad' ? (
           <div className="space-y-3 text-center text-sm text-slate-700">

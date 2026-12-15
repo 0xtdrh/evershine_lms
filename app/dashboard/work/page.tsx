@@ -4,6 +4,7 @@
  * S141 «Tasks & projects» (owner 2/12): for staff and instructors.
  * My tasks (list or board: to do / doing / done), tasks I gave, the team (managers), projects with ready templates.
  */
+import { LoadFailed } from '@/components/ui/list-empty'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { useUndo } from '@/hooks/use-undo'
 import { InlineText } from '@/components/ui/inline-edit'
@@ -118,12 +119,13 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
   const [board, setBoard] = useState(false)
   const [line, setLine] = useState(false)
   const key = ['work', scope, projectId ?? '']
-  const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<TasksData>(`/api/work/tasks?scope=${scope}${projectId ? `&projectId=${projectId}` : ''}`) })
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: key, queryFn: () => fetchApi<TasksData>(`/api/work/tasks?scope=${scope}${projectId ? `&projectId=${projectId}` : ''}`) })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['work'] }); qc.invalidateQueries({ queryKey: ['work-projects'] }) }
   const move = useMutation({ mutationFn: ({ id, status }: { id: string; status: string }) => fetchApi(`/api/work/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }), onSuccess: refresh, onError: (e: Error) => notify.error(e.message) })
   // S326: deleting a task = gone at once + «تراجع» for a few seconds (no «are you sure?»)
   const undo = useUndo()
   const del = (id: string) => undo.run(id, L('Task deleted', 'المهمة اتمسحت'), async () => { await fetchApi(`/api/work/tasks/${id}`, { method: 'DELETE' }); refresh() })
+  if (isError) return <LoadFailed onRetry={() => { void refetch() }} />
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
   const rows = (s: Task[]) => s.filter((t) => !undo.hidden(t.id)).map((t) => <TaskRow key={t.id} t={t} showWho={scope !== 'MINE'} others={data.tasks.filter((x) => x.status !== 'DONE').map((x) => ({ id: x.id, title: x.title }))} onMove={(status) => move.mutate({ id: t.id, status })}
     onDate={async (dueDate) => { await fetchApi(`/api/work/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ title: t.title, notes: t.notes, assigneeId: t.assigneeId, dueDate: dueDate || null, priority: t.priority, repeat: t.repeat, projectId: t.projectId }) }); refresh() }} onDelete={() => del(t.id)} />)
@@ -170,7 +172,7 @@ function Tasks({ scope, projectId, addTick = 0 }: { scope: 'MINE' | 'GIVEN' | 'T
 
 function Projects() {
   const qc = useQueryClient()
-  const { data, isLoading } = useQuery({ queryKey: ['work-projects'], queryFn: () => fetchApi<{ projects: Project[]; templates: ProjectTemplate[] }>('/api/work/projects') })
+  const { data, isLoading, isError: projectsFailed, refetch: refetchProjects } = useQuery({ queryKey: ['work-projects'], queryFn: () => fetchApi<{ projects: Project[]; templates: ProjectTemplate[] }>('/api/work/projects') })
   const people = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const [open, setOpen] = useState<string | null>(null)
   const [form, setForm] = useState<null | { title: string; templateKey: string; startDate: string; ownerId: string; people: Record<string, string> }>(null)
@@ -180,6 +182,7 @@ function Projects() {
     onError: (e: Error) => notify.error(e.message),
   })
   const status = useMutation({ mutationFn: (v: { id: string; status: string }) => fetchApi('/api/work/projects', { method: 'PATCH', body: JSON.stringify(v) }), onSuccess: () => qc.invalidateQueries({ queryKey: ['work-projects'] }) })
+  if (projectsFailed) return <LoadFailed onRetry={() => { void refetchProjects() }} />
   if (isLoading || !data) return <PageSkeleton variant="list" rows={3} title={false} />
   const canGive = people.data?.canGive
   const tpl = data.templates.find((t) => t.key === form?.templateKey)

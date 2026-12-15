@@ -7,7 +7,7 @@
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { getTeacherAccessSettings } from '@/lib/teachers/access-settings'
-import { narrow, resolvePlaces, type Places, allowsCampus, allowsGroup, TEACHER_STUDENT_STATUSES } from './rules'
+import { narrow, resolvePlaces, PORTAL_ROLES, type Places, allowsCampus, allowsGroup, TEACHER_STUDENT_STATUSES } from './rules'
 
 export * from './rules'
 
@@ -51,10 +51,27 @@ export async function loadPlaces(user: Who): Promise<Places> {
     teacherGroups = [...teaches, ...covers].map((r) => r.classSectionId).filter((x): x is string => !!x)
     allCampuses = campuses.map((c) => c.id)
   }
-  const places = resolvePlaces({ role: user.role, allLocations: !!u?.allLocations, primary, extra: extra.map((e) => e.campusId), groups: groups.map((g) => g.classSectionId), teacherGroups, allCampuses })
+  const mine = [primary, ...extra.map((e) => e.campusId)].filter((x): x is string => !!x)
+  const places = resolvePlaces({ role: user.role, allLocations: !!u?.allLocations, primary, extra: [...extra.map((e) => e.campusId), ...(await leadPartnerPlaces(user, mine, !!u?.allLocations))], groups: groups.map((g) => g.classSectionId), teacherGroups, allCampuses })
   cache.set(key, { at: Date.now(), places })
   if (cache.size > 5000) cache.delete(cache.keys().next().value as string)
   return places
+}
+
+/**
+ * S1006 (owner 15/12): the branch in charge of a partner (`Partner.leadCampusId`) and the person in charge
+ * (`Partner.accountManagerId`) see that partner's places — no hand-given permission. Only for staff who are already
+ * limited to some places (someone with every place gains nothing; an account with no place stays «every place»).
+ * Instructors keep seeing only their own groups (their place list never opens students).
+ */
+async function leadPartnerPlaces(user: Who, mine: string[], allLocations: boolean): Promise<string[]> {
+  if (allLocations || !mine.length || user.role === 'SUPER_ADMIN' || PORTAL_ROLES.includes(user.role)) return []
+  const partners = await prisma.partner.findMany({
+    where: { isActive: true, OR: [{ accountManagerId: user.id }, { leadCampusId: { in: mine } }] },
+    select: { id: true },
+  }).catch(() => [])
+  if (!partners.length) return []
+  return (await prisma.campus.findMany({ where: { partnerId: { in: partners.map((p) => p.id) } }, select: { id: true } })).map((c) => c.id)
 }
 
 /** A finished group stays visible to its instructor for N days (setting teachers.access.finishedGroupDays). */
