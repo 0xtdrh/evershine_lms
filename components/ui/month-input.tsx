@@ -31,6 +31,22 @@ export function monthName(ym: string, ar: boolean, short = false): string {
   return new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', ...(short ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${ym}-15T12:00:00Z`))
 }
 
+const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** Salary slips keep their month as English text («November 2026», read by the server with Date). ym → that text. */
+export function slipMonthText(ym: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym)
+  return m ? `${EN_MONTHS[Number(m[2]) - 1]} ${m[1]}` : ym
+}
+
+/** «November 2026» → «2026-11» (null when it is not that shape, e.g. an old free-text value). */
+export function ymOfMonthText(text: string): string | null {
+  const m = /^([A-Za-z]+)\s+(\d{4})$/.exec((text ?? '').trim())
+  if (!m) return null
+  const i = EN_MONTHS.findIndex((x) => x.toLowerCase().startsWith(m[1].toLowerCase().slice(0, 3)))
+  return i < 0 ? null : `${m[2]}-${String(i + 1).padStart(2, '0')}`
+}
+
 export function MonthInput({ value, onChange, min, max, className, ...rest }: {
   value: string; onChange: (ym: string) => void; min?: string; max?: string; className?: string; 'aria-label'?: string; id?: string
 }) {
