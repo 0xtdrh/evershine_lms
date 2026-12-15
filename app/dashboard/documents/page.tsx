@@ -1684,7 +1684,7 @@ export default function DocumentsPage() {
                       <div className="w-full text-[13px] text-gray-800 space-y-4 leading-relaxed text-start mt-6 relative z-10 font-medium">
                         {isAr ? (<>
                         <p>
-                          نشهد بأن <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>، ولي أمره <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>، رقم القيد <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>، {selectedStudent.gender === 'FEMALE' ? 'طالبة' : 'طالب'} في TechNova.
+                          نشهد بأن <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>، {selectedStudent.gender === 'FEMALE' ? 'ولي أمرها' : 'ولي أمره'} <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>، رقم القيد <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>، {selectedStudent.gender === 'FEMALE' ? 'طالبة' : 'طالب'} في TechNova.
                         </p>
                         <p>
                           {selectedStudentClassSection && selectedStudentClassSection !== '—'
@@ -1692,10 +1692,10 @@ export default function DocumentsPage() {
                             : (selectedStudent.gender === 'FEMALE' ? 'الطالبة مسجّلة عندنا' : 'الطالب مسجّل عندنا')} برقم قيد <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> للعام <strong className="font-black text-gray-900">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</strong>.
                         </p>
                         <p>
-                          وخلال فترة دراسته عندنا كان مجتهد ومنضبط وأخلاقه كويسة، وسلوكه ممتاز.
+                          {selectedStudent.gender === 'FEMALE' ? 'وخلال فترة دراستها عندنا كانت مجتهدة ومنضبطة وأخلاقها كويسة، وسلوكها ممتاز.' : 'وخلال فترة دراسته عندنا كان مجتهد ومنضبط وأخلاقه كويسة، وسلوكه ممتاز.'}
                         </p>
                         <p>
-                          الشهادة دي صادرة بناءً على طلب الطالب للتحقق الرسمي، ونتمنى له كل التوفيق في دراسته.
+                          {selectedStudent.gender === 'FEMALE' ? 'الشهادة دي صادرة بناءً على طلب الطالبة للتحقق الرسمي، ونتمنى لها كل التوفيق في دراستها.' : 'الشهادة دي صادرة بناءً على طلب الطالب للتحقق الرسمي، ونتمنى له كل التوفيق في دراسته.'}
                         </p>
                         </>) : (<>
                         <p>
