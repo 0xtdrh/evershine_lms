@@ -63,3 +63,13 @@ describe('screens batch 1 — key numbers (S366)', () => {
     expect(SCREENS.length).toBe(19)
   })
 })
+
+describe('S1039 count instead of a big percent', () => {
+  it('a small period before gives the count; 10 or more keeps the percent', async () => {
+    const { changeByCount } = await import('@/lib/screens/numbers')
+    expect(changeByCount(13, 2)).toBe(11)
+    expect(changeByCount(1, 3)).toBe(-2)
+    expect(changeByCount(30, 10)).toBeNull()
+    expect(changeByCount(5, 0)).toBeNull()
+  })
+})

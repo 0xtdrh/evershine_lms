@@ -16,6 +16,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { L, useI18n } from '@/lib/i18n/client'
 import { campusLabel } from '@/lib/places/label'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface Campus { id: string; name: string; code: string }
 
@@ -102,7 +103,7 @@ export default function AttendanceReportPage() {
           </CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        <Input type="month" value={month} max={cairoToday().slice(0, 7)} onChange={(e) => setMonth(e.target.value)} aria-label={L('Month', 'الشهر')} className="h-9 w-40" />
+        <MonthInput value={month} max={cairoToday().slice(0, 7)} onChange={setMonth} className="h-9 w-40" />
         {role === 'SUPER_ADMIN' && (
           <Select value={campusId} onValueChange={setCampusId}>
             <SelectTrigger className="w-48"><SelectValue placeholder={L('All campuses', 'كل الفروع')} /></SelectTrigger>

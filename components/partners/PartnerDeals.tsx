@@ -21,6 +21,7 @@ import type { PartnerDetail } from './types'
 import { Calculator, Loader2, Pencil, Plus, Scale, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface DealRow {
   id: string; title: string; campusId: string | null; contractId: string | null; collector: Collector; components: DealComponent[]; oneToOneComponents?: DealComponent[] | null; extras: DealExtra[] | null
@@ -91,7 +92,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
             </div>
             {checkFor === d.id && (
               <div className="space-y-2 rounded-md bg-slate-50 p-3">
-                <div className="flex items-center gap-2"><Label className="text-xs">{L('Month', 'الشهر')}</Label><Input type="month" className="h-8 w-40" value={month} onChange={(e) => setMonth(e.target.value)} />{isFetching && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}</div>
+                <div className="flex items-center gap-2"><Label className="text-xs">{L('Month', 'الشهر')}</Label><MonthInput className="h-8 w-40" value={month} onChange={setMonth} />{isFetching && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}</div>
                 {preview && (
                   <>
                     <p className="text-xs text-slate-600">

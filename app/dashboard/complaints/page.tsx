@@ -39,6 +39,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { AttentionLine } from '@/components/ui/attention-line'
 import { L, useI18n } from '@/lib/i18n/client'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface Row {
   id: string; number: string | null; kind: string; topic: string | null; status: string; source: string; text: string; sender: string
@@ -180,7 +181,7 @@ function ReportTab({ canEdit }: { canEdit: boolean }) {
   )
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2"><Input type="month" className="h-9 w-44" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
+      <div className="flex items-center gap-2"><MonthInput className="h-9 w-44" value={month} onChange={setMonth} /></div>
       {!r ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

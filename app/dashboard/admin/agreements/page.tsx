@@ -135,7 +135,7 @@ export default function AgreementsPage() {
             <Card key={a.id} className={a.isActive ? '' : 'opacity-75'}>
               <CardHeader className="pb-2">
                 <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
-                  <span>{L(a.titleEn, a.titleAr || a.titleEn)} <span className="text-sm font-normal text-slate-400">· {L(a.titleAr, a.titleEn)}</span></span>
+                  <span>{L(a.titleEn, a.titleAr || a.titleEn)}{/* S1041: the other language only on the English screen (the Arabic one shows Arabic only) */}{L(a.titleAr, '') && <span className="text-sm font-normal text-slate-400"> · {a.titleAr}</span>}</span>
                   <span className={`rounded-full border px-2 py-0.5 text-xs ${a.isActive ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{a.isActive ? L('On', 'شغالة') : L('Off', 'مقفولة')}</span>
                 </CardTitle>
                 <CardDescription>{AUD[a.audience] ? L(AUD[a.audience][0], AUD[a.audience][1]) : a.audience} {L('· version', '· نسخة')} {a.version} · {a.mandatory ? L('mandatory', 'لازم الموافقة') : L('optional', 'اختيارية')}{a.isPublic ? L(' · public page', ' · على صفحة عامة') : ''} · {a.acceptedCurrent} {L('accepted this version', 'وافقوا على النسخة دي')}</CardDescription>

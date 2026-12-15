@@ -23,6 +23,7 @@ import { PartnerMoneyPanel, ShareLine } from './PartnerMoneyPanel'
 import { CheckCircle2, ChevronDown, ChevronUp, FileSpreadsheet, Loader2, Plus, Trash2, Wallet } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface Pay { id: string; direction: 'PARTNER_TO_TECHNOVA' | 'TECHNOVA_TO_PARTNER'; amount: number; method: string; paidAt: string; reference: string | null; note: string | null }
 interface Statement {
@@ -63,7 +64,7 @@ export function PartnerStatements({ p, perms, owner = false }: { p: PartnerDetai
       <PartnerMoneyPanel partnerId={p.id} canApprove={perms.approve} canCreate={perms.create} owner={owner} />
       {perms.create && (
         <div className="flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
-          <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><Input type="month" className="h-9 w-40" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
+          <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><MonthInput className="h-9 w-40" value={month} onChange={setMonth} /></div>
           <div className="space-y-1"><Label className="text-xs">{L('Place', 'المكان')}</Label>
             <select className="h-9 rounded-md border border-slate-200 bg-white px-2" value={campusId} onChange={(e) => setCampusId(e.target.value)}>
               <option value="">{L('All places (one statement)', 'كل الأماكن (كشف واحد)')}</option>

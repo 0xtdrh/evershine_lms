@@ -227,6 +227,15 @@ export function changePct(now: number, before: number): number | null {
 }
 
 /**
+ * S1039 (test 15/12): when the period before was small (under 10), «↑ 550%» says little — the card shows the count instead
+ * («↑ 11 more than before»). Counts only; money keeps the percent. null = show the percent.
+ */
+export function changeByCount(now: number, before: number): number | null {
+  if (!before || before >= 10) return null
+  return now - before
+}
+
+/**
  * S369: «what is waiting for you» above a list — the today tasks (lib/today/catalog.ts keys) that belong to each screen,
  * most important first. The line shows the first one with a count.
  */

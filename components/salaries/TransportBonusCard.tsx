@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LoadFailed } from '@/components/ui/list-empty'
 import { ask } from '@/components/ui/confirm-dialog'
+import { MonthInput } from '@/components/ui/month-input'
 
 type Row = { teacherId: string; name: string; trips: number; amount: number; bonus: number | null }
 const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
@@ -46,7 +47,7 @@ export function TransportBonusCard() {
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-800"><Bus className="h-5 w-5 text-indigo-600" />{L('Partner transport', 'مواصلات أماكن الشركاء')}</CardTitle>
-          <Input type="month" value={ym} max={cairoToday().slice(0, 7)} onChange={(e) => setYm(e.target.value)} aria-label={L('Month', 'الشهر')} className="h-9 w-40" />
+          <MonthInput value={ym} max={cairoToday().slice(0, 7)} onChange={setYm} className="h-9 w-40" />
         </div>
         <CardDescription className="text-xs">{L('Trips of each instructor to partner places × the allowance of the place (set on the partner card).', 'مشاوير كل مدرب لأماكن الشركاء × بدل المكان (بيتحدد في كارت الشريك).')}</CardDescription>
       </CardHeader>

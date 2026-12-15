@@ -11,10 +11,10 @@ import { cairoToday, cairoMidnight, cairoMonthStart } from '@/lib/dates/cairo'
 import { getSetting } from '@/lib/settings/app-settings'
 import { requestPlaces, studentWhere, groupWhere, invoiceWhere, type Places } from '@/lib/places/server'
 import { campusWhere } from '@/lib/places/rules'
-import { NUMBERS, changePct, cleanSetting, pickNumbers, type Need, type Screen } from './numbers'
+import { NUMBERS, changePct, changeByCount, cleanSetting, pickNumbers, type Need, type Screen } from './numbers'
 
 type User = { id: string; role: string }
-export interface NumberValue { key: string; en: string; ar: string; value: number; money?: boolean; change?: number | null; ids?: string[] }
+export interface NumberValue { key: string; en: string; ar: string; value: number; money?: boolean; change?: number | null; changeBy?: number | null; ids?: string[] }
 
 const OFFICE = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY']
 const DAY = 86_400_000
@@ -42,13 +42,13 @@ export function allowedFor(role: string) {
 /** S363: this month so far against the same days of last month */
 async function monthPair(p: ReturnType<typeof periods>, count: (from: Date, to?: Date) => Promise<number>) {
   const [now, before] = await Promise.all([count(p.monthStart), count(p.prevMonthStart, p.prevSameEnd)])
-  return { value: now, change: changePct(now, before) }
+  return { value: now, change: changePct(now, before), changeBy: changeByCount(now, before) }
 }
 /** S363: the last 7 days against the 7 days before */
 async function weekPair(count: (from: Date, to?: Date) => Promise<number>) {
   const since = new Date(Date.now() - 7 * DAY), before = new Date(Date.now() - 14 * DAY)
   const [now, prev] = await Promise.all([count(since), count(before, since)])
-  return { value: now, change: changePct(now, prev) }
+  return { value: now, change: changePct(now, prev), changeBy: changeByCount(now, prev) }
 }
 
 async function atRisk(user: User, places: Places, campusId: string | null) {
@@ -69,7 +69,7 @@ async function studentNumbers(keys: string[], user: User, places: Places, campus
         prisma.student.count({ where: { ...base, createdAt: { gte: p.monthStart } } as never }),
         prisma.student.count({ where: { ...base, createdAt: { gte: p.prevMonthStart, lt: p.prevSameEnd } } as never }),
       ])
-      out[k] = { value: now, change: changePct(now, before) }
+      out[k] = { value: now, change: changePct(now, before), changeBy: changeByCount(now, before) }
     }
     if (k === 'OVERDUE') out[k] = { value: await prisma.student.count({ where: { ...base, feeStatus: 'OVERDUE' } as never }) }
     if (k === 'PARTIAL') out[k] = { value: await prisma.student.count({ where: { ...base, feeStatus: 'PARTIALLY_PAID' } as never }) }
@@ -132,7 +132,7 @@ async function taskNumbers(keys: string[], user: User) {
         prisma.workTask.count({ where: { assigneeId: user.id, status: 'DONE', doneAt: { gte: since } } }),
         prisma.workTask.count({ where: { assigneeId: user.id, status: 'DONE', doneAt: { gte: before, lt: since } } }),
       ])
-      out[k] = { value: now, change: changePct(now, prev) }
+      out[k] = { value: now, change: changePct(now, prev), changeBy: changeByCount(now, prev) }
     }
   }))
   return out

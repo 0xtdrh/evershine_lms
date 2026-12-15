@@ -12,7 +12,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { TONES, type Tone } from './status-pill'
 import { UP_IS_BAD, changeTone, type Screen } from '@/lib/screens/numbers'
 
-export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; upIsBad?: boolean; active?: boolean; onClick?: () => void; href?: string; hint?: string }
+export interface KeyNumber { key: string; label: string; value: number | string | null | undefined; tone?: Tone; change?: number | null; changeBy?: number | null; upIsBad?: boolean; active?: boolean; onClick?: () => void; href?: string; hint?: string }
 
 /** Whole pounds for a number card (the screens below keep the piastres). */
 export const cardMoney = (v: number, ar: boolean) => { const s = Math.round(v).toLocaleString('en-US'); return ar ? `${s} ج.م` : `EGP ${s}` }
@@ -33,7 +33,7 @@ export function KeyNumbers({ items, loading }: { items: KeyNumber[]; loading?: b
               {loading ? <span className="inline-block h-6 w-12 rounded bg-slate-200 motion-safe:animate-pulse" /> : (n.value ?? '—')}
               {!loading && n.change != null && n.change !== 0 && (
                 <span data-testid="number-change" className={`text-xs font-medium ${changeTone(n.change, n.upIsBad ?? UP_IS_BAD.has(n.key)) === 'good' ? 'text-emerald-700' : 'text-rose-700'}`} title={L('Against the same period before', 'مقارنة بنفس المدة اللي قبلها')}>
-                  {n.change > 0 ? '↑' : '↓'} {Math.abs(n.change)}%
+                  {n.change > 0 ? '↑' : '↓'} {n.changeBy != null ? <>{Math.abs(n.changeBy).toLocaleString('en-US')} {n.change > 0 ? L('more', 'أكتر') : L('less', 'أقل')}</> : <>{Math.abs(n.change)}%</>}
                 </span>
               )}
             </span>
@@ -50,7 +50,7 @@ export function KeyNumbers({ items, loading }: { items: KeyNumber[]; loading?: b
   )
 }
 
-export interface ScreenNumber { key: string; en: string; ar: string; value: number; money?: boolean; change?: number | null; ids?: string[] }
+export interface ScreenNumber { key: string; en: string; ar: string; value: number; money?: boolean; change?: number | null; changeBy?: number | null; ids?: string[] }
 
 /** a number that needs a look gets its colour only when it is above zero */
 const TONE_OF: Record<string, Tone> = {
@@ -104,6 +104,7 @@ export function ScreenNumbers({ screen, campusId, pick }: {
     value: n.money ? cardMoney(n.value, ar) : n.value.toLocaleString('en-US'),
     tone: n.value > 0 ? TONE_OF[n.key] : undefined,
     change: n.change,
+    changeBy: n.money ? null : n.changeBy,
     ...(pick?.(n) ?? {}),
   }))
   return <KeyNumbers items={items} loading={q.isLoading} />
