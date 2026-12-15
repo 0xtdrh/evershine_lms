@@ -4284,6 +4284,7 @@ check "second parent: the parent sees who follows the children (a plain guardian
 INV=$(curl -s -b "$RQPJ" -X POST -H 'Content-Type: application/json' -d '{"firstName":"Dad","phone":"01055550101","role":"FATHER"}' $B/api/family/parents)
 ITOK=$(echo "$INV" | jq_ "d['data']['path'].split('/')[-1]")
 check "second parent: the invite gives a one-time link; opened without signing in it shows the children, no account yet" "$(echo "$INV" | jq_ "d['data']['path'].startswith('/family/join/')")/$(curl -s $B/api/family/join/$ITOK | jq_ "(d['data']['role'], d['data']['hasAccount'], len(d['data']['children'])>=1)")" "True/('FATHER', False, True)"
+check "S1035: the invite page has an Arabic tab title" "$(curl -s $B/family/join/$ITOK | grep -o '<title>[^<]*</title>' | head -1)" "<title>متابعة الأولاد · TechNova</title>"
 check "second parent: a weak password is refused" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"password":"123"}' $B/api/family/join/$ITOK | jq_ "d['success']")" "False"
 ACC=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"password":"DadE2e12345","lastName":"E2e"}' $B/api/family/join/$ITOK)
 DADG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055550101'")

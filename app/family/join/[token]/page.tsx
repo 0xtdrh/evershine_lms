@@ -71,7 +71,7 @@ export default function FamilyJoinPage({ params }: { params: Promise<{ token: st
           <div className="space-y-4">
             <p className="text-sm text-slate-700">
               {L(`Hello ${info.firstName}! ${info.from} invited you, as the ${info.role === 'FATHER' ? 'father' : 'mother'}, to follow: ${info.children.join(', ')}.`,
-                (info.role === 'MOTHER' ? `أهلاً ${info.firstName}! ${info.from} دعاكي بصفتك الأم تتابعي: ${info.children.join('، ')}.` : `أهلاً ${info.firstName}! ${info.from} دعتك بصفتك الأب تتابع: ${info.children.join('، ')}.`))}
+                (info.role === 'MOTHER' ? `أهلاً ${info.firstName}! ${info.from} دعاكِ بصفتك الأم تتابعي: ${info.children.join('، ')}.` : `أهلاً ${info.firstName}! ${info.from} دعتك بصفتك الأب تتابع: ${info.children.join('، ')}.`))}
             </p>
             <p className="text-xs text-slate-500">{L('You will see attendance, invoices, reports and lessons, and you can pay.', info.role === 'MOTHER' ? 'هتشوفي الحضور والفواتير والتقارير والدروس، وتقدري تدفعي.' : 'هتشوف الحضور والفواتير والتقارير والدروس، وتقدر تدفع.')}</p>
             {info.signedIn ? (
@@ -83,11 +83,11 @@ export default function FamilyJoinPage({ params }: { params: Promise<{ token: st
               </div>
             ) : (
               <form onSubmit={accept} className="space-y-3">
-                <p className="text-sm text-slate-700">{L(`You will sign in with your mobile (…${info.phoneEnd}) and the password you choose now.`, `هتدخل برقم موبايلك (…${info.phoneEnd}) والباسورد اللي هتختاره دلوقتي.`)}</p>
+                <p className="text-sm text-slate-700">{L(`You will sign in with your mobile (…${info.phoneEnd}) and the password you choose now.`, info.role === 'MOTHER' ? `هتدخلي برقم موبايلك (…${info.phoneEnd}) والباسورد اللي هتختاريه دلوقتي.` : `هتدخل برقم موبايلك (…${info.phoneEnd}) والباسورد اللي هتختاره دلوقتي.`)}</p>
                 <div><Label htmlFor="last">{L('Family name', 'اسم العيلة')}</Label><Input id="last" value={last} onChange={(e) => setLast(e.target.value)} maxLength={60} /></div>
                 <div><Label htmlFor="pw">{L('Password (8+)', 'الباسورد (8 أو أكتر)')}</Label><Input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" required /></div>
                 <div><Label htmlFor="pw2">{L('Password again', 'الباسورد تاني')}</Label><Input id="pw2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" required /></div>
-                <Button type="submit" className="min-h-11 w-full" disabled={busy}>{L('Make my account and follow', 'اعمل حسابي وتابع')}</Button>
+                <Button type="submit" className="min-h-11 w-full" disabled={busy}>{L('Make my account and follow', info.role === 'MOTHER' ? 'اعملي حسابي وتابعي' : 'اعمل حسابي وتابع')}</Button>
               </form>
             )}
             {err && <p className="text-sm text-rose-600" role="alert">{err}</p>}
