@@ -368,7 +368,8 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
     try {
       const [{ default: jsPDF }, html2canvas] = await Promise.all([
         import('jspdf'),
-        import('html2canvas').then((m) => m.default),
+        // test 16/12: the SAFE capture — raw html2canvas stopped on Tailwind's oklch colours, so «نزّل PDF» always failed
+        import('@/lib/html2canvas-safe').then((m) => m.html2canvasSafe),
       ])
 
       // A4 portrait at 96 DPI → 794 × 1123 px
@@ -411,9 +412,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         await new Promise<void>((r) => requestAnimationFrame(() => r()))
         await new Promise<void>((r) => setTimeout(r, 80))
 
-        // Arabic stays joined in the picture (no letter-spacing / monospace on Arabic text) — same rule as lib/pdf.ts
-        const { keepArabicJoined } = await import('@/lib/pdf')
-        ;[copy, ...Array.from(copy.querySelectorAll<HTMLElement>('*'))].forEach(keepArabicJoined)
+        // Arabic stays joined in the picture: html2canvasSafe fixes the copy it draws (never the invoice on screen)
 
         const renderHeight = Math.max(copy.scrollHeight, A4_H_PX)
         copy.style.height    = `${renderHeight}px`
