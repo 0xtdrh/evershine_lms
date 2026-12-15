@@ -14,7 +14,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { AccessDenied } from '@/components/AccessDenied'
 import { howText, type Line } from '@/lib/profit/rules'
-import { MonthInput } from '@/components/ui/month-input'
+import { MonthInput, monthName } from '@/components/ui/month-input'
 import { cairoToday } from '@/lib/dates/cairo'
 
 type Row = { key: string; label: string; branch: string | null; kind?: string; count: number; income: number; costs: number; profit: number; margin: number | null; perStudent: number | null; perSession: number | null; breakEven: number | null; flag: 'LOSS' | 'LOW' | 'OK'; lines: Line[]; students: number; sessions: number; hours: number; pricePerStudent: number | null }
@@ -111,7 +111,7 @@ export default function ProfitabilityPage() {
           <div className="grid grid-cols-3 gap-1 sm:grid-cols-7" data-testid="profit-trend">
             {data.trend.months.map((m) => (
               <div key={m.month} className="rounded-xl bg-slate-50 p-2 text-center">
-                <p className="text-xs text-slate-500">{m.month}</p>
+                <p className="text-xs text-slate-500" title={m.month}>{monthName(m.month, locale === 'ar')}</p>
                 <p className="font-semibold text-slate-800">{money(cm ? m.profit : m.income)}</p>
               </div>
             ))}

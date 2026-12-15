@@ -25,6 +25,12 @@ export function monthOptions(value: string, today: string, min?: string, max?: s
   return out
 }
 
+/** «2026-09» → «سبتمبر 2026» / «September 2026» (short = month only, «سبتمبر»). Bad input comes back as it was. */
+export function monthName(ym: string, ar: boolean, short = false): string {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return ym
+  return new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', ...(short ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${ym}-15T12:00:00Z`))
+}
+
 export function MonthInput({ value, onChange, min, max, className, ...rest }: {
   value: string; onChange: (ym: string) => void; min?: string; max?: string; className?: string; 'aria-label'?: string; id?: string
 }) {
