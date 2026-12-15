@@ -27,7 +27,7 @@ import { AcademyLogo } from '@/components/AcademyLogo'
 import { BirthdayCertificate } from '@/components/documents/BirthdayCertificate'
 import { buildDocumentFileName, exportPreviewDocument, waitForDocumentPreviewReady, type DocumentType } from '@/lib/documents/export-preview'
 import { DOCUMENT_PALETTE, documentUsesAttendanceQr } from '@/lib/pdf/document-design'
-import { getCanonicalStudentClassSection, getCanonicalStudentRollNumber, getCanonicalStudentShift, type EnrollmentRecord } from '@/lib/academic/record-formatters'
+import { getCanonicalStudentClassSection, getCanonicalStudentShift, type EnrollmentRecord } from '@/lib/academic/record-formatters'
 import { getDisplayedPosition, parseResultCardConfig, toNumericMark, formatExamSessionLabel } from '@/lib/academic/result-card-config'
 import { DateInput } from '@/components/ui/date-input'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -255,10 +255,6 @@ export default function DocumentsPage() {
   const previewWidth = (docType === 'id_card' || docType === 'teacher_id_card' || isAdministrationDoc) ? 680 : 595
   const selectedStudentClassSection = useMemo(
     () => selectedStudent ? getCanonicalStudentClassSection(selectedStudent) : '—',
-    [selectedStudent],
-  )
-  const selectedStudentRollNumber = useMemo(
-    () => selectedStudent ? getCanonicalStudentRollNumber(selectedStudent) : '—',
     [selectedStudent],
   )
   const previewStyles: CSSProperties = {
@@ -963,7 +959,7 @@ export default function DocumentsPage() {
                           >
                             <div className="min-w-0 flex-1">
                               <p className="text-xs font-bold text-gray-900 truncate">{s.firstName} {s.lastName}</p>
-                              <p className="text-[9px] text-gray-400 font-medium">Roll: {getCanonicalStudentRollNumber(s)} · {getCanonicalStudentClassSection(s)}</p>
+                              <p className="text-[9px] text-gray-400 font-medium">{s.registrationNumber} · {getCanonicalStudentClassSection(s)}</p>
                             </div>
                             <span className="text-[8px] font-mono font-bold bg-gray-50 border px-1 py-0.5 rounded text-gray-500 flex-shrink-0">
                               {s.registrationNumber}
@@ -1675,7 +1671,7 @@ export default function DocumentsPage() {
                           </div>
                           <div className="block w-[45%]">
                             <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Registration no.', 'رقم القيد')}</span>
-                            <span className="font-bold text-gray-900 text-[13px] block">{selectedStudentRollNumber} / <span className="font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</span></span>
+                            <span className="font-bold text-gray-900 text-[13px] block"><span className="font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</span></span>
                           </div>
                         </div>
                       </div>
@@ -1705,8 +1701,7 @@ export default function DocumentsPage() {
                         </p>
                         <p>
                           The student is currently active in <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong>{' '}
-                          under Registration Number <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> and Roll Number{' '}
-                          <strong className="font-black text-gray-900">{selectedStudentRollNumber}</strong> for the academic session{' '}
+                          under Registration Number <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> for the academic session{' '}
                           <strong className="font-black text-gray-900">{new Date().getFullYear()}&ndash;{new Date().getFullYear() + 1}</strong>.
                         </p>
                         <p>
@@ -1789,7 +1784,7 @@ export default function DocumentsPage() {
                       {activeResultCardConfig.showStudentInfo && <div className="w-full flex items-stretch border border-black mb-3.5">
                         <div className="flex-1 p-2.5 text-[9px] space-y-1">
                           <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Reg. no.:', 'رقم القيد:')}</span><span className="font-black underline">{selectedStudentRollNumber}</span></div>
+                            <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Reg. no.:', 'رقم القيد:')}</span><span className="font-black underline font-mono">{selectedStudent.registrationNumber}</span></div>
                             <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Way:', 'طريقة الحضور:')}</span><span className="font-bold underline uppercase">{getCanonicalStudentShift(selectedStudent)} / PHYSICAL</span></div>
                             
                             <div className="flex gap-1"><span className="font-bold uppercase w-24 shrink-0">{L('Reg. no.:', 'رقم القيد:')}</span><span className="font-black underline font-mono text-[8.5px]">{selectedStudent.registrationNumber}</span></div>
@@ -1995,7 +1990,7 @@ export default function DocumentsPage() {
                             </div>
                             <div className="block w-[45%] mb-3">
                               <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Registration no.', 'رقم القيد')}</span>
-                              <span className="font-bold text-gray-900 text-[13px] block">{selectedStudentRollNumber} / <span className="font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</span></span>
+                              <span className="font-bold text-gray-900 text-[13px] block"><span className="font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</span></span>
                             </div>
                             <div className="block w-[45%]">
                               <span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider mb-1 block">{L('Group', 'الجروب')}</span>
@@ -2779,9 +2774,7 @@ export default function DocumentsPage() {
                           <tbody>
                             <tr className="border-b border-gray-300">
                               <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Registration no.:', 'رقم القيد:')}</td>
-                              <td className="w-[22%] border-r border-gray-300 px-3 py-2 font-mono font-black text-blue-900">{selectedStudent.registrationNumber}</td>
-                              <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Reg. no.:', 'رقم القيد:')}</td>
-                              <td className="w-[22%] px-3 py-2 font-bold">{selectedStudentRollNumber}</td>
+                              <td colSpan={3} className="px-3 py-2 font-mono font-black text-blue-900">{selectedStudent.registrationNumber}</td>
                             </tr>
                             <tr className="border-b border-gray-300">
                               <td className="w-[28%] border-r border-gray-300 px-3 py-2 font-bold uppercase">{L('Student name:', 'اسم الطالب:')}</td>

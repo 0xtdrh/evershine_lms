@@ -158,7 +158,16 @@ export async function html2canvasSafe(
   } as typeof window.getComputedStyle
 
   try {
-    const canvas = await html2canvas(element, options)
+    const { keepArabicJoined } = await import('./pdf')
+    const own = options?.onclone
+    const canvas = await html2canvas(element, {
+      ...options,
+      // Arabic stays joined in the picture (owner 15/12) — only the copy html2canvas draws is changed
+      onclone: async (doc, el) => {
+        ;[el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))].forEach(keepArabicJoined)
+        if (own) await own(doc, el)
+      },
+    })
     return canvas
   } finally {
     // Always restore the original — even if html2canvas throws

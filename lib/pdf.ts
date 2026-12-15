@@ -309,7 +309,24 @@ function sanitizeForPdfCapture(root: HTMLElement): void {
     if (element.style && element.style.cssText) {
       element.style.cssText = translateOklchColors(element.style.cssText)
     }
+    keepArabicJoined(element)
   })
+}
+
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/
+
+/**
+ * Arabic letters join only when the text is drawn as one run. html2canvas draws text letter by letter as soon as
+ * the element has letter-spacing (Tailwind `tracking-*`), and a monospace font has no joined Arabic forms — so
+ * «شهادة قيد» came out as separate letters in the PDF (owner 15/12). For any element whose own text is Arabic:
+ * no letter-spacing, and a normal font instead of a monospace one. Only the PDF copy is changed, never the screen.
+ */
+export function keepArabicJoined(element: HTMLElement): void {
+  const ownText = Array.from(element.childNodes).some((n) => n.nodeType === 3 && ARABIC.test(n.textContent ?? ''))
+  if (!ownText) return
+  const cs = typeof window !== 'undefined' ? window.getComputedStyle(element) : null
+  if (!cs || (cs.letterSpacing && cs.letterSpacing !== 'normal' && cs.letterSpacing !== '0px')) element.style.letterSpacing = 'normal'
+  if (cs && /mono/i.test(cs.fontFamily)) element.style.fontFamily = 'var(--font-latin), var(--font-arabic), "Segoe UI", Tahoma, Arial, sans-serif'
 }
 
 

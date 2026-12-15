@@ -411,6 +411,10 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         await new Promise<void>((r) => requestAnimationFrame(() => r()))
         await new Promise<void>((r) => setTimeout(r, 80))
 
+        // Arabic stays joined in the picture (no letter-spacing / monospace on Arabic text) — same rule as lib/pdf.ts
+        const { keepArabicJoined } = await import('@/lib/pdf')
+        ;[copy, ...Array.from(copy.querySelectorAll<HTMLElement>('*'))].forEach(keepArabicJoined)
+
         const renderHeight = Math.max(copy.scrollHeight, A4_H_PX)
         copy.style.height    = `${renderHeight}px`
         copy.style.maxHeight = `${renderHeight}px`

@@ -2286,7 +2286,7 @@ api PUT /api/fee-types/settings '{"payFirst":"TUITION"}' >/dev/null
 FLK=$(api POST /api/fee-types '{"nameEn":"LMS fee","nameAr":"رسم المنصة","amount":90,"frequency":"MANUAL","isPlatform":true,"defaultMode":"OPTIONAL","onUnpaid":"LOCK_LMS"}' | jq_ "d['data']['id']")
 api POST /api/students/$FS1/fees "{\"feeTypeId\":\"$FLK\"}" >/dev/null
 FLI=$(M "SELECT invoiceId FROM StudentFeeCharge WHERE studentId='$FS1' AND feeTypeId='$FLK'")
-M "UPDATE FeeInvoice SET dueDate = DATE_ADD(NOW(), INTERVAL 3 DAY) WHERE id='$FLI'"
+M "UPDATE FeeInvoice SET dueDate = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 3 DAY) WHERE id='$FLI'"
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "S963: 3 days before the lock the student's card says SOON, and the same day's second daily run adds no second warning" "$(api GET /api/students/$FS1/fees | jq_ "(d['data']['lock']['state'], d['data']['lock']['money']['amount'])")/$(M "SELECT COUNT(*)=COUNT(DISTINCT userId) FROM Notification WHERE type='LESSONS_LOCK' AND relatedId='$FLI'")/$(M "SELECT COUNT(*) FROM Notification WHERE type='INVOICE_DUE_SOON' AND relatedId='$FLI'")" "('SOON', 90)/1/0"
 M "UPDATE FeeInvoice SET dueDate = DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE id='$FLI'"
