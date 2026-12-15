@@ -31,6 +31,8 @@ describe('document export regression', () => {
       scale: 3,
       format: 'a4',
       colorMode: 'color',
+      // NG25: a light copy for the student's papers comes from the same capture
+      lightCopy: true,
     })
   })
 
