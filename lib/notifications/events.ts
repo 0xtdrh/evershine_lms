@@ -137,6 +137,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
   { key: 'CERT_APPROVAL_WAITING', label: 'Certificates waiting for approval', description: 'Branch managers: certificates waiting for their approval for days (S711)', audience: 'STAFF' },
   { key: 'STAFF_CERTIFICATE', label: 'Instructor certificates', description: 'Instructor: a new certificate · managers: an instructor certificate ends soon (S714)', audience: 'STAFF' },
+  { key: 'STUDENT_PAPER', label: 'A new paper in the file', description: 'RL06 / NG25: the office put a paper in the child\'s file and shows it to the family (signed contract, enrolment letter…)', audience: 'PARENT' },
 ] as const satisfies readonly EventDef[]
 
 export type EventKey = (typeof NOTIFICATION_EVENTS)[number]['key']

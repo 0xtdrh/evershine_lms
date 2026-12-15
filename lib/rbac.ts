@@ -75,6 +75,8 @@ export type AcademicResource =
   | 'student_requests'
   // X01 (owner 29/11): merge two records of one child (create = ask, approve = merge)
   | 'student_merge'
+  // RL06 + NG25 (owner 15/12): papers in a student's file (signed contract, issued documents) + «show to the parent»
+  | 'student_papers'
   | 'forms'
   | 'message_templates'
   | 'spotlight'
@@ -248,6 +250,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update', 'approve'],
     student_merge: ['create', 'read', 'approve'],
+    student_papers: ['create', 'read', 'update', 'delete'],
     forms: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
@@ -347,6 +350,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update', 'approve'],
     student_merge: ['create', 'read', 'approve'],
+    student_papers: ['create', 'read', 'update', 'delete'],
     forms: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
@@ -447,6 +451,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: [],
     student_requests: [],
     student_merge: [],
+    student_papers: [],
     forms: [],
     message_templates: [],
     spotlight: [],
@@ -546,6 +551,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: [],
     student_requests: [],
     student_merge: [],
+    student_papers: [],
     forms: [],
     message_templates: [],
     spotlight: [],
@@ -645,6 +651,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: [],
     student_requests: [],
     student_merge: [],
+    student_papers: [],
     forms: [],
     message_templates: [],
     spotlight: [],
@@ -746,6 +753,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: ['read'],
     student_requests: ['read'],
     student_merge: [],
+    student_papers: [],
     forms: [],
     message_templates: [],
     spotlight: [],
@@ -845,6 +853,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: [],
     student_requests: [],
     student_merge: [],
+    student_papers: [],
     forms: [],
     message_templates: [],
     spotlight: [],
@@ -948,6 +957,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update'],
     student_merge: ['create', 'read'],
+    student_papers: ['create', 'read', 'update'],
     forms: ['read', 'update'],
     message_templates: ['read'],
     spotlight: ['read'],
@@ -1052,6 +1062,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: ['create', 'read'],
     student_requests: ['create', 'read', 'update', 'approve'],
     student_merge: ['create', 'read', 'approve'],
+    student_papers: ['create', 'read', 'update', 'delete'],
     forms: ['create', 'read', 'update', 'approve', 'export'],
     message_templates: ['read'],
     spotlight: ['create', 'read', 'update'],
@@ -1154,6 +1165,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: [],
     student_requests: [],
     student_merge: [],
+    student_papers: [],
     forms: ['create', 'read', 'update', 'export'],
     message_templates: ['create', 'read', 'update'],
     spotlight: ['create', 'read', 'update'],
@@ -1256,6 +1268,7 @@ const PERMISSIONS: PermissionMap = {
     group_transfers: [],
     student_requests: [],
     student_merge: [],
+    student_papers: [],
     forms: [],
     message_templates: [],
     spotlight: [],

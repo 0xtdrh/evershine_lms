@@ -875,7 +875,7 @@ export async function generateIDCard(studentData: {
 /**
  * Convenience method to generate and immediately trigger a browser download
  */
-export async function downloadPdf(options: GeneratePdfOptions): Promise<void> {
+export async function downloadPdf(options: GeneratePdfOptions): Promise<Blob> {
   const blob = await generatePdfBlob(options)
   const url = URL.createObjectURL(blob)
   
@@ -887,6 +887,8 @@ export async function downloadPdf(options: GeneratePdfOptions): Promise<void> {
   document.body.removeChild(link)
   
   URL.revokeObjectURL(url)
+  // NG25: the documents centre keeps the same file in the student's papers
+  return blob
 }
 
 export async function generateTeacherProfile(teacherData: {

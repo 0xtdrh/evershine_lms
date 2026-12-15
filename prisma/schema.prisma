@@ -8251,3 +8251,23 @@ model GatherAnswer {
   @@unique([gatheringId, studentId])
   @@index([studentId])
 }
+
+/// RL06 + NG25 (owner 15/12): papers in a student's file, kept in OUR database (no Cloudinary): a signed contract the office
+/// scanned (SIGNED_CONTRACT), a document made in the documents centre (ISSUED) or another paper (OTHER). `familyVisible` = the
+/// parents see and open it from «my children» (a separated parent needs the «requests» area). Every open is in the audit log.
+model StudentPaper {
+  id            String   @id @default(cuid())
+  studentId     String   @db.VarChar(40)
+  kind          String   @db.VarChar(16)
+  title         String   @db.VarChar(160)
+  fileName      String   @db.VarChar(200)
+  mime          String   @db.VarChar(60)
+  size          Int
+  data          Bytes    @db.MediumBlob
+  familyVisible Boolean  @default(false)
+  uploadedById  String   @db.VarChar(40)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([studentId, createdAt])
+}

@@ -103,7 +103,7 @@ export async function exportPreviewDocument(
   element: HTMLElement,
   fileName: string,
   colorMode: 'color' | 'bw' = 'color'
-) {
+): Promise<Blob> {
   // Resolve the inner page element — not the outer scroll wrapper.
   const captureTarget = resolvePageElement(element)
 
@@ -152,7 +152,7 @@ export async function exportPreviewDocument(
   await new Promise<void>((resolve) => setTimeout(resolve, 80))
 
   try {
-    await downloadPdf({
+    return await downloadPdf({
       element: captureTarget,
       filename: fileName,
       orientation,

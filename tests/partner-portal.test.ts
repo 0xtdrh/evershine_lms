@@ -63,7 +63,7 @@ describe('cleaning what comes from outside', () => {
     expect(cleanCoops([], ['SPONSOR'])).toEqual(['SPONSOR'])
   })
   it('switches: only true is true; the sleep days stay in 3..90', () => {
-    expect(cleanSwitches({ showTrainerName: 'yes', noNames: true, cancelRule: 'DROP', sleepDays: 1 })).toEqual({ showTrainerName: false, official: false, noNames: true, seasonal: false, cancelRule: 'ASK' })
+    expect(cleanSwitches({ showTrainerName: 'yes', noNames: true, cancelRule: 'DROP', sleepDays: 1 })).toEqual({ showTrainerName: false, official: false, noNames: true, seasonal: false, showOurBranches: false, cancelRule: 'ASK' })
     expect(cleanSwitches({ sleepDays: 21, cancelRule: 'CLOSED' }).sleepDays).toBe(21)
     expect(cleanSwitches(null).cancelRule).toBe('ASK')
   })

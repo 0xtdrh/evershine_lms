@@ -11,6 +11,8 @@ import { AcademicScopeFilters } from '@/components/academic/AcademicScopeFilters
 import { useAcademicHierarchy } from '@/hooks/useAcademicHierarchy'
 import type { AcademicScopeState } from '@/lib/academic/types'
 import { fetchPaginatedApi, fetchApi } from '@/lib/api-client'
+import { uploadPaper } from '@/lib/student-papers/client'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import QRCode from 'qrcode'
 import { Button } from '@/components/ui/button'
@@ -183,6 +185,10 @@ export default function DocumentsPage() {
   const isStaffDoc = isTeacherDoc || isAdministrationDoc
   const [reportSubtype, setReportSubtype] = useState<'fees' | 'attendance' | 'performance'>('fees')
   const [isGenerating, setIsGenerating] = useState(false)
+  // NG25 (owner 15/12): keep the made document in the student's papers, and maybe show it to the parents
+  const { can: canDo } = useMyPermissions()
+  const [keepInFile, setKeepInFile] = useState(true)
+  const [showFamily, setShowFamily] = useState(false)
   const [colorMode, setColorMode] = useState<'color' | 'bw'>(() => {
     try {
       const v = typeof window !== 'undefined' ? localStorage.getItem('document_color_mode') : null
@@ -559,11 +565,26 @@ export default function DocumentsPage() {
       }
 
       // Use the DOM-based html2canvas capture engine to render the high-res Tailwind layout
-      await exportPreviewDocument(documentCaptureRef.current, fileName, colorMode)
+      const pdfBlob = await exportPreviewDocument(documentCaptureRef.current, fileName, colorMode)
 
       notify.success(L('Document Generated Successfully', 'المستند نزل'), {
         description: L('High-resolution PDF downloaded to your device.', 'ملف PDF بجودة عالية نزل على جهازك.'),
       })
+
+      // NG25: the same file goes to the student's papers (never blocks the download)
+      if (selectedStudent && !isStaffDoc && docType !== 'reports' && docType !== 'exports' && keepInFile && canDo('student_papers', 'create')) {
+        const names: Record<string, [string, string]> = {
+          id_card: ['ID card', 'الكارنيه'], student_profile: ['Student profile', 'ملف الطالب'], bonafide: ['Enrolment letter', 'إفادة قيد'],
+          birthday: ['Birthday card', 'كارت عيد الميلاد'], result_card: ['Result card', 'كارت النتيجة'], performance_card: ['Performance card', 'كارت الأداء'],
+        }
+        const nm = names[docType] ?? ['Document', 'وثيقة']
+        try {
+          await uploadPaper(selectedStudent.id, pdfBlob, { kind: 'ISSUED', title: `${L(nm[0], nm[1])} — ${new Date().toLocaleDateString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' })}`, fileName: `${fileName}.pdf`, familyVisible: showFamily && canDo('student_papers', 'update') })
+          notify.success(showFamily ? L('Kept in the file and shown to the parents', 'اتحفظت في ملف الطالب وظاهرة لولي الأمر') : L('Kept in the student file (office only)', 'اتحفظت في ملف الطالب (للمكتب بس)'))
+        } catch (e) {
+          notify.warning(L('The PDF downloaded, but it was not kept in the file', 'الـ PDF نزل، بس ماتحفظش في ملف الطالب'), { description: e instanceof Error ? e.message : undefined })
+        }
+      }
 
       // Backend audit log (non-blocking — must not fail the PDF download)
       if (selectedStudent && !isTeacherDoc && docType !== 'reports' && docType !== 'exports') {
@@ -1177,6 +1198,22 @@ export default function DocumentsPage() {
                             </button>
                           </div>
                         </div>
+
+                {/* NG25: keep in the student's papers + show to the parents */}
+                {selectedStudent && !isStaffDoc && !['reports', 'exports'].includes(docType) && canDo('student_papers', 'create') && (
+                  <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700" data-testid="doc-keep">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" className="h-4 w-4" checked={keepInFile} onChange={(e) => { setKeepInFile(e.target.checked); if (!e.target.checked) setShowFamily(false) }} data-testid="doc-keep-file" />
+                      {L('Keep a copy in the student file', 'احفظ نسخة في ملف الطالب')}
+                    </label>
+                    {canDo('student_papers', 'update') && (
+                      <label className={`flex items-center gap-2 ${keepInFile ? '' : 'opacity-50'}`}>
+                        <input type="checkbox" className="h-4 w-4" disabled={!keepInFile} checked={showFamily} onChange={(e) => setShowFamily(e.target.checked)} data-testid="doc-show-family" />
+                        {L('Show it to the parents (they are told)', 'تظهر لولي الأمر (وبيوصله إشعار)')}
+                      </label>
+                    )}
+                  </div>
+                )}
 
                 {/* PDF Download — hidden for reports and exports */}
                 {docType !== 'reports' && (

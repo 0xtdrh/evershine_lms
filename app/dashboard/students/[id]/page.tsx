@@ -30,6 +30,7 @@ import { StudentWalletCard } from '@/components/students/StudentWalletCard'
 import { StudentFeesCard } from '@/components/students/StudentFeesCard'
 import { StudentTransferCard } from '@/components/students/StudentTransferCard'
 import { StudentContactLogCard } from '@/components/students/StudentContactLogCard'
+import { StudentPapersCard } from '@/components/students/StudentPapersCard'
 import { GuardianBirthdaysCard } from '@/components/birthdays/DateOfBirthCards'
 import { StudentReportsList } from '@/components/reports/StudentReportsList'
 import { StudentReferralCard } from '@/components/students/StudentReferralCard'
@@ -505,6 +506,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
               />
               {/* X13: separated parents — what each parent follows */}
               <GuardianAccessPanel studentId={student.id} canManage={canEditStudent} />
+              {/* RL06 + NG25: the signed contract + issued documents, «show to the parent» (hidden without student_papers:read) */}
+              <StudentPapersCard studentId={student.id} firstName={student.firstName} />
               <StudentContactLogCard studentId={student.id} />
               {(can('account_management', 'update') || can('students', 'update')) && <StudentPortalAccessCard
                 studentId={student.id}
