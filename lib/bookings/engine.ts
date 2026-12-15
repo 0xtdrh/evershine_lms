@@ -254,6 +254,9 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
   await (await import('@/lib/accounts/username-engine')).ensureUsername(student.userId, student.firstName).catch((e) => console.warn('[BOOKING] username', e))
   // X02: the other parent of this family account follows the new child too
   await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
+  // X01 (owner 15/12): the first booking of a child who may already be a student (the other parent's account, or the branch
+  // registered him before) → the front desk hears about it at once, so the two records are merged before the first invoice
+  await warnPossibleDuplicate(student.id, m, guardian.phoneNumber, campusId).catch((e) => console.warn('[BOOKING] duplicate check', e))
   // the friend's invite code typed at sign-up: linked to the first student (before the first invoice → the welcome discount applies)
   const ref = await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { referredBy: true } })
   if (ref?.referredBy) {
@@ -707,3 +710,22 @@ async function tellFamily(bookingId: string) {
 
 /** owner 7/12: the reason a booking of a website account waits (cleared on approval) */
 export const PHONE_CHECK_REASON = 'PHONE_CHECK'
+
+
+/** X01: a SURE / LIKELY match (same name + birth date, or same first name + a family phone) → the merge team of the branch is told. */
+async function warnPossibleDuplicate(studentId: string, m: { firstName: string; lastName: string; dateOfBirth: Date }, phone: string, campusId: string) {
+  const { findDuplicateStudents } = await import('@/lib/students/duplicates-server')
+  const found = (await findDuplicateStudents({ firstName: m.firstName, lastName: m.lastName, dateOfBirth: m.dateOfBirth.toISOString().slice(0, 10), phones: [phone] }, { exceptId: studentId }))
+    .filter((c) => c.level === 'SURE' || c.level === 'LIKELY')
+  if (!found.length) return 0
+  const { notifyUsers, usersWithPermission } = await import('@/lib/notifications/events')
+  const list = found.map((c) => `${c.name} (${c.registrationNumber})`).join(', ')
+  const name = `${m.firstName} ${m.lastName}`
+  return notifyUsers(await usersWithPermission('student_merge', 'create', campusId), 'STUDENT_MERGE', {
+    title: 'Booked child may already be registered',
+    titleAr: 'طفل اتحجز وممكن يكون متسجل قبل كده',
+    message: `A family booked ${name} for the first time; it looks like ${list}. Check the duplicate students page before the first payment.`,
+    messageAr: `عيلة حجزت لـ ${name} أول مرة، وشكله نفس ${list}. راجع صفحة «الطلاب المكررين» قبل أول دفع.`,
+    relatedId: studentId,
+  })
+}
