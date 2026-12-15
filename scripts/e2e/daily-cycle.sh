@@ -3910,13 +3910,15 @@ PCODE=$(echo "$JN" | jq_ "d['data']['joinCode']")
 check "the partner gets a join code + link" "$(echo "$JN" | jq_ "(d['success'], d['data']['path'] == '/join/p/' + d['data']['joinCode'], d['data']['joinActive'])")" "(True, True, True)"
 check "the link opens the sign-up with the partner; the sign-up page knows the partner's name" "$(curl -s -o /dev/null -w '%{redirect_url}' $B/join/p/$PCODE | grep -o "/signup?partner=$PCODE")/$(curl -s "$B/api/public/partner-code?code=$PCODE" | jq_ "d['success']")" "/signup?partner=$PCODE/True"
 # S1006: the branch in charge of a partner sees its places with no permission given by hand
-LBJ=$(mktemp); login_jar m0secb@e2e.local E2eSecB12345 "$LBJ" 10.0.9.61 >/dev/null
+LBR=$(api POST /api/campuses '{"name":"E2E Lead Branch","code":"ELB","address":"Lead Rd Hurghada","phone":"+201000000061","email":"elb@e2e.local","principalName":"Lead Head"}' | jq_ "d['data']['id']")
+api POST /api/users/create-admin "{\"firstName\":\"Lead\",\"lastName\":\"Desk\",\"email\":\"leaddesk@e2e.local\",\"password\":\"E2eLead12345\",\"role\":\"SECRETARY\",\"campusId\":\"$LBR\"}" >/dev/null
+LBJ=$(mktemp); login_jar leaddesk@e2e.local E2eLead12345 "$LBJ" 10.0.9.61 >/dev/null
 lbsee() { curl -s -b "$LBJ" "$B/api/places/mine" | jq_ "'$PCAMP' in [p['id'] for p in d['data']['places']]"; }
 LB0=$(lbsee)
 lead() { api POST /api/partners/$PRT/portal "{\"action\":\"coop.save\",$1}" | jq_ "d['success']"; }
-LBAD=$(lead "\"leadCampusId\":\"$PCAMP\"")/$(lead '"accountManagerId":"nobody-at-all"')/$(curl -s -b "$LBJ" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"coop.save\",\"leadCampusId\":\"$PB\"}" $B/api/partners/$PRT/portal | jq_ "d['success']")
-lead "\"leadCampusId\":\"$PB\"" >/dev/null; sleep 31
-check "S1006: a partner place is closed to another branch's front desk; a partner place / an unknown person / the desk itself cannot be put in charge; once its branch is in charge it opens" "$LB0/$LBAD/$(lbsee)/$(api GET /api/partners/$PRT/portal | jq_ "(d['data']['partner']['leadCampusId']=='$PB', len(d['data']['lead']['branches'])>0)")" "False/False/False/False/True/(True, True)"
+LBAD=$(lead "\"leadCampusId\":\"$PCAMP\"")/$(lead '"accountManagerId":"nobody-at-all"')/$(curl -s -b "$LBJ" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"coop.save\",\"leadCampusId\":\"$LBR\"}" $B/api/partners/$PRT/portal | jq_ "d['success']")
+lead "\"leadCampusId\":\"$LBR\"" >/dev/null; sleep 31
+check "S1006: a partner place is closed to another branch's front desk; a partner place / an unknown person / the desk itself cannot be put in charge; once its branch is in charge it opens" "$LB0/$LBAD/$(lbsee)/$(api GET /api/partners/$PRT/portal | jq_ "(d['data']['partner']['leadCampusId']=='$LBR', len(d['data']['lead']['branches'])>0)")" "False/False/False/False/True/(True, True)"
 lead '"leadCampusId":""' >/dev/null
 check "S1007: the partner code also gives the governorate / city of the partner's place (the sign-up fills them; null when the place has none)" "$(curl -s "$B/api/public/partner-code?code=$PCODE" | jq_ "('governorate' in d['data'], 'city' in d['data'])")" "(True, True)"
 PA4() { curl -s -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: $2" -d "$1" $B/api/public/account; }
@@ -6808,7 +6810,7 @@ HP="/api/courses-hub/TRACK/$HN/page-content"; HM="/api/courses-hub/TRACK/$HN/med
 LV() { M "SELECT l.id FROM Level l JOIN AcademicSubject s ON s.id=l.subjectId WHERE s.trackId='$HN' ORDER BY l.\`order\` LIMIT 1 OFFSET $1"; }
 PGV() { printf '{"page":{"titleAr":null,"titleEn":"E2E Nova","summaryAr":"وصف","summaryEn":"%s","sections":{"outcomes":{"items":[{"en":"Drive a Nova car","ar":"يسوق عربية"}]},"levelProjects":{"items":[{"levelId":"%s","title":{"en":"Nova car","ar":"عربية نوفا"}}]}},"control":%s}}' "$1" "$(LV 0)" "$2"; }
 check "writing the page saves a DRAFT: families and the website see nothing yet" "$(api PUT $HP "$(PGV First '{"badge":"NEW"}')" | jq_ "(d['data']['show'], d['data']['draft']['summaryEn'])")/$(curl -s "$B/courses" | grep -c 'E2E Nova')" "(False, 'First')/0"
-check "published: on the website with its badge, outcome and level project; never the price" "$(api POST $HP '{"action":"PUBLISH","slug":"e2e-nova"}' | jq_ "(d['data']['show'], d['data']['slug'], d['data']['draft'])")/$(curl -s "$B/courses/e2e-nova" | grep -o 'Drive a Nova car\|Nova car\|850' | sort -u | tr '\n' ',')" "(True, 'e2e-nova', None)/Drive a Nova car,Nova car,"
+check "published: on the website with its badge, outcome and level project; never the price" "$(api POST $HP '{"action":"PUBLISH","slug":"e2e-nova"}' | jq_ "(d['data']['show'], d['data']['slug'], d['data']['draft'])")/$(curl -s "$B/courses/e2e-nova" | grep -ow 'Drive a Nova car\|Nova car\|850' | sort -u | tr '\n' ',')" "(True, 'e2e-nova', None)/Drive a Nova car,Nova car,"
 MP() { api POST $HM "$1" | jq_ "d['data']['id']"; }
 P1=$(MP '{"kind":"IMAGE","url":"https://example.com/one.jpg"}'); P2=$(MP '{"kind":"IMAGE","url":"https://example.com/face.jpg","childFace":true}'); P3=$(MP '{"kind":"VIDEO","url":"https://youtu.be/famVideo144","forWebsite":false}')
 WM() { curl -s "$B/courses/e2e-nova" | grep -o 'example.com/[a-z]*.jpg\|famVideo144' | sort -u | tr '\n' ','; }
