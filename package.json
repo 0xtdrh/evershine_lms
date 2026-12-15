@@ -119,7 +119,7 @@
     "rbac"
   ],
   "author": "Ibadat Ali <https://github.com/Ibadat-Ali86>",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "engines": {
     "node": ">=20.0.0"
   }

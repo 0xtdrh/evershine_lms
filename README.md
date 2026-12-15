@@ -7,7 +7,7 @@
 [![MySQL](https://img.shields.io/badge/MySQL-Production-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Deployment](https://img.shields.io/badge/Deployment-Hostinger-673DE6?logo=hostinger&logoColor=white)](https://www.hostinger.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-3.0.0-blue.svg)](package.json)
 
 > A production-deployed academy management, learning management, and education ERP platform for multi-campus educational institutions.
@@ -587,7 +587,8 @@ Potential areas for continued development include:
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
+Proprietary — © 2026 Kerolos Refaat / TechNova. All rights reserved. See [LICENSE](LICENSE).
+Parts based on the Evershine LMS template stay under its MIT License: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
