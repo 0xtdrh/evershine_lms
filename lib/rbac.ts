@@ -72,6 +72,8 @@ export type AcademicResource =
   | 'refunds'
   // Move a student to another group (docs/design-student-transfer.md)
   | 'group_transfers'
+  // Owner 15/12: add a student to a group / bring one back (the secretary has it; editing groups stays class_sections)
+  | 'group_students'
   | 'student_requests'
   // X01 (owner 29/11): merge two records of one child (create = ask, approve = merge)
   | 'student_merge'
@@ -248,6 +250,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: ['read', 'update', 'export'],
     website: ['read', 'update'],
     group_transfers: ['create', 'read'],
+    group_students: ['create'],
     student_requests: ['create', 'read', 'update', 'approve'],
     student_merge: ['create', 'read', 'approve'],
     student_papers: ['create', 'read', 'update', 'delete'],
@@ -348,6 +351,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: ['read', 'update', 'export'],
     website: ['read', 'update'],
     group_transfers: ['create', 'read'],
+    group_students: ['create'],
     student_requests: ['create', 'read', 'update', 'approve'],
     student_merge: ['create', 'read', 'approve'],
     student_papers: ['create', 'read', 'update', 'delete'],
@@ -449,6 +453,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: [],
+    group_students: [],
     student_requests: [],
     student_merge: [],
     student_papers: [],
@@ -549,6 +554,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: [],
+    group_students: [],
     student_requests: [],
     student_merge: [],
     student_papers: [],
@@ -649,6 +655,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: [],
+    group_students: [],
     student_requests: [],
     student_merge: [],
     student_papers: [],
@@ -751,6 +758,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: ['read'],
+    group_students: [],
     student_requests: ['read'],
     student_merge: [],
     student_papers: [],
@@ -851,6 +859,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: [],
+    group_students: [],
     student_requests: [],
     student_merge: [],
     student_papers: [],
@@ -955,6 +964,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: ['create', 'read'],
+    group_students: ['create'],
     student_requests: ['create', 'read', 'update'],
     student_merge: ['create', 'read'],
     student_papers: ['create', 'read', 'update'],
@@ -1060,6 +1070,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: ['read', 'export'],
     website: [],
     group_transfers: ['create', 'read'],
+    group_students: ['create'],
     student_requests: ['create', 'read', 'update', 'approve'],
     student_merge: ['create', 'read', 'approve'],
     student_papers: ['create', 'read', 'update', 'delete'],
@@ -1163,6 +1174,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: ['read', 'update'],
     group_transfers: [],
+    group_students: [],
     student_requests: [],
     student_merge: [],
     student_papers: [],
@@ -1266,6 +1278,7 @@ const PERMISSIONS: PermissionMap = {
     business_growth: [],
     website: [],
     group_transfers: [],
+    group_students: [],
     student_requests: [],
     student_merge: [],
     student_papers: [],

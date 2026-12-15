@@ -22,7 +22,8 @@ export async function POST(
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
-  const denied = requirePermission(role, 'class_sections', 'update')
+  // owner 15/12: adding / bringing back a student needs only group_students:create (the secretary has it); editing the group stays class_sections:update
+  const denied = requirePermission(role, 'group_students', 'create') && requirePermission(role, 'class_sections', 'update')
   if (denied) return denied
 
   const { id } = await params

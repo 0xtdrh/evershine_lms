@@ -7184,6 +7184,15 @@ M "UPDATE StudentEnrollment SET status='WITHDRAWN', withdrawalReason='TRANSFERRE
 M "UPDATE StudentEnrollment SET withdrawalReason='STOPPED' WHERE id='$RIE'"; M "UPDATE ClassSection SET status='COMPLETED' WHERE id='$RIG'"; RC=$(api POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['error']['code']"); M "UPDATE ClassSection SET status='ACTIVE' WHERE id='$RIG'"
 RF=$(curl -s -b "$WJ" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' $B/api/student-enrollments/$RIE/reinstate)
 check "S957: a moved child / a finished group are refused, a family is refused, then the child comes back to the same enrollment" "$RT/$RC/$RF/$(api POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['data']['status']")/$(M "SELECT CONCAT(status,'-',IFNULL(withdrawalReason,'none')) FROM StudentEnrollment WHERE id='$RIE'")" "TRANSFERRED/GROUP_ENDED/403/ACTIVE/ACTIVE-none"
+# owner 15/12: the secretary may add a student to a group and bring one back (group_students), but not edit the group
+RICMP=$(M "SELECT campusId FROM ClassSection WHERE id='$RIG'")
+api POST /api/users/create-admin "{\"firstName\":\"Group\",\"lastName\":\"Desk\",\"email\":\"groupdesk@e2e.local\",\"password\":\"E2eDesk12345\",\"role\":\"SECRETARY\",\"campusId\":\"$RICMP\"}" >/dev/null
+GDJ=$(mktemp); login_jar groupdesk@e2e.local E2eDesk12345 "$GDJ" 10.0.9.71 >/dev/null
+gd() { curl -s -b "$GDJ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+M "UPDATE StudentEnrollment SET status='WITHDRAWN', withdrawalReason='STOPPED' WHERE id='$RIE'"
+check "owner 15/12: a secretary brings a child back to his group (group_students), the same enrollment" "$(gd POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE studentId=(SELECT studentId FROM StudentEnrollment WHERE id='$RIE') AND classSectionId='$RIG'")" "ACTIVE/1"
+check "owner 15/12: …but she still cannot edit the group itself (name, times, price stay with class_sections:update)" "$(gd PATCH /api/groups/$RIG '{"maxStudents":99}' | jq_ "d['success']")/$(M "SELECT IFNULL(maxStudents,'none') FROM ClassSection WHERE id='$RIG'")" "False/none"
+rm -f "$GDJ"
 # S958: the partners' transport on the staff salaries screen
 TTX=$(M "SELECT id FROM Teacher ORDER BY createdAt LIMIT 1")
 check "S958: the transport report answers for a month, a wrong month is refused, no trips = nothing to turn into a bonus, a family is refused" "$(api GET "/api/teachers/transport?month=$(D 0 | cut -c1-7)" | jq_ "d['success']")/$(api GET "/api/teachers/transport?month=2026-13" | jq_ "d['success']")/$(api POST /api/teachers/transport "{\"month\":\"2020-01\",\"teacherId\":\"$TTX\"}" | jq_ "d['error']['code']")/$(curl -s -b "$WJ" -o /dev/null -w '%{http_code}' "$B/api/teachers/transport?month=2020-01")" "True/False/NOT_FOUND/403"

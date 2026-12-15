@@ -176,6 +176,8 @@ export default function GroupsPage() {
   })
   const canMoveStudents = !!myPerms?.permissions?.group_transfers?.includes('create')
   const canEditGroups = !!myPerms?.permissions?.class_sections?.includes('update')
+  // owner 15/12: the secretary may add a student to a group (group_students) without editing the group itself
+  const canAddStudents = canEditGroups || !!myPerms?.permissions?.group_students?.includes('create')
   const canEditPrice = !!myPerms?.permissions?.fees?.includes('update')
   const canRecordSessions = !!myPerms?.permissions?.attendance?.includes('create')
   // buttons follow the same permissions as their APIs (hidden when the API would refuse)
@@ -968,12 +970,12 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   )}
                 </div>
 
-                {canEditGroups && <Input
+                {canAddStudents && <Input
                   placeholder={L('Search by student name to add...', 'دوّر باسم الطالب علشان تضيفه...')}
                   value={studentQuery}
                   onChange={(e) => setStudentQuery(e.target.value)}
                 />}
-                {canEditGroups && studentResults.length > 0 && (
+                {canAddStudents && studentResults.length > 0 && (
                   <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 max-h-40 overflow-y-auto mt-2">
                     {studentResults.map((s) => (
                       <button

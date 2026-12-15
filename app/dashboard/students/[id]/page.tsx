@@ -448,7 +448,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                           <span className={`text-xs ${e.status === 'ACTIVE' ? 'text-emerald-600' : 'text-slate-400'}`}>{pickText(ENROLLMENT_TEXT, e.status)}</span>
                         </Link>
                         {/* S957 (owner 15/12): a child who left a group that still runs can be brought back, with his history */}
-                        {e.status === 'WITHDRAWN' && e.withdrawalReason !== 'TRANSFERRED' && e.classSection.status === 'ACTIVE' && can('class_sections', 'update')
+                        {e.status === 'WITHDRAWN' && e.withdrawalReason !== 'TRANSFERRED' && e.classSection.status === 'ACTIVE' && (can('group_students', 'create') || can('class_sections', 'update'))
                           && !(student.enrollments ?? []).some((x) => x.classSection.id === e.classSection.id && x.status === 'ACTIVE') && (
                           <Button size="sm" variant="outline" className="h-10 shrink-0" data-testid="reinstate" disabled={reinstating === e.id} onClick={() => void reinstate(e.id, `${e.classSection.className} ${e.classSection.sectionName}`.trim())}>
                             {student.gender === 'FEMALE' ? L('Bring back', 'رجّعها') : L('Bring back', 'رجّعه')}
