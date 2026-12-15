@@ -13,6 +13,7 @@
  * - ApiValidationError preserves the details array so callers can show inline field errors.
  */
 
+import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
 import { announceFieldErrors } from './ui/field-errors'
@@ -88,6 +89,18 @@ function leaveExpiredSession(endpoint: string) {
   if (leavingExpiredSession || typeof window === 'undefined') return
   if (endpoint.startsWith('/api/auth') || !window.location.pathname.startsWith('/dashboard')) return
   leavingExpiredSession = true
+  // Q03 / S899 (owner 15/12): something typed and not saved → keep the page; sign in again in a new tab, then save again
+  if (hasUnsavedTyping()) {
+    window.dispatchEvent(new CustomEvent(SESSION_HOLD_EVENT, { detail: { endpoint } }))
+    return
+  }
+  signOutToLogin()
+}
+
+/** Q03: the session-hold window calls these — «I signed in again» (keep working) or «leave» (the old way) */
+export function sessionHoldResolved() { leavingExpiredSession = false }
+export function signOutToLogin() {
+  leavingExpiredSession = true
   // S55: back to the same page after signing in again
   const to = `/login?expired=1&callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`
   import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
@@ -103,6 +116,7 @@ const inFlight = new Map<string, Promise<any>>()
 
 /** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
 export const DATA_WROTE_EVENT = 'tn-data-wrote'
+if (typeof window !== 'undefined') installTypedGuard(DATA_WROTE_EVENT)
 
 function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
   const method = (options.method ?? 'GET').toUpperCase()

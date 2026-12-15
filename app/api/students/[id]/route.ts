@@ -5,6 +5,7 @@
 
 import { studentLeft } from '@/lib/waiting/engine'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
+import { changedSince, SEEN_HEADER, STALE_EDIT_MESSAGE } from '@/lib/http/stale-edit'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -116,9 +117,11 @@ export async function PATCH(
 
   const existing = await prisma.student.findUnique({
     where: { id },
-    select: { id: true, registrationNumber: true, phoneNumber: true, fatherPhoneNumber: true, motherPhoneNumber: true },
+    select: { id: true, registrationNumber: true, phoneNumber: true, fatherPhoneNumber: true, motherPhoneNumber: true, updatedAt: true },
   })
   if (!existing) return errors.notFound('Student')
+  // Q06 (owner 15/12): the edit form says when it was opened; a change made since (another tab / person) is never wiped
+  if (changedSince(request.headers.get(SEEN_HEADER), existing.updatedAt)) return errors.staleEdit(STALE_EDIT_MESSAGE)
 
   const parsed = updateStudentSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)

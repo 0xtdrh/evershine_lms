@@ -2,7 +2,8 @@
 
 import { FormActionBar } from '@/components/ui/form-action-bar'
 import { ask } from '@/components/ui/confirm-dialog'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { seenHeaders } from '@/lib/http/stale-edit'
 import { useRouter, useParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -64,6 +65,7 @@ export default function EditStudentPage() {
   const queryClient = useQueryClient()
 
   const [formData, setFormData] = useState<any>(null)
+  const openedAt = useRef<string | null>(null)
 
   // Credentials reset local states
   const [resetEmail, setResetEmail] = useState('')
@@ -78,6 +80,7 @@ export default function EditStudentPage() {
 
   useEffect(() => {
     if (student) {
+      openedAt.current = (student as { updatedAt?: string }).updatedAt ?? null
       setFormData({
         firstName: student.firstName,
         lastName: student.lastName,
@@ -122,6 +125,7 @@ export default function EditStudentPage() {
   const updateMutation = useMutation({
     mutationFn: (data: any) => fetchApi(`/api/students/${id}`, {
       method: 'PATCH',
+      headers: seenHeaders(openedAt.current), // Q06: refused if another tab / person changed the file since it was opened
       body: JSON.stringify(data)
     }),
     onSuccess: (result: any) => {

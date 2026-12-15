@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { L } from "@/lib/i18n/client"
+import { ask } from "@/components/ui/confirm-dialog"
 
 function Dialog({
   ...props
@@ -53,12 +54,35 @@ function DialogContent({
   children,
   showCloseButton = true,
   fullOnMobile = false,
+  keepTyped = true,
+  onPointerDownOutside,
+  onInteractOutside,
+  onEscapeKeyDown,
+  onInputCapture,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   /** S15 (owner plan 30/11): on a phone the window fills the screen and slides up from the bottom; from sm up it is the normal centred window */
   fullOnMobile?: boolean
+  /** S955 (owner 15/12): once something was typed, a tap outside / Escape / × asks «close without saving?» first. false = old behaviour */
+  keepTyped?: boolean
 }) {
+  // the content mounts again each time the window opens, so «typed» starts clean every time
+  const typed = React.useRef(false)
+  const asking = React.useRef(false)
+  const closer = React.useRef<HTMLButtonElement>(null)
+  const confirmClose = (e: { preventDefault: () => void }) => {
+    if (!keepTyped || !typed.current) return
+    e.preventDefault()
+    if (asking.current) return
+    asking.current = true
+    void ask(L('Close without saving? What you typed will be lost.', 'تقفل من غير حفظ؟ اللي كتبته هيضيع.'), { yes: L('Close', 'اقفل'), no: L('Stay', 'خليني'), danger: true }).then((ok) => {
+      asking.current = false
+      if (!ok) return
+      typed.current = false
+      closer.current?.click()
+    })
+  }
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -73,14 +97,21 @@ function DialogContent({
           fullOnMobile && "max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-none max-sm:content-start max-sm:rounded-none max-sm:border-0 max-sm:pt-12 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] max-sm:duration-200 max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-8 motion-reduce:animate-none"
         )}
         {...props}
+        onInputCapture={(e) => { typed.current = true; onInputCapture?.(e) }}
+        onPointerDownOutside={(e) => { onPointerDownOutside?.(e); if (!e.defaultPrevented) confirmClose(e) }}
+        onInteractOutside={(e) => { onInteractOutside?.(e); if (!e.defaultPrevented) confirmClose(e) }}
+        onEscapeKeyDown={(e) => { onEscapeKeyDown?.(e); if (!e.defaultPrevented) confirmClose(e) }}
       >
         {children}
+        {/* S955: closes the window after «close without saving?» was answered yes */}
+        <DialogPrimitive.Close ref={closer} tabIndex={-1} aria-hidden className="hidden" />
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
               className="absolute top-2 end-2"
               size="icon-sm"
+              onClick={(e) => confirmClose(e)}
             >
               <XIcon
               />

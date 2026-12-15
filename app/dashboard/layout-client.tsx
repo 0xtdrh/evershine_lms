@@ -113,6 +113,7 @@ import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
 import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
+import { SessionExpiredHold } from '@/components/layout/SessionExpiredHold'
 import { DbDownBanner } from '@/components/layout/DbDownBanner'
 import { DownloadLinks } from '@/components/layout/DownloadLinks'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
@@ -615,6 +616,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <ActivityPing />
             <ListMemory />
             <PerfWatch />
+            <SessionExpiredHold />
             <DbDownBanner />
             <DownloadLinks />
             {role && <StaffTour role={role} />}
