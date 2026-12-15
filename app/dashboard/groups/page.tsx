@@ -52,6 +52,7 @@ import { GroupMonthsPanel } from '@/components/groups/GroupMonthsPanel'
 import { FullGroupDialog } from '@/components/groups/FullGroupDialog'
 import { statusName } from '@/lib/i18n/status'
 import { L, useI18n, dayName } from '@/lib/i18n/client'
+import { time12 } from '@/lib/groups/slot-text'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
 import { NO_TRACK, useOffered } from '@/hooks/use-offered-catalog'
@@ -259,7 +260,7 @@ export default function GroupsPage() {
     if (!ymd) return null
     const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay()
     const time = detail.scheduleSlots.filter((s) => s.dayOfWeek === dow).map((s) => s.time).sort()[0]
-    return `${dayName(dow)} ${formatDate(`${ymd}T12:00:00Z`)}${time ? ` ${time}` : ''}`
+    return `${dayName(dow)} ${formatDate(`${ymd}T12:00:00Z`)}${time ? ` ${time12(time, locale === 'ar')}` : ''}` // S1034: «4:00 م» like the group rules
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail?.id, detail?.status, detail?.scheduleSlots, locale])
 

@@ -7,7 +7,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 
-type Part = { n: number; amount: number; dueDate: string; paid: number; left: number; state: 'PAID' | 'PARTIAL' | 'LATE' | 'DUE_SOON' | 'UPCOMING' }
+type Part = { n: number; amount: number; dueDate: string; paid: number; left: number; state: 'PAID' | 'PARTIAL' | 'LATE' | 'DUE_SOON' | 'UPCOMING' | 'CUT' }
 type Sched = { total: number; parts: Part[]; lateAmount: number } | null
 const ST: Record<Part['state'], [string, string, string]> = {
   PAID: ['Paid', 'اتدفع', 'bg-emerald-100 text-emerald-800'],
@@ -15,6 +15,7 @@ const ST: Record<Part['state'], [string, string, string]> = {
   LATE: ['Late', 'متأخر', 'bg-rose-100 text-rose-800'],
   DUE_SOON: ['Due soon', 'قرّب', 'bg-amber-100 text-amber-800'],
   UPCOMING: ['Coming', 'جاي', 'bg-slate-100 text-slate-700'],
+  CUT: ['Not owed', 'اتشال', 'bg-slate-100 text-slate-400 line-through'],
 }
 export const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
