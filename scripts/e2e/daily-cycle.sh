@@ -4884,8 +4884,8 @@ check "RG08: that call is due in the day, never at night" "$(M "SELECT HOUR(DATE
 RGJ2=$(mktemp); login_jar 01277770222 giftPass2026 "$RGJ2" 10.0.116.3
 GAPS=$(curl -s -b "$RGJ2" $B/api/guardian-portal/profile-gaps)
 check "«complete your child's file»: children with no school / experience are listed" "$(echo "$GAPS" | jq_ "('s:$GKS' in [p['person'] for p in d['data']], all('school' in p['missing'] for p in d['data']))")" "(True, True)"
-curl -s -b "$RGJ2" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"s:$GKS\",\"school\":\"E2E Primary School\",\"experience\":\"Scratch at school\"}" $B/api/guardian-portal/profile-gaps >/dev/null
-check "«complete your child's file»: saved on the student; he leaves the list" "$(M "SELECT CONCAT(schoolName,'/',priorProgrammingExperience) FROM Student WHERE id='$GKS'")/$(curl -s -b "$RGJ2" $B/api/guardian-portal/profile-gaps | jq_ "'s:$GKS' in [p['person'] for p in d['data']]")" "E2E Primary School/Scratch at school/False"
+curl -s -b "$RGJ2" -X POST -H 'Content-Type: application/json' -d "{\"person\":\"s:$GKS\",\"school\":\"E2E Primary School\",\"experience\":\"Scratch at school\",\"nameEn\":\"gift kid\"}" $B/api/guardian-portal/profile-gaps >/dev/null
+check "«complete your child's file»: saved on the student (+ S1008 English name); he leaves the list" "$(M "SELECT CONCAT(schoolName,'/',priorProgrammingExperience,'/',fullNameEn) FROM Student WHERE id='$GKS'")/$(curl -s -b "$RGJ2" $B/api/guardian-portal/profile-gaps | jq_ "'s:$GKS' in [p['person'] for p in d['data']]")" "E2E Primary School/Scratch at school/Gift Kid/False"
 rm -f "$RGJ2"
 check "registration report: funnel, gifts, guarantee, tests counted; a parent cannot open it" "$(api GET '/api/reports/registration?days=30' | jq_ "(d['data']['funnel']['started']>=2, d['data']['funnel']['done']>=1, d['data']['gifts']['total']>=2, d['data']['guarantee']['total']>=2, len(d['data']['tests'])>=1)")/$(curl -s -b "$RQPJ" -o /dev/null -w '%{http_code}' "$B/api/reports/registration?days=30")" "(True, True, True, True, True)/403"
 
