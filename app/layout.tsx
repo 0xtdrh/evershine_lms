@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { TrainingBanner } from '@/components/layout/TrainingBanner'
 import "./globals.css";
 import { IBM_Plex_Sans_Arabic, Inter, Playfair_Display } from "next/font/google"
 import { DISPLAY_PREFS_SCRIPT } from "@/lib/ui/display-prefs";
@@ -168,6 +169,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Toaster />
             <ConfirmHost />
             <FieldErrorMarker />
+            <TrainingBanner />
           </Providers>
         </SessionProvider>
       </body>
