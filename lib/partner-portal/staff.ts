@@ -85,11 +85,12 @@ export async function saveProgramme(userId: string, partnerId: string, id: strin
   if (!isShape(input.shape)) return bad('Choose the shape of the programme · اختار شكل البرنامج')
   const shape: Shape = input.shape
   const max = Number(input.maxPerTrainer)
+  // 16/12: an edit that does not send a field keeps it (changing «who pays» used to wipe the trainer rule / limit / notes)
   const data = {
     name, shape, coop: coopOfShape(shape, cleanCoops(p.coops)),
-    trainerRule: input.trainerRule === 'FEMALE' || input.trainerRule === 'MALE' ? input.trainerRule : 'ANY',
-    maxPerTrainer: Number.isFinite(max) && max >= 1 && max <= 200 ? Math.round(max) : null,
-    notes: clip(input.notes, 2000) || null,
+    ...((!id || input.trainerRule !== undefined) && { trainerRule: input.trainerRule === 'FEMALE' || input.trainerRule === 'MALE' ? input.trainerRule : 'ANY' }),
+    ...((!id || input.maxPerTrainer !== undefined) && { maxPerTrainer: Number.isFinite(max) && max >= 1 && max <= 200 ? Math.round(max) : null }),
+    ...((!id || input.notes !== undefined) && { notes: clip(input.notes, 2000) || null }),
     ...(typeof input.isActive === 'boolean' && { isActive: input.isActive }),
     // ش1 (16/12): who pays + the automatic family messages (null = by the shape)
     ...(isPayer(input.payer) && { payer: input.payer }),

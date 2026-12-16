@@ -7,7 +7,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Circle, Copy, Eye, Loader2, Plus } from 'lucide-react'
+import { CheckCircle2, Circle, Copy, Eye, Loader2, Pencil, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
@@ -44,6 +44,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/partners/${partnerId}/portal`) })
   const [link, setLink] = useState<string | null>(null)
   const [prog, setProg] = useState<{ name: string; shape: Shape; payer: Payer }>({ name: '', shape: 'GROUPS', payer: 'FAMILY' })
+  const [editProg, setEditProg] = useState<{ id: string; name: string; shape: Shape } | null>(null)
   const [person, setPerson] = useState<{ name: string; phone: string; email: string; role: PartnerRole }>({ name: '', phone: '', email: '', role: 'MANAGER' })
   const [seat, setSeat] = useState('')
   const act = useMutation({
@@ -132,9 +133,28 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
       <Box title={L('The partner’s programmes', 'برامج الجهة')} hint={L('What we give this body. Tie each group to its programme; a camp makes its groups intensive (lessons do not wait).', 'اللي بنقدّمه للجهة دي. اربط كل جروب ببرنامجه؛ المعسكر بيخلّي جروباته مكثّفة (الدروس مابتستناش).')}>
         {data.programmes.length > 0 && (
           <ul className="space-y-1">{data.programmes.map((g) => (
-            <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
+            <li key={g.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm ${g.isActive ? '' : 'opacity-60'}`}>
+              {/* 16/12 (owner: «اقدر اغيرها؟»): rename / change the shape / switch a programme off */}
+              {editProg?.id === g.id ? (
+                <span className="flex w-full flex-wrap items-end gap-2">
+                  <Input className="h-8 min-w-40 flex-1" value={editProg.name} onChange={(e) => setEditProg({ ...editProg, name: e.target.value })} aria-label={L('Programme name', 'اسم البرنامج')} />
+                  <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" value={editProg.shape} onChange={(e) => setEditProg({ ...editProg, shape: e.target.value as Shape })} aria-label={L('Shape', 'الشكل')}>
+                    {shapes.map((x) => <option key={x} value={x}>{L(SHAPE_LABELS[x].en, SHAPE_LABELS[x].ar)}</option>)}
+                  </select>
+                  <Button size="sm" className="h-8" disabled={act.isPending || editProg.name.trim().length < 2} onClick={() => act.mutate({ action: 'programme.save', id: g.id, name: editProg.name, shape: editProg.shape }, { onSuccess: () => setEditProg(null) })}>{L('Save', 'احفظ')}</Button>
+                  <Button size="sm" variant="outline" className="h-8" onClick={() => setEditProg(null)}>{L('Cancel', 'إلغاء')}</Button>
+                </span>
+              ) : (
               <span><b>{g.name}</b> <span className="text-xs text-slate-500">{g.name === SHAPE_LABELS[g.shape]?.ar ? '' : `${L(SHAPE_LABELS[g.shape]?.en ?? g.shape, SHAPE_LABELS[g.shape]?.ar ?? g.shape)} · `}{L(COOP_LABELS[g.coop]?.en ?? g.coop, COOP_LABELS[g.coop]?.ar ?? g.coop)}</span></span>
-              <span className="text-xs text-slate-500">{((n: number) => L(`${n} group(s)`, n ? arCount(n, AR_NOUN.group) : 'لسه مفيش جروبات'))(data.groups.filter((x) => x.programmeId === g.id).length)}</span>
+              )}
+              <span className="flex items-center gap-2 text-xs text-slate-500">
+                {!g.isActive && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-700">{L('Off', 'مقفول')}</span>}
+                {((n: number) => L(`${n} group(s)`, n ? arCount(n, AR_NOUN.group) : 'لسه مفيش جروبات'))(data.groups.filter((x) => x.programmeId === g.id).length)}
+                {canEdit && editProg?.id !== g.id && <>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => setEditProg({ id: g.id, name: g.name, shape: g.shape })}><Pencil className="me-1 h-3 w-3" />{L('Edit', 'عدّل')}</Button>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'programme.save', id: g.id, name: g.name, shape: g.shape, isActive: !g.isActive })}>{g.isActive ? L('Switch off', 'اقفل') : L('Switch on', 'افتح')}</Button>
+                </>}
+              </span>
               {/* ش1 (owner 16/12): who pays + the automatic family messages of this programme's groups */}
               <span className="flex w-full flex-wrap items-center gap-2 text-xs text-slate-600">
                 <label className="flex items-center gap-1">{L('Who pays', 'مين بيدفع')}
@@ -174,7 +194,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
                 <span>{g.name}{g.intensive && <span className="ms-2 text-xs text-amber-700">{L('intensive', 'مكثّف')}</span>}</span>
                 <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" disabled={!canEdit || act.isPending} value={g.programmeId ?? ''} onChange={(e) => act.mutate({ action: 'programme.group', groupId: g.id, programmeId: e.target.value || null })}>
                   <option value="">{L('— no programme —', '— من غير برنامج —')}</option>
-                  {data.programmes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  {data.programmes.filter((x) => x.isActive || x.id === g.programmeId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
               </label>
             ))}

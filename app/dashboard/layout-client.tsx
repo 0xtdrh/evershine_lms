@@ -246,6 +246,8 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Live Lessons',    href: '/dashboard/live',          icon: MonitorPlay,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['learning_followup', 'approve']] },
   { name: 'Session Reports', href: '/dashboard/session-reports', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['session_reports', 'read']] },
   { name: 'Schools', href: '/dashboard/schools', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['students', 'read']] },
+  // S1105 (owner 16/12): a partner school's class list → its children in their classes + family codes
+  { name: 'School Class Lists', href: '/dashboard/class-lists', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['students', 'create']] },
   { name: 'Incomplete Groups', href: '/dashboard/incomplete-groups', icon: UsersRound, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['class_sections', 'read']] },
   { name: 'Duplicate Students', href: '/dashboard/student-merge', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['student_merge', 'read']] },
   { name: 'Student Requests', href: '/dashboard/student-requests', icon: PauseCircle, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['student_requests', 'read']] },
