@@ -151,7 +151,8 @@ export async function GET() {
     }),
     prisma.student.findMany({
       where: { ...campusFilter, isActive: true },
-      orderBy: { admissionDate: 'desc' },
+      // training note 16 (16/12): the newest children added (desk / bookings), not the admission date typed on the form
+      orderBy: [{ createdAt: 'desc' }, { admissionDate: 'desc' }],
       take: 5,
       select: {
         id: true,
@@ -202,7 +203,11 @@ export async function GET() {
       })
     : null
 
+  // training note 15 (16/12): say which places the numbers are for when the person does not see them all
+  const placeIds = places.all ? [] : [...new Set([...(places.campusIds ?? []), ...(places.primary ? [places.primary] : [])])]
+  const scopeNames = placeIds.length ? (await prisma.campus.findMany({ where: { id: { in: placeIds } }, select: { name: true }, orderBy: { name: 'asc' } })).map((c) => c.name) : []
   return successResponse({
+    scope: places.all ? null : scopeNames,
     students: {
       total: totalStudents,
       active: activeStudents,

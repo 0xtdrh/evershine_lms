@@ -41,6 +41,7 @@ import { designationLabel } from '@/lib/i18n/designations'
 
 // Shape returned by GET /api/dashboard
 interface DashboardData {
+  scope?: string[] | null
   students: {
     total: number
     active: number
@@ -156,7 +157,9 @@ export default function DashboardPage() {
     queryFn: () => fetchApi<DashboardData>('/api/dashboard'),
     refetchInterval: 5 * 60 * 1000,
     staleTime: 2 * 60 * 1000,
-    enabled: isAdminOrAbove || isAccountant
+    // training note 15 (16/12): the branch staff see the numbers too (they were 0 for a secretary: the query never ran);
+    // money cards stay admin / accountant only below
+    enabled: isAdminOrAbove || isAccountant || role === 'BRANCH_MANAGER' || role === 'SECRETARY' || role === 'MARKETING'
   })
 
   const { data: leaveSummary } = useQuery<PaginatedResult<{ id: string }>>({
@@ -168,6 +171,7 @@ export default function DashboardPage() {
   const leaveCount = leaveSummary?.pagination.total ?? 0
 
   const [activityFeed, setActivityFeed] = useState<any[]>([])
+  const [activityAll, setActivityAll] = useState(false) // training note 17: 5 lines, «show all» for the rest
 
   const { data: studentProfile, isLoading: isLoadingStudent } = useQuery<any>({
     queryKey: ['student-profile', session?.user?.id],
@@ -292,7 +296,8 @@ export default function DashboardPage() {
       </div>
       {isStaffHome && <div className="-mt-3 flex justify-end print:hidden"><HomeArranger role={role!} /></div>}
       {/* S1008 (owner 15/12): the English name until it is written (students, instructors, staff) */}
-      {(isStaffHome || role === 'STUDENT') && <EnglishNameCard student={role === 'STUDENT'} />}
+      {/* training note 18 (16/12): for the staff it sits under their work cards (order 200), not on top of «today» */}
+      {(isStaffHome || role === 'STUDENT') && <div style={isStaffHome ? { order: 200 } : undefined}><EnglishNameCard student={role === 'STUDENT'} /></div>}
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
       {isStaffHome && show('quick') && <div style={ord('quick')}><QuickActions /></div>}
       {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}
@@ -464,7 +469,7 @@ export default function DashboardPage() {
       {/* Stat Cards - Show for Admin, Hide most for Student — S119: a section that folds on a phone */}
       {role !== 'STUDENT' && show('numbers') && (
         <div style={ord('numbers')}>
-        <FoldSection id="home-numbers" title={L('The numbers', 'الأرقام')} hint={L('Students, groups, money', 'الطلاب والجروبات والفلوس')}>
+        <FoldSection id="home-numbers" title={L('The numbers', 'الأرقام')} hint={data?.scope?.length ? `${L('For', 'لـ')} ${data.scope.join(' · ')}` : L('Students, groups, money', 'الطلاب والجروبات والفلوس')}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
         {isLoading ? (
           Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
@@ -727,13 +732,16 @@ export default function DashboardPage() {
           {activityFeed.length === 0 ? (
             <p className="text-sm text-slate-500 py-4">{L('No recent activity yet.', 'لسه مفيش نشاط.')}</p>
           ) : (
-            activityFeed.map((item) => (
+            (activityAll ? activityFeed : activityFeed.slice(0, 5)).map((item) => (
               <div key={item.id} className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-700 hover:bg-slate-100 transition-colors duration-200">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <span className="font-semibold text-slate-900">{activityThing(item.entityType)}</span>
                     <span className="text-slate-500 mx-2">·</span>
                     <span className="text-slate-700">{activityVerb(item.action)}</span>
+                    {item.label ? (item.href
+                      ? <Link href={item.href} className="mt-0.5 block truncate font-medium text-indigo-700 hover:underline">{item.label}</Link>
+                      : <span className="mt-0.5 block truncate text-slate-600">{item.label}</span>) : null}
                   </div>
                   <span className="text-xs text-slate-400 flex-shrink-0">
                     {item.timestamp ? new Date(item.timestamp).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { 
@@ -747,6 +755,11 @@ export default function DashboardPage() {
                 </div>
               </div>
             ))
+          )}
+          {activityFeed.length > 5 && (
+            <button type="button" onClick={() => setActivityAll(!activityAll)} className="min-h-10 text-sm font-semibold text-indigo-700">
+              {activityAll ? L('Show less', 'اعرض أقل') : L(`Show all (${activityFeed.length})`, `عرض الكل (${activityFeed.length})`)}
+            </button>
           )}
         </div>
       </div>

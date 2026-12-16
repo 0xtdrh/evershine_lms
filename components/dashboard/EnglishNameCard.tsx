@@ -11,6 +11,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 
 const LATER_KEY = 'tn_name_en_later'
+const SEEN_KEY = 'tn_name_en_seen' // training note 18: after the first time it is one small line that opens the card
 
 export function EnglishNameCard({ student }: { student?: boolean }) {
   useI18n()
@@ -23,7 +24,13 @@ export function EnglishNameCard({ student }: { student?: boolean }) {
     onSuccess: (r) => { qc.setQueryData(['me-english-name'], { applies: true, nameEn: r.nameEn }); notify.success(L('Saved — thank you', 'اتحفظ — شكراً')) },
     onError: (e: Error) => notify.error(e.message),
   })
+  const [open, setOpen] = useState(() => { try { if (localStorage.getItem(SEEN_KEY)) return false; localStorage.setItem(SEEN_KEY, '1'); return true } catch { return true } })
   if (!data?.applies || data.nameEn || later) return null
+  if (!open) return (
+    <button type="button" onClick={() => setOpen(true)} className="flex min-h-10 w-full items-center gap-2 rounded-xl border border-dashed border-indigo-200 bg-white px-3 text-start text-sm text-indigo-700" data-testid="english-name-line">
+      📝 {L('Write your name in English (certificates, card)', 'اكتب اسمك بالإنجليزي (الشهادات والكارنيه)')}
+    </button>
+  )
   return (
     <section className="space-y-2 rounded-2xl border border-indigo-100 bg-white p-4" data-testid="english-name-card">
       <p className="font-bold text-slate-900">📝 {L('Complete your data', 'كمّل بياناتك')}</p>
