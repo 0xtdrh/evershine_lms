@@ -2003,6 +2003,24 @@ ST3=$(api POST /api/partners/$PNU/statements "{\"from\":\"$(D -1)\",\"to\":\"$(D
 api POST /api/partner-statements/$ST3/approve >/dev/null
 api POST /api/partner-statements/$ST3/payments "{\"direction\":\"PARTNER_TO_TECHNOVA\",\"amount\":150,\"method\":\"Cash\",\"paidAt\":\"$(D 0)\"}" >/dev/null
 check "nursery: owes 150 for the held session, pays it → settled" "$(api GET /api/partner-statements/$ST3 | jq_ "(d['data']['totalDue'], d['data']['status'])")" "(150, 'PAID')"
+# 16/12 (owner, before launch): a place with its own deal is never billed again by the all-places statement; partner money
+# reaches the month report (P&L)
+PDB=$(api POST /api/partners '{"name":"E2E Two Places Centre","kind":"CENTER"}' | jq_ "d['data']['id']")
+PDA=$(api POST /api/partners/$PDB/places '{"name":"E2E Two Places A"}' | jq_ "d['data']['id']")
+PDZ=$(api POST /api/partners/$PDB/places '{"name":"E2E Two Places B"}' | jq_ "d['data']['id']")
+for P_ in $PDA $PDZ; do
+  G_=$(api POST /api/groups "{\"campusId\":\"$P_\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Twin $P_\",\"sectionName\":\"A\",\"levelId\":\"$CL\",\"unnamedHeadcount\":10}" | jq_ "d['data']['id']")
+  api POST /api/groups/$G_/sessions "{\"date\":\"$(D 0)\",\"status\":\"HELD\",\"headcount\":10}" >/dev/null
+done
+api POST /api/partners/$PDB/deals "{\"title\":\"All places 100\",\"collector\":\"INSTITUTION\",\"components\":[{\"kind\":\"PER_SESSION\",\"value\":100}],\"validFrom\":\"$(D -60)\"}" >/dev/null
+api POST /api/partners/$PDB/deals "{\"title\":\"Place A 50\",\"campusId\":\"$PDA\",\"collector\":\"INSTITUTION\",\"components\":[{\"kind\":\"PER_SESSION\",\"value\":50}],\"validFrom\":\"$(D -60)\"}" >/dev/null
+STA=$(api POST /api/partners/$PDB/statements "{\"from\":\"$(D 0)\",\"to\":\"$(D 0)\",\"campusId\":\"$PDA\"}" | jq_ "d['data']['id']")
+STB=$(api POST /api/partners/$PDB/statements "{\"from\":\"$(D 0)\",\"to\":\"$(D 0)\"}" | jq_ "d['data']['id']")
+check "16/12: place A has its own deal → its statement 50; the all-places statement bills only place B (100, not 200)" "$(api GET /api/partner-statements/$STA | jq_ "d['data']['totalDue']")/$(api GET /api/partner-statements/$STB | jq_ "d['data']['totalDue']")" "50/100"
+check "16/12: the saved statement says what it changes in our money (an institution paying = +)" "$(M "SELECT CONCAT(JSON_EXTRACT(facts,'\$.adjustment'),'/',JSON_EXTRACT(facts,'\$.technovaHeld')) FROM PartnerStatement WHERE id='$STA'")" "50/0"
+YM_=$(echo "$(D 0)" | cut -c1-7)
+EXP_=$(M "SELECT CONCAT(ROUND(COALESCE(SUM(GREATEST(JSON_EXTRACT(facts,'\$.adjustment'),0)),0)),'/',ROUND(COALESCE(SUM(GREATEST(-JSON_EXTRACT(facts,'\$.adjustment'),0)),0))) FROM PartnerStatement WHERE status<>'CANCELLED' AND DATE_FORMAT(periodTo,'%Y-%m')='$YM_' AND JSON_EXTRACT(facts,'\$.adjustment') IS NOT NULL")
+check "16/12: the month report counts partner money (income from partners / partners share) like the statements say" "$(api GET "/api/month-close/report?ym=$YM_&live=1" | jq_ "'%d/%d' % (round(d['data']['totals'].get('partnerIncome',0)), round(d['data']['totals'].get('partnerCost',0)))")" "$EXP_"
 echo "== 48. Partners part 1 (B2): contacts, meetings + follow-ups, place people tabs, overview, partner report, Excel"
 api POST /api/partners/$PS/contacts '{"name":"Mr Adel","role":"DECISION_MAKER","phone":"01099990021","isPrimary":true}' >/dev/null
 api POST /api/partners/$PS/contacts '{"name":"Ms Rania","role":"FINANCE","phone":"01099990022","isPrimary":true}' >/dev/null

@@ -10,6 +10,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { expenseCategoryNamer } from '@/lib/treasury/expense-category'
+import { dealAdjustment } from '@/lib/partners/deal'
 
 const num = (v: unknown) => Number(v ?? 0)
 
@@ -71,10 +72,33 @@ export async function plTotals(start: Date, end: Date, campusId: string | null) 
   })).map(({ categoryId, ...e }) => { const n = namer({ categoryId, category: e.category }); return { ...e, category: n.en, categoryAr: n.ar } })
 
   const income = num(feeAgg._sum.amount), refunds = num(refundAgg?._sum.amount), salaries = num(salaryAgg._sum.netSalary), expenses = num(expenseAgg._sum.amount)
+  const { partnerIncome, partnerCost } = await partnerTotals(start, end, campusId)
   return {
-    income, refunds, expenses, salaries,
-    totalIncome: income - refunds,
-    totalExpenses: expenses + salaries,
+    income, refunds, expenses, salaries, partnerIncome, partnerCost,
+    totalIncome: income - refunds + partnerIncome,
+    totalExpenses: expenses + salaries + partnerCost,
     feeItems, expenseItems,
   }
+}
+
+/**
+ * 16/12 (owner): partner money in the P&L. Each partner statement whose period ends in the range adds what it changes in
+ * TechNova's own money beyond the family payments already counted: + money an institution / partner pays us (income),
+ * − the partner's share (a cost). Drafts count too (so a month closed before the statement is approved is not missing it);
+ * cancelled ones never. A company P&L takes every statement; a place P&L only that place's statements.
+ */
+export async function partnerTotals(start: Date, end: Date, campusId: string | null) {
+  const rows = await prisma.partnerStatement.findMany({
+    where: { status: { not: 'CANCELLED' }, periodTo: { gte: start, lte: end }, ...(campusId ? { campusId } : {}) },
+    select: { periodBalance: true, facts: true, dealId: true },
+  })
+  const deals = rows.some((r) => r.dealId) ? await prisma.partnerDeal.findMany({ where: { id: { in: rows.map((r) => r.dealId).filter((x): x is string => !!x) } }, select: { id: true, collector: true } }) : []
+  let partnerIncome = 0, partnerCost = 0
+  for (const r of rows) {
+    const f = (r.facts ?? {}) as { adjustment?: number; collected?: number; technovaHeld?: number }
+    const adj = typeof f.adjustment === 'number' ? f.adjustment : dealAdjustment(deals.find((d) => d.id === r.dealId)?.collector ?? 'TECHNOVA', num(r.periodBalance), { collected: num(f.collected), technovaHeld: f.technovaHeld })
+    if (adj > 0) partnerIncome += adj
+    else partnerCost += -adj
+  }
+  return { partnerIncome: Math.round(partnerIncome * 100) / 100, partnerCost: Math.round(partnerCost * 100) / 100 }
 }

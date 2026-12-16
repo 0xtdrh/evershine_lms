@@ -51,6 +51,11 @@ export interface DealFacts {
   groups: number
   /** length of the period in months (≥ 1 for a statement) */
   months: number
+  /**
+   * 16/12 (owner): of `collected`, the money TechNova itself holds (paid at our desk / online / from the wallet). With the
+   * partner collecting, the partner only owes TechNova's share MINUS what TechNova already has; missing = 0 (old behaviour).
+   */
+  technovaHeld?: number
 }
 
 export interface DealLine { label: string; labelAr: string; quantity: number; rate: number; amount: number; payer: 'TECHNOVA' | 'PARTNER' }
@@ -73,6 +78,17 @@ export const COLLECTOR_LABELS: Record<Collector, { en: string; ar: string; share
   TECHNOVA: { en: 'TechNova collects from parents', ar: 'TechNova بتحصّل من أولياء الأمور', share: { en: 'Partner share', ar: 'نصيب الشريك' } },
   PARTNER: { en: 'The partner collects from parents', ar: 'الشريك بيحصّل من أولياء الأمور', share: { en: 'TechNova share', ar: 'نصيب TechNova' } },
   INSTITUTION: { en: 'The institution pays TechNova', ar: 'المؤسسة بتدفع لـ TechNova', share: { en: 'Due from the institution', ar: 'المطلوب من المؤسسة' } },
+}
+
+/**
+ * 16/12: what this deal really changes in TechNova's money for the period, beyond the family payments already counted as
+ * income: + income from the partner, − the partner's share. TECHNOVA / INSTITUTION: the balance itself. PARTNER: the
+ * balance minus the family money still in the partner's hands (counted as income already, but the partner keeps it).
+ */
+export function dealAdjustment(collector: string, balanceForTechNova: number, facts: Pick<DealFacts, 'collected' | 'technovaHeld'>): number {
+  if (collector !== 'PARTNER') return r2(balanceForTechNova)
+  const atPartner = Math.max(0, (Number(facts.collected) || 0) - (Number(facts.technovaHeld) || 0))
+  return r2(balanceForTechNova - atPartner)
 }
 
 /** The share pieces (not extras) for the period. */
@@ -112,6 +128,9 @@ export function computeDeal(deal: Deal, f: DealFacts): DealResult {
     lines.push({ label: 'Top-up to the guaranteed minimum', labelAr: 'تكملة للحد الأدنى المضمون', quantity: 1, rate: r2(minimum - shareTotal), amount: r2(minimum - shareTotal), payer: sharePayer })
     shareTotal = r2(minimum)
   }
+  // 16/12: the partner collects, but some of that money reached TechNova directly → the partner owes that much less
+  const held = deal.collector === 'PARTNER' ? r2(Math.max(0, Number(f.technovaHeld) || 0)) : 0
+  if (held > 0) lines.push({ label: 'Money TechNova collected itself (taken off)', labelAr: 'فلوس حصّلتها TechNova بنفسها (بتتخصم)', quantity: 1, rate: held, amount: held, payer: 'TECHNOVA' })
   for (const e of deal.extras ?? []) {
     const qty = e.per === 'MONTH' ? months : e.per === 'SESSION' ? sessions : 1
     lines.push({ label: e.label, labelAr: e.label, quantity: qty, rate: Number(e.amount) || 0, amount: r2(qty * (Number(e.amount) || 0)), payer: e.payer })
