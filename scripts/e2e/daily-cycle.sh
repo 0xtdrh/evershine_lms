@@ -2020,7 +2020,9 @@ check "16/12: place A has its own deal → its statement 50; the all-places stat
 check "16/12: the saved statement says what it changes in our money (an institution paying = +)" "$(M "SELECT CONCAT(JSON_EXTRACT(facts,'\$.adjustment'),'/',JSON_EXTRACT(facts,'\$.technovaHeld')) FROM PartnerStatement WHERE id='$STA'")" "50/0"
 YM_=$(echo "$(D 0)" | cut -c1-7)
 EXP_=$(M "SELECT CONCAT(ROUND(COALESCE(SUM(GREATEST(JSON_EXTRACT(facts,'\$.adjustment'),0)),0)),'/',ROUND(COALESCE(SUM(GREATEST(-JSON_EXTRACT(facts,'\$.adjustment'),0)),0))) FROM PartnerStatement WHERE status<>'CANCELLED' AND DATE_FORMAT(periodTo,'%Y-%m')='$YM_' AND JSON_EXTRACT(facts,'\$.adjustment') IS NOT NULL")
-check "16/12: the month report counts partner money (income from partners / partners share) like the statements say" "$(api GET "/api/month-close/report?ym=$YM_&live=1" | jq_ "'%d/%d' % (round(d['data']['report']['totals'].get('partnerIncome',0)), round(d['data']['report']['totals'].get('partnerCost',0)))")" "$EXP_"
+MR_() { api GET "/api/month-close/report?ym=$YM_&live=1" | jq_ "'%d/%d' % (round(d['data']['report']['totals'].get('partnerIncome',0)), round(d['data']['report']['totals'].get('partnerCost',0)))"; }
+MRV_=$(MR_); [ -z "$MRV_" ] && MRV_=$(MR_) # the whole month report can be slow on a busy machine: one retry
+check "16/12: the month report counts partner money (income from partners / partners share) like the statements say" "$MRV_" "$EXP_"
 echo "== 48. Partners part 1 (B2): contacts, meetings + follow-ups, place people tabs, overview, partner report, Excel"
 api POST /api/partners/$PS/contacts '{"name":"Mr Adel","role":"DECISION_MAKER","phone":"01099990021","isPrimary":true}' >/dev/null
 api POST /api/partners/$PS/contacts '{"name":"Ms Rania","role":"FINANCE","phone":"01099990022","isPrimary":true}' >/dev/null
@@ -6431,11 +6433,15 @@ check "a hosting body cannot record a session itself (only a licence one does)" 
 CAMP134=$(M "SELECT id FROM PartnerProgramme WHERE partnerId='$PA134' AND shape='CAMP'")
 check "tying the group to the camp programme makes it intensive (lessons do not wait); a group of another place is refused" "$(api POST /api/partners/$PA134/portal "{\"action\":\"programme.group\",\"groupId\":\"$G134\",\"programmeId\":\"$CAMP134\"}" | jq_ "d['success']")/$(M "SELECT CONCAT(intensive,'/',programmeId='$CAMP134') FROM ClassSection WHERE id='$G134'")/$(api POST /api/partners/$PA134/portal "{\"action\":\"programme.group\",\"groupId\":\"$GID\",\"programmeId\":\"$CAMP134\"}" | jq_ "d['success']")" "True/1/1/False"
 # ش1 (owner 16/12): the minimum for a first school / nursery — the body pays, classes inside the school day
-SH1P=$(api POST /api/partners/$PA134/portal '{"action":"programme.save","name":"E2E School Core","shape":"IN_DAY","payer":"BODY"}' | jq_ "d['data']['id']")
-SH1G=$(api POST /api/groups "{\"campusId\":\"$PP134\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Sh1 KG\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
-api POST /api/partners/$PA134/portal "{\"action\":\"programme.group\",\"groupId\":\"$SH1G\",\"programmeId\":\"$SH1P\"}" >/dev/null
+# its own school (a group at the portal partner's place would change that partner's lists checked below)
+SH1A=$(api POST /api/partners '{"name":"E2E Sh1 School","kind":"SCHOOL"}' | jq_ "d['data']['id']")
+SH1PL=$(api POST /api/partners/$SH1A/places '{"name":"E2E Sh1 School Place"}' | jq_ "d['data']['id']")
+api POST /api/partners/$SH1A/portal '{"action":"coop.save","setupRequired":false}' >/dev/null
+SH1P=$(api POST /api/partners/$SH1A/portal '{"action":"programme.save","name":"E2E School Core","shape":"IN_DAY","payer":"BODY"}' | jq_ "d['data']['id']")
+SH1G=$(api POST /api/groups "{\"campusId\":\"$SH1PL\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Sh1 KG\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+api POST /api/partners/$SH1A/portal "{\"action\":\"programme.group\",\"groupId\":\"$SH1G\",\"programmeId\":\"$SH1P\"}" >/dev/null
 check "ش1: an in-day programme the body pays → its group bills no family and sends no automatic family messages" "$(M "SELECT CONCAT(payer,'/',IFNULL(familyMessages,'-')) FROM PartnerProgramme WHERE id='$SH1P'")/$(M "SELECT CONCAT(familyBilled,'/',familyMessages) FROM ClassSection WHERE id='$SH1G'")" "BODY/-/0/0"
-SH1K=$(mkstu SchoolKid 01066613451 Mai 01066613452); M "UPDATE Student SET campusId='$PP134' WHERE id='$SH1K'"
+SH1K=$(mkstu SchoolKid 01066613451 Mai 01066613452); M "UPDATE Student SET campusId='$SH1PL' WHERE id='$SH1K'"
 api POST /api/groups/$SH1G/students "{\"studentId\":\"$SH1K\"}" >/dev/null
 api POST /api/groups/$SH1G/generate-invoices '{}' >/dev/null
 check "ش1: the child joins (active, never «waiting for payment») and no invoice is made for the family" "$(M "SELECT status FROM StudentEnrollment WHERE studentId='$SH1K' AND classSectionId='$SH1G'")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$SH1K' AND classSectionId='$SH1G'")" "ACTIVE/0"
@@ -6444,9 +6450,9 @@ M "UPDATE ClassSection SET cycleSessions=1, scheduleSlots=JSON_ARRAY(JSON_OBJECT
 sess $SH1G "$(D -1)" "$(rec $SH1E PRESENT)" >/dev/null
 check "ش1: a month with one more school week keeps its extra session (a normal group refuses it until the next month)" "$(sess $SH1G "$(D 0)" "$(rec $SH1E PRESENT)" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$SH1E'")" "True/2"
 check "ش1: nothing overdue, no «renew?» request, no pickup for this group" "$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE id='$SH1E' AND withdrawalReason='PAYMENT_OVERDUE_WARNING'")/$(M "SELECT COUNT(*) FROM RenewalRequest WHERE classSectionId='$SH1G'")/$(api GET "/api/pickup/settings?groupId=$SH1G" | jq_ "d['data'].get('onHere')")" "0/0/False"
-api POST /api/partners/$PA134/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"FAMILY\",\"familyMessages\":true}" >/dev/null
+api POST /api/partners/$SH1A/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"FAMILY\",\"familyMessages\":true}" >/dev/null
 check "ش1: switching the programme to «families pay» + messages on updates its groups at once" "$(M "SELECT CONCAT(familyBilled,'/',familyMessages) FROM ClassSection WHERE id='$SH1G'")" "1/1"
-api POST /api/partners/$PA134/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"BODY\",\"familyMessages\":null}" >/dev/null
+api POST /api/partners/$SH1A/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"BODY\",\"familyMessages\":null}" >/dev/null
 # partner B: referral only — never sees A
 W134B=$(api POST /api/partners/wizard '{"name":"E2E Dive Centre","kind":"OTHER","category":"TOURISM","coops":["REFERRAL"],"people":[{"name":"Hany Dive","phone":"01055513411","role":"MANAGER"}]}')
 PB134=$(echo "$W134B" | jq_ "d['data']['id']"); BL134=$(echo "$W134B" | jq_ "d['data']['links'][0]['path']"); pset134 ${BL134##*/} $pw134 4 >/dev/null
