@@ -1,4 +1,5 @@
 'use client'
+import { PasskeyCard } from '@/components/security/Passkey'
 
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { SpotlightCards } from '@/components/spotlight/SpotlightView'
@@ -298,6 +299,8 @@ export default function DashboardPage() {
       {/* S1008 (owner 15/12): the English name until it is written (students, instructors, staff) */}
       {/* training note 18 (16/12): for the staff it sits under their work cards (order 200), not on top of «today» */}
       {(isStaffHome || role === 'STUDENT') && <div style={isStaffHome ? { order: 200 } : undefined}><EnglishNameCard student={role === 'STUDENT'} /></div>}
+      {/* passkey (schools part ب piece 3): a student may turn the fingerprint sign-in on too */}
+      {role === 'STUDENT' && <PasskeyCard offer />}
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
       {isStaffHome && show('quick') && <div style={ord('quick')}><QuickActions /></div>}
       {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}

@@ -194,66 +194,26 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         // 2026-10-18 usage report: count the sign-in (never blocks the login)
         void import('@/lib/activity/usage').then((m) => m.recordLogin(user.id, String(user.role))).catch(() => {})
 
-        // ── Profile resolution ────────────────────────────────────────────
-        // WHY after password verify: the expensive profile JOIN is only paid
-        // for valid logins, not for every failed attempt (which would be the
-        // common case under a credential-stuffing attack).
-        const profile = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: {
-            admin:          { select: { firstName: true, lastName: true, campusId: true } },
-            teacher:        { select: { firstName: true, lastName: true, campusId: true, profilePicture: true } },
-            student:        { select: { firstName: true, lastName: true, profilePicture: true } },
-            accountant:     { select: { firstName: true, lastName: true, campusId: true } },
-            branchManager:  { select: { firstName: true, lastName: true, campusId: true } },
-            secretary:      { select: { firstName: true, lastName: true, campusId: true } },
-            marketingStaff: { select: { firstName: true, lastName: true, campusId: true } },
-            // 2026-10-24: parents showed as "guardian_<phone>" (no profile name was looked up)
-            guardian:       { select: { firstName: true, lastName: true } },
-            parent:         { select: { firstName: true, lastName: true } },
-          },
-        })
-
-        const p =
-          profile?.admin ??
-          profile?.teacher ??
-          profile?.student ??
-          profile?.accountant ??
-          profile?.branchManager ??
-          profile?.secretary ??
-          profile?.marketingStaff ??
-          profile?.guardian ??
-          profile?.parent
-        const name = p
-          ? `${p.firstName} ${p.lastName ?? ''}`.trim()
-          : email.split('@')[0]
-
-        const campusId =
-          profile?.admin?.campusId          ??
-          profile?.teacher?.campusId        ??
-          profile?.accountant?.campusId     ??
-          profile?.branchManager?.campusId  ??
-          profile?.secretary?.campusId      ??
-          profile?.marketingStaff?.campusId ??
-          null
-
-        const profilePicture =
-          profile?.student?.profilePicture ??
-          profile?.teacher?.profilePicture ??
-          null
-
-        // This object is passed to the jwt() callback as `user`.
-        // All fields must be JSON-serialisable (no undefined, no circular refs).
-        return {
-          id:             user.id,
-          email:          user.email,
-          name,
-          role:           user.role,
-          campusId:       campusId ?? null,
-          profilePicture: profilePicture ?? null,
-          mustChangePassword: user.mustChangePassword,
-          twoFactorSetup: need === 'SETUP',
-        }
+        return sessionUserOf({ id: user.id, email: user.email, role: String(user.role), mustChangePassword: user.mustChangePassword }, email, need === 'SETUP')
+      },
+    }),
+    // Passkey (schools part ب piece 3, owner 16/12): the phone's fingerprint / face — families only, never a switched-off account
+    Credentials({
+      id: 'passkey',
+      name: 'passkey',
+      credentials: { challengeId: { type: 'text' }, response: { type: 'text' } },
+      async authorize(credentials, request) {
+        const challengeId = String((credentials as { challengeId?: unknown } | undefined)?.challengeId ?? '').slice(0, 40)
+        const response = String((credentials as { response?: unknown } | undefined)?.response ?? '')
+        if (!challengeId || !response || response.length > 20_000) return null
+        const ip = clientIp(request as Request | undefined)
+        if (await isLoginLocked('passkey', ip)) throw new TooManyAttemptsSignin()
+        const { verifySignIn } = await import('@/lib/security/passkey')
+        const user = await verifySignIn(request as Request, challengeId, response)
+        if (!user) { await recordLoginFailure('passkey', ip); return null }
+        prisma.user.update({ where: { id: user.id }, data: { lastLogin: new Date() } }).catch(() => {})
+        void import('@/lib/activity/usage').then((m) => m.recordLogin(user.id, user.role)).catch(() => {})
+        return sessionUserOf(user, user.email, false)
       },
     }),
   ],
@@ -284,3 +244,67 @@ export const auth = (async (...args: unknown[]) => {
   }
   return result
 }) as typeof nextAuthSession
+
+/** What the session keeps for a signed-in person (shared by the password and the passkey doors). */
+async function sessionUserOf(user: { id: string; email: string; role: string; mustChangePassword: boolean }, email: string, twoFactorSetup: boolean): Promise<import('next-auth').User> {
+  // ── Profile resolution ────────────────────────────────────────────
+  // WHY after password verify: the expensive profile JOIN is only paid
+  // for valid logins, not for every failed attempt (which would be the
+  // common case under a credential-stuffing attack).
+  const profile = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: {
+      admin:          { select: { firstName: true, lastName: true, campusId: true } },
+      teacher:        { select: { firstName: true, lastName: true, campusId: true, profilePicture: true } },
+      student:        { select: { firstName: true, lastName: true, profilePicture: true } },
+      accountant:     { select: { firstName: true, lastName: true, campusId: true } },
+      branchManager:  { select: { firstName: true, lastName: true, campusId: true } },
+      secretary:      { select: { firstName: true, lastName: true, campusId: true } },
+      marketingStaff: { select: { firstName: true, lastName: true, campusId: true } },
+      // 2026-10-24: parents showed as "guardian_<phone>" (no profile name was looked up)
+      guardian:       { select: { firstName: true, lastName: true } },
+      parent:         { select: { firstName: true, lastName: true } },
+    },
+  })
+
+  const p =
+    profile?.admin ??
+    profile?.teacher ??
+    profile?.student ??
+    profile?.accountant ??
+    profile?.branchManager ??
+    profile?.secretary ??
+    profile?.marketingStaff ??
+    profile?.guardian ??
+    profile?.parent
+  const name = p
+    ? `${p.firstName} ${p.lastName ?? ''}`.trim()
+    : email.split('@')[0]
+
+  const campusId =
+    profile?.admin?.campusId          ??
+    profile?.teacher?.campusId        ??
+    profile?.accountant?.campusId     ??
+    profile?.branchManager?.campusId  ??
+    profile?.secretary?.campusId      ??
+    profile?.marketingStaff?.campusId ??
+    null
+
+  const profilePicture =
+    profile?.student?.profilePicture ??
+    profile?.teacher?.profilePicture ??
+    null
+
+  // This object is passed to the jwt() callback as `user`.
+  // All fields must be JSON-serialisable (no undefined, no circular refs).
+  return {
+    id:             user.id,
+    email:          user.email,
+    name,
+    role:           user.role as import('@prisma/client').Role,
+    campusId:       campusId ?? null,
+    profilePicture: profilePicture ?? null,
+    mustChangePassword: user.mustChangePassword,
+    twoFactorSetup,
+  }
+}

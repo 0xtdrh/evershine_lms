@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { getSession, signIn } from 'next-auth/react'
+import { PasskeySignInButton } from '@/components/security/Passkey'
 import { useRouter } from 'next/navigation'
 import { notify } from '@/lib/notify'
 import { z } from 'zod'
@@ -280,6 +281,17 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+      {/* Passkey (schools part ب piece 3): families sign in with the phone's fingerprint / face (shown only when the browser can) */}
+      <div className="mt-3">
+        <PasskeySignInButton
+          onError={(m) => setFormError(m)}
+          onDone={async () => {
+            const session = await getSession()
+            notify.success(L('Welcome back!', 'أهلاً بيك!'))
+            router.replace(resolvePostLoginUrl(callbackUrl, session?.user?.role))
+          }}
+        />
+      </div>
       <p className="mt-3 text-center text-xs text-slate-500">
         <Link href="/app" className="font-semibold text-blue-600 hover:text-blue-700" data-testid="login-app-link">{L('Download the TechNova app', 'نزّل تطبيق TechNova')}</Link>
       </p>

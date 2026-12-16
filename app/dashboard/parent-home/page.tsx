@@ -13,6 +13,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Thumb } from '@/components/ui/thumb'
 import { AppCard } from '@/components/pwa/AppCard'
 import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
+import { PasskeyCard } from '@/components/security/Passkey'
 import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/SpotlightView'
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
 import { SchoolChildrenCard } from '@/components/class-lists/SchoolChildrenCard'
@@ -423,6 +424,8 @@ export default function ParentHomePage() {
         <p className="text-sm font-semibold text-slate-700">{L('Getting started', 'خطوات البداية')}</p>
         <div className="space-y-2">
           <AppCard compact />
+          {/* passkey (schools part ب piece 3): «sign in next time with your fingerprint» — gone once a device is added or «later» */}
+          <PasskeyCard offer />
           <ProfileGapsCard />
           <SecondParentCard />
           <SchoolChildrenCard />

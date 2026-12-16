@@ -6,6 +6,7 @@ import { signOut, useSession } from 'next-auth/react'
 import { PORTAL_ROLES, passwordProblem } from '@/lib/security/password-policy'
 import { MyDateOfBirthCard } from '@/components/birthdays/DateOfBirthCards'
 import { AppearanceCard } from '@/components/settings/AppearanceCard'
+import { PasskeyCard } from '@/components/security/Passkey'
 import { AppCard } from '@/components/pwa/AppCard'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
@@ -678,6 +679,9 @@ export default function SettingsPage() {
               <AppCard />
 
               {session?.user?.role !== 'STUDENT' && session?.user?.role !== 'TEACHER' && <MyDateOfBirthCard />}
+
+              {/* Passkey (schools part ب piece 3): families turn the fingerprint / face sign-in on and see their devices; staff get nothing */}
+              <PasskeyCard />
 
               {/* Password Card */}
               <Card className="rounded-xl border shadow-sm bg-white overflow-hidden transition-all hover:shadow-md duration-300">
