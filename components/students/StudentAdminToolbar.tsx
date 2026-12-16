@@ -74,7 +74,7 @@ export function StudentAdminToolbar({
     <div className="flex flex-wrap items-center gap-2">
       {/* S862 (12/12): «Fees» removed — the header's «الفواتير» opens the same page (two buttons, one name) */}
       {isAdmin && (
-        <Link href={`/dashboard/documents?studentId=${studentId}&doc=id_card`}>
+        <Link href="/dashboard/cards">
           <Button variant="outline" size="sm" className="gap-1 text-xs h-8">
             <FileText className="w-3.5 h-3.5" /> {L('ID Card', 'الكارنيه')}
           </Button>

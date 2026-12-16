@@ -165,7 +165,6 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Reports Centre',  href: '/dashboard/reports-center',         icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY', 'MARKETING'], perm: [['data_export', 'read'], ['admissions', 'read'], ['financial_reports', 'read']] },
   { name: 'Platform',        href: '/dashboard/admin/platform',         icon: Power,           roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['platform_settings', 'read']] },
   { name: 'Agreements',      href: '/dashboard/admin/agreements',       icon: FileSignature,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['agreements', 'read']] },
-  { name: 'Role Assumptions', href: '/dashboard/admin/role-assumptions', icon: KeyRound,    roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['account_management', 'update']] },
   { name: 'Credential Management', href: '/dashboard/admin/credential-management', icon: KeyRound, roles: ['SUPER_ADMIN'] },
   { name: 'Backups',         href: '/dashboard/admin/backups',          icon: DatabaseBackup,  roles: ['SUPER_ADMIN'] },
   { name: 'Data Health',     href: '/dashboard/data-health',            icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
@@ -283,7 +282,6 @@ export const NAV_ITEMS: NavItem[] = [
 export const TEACHER_NAV_ITEMS: NavItem[] = [
   { name: 'My Students',        href: '/dashboard/teacher/students',          icon: Users },
   { name: 'Student Attendance', href: '/dashboard/teacher/attendance',        icon: ClipboardCheck },
-  { name: 'Import Attendance',  href: '/dashboard/teacher/attendance-import', icon: UploadCloud },
   { name: 'My Announcements',   href: '/dashboard/announcements',     icon: Megaphone },
   { name: 'Tasks & Marks',      href: '/dashboard/teacher/tasks',             icon: ClipboardList },
   { name: 'Daily Scores',       href: '/dashboard/teacher/daily-scores',      icon: Target },

@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react'
+import { ask } from '@/components/ui/confirm-dialog'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -16,7 +17,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { GatherSettings } from '@/components/groups/incomplete/GatherSettings'
 
 type Row = { id: string; scopeType: string; scopeId: string | null; entry: string | null; minStudents: number | null; countPaidOnly: boolean | null; minPartPercent: number | null; alertDays: number | null; nextMonthKeepDays: number | null; startAnyway: boolean | null }
-type Data = { rows: Row[]; options: Record<string, { id: string; name: string; finished?: boolean; ended?: 'COMPLETED' | 'CLOSED' }[]>; canEdit: boolean; canStartAnyway: boolean }
+type Data = { rows: Row[]; options: Record<string, { id: string; name: string; finished?: boolean; ended?: 'COMPLETED' | 'CLOSED' }[]>; canEdit: boolean; canStartAnyway: boolean; finishedCount?: number }
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 const tri = (v: boolean | null) => (v === null ? '' : v ? 'yes' : 'no')
@@ -52,6 +53,15 @@ export default function GroupPoliciesPage() {
     } catch (e) { notify.error((e as Error).message) }
   }
   const del = async (id: string) => { try { await fetchApi(`/api/group-policies?id=${id}`, { method: 'DELETE' }); void qc.invalidateQueries({ queryKey: ['group-policies'] }) } catch (e) { notify.error((e as Error).message) } }
+  // S1013: one press removes every rule on a group that already finished (they only crowd the list)
+  const clearFinished = async () => {
+    const n = data.finishedCount ?? 0
+    if (!(await ask(L(`${n} rule(s) on groups that finished or closed. Running groups are not touched.`, `${n} ${n === 1 ? 'قاعدة' : 'قواعد'} على جروبات خلصت أو اتقفلت. الجروبات الشغالة مش هتتلمس.`), { title: L('Remove the rules of finished groups?', 'تشيل قواعد الجروبات اللي خلصت؟'), yes: L('Remove', 'شيل'), danger: true }))) return
+    try {
+      const r = await fetchApi<{ removed: number }>('/api/group-policies?finished=1', { method: 'DELETE' })
+      notify.success(L(`Removed ${r.removed}`, `اتشال ${r.removed}`)); void qc.invalidateQueries({ queryKey: ['group-policies'] })
+    } catch (e) { notify.error((e as Error).message) }
+  }
   const describe = (r: Row) => [
     r.entry ? (r.entry === 'AFTER_PAYMENT' ? L('joins after payment', 'الدخول بعد الدفع') : L('joins at once', 'الدخول على طول')) : null,
     r.minStudents ? L(`minimum ${r.minStudents} to start`, `أقل عدد للبداية ${r.minStudents}`) : null,
@@ -68,6 +78,12 @@ export default function GroupPoliciesPage() {
         <h1 className="text-2xl font-bold text-slate-900">{L('Group policies', 'سياسة الجروبات')}</h1>
         <p className="mt-1 text-sm text-slate-600">{L('How students enter a group and when a group may start. Without a rule: they join at once and there is no minimum. A more specific rule wins (group > level > course > track > branch > company), field by field.', 'الطالب بيدخل الجروب إزاي، والجروب يبدأ إمتى. من غير قاعدة: الدخول على طول ومفيش حد أدنى. القاعدة الأدق بتكسب (جروب > مستوى > كورس > تراك > فرع > الشركة)، خانة خانة.')}</p>
       </div>
+      {data.canEdit && (data.finishedCount ?? 0) > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="finished-rules">
+          <span className="text-amber-900">{L(`${data.finishedCount} rule(s) are on groups that already finished.`, `${data.finishedCount} ${data.finishedCount === 1 ? 'قاعدة' : 'قواعد'} على جروبات خلصت خلاص.`)}</span>
+          <button type="button" onClick={() => void clearFinished()} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900">{L('Remove the rules of finished groups', 'شيل قواعد الجروبات اللي خلصت')}</button>
+        </div>
+      ) : null}
       <section className="rounded-xl border border-slate-200 bg-white">
         {data.rows.length ? (
           <ul className="divide-y divide-slate-100">{data.rows.map((r) => (

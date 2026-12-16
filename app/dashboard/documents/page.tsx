@@ -15,6 +15,7 @@ import { uploadPaper } from '@/lib/student-papers/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import QRCode from 'qrcode'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -180,7 +181,8 @@ export default function DocumentsPage() {
   })
   const docHierarchy = useAcademicHierarchy(docScope, setDocScope, { mode: 'admin' })
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null)
-  const [docType, setDocType] = useState<DocumentType>('id_card')
+  // 950 (owner 16/12): ONE student card = the ID cards page; this screen opens on the enrolment letter
+  const [docType, setDocType] = useState<DocumentType>('bonafide')
   const isTeacherDoc = docType === 'teacher_id_card' || docType === 'teacher_experience' || docType === 'teacher_profile'
   const isAdministrationDoc = docType === 'super_admin_card' || docType === 'account_manager_card'
   const isStaffDoc = isTeacherDoc || isAdministrationDoc
@@ -263,6 +265,15 @@ export default function DocumentsPage() {
     () => selectedStudent ? getCanonicalStudentClassSection(selectedStudent) : '—',
     [selectedStudent],
   )
+  // 950 (owner 16/12): the enrolment letter says what is true — course, level, group, place and the start day
+  const letterQ = useQuery({
+    queryKey: ['enrolment-letter', selectedStudent?.id],
+    queryFn: () => fetchApi<{ group: string | null; course: string | null; level: string | null; place: string | null; since: string | null }>(`/api/students/${selectedStudent!.id}/enrolment-letter`),
+    enabled: !!selectedStudent?.id && docType === 'bonafide' && !isStudent,
+    retry: false,
+  })
+  const letter = letterQ.data ?? null
+  const letterDay = (d: string | null | undefined) => d ? new Date(`${d}T00:00:00Z`).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null
   const previewStyles: CSSProperties = {
     width: `${previewWidth}px`,
     minWidth: `${previewWidth}px`,
@@ -337,7 +348,7 @@ export default function DocumentsPage() {
         const s = raw?.data ?? raw
         if (s?.id) {
           setSelectedStudent(s as Student)
-          if (preselectDoc && ['id_card', 'student_profile', 'bonafide', 'birthday', 'result_card', 'performance_card'].includes(preselectDoc)) {
+          if (preselectDoc && ['student_profile', 'bonafide', 'birthday', 'result_card', 'performance_card'].includes(preselectDoc)) {
             setDocType(preselectDoc)
           }
           setSearch(s.registrationNumber)
@@ -357,7 +368,7 @@ export default function DocumentsPage() {
         const s = (raw as { data?: Student })?.data ?? (raw as Student)
         if (s?.id) {
           setSelectedStudent(s)
-          if (preselectDoc && ['id_card', 'student_profile', 'bonafide', 'birthday', 'result_card', 'performance_card', 'reports'].includes(preselectDoc)) {
+          if (preselectDoc && ['student_profile', 'bonafide', 'birthday', 'result_card', 'performance_card', 'reports'].includes(preselectDoc)) {
             setDocType(preselectDoc)
           }
           setSearch(s.registrationNumber)
@@ -783,16 +794,14 @@ export default function DocumentsPage() {
             <CardContent className="pt-3 sm:pt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-2">
               {!isStudent && (
                 <>
-                  <button
-                    onClick={() => setDocType('id_card')}
-                    className={`flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-lg border text-[10px] sm:text-xs font-bold transition-all ${
-                      docType === 'id_card'
-                        ? 'bg-indigo-600/5 text-indigo-700 border-indigo-500 shadow-sm shadow-indigo-50'
-                        : 'bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                    }`}
+                  <Link
+                    href="/dashboard/cards"
+                    data-testid="docs-cards-link"
+                    className="flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-lg border text-[10px] sm:text-xs font-bold transition-all bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                   >
                     <User className="w-4 h-4 sm:w-5 sm:h-5 mb-1" /> <span>{L('ID Card', 'كارنيه')}</span>
-                  </button>
+                    <span className="text-[9px] font-normal text-gray-400">{L('on the ID cards page', 'من صفحة الكارنيهات')}</span>
+                  </Link>
               <button
                 onClick={() => setDocType('birthday')}
                 className={`flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-lg border text-[10px] sm:text-xs font-bold transition-all ${
@@ -1419,176 +1428,7 @@ export default function DocumentsPage() {
                       color: '#111827',
                     }}
                   >
-                {/* ─── 1. ID CARD PREVIEW (CR80 ATM FORMAT 680×428) ───────────────────── */}
-                {docType === 'id_card' && selectedStudent && (
-                  <div data-document-page className="flex flex-col gap-8 p-0 bg-transparent items-center" style={{ width: '680px' }}>
-                    {/* Front Face */}
-                    <div
-                      id="id-card-template-front"
-                      className="w-[680px] h-[428px] bg-white shrink-0 rounded-[20px] shadow-lg relative flex flex-row border-[3px] border-[#a7f3d0] overflow-hidden"
-                      style={{ width: '680px', height: '428px', fontFamily: 'Arial, sans-serif', color: '#111827', boxSizing: 'border-box' }}
-                      data-card="front"
-                      data-pdf-width="680"
-                      data-pdf-height="428"
-                      data-pdf-physical-width="85.6"
-                      data-pdf-physical-height="54"
-                      data-pdf-physical-unit="mm"
-                    >
-                      {/* Left Sidebar Accent */}
-                      <div className="w-[18px] h-[428px] bg-[#1e3a8a] shrink-0 z-20 relative" />
-                      
-                      {/* Main Front Content */}
-                      <div className="w-[452px] flex flex-col pt-7 pb-6 pl-8 pr-6 relative z-10 h-[428px] bg-[#f8fafc]">
-                        
-                        {/* Header: Logo and Institute Name */}
-                        <div className="flex items-center border-b-2 border-[#bfdbfe] pb-4 mb-5 relative z-10 shrink-0">
-                          <div className="w-[54px] h-[54px] flex items-center justify-center shrink-0 bg-white rounded-xl shadow-sm border border-[#dbeafe] p-1.5 mr-4">
-                            <AcademyLogo className="w-full h-full text-[#1e3a8a]" />
-                          </div>
-                          <div className="flex flex-col w-[330px]">
-                            <h2 className="text-[24px] font-black tracking-tight text-[#1e3a8a] leading-[1.2] m-0 uppercase whitespace-nowrap">TechNova</h2>
-                            <span className="text-[11px] uppercase tracking-[0.2em] font-bold text-[#2563eb] leading-[1.2] mt-1 block whitespace-nowrap">{L('Student ID card', 'كارنيه طالب')}</span>
-                          </div>
-                        </div>
-
-                        {/* Details Table (Html2canvas Safe) */}
-                        <div className="flex flex-col gap-[12px] text-[14px] font-bold text-[#1f2937] relative z-10 flex-1 w-full">
-                          <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Name', 'الاسم')}</div>
-                             <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
-                             <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudent.firstName} {selectedStudent.lastName}</div>
-                          </div>
-                          <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">ID No.</div>
-                             <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
-                             <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">TN-{new Date().getFullYear().toString().slice(-2)}-{selectedStudent.registrationNumber.slice(-4)}</div>
-                          </div>
-                          <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Group', 'الجروب')}</div>
-                             <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
-                             <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{selectedStudentClassSection}</div>
-                          </div>
-                          <div className="flex items-start">
-                             <div className="w-[90px] text-[#6b7280] uppercase tracking-wider text-[11px] font-bold leading-[1.2] pt-[2px]">{L('Year', 'السنة')}</div>
-                             <div className="text-[#93c5fd] font-normal mr-3 leading-[1.2] pt-[2px]">:</div>
-                             <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-[280px] break-words">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</div>
-                          </div>
-                        </div>
-
-                        {/* Footer Functional */}
-                        <div className="mt-auto flex justify-between items-end relative z-10 w-full shrink-0">
-                            <div className="block">
-                               <div className="text-[10px] text-[#6b7280] font-bold leading-[1.2] mb-1 block">{L('Issued:', 'صدر:')}</div>
-                               <div className="text-[13px] font-black text-[#1e3a8a] leading-[1.2] whitespace-nowrap block">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
-                            </div>
-                            <div className="block text-center">
-                                <div className="w-[130px] border-b-[2px] border-[#1e3a8a] pb-2 mx-auto mb-2">
-                                   <span className="font-serif italic text-[#1e3a8a] text-[13px] leading-[1.2] block">{L('Issued by the system', 'صادر من السيستم')}</span>
-                                </div>
-                                <span className="text-[9px] uppercase font-bold text-[#6b7280] tracking-widest leading-[1.2] block">{L('Director', 'المدير')}</span>
-                            </div>
-                        </div>
-                      </div>
-
-                      {/* Right Panel Avatar */}
-                      <div className="w-[210px] bg-[#1e3a8a] shrink-0 relative flex flex-col items-center justify-center z-20">
-                         {/* Avatar Box */}
-                         <div className="relative z-10 flex flex-col items-center w-full px-6">
-                           <div className="w-[150px] h-[190px] rounded-[14px] p-[6px] bg-[#2563eb] border border-[#3b82f6] shadow-xl relative flex items-center justify-center">
-                            <div className="w-full h-full rounded-[8px] overflow-hidden bg-[#f8fafc] border-[3px] border-white relative shadow-inner">
-                              <img
-                                src={profilePictureDataUrl || getAvatarDataUrl(selectedStudent.firstName, selectedStudent.lastName, '#1e3a8a')}
-                                alt={`${selectedStudent.firstName} ${selectedStudent.lastName}`}
-                                className="w-full h-full object-cover relative z-10"
-                                crossOrigin="anonymous"
-                              />
-                            </div>
-                           </div>
-                           <div className="mt-6 bg-white text-[#1e3a8a] px-6 py-2 rounded-full text-[13px] font-black uppercase tracking-widest shadow-lg leading-[1.2] border border-[#dbeafe]">
-                             {L('Student', 'طالب')}
-                           </div>
-                         </div>
-                      </div>
-                    </div>
-
-                    {/* Back Face */}
-                    <div
-                      id="id-card-template-back"
-                      className="w-[680px] h-[428px] bg-white shrink-0 rounded-[20px] shadow-lg relative flex flex-row border-[3px] border-[#cbd5e1] overflow-hidden"
-                      style={{ width: '680px', height: '428px', fontFamily: 'Arial, sans-serif', boxSizing: 'border-box' }}
-                      data-card="back"
-                      data-pdf-width="680"
-                      data-pdf-height="428"
-                      data-pdf-physical-width="85.6"
-                      data-pdf-physical-height="54"
-                      data-pdf-physical-unit="mm"
-                    >
-                      {/* Left Panel Verification Area */}
-                      <div className="w-[210px] bg-[#f8fafc] flex flex-col items-center justify-center p-6 relative border-r-2 border-[#dbeafe] z-20 shrink-0 h-[428px]">
-                          {/* Top decorative line */}
-                          <div className="absolute top-0 left-0 w-full h-1.5 bg-[#1e3a8a]" />
-                          
-                          <div className="w-[130px] h-[130px] bg-white p-2.5 border-[3px] border-[#dbeafe] rounded-2xl shadow-sm flex items-center justify-center relative mb-5">
-                            {qrCodeDataUrl ? (
-                              <img src={qrCodeDataUrl} alt="Attendance QR Code" className="w-full h-full object-contain" />
-                            ) : (
-                              <div className="w-full h-full bg-gray-50 flex items-center justify-center rounded-xl border border-dashed border-[#d1d5db]">
-                                <span className="text-[10px] text-[#9ca3af] font-medium text-center">{L('Attendance QR not available', 'QR الحضور مش متاح')}</span>
-                              </div>
-                            )}
-                          </div>
-                          <div className="w-[160px] bg-[#1e3a8a] text-white px-4 py-2.5 rounded-lg text-center shadow-md border border-[#1e40af]">
-                            <span className="text-[10px] font-black tracking-[0.2em] uppercase block leading-[1.2]">{L('Scan for attendance', 'امسح للحضور')}</span>
-                            <span className="text-[8px] font-medium text-[#bfdbfe] mt-1 block opacity-90 leading-[1.2]">{L('Student attendance card', 'كارت حضور الطالب')}</span>
-                          </div>
-                      </div>
-
-                      {/* Content Container */}
-                      <div className="w-[470px] flex flex-col py-8 px-8 relative bg-white z-10 h-[428px]">
-                         <div className="relative z-10 flex flex-col h-full w-full">
-                            
-                            {/* Information Table */}
-                            <div className="block w-full pt-2">
-                                <div className="block w-full mb-6">
-                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Parent name', 'اسم ولي الأمر')}</div>
-                                    <div className="text-[#0f172a] font-black text-[15px] leading-[1.2] w-full break-words block">{selectedStudent.fatherName || 'Not Provided'}</div>
-                                </div>
-                                
-                                <div className="flex flex-row w-full gap-[30px] mb-6">
-                                    <div className="block w-[160px]">
-                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Parent mobile', 'موبايل ولي الأمر')}</div>
-                                        <div className="text-[#0f172a] font-black text-[14px] leading-[1.2] w-full block">—</div>
-                                    </div>
-                                    <div className="block w-[160px]">
-                                        <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Address', 'العنوان')}</div>
-                                        <div className="text-[#0f172a] font-black text-[14px] leading-[1.2] w-full block">{L('El Kawthar, Hurghada', 'الكوثر، الغردقة')}</div>
-                                    </div>
-                                </div>
-
-                                <div className="block w-full">
-                                    <div className="text-[#9ca3af] uppercase tracking-wider text-[10px] font-bold leading-[1.2] mb-1.5 block">{L('Home address', 'عنوان السكن')}</div>
-                                    <div className="text-[#0f172a] font-bold text-[13px] leading-[1.4] w-full break-words block">{L('El Kawthar, Hurghada', 'الكوثر، الغردقة')}</div>
-                                </div>
-                            </div>
-                            
-                            {/* Important Note Box */}
-                            <div className="mt-auto pt-5 w-full">
-                                <div className="bg-[#eff6ff] border border-[#dbeafe] rounded-xl p-4 w-full">
-                                    <div className="flex items-center mb-2">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-[#ef4444] mr-2" />
-                                        <div className="text-[11px] uppercase font-black tracking-widest text-[#1e3a8a] leading-[1.2]">{L('Important', 'مهم')}</div>
-                                    </div>
-                                    <p className="text-[10px] text-[#4b5563] leading-[1.5] font-medium m-0 p-0 w-full">
-                                        This identity card is the property of <strong className="text-[#1f2937]">TechNova</strong>. It must be carried during academy hours and presented upon request. If found, please return it to the administration office immediately or contact the academy helpline.
-                                    </p>
-                                </div>
-                            </div>
-
-                         </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {/* 950 (owner 16/12): the student ID card lives only on /dashboard/cards */}
 
                 {/* ─── 2. BIRTHDAY CERTIFICATE PREVIEW ────────────────────── */}
                 {docType === 'birthday' && selectedStudent && (
@@ -1603,7 +1443,7 @@ export default function DocumentsPage() {
                 )}
 
                 {/* ─── 3. BONAFIDE CERTIFICATE PREVIEW ────────────────────── */}
-                {docType === 'bonafide' && selectedStudent && (
+                {docType === 'bonafide' && selectedStudent && !letterQ.isLoading && (
                   <div
                     data-document-page
                     data-pdf-width="794"
@@ -1692,35 +1532,29 @@ export default function DocumentsPage() {
                         <p>
                           نشهد بأن <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>، {selectedStudent.gender === 'FEMALE' ? 'ولي أمرها' : 'ولي أمره'} <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>، رقم القيد <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>، {selectedStudent.gender === 'FEMALE' ? 'طالبة' : 'طالب'} في TechNova.
                         </p>
-                        <p>
-                          {selectedStudentClassSection && selectedStudentClassSection !== '—'
-                            ? <>{selectedStudent.gender === 'FEMALE' ? 'الطالبة حاليًا في جروب' : 'الطالب حاليًا في جروب'} <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong></>
-                            : (selectedStudent.gender === 'FEMALE' ? 'الطالبة مسجّلة عندنا' : 'الطالب مسجّل عندنا')} برقم قيد <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> للعام <strong className="font-black text-gray-900">{new Date().getFullYear()}–{new Date().getFullYear() + 1}</strong>.
+                        <p data-testid="letter-facts">
+                          {letter?.group
+                            ? <>{selectedStudent.gender === 'FEMALE' ? 'بتدرس حاليًا' : 'بيدرس حاليًا'}{letter.course ? <> كورس <strong className="font-black text-gray-900">{letter.course}</strong></> : null}{letter.level ? <> — مستوى <strong className="font-black text-gray-900">{letter.level}</strong></> : null} في جروب <strong className="font-black text-gray-900">{letter.group}</strong>{letter.place ? <> ({letter.place})</> : null}</>
+                            : <>{selectedStudent.gender === 'FEMALE' ? 'مسجّلة عندنا' : 'مسجّل عندنا'}</>}
+                          {letterDay(letter?.since) ? <>، من يوم <strong className="font-black text-gray-900">{letterDay(letter?.since)}</strong></> : null}.
                         </p>
                         <p>
-                          {selectedStudent.gender === 'FEMALE' ? 'وخلال فترة دراستها عندنا كانت مجتهدة ومنضبطة وأخلاقها كويسة، وسلوكها ممتاز.' : 'وخلال فترة دراسته عندنا كان مجتهد ومنضبط وأخلاقه كويسة، وسلوكه ممتاز.'}
-                        </p>
-                        <p>
-                          {selectedStudent.gender === 'FEMALE' ? 'الشهادة دي صادرة بناءً على طلب الطالبة للتحقق الرسمي، ونتمنى لها كل التوفيق في دراستها.' : 'الشهادة دي صادرة بناءً على طلب الطالب للتحقق الرسمي، ونتمنى له كل التوفيق في دراسته.'}
+                          {selectedStudent.gender === 'FEMALE' ? 'الإفادة دي صادرة بناءً على طلبها لتقديمها لمن يهمه الأمر.' : 'الإفادة دي صادرة بناءً على طلبه لتقديمها لمن يهمه الأمر.'}
                         </p>
                         </>) : (<>
                         <p>
                           This is to certify that <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.firstName} {selectedStudent.lastName}</strong>,{' '}
-                          son / daughter of Mr. <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>, registration number{' '}
-                          <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>, is a bonafide student of TechNova.
+                          whose parent is <strong className="font-black text-[#1e3a8a] text-[14px] underline decoration-2 underline-offset-4 decoration-[#1e3a8a]">{selectedStudent.fatherName || '__________________'}</strong>, registration number{' '}
+                          <strong className="font-black text-gray-900">{selectedStudent.registrationNumber}</strong>, is a student of TechNova.
+                        </p>
+                        <p data-testid="letter-facts">
+                          {letter?.group
+                            ? <>{selectedStudent.gender === 'FEMALE' ? 'She' : 'He'} is currently studying{letter.course ? <> <strong className="font-black text-gray-900">{letter.course}</strong></> : null}{letter.level ? <> — level <strong className="font-black text-gray-900">{letter.level}</strong></> : null} in the group <strong className="font-black text-gray-900">{letter.group}</strong>{letter.place ? <> ({letter.place})</> : null}</>
+                            : <>{selectedStudent.gender === 'FEMALE' ? 'She' : 'He'} is registered with us</>}
+                          {letterDay(letter?.since) ? <>, since <strong className="font-black text-gray-900">{letterDay(letter?.since)}</strong></> : null}.
                         </p>
                         <p>
-                          The student is currently active in <strong className="font-black text-gray-900">{selectedStudentClassSection}</strong>{' '}
-                          under Registration Number <strong className="font-black font-mono text-[#1e3a8a]">{selectedStudent.registrationNumber}</strong> for the academic session{' '}
-                          <strong className="font-black text-gray-900">{new Date().getFullYear()}&ndash;{new Date().getFullYear() + 1}</strong>.
-                        </p>
-                        <p>
-                          During his/her study period in this institution, we have found him/her to be hardworking, disciplined,{' '}
-                          and well-mannered. His/her character and conduct have been exemplary.
-                        </p>
-                        <p>
-                          This certificate is issued at the request of the student for official verification and record purposes.{' '}
-                          {L('We wish him/her the best in all future studies.', 'ونتمنى له كل التوفيق.')}
+                          This letter is issued at {selectedStudent.gender === 'FEMALE' ? 'her' : 'his'} request, to whom it may concern.
                         </p>
                         </>)}
                       </div>

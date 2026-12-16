@@ -565,7 +565,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                           <UserCircle className="w-4 h-4" /> {L('Profile', 'الملف')}
                         </Button>
                       </Link>
-                      <Link href={`/dashboard/documents?studentId=${student.id}&doc=id_card`}>
+                      <Link href="/dashboard/cards">
                         <Button variant="outline" size="sm" className="gap-2">
                           <FileText className="w-4 h-4" /> {L('ID Card', 'الكارنيه')}
                         </Button>

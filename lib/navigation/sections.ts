@@ -15,7 +15,7 @@ export type HubKey = (typeof HUB_KEYS)[number]
 export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = [
   { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'Tasks & Projects', 'My Calendar', 'My Schedule', 'My Substitutions', 'My Certificates', 'One-to-One Requests', 'Owner Board', 'User Guide'] },
   { key: 'admissions', en: 'Customers & registration', ar: 'العملاء والتسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Admissions', 'Family Accounts', 'Track & Placement Tests', 'Forms', 'Enrolment Codes', 'Landing Leads', 'Schools'] },
-  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'Import Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Pickup', 'Waiting List', 'Renewals', 'Who May Leave', 'Follow-ups', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
+  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Pickup', 'Waiting List', 'Renewals', 'Who May Leave', 'Follow-ups', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
   { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Courses', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'All Certificates', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Learning Follow-up', 'Education Stats', 'Grading Weights'] },
   { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Closed Lessons', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
   { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation'] },
@@ -26,7 +26,7 @@ export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = 
 /** S315: look-alike pages = ONE tab; the first page the person may open leads, the others switch inside it. */
 export const MERGES: string[][] = [
   ['All Staff', 'Staff Directory'],
-  ['Attendance', 'Student Attendance', 'Import Attendance'],
+  ['Attendance', 'Student Attendance'],
   ['Level Results', 'LMS Results'],
   ['Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management'],
 ]
@@ -36,7 +36,7 @@ export const MAX_TABS = 8
 
 /** Old template screens (replaced by newer TechNova screens) — not in the menu; Super Admin opens them from Settings. */
 export const LEGACY_LINKS: { name: string; href: string }[] = [
-  { name: 'Admin Workspace', href: '/dashboard/admin' }, { name: 'Role Assumptions', href: '/dashboard/admin/role-assumptions' },
+  { name: 'Admin Workspace', href: '/dashboard/admin' },
   { name: 'Classes (Legacy)', href: '/dashboard/classes' }, { name: 'Class Attendance (Legacy)', href: '/dashboard/attendance/legacy' },
   { name: 'Exams', href: '/dashboard/exams' }, { name: 'Results', href: '/dashboard/results' }, { name: 'Report Cards', href: '/dashboard/report-cards' },
   { name: 'Promotions', href: '/dashboard/promotions' }, { name: 'Timetable', href: '/dashboard/timetable' }, { name: 'Academic Engine', href: '/dashboard/academic' },

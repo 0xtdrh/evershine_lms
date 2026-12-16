@@ -1,7 +1,7 @@
 /**
  * GET    /api/group-policies — six phases E: how students enter groups and when groups may start, per scope (+ names to choose).
  * PUT    /api/group-policies — add / change one rule (Super Admin / Admin; "start anyway" is the Super Admin's switch).
- * DELETE /api/group-policies?id= — remove one.
+ * DELETE /api/group-policies?id= — remove one. ?finished=1 (S1013) — remove every rule on a group that finished / closed / is gone.
  */
 
 import { checkPermission } from '@/lib/rbac'
@@ -37,6 +37,15 @@ async function names(ruleGroupIds: string[] = []) {
   }
 }
 
+/** S1013: rules on a group that is no longer running (finished, closed, cancelled or deleted). «Start anyway» rows stay unless Super Admin. */
+async function finishedGroupRuleIds(superAdmin: boolean): Promise<string[]> {
+  const rows = await prisma.groupPolicy.findMany({ where: { scopeType: 'GROUP', scopeId: { not: null } }, select: { id: true, scopeId: true, startAnyway: true } })
+  if (!rows.length) return []
+  const running = await prisma.classSection.findMany({ where: { id: { in: rows.map((r) => r.scopeId as string) }, status: 'ACTIVE', isActive: true, cancelledAt: null }, select: { id: true } })
+  const live = new Set(running.map((g) => g.id))
+  return rows.filter((r) => !live.has(r.scopeId as string) && (superAdmin || r.startAnyway === null)).map((r) => r.id)
+}
+
 export async function GET() {
   const { session, error } = await requireSession()
   if (error || !session) return error!
@@ -45,7 +54,8 @@ export async function GET() {
   if (denied) return denied
   const rows = await prisma.groupPolicy.findMany({ orderBy: { createdAt: 'asc' } })
   const options = await names(rows.filter((r) => r.scopeType === 'GROUP' && r.scopeId).map((r) => r.scopeId as string))
-  return successResponse({ rows, options, canEdit: ['SUPER_ADMIN', 'ADMIN'].includes(session.user.role), canStartAnyway: session.user.role === 'SUPER_ADMIN' })
+  const finishedCount = (await finishedGroupRuleIds(session.user.role === 'SUPER_ADMIN')).length
+  return successResponse({ rows, options, finishedCount, canEdit: ['SUPER_ADMIN', 'ADMIN'].includes(session.user.role), canStartAnyway: session.user.role === 'SUPER_ADMIN' })
 }
 
 export async function PUT(request: NextRequest) {
@@ -72,6 +82,11 @@ export async function DELETE(request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   if (!checkPermission(session.user.role as never, 'platform_settings', 'update')) return errors.forbidden()
+  if (request.nextUrl.searchParams.get('finished') === '1') {
+    const ids = await finishedGroupRuleIds(session.user.role === 'SUPER_ADMIN')
+    if (ids.length) await prisma.groupPolicy.deleteMany({ where: { id: { in: ids } } })
+    return successResponse({ removed: ids.length })
+  }
   const id = request.nextUrl.searchParams.get('id') ?? ''
   const row = await prisma.groupPolicy.findUnique({ where: { id } })
   if (!row) return errors.notFound('Rule')

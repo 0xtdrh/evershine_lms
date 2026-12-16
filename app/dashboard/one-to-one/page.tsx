@@ -27,6 +27,7 @@ import type { TransferLocks } from '@/lib/groups/transfer-lock'
 import { PLAN_LABEL, quote, type Plan, type PriceRow } from '@/lib/one-to-one/rules'
 import type { OneToOneSettings } from '@/lib/one-to-one/request-rules'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { ask } from '@/components/ui/confirm-dialog'
 
 interface Row {
   id: string; status: string; plan: Plan | null; price: number | null; minutes: number | null
@@ -128,6 +129,15 @@ function List({ canRenew, ar }: { canRenew: boolean; ar: boolean }) {
   const [all, setAll] = useState(false)
   const [move, setMove] = useState<{ groupId: string; studentId: string; name: string } | null>(null)
   const { data, isLoading } = useQuery({ queryKey: ['one-to-one', all], queryFn: () => fetchApi<Row[]>(`/api/one-to-one${all ? '?status=ALL' : ''}`) })
+  // 949 (owner 16/12): nobody is in it any more → close it so the instructor's fixed time is free again
+  const close = useMutation({
+    mutationFn: (id: string) => fetchApi(`/api/one-to-one/${id}/close`, { method: 'POST' }),
+    onSuccess: () => { notify.success(L("Closed — the instructor's time is free", 'اتقفل — ميعاد المدرب فضي')); void qc.invalidateQueries({ queryKey: ['one-to-one'] }) },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  const askClose = async (r: { id: string; teacher: { name: string } | null }) => {
+    if (await ask(L("History, invoices and attendance stay. The instructor's fixed time becomes free for other bookings.", `السجل والفواتير والحضور بيفضلوا زي ما هم. ميعاد ${r.teacher?.name ?? 'المدرب'} الثابت يفضى لحجوزات تانية.`), { title: L("Close the booking and free the instructor's time?", 'تقفل الحجز وتفضّي ميعاد المدرب؟'), yes: L('Close it', 'اقفله') })) close.mutate(r.id)
+  }
   const renew = useMutation({
     mutationFn: ({ id, carry }: { id: string; carry?: boolean }) => fetchApi(`/api/one-to-one/${id}/renew`, { method: 'POST', body: JSON.stringify({ carry }) }),
     onSuccess: () => { notify.success(L('Next cycle made', 'الدورة الجاية اتعملت')); qc.invalidateQueries({ queryKey: ['one-to-one'] }) },
@@ -153,6 +163,7 @@ function List({ canRenew, ar }: { canRenew: boolean; ar: boolean }) {
             {canRenew && r.status === 'ACTIVE' && r.finished && <Button size="sm" disabled={renew.isPending} onClick={() => renew.mutate({ id: r.id })}>{L('Make the next cycle', 'اعمل الدورة الجاية')}</Button>}
             {canRenew && !r.finished && r.canCarry && <Button size="sm" disabled={renew.isPending} onClick={() => renew.mutate({ id: r.id, carry: true })}>{L(`Next cycle, carrying ${r.sessionsLeft} left`, `الدورة الجاية وترحيل ${r.sessionsLeft} باقية`)}</Button>}
             {!!r.carried && <span className="text-xs text-slate-500">{L(`${r.carried} carried`, `${r.carried} مترحّلة`)}</span>}
+            {canRenew && r.status === 'ACTIVE' && !r.students.length && <Button size="sm" variant="outline" data-testid="close-one-to-one" disabled={close.isPending} onClick={() => void askClose(r)}>{L("Close the booking and free the instructor's time", 'اقفل الحجز وفضّي ميعاد المدرب')}</Button>}
             {canRenew && r.status === 'ACTIVE' && r.students.map((s) => <Button key={s.id} size="sm" variant="outline" onClick={() => setMove({ groupId: r.id, studentId: s.id, name: s.name })}>{L(`Move ${s.name} to a group`, `انقل ${s.name} لجروب`)}</Button>)}
           </div>
           {r.released && <p className="w-full text-xs font-semibold text-rose-700">{L('The fixed time was released: set a new one below.', 'الميعاد الثابت اتلغى: حدد ميعاد جديد تحت.')}</p>}

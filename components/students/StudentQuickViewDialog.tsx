@@ -177,7 +177,7 @@ export function StudentQuickViewDialog({
                 </Link>
               )}
               {(isAdmin || isStudentUser) && (
-                <Link href={`/dashboard/documents?studentId=${student.id}&doc=id_card`}>
+                <Link href="/dashboard/cards">
                   <Button size="sm" variant="outline" className="gap-1.5">
                     <FileText className="h-3.5 w-3.5" /> {L('ID Card', 'الكارنيه')}
                   </Button>

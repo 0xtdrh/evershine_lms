@@ -49,6 +49,9 @@ export function PageControl({ page, setPage, defaults, disabled, children }: { p
         <Panel title={L('Price', 'السعر')}>
           <Switch on={c.familyPrice} disabled={disabled} onChange={(familyPrice) => set({ familyPrice })} label={L('Families see the price on the course page', 'الأهالي يشوفوا السعر في صفحة الكورس')} hint={L('Off = it shows only when they choose a time to book. The website never shows a price.', 'مقفول = يظهر وهم بيختاروا الميعاد بس. الموقع مابيعرضش أسعار خالص.')} />
         </Panel>
+        <Panel title={L('Recorded version', 'نسخة مسجّلة')}>
+          <Switch on={c.recordedSoon} disabled={disabled} onChange={(recordedSoon) => set({ recordedSoon })} label={L('We will make it recorded soon', 'هنعمله مسجّل قريب')} hint={L('On = families see «Recorded: soon» on the course card until the recorded course opens.', 'مفتوح = الأهالي يشوفوا «مسجّل: قريبًا» على كارت الكورس لحد ما المسجّل يفتح.')} />
+        </Panel>
       </div>
       <div className="space-y-4">
         <Panel title={L('Sections of the page and their order', 'أقسام الصفحة وترتيبها')}>

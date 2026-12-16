@@ -348,3 +348,16 @@ export async function changeOneToOne(user: Who, groupId: string, i: ChangeInput)
   if (i.slots) await prisma.oneToOneEvent.updateMany({ where: { classSectionId: groupId, kind: 'RELEASE', state: 'OPEN' }, data: { state: 'DONE' } })
   return { changed: true }
 }
+
+// ── 949 (owner 16/12): the student left → close it and free the instructor's time ──────────────────────────────────
+
+/** A One-to-One nobody learns in any more: status COMPLETED (history, invoices and attendance stay) so its fixed time stops holding
+ *  the instructor (every busy check reads ACTIVE groups). Refused while a student is still in it — move or stop the student first. */
+export async function closeOneToOne(user: Who, groupId: string) {
+  await assertOneToOne(user, groupId)
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { status: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } } })
+  if (!g || g.status !== 'ACTIVE') throw new OneToOneError('This One-to-One is already closed · الـ One-to-One ده مقفول خلاص', 409)
+  if (g._count.enrollments > 0) throw new OneToOneError('A student is still in it: move or stop the student first · لسه فيه طالب: انقله أو وقّفه الأول', 409)
+  await prisma.classSection.update({ where: { id: groupId }, data: { status: 'COMPLETED' } })
+  return { closed: true }
+}

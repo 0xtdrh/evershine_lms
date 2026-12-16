@@ -25,7 +25,7 @@ const ROLE_ONLY: Record<string, string> = {
 
 const ROLES = Object.keys(M)
 /** The links that were role-only before piece د (their old role list is kept next to the new permission). */
-const CONVERTED = ['Admin Workspace', 'Temporary Permissions', 'Notifications', 'Settings Centre', 'Reports Centre', 'Role Assumptions', 'Attendance Report',
+const CONVERTED = ['Admin Workspace', 'Temporary Permissions', 'Notifications', 'Settings Centre', 'Reports Centre', 'Attendance Report',
   'Staff Attendance', 'Exams', 'Results', 'Announcements', 'Documents', 'Certificate Designer', 'Certificate Reveal', 'Campuses', 'Academic Engine',
   'Grading Weights', 'Courses', 'Instructor Performance', 'Groups Financials', 'Absence Requests', 'Substitute Reconciliation', 'Promotions', 'Report Cards']
 

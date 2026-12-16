@@ -24,11 +24,15 @@ export interface CentreCard {
 
 const FORMAT: Record<string, [string, string]> = { excel: ['Excel', 'Excel'], pdf: ['PDF', 'PDF'], print: ['Print', 'طباعة'] }
 
-export function CardCentre({ icon: Icon, title, subtitle, searchHint, groups, cards }: {
+export function CardCentre({ icon: Icon, title, subtitle, searchHint, groups, cards, top, hidden }: {
   icon: React.ComponentType<{ className?: string }>
   title: [string, string]; subtitle: [string, string]; searchHint: [string, string]
   groups: { key: string; en: string; ar: string }[]
   cards: CentreCard[]
+  /** shown under the title (S1014 rules in one line) */
+  top?: React.ReactNode
+  /** card keys not to show (947: «Initial setup» once the company works) */
+  hidden?: string[]
 }) {
   const ar = useI18n().locale === 'ar'
   const { role, can, ready } = useMyPermissions()
@@ -40,7 +44,7 @@ export function CardCentre({ icon: Icon, title, subtitle, searchHint, groups, ca
     staleTime: 5 * 60 * 1000,
   })
   const isOff = (c: CentreCard) => !!c.module && platform?.modules?.[c.module] === false
-  const all = visibleCards(cards, role, can).filter((c) => matchesCard(q, c))
+  const all = visibleCards(cards, role, can).filter((c) => !hidden?.includes(c.key) && matchesCard(q, c))
   const shown = all.filter((c) => !isOff(c))
   const off = all.filter(isOff)
   const cardLink = (c: CentreCard, muted = false) => (
@@ -68,6 +72,7 @@ export function CardCentre({ icon: Icon, title, subtitle, searchHint, groups, ca
           <Input value={q} onChange={(e) => setQ(e.target.value)} className="ps-8" placeholder={L(...searchHint)} />
         </div>
       </div>
+      {top}
       {!ready && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{L('Loading…', 'بيحمّل…')}</p>}
       {ready && !all.length && <p className="text-sm text-slate-500">{L('Nothing with that name.', 'مفيش حاجة بالاسم ده.')}</p>}
       {groups.map((g) => {

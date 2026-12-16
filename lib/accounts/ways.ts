@@ -1,7 +1,7 @@
 /**
  * W01 (owner 15/12): on a family's course card, EVERY way the course is taught and where it stands for them:
  * at a branch (which branches: a group with a seat, or full → the waiting list), live online (a group / the waiting list),
- * recorded (open now / soon). Only the places this family may book (W20: a partner's family sees that partner's places).
+ * recorded (open now / soon — S1033: soon only when the course page says so). Only the places this family may book (W20: a partner's family sees that partner's places).
  * Never times, instructors or prices (those are in the booking window).
  */
 import { prisma } from '@/lib/prisma'
@@ -14,7 +14,7 @@ export interface CourseWays {
   online: WayState | null
   recorded: WayState | null
 }
-type Course = { courseIds: string[]; modes: { online: boolean; recorded: boolean; branch: boolean }; allowedModes?: { online: boolean; recorded: boolean; branch: boolean } }
+type Course = { courseIds: string[]; modes: { online: boolean; recorded: boolean; branch: boolean }; allowedModes?: { online: boolean; recorded: boolean; branch: boolean }; control?: { recordedSoon?: boolean } }
 
 export async function courseWays(courses: Course[], partnerId: string | null): Promise<CourseWays[]> {
   const only = await partnerOnlyFor(partnerId)
@@ -37,7 +37,8 @@ export async function courseWays(courses: Course[], partnerId: string | null): P
     return {
       branch: places.size ? [...places.entries()].map(([place, state]) => ({ place, state })) : allowed.branch ? 'WAITING' : null,
       online: online.some((g) => free.get(g.id)) ? 'OPEN' : allowed.online ? 'WAITING' : null,
-      recorded: c.modes.recorded ? 'OPEN' : allowed.recorded ? 'SOON' : null,
+      // S1033: «soon» only when the owner ticked it on this course (allowed alone was on every course)
+      recorded: c.modes.recorded ? 'OPEN' : allowed.recorded && c.control?.recordedSoon ? 'SOON' : null,
     }
   })
 }
