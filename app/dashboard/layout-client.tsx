@@ -761,7 +761,24 @@ function NotificationBell() {
       CURRICULUM_REVIEW: { label: 'Curriculum', className: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
       REFERRAL_UPDATE:   { label: 'Referral', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
     }
-    const config = map[type] ?? { label: 'General', className: 'bg-slate-50 text-slate-700 border-slate-100' }
+    // training note 20 (16/12): most new event types had no line here and all showed «عام» — group them by their first word
+    const byPrefix: [RegExp, string, string][] = [
+      [/^BOOKING|^REGISTER|^FAMILY_INVITE/, 'Bookings', 'bg-indigo-50 text-indigo-700 border-indigo-100'],
+      [/^WALLET|^INVOICE|^PAYMENT|^REFUND|^FEE|^MONTH_CLOSE|^PARTNER_MONEY|^NEXT_MONTH_MONEY|^TREASURY|^SALARY/, 'Finance', 'bg-amber-50 text-amber-700 border-amber-100'],
+      [/^COMPLAINT|^SUPPORT/, 'Complaints', 'bg-blue-50 text-blue-700 border-blue-100'],
+      [/^WORK_TASK|^STAFF_FILE/, 'Tasks', 'bg-slate-100 text-slate-700 border-slate-200'],
+      [/^CRM|^PARTNER_REQUEST|^PARTNER_CONTRACT/, 'Customers', 'bg-teal-50 text-teal-700 border-teal-100'],
+      [/^WAITING|^SEAT_OFFER|^GROUP_GATHERING|^GROUP_START/, 'Waiting list', 'bg-orange-50 text-orange-700 border-orange-100'],
+      [/^SESSION_REPORT|^REPORT/, 'Report', 'bg-sky-50 text-sky-700 border-sky-100'],
+      [/^HOLIDAY|^SCHEDULE|^MAKEUP/, 'Schedule', 'bg-cyan-50 text-cyan-700 border-cyan-100'],
+      [/^RENEWAL/, 'Renewal', 'bg-emerald-50 text-emerald-700 border-emerald-100'],
+      [/ATTENDANCE|^ABSENCE|^EXCUSE/, 'Attendance', 'bg-emerald-50 text-emerald-700 border-emerald-100'],
+      [/^PASSPORT|^CERT/, 'Certificate', 'bg-violet-50 text-violet-700 border-violet-100'],
+      [/^FEEDBACK|^RATING|^NPS/, 'Your opinion', 'bg-pink-50 text-pink-700 border-pink-100'],
+      [/WELCOME/, 'Welcome', 'bg-emerald-50 text-emerald-700 border-emerald-100'],
+    ]
+    const hit = byPrefix.find(([re]) => re.test(type))
+    const config = map[type] ?? (hit ? { label: hit[1], className: hit[2] } : { label: 'General', className: 'bg-slate-50 text-slate-700 border-slate-100' })
     // 2026-10-25: category names in Arabic too
     const AR_LABEL: Record<string, string> = {
       Academics: 'الدراسة', Exams: 'امتحانات', 'Daily Scores': 'درجات يومية', Targets: 'أهداف', Attendance: 'الحضور', Timetable: 'المواعيد',
@@ -769,7 +786,7 @@ function NotificationBell() {
       Announcement: 'إعلان', Wallet: 'المحفظة', Excuse: 'عذر', Schedule: 'المواعيد', Certificate: 'شهادة', Report: 'تقرير', 'Next level': 'المستوى الجاي',
       Passport: 'الباسبور', Profile: 'البروفايل', 'Year recap': 'ملخص السنة', 'Session report': 'تقرير الحصة', 'Well done': 'برافو', 'Your opinion': 'رأيك',
       Birthday: 'عيد ميلاد', Birthdays: 'أعياد ميلاد', 'Follow-up': 'متابعة', Summary: 'ملخص', Renewal: 'التجديد', 'Your message': 'رسالتك', Escalated: 'متصعّدة',
-      Homework: 'الواجب', 'To grade': 'للتصحيح', Curriculum: 'المنهج', Referral: 'الترشيح', General: 'عام',
+      Homework: 'الواجب', 'To grade': 'للتصحيح', Curriculum: 'المنهج', Referral: 'الترشيح', General: 'عام', Bookings: 'الحجوزات', Tasks: 'المهام', Customers: 'العملاء', 'Waiting list': 'قايمة الانتظار', Welcome: 'ترحيب',
     }
     return (
       <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${config.className}`}>
