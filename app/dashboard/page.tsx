@@ -777,6 +777,13 @@ const ACTIVITY_THINGS: Record<string, [string, string]> = {
   ExpenseCategoryDef: ['Expense category', 'بند مصاريف'], MoneyTransfer: ['Transfer', 'تحويل'], CashCount: ['Cash count', 'جرد خزنة'], SalarySlip: ['Salary slip', 'قسيمة مرتب'],
   ClassSection: ['Group', 'جروب'], StudentEnrollment: ['Group membership', 'تسجيل في جروب'], Admission: ['Application', 'طلب تسجيل'], Teacher: ['Instructor', 'مدرب'],
   TeacherAbsence: ['Instructor absence', 'غياب مدرب'], DiscountAssignment: ['Discount', 'خصم'], Announcement: ['Announcement', 'إعلان'], Complaint: ['Complaint', 'شكوى'],
+  // live check 16/12: the other common ones were shown in English (Certificate, StudentPaper…)
+  Certificate: ['Certificate', 'شهادة'], StudentPaper: ['Student paper', 'ورقة طالب'], EnrollmentAttendance: ['Attendance', 'حضور'], AppSetting: ['Setting', 'إعداد'],
+  Partner: ['Partner', 'جهة شريكة'], Campus: ['Place', 'فرع / مكان'], PartnerStatement: ['Partner statement', 'كشف حساب جهة'], SubjectOffering: ['Group instructor', 'مدرب الجروب'],
+  CurriculumEdition: ['Curriculum', 'منهج'], DiscountType: ['Discount type', 'نوع خصم'], Holiday: ['Holiday', 'إجازة'], PartnerDeal: ['Partner deal', 'اتفاق جهة'],
+  GroupEntry: ['Group entry', 'دخول جروب'], Level: ['Level', 'مستوى'], Track: ['Track', 'مسار'], AcademicSubject: ['Course', 'كورس'], CourseBooking: ['Booking', 'حجز'],
+  FamilyMember: ['Child', 'طفل'], FamilyInvite: ['Family code', 'كود عيلة'], ContactLog: ['Call', 'مكالمة'], CrmContact: ['Customer', 'عميل'], WaitingListEntry: ['Waiting list', 'قايمة الانتظار'],
+  MoneyAccount: ['Money account', 'حساب فلوس'], FeeRule: ['Fee rule', 'قاعدة رسوم'], JobTitle: ['Job title', 'مسمّى وظيفي'], WorkTask: ['Task', 'مهمة'],
 }
 const activityThing = (t: string) => { const v = ACTIVITY_THINGS[t]; return v ? L(v[0], v[1]) : t }
 const activityVerb = (a: string) => (a.startsWith('CREATE') ? L('added', 'اتضاف') : a.startsWith('DELETE') ? L('deleted', 'اتمسح') : a.startsWith('UPDATE') ? L('changed', 'اتعدّل') : a)

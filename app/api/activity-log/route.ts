@@ -24,16 +24,21 @@ export async function GET() {
     })
 
     const ids = (t: string) => [...new Set(auditLogs.filter((r) => r.entityType === t).map((r) => r.entityId!))]
-    const [students, groups, enrols, invoices, payments, guardians] = await Promise.all([
+    const [students, groups, enrols, invoices, payments, guardians, certs, papers] = await Promise.all([
       prisma.student.findMany({ where: { id: { in: ids('Student') } }, select: { id: true, firstName: true, lastName: true } }),
       prisma.classSection.findMany({ where: { id: { in: ids('ClassSection') } }, select: { id: true, className: true } }),
       prisma.studentEnrollment.findMany({ where: { id: { in: ids('StudentEnrollment') } }, select: { id: true, studentId: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { className: true } } } }),
       prisma.feeInvoice.findMany({ where: { id: { in: ids('FeeInvoice') } }, select: { id: true, challanNumber: true, student: { select: { firstName: true, lastName: true } } } }),
       prisma.feePayment.findMany({ where: { id: { in: ids('FeePayment') } }, select: { id: true, receiptNumber: true, amount: true, student: { select: { firstName: true, lastName: true } } } }),
       prisma.guardian.findMany({ where: { id: { in: ids('Guardian') } }, select: { id: true, firstName: true, lastName: true } }),
+      // live check 16/12: certificates + student papers showed «Certificate · added» with no name
+      prisma.certificate.findMany({ where: { id: { in: ids('Certificate') } }, select: { id: true, studentId: true, certificateNumber: true, student: { select: { firstName: true, lastName: true } } } }),
+      prisma.studentPaper.findMany({ where: { id: { in: ids('StudentPaper') } }, select: { id: true, studentId: true, title: true } }),
     ])
+    const paperKids = new Map((await prisma.student.findMany({ where: { id: { in: [...new Set(papers.map((x) => x.studentId))] } }, select: { id: true, firstName: true, lastName: true } })).map((x) => [x.id, x]))
     const S = new Map(students.map((x) => [x.id, x])), G = new Map(groups.map((x) => [x.id, x])), E = new Map(enrols.map((x) => [x.id, x]))
     const I = new Map(invoices.map((x) => [x.id, x])), P = new Map(payments.map((x) => [x.id, x])), F = new Map(guardians.map((x) => [x.id, x]))
+    const C = new Map(certs.map((x) => [x.id, x])), D = new Map(papers.map((x) => [x.id, x]))
 
     const data = auditLogs.map((r) => {
       const id = r.entityId!
@@ -44,6 +49,8 @@ export async function GET() {
       else if (r.entityType === 'FeeInvoice' && I.has(id)) { const v = I.get(id)!; label = `${v.challanNumber} · ${name(v.student)}`; href = `/dashboard/fees/${id}` }
       else if (r.entityType === 'FeePayment' && P.has(id)) { const v = P.get(id)!; label = `${v.receiptNumber ?? ''} · ${name(v.student)} · ${Number(v.amount).toLocaleString('en-US')}`; href = `/receipts/${id}` }
       else if (r.entityType === 'Guardian' && F.has(id)) label = name(F.get(id))
+      else if (r.entityType === 'Certificate' && C.has(id)) { const v = C.get(id)!; label = `${v.certificateNumber} · ${name(v.student)}`; href = `/dashboard/students/${v.studentId}` }
+      else if (r.entityType === 'StudentPaper' && D.has(id)) { const v = D.get(id)!; label = `${v.title}${paperKids.has(v.studentId) ? ` · ${name(paperKids.get(v.studentId))}` : ''}`; href = `/dashboard/students/${v.studentId}` }
       return { ...r, label, href }
     })
 
