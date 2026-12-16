@@ -34,7 +34,8 @@ async function run(p: Places): Promise<HealthCheck[]> {
 
   // students
   {
-    const where = { ...activeStudent, guardians: { none: {} }, parents: { none: {} } }
+    // schools pack B: a child from a school list has no family until it activates with its code (followed on the codes board)
+    const where = { AND: [activeStudent, { guardians: { none: {} }, parents: { none: {} } }, { OR: [{ sourceOfInfo: null }, { sourceOfInfo: { not: 'SCHOOL_LIST' } }] }] }
     const [n, rows] = await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: stuSel, take: SAMPLE })])
     add({ key: 'studentNoGuardian', severity: 'HIGH', en: 'Students without a parent / guardian', ar: 'طلاب من غير ولي أمر', fixEn: 'Open the student and link a guardian (their phone is the portal login).', fixAr: 'افتح الطالب واربط ولي أمر (تليفونه هو دخول البوابة).' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
   }

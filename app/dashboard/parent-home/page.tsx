@@ -15,6 +15,7 @@ import { AppCard } from '@/components/pwa/AppCard'
 import { FirstWeekCard } from '@/components/portal/FirstWeekCard'
 import { SpotlightCards, useSpotlightCardCount } from '@/components/spotlight/SpotlightView'
 import { GiftCards, GuaranteeCard, ProfileGapsCard } from '@/components/portal/FamilyOffers'
+import { SchoolChildrenCard } from '@/components/class-lists/SchoolChildrenCard'
 import { WelcomeCards } from '@/components/register/WelcomeCards'
 import { NextMonthCard } from '@/components/portal/NextMonthCard'
 import { ReadyPolls, useReadyPolls } from '@/components/portal/ReadyPolls'
@@ -424,6 +425,7 @@ export default function ParentHomePage() {
           <AppCard compact />
           <ProfileGapsCard />
           <SecondParentCard />
+          <SchoolChildrenCard />
           <GiftCards />
         </div>
       </section>

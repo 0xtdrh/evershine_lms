@@ -554,6 +554,9 @@ model Student {
 
   // Marketing / Referral
   sourceOfInfo    String? // Facebook, Instagram, School, Referral, etc.
+  /// Schools pack B (16/12): made from a school's class list — what the list did not give (e.g. ["BIRTH","GENDER"]); the family
+  /// completes it when it activates the account; data health does not count these placeholders as mistakes. null = complete.
+  listGaps        Json?
   nearestBranchId String? // Campus nearest to the student's home, may differ from enrolled campus
 
   // Sibling linkage at same academy
@@ -8280,4 +8283,29 @@ model StudentPaper {
   updatedAt     DateTime @updatedAt
 
   @@index([studentId, createdAt])
+}
+
+/// Schools pack B piece 2 (owner 16/12): the family code of a child made from a school's class list. The paper in the bag / the
+/// link carries `code`; the parent activates the account with it. A mobile different from the school list's = HELD until staff
+/// (or the school) approve. Plain ids (no foreign keys: new table next to restored old ones, see the collation trap).
+model FamilyInvite {
+  id          String    @id @default(cuid())
+  studentId   String    @unique
+  campusId    String
+  groupId     String?
+  code        String    @unique @db.VarChar(16)
+  listPhone   String?   @db.VarChar(20)
+  status      String    @default("OPEN") @db.VarChar(10) // OPEN | HELD | USED | CANCELLED
+  guardianId  String?
+  heldPhone   String?   @db.VarChar(20)
+  decidedById String?
+  usedAt      DateTime?
+  remindedAt  DateTime?
+  reminders   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([campusId, status])
+  @@index([groupId, status])
+  @@index([listPhone])
 }

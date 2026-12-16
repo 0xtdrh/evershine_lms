@@ -58,7 +58,7 @@ export async function birthdayPeople(opts: { from?: Ymd; days: number; kinds?: P
         ...(opts.groupIds && { enrollments: { some: { classSectionId: { in: opts.groupIds }, status: 'ACTIVE' } } }),
       },
       select: {
-        id: true, userId: true, firstName: true, lastName: true, dateOfBirth: true, campusId: true, phoneNumber: true,
+        id: true, userId: true, firstName: true, lastName: true, dateOfBirth: true, campusId: true, phoneNumber: true, listGaps: true,
         enrollments: { where: { status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, select: { classSection: { select: { id: true, className: true, sectionName: true } } } },
         guardians: { select: { id: true, userId: true, firstName: true, lastName: true, phoneNumber: true, user: { select: { dateOfBirth: true } } } },
       },
@@ -66,7 +66,9 @@ export async function birthdayPeople(opts: { from?: Ymd; days: number; kinds?: P
     const guardiansSeen = new Map<string, BirthdayPerson | null>()
     for (const s of students) {
       const groups = s.enrollments.map((e) => ({ id: e.classSection.id, label: `${e.classSection.className} ${e.classSection.sectionName}`.trim() }))
-      if (kinds.includes('STUDENT') && s.dateOfBirth) {
+      // schools pack B: a child from a school list whose birth date is still a placeholder has no birthday yet
+      const noBirth = Array.isArray(s.listGaps) && (s.listGaps as unknown[]).includes('BIRTH')
+      if (kinds.includes('STUDENT') && s.dateOfBirth && !noBirth) {
         push({ kind: 'STUDENT', id: s.id, userId: s.userId, name: `${s.firstName} ${s.lastName}`, role: null, dob: s.dateOfBirth, campusId: s.campusId, campus: campuses.get(s.campusId) ?? null, phone: s.guardians[0]?.phoneNumber ?? s.phoneNumber, groups, children: [] })
       }
       if (kinds.includes('GUARDIAN')) {

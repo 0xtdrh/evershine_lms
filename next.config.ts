@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
 
   // Prisma needs to remain as a server external package in standalone mode
   // so the generated client can find the correct engine binary at runtime.
-  serverExternalPackages: ["@node-rs/argon2", "@prisma/client"],
+  serverExternalPackages: ["@node-rs/argon2", "@prisma/client", "pdfjs-dist"],
 
   // Allow production build to complete even if TypeScript/ESLint errors exist.
   // WHY: Hostinger build must not fail due to warnings in non-critical paths and to save memory.

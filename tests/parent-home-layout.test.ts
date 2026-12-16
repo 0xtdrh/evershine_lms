@@ -32,6 +32,7 @@ const ALLOWED: Record<string, string> = {
   FamilyAccountCard: 'no child yet',
   BirthdayBanner: 'on the day only',
   SecondParentCard: 'getting started',
+  SchoolChildrenCard: 'getting started: «is this your child?» for a child of a school list carrying this family mobile (schools pack B, agreed 16/12)',
   FamilySheet: 'sheet of the «pay» row',
   Sheet: 'type of the family sheet',
 }

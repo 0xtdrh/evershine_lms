@@ -96,6 +96,8 @@ export function PlacePeople({ places }: { places: { id: string; name: string }[]
       {tab === 'students' && data && (
         <div className="space-y-2">
           {can('students', 'create') && target && <Link href={`/dashboard/students/admission?campusId=${target}`}><Button size="sm" variant="outline"><Plus className="me-1 h-4 w-4" />{L('New admission', 'تسجيل طالب جديد')}</Button></Link>}
+          {/* schools pack B (16/12): a school / nursery list in any shape → its children in their classes */}
+          {can('students', 'create') && target && <Link href={`/dashboard/class-lists?campusId=${target}`}><Button size="sm" variant="outline"><Plus className="me-1 h-4 w-4" />{L('Upload a school list', 'ارفع كشف المدرسة')}</Button></Link>}
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {data.students.filter((s) => match(`${s.name} ${s.registrationNumber}`)).slice(0, 300).map((s) => (
               <li key={s.id} className={`flex flex-wrap items-center gap-2 px-3 py-2 ${s.isActive ? '' : 'opacity-60'}`}>
