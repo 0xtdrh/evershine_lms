@@ -4,6 +4,7 @@
  * Never returned: parents' phones / e-mails, medical notes, addresses, what a family paid, instructors' pay, our profit.
  */
 import { prisma } from '@/lib/prisma'
+import { viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { slotsOnDate } from './day-slots'
@@ -21,11 +22,7 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10)
 export async function scope(ctx: PortalCtx) {
   const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId }, select: { id: true, name: true } })
   const placeIds = places.map((p) => p.id)
-  let only: string[] | null = null
-  if (ctx.role === 'VIEWER' && !ctx.preview) {
-    const given = await prisma.userGroupAccess.findMany({ where: { userId: ctx.userId }, select: { classSectionId: true } })
-    if (given.length) only = given.map((g) => g.classSectionId)
-  }
+  const only = await viewerGroups(ctx)
   const groupWhere = { campusId: { in: placeIds }, ...(only && { id: { in: only } }) }
   return { places, placeIds, groupWhere }
 }

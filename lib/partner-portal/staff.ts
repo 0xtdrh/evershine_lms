@@ -121,7 +121,20 @@ export async function setGroupProgramme(partnerId: string, groupId: string, prog
 }
 
 // ── the partner's people ─────────────────────────────────────────────────────
-export interface PersonInput { name?: unknown; phone?: unknown; email?: unknown; role?: unknown }
+export interface PersonInput { name?: unknown; phone?: unknown; email?: unknown; role?: unknown; groups?: unknown }
+
+/** Schools part ج (owner 16/12): the classes a VIEWER (a class teacher) may see — only this partner's own classes; [] = every class. */
+async function setPersonGroups(byUserId: string, partnerId: string, userId: string, raw: unknown): Promise<string | null> {
+  if (!Array.isArray(raw)) return 'Choose the classes · اختار الفصول'
+  const want = [...new Set(raw.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 40))].slice(0, 60)
+  const own = want.length ? await prisma.classSection.findMany({ where: { id: { in: want }, campus: { partnerId } }, select: { id: true } }) : []
+  if (own.length !== want.length) return 'A class is not yours · فيه فصل مش تبعكم'
+  await prisma.$transaction([
+    prisma.userGroupAccess.deleteMany({ where: { userId } }),
+    ...(own.length ? [prisma.userGroupAccess.createMany({ data: own.map((g) => ({ userId, classSectionId: g.id, createdById: byUserId })) })] : []),
+  ])
+  return null
+}
 
 async function freePartnerEmail(email: string, phone: string | null): Promise<string | null> {
   if (email) return (await prisma.user.findUnique({ where: { email }, select: { id: true } })) ? null : email
@@ -170,6 +183,10 @@ export async function addPerson(byUserId: string, partnerId: string, input: Pers
     data: { email: loginEmail, passwordHash, role: 'PARTNER', isActive: true, displayName: name, partnerId, partnerRole: role, partnerPhone: loginPhone, profileSource: 'PARTNER' },
     select: { id: true },
   })
+  if (role === 'VIEWER' && Array.isArray(input.groups) && input.groups.length) {
+    const err = await setPersonGroups(byUserId, partnerId, user.id, input.groups)
+    if (err) { await prisma.user.delete({ where: { id: user.id } }).catch(() => null); return bad(err) }
+  }
   const link = await newLink(user.id, byUserId)
   return { ok: true, value: { id: user.id, ...link } }
 }
@@ -181,14 +198,18 @@ export async function listPeople(partnerId: string) {
   })
   const seen = await prisma.partnerPortalLog.groupBy({ by: ['userId'], where: { partnerId }, _max: { createdAt: true } })
   const open = await prisma.partnerUserLink.findMany({ where: { userId: { in: rows.map((r) => r.id) }, usedAt: null, expiresAt: { gt: new Date() } }, select: { userId: true } })
+  // schools part ج: the classes given to each viewer
+  const given = await prisma.userGroupAccess.findMany({ where: { userId: { in: rows.map((r) => r.id) } }, select: { userId: true, classSectionId: true } })
+  const gName = new Map((await prisma.classSection.findMany({ where: { id: { in: [...new Set(given.map((g) => g.classSectionId))] } }, select: { id: true, className: true, sectionName: true } })).map((g) => [g.id, `${g.className} ${g.sectionName ?? ''}`.trim()]))
   return rows.map((r) => ({
     id: r.id, name: r.displayName ?? '', email: r.email.endsWith('@partner.technova.local') ? null : r.email, phone: r.partnerPhone, role: r.partnerRole, isActive: r.isActive,
     lastSeenAt: seen.find((s) => s.userId === r.id)?._max.createdAt ?? r.lastLogin ?? null, linkWaiting: open.some((o) => o.userId === r.id),
+    groups: given.filter((g) => g.userId === r.id && gName.has(g.classSectionId)).map((g) => ({ id: g.classSectionId, name: gName.get(g.classSectionId)! })),
   }))
 }
 
 /** Change a person: switch on / off, role, a fresh password link. `byManager` = asked from the portal (never touches a manager). */
-export async function changePerson(byUserId: string, partnerId: string, personId: string, patch: { isActive?: unknown; role?: unknown; newLink?: unknown }, opts: { byManager: boolean }): Promise<Outcome<{ path?: string; expiresAt?: Date }>> {
+export async function changePerson(byUserId: string, partnerId: string, personId: string, patch: { isActive?: unknown; role?: unknown; newLink?: unknown; groups?: unknown }, opts: { byManager: boolean }): Promise<Outcome<{ path?: string; expiresAt?: Date }>> {
   const u = await prisma.user.findFirst({ where: { id: personId, partnerId, role: 'PARTNER' }, select: { id: true, partnerRole: true, isActive: true } })
   if (!u) return bad('Account not found · الحساب مش موجود', 'NOT_FOUND')
   if (opts.byManager && (u.partnerRole === 'MANAGER' || u.id === byUserId)) return bad('Ask TechNova to change a manager account · حساب المدير بتغيّره TechNova')
@@ -200,6 +221,13 @@ export async function changePerson(byUserId: string, partnerId: string, personId
     if (patch.role !== u.partnerRole) { data.partnerRole = patch.role; data.sessionsRevokedAt = new Date() }
   }
   if (Object.keys(data).length) await prisma.user.update({ where: { id: u.id }, data })
+  // schools part ج: only a viewer keeps a class list (a manager / coordinator sees every class, so the list is dropped)
+  const roleNow = (data.partnerRole as string | undefined) ?? u.partnerRole
+  if (patch.groups !== undefined) {
+    if (roleNow !== 'VIEWER') return bad('Classes are chosen for a viewer only · الفصول بتتحدد للمتابع بس')
+    const err = await setPersonGroups(byUserId, partnerId, u.id, patch.groups)
+    if (err) return bad(err)
+  } else if (data.partnerRole && roleNow !== 'VIEWER') await prisma.userGroupAccess.deleteMany({ where: { userId: u.id } })
   if (patch.newLink === true) return { ok: true, value: await newLink(u.id, byUserId) }
   return { ok: true, value: {} }
 }

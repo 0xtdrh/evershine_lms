@@ -340,13 +340,15 @@ export function SeatsScreen({ as }: P) {
 }
 
 // ── people (the manager) ─────────────────────────────────────────────────────
-interface Person { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean }
+interface Person { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[] }
 export function PeopleScreen({ as, home }: P) {
   const { locale } = useI18n()
   const qc = useQueryClient()
   const [form, setForm] = useState<{ name: string; phone: string; role: PartnerRole } | null>(null)
   const [link, setLink] = useState<string | null>(null)
+  const [pick, setPick] = useState<{ id: string; name: string; ids: string[] } | null>(null) // schools part ج: a viewer's classes
   const q = useQuery({ queryKey: ['pp-people', as], queryFn: () => get<Person[]>('/api/partner-portal/people', as) })
+  const classes = useQuery({ queryKey: ['pp-groups', as], queryFn: () => get<GroupsData>('/api/partner-portal/groups', as), enabled: !!pick })
   const done = () => qc.invalidateQueries({ queryKey: ['pp-people'] })
   const add = useMutation({
     mutationFn: () => send<{ path: string }>('/api/partner-portal/people', as, 'POST', form),
@@ -355,7 +357,7 @@ export function PeopleScreen({ as, home }: P) {
   })
   const change = useMutation({
     mutationFn: (v: { id: string; patch: Record<string, unknown> }) => send<{ path?: string }>(`/api/partner-portal/people/${v.id}`, as, 'PATCH', v.patch),
-    onSuccess: (r) => { if (r?.path) setLink(`${window.location.origin}${r.path}`); else notify.success(L('Saved', 'اتحفظ')); done() },
+    onSuccess: (r) => { if (r?.path) setLink(`${window.location.origin}${r.path}`); else notify.success(L('Saved', 'اتحفظ')); setPick(null); done() },
     onError: (e: Error) => notify.error(e.message),
   })
   if (q.isLoading) return <Loading />
@@ -381,11 +383,17 @@ export function PeopleScreen({ as, home }: P) {
               </div>
             </div>
             <p className="mt-1 text-xs text-slate-500">{p.lastSeenAt ? L(`Last opened ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`, `آخر مرة فتح ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`) : L('Never opened the portal', 'مافتحش البوابة لسه')}</p>
+            {p.role === 'VIEWER' && (
+              <p className="mt-1 text-xs text-slate-600">
+                {L('Classes: ', 'الفصول: ')}<b>{p.groups?.length ? p.groups.map((g) => g.name).join('، ') : L('every class', 'كل الفصول')}</b>
+              </p>
+            )}
             {!ro && p.role !== 'MANAGER' && (
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ id: p.id, patch: { isActive: !p.isActive } })}>{p.isActive ? L('Switch off', 'اقفل الحساب') : L('Switch on', 'افتح الحساب')}</Button>
                 <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ id: p.id, patch: { role: p.role === 'VIEWER' ? 'COORDINATOR' : 'VIEWER' } })}>{p.role === 'VIEWER' ? L('Make coordinator', 'خلّيه منسق') : L('Make viewer', 'خلّيه متابع')}</Button>
                 <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ id: p.id, patch: { newLink: true } })}>{L('New password link', 'لينك باسورد جديد')}</Button>
+                {p.role === 'VIEWER' && <Button size="sm" variant="outline" onClick={() => setPick({ id: p.id, name: p.name, ids: (p.groups ?? []).map((g) => g.id) })}>{L('Choose classes', 'حدّد الفصول')}</Button>}
               </div>
             )}
           </li>
@@ -410,6 +418,27 @@ export function PeopleScreen({ as, home }: P) {
               <Button className="h-11 w-full" disabled={add.isPending} onClick={() => add.mutate()}>{L('Add', 'ضيف')}</Button>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!pick} onOpenChange={(o) => !o && setPick(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{L(`Classes ${pick?.name ?? ''} sees`, `الفصول اللي ${pick?.name ?? ''} يشوفها`)}</DialogTitle></DialogHeader>
+          <p className="text-sm text-slate-600">{L('A class teacher sees only the classes ticked here. Nothing ticked = every class.', 'مدرّس الفصل بيشوف الفصول المعلّم عليها هنا بس. لو مفيش ولا واحد معلّم = بيشوف كل الفصول.')}</p>
+          {classes.isLoading ? <Loading /> : (
+            <div className="max-h-72 space-y-1 overflow-y-auto">
+              {(classes.data?.groups ?? []).map((g) => {
+                const on = !!pick?.ids.includes(g.id)
+                return (
+                  <button key={g.id} type="button" aria-pressed={on} onClick={() => pick && setPick({ ...pick, ids: on ? pick.ids.filter((x) => x !== g.id) : [...pick.ids, g.id] })}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-start text-sm ${on ? 'border-blue-500 bg-blue-50 font-semibold' : 'border-slate-200 bg-white'}`}>
+                    <span className={`grid h-5 w-5 place-items-center rounded border ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'}`}>{on && '✓'}</span>
+                    <span className="min-w-0 flex-1 truncate">{g.name}</span>{g.place && <span className="text-xs text-slate-500">{g.place}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <Button className="h-11 w-full" disabled={change.isPending || !pick} onClick={() => pick && change.mutate({ id: pick.id, patch: { groups: pick.ids } })}>{L('Save', 'احفظ')}</Button>
         </DialogContent>
       </Dialog>
       <Dialog open={!!link} onOpenChange={(o) => !o && setLink(null)}>

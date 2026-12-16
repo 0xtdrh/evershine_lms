@@ -9,6 +9,7 @@
  */
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
+import { viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
@@ -191,11 +192,12 @@ async function myAsks(ctx: PortalCtx) {
 // ── the portal screen ────────────────────────────────────────────────────────
 export async function portalGrowth(ctx: PortalCtx) {
   const s = await growthSettings()
+  const only = await viewerGroups(ctx)
   const [leads, queues, groups, b, notices, asks] = await Promise.all([
     prisma.partnerLead.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 300, select: { id: true, kind: true, childName: true, className: true, phone: true, status: true, createdAt: true, batch: true } }),
     // the children waiting for a group at the body's own places (the desk's queues)
     teaches(ctx.coops) ? import('@/lib/waiting/queues').then((m) => m.partnerQueues(ctx.partnerId)) : [],
-    teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId } }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
+    teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
     brought(ctx.partnerId, s), noticesFor(ctx), myAsks(ctx),
   ])
   const waiting = leads.filter((l) => l.kind === 'WAITING' && (l.status === 'NEW' || l.status === 'CONTACTED')).length
@@ -212,9 +214,9 @@ export async function portalGrowth(ctx: PortalCtx) {
 }
 
 // ── reports ──────────────────────────────────────────────────────────────────
-async function opinion(placeIds: string[], from: Date, to: Date) {
+async function opinion(placeIds: string[], from: Date, to: Date, only: string[] | null = null) {
   if (!placeIds.length) return { answers: 0, sessions: null as number | null, recommend: null as number | null }
-  const rows = await prisma.parentSurvey.findMany({ where: { createdAt: { gte: from, lte: to }, classSectionId: { in: (await prisma.classSection.findMany({ where: { campusId: { in: placeIds } }, select: { id: true } })).map((g) => g.id) } }, select: { sessionsRating: true, recommend: true } })
+  const rows = await prisma.parentSurvey.findMany({ where: { createdAt: { gte: from, lte: to }, classSectionId: { in: (await prisma.classSection.findMany({ where: { campusId: { in: placeIds }, ...(only && { id: { in: only } }) }, select: { id: true } })).map((g) => g.id) } }, select: { sessionsRating: true, recommend: true } })
   // fewer than 3 answers = no number (one family's opinion must not be readable)
   if (rows.length < 3) return { answers: rows.length, sessions: null, recommend: null }
   const rec = rows.filter((r) => r.recommend != null)
@@ -224,30 +226,30 @@ const DAY_END = 86_399_999
 const date = (d: string) => new Date(`${d}T00:00:00.000Z`)
 
 /** The month's report for the body (and the same thing for staff): groups, sessions, attendance, the parents' opinion. Never money, never a family's data. */
-export async function monthReport(partnerId: string, raw: unknown) {
+export async function monthReport(partnerId: string, raw: unknown, only: string[] | null = null) {
   const ym = reportMonth(raw, cairoToday())
   if (!ym) return null
   const { from, to } = monthRange(ym)
-  const rep = await partnerReport(partnerId, date(from), date(to))
+  const rep = await partnerReport(partnerId, date(from), date(to), only)
   if (!rep) return null
   const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((p) => p.id)
   const [certificates, op] = await Promise.all([
-    places.length ? prisma.certificate.count({ where: { issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places } } } } } } }).catch(() => 0) : 0,
-    opinion(places, date(from), new Date(date(to).getTime() + DAY_END)),
+    places.length ? prisma.certificate.count({ where: { issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places }, ...(only && { id: { in: only } }) } } } } } }).catch(() => 0) : 0,
+    opinion(places, date(from), new Date(date(to).getTime() + DAY_END), only),
   ])
   return { ym, from, to, partner: rep.partner.name, totals: rep.totals, groups: rep.groups.map((g) => ({ name: g.name, place: g.place, level: g.level, students: g.students, sessionsHeld: g.sessionsHeld, sessionsCancelled: g.sessionsCancelled, attendancePct: g.attendancePct })), certificates, opinion: op }
 }
 
 /** The term «impact» report: the last 4 months side by side + the totals. */
-export async function impactReport(partnerId: string, raw: unknown) {
+export async function impactReport(partnerId: string, raw: unknown, only: string[] | null = null) {
   const ym = reportMonth(raw, cairoToday())
   if (!ym) return null
   const months = monthsBack(ym, 4)
   const rows = []
-  for (const m of months) { const r = await monthReport(partnerId, m); if (r) rows.push({ ym: m, students: r.totals.students, sessionsHeld: r.totals.sessionsHeld, attendancePct: r.totals.attendancePct, certificates: r.certificates }) }
+  for (const m of months) { const r = await monthReport(partnerId, m, only); if (r) rows.push({ ym: m, students: r.totals.students, sessionsHeld: r.totals.sessionsHeld, attendancePct: r.totals.attendancePct, certificates: r.certificates }) }
   if (!rows.length) return null
   const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true, name: true } }))
-  const op = await opinion(places.map((p) => p.id), date(monthRange(months[0]).from), new Date(date(monthRange(ym).to).getTime() + DAY_END))
+  const op = await opinion(places.map((p) => p.id), date(monthRange(months[0]).from), new Date(date(monthRange(ym).to).getTime() + DAY_END), only)
   const withPct = rows.filter((r) => r.attendancePct != null)
   const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { name: true } })
   return {

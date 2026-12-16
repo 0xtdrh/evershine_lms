@@ -25,7 +25,7 @@ interface Data {
   setup: { rows: { key: string; ar: string; en: string; auto: boolean; done: boolean }[]; done: number; total: number; ready: boolean; required: boolean } | null
   programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean; payer?: Payer; familyMessages?: boolean | null }[]
   groups: { id: string; name: string; programmeId: string | null; intensive: boolean }[]
-  people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean }[]
+  people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[] }[]
   seats: { id: string; studentId: string; name: string; reg: string | null; from: string; to: string | null; isActive: boolean }[]
   sleep: { asleep: boolean; days: number | null; accounts: number; limit: number } | null
 }
@@ -47,6 +47,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
   const [editProg, setEditProg] = useState<{ id: string; name: string; shape: Shape } | null>(null)
   const [person, setPerson] = useState<{ name: string; phone: string; email: string; role: PartnerRole }>({ name: '', phone: '', email: '', role: 'MANAGER' })
   const [seat, setSeat] = useState('')
+  const [pickFor, setPickFor] = useState<{ id: string; ids: string[] } | null>(null) // schools part ج: a viewer's classes
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi<{ path?: string } | null>(`/api/partners/${partnerId}/portal`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r) => { if (r?.path) setLink(`${window.location.origin}${r.path}`); qc.invalidateQueries({ queryKey: key }) },
@@ -212,6 +213,19 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
                 <span className="flex flex-wrap gap-1">
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, newLink: true })}>{L('New link', 'لينك جديد')}</Button>
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, isActive: !u.isActive })}>{u.isActive ? L('Switch off', 'اقفل') : L('Switch on', 'افتح')}</Button>
+                  {u.role === 'VIEWER' && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setPickFor(pickFor?.id === u.id ? null : { id: u.id, ids: (u.groups ?? []).map((g) => g.id) })}>{L('Classes', 'الفصول')}</Button>}
+                </span>
+              )}
+              {u.role === 'VIEWER' && (
+                <span className="w-full text-xs text-slate-600">{L('Sees: ', 'بيشوف: ')}<b>{u.groups?.length ? u.groups.map((g) => g.name).join('، ') : L('every class', 'كل الفصول')}</b></span>
+              )}
+              {canEdit && pickFor?.id === u.id && (
+                <span className="flex w-full flex-wrap items-center gap-1">
+                  {data.groups.map((g) => {
+                    const on = pickFor.ids.includes(g.id)
+                    return <button key={g.id} type="button" aria-pressed={on} onClick={() => setPickFor({ ...pickFor, ids: on ? pickFor.ids.filter((x) => x !== g.id) : [...pickFor.ids, g.id] })} className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-blue-500 bg-blue-50 font-semibold text-blue-800' : 'border-slate-200 bg-white text-slate-700'}`}>{g.name}</button>
+                  })}
+                  <Button size="sm" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => { act.mutate({ action: 'person.change', personId: u.id, groups: pickFor.ids }); setPickFor(null) }}>{L('Save', 'احفظ')}</Button>
                 </span>
               )}
             </li>
