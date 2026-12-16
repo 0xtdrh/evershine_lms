@@ -2020,7 +2020,7 @@ check "16/12: place A has its own deal → its statement 50; the all-places stat
 check "16/12: the saved statement says what it changes in our money (an institution paying = +)" "$(M "SELECT CONCAT(JSON_EXTRACT(facts,'\$.adjustment'),'/',JSON_EXTRACT(facts,'\$.technovaHeld')) FROM PartnerStatement WHERE id='$STA'")" "50/0"
 YM_=$(echo "$(D 0)" | cut -c1-7)
 EXP_=$(M "SELECT CONCAT(ROUND(COALESCE(SUM(GREATEST(JSON_EXTRACT(facts,'\$.adjustment'),0)),0)),'/',ROUND(COALESCE(SUM(GREATEST(-JSON_EXTRACT(facts,'\$.adjustment'),0)),0))) FROM PartnerStatement WHERE status<>'CANCELLED' AND DATE_FORMAT(periodTo,'%Y-%m')='$YM_' AND JSON_EXTRACT(facts,'\$.adjustment') IS NOT NULL")
-check "16/12: the month report counts partner money (income from partners / partners share) like the statements say" "$(api GET "/api/month-close/report?ym=$YM_&live=1" | jq_ "'%d/%d' % (round(d['data']['totals'].get('partnerIncome',0)), round(d['data']['totals'].get('partnerCost',0)))")" "$EXP_"
+check "16/12: the month report counts partner money (income from partners / partners share) like the statements say" "$(api GET "/api/month-close/report?ym=$YM_&live=1" | jq_ "'%d/%d' % (round(d['data']['report']['totals'].get('partnerIncome',0)), round(d['data']['report']['totals'].get('partnerCost',0)))")" "$EXP_"
 echo "== 48. Partners part 1 (B2): contacts, meetings + follow-ups, place people tabs, overview, partner report, Excel"
 api POST /api/partners/$PS/contacts '{"name":"Mr Adel","role":"DECISION_MAKER","phone":"01099990021","isPrimary":true}' >/dev/null
 api POST /api/partners/$PS/contacts '{"name":"Ms Rania","role":"FINANCE","phone":"01099990022","isPrimary":true}' >/dev/null
