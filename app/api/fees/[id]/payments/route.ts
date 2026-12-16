@@ -23,7 +23,9 @@ const paymentSchema = z.object({
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
-  if (!checkPermission(session.user.role as Role, 'fees', 'update')) return errors.forbidden()
+  // training note 1 (16/12): recording a payment = fees:create (same as /pay) — the front desk records payments; only
+  // editing an invoice needs fees:update
+  if (!checkPermission(session.user.role as Role, 'fees', 'create')) return errors.forbidden()
 
   const { id: invoiceId } = await params
   // M0: payments only on invoices of the person's places

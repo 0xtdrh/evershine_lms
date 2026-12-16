@@ -32,7 +32,7 @@ export class RegisterError extends Error {
 const OPEN_PARTNER_PLACE = { kind: 'PARTNER', openToPublic: true }
 
 /** d4 (owner 6/12): only a signed-in family or the branch desk registers — a visitor makes an account first or asks for a call. */
-type Actor = { kind: 'FAMILY'; guardianId: string } | { kind: 'STAFF'; userId: string }
+type Actor = { kind: 'FAMILY'; guardianId: string } | { kind: 'STAFF'; userId: string; role?: string }
 
 // ── screen 2: the cards ──────────────────────────────────────────────────────
 
@@ -242,7 +242,16 @@ export async function register(actor: Actor, v: RegisterInput) {
   for (const ch of v.choices) {
     try {
       const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source, campaign: v.source ?? null })
-      const row = b as unknown as { id?: string; status?: string }
+      let row = b as unknown as { id?: string; status?: string }
+      // training note 2 (16/12): the front desk is WITH the family — a desk booking that would wait for «TechNova confirms»
+      // is approved at once when the person at the desk may approve bookings (no second trip to Family accounts → Bookings)
+      if (actor.kind === 'STAFF' && actor.role && row?.id && row.status === 'REVIEW') {
+        const { checkPermission } = await import('@/lib/rbac')
+        if (checkPermission(actor.role as never, 'family_accounts' as never, 'update')) {
+          const { decide } = await import('@/lib/bookings/engine')
+          row = ((await decide({ id: actor.userId, role: actor.role }, row.id, 'APPROVE').catch((e) => { console.warn('[REGISTER] desk approve', e); return null })) as unknown as typeof row) ?? row
+        }
+      }
       results.push({ child: ch.child, ok: true, bookingId: row?.id, status: row?.status })
     } catch (e) {
       results.push({ child: ch.child, ok: false, error: e instanceof BookingError || e instanceof Error ? e.message : 'Error' })

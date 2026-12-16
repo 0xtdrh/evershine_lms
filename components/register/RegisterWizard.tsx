@@ -298,7 +298,26 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                 )
               })()}
               {!s.all.length ? (
+                mode === 'STAFF' ? (
+                  // training notes 3 + 4 (16/12): the desk sees staff words and the next step, not the family's sentence
+                  <div className="space-y-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+                    <p>{s.waiting?.length
+                      ? L(`${kidName(i)} already has a waiting booking for ${s.waiting.map((c) => c.title.en || c.title.ar).join(', ')}. Follow it in Family accounts → Bookings.`, `${kidName(i)} عنده حجز مستني في ${s.waiting.map((c) => c.title.ar || c.title.en).join('، ')}. تابعه من حسابات العائلات ← الحجوزات.`)
+                      : s.enrolled?.length
+                        ? L(`${kidName(i)} is in ${s.enrolled.map((c) => c.title.en || c.title.ar).join(', ')} now. No other course for this age has a place right now.`, `${kidName(i)} متسجّل دلوقتي في ${s.enrolled.map((c) => c.title.ar || c.title.en).join('، ')}. مفيش كورس تاني للسن ده فيه مكان دلوقتي.`)
+                        : L('No course is open for this age right now.', 'مفيش كورس مفتوح للسن ده دلوقتي.')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {s.waiting?.length
+                        ? <Link href="/dashboard/family-accounts?tab=bookings" className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-white px-3 font-semibold">{L('Open the bookings', 'افتح الحجوزات')}</Link>
+                        : <>
+                          <Link href="/dashboard/waiting-list" className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-white px-3 font-semibold">{L('Put on the waiting list', 'حطّه في قايمة الانتظار')}</Link>
+                          <Link href="/dashboard/crm" className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-white px-3 font-semibold">{L('Log a request in Customer follow-up', 'سجّل طلب في متابعة العملاء')}</Link>
+                        </>}
+                    </div>
+                  </div>
+                ) : (
                 <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{s.waiting?.length ? L(`${kidName(i)} already has a booking for ${s.waiting.map((c) => c.title.en || c.title.ar).join(', ')}. We will call you about it — see «My bookings».`, `فيه حجز باسم ${kidName(i)} في ${s.waiting.map((c) => c.title.ar || c.title.en).join('، ')} ومستني رد TechNova. تابعه من «حجوزاتي».`) : s.enrolled?.length ? L(`${kidName(i)} is in ${s.enrolled.map((c) => c.title.en || c.title.ar).join(', ')} now. No other course for this age has a place right now.`, `${kidName(i)} متسجّل دلوقتي في ${s.enrolled.map((c) => c.title.ar || c.title.en).join('، ')}. مفيش كورس تاني للسن ده فيه مكان دلوقتي.`) : L('No course is open for this age right now. Send the request and we will call you.', 'مفيش كورس مفتوح للسن ده دلوقتي. كلّمنا وهنرتّب لك.')}</p>
+                )
               ) : (
                 <>
                   {(more === i ? s.all : s.top).map((c) => <CardView key={c.key} c={c} on={pick[i]?.key === c.key} onPick={() => { setPick(pick.map((p, j) => (j === i ? c : p))); if (together && sug.length > 1) setTogether(false) }} />)}

@@ -166,7 +166,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
             <Label>{L('Payment Amount (EGP)', 'المبلغ (ج.م)')}</Label>
             <Input
               type="number"
-              placeholder={`Max: ${remaining}`}
+              placeholder={L(`Max: ${remaining}`, `أقصى مبلغ: ${remaining}`)}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               min={1}

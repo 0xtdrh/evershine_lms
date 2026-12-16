@@ -89,7 +89,7 @@ export default function FamilyAccountsPage() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-slate-600"><tr>
                 <th className="p-2 text-start">{L('Account', 'الحساب')}</th><th className="p-2 text-start">{L('Mobile', 'الموبايل')}</th><th className="p-2 text-start">{L('From', 'من')}</th>
-                <th className="p-2 text-start">{L('Children / students', 'الأولاد / الطلاب')}</th><th className="p-2 text-start">{L('Made', 'اتعمل')}</th><th className="p-2 text-start">{L('Last sign-in', 'آخر دخول')}</th>
+                <th className="p-2 text-start">{L('Children · students', 'الأطفال · الطلاب')}</th><th className="p-2 text-start">{L('Made', 'اتعمل')}</th><th className="p-2 text-start">{L('Last sign-in', 'آخر دخول')}</th>
               </tr></thead>
               <tbody>
                 {list.isLoading ? <tr><td colSpan={6} className="p-3 text-slate-500">{L('Loading…', 'بيحمّل…')}</td></tr> : !list.data?.length ? <tr><td colSpan={6} className="p-3 text-slate-500">{L('No accounts.', 'مفيش حسابات.')}</td></tr> : list.data.map((r) => (
@@ -97,7 +97,7 @@ export default function FamilyAccountsPage() {
                     <td className="p-2 font-medium text-slate-900">{r.firstName} {r.lastName}{r.selfAccount ? <span className="ms-1 rounded bg-slate-100 px-1 text-xs text-slate-600">{L('student 18+', 'طالب 18+')}</span> : null}</td>
                     <td className="p-2" dir="ltr">{r.phoneNumber}</td>
                     <td className="p-2">{r.signupSource ? (ar ? SOURCE[r.signupSource]?.[1] : SOURCE[r.signupSource]?.[0]) ?? r.signupSource : L('Admission', 'طلب التحاق')}{r.partnerName ? <span className="block text-xs text-violet-700">{r.partnerName}</span> : null}</td>
-                    <td className="p-2">{r.members} / {r.students}</td>
+                    <td className="p-2" title={L('Children in the account · of them registered as students', 'الأطفال في الحساب · منهم متسجلين طلاب')}>{L(`${r.members} child(ren) · ${r.students} student(s)`, `${r.members ? arCount(r.members, AR_NOUN.child) : '0 طفل'} · ${r.students ? arCount(r.students, AR_NOUN.student) : '0 طالب'}`)}</td>
                     <td className="p-2">{day(r.createdAt, ar)}</td>
                     <td className="p-2">{day(r.lastLogin, ar)}</td>
                   </tr>

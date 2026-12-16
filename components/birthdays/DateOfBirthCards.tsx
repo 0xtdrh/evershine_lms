@@ -58,7 +58,7 @@ export function GuardianBirthdaysCard({ guardians, canEdit }: { guardians: { id:
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm"><Cake className="h-4 w-4 text-pink-600" /> Parents&apos; birthdays</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-sm"><Cake className="h-4 w-4 text-pink-600" /> {L('Parents\' birthdays', 'أعياد ميلاد أولياء الأمور')}</CardTitle>
         <CardDescription>{L('Optional. Parents with a date here are greeted on their birthday.', 'اختياري. أولياء الأمور اللي ليهم تاريخ هنا بيتهنّوا في عيد ميلادهم.')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
