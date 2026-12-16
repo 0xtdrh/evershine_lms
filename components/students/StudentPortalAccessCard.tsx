@@ -125,7 +125,7 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
           <AlertDialogHeader>
             <AlertDialogTitle>{L('Create a new temporary password?', 'تعمل باسورد مؤقت جديد؟')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {L('For', 'لـ')} {confirm?.label}. Their current password will stop working right away; send them the new one.
+              {L('For', 'لـ')} {confirm?.label}. {L('Their current password will stop working right away; send them the new one.', 'الباسورد الحالي هيقف على طول؛ ابعتله الجديد.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

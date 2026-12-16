@@ -178,6 +178,24 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
     setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const total = pick.reduce((s, c) => s + (c?.price ?? 0), 0)
+  // training note 6-أ (16/12): the code is checked as it is typed — what it gives and the price after it, or why it does not work
+  const [codeInfo, setCodeInfo] = useState<{ ok: boolean; kind?: string; value?: number; text: { en: string; ar: string } } | null>(null)
+  const codeSlug = pick.find(Boolean)?.slug ?? null
+  useEffect(() => {
+    const c = code.trim()
+    if (c.length < 3) { setCodeInfo(null); return }
+    const t = setTimeout(() => {
+      fetchApi<{ ok: boolean; kind?: string; value?: number; text: { en: string; ar: string } }>('/api/public/codes', { method: 'POST', body: JSON.stringify({ code: c, listing: codeSlug, phone: parent.phone || undefined }) })
+        .then(setCodeInfo).catch(() => setCodeInfo({ ok: false, text: { en: 'Could not check the code now — it is checked again when you confirm.', ar: 'مقدرناش نتأكد من الكود دلوقتي — هيتراجع تاني لما تأكّد.' } }))
+    }, 700)
+    return () => clearTimeout(t)
+  }, [code, codeSlug, parent.phone])
+  // the price after the code only for one child (with several, the code is applied per invoice — the line says what it gives)
+  const afterCode = codeInfo?.ok && total > 0 && codeInfo.value != null && pick.filter(Boolean).length === 1
+    ? codeInfo.kind === 'PERCENT' ? Math.max(0, Math.round(total * (1 - codeInfo.value / 100)))
+      : codeInfo.kind === 'AMOUNT' ? Math.max(0, total - codeInfo.value)
+        : codeInfo.kind === 'FREE' || codeInfo.kind === 'PREPAID' ? 0 : null
+    : null
   const allWaiting = pick.length > 0 && pick.every((c) => c?.waiting) // a full group: nothing to pay, no seat held
   // S432: «pay at the branch» only when every pick is a branch group (the desk is always at the branch)
   const choices = payChoices(mode, pick.filter(Boolean) as Card[])
@@ -268,10 +286,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             </label>
           )}
           {shared && (
-            <button type="button" aria-pressed={together} onClick={() => { setTogether(!together); if (together) setPick(sug.map((s) => s.top[0] ?? null)) }} className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-start ${together ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-              <Users className="h-5 w-5 shrink-0 text-emerald-700" />
-              <span className="flex-1 text-sm"><b>{L('Together in one group', 'مع بعض في جروب واحد')}</b><br /><span className="text-slate-600">{shared.groupName} · {shared.campusName}</span></span>
-              <span className={`grid h-6 w-6 place-items-center rounded-md border ${together ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}`}>{together && <Check className="h-4 w-4" />}</span>
+            <button type="button" aria-pressed={together} onClick={() => { setTogether(!together); if (together) setPick(sug.map((s) => s.top[0] ?? null)) }} className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 p-4 text-start shadow-sm ${together ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-white'}`}>
+              {/* training note 6-ب (16/12): a clear card — ticked from the start when one group fits all the children */}
+              <Users className="h-7 w-7 shrink-0 text-emerald-700" />
+              <span className="flex-1 text-sm"><b className="text-base text-slate-900">{L('Together in one group', 'مع بعض في جروب واحد')}</b>
+                <span className="block text-slate-700">{shared.groupName} · {shared.campusName}</span>
+                <span className="block text-xs text-slate-500">{L('Same days and times for all of them — one trip for the family.', 'نفس الأيام والمواعيد للكل — مشوار واحد للعيلة.')}</span></span>
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${together ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}`}>{together && <Check className="h-5 w-5" />}</span>
             </button>
           )}
           {trackTest && mode === 'FAMILY' && kids.some((k) => !k.person) && <Link href={`/t/${trackTest.slug}?src=register`} className="flex min-h-12 items-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800">🧭 {L('Not sure which course? Take the short test', 'مش عارف تختار؟ اعمل الاختبار القصير')}</Link>}
@@ -354,6 +375,12 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             {choices.includes('ACCOUNT') && <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L('From my account', 'من حسابي')} text={L('Wallet balance pays it at once; otherwise pay from the invoice.', 'رصيد المحفظة بيدفع على طول، وإلا ادفع من الفاتورة.')} />}
           </div>}
           <input aria-label={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} placeholder={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} className={inp} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
+          {codeInfo && (
+            <p role="status" className={`-mt-1 rounded-xl px-3 py-2 text-sm font-semibold ${codeInfo.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+              {codeInfo.ok ? '✓ ' : '✗ '}{L(codeInfo.text.en, codeInfo.text.ar)}
+              {afterCode != null && afterCode !== total ? <span className="ms-1 font-normal">— {L(`${money(afterCode)} instead of ${money(total)}`, `${money(afterCode)} بدل ${money(total)}`)}</span> : null}
+            </p>
+          )}
           {mode === 'FAMILY' && <input aria-label={L('Someone recommended us? Their code or mobile (optional)', 'حد رشّحلك؟ الكود بتاعه أو موبايله (اختياري)')} placeholder={L('Someone recommended us? Their code or mobile (optional)', 'حد رشّحلك؟ الكود بتاعه أو موبايله (اختياري)')} className={inp} dir="ltr" value={referredBy} onChange={(e) => setReferredBy(e.target.value)} />}
           <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
             <input type="checkbox" className="mt-1 h-5 w-5 accent-indigo-600" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
