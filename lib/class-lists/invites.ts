@@ -11,6 +11,7 @@
 import { randomInt } from 'node:crypto'
 import { hash } from '@node-rs/argon2'
 import { prisma } from '@/lib/prisma'
+import { Prisma } from '@prisma/client'
 import { phoneVariants } from '@/lib/portal-login'
 import { canonicalPhone, accountByPhone, AccountError } from '@/lib/accounts/engine'
 import { phoneLoginEmail } from '@/lib/accounts/rules'
@@ -80,7 +81,8 @@ export interface ChildFacts { birthDate?: string | null; gender?: 'MALE' | 'FEMA
 /** Fill what the list did not give + the photo answer; links the child to the family. Inside the caller's transaction. */
 async function linkChild(tx: typeof prisma, studentId: string, guardianId: string, f: ChildFacts) {
   const s = await tx.student.findUnique({ where: { id: studentId }, select: { listGaps: true } })
-  const gaps = (Array.isArray(s?.listGaps) ? (s!.listGaps as string[]) : []).filter((g) => !(g === 'BIRTH' && f.birthDate) && !(g === 'GENDER' && f.gender))
+  // the child now has a family with a mobile → PHONE is no longer missing (e2e w98 caught it staying)
+  const gaps = (Array.isArray(s?.listGaps) ? (s!.listGaps as string[]) : []).filter((g) => g !== 'PHONE' && !(g === 'BIRTH' && f.birthDate) && !(g === 'GENDER' && f.gender))
   await tx.student.update({
     where: { id: studentId },
     data: {
@@ -88,7 +90,7 @@ async function linkChild(tx: typeof prisma, studentId: string, guardianId: strin
       ...(f.birthDate && { dateOfBirth: new Date(`${f.birthDate}T00:00:00Z`) }),
       ...(f.gender && { gender: f.gender }),
       ...(f.photos !== undefined && { noMarketing: !f.photos }),
-      listGaps: gaps.length ? gaps : (null as never),
+      listGaps: gaps.length ? gaps : Prisma.DbNull, // a Json column is emptied with DbNull, never plain null
     } as never,
   })
 }
