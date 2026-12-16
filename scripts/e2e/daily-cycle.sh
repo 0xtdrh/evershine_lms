@@ -2928,7 +2928,9 @@ O2OT=$(H=$((10#$(date +%H))); [ $H -ge 8 ] && [ $H -le 13 ] && echo 20:40 || ech
 ODB=$(api POST /api/one-to-one "{\"studentIds\":[\"$OS3\"],\"campusId\":\"$CAMPUS\",\"levelId\":\"$CVL\",\"plan\":\"SESSION\",\"sessions\":1,\"slots\":[{\"dayOfWeek\":3,\"time\":\"$O2OT\",\"mode\":\"BRANCH\"}],\"teacherId\":\"$CALT\"}" | jq_ "d['data']['groupId']")
 check "a discount not chosen for One-to-One does not touch it" "$(inv $OS3 $ODB | cut -d/ -f1,2)" "300/0"
 M "UPDATE DiscountType SET appliesToOneToOne=1 WHERE id='$DT'"
-ODC=$(api POST /api/one-to-one "{\"studentIds\":[\"$OS3\"],\"campusId\":\"$CAMPUS\",\"levelId\":\"$CVL\",\"plan\":\"SESSION\",\"sessions\":1,\"slots\":[{\"dayOfWeek\":3,\"time\":\"12:20\",\"mode\":\"BRANCH\"}],\"teacherId\":\"$CALT\"}" | jq_ "d['data']['groupId']")
+# 16/12: 12:20 clashed with the «E2E Lessons» group when the run started at 12:xx — keep it away from the run's hour too
+O2OT2=$(H=$((10#$(date +%H))); [ $H -ge 11 ] && [ $H -le 13 ] && echo 21:20 || echo 12:20)
+ODC=$(api POST /api/one-to-one "{\"studentIds\":[\"$OS3\"],\"campusId\":\"$CAMPUS\",\"levelId\":\"$CVL\",\"plan\":\"SESSION\",\"sessions\":1,\"slots\":[{\"dayOfWeek\":3,\"time\":\"$O2OT2\",\"mode\":\"BRANCH\"}],\"teacherId\":\"$CALT\"}" | jq_ "d['data']['groupId']")
 check "chosen + automatic: it applies by itself" "$(inv $OS3 $ODC | cut -d/ -f1,2)" "300/30"
 M "UPDATE DiscountType SET isActive=0 WHERE id='$DT'"
 echo "== 78. One-to-One sessions: postpone, instructor apology, no-show, holidays per system, rules (a02 M3 batch 3 part 2, 2026-11-02)"
