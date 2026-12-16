@@ -796,7 +796,9 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
                   <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400" />{detail.campus.name}</span>
                   <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 text-slate-400" />
-                    {detail.enrollments.filter((e) => e.status === 'ACTIVE').length}{detail.maxStudents ? `/${detail.maxStudents}` : ''} {L('students', 'طالب')}
+                    {detail.maxStudents
+                      ? <>{detail.enrollments.filter((e) => e.status === 'ACTIVE').length}/{detail.maxStudents} {L('students', 'طالب')}</>
+                      : L(`${detail.enrollments.filter((e) => e.status === 'ACTIVE').length} students`, arCount(detail.enrollments.filter((e) => e.status === 'ACTIVE').length, AR_NOUN.student))}
                     {applies?.awaitingCount ? <span className="text-amber-600"> · +{applies.awaitingCount} {L('waiting to pay', 'مستني الدفع')}</span> : null}
                     {/* S1002 (owner 15/12): seats offered to families who have not answered yet — why a group looks «full» */}
                     {detail.seats?.offers ? <span data-testid="group-offered" className="text-sky-700"> · +{detail.seats.offers} {L('offered', 'معروضين')}</span> : null}
@@ -884,7 +886,13 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     </button>
                   ) : (
                     <p className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-start text-xs text-emerald-800">
-                      ✓ {L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${applies.minStudents} طلاب`)}
+                      {/* test 16/12: a start confirmed / forced by hand with fewer students said «reached 4» while it had 3 */}
+                      ✓ {(() => {
+                        const have = detail.enrollments.filter((e) => e.status === 'ACTIVE').length
+                        return have >= applies.minStudents
+                          ? L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${arCount(applies.minStudents, AR_NOUN.student)}`)
+                          : L(`Starts with ${have} students (approved below the minimum of ${applies.minStudents})`, `هيبدأ بـ ${arCount(have, AR_NOUN.student)} (اتوافق عليه أقل من الحد ${applies.minStudents})`)
+                      })()}
                     </p>
                   )) : null}
                   {(detail.feeBlocked?.length ?? 0) > 0 && (
