@@ -744,9 +744,9 @@ export default function DocumentsPage() {
           -webkit-print-color-adjust: exact !important;
           print-color-adjust: exact !important;
         }
-        @media (max-width: 768px) {
-          .doc-controls { max-height: calc(100vh - 180px); overflow-y-auto; }
-        }
+        /* test 16/12 (S1049): the old phone rule capped .doc-controls at «100vh - 180px» with an invalid «overflow-y-auto;»,
+           so on a phone the student search and the result slid UNDER the preview and could not be tapped. Removed:
+           on a phone the form and the preview simply follow each other down the page. */
       `}} />
       
       {/* Header section */}
