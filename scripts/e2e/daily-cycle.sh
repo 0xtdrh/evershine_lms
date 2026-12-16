@@ -4840,7 +4840,8 @@ api PUT /api/register/settings '{"holdWorkingHours":48}' >/dev/null
 check "the course page button opens the 3-step registration for that course" "$(curl -s "$B/courses/e2e-course" | grep -o 'href="/register?course=e2e-course' | head -1)" 'href="/register?course=e2e-course'
 # training note 1 (16/12): the front desk records a payment from the invoices screen — /payments now needs fees:create (like /pay)
 INVRG=$(M "SELECT b.invoiceId FROM CourseBooking b JOIN FeeInvoice f ON f.id=b.invoiceId WHERE b.guardianId='$RGG' AND f.totalAmount>f.paidAmount LIMIT 1")
-check "training note 1: the front desk records a payment on an invoice (was refused «not in your permissions»)" "$( [ -n "$INVRG" ] && secapi POST /api/fees/$INVRG/payments '{"amount":1,"paymentMethod":"Cash"}' | jq_ "d['success']" || echo NO_INVOICE)" "True"
+# (1 EGP on purpose: nothing is paid — this group takes no instalments, so the answer must come from the GROUP rule, not «forbidden»)
+check "training note 1: the front desk may record a payment on an invoice — the permission passes and only the group rule answers (was FORBIDDEN)" "$( [ -n "$INVRG" ] && secapi POST /api/fees/$INVRG/payments '{"amount":1,"paymentMethod":"Cash"}' | jq_ "d['error']['code']" || echo NO_INVOICE)" "CONFLICT"
 CPG=$(curl -s "$B/courses/e2e-course")
 check "د4 (owner 6/12): the public course page shows no price, no group times and no instructor — «times and prices inside your account»" "$(echo "$CPG" | grep -q 'class="tns-groups"' && echo groups)/$(echo "$CPG" | grep -q '\\"online\\":[1-9]\|"online":[1-9]' && echo price)/$(echo "$CPG" | grep -q 'جوّه حسابك' && echo hint)" "//hint"
 SGC=$(secapi GET "/api/register/suggest?dob=$Y10-02-10&slug=e2e-course&campusId=$(echo "$SG" | jq_ "d['data']['top'][0]['campusId']")")
