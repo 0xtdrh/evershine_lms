@@ -7200,7 +7200,7 @@ check "owner 15/12: …but she still cannot edit the group itself (name, times, 
 RIOTHER=$(M "SELECT id FROM Campus WHERE id<>'$RICMP' ORDER BY createdAt LIMIT 1"); RIST=$(M "SELECT studentId FROM StudentEnrollment WHERE id='$RIE'")
 M "UPDATE ClassSection SET campusId='$RIOTHER' WHERE id='$RIG'"; M "UPDATE StudentEnrollment SET status='WITHDRAWN', withdrawalReason='STOPPED' WHERE id='$RIE'"
 RIMINE=$(api GET /api/students/$RIST | jq_ "[e.get('inMyPlaces') for e in d['data']['enrollments'] if e['id']=='$RIE'][0]")
-check "test 16/12: another place's group — the admin may bring back, the place-bound secretary is refused in Arabic" "$RIMINE/$(gd POST /api/student-enrollments/$RIE/reinstate '{}' | jq_ "d['error']['code'] + ('/ar' if 'place you do not work in' in d['error']['message'] and any(1536 <= ord(c) <= 1791 for c in d['error']['message']) else '/en')")/$(M "SELECT status FROM StudentEnrollment WHERE id='$RIE'")" "True/FORBIDDEN/ar/WITHDRAWN"
+check "test 16/12: another place's group — the admin may bring back, the place-bound secretary is refused in Arabic" "$RIMINE/$(gd POST /api/student-enrollments/$RIE/reinstate '{}' | PYTHONUTF8=1 jq_ "d['error']['code'] + ('/ar' if 'place you do not work in' in d['error']['message'] and any(1536 <= ord(c) <= 1791 for c in d['error']['message']) else '/en')")/$(M "SELECT status FROM StudentEnrollment WHERE id='$RIE'")" "True/FORBIDDEN/ar/WITHDRAWN"
 M "UPDATE ClassSection SET campusId='$RICMP' WHERE id='$RIG'"; gd POST /api/student-enrollments/$RIE/reinstate '{}' >/dev/null
 rm -f "$GDJ"
 # S958: the partners' transport on the staff salaries screen
