@@ -372,7 +372,10 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           ) : <div className="space-y-2">
             <p className="text-sm font-bold text-slate-700">{L('How will you pay?', 'هتدفع إزاي؟')}</p>
             {choices.includes('BRANCH') && <PayOption on={payNow === 'BRANCH'} onClick={() => setPay('BRANCH')} title={t('payTitle')} text={t('payText')} />}
-            {choices.includes('ACCOUNT') && <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L('From my account', 'من حسابي')} text={L('Wallet balance pays it at once; otherwise pay from the invoice.', 'رصيد المحفظة بيدفع على طول، وإلا ادفع من الفاتورة.')} />}
+            {choices.includes('ACCOUNT') && (mode === 'STAFF'
+              // S1107 (owner 16/12): the desk may put it on the family's account
+              ? <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L("From the family's account", 'من حساب العيلة')} text={L('The wallet pays it at once if it has the balance; otherwise the family pays the invoice from its account (they are told).', 'المحفظة بتدفع على طول لو فيها رصيد؛ وإلا العيلة بتدفع الفاتورة من حسابها (بيوصلهم إشعار).')} />
+              : <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L('From my account', 'من حسابي')} text={L('Wallet balance pays it at once; otherwise pay from the invoice.', 'رصيد المحفظة بيدفع على طول، وإلا ادفع من الفاتورة.')} />)}
           </div>}
           <input aria-label={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} placeholder={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} className={inp} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
           {codeInfo && (

@@ -188,8 +188,9 @@ export function seatsLeftText(free: number | null): { en: string; ar: string } |
 
 export type PayChoice = 'BRANCH' | 'ACCOUNT'
 /** A family pays from its account (wallet / invoice) always; «pay at the branch» only when every pick is a branch group.
- *  The desk is at the branch: always BRANCH. */
+ *  The desk is at the branch: BRANCH first; S1107 (owner 16/12): or from the family's account (wallet pays at once when it
+ *  has the balance, otherwise the family pays the invoice from its account). */
 export function payChoices(who: 'FAMILY' | 'STAFF', picks: Pick<Card, 'mode'>[]): PayChoice[] {
-  if (who === 'STAFF') return ['BRANCH']
+  if (who === 'STAFF') return ['BRANCH', 'ACCOUNT']
   return picks.length && picks.every((c) => c.mode === 'BRANCH') ? ['BRANCH', 'ACCOUNT'] : ['ACCOUNT']
 }
