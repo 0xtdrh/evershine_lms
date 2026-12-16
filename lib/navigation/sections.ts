@@ -97,6 +97,18 @@ export function hubLabel(key: HubKey | 'legacy', ar: boolean) {
   return ar ? h.ar : h.en
 }
 
+/**
+ * Training note 9 (16/12): per role, the pages that come FIRST inside their section, in this order (the rest keep the
+ * section's order). A page the role cannot see is simply skipped. The open page always shows (splitTabs).
+ */
+export const ROLE_TAB_FIRST: Record<string, string[]> = {
+  SECRETARY: ['Students', 'Attendance', 'Reception', 'Groups', 'Waiting List', 'Pickup', 'Absence Excuses', 'Renewals', 'Quick Registration', 'Family Accounts', 'Customer Follow-up'],
+  BRANCH_MANAGER: ['Students', 'Groups', 'Attendance', 'Waiting List', 'Incomplete Groups', 'Renewals', 'Who May Leave', 'Groups Schedule'],
+  TEACHER: ['My Students', 'Student Attendance', 'Groups Schedule', 'Absence Excuses'],
+  ACCOUNTANT: ['Students', 'Reception', 'Renewals'],
+  MARKETING: ['Customer Follow-up', 'Quick Registration', 'Landing Leads', 'Forms', 'Track & Placement Tests'],
+}
+
 export interface Hub<T> { key: HubKey; items: T[]; members: Record<string, T[]> }
 
 /**
@@ -104,9 +116,14 @@ export interface Hub<T> { key: HubKey; items: T[]; members: Record<string, T[]> 
  * merge collapse into their first visible page (`members[lead]` = all of them, the lead first); two pages with the same
  * link show once. `order` = hubOrder(...) (default: the usual order).
  */
-export function buildHubs<T extends { name: string; href?: string }>(items: T[], _role: string, order: HubKey[] = [...HUB_KEYS]): Hub<T>[] {
+export function buildHubs<T extends { name: string; href?: string }>(items: T[], role: string, order: HubKey[] = [...HUB_KEYS]): Hub<T>[] {
   const visible = items.filter((i) => !LEGACY_ITEMS.has(i.name))
-  const pos = (key: HubKey, name: string) => (HUBS.find((h) => h.key === key)?.items.indexOf(name) ?? 99)
+  // training note 9 (16/12): the pages a role uses every day come first inside their section (before «More»)
+  const first = ROLE_TAB_FIRST[role] ?? []
+  const pos = (key: HubKey, name: string) => {
+    const f = first.indexOf(name)
+    return f >= 0 ? f - 1000 : (HUBS.find((h) => h.key === key)?.items.indexOf(name) ?? 99)
+  }
   const keys = [...order, ...HUB_KEYS.filter((k) => !order.includes(k))]
   return keys
     .map((key) => {

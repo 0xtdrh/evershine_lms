@@ -76,3 +76,20 @@ describe('sidebar sections (screens batch 2)', () => {
     expect(matchesSearch('xyz', 'Groups', 'المجموعات')).toBe(false)
   })
 })
+
+// training note 9 (16/12): per-role tab order
+import { ROLE_TAB_FIRST, buildHubs as buildHubs9, HUBS as HUBS9 } from '@/lib/navigation/sections'
+describe('ROLE_TAB_FIRST (training note 9)', () => {
+  it('names only real pages of a section', () => {
+    const all = new Set(HUBS9.flatMap((h) => h.items))
+    for (const [role, names] of Object.entries(ROLE_TAB_FIRST)) for (const n of names) expect(all.has(n), `${role}: ${n}`).toBe(true)
+  })
+  it('puts the role pages first inside the section; Students stays the page the section opens', () => {
+    const items = ['Students', 'Groups', 'Attendance', 'Holidays', 'Group Policies', 'Waiting List', 'Reception', 'Birthdays', 'Duplicate Students', 'Incomplete Groups'].map((name) => ({ name, href: `/x/${name}` }))
+    const sec = buildHubs9(items, 'SECRETARY').find((h) => h.key === 'students')!.items.map((i) => i.name)
+    expect(sec.slice(0, 5)).toEqual(['Students', 'Attendance', 'Reception', 'Groups', 'Waiting List'])
+    const owner = buildHubs9(items, 'SUPER_ADMIN').find((h) => h.key === 'students')!.items.map((i) => i.name)
+    expect(owner[0]).toBe('Students')
+    expect(owner.indexOf('Groups')).toBeLessThan(owner.indexOf('Reception'))
+  })
+})
