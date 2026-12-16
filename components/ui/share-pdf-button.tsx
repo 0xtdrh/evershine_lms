@@ -23,9 +23,15 @@ export function canSharePdf(): boolean {
   }
 }
 
+/** A name a phone accepts: no slashes (a registration number «TN/2026/0035» made «TN/2026/0035-bonafide.pdf», test 16/12), ends in .pdf. */
+export function pdfFileName(fileName: string): string {
+  const clean = fileName.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'TechNova'
+  return clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`
+}
+
 /** Opens the share window with the file. Closing the window is not an error. */
 export async function sharePdf({ blob, fileName, text }: SharedPdf): Promise<void> {
-  const name = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
+  const name = pdfFileName(fileName)
   const file = new File([blob], name, { type: 'application/pdf' })
   try {
     await navigator.share({ files: [file], title: 'TechNova', ...(text ? { text } : {}) })
