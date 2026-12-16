@@ -7,6 +7,7 @@
 
 // owner 23/11: «6 طلاب» not «6 طالب» (pure helper, so this file stays pure; families accept the rules again once)
 import { AR_NOUN, arCount } from '../i18n/plural'
+import { time12 } from '../groups/slot-text'
 
 export interface RuleItem { source: 'AUTO' | 'GLOBAL' | 'CAMPUS' | 'LEVEL' | 'GROUP'; en: string; ar: string }
 
@@ -61,7 +62,8 @@ export function buildGroupRules(i: GroupRuleInput): RuleItem[] {
     // 12/12: say where each session is when the group is not all in the branch
     const where = s.some((x) => x.mode === 'ONLINE')
     const tag = (x: { mode?: string | null }, ar: boolean) => (!where ? '' : x.mode === 'ONLINE' ? (ar ? ' (أونلاين)' : ' (online)') : (ar ? ' (في الفرع)' : ' (in the branch)'))
-    add(`Sessions: ${s.map((x) => `${DAYS_EN[x.dayOfWeek]} ${x.time}${tag(x, false)}`).join(', ')}.`, `مواعيد الحصص: ${s.map((x) => `${DAYS_AR[x.dayOfWeek]} ${x.time}${tag(x, true)}`).join('، ')}.`)
+    // S1005 (owner 15/12): «6:00 م» like every other screen, not «18:00»
+    add(`Sessions: ${s.map((x) => `${DAYS_EN[x.dayOfWeek]} ${time12(x.time, false)}${tag(x, false)}`).join(', ')}.`, `مواعيد الحصص: ${s.map((x) => `${DAYS_AR[x.dayOfWeek]} ${time12(x.time, true)}${tag(x, true)}`).join('، ')}.`)
     if (where) add(`Online sessions: the «Join» button in the portal opens ${OPEN_BEFORE} minutes before the session.`, `الحصص الأونلاين: زرار «ادخل الحصة» في البوابة بيفتح قبل الحصة بـ ${OPEN_BEFORE} دقايق.`)
   }
   if (i.price !== null && i.price > 0 && named) {

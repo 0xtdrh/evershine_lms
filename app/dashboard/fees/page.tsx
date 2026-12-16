@@ -166,7 +166,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
             <Label>{L('Payment Amount (EGP)', 'المبلغ (ج.م)')}</Label>
             <Input
               type="number"
-              placeholder={`Max: ${remaining}`}
+              placeholder={L(`Max: ${remaining}`, `أقصى مبلغ: ${remaining}`)}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               min={1}
@@ -281,7 +281,7 @@ export default function FeesManagementPage() {
   const searchTerm = useDebouncedValue(search.trim())
   if (searchTerm) params.set('search', searchTerm)
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['fees', page, statusFilter, proofStatusFilter, filterStudentId, searchTerm],
     queryFn: () => fetchPaginatedApi<FeeInvoice>(`/api/fees?${params.toString()}`),
     staleTime: 30_000,
@@ -424,7 +424,7 @@ export default function FeesManagementPage() {
           loading={isLoading}
           rows={filtered}
           rowKey={(fee) => fee.id}
-          empty={<ListEmpty icon={ICONS.invoice} title={L('No invoices yet', 'لسه مفيش فواتير')} filtered={Object.values(ff).some(Boolean)} onClear={() => { resetFf(); setPage(1) }}
+          empty={<ListEmpty failed={isError} onRetry={() => { void refetch() }} icon={ICONS.invoice} title={L('No invoices yet', 'لسه مفيش فواتير')} filtered={Object.values(ff).some(Boolean)} onClear={() => { resetFf(); setPage(1) }}
             hint={L('Invoices are made by themselves when a student joins a group. You can also make one by hand.', 'الفواتير بتتعمل لوحدها لما الطالب يدخل جروب، وتقدر تعمل واحدة بإيدك.')}
             action={{ label: L('Generate invoice', 'عمل فاتورة'), href: '/dashboard/fees/generate', icon: Plus }} />}
           columns={[

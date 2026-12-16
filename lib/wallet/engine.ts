@@ -429,7 +429,7 @@ export async function lowBalanceAlerts(): Promise<{ checked: number; alerted: nu
   const days = Math.max(0, s.lowBalanceDays ?? 3)
   const { estimateGroupEndsMany } = await import('@/lib/groups/end-estimates')
   const groups = await prisma.classSection.findMany({
-    where: { status: 'ACTIVE', isActive: true, level: { pricingType: 'MONTHLY' } },
+    where: { status: 'ACTIVE', isActive: true, familyBilled: true /* ش1 16/12 */, level: { pricingType: 'MONTHLY' } },
     select: {
       id: true, status: true, completedAt: true, currentCycleNumber: true, currentCycleStartDate: true, startDate: true, scheduleSlots: true, className: true, sectionName: true,
       campusId: true, priceOverride: true, unnamedHeadcount: true,

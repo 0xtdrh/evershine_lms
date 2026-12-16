@@ -26,7 +26,7 @@ interface Agreement {
 }
 interface Status { agreement: { titleEn: string; version: number }; accepted: number; pending: number; rows: { userId: string; name: string; role: string; contact: string; acceptedAt: string | null; device: string | null }[] }
 
-const AUD: Record<string, string> = { PARENT: 'Parents', STUDENT: 'Students', STAFF: 'Staff' }
+const AUD: Record<string, [string, string]> = { PARENT: ['Parents', 'أولياء الأمور'], STUDENT: ['Students', 'الطلبة'], STAFF: ['Staff', 'الموظفين'] }
 const blank = { key: '', audience: 'PARENT' as const, titleEn: '', titleAr: '', bodyEn: '', bodyAr: '', mandatory: true, isActive: false, isPublic: false, graceDays: 0, sortOrder: 10 }
 
 function Editor({ a, onClose, takenKeys }: { a: Agreement | null; onClose: () => void; takenKeys: string[] }) {
@@ -49,7 +49,7 @@ function Editor({ a, onClose, takenKeys }: { a: Agreement | null; onClose: () =>
         <label className="space-y-1"><span className="text-xs text-slate-500">{L('For', 'لمين')}</span>
           <Select value={f.audience} onValueChange={(v) => setF({ ...f, audience: v as typeof f.audience })} disabled={!!a}>
             <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>{Object.entries(AUD).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
+            <SelectContent>{Object.entries(AUD).map(([k, l]) => <SelectItem key={k} value={k}>{L(l[0], l[1])}</SelectItem>)}</SelectContent>
           </Select>
         </label>
         <label className="space-y-1"><span className="text-xs text-slate-500">{L('Grace days after a new version', 'أيام سماح بعد النسخة الجديدة')}</span><Input type="number" min={0} max={60} value={f.graceDays} onChange={(e) => setF({ ...f, graceDays: Number(e.target.value) || 0 })} /></label>
@@ -135,10 +135,10 @@ export default function AgreementsPage() {
             <Card key={a.id} className={a.isActive ? '' : 'opacity-75'}>
               <CardHeader className="pb-2">
                 <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
-                  <span>{a.titleEn} <span className="text-sm font-normal text-slate-400" dir="rtl">· {a.titleAr}</span></span>
-                  <span className={`rounded-full border px-2 py-0.5 text-xs ${a.isActive ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{a.isActive ? 'On' : 'Off'}</span>
+                  <span>{L(a.titleEn, a.titleAr || a.titleEn)}{/* S1041: the other language only on the English screen (the Arabic one shows Arabic only) */}{L(a.titleAr, '') && <span className="text-sm font-normal text-slate-400"> · {a.titleAr}</span>}</span>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs ${a.isActive ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{a.isActive ? L('On', 'شغالة') : L('Off', 'مقفولة')}</span>
                 </CardTitle>
-                <CardDescription>{AUD[a.audience]} {L('· version', '· نسخة')} {a.version} · {a.mandatory ? L('mandatory', 'لازم الموافقة') : L('optional', 'اختيارية')}{a.isPublic ? L(' · public page', ' · على صفحة عامة') : ''} · {a.acceptedCurrent} {L('accepted this version', 'وافقوا على النسخة دي')}</CardDescription>
+                <CardDescription>{AUD[a.audience] ? L(AUD[a.audience][0], AUD[a.audience][1]) : a.audience} {L('· version', '· نسخة')} {a.version} · {a.mandatory ? L('mandatory', 'لازم الموافقة') : L('optional', 'اختيارية')}{a.isPublic ? L(' · public page', ' · على صفحة عامة') : ''} · {a.acceptedCurrent} {L('accepted this version', 'وافقوا على النسخة دي')}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 {canEdit && <Button size="sm" variant="outline" onClick={() => setEdit(a)}>{L('Edit', 'تعديل')}</Button>}

@@ -42,3 +42,14 @@ export function pickPayRule<T extends { fixed: unknown; percent: unknown; perSes
   if (teacher) return { rule: teacher, source: 'TEACHER_DEFAULT' }
   return { rule: null, source: 'NONE' }
 }
+
+/**
+ * ش1 (owner 16/12): in a group the body pays for (no family money), a percentage would pay the instructor 0 — so his
+ * per-session rate (first one set: group → place → his default) is used instead. Nothing set = unchanged (the pay
+ * statement then shows 0 and staff add the amount by hand).
+ */
+export function bodyPaidRule<T extends { percent: number | null; perSession: number | null }>(rule: T, familyBilled: boolean | null | undefined, perSessionCandidates: (number | null | undefined)[]): T {
+  if (familyBilled !== false || !rule.percent || rule.perSession) return rule
+  const rate = perSessionCandidates.find((x) => x != null && Number(x) > 0)
+  return rate == null ? rule : { ...rule, percent: null, perSession: Number(rate) }
+}

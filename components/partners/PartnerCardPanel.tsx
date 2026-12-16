@@ -19,6 +19,7 @@ import { L } from '@/lib/i18n/client'
 import { formatDateL } from '@/lib/i18n/money'
 import { notify } from '@/lib/notify'
 import { COLOUR_LABELS, type Colour, type EndStep, type Reason } from '@/lib/partners/health-rules'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface Card {
   partner: { id: string; name: string; active: boolean; area: string | null; exclusive: boolean; manager: string | null }
@@ -50,7 +51,7 @@ function TransportReport({ partnerId }: { partnerId: string }) {
     <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-slate-900">{L('Transport report', 'تقرير الانتقالات')}</h4>
-        <Input type="month" value={ym} max={cairoToday().slice(0, 7)} onChange={(e) => setYm(e.target.value)} aria-label={L('Month', 'الشهر')} className="h-9 w-40" />
+        <MonthInput value={ym} max={cairoToday().slice(0, 7)} onChange={setYm} className="h-9 w-40" />
       </div>
       {error ? <p className="mt-2 text-sm text-rose-700">{error.message}</p>
         : isLoading || !r ? <p className="mt-2 text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>

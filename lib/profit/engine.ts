@@ -15,6 +15,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { teacherPayStatement } from '@/lib/teachers/pay-statement'
 import { monthBounds } from '@/lib/teachers/pay-statement-calc'
 import { dealFor, dealOutcome } from '@/lib/partners/deal-engine'
+import { dealAdjustment } from '@/lib/partners/deal'
 import { salaryWhereFor } from '@/lib/finance/pnl-totals'
 import { cairoToday } from '@/lib/dates/cairo'
 import { DEFAULT_EXPENSE_CATEGORIES } from '@/lib/treasury/rules'
@@ -194,8 +195,10 @@ export async function monthProfit(month: string, lang: 'en' | 'ar' = 'ar'): Prom
     try {
       const d = await dealFor(c.partnerId!, c.id, from, new Date(to.getTime() - 1))
       if (!d) continue
-      const { result } = await dealOutcome(d as never, [c.id], from, new Date(to.getTime() - 1))
-      const bal = num(result.balanceForTechNova)
+      const { result, facts } = await dealOutcome(d as never, [c.id], from, new Date(to.getTime() - 1))
+      // 16/12: with the partner collecting, the families' money is already in the groups' income — only what the deal changes
+      // beyond it counts (the partner's share it keeps), never TechNova's share a second time
+      const bal = dealAdjustment((d as { collector: string }).collector, num(result.balanceForTechNova), facts)
       const mine = units.filter((u) => u.branchId === c.id && !u.key.startsWith('fees:'))
       if (bal < 0) {
         const total = mine.reduce((a, u) => a + Math.max(0, u.income), 0)

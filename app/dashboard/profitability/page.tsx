@@ -14,6 +14,8 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { AccessDenied } from '@/components/AccessDenied'
 import { howText, type Line } from '@/lib/profit/rules'
+import { MonthInput, monthName } from '@/components/ui/month-input'
+import { cairoToday } from '@/lib/dates/cairo'
 
 type Row = { key: string; label: string; branch: string | null; kind?: string; count: number; income: number; costs: number; profit: number; margin: number | null; perStudent: number | null; perSession: number | null; breakEven: number | null; flag: 'LOSS' | 'LOW' | 'OK'; lines: Line[]; students: number; sessions: number; hours: number; pricePerStudent: number | null }
 type Settings = { methods: { branch: Basis; company: Basis }; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number }
@@ -77,7 +79,7 @@ export default function ProfitabilityPage() {
             : L('Income of your branch by group, course and more.', 'دخل فرعك حسب الجروب والكورس وغيرهم.')}</p>
           <p className="text-xs text-slate-500">{L('Value of a student over his whole time and cost of a new student per ad source: ', 'قيمة الطالب على طول مدته وتكلفة الطالب الجديد لكل مصدر إعلان: ')}<a href="/dashboard/business-growth" className="font-semibold text-indigo-700 underline">{L('Business growth', 'تطور البزنس')}</a></p>
         </div>
-        {!cap && <><input type="month" value={month || data?.month || ''} onChange={(e) => setMonth(e.target.value)} className="min-h-10 rounded-xl border border-slate-200 px-2 text-sm" aria-label={L('Month', 'الشهر')} />
+        {!cap && <><MonthInput value={month || data?.month || ''} max={cairoToday().slice(0, 7)} onChange={setMonth} className="min-h-10 w-40 rounded-xl" />
         <a href={`/api/profitability${qs}&format=xlsx`} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Download className="h-4 w-4" /> Excel</a></>}
         {data?.canEdit && <button type="button" onClick={() => setShowSettings((v) => !v)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Settings2 className="h-4 w-4" /> {L('How costs are split', 'طريقة توزيع المصاريف')}</button>}
       </div>
@@ -109,7 +111,7 @@ export default function ProfitabilityPage() {
           <div className="grid grid-cols-3 gap-1 sm:grid-cols-7" data-testid="profit-trend">
             {data.trend.months.map((m) => (
               <div key={m.month} className="rounded-xl bg-slate-50 p-2 text-center">
-                <p className="text-xs text-slate-500">{m.month}</p>
+                <p className="text-xs text-slate-500" title={m.month}>{monthName(m.month, locale === 'ar')}</p>
                 <p className="font-semibold text-slate-800">{money(cm ? m.profit : m.income)}</p>
               </div>
             ))}

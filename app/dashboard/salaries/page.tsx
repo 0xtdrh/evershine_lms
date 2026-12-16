@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { notify } from '@/lib/notify'
 // S445: the PDF library (jsPDF + html2canvas, ~100 KB) loads only when a PDF is made, not with the page
 import { AcademyLogo } from '@/components/AcademyLogo'
+import { TransportBonusCard } from '@/components/salaries/TransportBonusCard'
 import { 
   Banknote, 
   Download, 
@@ -31,6 +32,8 @@ import {
 import { AccessDenied } from '@/components/AccessDenied'
 import { statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { MonthInput, monthName, slipMonthText, ymOfMonthText } from '@/components/ui/month-input'
+import { cairoToday } from '@/lib/dates/cairo'
 import { egp, formatDateL } from '@/lib/i18n/money'
 import { roleName } from '@/lib/i18n/roles'
 
@@ -60,7 +63,9 @@ interface StaffMember {
 }
 
 export default function SalariesPage() {
-  useI18n() // re-render on a language switch
+  const { locale } = useI18n() // re-render on a language switch
+  // test 16/12: the slip month is chosen from the Arabic month list (free text «نوفمبر 2026» was not understood by the server → the slip fell into the current month)
+  const slipMonth = (text: string) => { const ym = ymOfMonthText(text); return ym ? monthName(ym, locale === 'ar') : text }
   const { data: session, status } = useSession()
   const queryClient = useQueryClient()
   const userRole = session?.user?.role ?? ''
@@ -88,7 +93,7 @@ export default function SalariesPage() {
   
   // Slip Form State
   const [employeeId, setEmployeeId] = useState('')
-  const [month, setMonth] = useState('June 2026')
+  const [month, setMonth] = useState(() => slipMonthText(cairoToday().slice(0, 7)))
   const [basicSalary, setBasicSalary] = useState('')
   const [allowances, setAllowances] = useState('0')
   const [deductions, setDeductions] = useState('0')
@@ -340,7 +345,7 @@ export default function SalariesPage() {
                           {L('Role:', 'الوظيفة:')} <span className="font-semibold">{roleName(selectedSlip.employeeRole, L('en', 'ar') as 'en' | 'ar')}</span>
                         </p>
                         <p className="text-[11px] text-slate-600">
-                          {L('Disbursed:', 'اتصرف:')} <span className="font-semibold">{selectedSlip.month}</span>
+                          {L('Disbursed:', 'اتصرف:')} <span className="font-semibold">{slipMonth(selectedSlip.month)}</span>
                         </p>
                         <p className="text-[11px] text-slate-600">
                           {L('Prepared by:', 'إعداد:')} <span className="font-semibold">{preparedBy}</span>
@@ -472,12 +477,11 @@ export default function SalariesPage() {
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                         {L('Billing Month / Year', 'الشهر / السنة')}
                       </label>
-                      <Input
-                        placeholder={L('e.g. June 2026', 'مثلاً يونيو 2026')}
-                        value={month}
-                        onChange={(e) => setMonth(e.target.value)}
-                        className="border-slate-300/80 bg-white"
-                        required
+                      <MonthInput
+                        value={ymOfMonthText(month) ?? cairoToday().slice(0, 7)}
+                        onChange={(ym) => setMonth(slipMonthText(ym))}
+                        className="h-10 w-full rounded-md border border-slate-300/80 bg-white px-2 text-sm"
+                        aria-label={L('Billing Month / Year', 'الشهر / السنة')}
                       />
                     </div>
                     <div>
@@ -619,7 +623,7 @@ export default function SalariesPage() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-slate-800 text-sm">
-                              {s.month}
+                              {slipMonth(s.month)}
                             </span>
                             <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">
                               {s.employeeName}
@@ -659,6 +663,8 @@ export default function SalariesPage() {
               )}
             </CardContent>
           </Card>
+          {/* S958: partner transport → a bonus with one tap */}
+          <div className="mt-6"><TransportBonusCard /></div>
         </div>
       </div>
     </div>

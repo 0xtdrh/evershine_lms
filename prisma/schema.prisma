@@ -554,6 +554,9 @@ model Student {
 
   // Marketing / Referral
   sourceOfInfo    String? // Facebook, Instagram, School, Referral, etc.
+  /// Schools pack B (16/12): made from a school's class list — what the list did not give (e.g. ["BIRTH","GENDER"]); the family
+  /// completes it when it activates the account; data health does not count these placeholders as mistakes. null = complete.
+  listGaps        Json?
   nearestBranchId String? // Campus nearest to the student's home, may differ from enrolled campus
 
   // Sibling linkage at same academy
@@ -2414,6 +2417,10 @@ model ClassSection {
   sessionMinutes            Int?
   /// Partners B1: the partner programme this group belongs to (plain id, no FK)
   programmeId               String?           @db.VarChar(40)
+  /// ش1 (owner 16/12): copied from the programme — false = the body pays / free: no family invoices, no «overdue», no lock
+  familyBilled              Boolean           @default(true)
+  /// ش1: copied from the programme — false = no automatic family messages (renew? / we miss you / group rules / pickup)
+  familyMessages            Boolean           @default(true)
   /// Partners B1 (hole 2): a camp / intensive group — lesson conditions that WAIT (hours between lessons, days since joining) are ignored
   intensive                 Boolean           @default(false)
   /// a02 M1 batch 2: the template its weekly slots were filled from (information; each slot keeps its own mode)
@@ -5549,6 +5556,8 @@ model Partner {
   setupRequired      Boolean             @default(false)
   /// Partners B1: who looks after this partner on our side (User id)
   accountManagerId   String?             @db.VarChar(40)
+  /// S1006 (owner 15/12): the branch that looks after this partner — its staff see the partner's places without a hand-given permission
+  leadCampusId       String?             @db.VarChar(40)
   /// S803: when we were last told «nobody from this partner opened the portal»
   portalSleepAlertAt DateTime?
   programmes         PartnerProgramme[]
@@ -7806,6 +7815,10 @@ model PartnerProgramme {
   maxPerTrainer Int?
   notes         String?  @db.Text
   isActive      Boolean  @default(true)
+  /// ش1 (owner 16/12): FAMILY (families pay us) | BODY (the school / nursery pays — no family invoices) | FREE
+  payer          String   @default("FAMILY") @db.VarChar(8)
+  /// ش1: automatic family messages (renew? / we miss you / group rules / pickup); null = by the shape (quiet inside the day)
+  familyMessages Boolean?
   createdById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -8250,4 +8263,49 @@ model GatherAnswer {
 
   @@unique([gatheringId, studentId])
   @@index([studentId])
+}
+
+/// RL06 + NG25 (owner 15/12): papers in a student's file, kept in OUR database (no Cloudinary): a signed contract the office
+/// scanned (SIGNED_CONTRACT), a document made in the documents centre (ISSUED) or another paper (OTHER). `familyVisible` = the
+/// parents see and open it from «my children» (a separated parent needs the «requests» area). Every open is in the audit log.
+model StudentPaper {
+  id            String   @id @default(cuid())
+  studentId     String   @db.VarChar(40)
+  kind          String   @db.VarChar(16)
+  title         String   @db.VarChar(160)
+  fileName      String   @db.VarChar(200)
+  mime          String   @db.VarChar(60)
+  size          Int
+  data          Bytes    @db.MediumBlob
+  familyVisible Boolean  @default(false)
+  uploadedById  String   @db.VarChar(40)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([studentId, createdAt])
+}
+
+/// Schools pack B piece 2 (owner 16/12): the family code of a child made from a school's class list. The paper in the bag / the
+/// link carries `code`; the parent activates the account with it. A mobile different from the school list's = HELD until staff
+/// (or the school) approve. Plain ids (no foreign keys: new table next to restored old ones, see the collation trap).
+model FamilyInvite {
+  id          String    @id @default(cuid())
+  studentId   String    @unique
+  campusId    String
+  groupId     String?
+  code        String    @unique @db.VarChar(16)
+  listPhone   String?   @db.VarChar(20)
+  status      String    @default("OPEN") @db.VarChar(10) // OPEN | HELD | USED | CANCELLED
+  guardianId  String?
+  heldPhone   String?   @db.VarChar(20)
+  decidedById String?
+  usedAt      DateTime?
+  remindedAt  DateTime?
+  reminders   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([campusId, status])
+  @@index([groupId, status])
+  @@index([listPhone])
 }

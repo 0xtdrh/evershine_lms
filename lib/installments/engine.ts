@@ -53,7 +53,7 @@ export async function ensureSchedule(invoiceId: string): Promise<boolean> {
 
 /** The invoice's due date follows the next unpaid part (so «late invoices» everywhere keep one meaning). */
 async function syncDueDate(inv: Inv, parts: SchedulePart[]) {
-  const st = scheduleStatus(parts, Number(inv.paidAmount), cairoToday())
+  const st = scheduleStatus(parts, Number(inv.paidAmount), cairoToday(), 3, Number(inv.totalAmount))
   const next = st.next?.dueDate
   if (next && next !== ymd(inv.dueDate)) await prisma.feeInvoice.update({ where: { id: inv.id }, data: { dueDate: new Date(`${next}T00:00:00Z`) } }).catch(() => {})
 }
@@ -65,8 +65,17 @@ export async function scheduleOf(invoiceId: string) {
   const rows = await prisma.invoiceInstallment.findMany({ where: { invoiceId }, orderBy: { n: 'asc' } })
   if (!rows.length) return null
   const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { paidAmount: true, totalAmount: true } })
-  const st = scheduleStatus(partsOf(rows), Number(inv?.paidAmount ?? 0), cairoToday())
-  return { total: Number(inv?.totalAmount ?? 0), ...st }
+  const st = scheduleStatus(partsOf(rows), Number(inv?.paidAmount ?? 0), cairoToday(), 3, inv ? Number(inv.totalAmount) : undefined)
+  return { total: Number(inv?.totalAmount ?? 0), ...st, cut: st.parts.some((p) => p.state === 'CUT') ? await cutReason(invoiceId) : null }
+}
+
+/** S1051 (owner 16/12): why parts of an instalment invoice were taken off — a move to another group (day + group), else the total went down. */
+export type CutReason = { why: 'TRANSFER'; day: string; toGroup: string | null } | { why: 'TOTAL' }
+async function cutReason(invoiceId: string): Promise<CutReason> {
+  const t = await prisma.groupTransfer.findFirst({ where: { oldInvoiceId: invoiceId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, toClassSectionId: true } })
+  if (!t) return { why: 'TOTAL' }
+  const g = await prisma.classSection.findUnique({ where: { id: t.toClassSectionId }, select: { className: true } })
+  return { why: 'TRANSFER', day: cairoToday(t.createdAt), toGroup: g?.className ?? null }
 }
 
 /** Staff change one invoice's schedule by hand (fees:update). The parts must add up to the total. */
@@ -98,7 +107,7 @@ export async function installmentsDailyJob() {
     if (!rows.length) continue
     const parts = partsOf(rows)
     await syncDueDate(inv, parts)
-    const st = scheduleStatus(parts, Number(inv.paidAmount), today, s.remindDaysBefore)
+    const st = scheduleStatus(parts, Number(inv.paidAmount), today, s.remindDaysBefore, Number(inv.totalAmount))
     const due = partsToRemind(st.parts, new Set(rows.filter((r) => r.remindedAt).map((r) => r.n)), today, s.remindDaysBefore)
     for (const p of due) {
       const student = await prisma.feeInvoice.findUnique({ where: { id: inv.id }, select: { studentId: true, challanNumber: true } })
@@ -123,12 +132,12 @@ export async function lateInstallmentList(invoiceWhere: object = {}) {
   if (!rows.length) return []
   const invs = await prisma.feeInvoice.findMany({
     where: { AND: [{ id: { in: rows.map((r) => r.invoiceId) } }, { status: { in: OPEN as never[] } }, invoiceWhere] },
-    select: { id: true, challanNumber: true, paidAmount: true, studentId: true, student: { select: { firstName: true, lastName: true, guardians: { select: { phoneNumber: true }, take: 1 } } }, classSection: { select: { className: true } } },
-  }) as unknown as { id: string; challanNumber: string; paidAmount: unknown; studentId: string; student: { firstName: string; lastName: string; guardians: { phoneNumber: string }[] }; classSection: { className: string } | null }[]
+    select: { id: true, challanNumber: true, paidAmount: true, totalAmount: true, studentId: true, student: { select: { firstName: true, lastName: true, guardians: { select: { phoneNumber: true }, take: 1 } } }, classSection: { select: { className: true } } },
+  }) as unknown as { id: string; challanNumber: string; paidAmount: unknown; totalAmount: unknown; studentId: string; student: { firstName: string; lastName: string; guardians: { phoneNumber: string }[] }; classSection: { className: string } | null }[]
   const out: { invoiceId: string; number: string; studentId: string; student: string; group: string | null; phone: string | null; lateAmount: number; since: string }[] = []
   for (const inv of invs) {
     const parts = partsOf(await prisma.invoiceInstallment.findMany({ where: { invoiceId: inv.id }, orderBy: { n: 'asc' } }))
-    const st = scheduleStatus(parts, Number(inv.paidAmount), today)
+    const st = scheduleStatus(parts, Number(inv.paidAmount), today, 3, Number(inv.totalAmount))
     if (!st.latePart) continue
     out.push({ invoiceId: inv.id, number: inv.challanNumber, studentId: inv.studentId, student: `${inv.student.firstName} ${inv.student.lastName}`.trim(), group: inv.classSection?.className ?? null, phone: inv.student.guardians[0]?.phoneNumber ?? null, lateAmount: st.lateAmount, since: st.latePart.dueDate })
   }

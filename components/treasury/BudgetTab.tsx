@@ -9,6 +9,7 @@ import { notify } from '@/lib/notify'
 import { Input } from '@/components/ui/input'
 import { L, useI18n } from '@/lib/i18n/client'
 import { Loader2 } from 'lucide-react'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface Row { categoryId: string; nameEn: string; nameAr: string; budget: number; actual: number; pct: number | null; status: 'OK' | 'NEAR' | 'OVER' | 'NO_BUDGET' | 'NONE' }
 interface Data { rows: Row[]; totals: { budget: number; actual: number } }
@@ -32,7 +33,7 @@ export function BudgetTab({ campuses, allPlaces, canEdit }: { campuses: { id: st
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <Input type="month" className="h-9 w-44" value={ym} onChange={(e) => setYm(e.target.value)} />
+        <MonthInput className="h-9 w-44" value={ym} onChange={setYm} />
         <select className="h-9 rounded-md border border-slate-200 bg-white px-2" value={campusId} onChange={(e) => setCampusId(e.target.value)}>
           {allPlaces && <option value="">{L('Whole company', 'الشركة كلها')}</option>}
           {campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

@@ -7,6 +7,9 @@
 import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { makeCode, normalizeCode } from '@/lib/site/codes'
+import { getSetting } from '@/lib/settings/app-settings'
+import { cityOf } from '@/lib/places/egypt'
+import { DEFAULT_WAITING, mergeWaiting, type WaitingSettings } from '@/lib/waiting/queues-rules'
 
 export function joinCodeFor(name: string, random: (max: number) => number = randomInt): string {
   const letters = name.toUpperCase().normalize('NFKD').replace(/[^A-Z]/g, '').slice(0, 6) || 'TN'
@@ -33,7 +36,13 @@ export async function partnerByJoinCode(raw: string | null | undefined) {
   const code = raw ? normalizeCode(raw) : ''
   if (!code) return null
   const p = await prisma.partner.findFirst({ where: { joinCode: code }, select: { id: true, name: true, isActive: true, joinActive: true } })
-  return p && p.isActive && p.joinActive ? { id: p.id, name: p.name } : null
+  if (!(p && p.isActive && p.joinActive)) return null
+  // S1007 (owner 15/12): the sign-up page fills the governorate + city from the partner's place
+  const place = await prisma.campus.findFirst({ where: { partnerId: p.id, isActive: true, governorate: { not: null } }, orderBy: { createdAt: 'asc' }, select: { governorate: true, city: true } }).catch(() => null)
+  if (place?.governorate) return { id: p.id, name: p.name, governorate: place.governorate, city: place.city ?? null }
+  // S1031 (owner 16/12): a partner place without a city → the company's city (the waiting-list setting, Hurghada by default)
+  const home = cityOf(mergeWaiting(await getSetting<Partial<WaitingSettings>>('waiting.settings', DEFAULT_WAITING).catch(() => DEFAULT_WAITING)).city)
+  return { id: p.id, name: p.name, governorate: home?.governorate.key ?? null, city: home?.key ?? null }
 }
 
 export async function joinStats(partnerId: string) {

@@ -11,7 +11,7 @@ import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { outcome } from '@/lib/partners/http'
 import { categoryOfKind, cleanCoops, cleanSwitches } from '@/lib/partner-portal/rules'
-import { addPerson, changePerson, listPeople, listProgrammes, listSeats, saveCoop, saveProgramme, saveSeat, setGroupProgramme, setupState, sleepStates, tickSetup } from '@/lib/partner-portal/staff'
+import { addPerson, changePerson, listPeople, listProgrammes, listSeats, leadOptions, saveCoop, saveProgramme, saveSeat, setGroupProgramme, setupState, sleepStates, tickSetup } from '@/lib/partner-portal/staff'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -21,12 +21,12 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   const denied = requirePermission(session.user.role as Role, 'partners', 'read')
   if (denied) return denied
   const { id } = await params
-  const p = await prisma.partner.findUnique({ where: { id }, select: { id: true, name: true, kind: true, category: true, coops: true, switches: true, setupRequired: true, accountManagerId: true } })
+  const p = await prisma.partner.findUnique({ where: { id }, select: { id: true, name: true, kind: true, category: true, coops: true, switches: true, setupRequired: true, accountManagerId: true, leadCampusId: true } })
   if (!p) return errors.notFound('Partner')
-  const [setup, programmes, people, seats, sleep] = await Promise.all([setupState(id), listProgrammes(id), listPeople(id), listSeats(id), sleepStates()])
+  const [setup, programmes, people, seats, sleep, lead] = await Promise.all([setupState(id), listProgrammes(id), listPeople(id), listSeats(id), sleepStates(), leadOptions()])
   return successResponse({
-    partner: { id: p.id, name: p.name, kind: p.kind, category: p.category ?? categoryOfKind(p.kind), coops: cleanCoops(p.coops), switches: cleanSwitches(p.switches), setupRequired: p.setupRequired, accountManagerId: p.accountManagerId },
-    setup, ...programmes, people, seats, sleep: sleep.find((s) => s.id === id) ?? null,
+    partner: { id: p.id, name: p.name, kind: p.kind, category: p.category ?? categoryOfKind(p.kind), coops: cleanCoops(p.coops), switches: cleanSwitches(p.switches), setupRequired: p.setupRequired, accountManagerId: p.accountManagerId, leadCampusId: p.leadCampusId },
+    setup, ...programmes, people, seats, sleep: sleep.find((s) => s.id === id) ?? null, lead,
   })
 }
 

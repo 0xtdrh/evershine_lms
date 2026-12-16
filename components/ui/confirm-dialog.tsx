@@ -89,7 +89,11 @@ export function ConfirmHost() {
   const no = p.opts.no ?? (ar ? 'لأ، رجوع' : 'No, go back')
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] animate-in fade-in duration-150 sm:items-center sm:p-4 print:hidden"
+      // S955 retest (15/12): an open window (Radix modal) turns clicks off on the rest of the page (body pointer-events: none),
+      // so a question asked over it let the click fall through to the window's buttons — this layer takes its own clicks
+      className="pointer-events-auto fixed inset-0 z-[200] flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] animate-in fade-in duration-150 sm:items-center sm:p-4 print:hidden"
+      style={{ pointerEvents: 'auto' }}
+      data-tn-ask=""
       dir={ar ? 'rtl' : 'ltr'}
       onMouseDown={(e) => { if (e.target === e.currentTarget) answer(false) }}
     >

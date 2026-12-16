@@ -254,6 +254,9 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
   await (await import('@/lib/accounts/username-engine')).ensureUsername(student.userId, student.firstName).catch((e) => console.warn('[BOOKING] username', e))
   // X02: the other parent of this family account follows the new child too
   await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
+  // X01 (owner 15/12): the first booking of a child who may already be a student (the other parent's account, or the branch
+  // registered him before) → the front desk hears about it at once, so the two records are merged before the first invoice
+  await warnPossibleDuplicate(student.id, m, guardian.phoneNumber, campusId).catch((e) => console.warn('[BOOKING] duplicate check', e))
   // the friend's invite code typed at sign-up: linked to the first student (before the first invoice → the welcome discount applies)
   const ref = await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { referredBy: true } })
   if (ref?.referredBy) {
@@ -329,6 +332,12 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     // six phases E: an "after payment" group keeps the seat but the child joins only when paid (the booking tells the family)
     await (await import('@/lib/groups/entry')).holdUntilPaid(studentId, groupId, { tellFamily: false }).catch((e) => console.error('[BOOKING] hold until paid', e))
     await (await import('@/lib/groups/start')).checkReady(groupId).catch(() => false)
+    // W11 (final test, 15/12): the family booked a group itself → the child's other waits for this course (same level, or
+    // level not decided) are answered, the same as when the desk adds him (it never blocks the booking)
+    try {
+      const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { levelId: true, level: { select: { subjectId: true } } } })
+      if (g?.level) await (await import('@/lib/waiting/engine')).placeInQueue({ studentId, subjectId: g.level.subjectId, levelId: g.levelId, groupId, userId: actorId ?? null })
+    } catch (e) { console.error('[BOOKING] close waits', e) }
     // final test 14/11 (L02): the family already ticked "I agree to the course rules" in the booking — record it as the
     // group-rules acceptance so the rules window does not pop up again right after booking.
     await rulesAcceptedAtBooking(b.guardianId, studentId, groupId).catch((e) => console.error('[BOOKING] rules acceptance', e))
@@ -388,7 +397,12 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
     }
     if (b.status === 'WAITING') {
       const w = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { status: true, placedClassSectionId: true } }) : null
-      if (w?.status === 'PLACED') await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), classSectionId: w.placedClassSectionId ?? b.classSectionId } })
+      if (w?.status === 'PLACED') {
+        // W11: the child already has a confirmed booking in that group (the family booked it) → this wait is answered, not a second booking
+        const twin = w.placedClassSectionId && b.studentId ? await prisma.courseBooking.findFirst({ where: { id: { not: b.id }, studentId: b.studentId, classSectionId: w.placedClassSectionId, status: 'CONFIRMED' }, select: { id: true } }) : null
+        if (twin) await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'booked another group of this course' } })
+        else await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), classSectionId: w.placedClassSectionId ?? b.classSectionId } })
+      }
       if (w?.status === 'CANCELLED') await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'removed from the waiting list' } })
       continue
     }
@@ -707,3 +721,22 @@ async function tellFamily(bookingId: string) {
 
 /** owner 7/12: the reason a booking of a website account waits (cleared on approval) */
 export const PHONE_CHECK_REASON = 'PHONE_CHECK'
+
+
+/** X01: a SURE / LIKELY match (same name + birth date, or same first name + a family phone) → the merge team of the branch is told. */
+async function warnPossibleDuplicate(studentId: string, m: { firstName: string; lastName: string; dateOfBirth: Date }, phone: string, campusId: string) {
+  const { findDuplicateStudents } = await import('@/lib/students/duplicates-server')
+  const found = (await findDuplicateStudents({ firstName: m.firstName, lastName: m.lastName, dateOfBirth: m.dateOfBirth.toISOString().slice(0, 10), phones: [phone] }, { exceptId: studentId }))
+    .filter((c) => c.level === 'SURE' || c.level === 'LIKELY')
+  if (!found.length) return 0
+  const { notifyUsers, usersWithPermission } = await import('@/lib/notifications/events')
+  const list = found.map((c) => `${c.name} (${c.registrationNumber})`).join(', ')
+  const name = `${m.firstName} ${m.lastName}`
+  return notifyUsers(await usersWithPermission('student_merge', 'create', campusId), 'STUDENT_MERGE', {
+    title: 'Booked child may already be registered',
+    titleAr: 'طفل اتحجز وممكن يكون متسجل قبل كده',
+    message: `A family booked ${name} for the first time; it looks like ${list}. Check the duplicate students page before the first payment.`,
+    messageAr: `عيلة حجزت لـ ${name} أول مرة، وشكله نفس ${list}. راجع صفحة «الطلاب المكررين» قبل أول دفع.`,
+    relatedId: studentId,
+  })
+}

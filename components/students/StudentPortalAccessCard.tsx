@@ -84,9 +84,9 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
     ...guardians.map((g) => ({
       target: 'guardian' as const,
       guardianId: g.id,
-      label: `${g.firstName} ${g.lastName}`.trim() + (g.relationship ? ` (${g.relationship})` : '') + ` · ${g.phoneNumber}`,
+      label: `${g.firstName} ${g.lastName}`.trim() + (g.relationship ? ` (${relLabel(g.relationship)})` : '') + ` · ${g.phoneNumber}`,
     })),
-    ...(hasStudentAccount ? [{ target: 'student' as const, label: `${studentName} (student)` }] : []),
+    ...(hasStudentAccount ? [{ target: 'student' as const, label: `${studentName} (${L('student', 'الطالب')})` }] : []),
   ]
 
   return (
@@ -125,7 +125,7 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
           <AlertDialogHeader>
             <AlertDialogTitle>{L('Create a new temporary password?', 'تعمل باسورد مؤقت جديد؟')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {L('For', 'لـ')} {confirm?.label}. Their current password will stop working right away; send them the new one.
+              {L('For', 'لـ')} {confirm?.label}. {L('Their current password will stop working right away; send them the new one.', 'الباسورد الحالي هيقف على طول؛ ابعتله الجديد.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -203,3 +203,7 @@ export function StudentPortalAccessCard({ studentId, studentName, guardians, has
     </Card>
   )
 }
+
+/** training note 6 (16/12): the stored relationship is English («Guardian», «Father»…) — shown in the screen's language */
+const REL_AR: Record<string, string> = { guardian: 'ولي أمر', father: 'الأب', mother: 'الأم', brother: 'الأخ', sister: 'الأخت', grandfather: 'الجد', grandmother: 'الجدة', uncle: 'العم / الخال', aunt: 'العمة / الخالة', self: 'نفسه', other: 'قريب' }
+function relLabel(r: string) { const ar = REL_AR[r.trim().toLowerCase()]; return ar ? L(r, ar) : r }

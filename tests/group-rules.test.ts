@@ -14,7 +14,7 @@ describe('group rules', () => {
   it('automatic rules come from the group settings', () => {
     const r = buildGroupRules(base())
     const en = r.map((x) => x.en).join(' ')
-    expect(en).toContain('Sunday 17:00, Thursday 17:00')
+    expect(en).toContain('Sunday 5:00 pm, Thursday 5:00 pm')
     expect(en).toContain('Fee: 850 EGP per month (8 sessions)')
     expect(en).toContain('full fee must be paid before the student starts attending')
     expect(en).toContain('instalments is not allowed')
@@ -86,7 +86,7 @@ describe('12/12 (owner): every rule fits the child\'s own group', () => {
   })
   it('online sessions are named, with when the Join button opens', () => {
     const ar = buildGroupRules(base({ group: { ...base().group, scheduleSlots: [{ dayOfWeek: 0, time: '17:00', mode: 'BRANCH' }, { dayOfWeek: 2, time: '18:00', mode: 'ONLINE' }] } })).map((x) => x.ar).join(' | ')
-    expect(ar).toContain('الأحد 17:00 (في الفرع)، الثلاثاء 18:00 (أونلاين)')
+    expect(ar).toContain('الأحد 5:00 م (في الفرع)، الثلاثاء 6:00 م (أونلاين)')
     expect(ar).toContain('بيفتح قبل الحصة بـ 10 دقايق')
     expect(buildGroupRules(base()).map((x) => x.ar).join(' ')).not.toContain('أونلاين')
   })

@@ -58,6 +58,8 @@ export async function joinQueue(i: JoinInput): Promise<{ id: string; created: bo
   await logWaiting([{ entryId: row.id, studentId: i.studentId, kind: 'JOIN', detail: { source: i.source }, userId: i.userId }])
   // a child whose group we closed was told already
   if (!FIRST_IN_LINE.includes(i.source)) await (await import('./messages')).tellJoined(row.id)
+  // S1003: the coming workshop of this line invites him too, while it has a seat
+  await (await import('./workshop')).inviteLateJoiner(row.id)
   return { id: row.id, created: true }
 }
 

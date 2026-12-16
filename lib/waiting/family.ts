@@ -42,7 +42,7 @@ export async function familyWaits(studentIds: string[], guardianId: string | nul
   const rows = await prisma.waitingListEntry.findMany({
     where: { studentId: { in: studentIds }, status: 'WAITING', student: { isActive: true } }, orderBy: TURN_ORDER,
     select: {
-      id: true, studentId: true, campusId: true, subjectId: true, levelId: true, offerUntil: true, student: { select: { firstName: true } },
+      id: true, studentId: true, campusId: true, subjectId: true, levelId: true, offerUntil: true, student: { select: { firstName: true, gender: true } },
       campus: { select: { name: true, kind: true, partnerId: true, city: true } }, subject: { select: { name: true, trackId: true } }, level: { select: { name: true } },
     },
   })
@@ -63,7 +63,9 @@ export async function familyWaits(studentIds: string[], guardianId: string | nul
     const slug = own && r.levelId ? await listingForLevel({ subjectId: r.subjectId, trackId: r.subject.trackId }) : null
     const q = cards.get(key)
     out.push({
-      entryId: r.id, studentId: r.studentId, child: r.student.firstName, course: r.subject.name, level: r.level?.name ?? null, branch: r.campus.name,
+      // S1000: brothers and sisters in the same line share one card on the parent home
+      queue: key,
+      entryId: r.id, studentId: r.studentId, child: r.student.firstName, girl: r.student.gender === 'FEMALE', course: r.subject.name, level: r.level?.name ?? null, branch: r.campus.name,
       turn: [...new Set(line.map((l) => l.studentId))].indexOf(r.studentId) + 1,
       /** how many the group has now, of how many it needs; null = the level is not decided, or a group is open already */
       gathered: q && (q.state === 'FILLING' || q.state === 'READY') ? { count: q.waiting, needed: q.needed } : null,

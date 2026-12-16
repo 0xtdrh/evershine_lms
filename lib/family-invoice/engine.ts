@@ -37,7 +37,7 @@ export async function familySheet(guardianId: string, opts: { canSeeStudent?: (i
   const today = cairoToday()
   const rows = invoices.map((i) => {
     const mine = parts.filter((p) => p.invoiceId === i.id).map((p) => ({ n: p.n, amount: Number(p.amount), dueDate: ymd(p.dueDate) }))
-    const st = mine.length ? scheduleStatus(mine, Number(i.paidAmount), today) : null
+    const st = mine.length ? scheduleStatus(mine, Number(i.paidAmount), today, 3, Number(i.totalAmount)) : null
     const kid = kids.find((k) => k.id === i.studentId)!
     return {
       id: i.id, number: i.challanNumber, student: `${kid.firstName} ${kid.lastName}`.trim(), studentId: kid.id, label: i.month,

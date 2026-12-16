@@ -2,6 +2,7 @@
 
 /** Phase C: birthdays of students, parents and staff — today / this week / this month. */
 
+import { LoadFailed } from '@/components/ui/list-empty'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -45,7 +46,7 @@ export default function BirthdaysPage() {
   const { data: campuses } = useQuery({ queryKey: ['campuses-list'], queryFn: () => fetchApi<Ref[]>('/api/campuses'), enabled: allowed && role === 'SUPER_ADMIN' })
   const { data: groups } = useQuery({ queryKey: ['groups-list-active'], queryFn: () => fetchApi<Ref[]>('/api/groups?status=ACTIVE&kind=ALL'), enabled: allowed && !isTeacher })
   const qs = new URLSearchParams({ range, kind, ...(campusId !== 'all' && { campusId }), ...(groupId !== 'all' && { groupId }) })
-  const { data, isLoading } = useQuery({ queryKey: ['birthdays', qs.toString()], queryFn: () => fetchApi<{ today: string; people: Person[] }>(`/api/birthdays?${qs}`), enabled: allowed })
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['birthdays', qs.toString()], queryFn: () => fetchApi<{ today: string; people: Person[] }>(`/api/birthdays?${qs}`), enabled: allowed })
   if (!role) return null
   if (role && !permsReady) return null
   if (!allowed) return <AccessDenied title={L('Birthdays', 'أعياد الميلاد')} message="You don't have access to the birthdays page." />
@@ -103,7 +104,7 @@ export default function BirthdaysPage() {
         )}
       </div>
 
-      {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : !data?.people.length ? (
+      {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : isError ? <LoadFailed onRetry={() => { void refetch() }} /> : !data?.people.length ? (
         <Card><CardContent className="py-10 text-center text-sm text-slate-500">{range === 'today' ? L('No birthdays today.', 'مفيش أعياد ميلاد النهارده.') : L('No birthdays in this period.', 'مفيش أعياد ميلاد في الفترة دي.')}</CardContent></Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

@@ -1,4 +1,4 @@
-import { downloadPdf } from '@/lib/pdf'
+import { downloadPdf, type PdfBlob } from '@/lib/pdf'
 
 export type DocumentType =
   | 'id_card'
@@ -103,7 +103,7 @@ export async function exportPreviewDocument(
   element: HTMLElement,
   fileName: string,
   colorMode: 'color' | 'bw' = 'color'
-) {
+): Promise<PdfBlob> {
   // Resolve the inner page element — not the outer scroll wrapper.
   const captureTarget = resolvePageElement(element)
 
@@ -152,7 +152,7 @@ export async function exportPreviewDocument(
   await new Promise<void>((resolve) => setTimeout(resolve, 80))
 
   try {
-    await downloadPdf({
+    return await downloadPdf({
       element: captureTarget,
       filename: fileName,
       orientation,
@@ -162,6 +162,7 @@ export async function exportPreviewDocument(
       // shared renderer.
       format: 'a4',
       colorMode,
+      lightCopy: true,
     })
   } finally {
     captureTarget.style.width = savedWidth

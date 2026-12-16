@@ -26,7 +26,7 @@ async function studentsWithLessons() {
   const published = await prisma.curriculumEdition.findMany({ where: { status: 'PUBLISHED' }, select: { levelId: true }, distinct: ['levelId'] })
   const levels = published.map((e) => e.levelId)
   const rows = await prisma.studentEnrollment.findMany({
-    where: { status: 'ACTIVE', classSection: { status: 'ACTIVE', OR: [{ curriculumEditionId: { not: null } }, { levelId: { in: levels.length ? levels : ['-'] } }] }, student: { user: { isActive: true } } },
+    where: { status: 'ACTIVE', classSection: { status: 'ACTIVE', familyMessages: true /* ش1 16/12 */, OR: [{ curriculumEditionId: { not: null } }, { levelId: { in: levels.length ? levels : ['-'] } }] }, student: { user: { isActive: true } } },
     select: { studentId: true, createdAt: true, classSectionId: true, student: { select: { campusId: true, userId: true } } },
   })
   const out = new Map<string, { campusId: string; userId: string; joined: Date; groupId: string }>()

@@ -8,6 +8,7 @@
  *  - the contract draft per way of working.
  */
 import { prisma } from '@/lib/prisma'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { contractState, daysLeft } from '@/lib/partners/rules'
@@ -261,4 +262,36 @@ export async function contractDraftFor(partnerId: string) {
 export async function healthCounts() {
   const h = await partnersHealth()
   return { red: h.counts.RED, renewals: h.partners.filter((p) => p.contractDaysLeft != null && p.contractDaysLeft >= 0 && p.contractDaysLeft <= 30).length }
+}
+
+/**
+ * S958 (owner 15/12): the transport report of EVERY partner, for the staff salaries screen — each row says whether it was
+ * turned into a pay bonus already (one bonus per instructor per month; the reason carries the mark TRANSPORT:<ym>).
+ */
+export async function transportForSalaries(ym: string, visibleTeacherIds?: Set<string>) {
+  const r = await transportReport(ym)
+  if (!r) return null
+  const rows = visibleTeacherIds ? r.rows.filter((x) => visibleTeacherIds.has(x.teacherId)) : r.rows
+  const done = await prisma.teacherPayAdjustment.findMany({ where: { teacherId: { in: rows.map((x) => x.teacherId) }, reason: { contains: `TRANSPORT:${ym}` } }, select: { teacherId: true, amount: true } })
+  return {
+    ym,
+    rows: rows.map((x) => ({ ...x, bonus: done.find((d) => d.teacherId === x.teacherId) ? Number(done.find((d) => d.teacherId === x.teacherId)!.amount) : null })),
+    total: r2(rows.reduce((n, x) => n + x.amount, 0)),
+  }
+}
+
+/** S958: «turn it into a bonus» = a general pay adjustment for that month's trips (never twice for the same month). */
+export async function transportToBonus(ym: string, teacherId: string, userId: string): Promise<Outcome<{ amount: number }>> {
+  const r = await transportReport(ym)
+  const row = r?.rows.find((x) => x.teacherId === teacherId)
+  if (!row || row.amount <= 0) return bad('No trips for this instructor in this month · مفيش مشاوير للمدرب ده في الشهر ده', 'NOT_FOUND')
+  // a double press at the same moment: the instructor's row is locked, so the second one sees the first bonus
+  const made = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM Teacher WHERE id = ${teacherId} FOR UPDATE`
+    if (await tx.teacherPayAdjustment.count({ where: { teacherId, reason: { contains: `TRANSPORT:${ym}` } } })) return false
+    await tx.teacherPayAdjustment.create({ data: { teacherId, classSectionId: null, amount: row.amount, reason: `مواصلات أماكن الشركاء ${ym} — ${arCount(row.trips, AR_NOUN.trip)} · Partner transport (TRANSPORT:${ym})`, createdBy: userId } })
+    return true
+  })
+  if (!made) return bad('Already turned into a bonus for this month · اتحوّلت مكافأة للشهر ده قبل كده', 'CONFLICT')
+  return { ok: true, value: { amount: row.amount } }
 }

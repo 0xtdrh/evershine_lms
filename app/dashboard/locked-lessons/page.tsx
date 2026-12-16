@@ -25,6 +25,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { DeskLock } from '@/lib/fees-extra/lock-desk'
 import type { LockOutcome } from '@/lib/fees-extra/rules'
+import { MonthInput } from '@/components/ui/month-input'
 
 const day = (d: string) => new Date(d).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' })
 const waNumber = (p: string) => { const d = p.replace(/\D/g, '').replace(/^00/, ''); return /^01\d{9}$/.test(d) ? `2${d}` : d }
@@ -109,7 +110,7 @@ function MonthReport() {
   ]
   return (
     <div className="space-y-3">
-      <Input type="month" aria-label={L('Month', 'الشهر')} className="h-10 w-44" value={ym} onChange={(e) => setYm(e.target.value)} />
+      <MonthInput className="h-10 w-44" value={ym} onChange={setYm} />
       {!data ? <PageSkeleton /> : data.total === 0 ? <p className="py-10 text-center text-sm text-slate-500">{L('No platform fees were due in this month.', 'مفيش رسوم منصة كان ميعادها في الشهر ده.')}</p> : (
         <>
           <p className="text-sm text-slate-600">{L(`Platform fees due in this month: ${data.total}`, `رسوم منصة ميعادها الشهر ده: ${data.total}`)}{data.opened ? ` · ${L(`opened by staff: ${data.opened}`, `اتفتح لهم من عندنا: ${data.opened}`)}` : ''}</p>

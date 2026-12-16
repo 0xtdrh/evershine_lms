@@ -9,6 +9,8 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { partnerTotals } from '@/lib/finance/pnl-totals'
+import { monthRange } from '@/lib/month-close/rules'
 import { waitingRows } from '@/lib/waiting/count'
 import { checkPermission } from '@/lib/rbac'
 import type { Places } from '@/lib/places/server'
@@ -201,6 +203,13 @@ export async function businessGrowth(user: { id: string; role: string }, places:
   const ns = newAndStopped(spans, all24, current)
   const cont = continuation(activeBy, all24, current)
 
+  // 16/12: partner statements change the company profit like the month report does (pnl-totals partnerTotals)
+  const partnerNet = new Map<Ym, number>()
+  if (companyMoney) await Promise.all([...rows.keys()].map(async (ym) => {
+    const { from, to } = monthRange(ym)
+    const t = await partnerTotals(from, new Date(to.getTime() - 1), null)
+    partnerNet.set(ym, t.partnerIncome - t.partnerCost)
+  }))
   for (const r of rows.values()) {
     r.active = activeBy.get(r.ym)?.size ?? 0
     r.newStudents = ns.get(r.ym)?.new ?? 0
@@ -213,7 +222,7 @@ export async function businessGrowth(user: { id: string; role: string }, places:
     const net = r.income - r.refunds
     r.perStudent = r.active ? r2(net / r.active) : null
     r.activeUsers = companyMoney ? usageBy.get(r.ym) ?? 0 : null
-    if (companyMoney) r.profit = r2(net - r.expenses - r.salaries)
+    if (companyMoney) r.profit = r2(net + (partnerNet.get(r.ym) ?? 0) - r.expenses - r.salaries)
     else { r.salaries = 0; r.profit = null }
     r.income = r2(r.income); r.refunds = r2(r.refunds); r.expenses = r2(r.expenses); r.invoiced = r2(r.invoiced); r.collected = r2(r.collected)
   }

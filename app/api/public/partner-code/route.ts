@@ -9,5 +9,5 @@ export async function GET(request: NextRequest) {
   const limited = await rateLimit(`partner-code:ip:${requestIp(request)}`, 30, 10 * MINUTE)
   if (!limited.ok) return errors.rateLimited(limited.resetAt)
   const p = await partnerByJoinCode(request.nextUrl.searchParams.get('code'))
-  return p ? successResponse({ name: p.name }) : errors.notFound('Partner code')
+  return p ? successResponse({ name: p.name, governorate: p.governorate, city: p.city }) : errors.notFound('Partner code')
 }

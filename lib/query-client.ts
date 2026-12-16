@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { notify } from './notify'
 import { L } from './i18n/client'
+import { hasUnsavedTyping } from './ui/typed-guard'
 
 export const queryClient: QueryClient = new QueryClient({
   // Final test 14/12: 18 screens stayed empty (or «loading») when the server failed. One message for the whole screen, with a
@@ -24,7 +25,10 @@ export const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60 * 1000,
-      refetchOnWindowFocus: false,
+      // Q06 / S900 (owner 15/12): back to this tab → lists load again (another tab may have changed them), but NEVER while
+      // something typed here is not saved (an open form keeps what the person wrote). Same data = same object, so screens
+      // that fill a form from the data are not touched unless the data really changed.
+      refetchOnWindowFocus: () => !hasUnsavedTyping(),
       retry: 1,
     },
   },

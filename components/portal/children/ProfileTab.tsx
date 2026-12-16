@@ -14,9 +14,11 @@ import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { PhoneCardViewer } from '@/components/cards/PhoneCard'
 import { ChildLogin } from '@/components/portal/ChildLogin'
 import { PickupFamily } from '@/components/portal/PickupFamily'
-import { Baby, IdCard, School } from 'lucide-react'
+import { Baby, FileText, IdCard, School } from 'lucide-react'
+import { paperHref } from '@/lib/student-papers/client'
 import type { ChildKid } from './ChildCard'
 
+type Paper = { id: string; studentId: string; kind: string; kindAr: string; title: string; createdAt: string }
 type Person = { key: string; studentId: string | null; firstName: string; username?: string | null }
 const row = 'flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-start text-sm'
 
@@ -25,10 +27,14 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
   const [school, setSchool] = useState(false)
   const [card, setCard] = useState(false)
   const [pickup, setPickup] = useState(false)
+  const [papersOpen, setPapersOpen] = useState(false)
   // the parent home's status line «waiting for you / picked up» opens the pickup list here (?open=pickup)
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('open') === 'pickup') setPickup(true) }, [])
+  useEffect(() => { const o = new URLSearchParams(window.location.search).get('open'); if (o === 'pickup') setPickup(true); if (o === 'papers') setPapersOpen(true) }, [])
   const { data: fam } = useQuery({ queryKey: ['family'], queryFn: () => fetchApi<{ account: { selfAccount: boolean }; people: Person[] }>('/api/guardian-portal/family'), retry: false })
   const me = fam?.people.find((p) => p.studentId === k.id)
+  // NG25: papers the office shows to the family (signed contract, enrolment letter…)
+  const { data: allPapers } = useQuery({ queryKey: ['family-papers'], queryFn: () => fetchApi<Paper[]>('/api/guardian-portal/papers'), retry: false })
+  const papers = (allPapers ?? []).filter((p) => p.studentId === k.id)
   return (
     <div className="space-y-3">
       <button type="button" onClick={() => setSchool(true)} className={row}>
@@ -36,6 +42,12 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
           {k.school ? <span className="truncate"><span className="text-slate-500">{L('School:', 'المدرسة:')}</span> <b>{k.school}</b>{k.schoolGrade ? ` · ${k.schoolGrade}` : ''}</span> : L('Which school?', 'في مدرسة إيه؟')}</span>
         <span className="shrink-0 text-xs font-semibold text-sky-700">{k.school ? L('Change', 'غيّر') : L('Choose', 'اختار')}</span>
       </button>
+      {papers.length > 0 && (
+        <button type="button" onClick={() => setPapersOpen(true)} className={row} data-testid="open-papers">
+          <span className="flex items-center gap-2 text-slate-700"><FileText className="h-4 w-4 text-sky-700" aria-hidden />{L('Papers', 'الأوراق')} <span className="rounded-full bg-sky-50 px-2 text-xs font-semibold text-sky-700">{papers.length}</span></span>
+          <span className="text-xs font-semibold text-sky-700">{L('Open', 'افتحها')}</span>
+        </button>
+      )}
       <button type="button" onClick={() => setCard(true)} className={row} data-testid="show-id-card">
         <span className="flex items-center gap-2 text-slate-700"><IdCard className="h-4 w-4 text-sky-700" aria-hidden />{L('ID card', 'الكارنيه')}</span>
         <span className="text-xs font-semibold text-sky-700">{L('Show it', 'اعرضه')}</span>
@@ -49,6 +61,19 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
       {me?.username && !fam?.account.selfAccount && k.areas.money && k.areas.learning && k.areas.media && k.areas.requests ? <ChildLogin person={me.key} firstName={me.firstName} username={me.username} /> : null}
       <BottomSheet open={school} onClose={() => setSchool(false)} title={L(`${k.firstName}'s school`, `مدرسة ${k.firstName}`)}>
         <SchoolPicker studentId={k.id} current={k.school} grade={k.schoolGrade} staff={false} autoFocus onSaved={() => { qc.invalidateQueries({ queryKey: ['parent-home'] }); setSchool(false) }} />
+      </BottomSheet>
+      <BottomSheet open={papersOpen} onClose={() => setPapersOpen(false)} title={L(`${k.firstName}'s papers`, `أوراق ${k.firstName}`)}>
+        <ul className="space-y-2" data-testid="family-papers">
+          {papers.map((p) => (
+            <li key={p.id}>
+              <a href={paperHref(k.id, p.id)} target="_blank" rel="noopener" className={row} data-testid="family-paper">
+                <span className="min-w-0"><span className="block truncate font-semibold text-slate-800">{p.title}</span>
+                  <span className="block text-xs text-slate-500">{L(p.kind === 'SIGNED_CONTRACT' ? 'Signed contract' : p.kind === 'ISSUED' ? 'Document' : 'Paper', p.kindAr)} · {new Date(p.createdAt).toLocaleDateString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' })}</span></span>
+                <span className="shrink-0 text-xs font-semibold text-sky-700">{L('Open', 'افتح')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </BottomSheet>
       <BottomSheet open={pickup} onClose={() => setPickup(false)} title={L(`Who collects ${k.firstName}`, `مين يستلم ${k.firstName}`)}>
         {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} />}

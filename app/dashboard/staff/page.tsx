@@ -50,7 +50,7 @@ export default function StaffPage() {
   const [f, setFv, resetF] = useUrlFilters({ q: '', role: '', titleId: '', campusId: '', status: 'ACTIVE' })
   const [form, setForm] = useState<typeof blank | null>(null)
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
-  const { data: rows, isLoading } = useQuery({ queryKey: ['staff', qs], queryFn: () => fetchApi<S[]>(`/api/staff?${qs}`), enabled: allowed })
+  const { data: rows, isLoading, isError, refetch } = useQuery({ queryKey: ['staff', qs], queryFn: () => fetchApi<S[]>(`/api/staff?${qs}`), enabled: allowed })
   const { data: titles } = useQuery({ queryKey: ['job-titles'], queryFn: () => fetchApi<(Title & { baseRole: string; isActive: boolean })[]>('/api/job-titles'), enabled: sa })
   const { data: campuses } = useQuery({ queryKey: ['staff-campuses'], queryFn: () => fetchPaginatedApi<Campus>('/api/campuses?limit=100'), enabled: allowed })
 
@@ -136,7 +136,7 @@ export default function StaffPage() {
 
       <div className="space-y-2" data-testid="staff-list">
         {isLoading && <p className="py-6 text-center text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>}
-        {!isLoading && list.length === 0 && <ListEmpty compact icon={ICONS.staff} title={L('Nobody here', 'مفيش حد هنا')} filtered={[f.q, f.role, f.titleId, f.campusId].some(Boolean) || f.status !== 'ACTIVE'}
+        {!isLoading && list.length === 0 && <ListEmpty failed={isError} onRetry={() => { void refetch() }} compact icon={ICONS.staff} title={L('Nobody here', 'مفيش حد هنا')} filtered={[f.q, f.role, f.titleId, f.campusId].some(Boolean) || f.status !== 'ACTIVE'}
           onClear={() => resetF()}
           hint={L('Add the first staff account.', 'ضيف أول حساب موظف.')} action={sa ? { label: L('New staff', 'موظف جديد'), onClick: () => setForm(blank), icon: UserPlus } : null} />}
         {list.map((r) => (

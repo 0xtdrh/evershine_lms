@@ -4,7 +4,7 @@
  */
 const AR: Record<string, string> = {
   'Cash': 'كاش', 'Bank Transfer': 'تحويل بنكي', 'InstaPay': 'إنستاباي', 'Vodafone Cash': 'فودافون كاش',
-  'Fawry': 'فوري', 'Cheque': 'شيك', 'Card': 'كارت', 'Wallet': 'المحفظة', 'Online': 'أونلاين',
+  'Fawry': 'فوري', 'Cheque': 'شيك', 'Card': 'كارت', 'Wallet': 'المحفظة', 'Online': 'أونلاين', 'Petty Cash': 'النثريات',
 }
 
 export function methodLabel(name: string, locale: string): string {

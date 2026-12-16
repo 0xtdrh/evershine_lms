@@ -246,7 +246,7 @@ export async function startAlerts() {
  */
 export async function nextMonthDeadlines() {
   const today = cairoToday()
-  const groups = await prisma.classSection.findMany({ where: { kind: 'GROUP', status: 'ACTIVE', isActive: true, cancelledAt: null, currentCycleNumber: { gt: 1 } }, select: { id: true, className: true, scheduleSlots: true, startDate: true, createdAt: true, startConfirmedAt: true, installmentsAllowed: true }, take: 500 })
+  const groups = await prisma.classSection.findMany({ where: { kind: 'GROUP', status: 'ACTIVE', isActive: true, cancelledAt: null, currentCycleNumber: { gt: 1 }, familyBilled: true /* ش1 16/12: the body pays */ }, select: { id: true, className: true, scheduleSlots: true, startDate: true, createdAt: true, startConfirmedAt: true, installmentsAllowed: true }, take: 500 })
   const { isHeld } = await import('./gathering')
   let reminded = 0
   let locked = 0

@@ -10,6 +10,6 @@ export async function POST(req: NextRequest) {
   if (w.error) return w.error
   const parsed = registerSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
-  const actor = w.who!.kind === 'FAMILY' ? { kind: 'FAMILY' as const, guardianId: w.who!.guardianId } : { kind: 'STAFF' as const, userId: w.who!.userId }
+  const actor = w.who!.kind === 'FAMILY' ? { kind: 'FAMILY' as const, guardianId: w.who!.guardianId } : { kind: 'STAFF' as const, userId: w.who!.userId, role: w.who!.role }
   try { return createdResponse(await register(actor, parsed.data)) } catch (e) { return fail(e) }
 }

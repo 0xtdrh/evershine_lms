@@ -62,7 +62,9 @@ export async function autoAdvanceGroups(opts: { onlyGroupId?: string } = {}): Pr
       moves.push({ groupId: g.id, group: name, newGroupId, moved: continuing.length, leftOut })
       const held = json.data?.gathering === 'HOLD' // the group waits to be complete: its own message was sent, no invoice yet
       // families: moved + invoice made; «not continuing?» can still be answered (before paying / attending)
-      if (!held) await notifyFamilies(continuing, 'RENEWAL_REQUEST', (st) => ({
+      // ش1 (16/12): a quiet partner group moves on without messaging the families
+      const quiet = (await prisma.classSection.findUnique({ where: { id: g.id }, select: { familyMessages: true } }))?.familyMessages === false
+      if (!held && !quiet) await notifyFamilies(continuing, 'RENEWAL_REQUEST', (st) => ({
         title: `${st.firstName} moved to next month`, titleAr: `${st.firstName} ${forChild(st, 'اتنقل', 'اتنقلت')} للشهر الجاي`,
         message: 'The new month\'s invoice is ready. Not continuing? Answer «not continuing» before paying.', messageAr: 'فاتورة الشهر الجديد طلعت. مش مكمّلين؟ رد «مش مكمّلين» قبل الدفع.',
       })).catch(() => null)

@@ -52,6 +52,7 @@ import { GroupMonthsPanel } from '@/components/groups/GroupMonthsPanel'
 import { FullGroupDialog } from '@/components/groups/FullGroupDialog'
 import { statusName } from '@/lib/i18n/status'
 import { L, useI18n, dayName } from '@/lib/i18n/client'
+import { time12 } from '@/lib/groups/slot-text'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
 import { NO_TRACK, useOffered } from '@/hooks/use-offered-catalog'
@@ -176,6 +177,8 @@ export default function GroupsPage() {
   })
   const canMoveStudents = !!myPerms?.permissions?.group_transfers?.includes('create')
   const canEditGroups = !!myPerms?.permissions?.class_sections?.includes('update')
+  // owner 15/12: the secretary may add a student to a group (group_students) without editing the group itself
+  const canAddStudents = canEditGroups || !!myPerms?.permissions?.group_students?.includes('create')
   const canEditPrice = !!myPerms?.permissions?.fees?.includes('update')
   const canRecordSessions = !!myPerms?.permissions?.attendance?.includes('create')
   // buttons follow the same permissions as their APIs (hidden when the API would refuse)
@@ -192,7 +195,7 @@ export default function GroupsPage() {
   const myCampusId = session?.user?.campusId as string | undefined
   const isCampusLocked = role !== 'SUPER_ADMIN'
 
-  const { data: groups = [], isLoading } = useQuery<GroupSummary[]>({
+  const { data: groups = [], isLoading, isError: groupsFailed, refetch: refetchGroups } = useQuery<GroupSummary[]>({
     queryKey: ['groups'],
     queryFn: () => fetchApi('/api/groups'),
   })
@@ -257,7 +260,7 @@ export default function GroupsPage() {
     if (!ymd) return null
     const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay()
     const time = detail.scheduleSlots.filter((s) => s.dayOfWeek === dow).map((s) => s.time).sort()[0]
-    return `${dayName(dow)} ${formatDate(`${ymd}T12:00:00Z`)}${time ? ` ${time}` : ''}`
+    return `${dayName(dow)} ${formatDate(`${ymd}T12:00:00Z`)}${time ? ` ${time12(time, locale === 'ar')}` : ''}` // S1034: «4:00 م» like the group rules
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail?.id, detail?.status, detail?.scheduleSlots, locale])
 
@@ -732,7 +735,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       {isLoading ? (
         <PageSkeleton variant="cards" rows={6} title={false} />
       ) : filtered.length === 0 ? (
-        <ListEmpty icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
+        <ListEmpty failed={groupsFailed} onRetry={() => { void refetchGroups() }} icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
           title={gf.status === 'COMPLETED' ? L('No finished groups yet', 'لسه مفيش جروبات خلصت') : L('No running groups yet', 'لسه مفيش جروبات شغالة')}
           hint={L('Make a group (level, times, instructor), then add students to it.', 'اعمل جروب (المستوى والمواعيد والمدرب) وبعدين ضيف عليه الطلاب.')}
           action={canCreateGroups && gf.status !== 'COMPLETED' ? { label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus } : null} />
@@ -793,8 +796,12 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
                   <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400" />{detail.campus.name}</span>
                   <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 text-slate-400" />
-                    {detail.enrollments.filter((e) => e.status === 'ACTIVE').length}{detail.maxStudents ? `/${detail.maxStudents}` : ''} {L('students', 'طالب')}
+                    {detail.maxStudents
+                      ? <>{detail.enrollments.filter((e) => e.status === 'ACTIVE').length}/{detail.maxStudents} {L('students', 'طالب')}</>
+                      : L(`${detail.enrollments.filter((e) => e.status === 'ACTIVE').length} students`, arCount(detail.enrollments.filter((e) => e.status === 'ACTIVE').length, AR_NOUN.student))}
                     {applies?.awaitingCount ? <span className="text-amber-600"> · +{applies.awaitingCount} {L('waiting to pay', 'مستني الدفع')}</span> : null}
+                    {/* S1002 (owner 15/12): seats offered to families who have not answered yet — why a group looks «full» */}
+                    {detail.seats?.offers ? <span data-testid="group-offered" className="text-sky-700"> · +{detail.seats.offers} {L('offered', 'معروضين')}</span> : null}
                   </span>
                   {nextSession && <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-slate-400" />{L('Next session', 'الحصة الجاية')}: {nextSession}</span>}
                   {detail.ends && detail.level && (
@@ -879,7 +886,13 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     </button>
                   ) : (
                     <p className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-start text-xs text-emerald-800">
-                      ✓ {L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${applies.minStudents} طلاب`)}
+                      {/* test 16/12: a start confirmed / forced by hand with fewer students said «reached 4» while it had 3 */}
+                      ✓ {(() => {
+                        const have = detail.enrollments.filter((e) => e.status === 'ACTIVE').length
+                        return have >= applies.minStudents
+                          ? L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${arCount(applies.minStudents, AR_NOUN.student)}`)
+                          : L(`Starts with ${have} students (approved below the minimum of ${applies.minStudents})`, `هيبدأ بـ ${arCount(have, AR_NOUN.student)} (اتوافق عليه أقل من الحد ${applies.minStudents})`)
+                      })()}
                     </p>
                   )) : null}
                   {(detail.feeBlocked?.length ?? 0) > 0 && (
@@ -904,6 +917,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 <p className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-1.5">
                   <GraduationCap className="w-4 h-4 text-indigo-600" />
                   {L('Students (', 'الطلاب (')}{detail.enrollments.filter((e) => e.status === 'ACTIVE').length}{detail.maxStudents ? `/${detail.maxStudents}` : ''})
+                  {detail.seats?.offers ? <span className="text-xs font-normal text-sky-700">{L(` + ${detail.seats.offers} offered to the waiting list`, ` + ${detail.seats.offers} معروضين على قايمة الانتظار`)}</span> : null}
                 </p>
                 <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 sm:max-h-56 sm:overflow-y-auto mb-2">
                   {detail.enrollments.filter((e) => e.status === 'ACTIVE').length === 0 ? (
@@ -965,12 +979,12 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   )}
                 </div>
 
-                {canEditGroups && <Input
+                {canAddStudents && <Input
                   placeholder={L('Search by student name to add...', 'دوّر باسم الطالب علشان تضيفه...')}
                   value={studentQuery}
                   onChange={(e) => setStudentQuery(e.target.value)}
                 />}
-                {canEditGroups && studentResults.length > 0 && (
+                {canAddStudents && studentResults.length > 0 && (
                   <div className="border border-slate-100 rounded-xl divide-y divide-slate-100 max-h-40 overflow-y-auto mt-2">
                     {studentResults.map((s) => (
                       <button

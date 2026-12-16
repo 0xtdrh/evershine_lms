@@ -41,6 +41,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { egp } from '@/lib/i18n/money'
 import { useUrlSearch } from '@/hooks/use-url-search'
+import { useSearchParams } from 'next/navigation'
 import { TeacherAccessSettings } from '@/components/teachers/TeacherAccessSettings'
 
 interface Teacher {
@@ -65,6 +66,8 @@ interface Teacher {
 export default function TeachersPage() {
   useI18n() // re-render on a language switch
   const [search, setSearch] = useUrlSearch()
+  // S997: opened from «no qualified instructor» on the waiting list
+  const qualify = useSearchParams().get('qualify') === '1'
   const [page, setPage] = useState(1)
   const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null)
   const [deletingTeacherId, setDeletingTeacherId] = useState<string | null>(null)
@@ -123,7 +126,7 @@ export default function TeachersPage() {
       <PageHeader
         icon={ICONS.instructor}
         title={L('Staff Directory', 'دليل المدربين')}
-        help={pagination ? L(`${pagination.total.toLocaleString('en-US')} staff members · their places, groups and pay`, `${pagination.total.toLocaleString('en-US')} موظف · أماكنهم وجروباتهم وحسابهم`) : undefined}
+        help={pagination ? L(`${pagination.total.toLocaleString('en-US')} staff members · their places, groups and pay`, `${arCount(pagination.total, AR_NOUN.staff)} · أماكنهم وجروباتهم وحسابهم`) : undefined}
         primary={{ label: L('Add instructor', 'ضيف مدرب'), href: '/dashboard/teachers/new', icon: Plus, hidden: !canAdd }}
         more={[
           { label: L('Add a secretary / branch manager / admin / marketing', 'ضيف سكرتارية / مدير فرع / إداري / تسويق'), href: '/dashboard/settings?tab=admins&add=1', hidden: role !== 'SUPER_ADMIN' },
@@ -131,6 +134,11 @@ export default function TeachersPage() {
           { label: L('All staff', 'كل الموظفين'), href: '/dashboard/staff' },
         ]}
       />
+      {qualify && (
+        <p data-testid="qualify-hint" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {L('To qualify an instructor for a level: open «⋯» next to the instructor → «Capabilities» → add the track, course or level.', 'علشان تأهّل مدرب لمستوى: افتح «⋯» جنب المدرب ← «المؤهلات» ← ضيف التراك أو الكورس أو المستوى.')}
+        </p>
+      )}
       <div className="print:hidden"><DataExchangeButtons dataset="instructors" /></div>
       {(role === 'SUPER_ADMIN' || role === 'ADMIN') && <TeacherAccessSettings />}
 

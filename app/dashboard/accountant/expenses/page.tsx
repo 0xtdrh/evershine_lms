@@ -1,5 +1,6 @@
 'use client'
 
+import { methodLabel } from '@/lib/fees/method-label'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -134,7 +135,7 @@ export default function AccountantExpensesPage() {
     return params.toString()
   }, [categoryFilter, startDate, endDate, filterCampusId])
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['accountant-expenses', queryString],
     queryFn: () => fetchPaginatedApi<ExpenseRecord>(`/api/accountant/expenses?${queryString}`),
     enabled: canAccess,
@@ -379,7 +380,7 @@ export default function AccountantExpensesPage() {
                   <Select value={editForm.paymentSource} onValueChange={(value) => setEditForm((prev) => ({ ...prev, paymentSource: value }))}>
                     <SelectTrigger id="edit-paymentSource"><SelectValue placeholder={L('Select payment method', 'اختار طريقة الدفع')} /></SelectTrigger>
                     <SelectContent>
-                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{method}</SelectItem>)}
+                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{methodLabel(method, L('en', 'ar'))}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -477,7 +478,7 @@ export default function AccountantExpensesPage() {
                   <Select value={form.paymentSource} onValueChange={(value) => setForm((prev) => ({ ...prev, paymentSource: value }))}>
                     <SelectTrigger id="paymentSource"><SelectValue placeholder={L('Select payment method', 'اختار طريقة الدفع')} /></SelectTrigger>
                     <SelectContent>
-                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{method}</SelectItem>)}
+                      {PAYMENT_METHODS.map((method) => <SelectItem key={method} value={method}>{methodLabel(method, L('en', 'ar'))}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -550,7 +551,7 @@ export default function AccountantExpensesPage() {
             {isLoading ? (
               <p className="text-sm text-slate-500">{L('Loading expense ledger…', 'بيحمّل المصاريف…')}</p>
             ) : expenses.length === 0 ? (
-              <ListEmpty compact icon={ICONS.expense} title={L('No expenses recorded yet', 'لسه مفيش مصاريف متسجلة')} filtered={categoryFilter !== 'ALL' || !!startDate || !!endDate}
+              <ListEmpty failed={isError} onRetry={() => { void refetch() }} compact icon={ICONS.expense} title={L('No expenses recorded yet', 'لسه مفيش مصاريف متسجلة')} filtered={categoryFilter !== 'ALL' || !!startDate || !!endDate}
                 onClear={() => { setCategoryFilter('ALL'); setStartDate(''); setEndDate('') }}
                 hint={canCreate ? L('Record the first one in «New expense» above — rent, tools, transport…', 'سجّل أول مصروف من «مصروف جديد» اللي فوق — إيجار، أدوات، مواصلات…') : L('Expenses recorded by the branch show here.', 'المصاريف اللي الفرع بيسجّلها بتظهر هنا.')} />
             ) : (

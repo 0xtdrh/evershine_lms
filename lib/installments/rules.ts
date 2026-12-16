@@ -62,14 +62,23 @@ export function buildSchedule(total: number, plan: Plan, start: string, end?: st
   })
 }
 
-export type PartState = 'PAID' | 'PARTIAL' | 'LATE' | 'DUE_SOON' | 'UPCOMING'
+export type PartState = 'PAID' | 'PARTIAL' | 'LATE' | 'DUE_SOON' | 'UPCOMING' | 'CUT'
 export interface PartStatus extends SchedulePart { paid: number; left: number; state: PartState }
 
-/** What is paid of each part (the paid money covers the parts in order) and which ones are late. */
-export function scheduleStatus(parts: SchedulePart[], paidAmount: number, today: string, soonDays = 3): { parts: PartStatus[]; next: PartStatus | null; lateAmount: number; latePart: PartStatus | null } {
+/**
+ * What is paid of each part (the paid money covers the parts in order) and which ones are late.
+ * test 16/12: `total` = the invoice total NOW. When it was cut after the schedule was made (a transfer, a cancelled rest),
+ * the parts beyond it are CUT: never owed, never late, never reminded.
+ */
+export function scheduleStatus(parts: SchedulePart[], paidAmount: number, today: string, soonDays = 3, total?: number): { parts: PartStatus[]; next: PartStatus | null; lateAmount: number; latePart: PartStatus | null } {
   let money = r2(paidAmount)
+  let room = total == null ? Infinity : r2(total)
   const soon = ymd(new Date(at(today).getTime() + soonDays * DAY))
-  const out = [...parts].sort((a, b) => a.n - b.n).map((p) => {
+  const out = [...parts].sort((a, b) => a.n - b.n).map((p0): PartStatus => {
+    const amount = r2(Math.min(p0.amount, Math.max(0, room)))
+    room = room === Infinity ? room : r2(room - amount)
+    if (amount <= 0.009) return { ...p0, paid: 0, left: 0, state: 'CUT' }
+    const p = { ...p0, amount }
     const paid = r2(Math.min(p.amount, Math.max(0, money)))
     money = r2(money - paid)
     const left = r2(p.amount - paid)

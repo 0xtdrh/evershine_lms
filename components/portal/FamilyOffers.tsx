@@ -133,7 +133,7 @@ export function ProfileGapsCard() {
               {p.missing.includes('nameEn') && (
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-slate-600">{L(`${p.firstName}'s full name in English (for the certificate)`, `اسم ${p.firstName} الكامل بالإنجليزي (للشهادة)`)}</span>
-                  <input dir="ltr" lang="en" autoCapitalize="words" aria-label={L('Name in English', 'الاسم بالإنجليزي')} placeholder="Youssef Ahmed Mohamed" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={v.nameEn} onChange={(e) => setV({ ...v, nameEn: e.target.value })} />
+                  <input dir="ltr" lang="en" autoCapitalize="words" aria-label={L('Name in English', 'الاسم بالإنجليزي')} placeholder={L("Youssef Ahmed Mohamed", "مثلاً: Youssef Ahmed Mohamed")} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={v.nameEn} onChange={(e) => setV({ ...v, nameEn: e.target.value })} />
                 </label>
               )}
               {p.missing.includes('school') && <input aria-label={L('School', 'المدرسة')} placeholder={L('School name', 'اسم المدرسة')} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={v.school} onChange={(e) => setV({ ...v, school: e.target.value })} />}

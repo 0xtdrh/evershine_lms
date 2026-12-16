@@ -1,4 +1,4 @@
-import { paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
+import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { prisma } from '@/lib/prisma'
 import { resolveCycleStart } from './cycle-start'
 import { preDiscountCollected } from '@/lib/discounts/calculate'
@@ -103,7 +103,7 @@ export async function computeTeacherGroupPay(
     select: { defaultFixedAmount: true, defaultPercentOfStudentPayment: true, defaultPerSessionAmount: true, defaultOnlineFixedAmount: true, defaultOnlinePercent: true, defaultOnlinePerSessionAmount: true, defaultOneToOnePerSession: true },
   })
   // M0: group override → the instructor's rate in this place → the instructor's default
-  const groupPlace = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { campusId: true, scheduleSlots: true, kind: true, campus: { select: { kind: true } } } })
+  const groupPlace = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { campusId: true, scheduleSlots: true, kind: true, familyBilled: true, campus: { select: { kind: true } } } })
   const isOneToOne = groupPlace?.kind === 'ONE_TO_ONE'
   const placeRow = groupPlace ? await prisma.teacherPlacePay.findUnique({ where: { teacherId_campusId: { teacherId, campusId: groupPlace.campusId } } }) : null
   const picked = pickPayRule(
@@ -114,10 +114,11 @@ export async function computeTeacherGroupPay(
   const source: TeacherPayBreakdown['source'] = picked.source
   const num = (v: unknown) => (v != null ? Number(v) : null)
   const r = picked.rule
-  const rule: RuleWithOnline = {
+  // ش1 (16/12): the body pays → his per-session rate instead of a percentage of nothing
+  const rule: RuleWithOnline = bodyPaidRule({
     fixed: num(r?.fixed), percent: num(r?.percent), perSession: num(r?.perSession),
     onlineFixed: r?.onlineFixed ?? null, onlinePercent: r?.onlinePercent ?? null, onlinePerSession: r?.onlinePerSession ?? null, oneToOnePerSession: r?.oneToOnePerSession ?? null,
-  }
+  }, groupPlace?.familyBilled, [num(offering?.overridePerSessionAmount), num(placeRow?.perSessionAmount), num(teacher?.defaultPerSessionAmount)])
   // a02 M1 batch 6: an online group takes the online % / fixed amount
   const groupOnline = groupIsOnline(groupPlace?.campus?.kind, groupPlace?.scheduleSlots)
   const parts = groupParts(rule, groupOnline)

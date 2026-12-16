@@ -175,8 +175,9 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
           {list.data.map((q) => (
             <button key={q.key} type="button" onClick={() => { onSelect(q.key); window.scrollTo({ top: 0 }) }} data-state={q.state} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-start transition hover:border-sky-600">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0"><p className="font-semibold">{title(q)}</p><p className="text-xs text-slate-500">{q.campus.name}</p></div>
-                <StatusPill tone={STATE[q.state].tone}>{STATE[q.state].label()}</StatusPill>
+                {/* S1039 (test 15/12): the course name stays on one line next to the badge on a tablet (full name on hover) */}
+                <div className="min-w-0"><p className="truncate font-semibold" title={title(q)}>{title(q)}</p><p className="text-xs text-slate-500">{q.campus.name}</p></div>
+                <span className="shrink-0"><StatusPill tone={STATE[q.state].tone}>{STATE[q.state].label()}</StatusPill></span>
               </div>
               <div>
                 <p className="text-2xl font-bold">{q.waiting}{q.level && <span className="text-base font-normal text-slate-500"> / {q.needed}</span>}</p>

@@ -31,7 +31,10 @@ import { L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 
 interface AuthLayoutProps {
   children: React.ReactNode
-  pageType: 'login' | 'forgot-password' | 'reset-password' | 'change-password' | 'signup' | 'account-setup' | 'partner-setup' | 'parent-link'
+  pageType: 'login' | 'forgot-password' | 'reset-password' | 'change-password' | 'signup' | 'account-setup' | 'partner-setup' | 'parent-link' | 'family-join'
+  /** S972: a page may put its own heading (e.g. «Khaled invited you…») once it knows it */
+  title?: string
+  sub?: string
 }
 
 /** 2026-10-24: titles in the screen language (were English only). */
@@ -59,6 +62,11 @@ const PAGE = () => ({
   'account-setup': {
     title:    L('Choose your password', 'اختار الباسورد بتاعك'),
     sub:      L('TechNova made your family account. Choose a password to open it.', 'TechNova عملتلك حساب العيلة. اختار باسورد علشان تفتحه.'),
+    back:     null,
+  },
+  'family-join': {
+    title:    L('Follow the children together', 'تابعوا الأولاد مع بعض'),
+    sub:      L('Choose a password to follow lessons, attendance and payments from your own account.', 'اختار باسورد علشان تتابع الحصص والحضور والفلوس من حسابك.'),
     back:     null,
   },
   'partner-setup': {
@@ -90,7 +98,7 @@ const fadeUp = (delay = 0) => ({
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
-export function AuthLayout({ children, pageType }: AuthLayoutProps) {
+export function AuthLayout({ children, pageType, title, sub }: AuthLayoutProps) {
   useI18n() // re-render on a language switch
   const cfg = PAGE()[pageType]
   const [ready, setReady] = useState(false)
@@ -206,10 +214,10 @@ export function AuthLayout({ children, pageType }: AuthLayoutProps) {
                 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight"
                 style={{ fontFamily: 'var(--font-manrope)' }}
               >
-                {cfg.title}
+                {title ?? cfg.title}
               </h1>
               <p className="text-sm text-slate-500 leading-relaxed">
-                {cfg.sub}
+                {sub ?? cfg.sub}
               </p>
             </motion.div>
 

@@ -17,6 +17,7 @@ import { BadgeCheck, FileSpreadsheet, Printer, ReceiptText } from 'lucide-react'
 import { cairoToday } from '@/lib/dates/cairo'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
 import type { StatementSlip } from '@/lib/salaries/from-statement'
+import { MonthInput } from '@/components/ui/month-input'
 
 type Statement = PayStatement & { slip?: StatementSlip | null; canApprove?: boolean }
 
@@ -67,7 +68,7 @@ function View({ id }: { id: string }) {
       <style>{'@media print { @page { size: A4; margin: 12mm; } body { background: #fff; } }'}</style>
       <div className="mx-auto mb-4 flex max-w-3xl flex-wrap items-center justify-center gap-2 px-4 print:hidden">
         <label className="text-sm" htmlFor="ps-month">{L('Month', 'الشهر')}</label>
-        <input id="ps-month" type="month" className="h-9 rounded-md border px-2 text-sm" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <MonthInput id="ps-month" className="h-9 w-40" value={month} onChange={setMonth} />
         <select aria-label={L('Place', 'الفرع')} className="h-9 rounded-md border px-2 text-sm" value={campusId} onChange={(e) => { setCampusId(e.target.value); setGroupId('') }}>
           <option value="">{L('All places', 'كل الفروع')}</option>
           {places.map(([cid, name]) => <option key={cid} value={cid}>{name}</option>)}

@@ -47,7 +47,7 @@ export default function SignupPage() {
       const r = q.get('ref') ?? new URLSearchParams((q.get('callbackUrl') ?? '').split('?')[1] ?? '').get('ref')
       if (r) setReferral(r)
       const code = new URLSearchParams(window.location.search).get('partner')
-      if (code) fetch(`/api/public/partner-code?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((j) => { if (j?.success) setPartner({ code, name: j.data.name }) }).catch(() => null)
+      if (code) fetch(`/api/public/partner-code?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((j) => { if (j?.success) { setPartner({ code, name: j.data.name }); if (j.data.governorate) setF((x) => (x.governorate ? x : { ...x, governorate: j.data.governorate, city: j.data.city ?? '' })) } }).catch(() => null)
     } catch { /* ignore */ }
   }, [])
   const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10)
@@ -120,7 +120,8 @@ export default function SignupPage() {
   )
 
   return (
-    <AuthLayout pageType="signup">
+    // S1007 (owner 15/12): a partner's link shows «TechNova × <partner>» as the heading
+    <AuthLayout pageType="signup" title={partner ? `TechNova × ${partner.name}` : undefined}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <p className="rounded-2xl bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-800">{L('One minute · no payment now', 'دقيقة واحدة · من غير دفع دلوقتي')}</p>
         {partner ? <p className="rounded-2xl bg-violet-50 p-3 text-sm text-violet-900">{L(`You are signing up through ${partner.name}.`, `انت بتسجّل عن طريق ${partner.name}.`)}</p> : null}

@@ -796,7 +796,7 @@ function PaymentProofsTab() {
                 <Label>{L('Verified Paid Amount (EGP)', 'المبلغ اللي وصل فعلًا (ج.م)')}</Label>
                 <Input
                   type="number"
-                  placeholder={`Max: ${Number(selectedProof.totalAmount) - Number(selectedProof.paidAmount)}`}
+                  placeholder={L(`Max: ${Number(selectedProof.totalAmount) - Number(selectedProof.paidAmount)}`, `أقصى مبلغ: ${Number(selectedProof.totalAmount) - Number(selectedProof.paidAmount)}`)}
                   value={paidAmountStr}
                   onChange={(e) => setPaidAmountStr(e.target.value)}
                   min={1}

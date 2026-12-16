@@ -66,13 +66,15 @@ export interface PublicCourse {
   imageUrl: string | null; introVideoUrl: string | null; minAge: number | null; maxAge: number | null; trackName: string | null; color: string | null
   levels: { id: string; name: string; course: string; sessions: number; months: number }[]
   modes: { online: boolean; recorded: boolean; branch: boolean }
+  /** W01 (owner 15/12): the ways the course ALLOWS, even when no group is open in that way yet (→ «waiting list» / «soon») */
+  allowedModes: { online: boolean; recorded: boolean; branch: boolean }
   price: { online: number | null; onlinePer: 'MONTH' | 'LEVEL'; recorded: number | null; recordedDays: number | null }
   sessionsTitles: { en: string; ar: string }[]
   onlineGroups: OnlineGroup[]
   nextLevel: { title: string; slug: string | null } | null
   sections: Sections; on: Record<SectionKey, boolean>; sortOrder: number
   /** 13/12: every photo and video this audience may see (cover first), the owner's controls, the order of the sections */
-  media: PublicMedia[]; control: Pick<CourseControl, 'badge' | 'button' | 'familyPrice' | 'otherAge' | 'website'>; order: SectionKey[]
+  media: PublicMedia[]; control: Pick<CourseControl, 'badge' | 'button' | 'familyPrice' | 'otherAge' | 'website' | 'recordedSoon'>; order: SectionKey[]
 }
 
 async function levelsOf(refType: 'TRACK' | 'COURSE', refId: string) {
@@ -154,10 +156,11 @@ export async function publicCatalog(opts: { slug?: string; where?: 'FAMILY' | 'W
         summary: { en: l.summaryEn || l.summaryAr || '', ar: l.summaryAr || l.summaryEn || '' },
         // the old single links serve only a course whose photos were never added in the new place
         imageUrl: coverOf(media, mine.length ? null : l.imageUrl), introVideoUrl: mine.length ? null : l.introVideoUrl,
-        media, control: { badge: control.badge, button: control.button, familyPrice: control.familyPrice, otherAge: control.otherAge, website: control.website }, order: orderSections(control.order),
+        media, control: { badge: control.badge, button: control.button, familyPrice: control.familyPrice, otherAge: control.otherAge, website: control.website, recordedSoon: control.recordedSoon }, order: orderSections(control.order),
         minAge: track?.minAge ?? null, maxAge: track?.maxAge ?? null, trackName: refType === 'COURSE' ? first.track?.name ?? null : null, color: track?.color ?? null,
         levels: courses.flatMap((c) => c.levels.map((lv) => ({ id: lv.id, name: lv.name, course: c.name, sessions: lv.numberOfSessions, months: lv.numberOfMonths }))),
         modes: { online: modes.includes('ONLINE') && (onlineGroups.length > 0 || false), recorded: !!recorded, branch: modes.includes('BRANCH') },
+        allowedModes: { online: modes.includes('ONLINE'), recorded: modes.includes('RECORDED'), branch: modes.includes('BRANCH') },
         price: {
           online: onlineGroups.length ? onlinePrice : null, onlinePer: firstLevel?.pricingType === 'MONTHLY' ? 'MONTH' : 'LEVEL',
           recorded: recorded ? Number(recorded.oneTimePrice ?? recorded.subscriptionPrice ?? 0) || null : null, recordedDays: recorded && !recorded.oneTimePrice ? recorded.subscriptionDays : null,

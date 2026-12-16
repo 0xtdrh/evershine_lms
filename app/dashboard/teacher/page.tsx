@@ -22,6 +22,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { TodaySessions } from '@/components/dashboard/TodaySessions'
 import { TodayTasks } from '@/components/dashboard/TodayTasks'
 import { HomeArranger, useHomeCards } from '@/components/dashboard/HomeArranger'
+import { EnglishNameCard } from '@/components/dashboard/EnglishNameCard'
 import type { HomeCard } from '@/lib/home/cards'
 
 /** 2026-10-25: the template links (tasks & marks, exam results, daily PST scores, monthly monitoring) were replaced by the screens in use. */
@@ -130,6 +131,8 @@ export default function TeacherPortalIndexPage() {
   return (
     <div className="p-3.5 sm:p-6 max-w-6xl mx-auto flex flex-col gap-4 sm:gap-8">
       <BirthdayBanner />
+      {/* S1008 (owner 15/12): the English name until it is written — right under the welcome */}
+      <div className="empty:hidden" style={{ order: 1 }}><EnglishNameCard /></div>
       {show('app') && <div style={ord('app')}><AppCard compact /></div>}
       {/* Header Banner — S113 (30/11): the welcome comes first; numbers and ratings after it */}
       <Card className="overflow-hidden rounded-2xl sm:rounded-[28px] bg-slate-950/95 text-white shadow-xl ring-1 ring-slate-900/10">

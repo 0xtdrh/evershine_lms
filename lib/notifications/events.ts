@@ -81,6 +81,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMPLAINT_NEW', label: 'New complaint', description: 'Complaint handlers: a new complaint, suggestion or praise', audience: 'STAFF' },
   { key: 'COMPLAINT_ESCALATED', label: 'Complaint escalated', description: 'Managers: no reply before the deadline, or the sender says it is not solved', audience: 'STAFF' },
   { key: 'CURRICULUM_REVIEW', label: 'Curriculum to review', description: 'Approvers: a curriculum version was sent for review', audience: 'STAFF' },
+  { key: 'FAMILY_INVITE_HELD', label: 'School list: link to approve', description: 'Managers: a family used a school-list code with a mobile different from the list; the link waits for approval (schools pack B)', audience: 'STAFF' },
   { key: 'STAFF_FILE', label: 'Staff file & onboarding', description: 'Managers: a staff contract or probation is about to end (S310); a new staff member: welcome + first-week tasks (S306)', audience: 'STAFF' },
   { key: 'PARTNER_CONTRACT_ENDING', label: 'Partner contract ending', description: 'People with partner access: a partner contract is about to end, or has ended (M1)', audience: 'STAFF' },
   { key: 'PARTNER_PORTAL_ASLEEP', label: 'Partner portal asleep', description: 'Whoever looks after a partner: nobody from the partner opened the portal for 14 days (S803)', audience: 'STAFF' },
@@ -137,6 +138,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
   { key: 'CERT_APPROVAL_WAITING', label: 'Certificates waiting for approval', description: 'Branch managers: certificates waiting for their approval for days (S711)', audience: 'STAFF' },
   { key: 'STAFF_CERTIFICATE', label: 'Instructor certificates', description: 'Instructor: a new certificate · managers: an instructor certificate ends soon (S714)', audience: 'STAFF' },
+  { key: 'STUDENT_PAPER', label: 'A new paper in the file', description: 'RL06 / NG25: the office put a paper in the child\'s file and shows it to the family (signed contract, enrolment letter…)', audience: 'PARENT' },
 ] as const satisfies readonly EventDef[]
 
 export type EventKey = (typeof NOTIFICATION_EVENTS)[number]['key']

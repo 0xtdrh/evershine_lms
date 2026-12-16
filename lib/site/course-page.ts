@@ -29,6 +29,8 @@ export const controlSchema = z.object({
   /** a child of another age: LOCKED = sees it with «not for this age», HIDDEN = does not see it */
   otherAge: z.enum(['DEFAULT', 'LOCKED', 'HIDDEN']).default('DEFAULT'),
   order: z.array(z.enum(SECTION_KEYS)).max(SECTION_KEYS.length).default([]),
+  /** S1033 (owner 16/12): «Recorded: soon» on the family card only when this course is really getting a recorded version */
+  recordedSoon: z.boolean().default(false),
 })
 export type CourseControl = z.infer<typeof controlSchema>
 export const DEFAULT_CONTROL: CourseControl = controlSchema.parse({})

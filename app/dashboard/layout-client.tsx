@@ -113,6 +113,7 @@ import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
 import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
+import { SessionExpiredHold } from '@/components/layout/SessionExpiredHold'
 import { DbDownBanner } from '@/components/layout/DbDownBanner'
 import { DownloadLinks } from '@/components/layout/DownloadLinks'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
@@ -164,7 +165,6 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Reports Centre',  href: '/dashboard/reports-center',         icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY', 'MARKETING'], perm: [['data_export', 'read'], ['admissions', 'read'], ['financial_reports', 'read']] },
   { name: 'Platform',        href: '/dashboard/admin/platform',         icon: Power,           roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['platform_settings', 'read']] },
   { name: 'Agreements',      href: '/dashboard/admin/agreements',       icon: FileSignature,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['agreements', 'read']] },
-  { name: 'Role Assumptions', href: '/dashboard/admin/role-assumptions', icon: KeyRound,    roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['account_management', 'update']] },
   { name: 'Credential Management', href: '/dashboard/admin/credential-management', icon: KeyRound, roles: ['SUPER_ADMIN'] },
   { name: 'Backups',         href: '/dashboard/admin/backups',          icon: DatabaseBackup,  roles: ['SUPER_ADMIN'] },
   { name: 'Data Health',     href: '/dashboard/data-health',            icon: DatabaseBackup,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'], perm: [['audit_logs', 'read']] },
@@ -246,6 +246,8 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Live Lessons',    href: '/dashboard/live',          icon: MonitorPlay,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['learning_followup', 'approve']] },
   { name: 'Session Reports', href: '/dashboard/session-reports', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['session_reports', 'read']] },
   { name: 'Schools', href: '/dashboard/schools', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['students', 'read']] },
+  // S1105 (owner 16/12): a partner school's class list → its children in their classes + family codes
+  { name: 'School Class Lists', href: '/dashboard/class-lists', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['students', 'create']] },
   { name: 'Incomplete Groups', href: '/dashboard/incomplete-groups', icon: UsersRound, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['class_sections', 'read']] },
   { name: 'Duplicate Students', href: '/dashboard/student-merge', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['student_merge', 'read']] },
   { name: 'Student Requests', href: '/dashboard/student-requests', icon: PauseCircle, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['student_requests', 'read']] },
@@ -282,7 +284,6 @@ export const NAV_ITEMS: NavItem[] = [
 export const TEACHER_NAV_ITEMS: NavItem[] = [
   { name: 'My Students',        href: '/dashboard/teacher/students',          icon: Users },
   { name: 'Student Attendance', href: '/dashboard/teacher/attendance',        icon: ClipboardCheck },
-  { name: 'Import Attendance',  href: '/dashboard/teacher/attendance-import', icon: UploadCloud },
   { name: 'My Announcements',   href: '/dashboard/announcements',     icon: Megaphone },
   { name: 'Tasks & Marks',      href: '/dashboard/teacher/tasks',             icon: ClipboardList },
   { name: 'Daily Scores',       href: '/dashboard/teacher/daily-scores',      icon: Target },
@@ -615,6 +616,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <ActivityPing />
             <ListMemory />
             <PerfWatch />
+            <SessionExpiredHold />
             <DbDownBanner />
             <DownloadLinks />
             {role && <StaffTour role={role} />}

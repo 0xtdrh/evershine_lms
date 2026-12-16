@@ -2,7 +2,9 @@
 
 import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
-import { use, type ReactNode } from 'react'
+import { ask } from '@/components/ui/confirm-dialog'
+import { use, useState, type ReactNode } from 'react'
+import { notify } from '@/lib/notify'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { useSession } from 'next-auth/react'
@@ -30,6 +32,7 @@ import { StudentWalletCard } from '@/components/students/StudentWalletCard'
 import { StudentFeesCard } from '@/components/students/StudentFeesCard'
 import { StudentTransferCard } from '@/components/students/StudentTransferCard'
 import { StudentContactLogCard } from '@/components/students/StudentContactLogCard'
+import { StudentPapersCard } from '@/components/students/StudentPapersCard'
 import { GuardianBirthdaysCard } from '@/components/birthdays/DateOfBirthCards'
 import { StudentReportsList } from '@/components/reports/StudentReportsList'
 import { StudentReferralCard } from '@/components/students/StudentReferralCard'
@@ -174,6 +177,24 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
   const { can } = useMyPermissions()
   const isStaff = !!role && !['TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
   const canEditStudent = isStaff && can('students', 'update')
+  // S957: back into the same group (same enrollment → attendance history kept)
+  const [reinstating, setReinstating] = useState<string | null>(null)
+  const reinstate = async (enrollmentId: string, group: string, override = false): Promise<void> => {
+    const girl = student?.gender === 'FEMALE'
+    if (!override && !(await ask(L(`Bring ${student?.firstName ?? ''} back to ${group}? ${girl ? 'Her' : 'His'} attendance history stays.`, `ترجّع ${student?.firstName ?? ''} لجروب ${group}؟ الحضور القديم ${girl ? 'بتاعها' : 'بتاعه'} هيفضل زي ما هو.`), { yes: girl ? L('Bring back', 'رجّعها') : L('Bring back', 'رجّعه') }))) return
+    setReinstating(enrollmentId)
+    try {
+      await fetchApi(`/api/student-enrollments/${enrollmentId}/reinstate`, { method: 'POST', body: JSON.stringify({ override }) })
+      notify.success(L('Back in the group', 'رجع الجروب'))
+      await qc.invalidateQueries()
+    } catch (err) {
+      const e = err as Error & { code?: string }
+      if (e.code === 'GROUP_FULL' && !override && can('group_capacity', 'approve') && (await ask(L('The group is full. Add him anyway?', 'الجروب كامل. تضيفه برضه؟'), { yes: L('Add anyway', 'ضيفه برضه') }))) return reinstate(enrollmentId, group, true)
+      notify.error(e.message)
+    } finally {
+      setReinstating(null)
+    }
+  }
   const seesAttendance = !!role && (!isStaff || can('attendance', 'read')) // the accountant opens the file for the money
   const qc = useQueryClient()
 
@@ -421,10 +442,19 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                     <p className="text-sm text-slate-500">{L('Not in any group yet. Add the student from the group window.', 'لسه مش في أي جروب. ضيفه من شاشة الجروب.')}</p>
                   ) : (
                     [...(student.enrollments ?? [])].sort((a, b) => (a.status === 'ACTIVE' ? 0 : 1) - (b.status === 'ACTIVE' ? 0 : 1)).map((e) => (
-                      <Link key={e.id} href={`/dashboard/groups?group=${e.classSection.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
-                        <span className="text-slate-800">{`${e.classSection.className} ${e.classSection.sectionName}`.trim()}<span className="text-xs text-slate-400"> · {e.classSection.campus.name}</span></span>
-                        <span className={`text-xs ${e.status === 'ACTIVE' ? 'text-emerald-600' : 'text-slate-400'}`}>{pickText(ENROLLMENT_TEXT, e.status)}</span>
-                      </Link>
+                      <div key={e.id} className="flex items-center gap-2">
+                        <Link href={`/dashboard/groups?group=${e.classSection.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+                          <span className="text-slate-800">{`${e.classSection.className} ${e.classSection.sectionName}`.trim()}<span className="text-xs text-slate-400"> · {e.classSection.campus.name}</span></span>
+                          <span className={`text-xs ${e.status === 'ACTIVE' ? 'text-emerald-600' : 'text-slate-400'}`}>{pickText(ENROLLMENT_TEXT, e.status)}</span>
+                        </Link>
+                        {/* S957 (owner 15/12): a child who left a group that still runs can be brought back, with his history */}
+                        {e.status === 'WITHDRAWN' && e.withdrawalReason !== 'TRANSFERRED' && e.classSection.status === 'ACTIVE' && e.inMyPlaces !== false && (can('group_students', 'create') || can('class_sections', 'update'))
+                          && !(student.enrollments ?? []).some((x) => x.classSection.id === e.classSection.id && x.status === 'ACTIVE') && (
+                          <Button size="sm" variant="outline" className="h-10 shrink-0" data-testid="reinstate" disabled={reinstating === e.id} onClick={() => void reinstate(e.id, `${e.classSection.className} ${e.classSection.sectionName}`.trim())}>
+                            {student.gender === 'FEMALE' ? L('Bring back', 'رجّعها') : L('Bring back', 'رجّعه')}
+                          </Button>
+                        )}
+                      </div>
                     ))
                   )}
                 </CardContent>
@@ -505,6 +535,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
               />
               {/* X13: separated parents — what each parent follows */}
               <GuardianAccessPanel studentId={student.id} canManage={canEditStudent} />
+              {/* RL06 + NG25: the signed contract + issued documents, «show to the parent» (hidden without student_papers:read) */}
+              <StudentPapersCard studentId={student.id} firstName={student.firstName} />
               <StudentContactLogCard studentId={student.id} />
               {(can('account_management', 'update') || can('students', 'update')) && <StudentPortalAccessCard
                 studentId={student.id}
@@ -533,7 +565,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                           <UserCircle className="w-4 h-4" /> {L('Profile', 'الملف')}
                         </Button>
                       </Link>
-                      <Link href={`/dashboard/documents?studentId=${student.id}&doc=id_card`}>
+                      <Link href="/dashboard/cards">
                         <Button variant="outline" size="sm" className="gap-2">
                           <FileText className="w-4 h-4" /> {L('ID Card', 'الكارنيه')}
                         </Button>

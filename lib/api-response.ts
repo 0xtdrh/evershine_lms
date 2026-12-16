@@ -163,6 +163,8 @@ export const errors = {
   },
 
   monthLocked: (message: string) => errorResponse('MONTH_LOCKED', message, 409),
+  /** Q06: the record changed since the form was opened (lib/http/stale-edit.ts) */
+  staleEdit: (message: string) => errorResponse('STALE_EDIT', message, 409),
 
   schemaOutOfDate: (message = 'The application database schema is out of date. Please run the production schema sync and try again.') =>
     errorResponse('SCHEMA_OUT_OF_DATE', message, 503),

@@ -83,6 +83,17 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
     ? await prisma.studentEnrollment.findMany({ where: { classSectionId: { in: [...groupsWithSessions] }, status: 'ACTIVE', createdAt: { lte: end } }, select: { studentId: true } })
     : []
   for (const e of active) attendedStudents.add(e.studentId)
+  // 16/12: of the money paid, what TechNova itself holds — from the wallet, or placed in an account that is not the partner's
+  let technovaHeld = 0
+  const pays = await prisma.feePayment.findMany({ where: { status: 'COMPLETED', paymentDate: { gte: from, lte: end }, invoice: invoiceScope }, select: { id: true, amount: true, source: true } })
+  if (pays.length) {
+    const [moves, partnerPlaces] = await Promise.all([
+      prisma.moneyMovement.findMany({ where: { feePaymentId: { in: pays.map((p) => p.id) } }, select: { feePaymentId: true, account: { select: { kind: true, campusId: true } } } }),
+      prisma.campus.findMany({ where: { kind: 'PARTNER' }, select: { id: true } }).then((r) => new Set(r.map((c) => c.id))),
+    ])
+    const ours = new Set(moves.filter((m) => m.account && m.account.kind !== 'PARTNER' && !(m.account.campusId && partnerPlaces.has(m.account.campusId))).map((m) => m.feePaymentId))
+    technovaHeld = r2(pays.filter((p) => p.source === 'WALLET' || ours.has(p.id)).reduce((s, p) => s + Number(p.amount), 0))
+  }
   const unnamedChildren = groups.filter((g) => g.unnamedHeadcount !== null && groupsWithSessions.has(g.id)).reduce((n, g) => n + (g.unnamedHeadcount ?? 0), 0)
   return {
     collected: r2(Number(paid._sum.amount ?? 0)),
@@ -93,6 +104,7 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
     students: attendedStudents.size + unnamedChildren,
     groups: groupsWithSessions.size,
     months: periodMonths(from, to),
+    technovaHeld,
     groupIds,
   }
 }
@@ -116,7 +128,7 @@ export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneCo
   const [main, one] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP'), dealFacts(campusIds, from, to, 'ONE_TO_ONE')])
   const result = mergeOneToOne(computeDeal(asDeal(d), main), computeDeal({ ...asDeal(d), components: own, extras: [] }, one))
   const facts = {
-    ...main, collected: r2(main.collected + one.collected), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld,
+    ...main, collected: r2(main.collected + one.collected), technovaHeld: r2((main.technovaHeld ?? 0) + (one.technovaHeld ?? 0)), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld,
     students: main.students + one.students, groups: main.groups + one.groups, groupIds: [...main.groupIds, ...one.groupIds],
   }
   return { facts, result }

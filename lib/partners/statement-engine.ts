@@ -11,6 +11,7 @@ import { shortDay } from '@/lib/dates/session-day'
 import { nextInSequence } from '@/lib/ids/sequence'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { dealOutcome } from './deal-engine'
+import { dealAdjustment } from './deal'
 import { overlaps, paymentProblem, periodBalance, remaining, statusAfterPayments, type ManualLine, type StatementPayment } from './statement'
 
 type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT'; message: string }
@@ -32,10 +33,18 @@ async function nextNumber() {
   return nextInSequence(rows.map((r) => r.number), prefix, 5)
 }
 
-/** Places a statement covers: one place, or every place of the partner. */
-async function scopePlaces(partnerId: string, campusId: string | null) {
+/**
+ * Places a statement covers: one place, or every place of the partner — EXCEPT (16/12) the places that have their own deal
+ * in the period: those get their own statement, so the all-places one must not bill them a second time.
+ */
+async function scopePlaces(partnerId: string, campusId: string | null, from: Date, to: Date) {
   if (campusId) return [campusId]
-  return (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((c) => c.id)
+  const [places, own] = await Promise.all([
+    prisma.campus.findMany({ where: { partnerId }, select: { id: true } }),
+    prisma.partnerDeal.findMany({ where: { partnerId, isActive: true, campusId: { not: null }, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gte: from } }] }, select: { campusId: true } }),
+  ])
+  const withOwn = new Set(own.map((d) => d.campusId))
+  return places.map((c) => c.id).filter((id) => !withOwn.has(id))
 }
 
 /** The deal for the statement: for one place the place deal (else the all-places deal); for all places the all-places deal. */
@@ -55,11 +64,15 @@ const toPay = (p: { direction: string; amount: unknown }): StatementPayment => (
 async function calculate(partnerId: string, campusId: string | null, from: Date, to: Date, manual: ManualLine[]) {
   const deal = await findDeal(partnerId, campusId, from, to)
   if (!deal) return null
-  const { facts, result } = await dealOutcome(deal, await scopePlaces(partnerId, campusId), from, to)
+  const places = await scopePlaces(partnerId, campusId, from, to)
+  if (!places.length) return null // every place has its own deal (and its own statement)
+  const { facts, result } = await dealOutcome(deal, places, from, to)
   const rests = await openRests(partnerId, campusId, from)
   const previous = r2(rests.reduce((s, x) => s + x.rest, 0))
   const pb = periodBalance(result.balanceForTechNova, manual)
-  return { deal, facts, result, previous, periodBalance: pb, totalDue: r2(pb + previous) }
+  // 16/12: what the statement changes in TechNova's own money (read by the P&L / month close): see dealAdjustment
+  const factsOut = { ...facts, adjustment: r2(dealAdjustment(deal.collector, pb, facts)) }
+  return { deal, facts: factsOut, result, previous, periodBalance: pb, totalDue: r2(pb + previous) }
 }
 
 export async function makeStatement(userId: string, partnerId: string, campusId: string | null, from: Date, to: Date): Promise<Outcome<{ id: string }>> {
@@ -69,6 +82,7 @@ export async function makeStatement(userId: string, partnerId: string, campusId:
   const same = await prisma.partnerStatement.findMany({ where: { partnerId, campusId, status: { not: 'CANCELLED' } }, select: { periodFrom: true, periodTo: true, number: true } })
   const clash = same.find((s) => overlaps({ from, to }, { from: s.periodFrom, to: s.periodTo }))
   if (clash) return fail('CONFLICT', `There is already a statement for this period (${clash.number})`)
+  if (!campusId && !(await scopePlaces(partnerId, null, from, to)).length) return fail('INVALID', 'كل أماكن الشريك ليها اتفاق خاص — الكشف بيتعمل لكل مكان لوحده · Every place of this partner has its own deal — make a statement per place')
   const c = await calculate(partnerId, campusId, from, to, [])
   if (!c) return fail('INVALID', campusId
     ? 'مفيش اتفاق شغال للمكان ده في الفترة دي — ضيفه من تاب «الاتفاق» · No active deal for this place in this period — add one in the Deal tab'

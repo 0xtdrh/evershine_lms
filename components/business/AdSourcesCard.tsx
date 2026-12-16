@@ -9,6 +9,7 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { SOURCE_LABEL, type VisitSource } from '@/lib/site/visit-rules'
 import { cairoToday } from '@/lib/dates/cairo'
+import { MonthInput } from '@/components/ui/month-input'
 
 interface Row { source: VisitSource; spend: number; visits: number; requests: number; newStudents: number; costPerRequest: number | null; costPerNew: number | null }
 interface Data { ym: string; rows: Row[]; totals: { spend: number; visits: number; requests: number; newFromWebsite: number; newOther: number; newStudentsTotal: number; costPerNewAll: number | null } }
@@ -48,7 +49,7 @@ export function AdSourcesCard({ canEdit }: { canEdit: boolean }) {
           <p className="text-xs text-slate-500">{L('Type what you spent on each source this month. Requests come from the website forms; a new student counts for the source of the first website request with the same phone.', 'اكتب صرفت كام على كل مصدر الشهر ده. الطلبات من فورمات الموقع، والطالب الجديد بيتحسب للمصدر بتاع أول طلب من الموقع بنفس رقم الموبايل.')}</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">{L('Month', 'الشهر')}
-          <input type="month" dir="ltr" className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} />
+          <MonthInput className="h-9 w-40 rounded-lg" value={ym} onChange={setYm} />
         </label>
       </div>
       {isLoading || !data ? <p className="mt-3 text-sm text-slate-500">…</p> : (
