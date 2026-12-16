@@ -19,6 +19,7 @@ import { isDay } from '@/lib/http/query'
 export const dynamic = 'force-dynamic'
 // a REAL day only: «2026-99-99» passed the old pattern and crashed the page (night hunt 7/12)
 const DATE = { test: isDay }
+const ONLINE_WINDOW_MS = 3 * 60_000
 const ROLE_GROUPS: Record<string, string[]> = {
   STUDENT: ['STUDENT'], PARENT: ['PARENT', 'GUARDIAN'], TEACHER: ['TEACHER'],
   STAFF: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'],
@@ -31,6 +32,23 @@ export async function GET(request: NextRequest) {
   if (!role || !checkPermission(role, 'audit_logs', 'read')) return errors.forbidden()
   const sp = request.nextUrl.searchParams
   const today = cairoToday()
+  // training note 12 (16/12): «online now» = the page pinged in the last 3 minutes (ActivityPing sends one a minute
+  // while the page is open in front of the person); places-limited like the report
+  if (sp.get('online') === '1') {
+    const since = new Date(Date.now() - ONLINE_WINDOW_MS)
+    const ids0 = await visibleUserIds({ id: session.user.id, role })
+    const live = await prisma.userActivityDay.findMany({
+      where: { lastAt: { gte: since }, ...(ids0 ? { userId: { in: ids0.length ? ids0 : ['__none__'] } } : {}) },
+      select: { userId: true, role: true, lastAt: true, firstAt: true }, orderBy: { lastAt: 'desc' }, take: 300,
+    })
+    const one = new Map<string, (typeof live)[number]>()
+    for (const r of live) if (!one.has(r.userId)) one.set(r.userId, r)
+    const us = await prisma.user.findMany({ where: { id: { in: [...one.keys()] } }, select: { id: true, displayName: true, email: true, role: true } })
+    const nm = await staffNames(us.map((u) => u.id))
+    const online = us.map((u) => ({ userId: u.id, name: nm.get(u.id) || accountName(u), role: u.role, lastAt: one.get(u.id)!.lastAt }))
+      .sort((a, b) => +new Date(b.lastAt) - +new Date(a.lastAt))
+    return successResponse({ online, windowMinutes: ONLINE_WINDOW_MS / 60_000 })
+  }
   const fromS = DATE.test(sp.get('from') ?? '') ? sp.get('from')! : `${today.slice(0, 7)}-01`
   const toS = DATE.test(sp.get('to') ?? '') ? sp.get('to')! : today
   const ids = await visibleUserIds({ id: session.user.id, role })

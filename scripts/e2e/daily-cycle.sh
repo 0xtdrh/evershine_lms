@@ -2444,6 +2444,11 @@ M "UPDATE UserActivityDay SET lastAt = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 45 MI
 api POST /api/activity/ping >/dev/null
 check "after 30+ minutes away the next ping is a new visit" "$(M "SELECT visits FROM UserActivityDay WHERE userId='$ME' AND day='$TODAYC'")" "2"
 check "sign-ins are counted, and the usage report shows the person" "$(M "SELECT COUNT(*) FROM UserActivityDay WHERE logins > 0 AND day='$TODAYC'" | python -c "import sys;print(int(sys.stdin.read())>0)")/$(api GET "/api/usage?role=STAFF" | jq_ "any(p['userId']=='$ME' and p['visits']>=2 for p in d['data']['people'])")" "True/True"
+# training note 12 (16/12): «online now» = pinged in the last 3 minutes; someone away for 10 minutes is not listed; secretary refused
+api POST /api/activity/ping >/dev/null
+check "usage «online now»: I am listed after a ping; a secretary cannot see the list" "$(api GET "/api/usage?online=1" | jq_ "any(p['userId']=='$ME' for p in d['data']['online'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" "$B/api/usage?online=1")" "True/403"
+M "UPDATE UserActivityDay SET lastAt = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 10 MINUTE) WHERE userId='$ME' AND day='$TODAYC'"
+check "usage «online now»: away 10 minutes = not listed" "$(api GET "/api/usage?online=1" | jq_ "any(p['userId']=='$ME' for p in d['data']['online'])")" "False"
 DH=$(api GET /api/data-health)
 check "data health: every check runs, and 'groups without a schedule' matches the database" "$(echo "$DH" | jq_ "len(d['data']['checks'])>=10")/$(echo "$DH" | jq_ "[c['count'] for c in d['data']['checks'] if c['key']=='groupNoSchedule'][0]")" "True/$(M "SELECT COUNT(*) FROM ClassSection WHERE status='ACTIVE' AND isActive=1 AND (scheduleSlots IS NULL OR JSON_LENGTH(scheduleSlots)=0)")"
 check "data health: 'places with no approver but the Super Admin' runs and lists only places nobody else can approve in" "$(echo "$DH" | jq_ "[type(c['count']).__name__ for c in d['data']['checks'] if c['key']=='placeNoApprover']")" "['int']"

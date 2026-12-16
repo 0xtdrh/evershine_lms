@@ -37,6 +37,12 @@ export default function UsagePage() {
     queryFn: () => fetchApi<Data>(`/api/usage?from=${from}&to=${to}${who ? `&role=${who}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
     enabled: ready && can('audit_logs', 'read'),
   })
+  const live = useQuery({
+    queryKey: ['usage-online'],
+    queryFn: () => fetchApi<{ online: { userId: string; name: string; role: string; lastAt: string }[]; windowMinutes: number }>('/api/usage?online=1'),
+    enabled: ready && can('audit_logs', 'read'),
+    refetchInterval: 60_000,
+  })
   if (role && !ready) return null
   if (!can('audit_logs', 'read')) return <AccessDenied title={L('Usage', 'الاستخدام')} message={L("You don't have access to the usage report.", 'مالكش صلاحية على تقرير الاستخدام.')} />
   const mins = (s: number) => Math.round(s / 60)
@@ -50,6 +56,16 @@ export default function UsagePage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Activity className="h-7 w-7 text-indigo-600" /> {L('Usage', 'الاستخدام')}</h1>
         <p className="mt-1 text-sm text-slate-500">{L('How often each person opens TechNova and for how long. A visit = opening the site after 30 minutes away; time counts only while the page is open in front of them.', 'كل شخص بيفتح TechNova كام مرة ولمدة قد إيه. الزيارة = فتح الموقع بعد غياب 30 دقيقة؛ والوقت بيتحسب بس والصفحة مفتوحة قدامه.')}</p>
       </div>
+      {/* training note 12 (16/12): who has TechNova open right now */}
+      <Card><CardContent className="pt-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {L('Online now', 'متصل الآن')} <span className="tabular-nums text-slate-500">({live.data?.online.length ?? '…'})</span></p>
+        <p className="mt-0.5 text-xs text-slate-500">{L('Had TechNova open in front of them in the last 3 minutes. Updates every minute.', 'فاتحين TechNova قدامهم في آخر 3 دقايق. بتتحدّث كل دقيقة.')}</p>
+        {live.data?.online.length ? (
+          <ul className="mt-2 flex flex-wrap gap-2">{live.data.online.map((p) => (
+            <li key={p.userId} className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs text-emerald-900">{p.name} · {ar ? ROLE_AR[p.role] ?? p.role : p.role.replace('_', ' ').toLowerCase()}</li>
+          ))}</ul>
+        ) : live.data ? <p className="mt-2 text-xs text-slate-500">{L('Nobody right now.', 'مفيش حد دلوقتي.')}</p> : null}
+      </CardContent></Card>
       <div className="flex flex-wrap items-center gap-2">
         {chip('day', L('Today', 'النهارده'), period, setPeriod)}{chip('week', L('Last 7 days', 'آخر 7 أيام'), period, setPeriod)}{chip('month', L('This month', 'الشهر ده'), period, setPeriod)}
         <span className="mx-1 h-5 w-px bg-slate-200" />
