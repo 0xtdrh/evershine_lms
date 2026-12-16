@@ -29,7 +29,7 @@ type Enr = { id: string; studentId: string; createdAt: Date; classSection: { id:
 async function newcomers(now: Date): Promise<Enr[]> {
   const since = new Date(now.getTime() - 21 * 86_400_000)
   const rows = await prisma.studentEnrollment.findMany({
-    where: { createdAt: { gte: since }, status: 'ACTIVE', classSection: { kind: { not: 'RECORDED' } } } as never,
+    where: { createdAt: { gte: since }, status: 'ACTIVE', classSection: { kind: { not: 'RECORDED' }, familyMessages: true /* ش1 16/12 */ } } as never,
     select: { id: true, studentId: true, createdAt: true, classSection: { select: { id: true, className: true, campusId: true, level: { select: { subjectId: true } } } } } as never,
     orderBy: { createdAt: 'asc' },
     take: 3000,

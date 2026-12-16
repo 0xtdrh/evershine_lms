@@ -2414,6 +2414,10 @@ model ClassSection {
   sessionMinutes            Int?
   /// Partners B1: the partner programme this group belongs to (plain id, no FK)
   programmeId               String?           @db.VarChar(40)
+  /// ش1 (owner 16/12): copied from the programme — false = the body pays / free: no family invoices, no «overdue», no lock
+  familyBilled              Boolean           @default(true)
+  /// ش1: copied from the programme — false = no automatic family messages (renew? / we miss you / group rules / pickup)
+  familyMessages            Boolean           @default(true)
   /// Partners B1 (hole 2): a camp / intensive group — lesson conditions that WAIT (hours between lessons, days since joining) are ignored
   intensive                 Boolean           @default(false)
   /// a02 M1 batch 2: the template its weekly slots were filled from (information; each slot keeps its own mode)
@@ -7808,6 +7812,10 @@ model PartnerProgramme {
   maxPerTrainer Int?
   notes         String?  @db.Text
   isActive      Boolean  @default(true)
+  /// ش1 (owner 16/12): FAMILY (families pay us) | BODY (the school / nursery pays — no family invoices) | FREE
+  payer          String   @default("FAMILY") @db.VarChar(8)
+  /// ش1: automatic family messages (renew? / we miss you / group rules / pickup); null = by the shape (quiet inside the day)
+  familyMessages Boolean?
   createdById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

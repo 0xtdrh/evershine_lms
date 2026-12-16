@@ -211,3 +211,25 @@ export function cleanSwitches(raw: unknown): PartnerSwitches {
     ...(Number.isFinite(days) && days >= 3 && days <= 90 && { sleepDays: Math.round(days) }),
   }
 }
+
+// ── ش1 (owner 16/12): who pays for a programme, and whether its families get the automatic messages ──
+/** FAMILY = families pay TechNova (invoices as at our branch) · BODY = the school / nursery pays (no family invoices) · FREE */
+export const PAYERS = ['FAMILY', 'BODY', 'FREE'] as const
+export type Payer = (typeof PAYERS)[number]
+export const isPayer = (v: unknown): v is Payer => (PAYERS as readonly string[]).includes(v as string)
+export const PAYER_LABELS: Record<Payer, { en: string; ar: string; hintAr: string }> = {
+  FAMILY: { en: 'Families pay us', ar: 'الأهالي بيدفعوا لينا', hintAr: 'فواتير للأهالي زي فرعنا' },
+  BODY: { en: 'The body pays', ar: 'الجهة بتدفع', hintAr: 'مفيش فواتير ولا تذكير للأهالي — الحساب على كشف الجهة' },
+  FREE: { en: 'Free', ar: 'مجاناً', hintAr: 'مفيش فواتير خالص' },
+}
+/** the shapes taught inside the body's own day / time: families get no «renew?», «we miss you», group rules or pickup screens */
+export const QUIET_SHAPES: readonly string[] = ['IN_DAY', 'WORKSHOP', 'CAMP', 'EVENT', 'ADULTS', 'LICENCE']
+export const familyMessagesByShape = (shape: string | null | undefined) => !QUIET_SHAPES.includes(shape ?? '')
+/** The two flags copied onto every group of the programme (ClassSection.familyBilled / familyMessages). */
+export function groupFlags(p: { payer?: string | null; shape?: string | null; familyMessages?: boolean | null } | null) {
+  if (!p) return { familyBilled: true, familyMessages: true }
+  return {
+    familyBilled: !p.payer || p.payer === 'FAMILY',
+    familyMessages: typeof p.familyMessages === 'boolean' ? p.familyMessages : familyMessagesByShape(p.shape),
+  }
+}

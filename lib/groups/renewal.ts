@@ -61,8 +61,10 @@ export async function ensureRenewalRequests(classSectionId: string): Promise<num
     const [enrollments, existing, group] = await Promise.all([
       prisma.studentEnrollment.findMany({ where: { classSectionId, status: 'ACTIVE' }, select: { studentId: true } }),
       prisma.renewalRequest.findMany({ where: { classSectionId }, select: { studentId: true } }),
-      prisma.classSection.findUnique({ where: { id: classSectionId }, select: { className: true, sectionName: true } }),
+      prisma.classSection.findUnique({ where: { id: classSectionId }, select: { className: true, sectionName: true, familyMessages: true } }),
     ])
+    // ش1 (16/12): a quiet partner group (inside the school day …) gets no automatic family messages
+    if (group?.familyMessages === false) return 0
     const have = new Set(existing.map((e) => e.studentId))
     const todo = enrollments.map((e) => e.studentId).filter((id) => !have.has(id))
     if (!todo.length) return 0

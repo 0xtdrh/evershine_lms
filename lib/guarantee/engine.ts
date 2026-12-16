@@ -199,7 +199,7 @@ export async function guaranteeDailyJob() {
   const s = await guaranteeSettings()
   if (!s.enabled && !s.rules.some((r) => r.enabled)) return { asked: 0 }
   const since = new Date(Date.now() - 26 * 3_600_000)
-  const recs = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: since }, status: { in: ['PRESENT', 'LATE'] } }, select: { studentEnrollment: { select: { studentId: true } } } as never, take: 3000 }) as unknown as { studentEnrollment: { studentId: string } }[]
+  const recs = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: since }, status: { in: ['PRESENT', 'LATE'] }, studentEnrollment: { classSection: { familyMessages: true } } /* ش1 16/12 */ } as never, select: { studentEnrollment: { select: { studentId: true } } } as never, take: 3000 }) as unknown as { studentEnrollment: { studentId: string } }[]
   let asked = 0
   for (const sid of new Set(recs.map((r) => r.studentEnrollment.studentId))) {
     const q = await questionFor(sid, s)

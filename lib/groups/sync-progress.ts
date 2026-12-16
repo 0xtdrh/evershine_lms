@@ -52,7 +52,11 @@ async function isPaidEnough(
     where: { studentId, classSectionId, cycleNumber, status: { not: 'CANCELLED' } },
     orderBy: { createdAt: 'desc' },
   })
-  if (!invoice) return false
+  if (!invoice) {
+    // ش1 (16/12): the body pays / free → there is no family invoice and nothing is overdue
+    const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { familyBilled: true } })
+    return g?.familyBilled === false
+  }
   if (partialCounts) return Number(invoice.paidAmount) > 0
   return invoice.status === 'PAID'
 }
@@ -66,7 +70,10 @@ export async function createCycleInvoice(params: {
   academicYearName: string
   issuedBy: string
   label: string
-}) {
+}): Promise<string | null> {
+  // ش1 (owner 16/12): a group whose programme the body pays for (or a free one) never bills the families
+  const billed = await prisma.classSection.findUnique({ where: { id: params.classSectionId }, select: { familyBilled: true } })
+  if (billed?.familyBilled === false) return null
   // Due N days after issue (Settings > Payments; was "due today", which made
   // every new invoice overdue at once). Payment instructions = current accounts.
   const [dueDate, bankAccounts] = await Promise.all([invoiceDueDate(), paymentAccountsSnapshot()])

@@ -29,8 +29,9 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10)
 
 /** For the «session over» button: pickup used for this group (switched on, its place not off, not online / recorded). */
 export async function pickupOnForGroup(groupId: string) {
-  const [set, g] = await Promise.all([pickupSettings(), prisma.classSection.findUnique({ where: { id: groupId }, select: { campusId: true, kind: true, deliveryMode: true } })])
-  return !!g && g.kind !== 'RECORDED' && g.deliveryMode !== 'ONLINE' && pickupOnAt(set, g.campusId)
+  const [set, g] = await Promise.all([pickupSettings(), prisma.classSection.findUnique({ where: { id: groupId }, select: { campusId: true, kind: true, deliveryMode: true, familyMessages: true } })])
+  // ش1 (16/12): no pickup in a quiet partner group (the school hands the children over)
+  return !!g && g.familyMessages !== false && g.kind !== 'RECORDED' && g.deliveryMode !== 'ONLINE' && pickupOnAt(set, g.campusId)
 }
 
 // ── family ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -86,8 +87,9 @@ export async function setWalksAlone(studentId: string, on: boolean) {
 export async function endSession(byUserId: string, groupId: string) {
   const set = await pickupSettings()
   if (!set.on) throw new PickupError('Pickup is switched off · الاستلام مقفول من الإعدادات', 'OFF', 409)
-  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, campusId: true, kind: true, deliveryMode: true, className: true, sectionName: true } })
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, campusId: true, kind: true, deliveryMode: true, className: true, sectionName: true, familyMessages: true } })
   if (!g) throw new PickupError('Group not found', 'NOT_FOUND', 404)
+  if (g.familyMessages === false) throw new PickupError('This partner group has no pickup — the school hands the children over · الجروب ده عند جهة شريكة ومالوش استلام', 'NOT_BRANCH', 409)
   if (g.kind === 'RECORDED' || g.deliveryMode === 'ONLINE') throw new PickupError('Online / recorded groups have no pickup · الأونلاين والمسجّل مالهمش استلام', 'NOT_BRANCH', 409)
   if (!pickupOnAt(set, g.campusId)) throw new PickupError('Pickup is off in this place · الاستلام مقفول في المكان ده', 'OFF_HERE', 409)
   const day = cairoToday()

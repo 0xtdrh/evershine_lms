@@ -72,7 +72,7 @@ export async function notifyHoliday(campusId: string | null, days: string[], nam
     const upcoming = days.filter((d) => d >= cairoToday())
     if (!upcoming.length) return
     const groups = await prisma.classSection.findMany({
-      where: { status: 'ACTIVE', isActive: true, levelId: { not: null }, ...(campusId && { campusId }) },
+      where: { status: 'ACTIVE', isActive: true, familyMessages: true /* ش1 16/12: the school's own calendar */, levelId: { not: null }, ...(campusId && { campusId }) },
       select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true },
     })
     const exceptions = await groupExceptions(groups, day(cairoToday()))
@@ -126,9 +126,9 @@ export async function notifyJoinerHolidays(studentId: string, classSectionId: st
     const today = cairoToday()
     const g = await prisma.classSection.findUnique({
       where: { id: classSectionId },
-      select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, levelId: true, status: true },
+      select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, levelId: true, status: true, familyMessages: true },
     })
-    if (!g || !g.levelId || g.status !== 'ACTIVE') return
+    if (!g || !g.levelId || g.status !== 'ACTIVE' || g.familyMessages === false) return
     const slots = cleanSlots(g.scheduleSlots)
     if (!slots.length) return
     const until = new Date(day(today).getTime() + 60 * 86_400_000)

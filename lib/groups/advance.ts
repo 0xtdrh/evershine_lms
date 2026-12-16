@@ -167,7 +167,13 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       partialPaymentCounts: group.partialPaymentCounts,
       installmentsAllowed: group.installmentsAllowed,
       // Partners part 1: the next cycle keeps the group's own price (same level only) and its no-names class size
-      ...(nextLevel.id === group.levelId && group.priceOverride !== null && { priceOverride: group.priceOverride }),
+      // ش1 (16/12): a partner group keeps its own price on the NEXT level too (the body agreed one price for the programme),
+      // its programme and who pays — before, the next level fell back to the level price and lost the programme
+      ...(group.priceOverride !== null && (nextLevel.id === group.levelId || group.programmeId) && { priceOverride: group.priceOverride }),
+      programmeId: group.programmeId,
+      intensive: group.intensive,
+      familyBilled: group.familyBilled,
+      familyMessages: group.familyMessages,
       unnamedHeadcount: group.unnamedHeadcount,
       // final test 15–20/11: the next month kept losing the group's own settings — the size limit (a full 6-seat group
       // became unlimited), the way it is taught (online / hybrid), its meeting link and session length

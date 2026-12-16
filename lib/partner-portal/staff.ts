@@ -12,7 +12,7 @@ import { phoneVariants } from '@/lib/portal-login'
 import { notifyUsers } from '@/lib/notifications/events'
 import { savePartner, addPlace } from '@/lib/partners/engine'
 import {
-  CATEGORY_LABELS, checkStates, cleanCoops, cleanSwitches, coopOfShape, isPartnerRole, isShape, portalAsleep, shapeIsIntensive, sleepAlertDue, SLEEP_DAYS,
+  CATEGORY_LABELS, checkStates, cleanCoops, cleanSwitches, coopOfShape, isPartnerRole, isShape, isPayer, groupFlags, portalAsleep, shapeIsIntensive, sleepAlertDue, SLEEP_DAYS,
   type Category, type Coop, type PartnerRole, type Shape,
 } from './rules'
 
@@ -69,7 +69,7 @@ export async function groupOpenProblem(campusId: string | null | undefined): Pro
 }
 
 // ── programmes ───────────────────────────────────────────────────────────────
-export interface ProgrammeInput { name?: unknown; shape?: unknown; trainerRule?: unknown; maxPerTrainer?: unknown; notes?: unknown; isActive?: unknown }
+export interface ProgrammeInput { name?: unknown; shape?: unknown; trainerRule?: unknown; maxPerTrainer?: unknown; notes?: unknown; isActive?: unknown; payer?: unknown; familyMessages?: unknown }
 export async function listProgrammes(partnerId: string) {
   const rows = await prisma.partnerProgramme.findMany({ where: { partnerId }, orderBy: { createdAt: 'asc' } })
   const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((c) => c.id)
@@ -91,13 +91,17 @@ export async function saveProgramme(userId: string, partnerId: string, id: strin
     maxPerTrainer: Number.isFinite(max) && max >= 1 && max <= 200 ? Math.round(max) : null,
     notes: clip(input.notes, 2000) || null,
     ...(typeof input.isActive === 'boolean' && { isActive: input.isActive }),
+    // ش1 (16/12): who pays + the automatic family messages (null = by the shape)
+    ...(isPayer(input.payer) && { payer: input.payer }),
+    ...((typeof input.familyMessages === 'boolean' || input.familyMessages === null) && { familyMessages: input.familyMessages as boolean | null }),
   }
   if (id) {
     const old = await prisma.partnerProgramme.findFirst({ where: { id, partnerId }, select: { id: true, shape: true } })
     if (!old) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
-    await prisma.partnerProgramme.update({ where: { id }, data })
+    const saved = await prisma.partnerProgramme.update({ where: { id }, data })
     // the shape decides «intensive» for the groups already tied to it
     if (shapeIsIntensive(shape) !== shapeIsIntensive(old.shape)) await prisma.classSection.updateMany({ where: { programmeId: id }, data: { intensive: shapeIsIntensive(shape) } })
+    await prisma.classSection.updateMany({ where: { programmeId: id }, data: groupFlags(saved) })
     return { ok: true, value: { id } }
   }
   const row = await prisma.partnerProgramme.create({ data: { ...data, partnerId, createdById: userId } })
@@ -108,10 +112,10 @@ export async function saveProgramme(userId: string, partnerId: string, id: strin
 export async function setGroupProgramme(partnerId: string, groupId: string, programmeId: string | null): Promise<Outcome> {
   const g = await prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true } })
   if (!g) return bad('This group is not at this partner · الجروب ده مش عند الجهة دي', 'NOT_FOUND')
-  if (!programmeId) { await prisma.classSection.update({ where: { id: groupId }, data: { programmeId: null, intensive: false } }); return { ok: true, value: null } }
-  const prog = await prisma.partnerProgramme.findFirst({ where: { id: programmeId, partnerId }, select: { shape: true } })
+  if (!programmeId) { await prisma.classSection.update({ where: { id: groupId }, data: { programmeId: null, intensive: false, ...groupFlags(null) } }); return { ok: true, value: null } }
+  const prog = await prisma.partnerProgramme.findFirst({ where: { id: programmeId, partnerId }, select: { shape: true, payer: true, familyMessages: true } })
   if (!prog) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
-  await prisma.classSection.update({ where: { id: groupId }, data: { programmeId, intensive: shapeIsIntensive(prog.shape) } })
+  await prisma.classSection.update({ where: { id: groupId }, data: { programmeId, intensive: shapeIsIntensive(prog.shape), ...groupFlags(prog) } })
   return { ok: true, value: null }
 }
 

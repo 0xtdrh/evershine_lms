@@ -52,9 +52,11 @@ async function heldDatesThisCycle(classSectionId: string, currentCycleStartDate:
 export async function cycleFullMessage(classSectionId: string, date: string): Promise<string | null> {
   const g = await prisma.classSection.findUnique({
     where: { id: classSectionId },
-    select: { kind: true, status: true, cycleSessions: true, currentCycleStartDate: true, startDate: true, level: { select: { numberOfSessions: true, numberOfMonths: true, pricingType: true } } },
+    select: { kind: true, status: true, cycleSessions: true, currentCycleStartDate: true, startDate: true, familyBilled: true, level: { select: { numberOfSessions: true, numberOfMonths: true, pricingType: true } } },
   })
   if (!g || g.kind !== 'GROUP' || g.status !== 'ACTIVE' || !g.level) return null
+  // ش1 (16/12): a group the body pays for follows the school's weeks — a month with a 5th week keeps its 5th session
+  if (g.familyBilled === false) return null
   const per = sessionsPerCycle(g.level, g.cycleSessions)
   const held = await heldDatesThisCycle(classSectionId, g.currentCycleStartDate, g.startDate)
   if (!cycleIsFull(held, per, date.slice(0, 10))) return null

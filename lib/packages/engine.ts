@@ -388,7 +388,7 @@ export async function acceptPackage(id: string) {
     const name = (l.nameAr || l.name).slice(0, 120)
     const had = await prisma.partnerProgramme.findFirst({ where: { partnerId: p.partnerId, name }, select: { id: true } })
     if (had) { made.push(had.id); continue }
-    const row = await prisma.partnerProgramme.create({ data: { partnerId: p.partnerId, name, shape, coop: coopOfShape(shape, coops), notes: `${p.number}${shapeIsIntensive(shape) ? ' · intensive' : ''}` }, select: { id: true } })
+    const row = await prisma.partnerProgramme.create({ data: { partnerId: p.partnerId, name, shape, coop: coopOfShape(shape, coops), payer: 'BODY' /* ش1 16/12: a package the body accepted = the body pays */, notes: `${p.number}${shapeIsIntensive(shape) ? ' · intensive' : ''}` }, select: { id: true } })
     made.push(row.id)
   }
   await prisma.$transaction([

@@ -6430,6 +6430,23 @@ check "a hosting body cannot record a session itself (only a licence one does)" 
 # hole 2: a camp programme makes its groups intensive
 CAMP134=$(M "SELECT id FROM PartnerProgramme WHERE partnerId='$PA134' AND shape='CAMP'")
 check "tying the group to the camp programme makes it intensive (lessons do not wait); a group of another place is refused" "$(api POST /api/partners/$PA134/portal "{\"action\":\"programme.group\",\"groupId\":\"$G134\",\"programmeId\":\"$CAMP134\"}" | jq_ "d['success']")/$(M "SELECT CONCAT(intensive,'/',programmeId='$CAMP134') FROM ClassSection WHERE id='$G134'")/$(api POST /api/partners/$PA134/portal "{\"action\":\"programme.group\",\"groupId\":\"$GID\",\"programmeId\":\"$CAMP134\"}" | jq_ "d['success']")" "True/1/1/False"
+# ش1 (owner 16/12): the minimum for a first school / nursery — the body pays, classes inside the school day
+SH1P=$(api POST /api/partners/$PA134/portal '{"action":"programme.save","name":"E2E School Core","shape":"IN_DAY","payer":"BODY"}' | jq_ "d['data']['id']")
+SH1G=$(api POST /api/groups "{\"campusId\":\"$PP134\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Sh1 KG\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+api POST /api/partners/$PA134/portal "{\"action\":\"programme.group\",\"groupId\":\"$SH1G\",\"programmeId\":\"$SH1P\"}" >/dev/null
+check "ش1: an in-day programme the body pays → its group bills no family and sends no automatic family messages" "$(M "SELECT CONCAT(payer,'/',IFNULL(familyMessages,'-')) FROM PartnerProgramme WHERE id='$SH1P'")/$(M "SELECT CONCAT(familyBilled,'/',familyMessages) FROM ClassSection WHERE id='$SH1G'")" "BODY/-/0/0"
+SH1K=$(mkstu SchoolKid 01066613451 Mai 01066613452); M "UPDATE Student SET campusId='$PP134' WHERE id='$SH1K'"
+api POST /api/groups/$SH1G/students "{\"studentId\":\"$SH1K\"}" >/dev/null
+api POST /api/groups/$SH1G/generate-invoices '{}' >/dev/null
+check "ش1: the child joins (active, never «waiting for payment») and no invoice is made for the family" "$(M "SELECT status FROM StudentEnrollment WHERE studentId='$SH1K' AND classSectionId='$SH1G'")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$SH1K' AND classSectionId='$SH1G'")" "ACTIVE/0"
+SH1E=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$SH1K' AND classSectionId='$SH1G'")
+M "UPDATE ClassSection SET cycleSessions=1, scheduleSlots=JSON_ARRAY(JSON_OBJECT('dayOfWeek',$(cairo +%w),'time','10:00'),JSON_OBJECT('dayOfWeek',$(date -d "$(D -1)" +%w),'time','10:00')) WHERE id='$SH1G'"
+sess $SH1G "$(D -1)" "$(rec $SH1E PRESENT)" >/dev/null
+check "ش1: a month with one more school week keeps its extra session (a normal group refuses it until the next month)" "$(sess $SH1G "$(D 0)" "$(rec $SH1E PRESENT)" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$SH1E'")" "True/2"
+check "ش1: nothing overdue, no «renew?» request, no pickup for this group" "$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE id='$SH1E' AND withdrawalReason='PAYMENT_OVERDUE_WARNING'")/$(M "SELECT COUNT(*) FROM RenewalRequest WHERE classSectionId='$SH1G'")/$(api GET "/api/pickup/settings?groupId=$SH1G" | jq_ "d['data'].get('onHere')")" "0/0/False"
+api POST /api/partners/$PA134/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"FAMILY\",\"familyMessages\":true}" >/dev/null
+check "ش1: switching the programme to «families pay» + messages on updates its groups at once" "$(M "SELECT CONCAT(familyBilled,'/',familyMessages) FROM ClassSection WHERE id='$SH1G'")" "1/1"
+api POST /api/partners/$PA134/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"BODY\",\"familyMessages\":null}" >/dev/null
 # partner B: referral only — never sees A
 W134B=$(api POST /api/partners/wizard '{"name":"E2E Dive Centre","kind":"OTHER","category":"TOURISM","coops":["REFERRAL"],"people":[{"name":"Hany Dive","phone":"01055513411","role":"MANAGER"}]}')
 PB134=$(echo "$W134B" | jq_ "d['data']['id']"); BL134=$(echo "$W134B" | jq_ "d['data']['links'][0]['path']"); pset134 ${BL134##*/} $pw134 4 >/dev/null

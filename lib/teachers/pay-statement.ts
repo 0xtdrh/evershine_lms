@@ -4,7 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
+import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import {
   monthBounds, preDiscountValue, round2, statementGroup, statementTotals,
@@ -38,7 +38,10 @@ async function ruleFor(groupId: string, campusId: string, teacherId: string, tea
     teacherDefault,
   )
   const r = picked.rule
-  return { fixed: num(r?.fixed), percent: num(r?.percent), perSession: num(r?.perSession), onlineFixed: r?.onlineFixed ?? null, onlinePercent: r?.onlinePercent ?? null, onlinePerSession: r?.onlinePerSession ?? null, oneToOnePerSession: r?.oneToOnePerSession ?? null }
+  const out: PayRule = { fixed: num(r?.fixed), percent: num(r?.percent), perSession: num(r?.perSession), onlineFixed: r?.onlineFixed ?? null, onlinePercent: r?.onlinePercent ?? null, onlinePerSession: r?.onlinePerSession ?? null, oneToOnePerSession: r?.oneToOnePerSession ?? null }
+  // ش1 (16/12): the body pays → his per-session rate instead of a percentage of nothing
+  const billed = (await prisma.classSection.findUnique({ where: { id: groupId }, select: { familyBilled: true } }))?.familyBilled
+  return bodyPaidRule(out, billed, [num(offering?.overridePerSessionAmount), num(placeRow?.perSessionAmount), teacherDefault.perSession])
 }
 
 /**

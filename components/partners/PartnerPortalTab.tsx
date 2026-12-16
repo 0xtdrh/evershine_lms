@@ -17,13 +17,13 @@ import { roleName } from '@/lib/i18n/roles'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { notify } from '@/lib/notify'
-import { CATEGORIES, CATEGORY_LABELS, COOP_LABELS, COOPS, ROLE_LABELS, SHAPE_LABELS, SHAPES, shapesFor, type Category, type Coop, type PartnerRole, type PartnerSwitches, type Shape } from '@/lib/partner-portal/rules'
+import { CATEGORIES, CATEGORY_LABELS, COOP_LABELS, COOPS, familyMessagesByShape, PAYER_LABELS, PAYERS, ROLE_LABELS, SHAPE_LABELS, SHAPES, shapesFor, type Payer, type Category, type Coop, type PartnerRole, type PartnerSwitches, type Shape } from '@/lib/partner-portal/rules'
 
 interface Data {
   partner: { id: string; name: string; kind: string; category: Category; coops: Coop[]; switches: PartnerSwitches; setupRequired: boolean; accountManagerId?: string | null; leadCampusId?: string | null }
   lead?: { branches: { id: string; name: string }[]; staff: { id: string; name: string; role: string }[] }
   setup: { rows: { key: string; ar: string; en: string; auto: boolean; done: boolean }[]; done: number; total: number; ready: boolean; required: boolean } | null
-  programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean }[]
+  programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean; payer?: Payer; familyMessages?: boolean | null }[]
   groups: { id: string; name: string; programmeId: string | null; intensive: boolean }[]
   people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean }[]
   seats: { id: string; studentId: string; name: string; reg: string | null; from: string; to: string | null; isActive: boolean }[]
@@ -43,7 +43,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
   const key = ['partner-portal', partnerId]
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/partners/${partnerId}/portal`) })
   const [link, setLink] = useState<string | null>(null)
-  const [prog, setProg] = useState<{ name: string; shape: Shape }>({ name: '', shape: 'GROUPS' })
+  const [prog, setProg] = useState<{ name: string; shape: Shape; payer: Payer }>({ name: '', shape: 'GROUPS', payer: 'FAMILY' })
   const [person, setPerson] = useState<{ name: string; phone: string; email: string; role: PartnerRole }>({ name: '', phone: '', email: '', role: 'MANAGER' })
   const [seat, setSeat] = useState('')
   const act = useMutation({
@@ -135,6 +135,20 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
             <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
               <span><b>{g.name}</b> <span className="text-xs text-slate-500">{g.name === SHAPE_LABELS[g.shape]?.ar ? '' : `${L(SHAPE_LABELS[g.shape]?.en ?? g.shape, SHAPE_LABELS[g.shape]?.ar ?? g.shape)} · `}{L(COOP_LABELS[g.coop]?.en ?? g.coop, COOP_LABELS[g.coop]?.ar ?? g.coop)}</span></span>
               <span className="text-xs text-slate-500">{((n: number) => L(`${n} group(s)`, n ? arCount(n, AR_NOUN.group) : 'لسه مفيش جروبات'))(data.groups.filter((x) => x.programmeId === g.id).length)}</span>
+              {/* ش1 (owner 16/12): who pays + the automatic family messages of this programme's groups */}
+              <span className="flex w-full flex-wrap items-center gap-2 text-xs text-slate-600">
+                <label className="flex items-center gap-1">{L('Who pays', 'مين بيدفع')}
+                  <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" disabled={!canEdit || act.isPending} value={g.payer ?? 'FAMILY'} title={L(PAYER_LABELS[g.payer ?? 'FAMILY'].en, PAYER_LABELS[g.payer ?? 'FAMILY'].hintAr)}
+                    onChange={(e) => act.mutate({ action: 'programme.save', id: g.id, name: g.name, shape: g.shape, payer: e.target.value })}>
+                    {PAYERS.map((x) => <option key={x} value={x}>{L(PAYER_LABELS[x].en, PAYER_LABELS[x].ar)}</option>)}
+                  </select></label>
+                <label className="flex items-center gap-1">
+                  <input type="checkbox" disabled={!canEdit || act.isPending} checked={typeof g.familyMessages === 'boolean' ? g.familyMessages : familyMessagesByShape(g.shape)}
+                    onChange={(e) => act.mutate({ action: 'programme.save', id: g.id, name: g.name, shape: g.shape, familyMessages: e.target.checked })} />
+                  {L('Automatic family messages (renew? / we miss you / group rules / pickup)', 'رسايل الأهالي التلقائية (تكمّلوا؟ / وحشتنا / قواعد الجروب / الاستلام)')}
+                </label>
+                {(g.payer ?? 'FAMILY') !== 'FAMILY' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('No family invoices, reminders or «overdue» in these groups', 'مفيش فواتير ولا تذكير ولا «متأخر» للأهالي في الجروبات دي')}</span>}
+              </span>
             </li>
           ))}</ul>
         )}
@@ -145,7 +159,11 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
               <select className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" value={prog.shape} onChange={(e) => setProg({ ...prog, shape: e.target.value as Shape })}>
                 {shapes.map((s) => <option key={s} value={s}>{L(SHAPE_LABELS[s].en, SHAPE_LABELS[s].ar)}</option>)}
               </select></label>
-            <Button size="sm" className="h-9" disabled={act.isPending || prog.name.trim().length < 2} onClick={() => act.mutate({ action: 'programme.save', ...prog }, { onSuccess: () => setProg({ name: '', shape: prog.shape }) })}><Plus className="me-1 h-4 w-4" />{L('Add', 'ضيف')}</Button>
+            <label className="space-y-1 text-xs text-slate-600"><span className="block">{L('Who pays', 'مين بيدفع')}</span>
+              <select className="h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" value={prog.payer} onChange={(e) => setProg({ ...prog, payer: e.target.value as Payer })}>
+                {PAYERS.map((x) => <option key={x} value={x}>{L(PAYER_LABELS[x].en, PAYER_LABELS[x].ar)}</option>)}
+              </select></label>
+            <Button size="sm" className="h-9" disabled={act.isPending || prog.name.trim().length < 2} onClick={() => act.mutate({ action: 'programme.save', ...prog }, { onSuccess: () => setProg({ name: '', shape: prog.shape, payer: prog.payer }) })}><Plus className="me-1 h-4 w-4" />{L('Add', 'ضيف')}</Button>
           </div>
         )}
         {data.groups.length > 0 && data.programmes.length > 0 && (
