@@ -131,7 +131,9 @@ export const registerSchema = z.object({
     who: z.enum(['PARENT', 'SELF']).default('PARENT'),
   }).optional(),
   children: z.array(childSchema).min(1).max(6),
-  choices: z.array(choiceSchema).min(1).max(6),
+  choices: z.array(choiceSchema).max(6),
+  /** S1106 (owner 16/12): the branch desk — these children (by index) get One-to-One instead of a group course */
+  oneToOne: z.array(z.number().int().min(0).max(5)).max(6).optional(),
   pay: z.enum(['BRANCH', 'ACCOUNT']).default('BRANCH'),
   /** 6-8: the browser visit of this registration (funnel) */
   sid: z.string().max(40).nullish(),
@@ -144,7 +146,10 @@ export const registerSchema = z.object({
   referredBy: z.string().trim().max(40).nullish(),
 }).superRefine((v, ctx) => {
   v.choices.forEach((c, i) => { if (c.child >= v.children.length) ctx.addIssue({ code: 'custom', path: ['choices', i], message: 'Which child? · أنهي طفل؟' }) })
-  v.children.forEach((_, i) => { if (!v.choices.some((c) => c.child === i)) ctx.addIssue({ code: 'custom', path: ['children', i], message: 'Choose a course for each child · اختار كورس لكل طفل' }) })
+  const solo = new Set(v.oneToOne ?? [])
+  ;[...solo].forEach((c) => { if (c >= v.children.length) ctx.addIssue({ code: 'custom', path: ['oneToOne'], message: 'Which child? · أنهي طفل؟' }) })
+  v.children.forEach((_, i) => { if (!solo.has(i) && !v.choices.some((c) => c.child === i)) ctx.addIssue({ code: 'custom', path: ['children', i], message: 'Choose a course for each child · اختار كورس لكل طفل' }) })
+  v.choices.forEach((c, i) => { if (solo.has(c.child)) ctx.addIssue({ code: 'custom', path: ['choices', i], message: 'One-to-One or a course, not both · One-to-One أو كورس، مش الاتنين' }) })
 })
 export type RegisterInput = z.infer<typeof registerSchema>
 

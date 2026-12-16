@@ -258,8 +258,25 @@ export async function register(actor: Actor, v: RegisterInput) {
     }
   }
 
+  // S1106 (owner 16/12): One-to-One children (desk only) become students at the desk's own place; the desk then opens the
+  // One-to-One booking screen for them (instructor + weekly time are chosen there)
+  const oneToOne: { child: number; studentId: string }[] = []
+  if (v.oneToOne?.length) {
+    if (actor.kind !== 'STAFF') throw new RegisterError('INVALID', 'One-to-One is booked at the branch · الـOne-to-One بيتحجز من الفرع', 403)
+    const { loadPlaces } = await import('@/lib/places/server')
+    const pl = await loadPlaces({ id: actor.userId, role: actor.role ?? 'SECRETARY' } as never)
+    const campusId = pl.primary ?? pl.campusIds[0] ?? (await prisma.campus.findFirst({ where: { kind: 'MAIN', isActive: true }, select: { id: true } }))?.id
+    if (!campusId) throw new RegisterError('INVALID', 'No branch for this account · مفيش فرع للحساب ده', 409)
+    const { studentFor } = await import('@/lib/bookings/engine')
+    const fam = await familyOf(guardianId)
+    for (const c of [...new Set(v.oneToOne)]) {
+      const person = fam.find((p) => p.key === keys[c] || (keys[c].startsWith('m:') && p.memberId === keys[c].slice(2)))
+      if (person) oneToOne.push({ child: c, studentId: await studentFor(person, g as never, campusId, false) })
+    }
+  }
+
   // nothing booked: the account stays (registration د1, owner 6/12 — «الحساب مايتمسحش»); the CRM file below follows it up
-  const none = !results.some((r) => r.ok)
+  const none = !results.some((r) => r.ok) && !oneToOne.length
 
   // 4. the CRM file of this mobile (6-4) — the journey follows the bookings by itself
   try {
@@ -271,7 +288,7 @@ export async function register(actor: Actor, v: RegisterInput) {
   if (none) throw new RegisterError('NOT_BOOKED', results[0]?.error ?? 'Nothing was booked · محصلش حجز')
   // S427 «register with a friend»: the family's referral code to share (only while referrals give something)
   const refCode = actor.kind === 'FAMILY' ? await (await import('@/lib/referrals/engine')).shareableReferralCode(guardianId) : null
-  return { guardianId, newAccount: made, pay: v.pay, holdHours: holdHours ?? null, results, people: keys, refCode }
+  return { guardianId, newAccount: made, pay: v.pay, holdHours: holdHours ?? null, results, people: keys, refCode, oneToOne }
 }
 
 

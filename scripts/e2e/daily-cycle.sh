@@ -4842,6 +4842,10 @@ check "the course page button opens the 3-step registration for that course" "$(
 # S1107 (owner 16/12): the branch desk may put the booking on the family's account instead of «pay at the branch»
 RACC=$(echo "$RGB" | sed 's/01277770222/01277770666/; s/"pay": "BRANCH"/"pay": "ACCOUNT"/')
 check "S1107: the desk may choose «from the family's account»" "$(secapi POST /api/register "$RACC" | jq_ "(d['success'], d['data']['pay'])")" "(True, 'ACCOUNT')"
+# S1106 (owner 16/12): the desk registers a family whose two children get One-to-One → they become students at the desk's place; a family cannot send it
+RSOLO=$(echo "$RGB" | sed 's/01277770222/01277770777/' | python -c "import sys,json; d=json.load(sys.stdin); d['choices']=[]; d['oneToOne']=[0,1]; print(json.dumps(d))")
+RS1=$(secapi POST /api/register "$RSOLO")
+check "S1106: the desk sends two children to One-to-One: both are students now (at the desk's place), no booking made" "$(echo "$RS1" | jq_ "(d['success'], len(d['data']['oneToOne']), len(d['data']['results']))")/$(M "SELECT COUNT(*) FROM Student s JOIN FamilyMember m ON m.studentId=s.id JOIN Guardian g ON g.id=m.guardianId WHERE g.phoneNumber='01277770777'")" "(True, 2, 0)/2"
 # training notes 15 + 17 (16/12): a secretary's home numbers load (were 0: the query never ran) with her place named; my recent activity names what it was and links to it
 check "training note 15: a secretary gets her home numbers, the place named (not all places)" "$(secapi GET /api/dashboard | jq_ "(d['success'], isinstance(d['data']['scope'], list) and len(d['data']['scope'])>=1, isinstance(d['data']['students']['active'], int), d['data']['finance']['reserveFundBalance'])")" "(True, True, True, 0)"
 check "training note 17: «your recent activity» lines carry a name + link, bulk rows left out" "$(api GET /api/activity-log | jq_ "(d['success'], all(r['action']!='UPDATE_MANY' for r in d['data']), any(r['label'] and r['href'] for r in d['data']))")" "(True, True, True)"

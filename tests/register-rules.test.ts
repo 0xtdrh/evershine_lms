@@ -59,6 +59,15 @@ describe('6-1-ب registration rules', () => {
     expect(dobFrom(0, 1, 2020)).toBeNull()
   })
 
+  it('S1106: a child may be One-to-One instead of a course (not both; an index that exists)', () => {
+    const base = { children: [{ firstName: 'Ali', dob: '2017-05-01', gender: 'MALE' }, { firstName: 'Mona', dob: '2015-05-01', gender: 'FEMALE' }], agree: true }
+    expect(registerSchema.safeParse({ ...base, choices: [{ child: 0, slug: 'x', mode: 'BRANCH' }], oneToOne: [1] }).success).toBe(true)
+    expect(registerSchema.safeParse({ ...base, choices: [], oneToOne: [0, 1] }).success).toBe(true)
+    expect(registerSchema.safeParse({ ...base, choices: [{ child: 0, slug: 'x', mode: 'BRANCH' }], oneToOne: [0, 1] }).success).toBe(false)
+    expect(registerSchema.safeParse({ ...base, choices: [], oneToOne: [0, 4] }).success).toBe(false)
+    expect(registerSchema.safeParse({ ...base, choices: [] }).success).toBe(false)
+  })
+
   it('every child needs a course; the box must be ticked', () => {
     const base = { children: [{ firstName: 'Ali', dob: '2017-05-01', gender: 'MALE' }, { firstName: 'Mona', dob: '2015-05-01', gender: 'FEMALE' }], agree: true }
     expect(registerSchema.safeParse({ ...base, choices: [{ child: 0, slug: 'x', mode: 'BRANCH' }] }).success).toBe(false)
