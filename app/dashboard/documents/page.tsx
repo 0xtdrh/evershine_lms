@@ -25,6 +25,7 @@ import { notify } from '@/lib/notify'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { BirthdayCertificate } from '@/components/documents/BirthdayCertificate'
+import { SharePdfButton, type SharedPdf } from '@/components/ui/share-pdf-button'
 import { buildDocumentFileName, exportPreviewDocument, waitForDocumentPreviewReady, type DocumentType } from '@/lib/documents/export-preview'
 import { DOCUMENT_PALETTE, documentUsesAttendanceQr } from '@/lib/pdf/document-design'
 import { getCanonicalStudentClassSection, getCanonicalStudentShift, type EnrollmentRecord } from '@/lib/academic/record-formatters'
@@ -185,6 +186,8 @@ export default function DocumentsPage() {
   const isStaffDoc = isTeacherDoc || isAdministrationDoc
   const [reportSubtype, setReportSubtype] = useState<'fees' | 'attendance' | 'performance'>('fees')
   const [isGenerating, setIsGenerating] = useState(false)
+  // S1050: the last PDF made here, so a phone can send it on WhatsApp (cleared when the person or document changes)
+  const [lastPdf, setLastPdf] = useState<SharedPdf | null>(null)
   // NG25 (owner 15/12): keep the made document in the student's papers, and maybe show it to the parents
   const { can: canDo } = useMyPermissions()
   const [keepInFile, setKeepInFile] = useState(true)
@@ -248,6 +251,9 @@ export default function DocumentsPage() {
       }).then(url => setQrCodeDataUrl(url)).catch(console.error)
     }
   }, [selectedStudent, docType])
+
+  // S1050: a PDF made for someone else must never be the one shared
+  useEffect(() => { setLastPdf(null) }, [selectedStudent, selectedTeacher, selectedAdministrationUser, docType, colorMode])
   
   // Document capture ref
   const documentCaptureRef = useRef<HTMLDivElement>(null)
@@ -562,6 +568,7 @@ export default function DocumentsPage() {
 
       // Use the DOM-based html2canvas capture engine to render the high-res Tailwind layout
       const pdfBlob = await exportPreviewDocument(documentCaptureRef.current, fileName, colorMode)
+      setLastPdf({ blob: pdfBlob.light ?? pdfBlob, fileName, text: subjectName })
 
       notify.success(L('Document Generated Successfully', 'المستند نزل'), {
         description: L('High-resolution PDF downloaded to your device.', 'ملف PDF بجودة عالية نزل على جهازك.'),
@@ -1233,6 +1240,9 @@ export default function DocumentsPage() {
                     )}
                   </Button>
                 )}
+
+                {/* S1050: send the PDF that was just made (phones only) */}
+                {docType !== 'reports' && <SharePdfButton pdf={lastPdf} className="w-full h-9 sm:h-10 text-xs sm:text-sm" />}
 
                 {/* Excel Download — only visible in Admin Reports Terminal */}
                 {docType === 'reports' && (

@@ -5332,6 +5332,14 @@ check "instalments: the first part is late (reminder only) — the invoice's due
 BDJ=$(DATABASE_URL="$URL" npx tsx -e "import('./lib/installments/engine').then(async (m) => { const a = await m.installmentsDailyJob(); const b = await m.installmentsDailyJob(); console.log(JSON.stringify({ a, b })); process.exit(0) })" 2>/dev/null | tail -1)
 check "instalments: the daily job reminds the family before the next part (once — a second run sends nothing)" "$(echo "$BDJ" | jq_ "(d['a']['reminded'] >= 1, d['b']['reminded'])")/$(M "SELECT remindedAt IS NOT NULL FROM InvoiceInstallment WHERE invoiceId='$BINV' AND n=2")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='INSTALLMENT_DUE' AND relatedId='$BINV'")" "(True, 0)/1/1"
 check "instalment plans: saved in settings (must add up to 100%); a secretary cannot change them" "$(api PUT /api/installments/settings '{"company":{"parts":[{"percent":40,"when":"START"},{"percent":30,"when":"MID"},{"percent":30,"when":"DAYS","days":45}]}}' | jq_ "len(d['data']['company']['parts'])")/$(api PUT /api/installments/settings '{"company":{"parts":[{"percent":40,"when":"START"},{"percent":40,"when":"MID"}]}}' | jq_ "d['success']")/$(secapi PUT /api/installments/settings '{"remindDaysBefore":5}' | jq_ "d['success']")" "3/False/False"
+# S1051 (owner 16/12): a part taken off (the total went down) says why — a move to another group names the group and the day
+BCT=$(M "SELECT totalAmount FROM FeeInvoice WHERE id='$BINV'")
+M "UPDATE FeeInvoice SET totalAmount=$P1 WHERE id='$BINV'"
+check "instalments: parts beyond a lowered total are «taken off» with the reason «the total went down»" "$(api GET /api/fees/$BINV/installments | jq_ "(d['data']['parts'][-1]['state'], d['data']['cut']['why'])")" "('CUT', 'TOTAL')"
+M "INSERT INTO GroupTransfer (id, studentId, fromClassSectionId, toClassSectionId, fromEnrollmentId, toEnrollmentId, oldInvoiceId, creditTo, createdById, createdAt) VALUES ('e2e-cut-reason', '$BSTU', '$BGRP', '$BGRP', 'x', 'x', '$BINV', 'WALLET', 'x', NOW(3))"
+check "instalments: after a move to another group the reason names that group and the day" "$(api GET /api/fees/$BINV/installments | PYTHONUTF8=1 jq_ "(d['data']['cut']['why'], d['data']['cut']['toGroup']==$(M "SELECT JSON_QUOTE(className) FROM ClassSection WHERE id='$BGRP'"), len(d['data']['cut']['day']))")" "('TRANSFER', True, 10)"
+M "DELETE FROM GroupTransfer WHERE id='e2e-cut-reason'; UPDATE FeeInvoice SET totalAmount=$BCT WHERE id='$BINV'"
+check "instalments: with the total back, nothing is taken off and no reason is sent" "$(api GET /api/fees/$BINV/installments | jq_ "(any(p['state']=='CUT' for p in d['data']['parts']), d['data']['cut'])")" "(False, None)"
 api PUT /api/installments/settings '{"company":{"parts":[{"percent":50,"when":"START"},{"percent":50,"when":"MID"}]}}' >/dev/null
 # family invoice
 BGU=$(M "SELECT A FROM _GuardianToStudent WHERE B='$BSTU' LIMIT 1")

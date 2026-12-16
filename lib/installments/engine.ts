@@ -66,7 +66,16 @@ export async function scheduleOf(invoiceId: string) {
   if (!rows.length) return null
   const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { paidAmount: true, totalAmount: true } })
   const st = scheduleStatus(partsOf(rows), Number(inv?.paidAmount ?? 0), cairoToday(), 3, inv ? Number(inv.totalAmount) : undefined)
-  return { total: Number(inv?.totalAmount ?? 0), ...st }
+  return { total: Number(inv?.totalAmount ?? 0), ...st, cut: st.parts.some((p) => p.state === 'CUT') ? await cutReason(invoiceId) : null }
+}
+
+/** S1051 (owner 16/12): why parts of an instalment invoice were taken off — a move to another group (day + group), else the total went down. */
+export type CutReason = { why: 'TRANSFER'; day: string; toGroup: string | null } | { why: 'TOTAL' }
+async function cutReason(invoiceId: string): Promise<CutReason> {
+  const t = await prisma.groupTransfer.findFirst({ where: { oldInvoiceId: invoiceId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, toClassSectionId: true } })
+  if (!t) return { why: 'TOTAL' }
+  const g = await prisma.classSection.findUnique({ where: { id: t.toClassSectionId }, select: { className: true } })
+  return { why: 'TRANSFER', day: cairoToday(t.createdAt), toGroup: g?.className ?? null }
 }
 
 /** Staff change one invoice's schedule by hand (fees:update). The parts must add up to the total. */

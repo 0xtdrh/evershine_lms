@@ -21,6 +21,7 @@ import { PayInvoiceSheet } from '@/components/portal/PayInvoiceSheet'
 import { ArrowLeft, Printer, Ban, Trash2, DollarSign, Loader2, FileText, CheckCircle, AlertTriangle, UploadCloud, Eye, Download, MoreHorizontal } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import Link from 'next/link'
+import { SharePdfButton, type SharedPdf } from '@/components/ui/share-pdf-button'
 import { notify } from '@/lib/notify'
 import { paymentDetailsRowsFromSnapshot } from '@/lib/fees/payment-details'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
@@ -146,6 +147,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
   const [verifyPaidAmount, setVerifyPaidAmount] = useState('')
   const [isVerifying, setIsVerifying] = useState(false)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
+  const [lastPdf, setLastPdf] = useState<SharedPdf | null>(null) // S1050
   // S67 / 7-د: on a phone the 3 printable copies stay folded under the summary until asked for
   const [showCopies, setShowCopies] = useState(false)
   const [showEditDialog, setShowEditDialog] = useState(false)
@@ -458,6 +460,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
 
       const challanNo = invoice?.challanNumber?.replace(/[^A-Za-z0-9_-]/g, '_') || 'Challan'
       pdf.save(`Challan_${challanNo}.pdf`)
+      setLastPdf({ blob: pdf.output('blob'), fileName: `Challan_${challanNo}`, text: invoice?.challanNumber ?? undefined })
       notify.success(L('Challan PDF downloaded successfully!', 'الفاتورة نزلت PDF!'))
     } catch (err) {
       console.error('[Challan PDF]', err)
@@ -552,6 +555,9 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
               {L('Verification Pending', 'الإيصال بيتراجع')}
             </Button>
           )}
+
+          {/* S1050: after «نزّل PDF» a phone can send the same file on WhatsApp */}
+          <SharePdfButton pdf={lastPdf} className="text-xs h-9" />
 
           {/* owner 21/11: the main money action stays in sight; print / download / cancel / delete go in one menu */}
           <DropdownMenu>
