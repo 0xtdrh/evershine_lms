@@ -208,7 +208,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
           <ul className="space-y-1.5">{data.people.map((u) => (
             <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-sm">
               <span className="min-w-0"><b>{u.name}</b> <span className="text-xs text-slate-500" dir="ltr">{u.phone ?? u.email}</span>
-                <span className="ms-2 text-xs text-slate-500">{L(ROLE_LABELS[u.role]?.en ?? u.role, ROLE_LABELS[u.role]?.ar ?? u.role)}{!u.isActive ? ` · ${L('off', 'مقفول')}` : u.linkWaiting ? ` · ${L('no password yet', 'لسه ماختارش باسورد')}` : ''}{u.lastSeenAt ? ` · ${L('last visit', 'آخر دخول')} ${cairoToday(new Date(u.lastSeenAt))}` : ''}</span></span>
+                <span className="ms-2 text-xs text-slate-500">{L(ROLE_LABELS[u.role]?.en ?? u.role, ROLE_LABELS[u.role]?.ar ?? u.role)}{!u.isActive ? ` · ${L('off', 'مقفول')}` : u.linkWaiting ? ` · ${L('no password yet', 'لسه ماختارش باسورد')}` : ''}{u.lastSeenAt ? ` · ${L('last visit', 'آخر دخول')} ${new Date(u.lastSeenAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' })}` : ''}</span></span>
               {canEdit && (
                 <span className="flex flex-wrap gap-1">
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, newLink: true })}>{L('New link', 'لينك جديد')}</Button>

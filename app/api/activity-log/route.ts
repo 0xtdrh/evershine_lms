@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
+import { accountLabel } from '@/lib/activity/account-label'
 
 type Row = { id: string; action: string; entityType: string; entityId: string | null; timestamp: Date }
 const name = (p?: { firstName: string; lastName: string } | null) => (p ? `${p.firstName} ${p.lastName}`.trim() : '')
@@ -41,7 +42,7 @@ export async function GET() {
     const S = new Map(students.map((x) => [x.id, x])), G = new Map(groups.map((x) => [x.id, x])), E = new Map(enrols.map((x) => [x.id, x]))
     const I = new Map(invoices.map((x) => [x.id, x])), P = new Map(payments.map((x) => [x.id, x])), F = new Map(guardians.map((x) => [x.id, x]))
     const C = new Map(certs.map((x) => [x.id, x])), D = new Map(papers.map((x) => [x.id, x]))
-    const A = new Map(accounts.map((x) => [x.id, x.email.match(/^(?:guardian|parent|student)_(\d{8,15})@/)?.[1] ?? x.email]))
+    const A = new Map(accounts.map((x) => [x.id, accountLabel(x.email)]))
 
     const data = auditLogs.map((r) => {
       const id = r.entityId!
