@@ -15,6 +15,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
+import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import type { Role } from '@prisma/client'
@@ -54,6 +55,9 @@ export async function POST(
   if (parsed.data.teacherId) {
     const teacher = await prisma.teacher.findUnique({ where: { id: parsed.data.teacherId }, select: { id: true } })
     if (!teacher) return errors.notFound('Teacher')
+    // schools part و: the body's own instructor — her body's groups only, with a qualification for the level (never forced)
+    const bodyProblem = await bodyTeacherRefusal(parsed.data.teacherId, group.campusId, group.levelId)
+    if (bodyProblem) return errorResponse('BODY_TEACHER', bodyProblem, 409)
     // a02 batch 4: his working hours, his other sessions, not two branches the same day (Super Admin may force; logged)
     const problem = await checkTeacherForGroup(parsed.data.teacherId, group)
     if (problem) {

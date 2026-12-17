@@ -750,6 +750,9 @@ model AdmissionRequest {
 
 model Teacher {
   id              String   @id @default(cuid())
+  /// schools part و (17/12): an instructor of a partner body (the school / nursery teaches TechNova's curriculum itself) — never paid
+  /// by TechNova; teaches only that body's groups and only levels it holds a qualification for (plain id, no FK). null = ours
+  partnerId                      String?   @db.VarChar(40)
   userId          String   @unique
   employeeId      String   @unique
   firstName       String
@@ -5714,6 +5717,8 @@ model PartnerDeal {
   terms                 Json?
   /// schools part هـ (17/12): the deal of ONE programme (its groups in every place; campusId stays null); null = by place
   programmeId           String?   @db.VarChar(40)
+  /// schools part و: when the body's own instructor is away, what may happen (BODY_SUB / OUR_SUB / MAKEUP / ONLINE / CANCEL); null = all
+  absenceOptions        Json?
   validFrom             DateTime  @db.Date
   validTo               DateTime? @db.Date
   notes                 String?   @db.Text

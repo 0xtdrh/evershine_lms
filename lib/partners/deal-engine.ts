@@ -5,6 +5,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { bodyTeachersOf } from './body-teacher-engine'
 import { computeDeal, dealProblem, mergeOneToOne, periodMonths, pickDeal, termsCovered, type Deal, type DealComponent, type DealExtra, type DealFacts, type DealTerm } from './deal'
 
 type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; code: 'NOT_FOUND' | 'INVALID'; message: string }
@@ -16,7 +17,7 @@ export interface DealInput {
   /** a02 M3: own pieces for One-to-One; empty = counted with the groups */
   oneToOneComponents?: DealComponent[] | null
   title: string; campusId?: string | null; contractId?: string | null; collector: Deal['collector']; components: DealComponent[]; extras?: DealExtra[] | null
-  countPartnerCancelled?: boolean; period?: Deal['period']; terms?: DealTerm[] | null; programmeId?: string | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
+  countPartnerCancelled?: boolean; period?: Deal['period']; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
 }
 
 export async function listDeals(partnerId: string) {
@@ -39,7 +40,8 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   const data = {
     title: input.title.trim(), campusId: input.programmeId ? null : input.campusId || null, programmeId: input.programmeId || null, contractId: input.contractId || null, collector: deal.collector,
     oneToOneComponents: (input.oneToOneComponents?.length ? input.oneToOneComponents : Prisma.DbNull) as unknown as Prisma.InputJsonValue, components: deal.components as unknown as Prisma.InputJsonValue, extras: (deal.extras ?? []) as unknown as Prisma.InputJsonValue,
-    countPartnerCancelled: deal.countPartnerCancelled, period: deal.period, terms: (deal.terms?.length ? deal.terms : Prisma.DbNull) as unknown as Prisma.InputJsonValue, validFrom, validTo, notes: input.notes?.trim() || null,
+    countPartnerCancelled: deal.countPartnerCancelled, period: deal.period, terms: (deal.terms?.length ? deal.terms : Prisma.DbNull) as unknown as Prisma.InputJsonValue,
+    absenceOptions: (input.absenceOptions?.length ? [...new Set(input.absenceOptions)] : Prisma.DbNull) as unknown as Prisma.InputJsonValue, validFrom, validTo, notes: input.notes?.trim() || null,
     ...(input.isActive !== undefined && { isActive: input.isActive }),
   }
   const row = id
@@ -112,6 +114,8 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
     groups: groupsWithSessions.size,
     months: periodMonths(from, to),
     technovaHeld,
+    // schools part و: the body's own instructors who taught (licence «per instructor»)
+    teachers: await bodyTeachersOf([...groupsWithSessions]),
     groupIds,
   }
 }
@@ -143,7 +147,7 @@ export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneCo
   const result = mergeOneToOne(computeDeal(asDeal(d), main), computeDeal({ ...asDeal(d), components: own, extras: [] }, one))
   const facts = {
     ...main, collected: r2(main.collected + one.collected), technovaHeld: r2((main.technovaHeld ?? 0) + (one.technovaHeld ?? 0)), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld,
-    students: main.students + one.students, groups: main.groups + one.groups, groupIds: [...main.groupIds, ...one.groupIds],
+    students: main.students + one.students, groups: main.groups + one.groups, teachers: (main.teachers ?? 0) + (one.teachers ?? 0), groupIds: [...main.groupIds, ...one.groupIds],
   }
   return { facts, result }
 }
@@ -194,7 +198,7 @@ function mergeParts(parts: { programme: string | null; facts: DealFacts & { grou
   const facts = {
     ...parts[0].facts,
     collected: sum('collected'), refunds: sum('refunds'), discounts: sum('discounts'), technovaHeld: sum('technovaHeld'),
-    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), students: sum('students'), groups: sum('groups'),
+    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), students: sum('students'), groups: sum('groups'), teachers: sum('teachers'),
     groupIds: parts.flatMap((p) => p.facts.groupIds),
   }
   const result = {

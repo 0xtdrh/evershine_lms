@@ -13,7 +13,7 @@
 export const COLLECTORS = ['TECHNOVA', 'PARTNER', 'INSTITUTION'] as const
 export type Collector = (typeof COLLECTORS)[number]
 
-export const COMPONENT_KINDS = ['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM', 'PER_STUDENT_TERM'] as const
+export const COMPONENT_KINDS = ['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM', 'PER_STUDENT_TERM', 'PER_TEACHER_MONTH'] as const
 export type ComponentKind = (typeof COMPONENT_KINDS)[number]
 
 export interface DealComponent {
@@ -63,6 +63,8 @@ export interface DealFacts {
   technovaHeld?: number
   /** schools part د: how many of the deal's terms the period covers (missing = 1) */
   terms?: number
+  /** schools part و: the body's own instructors who taught these groups (licence «per instructor»; missing = 0) */
+  teachers?: number
 }
 
 export interface DealLine { label: string; labelAr: string; quantity: number; rate: number; amount: number; payer: 'TECHNOVA' | 'PARTNER' }
@@ -77,6 +79,7 @@ export const KIND_LABELS: Record<ComponentKind, { en: string; ar: string }> = {
   PER_HOUR: { en: 'Per hour', ar: 'على كل ساعة' },
   PER_STUDENT_MONTH: { en: 'Per student per month', ar: 'على كل طالب في الشهر' },
   PER_GROUP_MONTH: { en: 'Per group per month', ar: 'على كل جروب في الشهر' },
+  PER_TEACHER_MONTH: { en: 'Per own instructor per month (licence)', ar: 'على كل مدرّس من الجهة في الشهر (ترخيص)' },
   PER_TERM: { en: 'Amount per term', ar: 'مبلغ للترم' },
   PER_STUDENT_TERM: { en: 'Per student per term', ar: 'على كل طالب في الترم' },
   MINIMUM: { en: 'Guaranteed minimum', ar: 'حد أدنى مضمون' },
@@ -127,6 +130,7 @@ export function computeDeal(deal: Deal, f: DealFacts): DealResult {
       }
       case 'PER_STUDENT_MONTH': lines.push({ label: L.en, labelAr: L.ar, quantity: f.students * months, rate: v, amount: r2(f.students * months * v), payer: sharePayer }); break
       case 'PER_GROUP_MONTH': lines.push({ label: L.en, labelAr: L.ar, quantity: f.groups * months, rate: v, amount: r2(f.groups * months * v), payer: sharePayer }); break
+      case 'PER_TEACHER_MONTH': { const n = f.teachers ?? 0; lines.push({ label: L.en, labelAr: L.ar, quantity: n * months, rate: v, amount: r2(n * months * v), payer: sharePayer }); break }
       case 'PER_TERM': lines.push({ label: L.en, labelAr: L.ar, quantity: 1, rate: v, amount: r2(v), payer: sharePayer }); break
       // schools part د: the real children of the term (attended at least once) × the price, once per term the period covers
       case 'PER_STUDENT_TERM': { const n = f.students * Math.max(1, f.terms ?? 1); lines.push({ label: L.en, labelAr: L.ar, quantity: n, rate: v, amount: r2(n * v), payer: sharePayer }); break }

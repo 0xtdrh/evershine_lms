@@ -43,7 +43,7 @@ export async function GET(
   for (const affected of affectedSessions) {
     const group = await prisma.classSection.findUnique({
       where: { id: affected.classSectionId },
-      select: { campusId: true, levelId: true, level: { select: { subjectId: true, subject: { select: { trackId: true } } } } },
+      select: { campusId: true, levelId: true, campus: { select: { partnerId: true } }, level: { select: { subjectId: true, subject: { select: { trackId: true } } } } },
     })
     // M0: only instructors who serve the group's place
     const servesPlace = group ? new Set((await prisma.teacher.findMany({ where: teachersOfPlaceWhere(group.campusId), select: { id: true } })).map((t) => t.id)) : new Set<string>()
@@ -70,8 +70,10 @@ export async function GET(
       if (hasConflict) continue
       // a02 batch 4: only instructors whose working hours cover it and who have nothing overlapping then
       if (group && !(await teacherFreeFor(tid, { dayOfWeek: absence.date.getUTCDay(), time: affected.time, campusId: group.campusId }))) continue
-      const teacher = await prisma.teacher.findUnique({ where: { id: tid }, select: { id: true, firstName: true, lastName: true, isActive: true } })
+      const teacher = await prisma.teacher.findUnique({ where: { id: tid }, select: { id: true, firstName: true, lastName: true, isActive: true, partnerId: true } })
       if (!teacher?.isActive) continue
+      // schools part و: a body's own instructor covers only her body's groups
+      if (teacher.partnerId && teacher.partnerId !== (group?.campus?.partnerId ?? null)) continue
       candidates.push({ id: teacher.id, name: `${teacher.firstName} ${teacher.lastName}` })
     }
 

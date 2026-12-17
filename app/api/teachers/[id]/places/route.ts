@@ -18,6 +18,8 @@ const body = z.object({
   allLocations: z.boolean(),
   campusIds: z.array(z.string()).max(100),
   pay: z.array(z.object({ campusId: z.string().min(1), fixed: money, percent: z.number().min(0).max(100).nullable(), perSession: money, onlineFixed: money.optional(), onlinePercent: z.number().min(0).max(100).nullable().optional(), onlinePerSession: money.optional(), oneToOnePerSession: money.optional() })).max(100),
+  // schools part و: the instructor belongs to a partner body (teaches our curriculum there; never paid by TechNova). null = ours
+  bodyPartnerId: z.string().max(40).nullish(),
   employment: z.array(z.object({ employer: z.enum(['TECHNOVA', 'PARTNER']), partnerName: z.string().max(120).nullish(), kind: z.enum(['TEACHER', 'TRAINEE']), fromDate: z.string().min(8), toDate: z.string().nullish(), note: z.string().max(300).nullish() })).max(50),
 })
 
@@ -27,16 +29,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!checkPermission(session.user.role as Role, 'teachers', 'read')) return errors.forbidden()
   const { id } = await params
   if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
-  const t = await prisma.teacher.findUnique({ where: { id }, select: { campusId: true, userId: true, user: { select: { allLocations: true } } } })
+  const t = await prisma.teacher.findUnique({ where: { id }, select: { campusId: true, userId: true, partnerId: true, user: { select: { allLocations: true } } } })
   if (!t) return errors.notFound('Instructor')
   const [extra, pay, employment] = await Promise.all([
     prisma.userPlaceAccess.findMany({ where: { userId: t.userId }, select: { campusId: true } }),
     prisma.teacherPlacePay.findMany({ where: { teacherId: id } }),
     prisma.teacherEmployment.findMany({ where: { teacherId: id }, orderBy: { fromDate: 'asc' } }),
   ])
+  const canBody = checkPermission(session.user.role as Role, 'partners', 'update')
+  const partners = canBody || t.partnerId ? await prisma.partner.findMany({ where: canBody ? {} : { id: t.partnerId! }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : []
   const n = (v: unknown) => (v != null ? Number(v) : null)
   return successResponse({
-    primary: t.campusId, allLocations: !!t.user?.allLocations, campusIds: extra.map((e) => e.campusId),
+    primary: t.campusId, allLocations: !!t.user?.allLocations, campusIds: extra.map((e) => e.campusId), bodyPartnerId: t.partnerId, partners, canBody,
     pay: !checkPermission(session.user.role as Role, 'salaries', 'read') ? [] : pay.map((p) => ({ campusId: p.campusId, fixed: n(p.fixedAmount), percent: n(p.percentOfStudentPayment), perSession: n(p.perSessionAmount), onlineFixed: n(p.onlineFixedAmount), onlinePercent: n(p.onlinePercent), onlinePerSession: n(p.onlinePerSessionAmount), oneToOnePerSession: n(p.oneToOnePerSession) })),
     employment: employment.map((e) => ({ employer: e.employer, partnerName: e.partnerName, kind: e.kind, fromDate: e.fromDate.toISOString().slice(0, 10), toDate: e.toDate?.toISOString().slice(0, 10) ?? null, note: e.note })),
   })
@@ -48,7 +52,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (!checkPermission(session.user.role as Role, 'teachers', 'update')) return errors.forbidden()
   const { id } = await params
   if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
-  const t = await prisma.teacher.findUnique({ where: { id }, select: { userId: true } })
+  const t = await prisma.teacher.findUnique({ where: { id }, select: { userId: true, partnerId: true } })
   if (!t) return errors.notFound('Instructor')
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
@@ -69,11 +73,16 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
   const problem = periodsProblem(periods)
+  // schools part و: who the instructor belongs to — only someone who manages partners changes it
+  const bodyChange = d.bodyPartnerId !== undefined && (d.bodyPartnerId || null) !== t.partnerId
+  if (bodyChange && !checkPermission(session.user.role as Role, 'partners', 'update')) return errors.forbidden('Only partner managers change this · مدير الشركاء بس اللي يغيّر ده')
+  if (bodyChange && d.bodyPartnerId && !(await prisma.partner.count({ where: { id: d.bodyPartnerId } }))) return errors.badRequest('Partner not found · الشريك مش موجود')
   const setsPay = checkPermission(session.user.role as Role, 'salaries', 'update')
   if (problem) return errors.badRequest(problem)
   const campuses = new Set((await prisma.campus.findMany({ where: { id: { in: [...d.campusIds, ...d.pay.map((p) => p.campusId)] } }, select: { id: true } })).map((c) => c.id))
   await prisma.$transaction([
     prisma.user.update({ where: { id: t.userId }, data: { allLocations: !!d.allLocations } }),
+    ...(bodyChange ? [prisma.teacher.update({ where: { id }, data: { partnerId: d.bodyPartnerId || null } })] : []),
     prisma.userPlaceAccess.deleteMany({ where: { userId: t.userId } }),
     prisma.userPlaceAccess.createMany({ data: d.campusIds.filter((c) => campuses.has(c)).map((campusId) => ({ userId: t.userId, campusId, createdById: session.user.id })) }),
     ...(!setsPay ? [] : [prisma.teacherPlacePay.deleteMany({ where: { teacherId: id } }),

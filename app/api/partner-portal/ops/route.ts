@@ -10,7 +10,7 @@ import { MINUTE, rateLimit } from '@/lib/rate-limit-db'
 import { ask, refuse } from '@/lib/partner-portal/http'
 import { portalLog } from '@/lib/partner-portal/server'
 import { outcome } from '@/lib/partners/http'
-import { askCancel, askDaysOff, markSession, partnerIssue, portalOps, solveIssue } from '@/lib/partner-portal/ops'
+import { askCancel, askDaysOff, askTeacherOff, markSession, partnerIssue, portalOps, solveIssue } from '@/lib/partner-portal/ops'
 import { demoOps } from '@/lib/partner-portal/demo'
 import { teaches } from '@/lib/partner-portal/rules'
 
@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
     case 'cancel': return outcome(await askCancel(ctx, b.groupId, b.day, b.text), 'Sent · اتبعت')
     case 'daysOff': return outcome(await askDaysOff(ctx, b.from, b.to, b.name), 'Sent · اتبعت')
     case 'issue': return outcome(await partnerIssue(ctx, b.topic, b.text, b.groupId), 'Sent · اتبعت')
+    case 'teacherOff': return outcome(await askTeacherOff(ctx, b.groupId, b.day, b.option, b.text), 'Sent · اتبعت')
     case 'solve': return outcome(await solveIssue(ctx, b.id, b.note), 'Saved · اتحفظ')
     case 'mark': return outcome(await markSession(ctx, b.groupId, b.ok, b.note), 'Saved · اتحفظ')
     default: return errors.badRequest('Unknown action · الإجراء ده مش معروف')

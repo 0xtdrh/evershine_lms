@@ -18,6 +18,8 @@ import { slotsOnDate } from './day-slots'
 import { recordPayment } from '@/lib/fees/record-payment'
 import type { PortalCtx } from './server'
 import { childName, teaches } from './rules'
+import { ABSENCE_LABELS, allowedAbsence, isAbsenceOption } from '@/lib/partners/body-teacher'
+import { dealFor, programmeDeals } from '@/lib/partners/deal-engine'
 import { arrivalFlag, cancelVerdict, cleanOps, collectProblem, daysIn, daysOffProblem, issueProblem, sessionForScan, topicsFor, type CollectInput, type OpsSettings } from './ops-rules'
 
 type Fail = { ok: false; code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'FORBIDDEN'; message: string }
@@ -40,7 +42,7 @@ async function partnerPlaces(partnerId: string) {
   return prisma.campus.findMany({ where: { partnerId }, select: { id: true, name: true } })
 }
 async function partnerGroup(partnerId: string, groupId: string) {
-  return prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, status: true } })
+  return prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, status: true, programmeId: true } })
 }
 const groupName = (g: { className: string; sectionName: string | null }) => `${g.className} ${g.sectionName ?? ''}`.trim()
 
@@ -118,6 +120,34 @@ export async function askDaysOff(ctx: PortalCtx, from: unknown, to: unknown, nam
   return { ok: true, value: row }
 }
 
+// ── schools part و: «our teacher is away» ─────────────────────────────────────
+/** The options the running deal of this group allows (its programme's deal, else the place deal; none = every option). */
+async function absenceOptionsFor(partnerId: string, g: { campusId: string; programmeId?: string | null }) {
+  const now = new Date()
+  const prog = g.programmeId ? (await programmeDeals(partnerId, now, now)).find((d) => d.programmeId === g.programmeId) : null
+  const deal = prog ?? (await dealFor(partnerId, g.campusId, now, now))
+  return allowedAbsence((deal as { absenceOptions?: unknown } | null)?.absenceOptions)
+}
+
+/** The body's own instructor is away on a session day: the body picks what should happen (from what its deal allows). */
+export async function askTeacherOff(ctx: PortalCtx, groupId: unknown, day: unknown, option: unknown, text: unknown): Promise<Outcome<{ id: string }>> {
+  if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
+  if (!ctx.coops.includes('LICENCE')) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
+  const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null
+  if (!d) return bad('Choose the day · اختار اليوم')
+  if (d < cairoToday()) return bad('That day has passed · اليوم ده عدّى', 'CONFLICT')
+  if (!isAbsenceOption(option)) return bad('Choose what should happen · اختار يحصل إيه')
+  const allowed = await absenceOptionsFor(ctx.partnerId, g)
+  if (!allowed.includes(option)) return bad('Your agreement does not allow this choice · اتفاقكم مش بيسمح بالاختيار ده', 'CONFLICT')
+  if (await prisma.partnerRequest.count({ where: { partnerId: ctx.partnerId, kind: 'TEACH_OFF', groupId: g.id, day: d, status: 'OPEN' } })) return bad('Already sent for this day · اتبعت لليوم ده قبل كده', 'CONFLICT')
+  const note = String(text ?? '').trim().slice(0, 1000)
+  const row = await prisma.partnerRequest.create({ data: { partnerId: ctx.partnerId, campusId: g.campusId, kind: 'TEACH_OFF', side: 'PARTNER', byUserId: ctx.userId, groupId: g.id, day: d, topic: option, text: note || ABSENCE_LABELS[option].ar }, select: { id: true } })
+  await tellStaff(ctx.partnerId, `The partner's own teacher is away: ${groupName(g)} — ${sessionDay(d, false)} (${ABSENCE_LABELS[option].en})`, `مدرّسة الجهة غايبة: ${groupName(g)} — ${sessionDay(d, true)} (${ABSENCE_LABELS[option].ar})`, note.slice(0, 180), note.slice(0, 180))
+  return { ok: true, value: row }
+}
+
 /** A body that teaches OUR curriculum tells us about a problem (curriculum, kits). */
 export async function partnerIssue(ctx: PortalCtx, topic: unknown, text: unknown, groupId: unknown): Promise<Outcome<{ id: string }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
@@ -185,7 +215,16 @@ export async function portalOps(ctx: PortalCtx) {
     cancelRule: rule, cancelPerMonth: settings.cancelPerMonth, noticeHours: settings.noticeHours,
     cancelledThisMonth: rows.filter((r) => r.kind === 'CANCEL' && r.status === 'APPROVED' && r.day?.startsWith(month)).length,
     issueTopics: topicsFor('PARTNER'),
+    // schools part و: what the body may pick when its own teacher is away (per group: its deal)
+    absence: ctx.coops.includes('LICENCE') ? await absenceByGroup(ctx.partnerId, groups.map((g) => g.id)) : null,
   }
+}
+
+async function absenceByGroup(partnerId: string, ids: string[]) {
+  const gs = await prisma.classSection.findMany({ where: { id: { in: ids } }, select: { id: true, campusId: true, programmeId: true } })
+  const out: Record<string, string[]> = {}
+  for (const g of gs) out[g.id] = await absenceOptionsFor(partnerId, g)
+  return { byGroup: out, labels: ABSENCE_LABELS }
 }
 
 // ── staff side ───────────────────────────────────────────────────────────────
@@ -202,10 +241,12 @@ export async function decideRequest(userId: string, partnerId: string, id: strin
     return { ok: true, value: { status: 'DONE' } }
   }
   if (!approve && text.length < 3) return bad('Write why it is refused (the partner reads it) · اكتب سبب الرفض (الشريك هيقراه)')
-  if (approve && r.kind === 'CANCEL' && r.day && r.day < cairoToday()) return bad('That day has passed · اليوم ده عدّى', 'CONFLICT')
+  if (approve && (r.kind === 'CANCEL' || r.kind === 'TEACH_OFF') && r.day && r.day < cairoToday()) return bad('That day has passed · اليوم ده عدّى', 'CONFLICT')
   const claimed = await prisma.partnerRequest.updateMany({ where: { id, status: 'OPEN' }, data: { status: approve ? 'APPROVED' : 'REFUSED', answer: text || null, decidedById: userId, decidedAt: new Date() } })
   if (!claimed.count) return bad('Already decided · اتقرر فيه قبل كده', 'CONFLICT')
   if (approve && r.kind === 'CANCEL' && r.groupId && r.day) await applyCancel(userId, r.groupId, r.day, r.text)
+  // schools part و: «our teacher is away» + «cancel» = the session is off and taken off the account (counted as cancelled by the partner)
+  if (approve && r.kind === 'TEACH_OFF' && r.topic === 'CANCEL' && r.groupId && r.day) await applyCancel(userId, r.groupId, r.day, r.text)
   if (approve && r.kind === 'DAYS_OFF' && r.day && r.dayTo) {
     const days = daysIn(r.day, r.dayTo)
     for (const place of await partnerPlaces(partnerId)) {
@@ -216,8 +257,8 @@ export async function decideRequest(userId: string, partnerId: string, id: strin
       await notifyHoliday(place.id, fresh, r.text.slice(0, 120))
     }
   }
-  const what = r.kind === 'CANCEL' ? { en: 'your request about a session', ar: 'طلبك عن الحصة' } : { en: 'your days off', ar: 'أيام إجازتك' }
-  const whenText = (ar: boolean) => (!r.day ? '' : r.kind === 'CANCEL' || !r.dayTo ? sessionDay(r.day, ar) : ar ? `من ${shortDay(r.day, true)} لحد ${shortDay(r.dayTo, true)}` : `${shortDay(r.day, false)} → ${shortDay(r.dayTo, false)}`)
+  const what = r.kind === 'CANCEL' ? { en: 'your request about a session', ar: 'طلبك عن الحصة' } : r.kind === 'TEACH_OFF' ? { en: 'what happens while your teacher is away', ar: 'اللي هيحصل في غياب مدرّستكم' } : { en: 'your days off', ar: 'أيام إجازتك' }
+  const whenText = (ar: boolean) => (!r.day ? '' : r.kind === 'CANCEL' || r.kind === 'TEACH_OFF' || !r.dayTo ? sessionDay(r.day, ar) : ar ? `من ${shortDay(r.day, true)} لحد ${shortDay(r.dayTo, true)}` : `${shortDay(r.day, false)} → ${shortDay(r.dayTo, false)}`)
   await tellPartner(partnerId, approve ? `We approved ${what.en}` : `We could not approve ${what.en}`, approve ? `وافقنا على ${what.ar}` : `ماقدرناش نوافق على ${what.ar}`, text.slice(0, 180) || whenText(false), text.slice(0, 180) || whenText(true))
   return { ok: true, value: { status: approve ? 'APPROVED' : 'REFUSED' } }
 }
@@ -421,7 +462,7 @@ export async function decideCollection(userId: string, partnerId: string, id: st
 /** Today's work. */
 export async function opsCounts() {
   const [requests, issues, collections] = await Promise.all([
-    prisma.partnerRequest.count({ where: { status: 'OPEN', kind: { in: ['CANCEL', 'DAYS_OFF'] } } }),
+    prisma.partnerRequest.count({ where: { status: 'OPEN', kind: { in: ['CANCEL', 'DAYS_OFF', 'TEACH_OFF'] } } }),
     prisma.partnerRequest.count({ where: { status: 'OPEN', kind: 'ISSUE', side: 'PARTNER' } }),
     prisma.partnerCollection.count({ where: { status: 'PENDING' } }),
   ])

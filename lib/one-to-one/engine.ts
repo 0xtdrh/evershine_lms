@@ -6,6 +6,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, requestPlaces, teachersOfPlaceWhere } from '@/lib/places/server'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
@@ -165,6 +166,9 @@ export async function createOneToOne(i: BookInput, actorId: string, opts: { sibl
   const className = await freeName(i.campusId, nameFor(ordered, level.name))
   const teacher = await prisma.teacher.findUnique({ where: { id: i.teacherId }, select: { id: true } })
   if (!teacher) throw new OneToOneError('Instructor not found', 404)
+  // schools part و: the body's own instructor — her body only, qualified for the level (never forced)
+  const bodyProblem = await bodyTeacherRefusal(i.teacherId, i.campusId, i.levelId)
+  if (bodyProblem) throw new OneToOneError(bodyProblem, 409, 'BODY_TEACHER')
   const teacherProblem = await checkTeacherForGroup(i.teacherId, { id: '__new__', className, sectionName: SECTION_NAME, campusId: i.campusId, scheduleSlots: slots, sessionMinutes: minutes })
   if (teacherProblem) {
     if (!opts.force) throw new OneToOneError(teacherProblem, 409, 'TEACHER_PROBLEM')

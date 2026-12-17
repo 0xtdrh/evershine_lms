@@ -1,5 +1,6 @@
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { prisma } from '@/lib/prisma'
+import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { resolveCycleStart } from './cycle-start'
 import { preDiscountCollected } from '@/lib/discounts/calculate'
 import { groupIsOnline, groupParts, modeOfDay, onlineFrom, sessionRate, type RuleWithOnline } from '@/lib/teachers/online-pay'
@@ -127,7 +128,9 @@ export async function computeTeacherGroupPay(
   const perSessionAmount = rule.perSession
   const onlinePerSessionAmount = sessionRate(rule, 'ONLINE')
   // M0: trainee / partner periods are not paid by TechNova
-  const periods = await prisma.teacherEmployment.findMany({ where: { teacherId }, select: { employer: true, kind: true, fromDate: true, toDate: true } })
+  // schools part و: the body's own instructor is never paid by TechNova
+  const bodyOf = (await prisma.teacher.findUnique({ where: { id: teacherId }, select: { partnerId: true } }))?.partnerId
+  const periods = bodyPeriods(await prisma.teacherEmployment.findMany({ where: { teacherId }, select: { employer: true, kind: true, fromDate: true, toDate: true } }), bodyOf)
 
   // Percent-of-payment component: what students paid on this cycle's invoices,
   // valued at the price BEFORE discounts (owner, 2026-10-02: the company bears

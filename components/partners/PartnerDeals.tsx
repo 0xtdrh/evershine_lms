@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react'
+import { ABSENCE_LABELS, ABSENCE_OPTIONS } from '@/lib/partners/body-teacher'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -25,7 +26,7 @@ import { MonthInput } from '@/components/ui/month-input'
 
 interface DealRow {
   id: string; title: string; campusId: string | null; contractId: string | null; collector: Collector; components: DealComponent[]; oneToOneComponents?: DealComponent[] | null; extras: DealExtra[] | null
-  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; programmeId?: string | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
+  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
 }
 interface Preview {
   from: string; to: string
@@ -238,6 +239,15 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
                 <p className="text-xs text-slate-500">{L('«Per student per term» counts the children who attended at least once in the term.', '«على كل طالب في الترم» بتعدّ الأطفال اللي حضروا مرة واحدة على الأقل في الترم.')}</p>
               </div>
             )}
+            {/* schools part و: when the body's own teacher is away — what the deal allows (none ticked = all) */}
+            <div className="space-y-1 rounded-lg border border-slate-200 p-2 sm:col-span-3" data-testid="deal-absence">
+              <Label className="text-xs">{L('If the body’s own teacher is away, allowed (none ticked = all):', 'لو مدرّسة الجهة غابت، المسموح (ولا واحدة = الكل):')}</Label>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {ABSENCE_OPTIONS.map((o) => (
+                  <label key={o} className="flex min-h-9 items-center gap-2 text-xs"><input type="checkbox" checked={(f.absenceOptions ?? []).includes(o)} onChange={() => setF({ ...f, absenceOptions: (f.absenceOptions ?? []).includes(o) ? (f.absenceOptions ?? []).filter((x) => x !== o) : [...(f.absenceOptions ?? []), o] })} />{L(ABSENCE_LABELS[o].en, ABSENCE_LABELS[o].ar)}</label>
+                ))}
+              </div>
+            </div>
             <div className="space-y-1"><Label className="text-xs">{L('From', 'من')}</Label><DateInput className="h-9" value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} /></div>
             <div className="space-y-1"><Label className="text-xs">{L('To (empty = open)', 'لحد (فاضي = مفتوح)')}</Label><DateInput className="h-9" value={f.validTo ?? ''} onChange={(e) => setF({ ...f, validTo: e.target.value || null })} /></div>
             <div className="space-y-1 sm:col-span-3"><Label className="text-xs">{L('Notes', 'ملاحظات')}</Label><Textarea rows={2} value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
