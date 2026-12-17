@@ -11,7 +11,7 @@ import { slotsOnDate } from './day-slots'
 import { joinStats, ensureJoinCode } from '@/lib/partners/join'
 import { demoGroup, demoGroups, demoHome, demoReferral, demoSeats, demoToday } from './demo'
 import type { PortalCtx } from './server'
-import { arrivalsToday, collectorNow, marksToday } from './ops'
+import { arrivalsToday, bodyCollects, marksToday } from './ops'
 import { attendancePct, childName, shortChildName, screensFor, teaches, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
 
 const DAY = 86_400_000
@@ -68,7 +68,7 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
   const money = await (await import('./money')).moneyAllowed(ctx)
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await collectorNow(ctx.partnerId) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}

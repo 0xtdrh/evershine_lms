@@ -6482,6 +6482,26 @@ check "ش1: nothing overdue, no «renew?» request, no pickup for this group" "$
 api POST /api/partners/$SH1A/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"FAMILY\",\"familyMessages\":true}" >/dev/null
 check "ش1: switching the programme to «families pay» + messages on updates its groups at once" "$(M "SELECT CONCAT(familyBilled,'/',familyMessages) FROM ClassSection WHERE id='$SH1G'")" "1/1"
 api POST /api/partners/$SH1A/portal "{\"action\":\"programme.save\",\"id\":\"$SH1P\",\"name\":\"E2E School Core\",\"shape\":\"IN_DAY\",\"payer\":\"BODY\",\"familyMessages\":null}" >/dev/null
+# schools part هـ (owner 17/12): Labs families pay the SCHOOL (invoice for the record); a deal per programme (Core ≠ Labs)
+SHEP=$(api POST /api/partners/$SH1A/portal '{"action":"programme.save","name":"E2E School Labs","shape":"GROUPS","payer":"SCHOOL"}' | jq_ "d['data']['id']")
+SHEG=$(api POST /api/groups "{\"campusId\":\"$SH1PL\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Sh1 Labs\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+api POST /api/partners/$SH1A/portal "{\"action\":\"programme.group\",\"groupId\":\"$SHEG\",\"programmeId\":\"$SHEP\"}" >/dev/null
+check "part هـ: a «families pay the school» programme → its group bills the families, but to the school (payTo SCHOOL)" "$(M "SELECT CONCAT(familyBilled,'/',IFNULL(payTo,'-')) FROM ClassSection WHERE id='$SHEG'")" "1/SCHOOL"
+SHEK=$(mkstu LabsKid 01066613481 Rana 01066613482); M "UPDATE Student SET campusId='$SH1PL' WHERE id='$SHEK'"
+api POST /api/groups/$SHEG/students "{\"studentId\":\"$SHEK\"}" >/dev/null
+api POST /api/groups/$SHEG/generate-invoices '{}' >/dev/null
+SHEI=$(M "SELECT id FROM FeeInvoice WHERE studentId='$SHEK' AND classSectionId='$SHEG' AND status<>'CANCELLED' LIMIT 1")
+check "part هـ: the child joins at once; the invoice is made «for the record» (paid at the school), the family is told to pay at the school, the wallet never pays it" "$(M "SELECT status FROM StudentEnrollment WHERE studentId='$SHEK' AND classSectionId='$SHEG'")/$(M "SELECT CONCAT(paidAtPartner,'/',status) FROM FeeInvoice WHERE id='$SHEI'")/$([ "$(M "SELECT COUNT(*) FROM Notification WHERE relatedId='$SHEI' AND titleAr LIKE '%المدرسة%'")" -ge 1 ] && echo told)" "ACTIVE/1/ISSUED/told"
+check "part هـ: the school's portal shows «collect» with this invoice (staff preview)" "$(api GET "/api/partner-portal/home?as=$SH1A" | jq_ "str('collect' in d['data']['screens'])")/$(api GET "/api/partner-portal/collect?as=$SH1A" | jq_ "str([i['number'] for i in d['data']['invoices']] == ['$(M "SELECT challanNumber FROM FeeInvoice WHERE id='$SHEI'")'])")" "True/True"
+SHEE=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$SHEK' AND classSectionId='$SHEG'")
+M "UPDATE ClassSection SET scheduleSlots=JSON_ARRAY(JSON_OBJECT('dayOfWeek',$(cairo +%w),'time','11:00')) WHERE id='$SHEG'"
+sess $SHEG "$(D 0)" "$(rec $SHEE PRESENT)" >/dev/null
+DCORE=$(api POST /api/partners/$SH1A/deals "{\"title\":\"Core 50 a session\",\"collector\":\"INSTITUTION\",\"components\":[{\"kind\":\"PER_SESSION\",\"value\":50}],\"validFrom\":\"$(D -60)\"}" | jq_ "d['data']['id']")
+DLABS=$(api POST /api/partners/$SH1A/deals "{\"title\":\"Labs 100 a child\",\"programmeId\":\"$SHEP\",\"campusId\":\"$SH1PL\",\"collector\":\"PARTNER\",\"components\":[{\"kind\":\"PER_STUDENT_MONTH\",\"value\":100}],\"validFrom\":\"$(D -60)\"}" | jq_ "d['data']['id']")
+check "part هـ: a programme deal is saved for its programme (never one place); a programme of another partner is refused" "$(M "SELECT CONCAT(programmeId='$SHEP','/',IFNULL(campusId,'-')) FROM PartnerDeal WHERE id='$DLABS'")/$(api POST /api/partners/$PNU/deals "{\"title\":\"X\",\"programmeId\":\"$SHEP\",\"collector\":\"INSTITUTION\",\"components\":[{\"kind\":\"PER_SESSION\",\"value\":1}],\"validFrom\":\"$(D -60)\"}" | jq_ "d.get('success')")" "1/-/False"
+check "part هـ: the Labs deal counts only Labs (1 child × 100); the school deal leaves Labs out (Core's 2 sessions × 50 = 100, not 150)" "$(api GET "/api/partner-deals/$DLABS/preview?from=$(D -1)&to=$(D 0)" | jq_ "d['data']['result']['balanceForTechNova']")/$(api GET "/api/partner-deals/$DCORE/preview?from=$(D -1)&to=$(D 0)" | jq_ "(d['data']['result']['balanceForTechNova'], d['data']['facts']['sessionsHeld'])")" "100/(100, 2)"
+STE=$(api POST /api/partners/$SH1A/statements "{\"campusId\":null,\"from\":\"$(D -1)\",\"to\":\"$(D 0)\"}" | jq_ "d['data']['id']")
+check "part هـ: one statement for the school adds both deals (100 + 100), the Labs lines named" "$(M "SELECT periodBalance FROM PartnerStatement WHERE id='$STE'")/$(M "SELECT JSON_SEARCH(lines,'one','E2E School Labs — %') IS NOT NULL FROM PartnerStatement WHERE id='$STE'")" "200.00/1"
 # schools pack B (owner 16/12): a school's class list in any shape → its children in their classes
 SH1N=$(M "SELECT CONCAT(firstName,' ',lastName) FROM Student WHERE id='$SH1K'")
 CL=$(mktemp --suffix=.csv); printf 'School list\nName,Class,Mobile\n%s,E2E Sh1 KG A,\nNour Adel,E2E-KG2,\nOmar Samy,E2E-KG2,01066613460\n123,E2E-KG2,\n' "$SH1N" > "$CL"

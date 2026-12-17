@@ -16,7 +16,7 @@ export interface DealInput {
   /** a02 M3: own pieces for One-to-One; empty = counted with the groups */
   oneToOneComponents?: DealComponent[] | null
   title: string; campusId?: string | null; contractId?: string | null; collector: Deal['collector']; components: DealComponent[]; extras?: DealExtra[] | null
-  countPartnerCancelled?: boolean; period?: Deal['period']; terms?: DealTerm[] | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
+  countPartnerCancelled?: boolean; period?: Deal['period']; terms?: DealTerm[] | null; programmeId?: string | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
 }
 
 export async function listDeals(partnerId: string) {
@@ -28,6 +28,8 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   if (!partner) return fail('NOT_FOUND', 'Partner not found')
   if (input.campusId && !partner.places.some((p) => p.id === input.campusId)) return fail('INVALID', 'This place is not one of the partner places')
   if (input.contractId && !partner.contracts.some((c) => c.id === input.contractId)) return fail('INVALID', 'This contract is not one of the partner contracts')
+  // schools part هـ: a deal may belong to ONE programme of this partner (its groups in every place)
+  if (input.programmeId && !(await prisma.partnerProgramme.findFirst({ where: { id: input.programmeId, partnerId }, select: { id: true } }))) return fail('INVALID', 'This programme is not one of the partner programmes · البرنامج ده مش تبع الجهة')
   const deal: Deal = { collector: input.collector, components: input.components, extras: input.extras ?? [], countPartnerCancelled: input.countPartnerCancelled ?? true, period: input.period ?? 'MONTH', terms: input.period === 'TERM' ? (input.terms ?? []).map((t) => ({ name: t.name.trim(), from: t.from, to: t.to })) : [] }
   const problem = dealProblem(deal)
   if (problem) return fail('INVALID', problem)
@@ -35,7 +37,7 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   const validTo = input.validTo ? new Date(input.validTo) : null
   if (Number.isNaN(validFrom.getTime()) || (validTo && (Number.isNaN(validTo.getTime()) || validTo < validFrom))) return fail('INVALID', 'Check the dates of the deal')
   const data = {
-    title: input.title.trim(), campusId: input.campusId || null, contractId: input.contractId || null, collector: deal.collector,
+    title: input.title.trim(), campusId: input.programmeId ? null : input.campusId || null, programmeId: input.programmeId || null, contractId: input.contractId || null, collector: deal.collector,
     oneToOneComponents: (input.oneToOneComponents?.length ? input.oneToOneComponents : Prisma.DbNull) as unknown as Prisma.InputJsonValue, components: deal.components as unknown as Prisma.InputJsonValue, extras: (deal.extras ?? []) as unknown as Prisma.InputJsonValue,
     countPartnerCancelled: deal.countPartnerCancelled, period: deal.period, terms: (deal.terms?.length ? deal.terms : Prisma.DbNull) as unknown as Prisma.InputJsonValue, validFrom, validTo, notes: input.notes?.trim() || null,
     ...(input.isActive !== undefined && { isActive: input.isActive }),
@@ -52,14 +54,19 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
 }
 
 /** The facts of a period for some places, read from what the system already holds. */
-export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?: 'GROUP' | 'ONE_TO_ONE'): Promise<DealFacts & { groupIds: string[] }> {
+/** schools part هـ: a programme deal counts only its programme's groups; the place deal leaves out programmes that have their own. */
+export interface ProgScope { only?: string; skip?: string[] }
+const progWhere = (p?: ProgScope): Prisma.ClassSectionWhereInput =>
+  p?.only ? { programmeId: p.only } : p?.skip?.length ? { OR: [{ programmeId: null }, { programmeId: { notIn: p.skip } }] } : {}
+
+export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?: 'GROUP' | 'ONE_TO_ONE', prog?: ProgScope): Promise<DealFacts & { groupIds: string[] }> {
   const end = new Date(to.getTime() + 86_399_999)
-  const groups = await prisma.classSection.findMany({ where: { campusId: { in: campusIds }, ...(kind && { kind }) }, select: { id: true, unnamedHeadcount: true } })
+  const groups = await prisma.classSection.findMany({ where: { campusId: { in: campusIds }, ...(kind && { kind }), ...progWhere(prog) }, select: { id: true, unnamedHeadcount: true } })
   const groupIds = groups.map((g) => g.id)
   const empty = { collected: 0, refunds: 0, discounts: 0, sessionsHeld: 0, sessionsCancelledByPartner: 0, students: 0, groups: 0, months: periodMonths(from, to), groupIds }
   if (!groupIds.length && !campusIds.length) return empty
   // invoices with no group (extra fees) stay with the normal groups
-  const invoiceScope: Prisma.FeeInvoiceWhereInput = kind === 'ONE_TO_ONE' ? { classSectionId: { in: groupIds } } : { OR: [{ classSectionId: { in: groupIds } }, { classSectionId: null, student: { campusId: { in: campusIds } } }] }
+  const invoiceScope: Prisma.FeeInvoiceWhereInput = kind === 'ONE_TO_ONE' || prog?.only ? { classSectionId: { in: groupIds } } : { OR: [{ classSectionId: { in: groupIds } }, { classSectionId: null, student: { campusId: { in: campusIds } } }] }
   const [paid, invoiceIds, attendance, logs] = await Promise.all([
     prisma.feePayment.aggregate({ where: { status: 'COMPLETED', paymentDate: { gte: from, lte: end }, invoice: invoiceScope }, _sum: { amount: true } }),
     prisma.feeInvoice.findMany({ where: invoiceScope, select: { id: true } }).then((r) => r.map((x) => x.id)),
@@ -123,13 +130,15 @@ const withTerms = <T extends DealFacts>(deal: Deal, facts: T, from: Date, to: Da
  * a02 M3: facts + result of a deal. With its own One-to-One pieces, One-to-One is left out of the normal pieces and priced by its own;
  * facts stay the sum for display.
  */
-export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneComponents?: unknown }, campusIds: string[], from: Date, to: Date) {
+export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneComponents?: unknown; programmeId?: string | null; partnerId?: string }, campusIds: string[], from: Date, to: Date) {
+  // schools part هـ: a programme deal = its groups only; a place deal = without the programmes that have their own deal
+  const prog: ProgScope = d.programmeId ? { only: d.programmeId } : d.partnerId ? { skip: await programmesWithDeals(d.partnerId, from, to) } : {}
   const own = Array.isArray(d.oneToOneComponents) && d.oneToOneComponents.length ? (d.oneToOneComponents as DealComponent[]) : null
   if (!own) {
-    const facts = withTerms(asDeal(d), await dealFacts(campusIds, from, to), from, to)
+    const facts = withTerms(asDeal(d), await dealFacts(campusIds, from, to, undefined, prog), from, to)
     return { facts, result: computeDeal(asDeal(d), facts) }
   }
-  const [main0, one0] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP'), dealFacts(campusIds, from, to, 'ONE_TO_ONE')])
+  const [main0, one0] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP', prog), dealFacts(campusIds, from, to, 'ONE_TO_ONE', prog)])
   const main = withTerms(asDeal(d), main0, from, to), one = withTerms(asDeal(d), one0, from, to)
   const result = mergeOneToOne(computeDeal(asDeal(d), main), computeDeal({ ...asDeal(d), components: own, extras: [] }, one))
   const facts = {
@@ -147,9 +156,55 @@ export async function previewDeal(dealId: string, from: Date, to: Date) {
   return { deal: { id: d.id, title: d.title, collector: d.collector }, from: day(from), to: day(to), facts, result }
 }
 
-/** The deal that applies to a place for a period (place-specific first). */
+/** The deal that applies to a place for a period (place-specific first). Programme deals are separate (programmeDeals). */
 export async function dealFor(partnerId: string, campusId: string, from: Date, to: Date) {
-  return pickDeal(await prisma.partnerDeal.findMany({ where: { partnerId } }), campusId, from, to)
+  return pickDeal(await prisma.partnerDeal.findMany({ where: { partnerId, programmeId: null } }), campusId, from, to)
+}
+
+/** schools part هـ: the running deal of each programme of the partner in the period (newest first wins). */
+export async function programmeDeals(partnerId: string, from: Date, to: Date) {
+  const rows = await prisma.partnerDeal.findMany({ where: { partnerId, isActive: true, programmeId: { not: null }, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gte: from } }] }, orderBy: { validFrom: 'desc' } })
+  const seen = new Set<string>()
+  return rows.filter((d) => !seen.has(d.programmeId!) && !!seen.add(d.programmeId!))
+}
+async function programmesWithDeals(partnerId: string, from: Date, to: Date) {
+  return (await programmeDeals(partnerId, from, to)).map((d) => d.programmeId!)
+}
+
+/**
+ * schools part هـ: everything a partner's places owe in a period — the place deal (if any) on the groups without a programme deal,
+ * plus each programme deal on its own groups — added up; programme lines are named «<programme> — …». null = no deal at all.
+ */
+export async function scopeOutcome(partnerId: string, main: (Parameters<typeof dealOutcome>[0] & { id: string; collector: string }) | null, campusIds: string[], from: Date, to: Date) {
+  const progs = await programmeDeals(partnerId, from, to)
+  const names = progs.length ? new Map((await prisma.partnerProgramme.findMany({ where: { id: { in: progs.map((d) => d.programmeId!) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name])) : new Map<string, string>()
+  const parts: { deal: { id: string; collector: string; title?: string }; programme: string | null; facts: Awaited<ReturnType<typeof dealOutcome>>['facts']; result: ReturnType<typeof computeDeal> }[] = []
+  if (main) parts.push({ deal: main, programme: null, ...(await dealOutcome({ ...main, partnerId }, campusIds, from, to)) })
+  for (const d of progs) {
+    const o = await dealOutcome(d, campusIds, from, to)
+    if (o.facts.groupIds.length) parts.push({ deal: d, programme: names.get(d.programmeId!) ?? '?', ...o })
+  }
+  if (!parts.length) return null
+  return { parts, ...mergeParts(parts) }
+}
+
+function mergeParts(parts: { programme: string | null; facts: DealFacts & { groupIds: string[] }; result: ReturnType<typeof computeDeal> }[]) {
+  if (parts.length === 1 && !parts[0].programme) return { facts: parts[0].facts, result: parts[0].result }
+  const sum = (k: keyof DealFacts) => r2(parts.reduce((s, p) => s + Number(p.facts[k] ?? 0), 0))
+  const facts = {
+    ...parts[0].facts,
+    collected: sum('collected'), refunds: sum('refunds'), discounts: sum('discounts'), technovaHeld: sum('technovaHeld'),
+    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), students: sum('students'), groups: sum('groups'),
+    groupIds: parts.flatMap((p) => p.facts.groupIds),
+  }
+  const result = {
+    lines: parts.flatMap((p) => p.result.lines.map((l) => (p.programme ? { ...l, label: `${p.programme} — ${l.label}`, labelAr: `${p.programme} — ${l.labelAr}` } : l))),
+    shareTotal: r2(parts.reduce((s, p) => s + p.result.shareTotal, 0)),
+    balanceForTechNova: r2(parts.reduce((s, p) => s + p.result.balanceForTechNova, 0)),
+    sessionsCounted: parts.reduce((s, p) => s + p.result.sessionsCounted, 0),
+    base: { net: r2(parts.reduce((s, p) => s + p.result.base.net, 0)), gross: r2(parts.reduce((s, p) => s + p.result.base.gross, 0)) },
+  }
+  return { facts, result }
 }
 
 export { asDeal }

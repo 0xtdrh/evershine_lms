@@ -5,6 +5,7 @@
  *  - the instructor's arrival by the QR in the hall (S795) and the body's «the session happened» (S497);
  *  - money a body takes from families while the deal says the body collects: it notes it, we confirm → a normal payment + receipt.
  */
+import type { Prisma } from '@prisma/client'
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { viewerGroups } from './server'
@@ -327,11 +328,26 @@ export async function collectorNow(partnerId: string): Promise<boolean> {
 }
 const OPEN_INVOICE = ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] as const
 
+/**
+ * schools part هـ (17/12): which invoices the body may note a payment on — all its groups' invoices while a deal says the body
+ * collects (as before), else only those of programmes whose families pay the body (payTo SCHOOL / BOTH). null = none.
+ */
+/** schools part هـ: does the body note family payments (screen «collect» shown)? */
+export async function bodyCollects(partnerId: string): Promise<boolean> {
+  return !!(await collectScope(partnerId))
+}
+async function collectScope(partnerId: string): Promise<Prisma.FeeInvoiceWhereInput | null> {
+  if (await collectorNow(partnerId)) return { classSection: { campus: { partnerId } } }
+  const some = await prisma.classSection.count({ where: { campus: { partnerId }, payTo: { in: ['SCHOOL', 'BOTH'] } } })
+  return some ? { classSection: { campus: { partnerId }, payTo: { in: ['SCHOOL', 'BOTH'] } } } : null
+}
+
 /** Unpaid invoices of the children in the body's groups — shown ONLY while the body is the collector (owner 11/12). */
 export async function portalCollect(ctx: PortalCtx) {
-  if (!(await collectorNow(ctx.partnerId))) return null
+  const scope = await collectScope(ctx.partnerId)
+  if (!scope) return null
   const invoices = await prisma.feeInvoice.findMany({
-    where: { status: { in: [...OPEN_INVOICE] }, classSection: { campus: { partnerId: ctx.partnerId } } },
+    where: { status: { in: [...OPEN_INVOICE] }, ...scope },
     select: { id: true, challanNumber: true, totalAmount: true, paidAmount: true, dueDate: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { className: true, sectionName: true, installmentsAllowed: true } } },
     orderBy: { dueDate: 'asc' }, take: 300,
   })
@@ -347,8 +363,9 @@ export async function portalCollect(ctx: PortalCtx) {
 
 export async function noteCollection(ctx: PortalCtx, invoiceId: unknown, p: CollectInput): Promise<Outcome<{ id: string }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  if (!(await collectorNow(ctx.partnerId))) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
-  const inv = typeof invoiceId === 'string' ? await prisma.feeInvoice.findFirst({ where: { id: invoiceId, status: { in: [...OPEN_INVOICE] }, classSection: { campus: { partnerId: ctx.partnerId } } }, select: { id: true, studentId: true, totalAmount: true, paidAmount: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { installmentsAllowed: true } } } }) : null
+  const scope = await collectScope(ctx.partnerId)
+  if (!scope) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
+  const inv = typeof invoiceId === 'string' ? await prisma.feeInvoice.findFirst({ where: { id: invoiceId, status: { in: [...OPEN_INVOICE] }, ...scope }, select: { id: true, studentId: true, totalAmount: true, paidAmount: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { installmentsAllowed: true } } } }) : null
   if (!inv) return bad('Invoice not found · الفاتورة مش موجودة', 'NOT_FOUND')
   const waiting = await prisma.partnerCollection.findMany({ where: { invoiceId: inv.id, status: 'PENDING' }, select: { amount: true } })
   const problem = collectProblem(Number(inv.totalAmount) - Number(inv.paidAmount), waiting.reduce((s, x) => s + Number(x.amount), 0), p, cairoToday())

@@ -173,6 +173,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       programmeId: group.programmeId,
       intensive: group.intensive,
       familyBilled: group.familyBilled,
+      payTo: group.payTo,
       familyMessages: group.familyMessages,
       unnamedHeadcount: group.unnamedHeadcount,
       // final test 15–20/11: the next month kept losing the group's own settings — the size limit (a full 6-seat group

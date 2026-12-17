@@ -14,7 +14,7 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { teacherPayStatement } from '@/lib/teachers/pay-statement'
 import { monthBounds } from '@/lib/teachers/pay-statement-calc'
-import { dealFor, dealOutcome } from '@/lib/partners/deal-engine'
+import { dealFor, scopeOutcome } from '@/lib/partners/deal-engine'
 import { dealAdjustment } from '@/lib/partners/deal'
 import { salaryWhereFor } from '@/lib/finance/pnl-totals'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -194,11 +194,12 @@ export async function monthProfit(month: string, lang: 'en' | 'ar' = 'ar'): Prom
   for (const c of campuses.filter((x) => x.kind === 'PARTNER' && x.partnerId)) {
     try {
       const d = await dealFor(c.partnerId!, c.id, from, new Date(to.getTime() - 1))
-      if (!d) continue
-      const { result, facts } = await dealOutcome(d as never, [c.id], from, new Date(to.getTime() - 1))
+      // schools part هـ: + the programme deals of this partner on this place's groups
+      const sc = await scopeOutcome(c.partnerId!, d as never, [c.id], from, new Date(to.getTime() - 1))
+      if (!sc) continue
       // 16/12: with the partner collecting, the families' money is already in the groups' income — only what the deal changes
       // beyond it counts (the partner's share it keeps), never TechNova's share a second time
-      const bal = dealAdjustment((d as { collector: string }).collector, num(result.balanceForTechNova), facts)
+      const bal = r2(sc.parts.reduce((s, p) => s + dealAdjustment(p.deal.collector, num(p.result.balanceForTechNova), p.facts), 0))
       const mine = units.filter((u) => u.branchId === c.id && !u.key.startsWith('fees:'))
       if (bal < 0) {
         const total = mine.reduce((a, u) => a + Math.max(0, u.income), 0)

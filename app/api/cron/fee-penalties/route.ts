@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     where: {
       status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] },
       dueDate: { lt: now },
-      isPenaltyApplied: false,
+      isPenaltyApplied: false, paidAtPartner: false /* schools part هـ: paid at the school, never «overdue» from us */,
     },
     include: { student: { select: { campusId: true, batchId: true, userId: true } } },
     take: 500,

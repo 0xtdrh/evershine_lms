@@ -78,6 +78,8 @@ export const dealSchema = z.object({
   })).max(10).optional().nullable(),
   countPartnerCancelled: z.boolean().optional(),
   period: z.enum(['MONTH', 'TERM']).optional(),
+  // schools part هـ: the deal of one programme
+  programmeId: z.string().max(40).optional().nullable(),
   // schools part د: term dates (we set them)
   terms: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().regex(DATE), to: z.string().regex(DATE) })).max(6).optional().nullable(),
   validFrom: z.string().regex(DATE, 'Choose the start date'),

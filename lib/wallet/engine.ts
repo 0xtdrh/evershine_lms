@@ -121,7 +121,7 @@ export async function autoPay(studentId: string, opts: { userId: string; preferI
   const paid: { invoiceId: string; paymentId: string; amount: number; receiptNumber: string }[] = []
   try {
     const invoices = await prisma.feeInvoice.findMany({
-      where: { studentId, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, refundedAmount: 0 },
+      where: { studentId, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, refundedAmount: 0, paidAtPartner: false /* schools part هـ: paid at the school */ },
       select: { id: true, totalAmount: true, paidAmount: true, classSectionId: true, dueDate: true, createdAt: true, classSection: { select: { installmentsAllowed: true } } },
       orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
     })

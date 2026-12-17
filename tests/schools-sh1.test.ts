@@ -5,14 +5,14 @@ import { bodyPaidRule } from '@/lib/teachers/employment'
 // ش1 (owner 16/12): the minimum for a first school / nursery — who pays, quiet groups, the trainer's pay
 describe('who pays → the group flags', () => {
   it('a normal group / families pay: billed and messaged', () => {
-    expect(groupFlags(null)).toEqual({ familyBilled: true, familyMessages: true })
-    expect(groupFlags({ payer: 'FAMILY', shape: 'GROUPS' })).toEqual({ familyBilled: true, familyMessages: true })
+    expect(groupFlags(null)).toEqual({ familyBilled: true, familyMessages: true, payTo: null })
+    expect(groupFlags({ payer: 'FAMILY', shape: 'GROUPS' })).toEqual({ familyBilled: true, familyMessages: true, payTo: null })
   })
   it('the body pays inside the school day: no family invoices, no automatic family messages', () => {
-    expect(groupFlags({ payer: 'BODY', shape: 'IN_DAY' })).toEqual({ familyBilled: false, familyMessages: false })
+    expect(groupFlags({ payer: 'BODY', shape: 'IN_DAY' })).toEqual({ familyBilled: false, familyMessages: false, payTo: null })
   })
   it('free after-school groups still get the messages unless switched off', () => {
-    expect(groupFlags({ payer: 'FREE', shape: 'GROUPS' })).toEqual({ familyBilled: false, familyMessages: true })
+    expect(groupFlags({ payer: 'FREE', shape: 'GROUPS' })).toEqual({ familyBilled: false, familyMessages: true, payTo: null })
     expect(groupFlags({ payer: 'FREE', shape: 'GROUPS', familyMessages: false }).familyMessages).toBe(false)
     expect(groupFlags({ payer: 'BODY', shape: 'IN_DAY', familyMessages: true }).familyMessages).toBe(true)
   })

@@ -1228,6 +1228,9 @@ model FeeInvoice {
   penaltyAmount       Decimal   @default(0) @db.Decimal(10, 2)
   /// Money given back on this invoice (approved refunds). Net paid = paidAmount - refundedAmount.
   refundedAmount      Decimal   @default(0) @db.Decimal(10, 2)
+  /// schools part هـ (17/12): the family pays the partner body, not us — this invoice is for the record (no reminder, overdue,
+  /// fine, wallet auto-pay or «unpaid» flag from TechNova); the body notes the payment from its portal, we confirm it
+  paidAtPartner       Boolean   @default(false)
   isPenaltyApplied    Boolean   @default(false)
 
   createdAt      DateTime @default(now())
@@ -2419,6 +2422,9 @@ model ClassSection {
   programmeId               String?           @db.VarChar(40)
   /// ش1 (owner 16/12): copied from the programme — false = the body pays / free: no family invoices, no «overdue», no lock
   familyBilled              Boolean           @default(true)
+  /// schools part هـ (17/12): copied from the programme — null = families pay TechNova · SCHOOL = they pay the body (our invoice is
+  /// for the record: no reminder / overdue / wallet from us) · BOTH = either (normal invoices; the body may note a payment)
+  payTo                     String?           @db.VarChar(8)
   /// ش1: copied from the programme — false = no automatic family messages (renew? / we miss you / group rules / pickup)
   familyMessages            Boolean           @default(true)
   /// Partners B1 (hole 2): a camp / intensive group — lesson conditions that WAIT (hours between lessons, days since joining) are ignored
@@ -5706,6 +5712,8 @@ model PartnerDeal {
   period                String    @default("MONTH") @db.VarChar(8)
   /// schools part د (17/12): [{ name, from, to }] term dates set by TechNova (TERM deals); null = none
   terms                 Json?
+  /// schools part هـ (17/12): the deal of ONE programme (its groups in every place; campusId stays null); null = by place
+  programmeId           String?   @db.VarChar(40)
   validFrom             DateTime  @db.Date
   validTo               DateTime? @db.Date
   notes                 String?   @db.Text

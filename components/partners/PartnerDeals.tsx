@@ -25,7 +25,7 @@ import { MonthInput } from '@/components/ui/month-input'
 
 interface DealRow {
   id: string; title: string; campusId: string | null; contractId: string | null; collector: Collector; components: DealComponent[]; oneToOneComponents?: DealComponent[] | null; extras: DealExtra[] | null
-  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
+  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; programmeId?: string | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
 }
 interface Preview {
   from: string; to: string
@@ -44,6 +44,10 @@ function summary(d: Pick<DealRow, 'collector' | 'components'>) {
 export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolean }) {
   const qc = useQueryClient()
   const { data: deals = [], isLoading } = useQuery({ queryKey: ['partner-deals', p.id], queryFn: () => fetchApi<DealRow[]>(`/api/partners/${p.id}/deals`) })
+  // schools part هـ (17/12): a deal may belong to one programme (Core and Labs at the same school with different money)
+  const { data: portal } = useQuery({ queryKey: ['partner-portal', p.id], queryFn: () => fetchApi<{ programmes: { id: string; name: string; isActive: boolean }[] }>(`/api/partners/${p.id}/portal`), retry: false })
+  const programmes = portal?.programmes ?? []
+  const progName = (id: string | null | undefined) => (id ? programmes.find((x) => x.id === id)?.name ?? '?' : null)
   const [editing, setEditing] = useState<string | 'NEW' | null>(null)
   const [f, setF] = useState(blank())
   const [checkFor, setCheckFor] = useState<string | null>(null)
@@ -81,7 +85,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
             <div className="flex flex-wrap items-center gap-2">
               <Scale className="h-4 w-4 text-indigo-600" />
               <span className="font-medium text-slate-900">{d.title}</span>
-              <span className="text-xs text-slate-500">· {placeName(d.campusId)} · {L(COLLECTOR_LABELS[d.collector].en, COLLECTOR_LABELS[d.collector].ar)}</span>
+              <span className="text-xs text-slate-500">· {d.programmeId ? L(`Programme: ${progName(d.programmeId)}`, `برنامج: ${progName(d.programmeId)}`) : placeName(d.campusId)} · {L(COLLECTOR_LABELS[d.collector].en, COLLECTOR_LABELS[d.collector].ar)}</span>
               <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">{summary(d)}</span>
               <span className="text-xs text-slate-500">{d10(d.validFrom)} → {d.validTo ? d10(d.validTo) : L('open', 'مفتوح')}</span>
               {!d.isActive && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{L('Stopped', 'موقوف')}</span>}
@@ -126,12 +130,19 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
         <div className="space-y-3 rounded-lg bg-slate-50 p-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="space-y-1"><Label className="text-xs">{L('Name', 'الاسم')}</Label><Input className="h-9" placeholder={L('e.g. Deal 2026/27', 'مثلًا اتفاق 2026/27')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
-            <div className="space-y-1"><Label className="text-xs">{L('For which place', 'لأنهي مكان')}</Label>
+            {!f.programmeId && <div className="space-y-1"><Label className="text-xs">{L('For which place', 'لأنهي مكان')}</Label>
               <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" value={f.campusId ?? ''} onChange={(e) => setF({ ...f, campusId: e.target.value || null })}>
                 <option value="">{L('All places of the partner', 'كل أماكن الشريك')}</option>
                 {p.places.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
               </select>
-            </div>
+            </div>}
+            {programmes.length > 0 && <div className="space-y-1"><Label className="text-xs">{L('For which programme', 'لأنهي برنامج')}</Label>
+              <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" data-testid="deal-programme" value={f.programmeId ?? ''} onChange={(e) => setF({ ...f, programmeId: e.target.value || null, ...(e.target.value && { campusId: null }) })}>
+                <option value="">{L('Every programme (by place)', 'كل البرامج (حسب المكان)')}</option>
+                {programmes.filter((x) => x.isActive || x.id === f.programmeId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              {f.programmeId && <p className="text-xs text-slate-500">{L('Counts only this programme’s groups, in every place; the other deal leaves them out.', 'بيعدّ جروبات البرنامج ده بس في كل الأماكن، والاتفاق التاني مابيعدّهاش.')}</p>}
+            </div>}
             <div className="space-y-1 sm:col-span-2"><Label className="text-xs">{L('Who collects from the parents?', 'مين بيحصّل من أولياء الأمور؟')}</Label>
               <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" value={f.collector} onChange={(e) => setF({ ...f, collector: e.target.value as Collector })}>
                 {(Object.keys(COLLECTOR_LABELS) as Collector[]).map((c) => <option key={c} value={c}>{L(COLLECTOR_LABELS[c].en, COLLECTOR_LABELS[c].ar)}</option>)}

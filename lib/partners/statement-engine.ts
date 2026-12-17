@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { shortDay } from '@/lib/dates/session-day'
 import { nextInSequence } from '@/lib/ids/sequence'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
-import { dealOutcome } from './deal-engine'
+import { scopeOutcome } from './deal-engine'
 import { dealAdjustment } from './deal'
 import { overlaps, paymentProblem, periodBalance, remaining, statusAfterPayments, type ManualLine, type StatementPayment } from './statement'
 
@@ -41,7 +41,7 @@ async function scopePlaces(partnerId: string, campusId: string | null, from: Dat
   if (campusId) return [campusId]
   const [places, own] = await Promise.all([
     prisma.campus.findMany({ where: { partnerId }, select: { id: true } }),
-    prisma.partnerDeal.findMany({ where: { partnerId, isActive: true, campusId: { not: null }, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gte: from } }] }, select: { campusId: true } }),
+    prisma.partnerDeal.findMany({ where: { partnerId, isActive: true, programmeId: null, campusId: { not: null }, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gte: from } }] }, select: { campusId: true } }),
   ])
   const withOwn = new Set(own.map((d) => d.campusId))
   return places.map((c) => c.id).filter((id) => !withOwn.has(id))
@@ -49,7 +49,7 @@ async function scopePlaces(partnerId: string, campusId: string | null, from: Dat
 
 /** The deal for the statement: for one place the place deal (else the all-places deal); for all places the all-places deal. */
 async function findDeal(partnerId: string, campusId: string | null, from: Date, to: Date) {
-  const deals = await prisma.partnerDeal.findMany({ where: { partnerId, isActive: true, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gte: from } }] }, orderBy: { validFrom: 'desc' } })
+  const deals = await prisma.partnerDeal.findMany({ where: { partnerId, isActive: true, programmeId: null /* schools part هـ: programme deals are added in scopeOutcome */, validFrom: { lte: to }, OR: [{ validTo: null }, { validTo: { gte: from } }] }, orderBy: { validFrom: 'desc' } })
   return (campusId ? deals.find((d) => d.campusId === campusId) : null) ?? deals.find((d) => d.campusId === null) ?? null
 }
 
@@ -62,16 +62,22 @@ async function openRests(partnerId: string, campusId: string | null, before: Dat
 const toPay = (p: { direction: string; amount: unknown }): StatementPayment => ({ direction: p.direction as StatementPayment['direction'], amount: Number(p.amount) })
 
 async function calculate(partnerId: string, campusId: string | null, from: Date, to: Date, manual: ManualLine[]) {
-  const deal = await findDeal(partnerId, campusId, from, to)
-  if (!deal) return null
+  const main = await findDeal(partnerId, campusId, from, to)
   const places = await scopePlaces(partnerId, campusId, from, to)
   if (!places.length) return null // every place has its own deal (and its own statement)
-  const { facts, result } = await dealOutcome(deal, places, from, to)
+  // schools part هـ (17/12): the place deal + every programme deal on the groups of these places
+  const sc = await scopeOutcome(partnerId, main, places, from, to)
+  if (!sc) return null
+  const { facts, result, parts } = sc
+  const deal = main ?? (parts[0].deal as typeof main & object)
   const rests = await openRests(partnerId, campusId, from)
   const previous = r2(rests.reduce((s, x) => s + x.rest, 0))
   const pb = periodBalance(result.balanceForTechNova, manual)
-  // 16/12: what the statement changes in TechNova's own money (read by the P&L / month close): see dealAdjustment
-  const factsOut = { ...facts, adjustment: r2(dealAdjustment(deal.collector, pb, facts)) }
+  // 16/12: what the statement changes in TechNova's own money (read by the P&L / month close): see dealAdjustment — per deal,
+  // the manual lines going with the first part
+  const manualOnly = r2(pb - result.balanceForTechNova)
+  const adjustment = parts.reduce((s, p, i) => s + dealAdjustment(p.deal.collector, p.result.balanceForTechNova + (i === 0 ? manualOnly : 0), p.facts), 0)
+  const factsOut = { ...facts, adjustment: r2(adjustment) }
   return { deal, facts: factsOut, result, previous, periodBalance: pb, totalDue: r2(pb + previous) }
 }
 
