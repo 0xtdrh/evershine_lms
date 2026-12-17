@@ -73,12 +73,12 @@ export async function partnersOverview(opts: { withMoney: boolean }, now = new D
 }
 
 /** What happened at a partner's places in a period: groups, sessions held / cancelled, students, attendance. */
-export async function partnerReport(partnerId: string, from: Date, to: Date) {
+export async function partnerReport(partnerId: string, from: Date, to: Date, only: string[] | null = null) {
   const end = new Date(to.getTime() + 86_399_999)
   const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { id: true, name: true, kind: true, places: { select: { id: true, name: true } } } })
   if (!p) return null
   const groups = await prisma.classSection.findMany({
-    where: { campusId: { in: p.places.map((x) => x.id) }, isActive: true },
+    where: { campusId: { in: p.places.map((x) => x.id) }, isActive: true, ...(only && { id: { in: only } }) }, // schools part ج: a class teacher's own classes
     select: { id: true, className: true, sectionName: true, campusId: true, unnamedHeadcount: true, level: { select: { name: true, subject: { select: { name: true } } } }, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } },
   })
   const ids = groups.map((g) => g.id)

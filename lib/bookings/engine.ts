@@ -578,6 +578,8 @@ export async function decide(staff: { id: string; role: string }, bookingId: str
     if (!['HOLD', 'WAITING', 'REVIEW', 'PLACEMENT'].includes(b.status)) throw new BookingError('CLOSED', 'Already closed · اتقفل قبل كده', 409)
     await release(b.id, 'CANCELLED', reason || 'Cancelled by TechNova · TechNova لغت الحجز', staff.id)
   }
+  // training note 20 (16/12): the booking is decided → its «new booking / to approve» notice is done for the whole team
+  await prisma.notification.updateMany({ where: { type: 'BOOKING_NEW', relatedId: b.id, isRead: false }, data: { isRead: true } }).catch(() => 0)
   return bookingView(b.id)
 }
 

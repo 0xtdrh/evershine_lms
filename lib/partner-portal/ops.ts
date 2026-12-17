@@ -7,6 +7,7 @@
  */
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
+import { viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { sessionDay, shortDay } from '@/lib/dates/session-day'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -164,9 +165,10 @@ const REQ = { id: true, kind: true, side: true, groupId: true, day: true, dayTo:
 
 /** The portal's «requests» screen: what the body asked, what our instructor reported about the place, and what it may ask. */
 export async function portalOps(ctx: PortalCtx) {
+  const only = await viewerGroups(ctx) // schools part ج
   const [rows, groups, places, settings, collect] = await Promise.all([
     prisma.partnerRequest.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 60, select: REQ }),
-    prisma.classSection.findMany({ where: { campus: { partnerId: ctx.partnerId }, status: 'ACTIVE', kind: { not: 'RECORDED' } }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 }),
+    prisma.classSection.findMany({ where: { campus: { partnerId: ctx.partnerId }, status: 'ACTIVE', kind: { not: 'RECORDED' }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 }),
     partnerPlaces(ctx.partnerId),
     opsSettings(),
     collectorNow(ctx.partnerId),

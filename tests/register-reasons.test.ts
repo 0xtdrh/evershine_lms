@@ -40,6 +40,6 @@ describe('registration د4: «why this one?» + real seat numbers', () => {
     expect(payChoices('FAMILY', [card({}), card({ mode: 'ONLINE' })])).toEqual(['ACCOUNT'])
     expect(payChoices('FAMILY', [card({ mode: 'RECORDED' })])).toEqual(['ACCOUNT'])
     expect(payChoices('FAMILY', [])).toEqual(['ACCOUNT'])
-    expect(payChoices('STAFF', [card({ mode: 'ONLINE' })])).toEqual(['BRANCH'])
+    expect(payChoices('STAFF', [card({ mode: 'ONLINE' })])).toEqual(['BRANCH', 'ACCOUNT']) // S1107
   })
 })

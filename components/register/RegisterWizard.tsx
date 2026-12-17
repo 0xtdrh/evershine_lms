@@ -29,7 +29,7 @@ type Path = { token: string; titleEn: string; titleAr: string; emoji: string | n
 type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
 type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
 type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; enrolled?: { slug: string; title: { en: string; ar: string } }[]; waiting?: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
-type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[]; refCode?: string | null }
+type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[]; refCode?: string | null; oneToOne?: { child: number; studentId: string }[] }
 
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
 const EMPTY_KID: Kid = { firstName: '', lastName: '', d: '', m: '', y: '', gender: '' }
@@ -71,6 +71,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const [code, setCode] = useState('')
   const [agree, setAgree] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
+  const [solo, setSolo] = useState<boolean[]>([]) // S1106: desk — these children get One-to-One instead of a group course
   const [referredBy, setReferredBy] = useState('')
   // «send to a friend» (waiting list, WQ53): the family that sent the link
   useEffect(() => { setReferredBy(new URLSearchParams(window.location.search).get('ref') ?? '') }, [])
@@ -155,7 +156,8 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
       const body = {
         parent: mode === 'FAMILY' || (mode === 'STAFF' && family) ? undefined : { ...parent, email: parent.email || null, city: parent.city || null },
         children: kids.map((k) => (k.person ? { person: k.person } : { firstName: k.firstName.trim(), lastName: k.lastName.trim() || null, dob: kidDob(k), gender: k.gender })),
-        choices: pick.map((c, i) => ({ child: i, slug: c!.slug, mode: c!.mode, groupId: c!.groupId, campusId: c!.campusId, plan: c!.plan ?? null })),
+        choices: pick.map((c, i) => ({ c, i })).filter(({ c, i }) => c && !solo[i]).map(({ c, i }) => ({ child: i, slug: c!.slug, mode: c!.mode, groupId: c!.groupId, campusId: c!.campusId, plan: c!.plan ?? null })),
+        ...(mode === 'STAFF' && solo.some(Boolean) ? { oneToOne: solo.map((x, i) => (x ? i : -1)).filter((i) => i >= 0 && i < kids.length) } : {}),
         pay: payNow, code: code.trim() || null, agree: true, sid, referredBy: referredBy.trim() || null,
         source: typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('src') : null,
       }
@@ -173,11 +175,11 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const bookedIds = (done?.results ?? []).filter((r) => r.ok && r.bookingId).map((r) => r.bookingId!)
   /** S433 «another child?»: back to «who?» with the family's children fresh (the one just booked is now a sibling there). */
   const anotherChild = async () => {
-    setDone(null); setPick([]); setSug([]); setKids([{ ...EMPTY_KID }]); setAgree(false); setCode(''); setReferredBy(''); setErr(null)
+    setDone(null); setPick([]); setSug([]); setSolo([]); setKids([{ ...EMPTY_KID }]); setAgree(false); setCode(''); setReferredBy(''); setErr(null)
     if (mode === 'FAMILY') await fetchApi<{ guardianId: string; people: Person[] }>('/api/register/family').then(setFamily).catch(() => {})
     setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-  const total = pick.reduce((s, c) => s + (c?.price ?? 0), 0)
+  const total = pick.reduce((s, c, i) => s + (solo[i] ? 0 : c?.price ?? 0), 0) // S1106: One-to-One children are priced on their own screen
   // training note 6-أ (16/12): the code is checked as it is typed — what it gives and the price after it, or why it does not work
   const [codeInfo, setCodeInfo] = useState<{ ok: boolean; kind?: string; value?: number; text: { en: string; ar: string } } | null>(null)
   const codeSlug = pick.find(Boolean)?.slug ?? null
@@ -198,7 +200,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
     : null
   const allWaiting = pick.length > 0 && pick.every((c) => c?.waiting) // a full group: nothing to pay, no seat held
   // S432: «pay at the branch» only when every pick is a branch group (the desk is always at the branch)
-  const choices = payChoices(mode, pick.filter(Boolean) as Card[])
+  const choices = payChoices(mode, pick.filter((c, i) => c && !solo[i]) as Card[])
   const payNow = choices.includes(pay) ? pay : choices[0]
 
   return (
@@ -299,6 +301,13 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           {sug.map((s, i) => (
             <div key={i} className="space-y-2">
               <h2 className="font-bold text-slate-900">{kidName(i)}{s.age != null ? <span className="font-normal text-slate-500"> · {L(`${s.age} years`, arCount(s.age, AR_NOUN.year))}</span> : null}</h2>
+              {mode === 'STAFF' && (
+                <button type="button" aria-pressed={!!solo[i]} onClick={() => setSolo((o) => { const n = [...o]; n[i] = !n[i]; return n })}
+                  className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-start text-sm ${solo[i] ? 'border-violet-400 bg-violet-50 font-semibold text-violet-900' : 'border-dashed border-slate-300 bg-white text-slate-700'}`}>
+                  <span className={`grid h-5 w-5 place-items-center rounded border ${solo[i] ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-300'}`}>{solo[i] && <Check className="h-4 w-4" />}</span>
+                  {L('One-to-One instead of a group (instructor + time are chosen next)', 'One-to-One بدل الجروب (المدرب والميعاد بيتحددوا بعد كده)')}
+                </button>
+              )}
               {mode === 'FAMILY' && trackTest && kids[i]?.person && s.age != null && s.age >= PATH_MIN_AGE && (() => {
                 const pth = pathOf(kids[i]); const person = kids[i].person!
                 if (pth) return (
@@ -350,7 +359,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           ))}
           <div className="flex gap-2">
             <button type="button" onClick={() => setStep(1)} className="min-h-12 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700">{L('Back', 'رجوع')}</button>
-            <button type="button" disabled={pick.some((p) => !p)} onClick={() => { setStep(3); track(3) }} className="min-h-12 flex-1 rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{L('Next: confirm', 'التالي: التأكيد')}</button>
+            <button type="button" disabled={sug.some((_, i) => !pick[i] && !solo[i])} onClick={() => { setStep(3); track(3) }} className="min-h-12 flex-1 rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{L('Next: confirm', 'التالي: التأكيد')}</button>
           </div>
         </section>
       )}
@@ -358,7 +367,10 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
       {step === 3 && (
         <section className="space-y-4">
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-            {pick.map((c, i) => c && (
+            {mode === 'STAFF' && solo.map((x, i) => x && i < kids.length && (
+              <div key={`solo${i}`} className="border-b border-slate-100 pb-2 text-sm last:border-0"><p className="font-bold text-slate-900">{kidName(i)} — One-to-One</p><p className="text-slate-600">{L('Opened on the One-to-One screen after this step: instructor, weekly time, price.', 'بيتحجز من شاشة One-to-One بعد الخطوة دي: المدرب والميعاد الأسبوعي والسعر.')}</p></div>
+            ))}
+            {pick.map((c, i) => c && !solo[i] && (
               <div key={i} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 last:border-0 last:pb-0">
                 <div className="min-w-0 text-sm"><p className="font-bold text-slate-900">{kidName(i)} — {L(c.title.en, c.title.ar)}</p><p className="text-slate-600">{modeText(c)}{c.waiting ? ` · ${L('waiting list', 'قائمة انتظار')}` : ''}</p>{c.installments && !c.waiting && <p className="text-xs font-semibold text-emerald-700">{L('This group can be paid in parts', 'الجروب ده ينفع يتدفع على دفعات')}</p>}</div>
                 <span className="shrink-0 text-sm font-semibold text-slate-800">{money(c.price)}</span>
@@ -372,7 +384,10 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           ) : <div className="space-y-2">
             <p className="text-sm font-bold text-slate-700">{L('How will you pay?', 'هتدفع إزاي؟')}</p>
             {choices.includes('BRANCH') && <PayOption on={payNow === 'BRANCH'} onClick={() => setPay('BRANCH')} title={t('payTitle')} text={t('payText')} />}
-            {choices.includes('ACCOUNT') && <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L('From my account', 'من حسابي')} text={L('Wallet balance pays it at once; otherwise pay from the invoice.', 'رصيد المحفظة بيدفع على طول، وإلا ادفع من الفاتورة.')} />}
+            {choices.includes('ACCOUNT') && (mode === 'STAFF'
+              // S1107 (owner 16/12): the desk may put it on the family's account
+              ? <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L("From the family's account", 'من حساب العيلة')} text={L('The wallet pays it at once if it has the balance; otherwise the family pays the invoice from its account (they are told).', 'المحفظة بتدفع على طول لو فيها رصيد؛ وإلا العيلة بتدفع الفاتورة من حسابها (بيوصلهم إشعار).')} />
+              : <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L('From my account', 'من حسابي')} text={L('Wallet balance pays it at once; otherwise pay from the invoice.', 'رصيد المحفظة بيدفع على طول، وإلا ادفع من الفاتورة.')} />)}
           </div>}
           <input aria-label={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} placeholder={L('Enrolment code (optional)', 'كود التسجيل (اختياري)')} className={inp} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
           {codeInfo && (
@@ -398,6 +413,15 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
       {step === 4 && done && (
         <section className="space-y-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-center motion-safe:animate-in motion-safe:zoom-in-95">
           <h2 className="text-xl font-bold text-emerald-900">✅ {done.results.length && done.results.every((r) => r.ok && r.status === 'WAITING') ? L('You are on the waiting list', 'دخلتوا قايمة الانتظار') : L('Registered!', 'اتسجّل!')}</h2>
+          {done.oneToOne?.length ? (
+            <div className="space-y-2">
+              {done.oneToOne.map((o) => (
+                <Link key={o.studentId} href={`/dashboard/one-to-one?student=${o.studentId}`} className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-4 text-base font-bold text-white">
+                  {L(`Book One-to-One for ${kidName(o.child)}`, `احجز One-to-One لـ${kidName(o.child)}`)}
+                </Link>
+              ))}
+            </div>
+          ) : null}
           <ul className="space-y-1 text-sm text-emerald-900">
             {done.results.map((r, i) => <li key={i}>{kidName(r.child)}: {r.ok ? (r.status === 'REVIEW' || r.status === 'PLACEMENT' ? L('waiting for TechNova to confirm', 'مستني تأكيد TechNova') : r.status === 'WAITING' ? L('on the waiting list — we will tell you when a seat is free', 'في قايمة الانتظار — هنبلّغكم أول ما مكان يفضى') : L('seat held', 'المكان محجوز')) : <span className="text-rose-700">{bi(r.error ?? '')}</span>}</li>)}
           </ul>

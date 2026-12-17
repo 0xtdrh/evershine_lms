@@ -11,6 +11,7 @@ const ALLOWED: Record<string, string> = {
   FirstTimeTips: 'S597: 3 tips the first time (an overlay, not a card)',
   Thumb: 'child photo',
   AppCard: 'getting started',
+  PasskeyCard: 'getting started: «sign in next time with your fingerprint» (schools part ب piece 3, design agreed 16/12; gone once added or «later»)',
   FirstWeekCard: 'needs your answer',
   SpotlightCards: 'needs your answer',
   useSpotlightCardCount: 'needs your answer (count)',

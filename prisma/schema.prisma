@@ -8309,3 +8309,32 @@ model FamilyInvite {
   @@index([groupId, status])
   @@index([listPhone])
 }
+
+/// Passkey (schools part ب piece 3, owner 16/12): a family member signs in with the phone's fingerprint / face (WebAuthn).
+/// Only the PUBLIC key is kept — the fingerprint never leaves the phone. Plain ids (no foreign keys: see the collation trap).
+model Passkey {
+  id           String    @id @default(cuid())
+  userId       String    @db.VarChar(40)
+  credentialId String    @unique @db.VarChar(255)
+  publicKey    Bytes     @db.Blob
+  counter      Int       @default(0)
+  transports   String?   @db.VarChar(120)
+  deviceName   String    @db.VarChar(80)
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+}
+
+/// A one-time WebAuthn challenge (add a device / sign in), answered within 5 minutes and used once.
+model PasskeyChallenge {
+  id        String    @id @default(cuid())
+  challenge String    @db.VarChar(255)
+  userId    String?   @db.VarChar(40)
+  kind      String    @db.VarChar(8) // ADD | SIGNIN
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([expiresAt])
+}
