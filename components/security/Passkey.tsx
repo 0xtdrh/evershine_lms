@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import { WebAuthnAbortService, browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { signIn } from 'next-auth/react'
 import { Fingerprint, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,17 @@ const useSupported = () => {
 /** The phone said «no» / the person closed the sheet: not an error worth shouting about. */
 const cancelled = (e: unknown) => e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'AbortError')
 
+/** 17/12 (browser test): a browser that never shows the fingerprint sheet (some in-app browsers) would leave the button stuck
+ *  on «waiting» — give up after 70 s, cancel the request, and say so (a real phone answers or cancels long before that). */
+const TIMEOUT_MS = 70_000
+const NO_ANSWER = 'NO_ANSWER'
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => { t = setTimeout(() => { WebAuthnAbortService.cancelCeremony(); reject(new Error(NO_ANSWER)) }, TIMEOUT_MS) })
+  return Promise.race([p, late]).finally(() => clearTimeout(t))
+}
+const noAnswerText = () => L('No answer from the phone — try again (or use your password).', 'ماوصلناش رد من الموبايل — جرّب تاني (أو ادخل بالباسورد).')
+
 export function PasskeySignInButton({ onDone, onError }: { onDone: () => void; onError: (message: string) => void }) {
   const ok = useSupported()
   const [busy, setBusy] = useState(false)
@@ -36,7 +47,7 @@ export function PasskeySignInButton({ onDone, onError }: { onDone: () => void; o
     setBusy(true)
     try {
       const o = await fetchApi<{ challengeId: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] }>('/api/public/passkey', { method: 'POST' })
-      const answer = await startAuthentication({ optionsJSON: o.options })
+      const answer = await withTimeout(startAuthentication({ optionsJSON: o.options }))
       const r = await signIn('passkey', { redirect: false, challengeId: o.challengeId, response: JSON.stringify(answer) })
       if (r?.error) {
         onError((r as { code?: string }).code === 'too_many_attempts'
@@ -46,7 +57,8 @@ export function PasskeySignInButton({ onDone, onError }: { onDone: () => void; o
       }
       onDone()
     } catch (e) {
-      if (!cancelled(e)) onError(bi((e as Error).message) || L('Fingerprint sign-in did not work.', 'الدخول بالبصمة ماتمّش.'))
+      if ((e as Error).message === NO_ANSWER) onError(noAnswerText())
+      else if (!cancelled(e)) onError(bi((e as Error).message) || L('Fingerprint sign-in did not work.', 'الدخول بالبصمة ماتمّش.'))
     } finally { setBusy(false) }
   }
   return (
@@ -70,11 +82,11 @@ export function PasskeyCard({ offer = false }: { offer?: boolean }) {
   const add = useMutation({
     mutationFn: async () => {
       const o = await fetchApi<{ challengeId: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/api/passkeys/options', { method: 'POST' })
-      const answer = await startRegistration({ optionsJSON: o.options })
+      const answer = await withTimeout(startRegistration({ optionsJSON: o.options }))
       return fetchApi('/api/passkeys', { method: 'POST', body: JSON.stringify({ challengeId: o.challengeId, response: answer }) })
     },
     onSuccess: () => { notify.success(L('Done — next time sign in with your fingerprint', 'تمام — المرة الجاية ادخل ببصمتك')); done() },
-    onError: (e) => { if (!cancelled(e)) notify.error(bi((e as Error).message)) },
+    onError: (e) => { if ((e as Error).message === NO_ANSWER) notify.error(noAnswerText()); else if (!cancelled(e)) notify.error(bi((e as Error).message)) },
   })
   const remove = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/passkeys/${id}`, { method: 'DELETE' }),
