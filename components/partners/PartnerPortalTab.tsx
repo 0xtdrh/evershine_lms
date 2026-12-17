@@ -168,7 +168,10 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
                     onChange={(e) => act.mutate({ action: 'programme.save', id: g.id, name: g.name, shape: g.shape, familyMessages: e.target.checked })} />
                   {L('Automatic family messages (renew? / we miss you / group rules / pickup)', 'رسايل الأهالي التلقائية (تكمّلوا؟ / وحشتنا / قواعد الجروب / الاستلام)')}
                 </label>
-                {(g.payer ?? 'FAMILY') !== 'FAMILY' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('No family invoices, reminders or «overdue» in these groups', 'مفيش فواتير ولا تذكير ولا «متأخر» للأهالي في الجروبات دي')}</span>}
+                {/* schools part هـ (browser test 18/12): the hint follows who the families pay */}
+                {(g.payer === 'BODY' || g.payer === 'FREE') && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('No family invoices, reminders or «overdue» in these groups', 'مفيش فواتير ولا تذكير ولا «متأخر» للأهالي في الجروبات دي')}</span>}
+                {g.payer === 'SCHOOL' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('Families pay the body: an invoice for the record only (no reminders, no «overdue», never from the wallet); the body marks it paid from its portal', 'الأهالي بيدفعوا للجهة: فاتورة للتسجيل بس (مفيش تذكير ولا «متأخر» ولا خصم من المحفظة)، والجهة بتعلّم «اتدفع» من البوابة')}</span>}
+                {g.payer === 'EITHER' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('Families pay us or the body: a normal invoice; the body can note a payment it took from its portal', 'الأهالي بيدفعوا لينا أو للجهة: فاتورة عادية، والجهة تقدر تسجّل دفعة استلمتها من البوابة')}</span>}
               </span>
             </li>
           ))}</ul>
