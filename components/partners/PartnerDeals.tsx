@@ -222,11 +222,16 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
               <div className="space-y-2 rounded-lg border border-slate-200 p-2 sm:col-span-3" data-testid="deal-terms">
                 <p className="text-xs font-semibold text-slate-700">{L('Terms (dates of each term)', 'الترمات (تواريخ كل ترم)')}</p>
                 {(f.terms ?? []).map((t, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_9rem_9rem_auto]">
-                    <Input className="h-9" placeholder={L('Name, e.g. First term', 'الاسم، مثلاً الترم الأول')} value={t.name} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-                    <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600 sm:order-last" onClick={() => setF({ ...f, terms: (f.terms ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
-                    <DateInput className="h-9" value={t.from} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} />
-                    <DateInput className="h-9" value={t.to} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} />
+                  // phone first (17/12 browser test): the name on its own line, the two dates side by side under it
+                  <div key={i} className="space-y-1 rounded-md bg-slate-50 p-2">
+                    <div className="flex items-center gap-2">
+                      <Input className="h-9 flex-1" placeholder={L('Name, e.g. First term', 'الاسم، مثلاً الترم الأول')} value={t.name} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+                      <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setF({ ...f, terms: (f.terms ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-0.5"><Label className="text-[11px] text-slate-500">{L('From', 'من')}</Label><DateInput className="h-9" value={t.from} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} /></div>
+                      <div className="space-y-0.5"><Label className="text-[11px] text-slate-500">{L('To', 'لحد')}</Label><DateInput className="h-9" value={t.to} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} /></div>
+                    </div>
                   </div>
                 ))}
                 {(f.terms ?? []).length < 6 && <Button size="sm" variant="ghost" onClick={() => setF({ ...f, terms: [...(f.terms ?? []), { name: '', from: '', to: '' }] })}><Plus className="me-1 h-4 w-4" />{L('Add term', 'ضيف ترم')}</Button>}

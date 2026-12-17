@@ -82,12 +82,12 @@ async function calculate(partnerId: string, campusId: string | null, from: Date,
 }
 
 export async function makeStatement(userId: string, partnerId: string, campusId: string | null, from: Date, to: Date): Promise<Outcome<{ id: string }>> {
-  if (!(await prisma.partner.count({ where: { id: partnerId } }))) return fail('NOT_FOUND', 'Partner not found')
-  if (campusId && !(await prisma.campus.count({ where: { id: campusId, partnerId } }))) return fail('INVALID', 'This place is not one of the partner places')
-  if (to < from) return fail('INVALID', 'Check the period')
+  if (!(await prisma.partner.count({ where: { id: partnerId } }))) return fail('NOT_FOUND', 'Partner not found · الشريك مش موجود')
+  if (campusId && !(await prisma.campus.count({ where: { id: campusId, partnerId } }))) return fail('INVALID', 'This place is not one of the partner places · المكان ده مش من أماكن الشريك')
+  if (to < from) return fail('INVALID', 'Check the period · راجع الفترة')
   const same = await prisma.partnerStatement.findMany({ where: { partnerId, campusId, status: { not: 'CANCELLED' } }, select: { periodFrom: true, periodTo: true, number: true } })
   const clash = same.find((s) => overlaps({ from, to }, { from: s.periodFrom, to: s.periodTo }))
-  if (clash) return fail('CONFLICT', `There is already a statement for this period (${clash.number})`)
+  if (clash) return fail('CONFLICT', `There is already a statement for this period (${clash.number}) · فيه كشف للفترة دي بالفعل (${clash.number})`)
   if (!campusId && !(await scopePlaces(partnerId, null, from, to)).length) return fail('INVALID', 'كل أماكن الشريك ليها اتفاق خاص — الكشف بيتعمل لكل مكان لوحده · Every place of this partner has its own deal — make a statement per place')
   const c = await calculate(partnerId, campusId, from, to, [])
   if (!c) return fail('INVALID', campusId
@@ -119,12 +119,12 @@ export async function makeStatement(userId: string, partnerId: string, campusId:
 /** Draft only: recalculate from the current numbers (and save the manual lines, if given). */
 export async function recalculate(userId: string, id: string, manual?: ManualLine[], notes?: string | null): Promise<Outcome> {
   const s = await prisma.partnerStatement.findUnique({ where: { id } })
-  if (!s) return fail('NOT_FOUND', 'Statement not found')
-  if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can change — an approved statement is frozen')
+  if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
+  if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can change — an approved statement is frozen · المسودة بس اللي تتعدّل — الكشف المعتمد متقفل')
   const lines = manual ?? ((s.manualLines ?? []) as unknown as ManualLine[])
-  for (const l of lines) if (!l.label?.trim() || !(Number(l.amount) >= 0)) return fail('INVALID', 'Each manual line needs a name and an amount')
+  for (const l of lines) if (!l.label?.trim() || !(Number(l.amount) >= 0)) return fail('INVALID', 'Each manual line needs a name and an amount · كل سطر يدوي محتاج اسم ومبلغ')
   const c = await calculate(s.partnerId, s.campusId, s.periodFrom, s.periodTo, lines)
-  if (!c) return fail('INVALID', 'There is no active deal for this period')
+  if (!c) return fail('INVALID', 'There is no active deal for this period · مفيش اتفاق شغال في الفترة دي')
   await prisma.partnerStatement.update({
     where: { id },
     data: {
@@ -157,8 +157,8 @@ async function approveStatementOnce(userId: string, id: string): Promise<Outcome
 
 export async function deleteDraft(userId: string, id: string): Promise<Outcome> {
   const s = await prisma.partnerStatement.findUnique({ where: { id } })
-  if (!s) return fail('NOT_FOUND', 'Statement not found')
-  if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can be deleted')
+  if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
+  if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can be deleted · المسودة بس اللي تتمسح')
   await prisma.partnerStatement.delete({ where: { id } })
   await audit(userId, 'DELETE', id, { number: s.number })
   return { ok: true, value: null }
@@ -172,13 +172,13 @@ export async function addPayment(userId: string, id: string, p: PaymentInput): P
 
 async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string }>> {
   const s = await prisma.partnerStatement.findUnique({ where: { id }, include: { payments: true } })
-  if (!s) return fail('NOT_FOUND', 'Statement not found')
+  if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
   if (!OPEN.includes(s.status)) return fail('CONFLICT', s.status === 'DRAFT' ? 'Approve the statement first' : 'This statement is closed')
   const pays = s.payments.map(toPay)
   const problem = paymentProblem(Number(s.totalDue), pays, { direction: p.direction, amount: p.amount })
   if (problem) return fail('INVALID', problem)
   const paidAt = new Date(p.paidAt)
-  if (Number.isNaN(paidAt.getTime())) return fail('INVALID', 'Choose the payment date')
+  if (Number.isNaN(paidAt.getTime())) return fail('INVALID', 'Choose the payment date · اختار تاريخ الدفع')
   const status = statusAfterPayments(Number(s.totalDue), [...pays, { direction: p.direction, amount: p.amount }])
   await prisma.$transaction([
     prisma.partnerStatementPayment.create({ data: { statementId: id, direction: p.direction, amount: p.amount, method: p.method.trim(), paidAt, reference: p.reference?.trim() || null, note: p.note?.trim() || null, recordedById: userId } }),

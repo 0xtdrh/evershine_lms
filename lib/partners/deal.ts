@@ -180,10 +180,10 @@ export function termsProblem(d: Pick<Deal, 'terms' | 'period' | 'components'>): 
   if (terms.length > 6) return 'At most 6 terms · 6 ترمات بالكتير'
   for (const t of terms) {
     if (!t.name?.trim()) return 'Each term needs a name · كل ترم محتاج اسم'
-    if (!DAY_RE.test(t.from) || !DAY_RE.test(t.to) || t.to < t.from) return `Check the dates of «${t.name}» · راجع تواريخ «${t.name}»`
+    if (!DAY_RE.test(t.from) || !DAY_RE.test(t.to) || t.to < t.from) return `Check the dates of a term · راجع تواريخ «${t.name}»`
   }
   const sorted = [...terms].sort((a, b) => a.from.localeCompare(b.from))
-  for (let i = 1; i < sorted.length; i++) if (sorted[i].from <= sorted[i - 1].to) return `«${sorted[i - 1].name}» and «${sorted[i].name}» overlap · الترمين بيتداخلوا`
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].from <= sorted[i - 1].to) return `Two terms overlap · «${sorted[i - 1].name}» و«${sorted[i].name}» بيتداخلوا`
   return null
 }
 
