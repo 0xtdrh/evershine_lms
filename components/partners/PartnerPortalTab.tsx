@@ -217,10 +217,11 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
                 </span>
               )}
               {u.role === 'VIEWER' && (
-                <span className="w-full text-xs text-slate-600">{L('Sees: ', 'بيشوف: ')}<b>{u.groups?.length ? u.groups.map((g) => g.name).join('، ') : L('every class', 'كل الفصول')}</b></span>
+                <span className="w-full text-xs text-slate-600">{L('Sees: ', 'بيشوف: ')}<b>{u.groups?.length ? u.groups.map((g) => g.name).join('، ') : L('no class yet', 'ولا فصل لسه')}</b></span>
               )}
               {canEdit && pickFor?.id === u.id && (
                 <span className="flex w-full flex-wrap items-center gap-1">
+                  {data.groups.length > 1 && (() => { const every = data.groups.every((g) => pickFor.ids.includes(g.id)); return <button type="button" onClick={() => setPickFor({ ...pickFor, ids: every ? [] : data.groups.map((g) => g.id) })} className="rounded-full border border-blue-300 px-2 py-0.5 text-xs font-semibold text-blue-700">{every ? L('Clear all', 'شيل الكل') : L('All', 'الكل')}</button> })()}
                   {data.groups.map((g) => {
                     const on = pickFor.ids.includes(g.id)
                     return <button key={g.id} type="button" aria-pressed={on} onClick={() => setPickFor({ ...pickFor, ids: on ? pickFor.ids.filter((x) => x !== g.id) : [...pickFor.ids, g.id] })} className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-blue-500 bg-blue-50 font-semibold text-blue-800' : 'border-slate-200 bg-white text-slate-700'}`}>{g.name}</button>

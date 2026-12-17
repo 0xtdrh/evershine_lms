@@ -13,7 +13,7 @@
 export const COLLECTORS = ['TECHNOVA', 'PARTNER', 'INSTITUTION'] as const
 export type Collector = (typeof COLLECTORS)[number]
 
-export const COMPONENT_KINDS = ['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM'] as const
+export const COMPONENT_KINDS = ['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM', 'PER_STUDENT_TERM'] as const
 export type ComponentKind = (typeof COMPONENT_KINDS)[number]
 
 export interface DealComponent {
@@ -33,7 +33,12 @@ export interface Deal {
   extras?: DealExtra[] | null
   countPartnerCancelled: boolean
   period: 'MONTH' | 'TERM'
+  /** schools part د (owner 16/12: «تواريخ الترم: إحنا»): the terms of the deal, set by TechNova; a statement picks one */
+  terms?: DealTerm[] | null
 }
+
+/** One term of a deal (dates YYYY-MM-DD, both days included). */
+export interface DealTerm { name: string; from: string; to: string }
 
 /** What happened in the period (gathered from the system by lib/partners/statements). */
 export interface DealFacts {
@@ -56,6 +61,8 @@ export interface DealFacts {
    * partner collecting, the partner only owes TechNova's share MINUS what TechNova already has; missing = 0 (old behaviour).
    */
   technovaHeld?: number
+  /** schools part د: how many of the deal's terms the period covers (missing = 1) */
+  terms?: number
 }
 
 export interface DealLine { label: string; labelAr: string; quantity: number; rate: number; amount: number; payer: 'TECHNOVA' | 'PARTNER' }
@@ -71,6 +78,7 @@ export const KIND_LABELS: Record<ComponentKind, { en: string; ar: string }> = {
   PER_STUDENT_MONTH: { en: 'Per student per month', ar: 'على كل طالب في الشهر' },
   PER_GROUP_MONTH: { en: 'Per group per month', ar: 'على كل جروب في الشهر' },
   PER_TERM: { en: 'Amount per term', ar: 'مبلغ للترم' },
+  PER_STUDENT_TERM: { en: 'Per student per term', ar: 'على كل طالب في الترم' },
   MINIMUM: { en: 'Guaranteed minimum', ar: 'حد أدنى مضمون' },
 }
 
@@ -120,6 +128,8 @@ export function computeDeal(deal: Deal, f: DealFacts): DealResult {
       case 'PER_STUDENT_MONTH': lines.push({ label: L.en, labelAr: L.ar, quantity: f.students * months, rate: v, amount: r2(f.students * months * v), payer: sharePayer }); break
       case 'PER_GROUP_MONTH': lines.push({ label: L.en, labelAr: L.ar, quantity: f.groups * months, rate: v, amount: r2(f.groups * months * v), payer: sharePayer }); break
       case 'PER_TERM': lines.push({ label: L.en, labelAr: L.ar, quantity: 1, rate: v, amount: r2(v), payer: sharePayer }); break
+      // schools part د: the real children of the term (attended at least once) × the price, once per term the period covers
+      case 'PER_STUDENT_TERM': { const n = f.students * Math.max(1, f.terms ?? 1); lines.push({ label: L.en, labelAr: L.ar, quantity: n, rate: v, amount: r2(n * v), payer: sharePayer }); break }
       case 'MINIMUM': minimum = Math.max(minimum ?? 0, v); break
     }
   }
@@ -159,7 +169,34 @@ export function dealProblem(d: Deal): string | null {
   }
   if (d.collector === 'INSTITUTION' && d.components.some((c) => c.kind === 'PERCENT')) return 'With the institution paying there is no parents’ revenue to take a percentage of'
   for (const e of d.extras ?? []) if (!e.label?.trim() || !(Number(e.amount) >= 0)) return 'Each extra needs a name and an amount'
+  return termsProblem(d)
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+/** schools part د: terms need a name and real dates, never overlap; a «per student per term» piece needs a term deal. */
+export function termsProblem(d: Pick<Deal, 'terms' | 'period' | 'components'>): string | null {
+  const terms = d.terms ?? []
+  if (d.components.some((c) => c.kind === 'PER_STUDENT_TERM') && d.period !== 'TERM') return 'A «per student per term» piece needs a deal by term · «على كل طالب في الترم» محتاجة اتفاق بالترم'
+  if (terms.length > 6) return 'At most 6 terms · 6 ترمات بالكتير'
+  for (const t of terms) {
+    if (!t.name?.trim()) return 'Each term needs a name · كل ترم محتاج اسم'
+    if (!DAY_RE.test(t.from) || !DAY_RE.test(t.to) || t.to < t.from) return `Check the dates of «${t.name}» · راجع تواريخ «${t.name}»`
+  }
+  const sorted = [...terms].sort((a, b) => a.from.localeCompare(b.from))
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].from <= sorted[i - 1].to) return `«${sorted[i - 1].name}» and «${sorted[i].name}» overlap · الترمين بيتداخلوا`
   return null
+}
+
+/** schools part د: how many of the deal's terms a period [from, to] covers (a term counts when the period holds most of it). */
+export function termsCovered(terms: DealTerm[] | null | undefined, from: string, to: string): number {
+  let n = 0
+  for (const t of terms ?? []) {
+    const a = t.from > from ? t.from : from, b = t.to < to ? t.to : to
+    if (a > b) continue
+    const len = (x: string, y: string) => (Date.parse(y) - Date.parse(x)) / 86_400_000 + 1
+    if (len(a, b) * 2 > len(t.from, t.to)) n++
+  }
+  return n
 }
 
 /** Months between two dates for a statement (a calendar month = 1; never less than 1). */

@@ -59,13 +59,13 @@ export const dealSchema = z.object({
   contractId: z.string().max(40).optional().nullable(),
   collector: z.enum(['TECHNOVA', 'PARTNER', 'INSTITUTION']),
   components: z.array(z.object({
-    kind: z.enum(['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM']),
+    kind: z.enum(['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM', 'PER_STUDENT_TERM']),
     value: z.coerce.number().min(0).max(10_000_000),
     base: z.enum(['NET', 'GROSS']).optional(),
     hoursPerSession: z.coerce.number().min(0.25).max(12).optional(),
   })).min(1, 'Add at least one piece to the deal').max(10),
   oneToOneComponents: z.array(z.object({
-    kind: z.enum(['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM']),
+    kind: z.enum(['PERCENT', 'FIXED_MONTHLY', 'PER_SESSION', 'PER_HOUR', 'PER_STUDENT_MONTH', 'PER_GROUP_MONTH', 'PER_TERM', 'MINIMUM', 'PER_STUDENT_TERM']),
     value: z.coerce.number().min(0).max(10_000_000),
     base: z.enum(['NET', 'GROSS']).optional(),
     hoursPerSession: z.coerce.number().min(0.25).max(12).optional(),
@@ -78,6 +78,8 @@ export const dealSchema = z.object({
   })).max(10).optional().nullable(),
   countPartnerCancelled: z.boolean().optional(),
   period: z.enum(['MONTH', 'TERM']).optional(),
+  // schools part د: term dates (we set them)
+  terms: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().regex(DATE), to: z.string().regex(DATE) })).max(6).optional().nullable(),
   validFrom: z.string().regex(DATE, 'Choose the start date'),
   validTo: z.union([z.string().regex(DATE), z.literal('')]).optional().nullable(),
   notes: opt(2000),

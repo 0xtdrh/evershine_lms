@@ -123,7 +123,7 @@ export async function setGroupProgramme(partnerId: string, groupId: string, prog
 // ── the partner's people ─────────────────────────────────────────────────────
 export interface PersonInput { name?: unknown; phone?: unknown; email?: unknown; role?: unknown; groups?: unknown }
 
-/** Schools part ج (owner 16/12): the classes a VIEWER (a class teacher) may see — only this partner's own classes; [] = every class. */
+/** Schools part ج (owner 16/12): the classes a VIEWER (a class teacher) may see — only this partner's own classes; [] = no class (owner 17/12). */
 async function setPersonGroups(byUserId: string, partnerId: string, userId: string, raw: unknown): Promise<string | null> {
   if (!Array.isArray(raw)) return 'Choose the classes · اختار الفصول'
   const want = [...new Set(raw.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 40))].slice(0, 60)

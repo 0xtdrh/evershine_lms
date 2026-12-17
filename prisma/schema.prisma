@@ -5704,6 +5704,8 @@ model PartnerDeal {
   countPartnerCancelled Boolean   @default(true)
   /// MONTH / TERM
   period                String    @default("MONTH") @db.VarChar(8)
+  /// schools part د (17/12): [{ name, from, to }] term dates set by TechNova (TERM deals); null = none
+  terms                 Json?
   validFrom             DateTime  @db.Date
   validTo               DateTime? @db.Date
   notes                 String?   @db.Text

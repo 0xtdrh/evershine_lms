@@ -74,10 +74,11 @@ export async function portalLog(ctx: PortalCtx, action: string, detail?: string 
   } catch (err) { console.error('[partner-portal] log failed', err) }
 }
 
-/** Schools part ج (owner 16/12): a VIEWER («متابع», e.g. a class teacher) given some classes sees only those; null = every class
+/** Schools part ج (owner 16/12): a VIEWER («متابع», e.g. a class teacher) given some classes sees only those; [] = no class at all (owner 17/12)
  *  (a manager / coordinator, staff looking, or a viewer with no classes given yet). */
 export async function viewerGroups(ctx: Pick<PortalCtx, 'role' | 'preview' | 'userId'>): Promise<string[] | null> {
   if (ctx.role !== 'VIEWER' || ctx.preview) return null
   const given = await prisma.userGroupAccess.findMany({ where: { userId: ctx.userId }, select: { classSectionId: true } })
-  return given.length ? given.map((g) => g.classSectionId) : null
+  // owner 17/12: a class teacher with no class given sees NO class (was: every class) until the manager picks his classes
+  return given.map((g) => g.classSectionId)
 }

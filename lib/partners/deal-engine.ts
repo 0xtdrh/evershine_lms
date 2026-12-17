@@ -5,7 +5,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { computeDeal, dealProblem, mergeOneToOne, periodMonths, pickDeal, type Deal, type DealComponent, type DealExtra, type DealFacts } from './deal'
+import { computeDeal, dealProblem, mergeOneToOne, periodMonths, pickDeal, termsCovered, type Deal, type DealComponent, type DealExtra, type DealFacts, type DealTerm } from './deal'
 
 type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; code: 'NOT_FOUND' | 'INVALID'; message: string }
 const fail = (code: 'NOT_FOUND' | 'INVALID', message: string): Outcome<never> => ({ ok: false, code, message })
@@ -16,7 +16,7 @@ export interface DealInput {
   /** a02 M3: own pieces for One-to-One; empty = counted with the groups */
   oneToOneComponents?: DealComponent[] | null
   title: string; campusId?: string | null; contractId?: string | null; collector: Deal['collector']; components: DealComponent[]; extras?: DealExtra[] | null
-  countPartnerCancelled?: boolean; period?: Deal['period']; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
+  countPartnerCancelled?: boolean; period?: Deal['period']; terms?: DealTerm[] | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
 }
 
 export async function listDeals(partnerId: string) {
@@ -28,7 +28,7 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   if (!partner) return fail('NOT_FOUND', 'Partner not found')
   if (input.campusId && !partner.places.some((p) => p.id === input.campusId)) return fail('INVALID', 'This place is not one of the partner places')
   if (input.contractId && !partner.contracts.some((c) => c.id === input.contractId)) return fail('INVALID', 'This contract is not one of the partner contracts')
-  const deal: Deal = { collector: input.collector, components: input.components, extras: input.extras ?? [], countPartnerCancelled: input.countPartnerCancelled ?? true, period: input.period ?? 'MONTH' }
+  const deal: Deal = { collector: input.collector, components: input.components, extras: input.extras ?? [], countPartnerCancelled: input.countPartnerCancelled ?? true, period: input.period ?? 'MONTH', terms: input.period === 'TERM' ? (input.terms ?? []).map((t) => ({ name: t.name.trim(), from: t.from, to: t.to })) : [] }
   const problem = dealProblem(deal)
   if (problem) return fail('INVALID', problem)
   const validFrom = new Date(input.validFrom)
@@ -37,7 +37,7 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   const data = {
     title: input.title.trim(), campusId: input.campusId || null, contractId: input.contractId || null, collector: deal.collector,
     oneToOneComponents: (input.oneToOneComponents?.length ? input.oneToOneComponents : Prisma.DbNull) as unknown as Prisma.InputJsonValue, components: deal.components as unknown as Prisma.InputJsonValue, extras: (deal.extras ?? []) as unknown as Prisma.InputJsonValue,
-    countPartnerCancelled: deal.countPartnerCancelled, period: deal.period, validFrom, validTo, notes: input.notes?.trim() || null,
+    countPartnerCancelled: deal.countPartnerCancelled, period: deal.period, terms: (deal.terms?.length ? deal.terms : Prisma.DbNull) as unknown as Prisma.InputJsonValue, validFrom, validTo, notes: input.notes?.trim() || null,
     ...(input.isActive !== undefined && { isActive: input.isActive }),
   }
   const row = id
@@ -109,10 +109,14 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
   }
 }
 
-const asDeal = (d: { collector: string; components: unknown; extras: unknown; countPartnerCancelled: boolean; period: string }): Deal => ({
+const asDeal = (d: { collector: string; components: unknown; extras: unknown; countPartnerCancelled: boolean; period: string; terms?: unknown }): Deal => ({
   collector: d.collector as Deal['collector'], components: (d.components ?? []) as DealComponent[], extras: (d.extras ?? []) as DealExtra[],
-  countPartnerCancelled: d.countPartnerCancelled, period: d.period === 'TERM' ? 'TERM' : 'MONTH',
+  countPartnerCancelled: d.countPartnerCancelled, period: d.period === 'TERM' ? 'TERM' : 'MONTH', terms: Array.isArray(d.terms) ? (d.terms as DealTerm[]) : [],
 })
+
+/** schools part د: a term deal counts the terms the period covers (no terms written = 1). */
+const withTerms = <T extends DealFacts>(deal: Deal, facts: T, from: Date, to: Date): T =>
+  deal.period === 'TERM' && deal.terms?.length ? { ...facts, terms: termsCovered(deal.terms, day(from), day(to)) } : facts
 
 /** Live calculation for one deal over a period (nothing is saved). */
 /**
@@ -122,10 +126,11 @@ const asDeal = (d: { collector: string; components: unknown; extras: unknown; co
 export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneComponents?: unknown }, campusIds: string[], from: Date, to: Date) {
   const own = Array.isArray(d.oneToOneComponents) && d.oneToOneComponents.length ? (d.oneToOneComponents as DealComponent[]) : null
   if (!own) {
-    const facts = await dealFacts(campusIds, from, to)
+    const facts = withTerms(asDeal(d), await dealFacts(campusIds, from, to), from, to)
     return { facts, result: computeDeal(asDeal(d), facts) }
   }
-  const [main, one] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP'), dealFacts(campusIds, from, to, 'ONE_TO_ONE')])
+  const [main0, one0] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP'), dealFacts(campusIds, from, to, 'ONE_TO_ONE')])
+  const main = withTerms(asDeal(d), main0, from, to), one = withTerms(asDeal(d), one0, from, to)
   const result = mergeOneToOne(computeDeal(asDeal(d), main), computeDeal({ ...asDeal(d), components: own, extras: [] }, one))
   const facts = {
     ...main, collected: r2(main.collected + one.collected), technovaHeld: r2((main.technovaHeld ?? 0) + (one.technovaHeld ?? 0)), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld,

@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { COLLECTOR_LABELS, COMPONENT_KINDS, KIND_LABELS, type Collector, type ComponentKind, type DealComponent, type DealExtra, type DealLine } from '@/lib/partners/deal'
+import { COLLECTOR_LABELS, COMPONENT_KINDS, KIND_LABELS, type Collector, type ComponentKind, type DealComponent, type DealExtra, type DealLine, type DealTerm } from '@/lib/partners/deal'
 import type { PartnerDetail } from './types'
 import { Calculator, Loader2, Pencil, Plus, Scale, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
@@ -25,7 +25,7 @@ import { MonthInput } from '@/components/ui/month-input'
 
 interface DealRow {
   id: string; title: string; campusId: string | null; contractId: string | null; collector: Collector; components: DealComponent[]; oneToOneComponents?: DealComponent[] | null; extras: DealExtra[] | null
-  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
+  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
 }
 interface Preview {
   from: string; to: string
@@ -206,6 +206,22 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
                 <option value="MONTH">{L('Month', 'شهر')}</option><option value="TERM">{L('Term', 'ترم')}</option>
               </select>
             </div>
+            {f.period === 'TERM' && (
+              /* schools part د (17/12): the term dates — TechNova sets them; a statement picks one */
+              <div className="space-y-2 rounded-lg border border-slate-200 p-2 sm:col-span-3" data-testid="deal-terms">
+                <p className="text-xs font-semibold text-slate-700">{L('Terms (dates of each term)', 'الترمات (تواريخ كل ترم)')}</p>
+                {(f.terms ?? []).map((t, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_9rem_9rem_auto]">
+                    <Input className="h-9" placeholder={L('Name, e.g. First term', 'الاسم، مثلاً الترم الأول')} value={t.name} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+                    <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600 sm:order-last" onClick={() => setF({ ...f, terms: (f.terms ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
+                    <DateInput className="h-9" value={t.from} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} />
+                    <DateInput className="h-9" value={t.to} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} />
+                  </div>
+                ))}
+                {(f.terms ?? []).length < 6 && <Button size="sm" variant="ghost" onClick={() => setF({ ...f, terms: [...(f.terms ?? []), { name: '', from: '', to: '' }] })}><Plus className="me-1 h-4 w-4" />{L('Add term', 'ضيف ترم')}</Button>}
+                <p className="text-xs text-slate-500">{L('«Per student per term» counts the children who attended at least once in the term.', '«على كل طالب في الترم» بتعدّ الأطفال اللي حضروا مرة واحدة على الأقل في الترم.')}</p>
+              </div>
+            )}
             <div className="space-y-1"><Label className="text-xs">{L('From', 'من')}</Label><DateInput className="h-9" value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} /></div>
             <div className="space-y-1"><Label className="text-xs">{L('To (empty = open)', 'لحد (فاضي = مفتوح)')}</Label><DateInput className="h-9" value={f.validTo ?? ''} onChange={(e) => setF({ ...f, validTo: e.target.value || null })} /></div>
             <div className="space-y-1 sm:col-span-3"><Label className="text-xs">{L('Notes', 'ملاحظات')}</Label><Textarea rows={2} value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></div>
