@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
       paidAmount: true,
       status: true,
       proofUrl: true,
+      proofDeclaredAmount: true,
       proofRemarks: true,
       proofUploadedAt: true,
       proofStatus: true,

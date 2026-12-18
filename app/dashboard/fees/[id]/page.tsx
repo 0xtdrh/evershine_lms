@@ -84,6 +84,8 @@ interface FeeInvoice {
   notes?: string
   bankAccounts?: string
   proofUrl?: string
+  /** S1314: what the parent wrote on the receipt (Decimal → string) */
+  proofDeclaredAmount?: string | number | null
   proofStatus?: string
   proofRemarks?: string
   issuedBy: string
@@ -320,6 +322,11 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
     }
 
     const paidNum = verifyPaidAmount ? parseFloat(verifyPaidAmount) : undefined
+    // S1314: the amount on the receipt is needed when the parent did not write one
+    if (verifyAction === 'APPROVE' && !(paidNum && paidNum > 0) && !Number(invoice.proofDeclaredAmount ?? 0)) {
+      notify.error(L('Write the amount on the receipt', 'اكتب المبلغ اللي في الإيصال'))
+      return
+    }
 
     setIsVerifying(true)
     try {
@@ -329,6 +336,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
           action: verifyAction,
           remarks: verifyRemarks || undefined,
           paidAmount: paidNum && paidNum > 0 ? paidNum : undefined,
+          seenProofUrl: invoice.proofUrl ?? undefined,
         }),
       })
       notify.success(verifyAction === 'APPROVE' ? L('The receipt was approved', 'الإيصال اتوافق عليه') : L('The receipt was rejected', 'الإيصال اترفض'))
@@ -1079,7 +1087,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                     min={1}
                     max={balance}
                   />
-                  <p className="text-[11px] text-slate-500">{L('Leave blank for full payment. Enter lesser amount for partial.', 'سيبه فاضي لو المبلغ كله وصل، أو اكتب أقل لو وصل جزء.')}</p>
+                  <p className="text-[11px] text-slate-500">{Number(invoice.proofDeclaredAmount ?? 0) > 0 ? L(`The parent wrote ${Number(invoice.proofDeclaredAmount)} EGP — leave it blank to use it.`, `ولي الأمر كتب ${Number(invoice.proofDeclaredAmount)} ج.م — سيبه فاضي ويتاخد.`) : L('Required: the parent wrote no amount — write what is on the receipt.', 'لازم: ولي الأمر ماكتبش مبلغ — اكتب اللي في الإيصال.')}</p>
                 </div>
               )}
               <div className="space-y-1.5">

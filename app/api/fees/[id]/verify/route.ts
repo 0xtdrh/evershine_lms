@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { paymentErrorResponse, recordPayment } from '@/lib/fees/record-payment'
 import { PROOF_METHOD } from '@/lib/fees/payment-settings'
 import { checkPermission } from '@/lib/rbac'
-import { errors, successResponse } from '@/lib/api-response'
+import { errorResponse, errors, successResponse } from '@/lib/api-response'
+import { proofApprovalProblem } from '@/lib/fees/proof-guard'
 import { z } from 'zod'
 import type { Role, InvoiceStatus } from '@prisma/client'
 import { withMonthLock } from '@/lib/month-close/with-lock'
@@ -16,6 +17,8 @@ const verifyProofSchema = z.object({
   remarks: z.string().max(500).optional(),
   /** Optional: exact amount student paid (for partial approval). Defaults to full remaining balance. */
   paidAmount: z.number().positive('Paid amount must be greater than zero').max(10_000_000).optional(),
+  /** S1314: the receipt picture the staff member looked at (approval refused if it changed) */
+  seenProofUrl: z.string().max(1000).optional(),
 })
 
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -36,7 +39,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   const parsed = verifyProofSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
-  const { action, remarks, paidAmount } = parsed.data
+  const { action, remarks, paidAmount, seenProofUrl } = parsed.data
 
   const invoice = await prisma.feeInvoice.findUnique({
     where: { id: invoiceId },
@@ -51,6 +54,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
       proofRemarks: true,
       classSectionId: true,
       proofDeclaredAmount: true,
+      proofUrl: true,
       student: { select: { userId: true, dueAmount: true } },
     },
   })
@@ -60,6 +64,12 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   if (invoice.status === 'PAID' || invoice.status === 'CANCELLED') return errors.conflict('Invoice is already paid or cancelled')
 
   const remaining = Number(invoice.totalAmount) - Number(invoice.paidAmount)
+
+  // S1314: the same receipt the staff member saw, and an amount when the parent wrote none
+  if (action === 'APPROVE') {
+    const bad = proofApprovalProblem({ seenProofUrl, currentProofUrl: invoice.proofUrl, paidAmount, declaredAmount: invoice.proofDeclaredAmount ? Number(invoice.proofDeclaredAmount) : null })
+    if (bad) return errorResponse(bad.code, bad.message, bad.status)
+  }
 
   if (action === 'APPROVE' && invoice.classSectionId) {
     const group = await prisma.classSection.findUnique({
