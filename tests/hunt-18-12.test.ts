@@ -110,3 +110,15 @@ describe('S1333 / S1340 / S1339 (owner 18/12)', () => {
     expect(read('components/partner-portal/help.tsx')).toContain('data?.contact?.link')
   })
 })
+
+describe('S1336: the change log shows names for person fields', () => {
+  it('finds ids in person fields only and swaps them for names', async () => {
+    const { personValues, withPeople } = await import('@/lib/audit/people')
+    const id = 'cmxsz3m8m00381bbvdpnho6kx'
+    const c = { changed: { approvedById: [null, id], status: ['DRAFT', 'APPROVED'] }, after: { partnerId: id } }
+    expect(personValues(c)).toEqual([id])
+    const out = withPeople(c, new Map([[id, 'مها']])) as { changed: Record<string, unknown[]>; after: Record<string, unknown> }
+    expect(out.changed.approvedById).toEqual([null, 'مها'])
+    expect(out.after.partnerId).toBe(id)
+  })
+})

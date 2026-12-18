@@ -40,8 +40,8 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
   ]
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
-        {tile(L('Partners', 'الشركاء'), `${o.counts.active} / ${o.counts.partners}`)}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        {/* S1335 (owner 18/12): «active partners» is already the first number at the top of the screen — not repeated here */}
         {tile(L('Places', 'الأماكن'), o.counts.places)}
         {tile(L('Running groups', 'جروبات شغالة'), o.counts.activeGroups)}
         {tile(L('Contracts ending', 'عقود قربت تنتهي'), o.counts.endingContracts, o.counts.endingContracts ? 'text-amber-600' : undefined)}
