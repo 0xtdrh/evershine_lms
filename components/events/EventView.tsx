@@ -25,7 +25,7 @@ interface Day { id: string; date: string; start: string; end: string }
 interface Person { id: string; kind: string; name: string; studentId: string | null; days: string[]; pickedUp: boolean; stamped: boolean; certificateId: string | null }
 interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; rating: number | null; ratingNote: string | null; people: Person[] }
 interface Detail {
-  event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; managerName: string; plan: unknown[] | null; safety: unknown[] | null; safetyDoneAt: string | null; lessons: string | null; templateId: string | null; team: (EditorValue['team'][number] & { name: string })[] }
+  event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; inviteOnly?: boolean; managerName: string; plan: unknown[] | null; safety: unknown[] | null; safetyDoneAt: string | null; lessons: string | null; templateId: string | null; team: (EditorValue['team'][number] & { name: string })[] }
   money: { income: number; billed: number } | null
   ratings: { count: number; average: number | null; notes: { name: string; rating: number; note: string }[] }
   bookings: Booking[]
@@ -83,6 +83,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           <div className="min-w-0">
             <p className="text-xs text-slate-500">{KIND_ICON[e.kind]} {KIND_TEXT()[e.kind]} · {PLACE_TEXT()[e.placeKind]}</p>
             <h2 className="text-lg font-bold text-slate-900">{L(e.titleEn, e.titleAr)}</h2>
+            {e.inviteOnly && <p className="text-xs font-semibold text-violet-700">{L('Invite only — a waiting-list workshop (answers and invites are on the waiting-list page)', 'بالدعوة بس — ورشة قائمة الانتظار (الدعوات والردود في صفحة قائمة الانتظار)')}</p>}
             <p className="text-sm text-slate-600">{e.days.map((d) => `${dayText(d.date)} ${d.start}–${d.end}`).join(' · ')}</p>
             {e.managerName && <p className="text-xs text-slate-500">{L('Manager', 'المسؤول')}: {e.managerName}</p>}
             {e.cancelReason && <p className="text-xs text-rose-700">{L('Cancelled', 'اتلغت')}: {e.cancelReason}</p>}

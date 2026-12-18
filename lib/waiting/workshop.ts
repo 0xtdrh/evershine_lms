@@ -2,6 +2,9 @@
  * «ورشة للمستنيين» (docs/design-waiting-list.md, batch 5): one free session for the children of a queue that waits long, so they
  * do not forget us. No group, no invoice, and nobody's place in line changes. The families answer on the waiting card; the desk
  * writes the answer of a family without an account, and ticks who came.
+ * Owner 18/12 («انقلها بالكامل»): each new workshop is also an invite-only EVENT (lib/events/engine.ts makeInviteOnly): «coming» =
+ * a ticket, the door / run sheet / stamp / rating of events work on it, and it may be ONLINE (the link is on the family's events
+ * page). The invite list, the answers and the reminders to the desk stay here.
  */
 import { time12 } from '@/lib/groups/slot-text'
 import { prisma } from '@/lib/prisma'
@@ -12,6 +15,10 @@ import { WaitingError } from './offers'
 import { queueOf, waitingIn, type Queue } from './times'
 import type { WorkshopInput } from './follow-rules'
 
+const events = () => import('@/lib/events/engine')
+const placeText = async (w: { campusId: string; online?: boolean }, ar: boolean) =>
+  w.online ? (ar ? 'أونلاين (اللينك في صفحة الفعاليات بعد ما تقولوا جايين)' : 'online (the link is on your events page once you say you are coming)')
+    : (await prisma.campus.findUnique({ where: { id: w.campusId }, select: { name: true } }))?.name ?? ''
 const missing = () => new WaitingError('NOT_FOUND', 'Workshop not found · الورشة مش موجودة', 404)
 const dayText = (w: { date: string; time: string }, ar: boolean) =>
   `${new Date(`${w.date}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })} ${time12(w.time, ar)}`
@@ -33,12 +40,20 @@ export async function makeWorkshop(user: Who, i: WorkshopInput) {
     // two people of the desk at the same moment: the level's row is the lock
     await tx.$queryRaw`SELECT id FROM Level WHERE id = ${q.levelId} FOR UPDATE`
     if (await tx.waitingWorkshop.count({ where: { ...q, cancelledAt: null, date: { gte: today } } })) throw new WaitingError('EXISTS', 'This queue has a workshop already · الطابور ده ليه ورشة بالفعل')
-    return tx.waitingWorkshop.create({ data: { ...q, title: i.title, date: i.date, time: i.time, minutes: i.minutes, maxKids: i.maxKids ?? null, note: i.note || null, createdById: user.id, guests: { create: ids.map((studentId) => ({ studentId })) } } })
+    return tx.waitingWorkshop.create({ data: { ...q, title: i.title, date: i.date, time: i.time, minutes: i.minutes, maxKids: i.maxKids ?? null, note: i.note || null, online: !!i.online, createdById: user.id, guests: { create: ids.map((studentId) => ({ studentId })) } } })
   })
-  const place = (await prisma.campus.findUnique({ where: { id: q.campusId }, select: { name: true } }))?.name ?? ''
+  // the event of the workshop (after the lock: a second press never makes a second event); if it fails, the workshop goes too
+  try {
+    const eventId = await (await events()).makeInviteOnly(user, { ...i, online: !!i.online }, q.campusId, `WAITING_WORKSHOP:${w.id}`)
+    await prisma.waitingWorkshop.update({ where: { id: w.id }, data: { eventId } })
+  } catch (err) {
+    await prisma.waitingWorkshop.delete({ where: { id: w.id } }).catch(() => null)
+    throw err
+  }
+  const [en, ar] = [await placeText(w, false), await placeText(w, true)]
   const told = await tell(ids, w.id, (child) => ({
-    title: `A free workshop for ${child}: ${w.title}`, message: `${dayText(w, false)}, ${place}. Are you coming? Answer on your home page: ${familyLink()}`,
-    titleAr: `ورشة مجانية لـ ${child}: ${w.title}`, messageAr: `${dayText(w, true)}، ${place}. جايين؟ ردوا من صفحتكم الرئيسية: ${familyLink()}`,
+    title: `A free workshop for ${child}: ${w.title}`, message: `${dayText(w, false)}, ${en}. Are you coming? Answer on your home page: ${familyLink()}`,
+    titleAr: `ورشة مجانية لـ ${child}: ${w.title}`, messageAr: `${dayText(w, true)}، ${ar}. جايين؟ ردوا من صفحتكم الرئيسية: ${familyLink()}`,
   }))
   return { id: w.id, invited: ids.length, told }
 }
@@ -55,7 +70,9 @@ export async function answerWorkshop(i: { id: string; studentId: string; yes: bo
     if (i.yes && !g.coming && w.maxKids && (await tx.waitingWorkshopGuest.count({ where: { workshopId: w.id, coming: true } })) >= w.maxKids) throw new WaitingError('FULL', 'The workshop is full. Your place in line is the same · الورشة كملت. دوركم زي ما هو')
     await tx.waitingWorkshopGuest.update({ where: { id: g.id }, data: { coming: i.yes, answeredAt: new Date(), answeredById: i.userId } })
   })
-  return { coming: i.yes }
+  // the seat in the workshop's event: «coming» = a ticket, «no» frees it
+  const ticket = w.eventId ? await (await events()).seatForInvited(w.eventId, i.studentId, i.userId, i.yes) : null
+  return { coming: i.yes, ticket }
 }
 
 const ours = async (user: Who, id: string) => {
@@ -78,6 +95,7 @@ async function oneChildPerFamily(studentIds: string[]) {
 export async function cancelWorkshop(user: Who, id: string) {
   const w = await ours(user, id)
   const done = await prisma.waitingWorkshop.updateMany({ where: { id, cancelledAt: null, date: { gte: cairoToday() } }, data: { cancelledAt: new Date() } })
+  if (done.count && w.eventId) await (await events()).cancelInviteOnly(w.eventId, user.id, 'WAITING_WORKSHOP_CANCELLED')
   if (done.count) {
     const ids = await oneChildPerFamily(w.guests.filter((g) => g.coming !== false).map((g) => g.studentId))
     const waiting = new Set((await prisma.waitingListEntry.findMany({ where: { studentId: { in: ids }, status: 'WAITING' }, select: { studentId: true } })).map((e) => e.studentId))
@@ -96,6 +114,8 @@ export async function markCame(user: Who, id: string, studentId: string, came: b
   if (w.cancelledAt || w.date > cairoToday()) throw new WaitingError('EARLY', 'Tick who came on the day of the workshop · علّم مين حضر يوم الورشة')
   const r = await prisma.waitingWorkshopGuest.updateMany({ where: { workshopId: id, studentId }, data: { came } })
   if (!r.count) throw missing()
+  // the same check-in as the event's door: the stamp / rating of the event follow it
+  if (w.eventId) await (await events()).invitedCame(w.eventId, studentId, user.id, came)
   return { came }
 }
 
@@ -107,7 +127,7 @@ export async function workshopView(q: Queue) {
   const kids = await prisma.student.findMany({ where: { id: { in: w.guests.map((g) => g.studentId) } }, select: { id: true, firstName: true, lastName: true, fullNameAr: true } })
   const today = cairoToday()
   return {
-    id: w.id, title: w.title, date: w.date, time: w.time, minutes: w.minutes, maxKids: w.maxKids, note: w.note, /** who came can be ticked */ started: w.date <= today, past: w.date < today,
+    id: w.id, title: w.title, date: w.date, time: w.time, minutes: w.minutes, maxKids: w.maxKids, note: w.note, eventId: w.eventId, online: w.online, /** who came can be ticked */ started: w.date <= today, past: w.date < today,
     guests: w.guests.map((g) => { const s = kids.find((k) => k.id === g.studentId); return { studentId: g.studentId, name: s ? s.fullNameAr || `${s.firstName} ${s.lastName}`.trim() : '—', coming: g.coming, came: g.came } }),
   }
 }
@@ -115,7 +135,11 @@ export async function workshopView(q: Queue) {
 /** The coming workshop each of these children is invited to, for the family's waiting card. */
 export async function invitedTo(studentIds: string[]) {
   const rows = await prisma.waitingWorkshopGuest.findMany({ where: { studentId: { in: studentIds }, workshop: { cancelledAt: null, date: { gte: cairoToday() } } }, include: { workshop: true } })
-  return rows.map(({ workshop: w, ...g }) => ({ studentId: g.studentId, campusId: w.campusId, levelId: w.levelId, id: w.id, title: w.title, date: w.date, time: w.time, minutes: w.minutes, note: w.note, coming: g.coming }))
+  const tickets = await (await events()).invitedTickets([...new Set(rows.map((r) => r.workshop.eventId).filter(Boolean) as string[])], studentIds)
+  return rows.map(({ workshop: w, ...g }) => ({
+    studentId: g.studentId, campusId: w.campusId, levelId: w.levelId, id: w.id, title: w.title, date: w.date, time: w.time, minutes: w.minutes, note: w.note, coming: g.coming,
+    online: w.online, /** the event ticket (door / online link on the events page) once the family says «coming» */ ticket: tickets.find((t) => t.eventId === w.eventId && t.studentId === g.studentId)?.ticket ?? null,
+  }))
 }
 
 /**
@@ -132,10 +156,10 @@ export async function inviteLateJoiner(entryId: string): Promise<boolean> {
     const had = await prisma.waitingWorkshopGuest.findUnique({ where: { workshopId_studentId: { workshopId: w.id, studentId: e.studentId } } })
     if (had) return false
     await prisma.waitingWorkshopGuest.create({ data: { workshopId: w.id, studentId: e.studentId } })
-    const place = (await prisma.campus.findUnique({ where: { id: w.campusId }, select: { name: true } }))?.name ?? ''
+    const [en, ar] = [await placeText(w, false), await placeText(w, true)]
     await tell([e.studentId], w.id, (child) => ({
-      title: `A free workshop for ${child}: ${w.title}`, message: `${dayText(w, false)}, ${place}. Are you coming? Answer on your home page: ${familyLink()}`,
-      titleAr: `ورشة مجانية لـ ${child}: ${w.title}`, messageAr: `${dayText(w, true)}، ${place}. جايين؟ ردوا من صفحتكم الرئيسية: ${familyLink()}`,
+      title: `A free workshop for ${child}: ${w.title}`, message: `${dayText(w, false)}, ${en}. Are you coming? Answer on your home page: ${familyLink()}`,
+      titleAr: `ورشة مجانية لـ ${child}: ${w.title}`, messageAr: `${dayText(w, true)}، ${ar}. جايين؟ ردوا من صفحتكم الرئيسية: ${familyLink()}`,
     }))
     return true
   } catch (err) {
@@ -159,9 +183,10 @@ export async function remindWorkshops(now = new Date()): Promise<{ reminded: num
   let reminded = 0, deskTold = 0
   for (const w of list) {
     const sent = await prisma.notification.count({ where: { relatedId: w.id, title: { startsWith: REMIND_EN } } })
-    if (!sent) {
+    // a workshop with its event: the event's own reminders (24 h / 3 h) reach the families with a ticket
+    if (!sent && !w.eventId) {
       const coming = await oneChildPerFamily(w.guests.filter((g) => g.coming === true).map((g) => g.studentId))
-      const place = (await prisma.campus.findUnique({ where: { id: w.campusId }, select: { name: true } }))?.name ?? ''
+      const place = await placeText(w, false)
       reminded += await tell(coming, w.id, (child) => ({
         title: `${REMIND_EN}${w.title}`, message: `${child}'s free workshop is tomorrow, ${dayText(w, false)}, ${place}. See you!`,
         titleAr: `بكرة: ${w.title}`, messageAr: `ورشة ${child} المجانية بكرة، ${dayText(w, true)}، ${place}. مستنيينكم!`,

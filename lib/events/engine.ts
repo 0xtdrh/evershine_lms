@@ -227,6 +227,8 @@ export interface BookInput {
   termsAccepted?: boolean
   byUserId: string | null
   note?: string | null
+  /** booked by the waiting list for an invited child (an invite-only event refuses any other booking) */
+  invited?: boolean
 }
 
 /** Fills the birth dates of the chosen family people (from the family file). */
@@ -251,6 +253,7 @@ const uniqueTicket = async () => {
 export async function book(i: BookInput) {
   const e = await rawEvent(i.eventId)
   if (!e) throw notFound()
+  if (e.inviteOnly && !i.invited) throw new EventsError('INVITE_ONLY', 'This event is for invited children only · الفعالية دي للأطفال المعزومين بس', 403)
   const staff = i.source === 'DESK'
   const now = new Date()
   const open = staff ? e.status === 'PUBLISHED' && lastDay(e).date >= cairoToday() : bookingOpen({ status: e.status as EventStatus }, firstDay(e), now)
@@ -578,6 +581,8 @@ export async function bookingView(id: string) {
     invoice: inv && { id: inv.id, number: inv.challanNumber, total: num(inv.totalAmount), paid: num(inv.paidAmount), status: inv.status },
     mayCancel: b.status !== 'CANCELLED' && familyMayCancel(firstDay(b.event), b.event.cancelHours, new Date()),
     done: b.event.status === 'DONE', rating: b.rating, mayRate: await mayRate(b),
+    /** an online event: the meeting link, only on a confirmed booking */
+    onlineUrl: b.status === 'CONFIRMED' && b.event.placeKind === 'ONLINE' ? b.event.onlineUrl : null,
   }
 }
 
@@ -678,9 +683,10 @@ export async function familyEvents(guardianId: string) {
 }
 
 /** The public page /e/<slug> (prices shown: it is the booking page; the WEBSITE calendar never shows a price). */
-export async function publicEvent(slug: string, o: { preview?: boolean } = {}) {
+export async function publicEvent(slug: string, o: { preview?: boolean; calendar?: boolean } = {}) {
   const e = await prisma.event.findUnique({ where: { slug }, include: FULL })
-  if (!e || (e.status === 'DRAFT' && !o.preview)) throw notFound()
+  // an invite-only event has no public page; its calendar file still works for the invited families (no place / link in it)
+  if (!e || ((e.status === 'DRAFT' || (e.inviteOnly && !o.calendar)) && !o.preview)) throw notFound()
   const [campus, form, left] = await Promise.all([
     e.campusId ? prisma.campus.findUnique({ where: { id: e.campusId }, select: { name: true, address: true } }) : null,
     e.formId ? prisma.formDef.findUnique({ where: { id: e.formId }, select: { slug: true } }) : null,
@@ -789,6 +795,7 @@ export async function eventsInRange(user: Who, from: string, to: string) {
 export async function inviteFamilies(user: Who, id: string) {
   const e = await eventFor(user, id)
   if (e.status !== 'PUBLISHED') throw new EventsError('STATE', 'Publish the event first · انشر الفعالية الأول', 409)
+  if (e.inviteOnly) throw new EventsError('INVITE_ONLY', 'Only the invited children are told about this event · الفعالية دي بيتبلّغ بيها المعزومين بس', 409)
   if (!bookingOpen({ status: 'PUBLISHED' }, firstDay(e), new Date())) throw new EventsError('CLOSED', 'Booking is closed · الحجز اتقفل', 409)
   if (await prisma.notification.findFirst({ where: { type: 'EVENT_INVITE', relatedId: id }, select: { id: true } })) throw new EventsError('SENT', 'The families were told already · العيلات اتبلّغت قبل كده', 409)
   const on = firstDay(e).date
@@ -850,4 +857,71 @@ export async function rateBooking(actor: { userId: string; guardianId: string },
     } catch (err) { console.warn('[EVENT_LOW_RATING]', err) }
   }
   return { rating: v.data.rating }
+}
+
+// ── invite-only events: the waiting-list workshop (owner 18/12 «انقلها بالكامل») ─────────────────────────────────────────
+
+/** Made by the waiting list: a free, published, invite-only event of one day (online or at the queue's place). No booking form. */
+export async function makeInviteOnly(user: Who, w: { title: string; date: string; time: string; minutes: number; maxKids?: number | null; note?: string | null; online?: boolean; meetingUrl?: string | null }, campusId: string, sourceKey: string) {
+  const [h, m] = w.time.split(':').map(Number)
+  const endMin = Math.min(23 * 60 + 59, h * 60 + m + w.minutes)
+  const end = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`
+  const made = await createEvent(user, {
+    kind: 'WORKSHOP', titleEn: w.title, titleAr: w.title, descriptionAr: w.note || null, descriptionEn: w.note || null,
+    placeKind: w.online ? 'ONLINE' : 'BRANCH', campusId, onlineUrl: w.online ? w.meetingUrl : null, audience: 'OURS',
+    maxSeats: w.maxKids ?? null, waitingList: false, cancelHours: 0, showPortal: false, showWebsite: false, photoRule: 'ASK',
+    stamp: true, certificate: false, days: [{ date: w.date, start: w.time, end }], prices: [], team: [],
+  })
+  await prisma.event.update({ where: { id: made.id }, data: { status: 'PUBLISHED', inviteOnly: true, sourceKey: sourceKey.slice(0, 80), campusId } })
+  return made.id
+}
+
+/** The child's live booking in an invite-only event (one child per booking). */
+async function invitedBooking(eventId: string, studentId: string) {
+  const a = await prisma.eventAttendee.findFirst({ where: { eventId, studentId, booking: { status: { not: 'CANCELLED' } } }, select: { id: true, bookingId: true, booking: { select: { ticket: true } } } })
+  return a
+}
+
+/** «Coming» books a seat (a ticket for the door); «not coming» frees it. Quiet: the waiting list tells the family itself. */
+export async function seatForInvited(eventId: string, studentId: string, userId: string, yes: boolean) {
+  const had = await invitedBooking(eventId, studentId)
+  if (!yes) {
+    if (had) await cancelBookingRow(had.bookingId, userId, { system: true, why: 'NOT_COMING' })
+    return null
+  }
+  if (had) return had.booking.ticket
+  const g = await prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, guardians: { select: { id: true }, take: 1 } } })
+  if (!g?.guardians.length) return null
+  const b = await book({ eventId, guardianId: g.guardians[0].id, people: [{ studentId, name: g.firstName }], source: 'DESK', byUserId: userId, invited: true, termsAccepted: true })
+  return b?.ticket ?? null
+}
+
+/** The desk ticks who came from the waiting list: the same check-in as the door (a child with no booking gets one first). */
+export async function invitedCame(eventId: string, studentId: string, userId: string, came: boolean) {
+  const e = await rawEvent(eventId)
+  const day = e?.days.find((d) => d.date === cairoToday()) ?? e?.days[0]
+  if (!e || !day) return
+  let a = await invitedBooking(eventId, studentId)
+  if (!a && came) { await seatForInvited(eventId, studentId, userId, true); a = await invitedBooking(eventId, studentId) }
+  if (!a) return
+  const people = await prisma.eventAttendee.findMany({ where: { bookingId: a.bookingId, studentId }, select: { id: true } })
+  for (const p of people) {
+    if (came) await prisma.eventCheckin.upsert({ where: { attendeeId_dayId: { attendeeId: p.id, dayId: day.id } }, create: { attendeeId: p.id, dayId: day.id, byId: userId }, update: {} })
+    else await prisma.eventCheckin.deleteMany({ where: { attendeeId: p.id, dayId: day.id } })
+  }
+}
+
+/** Cancelled from the waiting list (which tells the families): the event and its seats, quietly. */
+export async function cancelInviteOnly(eventId: string, userId: string, reason: string) {
+  const done = await prisma.event.updateMany({ where: { id: eventId, status: { in: ['DRAFT', 'PUBLISHED'] } }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason.slice(0, 300) } })
+  if (!done.count) return
+  const open = await prisma.eventBooking.findMany({ where: { eventId, status: { not: 'CANCELLED' } }, select: { id: true } })
+  for (const b of open) await cancelBookingRow(b.id, userId, { system: true, why: 'EVENT_CANCELLED' })
+}
+
+/** The tickets of these children in these invite-only events (the waiting card shows them). */
+export async function invitedTickets(eventIds: string[], studentIds: string[]) {
+  if (!eventIds.length || !studentIds.length) return []
+  const rows = await prisma.eventAttendee.findMany({ where: { eventId: { in: eventIds }, studentId: { in: studentIds }, booking: { status: { not: 'CANCELLED' } } }, select: { eventId: true, studentId: true, booking: { select: { ticket: true } } } })
+  return rows.map((r) => ({ eventId: r.eventId, studentId: r.studentId!, ticket: r.booking.ticket }))
 }

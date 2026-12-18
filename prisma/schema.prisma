@@ -3925,6 +3925,10 @@ model WaitingWorkshop {
   cancelledAt DateTime?
   createdById String    @db.VarChar(40)
   createdAt   DateTime  @default(now())
+  /// owner 18/12: the workshop is an invite-only Event (ticket, door, stamp, certificate, rating); null = made before that
+  eventId     String?   @db.VarChar(40)
+  /// online workshop: the link reaches the families who said «coming» (on their events page)
+  online      Boolean   @default(false)
 
   guests WaitingWorkshopGuest[]
 
@@ -8396,6 +8400,8 @@ model Event {
   managerUserId String?   @db.VarChar(40)
   /// where it came from: WAITING_WORKSHOP:<id> (the old waiting-list workshop), TEMPLATE:<id> later
   sourceKey     String?   @db.VarChar(80)
+  /// only invited children book it (a waiting-list workshop): hidden from families, the website and the public page
+  inviteOnly    Boolean   @default(false)
   /// batch 2: made from this template (its version then) + its pieces copied (the run sheet), the safety list ticked before the start
   templateId    String?   @db.VarChar(40)
   templateVer   Int?
