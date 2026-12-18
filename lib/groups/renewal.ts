@@ -133,6 +133,10 @@ export async function respondRenewal(input: {
     return { ok: true, status: 'NO', earlyDiscount: false }
   }
   if (input.answer === 'NO' && !input.reason) return { ok: false, status: 400, message: 'Choose why the student is not continuing' }
+  // hunt 18/12: a child who already left the group (refunded, excluded, moved) cannot renew it — a YES would give a discount
+  if (input.answer === 'YES' && !(await prisma.studentEnrollment.count({ where: { studentId: r.studentId, classSectionId: r.classSectionId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } } }))) {
+    return { ok: false, status: 409, message: 'The student is no longer in this group · الطالب مبقاش في الجروب ده' }
+  }
 
   let discountAssignmentId = r.discountAssignmentId
   let earlyDiscount = false
@@ -142,7 +146,8 @@ export async function respondRenewal(input: {
     // "Early" = before the cycle's last session has been held.
     if (rules.earlyRenewalTypeId && p && p.held < p.per) {
       const type = await prisma.discountType.findUnique({ where: { id: rules.earlyRenewalTypeId } })
-      if (type?.isActive) {
+      const { typeIsValidNow } = await import('@/lib/discounts/engine')
+      if (type && typeIsValidNow(type)) { // hunt 18/12: dates of the discount count too
         const a = await prisma.discountAssignment.create({
           data: {
             discountTypeId: type.id,

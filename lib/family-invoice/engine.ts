@@ -78,7 +78,7 @@ export async function payFamily(guardianId: string, v: { amount: number; method:
 /** The family receipt: the payments of one family reference. */
 export async function familyReceipt(ref: string) {
   const pays = await prisma.feePayment.findMany({
-    where: { transactionId: ref },
+    where: { transactionId: ref, status: 'COMPLETED' }, // hunt 18/12: a voided line is not money received
     orderBy: { createdAt: 'asc' },
     select: { id: true, amount: true, receiptNumber: true, paymentMethod: true, paymentDate: true, invoice: { select: { challanNumber: true, month: true, studentId: true, student: { select: { firstName: true, lastName: true, guardians: { select: { id: true } } } } } } },
   }) as unknown as { id: string; amount: unknown; receiptNumber: string | null; paymentMethod: string; paymentDate: Date; invoice: { challanNumber: string; month: string; studentId: string; student: { firstName: string; lastName: string; guardians: { id: string }[] } } }[]

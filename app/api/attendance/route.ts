@@ -30,7 +30,12 @@ export async function GET(request: NextRequest) {
 
   const { page, limit, classId, studentId, shift, date, startDate, endDate, status } = parsed.data
 
+  // hunt 18/12: the old attendance table is limited to the students this person may see
+  const { requestPlaces } = await import('@/lib/places/server')
+  const { studentWhere } = await import('@/lib/places/rules')
+  const sw = studentWhere(await requestPlaces(session.user))
   const where = {
+    student: sw,
     ...(classId && { classId }),
     ...(studentId && { studentId }),
     ...(shift && { shift }),

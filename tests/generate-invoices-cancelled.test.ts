@@ -23,7 +23,7 @@ describe('generateMissingCycleInvoices and cancelled invoices (final test C10)',
   it('only a live invoice counts as "already billed": the lookup ignores CANCELLED ones', async () => {
     findFirst.mockResolvedValue(null)
     await generateMissingCycleInvoices('g1', 'u1')
-    expect(findFirst).toHaveBeenCalledWith({ where: { studentId: 's1', classSectionId: 'g1', cycleNumber: 1, status: { not: 'CANCELLED' } } })
+    expect(findFirst).toHaveBeenCalledWith({ where: { studentId: 's1', classSectionId: 'g1', cycleNumber: 1, status: { not: 'CANCELLED' } }, select: { id: true, paidAmount: true, refundedAmount: true } })
   })
 
   it('a group waiting to be complete is never billed (owner 13/12)', async () => {
@@ -44,5 +44,13 @@ describe('generateMissingCycleInvoices and cancelled invoices (final test C10)',
     const r = await generateMissingCycleInvoices('g1', 'u1')
     expect(r).toEqual({ generated: 0, skipped: 1 })
     expect(createCycleInvoice).not.toHaveBeenCalled()
+  })
+
+  it('hunt 18/12: an invoice whose money was all refunded no longer covers the month — the student brought back is billed', async () => {
+    findFirst.mockResolvedValue({ id: 'inv-refunded', paidAmount: 500, refundedAmount: 500 })
+    const r = await generateMissingCycleInvoices('g1', 'u1')
+    expect(r.generated).toBe(1)
+    findFirst.mockResolvedValue({ id: 'inv-part', paidAmount: 500, refundedAmount: 200 })
+    expect((await generateMissingCycleInvoices('g1', 'u1')).skipped).toBe(1)
   })
 })

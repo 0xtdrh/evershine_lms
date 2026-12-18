@@ -27,7 +27,7 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
   if (!w) return errors.notFound('Request')
   const s = await prisma.student.findUnique({ where: { id: w.studentId }, select: { campusId: true } })
   if (!s || !(await canSeeStudent(session.user, w.studentId))) return errors.forbidden()
-  const r = await decideWithdrawal(id, session.user.id, parsed.data.action === 'approve', parsed.data.reason)
+  const r = await decideWithdrawal(id, session.user.id, parsed.data.action === 'approve', parsed.data.reason, session.user.role)
   if ('message' in r) return r.status === 404 ? errors.notFound('Request') : errors.conflict(r.message)
   return successResponse(r, parsed.data.action === 'approve' ? 'Withdrawal approved' : 'Withdrawal rejected')
 }

@@ -59,8 +59,10 @@ async function isPaidEnough(
   }
   // schools part هـ: the family pays the partner body — never flagged «unpaid» by us
   if (invoice.paidAtPartner) return true
-  if (partialCounts) return Number(invoice.paidAmount) > 0
-  return invoice.status === 'PAID'
+  // hunt 18/12: money given back does not count (a refunded invoice keeps status PAID)
+  const net = Number(invoice.paidAmount) - Number(invoice.refundedAmount ?? 0)
+  if (partialCounts) return net > 0
+  return invoice.status === 'PAID' && net + 0.005 >= Number(invoice.totalAmount)
 }
 
 export async function createCycleInvoice(params: {

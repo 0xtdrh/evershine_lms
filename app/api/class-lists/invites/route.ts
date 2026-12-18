@@ -13,7 +13,8 @@ import { AccountError } from '@/lib/accounts/engine'
 async function placeOk(user: { id: string; role: string }, campusId: string | null | undefined) {
   if (!campusId) return false
   const p = await loadPlaces(user as never)
-  return p.all || p.campusIds.includes(campusId)
+  // hunt 18/12: family codes + list mobiles are a whole-place thing — never for instructors (owner S491: no family numbers)
+  return !p.onlyGroups && (p.all || p.campusIds.includes(campusId))
 }
 
 export async function GET(request: NextRequest) {

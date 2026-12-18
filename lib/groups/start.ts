@@ -45,7 +45,7 @@ export async function groupStart(groupId: string) {
     if (p.countPaidOnly && p.entry !== 'AFTER_PAYMENT') {
       for (const e of enr) {
         const inv = await currentInvoice(e.studentId, groupId)
-        if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) count++
+        if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) count++
       }
     } else count = enr.length
   }
@@ -259,7 +259,7 @@ export async function nextMonthDeadlines() {
     const enr = await prisma.studentEnrollment.findMany({ where: { classSectionId: g.id, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, select: { id: true, studentId: true, status: true, payNoticeStage: true, awaitingSince: true } })
     for (const e of enr) {
       const inv = await currentInvoice(e.studentId, g.id)
-      if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) continue
+      if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) continue
       if (e.status === 'AWAITING_PAYMENT') {
         // seat kept N days after the lock; given up only if someone waits for this group
         if (e.awaitingSince && Date.now() - e.awaitingSince.getTime() > p.nextMonthKeepDays * 86_400_000) {

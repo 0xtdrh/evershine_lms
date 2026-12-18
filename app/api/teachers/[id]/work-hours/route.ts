@@ -11,7 +11,7 @@ import { requireSession } from '@/lib/academic/api-helpers'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { prisma } from '@/lib/prisma'
-import { canSeeTeacher } from '@/lib/places/server'
+import { canSeeTeacherFile } from '@/lib/places/server'
 import { saveTeacherHours, teacherHours, teacherSlots } from '@/lib/teachers/availability'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   const t = await load((await params).id)
   if (!t) return errors.notFound('Instructor')
   const own = t.userId === session.user.id
-  if (!own && !(checkPermission(session.user.role, 'teachers', 'read') && (await canSeeTeacher(session.user, t.id)))) return errors.forbidden()
+  if (!own && !(checkPermission(session.user.role, 'teachers', 'read') && (await canSeeTeacherFile(session.user, t.id)))) return errors.forbidden()
   const [rows, sessions] = await Promise.all([teacherHours(t.id), teacherSlots(t.id)])
   return successResponse({ teacher: { id: t.id, name: `${t.firstName} ${t.lastName}` }, rows, sessions, canEdit: checkPermission(session.user.role, 'teachers', 'update') })
 }
@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
   if (!checkPermission(session.user.role, 'teachers', 'update')) return errors.forbidden()
   const t = await load((await params).id)
   if (!t) return errors.notFound('Instructor')
-  if (!(await canSeeTeacher(session.user, t.id))) return errors.forbidden()
+  if (!(await canSeeTeacherFile(session.user, t.id))) return errors.forbidden()
   const parsed = z.object({ rows: z.array(row).max(60) }).safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   const rows = await saveTeacherHours(t.id, parsed.data.rows!.map((r) => ({ dayOfWeek: r.dayOfWeek!, fromTime: r.fromTime!, toTime: r.toTime!, kind: r.kind, campusId: r.campusId ?? null, onlineOnly: !!r.onlineOnly })))

@@ -51,8 +51,14 @@ export function resolvePolicy(rows: PolicyRow[], w: PolicyWhere, group?: { requi
 }
 
 /** Paid enough to enter / to count: fully paid, nothing to pay, or (instalments allowed) at least the minimum part (none set = any payment). */
-export function paidEnough(inv: { totalAmount: number; paidAmount: number; status: string } | null, installmentsAllowed: boolean, minPartPercent: number | null): boolean {
+export function paidEnough(inv: { totalAmount: number; paidAmount: number; status: string; refundedAmount?: number } | null, installmentsAllowed: boolean, minPartPercent: number | null): boolean {
   if (!inv || inv.status === 'CANCELLED') return false
+  // hunt 18/12: money given back does not count — a fully refunded invoice is not paid
+  const refunded = inv.refundedAmount ?? 0
+  if (refunded > 0) {
+    if (refunded >= inv.paidAmount) return inv.totalAmount <= 0
+    inv = { ...inv, paidAmount: inv.paidAmount - refunded, status: 'PARTIALLY_PAID' }
+  }
   if (inv.totalAmount <= 0 || inv.status === 'PAID' || inv.paidAmount >= inv.totalAmount) return true
   if (!installmentsAllowed || inv.paidAmount <= 0) return false
   return minPartPercent == null ? true : inv.paidAmount + 0.005 >= (inv.totalAmount * minPartPercent) / 100

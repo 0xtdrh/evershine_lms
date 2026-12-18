@@ -297,6 +297,9 @@ async function leaveSeat(studentId: string, g: NonNullable<Awaited<ReturnType<ty
   if (wish === 'OTHER' && toGroupId) {
     const { groupSeats, withSeatLock } = await import('./capacity')
     const placed = await withSeatLock(toGroupId, async () => {
+      // hunt 18/12: the answer may be days old — the chosen group must still run
+      const to = await prisma.classSection.findUnique({ where: { id: toGroupId }, select: { status: true, isActive: true, cancelledAt: true } })
+      if (!to || to.status !== 'ACTIVE' || !to.isActive || to.cancelledAt) return false
       if ((await groupSeats(toGroupId)).full) return false
       const { seatStudent } = await import('./gathering')
       await seatStudent(studentId, toGroupId)

@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { waitingCount } from '@/lib/waiting/count'
 import { errors, successResponse } from '@/lib/api-response'
 import { loadPlaces, teachersOfPlaceWhere } from '@/lib/places/server'
-import { allowsCampus } from '@/lib/places/rules'
+import { wholeCampus } from '@/lib/places/rules'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { prepaidTotal } from '@/lib/wallet/engine'
 
@@ -22,7 +22,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (denied) return denied
   const { id } = await params
   // M0: only branches among the person's places
-  if (!allowsCampus(await loadPlaces(session.user), id)) return errors.forbidden('You can only open your own branch · تقدر تفتح فروعك بس')
+  // hunt 18/12: instructors never see a branch's money / staff list
+  if (!wholeCampus(await loadPlaces(session.user), id)) return errors.forbidden('You can only open your own branch · تقدر تفتح فروعك بس')
 
   const campus = await prisma.campus.findUnique({ where: { id } })
   if (!campus) return errors.notFound('Branch')

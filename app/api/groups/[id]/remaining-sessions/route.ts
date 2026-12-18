@@ -23,6 +23,7 @@ export async function GET(
   if (denied) return denied
 
   const { id } = await params
+  { const { canSeeGroup } = await import('@/lib/places/server'); if (!(await canSeeGroup(session.user, id))) return errors.notFound('Group') } // hunt 18/12
   const sessions = await getRemainingCycleSessions(id)
   if (sessions.length === 0) return errors.notFound('No remaining sessions found for this group\u2019s current cycle')
 

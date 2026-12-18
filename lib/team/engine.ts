@@ -90,7 +90,7 @@ async function staff(from: Date, to: Date) {
   const [crm, bookings, pays, tasks] = await Promise.all([
     prisma.crmContact.findMany({ where: { ownerId: { in: ids }, firstDueAt: range }, select: { ownerId: true, firstDueAt: true, firstContactAt: true, createdAt: true } }),
     prisma.courseBooking.groupBy({ by: ['createdById'], where: { createdById: { in: ids }, createdAt: range }, _count: { _all: true } }),
-    prisma.feePayment.groupBy({ by: ['receivedBy'], where: { receivedBy: { in: ids }, paymentDate: range }, _sum: { amount: true } }),
+    prisma.feePayment.groupBy({ by: ['receivedBy'], where: { status: 'COMPLETED', receivedBy: { in: ids }, paymentDate: range }, _sum: { amount: true } }),
     prisma.workTask.findMany({ where: { assigneeId: { in: ids }, status: 'DONE', doneAt: range }, select: { assigneeId: true, createdById: true, autoKind: true, status: true, doneAt: true, deadlineAt: true, dueDate: true } }).then((r) => r.filter((t) => !selfGiven(t))),
   ])
   const byRole = new Map<string, (Subject & { role: string })[]>()

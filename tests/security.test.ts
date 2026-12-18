@@ -11,7 +11,7 @@ describe('password rules', () => {
   })
   it('families need 8', () => {
     expect(passwordProblem('PARENT', 'abc1234')?.en).toContain('8')
-    expect(passwordProblem('GUARDIAN', 'abcd1234')).toBeNull()
+    expect(passwordProblem('GUARDIAN', 'nour2015x')).toBeNull() // S1320: abcd1234 is now refused as too easy
     expect(passwordProblem('STUDENT', 'onlyletters')).toBeNull()
   })
   it('one repeated character is refused', () => {

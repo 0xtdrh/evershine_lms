@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { checkPermission } from '@/lib/rbac'
-import { canSeeTeacher, forgetPlaces, loadPlaces } from '@/lib/places/server'
+import { canSeeTeacherFile, forgetPlaces, loadPlaces } from '@/lib/places/server'
 import { periodsProblem } from '@/lib/teachers/employment'
 
 const money = z.number().min(0).max(1_000_000).nullable()
@@ -28,7 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (error || !session) return error!
   if (!checkPermission(session.user.role as Role, 'teachers', 'read')) return errors.forbidden()
   const { id } = await params
-  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
+  if (!(await canSeeTeacherFile(session.user as never, id))) return errors.notFound('Instructor')
   const t = await prisma.teacher.findUnique({ where: { id }, select: { campusId: true, userId: true, partnerId: true, user: { select: { allLocations: true } } } })
   if (!t) return errors.notFound('Instructor')
   const [extra, pay, employment] = await Promise.all([
@@ -51,7 +51,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (error || !session) return error!
   if (!checkPermission(session.user.role as Role, 'teachers', 'update')) return errors.forbidden()
   const { id } = await params
-  if (!(await canSeeTeacher(session.user as never, id))) return errors.notFound('Instructor')
+  if (!(await canSeeTeacherFile(session.user as never, id))) return errors.notFound('Instructor')
   const t = await prisma.teacher.findUnique({ where: { id }, select: { userId: true, partnerId: true } })
   if (!t) return errors.notFound('Instructor')
   const parsed = body.safeParse(await req.json().catch(() => null))

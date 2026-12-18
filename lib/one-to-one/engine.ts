@@ -164,8 +164,9 @@ export async function createOneToOne(i: BookInput, actorId: string, opts: { sibl
     await log('FORCE_ROOMS', roomProblem)
   }
   const className = await freeName(i.campusId, nameFor(ordered, level.name))
-  const teacher = await prisma.teacher.findUnique({ where: { id: i.teacherId }, select: { id: true } })
+  const teacher = await prisma.teacher.findUnique({ where: { id: i.teacherId }, select: { id: true, isActive: true } })
   if (!teacher) throw new OneToOneError('Instructor not found', 404)
+  if (!teacher.isActive) throw new OneToOneError('This instructor is stopped · المدرب ده موقوف', 409, 'TEACHER_STOPPED') // hunt 18/12
   // schools part و: the body's own instructor — her body only, qualified for the level (never forced)
   const bodyProblem = await bodyTeacherRefusal(i.teacherId, i.campusId, i.levelId)
   if (bodyProblem) throw new OneToOneError(bodyProblem, 409, 'BODY_TEACHER')

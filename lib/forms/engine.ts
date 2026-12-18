@@ -196,6 +196,9 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
   if (settings.account === 'NONE' || settings.account === 'STAFF') return { guardianId: null, setupPath: null as string | null, people: [] as { memberId?: string; studentId?: string; name: string }[] }
   let guardianId: string | null = null
   let setupPath: string | null = null
+  // hunt 18/12: a visitor NOT signed in who types a mobile that already has an account may be anyone — the answer is
+  // filed under that family (staff see it) but never ADDS children to it; only children already there are matched
+  let strangerOnOld = false
   if (viewer && FAMILY_ROLES.includes(viewer.role)) {
     guardianId = (await prisma.guardian.findUnique({ where: { userId: viewer.userId }, select: { id: true } }))?.id ?? null
   }
@@ -203,7 +206,7 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
   if (!guardianId && contact.phone) {
     const { accountByPhone, staffCreateAccount } = await import('@/lib/accounts/engine')
     const old = await accountByPhone(contact.phone)
-    if (old) guardianId = old.id
+    if (old) { guardianId = old.id; strangerOnOld = true }
     else {
       const owner = formOwner ?? (await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN', isActive: true }, select: { id: true } }))?.id
       if (owner) {
@@ -227,6 +230,7 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
     if (!ch.dob || !ch.gender || !ch.firstName) continue
     const same = existing.find((m) => m.firstName.trim().toLowerCase() === ch.firstName!.trim().toLowerCase() && m.dateOfBirth.toISOString().slice(0, 10) === ch.dob)
     if (same) { people.push({ memberId: same.id, studentId: same.studentId ?? undefined, name: same.firstName }); continue }
+    if (strangerOnOld) continue
     const m = await prisma.familyMember.create({ data: { guardianId, firstName: ch.firstName, lastName: ch.lastName || contact.contact?.lastName || '-', dateOfBirth: new Date(`${ch.dob}T00:00:00Z`), gender: ch.gender, school: ch.school ?? null }, select: { id: true } })
     people.push({ memberId: m.id, name: ch.firstName })
   }

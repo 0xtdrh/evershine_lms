@@ -208,6 +208,19 @@ export const canApproveRefunds = (role: string) => checkPermission(role as never
 
 export type RefundOutcome = { ok: true; refundId: string; status: string; refundNumber: string | null } | { ok: false; status: number; message: string }
 
+/** S1319 (owner 18/12): what may go back as CASH = real money paid on the invoice (staff / proof / online) minus cash already
+ * given back. Money the wallet paid (referral reward, bonus, old refund credit, top-ups) goes back to the wallet only; the
+ * real part can then leave through a normal withdrawal, which never lets the reward out. */
+export async function cashRefundable(invoiceId: string, db: Db = prisma): Promise<number> {
+  const [real, cash] = await Promise.all([
+    db.feePayment.aggregate({ where: { invoiceId, status: 'COMPLETED', source: { not: 'WALLET' } }, _sum: { amount: true } }),
+    db.refund.aggregate({ where: { invoiceId, status: 'APPROVED', method: 'CASH' }, _sum: { amount: true } }),
+  ])
+  return Math.max(0, round2(Number(real._sum.amount ?? 0) - Number(cash._sum.amount ?? 0)))
+}
+
+const cashTooMuch = (max: number) => `Only ${max} EGP of this invoice was paid in real money and can go back as cash; the rest was paid from the wallet and goes back to the wallet · المسموح يرجع كاش ${max} جنيه بس (اللي اتدفع فلوس فعلاً)، والباقي اتدفع من المحفظة ويرجع للمحفظة`
+
 export async function requestRefund(input: {
   invoiceId: string
   amount: number
@@ -225,6 +238,10 @@ export async function requestRefund(input: {
   if (!(amount > 0)) return { ok: false, status: 400, message: 'The amount must be more than zero' }
   if (amount > s.maxRefundable + 0.001) return { ok: false, status: 400, message: `The most that can be refunded is ${s.maxRefundable} EGP` }
   if (input.method === 'CASH' && !input.payoutMethod) return { ok: false, status: 400, message: 'Choose how the money is given back' }
+  if (input.method === 'CASH') {
+    const max = await cashRefundable(s.invoiceId)
+    if (amount > max + 0.001) return { ok: false, status: 400, message: cashTooMuch(max) }
+  }
 
   const refund = await prisma.refund.create({
     data: {
@@ -262,6 +279,7 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
       const amount = Number(r.amount)
       const netPaid = Number(inv.paidAmount) - Number(inv.refundedAmount)
       if (amount > netPaid + 0.001) throw new RefundError(409, 'The invoice no longer has that much paid on it')
+      if (r.method === 'CASH') { const max = await cashRefundable(r.invoiceId, tx); if (amount > max + 0.001) throw new RefundError(409, cashTooMuch(max)) } // S1319
 
       // Guarded update: refundedAmount must still be what we read.
       const upd = await tx.feeInvoice.updateMany({
@@ -291,7 +309,7 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
       await tx.student.update({ where: { id: r.studentId }, data: { paidAmount: Math.max(0, Number(st?.paidAmount ?? 0) - amount) } })
       if (r.withdrawStudent && inv.classSectionId) {
         await tx.studentEnrollment.updateMany({
-          where: { studentId: r.studentId, classSectionId: inv.classSectionId, status: 'ACTIVE' },
+          where: { studentId: r.studentId, classSectionId: inv.classSectionId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, // hunt 18/12: a held seat is let go too
           data: { status: 'WITHDRAWN', withdrawalReason: 'REFUND' },
         })
       }

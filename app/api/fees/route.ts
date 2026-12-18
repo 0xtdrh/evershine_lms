@@ -178,6 +178,8 @@ async function POST_(request: NextRequest) {
 
     const subtotal = items.reduce((sum, item) => sum + item.amount, 0)
     const totalAmount = subtotal - discount + lateFee
+    // hunt 18/12: a discount bigger than the items made a negative invoice (lowered the student's due + the reports)
+    if (totalAmount < 0) return errors.validation({ errors: [{ path: ['discount'], message: 'The discount is bigger than the invoice · الخصم أكبر من الفاتورة' }] } as never)
 
     // WHY 30s timeout: challan generation involves creating invoice + items + audit log
     // Default 5s timeout is too short for slower DB operations; 30s ensures completion

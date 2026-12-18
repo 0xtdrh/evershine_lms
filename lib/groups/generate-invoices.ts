@@ -64,8 +64,12 @@ async function billGroup(classSectionId: string, actingUserId: string, onlyForSt
     // (final test C10, 20/11)
     const existing = await prisma.feeInvoice.findFirst({
       where: { studentId: e.studentId, classSectionId, cycleNumber, status: { not: 'CANCELLED' } },
+      select: { id: true, paidAmount: true, refundedAmount: true },
     })
-    if (existing) {
+    // hunt 18/12: an invoice whose money was all given back (refund + «withdraw from the group») no longer covers the
+    // month — a student brought back gets a new invoice instead of studying for free
+    const fullyRefunded = !!existing && Number(existing.refundedAmount) > 0 && Number(existing.refundedAmount) >= Number(existing.paidAmount)
+    if (existing && !fullyRefunded) {
       skipped++
       continue
     }

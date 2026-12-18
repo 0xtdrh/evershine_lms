@@ -48,15 +48,15 @@ export async function POST(
     return errorResponse('TRANSFERRED', 'This student was moved to another group: move him back from «Move to another group» · الطالب ده اتنقل لجروب تاني: رجّعه من «نقل لجروب تاني»', 409)
   }
   const body = (await request.json().catch(() => ({}))) as { override?: boolean }
-  const seats = await groupSeats(enrollment.classSectionId)
-  if (seats.full && !(body.override && checkPermission(role, 'group_capacity', 'approve'))) {
-    return errorResponse('GROUP_FULL', `The group is full (${seats.count}/${seats.max}) · الجروب كامل (${seats.count}/${seats.max})`, 409)
-  }
-
-  const updated = await prisma.studentEnrollment.update({
-    where: { id },
-    data: { status: 'ACTIVE', withdrawalReason: null },
+  // hunt 18/12: the seat check and the return run one at a time per group (two returns at once overfilled the last seat)
+  const { withSeatLock } = await import('@/lib/groups/capacity')
+  return withSeatLock(enrollment.classSectionId, async () => {
+    const seats = await groupSeats(enrollment.classSectionId)
+    if (seats.full && !(body.override && checkPermission(role, 'group_capacity', 'approve'))) {
+      return errorResponse('GROUP_FULL', `The group is full (${seats.count}/${seats.max}) · الجروب كامل (${seats.count}/${seats.max})`, 409)
+    }
+    const upd = await prisma.studentEnrollment.updateMany({ where: { id, status: 'WITHDRAWN' }, data: { status: 'ACTIVE', withdrawalReason: null } })
+    if (upd.count !== 1) return errors.conflict('This enrollment was already changed · التسجيل ده اتغيّر خلاص')
+    return successResponse(await prisma.studentEnrollment.findUnique({ where: { id } }))
   })
-
-  return successResponse(updated)
 }

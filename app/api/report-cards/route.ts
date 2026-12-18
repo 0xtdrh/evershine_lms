@@ -33,6 +33,8 @@ export async function GET(request: NextRequest) {
     } else {
       const denied = requirePermission(session.user.role as Role, 'grading_engine', 'read')
       if (denied) return denied
+      const { canSeeStudent } = await import('@/lib/places/server') // hunt 18/12
+      if (!(await canSeeStudent(session.user, enrollment.studentId))) return errors.notFound('Enrollment')
     }
 
     const card = await buildReportCardForEnrollment(studentEnrollmentId)
@@ -52,6 +54,7 @@ export async function GET(request: NextRequest) {
     } as never)
   }
 
+  { const { canSeeGroup } = await import('@/lib/places/server'); if (!(await canSeeGroup(session.user, classSectionId))) return errors.notFound('Group') } // hunt 18/12
   const enrollments = await prisma.studentEnrollment.findMany({
     where: {
       classSectionId,
