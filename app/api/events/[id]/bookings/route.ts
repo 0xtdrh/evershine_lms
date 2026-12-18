@@ -27,6 +27,9 @@ const body = z.object({
 export const POST = withMonthLock(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const { error, user } = await staff('create')
   if (error) return error
+  // hunt 18/12: the desk also makes family accounts / adds children — the same right as the branch-desk register
+  const { checkPermission } = await import('@/lib/rbac')
+  if (!checkPermission(user!.role as never, 'family_accounts', 'create')) return errors.forbidden()
   const v = body.safeParse(await req.json().catch(() => null))
   if (!v.success) return errors.validation(v.error)
   try {

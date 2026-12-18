@@ -63,15 +63,24 @@ export async function answerWorkshop(i: { id: string; studentId: string; yes: bo
   const w = await prisma.waitingWorkshop.findUnique({ where: { id: i.id } })
   if (!w || (i.students && !i.students.includes(i.studentId)) || (user && !allowsCampus(await loadPlaces(user), w.campusId))) throw missing()
   if (w.cancelledAt || w.date < cairoToday()) throw new WaitingError('ENDED', 'This workshop has ended. Your place in line is the same · الورشة دي خلصت. دوركم زي ما هو')
+  let before: boolean | null = null
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM WaitingWorkshop WHERE id = ${w.id} FOR UPDATE`
     const g = await tx.waitingWorkshopGuest.findUnique({ where: { workshopId_studentId: { workshopId: w.id, studentId: i.studentId } } })
     if (!g) throw missing()
+    before = g.coming
     if (i.yes && !g.coming && w.maxKids && (await tx.waitingWorkshopGuest.count({ where: { workshopId: w.id, coming: true } })) >= w.maxKids) throw new WaitingError('FULL', 'The workshop is full. Your place in line is the same · الورشة كملت. دوركم زي ما هو')
     await tx.waitingWorkshopGuest.update({ where: { id: g.id }, data: { coming: i.yes, answeredAt: new Date(), answeredById: i.userId } })
   })
   // the seat in the workshop's event: «coming» = a ticket, «no» frees it
-  const ticket = w.eventId ? await (await events()).seatForInvited(w.eventId, i.studentId, i.userId, i.yes) : null
+  let ticket: string | null = null
+  try {
+    ticket = w.eventId ? await (await events()).seatForInvited(w.eventId, i.studentId, i.userId, i.yes) : null
+  } catch (err) {
+    // the seat was refused (full, age…): the answer goes back to what it was, so the list and the event agree
+    await prisma.waitingWorkshopGuest.updateMany({ where: { workshopId: w.id, studentId: i.studentId }, data: { coming: before } })
+    throw err
+  }
   return { coming: i.yes, ticket }
 }
 
@@ -112,10 +121,10 @@ export async function cancelWorkshop(user: Who, id: string) {
 export async function markCame(user: Who, id: string, studentId: string, came: boolean) {
   const w = await ours(user, id)
   if (w.cancelledAt || w.date > cairoToday()) throw new WaitingError('EARLY', 'Tick who came on the day of the workshop · علّم مين حضر يوم الورشة')
-  const r = await prisma.waitingWorkshopGuest.updateMany({ where: { workshopId: id, studentId }, data: { came } })
-  if (!r.count) throw missing()
-  // the same check-in as the event's door: the stamp / rating of the event follow it
+  if (!w.guests.some((g) => g.studentId === studentId)) throw missing()
+  // the same check-in as the event's door (the stamp / rating of the event follow it) — first, so both always agree
   if (w.eventId) await (await events()).invitedCame(w.eventId, studentId, user.id, came)
+  await prisma.waitingWorkshopGuest.updateMany({ where: { workshopId: id, studentId }, data: { came } })
   return { came }
 }
 

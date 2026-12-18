@@ -235,6 +235,8 @@ export async function cashRefundable(invoiceId: string, db: Db = prisma): Promis
 const cashTooMuch = (max: number) => `Only ${max} EGP of this invoice was paid in real money and can go back as cash; the rest was paid from the wallet and goes back to the wallet · المسموح يرجع كاش ${max} جنيه بس (اللي اتدفع فلوس فعلاً)، والباقي اتدفع من المحفظة ويرجع للمحفظة`
 
 export async function requestRefund(input: {
+  /** the whole event was cancelled by TechNova: the money goes back whatever the refund rules say */
+  ignoreRule?: boolean
   invoiceId: string
   amount: number
   method: 'CASH' | 'WALLET'
@@ -246,7 +248,7 @@ export async function requestRefund(input: {
 }): Promise<RefundOutcome> {
   const s = await suggestRefund(input.invoiceId)
   if (!s) return { ok: false, status: 404, message: 'Invoice not found' }
-  if (!s.allowed) return { ok: false, status: 403, message: 'Refunds are not allowed for this group (refund rules)' }
+  if (!s.allowed && !input.ignoreRule) return { ok: false, status: 403, message: 'Refunds are not allowed for this group (refund rules)' }
   const amount = round2(input.amount)
   if (!(amount > 0)) return { ok: false, status: 400, message: 'The amount must be more than zero' }
   if (amount > s.maxRefundable + 0.001) return { ok: false, status: 400, message: `The most that can be refunded is ${s.maxRefundable} EGP` }

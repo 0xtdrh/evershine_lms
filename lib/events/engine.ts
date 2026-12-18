@@ -34,8 +34,8 @@ const lastDay = (e: Full) => sortDays(e.days)[e.days.length - 1]
 
 /** Staff see events of their places (online / outside events = everybody with the permission); an instructor only the
  *  events they are on the team of. */
-async function visible(user: Who, e: { campusId: string | null; team?: { userId: string }[] }) {
-  if (user.role === 'TEACHER') return !!e.team?.some((t) => t.userId === user.id)
+async function visible(user: Who, e: { campusId: string | null; team?: { userId: string }[]; managerUserId?: string | null }) {
+  if (user.role === 'TEACHER') return !!e.team?.some((t) => t.userId === user.id) || e.managerUserId === user.id
   if (!e.campusId) return true
   return allowsCampus(await loadPlaces(user), e.campusId)
 }
@@ -69,6 +69,14 @@ async function checkPlace(user: Who, v: EventInput) {
   if (!allowsCampus(await loadPlaces(user), v.campusId)) throw new EventsError('PLACE', 'This place is not yours · المكان ده مش من أماكنك', 403)
 }
 
+/** hunt 18/12: the team and the manager are active staff accounts (never a parent / student account, never a made-up id). */
+async function checkPeople(v: EventInput) {
+  const ids = [...new Set([...v.team.map((t) => t.userId), ...(v.managerUserId ? [v.managerUserId] : [])])]
+  if (!ids.length) return
+  const ok = await prisma.user.count({ where: { id: { in: ids }, isActive: true, role: { notIn: ['PARENT', 'GUARDIAN', 'STUDENT'] as never } } })
+  if (ok !== ids.length) throw new EventsError('PEOPLE', 'Choose the team from the staff list · اختار الفريق من قايمة الموظفين')
+}
+
 const priceRows = (v: EventInput) => v.prices.map((p, i) => ({ who: p.who, group: p.group, refId: p.refId || null, amount: p.amount, labelEn: p.labelEn || null, labelAr: p.labelAr || null, sort: i }))
 const teamRows = (v: EventInput) => {
   const seen = new Set<string>()
@@ -78,6 +86,7 @@ const teamRows = (v: EventInput) => {
 export async function createEvent(user: Who, input: unknown) {
   const v = eventInputSchema.parse(input)
   await checkPlace(user, v)
+  await checkPeople(v)
   const taken = new Set((await prisma.event.findMany({ select: { slug: true } })).map((x) => x.slug))
   const e = await prisma.event.create({
     data: {
@@ -92,10 +101,14 @@ export async function createEvent(user: Who, input: unknown) {
 
 /** Edit: a day that already has check-ins stays; prices change for new bookings only (a booking keeps its amounts). */
 export async function updateEvent(user: Who, id: string, input: unknown) {
+  // hunt 18/12: an instructor runs the day (door, attendance, run sheet) but never edits the event — his screen has no pay,
+  // so his save would zero the team's pay, and he could change prices / the team / the place
+  if (user.role === 'TEACHER') throw new EventsError('FORBIDDEN', 'Instructors do not edit events · المدرّب مابيعدّلش الفعالية', 403)
   const e = await eventFor(user, id)
   if (e.status === 'CANCELLED' || e.status === 'DONE') throw new EventsError('ENDED', 'This event is closed · الفعالية دي اتقفلت', 409)
   const v = eventInputSchema.parse(input)
   await checkPlace(user, v)
+  await checkPeople(v)
   const keep = new Set(v.days.map((d) => d.date))
   const used = await prisma.eventCheckin.findMany({ where: { day: { eventId: id } }, select: { day: { select: { date: true } } }, distinct: ['dayId'] })
   const lost = used.map((u) => u.day.date).filter((d) => !keep.has(d))
@@ -229,6 +242,8 @@ export interface BookInput {
   note?: string | null
   /** booked by the waiting list for an invited child (an invite-only event refuses any other booking) */
   invited?: boolean
+  /** hunt 18/12: a visitor not signed in booked on a mobile that already has an account — the family's wallet is not touched */
+  noWallet?: boolean
 }
 
 /** Fills the birth dates of the chosen family people (from the family file). */
@@ -254,9 +269,11 @@ export async function book(i: BookInput) {
   const e = await rawEvent(i.eventId)
   if (!e) throw notFound()
   if (e.inviteOnly && !i.invited) throw new EventsError('INVITE_ONLY', 'This event is for invited children only · الفعالية دي للأطفال المعزومين بس', 403)
+  // hunt 18/12: an event hidden from the families' page is not booked from it
+  if (i.source === 'FAMILY' && !e.showPortal && !i.invited) throw notFound()
   const staff = i.source === 'DESK'
   const now = new Date()
-  const open = staff ? e.status === 'PUBLISHED' && lastDay(e).date >= cairoToday() : bookingOpen({ status: e.status as EventStatus }, firstDay(e), now)
+  const open = i.invited ? e.status === 'PUBLISHED' : staff ? e.status === 'PUBLISHED' && lastDay(e).date >= cairoToday() : bookingOpen({ status: e.status as EventStatus }, firstDay(e), now)
   if (!open) throw new EventsError('CLOSED', 'Booking for this event is closed · الحجز في الفعالية دي اتقفل', 409)
   if (!staff && (e.photoRule === 'TERMS' || e.termsAr || e.termsEn) && !i.termsAccepted) throw new EventsError('TERMS', 'Agree to the event terms first · وافق على شروط الفعالية الأول')
   if (!i.people.length) throw new EventsError('NO_CHILD', 'Choose at least one child · اختار طفل واحد على الأقل')
@@ -275,6 +292,9 @@ export async function book(i: BookInput) {
 
   const made = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM Event WHERE id = ${e.id} FOR UPDATE`
+    // hunt 18/12: two taps at the same moment — the «booked once» check again, under the lock
+    const twice = await tx.eventAttendee.count({ where: { eventId: e.id, booking: { status: { not: 'CANCELLED' } }, OR: [{ studentId: { in: people.map((p) => p.studentId).filter(Boolean) as string[] } }, { booking: { guardianId: guardian.id }, name: { in: people.map((p) => p.name) } }] } })
+    if (twice) throw new EventsError('TWICE', 'Already booked · محجوز بالفعل', 409)
     const where = placeFamily({ left: seatsLeft(e.maxSeats, await takenSeats(tx, e.id)), want: people.length, waitingList: e.waitingList })
     if (where === 'FULL') throw new EventsError('FULL', 'The event is full · الفعالية كملت', 409)
     return tx.eventBooking.create({
@@ -288,13 +308,13 @@ export async function book(i: BookInput) {
       select: { id: true, status: true },
     })
   })
-  if (made.status === 'CONFIRMED') await billBooking(made.id, i.byUserId ?? guardian.userId)
+  if (made.status === 'CONFIRMED') await billBooking(made.id, i.byUserId ?? guardian.userId, { noWallet: i.noWallet })
   await afterBooking(e, guardian, made.id, made.status, i)
   return bookingView(made.id)
 }
 
 /** The invoice of a confirmed booking (once): on the first child's student (made from the family person when needed). */
-async function billBooking(bookingId: string, userId: string) {
+async function billBooking(bookingId: string, userId: string, o: { noWallet?: boolean } = {}) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, include: { attendees: true, event: { include: FULL } } })
   if (!b || b.invoiceId || num(b.total) <= 0 || !b.guardianId) return null
   const guardian = await guardianById(b.guardianId)
@@ -331,7 +351,7 @@ async function billBooking(bookingId: string, userId: string) {
     await tx.eventBooking.update({ where: { id: bookingId }, data: { invoiceId: made.id } })
     return made.id
   })
-  if (inv) {
+  if (inv && !o.noWallet) {
     try {
       const { autoPay } = await import('@/lib/wallet/engine')
       await autoPay(studentId, { userId, preferInvoiceId: inv, exact: true })
@@ -368,7 +388,8 @@ export function dayLine(e: { days: { date: string; start: string }[] }, ar: bool
 /** A free seat goes to the oldest waiting booking that fits whole (brothers and sisters together). */
 export async function promoteWaiting(eventId: string, userId: string) {
   const e = await rawEvent(eventId)
-  if (!e || e.status !== 'PUBLISHED' || lastDay(e).date < cairoToday()) return 0
+  // hunt 18/12: only while booking is open (a seat freed on the day is not charged to a family who can no longer cancel)
+  if (!e || !bookingOpen({ status: e.status as EventStatus }, firstDay(e), new Date())) return 0
   const waiting = await prisma.eventBooking.findMany({ where: { eventId, status: 'WAITING' }, orderBy: { createdAt: 'asc' }, include: { attendees: { select: { kind: true } } } })
   let moved = 0
   for (const w of waiting) {
@@ -399,7 +420,18 @@ export async function promoteWaiting(eventId: string, userId: string) {
 async function cancelBookingRow(bookingId: string, userId: string, o: { system: boolean; role?: string; why?: string }) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { id: true, status: true, invoiceId: true, eventId: true } })
   if (!b || b.status === 'CANCELLED') return { refunded: 0, pending: false }
-  await prisma.eventBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: userId } })
+  const whole = o.why === 'EVENT_CANCELLED'
+  // hunt 18/12: refunds switched off for events by the refund rules → the booking stays (the money is never lost silently);
+  // when TechNova cancels the whole event the money goes back anyway
+  if (b.invoiceId && !whole) {
+    const inv = await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { paidAmount: true, refundedAmount: true } })
+    if (inv && num(inv.paidAmount) - num(inv.refundedAmount) > 0) {
+      const s = await (await import('@/lib/refunds/engine')).suggestRefund(b.invoiceId)
+      if (s && !s.allowed) throw new EventsError('NO_REFUND', 'Refunds are off for events (refund rules): the booking stays · الاسترداد مقفول للفعاليات (قواعد الاسترداد)، فالحجز فاضل', 409)
+    }
+  }
+  const won = await prisma.eventBooking.updateMany({ where: { id: b.id, status: { not: 'CANCELLED' } }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: userId } })
+  if (!won.count) return { refunded: 0, pending: false }
   let refunded = 0
   let pending = false
   if (b.invoiceId) {
@@ -411,7 +443,7 @@ async function cancelBookingRow(bookingId: string, userId: string, o: { system: 
       if (num(inv.totalAmount) > paid) await prisma.feeInvoice.update({ where: { id: inv.id }, data: paid > 0 ? { totalAmount: paid, subtotal: paid, status: 'PAID' } : { status: 'CANCELLED' } })
       if (net > 0) {
         const { requestRefund, approveRefund } = await import('@/lib/refunds/engine')
-        const out = await requestRefund({ invoiceId: inv.id, amount: net, method: 'WALLET', reason: o.why === 'EVENT_CANCELLED' ? 'The event was cancelled · الفعالية اتلغت' : 'Event booking cancelled · إلغاء حجز فعالية', userId, role: o.role ?? 'SUPER_ADMIN' })
+        const out = await requestRefund({ invoiceId: inv.id, amount: net, method: 'WALLET', reason: whole ? 'The event was cancelled · الفعالية اتلغت' : 'Event booking cancelled · إلغاء حجز فعالية', userId, role: o.role ?? 'SUPER_ADMIN', ignoreRule: whole })
         if (out.ok && out.status === 'PENDING' && o.system) {
           const a = await approveRefund(out.refundId, userId)
           if (a.ok) refunded = net
@@ -435,6 +467,9 @@ export async function cancelBooking(actor: { userId: string; role: string; guard
     if (b.guardianId !== actor.guardianId) throw new EventsError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
     if (!familyMayCancel(firstDay(b.event), b.event.cancelHours, new Date())) throw new EventsError('LATE', `Cancelling is open until ${b.event.cancelHours} hours before the start. Call the office · الإلغاء متاح لحد ${b.event.cancelHours} ساعة قبل البداية. كلّم الفرع`, 409)
   } else if (!(await visible({ id: actor.userId, role: actor.role }, b.event))) throw new EventsError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
+  // hunt 18/12: after the event is closed, or once the child came, the money stays (stamps, certificates and team pay used it)
+  if (b.event.status === 'DONE') throw new EventsError('ENDED', 'The event is closed · الفعالية اتقفلت', 409)
+  if (await prisma.eventCheckin.count({ where: { attendee: { bookingId: b.id } } })) throw new EventsError('CAME', 'They came already: the booking cannot be cancelled · حضروا بالفعل، الحجز مايتلغيش', 409)
   const out = await cancelBookingRow(b.id, actor.userId, { system: family, role: actor.role })
   try {
     const { notifyUsers, usersWithPermission, notifyGuardian } = await import('@/lib/notifications/events')
@@ -473,6 +508,8 @@ export async function setAttendance(user: Who, attendeeId: string, dayId: string
   const a = await prisma.eventAttendee.findUnique({ where: { id: attendeeId }, include: { event: { include: FULL }, booking: { select: { status: true } } } })
   if (!a || !(await visible(user, a.event)) || !a.event.days.some((d) => d.id === dayId)) throw notFound()
   if (a.booking.status !== 'CONFIRMED') throw new EventsError('NOT_CONFIRMED', 'Not a confirmed booking · الحجز مش متأكد', 409)
+  // hunt 18/12: never a day still to come, never after the event is closed (a late tick would open the rating)
+  if (a.event.status !== 'PUBLISHED' || a.event.days.find((d) => d.id === dayId)!.date > cairoToday()) throw new EventsError('NOT_TODAY', 'Attendance is for a day that came, before closing · الحضور ليوم جه، قبل القفل', 409)
   if (came) await prisma.eventCheckin.upsert({ where: { attendeeId_dayId: { attendeeId, dayId } }, create: { attendeeId, dayId, byId: user.id }, update: {} })
   else await prisma.eventCheckin.deleteMany({ where: { attendeeId, dayId } })
   return { came }
@@ -695,7 +732,7 @@ export async function publicEvent(slug: string, o: { preview?: boolean; calendar
   const c = campus as { name: string; address?: string | null } | null
   const priceText = e.prices.map((p) => ({ who: p.who, group: p.group, label: { en: p.labelEn, ar: p.labelAr }, amount: num(p.amount) }))
   return {
-    slug: e.slug, kind: e.kind, status: e.status, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
+    slug: e.slug, kind: e.kind, status: e.status, inviteOnly: e.inviteOnly, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
     days: sortDays(e.days).map((d) => ({ date: d.date, start: d.start, end: d.end })), when: { en: dayLine(e, false), ar: dayLine(e, true) },
     place: { kind: e.placeKind, name: c?.name ?? null, address: e.placeKind === 'OUTSIDE' ? e.address : c?.address ?? null },
     age: { from: e.ageFrom, to: e.ageTo }, audience: e.audience, seatsLeft: left, waitingList: e.waitingList, prices: priceText,
@@ -801,9 +838,12 @@ export async function inviteFamilies(user: Who, id: string) {
   const on = firstDay(e).date
   const [y, m, d] = on.split('-').map(Number)
   const born = (years: number) => new Date(Date.UTC(y - years, m - 1, d))
+  const places = await loadPlaces(user)
+  // hunt 18/12: an online / outside event reaches only the families of the sender's places (unless he sees every place)
+  const mine = e.campusId || places.all || user.role === 'SUPER_ADMIN' ? null : places.campusIds
   const students = await prisma.student.findMany({
     where: {
-      isActive: true, guardians: { some: {} },
+      isActive: true, guardians: { some: {} }, ...(e.campusId ? {} : mine ? { campusId: { in: mine } } : {}),
       ...(e.ageTo != null || e.ageFrom != null ? { dateOfBirth: { ...(e.ageTo != null ? { gt: born(e.ageTo + 1) } : {}), ...(e.ageFrom != null ? { lte: born(e.ageFrom) } : {}) } } : {}),
       ...(e.campusId ? { campusId: e.campusId } : {}),
       ...(e.audience === 'OURS' ? { enrollments: { some: { status: 'ACTIVE' } } } : {}),
@@ -868,7 +908,7 @@ export async function makeInviteOnly(user: Who, w: { title: string; date: string
   const end = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`
   const made = await createEvent(user, {
     kind: 'WORKSHOP', titleEn: w.title, titleAr: w.title, descriptionAr: w.note || null, descriptionEn: w.note || null,
-    placeKind: w.online ? 'ONLINE' : 'BRANCH', campusId, onlineUrl: w.online ? w.meetingUrl : null, audience: 'OURS',
+    placeKind: w.online ? 'ONLINE' : 'BRANCH', campusId, onlineUrl: w.online ? w.meetingUrl : null, audience: 'ANYONE',
     maxSeats: w.maxKids ?? null, waitingList: false, cancelHours: 0, showPortal: false, showWebsite: false, photoRule: 'ASK',
     stamp: true, certificate: false, days: [{ date: w.date, start: w.time, end }], prices: [], team: [],
   })

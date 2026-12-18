@@ -219,7 +219,7 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
       }
     }
   }
-  if (!guardianId) return { guardianId: null, setupPath, people: [] }
+  if (!guardianId) return { guardianId: null, setupPath, people: [], stranger: false }
   // the children: the chosen ones of the family, and the new ones become family members (never twice)
   const people: { memberId?: string; studentId?: string; name: string }[] = []
   const existing = await prisma.familyMember.findMany({ where: { guardianId }, select: { id: true, firstName: true, dateOfBirth: true, studentId: true } })
@@ -234,7 +234,7 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
     const m = await prisma.familyMember.create({ data: { guardianId, firstName: ch.firstName, lastName: ch.lastName || contact.contact?.lastName || '-', dateOfBirth: new Date(`${ch.dob}T00:00:00Z`), gender: ch.gender, school: ch.school ?? null }, select: { id: true } })
     people.push({ memberId: m.id, name: ch.firstName })
   }
-  return { guardianId, setupPath, people }
+  return { guardianId, setupPath, people, stranger: strangerOnOld }
 }
 
 /** The staff of the form's place (or all) with these roles. */
@@ -340,6 +340,8 @@ export async function submitForm(slug: string, body: { answers: Answers; version
         eventId: settings.link.id, guardianId: fam.guardianId, people: fam.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: p.name })),
         adults: adultsField ? Number(checked.clean[adultsField.id] ?? 0) || 0 : 0, source: ctx.viewer ? 'FAMILY' : 'FORM', channel: ctx.source ?? null,
         photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, byUserId: ctx.viewer?.userId ?? null,
+        // hunt 18/12: someone not signed in who typed a mobile that already has an account never spends that family's wallet
+        noWallet: 'stranger' in fam && fam.stranger === true,
       })
       eventBooking = { ticket: b.ticket, status: b.status, total: b.total, slug: b.slug }
     } catch (e) {

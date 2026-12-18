@@ -338,10 +338,10 @@ export async function scanEventStamp(user: User, stampId: string, code: string):
   // S1332 (owner 18/12): an instructor stamps only a child booked into an event of today that he works in (team or manager)
   if (user.role === 'TEACHER') {
     const booked = await prisma.eventAttendee.count({ where: {
-      studentId: st.id, booking: { status: 'CONFIRMED' },
+      studentId: st.id, booking: { status: 'CONFIRMED' }, checkins: { some: { day: { date: cairoToday() } } },
       event: { status: { in: ['PUBLISHED', 'DONE'] }, days: { some: { date: cairoToday() } }, OR: [{ team: { some: { userId: user.id } } }, { managerUserId: user.id }] },
     } })
-    if (!booked) return fail('FORBIDDEN', 'This child is not booked into an event you work in today · الطفل ده مش حاجز في فعالية إنت شغال فيها النهارده')
+    if (!booked) return fail('FORBIDDEN', 'This child did not come today to an event you work in · الطفل ده ماحضرش النهارده فعالية إنت شغال فيها')
   }
   await ensurePassport(st.id)
   const refKey = s.repeatable ? cairoToday(s.eventFrom ?? new Date()) : ''

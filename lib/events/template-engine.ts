@@ -145,6 +145,8 @@ export async function copyTemplate(user: Who, id: string) {
 export async function setTemplateStatus(user: Who, id: string, status: 'APPROVED' | 'DRAFT' | 'ARCHIVED') {
   if (status === 'APPROVED' && !may(user, 'approve')) throw new EventsError('FORBIDDEN', 'A manager approves templates · المدير هو اللي بيعتمد القوالب', 403)
   const t = await rowFor(id)
+  // hunt 18/12: only a manager takes an approved template back to draft or archives it
+  if (t.status === 'APPROVED' && status !== 'APPROVED' && !may(user, 'approve')) throw new EventsError('FORBIDDEN', 'A manager changes an approved template · المدير هو اللي بيغيّر القالب المعتمد', 403)
   if (status === 'APPROVED') {
     const miss = missingOf(inputOf(t)).filter((m) => m === 'pieces' || m === 'safety' || m === 'price')
     if (miss.length) throw new EventsError('INCOMPLETE', 'Add the pieces, the safety list and the price first · ضيف القطع وقائمة الأمان والسعر الأول', 409)
