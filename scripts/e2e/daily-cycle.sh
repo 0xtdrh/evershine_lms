@@ -7435,6 +7435,7 @@ EV2=$(evnew 'E2E Door' 5 "$(D 0)" '23:58' 50 "\"team\":[{\"userId\":\"$ETCH\",\"
 RD=$(api POST /api/events/$EV2/bookings '{"phone":"01055551514","firstName":"Evdesk","lastName":"Test","children":[{"firstName":"Evthree","dob":"2015-03-03","gender":"FEMALE"}]}')
 ETK=$(echo "$RD" | jq_ "d['data']['ticket']"); EPK=$(M "SELECT pickupCode FROM EventBooking WHERE ticket='$ETK'"); EBD=$(M "SELECT id FROM EventBooking WHERE ticket='$ETK'")
 check "EV08: the desk books by mobile (account + child made) → confirmed, invoice of 50" "$(echo "$RD" | jq_ "(d['data']['status'], d['data']['total'])")/$(M "SELECT COUNT(*) FROM FamilyMember m JOIN Guardian g ON g.id=m.guardianId WHERE g.phoneNumber='01055551514' AND m.firstName='Evthree'")" "('CONFIRMED', 50.0)/1"
+check "EV16: «tell the families» once per published event; a second press is refused" "$(api POST /api/events/$EV2/invite | jq_ "d['success']")/$(api POST /api/events/$EV2/invite | jq_ "d['error']['code']")" "True/SENT"
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "EV09: the daily job sends the reminder before the start (once)" "$(M "SELECT remind24At IS NOT NULL FROM EventBooking WHERE id='$EBD'")/$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.phoneNumber='01055551514' AND n.type='EVENT_UPDATE' AND (n.messageAr LIKE '%كود الاستلام%' OR n.message LIKE '%Pickup code%')")" "1/1"
 M "UPDATE EventDay SET start='00:00' WHERE eventId='$EV2'"

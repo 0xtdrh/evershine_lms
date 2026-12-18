@@ -774,3 +774,36 @@ export async function eventsInRange(user: Who, from: string, to: string) {
   return rows.flatMap((e) => e.days.map((d) => ({ id: e.id, kind: e.kind, title: { en: e.titleEn, ar: e.titleAr }, date: d.date, start: d.start, end: d.end })))
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
 }
+
+/**
+ * «Tell the families» (once per event): every active student whose age fits (on the first day) and, for an event in a
+ * place, who belongs to that place; «our students only» = an active group. One message per child (the bell + WhatsApp
+ * when it is set up), with the booking page. Families who already booked are left out.
+ */
+export async function inviteFamilies(user: Who, id: string) {
+  const e = await eventFor(user, id)
+  if (e.status !== 'PUBLISHED') throw new EventsError('STATE', 'Publish the event first · انشر الفعالية الأول', 409)
+  if (!bookingOpen({ status: 'PUBLISHED' }, firstDay(e), new Date())) throw new EventsError('CLOSED', 'Booking is closed · الحجز اتقفل', 409)
+  if (await prisma.notification.findFirst({ where: { type: 'EVENT_INVITE', relatedId: id }, select: { id: true } })) throw new EventsError('SENT', 'The families were told already · العيلات اتبلّغت قبل كده', 409)
+  const on = firstDay(e).date
+  const [y, m, d] = on.split('-').map(Number)
+  const born = (years: number) => new Date(Date.UTC(y - years, m - 1, d))
+  const students = await prisma.student.findMany({
+    where: {
+      isActive: true, guardians: { some: {} },
+      ...(e.ageTo != null || e.ageFrom != null ? { dateOfBirth: { ...(e.ageTo != null ? { gt: born(e.ageTo + 1) } : {}), ...(e.ageFrom != null ? { lte: born(e.ageFrom) } : {}) } } : {}),
+      ...(e.campusId ? { campusId: e.campusId } : {}),
+      ...(e.audience === 'OURS' ? { enrollments: { some: { status: 'ACTIVE' } } } : {}),
+    },
+    select: { id: true },
+    take: 3000,
+  })
+  const booked = new Set((await prisma.eventAttendee.findMany({ where: { eventId: id, studentId: { not: null }, booking: { status: { not: 'CANCELLED' } } }, select: { studentId: true } })).map((a) => a.studentId!))
+  const ids = students.map((s) => s.id).filter((s) => !booked.has(s))
+  const { notifyFamilies } = await import('@/lib/notifications/events')
+  const sent = await notifyFamilies(ids, 'EVENT_INVITE', (s) => ({
+    title: `New event for ${s.firstName}: ${e.titleEn}`, message: `${dayLine(e, false)}. Book from the events page.`,
+    titleAr: `فعالية جديدة لـ${s.firstName}: ${e.titleAr}`, messageAr: `${dayLine(e, true)}. احجزوا من صفحة الفعاليات.`, relatedId: id,
+  }))
+  return { children: ids.length, messages: sent }
+}

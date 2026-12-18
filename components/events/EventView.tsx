@@ -17,7 +17,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ask, askText } from '@/components/ui/confirm-dialog'
-import { ArrowRight, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
+import { ArrowRight, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
 import { EventEditor, type EditorValue } from './EventEditor'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, PLACE_TEXT, SOURCE_TEXT, STATUS_TEXT, dayText, money } from './labels'
 
@@ -98,6 +98,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'update') && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
           {live && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(link); notify.success(L('Booking link copied', 'لينك الحجز اتنسخ')) }}><Copy className="me-1 h-4 w-4" /> {L('Copy the booking link', 'انسخ لينك الحجز')}</Button>}
+          {live && can('events', 'update') && <Button size="sm" variant="outline" onClick={async () => { if (await ask(L('Tell the families whose children fit this event (age and place)? Once per event.', 'تبلّغ العيلات اللي أولادهم مناسبين للفعالية (السن والمكان)؟ مرة واحدة بس لكل فعالية.'))) act.mutate({ url: `/api/events/${id}/invite` }, { onSuccess: (r) => notify.success(L(`Sent to the families of ${r.children} children`, `اتبعت لعيلات ${r.children} طفل`)) }) }}><Megaphone className="me-1 h-4 w-4" /> {L('Tell the families', 'بلّغ العيلات')}</Button>}
           {live && <a href={`/api/public/events/${e.slug}/ics`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><CalendarPlus className="me-1 h-4 w-4" /> {L('Calendar file', 'ملف التقويم')}</a>}
           {live && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => setDesk(true)}><Plus className="me-1 h-4 w-4" /> {L('Book at the desk', 'احجز من المكتب')}</Button>}
           {live && ended && can('events', 'approve') && <Button size="sm" onClick={async () => { if (await ask(L('Close the event? Stamps and certificates go to every child who came, and the team pay is recorded. This cannot be undone.', 'تقفل الفعالية؟ الأختام والشهادات هتروح لكل طفل حضر، وأجر الفريق هيتسجل. ده مايترجعش.'))) act.mutate({ url: `/api/events/${id}/close` }, { onSuccess: (r) => notify.success(L(`Closed: ${r.stamps} stamps, ${r.certificates} certificates`, `اتقفلت: ${r.stamps} ختم، ${r.certificates} شهادة`)) }) }}><Lock className="me-1 h-4 w-4" /> {L('Close the event', 'اقفل الفعالية')}</Button>}
