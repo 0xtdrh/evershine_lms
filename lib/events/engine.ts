@@ -678,9 +678,9 @@ export async function familyEvents(guardianId: string) {
 }
 
 /** The public page /e/<slug> (prices shown: it is the booking page; the WEBSITE calendar never shows a price). */
-export async function publicEvent(slug: string) {
+export async function publicEvent(slug: string, o: { preview?: boolean } = {}) {
   const e = await prisma.event.findUnique({ where: { slug }, include: FULL })
-  if (!e || e.status === 'DRAFT') throw notFound()
+  if (!e || (e.status === 'DRAFT' && !o.preview)) throw notFound()
   const [campus, form, left] = await Promise.all([
     e.campusId ? prisma.campus.findUnique({ where: { id: e.campusId }, select: { name: true, address: true } }) : null,
     e.formId ? prisma.formDef.findUnique({ where: { id: e.formId }, select: { slug: true } }) : null,

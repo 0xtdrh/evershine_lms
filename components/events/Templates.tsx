@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ListEmpty } from '@/components/ui/list-empty'
 import { StatusPill } from '@/components/ui/status-pill'
 import { costing, missingOf, type Piece, type TemplateInput } from '@/lib/events/template-rules'
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Copy, LayoutTemplate, Loader2, Plus, Rocket, Sparkles, Trash2, Wand2 } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Copy, LayoutTemplate, Loader2, Plus, Printer, Rocket, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import {
   BAND_TEXT, GOAL_TEXT, KIND_ICON, KIND_TEXT, MISSING_TEXT, PIECE_ICON, PIECE_TEXT, PLACE_TEXT, PLANB_TEXT, PREP_ROLE_TEXT, SEASON_TEXT, TEMPLATE_STATUS_TEXT, WHO_TEXT, money,
 } from './labels'
@@ -233,6 +233,7 @@ function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: (
         <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-slate-100 bg-white pt-2">
           {editable && <Button disabled={save.isPending} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>}
           {id && data && !v && can('events', 'create') && <Button variant="outline" onClick={() => onMake(data)}><Rocket className="me-1 h-4 w-4" /> {L('Make it and announce it', 'اعمل وأعلن')}</Button>}
+          {id && <a href={`/reports/event-template/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Event guide (PDF)', 'دليل الفعالية (PDF)')}</a>}
           {id && can('events', 'create') && <Button variant="outline" onClick={() => act.mutate({ url: `/api/event-templates/${id}/copy` })}><Copy className="me-1 h-4 w-4" /> {L('Copy', 'نسخة')}</Button>}
           {id && data?.status !== 'APPROVED' && can('events', 'approve') && <Button variant="outline" onClick={() => act.mutate({ url: `/api/event-templates/${id}/status`, body: { status: 'APPROVED' } })}><CheckCircle2 className="me-1 h-4 w-4" /> {L('Approve', 'اعتمد')}</Button>}
           {id && data?.status !== 'ARCHIVED' && can('events', 'update') && <Button variant="ghost" onClick={async () => { if (await ask(L('Archive this template?', 'تأرشف القالب ده؟'))) act.mutate({ url: `/api/event-templates/${id}/status`, body: { status: 'ARCHIVED' } }) }}>{L('Archive', 'أرشف')}</Button>}
