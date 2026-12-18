@@ -29,7 +29,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'STAFF_CERTIFICATE') return role === 'TEACHER' ? '/dashboard/my-certificates' : '/dashboard/certificates/manage?tab=staff'
   if (type === 'PASSPORT_STAMP') return '/dashboard/passport'
   if (type === 'EVENT_UPDATE' || type === 'EVENT_INVITE') return '/dashboard/events'
-  if (type === 'EVENT_BOOKING') return id ? `/dashboard/events/${id}` : '/dashboard/events'
+  if (type === 'EVENT_BOOKING') return id ? `/dashboard/events?id=${id}` : '/dashboard/events'
   if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
   if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'
 

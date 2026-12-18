@@ -85,7 +85,7 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div><span className={lab}>{L('Title (Arabic)', 'الاسم (عربي)')}</span><Input dir="rtl" value={v.titleAr} onChange={(e) => set({ titleAr: e.target.value })} placeholder="ورشة الروبوت الصغير" /></div>
-              <div><span className={lab}>{L('Title (English)', 'الاسم (إنجليزي)')}</span><Input dir="ltr" value={v.titleEn} onChange={(e) => set({ titleEn: e.target.value })} placeholder="Little robot workshop" /></div>
+              <div><span className={lab}>{L('Title (English)', 'الاسم (إنجليزي)')}</span><Input dir="ltr" value={v.titleEn} onChange={(e) => set({ titleEn: e.target.value })} placeholder={L('Little robot workshop', 'Little robot workshop')} /></div>
             </div>
             <div><span className={lab}>{L('About it (Arabic)', 'عنها (عربي)')}</span><Textarea dir="rtl" rows={3} value={v.descriptionAr} onChange={(e) => set({ descriptionAr: e.target.value })} /></div>
             <div><span className={lab}>{L('About it (English)', 'عنها (إنجليزي)')}</span><Textarea dir="ltr" rows={2} value={v.descriptionEn} onChange={(e) => set({ descriptionEn: e.target.value })} /></div>

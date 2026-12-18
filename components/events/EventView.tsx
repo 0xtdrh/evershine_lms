@@ -211,7 +211,7 @@ function DeskBooking({ eventId, onClose, onDone }: { eventId: string; onClose: (
               <Input value={c.firstName} onChange={(e) => setChildren(children.map((x, j) => (j === i ? { ...x, firstName: e.target.value } : x)))} placeholder={L('Child name', 'اسم الطفل')} />
               <Input type="date" value={c.dob} onChange={(e) => setChildren(children.map((x, j) => (j === i ? { ...x, dob: e.target.value } : x)))} />
               <select className="h-10 rounded-lg border border-slate-200 px-2 text-sm" value={c.gender} onChange={(e) => setChildren(children.map((x, j) => (j === i ? { ...x, gender: e.target.value as Child['gender'] } : x)))}><option value="MALE">{L('Boy', 'ولد')}</option><option value="FEMALE">{L('Girl', 'بنت')}</option></select>
-              <Button variant="ghost" size="icon" disabled={children.length === 1} onClick={() => setChildren(children.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" aria-label={L('Remove', 'شيل')} disabled={children.length === 1} onClick={() => setChildren(children.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
             </div>
           ))}
           <Button variant="outline" size="sm" onClick={() => setChildren([...children, { firstName: '', dob: '', gender: 'MALE' }])}><Plus className="me-1 h-4 w-4" /> {L('Another child', 'طفل كمان')}</Button>
