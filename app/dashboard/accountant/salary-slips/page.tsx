@@ -91,7 +91,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
 
   const { data: empData, isLoading: empLoading } = useQuery({
     queryKey: ['emp-search-salary', search],
-    queryFn: () => fetchPaginatedApi<any>(`/api/teachers?limit=10&search=${encodeURIComponent(search)}`),
+    queryFn: () => fetchPaginatedApi<any>(`/api/teachers?limit=10&ours=1&search=${encodeURIComponent(search)}`),
     enabled: search.length >= 2,
   })
   const employees = empData?.data ?? []

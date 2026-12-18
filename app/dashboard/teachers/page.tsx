@@ -51,6 +51,8 @@ interface Teacher {
   lastName: string
   designation: string
   specialization?: string
+  /** S1118: set = a partner body's own teacher (never paid by TechNova) */
+  partnerId?: string | null
   qualification: string
   experienceYears: number
   phoneNumber: string
@@ -194,7 +196,7 @@ export default function TeachersPage() {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="font-medium text-sm text-gray-900">{t.firstName} {t.lastName}</p>
+                          <p className="font-medium text-sm text-gray-900">{t.firstName} {t.lastName}{t.partnerId && <span className="ms-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-normal text-amber-800" title={L('Teaches only her school’s groups; not paid by TechNova', 'بتدرّس في جروبات مدرستها بس، ومش بتاخد أجر من TechNova')}>{L('School teacher', 'مدرّسة جهة')}</span>}</p>
                           {t.specialization && <p className="text-xs text-gray-400 truncate">{t.specialization}</p>}
                         </div>
                       </div>

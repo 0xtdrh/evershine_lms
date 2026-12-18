@@ -61,12 +61,13 @@ export async function GET(request: NextRequest) {
   const parsed = teacherQuerySchema.safeParse(Object.fromEntries(searchParams))
   if (!parsed.success) return errors.validation(parsed.error)
 
-  const { page, limit, search, campusId, batchId, isActive } = parsed.data
+  const { page, limit, search, campusId, batchId, isActive, ours } = parsed.data
 
   // M0: instructors of the person's places (the place filter can only narrow)
   const where = {
     ...teacherWhere(narrow(await requestPlaces(session.user), campusId)),
     ...(batchId && { batchId }),
+    ...(ours && { partnerId: null }),
     ...(isActive !== undefined && { isActive }),
     ...(search && {
       // WHY no mode: 'insensitive' — MySQL collation handles case-insensitive
@@ -92,6 +93,7 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
+        partnerId: true, // S1118: «a partner body's teacher» badge
         userId: true, // salary slips are made for the user account (2026-10-24: slips sent the teacher id and were refused)
         employeeId: true,
         firstName: true,
