@@ -92,3 +92,21 @@ describe('ZG11: an old certificate design gets the «in cooperation with» line'
     expect(d.front.layout.some((i) => i.key === 'partnerLine')).toBe(true)
   })
 })
+
+describe('S1333 / S1340 / S1339 (owner 18/12)', () => {
+  const read = (p: string) => require('node:fs').readFileSync(p, 'utf8') as string
+  it('the tab title never says Academy', () => {
+    expect(read('app/layout.tsx')).not.toMatch(/Academy/)
+    expect(read('app/layout.tsx')).toContain('template: "%s | TechNova"')
+  })
+  it('an automatic statement at 0 EGP is held by the daily job, not sent', () => {
+    const s = read('lib/partner-portal/money.ts')
+    expect(s).toContain('byJob && Number(s.periodBalance) === 0')
+    expect((s.match(/await shareOrHold\(/g) ?? []).length).toBe(2)
+    expect(s).not.toMatch(/if \(settings\.autoShare\) await shareStatement\(r\.value\.id/)
+  })
+  it('portal help gives a WhatsApp contact', () => {
+    expect(read('app/api/partner-portal/help/route.ts')).toContain('contact: await contactOf(')
+    expect(read('components/partner-portal/help.tsx')).toContain('data?.contact?.link')
+  })
+})

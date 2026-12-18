@@ -285,11 +285,23 @@ async function makeMonthly(sys: string, settings: MoneySettings, today: string, 
       const r = await makeStatement(sys, d.partnerId, d.campusId, day(m.from), day(m.to))
       if (!r.ok) continue // a statement of that period exists, or no deal covers it
       await prisma.partnerStatement.update({ where: { id: r.value.id }, data: { auto: true } })
-      if (settings.autoShare) await shareStatement(r.value.id, settings)
+      await shareOrHold(r.value.id, settings, !partnerId)
       made++
     } catch (err) { console.error('[partner-money] monthly statement failed', d.partnerId, err) }
   }
   return made
+}
+/** S1340 (owner 18/12): an automatic statement that comes out at 0 EGP usually means the sessions were not recorded — it is
+ *  NOT sent to the partner by itself; the team is told to check and send it by hand. (A staff press of «make it now» is the
+ *  team's own choice: shared as before.) */
+async function shareOrHold(id: string, settings: MoneySettings, byJob: boolean) {
+  const s = await prisma.partnerStatement.findUnique({ where: { id }, select: { number: true, partnerId: true, periodBalance: true } })
+  if (!s) return
+  if (byJob && Number(s.periodBalance) === 0) {
+    await tellStaff(s.partnerId, 'PARTNER_STATEMENT', `Statement ${s.number} came out at 0 EGP — check the sessions are recorded, then send it yourself`, `كشف ${s.number} طلع 0 ج.م — اتأكد إن الحصص متسجلة، وبعدين ابعته بنفسك`, 'read')
+    return
+  }
+  if (settings.autoShare) await shareStatement(id, settings)
 }
 /** S1123: the statement of a term that just ended, for every active term deal (same switch + sharing as the monthly one). */
 async function makeTermly(sys: string, settings: MoneySettings, today: string): Promise<number> {
@@ -302,7 +314,7 @@ async function makeTermly(sys: string, settings: MoneySettings, today: string): 
         const r = await makeStatement(sys, d.partnerId, d.campusId, day(t.from), day(t.to))
         if (!r.ok) continue // already made, or no deal covers it
         await prisma.partnerStatement.update({ where: { id: r.value.id }, data: { auto: true } })
-        if (settings.autoShare) await shareStatement(r.value.id, settings)
+        await shareOrHold(r.value.id, settings, true)
         made++
       } catch (err) { console.error('[partner-money] term statement failed', d.partnerId, t.name, err) }
     }
