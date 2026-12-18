@@ -4111,6 +4111,12 @@ pay $CI7 $(M "SELECT CAST(totalAmount - paidAmount AS DECIMAL(10,0)) FROM FeeInv
 PAID7=$(M "SELECT CAST(paidAmount AS DECIMAL(10,0)) FROM FeeInvoice WHERE id='$CI7'")
 W7=$(M "SELECT CAST(COALESCE(SUM(amount),0) AS DECIMAL(10,0)) FROM WalletTransaction WHERE studentId='$FS7'")
 check "a branch secretary cannot cancel a group" "$(secapi POST /api/groups/$GC/start '{"action":"CANCEL","reason":"too few"}' | jq_ "d['success']")" "False"
+# S1317: «move to» is checked BEFORE anything changes: same level, a seat for each one sent there
+GOL=$(M "SELECT id FROM ClassSection WHERE status='ACTIVE' AND isActive=1 AND kind='GROUP' AND levelId<>(SELECT levelId FROM ClassSection WHERE id='$GC') LIMIT 1")
+GAMAX=$(M "SELECT COALESCE(maxStudents,'NULL') FROM ClassSection WHERE id='$GA'")
+M "UPDATE ClassSection SET maxStudents=(SELECT n FROM (SELECT COUNT(*) n FROM StudentEnrollment WHERE classSectionId='$GA' AND status IN ('ACTIVE','AWAITING_PAYMENT')) x) WHERE id='$GA'" >/dev/null
+check "S1317: moving to a group of another level / to a full group is refused and the group is NOT cancelled" "$(api POST /api/groups/$GC/start "{\"action\":\"CANCEL\",\"reason\":\"x\",\"choices\":[{\"studentId\":\"$FS3\",\"action\":\"MOVE\",\"toGroupId\":\"$GOL\"}]}" | jq_ "d['error']['code']")/$(api POST /api/groups/$GC/start "{\"action\":\"CANCEL\",\"reason\":\"x\",\"choices\":[{\"studentId\":\"$FS3\",\"action\":\"MOVE\",\"toGroupId\":\"$GA\"}]}" | jq_ "d['error']['code']")/$(M "SELECT cancelledAt IS NULL FROM ClassSection WHERE id='$GC'")" "MOVE_LEVEL/MOVE_FULL/1"
+M "UPDATE ClassSection SET maxStudents=$GAMAX WHERE id='$GA'" >/dev/null
 CX=$(api POST /api/groups/$GC/start "{\"action\":\"CANCEL\",\"reason\":\"Not enough students\",\"choices\":[{\"studentId\":\"$FS7\",\"action\":\"WAIT\"},{\"studentId\":\"$FS3\",\"action\":\"MOVE\",\"toGroupId\":\"$GA\"}]}")
 check "cancelled: the group is closed, nobody is left in it, attendance refused" "$(echo "$CX" | jq_ "d['data']['cancelled']")/$(M "SELECT cancelledAt IS NOT NULL FROM ClassSection WHERE id='$GC'")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$GC' AND status IN ('ACTIVE','AWAITING_PAYMENT')")" "True/1/0"
 check "the money paid went back to the family wallet (approved wallet refund)" "$(M "SELECT CONCAT(method,'/',status,'/',CAST(amount AS DECIMAL(10,0))) FROM Refund WHERE invoiceId='$CI7' LIMIT 1")/$(( $(M "SELECT CAST(COALESCE(SUM(amount),0) AS DECIMAL(10,0)) FROM WalletTransaction WHERE studentId='$FS7'") - W7 ))" "WALLET/APPROVED/$PAID7/$PAID7"
