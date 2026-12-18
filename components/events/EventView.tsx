@@ -17,7 +17,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ask, askText } from '@/components/ui/confirm-dialog'
-import { ArrowRight, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
+import { ArrowRight, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
 import { EventEditor, type EditorValue } from './EventEditor'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, PLACE_TEXT, SOURCE_TEXT, STATUS_TEXT, dayText, money } from './labels'
 
@@ -25,7 +25,7 @@ interface Day { id: string; date: string; start: string; end: string }
 interface Person { id: string; kind: string; name: string; studentId: string | null; days: string[]; pickedUp: boolean; stamped: boolean; certificateId: string | null }
 interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; rating: number | null; ratingNote: string | null; people: Person[] }
 interface Detail {
-  event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; managerName: string; team: (EditorValue['team'][number] & { name: string })[] }
+  event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; managerName: string; plan: unknown[] | null; safety: unknown[] | null; safetyDoneAt: string | null; lessons: string | null; templateId: string | null; team: (EditorValue['team'][number] & { name: string })[] }
   money: { income: number; billed: number } | null
   ratings: { count: number; average: number | null; notes: { name: string; rating: number; note: string }[] }
   bookings: Booking[]
@@ -101,6 +101,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
             {data.ratings.notes.map((n, i) => <p key={i} className="mt-1 text-xs text-slate-700"><b>{n.name}</b> ({n.rating}/5): {n.note}</p>)}
           </div>
         )}
+        {e.status === 'DONE' && <Lessons id={id} initial={e.lessons} editable={can('events', 'update')} onSaved={refresh} />}
         <div className="mt-3 flex flex-wrap gap-2">
           {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'update') && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
@@ -109,6 +110,8 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           {live && <a href={`/api/public/events/${e.slug}/ics`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><CalendarPlus className="me-1 h-4 w-4" /> {L('Calendar file', 'ملف التقويم')}</a>}
           {live && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => setDesk(true)}><Plus className="me-1 h-4 w-4" /> {L('Book at the desk', 'احجز من المكتب')}</Button>}
           {live && ended && can('events', 'approve') && <Button size="sm" onClick={async () => { if (await ask(L('Close the event? Stamps and certificates go to every child who came, and the team pay is recorded. This cannot be undone.', 'تقفل الفعالية؟ الأختام والشهادات هتروح لكل طفل حضر، وأجر الفريق هيتسجل. ده مايترجعش.'))) act.mutate({ url: `/api/events/${id}/close` }, { onSuccess: (r) => notify.success(L(`Closed: ${r.stamps} stamps, ${r.certificates} certificates`, `اتقفلت: ${r.stamps} ختم، ${r.certificates} شهادة`)) }) }}><Lock className="me-1 h-4 w-4" /> {L('Close the event', 'اقفل الفعالية')}</Button>}
+          {!!(e.plan?.length || e.safety?.length) && e.status !== 'CANCELLED' && <a href={`/dashboard/events/run?id=${id}`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><ListChecks className="me-1 h-4 w-4" /> {L('Run sheet of the day', 'جدول اليوم')}{e.safety?.length && !e.safetyDoneAt ? ' ⚠️' : ''}</a>}
+          {(live || e.status === 'DONE') && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => act.mutate({ url: `/api/events/${id}/save-template` }, { onSuccess: () => notify.success(L('Saved as a draft template (Templates tab)', 'اتحفظت كقالب مسودة (تاب القوالب)')) })}><LayoutTemplate className="me-1 h-4 w-4" /> {L('Save as a template', 'احفظها كقالب')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'delete') && <Button size="sm" variant="outline" className="text-rose-700" onClick={async () => { const reason = await askText(L('Why is it cancelled? Families are told and paid money goes back to their wallet.', 'ليه اتلغت؟ العيلات هتتبلّغ والفلوس المدفوعة هترجع للمحفظة.')); if (reason && reason.trim().length >= 3) act.mutate({ url: `/api/events/${id}/cancel`, body: { reason } }) }}><XCircle className="me-1 h-4 w-4" /> {L('Cancel the event', 'الغي الفعالية')}</Button>}
         </div>
       </section>
@@ -232,5 +235,22 @@ function DeskBooking({ eventId, onClose, onDone }: { eventId: string; onClose: (
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** S1242 «what we learned»: written after the event, shown on its template next time. */
+function Lessons({ id, initial, editable, onSaved }: { id: string; initial: string | null; editable: boolean; onSaved: () => void }) {
+  const [text, setText] = useState(initial ?? '')
+  const save = useMutation({
+    mutationFn: () => fetchApi(`/api/events/${id}/lessons`, { method: 'POST', body: JSON.stringify({ text }) }),
+    onSuccess: () => { notify.success(L('Saved for next time', 'اتحفظت للمرة الجاية')); onSaved() },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-sky-50 p-3">
+      <p className="text-sm font-medium text-sky-900">{L('What did we learn? (shown on the template next time)', 'اتعلّمنا إيه؟ (هتظهر في القالب المرة الجاية)')}</p>
+      <textarea value={text} disabled={!editable} onChange={(x) => setText(x.target.value)} rows={2} maxLength={2000} className="w-full rounded-lg border border-slate-200 bg-white p-2 text-sm" />
+      {editable && <Button size="sm" variant="outline" disabled={save.isPending || text.trim().length < 3 || text === (initial ?? '')} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>}
+    </div>
   )
 }
