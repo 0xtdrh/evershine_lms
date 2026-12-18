@@ -8549,3 +8549,45 @@ model EventCheckin {
   @@unique([attendeeId, dayId])
   @@index([dayId])
 }
+
+/// S1287 (owner 18/12): a trial lesson — booked by the desk, the instructor answers 3 questions after it, the system suggests the
+/// level + a group with a free seat, and the family gets a report link (/trial/<token>) with a «book» button. Plain ids, no FK.
+model TrialLesson {
+  id                String    @id @default(cuid())
+  childName         String    @db.VarChar(80)
+  /// YYYY-MM-DD (optional; the age helps the suggestion)
+  childDob          String?   @db.VarChar(10)
+  parentName        String?   @db.VarChar(80)
+  phone             String    @db.VarChar(20)
+  crmContactId      String?   @db.VarChar(40)
+  campusId          String    @db.VarChar(40)
+  /// the level the child tries
+  levelId           String    @db.VarChar(40)
+  /// optional: a real group the child sits in for the trial
+  classSectionId    String?   @db.VarChar(40)
+  teacherUserId     String?   @db.VarChar(40)
+  /// YYYY-MM-DD + HH:MM (Cairo)
+  date              String    @db.VarChar(10)
+  time              String?   @db.VarChar(5)
+  /// BOOKED | DONE | NO_SHOW | CANCELLED
+  status            String    @default("BOOKED") @db.VarChar(9)
+  /// the instructor's 3 answers: fit STRONG | RIGHT | EASIER, enjoy 1-3, strength = one sentence for the parent
+  fit               String?   @db.VarChar(6)
+  enjoy             Int?
+  strength          String?   @db.Text
+  staffNote         String?   @db.Text
+  suggestedLevelId  String?   @db.VarChar(40)
+  suggestedGroupId  String?   @db.VarChar(40)
+  filledById        String?   @db.VarChar(40)
+  filledAt          DateTime?
+  tokenHash         String?   @unique @db.VarChar(64)
+  sentAt            DateTime?
+  openedAt          DateTime?
+  createdById       String    @db.VarChar(40)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([campusId, date])
+  @@index([teacherUserId, status])
+  @@index([status])
+}

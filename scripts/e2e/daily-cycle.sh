@@ -1035,6 +1035,7 @@ M "UPDATE ClassSection SET status='COMPLETED', completedAt=NOW(3) WHERE id='$WB'
 check "finished month → monthly report listed" "$(pget /api/students/$W2/reports | jq_ "any(r['kind']=='MONTHLY' and r['classSectionId']=='$WB' for r in d['data'])")" "True"
 check "monthly report: attendance session by session" "$(pget "/api/students/$W2/reports?kind=MONTHLY&group=$WB" | jq_ "(d['data']['stats']['sessions'], d['data']['stats']['absent'])")" "(3, 2)"
 check "printable report page opens" "$(curl -s -o /dev/null -w '%{http_code}' -b "$WJ" "$B/reports/student/$W2?kind=MONTHLY&group=$WB")" "200"
+check "S1285: the month in one card opens for the parent (and the reports list offers it)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$WJ" "$B/reports/month-card/$W2?group=$WB")/$(grep -c "reports/month-card" components/reports/StudentReportsList.tsx)" "200/1"
 M "UPDATE ClassSection SET status='ACTIVE', completedAt=NULL WHERE id='$WB'"
 # 6) birthdays (students, parents, staff) + birthday discount
 TODAYMD=$(cairo +%m-%d)
@@ -7453,6 +7454,30 @@ check "data health: waiting for a level he studies, twice, a closed level, no ph
 # the partner's portal
 check "WQ43: the sample body shows its waiting queue with the children's names and no phone" "$(api GET "/api/partner-portal/growth?as=demo:HOSTING" | jq_ "[(q['count'], len(q['children']), sorted(q)) for q in d['data']['queues']]")" "[(3, 3, ['children', 'count', 'course', 'key', 'needed', 'place'])]"
 
+echo "== 152. S1287 SMART TRIAL LESSON (owner 18/12): the desk books, the instructor answers 3 questions, the family report + a group to book"
+TUID152=$(M "SELECT id FROM User WHERE email='tch@e2e.local'")
+TC152=$(M "SELECT campusId FROM Teacher WHERE userId='$TUID152'")
+LV152=$(M "SELECT l.id FROM Level l WHERE l.isActive=1 AND EXISTS (SELECT 1 FROM Level n WHERE n.subjectId=l.subjectId AND n.isActive=1 AND n.\`order\`>l.\`order\`) ORDER BY l.subjectId, l.\`order\` LIMIT 1")
+NX152=$(M "SELECT n.id FROM Level n JOIN Level l ON l.subjectId=n.subjectId WHERE l.id='$LV152' AND n.isActive=1 AND n.\`order\`>l.\`order\` ORDER BY n.\`order\` LIMIT 1")
+T152B="{\"childName\":\"Trial Kid\",\"parentName\":\"Trial Mum\",\"phone\":\"01055501287\",\"campusId\":\"$TC152\",\"levelId\":\"$LV152\",\"teacherUserId\":\"$TUID152\",\"date\":\"$(D 0)\",\"time\":\"17:00\"}"
+check "a landline is refused (the report goes on WhatsApp)" "$(api POST /api/trials "${T152B/01055501287/0653456789}" | jq_ "d['error']['code']")" "VALIDATION_ERROR"
+TR152=$(api POST /api/trials "$T152B" | jq_ "d['data']['id']")
+TF152=$(api POST /api/trials "${T152B/$(D 0)/$(D 3)}" | jq_ "d['data']['id']")
+check "booked today + one in 3 days; the instructor is told (in Arabic) and the customer file has the mobile" "$([ -n "$TR152" ] && [ -n "$TF152" ] && echo yes)/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$TUID152' AND relatedId='$TR152' AND titleAr LIKE 'حصة تجريبية%'")/$(M "SELECT COUNT(*) FROM CrmContact WHERE phone='01055501287'")" "yes/1/1"
+TJ152=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ152" 10.0.3.152
+tapi() { curl -s -b "$TJ152" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+check "the instructor sees only the trials given to him, cannot book / send, and cannot answer before the day" "$(tapi GET /api/trials | jq_ "all(r['teacherUserId']=='$TUID152' for r in d['data']['rows']) and len(d['data']['rows'])>=2")/$(tapi POST /api/trials "$T152B" | jq_ "d['error']['code']")/$(tapi POST /api/trials/$TR152/send | jq_ "d['error']['code']")/$(tapi PATCH /api/trials/$TF152 '{"action":"fill","fit":"RIGHT","enjoy":3,"strength":"built the car alone"}' | jq_ "d['error']['code']")" "True/FORBIDDEN/FORBIDDEN/EARLY"
+check "the report cannot be sent before the instructor answers" "$(api POST /api/trials/$TR152/send | jq_ "d['error']['code']")" "INVALID"
+check "the instructor answers: «ahead of this level» → the NEXT level is suggested, the CRM file gets «trial done»" "$(tapi PATCH /api/trials/$TR152 '{"action":"fill","fit":"STRONG","enjoy":3,"strength":"built the car alone and fixed the code","staffNote":"TEAM-ONLY-1287"}' | jq_ "d['data']['status']")/$([ "$(M "SELECT suggestedLevelId FROM TrialLesson WHERE id='$TR152'")" = "$NX152" ] && echo next)/$(M "SELECT COUNT(*) FROM CrmEvent WHERE kind='DEMO_DONE' AND refId='$TR152'")" "DONE/next/1"
+S152=$(api POST /api/trials/$TR152/send)
+TOK152=$(echo "$S152" | jq_ "d['data']['url'].rsplit('/',1)[1]")
+check "send: a report link + a WhatsApp link to the parent's mobile; the message has the child's first name" "$(echo "$S152" | jq_ "('/trial/' in d['data']['url'], d['data']['whatsapp'].startswith('https://wa.me/201055501287'), 'Trial' in d['data']['text'] and 'Kid' not in d['data']['text'])")" "(True, True, True)"
+R152=$(curl -s $B/api/public/trials/$TOK152)
+check "the family opens it with no sign-in: first name, the strength sentence, the suggestion — never the team note; opening is noted once" "$(echo "$R152" | jq_ "(d['data']['childFirst'], 'fixed the code' in d['data']['strength'], d['data']['fit'])")/$(echo "$R152" | grep -c TEAM-ONLY)/$(M "SELECT openedAt IS NOT NULL FROM TrialLesson WHERE id='$TR152'")/$(curl -s -o /dev/null -w '%{http_code}' $B/trial/$TOK152)" "('Trial', True, 'STRONG')/0/1/200"
+api POST /api/trials/$TR152/send >/dev/null
+check "sending again makes a new link; the old one stops; a made-up token is 404" "$(curl -s $B/api/public/trials/$TOK152 | jq_ "d['error']['code']")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/public/trials/abcdefghijklmnopqrstuvwx)" "NOT_FOUND/404"
+check "the desk marks «did not come» / back to booked; a written report cannot be cancelled" "$(api PATCH /api/trials/$TF152 '{"action":"status","status":"NO_SHOW"}' | jq_ "d['data']['status']")/$(api PATCH /api/trials/$TF152 '{"action":"status","status":"BOOKED"}' | jq_ "d['data']['status']")/$(api PATCH /api/trials/$TR152 '{"action":"status","status":"CANCELLED"}' | jq_ "d['error']['code']")" "NO_SHOW/BOOKED/INVALID"
+check "today task «answer the 3 questions» counts for the instructor only when the day came" "$(tapi GET /api/today | jq_ "[t['count'] for t in d['data']['tasks'] if t['key']=='trialsToFill'] or [0]")" "[0]"
 echo "== 117. HUNT 18/12: holes found by the system-wide review (closed groups, invoice states, instructors and whole places, …)"
 HG=$(M "SELECT id FROM ClassSection WHERE status='COMPLETED' AND isActive=1 LIMIT 1")
 HS=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='$HG' LIMIT 1")
