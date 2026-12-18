@@ -191,13 +191,14 @@ export interface MakeInput {
   seats?: number | null; price?: number | null; managerUserId?: string | null; audience?: 'OURS' | 'FAMILIES' | 'ANYONE'; publish?: boolean; invite?: boolean
 }
 
+/** hunt 18/12: the first person of that role who works in the event's place (online / outside: anyone of the role); else the manager. */
 async function assignee(role: string, campusId: string | null, managerId: string) {
   if (role === 'MANAGER') return managerId
-  const u = await prisma.user.findFirst({
-    where: { isActive: true, role: role as never, ...(role === 'SECRETARY' && campusId ? { secretary: { campusId } } : {}) },
-    select: { id: true }, orderBy: { createdAt: 'asc' },
-  }).catch(() => null)
-  return u?.id ?? managerId
+  const list = await prisma.user.findMany({ where: { isActive: true, role: role as never }, select: { id: true, role: true }, orderBy: { createdAt: 'asc' }, take: 40 }).catch(() => [])
+  if (!campusId) return list[0]?.id ?? managerId
+  const { allowsCampus, loadPlaces } = await import('@/lib/places/server')
+  for (const u of list) if (allowsCampus(await loadPlaces({ id: u.id, role: u.role } as never), campusId)) return u.id
+  return managerId
 }
 
 /** What will be made — shown before anything is saved; `blockers` stop it, `warnings` do not. */

@@ -308,12 +308,27 @@ export async function book(i: BookInput) {
       select: { id: true, status: true },
     })
   })
-  if (made.status === 'CONFIRMED') await billBooking(made.id, i.byUserId ?? guardian.userId, { noWallet: i.noWallet })
+  if (made.status === 'CONFIRMED') await billOrUndo(made.id, total, i.byUserId ?? guardian.userId, { noWallet: i.noWallet })
   await afterBooking(e, guardian, made.id, made.status, i)
   return bookingView(made.id)
 }
 
 /** The invoice of a confirmed booking (once): on the first child's student (made from the family person when needed). */
+/**
+ * hunt 18/12: a confirmed paid seat always has its invoice. If the invoice cannot be made (the child not found in the family,
+ * no place, an error) the seat is given back and the booking is refused, instead of a free seat nobody bills.
+ */
+async function billOrUndo(bookingId: string, total: number, userId: string, o: { noWallet?: boolean } = {}, back: 'CANCELLED' | 'WAITING' = 'CANCELLED') {
+  let err: unknown = null
+  try { await billBooking(bookingId, userId, o) } catch (e) { err = e }
+  if (total <= 0) { if (err) throw err; return }
+  const has = (await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { invoiceId: true } }))?.invoiceId
+  if (has) return
+  console.error('[EVENT_BILL]', bookingId, err)
+  await prisma.eventBooking.update({ where: { id: bookingId }, data: back === 'WAITING' ? { status: 'WAITING', confirmedAt: null } : { status: 'CANCELLED', cancelledAt: new Date() } })
+  throw new EventsError('BILL', 'The invoice could not be made, so the seat was not kept. Try again or call the branch · الفاتورة ماتعملتش، فالمكان ماتحجزش. جرّب تاني أو كلّم الفرع', 409)
+}
+
 async function billBooking(bookingId: string, userId: string, o: { noWallet?: boolean } = {}) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, include: { attendees: true, event: { include: FULL } } })
   if (!b || b.invoiceId || num(b.total) <= 0 || !b.guardianId) return null
@@ -401,8 +416,9 @@ export async function promoteWaiting(eventId: string, userId: string) {
       return true
     })
     if (!ok) continue
+    // the seat goes back to the waiting list when the invoice cannot be made (never a free confirmed seat)
+    if (!(await billOrUndo(w.id, num(w.total), userId, {}, 'WAITING').then(() => true, () => false))) break
     moved++
-    await billBooking(w.id, userId)
     if (w.guardianId) {
       try {
         const { notifyGuardian } = await import('@/lib/notifications/events')
