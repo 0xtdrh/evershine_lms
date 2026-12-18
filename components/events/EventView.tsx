@@ -65,6 +65,16 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
 
   const scan = async () => {
     if (!ticket.trim()) return
+    // S1332: a student card (TN-QR-… or its /card/ link) = came + this event's passport stamp
+    if (/(^|\/card\/)(tn|esa)-qr-/i.test(ticket.trim())) {
+      try {
+        const r = await fetchApi<{ student: string; already: boolean }>(`/api/events/${id}/stamp`, { method: 'POST', body: JSON.stringify({ code: ticket.trim() }) })
+        notify.success(r.already ? L(`${r.student} has the stamp already`, `${r.student} واخد الختم بالفعل`) : L(`✓ ${r.student}: came + the event stamp`, `✓ ${r.student}: حضر + ختم الفعالية`))
+        setTicket('')
+        refresh()
+      } catch (err) { notify.error(err instanceof Error ? err.message : String(err)) }
+      return
+    }
     try {
       const r = await fetchApi<{ name: string; people: { name: string }[]; unpaid: number }>('/api/events/checkin', { method: 'POST', body: JSON.stringify({ ticket }) })
       notify.success(`✓ ${r.name}: ${r.people.map((p) => p.name).join('، ')}`)
@@ -122,7 +132,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
           <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-emerald-900"><ScanLine className="h-4 w-4" /> {L('The door', 'الباب')}</p>
           <div className="flex gap-2">
-            <Input dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} placeholder={L('Scan the QR or type the ticket', 'امسح الـQR أو اكتب التذكرة')} />
+            <Input dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} placeholder={L('Scan the ticket, or a student card (stamp)', 'امسح التذكرة، أو كارنيه الطالب (للختم)')} />
             <Button onClick={scan}>{L('Check in', 'سجّل دخول')}</Button>
           </div>
         </section>

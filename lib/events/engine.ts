@@ -552,6 +552,40 @@ async function eventStampId() {
   }
 }
 
+/**
+ * S1332 (owner 18/12): the student card scanned at the door of an event = this child came today + the stamp of THIS event
+ * (the same stamp closing gives, so never twice). Only staff who see the event (an instructor: his team), only a child booked
+ * into it, only on its day. Logged with the person's name (awardedById).
+ */
+export async function stampByCard(user: Who, eventId: string, raw: string) {
+  const e = await eventFor(user, eventId)
+  if (e.status !== 'PUBLISHED') throw new EventsError('STATE', 'The event is not running · الفعالية مش شغالة', 409)
+  if (!e.stamp) throw new EventsError('NO_STAMP', 'This event gives no stamp · الفعالية دي مالهاش ختم', 409)
+  const day = e.days.find((d) => d.date === cairoToday())
+  if (!day) throw new EventsError('NOT_TODAY', 'The event is not today · الفعالية مش النهارده', 409)
+  if (((e.safety as unknown[] | null) ?? []).length && !e.safetyDoneAt) throw new EventsError('SAFETY', 'Tick the safety list first (run sheet) · علّم على قائمة الأمان الأول (جدول الفعالية)', 409)
+  const { normalizeCardCode } = await import('@/lib/cards/rules')
+  const code = normalizeCardCode(raw)
+  const st = /^(tn|esa)-qr-/i.test(code) ? await prisma.student.findFirst({ where: { idCardQRCode: code, isActive: true }, select: { id: true, firstName: true, lastName: true } }) : null
+  if (!st) throw new EventsError('CARD', 'Student card not found · الكارنيه ده مش متسجل', 404)
+  const a = await prisma.eventAttendee.findFirst({ where: { eventId, studentId: st.id, booking: { status: 'CONFIRMED' } }, select: { id: true } })
+  if (!a) throw new EventsError('NOT_BOOKED', 'This child is not booked into this event · الطفل ده مش حاجز في الفعالية دي', 409)
+  await prisma.eventCheckin.upsert({ where: { attendeeId_dayId: { attendeeId: a.id, dayId: day.id } }, create: { attendeeId: a.id, dayId: day.id, byId: user.id }, update: {} })
+  const { ensurePassport } = await import('@/lib/passport/engine')
+  await ensurePassport(st.id)
+  const stampId = await eventStampId()
+  let already = false
+  try {
+    await prisma.studentStamp.create({ data: { stampId, studentId: st.id, refKey: `EVENT:${eventId}`, label: e.titleAr.slice(0, 160), source: 'EVENT', awardedById: user.id } })
+    await prisma.eventAttendee.update({ where: { id: a.id }, data: { stampedAt: new Date() } })
+    try {
+      const { notifyFamilies } = await import('@/lib/notifications/events')
+      await notifyFamilies([st.id], 'PASSPORT_STAMP', (x) => ({ title: 'New stamp in the passport', titleAr: 'ختم جديد في الجواز', message: `${x.firstName}: ${e.titleEn}`, messageAr: `${x.firstName}: ${e.titleAr}`, relatedId: st.id }), { includeStudent: true })
+    } catch (err) { console.warn('[EVENT_STAMP_NOTIFY]', err) }
+  } catch { already = true }
+  return { student: `${st.firstName} ${st.lastName}`.trim(), already }
+}
+
 /** Close a finished event (once): a stamp (+ certificate) for every student who came, team pay to the pay statement. */
 export async function closeEvent(user: Who, id: string) {
   const e = await eventFor(user, id)

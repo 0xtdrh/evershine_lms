@@ -335,14 +335,9 @@ export async function scanEventStamp(user: User, stampId: string, code: string):
   const st = await prisma.student.findFirst({ where: { idCardQRCode: clean, isActive: true }, select: { id: true, firstName: true, lastName: true, campusId: true } })
   if (!st) return fail('NOT_FOUND', 'Student card not found · الكارنيه ده مش متسجل')
   if (user.role !== 'TEACHER' && !(await canSeeStudent(user, st.id))) return fail('FORBIDDEN', 'This student is from another place · الطالب ده من مكان تاني')
-  // S1332 (owner 18/12): an instructor stamps only a child booked into an event of today that he works in (team or manager)
-  if (user.role === 'TEACHER') {
-    const booked = await prisma.eventAttendee.count({ where: {
-      studentId: st.id, booking: { status: 'CONFIRMED' }, checkins: { some: { day: { date: cairoToday() } } },
-      event: { status: { in: ['PUBLISHED', 'DONE'] }, days: { some: { date: cairoToday() } }, OR: [{ team: { some: { userId: user.id } } }, { managerUserId: user.id }] },
-    } })
-    if (!booked) return fail('FORBIDDEN', 'This child did not come today to an event you work in · الطفل ده ماحضرش النهارده فعالية إنت شغال فيها')
-  }
+  // S1332 (owner 18/12): an instructor gives an event stamp only from the page of an event he works in (the card scan
+  // there = the stamp of THAT event, lib/events/engine.ts stampByCard), never a stamp of the library
+  if (user.role === 'TEACHER') return fail('FORBIDDEN', 'Instructors stamp from the event page (scan the card at the door) · المدرّب بيختم من صفحة الفعالية (امسح الكارنيه على الباب)')
   await ensurePassport(st.id)
   const refKey = s.repeatable ? cairoToday(s.eventFrom ?? new Date()) : ''
   let already = false
