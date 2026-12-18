@@ -2398,6 +2398,9 @@ model ClassSection {
   maxStudents               Int?
   /// Partners part 1 (2026-10-16): this group's own cycle price (wins over the place price and the level price); null = none
   priceOverride             Decimal?          @db.Decimal(10, 2)
+  /// S1315 (18/12): the next month's group made by «continue next month» (set right after it is made) — a close that stopped
+  /// half-way continues from it instead of making a second group with second invoices. Plain id, no FK.
+  advancedToId              String?   @db.VarChar(40)
   /// Partners part 1: a class taught WITHOUT student names (e.g. a nursery class): number of children; null = a normal named group
   unnamedHeadcount          Int?
   /// LMS (L1): the curriculum version this group follows (pinned when it starts; null = newest published)

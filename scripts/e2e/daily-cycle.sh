@@ -208,6 +208,10 @@ check "next month keeps the size limit, session length and meeting link" "$(M "S
 check "next month keeps the group's own policy and written rules" "$(M "SELECT CONCAT((SELECT COUNT(*) FROM GroupPolicy WHERE scopeType='GROUP' AND scopeId='$G2'),'|',(SELECT COUNT(*) FROM GroupRule WHERE scope='GROUP' AND scopeId='$G2'))")" "1|1"
 check "no new sessions on the closed group" "$(sess $GID 2027-01-01 "$(rec ${E[0]} PRESENT)" | jq_ "d['success']")" "False"
 check "the 2 who stopped appear in 'finished, didn't continue'" "$(api GET /api/waiting-list | jq_ "len([f for f in d['data']['finished'] if f['finishedGroup']['id']=='$GID'])")" "2"
+# S1315: a close that stopped half-way (the old group still open, the next group already made) continues — no 2nd group / enrolment / invoice
+check "S1315: the old group remembers its next group" "$([ "$(M "SELECT advancedToId FROM ClassSection WHERE id='$GID'")" = "$G2" ] && echo yes)" "yes"
+M "UPDATE ClassSection SET status='ACTIVE', completedAt=NULL WHERE id='$GID'; DELETE FROM GroupCycleLog WHERE classSectionId='$GID'" >/dev/null
+check "S1315: closing again continues the same next group (resumed), still 2 students + 2 invoices there, one next group in all" "$(api POST /api/groups/$GID/advance-cycle "{\"continuingStudentIds\":[$PAID]}" | jq_ "(d['data'].get('resumed'), d['data']['newGroupId']=='$G2')")/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$G2'")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE classSectionId='$G2'")/$(M "SELECT status FROM ClassSection WHERE id='$GID'")/$(M "SELECT COUNT(*) FROM GroupCycleLog WHERE classSectionId='$GID'")" "(True, True)/2/2/COMPLETED/1"
 
 echo "== 6. last month -> result -> certificate"
 E2=($(M "SELECT id FROM StudentEnrollment WHERE classSectionId='$G2' ORDER BY rollNumber"))
