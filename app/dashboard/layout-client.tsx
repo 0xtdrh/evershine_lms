@@ -92,8 +92,7 @@ import { MonitorPlay, UserX,
   PlayCircle,
   TrendingUp as TrendingUpIcon,
   Search,
-  Lock,
-} from 'lucide-react'
+  Lock, PartyPopper } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
 import { Breadcrumbs, pageItem } from '@/components/layout/Breadcrumbs'
@@ -199,6 +198,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Leaves',          href: '/dashboard/leaves',       icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['leaves', 'create'], ['leaves', 'approve']] },
   { name: 'Help & FAQ',      href: '/dashboard/help',         icon: HelpCircle },
   { name: 'Tasks & Projects', href: '/dashboard/work',         icon: ClipboardCheck,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER'] },
+  { name: 'Events',          href: '/dashboard/events',       icon: PartyPopper,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'ACCOUNTANT', 'TEACHER', 'PARENT', 'GUARDIAN'] },
   { name: 'Community',       href: '/dashboard/community',    icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Complaints',      href: '/dashboard/complaints',   icon: AlertOctagon,    roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Referrals',       href: '/dashboard/referrals',    icon: Gift,            roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'], perm: [['referrals', 'read']] },

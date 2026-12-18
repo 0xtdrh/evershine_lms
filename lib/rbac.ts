@@ -83,6 +83,7 @@ export type AcademicResource =
   | 'message_templates'
   | 'spotlight'
   | 'crm'
+  | 'events'
   | 'tests'
   // S142 support: the help page (questions and answers) — create / update / delete answers
   | 'help_center'
@@ -258,6 +259,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
+    events: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     help_center: ['create', 'read', 'update', 'delete'],
     community: ['create', 'read', 'update', 'delete', 'approve'],
@@ -359,6 +361,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
+    events: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     help_center: ['create', 'read', 'update', 'delete'],
     community: ['create', 'read', 'update', 'delete', 'approve'],
@@ -461,6 +464,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: ['read', 'update'],
     tests: ['read'],
     help_center: [],
     community: ['create', 'read', 'update'],
@@ -562,6 +566,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -663,6 +668,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -766,6 +772,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: ['read', 'export'],
     tests: [],
     help_center: [],
     community: [],
@@ -867,6 +874,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -972,6 +980,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['read'],
     spotlight: ['read'],
     crm: ['create', 'read', 'update'],
+    events: ['create', 'read', 'update'],
     tests: ['read'],
     help_center: ['read'],
     community: ['read', 'update'], // owner 2/12: the secretary reviews too (later a dedicated person via the Permissions page)
@@ -1078,6 +1087,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['read'],
     spotlight: ['create', 'read', 'update'],
     crm: ['create', 'read', 'update', 'approve', 'export'],
+    events: ['create', 'read', 'update', 'approve', 'export'],
     tests: ['read'],
     help_center: ['create', 'read', 'update'],
     community: ['create', 'read', 'update'],
@@ -1182,6 +1192,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['create', 'read', 'update'],
     spotlight: ['create', 'read', 'update'],
     crm: ['create', 'read', 'update', 'export'],
+    events: ['create', 'read', 'update', 'export'],
     tests: ['create', 'read', 'update'],
     help_center: [],
     community: ['read'],
@@ -1286,6 +1297,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],

@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowRight, Loader2, PartyPopper } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 import { checkAnswers, isShown, stepsOf, type Answers, type FormField } from '@/lib/forms/rules'
 import { FieldInput, type Prefill } from './FieldInput'
+import { QRCodeSVG } from 'qrcode.react'
 
 export type PublicForm = {
   slug: string; titleEn: string; titleAr: string; introEn: string | null; introAr: string | null; version: number
@@ -26,7 +27,7 @@ export function FormRunner({ form, prefill, preview = false, placesLeft }: { for
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [stepIdx, setStepIdx] = useState(0)
   const [sending, setSending] = useState(false)
-  const [done, setDone] = useState<{ thanksEn: string; thanksAr: string; newAccount: boolean } | null>(null)
+  const [done, setDone] = useState<{ thanksEn: string; thanksAr: string; newAccount: boolean; eventBooking?: { ticket: string; status: string; total: number; slug: string } | null } | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
   const session = useRef<string>('')
   const query = useRef<Record<string, string>>({})
@@ -91,7 +92,7 @@ export function FormRunner({ form, prefill, preview = false, placesLeft }: { for
         return
       }
       try { sessionStorage.removeItem(key) } catch { /* ignore */ }
-      setDone({ thanksEn: json.data.thanksEn, thanksAr: json.data.thanksAr, newAccount: !!json.data.newAccount })
+      setDone({ thanksEn: json.data.thanksEn, thanksAr: json.data.thanksAr, newAccount: !!json.data.newAccount, eventBooking: json.data.eventBooking ?? null })
       window.scrollTo({ top: 0 })
     } catch {
       setServerError(L('No connection — your answers are kept, try again', 'مفيش نت — إجاباتك محفوظة، جرّب تاني'))
@@ -104,6 +105,18 @@ export function FormRunner({ form, prefill, preview = false, placesLeft }: { for
         <PartyPopper className={`mx-auto ${kids ? 'h-16 w-16' : 'h-12 w-12'} text-amber-500`} />
         <p className={`${kids ? 'text-2xl' : 'text-xl'} font-bold text-slate-900`}>{L('Sent!', 'اتبعت!')}</p>
         <p className="whitespace-pre-line text-slate-600">{L(done.thanksEn || done.thanksAr || 'Thank you!', done.thanksAr || done.thanksEn || 'شكرًا!')}</p>
+        {done.eventBooking && (
+          done.eventBooking.status === 'WAITING' ? (
+            <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{L('The event is full: you are on the waiting list. We tell you as soon as a seat is free.', 'الفعالية كملت: انتو في قائمة الانتظار. هنبلّغكم أول ما مكان يفضى.')}</p>
+          ) : (
+            <div className="space-y-2 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-900">
+              <div className="mx-auto w-fit rounded-lg bg-white p-2"><QRCodeSVG value={`EV-${done.eventBooking.ticket}`} size={140} /></div>
+              <p>{L('Your ticket', 'تذكرتكم')}: <b dir="ltr">EV-{done.eventBooking.ticket}</b></p>
+              <p className="text-xs">{L('Show it at the door. The pickup code and the reminders reach your family account.', 'ورّوها على الباب. كود الاستلام والتذكيرات بيوصلوا لحساب العيلة.')}{done.eventBooking.total > 0 ? L(` To pay: ${done.eventBooking.total} EGP.`, ` المطلوب: ${done.eventBooking.total} ج.`) : ''}</p>
+              <a href={`/api/public/events/${done.eventBooking.slug}/ics`} className="inline-block text-xs font-medium text-indigo-700 underline">{L('Add to my calendar', 'ضيفها للتقويم')}</a>
+            </div>
+          )
+        )}
         {done.newAccount && (
           <p className="rounded-2xl bg-indigo-50 p-3 text-sm leading-relaxed text-indigo-900">
             {L('We made a family account with your mobile number, to follow your child (sessions, invoices, reports). We will send you a WhatsApp link to choose its password.',

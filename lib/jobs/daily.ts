@@ -114,6 +114,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('registerFollow', async () => (await import('@/lib/register/follow-engine')).followDaily())
   // 1-ج: temporary times — tell families N days before, the day before, and «back to normal» after the period
   await step('schedulePeriods', async () => (await import('@/lib/periods/engine')).periodsDailyJob())
+  // events (owner 18/12): the 24 h reminders of tomorrow's events (the 3 h one runs from the badge poll)
+  await step('eventReminders', async () => (await import('@/lib/events/engine')).remindDue(new Date(), true))
   await step('crm', async () => (await import('@/lib/crm/engine')).crmDailyJob())
   await step('bookings', async () => (await import('@/lib/bookings/engine')).syncBookings(true))
   await step('scheduleWishes', async () => (await import('@/lib/register/wish-engine')).matchWishes())

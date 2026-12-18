@@ -53,8 +53,15 @@ const SPECIFICITY = ['GROUP', 'LEVEL', 'COURSE', 'TRACK', 'ONE_TO_ONE', 'RECORDE
  */
 export const PLATFORM_DEFAULT_RULE: ResolvedRule = { id: null, scopeType: 'PLATFORM', allowed: true, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED' }
 
-export async function resolveRefundRule(db: Db, ctx: GroupContext | null, opts?: { platform?: boolean }): Promise<ResolvedRule> {
+/** Events (owner 18/12): an event invoice follows its own line «EVENT»; no such line = allowed, no fee. */
+export const EVENT_DEFAULT_RULE: ResolvedRule = { id: null, scopeType: 'EVENT', allowed: true, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED' }
+
+export async function resolveRefundRule(db: Db, ctx: GroupContext | null, opts?: { platform?: boolean; event?: boolean }): Promise<ResolvedRule> {
   const rules = await db.refundRule.findMany()
+  if (opts?.event) {
+    const e = rules.find((r) => r.scopeType === 'EVENT')
+    return e ? { id: e.id, scopeType: 'EVENT', allowed: e.allowed, adminFeeType: e.adminFeeType === 'PERCENT' ? 'PERCENT' : 'FIXED', adminFeeValue: Number(e.adminFeeValue), deductBasis: 'ATTENDED' } : EVENT_DEFAULT_RULE
+  }
   if (opts?.platform) {
     const p = rules.find((r) => r.scopeType === 'PLATFORM')
     return p ? { id: p.id, scopeType: 'PLATFORM', allowed: p.allowed, adminFeeType: p.adminFeeType === 'PERCENT' ? 'PERCENT' : 'FIXED', adminFeeValue: Number(p.adminFeeValue), deductBasis: 'ATTENDED' } : PLATFORM_DEFAULT_RULE
@@ -148,6 +155,11 @@ export async function isPlatformFeeInvoice(db: Db, invoiceId: string): Promise<b
   return platform === ids.length
 }
 
+/** Events: the invoice of an event booking. */
+export async function isEventInvoice(db: Db, invoiceId: string): Promise<boolean> {
+  return (await db.eventBooking.count({ where: { invoiceId } })) > 0
+}
+
 export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise<RefundSuggestion | null> {
   const inv = await db.feeInvoice.findUnique({
     where: { id: invoiceId },
@@ -159,7 +171,8 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
   })
   if (!inv) return null
   const ctx = inv.classSectionId ? await groupContext(db, inv.classSectionId) : null
-  const rule = await resolveRefundRule(db, ctx, { platform: !inv.classSectionId && (await isPlatformFeeInvoice(db, inv.id)) })
+  const event = !inv.classSectionId && (await isEventInvoice(db, inv.id))
+  const rule = await resolveRefundRule(db, ctx, { event, platform: !inv.classSectionId && !event && (await isPlatformFeeInvoice(db, inv.id)) })
   const netPaid = round2(Number(inv.paidAmount) - Number(inv.refundedAmount))
   const pendingAgg = await db.refund.aggregate({ where: { invoiceId, status: 'PENDING' }, _sum: { amount: true } })
   const pending = round2(Number(pendingAgg._sum.amount ?? 0))
