@@ -77,7 +77,7 @@ export function PartnerStatements({ p, perms, owner = false }: { p: PartnerDetai
               </select>
             </div>
           )}
-          {!picked && <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><MonthInput className="h-9 w-40" value={month} onChange={setMonth} /></div>}
+          {!picked && <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><MonthInput className="h-9 w-40" value={month} onChange={setMonth} max={cairoToday().slice(0, 7)} /* ZG05 test: no statement for a month that has not come */ /></div>}
           {picked && <p className="pb-2 text-xs text-slate-600">{L(`${shortDay(picked.from, false)} → ${shortDay(picked.to, false)}`, `من ${shortDay(picked.from, true)} لحد ${shortDay(picked.to, true)}`)}</p>}
           <div className="space-y-1"><Label className="text-xs">{L('Place', 'المكان')}</Label>
             <select className="h-9 rounded-md border border-slate-200 bg-white px-2" value={campusId} onChange={(e) => setCampusId(e.target.value)}>

@@ -216,7 +216,7 @@ function ClassListsInner() {
             </div>
             {progress && <p className="text-sm text-indigo-700"><Loader2 className="me-1 inline h-4 w-4 animate-spin" />{L(`Saving ${progress.done} of ${progress.total}…`, `بيتحفظ ${progress.done} من ${progress.total}…`)}</p>}
             <div className="flex gap-2">
-              <Button disabled={busy || counts.add + counts.link === 0} onClick={save}>{busy ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : null}{L(`Save ${counts.add + counts.link} child(ren)`, `احفظ ${counts.add + counts.link} طفل`)}</Button>
+              <Button disabled={busy || counts.add + counts.link === 0} onClick={save}>{busy ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : null}{L(`Save ${counts.add + counts.link} child(ren)`, `احفظ ${counts.add + counts.link} ${counts.add + counts.link >= 3 && counts.add + counts.link <= 10 ? 'أطفال' : 'طفل'}`)}</Button>
               <Button variant="outline" disabled={busy} onClick={() => setPv(null)}>{L('Back', 'رجوع')}</Button>
             </div>
           </section>

@@ -30,6 +30,7 @@ import { PartnerPackages } from '@/components/partners/PartnerPackages'
 import { PartnerOpsPanel } from '@/components/partners/PartnerOpsPanel'
 import { PartnerGrowthPanel } from '@/components/partners/PartnerGrowthPanel'
 import { PartnerCardPanel } from '@/components/partners/PartnerCardPanel'
+import { useUrlTab } from '@/hooks/use-url-tab'
 
 export default function PartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -41,6 +42,8 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
     staleTime: 60_000,
     enabled: !!session?.user?.role,
   })
+  // ZG05 test (18/12): /dashboard/partners/<id>?tab=statements (search, reports, notifications) opens that tab
+  const [urlTab, setUrlTab] = useUrlTab()
   const can = (a: string) => !!perms?.permissions?.partners?.includes(a)
   const fin = (a: string) => !!perms?.permissions?.partner_finance?.includes(a)
   const { data: p, isLoading, error } = useQuery({ queryKey: ['partner', id], queryFn: () => fetchApi<PartnerDetail>(`/api/partners/${id}`), enabled: can('read') })
@@ -55,7 +58,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
         <p className="text-sm text-slate-500">{kindLabel(p.kind)}{!p.isActive ? ` · ${L('Stopped', 'موقوف')}` : ''}</p>
         <a href={`/reports/partner/${p.id}`} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 text-xs text-indigo-700 hover:underline"><FileText className="h-3.5 w-3.5" />{L('Partner report (PDF)', 'تقرير الشريك (PDF)')}</a>
       </div>
-      <Tabs defaultValue="portal">
+      <Tabs value={urlTab ?? 'portal'} onValueChange={setUrlTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="portal">{L('Cooperation & portal', 'التعاون والبوابة')}</TabsTrigger>
           <TabsTrigger value="ops">{L('Day-to-day', 'التشغيل اليومي')}</TabsTrigger>

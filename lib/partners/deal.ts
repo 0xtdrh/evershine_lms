@@ -134,7 +134,8 @@ export function computeDeal(deal: Deal, f: DealFacts): DealResult {
       case 'PER_STUDENT_MONTH': lines.push({ label: L.en, labelAr: L.ar, quantity: f.students * months, rate: v, amount: r2(f.students * months * v), payer: sharePayer }); break
       case 'PER_GROUP_MONTH': lines.push({ label: L.en, labelAr: L.ar, quantity: f.groups * months, rate: v, amount: r2(f.groups * months * v), payer: sharePayer }); break
       case 'PER_TEACHER_MONTH': { const n = f.teachers ?? 0; lines.push({ label: L.en, labelAr: L.ar, quantity: n * months, rate: v, amount: r2(n * months * v), payer: sharePayer }); break }
-      case 'PER_COVER_SESSION': { const n = f.coverSessions ?? 0; lines.push({ label: L.en, labelAr: L.ar, quantity: n, rate: v, amount: r2(n * v), payer: sharePayer }); break }
+      // ZG05 test (18/12): our instructor covered for the BODY's teacher → the body always pays this, whoever collects the fees (S1117)
+      case 'PER_COVER_SESSION': { const n = f.coverSessions ?? 0; lines.push({ label: L.en, labelAr: L.ar, quantity: n, rate: v, amount: r2(n * v), payer: 'PARTNER' }); break }
       case 'PER_TERM': lines.push({ label: L.en, labelAr: L.ar, quantity: 1, rate: v, amount: r2(v), payer: sharePayer }); break
       // schools part د: the real children of the term (attended at least once) × the price, once per term the period covers
       case 'PER_STUDENT_TERM': { const n = f.students * Math.max(1, f.terms ?? 1); lines.push({ label: L.en, labelAr: L.ar, quantity: n, rate: v, amount: r2(n * v), payer: sharePayer }); break }

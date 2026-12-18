@@ -64,6 +64,10 @@ describe('S1117 cover sessions', () => {
     const { computeDeal } = await import('@/lib/partners/deal')
     const r = computeDeal({ collector: 'INSTITUTION', components: [{ kind: 'PER_COVER_SESSION', value: 200 }] } as never, { collected: 0, refunds: 0, discounts: 0, sessionsHeld: 4, sessionsCancelledByPartner: 0, students: 10, groups: 1, months: 1, coverSessions: 2 } as never)
     expect(r.lines[0]).toMatchObject({ quantity: 2, rate: 200, amount: 400 })
+    // ZG05: even when TechNova collects the fees, the cover sessions are owed BY the body
+    const t = computeDeal({ collector: 'TECHNOVA', components: [{ kind: 'PER_COVER_SESSION', value: 150 }] } as never, { collected: 0, refunds: 0, discounts: 0, sessionsHeld: 4, sessionsCancelledByPartner: 0, students: 10, groups: 1, months: 1, coverSessions: 1 } as never)
+    expect(t.lines[0]).toMatchObject({ amount: 150, payer: 'PARTNER' })
+    expect(t.balanceForTechNova).toBe(150)
   })
 })
 

@@ -63,3 +63,32 @@ describe('S1327 Cairo month for monthly fees', () => {
     expect(periodKey('MONTHLY', { date: new Date('2026-12-15T10:00:00Z') })).toBe('2026-12')
   })
 })
+
+import { localizeMessage } from '@/lib/i18n/api-messages'
+describe('ZG03: «EN · AR» with an Arabic name inside the English side', () => {
+  it('shows one language only', () => {
+    const m = 'This level is not in the programme «حصص الروبوتكس جوّه اليوم» · المستوى ده مش في برنامج «حصص الروبوتكس جوّه اليوم»'
+    expect(localizeMessage(m, 'ar')).toBe('المستوى ده مش في برنامج «حصص الروبوتكس جوّه اليوم»')
+    expect(localizeMessage(m, 'en')).toBe('This level is not in the programme «حصص الروبوتكس جوّه اليوم»')
+  })
+})
+
+import { readFileSync } from 'node:fs'
+describe('ZG07: search keeps the place limit on groups', () => {
+  it('the place filter is not overwritten by the words AND', () => {
+    const src = readFileSync('lib/search/engine.ts', 'utf8')
+    expect(src).not.toMatch(/\.\.\.groupWhere\(places\),\s*AND:/)
+    expect(src).toMatch(/AND: \[groupWhere\(places\), \.\.\.words\.map/)
+  })
+})
+
+describe('ZG11: an old certificate design gets the «in cooperation with» line', () => {
+  it('adds it once, keeps a placed one', async () => {
+    const { withPartnerLine, designOf } = await import('@/lib/certificates/templates')
+    expect(withPartnerLine([]).map((i) => i.key)).toEqual(['partnerLine'])
+    const placed = [{ key: 'partnerLine', x: 10, y: 10, size: 2, color: '#000000', align: 'center', bold: false }] as never
+    expect(withPartnerLine(placed)).toBe(placed)
+    const d = designOf({ backgroundUrl: '', fieldLayout: [], widthPx: 1000, heightPx: 700, design: null } as never)
+    expect(d.front.layout.some((i) => i.key === 'partnerLine')).toBe(true)
+  })
+})
