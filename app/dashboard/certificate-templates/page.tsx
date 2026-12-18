@@ -21,7 +21,7 @@ import { CertificateSide } from '@/components/certificates/CertificateSide'
 import { copiesOf, FIELD_KEYS, FIELD_LABELS, LANG_LABELS, LANGS, starterLayout, type FieldKey, type LayoutItem, type TemplateDesign, type PrintData } from '@/lib/certificates/design'
 
 interface DesignRow { id: string; name: string; isDefault: boolean; design: TemplateDesign }
-interface Data { designs: DesignRow[]; canEdit: boolean; scopes: Record<string, { id: string; name: string }[]> }
+interface Data { designs: DesignRow[]; canEdit: boolean; hasPartners?: boolean; scopes: Record<string, { id: string; name: string }[]> }
 
 const SAMPLE: PrintData = {
   number: 'TN-CERT-2026-00001', title: 'Robotics — Level Completion', nameAr: 'عمر أحمد محمد علي', nameEn: 'Omar Ahmed Mohamed Ali',
@@ -86,6 +86,8 @@ export default function CertificateDesignerPage() {
                       <StatusPill tone="neutral">{L(LANG_LABELS[t.design.language][0], LANG_LABELS[t.design.language][1])}</StatusPill>
                       {t.design.back ? <StatusPill tone="new">{L('Front + back', 'وش وضهر')}</StatusPill> : null}
                       <StatusPill tone="neutral">{L(`${t.design.signatures.length} signatures`, `${t.design.signatures.length} توقيع`)}</StatusPill>
+                      {/* S1338 (owner 18/12): a partner child's certificate prints «in cooperation with <school>» only where the design places it */}
+                      {d.hasPartners && ![...t.design.front.layout, ...(t.design.back?.layout ?? [])].some((f) => f.key === 'partnerLine') ? <StatusPill tone="wait">{L('No «in cooperation with» line — partner children print without it', 'مافيهوش سطر «بالتعاون مع» — شهادات أطفال الشركاء هتطلع من غيره')}</StatusPill> : null}
                     </div>
                     {d.canEdit ? (
                       <div className="flex flex-wrap gap-2">

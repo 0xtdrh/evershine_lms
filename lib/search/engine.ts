@@ -51,7 +51,8 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
   if (can(user.role, 'class_sections') && q.kind === 'TEXT') {
     const words = q.text.split(' ')
     jobs.push(prisma.classSection.findMany({
-      where: { isActive: true, ...groupWhere(places), AND: words.map((w) => ({ OR: [...containsVariants('className', w), { sectionName: { contains: w } }] })) } as never,
+      // ZG07 test (18/12): the place limit is its own AND (it used to be overwritten by the words' AND → every place's groups were found)
+      where: { isActive: true, AND: [groupWhere(places), ...words.map((w) => ({ OR: [...containsVariants('className', w), { sectionName: { contains: w } }] }))] } as never,
       select: { id: true, className: true, sectionName: true, status: true, campus: { select: { name: true } } },
       orderBy: { createdAt: 'desc' }, take: PER_KIND,
     }).then((rows) => (rows as unknown as { id: string; className: string; sectionName: string; status: string; campus: { name: string } | null }[])

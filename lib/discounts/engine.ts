@@ -14,6 +14,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { cairoNextMidnight } from '@/lib/dates/cairo'
 import { groupIsOnline } from '@/lib/teachers/online-pay'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'

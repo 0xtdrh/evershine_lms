@@ -101,13 +101,13 @@ function Card({ tier, n, pct, before }: { tier: Tier; n: number; pct: number | n
   )
 }
 
-function Table({ rows, title }: { rows: Row[]; title: string }) {
+function Table({ rows, title, mark }: { rows: Row[]; title: string; mark?: string }) {
   if (!rows.length) return null
   return (
     <section className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
       <h2 className="text-sm font-bold text-slate-900">{title}</h2>
       {rows.map((r) => (
-        <div key={r.id} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5 last:border-0">
+        <div key={r.id} className={`flex items-center justify-between gap-2 border-b border-slate-100 py-1.5 last:border-0 ${r.id === mark ? '-mx-1.5 rounded-lg border-0 bg-indigo-50 px-1.5 font-semibold text-indigo-900' : ''}`}>
           <span className="min-w-0 flex-1 truncate">{r.name} <span className="text-xs text-slate-400">({r.students})</span></span>
           <span className="text-xs text-slate-600">{L('avg', 'المتوسط')} <b>{r.avg ?? '—'}</b> · <span className="text-emerald-700">{v(r.pctExcellent)}</span> · <span className="text-rose-700">{v(r.pctSupport)}</span></span>
         </div>
@@ -188,7 +188,7 @@ export default function EducationStatsPage() {
               </select>
             </label>
           )}
-          {!partnerId && (data.byPartner?.length ?? 0) > 1 && <Table rows={(data.byPartner ?? []).map((r) => r.id === 'OWN' ? { ...r, name: L('Our own branch', 'فرعنا') } : r)} title={L('Partners against our own branch', 'الشركاء مقارنة بفرعنا')} />}
+          {!partnerId && (data.byPartner?.length ?? 0) > 1 && <Table mark="OWN" rows={[...(data.byPartner ?? [])].sort((a, b) => Number(b.id === 'OWN') - Number(a.id === 'OWN')).map((r) => r.id === 'OWN' ? { ...r, name: L('Our own branch', 'فرعنا') } : r)} /* S1337: our branch first, marked */ title={L('Partners against our own branch', 'الشركاء مقارنة بفرعنا')} />}
           <Table rows={data.byCampus} title={L('Branches', 'الفروع')} />
           <Table rows={data.byTeacher} title={L('Instructors', 'المدربين')} />
           {(can('learning_followup', 'approve') || can('curriculum', 'update')) && <p className="text-xs text-slate-500">{L('Hardest lessons and where students stop:', 'أصعب الدروس والطلاب بيقفوا فين:')} <Link href="/dashboard/learning-follow-up?tab=exits" className="text-indigo-600 underline">{L('Learning follow-up', 'متابعة التعلّم')}</Link></p>}

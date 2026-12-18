@@ -116,7 +116,7 @@ export async function createComplaint(input: {
     await prisma.complaintReply.create({ data: { complaintId: created.id, authorId: input.recordedById, authorRole: 'STAFF', body: 'Recorded by staff from a phone call / visit.', internal: true } })
   }
   // S142: the place's secretaries (else every handler) + the type's responsible people (else the branch managers)
-  const tell = whoToTell({ handlers: await handlersOf(campusId), supervisorIds: typeSetting.supervisorIds, managerIds: await managerUserIds(campusId), exclude: input.recordedById })
+  const tell = whoToTell({ handlers: await handlersOf(campusId), supervisorIds: await (await import('@/lib/users/active')).activeUserIds(typeSetting.supervisorIds) /* S1325: stopped supervisors → the branch managers */, managerIds: await managerUserIds(campusId), exclude: input.recordedById })
   await notifyUsers(tell, 'COMPLAINT_NEW', {
     title: `New ${KIND_LABEL[input.kind]} ${created.number ?? ''}`.trim(),
     titleAr: `${KIND_LABEL_AR[input.kind]} جديد${['COMPLAINT', 'PRAISE'].includes(input.kind) ? 'ة' : ''} ${created.number ?? ''}`.trim(),

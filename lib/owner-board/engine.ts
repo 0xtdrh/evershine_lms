@@ -82,15 +82,23 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
   // people only) what is still open on approved statements. Shown only when the person's places include a partner place.
   const pPlaces = await prisma.campus.findMany({ where: { kind: 'PARTNER', partnerId: { not: null }, ...(places.all ? {} : { id: { in: places.campusIds } }) }, select: { id: true, partnerId: true, partner: { select: { name: true } } } })
   if (pPlaces.length) {
-    const kids = await prisma.studentEnrollment.groupBy({ by: ['classSectionId'], where: { status: 'ACTIVE', classSection: { campusId: { in: pPlaces.map((p) => p.id) }, status: 'ACTIVE' } }, _count: { _all: true } })
-    const gCampus = new Map((await prisma.classSection.findMany({ where: { id: { in: kids.map((k) => k.classSectionId) } }, select: { id: true, campusId: true, unnamedHeadcount: true } })).map((c) => [c.id, c]))
-    const byPartner = new Map<string, { name: string; n: number }>()
-    for (const k of kids) {
-      const c = gCampus.get(k.classSectionId); const pl = c && pPlaces.find((p) => p.id === c.campusId)
-      if (!pl?.partnerId) continue
-      const cur = byPartner.get(pl.partnerId) ?? { name: pl.partner?.name ?? '', n: 0 }
-      cur.n += k._count._all + (c?.unnamedHeadcount ?? 0); byPartner.set(pl.partnerId, cur)
+    // ZG06/ZG10 tests (18/12): CHILDREN, not enrolments (a child in two classes is one child — the education stats count the
+    // same way), plus the classes counted by head only (no named children)
+    const pIds = pPlaces.map((p) => p.id)
+    const [named, headOnly] = await Promise.all([
+      prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', classSection: { campusId: { in: pIds }, status: 'ACTIVE' } }, select: { studentId: true, classSection: { select: { campusId: true } } } }),
+      prisma.classSection.findMany({ where: { campusId: { in: pIds }, status: 'ACTIVE', unnamedHeadcount: { gt: 0 } }, select: { campusId: true, unnamedHeadcount: true } }),
+    ])
+    const byPartner = new Map<string, { name: string; n: number; kids: Set<string> }>()
+    const slot = (campusId: string) => {
+      const pl = pPlaces.find((p) => p.id === campusId)
+      if (!pl?.partnerId) return null
+      const cur = byPartner.get(pl.partnerId) ?? { name: pl.partner?.name ?? '', n: 0, kids: new Set<string>() }
+      byPartner.set(pl.partnerId, cur)
+      return cur
     }
+    for (const e of named) { const cur = slot(e.classSection.campusId); if (cur && !cur.kids.has(e.studentId)) { cur.kids.add(e.studentId); cur.n++ } }
+    for (const g of headOnly) { const cur = slot(g.campusId); if (cur) cur.n += g.unnamedHeadcount ?? 0 }
     const total = [...byPartner.values()].reduce((n, x) => n + x.n, 0)
     const money = checkPermission(user.role as never, 'partner_finance' as never, 'read' as never)
     const owed = money ? (await (await import('@/lib/partners/statement-engine')).openBalances()).filter((b) => byPartner.has(b.partnerId) || places.all).reduce((s, b) => s + (b.rest > 0 ? b.rest : 0), 0) : null

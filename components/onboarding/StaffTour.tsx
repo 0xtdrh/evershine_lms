@@ -21,10 +21,17 @@ export function StaffTour({ role }: { role: string }) {
   const [i, setI] = useState(0)
   useEffect(() => {
     if (!cards) return
-    if (localStorage.getItem(KEY) !== '1') setOpen(true)
+    // S1334 test (18/12): the first automatic tour waited for nothing and covered a form that was already open
+    // (e.g. «new group» from ?create=1) — it now waits until no other window is open
+    let timer: ReturnType<typeof setInterval> | null = null
+    if (localStorage.getItem(KEY) !== '1') {
+      const busy = () => !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
+      if (!busy()) setOpen(true)
+      else timer = setInterval(() => { if (!busy()) { if (timer) clearInterval(timer); timer = null; setOpen(true) } }, 1500)
+    }
     const show = () => { setI(0); setOpen(true) }
     window.addEventListener(TOUR_EVENT, show)
-    return () => window.removeEventListener(TOUR_EVENT, show)
+    return () => { window.removeEventListener(TOUR_EVENT, show); if (timer) clearInterval(timer) }
   }, [cards])
   if (!cards || !open) return null
   const c = cards[i]

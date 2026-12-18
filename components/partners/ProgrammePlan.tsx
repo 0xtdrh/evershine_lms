@@ -37,7 +37,8 @@ export function ProgrammePlan({ prog, levels, act, busy, canEdit, groups }: {
         <ListChecks className="h-3.5 w-3.5 text-indigo-600" />
         <span className="font-semibold">{L('Plan', 'الخطة')}:</span>
         {plan.length
-          ? <span>{plan.map((r) => `${gradeLabel(r.grade)} ← ${name(r.levelId)}`).join(' · ')}</span>
+          // ZG01 test (18/12): one chip per row, so Arabic grade + English level names never mix up their order; the arrow follows the language
+          ? <span className="flex flex-wrap gap-1">{plan.map((r) => <span key={r.grade} className="rounded bg-white px-1.5 py-0.5 ring-1 ring-slate-200"><bdi>{gradeLabel(r.grade)}</bdi> {L('→', '←')} <bdi>{name(r.levelId)}</bdi></span>)}</span>
           : <span className="text-slate-400">{L('free — every class chooses its level', 'حرّة — كل فصل يختار مستواه')}</span>}
         {canEdit && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { setRows(plan.length ? plan : [{ grade: 'ALL', levelId: '' }]); setOpen(!open) }}>{open ? L('Close', 'اقفل') : L('Edit the plan', 'عدّل الخطة')}</Button>}
         {canEdit && plan.length > 0 && groups.length > 0 && (

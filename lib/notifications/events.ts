@@ -176,7 +176,8 @@ const arabic = (c: NotifyContent) => (c.titleAr ? { titleAr: clip(c.titleAr), me
 /** In-app notification to these users (deduplicated). */
 export async function notifyUsers(userIds: (string | null | undefined)[], key: EventKey, c: NotifyContent): Promise<number> {
   try {
-    const ids = [...new Set(userIds.filter((x): x is string => !!x))]
+    // S1325: a stopped account is never told
+    const ids = await (await import('@/lib/users/active')).activeUserIds(userIds)
     if (!ids.length || !(await isEventOn(key))) return 0
     await prisma.notification.createMany({ data: ids.map((userId) => ({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })) })
     return ids.length

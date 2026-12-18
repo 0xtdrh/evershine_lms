@@ -55,7 +55,11 @@ export async function saveCrmSettings(userId: string, patch: Partial<CrmSettings
 async function poolFor(campusId: string | null, kind: Kind, s: CrmSettings): Promise<string[]> {
   const score = (r: CrmRule) => (r.campusId && r.campusId !== campusId) || (r.kind && r.kind !== kind) ? -1 : (r.campusId ? 2 : 0) + (r.kind ? 1 : 0)
   const best = [...s.rules].map((r) => ({ r, sc: score(r) })).filter((x) => x.sc >= 0 && x.r.userIds.length).sort((a, b) => b.sc - a.sc)[0]
-  if (best) return best.r.userIds
+  if (best) {
+    // S1325: stopped people leave the rule's list; nobody left → the place's secretaries as if there were no rule
+    const live = await (await import('@/lib/users/active')).activeUserIds(best.r.userIds)
+    if (live.length) return live
+  }
   const staff = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SECRETARY'] as never[] }, ...(campusId ? { OR: staffOfPlaceOptions([campusId]) } : {}) } as never, select: { id: true } }) // 12/12: was admin: (secretaries never matched)
   return staff.map((u) => u.id)
 }

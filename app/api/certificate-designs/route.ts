@@ -17,15 +17,16 @@ export async function GET() {
   if (error) return error
   const role = session!.user.role as never
   if (!checkPermission(role, 'certificates', 'read')) return errors.forbidden()
-  const [designs, campuses, tracks, courses, levels] = await Promise.all([
+  const [designs, campuses, tracks, courses, levels, partnerPlaces] = await Promise.all([
     listDesigns(),
     prisma.campus.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.track.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.academicSubject.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.level.findMany({ select: { id: true, name: true, subject: { select: { name: true } } }, orderBy: [{ subjectId: 'asc' }, { order: 'asc' }] }),
+    prisma.campus.count({ where: { isActive: true, partnerId: { not: null } } }), // S1338
   ])
   return successResponse({
-    designs, canEdit: checkPermission(role, 'certificates', 'approve'),
+    designs, canEdit: checkPermission(role, 'certificates', 'approve'), hasPartners: partnerPlaces > 0,
     scopes: { CAMPUS: campuses, TRACK: tracks, COURSE: courses, LEVEL: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}` })) },
   })
 }

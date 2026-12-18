@@ -60,9 +60,11 @@ export function resolveFee(type: FeeTypeLite, rules: FeeRuleLite[], ctx: FeeCont
 
 /** The period a charge belongs to (the unique key that stops charging twice). null = MANUAL (always a new charge). */
 export function periodKey(frequency: FeeFrequency, at: { date: Date; levelId?: string | null }): string | null {
-  const y = at.date.getUTCFullYear()
+  // S1327: the CAIRO month / year (between 00:00 and 02:00 Cairo on the 1st the UTC month is still the old one)
+  const c = cairoYmd(at.date.getTime()) // 'YYYY-MM-DD' in Cairo
+  const y = c.slice(0, 4)
   switch (frequency) {
-    case 'MONTHLY': return `${y}-${String(at.date.getUTCMonth() + 1).padStart(2, '0')}`
+    case 'MONTHLY': return c.slice(0, 7)
     case 'PER_LEVEL': return at.levelId ? `L:${at.levelId}` : null
     case 'YEARLY': return `Y:${y}`
     case 'ONCE': return 'ONCE'

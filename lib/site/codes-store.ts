@@ -3,7 +3,9 @@
 import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoToday, cairoNextMidnight } from '@/lib/dates/cairo'
+/** S1327: a code «until 20/12» works until the end of 20/12 in Cairo (it used to stop at 23:59 UTC = 01:59 the next day). */
+const endOfCairoDay = (day: string) => new Date(cairoNextMidnight(day).getTime() - 1000)
 import { checkCode, makeCode, normalizeCode, type BatchInput } from './codes'
 import type { CodeTarget } from '@/lib/bookings/rules'
 
@@ -16,7 +18,7 @@ export async function createBatch(userId: string, v: BatchInput) {
     data: {
       name: `${v.kind === 'PREPAID' ? 'مدفوع مقدماً' : 'كود'}: ${v.batch.toUpperCase()}`.slice(0, 80) /* C10 (11/12): families read this name on the invoice */, kind: 'PROMO', valueType, value, duration: v.duration,
       autoApply: false, approvalMode: 'STAFF', scopeType: 'ALL', stackable: true, ignoresCap: full, isActive: true, createdById: userId,
-      validTo: v.expiresAt ? new Date(`${v.expiresAt}T23:59:59Z`) : null,
+      validTo: v.expiresAt ? endOfCairoDay(v.expiresAt) : null,
     },
   })
   const made: string[] = []
@@ -26,7 +28,7 @@ export async function createBatch(userId: string, v: BatchInput) {
       await prisma.enrolmentCode.create({
         data: {
           code, batch: v.batch.toUpperCase(), kind: v.kind, value, duration: v.duration, scope: v.scope, scopeIds: v.scopeIds,
-          maxUses: v.maxUses, expiresAt: v.expiresAt ? new Date(`${v.expiresAt}T23:59:59Z`) : null, partnerId: v.partnerId || null,
+          maxUses: v.maxUses, expiresAt: v.expiresAt ? endOfCairoDay(v.expiresAt) : null, partnerId: v.partnerId || null,
           note: v.note || null, discountTypeId: type.id, createdById: userId, unlocks: v.unlocks, startLevelId: v.startLevelId || null,
         },
       })

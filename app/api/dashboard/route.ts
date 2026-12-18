@@ -37,8 +37,9 @@ export async function GET() {
   // M0: the person's places
   const places = await requestPlaces(session.user)
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  // S1327: CAIRO today (date columns hold UTC midnight of the day)
+  const { cairoToday } = await import('@/lib/dates/cairo')
+  const today = new Date(`${cairoToday()}T00:00:00.000Z`)
 
   // Scope to campus for non-super-admins.
   const campusFilter = studentWhere(places) as Prisma.StudentWhereInput

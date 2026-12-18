@@ -53,3 +53,72 @@ describe('refunded money does not count as paid', () => {
     expect(invoicePaid({ totalAmount: 0, paidAmount: 0, status: 'PAID' })).toBe(true)
   })
 })
+
+import { periodKey } from '@/lib/fees-extra/rules'
+describe('S1327 Cairo month for monthly fees', () => {
+  it('00:30 Cairo on 1 January is already the new month and year', () => {
+    const at = new Date('2026-12-31T22:30:00Z') // = 1 Jan 2027 00:30 in Cairo
+    expect(periodKey('MONTHLY', { date: at })).toBe('2027-01')
+    expect(periodKey('YEARLY', { date: at })).toBe('Y:2027')
+    expect(periodKey('MONTHLY', { date: new Date('2026-12-15T10:00:00Z') })).toBe('2026-12')
+  })
+})
+
+import { localizeMessage } from '@/lib/i18n/api-messages'
+describe('ZG03: «EN · AR» with an Arabic name inside the English side', () => {
+  it('shows one language only', () => {
+    const m = 'This level is not in the programme «حصص الروبوتكس جوّه اليوم» · المستوى ده مش في برنامج «حصص الروبوتكس جوّه اليوم»'
+    expect(localizeMessage(m, 'ar')).toBe('المستوى ده مش في برنامج «حصص الروبوتكس جوّه اليوم»')
+    expect(localizeMessage(m, 'en')).toBe('This level is not in the programme «حصص الروبوتكس جوّه اليوم»')
+  })
+})
+
+import { readFileSync } from 'node:fs'
+describe('ZG07: search keeps the place limit on groups', () => {
+  it('the place filter is not overwritten by the words AND', () => {
+    const src = readFileSync('lib/search/engine.ts', 'utf8')
+    expect(src).not.toMatch(/\.\.\.groupWhere\(places\),\s*AND:/)
+    expect(src).toMatch(/AND: \[groupWhere\(places\), \.\.\.words\.map/)
+  })
+})
+
+describe('ZG11: an old certificate design gets the «in cooperation with» line', () => {
+  it('adds it once, keeps a placed one', async () => {
+    const { withPartnerLine, designOf } = await import('@/lib/certificates/templates')
+    expect(withPartnerLine([]).map((i) => i.key)).toEqual(['partnerLine'])
+    const placed = [{ key: 'partnerLine', x: 10, y: 10, size: 2, color: '#000000', align: 'center', bold: false }] as never
+    expect(withPartnerLine(placed)).toBe(placed)
+    const d = designOf({ backgroundUrl: '', fieldLayout: [], widthPx: 1000, heightPx: 700, design: null } as never)
+    expect(d.front.layout.some((i) => i.key === 'partnerLine')).toBe(true)
+  })
+})
+
+describe('S1333 / S1340 / S1339 (owner 18/12)', () => {
+  const read = (p: string) => require('node:fs').readFileSync(p, 'utf8') as string
+  it('the tab title never says Academy', () => {
+    expect(read('app/layout.tsx')).not.toMatch(/Academy/)
+    expect(read('app/layout.tsx')).toContain('template: "%s | TechNova"')
+  })
+  it('an automatic statement at 0 EGP is held by the daily job, not sent', () => {
+    const s = read('lib/partner-portal/money.ts')
+    expect(s).toContain('byJob && Number(s.periodBalance) === 0')
+    expect((s.match(/await shareOrHold\(/g) ?? []).length).toBe(2)
+    expect(s).not.toMatch(/if \(settings\.autoShare\) await shareStatement\(r\.value\.id/)
+  })
+  it('portal help gives a WhatsApp contact', () => {
+    expect(read('app/api/partner-portal/help/route.ts')).toContain('contact: await contactOf(')
+    expect(read('components/partner-portal/help.tsx')).toContain('data?.contact?.link')
+  })
+})
+
+describe('S1336: the change log shows names for person fields', () => {
+  it('finds ids in person fields only and swaps them for names', async () => {
+    const { personValues, withPeople } = await import('@/lib/audit/people')
+    const id = 'cmxsz3m8m00381bbvdpnho6kx'
+    const c = { changed: { approvedById: [null, id], status: ['DRAFT', 'APPROVED'] }, after: { partnerId: id } }
+    expect(personValues(c)).toEqual([id])
+    const out = withPeople(c, new Map([[id, 'مها']])) as { changed: Record<string, unknown[]>; after: Record<string, unknown> }
+    expect(out.changed.approvedById).toEqual([null, 'مها'])
+    expect(out.after.partnerId).toBe(id)
+  })
+})

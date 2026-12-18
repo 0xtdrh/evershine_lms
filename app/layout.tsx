@@ -28,23 +28,20 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "TechNova Management | STEM, Robotics & Programming Academy",
-    template: "%s | TechNova Management",
+    default: "TechNova | STEM, Robotics & Programming",
+    template: "%s | TechNova", // S1333 (owner 18/12): we are not an academy; the tab says TechNova
   },
   description: "TechNova Management is the integrated platform for TechNova's branches, courses, students, and instructors across STEM education, programming, robotics, and smart technology.",
   keywords: [
     "TechNova",
     "TechNova Management",
-    "TechNova Academy",
     "STEM Education",
     "Robotics Training",
     "Programming Courses",
     "Learning Management System",
-    "Academy Management System",
     "Student Portal",
     "Teacher Portal",
     "Online Classes",
-    "Hurghada Academy",
     "Egypt STEM",
     "Digital Learning",
     "Online Courses",
@@ -71,7 +68,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://evershine-lms-technova.vercel.app/",
     siteName: "TechNova Management",
-    title: "TechNova Management | STEM, Robotics & Programming Academy",
+    title: "TechNova | STEM, Robotics & Programming",
     description: "The integrated platform for TechNova's branches, courses, students, and instructors across STEM education, programming, robotics, and smart technology.",
     images: [
       {
@@ -84,7 +81,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "TechNova Management | STEM, Robotics & Programming Academy",
+    title: "TechNova | STEM, Robotics & Programming",
     description: "The integrated platform for TechNova's branches, courses, students, and instructors across STEM education, programming, robotics, and smart technology.",
     images: ["/brand/pwa-icon-512.png"],
   },
