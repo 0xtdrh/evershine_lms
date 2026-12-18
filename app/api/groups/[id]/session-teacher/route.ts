@@ -1,3 +1,4 @@
+import { withMonthLock } from '@/lib/month-close/with-lock'
 /**
  * POST /api/groups/[id]/session-teacher
  * Body: { date: string, teacherId: string | null }
@@ -46,7 +47,7 @@ export async function GET(
   return successResponse({ taughtByTeacherId: record?.taughtByTeacherId ?? null })
 }
 
-export async function POST(
+async function POST_(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -88,3 +89,6 @@ export async function POST(
 
   return successResponse({ updated: result.count })
 }
+
+// S1316: a session of a closed month is refused by the month guard → a clear 409 MONTH_LOCKED
+export const POST = withMonthLock(POST_)

@@ -2360,7 +2360,8 @@ api POST /api/students/$FS1/fees "{\"feeTypeId\":\"$FLM\"}" >/dev/null
 FMI=$(M "SELECT invoiceId FROM StudentFeeCharge WHERE studentId='$FS1' AND feeTypeId='$FLM'")
 api POST /api/fees/$FMI/pay-from-wallet '{}' >/dev/null
 FM1=$(api POST /api/students/$FS1/fees "{\"feeTypeId\":\"$FLM\"}" | jq_ "d['success']")
-api POST /api/refunds "{\"invoiceId\":\"$FMI\",\"amount\":40,\"method\":\"CASH\",\"payoutMethod\":\"Cash\",\"reason\":\"e2e month\"}" >/dev/null
+check "S1319: money the wallet paid cannot go back as cash (it goes back to the wallet)" "$(api POST /api/refunds "{\"invoiceId\":\"$FMI\",\"amount\":40,\"method\":\"CASH\",\"payoutMethod\":\"Cash\",\"reason\":\"e2e cash\"}" | jq_ "d['success']")" "False"
+api POST /api/refunds "{\"invoiceId\":\"$FMI\",\"amount\":40,\"method\":\"WALLET\",\"reason\":\"e2e month\"}" >/dev/null
 check "S973: a monthly fee: twice refused, after the refund accepted; closed until the new one is paid although it is not due yet" "$FM1/$(api POST /api/students/$FS1/fees "{\"feeTypeId\":\"$FLM\"}" | jq_ "d['success']")/$(M "SELECT COUNT(*), SUM(periodKey LIKE '%~%') FROM StudentFeeCharge WHERE studentId='$FS1' AND feeTypeId='$FLM'" | tr '\t' ',')/$(api GET /api/students/$FS1/fees | jq_ "(d['data']['lock']['state'], d['data']['lock']['refunded'], d['data']['lock']['money']['amount'])")" "False/True/2,1/('LOCKED', False, 40)"
 M "UPDATE FeeInvoice SET status='CANCELLED' WHERE id IN (SELECT invoiceId FROM StudentFeeCharge WHERE studentId='$FS1' AND feeTypeId='$FLM')"
 M "UPDATE FeeType SET isActive=0 WHERE id='$FLM'"
@@ -3864,7 +3865,8 @@ OLDG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01066660119' LIMIT 1")
 check "an old account (made by staff before family accounts) gets a password link too, and older links stop" "$(api POST /api/family-accounts/$OLDG/link | jq_ "d['data']['link'].startswith('/account/setup/')")/$(api POST /api/family-accounts/$OLDG/link >/dev/null; M "SELECT COUNT(*) FROM AccountSetupLink WHERE guardianId='$OLDG' AND usedAt IS NULL")" "True/1"
 SU102=$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.8.3.1' -d '{"firstName":"Bigone","lastName":"Accounttest","fullNameAr":"بيج ون","fatherName":"Famdad Accounttest","dateOfBirth":"2016-04-04","gender":"MALE","address":"Sheraton street, Hurghada","city":"Hurghada","phoneNumber":"01033344455","emergencyContact":"01033344456","guardianFirstName":"Famdad","guardianLastName":"Accounttest","guardianPhoneNumber":"01033344455","guardianRelationship":"Father","preferredCampusId":"","preferredShift":"","deliveryMode":"PHYSICAL","termsAccepted":true}' $B/api/admissions/apply)
 AR102=$(M "SELECT id FROM AdmissionRequest WHERE firstName='Bigone' AND lastName='Accounttest' LIMIT 1")
-api POST /api/admissions/$AR102/approve "{\"campusId\":\"$ONP\",\"classSectionId\":\"$JG\",\"confirmNotDuplicate\":true}" >/dev/null
+check "S1312: approving a child onto a website account nobody confirmed asks the desk to call the parent first" "$(api POST /api/admissions/$AR102/approve "{\"campusId\":\"$ONP\",\"classSectionId\":\"$JG\",\"confirmNotDuplicate\":true}" | jq_ "d['error']['code']")" "PHONE_CHECK"
+api POST /api/admissions/$AR102/approve "{\"campusId\":\"$ONP\",\"classSectionId\":\"$JG\",\"confirmNotDuplicate\":true,\"phoneConfirmed\":true}" >/dev/null
 check "a request from the same phone, once approved, lands in the SAME family account" "$(echo "$SU102" | jq_ "d['success']")/$(fapi GET /api/guardian-portal/family | jq_ "sorted([(p['firstName'], bool(p['registrationNumber'])) for p in d['data']['people']])")/$(M "SELECT COUNT(*) FROM Guardian WHERE phoneNumber='01033344455'")" "True/[('Bigone', True), ('Littleone', False)]/1"
 # S967 + S969 (owner 14/12): two children with platform fees — one look, one tap
 BIG102=$(M "SELECT id FROM Student WHERE firstName='Bigone' AND lastName='Accounttest' LIMIT 1")

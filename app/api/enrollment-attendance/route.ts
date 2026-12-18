@@ -1,3 +1,4 @@
+import { withMonthLock } from '@/lib/month-close/with-lock'
 import { cairoToday } from '@/lib/dates/cairo'
 import { attendanceChanges, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Mark attendance for a class section on a given date (bulk-friendly single POST). */
-export async function POST(request: NextRequest) {
+async function POST_(request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const denied = requirePermission(session.user.role as Role, 'attendance', 'create')
@@ -300,3 +301,6 @@ export async function POST(request: NextRequest) {
   await afterAttendanceForReport(target.classSectionId, parsed.data.attendanceDate!)
   return createdResponse(record)
 }
+
+// S1316: attendance of a closed month is refused by the month guard → a clear 409 MONTH_LOCKED
+export const POST = withMonthLock(POST_)
