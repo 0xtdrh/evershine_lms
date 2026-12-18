@@ -17,7 +17,8 @@ import { errors, createdResponse, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import { canSeeTeacher } from '@/lib/places/server'
-import { getTeacherSessionsOnDate, combineDateAndTime } from '@/lib/teachers/schedule'
+import { getTeacherSessionsOnDate } from '@/lib/teachers/schedule'
+import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import type { Role } from '@prisma/client'
 import { qFieldEnum } from '@/lib/http/query'
 
@@ -76,7 +77,8 @@ export async function POST(request: NextRequest) {
     : sessionsThatDay
 
   const earliestTime = relevantSessions[0]?.time
-  const deadline = earliestTime ? combineDateAndTime(date, earliestTime) : null
+  // hunt 18/12: the session time is CAIRO time (setHours used the server's zone: on Vercel = UTC, so «6 hours' notice» was 4)
+  const deadline = earliestTime ? cairoDateTimeToUtc(String(parsed.data.date).slice(0, 10), earliestTime) : null
   const hoursUntilSession = deadline ? (deadline.getTime() - Date.now()) / (1000 * 60 * 60) : null
 
   const isLate = hoursUntilSession !== null && hoursUntilSession < 6

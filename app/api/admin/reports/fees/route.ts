@@ -16,7 +16,8 @@ export async function GET(request: NextRequest) {
   if (!session?.user) return errors.unauthorized()
 
   const role = session.user.role as Role
-  if (!checkPermission(role, 'documents', 'read')) return errors.forbidden()
+  // hunt 18/12: a money report needs the money permission (documents:read let instructors read their students' fees)
+  if (!checkPermission(role, 'documents', 'read') || !checkPermission(role, 'fees', 'read')) return errors.forbidden()
 
   // M0: the person's places
   const places = await requestPlaces(session.user)

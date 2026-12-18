@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { wholeCampus } from '@/lib/places/rules'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus, forgetPlaces, loadPlaces, teacherWhere } from '@/lib/places/server'
 
@@ -18,7 +19,7 @@ async function gate(user: { id: string; role: string }, campusId: string, action
   const denied = requirePermission(user.role as Role, 'teachers', action)
   if (denied) return { denied }
   const places = await loadPlaces(user)
-  if (!allowsCampus(places, campusId)) return { denied: errors.forbidden() }
+  if (!wholeCampus(places, campusId)) return { denied: errors.forbidden() } // hunt 18/12: an instructor is limited to his groups
   if (!(await prisma.campus.count({ where: { id: campusId } }))) return { denied: errors.notFound('Place') }
   return { places }
 }

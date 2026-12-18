@@ -25,7 +25,7 @@ import { nextMonthName } from './next-name'
 
 
 export const bodySchema = z.object({
-  continuingStudentIds: z.array(z.string()).default([]),
+  continuingStudentIds: z.array(z.string()).default([]).transform((a) => [...new Set(a)]), // hunt 18/12: the same id twice broke the loop half way
   className: z.string().min(1).max(50).optional(),
   sectionName: z.string().min(1).max(10).optional(),
   /** a02 M3 One-to-One: its month has passed; the sessions not used go on to the next cycle */
@@ -194,7 +194,9 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   // final test 20/11: the group's own entry / minimum policy and its written rules belong to the group, not to one month
   await carryGroupScoped(group.id, newGroup.id).catch((e) => console.error('[ADVANCE] group policy / rules not carried', e))
 
-  if (currentOffering?.teacherId) {
+  // hunt 18/12: a stopped instructor is never copied onto the next month (the new group shows «no instructor» instead)
+  const carryTeacher = currentOffering?.teacherId ? (await prisma.teacher.findUnique({ where: { id: currentOffering.teacherId }, select: { isActive: true } }))?.isActive !== false : false
+  if (currentOffering?.teacherId && carryTeacher) {
     await prisma.subjectOffering.create({
       data: {
         academicYearId: activeYear.id,

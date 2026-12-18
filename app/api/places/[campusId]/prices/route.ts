@@ -20,6 +20,8 @@ async function guard(user: { id: string; role: string }, campusId: string, actio
   if (!c) return errors.notFound('Place')
   if (!checkPermission(user.role as Role, c.kind === 'PARTNER' ? 'partners' : 'campuses', action)) return errors.forbidden()
   if (!allowsCampus(await loadPlaces(user), campusId)) return errors.forbidden()
+  // hunt 18/12: prices are money — campuses:read alone let an instructor read every level price of his branch
+  if (!checkPermission(user.role as Role, 'fees', 'read')) return errors.forbidden()
   return null
 }
 

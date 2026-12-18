@@ -16,6 +16,8 @@ export function teacherForViewer<T extends Record<string, unknown>>(row: T, role
   const out: Record<string, unknown> = { ...row }
   if (!self && !checkPermission(role, 'salaries', 'read')) for (const k of PAY_FIELDS) delete out[k]
   if (!self && !checkPermission(role, 'teachers', 'update') && typeof out.cnic === 'string') out.cnic = null
+  // hunt 18/12: a colleague's private details (birth date, home address, emergency contact) only for who manages instructors
+  if (!self && !checkPermission(role, 'teachers', 'update')) for (const k of ['dateOfBirth', 'address', 'emergencyContact'] as const) if (k in out) out[k] = null
   return out as T
 }
 

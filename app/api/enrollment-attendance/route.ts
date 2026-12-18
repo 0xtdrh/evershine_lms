@@ -1,3 +1,4 @@
+import { withMonthLock } from '@/lib/month-close/with-lock'
 import { cairoToday } from '@/lib/dates/cairo'
 import { attendanceChanges, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Mark attendance for a class section on a given date (bulk-friendly single POST). */
-export async function POST(request: NextRequest) {
+async function POST_(request: NextRequest) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const denied = requirePermission(session.user.role as Role, 'attendance', 'create')
@@ -143,6 +144,14 @@ export async function POST(request: NextRequest) {
     const ids = [...new Set(submitted.map((r) => r.studentEnrollmentId))]
     const inGroup = await prisma.studentEnrollment.count({ where: { id: { in: ids }, classSectionId } })
     if (inGroup !== ids.length) return errors.forbidden('Some students are not in this group')
+    // hunt 18/12: a NEW record only for a student still in the group (an excluded / moved / not-yet-paid one was written
+    // from a roster opened before the change); correcting a record that already exists stays allowed
+    const notIn = await prisma.studentEnrollment.findMany({ where: { id: { in: ids }, status: { not: 'ACTIVE' } }, select: { id: true } })
+    if (notIn.length) {
+      const day = new Date(`${attendanceDate}T00:00:00.000Z`)
+      const had = new Set((await prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollmentId: { in: notIn.map((e) => e.id) }, attendanceDate: day }, select: { studentEnrollmentId: true } })).map((r) => r.studentEnrollmentId))
+      if (notIn.some((e) => !had.has(e.id))) return errors.conflict('A student left the group (or has not paid to join) since this list was opened: refresh the page · فيه طالب خرج من الجروب أو لسه ما دفعش يدخل من ساعة ما الكشف اتفتح: حدّث الصفحة')
+    }
 
     const markedBy = await resolveMarkedByTeacherId(session.user.id)
     // Phase C: an approved parent excuse turns ABSENT into EXCUSED; remember the
@@ -292,3 +301,6 @@ export async function POST(request: NextRequest) {
   await afterAttendanceForReport(target.classSectionId, parsed.data.attendanceDate!)
   return createdResponse(record)
 }
+
+// S1316: attendance of a closed month is refused by the month guard → a clear 409 MONTH_LOCKED
+export const POST = withMonthLock(POST_)

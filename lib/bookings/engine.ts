@@ -306,6 +306,11 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
   const hours = holdHours ?? resolveRule(await prisma.bookingRule.findMany(), { campusId: b.campusId, levelId: b.levelId, groupId: b.classSectionId }).holdHours
 
   let groupId = b.classSectionId
+  // hunt 18/12: a booking approved after its group finished / was cancelled goes to the course queue, never into the closed group
+  if (groupId && b.mode !== 'RECORDED') {
+    const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { status: true, isActive: true, cancelledAt: true } })
+    if (!g || g.status !== 'ACTIVE' || !g.isActive || g.cancelledAt) groupId = null
+  }
   if (b.mode === 'RECORDED') {
     const { enrol } = await import('@/lib/recorded/engine')
     // the family books its own child: the staff place checks of enrol() are passed as the company
@@ -342,9 +347,9 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     // group-rules acceptance so the rules window does not pop up again right after booking.
     await rulesAcceptedAtBooking(b.guardianId, studentId, groupId).catch((e) => console.error('[BOOKING] rules acceptance', e))
   }
-  const inv = await prisma.feeInvoice.findFirst({ where: { studentId, classSectionId: groupId, status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'desc' }, select: { id: true, totalAmount: true, paidAmount: true, status: true } })
+  const inv = await prisma.feeInvoice.findFirst({ where: { studentId, classSectionId: groupId, status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'desc' }, select: { id: true, totalAmount: true, paidAmount: true, refundedAmount: true, status: true } })
   // no invoice yet (the group bills later): the seat stays held without a deadline; syncBookings attaches the invoice when it exists
-  const paid = !!inv && invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status })
+  const paid = !!inv && invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status })
   const holdUntil = paid || !inv ? null : new Date(Date.now() + hours * 3_600_000)
   await prisma.courseBooking.update({
     where: { id: b.id },
@@ -406,8 +411,11 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
       if (w?.status === 'CANCELLED') await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'removed from the waiting list' } })
       continue
     }
-    const inv = b.invoiceId ? await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { totalAmount: true, paidAmount: true, status: true, proofStatus: true, classSection: { select: { installmentsAllowed: true } } } }) : null
-    const state = inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status, proofStatus: inv.proofStatus } : null
+    const inv = b.invoiceId ? await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { totalAmount: true, paidAmount: true, refundedAmount: true, status: true, proofStatus: true, classSection: { select: { installmentsAllowed: true } } } }) : null
+    // hunt 18/12: an online payment opened in the last 2 hours keeps the seat like a receipt waiting to be checked
+    // (the parent may be on the Paymob page when the hold ends; the webhook would then find a cancelled invoice)
+    const paying = inv && b.invoiceId ? await prisma.onlinePayment.count({ where: { invoiceId: b.invoiceId, status: 'PENDING', createdAt: { gte: new Date(Date.now() - 2 * 3600_000) } } }) : 0
+    const state = inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: paying ? 'PENDING' : inv.proofStatus } : null
     if (invoicePaid(state, !!inv?.classSection?.installmentsAllowed)) {
       await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), holdUntil: null } })
       await tellFamily(b.id)
@@ -441,6 +449,8 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
 async function release(bookingId: string, status: BookingStatus, reason: string, deciderId?: string | null) {
   const b = await prisma.courseBooking.findUnique({ where: { id: bookingId } })
   if (!b) return
+  // hunt 18/12: a payment that landed after the sweep read the invoice keeps the seat (never expire a paid booking)
+  if (status === 'EXPIRED' && b.invoiceId && Number((await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { paidAmount: true } }))?.paidAmount ?? 0) > 0) return
   // C05 (23/11): claim the change first — two runs at the same moment (daily job + family page) act once only
   const claimed = await prisma.courseBooking.updateMany({ where: { id: b.id, status: b.status }, data: { status, reason, holdUntil: null, decidedById: deciderId ?? undefined, decidedAt: new Date() } })
   if (!claimed.count) return
@@ -481,10 +491,10 @@ async function giveBackCode(b: { code: string | null; guardianId: string; studen
 export async function reopenAfterVoid(invoiceId: string, staffIds: string[], receipt: string | null) {
   const rows = await prisma.courseBooking.findMany({ where: { invoiceId, status: 'CONFIRMED' } })
   if (!rows.length) return 0
-  const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { totalAmount: true, paidAmount: true, status: true, proofStatus: true, classSection: { select: { installmentsAllowed: true } } } })
+  const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { totalAmount: true, paidAmount: true, refundedAmount: true, status: true, proofStatus: true, classSection: { select: { installmentsAllowed: true } } } })
   if (!inv) return 0
   // still paid enough (installments / another payment): the booking stays confirmed
-  if (invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status, proofStatus: inv.proofStatus }, !!inv.classSection?.installmentsAllowed)) return 0
+  if (invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: inv.proofStatus }, !!inv.classSection?.installmentsAllowed)) return 0
   const rules = await prisma.bookingRule.findMany()
   let n = 0
   for (const b of rows) {

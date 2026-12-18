@@ -50,6 +50,8 @@ async function POST_(request: NextRequest) {
   const bankAccounts = await paymentAccountsSnapshot()
   const totalItems = data.items.reduce((sum, item) => sum + item.amount, 0)
   const totalAmount = totalItems - data.discount
+  // hunt 18/12: never a negative invoice
+  if (totalAmount < 0) return errors.validation({ errors: [{ path: ['discount'], message: 'The discount is bigger than the invoice · الخصم أكبر من الفاتورة' }] } as never)
 
   const invoice = await prisma.$transaction(async (tx) => {
     // Create Invoice and Items

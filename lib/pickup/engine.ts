@@ -125,12 +125,13 @@ export async function endSession(byUserId: string, groupId: string) {
 // ── the desk ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Today's rows the person may see: every place (all), his places, or the groups given to him (instructors). */
-export async function deskList(p: { all: boolean; campusIds: string[]; groupIds: string[] }, role = 'SUPER_ADMIN') {
+export async function deskList(p: { all: boolean; campusIds: string[]; groupIds: string[]; onlyGroups?: string[] }, role = 'SUPER_ADMIN') {
   // S339 / S491 (owner 8/12): the secretary sees phones hidden until «show the number» (logged); the instructor never
   const { phonesHidden, maskPhone } = await import('@/lib/sensitive/rules')
   const tel = (v: string) => (role === 'TEACHER' ? null : phonesHidden(role) ? maskPhone(v) : v)
   const day = cairoToday()
-  const where = p.all ? { day } : { day, OR: [{ campusId: { in: p.campusIds } }, { classSectionId: { in: p.groupIds } }] }
+  // hunt 18/12: an instructor sees only the children of his own groups, never the whole branch
+  const where = p.onlyGroups ? { day, classSectionId: { in: p.onlyGroups } } : p.all ? { day } : { day, OR: [{ campusId: { in: p.campusIds } }, { classSectionId: { in: p.groupIds } }] }
   // safety: EVERY child still waiting is listed (no cap); only the handed-over rows are capped (newest 300)
   const [waitingLogs, handedLogs] = await Promise.all([
     prisma.pickupLog.findMany({ where: { ...where, handedAt: null }, orderBy: { endedAt: 'asc' } }),

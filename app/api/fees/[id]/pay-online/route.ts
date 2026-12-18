@@ -45,7 +45,8 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   const online = await prisma.onlinePayment.create({
     data: { invoiceId, studentId: invoice.studentId, amount: remaining, fee, createdById: session.user.id },
   })
-  const origin = request.headers.get('origin') || process.env.AUTH_URL || process.env.NEXTAUTH_URL || new URL(request.url).origin
+  // hunt 18/12: the configured site first — a client «Origin» header could send Paymob's signed callback to another server
+  const origin = process.env.AUTH_URL || process.env.NEXTAUTH_URL || request.headers.get('origin') || new URL(request.url).origin
   const g = invoice.student.guardians[0]
   try {
     const { checkoutUrl, providerOrderId } = await createPaymobCheckout({

@@ -35,6 +35,8 @@ export async function POST(
   const { id } = await params
   const group = await prisma.classSection.findUnique({ where: { id }, include: { level: true } })
   if (!group) return errors.notFound('Group')
+  // hunt 18/12: a finished / cancelled group keeps its instructor (changing it would move that month's pay to someone else)
+  if (group.status !== 'ACTIVE' || group.cancelledAt) return errorResponse('GROUP_CLOSED', 'This group is finished or cancelled · الجروب ده خلص أو اتلغى', 409)
 
   // M0: the group's place (or a single group given to this person)
   if (!(await canSeeGroup(session.user, id))) return errors.forbidden()
@@ -53,8 +55,9 @@ export async function POST(
   if (!parsed.success) return errors.validation(parsed.error)
 
   if (parsed.data.teacherId) {
-    const teacher = await prisma.teacher.findUnique({ where: { id: parsed.data.teacherId }, select: { id: true } })
+    const teacher = await prisma.teacher.findUnique({ where: { id: parsed.data.teacherId }, select: { id: true, isActive: true } })
     if (!teacher) return errors.notFound('Teacher')
+    if (!teacher.isActive) return errorResponse('TEACHER_STOPPED', 'This instructor is stopped · المدرب ده موقوف', 409) // hunt 18/12
     // schools part و: the body's own instructor — her body's groups only, with a qualification for the level (never forced)
     const bodyProblem = await bodyTeacherRefusal(parsed.data.teacherId, group.campusId, group.levelId)
     if (bodyProblem) return errorResponse('BODY_TEACHER', bodyProblem, 409)

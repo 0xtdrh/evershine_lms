@@ -7,7 +7,8 @@ import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
-import { allowsCampus, loadPlaces } from '@/lib/places/server'
+import { loadPlaces } from '@/lib/places/server'
+import { wholeCampus } from '@/lib/places/rules'
 import { placePeople } from '@/lib/places/people'
 
 export async function GET(request: NextRequest) {
@@ -16,6 +17,6 @@ export async function GET(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'class_sections', 'read')
   if (denied) return denied
   const places = await loadPlaces(session.user)
-  const ids = (new URL(request.url).searchParams.get('campusIds') ?? '').split(',').map((x) => x.trim()).filter(Boolean).filter((c) => allowsCampus(places, c))
+  const ids = (new URL(request.url).searchParams.get('campusIds') ?? '').split(',').map((x) => x.trim()).filter(Boolean).filter((c) => wholeCampus(places, c)) // hunt 18/12: never a whole place for instructors
   return successResponse(await placePeople([...new Set(ids)].slice(0, 50)))
 }

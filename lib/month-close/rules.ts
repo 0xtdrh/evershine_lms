@@ -117,6 +117,10 @@ export const GUARDED: Record<string, ModelRule> = {
   MoneyTransfer: { dates: ['date'], free: ['note'] },
   CashCount: { dates: ['date'], free: ['note'] },
   PartnerStatementPayment: { dates: ['paidAt'], free: ['note', 'reference'] },
+  // S1316 (owner 18/12): attendance of a closed month is frozen too — it decides the instructor's per-session pay, the
+  // attendance % and the reports of that month (a note may still be written)
+  EnrollmentAttendanceRecord: { dates: ['attendanceDate'], free: ['remarks'] },
+  GroupSessionLog: { dates: ['sessionDate'] },
 }
 
 const asDate = (v: unknown): Date | null => {

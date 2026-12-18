@@ -74,6 +74,9 @@ export default function AdmissionPage() {
   // Duplicate-student warning (2026-11-07): matches found before saving; "another child" saves anyway
   const [dupes, setDupes] = useState<{ id: string; name: string; registrationNumber: string; campus: string | null; status: string; level: string }[]>([])
   const notDuplicate = useRef(false)
+  // S1312: the parent's mobile has an account opened online that nobody confirmed → call first, then «I confirmed»
+  const phoneConfirmed = useRef(false)
+  const [phoneCheck, setPhoneCheck] = useState<string | null>(null)
 
   const {
     register,
@@ -197,6 +200,7 @@ export default function AdmissionPage() {
           ...data,
           dateOfBirth: new Date(data.dateOfBirth).toISOString(),
           ...(notDuplicate.current ? { confirmNotDuplicate: true } : {}),
+          ...(phoneConfirmed.current ? { phoneConfirmed: true } : {}),
         }),
       })
 
@@ -249,6 +253,9 @@ export default function AdmissionPage() {
           notify.error(L('Please fix the highlighted fields', 'صلّح الخانات اللي متعلّم عليها'), {
             description: `${err.fieldErrors.length} validation error${err.fieldErrors.length > 1 ? 's' : ''} found`,
           })
+        } else if (err.status === 409 && err.code === 'PHONE_CHECK') {
+          setPhoneCheck(err.message)
+          setTimeout(() => document.getElementById('phone-check-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
         } else if (err.status === 409) {
           // Duplicate phone number — map to the field
           setError('phoneNumber', { type: 'server', message: err.message })
@@ -261,6 +268,7 @@ export default function AdmissionPage() {
       }
     } finally {
       notDuplicate.current = false
+      phoneConfirmed.current = false
       setIsLoading(false)
     }
   }
@@ -319,6 +327,20 @@ export default function AdmissionPage() {
           </p>
         </div>
       </div>
+
+      {phoneCheck && (
+        <Alert id="phone-check-banner" className="border-rose-300 bg-rose-50">
+          <AlertCircle className="h-4 w-4 text-rose-700" />
+          <AlertTitle className="text-rose-900">{L('Call the parent before saving', 'كلّم الأب قبل ما تحفظ')}</AlertTitle>
+          <AlertDescription className="space-y-2 text-rose-900">
+            <p className="text-sm">{phoneCheck}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button type="button" size="sm" disabled={isLoading} onClick={() => { phoneConfirmed.current = true; notDuplicate.current = true; setPhoneCheck(null); void handleSubmit(onSubmit, onInvalid)() }}>{L('I called and confirmed: save', 'كلّمته واتأكدت: احفظ')}</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setPhoneCheck(null)}>{L('Back to the form', 'ارجع للفورم')}</Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {dupes.length > 0 && (
         <Alert id="duplicate-banner" className="border-amber-300 bg-amber-50">

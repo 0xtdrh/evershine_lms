@@ -243,6 +243,27 @@ export async function POST(request: NextRequest) {
 
   const data = parsed.data
 
+  // hunt 18/12: a new student only in a place this person works in, and only into an open group of that same place
+  {
+    const { loadPlaces } = await import('@/lib/places/server')
+    const { allowsCampus } = await import('@/lib/places/rules')
+    if (!allowsCampus(await loadPlaces(session.user), data.campusId)) return errors.forbidden('You do not work in this place · إنت مش شغال في المكان ده')
+    if (data.classSectionId) {
+      const { canSeeGroup } = await import('@/lib/places/server')
+      const g = await prisma.classSection.findUnique({ where: { id: data.classSectionId }, select: { campusId: true, status: true, isActive: true, cancelledAt: true } })
+      if (!g || !(await canSeeGroup(session.user, data.classSectionId))) return errors.notFound('Group')
+      if (g.campusId !== data.campusId) return errors.validation({ errors: [{ path: ['classSectionId'], message: 'The group is in another place · الجروب في مكان تاني' }] } as never)
+      if (g.status !== 'ACTIVE' || !g.isActive || g.cancelledAt) return errorResponse('GROUP_CLOSED', 'This group is finished or cancelled · الجروب ده خلص أو اتلغى', 409)
+    }
+  }
+
+  // S1312 (owner 18/12): a mobile with an account opened online and never confirmed → the desk calls the parent first
+  {
+    const { unconfirmedAccount, phoneCheckMessage, PHONE_CHECK_CODE } = await import('@/lib/accounts/phone-check')
+    const acc = await unconfirmedAccount(data.guardianPhone)
+    if (acc && (body as { phoneConfirmed?: unknown })?.phoneConfirmed !== true) return errorResponse(PHONE_CHECK_CODE, phoneCheckMessage(acc.name), 409)
+  }
+
   // Duplicate-student warning (2026-11-07): the same child may already be registered (any branch, also withdrawn).
   // The form shows the matches first; "it is another child" sends confirmNotDuplicate: true.
   if ((body as { confirmNotDuplicate?: unknown })?.confirmNotDuplicate !== true) {
@@ -425,6 +446,7 @@ export async function POST(request: NextRequest) {
         relationship: data.guardianRelationship,
       })
       guardianId = result.guardianId
+      if ((body as { phoneConfirmed?: unknown })?.phoneConfirmed === true && guardianId) await (await import('@/lib/accounts/phone-check')).markPhoneConfirmed(guardianId)
       // X02: the guardian's partner (mother / father paired by an invite) follows the new child too
       await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
     } catch (guardianErr: unknown) {

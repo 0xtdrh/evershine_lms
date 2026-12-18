@@ -99,6 +99,21 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'You can approve admissions only for your own places. · تقدر توافق على طلبات أماكنك بس.' }, { status: 403 })
     }
 
+    // hunt 18/12: the chosen group must be an open group of the same place
+    if (classSectionId) {
+      const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { campusId: true, status: true, isActive: true, cancelledAt: true } })
+      if (!g || g.campusId !== campusId) return NextResponse.json({ success: false, error: 'The group is not in this place · الجروب مش في المكان ده' }, { status: 400 })
+      if (g.status !== 'ACTIVE' || !g.isActive || g.cancelledAt) return NextResponse.json({ success: false, error: 'This group is finished or cancelled · الجروب ده خلص أو اتلغى', code: 'GROUP_CLOSED' }, { status: 409 })
+    }
+
+    // S1312 (owner 18/12): the parent's mobile has an account opened online and never confirmed → call first
+    const { unconfirmedAccount, phoneCheckMessage, PHONE_CHECK_CODE, markPhoneConfirmed } = await import('@/lib/accounts/phone-check')
+    const phoneAcc = await unconfirmedAccount(request.guardianPhoneNumber)
+    if (phoneAcc && (body as { phoneConfirmed?: unknown })?.phoneConfirmed !== true) {
+      return NextResponse.json({ success: false, error: { code: PHONE_CHECK_CODE, message: phoneCheckMessage(phoneAcc.name) } }, { status: 409 })
+    }
+    if (phoneAcc) await markPhoneConfirmed(phoneAcc.id)
+
     // Duplicate-student warning (2026-11-07): the child may already be registered. The screen asks, then sends confirmNotDuplicate.
     if ((body as { confirmNotDuplicate?: unknown })?.confirmNotDuplicate !== true) {
       const dup = await findDuplicateStudents({ firstName: request.firstName, lastName: request.lastName, dateOfBirth: request.dateOfBirth, phones: [request.guardianPhoneNumber, request.phoneNumber, request.fatherPhoneNumber] })

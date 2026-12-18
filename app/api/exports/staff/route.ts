@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
   if (!session?.user) return errors.unauthorized()
 
   const role = session.user.role as Role
-  if (!checkPermission(role, 'teachers', 'read')) return errors.forbidden() // standard staff read check
+  // hunt 18/12: staff accounts list (names, e-mails, phones) — instructors have teachers:read but not users:read
+  if (!checkPermission(role, 'teachers', 'read') || !checkPermission(role, 'users', 'read')) return errors.forbidden()
 
   // M0: the person's places (the place filter can only narrow)
   const places = narrow(await requestPlaces(session.user), new URL(request.url).searchParams.get('campusId'))

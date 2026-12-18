@@ -10,7 +10,7 @@
  */
 
 import { placeInQueue } from '@/lib/waiting/engine'
-import { canSeeGroup } from '@/lib/places/server'
+import { canSeeGroup, canSeeStudent } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -42,8 +42,10 @@ export async function POST(
   if (denied) return denied
 
   const { id } = await params
-  const group = await prisma.classSection.findUnique({ where: { id }, select: { campusId: true, levelId: true, level: { select: { subjectId: true } } } })
+  const group = await prisma.classSection.findUnique({ where: { id }, select: { campusId: true, levelId: true, status: true, isActive: true, cancelledAt: true, level: { select: { subjectId: true } } } })
   if (!group) return errors.notFound('Group')
+  // hunt 18/12: a finished / cancelled group takes nobody (a stale tab used to enrol + bill into a closed month)
+  if (group.status !== 'ACTIVE' || !group.isActive || group.cancelledAt) return errorResponse('GROUP_CLOSED', 'This group is finished or cancelled: choose its next group · الجروب ده خلص أو اتلغى: اختار الجروب اللي بعده', 409)
 
   // M0: the group's place (or a single group given to this person)
   if (!(await canSeeGroup(session.user, id))) return errors.forbidden()
@@ -56,6 +58,8 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+  // hunt 18/12: the student must be one this person may see (a student id of another branch was enrolled + billed here)
+  if (!(await canSeeStudent(session.user, parsed.data.studentId))) return errors.forbidden('This student is not in your places · الطالب ده مش في أماكنك')
 
   const existing = await prisma.studentEnrollment.findFirst({
     where: { studentId: parsed.data.studentId, classSectionId: id },
@@ -95,7 +99,8 @@ export async function POST(
         studentId: parsed.data.studentId,
         academicYearId: activeYear.id,
         classSectionId: id,
-        rollNumber: String(Math.floor(Math.random() * 9000) + 1000),
+        // hunt 18/12: the registration number (like bookings) — a random 4 digits could clash with the unique key → 500
+        rollNumber: ((await prisma.student.findUnique({ where: { id: parsed.data.studentId }, select: { registrationNumber: true } }))?.registrationNumber ?? String(Date.now())).replace(/\//g, '-'),
       },
     })
   }

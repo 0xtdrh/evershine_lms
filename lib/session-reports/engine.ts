@@ -262,6 +262,8 @@ export async function replyToReport(user: User, reportId: string, studentId: str
   if (!r || r.status !== 'SENT') return fail('NOT_FOUND', 'Report not found')
   const viewer = await studentViewer(user, studentId)
   if (viewer !== 'PARENT') return fail('FORBIDDEN', 'Only the parent can reply')
+  // hunt 18/12: the child must be in this report's group (a reply was attached to any sent report id)
+  if (!r.students.length && !(await prisma.studentEnrollment.count({ where: { studentId, classSectionId: r.classSectionId } }))) return fail('NOT_FOUND', 'Report not found')
   if (r.students[0]?.parentReply) return fail('ALREADY', 'You already replied · رديت قبل كده')
   const body = text.trim().slice(0, 1000)
   if (body.length < 2) return fail('EMPTY', 'Write your reply · اكتب ردك')

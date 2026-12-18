@@ -6,7 +6,7 @@
 
 import { NextRequest } from 'next/server'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
-import { HOUR, rateLimit } from '@/lib/rate-limit-db'
+import { HOUR, MINUTE, rateLimit } from '@/lib/rate-limit-db'
 import { familySession } from '@/lib/accounts/portal'
 import { bookSchema } from '@/lib/bookings/rules'
 import { book, bookingOptions } from '@/lib/bookings/engine'
@@ -21,6 +21,11 @@ export async function GET(request: NextRequest) {
   const f = await familySession()
   if (f.error) return f.error
   const sp = request.nextUrl.searchParams
+  // hunt 18/12: trying a code here tells whether it is real → same limit as the public code check (no guessing free codes)
+  if (sp.get('code')) {
+    const limited = await rateLimit(`code-check:user:${f.session.user.id}`, 20, 10 * MINUTE)
+    if (!limited.ok) return errors.rateLimited(limited.resetAt)
+  }
   try {
     return successResponse(await bookingOptions((await guardianRow(f.guardian.id))!, sp.get('person') ?? '', sp.get('slug') ?? '', sp.get('code'), sp.get('group')))
   } catch (e) {

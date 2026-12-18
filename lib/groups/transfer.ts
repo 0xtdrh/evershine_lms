@@ -261,7 +261,14 @@ class TransferError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
 
+/** hunt 18/12 (X07 for transfers): the seat check and the move run under the new group's seat lock — a transfer and an
+ * «add» / booking for the last seat at the same moment no longer both get in. */
 export async function executeTransfer(input: ExecuteTransferInput): Promise<ExecuteOutcome> {
+  const { withSeatLock } = await import('./capacity')
+  return withSeatLock(input.toClassSectionId, () => executeTransferUnlocked(input))
+}
+
+async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<ExecuteOutcome> {
   const startedAt = new Date()
   const pre = await previewTransfer(input.studentId, input.fromClassSectionId, input.toClassSectionId)
   if ('message' in pre) return { ok: false, status: pre.status, message: pre.message }

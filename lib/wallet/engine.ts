@@ -125,8 +125,9 @@ export async function autoPay(studentId: string, opts: { userId: string; preferI
       select: { id: true, totalAmount: true, paidAmount: true, classSectionId: true, dueDate: true, createdAt: true, classSection: { select: { installmentsAllowed: true } } },
       orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
     })
-    // Skip invoices of groups the student is no longer in.
-    const active = new Set((await prisma.studentEnrollment.findMany({ where: { studentId, status: 'ACTIVE' }, select: { classSectionId: true } })).map((e) => e.classSectionId))
+    // Skip invoices of groups the student is no longer in. A seat held «after payment» (AWAITING_PAYMENT) counts:
+    // the top-up must pay it so the child joins before the hold runs out (hunt 18/12).
+    const active = new Set((await prisma.studentEnrollment.findMany({ where: { studentId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, select: { classSectionId: true } })).map((e) => e.classSectionId))
     const list = invoices.filter((i) => !i.classSectionId || active.has(i.classSectionId))
     // FIN-2: fees invoices first or the monthly price first (Settings → fees); inside that, the preferred one, then oldest
     const { feeInvoiceIds, getFeesSettings } = await import('@/lib/fees-extra/engine')
@@ -345,10 +346,13 @@ export async function requestWithdrawal(input: { studentId: string; amount: numb
   return { ok: true, withdrawalId: row.id, fee }
 }
 
-export async function decideWithdrawal(id: string, userId: string, approve: boolean, reason?: string | null): Promise<WalletOutcome<{ withdrawalNumber: string | null }>> {
+export async function decideWithdrawal(id: string, userId: string, approve: boolean, reason?: string | null, role?: string): Promise<WalletOutcome<{ withdrawalNumber: string | null }>> {
   const w = await prisma.walletWithdrawal.findUnique({ where: { id } })
   if (!w) return { ok: false, status: 404, message: 'Request not found' }
   if (w.status !== 'PENDING') return { ok: false, status: 409, message: 'This request was already handled' }
+  // S1313 (owner 18/12): money leaving the wallet needs two people, like transfers between accounts — the one who asked
+  // never approves his own request (Super Admin excepted); refusing it is fine
+  if (approve && w.requestedById === userId && role !== 'SUPER_ADMIN') return { ok: false, status: 403, message: 'Another person must approve a withdrawal you asked for · لازم حد تاني يوافق على سحب إنت اللي طلبته' }
   if (!approve) {
     const rej = await prisma.walletWithdrawal.updateMany({ where: { id: id, status: 'PENDING' }, data: { status: 'REJECTED', rejectedReason: reason ?? null, approvedById: userId, approvedAt: new Date() } })
     if (rej.count !== 1) return { ok: false, status: 409, message: 'This request was already handled' }

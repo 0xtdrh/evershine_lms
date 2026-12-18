@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic'
 const NEEDS: Record<Exclude<Screen, 'tasks'>, [string, string] | [string, string][]> = {
   students: ['students', 'read'], groups: ['class_sections', 'read'], collection: ['fees', 'read'],
   // batch 3: the same permission as each list
-  attendance: ['attendance', 'read'], invoices: ['fees', 'read'], waiting: ['students', 'read'], crm: ['crm', 'read'], complaints: ['complaints', 'read'],
+  attendance: ['attendance', 'read'], invoices: ['fees', 'read'], waiting: ['waiting_list', 'read'], crm: ['crm', 'read'], complaints: ['complaints', 'read'],
   // 3-ج (5/12)
   renewals: ['renewals', 'read'], wallet: ['wallet', 'read'], refunds: ['refunds', 'read'], expenses: ['expenses', 'read'],
   treasury: ['treasury', 'read'], staff: ['users', 'read'], leaves: ['leaves', 'approve'],

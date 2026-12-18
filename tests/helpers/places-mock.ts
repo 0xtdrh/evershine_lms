@@ -22,3 +22,4 @@ export const canSeeTeacher = async () => true
 export const canSeeUser = async () => true
 export const visibleUserIds = async () => null
 export const visibleStudentIds = async (p: rules.Places) => (p.all ? null : [])
+export const canSeeTeacherFile = async () => true

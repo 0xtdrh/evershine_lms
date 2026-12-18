@@ -58,6 +58,7 @@ const {
 vi.mock('@/lib/students/duplicates-server', () => ({ findDuplicateStudents: async () => [], duplicateMessage: () => '' }))
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }))
 vi.mock('@/lib/rbac', () => ({ checkPermission: mockCheckPermission }))
+vi.mock('@/lib/accounts/phone-check', () => ({ unconfirmedAccount: async () => null, markPhoneConfirmed: async () => undefined, phoneCheckMessage: () => '', PHONE_CHECK_CODE: 'PHONE_CHECK' }))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
 vi.mock('@/lib/places/server', () => import('./helpers/places-mock'))
 vi.mock('@node-rs/argon2', () => ({ hash: mockHash }))

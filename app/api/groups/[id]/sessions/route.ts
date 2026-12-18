@@ -1,3 +1,4 @@
+import { withMonthLock } from '@/lib/month-close/with-lock'
 /**
  * Partners part 1: sessions recorded without per-student attendance.
  * GET — the list; POST { date, status HELD|CANCELLED_PARTNER|CANCELLED_TECHNOVA, headcount?, note? } — record (HELD only for
@@ -32,7 +33,7 @@ export async function GET(_r: NextRequest, { params }: P) {
   return successResponse(await listSessionLogs(id))
 }
 
-export async function POST(request: NextRequest, { params }: P) {
+async function POST_(request: NextRequest, { params }: P) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const { id } = await params
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest, { params }: P) {
   return successResponse({ saved: true }, 'Saved')
 }
 
-export async function DELETE(request: NextRequest, { params }: P) {
+async function DELETE_(request: NextRequest, { params }: P) {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const { id } = await params
@@ -59,3 +60,7 @@ export async function DELETE(request: NextRequest, { params }: P) {
   const logId = new URL(request.url).searchParams.get('logId') ?? ''
   return (await deleteSessionLog(id, logId)) ? successResponse({ deleted: true }) : errors.notFound('Session')
 }
+
+// S1316: a session of a closed month is refused by the month guard → a clear 409 MONTH_LOCKED
+export const POST = withMonthLock(POST_)
+export const DELETE = withMonthLock(DELETE_)
