@@ -15,6 +15,7 @@ import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/what
 import { notifyUsers } from '@/lib/notifications/events'
 import { SYSTEM_EMAILS } from './system-emails'
 import { WAITING_TEMPLATES } from '@/lib/waiting/message-texts'
+import { PARTNER_TEMPLATES } from '@/lib/partner-portal/message-texts'
 import { CHANNELS, PURPOSES, checkTemplate, emailHtml, fill, maySend, pick, whatsappLink, type Channel, type Purpose, type Vars } from './render'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -65,6 +66,7 @@ export const BUILT_IN: (TemplateInput & { key: string })[] = [
   // S489: the old template e-mails (admissions, website messages, job applications)
   ...SYSTEM_EMAILS,
   ...WAITING_TEMPLATES,
+  ...PARTNER_TEMPLATES, // S1127
 ]
 
 export async function ensureBuiltIns() {

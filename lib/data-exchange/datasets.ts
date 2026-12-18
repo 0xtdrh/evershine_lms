@@ -178,6 +178,21 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
       const rows = await prisma.moneyMovement.findMany({ where: { accountId: { in: accounts.map((a) => a.id) }, ...(dateRange(f) ? { date: dateRange(f) } : {}) }, orderBy: { date: 'desc' }, take: LIMIT })
       return rows.map((m) => ({ date: ymd(m.date), account: (m.accountId && names.get(m.accountId)) ?? '', direction: m.direction, amount: money(m.amount), kind: m.kind, method: m.method ?? '', note: movementNote(user.role, m.kind, m.note) ?? '' }))
     }
+    case 'partners': {
+      // S1121: a person who does not see every place gets only partners with a place of theirs
+      const rows = (await (await import('@/lib/partners/engine')).listPartners()).filter((p) => places.all || p.placeIds.some((id) => places.campusIds.includes(id)))
+      return rows.map((p) => ({ name: p.name, kind: p.kind, contact: p.contactName ?? '', phone: p.contactPhone ?? '', places: p.places, groups: p.activeGroups, contract: p.contract?.title ?? '', ends: ymd(p.contract?.endDate ?? null), status: p.isActive ? 'ACTIVE' : 'STOPPED' }))
+    }
+    case 'partnerStatements': {
+      const { remaining } = await import('@/lib/partners/statement')
+      const range = dateRange(f)
+      const rows = await prisma.partnerStatement.findMany({
+        where: { ...(range ? { periodFrom: range } : {}), ...(places.all ? {} : { partner: { places: { some: { id: { in: places.campusIds.length ? places.campusIds : ['__none__'] } } } } }) },
+        include: { payments: true, partner: { select: { name: true } } }, orderBy: [{ periodFrom: 'desc' }], take: LIMIT,
+      })
+      return rows.map((s) => ({ number: s.number, partner: s.partner.name, from: ymd(s.periodFrom), to: ymd(s.periodTo), status: s.status, total: money(s.totalDue),
+        left: remaining(Number(s.totalDue), s.payments.map((p) => ({ direction: p.direction as 'PARTNER_TO_TECHNOVA', amount: Number(p.amount) }))) }))
+    }
     case 'expenses': {
       const rows = await prisma.expense.findMany({
         where: AND({ isDeleted: false }, campusWhere(places), onlyCampus, dateRange(f) ? { date: dateRange(f) } : {}) as Prisma.ExpenseWhereInput,

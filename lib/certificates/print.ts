@@ -64,6 +64,8 @@ export async function printItems(user: Who, ids: string[], familyStudentIds?: st
     },
   })
   const where = await placesOf(certs as never)
+  // S1129: the partner of each place (one query)
+  const partnerOf = new Map((await prisma.campus.findMany({ where: { id: { in: [...new Set([...where.values()].map((w) => w.campusId))] }, partnerId: { not: null } }, select: { id: true, partner: { select: { name: true } } } })).map((c) => [c.id, c.partner?.name ?? null]))
   const designs = await listDesigns()
   const order = new Map(ids.map((id, i) => [id, i]))
   return certs
@@ -78,6 +80,7 @@ export async function printItems(user: Who, ids: string[], familyStudentIds?: st
           nameAr: snap?.fullNameAr ?? c.student.fullNameAr ?? null, nameEn: snap?.fullNameEn || fullNameOf(c.student),
           course: snap?.courseName ?? c.subject?.name ?? null, level: snap?.levelName ?? null, track: snap?.trackName ?? null,
           campus: snap?.campusName ?? c.student.campus?.name ?? null,
+          partner: partnerOf.get(where.get(c.id)!.campusId) ?? null,
           issuedOn: snap?.issuedOn ?? c.issuedDate.toISOString().slice(0, 10),
           finalScore: c.levelResult?.finalScore ?? null,
         },

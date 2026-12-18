@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { PROBLEM_TEXT } from '@/lib/class-lists/rules'
+import { guessGrade, levelFor, type PlanRow } from '@/lib/partners/programme-plan'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
@@ -26,11 +27,14 @@ interface Preview {
   groups: { id: string; name: string; programmeId: string | null; students: number }[]
   classes: { name: string; count: number; suggestedGroupId: string | null }[]
   levels: { id: string; name: string }[]
-  programmes: { id: string; name: string; payer: string }[]
+  programmes: { id: string; name: string; payer: string; plan?: PlanRow[] }[]
 }
 interface Result { line: number; name: string; ok: boolean; status?: string; message?: string }
 type Choice = { action: 'NEW' | 'LINK' | 'SKIP'; studentId?: string }
-type ClassPlan = { groupId: string; levelId: string; programmeId: string }
+type ClassPlan = { groupId: string; levelId: string; programmeId: string; grade: string }
+// S1131: a programme with a plan gives the level by the class's school year
+const planOf = (pv: Preview | null, programmeId: string) => pv?.programmes.find((x) => x.id === programmeId)?.plan ?? []
+const planLevel = (pv: Preview | null, p: ClassPlan) => (p.programmeId ? levelFor(planOf(pv, p.programmeId), p.grade || null) : null)
 
 const sel = 'h-9 rounded-md border border-slate-300 bg-white px-2 text-sm'
 
@@ -67,7 +71,7 @@ function ClassListsInner() {
       if (!res.ok || !json?.success) throw new Error(json?.error?.message ?? L('Could not read the list', 'الكشف ماتقراش'))
       const p = json.data as Preview
       setPv(p)
-      setPlans(Object.fromEntries(p.classes.map((c) => [c.name, { groupId: c.suggestedGroupId ?? '', levelId: '', programmeId: p.programmes[0]?.id ?? '' }])))
+      setPlans(Object.fromEntries(p.classes.map((c) => { const pid = p.programmes[0]?.id ?? ''; return [c.name, { groupId: c.suggestedGroupId ?? '', levelId: '', programmeId: pid, grade: guessGrade(p.programmes[0]?.plan ?? [], c.name) ?? '' }] })))
       // a child that may already be ours: suggest linking when the match is at this place or by the parent's mobile
       setChoice(Object.fromEntries(p.rows.map((r) => [r.line * 1000 + p.rows.indexOf(r), r.problems.some((x) => x !== 'NO_CLASS') ? { action: 'SKIP' } : r.candidates.length === 1 ? { action: 'LINK', studentId: r.candidates[0].studentId } : { action: 'NEW' }])))
     } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
@@ -84,7 +88,7 @@ function ClassListsInner() {
 
   const save = async () => {
     if (!pv) return
-    const missing = pv.classes.filter((c) => !plans[c.name]?.groupId && !plans[c.name]?.levelId)
+    const missing = pv.classes.filter((c) => !plans[c.name]?.groupId && !plans[c.name]?.levelId && !planLevel(pv, plans[c.name]))
     if (missing.length) return notify.error(L(`Choose a group (or a level for a new group) for: ${missing.map((c) => c.name).join(', ')}`, `اختار جروب (أو مستوى لجروب جديد) لـ: ${missing.map((c) => c.name).join('، ')}`))
     setBusy(true)
     try {
@@ -93,7 +97,7 @@ function ClassListsInner() {
       for (const c of pv.classes) {
         const plan = plans[c.name]
         if (plan.groupId) { classGroups[c.name] = plan.groupId; continue }
-        const g = await fetchApi<{ id: string }>('/api/class-lists', { method: 'POST', body: JSON.stringify({ step: 'group', campusId, className: c.name, levelId: plan.levelId, programmeId: plan.programmeId || null }) })
+        const g = await fetchApi<{ id: string }>('/api/class-lists', { method: 'POST', body: JSON.stringify({ step: 'group', campusId, className: c.name, levelId: planLevel(pv, plan) ?? plan.levelId, programmeId: plan.programmeId || null, ...(plan.grade && { grade: plan.grade }) }) })
         classGroups[c.name] = g.id
       }
       // 2) the children, 25 at a time
@@ -143,7 +147,7 @@ function ClassListsInner() {
             <h2 className="font-semibold">{L('Classes found', 'الفصول اللي في الكشف')} · {pv.place}</h2>
             {pv.classes.length === 0 && <p className="text-sm text-rose-700">{L('No class found — write the class above and read again.', 'مفيش فصل — اكتب الفصل فوق واقرا تاني.')}</p>}
             {pv.classes.map((c) => {
-              const plan = plans[c.name] ?? { groupId: '', levelId: '', programmeId: '' }
+              const plan = plans[c.name] ?? { groupId: '', levelId: '', programmeId: '', grade: '' }
               const set = (x: Partial<ClassPlan>) => setPlans({ ...plans, [c.name]: { ...plan, ...x } })
               return (
                 <div key={c.name} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2 text-sm">
@@ -152,16 +156,28 @@ function ClassListsInner() {
                     <option value="">{L('+ a new group for this class', '+ جروب جديد للفصل ده')}</option>
                     {pv.groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.students})</option>)}
                   </select>
-                  {!plan.groupId && (<>
-                    <select className={sel} value={plan.levelId} onChange={(e) => set({ levelId: e.target.value })}>
-                      <option value="">{L('— level —', '— المستوى —')}</option>
-                      {pv.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </select>
-                    {pv.programmes.length > 0 && <select className={sel} value={plan.programmeId} onChange={(e) => set({ programmeId: e.target.value })}>
-                      <option value="">{L('— no programme —', '— من غير برنامج —')}</option>
-                      {pv.programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>}
-                  </>)}
+                  {!plan.groupId && (() => {
+                    const pl = planOf(pv, plan.programmeId)
+                    const auto = planLevel(pv, plan)
+                    const grades = pl.filter((r) => r.grade !== 'ALL').map((r) => r.grade)
+                    return (<>
+                      {pv.programmes.length > 0 && <select className={sel} value={plan.programmeId} onChange={(e) => set({ programmeId: e.target.value, grade: guessGrade(planOf(pv, e.target.value), c.name) ?? '' })}>
+                        <option value="">{L('— no programme —', '— من غير برنامج —')}</option>
+                        {pv.programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>}
+                      {/* S1131: the class's school year in the programme → its level by itself */}
+                      {grades.length > 0 && <select className={sel} aria-label={L('School year', 'الصف')} value={plan.grade} onChange={(e) => set({ grade: e.target.value })}>
+                        <option value="">{pl.some((r) => r.grade === 'ALL') ? L('Every class', 'كل الفصول') : L('— school year —', '— الصف —')}</option>
+                        {grades.map((g) => <option key={g} value={g}>{g}</option>)}
+                      </select>}
+                      {auto
+                        ? <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">{L('Level from the programme', 'المستوى من البرنامج')}: {pv.levels.find((l) => l.id === auto)?.name ?? '—'}</span>
+                        : <select className={sel} value={plan.levelId} onChange={(e) => set({ levelId: e.target.value })}>
+                          <option value="">{L('— level —', '— المستوى —')}</option>
+                          {pv.levels.filter((l) => !pl.length || pl.some((r) => r.levelId === l.id)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                        </select>}
+                    </>)
+                  })()}
                 </div>
               )
             })}

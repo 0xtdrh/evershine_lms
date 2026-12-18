@@ -2,7 +2,7 @@
  * Schools part و — database side of ./body-teacher.ts (the body's own instructor).
  */
 import { prisma } from '@/lib/prisma'
-import { bodyTeacherProblem, type LevelRef } from './body-teacher'
+import { bodyTeacherProblem, coverCount, type LevelRef } from './body-teacher'
 
 async function levelRef(levelId: string | null | undefined): Promise<LevelRef | null> {
   if (!levelId) return null
@@ -35,4 +35,20 @@ export async function bodyTeachersOf(groupIds: string[]): Promise<number> {
   if (!groupIds.length) return 0
   const rows = await prisma.subjectOffering.findMany({ where: { classSectionId: { in: groupIds }, teacherId: { not: null }, teacher: { partnerId: { not: null } } }, select: { teacherId: true }, distinct: ['teacherId'] })
   return rows.length
+}
+
+/**
+ * S1117 (owner 18/12): how many sessions (group + day) a TechNova instructor taught in a group whose instructor is the body's
+ * own teacher — «our instructor covered» (the absence option OUR_SUB), charged to the body by the deal piece PER_COVER_SESSION.
+ */
+export async function coveredSessionsOf(rows: { groupId: string; day: string; by: string | null }[]): Promise<number> {
+  const taught = rows.filter((r) => r.by)
+  if (!taught.length) return 0
+  const groupIds = [...new Set(taught.map((r) => r.groupId))]
+  const [offers, ours] = await Promise.all([
+    prisma.subjectOffering.findMany({ where: { classSectionId: { in: groupIds }, teacher: { partnerId: { not: null } } }, select: { classSectionId: true, teacherId: true } }),
+    prisma.teacher.findMany({ where: { id: { in: [...new Set(taught.map((r) => r.by as string))] }, partnerId: null }, select: { id: true } }).then((r) => new Set(r.map((t) => t.id))),
+  ])
+  const bodyGroups = new Set(offers.map((o) => o.classSectionId))
+  return coverCount(taught, bodyGroups, ours)
 }

@@ -11,6 +11,7 @@ import { CheckCircle2, Circle, Copy, Eye, Loader2, Pencil, Plus } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
+import { gradeLabel, ProgrammePlan, type PlanRow } from './ProgrammePlan'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { roleName } from '@/lib/i18n/roles'
@@ -23,8 +24,9 @@ interface Data {
   partner: { id: string; name: string; kind: string; category: Category; coops: Coop[]; switches: PartnerSwitches; setupRequired: boolean; accountManagerId?: string | null; leadCampusId?: string | null }
   lead?: { branches: { id: string; name: string }[]; staff: { id: string; name: string; role: string }[] }
   setup: { rows: { key: string; ar: string; en: string; auto: boolean; done: boolean }[]; done: number; total: number; ready: boolean; required: boolean } | null
-  programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean; payer?: Payer; familyMessages?: boolean | null }[]
-  groups: { id: string; name: string; programmeId: string | null; intensive: boolean }[]
+  programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean; payer?: Payer; familyMessages?: boolean | null; plan?: PlanRow[] }[]
+  groups: { id: string; name: string; programmeId: string | null; intensive: boolean; grade?: string | null; levelId?: string | null; level?: string | null }[]
+  levels?: { id: string; name: string }[]
   people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[] }[]
   seats: { id: string; studentId: string; name: string; reg: string | null; from: string; to: string | null; isActive: boolean }[]
   sleep: { asleep: boolean; days: number | null; accounts: number; limit: number } | null
@@ -173,6 +175,8 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
                 {g.payer === 'SCHOOL' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('Families pay the body: an invoice for the record only (no reminders, no «overdue», never from the wallet); the body marks it paid from its portal', 'الأهالي بيدفعوا للجهة: فاتورة للتسجيل بس (مفيش تذكير ولا «متأخر» ولا خصم من المحفظة)، والجهة بتعلّم «اتدفع» من البوابة')}</span>}
                 {g.payer === 'EITHER' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{L('Families pay us or the body: a normal invoice; the body can note a payment it took from its portal', 'الأهالي بيدفعوا لينا أو للجهة: فاتورة عادية، والجهة تقدر تسجّل دفعة استلمتها من البوابة')}</span>}
               </span>
+              <ProgrammePlan key={`${g.id}:${JSON.stringify(g.plan ?? [])}`} prog={g} levels={data.levels ?? []} canEdit={canEdit} busy={act.isPending} groups={data.groups.filter((x) => x.programmeId === g.id).map((x) => ({ id: x.id, name: x.name }))}
+                act={(body, o) => act.mutate(body, { onSuccess: (r) => o?.onSuccess?.(r) })} />
             </li>
           ))}</ul>
         )}
@@ -194,13 +198,34 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
           <div className="space-y-1 border-t border-slate-100 pt-2">
             <p className="text-xs font-semibold text-slate-600">{L('Groups at this partner', 'جروبات الجهة')}</p>
             {data.groups.map((g) => (
-              <label key={g.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{g.name}{g.intensive && <span className="ms-2 text-xs text-amber-700">{L('intensive', 'مكثّف')}</span>}</span>
-                <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" disabled={!canEdit || act.isPending} value={g.programmeId ?? ''} onChange={(e) => act.mutate({ action: 'programme.group', groupId: g.id, programmeId: e.target.value || null })}>
+              <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>{g.name}{g.intensive && <span className="ms-2 text-xs text-amber-700">{L('intensive', 'مكثّف')}</span>}
+                  {/* S1119 (owner 18/12): who the families of this group pay, from its programme */}
+                  {(() => { const pr = data.programmes.find((x) => x.id === g.programmeId); if (!pr) return null; const pay = pr.payer ?? 'FAMILY'; const t = pay === 'SCHOOL' ? L('families pay the body', 'الأهالي بيدفعوا للجهة') : pay === 'BODY' ? L('the body pays', 'الجهة بتدفع') : pay === 'FREE' ? L('free', 'مجاناً') : pay === 'EITHER' ? L('families pay us or the body', 'الأهالي بيدفعوا لينا أو للجهة') : L('families pay us', 'الأهالي بيدفعوا لينا'); return <span className="ms-2 text-xs text-slate-500">· {t}</span> })()}
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                {g.level && <span className="text-xs text-slate-500">{g.level}</span>}
+                <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" disabled={!canEdit || act.isPending} value={g.programmeId ?? ''} onChange={(e) => act.mutate({ action: 'programme.group', groupId: g.id, programmeId: e.target.value || null }, { onSuccess: () => notify.success(L('Saved — the group follows this programme', 'اتحفظ — الجروب ماشي على البرنامج ده')) })}>
                   <option value="">{L('— no programme —', '— من غير برنامج —')}</option>
                   {data.programmes.filter((x) => x.isActive || x.id === g.programmeId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
-              </label>
+                {/* S1131: the class's school year in its programme's plan → its level (a class that began keeps its level) */}
+                {(() => {
+                  const plan = data.programmes.find((x) => x.id === g.programmeId)?.plan ?? []
+                  const grades = plan.filter((r) => r.grade !== 'ALL').map((r) => r.grade)
+                  if (!grades.length) return null
+                  return (
+                    <select className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" aria-label={L('School year', 'الصف')} disabled={!canEdit || act.isPending} value={g.grade ?? ''}
+                      onChange={(e) => act.mutate({ action: 'programme.group', groupId: g.id, programmeId: g.programmeId, grade: e.target.value || null }, {
+                        onSuccess: (r) => { const v = r as { levelSet?: boolean; note?: string | null } | null; if (v?.note) notify.success(L(v.note.split(' · ')[0], v.note.split(' · ').pop() ?? v.note)); else notify.success(v?.levelSet ? L('Saved — the class took the level of its school year', 'اتحفظ — الفصل اخد مستوى الصف بتاعه') : L('Saved', 'اتحفظ')) },
+                      })}>
+                      <option value="">{plan.some((r) => r.grade === 'ALL') ? gradeLabel('ALL') : L('— school year —', '— الصف —')}</option>
+                      {grades.map((x) => <option key={x} value={x}>{x}</option>)}
+                    </select>
+                  )
+                })()}
+                </span>
+              </div>
             ))}
           </div>
         )}

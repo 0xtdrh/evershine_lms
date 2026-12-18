@@ -11,7 +11,7 @@ import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { outcome } from '@/lib/partners/http'
 import { categoryOfKind, cleanCoops, cleanSwitches } from '@/lib/partner-portal/rules'
-import { addPerson, changePerson, listPeople, listProgrammes, listSeats, leadOptions, saveCoop, saveProgramme, saveSeat, setGroupProgramme, setupState, sleepStates, tickSetup } from '@/lib/partner-portal/staff'
+import { addPerson, changePerson, listPeople, listProgrammes, listSeats, leadOptions, saveCoop, saveProgramme, saveSeat, setGroupProgramme, applyProgramme, setupState, sleepStates, tickSetup } from '@/lib/partner-portal/staff'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -42,7 +42,9 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     case 'coop.save': return outcome(await saveCoop(id, b), 'Saved · اتحفظ')
     case 'check.tick': return outcome(await tickSetup(me, id, String(b.key ?? ''), b.done !== false), 'Saved · اتحفظ')
     case 'programme.save': return outcome(await saveProgramme(me, id, typeof b.id === 'string' && b.id ? b.id : null, b), 'Saved · اتحفظ')
-    case 'programme.group': return outcome(await setGroupProgramme(id, String(b.groupId ?? ''), typeof b.programmeId === 'string' && b.programmeId ? b.programmeId : null), 'Saved · اتحفظ')
+    // S1131: + grade (the class's school year); a class that has not begun takes the plan's level
+    case 'programme.group': return outcome(await setGroupProgramme(id, String(b.groupId ?? ''), typeof b.programmeId === 'string' && b.programmeId ? b.programmeId : null, b.grade === undefined ? undefined : typeof b.grade === 'string' ? b.grade : null), 'Saved · اتحفظ')
+    case 'programme.apply': return outcome(await applyProgramme(id, String(b.programmeId ?? ''), Array.isArray(b.groupIds) ? b.groupIds.filter((x): x is string => typeof x === 'string') : null), 'Done · اتعمل')
     case 'person.add': return outcome(await addPerson(me, id, b, { allowManager: true }), 'Account added · الحساب اتضاف')
     case 'person.change': return outcome(await changePerson(me, id, String(b.personId ?? ''), b, { byManager: false }), 'Saved · اتحفظ')
     case 'seat.save': return outcome(await saveSeat(me, id, b), 'Saved · اتحفظ')

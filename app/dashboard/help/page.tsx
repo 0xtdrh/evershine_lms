@@ -30,7 +30,7 @@ const CATS: Record<string, [string, string, string]> = {
   ACCOUNT: ['Account & sign-in', 'الحساب والدخول', '🔑'], PAYMENT: ['Payments & wallet', 'الدفع والمحفظة', '💳'], ATTENDANCE: ['Attendance', 'الحضور والغياب', '✅'], REGISTER: ['Registration', 'التسجيل', '📝'],
   LESSONS: ['Lessons & homework', 'الدروس والواجبات', '📚'], SCHEDULE: ['Schedule & groups', 'المواعيد والجروبات', '🗓️'], TECH: ['Technical', 'مشاكل تقنية', '🛠️'], OTHER: ['Other', 'حاجات تانية', '💬'],
 }
-const AUD: Record<string, [string, string]> = { ALL: ['Everyone', 'الكل'], PARENT: ['Parents', 'أولياء الأمور'], STUDENT: ['Students', 'الطلاب'] }
+const AUD: Record<string, [string, string]> = { ALL: ['Everyone', 'الكل'], PARENT: ['Parents', 'أولياء الأمور'], STUDENT: ['Students', 'الطلاب'], PARTNER: ['Partners (schools)', 'الشركاء (المدارس)'] }
 const EMPTY = { category: 'OTHER', audience: 'ALL', questionAr: '', questionEn: '', answerAr: '', answerEn: '', keywords: '', requestKind: '', sort: 100, isActive: true }
 
 function Editor({ a, onDone }: { a: Article | null; onDone: () => void }) {

@@ -7,6 +7,8 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { createHash, randomBytes } from 'node:crypto'
 import { hash } from '@node-rs/argon2'
 import { prisma } from '@/lib/prisma'
+import { Prisma } from '@prisma/client'
+import { applyStep, asPlan, cleanPlan, levelAllowed, levelFor } from '@/lib/partners/programme-plan'
 import { canonicalPhone } from '@/lib/accounts/engine'
 import { phoneVariants } from '@/lib/portal-login'
 import { notifyUsers } from '@/lib/notifications/events'
@@ -69,12 +71,18 @@ export async function groupOpenProblem(campusId: string | null | undefined): Pro
 }
 
 // ── programmes ───────────────────────────────────────────────────────────────
-export interface ProgrammeInput { name?: unknown; shape?: unknown; trainerRule?: unknown; maxPerTrainer?: unknown; notes?: unknown; isActive?: unknown; payer?: unknown; familyMessages?: unknown }
+export interface ProgrammeInput { name?: unknown; shape?: unknown; trainerRule?: unknown; maxPerTrainer?: unknown; notes?: unknown; isActive?: unknown; payer?: unknown; familyMessages?: unknown; plan?: unknown }
 export async function listProgrammes(partnerId: string) {
   const rows = await prisma.partnerProgramme.findMany({ where: { partnerId }, orderBy: { createdAt: 'asc' } })
   const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((c) => c.id)
-  const groups = await prisma.classSection.findMany({ where: { campusId: { in: places }, status: 'ACTIVE', kind: { not: 'RECORDED' } }, orderBy: { className: 'asc' }, select: { id: true, className: true, sectionName: true, programmeId: true, intensive: true } })
-  return { programmes: rows, groups: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName ?? ''}`.trim(), programmeId: g.programmeId, intensive: g.intensive })) }
+  const groups = await prisma.classSection.findMany({ where: { campusId: { in: places }, status: 'ACTIVE', kind: { not: 'RECORDED' } }, orderBy: { className: 'asc' }, select: { id: true, className: true, sectionName: true, programmeId: true, intensive: true, programmeGrade: true, levelId: true, level: { select: { name: true, subject: { select: { name: true } } } } } })
+  // S1131: the levels a plan may use (this partner's places), with the course name
+  const levels = await prisma.level.findMany({ where: { isActive: true }, orderBy: [{ subject: { name: 'asc' } }, { order: 'asc' }], select: { id: true, name: true, subject: { select: { name: true } } } })
+  return {
+    programmes: rows.map((r) => ({ ...r, plan: asPlan(r.plan) })),
+    groups: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName ?? ''}`.trim(), programmeId: g.programmeId, intensive: g.intensive, grade: g.programmeGrade, levelId: g.levelId, level: g.level ? `${g.level.subject?.name ?? ''} — ${g.level.name}` : null })),
+    levels: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}` })),
+  }
 }
 
 export async function saveProgramme(userId: string, partnerId: string, id: string | null, input: ProgrammeInput): Promise<Outcome<{ id: string }>> {
@@ -96,6 +104,14 @@ export async function saveProgramme(userId: string, partnerId: string, id: strin
     ...(isPayer(input.payer) && { payer: input.payer }),
     ...((typeof input.familyMessages === 'boolean' || input.familyMessages === null) && { familyMessages: input.familyMessages as boolean | null }),
   }
+  // S1131: which level each school year takes (only when sent; [] = free choice again)
+  if (input.plan !== undefined) {
+    const c = cleanPlan(input.plan)
+    if ('problem' in c) return bad(c.problem)
+    const ids = [...new Set(c.rows.map((r) => r.levelId))]
+    if (ids.length && (await prisma.level.count({ where: { id: { in: ids } } })) !== ids.length) return bad('A level of the plan was not found · مستوى في الخطة مش موجود', 'NOT_FOUND')
+    Object.assign(data, { plan: c.rows.length ? (c.rows as unknown as Prisma.InputJsonValue) : Prisma.DbNull })
+  }
   if (id) {
     const old = await prisma.partnerProgramme.findFirst({ where: { id, partnerId }, select: { id: true, shape: true } })
     if (!old) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
@@ -109,15 +125,77 @@ export async function saveProgramme(userId: string, partnerId: string, id: strin
   return { ok: true, value: { id: row.id } }
 }
 
-/** Tie a group to a programme of its own partner (or untie it). A camp programme makes the group intensive. */
-export async function setGroupProgramme(partnerId: string, groupId: string, programmeId: string | null): Promise<Outcome> {
-  const g = await prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true } })
+/** Has the class begun? (a first session, or an invoice already made) — its level then stays (S1131). */
+async function groupStarted(groupId: string, startDate: Date | null): Promise<boolean> {
+  return !!startDate || (await prisma.feeInvoice.count({ where: { classSectionId: groupId } })) > 0
+}
+
+/** «EN · AR» reason a class may not move to this level (the same rules as the groups screen), or null. */
+async function levelChangeProblem(g: { campusId: string; scheduleSlots: unknown }, levelId: string): Promise<string | null> {
+  const { isLevelOfferedIn, levelModes } = await import('@/lib/delivery/catalog')
+  if (!(await isLevelOfferedIn(levelId, g.campusId))) return 'This level is not offered in this place · المستوى ده مش متاح في المكان ده'
+  const { cleanSlots } = await import('@/lib/groups/schedule-calendar')
+  const slots = cleanSlots(g.scheduleSlots as never)
+  if (slots.length) {
+    const { firstNotAllowed } = await import('@/lib/delivery/templates')
+    if (firstNotAllowed(slots, (await levelModes(levelId)).modes)) return 'The class schedule uses a way this level does not allow · جدول الفصل فيه طريقة المستوى ده مابيسمحش بيها'
+  }
+  return null
+}
+
+/**
+ * Tie a group to a programme of its own partner (or untie it). A camp programme makes the group intensive.
+ * S1131: `grade` = the class's school year in the programme's plan; a class that has not begun takes the plan's level at once.
+ */
+export async function setGroupProgramme(partnerId: string, groupId: string, programmeId: string | null, grade?: string | null): Promise<Outcome<{ levelSet: boolean; note: string | null }>> {
+  const g = await prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true, levelId: true, startDate: true, campusId: true, scheduleSlots: true } })
   if (!g) return bad('This group is not at this partner · الجروب ده مش عند الجهة دي', 'NOT_FOUND')
-  if (!programmeId) { await prisma.classSection.update({ where: { id: groupId }, data: { programmeId: null, intensive: false, ...groupFlags(null) } }); return { ok: true, value: null } }
-  const prog = await prisma.partnerProgramme.findFirst({ where: { id: programmeId, partnerId }, select: { shape: true, payer: true, familyMessages: true } })
+  if (!programmeId) { await prisma.classSection.update({ where: { id: groupId }, data: { programmeId: null, programmeGrade: null, intensive: false, ...groupFlags(null) } }); return { ok: true, value: { levelSet: false, note: null } } }
+  const prog = await prisma.partnerProgramme.findFirst({ where: { id: programmeId, partnerId }, select: { shape: true, payer: true, familyMessages: true, plan: true } })
   if (!prog) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
-  await prisma.classSection.update({ where: { id: groupId }, data: { programmeId, intensive: shapeIsIntensive(prog.shape), ...groupFlags(prog) } })
-  return { ok: true, value: null }
+  const plan = asPlan(prog.plan)
+  const g2 = grade === undefined ? undefined : (typeof grade === 'string' && grade.trim() ? grade.trim().slice(0, 40) : null)
+  const want = levelFor(plan, g2 === undefined ? null : g2)
+  let levelId: string | undefined, note: string | null = null
+  if (want && want !== g.levelId) {
+    if (await groupStarted(g.id, g.startDate)) note = 'The class has begun — it keeps its level until the next cycle · الفصل بدأ — بيفضل على مستواه لحد الدورة الجاية'
+    else {
+      const p = await levelChangeProblem(g, want)
+      if (p) return bad(p, 'CONFLICT')
+      levelId = want
+    }
+  } else if (plan.length && g.levelId && !levelAllowed(plan, g.levelId) && !want) {
+    note = 'The class level is not in this programme — choose its school year · مستوى الفصل مش في البرنامج ده — اختار الصف بتاعه'
+  }
+  await prisma.classSection.update({ where: { id: groupId }, data: { programmeId, intensive: shapeIsIntensive(prog.shape), ...groupFlags(prog), ...(g2 !== undefined && { programmeGrade: g2 }), ...(levelId && { levelId, curriculumVariantId: null }) } })
+  return { ok: true, value: { levelSet: !!levelId, note } }
+}
+
+/** S1131 «apply to every class»: each class of the programme that has not begun takes its school year's level. */
+export async function applyProgramme(partnerId: string, programmeId: string, onlyGroupIds?: string[] | null): Promise<Outcome<{ set: number; same: number; started: number; noRow: number; refused: number }>> {
+  const prog = await prisma.partnerProgramme.findFirst({ where: { id: programmeId, partnerId }, select: { plan: true } })
+  if (!prog) return bad('Programme not found · البرنامج مش موجود', 'NOT_FOUND')
+  const plan = asPlan(prog.plan)
+  if (!plan.length) return bad('Write the plan first (which level each school year takes) · اكتب الخطة الأول (كل صف ياخد أنهي مستوى)')
+  const groups = await prisma.classSection.findMany({ where: { programmeId, status: 'ACTIVE', campus: { partnerId }, ...(onlyGroupIds?.length && { id: { in: onlyGroupIds.slice(0, 200) } }) }, select: { id: true, levelId: true, startDate: true, campusId: true, scheduleSlots: true, programmeGrade: true } })
+  const out = { set: 0, same: 0, started: 0, noRow: 0, refused: 0 }
+  for (const g of groups) {
+    const st = applyStep(plan, { grade: g.programmeGrade, levelId: g.levelId, started: await groupStarted(g.id, g.startDate) })
+    if (st.step === 'SAME') out.same++
+    else if (st.step === 'NO_ROW') out.noRow++
+    else if (st.step === 'STARTED') out.started++
+    else if (await levelChangeProblem(g, st.levelId!)) out.refused++
+    else { await prisma.classSection.update({ where: { id: g.id }, data: { levelId: st.levelId!, curriculumVariantId: null } }); out.set++ }
+  }
+  return { ok: true, value: out }
+}
+
+/** S1131: a class of a programme with a plan may only take the plan's levels — «EN · AR» or null (groups PATCH, class lists). */
+export async function programmeLevelProblem(programmeId: string | null | undefined, levelId: string | null | undefined): Promise<string | null> {
+  if (!programmeId || !levelId) return null
+  const prog = await prisma.partnerProgramme.findUnique({ where: { id: programmeId }, select: { plan: true, name: true } })
+  if (!prog || levelAllowed(asPlan(prog.plan), levelId)) return null
+  return `This level is not in the programme «${prog.name}» · المستوى ده مش في برنامج «${prog.name}»`
 }
 
 // ── the partner's people ─────────────────────────────────────────────────────

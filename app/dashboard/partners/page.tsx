@@ -16,6 +16,7 @@ import { AccessDenied } from '@/components/AccessDenied'
 import type { PartnerKind } from '@/lib/partners/rules'
 import { ContractBadge, kindLabel } from '@/components/partners/bits'
 import { PartnersOverview } from '@/components/partners/PartnersOverview'
+import { ScreenNumbers } from '@/components/ui/key-numbers'
 import { PartnersHealthBoard } from '@/components/partners/PartnersHealthBoard'
 import { Handshake, Loader2, MapPin, Plus, Search } from 'lucide-react'
 import { PartnerWizard } from '@/components/partners/PartnerWizard'
@@ -51,6 +52,8 @@ export default function PartnersPage() {
         </div>
         {canCreate && <Button size="sm" onClick={() => setOpen(!open)}><Plus className="me-1 h-4 w-4" />{L('Add a partner (3 steps)', 'ضيف جهة (3 خطوات)')}</Button>}
       </div>
+
+      <ScreenNumbers screen="partners" />
 
       <PartnersOverview canExportMoney={!!perms?.permissions?.partner_finance?.includes('export')} />
 

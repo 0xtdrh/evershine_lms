@@ -5,13 +5,13 @@
  */
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
-import { requestPlaces, studentWhere, groupWhere, invoiceWhere } from '@/lib/places/server'
+import { requestPlaces, studentWhere, groupWhere, invoiceWhere, campusWhere } from '@/lib/places/server'
 import { containsVariants, studentSearchOr } from '@/lib/students/name-search'
 import { PER_KIND, parseQuery } from './rules'
 import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 
 type User = { id: string; role: string }
-export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt'; id: string; title: string; sub?: string; href: string }
+export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement'; id: string; title: string; sub?: string; href: string }
 
 const can = (role: string, r: string, a = 'read') => checkPermission(role as never, r as never, a as never)
 
@@ -73,6 +73,28 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
       orderBy: { paymentDate: 'desc' }, take: PER_KIND,
     }).then((rows) => (rows as unknown as { id: string; receiptNumber: string | null; amount: unknown; invoice: { student: { firstName: string; lastName: string } | null } | null }[])
       .map((p) => ({ kind: 'receipt' as const, id: p.id, title: p.receiptNumber ?? '', sub: `${p.invoice?.student ? `${p.invoice.student.firstName} ${p.invoice.student.lastName}` : ''} · ${Number(p.amount ?? 0).toLocaleString('en-US')}`, href: `/receipts/${p.id}` }))))
+  }
+
+  // S1120 (owner 18/12): partners (schools, nurseries…) by name / contact / phone, and their statements by number — a person
+  // who does not see every place finds only partners with a place of theirs
+  if (can(user.role, 'partners') && q.kind !== 'DOC') {
+    const placeOk = places.all ? {} : { places: { some: campusWhere(places, 'id') } }
+    const or = q.kind === 'PHONE' ? [{ contactPhone: { contains: q.phone! } }] : [...containsVariants('name', q.text), ...containsVariants('contactName', q.text)]
+    jobs.push(prisma.partner.findMany({
+      where: { OR: or, ...placeOk } as never,
+      select: { id: true, name: true, isActive: true, contactName: true },
+      orderBy: { createdAt: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as { id: string; name: string; isActive: boolean; contactName: string | null }[])
+      .map((p) => ({ kind: 'partner' as const, id: p.id, title: p.name, sub: [p.contactName, p.isActive ? '' : '⏸'].filter(Boolean).join(' · ') || undefined, href: `/dashboard/partners/${p.id}` }))))
+  }
+  if (can(user.role, 'partner_finance') && q.kind !== 'PHONE' && /\d/.test(q.text)) {
+    const placeOk = places.all ? {} : { partner: { places: { some: campusWhere(places, 'id') } } }
+    jobs.push(prisma.partnerStatement.findMany({
+      where: { number: { contains: q.doc ?? q.text }, ...placeOk } as never,
+      select: { id: true, number: true, totalDue: true, partner: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as unknown as { id: string; number: string; totalDue: unknown; partner: { name: string } }[])
+      .map((s) => ({ kind: 'statement' as const, id: s.id, title: s.number, sub: `${s.partner.name} · ${Number(s.totalDue ?? 0).toLocaleString('en-US')}`, href: `/reports/partner-statement/${s.id}` }))))
   }
 
   return (await Promise.all(jobs)).flat()

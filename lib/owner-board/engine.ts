@@ -11,6 +11,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import type { Places } from '@/lib/places/rules'
 import { businessGrowth } from '@/lib/business/engine'
 import { familiesHealth } from '@/lib/crm/bodies-engine'
+import { checkPermission } from '@/lib/rbac'
 import { REASON_LABEL, monthDone, paced, tile, topReasons, type Tile } from './calc'
 
 const fmtMoney = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -76,6 +77,27 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       subAr: [happyPct != null ? `أول حصة: ${happyPct}% مبسوطين` : null, last.rating != null ? `الحصص ${last.rating}/5` : null].filter(Boolean).join(' · ') || 'مفيش ردود لسه',
       href: '/dashboard/ratings' }),
   ]
+
+  // S1122 (owner 18/12): the partners (schools, nurseries…) — children learning at their places, the biggest 3, and (money
+  // people only) what is still open on approved statements. Shown only when the person's places include a partner place.
+  const pPlaces = await prisma.campus.findMany({ where: { kind: 'PARTNER', partnerId: { not: null }, ...(places.all ? {} : { id: { in: places.campusIds } }) }, select: { id: true, partnerId: true, partner: { select: { name: true } } } })
+  if (pPlaces.length) {
+    const kids = await prisma.studentEnrollment.groupBy({ by: ['classSectionId'], where: { status: 'ACTIVE', classSection: { campusId: { in: pPlaces.map((p) => p.id) }, status: 'ACTIVE' } }, _count: { _all: true } })
+    const gCampus = new Map((await prisma.classSection.findMany({ where: { id: { in: kids.map((k) => k.classSectionId) } }, select: { id: true, campusId: true, unnamedHeadcount: true } })).map((c) => [c.id, c]))
+    const byPartner = new Map<string, { name: string; n: number }>()
+    for (const k of kids) {
+      const c = gCampus.get(k.classSectionId); const pl = c && pPlaces.find((p) => p.id === c.campusId)
+      if (!pl?.partnerId) continue
+      const cur = byPartner.get(pl.partnerId) ?? { name: pl.partner?.name ?? '', n: 0 }
+      cur.n += k._count._all + (c?.unnamedHeadcount ?? 0); byPartner.set(pl.partnerId, cur)
+    }
+    const total = [...byPartner.values()].reduce((n, x) => n + x.n, 0)
+    const money = checkPermission(user.role as never, 'partner_finance' as never, 'read' as never)
+    const owed = money ? (await (await import('@/lib/partners/statement-engine')).openBalances()).filter((b) => byPartner.has(b.partnerId) || places.all).reduce((s, b) => s + (b.rest > 0 ? b.rest : 0), 0) : null
+    tiles.push(tile({ key: 'partners', en: 'Children at partners', ar: 'أطفال عند الشركاء', unit: 'count', value: total, prev: null, higherIsBetter: true,
+      subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${byPartner.size} شريك${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
+      details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
+  }
 
   return { current: g.current, lastDone: g.lastDone, today, companyMoney: g.companyMoney, scopeKey: g.scopeKey, tiles, attention: g.attention.slice(0, 6) }
 }

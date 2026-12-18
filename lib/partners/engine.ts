@@ -40,6 +40,7 @@ export async function listPartners(now = new Date()) {
     const current = p.contracts.find((c) => ['ACTIVE', 'ENDING_SOON', 'OPEN_ENDED'].includes(contractState(c, now))) ?? p.contracts[0] ?? null
     return {
       id: p.id, name: p.name, kind: p.kind, contactName: p.contactName, contactPhone: p.contactPhone, isActive: p.isActive,
+      placeIds: p.places.map((x) => x.id), // S1121: the export keeps a person to partners of their places
       places: p.places.length, activeGroups: p.places.reduce((n, pl) => n + (G.get(pl.id) ?? 0), 0),
       contract: current ? { id: current.id, title: current.title, endDate: current.endDate, state: contractState(current, now), daysLeft: daysLeft(current.endDate, now) } : null,
     }

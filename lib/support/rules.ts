@@ -19,7 +19,7 @@ export const hasDeadline = (kind: string) => (DEADLINE_KINDS as readonly string[
 /** REGISTER (د6 S435): the answers shown beside the registration steps (built-in keys REG<step>_… = that step; others = every step). */
 export const HELP_CATEGORIES = ['ACCOUNT', 'PAYMENT', 'ATTENDANCE', 'LESSONS', 'SCHEDULE', 'TECH', 'REGISTER', 'OTHER'] as const
 export type HelpCategory = (typeof HELP_CATEGORIES)[number]
-export const HELP_AUDIENCES = ['ALL', 'PARENT', 'STUDENT'] as const
+export const HELP_AUDIENCES = ['ALL', 'PARENT', 'STUDENT', 'PARTNER'] as const // S1130: PARTNER = school / partner portal staff
 export type HelpAudience = (typeof HELP_AUDIENCES)[number]
 
 export interface TypeSetting { on: boolean; replyHours: number; supervisorIds: string[] }
@@ -65,6 +65,7 @@ export function mergeSupportSettings(raw: unknown, complaintReplyHours = 24): Su
 
 /** The types this person may send now. */
 export function kindsFor(role: string, s: SupportSettings): SupportKind[] {
+  if (role === 'PARTNER') return [] // S1130: a partner asks through the portal's «requests», not support tickets
   if (role === 'STUDENT' && !s.studentsCanSend) return []
   return SUPPORT_KINDS.filter((k) => s.types[k].on)
 }
@@ -105,7 +106,10 @@ export function words(s: string): string[] {
 }
 
 export const audienceFits = (audience: string, role: string) =>
-  audience === 'ALL' || !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) || (audience === 'PARENT' ? role !== 'STUDENT' : role === 'STUDENT')
+  // S1130: a partner's staff see only the partner answers (the family ones would mislead them); families never see those
+  role === 'PARTNER' ? audience === 'PARTNER'
+    : audience === 'PARTNER' ? !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role)
+      : audience === 'ALL' || !['STUDENT', 'PARENT', 'GUARDIAN'].includes(role) || (audience === 'PARENT' ? role !== 'STUDENT' : role === 'STUDENT')
 
 export interface MatchArticle { id: string; questionEn: string; questionAr: string; keywords: string | null; audience: string }
 

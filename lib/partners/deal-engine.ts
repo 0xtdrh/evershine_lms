@@ -5,7 +5,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { bodyTeachersOf } from './body-teacher-engine'
+import { bodyTeachersOf, coveredSessionsOf } from './body-teacher-engine'
 import { computeDeal, dealProblem, mergeOneToOne, periodMonths, pickDeal, termsCovered, type Deal, type DealComponent, type DealExtra, type DealFacts, type DealTerm } from './deal'
 
 type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; code: 'NOT_FOUND' | 'INVALID'; message: string }
@@ -73,7 +73,7 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
     prisma.feePayment.aggregate({ where: { status: 'COMPLETED', paymentDate: { gte: from, lte: end }, invoice: invoiceScope }, _sum: { amount: true } }),
     prisma.feeInvoice.findMany({ where: invoiceScope, select: { id: true } }).then((r) => r.map((x) => x.id)),
     groupIds.length
-      ? prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: end }, studentEnrollment: { classSectionId: { in: groupIds } } }, select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true, studentId: true } } } })
+      ? prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: end }, studentEnrollment: { classSectionId: { in: groupIds } } }, select: { attendanceDate: true, taughtByTeacherId: true, studentEnrollment: { select: { classSectionId: true, studentId: true } } } })
       : Promise.resolve([]),
     groupIds.length ? prisma.groupSessionLog.findMany({ where: { classSectionId: { in: groupIds }, sessionDate: { gte: from, lte: end } } }) : Promise.resolve([]),
   ])
@@ -116,6 +116,8 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
     technovaHeld,
     // schools part و: the body's own instructors who taught (licence «per instructor»)
     teachers: await bodyTeachersOf([...groupsWithSessions]),
+    // S1117: sessions our instructor covered for the body's own teacher (charged to the body when the deal prices them)
+    coverSessions: await coveredSessionsOf(attendance.map((a) => ({ groupId: a.studentEnrollment.classSectionId, day: day(a.attendanceDate), by: a.taughtByTeacherId }))),
     groupIds,
   }
 }
@@ -147,7 +149,7 @@ export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneCo
   const result = mergeOneToOne(computeDeal(asDeal(d), main), computeDeal({ ...asDeal(d), components: own, extras: [] }, one))
   const facts = {
     ...main, collected: r2(main.collected + one.collected), technovaHeld: r2((main.technovaHeld ?? 0) + (one.technovaHeld ?? 0)), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld,
-    students: main.students + one.students, groups: main.groups + one.groups, teachers: (main.teachers ?? 0) + (one.teachers ?? 0), groupIds: [...main.groupIds, ...one.groupIds],
+    students: main.students + one.students, groups: main.groups + one.groups, teachers: (main.teachers ?? 0) + (one.teachers ?? 0), coverSessions: (main.coverSessions ?? 0) + (one.coverSessions ?? 0), groupIds: [...main.groupIds, ...one.groupIds],
   }
   return { facts, result }
 }
@@ -198,7 +200,7 @@ function mergeParts(parts: { programme: string | null; facts: DealFacts & { grou
   const facts = {
     ...parts[0].facts,
     collected: sum('collected'), refunds: sum('refunds'), discounts: sum('discounts'), technovaHeld: sum('technovaHeld'),
-    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), students: sum('students'), groups: sum('groups'), teachers: sum('teachers'),
+    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), students: sum('students'), groups: sum('groups'), teachers: sum('teachers'), coverSessions: sum('coverSessions'),
     groupIds: parts.flatMap((p) => p.facts.groupIds),
   }
   const result = {

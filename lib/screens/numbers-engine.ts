@@ -328,6 +328,26 @@ async function staffNumbers(keys: string[], user: User) {
   return out
 }
 
+/** S1126: partners — a person who does not see every place counts only partners with a place of theirs. */
+async function partnerNumbers(keys: string[], user: User, places: Places) {
+  const placeOk = places.all ? {} : { places: { some: { id: inIds(places.campusIds) } } }
+  const pIds = places.all ? null : (await prisma.partner.findMany({ where: placeOk as never, select: { id: true } })).map((x) => x.id)
+  const byP = pIds ? { partnerId: { in: pIds.length ? pIds : ['__none__'] } } : {}
+  const out: Out = {}
+  await Promise.all(keys.map(async (k) => {
+    if (k === 'PT_ACTIVE') out[k] = { value: await prisma.partner.count({ where: { isActive: true, ...placeOk } as never }) }
+    if (k === 'PT_KIDS') out[k] = { value: await prisma.studentEnrollment.count({ where: { status: 'ACTIVE', classSection: { status: 'ACTIVE', campus: { kind: 'PARTNER', ...(places.all ? {} : { id: inIds(places.campusIds) }) } } } as never }) }
+    if (k === 'PT_DRAFTS') out[k] = { value: await prisma.partnerStatement.count({ where: { status: 'DRAFT', ...byP } }) }
+    if (k === 'PT_REQUESTS') out[k] = { value: await prisma.partnerRequest.count({ where: { status: 'OPEN', side: 'PARTNER', ...byP } }) }
+    // partner money also needs partner_finance (fees:read alone is not enough)
+    if (k === 'PT_OWED' && checkPermission(user.role as never, 'partner_finance' as never, 'read' as never)) {
+      const rows = await (await import('@/lib/partners/statement-engine')).openBalances()
+      out[k] = { value: Math.round(rows.filter((r) => !pIds || pIds.includes(r.partnerId)).reduce((s, r) => s + (r.rest > 0 ? r.rest : 0), 0)), money: true }
+    }
+  }))
+  return out
+}
+
 async function leaveNumbers(keys: string[]) {
   const p = periods()
   const day = new Date(`${p.today}T12:00:00Z`)
@@ -414,6 +434,7 @@ export async function screenNumbers(user: User, screen: Screen, campusId?: strin
       : screen === 'treasury' ? await treasuryNumbers(keys, user, places)
       : screen === 'staff' ? await staffNumbers(keys, user)
       : screen === 'leaves' ? await leaveNumbers(keys)
+      : screen === 'partners' ? await partnerNumbers(keys, user, places)
       : screen === 'announcements' ? await announcementNumbers(keys, user, places)
       : screen === 'sessionReports' ? await sessionReportNumbers(keys, user, places)
       : screen === 'levelResults' ? await levelResultNumbers(keys, user, places)

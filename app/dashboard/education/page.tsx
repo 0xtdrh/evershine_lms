@@ -8,7 +8,7 @@
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -23,7 +23,7 @@ interface Summary { EXCELLENT: number; NORMAL: number; SUPPORT: number; NEW: num
 interface Row { id: string; name: string; students: number; avg: number | null; pctExcellent: number | null; pctSupport: number | null }
 interface Student { studentId: string; name: string; reg: string; group: string; campus: string; teacher: string; tier: Tier; score: number | null; why: string[]; parts: { attendance: number | null; homework: number | null; quiz: number | null; rating: number | null } }
 interface Settings { weights: { attendance: number; homework: number; quiz: number; rating: number }; excellentFrom: number; supportBelow: number; attendanceFloor: number; minParts: number; windowDays: number }
-interface Data { settings: Settings; windowDays: number; summary: Summary; before: Summary; students: Student[]; byGroup: Row[]; byCampus: Row[]; byTeacher: Row[]; finished: { levelsDecided: number; passedPct: number | null; certificates: number }; canSettings: boolean; canExport: boolean }
+interface Data { settings: Settings; windowDays: number; summary: Summary; before: Summary; students: Student[]; byGroup: Row[]; byCampus: Row[]; byTeacher: Row[]; byPartner?: Row[]; finished: { levelsDecided: number; passedPct: number | null; certificates: number }; canSettings: boolean; canExport: boolean }
 
 const TIER: Record<Tier, [string, string, string]> = {
   EXCELLENT: ['Excellent', 'متميز', 'bg-emerald-50 text-emerald-800 border-emerald-200'],
@@ -145,7 +145,11 @@ export default function EducationStatsPage() {
   const { can } = useMyPermissions()
   useI18n()
   const [tab, setTab] = useUrlTab()
-  const { data, isLoading, error } = useQuery({ queryKey: ['education'], queryFn: () => fetchApi<Data>('/api/education') })
+  // S1128: one partner (or our own branch) at a time; the list of partners comes from the first answer
+  const [partnerId, setPartnerId] = useState('')
+  const [partners, setPartners] = useState<Row[]>([])
+  const { data, isLoading, error } = useQuery({ queryKey: ['education', partnerId], queryFn: () => fetchApi<Data>(`/api/education${partnerId ? `?partnerId=${partnerId}` : ''}`) })
+  useEffect(() => { if (!partnerId && data?.byPartner) setPartners(data.byPartner) }, [data, partnerId])
   if (isLoading) return <PageSkeleton variant="list" rows={5} />
   if (error || !data) return <p className="p-4 text-sm text-rose-600">{(error as Error)?.message ?? L('Could not load', 'مقدرناش نحمّل')}</p>
   const tabs: [string, string][] = [['overview', L('Overview', 'الصورة كلها')], ['support', L('Needs support', 'محتاجين دعم')], ['all', L('All students', 'كل الطلاب')], ['rank', L('Rankings', 'ترتيب الطلاب')]]
@@ -176,6 +180,15 @@ export default function EducationStatsPage() {
             <div className="rounded-xl bg-slate-50 p-2"><p className="text-xl font-bold">{data.finished.certificates}</p><p className="text-xs text-slate-500">{L('certificates', 'شهادات')}</p></div>
           </div>
           <Table rows={data.byGroup} title={L('Groups (average · excellent · needs support)', 'الجروبات (المتوسط · متميز · محتاج دعم)')} />
+          {partners.length > 1 && (
+            <label className="flex items-center gap-2 text-sm">{L('Partner', 'الشريك')}
+              <select className="rounded-lg border px-2 py-1 text-sm" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+                <option value="">{L('All', 'الكل')}</option>
+                {partners.map((p) => <option key={p.id} value={p.id}>{p.id === 'OWN' ? L('Our own branch', 'فرعنا') : p.name}</option>)}
+              </select>
+            </label>
+          )}
+          {!partnerId && (data.byPartner?.length ?? 0) > 1 && <Table rows={(data.byPartner ?? []).map((r) => r.id === 'OWN' ? { ...r, name: L('Our own branch', 'فرعنا') } : r)} title={L('Partners against our own branch', 'الشركاء مقارنة بفرعنا')} />}
           <Table rows={data.byCampus} title={L('Branches', 'الفروع')} />
           <Table rows={data.byTeacher} title={L('Instructors', 'المدربين')} />
           {(can('learning_followup', 'approve') || can('curriculum', 'update')) && <p className="text-xs text-slate-500">{L('Hardest lessons and where students stop:', 'أصعب الدروس والطلاب بيقفوا فين:')} <Link href="/dashboard/learning-follow-up?tab=exits" className="text-indigo-600 underline">{L('Learning follow-up', 'متابعة التعلّم')}</Link></p>}
