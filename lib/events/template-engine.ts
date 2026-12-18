@@ -10,7 +10,7 @@ import type { Who } from '@/lib/places/server'
 import { EventsError, createEvent, eventFor, inviteFamilies, publishEvent } from './engine'
 import { EVENT_KINDS, sortDays } from './rules'
 import {
-  bandsOf, chooseScore, completeness, costing, daysBetween, missingOf, nextKey, nextSeasonStart, prepDates, runSheet,
+  bandsOf, minutesOf, chooseScore, completeness, costing, daysBetween, missingOf, nextKey, nextSeasonStart, prepDates, runSheet,
   templateSchema, type AgeBand, type ChooseInput, type Piece, type TemplateInput, type TemplateStats,
 } from './template-rules'
 
@@ -213,6 +213,11 @@ export async function makePreview(user: Who, templateId: string, i: MakeInput) {
   if ((i.placeKind === 'BRANCH' || i.placeKind === 'PARTNER') && !i.campusId) blockers.push('Choose the place · اختار المكان')
   if (i.placeKind === 'OUTSIDE' && !i.address) blockers.push('Write the address · اكتب العنوان')
   if (!v.pieces.length) blockers.push('The template has no pieces · القالب مفيهوش فقرات')
+  // e2e 18/12: an event made from a template ends the same day (a start too late makes the pieces cross midnight)
+  else if (/^\d{2}:\d{2}$/.test(i.start ?? '')) {
+    const [h, m] = i.start.split(':').map(Number)
+    if (h * 60 + m + Math.max(...bandsOf(v.pieces).map((b) => minutesOf(v.pieces, b as never))) > 23 * 60 + 59) blockers.push('With its pieces the event ends after midnight: choose an earlier time · بالفقرات الفعالية هتخلص بعد نص الليل، اختار ميعاد أبدر')
+  }
   if (t.status !== 'APPROVED') warnings.push('This template is not approved yet · القالب ده لسه مش معتمد')
   const minutes = Math.max(30, ...bandsOf(v.pieces).map((b) => runSheet(v.pieces, i.start || '00:00', b).reduce((s, p) => s + p.minutes, 0)))
   const end = runSheet([{ id: 'x', kind: 'ACTIVITY', title: { en: '', ar: '' }, minutes, band: 'ALL', who: 'ANY' }], i.start || '00:00')[0].to
