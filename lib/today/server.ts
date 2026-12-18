@@ -82,6 +82,8 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   leads: async () => prisma.landingInquiry.count({ where: { status: 'NEW' } }),
   bookingsToReview: async (c) => prisma.courseBooking.count({ where: { status: { in: ['REVIEW', 'PLACEMENT'] }, ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds } }] }) } }),
   bookingsUnpaid: async (c) => prisma.courseBooking.count({ where: { status: 'HOLD', holdUntil: { lt: new Date(Date.now() + 86_400_000) }, ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds } }] }) } }),
+  eventsUnpaid: async (c) => (await import('@/lib/events/engine')).eventsTomorrowUnpaid(c.places.all ? null : c.places.campusIds),
+  eventsToClose: async (c) => { const ev = await import('@/lib/events/engine'); await ev.remindDue().catch(() => 0); return ev.eventsToClose(c.places.all ? null : c.places.campusIds) },
   recordedNotWatching: async (c) => (await (await import('@/lib/videos/watch-engine')).inactiveRecordedStudents(c.places.all ? {} : { campusId: { in: c.places.campusIds } })).length,
   periodTimesMissing: async (c) => (await import('@/lib/periods/engine')).groupsWithoutPeriodTimes(c.user),
   groupsBelowMinimum: async (c) => prisma.classSection.count({ where: { startAlertedAt: { not: null }, startDate: null, cancelledAt: null, startConfirmedAt: null, status: 'ACTIVE', ...(c.places.all ? {} : { campusId: { in: c.places.campusIds } }) } }),

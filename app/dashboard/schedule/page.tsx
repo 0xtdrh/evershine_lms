@@ -18,6 +18,7 @@ import { CalendarClock, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Lo
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { DateInput } from '@/components/ui/date-input'
 import { CalendarTasks } from '@/components/work/CalendarTasks'
+import { CalendarEvents } from '@/components/events/CalendarEvents'
 
 type Status = 'HELD' | 'MISSING' | 'SCHEDULED' | 'NOT_STARTED' | 'CANCELLED' | 'HOLIDAY'
 interface Group {
@@ -248,6 +249,7 @@ export default function GroupsSchedulePage() {
         </div>
       )}
       <CalendarTasks from={range.from} to={range.to} />
+      <CalendarEvents from={range.from} to={range.to} />
       {holidayOpen && <AddHolidayDialog campuses={options.campuses} onClose={() => setHolidayOpen(false)} />}
     </div>
   )

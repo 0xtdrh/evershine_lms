@@ -14,6 +14,7 @@ const ROLE_ONLY: Record<string, string> = {
   'Easy Permissions': 'Super Admin only', 'Permissions': 'Super Admin only', 'Credential Management': 'Super Admin only', 'Backups': 'Super Admin only', 'Who Saw What': 'Super Admin only (step 8 log)',
   // everyone gets their own part inside (the page itself limits what each person sees)
   'Tasks & Projects': 'own tasks for every staff member', 'Community': 'own scope for every role', 'Complaints': 'own complaints for families',
+  'Events': 'families see the events of their children (no events permission); staff screens check events:* inside',
   'Team Rankings': 'own place for every staff member',
   // old template screens (Super Admin only in middleware) / old academic pages
   'Class Attendance (Legacy)': 'legacy', 'Classes (Legacy)': 'legacy', 'Academic Queries': 'old template page', 'Timetable': 'old timetable system',

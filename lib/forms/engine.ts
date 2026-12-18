@@ -15,7 +15,7 @@ import {
 
 type Who = { id: string; role: string }
 export class FormError extends Error {
-  constructor(public code: 'NOT_FOUND' | 'CLOSED' | 'INVALID' | 'SIGN_IN' | 'FORBIDDEN' | 'DUPLICATE' | 'STATE', message: string, public details?: unknown) { super(message) }
+  constructor(public code: 'NOT_FOUND' | 'CLOSED' | 'INVALID' | 'SIGN_IN' | 'FORBIDDEN' | 'DUPLICATE' | 'STATE' | 'EVENT', message: string, public details?: unknown) { super(message) }
 }
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING']
 const FAMILY_ROLES = ['PARENT', 'GUARDIAN']
@@ -327,6 +327,27 @@ export async function submitForm(slug: string, body: { answers: Answers; version
       if (contact.email) await setConsent(contact.email, 'YES', `FORM:${row.slug}`)
     }
   } catch (e) { console.warn('[FORM_CONSENT]', e) }
+  // events (owner 18/12): the event's booking form books the children it names; a refusal (full, age …) rejects the answer
+  let eventBooking: { ticket: string; status: string; total: number; slug: string } | null = null
+  if (actions.some((a) => a.kind === 'BOOK_EVENT') && settings.link?.kind === 'EVENT') {
+    try {
+      if (!fam.guardianId || !fam.people.length) throw new FormError('EVENT', 'Add the children who are coming · ضيف الأطفال اللي جايين')
+      const { book } = await import('@/lib/events/engine')
+      const adultsField = fields.find((f) => f.type === 'NUMBER' && f.id === 'adults')
+      const photos = fields.find((f) => f.type === 'CONSENT' && f.id === 'photos')
+      const terms = fields.find((f) => f.type === 'CONSENT' && f.id === 'terms')
+      const b = await book({
+        eventId: settings.link.id, guardianId: fam.guardianId, people: fam.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: p.name })),
+        adults: adultsField ? Number(checked.clean[adultsField.id] ?? 0) || 0 : 0, source: ctx.viewer ? 'FAMILY' : 'FORM', channel: ctx.source ?? null,
+        photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, byUserId: ctx.viewer?.userId ?? null,
+      })
+      eventBooking = { ticket: b.ticket, status: b.status, total: b.total, slug: b.slug }
+    } catch (e) {
+      await prisma.formResponse.update({ where: { id: saved.id }, data: { status: 'REJECTED', tags: ['EVENT_REFUSED'] } })
+      if (e instanceof FormError) throw e
+      throw new FormError('EVENT', e instanceof Error ? e.message : 'The booking failed · الحجز ما اتمش')
+    }
+  }
   const done = await runActions({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }, actions, {
     id: saved.id, name: contact.name, phone: contact.phone, email: contact.email, guardianUserId,
     children: (contact.children as ChildAnswer[]).map((c) => c.firstName ?? '').filter(Boolean), origin: ctx.origin, lang: ctx.lang,
@@ -340,7 +361,7 @@ export async function submitForm(slug: string, body: { answers: Answers; version
   }
   // security (owner question 1/12): the password link is NEVER shown on the page — whoever typed the mobile may not own it.
   // The family gets it from staff (WhatsApp / the family accounts page) or, later, by a code sent to that mobile (6-2).
-  return { id: saved.id, status: done.status, thanksEn: settings.thanksEn, thanksAr: settings.thanksAr, newAccount: !!fam.setupPath, editToken }
+  return { id: saved.id, status: done.status, thanksEn: settings.thanksEn, thanksAr: settings.thanksAr, newAccount: !!fam.setupPath, editToken, eventBooking }
 }
 
 // ── answers for staff ───────────────────────────────────────────────────────
