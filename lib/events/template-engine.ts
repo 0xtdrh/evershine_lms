@@ -226,7 +226,7 @@ export async function makePreview(user: Who, templateId: string, i: MakeInput) {
   const prep = []
   if (blockers.length === 0) for (const p of prepDates(v.prep, i.date, today)) {
     prep.push({ title: p.title, due: p.due, late: p.late, role: p.role, assigneeId: await assignee(p.role, i.campusId ?? null, manager) })
-    if (p.late) warnings.push(`«${p.title.ar}» should have been done ${p.daysBefore} day(s) before; it is due today · «${p.title.ar}» كان المفروض قبلها بـ${p.daysBefore} يوم، هتبقى النهارده`)
+    if (p.late) warnings.push(`«${p.title.ar}» should have been done ${p.daysBefore} days before; it is due today · «${p.title.ar}» كان المفروض قبلها بـ${p.daysBefore} يوم، هتبقى النهارده`)
   }
   if (!blockers.length && i.campusId) {
     const same = await prisma.event.count({ where: { campusId: i.campusId, status: { in: ['DRAFT', 'PUBLISHED'] }, days: { some: { date: i.date } } } })
@@ -338,13 +338,18 @@ export async function seasonsDue(today = cairoToday()) {
 
 /** The ready templates (S1223) are written once. */
 async function seedTemplates(userId: string) {
+  // the setting keeps the keys already planted (a template the team deleted never comes back; new ready ones arrive once).
+  // `true` = the first 25 (before 18/12 batch 2)
   const { getSetting, setSetting } = await import('@/lib/settings/app-settings')
-  if (await getSetting<boolean>('events.templatesSeeded', false)) return
   const { READY_TEMPLATES } = await import('./ready-templates')
-  for (const r of READY_TEMPLATES) {
+  const was = await getSetting<boolean | string[]>('events.templatesSeeded', false)
+  const done = new Set(Array.isArray(was) ? was : was === true ? READY_TEMPLATES.slice(0, 25).map((r) => r.key!) : [])
+  const todo = READY_TEMPLATES.filter((r) => !done.has(r.key!))
+  if (!todo.length) return
+  for (const r of todo) {
     const v = templateSchema.parse(r)
     if (await prisma.eventTemplate.findUnique({ where: { key: v.key! }, select: { id: true } })) continue
     await prisma.eventTemplate.create({ data: { ...columns(v), key: v.key!, builtIn: true, createdById: userId } })
   }
-  await setSetting('events.templatesSeeded', true, userId)
+  await setSetting('events.templatesSeeded', READY_TEMPLATES.map((r) => r.key!), userId)
 }

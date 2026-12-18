@@ -11,6 +11,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L, useI18n } from '@/lib/i18n/client'
+import { browserLang, localizeMessage } from '@/lib/i18n/api-messages'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
@@ -96,7 +97,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
             {e.inviteOnly && <p className="text-xs font-semibold text-violet-700">{L('Invite only — a waiting-list workshop (answers and invites are on the waiting-list page)', 'بالدعوة بس — ورشة قائمة الانتظار (الدعوات والردود في صفحة قائمة الانتظار)')}</p>}
             <p className="text-sm text-slate-600">{e.days.map((d) => `${dayText(d.date)} ${d.start}–${d.end}`).join(' · ')}</p>
             {e.managerName && <p className="text-xs text-slate-500">{L('Manager', 'المسؤول')}: {e.managerName}</p>}
-            {e.cancelReason && <p className="text-xs text-rose-700">{L('Cancelled', 'اتلغت')}: {e.cancelReason}</p>}
+            {e.cancelReason && <p className="text-xs text-rose-700">{L('Cancelled', 'اتلغت')}: {e.cancelReason === 'WAITING_WORKSHOP_CANCELLED' ? L('the waiting-list workshop was cancelled', 'ورشة قايمة الانتظار اتلغت') : localizeMessage(e.cancelReason, browserLang())}</p>}
           </div>
           <StatusPill status={e.status === 'PUBLISHED' ? 'ACTIVE' : e.status === 'DRAFT' ? 'PENDING' : e.status === 'DONE' ? 'DONE' : 'CANCELLED'}>{STATUS_TEXT()[e.status]}</StatusPill>
         </div>

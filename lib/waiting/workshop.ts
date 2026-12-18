@@ -104,7 +104,7 @@ async function oneChildPerFamily(studentIds: string[]) {
 export async function cancelWorkshop(user: Who, id: string) {
   const w = await ours(user, id)
   const done = await prisma.waitingWorkshop.updateMany({ where: { id, cancelledAt: null, date: { gte: cairoToday() } }, data: { cancelledAt: new Date() } })
-  if (done.count && w.eventId) await (await events()).cancelInviteOnly(w.eventId, user.id, 'WAITING_WORKSHOP_CANCELLED')
+  if (done.count && w.eventId) await (await events()).cancelInviteOnly(w.eventId, user.id, 'The waiting-list workshop was cancelled · ورشة قايمة الانتظار اتلغت')
   if (done.count) {
     const ids = await oneChildPerFamily(w.guests.filter((g) => g.coming !== false).map((g) => g.studentId))
     const waiting = new Set((await prisma.waitingListEntry.findMany({ where: { studentId: { in: ids }, status: 'WAITING' }, select: { studentId: true } })).map((e) => e.studentId))

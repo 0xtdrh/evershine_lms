@@ -10,6 +10,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { ask } from '@/components/ui/confirm-dialog'
 import { L, useI18n } from '@/lib/i18n/client'
+import { browserLang, localizeMessage } from '@/lib/i18n/api-messages'
 import { cairoToday } from '@/lib/dates/cairo'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { Button } from '@/components/ui/button'
@@ -307,7 +308,7 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
         {preview && (
           <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-sm">
             <b>{L('This is what will be made', 'ده اللي هيتعمل')}</b>
-            {preview.blockers.map((b, i) => <p key={i} className="flex items-center gap-1 text-rose-700"><AlertTriangle className="h-4 w-4" /> {b}</p>)}
+            {preview.blockers.map((b, i) => <p key={i} className="flex items-center gap-1 text-rose-700"><AlertTriangle className="h-4 w-4 shrink-0" /> {localizeMessage(b, browserLang())}</p>)}
             {!preview.blockers.length && <>
               <p>✓ {L(`The event on ${preview.event.date}, ${preview.event.start}–${preview.event.end}`, `الفعالية يوم ${preview.event.date}، ${preview.event.start}–${preview.event.end}`)}{preview.event.seats ? L(`, ${preview.event.seats} seats`, `، ${preview.event.seats} مكان`) : ''} · {preview.event.price ? money(preview.event.price) : L('free', 'مجانية')}</p>
               <p>✓ {L(`The run sheet: ${preview.pieces} pieces`, `جدول اليوم: ${preview.pieces} فقرة`)}{preview.safety ? L(` · safety list of ${preview.safety} (ticked before the door)`, ` · قائمة أمان ${preview.safety} سطر (قبل ما الباب يفتح)`) : ''}</p>
@@ -315,7 +316,7 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
               {preview.prep.map((p, i) => <p key={i}>✓ {L('Task', 'مهمة')}: {L(p.title.en, p.title.ar)} → {p.assignee} · {p.due}</p>)}
               {preview.publish && <p>✓ {L('Published, booking link open', 'تتنشر ولينك الحجز يفتح')}{preview.invite ? L(' + the families are told', ' + العيلات تتبلّغ') : ''}</p>}
               {!!preview.kit.length && <p className="text-xs text-slate-600">{L('Tool bag: ', 'الشنطة: ')}{preview.kit.map((k) => `${k.name} ×${k.perChild ? `${k.qty}/${L('child', 'طفل')}` : k.qty}`).join('، ')}</p>}
-              {preview.warnings.map((w, i) => <p key={i} className="flex items-center gap-1 text-amber-700"><AlertTriangle className="h-4 w-4" /> {w}</p>)}
+              {preview.warnings.map((w, i) => <p key={i} className="flex items-center gap-1 text-amber-700"><AlertTriangle className="h-4 w-4 shrink-0" /> {localizeMessage(w, browserLang())}</p>)}
             </>}
           </div>
         )}

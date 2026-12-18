@@ -62,7 +62,7 @@ function RunPage() {
   const since = now.date === data.date ? now.minutes - (h * 60 + m) : now.date < data.date ? -1 : 100000
   const at = pieceAt(sheet, since)
   const next = at >= 0 && at < sheet.length - 1 ? sheet[at + 1] : at === -1 ? sheet[0] : null
-  const inMin = next ? next.offset - since : null
+  const inMin = next && now.date === data.date ? next.offset - since : null
   const all = Object.values(data.sheets).flat().filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i)
 
   if (voting) return (
