@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, LayoutGrid, Loader2, Receipt, Search, User, Users, UsersRound, X } from 'lucide-react'
+import { FileText, Handshake, LayoutGrid, Loader2, Receipt, Search, User, Users, UsersRound, X } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { L } from '@/lib/i18n/client'
@@ -16,7 +16,7 @@ import { NAV_AR, navLabel } from '@/lib/i18n/nav'
 import { LEGACY_ITEMS, matchesSearch } from '@/lib/navigation/sections'
 import type { SideItem } from './SidebarNav'
 
-type Hit = { kind: 'screen' | 'student' | 'parent' | 'group' | 'invoice' | 'receipt'; id: string; title: string; sub?: string; href: string }
+type Hit = { kind: 'screen' | 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement'; id: string; title: string; sub?: string; href: string }
 
 const KIND: Record<Hit['kind'], { icon: React.ComponentType<{ className?: string }>; en: string; ar: string }> = {
   screen: { icon: LayoutGrid, en: 'Screens', ar: 'الشاشات' },
@@ -25,6 +25,8 @@ const KIND: Record<Hit['kind'], { icon: React.ComponentType<{ className?: string
   group: { icon: UsersRound, en: 'Groups', ar: 'الجروبات' },
   invoice: { icon: FileText, en: 'Invoices', ar: 'الفواتير' },
   receipt: { icon: Receipt, en: 'Receipts', ar: 'الإيصالات' },
+  partner: { icon: Handshake, en: 'Partners', ar: 'الشركاء' },
+  statement: { icon: FileText, en: 'Partner statements', ar: 'كشوف الشركاء' },
 }
 
 export function GlobalSearch({ items, locale }: { items: SideItem[]; locale: string }) {

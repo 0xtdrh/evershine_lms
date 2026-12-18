@@ -223,6 +223,11 @@ export async function PATCH(
     if (parsed.data.levelId !== existing.levelId && !(await isLevelOfferedIn(parsed.data.levelId, existing.campusId))) {
       return errorResponse('NOT_OFFERED', 'This level is not offered in this place (Course Structure → where offered) · المستوى ده مش متاح في المكان ده (هيكل الكورسات ← متاح فين)', 409)
     }
+    // S1131 (owner 18/12): a class of a school programme with a plan takes only the plan's levels
+    if (parsed.data.levelId !== existing.levelId) {
+      const p = await (await import('@/lib/partner-portal/staff')).programmeLevelProblem(existing.programmeId, parsed.data.levelId)
+      if (p) return errorResponse('NOT_IN_PROGRAMME', p, 409)
+    }
   }
 
   // a02: the curriculum can change only before the group's first session (owner 2026-10-30), then it keeps its version

@@ -41,6 +41,9 @@ export const VARIABLES: Record<string, { en: string; ar: string; example: string
   message: { en: 'The message they wrote', ar: 'الرسالة اللي كتبوها', example: 'عايز أعرف المواعيد' },
   level: { en: 'Level', ar: 'المستوى', example: 'Level 1' },
   ref: { en: 'Request number', ar: 'رقم الطلب', example: 'cmx…' },
+  // S1127: partner money messages
+  number: { en: 'Statement number', ar: 'رقم الكشف', example: 'TN-PST-2026-00012' },
+  days: { en: 'Days', ar: 'عدد الأيام', example: '7 أيام' },
 }
 export type Vars = Partial<Record<keyof typeof VARIABLES | string, string | number | null | undefined>>
 

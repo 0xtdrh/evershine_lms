@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const p = await loadPlaces(user!)
     const campusId = sp.get('campusId') ? onePlace(p, sp.get('campusId')) : null
     if (sp.get('campusId') && !campusId) return errors.forbidden()
-    const r = await educationStats(user!, { campusId, levelId: sp.get('levelId'), groupId: sp.get('groupId') }, p)
+    const r = await educationStats(user!, { campusId, levelId: sp.get('levelId'), groupId: sp.get('groupId'), partnerId: sp.get('partnerId') }, p)
     return successResponse({ ...r, canSettings: checkPermission(user!.role as never, 'education_stats', 'update'), canExport: checkPermission(user!.role as never, 'education_stats', 'export') })
   } catch (e) { console.error('[EDU_STATS]', e); return errors.internal() }
 }

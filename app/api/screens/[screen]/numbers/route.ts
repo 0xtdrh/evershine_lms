@@ -26,6 +26,7 @@ const NEEDS: Record<Exclude<Screen, 'tasks'>, [string, string] | [string, string
   treasury: ['treasury', 'read'], staff: ['users', 'read'], leaves: ['leaves', 'approve'],
   announcements: [['announcements', 'create'], ['announcements', 'approve']], sessionReports: ['session_reports', 'read'],
   levelResults: ['grading_engine', 'read'],
+  partners: ['partners', 'read'], // S1126
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ screen: string }> }) {

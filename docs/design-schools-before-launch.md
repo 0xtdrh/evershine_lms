@@ -268,3 +268,18 @@
 - **رسوم الترخيص بكل الطرق (قرار 10):** القطع الموجودة + قطعة جديدة «على كل مدرّس من الجهة في الشهر (ترخيص)» (`PER_TEACHER_MONTH`، بتعدّ مدرّسين الجهة اللي درّسوا جروبات فيها حصص في الفترة).
 - **لو المدرّسة غابت (قرار 11):** `PartnerDeal.absenceOptions` (فاضي = الكل): بديل من الجهة · مدربنا (على حساب الجهة) · تعويضية · أونلاين / مسجّلة · إلغاء ويتخصم. في البوابة زرار «مدرّستنا غايبة» (للجهات اللي طريقتها LICENCE): الجروب + اليوم + الاختيار (من اللي اتفاقها بيسمح بيه بس). الطلب `PartnerRequest` kind `TEACH_OFF`. عندنا: «مدرّسة الجهة غايبة» في طلبات الشريك. الموافقة على «إلغاء» بتلغي الحصة (CANCELLED_PARTNER، الأهالي بيتبلّغوا). باقي الاختيارات بتترتّب من صفحة الجروب (بديل / تعويضية / أونلاين).
 - **لسه مش متعمل (بعدين لو احتجنا):** «مدربنا بديل» مابيحسبش على الجهة لوحده في الكشف (يتكتب سطر يدوي). والحصة الأونلاين مابتتعملش لوحدها.
+
+## 18/12: ربط الشركاء بباقي السيستم + برنامج لكل صف (S1117، S1119–S1131)
+- **S1117 «مدربنا بديل» بيتحسب لوحده:** قطعة اتفاق `PER_COVER_SESSION` — `coveredSessionsOf` (body-teacher-engine) بيعدّ الحصص (جروب + يوم) اللي جروبها مدرّسته من الجهة واتسجّل حضورها باسم مدرب من عندنا (`taughtByTeacherId`)، `coverCount` نقية.
+- **S1120 البحث:** `lib/search/engine.ts` نوعين جداد `partner` (اسم / مسؤول / موبايل، محدود بالأماكن) و`statement` (رقم الكشف، `partner_finance:read`).
+- **S1121 الاستيراد والتصدير:** datasets `partners` + `partnerStatements` (تصدير بس).
+- **S1122 لوحة المالك:** مربع `partners` (أطفال نشطين + بدون أسامي في أماكن الشركاء؛ «لينا عندهم» لصلاحية فلوس الشركاء).
+- **S1123:** الكشف الشهري كان شغّال (`partnerMoneyJob`). اتضاف `makeTermly`: اتفاق ترم بيطلع كشفه لوحده خلال 10 أيام من نهاية الترم (`termsToClose` نقية).
+- **S1124 سجل التغييرات:** PartnerStatement / Payment / Contract / Programme / Request / Collection / Package / UserLink في `AUDITED_MODELS` + أسامي عربي.
+- **S1125 فحص البيانات:** `partnerPlaceNoDeal`، `partnerGroupNoProgramme`، `bodyTeacherNotAllowed`؛ ومدرّسة الجهة مش بتطلع في «من غير قاعدة أجر».
+- **S1126:** شاشة `partners` في أرقام الشاشات (PT_ACTIVE / PT_KIDS / PT_DRAFTS / PT_REQUESTS / PT_OWED).
+- **S1127:** `lib/partner-portal/message-texts.ts` — 4 قوالب `PARTNER_*` في BUILT_IN، متغيرات جديدة `{number}` و`{days}`.
+- **S1128:** `EduFilters.partnerId` (`OWN` = فرعنا) + `byPartner`.
+- **S1129:** خانة شهادة `partnerLine` («بالتعاون مع …»)، `PrintData.partner` من مكان الجروب؛ في التصميم الجاهز تحت التاريخ.
+- **S1130:** جمهور مساعدة `PARTNER` (الشريك بيشوف إجاباته بس، الأهالي عمرهم ما يشوفوها)، 6 إجابات جاهزة، `GET /api/partner-portal/help`، زرار «مساعدة» في رأس البوابة.
+- **S1131 برنامج لكل صف:** عمودين جداد (إضافة بس): `PartnerProgramme.plan` (Json `[{ grade, levelId }]`، `ALL` = كل الفصول) و`ClassSection.programmeGrade`. نقية `lib/partners/programme-plan.ts` (`cleanPlan`, `levelFor`, `levelAllowed`, `applyStep`). المحرك في `lib/partner-portal/staff.ts`: `setGroupProgramme(.., grade)` (فصل مابدأش = مفيش أول حصة ولا فاتورة → ياخد مستوى الصف على طول بنفس شروط شاشة الجروبات)، `applyProgramme` («طبّق على كل الفصول»)، `programmeLevelProblem` (شاشة الجروبات 409 NOT_IN_PROGRAMME + كشف الفصل). الشاشة `components/partners/ProgrammePlan.tsx`.

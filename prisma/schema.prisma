@@ -2423,6 +2423,8 @@ model ClassSection {
   sessionMinutes            Int?
   /// Partners B1: the partner programme this group belongs to (plain id, no FK)
   programmeId               String?           @db.VarChar(40)
+  /// S1131 (owner 18/12): the school year of this class inside its programme (a label of the programme's plan, «ALL» = every class)
+  programmeGrade            String?           @db.VarChar(40)
   /// ش1 (owner 16/12): copied from the programme — false = the body pays / free: no family invoices, no «overdue», no lock
   familyBilled              Boolean           @default(true)
   /// schools part هـ (17/12): copied from the programme — null = families pay TechNova · SCHOOL = they pay the body (our invoice is
@@ -7834,6 +7836,8 @@ model PartnerProgramme {
   payer          String   @default("FAMILY") @db.VarChar(8)
   /// ش1: automatic family messages (renew? / we miss you / group rules / pickup); null = by the shape (quiet inside the day)
   familyMessages Boolean?
+  /// S1131 (owner 18/12): which level each school year takes — [{ grade, levelId }]; grade «ALL» = every class; null = free choice
+  plan          Json?
   createdById   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

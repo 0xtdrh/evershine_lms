@@ -13,6 +13,7 @@
  */
 import { hash } from '@node-rs/argon2'
 import { prisma } from '@/lib/prisma'
+import { asPlan } from '@/lib/partners/programme-plan'
 import { cairoToday } from '@/lib/dates/cairo'
 import { nextRegistrationNumber } from '@/lib/ids/sequence'
 import { resolveBatchId } from '@/lib/batches/default-batch'
@@ -70,9 +71,11 @@ export async function previewList(campusId: string, tables: Table[], chosenClass
     prisma.level.findMany({ where: { isActive: true } as never, select: { id: true, name: true, subject: { select: { name: true } } } as never, orderBy: { name: 'asc' }, take: 300 }) as unknown as { id: string; name: string; subject: { name: string } | null }[],
     prisma.campus.findUnique({ where: { id: campusId }, select: { name: true, partnerId: true } }),
   ])
-  const programmes = place?.partnerId ? await prisma.partnerProgramme.findMany({ where: { partnerId: place.partnerId, isActive: true }, select: { id: true, name: true, payer: true }, orderBy: { createdAt: 'asc' } }) : []
+  const programmes = place?.partnerId ? await prisma.partnerProgramme.findMany({ where: { partnerId: place.partnerId, isActive: true }, select: { id: true, name: true, payer: true, plan: true }, orderBy: { createdAt: 'asc' } }) : []
   return {
-    place: place?.name ?? '', levels: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}`.replace(/^ — /, '') })), programmes,
+    place: place?.name ?? '', levels: levels.map((l) => ({ id: l.id, name: `${l.subject?.name ?? ''} — ${l.name}`.replace(/^ — /, '') })),
+    // S1131: each programme's plan (school year → level) so a class takes its level by itself
+    programmes: programmes.map((p) => ({ id: p.id, name: p.name, payer: p.payer, plan: asPlan(p.plan) })),
     rows, groups, repeats: read.repeats, problems: read.problems,
     classes: read.classes.map((c) => ({ ...c, suggestedGroupId: suggestGroup(c.name, groups) })),
   }

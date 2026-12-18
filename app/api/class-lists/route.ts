@@ -69,13 +69,27 @@ export async function POST(request: NextRequest) {
   // ── a group for a class that has none (the same route the Groups screen uses) ──
   if (b.step === 'group') {
     const className = String(b.className ?? '').trim().slice(0, 60)
-    if (!className || typeof b.levelId !== 'string') return errors.badRequest('Choose the level of the class · اختار مستوى الفصل')
+    // S1131: no level chosen → the programme's plan gives it (the class's school year, else «every class»)
+    if (className && (typeof b.levelId !== 'string' || !b.levelId) && typeof b.programmeId === 'string' && b.programmeId) {
+      const prog = await prisma.partnerProgramme.findUnique({ where: { id: b.programmeId }, select: { plan: true } })
+      const { asPlan, guessGrade, levelFor } = await import('@/lib/partners/programme-plan')
+      const plan = asPlan(prog?.plan)
+      const grade = typeof b.grade === 'string' && b.grade ? b.grade : guessGrade(plan, className)
+      const lv = levelFor(plan, grade)
+      if (lv) { b.levelId = lv; if (grade && b.grade === undefined) b.grade = grade }
+    }
+    if (!className || typeof b.levelId !== 'string' || !b.levelId) return errors.badRequest('Choose the level of the class · اختار مستوى الفصل')
+    // S1131: a programme with a plan allows only its levels
+    if (typeof b.programmeId === 'string' && b.programmeId) {
+      const p = await (await import('@/lib/partner-portal/staff')).programmeLevelProblem(b.programmeId, b.levelId)
+      if (p) return errors.badRequest(p)
+    }
     const r = await callRoute(groupsPost as never, origin, cookie, '/api/groups', 'POST', { campusId, className, sectionName: 'A', levelId: b.levelId })
     if (!r.ok) return errors.badRequest(r.message)
     const groupId = String(r.data?.id ?? '')
     if (groupId && typeof b.programmeId === 'string' && b.programmeId) {
       const c = await prisma.campus.findUnique({ where: { id: campusId }, select: { partnerId: true } })
-      if (c?.partnerId) await (await import('@/lib/partner-portal/staff')).setGroupProgramme(c.partnerId, groupId, b.programmeId)
+      if (c?.partnerId) await (await import('@/lib/partner-portal/staff')).setGroupProgramme(c.partnerId, groupId, b.programmeId, typeof b.grade === 'string' ? b.grade : undefined)
     }
     return successResponse({ id: groupId })
   }

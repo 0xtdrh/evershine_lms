@@ -62,13 +62,14 @@ async function partsOf(enrolments: { id: string; studentId: string; classSection
   return out
 }
 
-export interface EduFilters { campusId?: string | null; levelId?: string | null; groupId?: string | null }
+/** S1128: partnerId = one partner's places; 'OWN' = TechNova's own branches only */
+export interface EduFilters { campusId?: string | null; levelId?: string | null; groupId?: string | null; partnerId?: string | null }
 
 async function scope(user: Who, f: EduFilters, places?: Places) {
   const p = places ?? (await loadPlaces(user))
   const groups = await prisma.classSection.findMany({
-    where: { AND: [groupWhere(p), { status: 'ACTIVE' }, ...(f.campusId ? [{ campusId: f.campusId }] : []), ...(f.levelId ? [{ levelId: f.levelId }] : []), ...(f.groupId ? [{ id: f.groupId }] : [])] },
-    select: { id: true, className: true, sectionName: true, campusId: true, campus: { select: { name: true } }, subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { id: true, firstName: true, lastName: true, userId: true } } } } },
+    where: { AND: [groupWhere(p), { status: 'ACTIVE' }, ...(f.campusId ? [{ campusId: f.campusId }] : []), ...(f.levelId ? [{ levelId: f.levelId }] : []), ...(f.groupId ? [{ id: f.groupId }] : []), ...(f.partnerId ? [{ campus: f.partnerId === 'OWN' ? { partnerId: null } : { partnerId: f.partnerId } }] : [])] },
+    select: { id: true, className: true, sectionName: true, campusId: true, campus: { select: { name: true, partner: { select: { id: true, name: true } } } }, subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { id: true, firstName: true, lastName: true, userId: true } } } } },
   })
   const enrolments = await prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', classSectionId: { in: groups.map((g) => g.id).concat('-') } }, select: { id: true, studentId: true, classSectionId: true, student: { select: { firstName: true, lastName: true, registrationNumber: true } } } })
   return { groups, enrolments }
@@ -87,7 +88,7 @@ export async function educationStats(user: Who, f: EduFilters, places?: Places) 
     const parts = now.get(sid)!
     const t = tierOf(parts, s)
     const g = gInfo.get(info.groupId)
-    return { studentId: sid, name: info.name, reg: info.reg, groupId: info.groupId, group: g ? `${g.className} ${g.sectionName}`.trim() : '—', campusId: g?.campusId ?? null, campus: g?.campus.name ?? '', teacherId: g?.subjectOfferings[0]?.teacher?.id ?? null, teacher: g?.subjectOfferings[0]?.teacher ? `${g.subjectOfferings[0].teacher.firstName} ${g.subjectOfferings[0].teacher.lastName}` : '—', parts, ...t }
+    return { studentId: sid, name: info.name, reg: info.reg, groupId: info.groupId, group: g ? `${g.className} ${g.sectionName}`.trim() : '—', campusId: g?.campusId ?? null, campus: g?.campus.name ?? '', partnerId: g ? (g.campus.partner?.id ?? 'OWN') : null, partner: g?.campus.partner?.name ?? 'TechNova', teacherId: g?.subjectOfferings[0]?.teacher?.id ?? null, teacher: g?.subjectOfferings[0]?.teacher ? `${g.subjectOfferings[0].teacher.firstName} ${g.subjectOfferings[0].teacher.lastName}` : '—', parts, ...t }
   })
   const prevTiers = [...byStudent.keys()].map((sid) => ({ tier: tierOf(before.get(sid)!, s).tier }))
   const compare = (key: (x: (typeof students)[number]) => { id: string | null; name: string }) => {
@@ -110,6 +111,8 @@ export async function educationStats(user: Who, f: EduFilters, places?: Places) 
     byGroup: compare((x) => ({ id: x.groupId, name: x.group })),
     byCampus: isTeacher ? [] : compare((x) => ({ id: x.campusId, name: x.campus })),
     byTeacher: isTeacher ? [] : compare((x) => ({ id: x.teacherId, name: x.teacher })),
+    // S1128 (owner 18/12): each partner against our own branch ('OWN' = TechNova)
+    byPartner: isTeacher ? [] : compare((x) => ({ id: x.partnerId, name: x.partner })),
     finished: { levelsDecided: results.length, passedPct: results.length ? Math.round((results.filter((r) => r.passed).length / results.length) * 100) : null, certificates: certs },
   }
 }

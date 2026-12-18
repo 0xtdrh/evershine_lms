@@ -34,7 +34,7 @@ export const ABSENCE_OPTIONS = ['BODY_SUB', 'OUR_SUB', 'MAKEUP', 'ONLINE', 'CANC
 export type AbsenceOption = (typeof ABSENCE_OPTIONS)[number]
 export const ABSENCE_LABELS: Record<AbsenceOption, { en: string; ar: string }> = {
   BODY_SUB: { en: 'Another qualified teacher of ours (the body)', ar: 'مدرّسة تانية معتمدة من عندنا' },
-  OUR_SUB: { en: 'A TechNova instructor (charged to the body)', ar: 'مدرب من TechNova (بيتحسب على الجهة)' },
+  OUR_SUB: { en: 'A TechNova instructor (charged to the body — deal piece «per covered session»)', ar: 'مدرب من TechNova (بيتحسب على الجهة — قطعة «على كل حصة غطّاها مدربنا»)' },
   MAKEUP: { en: 'A makeup session later', ar: 'حصة تعويضية بعدين' },
   ONLINE: { en: 'Online / recorded session', ar: 'حصة أونلاين / متسجّلة' },
   CANCEL: { en: 'Cancel (taken off the account)', ar: 'إلغاء ويتخصم من الحساب' },
@@ -44,4 +44,11 @@ export const isAbsenceOption = (v: unknown): v is AbsenceOption => (ABSENCE_OPTI
 export function allowedAbsence(dealOptions: unknown): AbsenceOption[] {
   const list = Array.isArray(dealOptions) ? dealOptions.filter(isAbsenceOption) : []
   return list.length ? list : [...ABSENCE_OPTIONS]
+}
+
+/** S1117 (pure): distinct group + day where the group's own instructor is the body's and the session was taught by one of ours. */
+export function coverCount(rows: { groupId: string; day: string; by: string | null }[], bodyGroups: Set<string>, ours: Set<string>): number {
+  const keys = new Set<string>()
+  for (const r of rows) if (r.by && bodyGroups.has(r.groupId) && ours.has(r.by)) keys.add(`${r.groupId}|${r.day}`)
+  return keys.size
 }

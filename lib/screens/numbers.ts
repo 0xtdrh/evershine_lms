@@ -6,7 +6,7 @@
  */
 // batch 3 (owner 4/12): + attendance, invoices, waiting list, CRM, complaints; 3-ج (5/12): + 10 more
 export const SCREENS = ['students', 'groups', 'collection', 'tasks', 'attendance', 'invoices', 'waiting', 'crm', 'complaints',
-  'renewals', 'wallet', 'refunds', 'expenses', 'treasury', 'staff', 'leaves', 'announcements', 'sessionReports', 'levelResults'] as const
+  'renewals', 'wallet', 'refunds', 'expenses', 'treasury', 'staff', 'leaves', 'announcements', 'sessionReports', 'levelResults', 'partners'] as const
 export type Screen = (typeof SCREENS)[number]
 
 /** what a number needs: money = fees:read, risk = the «who may leave» list (office roles + students:read) */
@@ -108,6 +108,14 @@ export const NUMBERS: Record<Screen, NumberDef[]> = {
     { key: 'ST_NEW_MONTH', en: 'Joined this month', ar: 'جداد الشهر ده', need: 'none' },
     { key: 'ST_STOPPED', en: 'Stopped accounts', ar: 'حسابات موقوفة', need: 'none' },
   ],
+  // S1126 (owner 18/12): the partners screen
+  partners: [
+    { key: 'PT_ACTIVE', en: 'Active partners', ar: 'شركاء شغّالين', need: 'none' },
+    { key: 'PT_KIDS', en: 'Children at partners', ar: 'أطفال عند الشركاء', need: 'none' },
+    { key: 'PT_DRAFTS', en: 'Statements to approve', ar: 'كشوف مستنية موافقة', need: 'none' },
+    { key: 'PT_REQUESTS', en: 'Requests to answer', ar: 'طلبات مستنية رد', need: 'none' },
+    { key: 'PT_OWED', en: 'Partners owe us', ar: 'لينا عند الشركاء', need: 'money' },
+  ],
   leaves: [
     { key: 'LV_PENDING', en: 'Waiting a decision', ar: 'مستنية قرار', need: 'none' },
     { key: 'LV_TODAY', en: 'On leave today', ar: 'في إجازة النهارده', need: 'none' },
@@ -162,6 +170,7 @@ export const COMPANY_DEFAULT: Record<Screen, string[]> = {
   treasury: ['TR_TOTAL', 'TR_TRANSFERS', 'TR_COUNTS', 'TR_NOT_PLACED'],
   staff: ['ST_ALL', 'ST_TEACHERS', 'ST_NEW_MONTH', 'ST_STOPPED'],
   leaves: ['LV_PENDING', 'LV_TODAY', 'LV_MONTH'],
+  partners: ['PT_ACTIVE', 'PT_KIDS', 'PT_DRAFTS', 'PT_REQUESTS'],
   announcements: ['AN_PENDING', 'AN_MONTH', 'AN_ACK_WAIT'],
   sessionReports: ['SR_DRAFT', 'SR_TODAY', 'SR_SENT_WEEK'],
   levelResults: ['LR_MONTH', 'LR_PASSED', 'LR_FAILED', 'LR_NO_NOTE'],
@@ -256,6 +265,7 @@ export const ATTENTION: Record<Screen, string[]> = {
   treasury: ['cashCountsToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'bankNotReconciled'],
   staff: ['staffContractsEnding', 'accessReviewDue'],
   leaves: ['leaves'],
+  partners: ['partnerStatements', 'partnerRequests'],
   announcements: ['announcementsToApprove', 'announcementsToConfirm'],
   sessionReports: ['reportsNotRated'],
   levelResults: ['homeworkToGrade'],
