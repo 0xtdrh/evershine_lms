@@ -23,10 +23,11 @@ import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, PLACE_TEXT, SOURCE_TEXT, STATUS_TEX
 
 interface Day { id: string; date: string; start: string; end: string }
 interface Person { id: string; kind: string; name: string; studentId: string | null; days: string[]; pickedUp: boolean; stamped: boolean; certificateId: string | null }
-interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; people: Person[] }
+interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; rating: number | null; ratingNote: string | null; people: Person[] }
 interface Detail {
   event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; managerName: string; team: (EditorValue['team'][number] & { name: string })[] }
   money: { income: number; billed: number } | null
+  ratings: { count: number; average: number | null; notes: { name: string; rating: number; note: string }[] }
   bookings: Booking[]
 }
 
@@ -94,6 +95,12 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           <Num label={L('Came', 'حضروا')} value={String(came)} />
           {data.money && <Num label={L('Money in', 'الفلوس اللي دخلت')} value={money(data.money.income)} />}
         </div>
+        {data.ratings.count > 0 && (
+          <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm">
+            <p className="font-medium text-amber-900">{L(`Families' rating: ${data.ratings.average} / 5 (${data.ratings.count})`, `تقييم العيلات: ${data.ratings.average} / 5 (${data.ratings.count})`)}</p>
+            {data.ratings.notes.map((n, i) => <p key={i} className="mt-1 text-xs text-slate-700"><b>{n.name}</b> ({n.rating}/5): {n.note}</p>)}
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'update') && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
@@ -129,7 +136,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <b className="text-slate-900">{b.name}</b> <span dir="ltr" className="text-xs text-slate-500">{b.phone}</span>
+                <b className="text-slate-900">{b.name}</b> <span dir="ltr" className="text-xs text-slate-500">{b.phone}</span>{b.rating != null && <span className="ms-1 text-xs text-amber-700">★ {b.rating}</span>}
                 <p className="text-xs text-slate-500">{SOURCE_TEXT()[b.source] ?? b.source} · EV-{b.ticket}{b.photoConsent === false ? ` · ${L('no photos', 'من غير تصوير')}` : ''}</p>
               </div>
               <div className="flex flex-col items-end gap-1 text-xs">

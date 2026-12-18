@@ -7,6 +7,7 @@
  */
 import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
+import { z } from 'zod'
 import { cairoToday } from '@/lib/dates/cairo'
 import { allowsCampus, loadPlaces, type Who } from '@/lib/places/server'
 import {
@@ -455,6 +456,8 @@ export async function checkIn(user: Who, raw: string) {
   if (b.status !== 'CONFIRMED') throw new EventsError('NOT_CONFIRMED', b.status === 'WAITING' ? 'This booking is on the waiting list · الحجز ده في قائمة الانتظار' : 'This booking was cancelled · الحجز ده اتلغى', 409)
   const day = b.event.days.find((d) => d.date === cairoToday())
   if (!day) throw new EventsError('NOT_TODAY', 'The event is not today · الفعالية مش النهارده', 409)
+  // S1254: the door opens after the safety list is ticked
+  if (((b.event.safety as unknown[] | null) ?? []).length && !b.event.safetyDoneAt) throw new EventsError('SAFETY', 'Tick the safety list first (run sheet) · علّم على قائمة الأمان الأول (جدول الفعالية)', 409)
   const people = await prisma.eventAttendee.findMany({ where: { bookingId: b.id }, select: { id: true, name: true, kind: true } })
   for (const p of people) await prisma.eventCheckin.upsert({ where: { attendeeId_dayId: { attendeeId: p.id, dayId: day.id } }, create: { attendeeId: p.id, dayId: day.id, byId: user.id }, update: {} })
   const inv = b.invoiceId ? await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { totalAmount: true, paidAmount: true } }) : null
@@ -530,7 +533,7 @@ export async function closeEvent(user: Who, id: string) {
   if (students.length) {
     try {
       const { notifyFamilies } = await import('@/lib/notifications/events')
-      await notifyFamilies(students.map((s) => s.studentId!), 'EVENT_UPDATE', (s) => ({ title: `Thank you for coming: ${e.titleEn}`, message: `${s.firstName} got the event stamp in the passport.`, titleAr: `شكرًا إنكم جيتوا: ${e.titleAr}`, messageAr: `${s.firstName} خد ختم الفعالية في الباسبور.`, relatedId: e.id }))
+      await notifyFamilies(students.map((s) => s.studentId!), 'EVENT_UPDATE', (s) => ({ title: `Thank you for coming: ${e.titleEn}`, message: `${s.firstName} got the event stamp in the passport. Tell us how it was from the events page.`, titleAr: `شكرًا إنكم جيتوا: ${e.titleAr}`, messageAr: `${s.firstName} خد ختم الفعالية في الباسبور. قولولنا كانت إزاي من صفحة الفعاليات.`, relatedId: e.id }))
     } catch (err) { console.warn('[EVENT_NOTIFY]', err) }
   }
   return { came: came.length, stamps, certificates, pay }
@@ -574,6 +577,7 @@ export async function bookingView(id: string) {
     people: b.attendees.map((a) => ({ id: a.id, kind: a.kind, name: a.name, amount: num(a.amount) })),
     invoice: inv && { id: inv.id, number: inv.challanNumber, total: num(inv.totalAmount), paid: num(inv.paidAmount), status: inv.status },
     mayCancel: b.status !== 'CANCELLED' && familyMayCancel(firstDay(b.event), b.event.cancelHours, new Date()),
+    done: b.event.status === 'DONE', rating: b.rating, mayRate: await mayRate(b),
   }
 }
 
@@ -620,10 +624,12 @@ export async function eventDetail(user: Who, id: string) {
       ...e, prices: e.prices.map((p) => ({ ...p, amount: num(p.amount) })), team: e.team.map((t) => ({ ...t, payAmount: staffView ? num(t.payAmount) : 0, name: users.get(t.userId) ?? '' })),
       managerName: e.managerUserId ? users.get(e.managerUserId) ?? '' : '', days: sortDays(e.days),
     },
+    ratings: ratingSummary(bookings),
     money: staffView ? { income, billed: r2(bookings.filter((b) => b.status !== 'CANCELLED').reduce((s, b) => s + num(b.total), 0)) } : null,
     bookings: bookings.map((b) => {
       const inv = b.invoiceId ? invs.get(b.invoiceId) : null
       return {
+        rating: b.rating, ratingNote: b.ratingNote,
         id: b.id, ticket: b.ticket, status: b.status, source: b.source, channel: b.channel, name: b.contactName, phone: b.contactPhone, total: num(b.total),
         paid: inv ? num(inv.paidAmount) - num(inv.refundedAmount) : 0, invoiceId: b.invoiceId, photoConsent: b.photoConsent, createdAt: b.createdAt,
         people: b.attendees.map((a) => ({ id: a.id, kind: a.kind, name: a.name, studentId: a.studentId, days: a.checkins.map((c) => c.dayId), pickedUp: !!a.pickedUpAt, stamped: !!a.stampedAt, certificateId: a.certificateId })),
@@ -806,4 +812,42 @@ export async function inviteFamilies(user: Who, id: string) {
     titleAr: `فعالية جديدة لـ${s.firstName}: ${e.titleAr}`, messageAr: `${dayLine(e, true)}. احجزوا من صفحة الفعاليات.`, relatedId: id,
   }))
   return { children: ids.length, messages: sent }
+}
+
+/** ★ The family rates the event once, within RATE_DAYS of its close, if one of its people came. */
+export const RATE_DAYS = 14
+async function mayRate(b: { id: string; status: string; rating: number | null; event: { status: string; closedAt: Date | null } }) {
+  if (b.rating != null || b.status !== 'CONFIRMED' || b.event.status !== 'DONE' || !b.event.closedAt) return false
+  if (Date.now() - b.event.closedAt.getTime() > RATE_DAYS * 86_400_000) return false
+  return (await prisma.eventCheckin.count({ where: { attendee: { bookingId: b.id } } })) > 0
+}
+
+export function ratingSummary(rows: { rating: number | null; ratingNote: string | null; contactName: string }[]) {
+  const rated = rows.filter((r) => r.rating != null)
+  return {
+    count: rated.length,
+    average: rated.length ? Math.round((rated.reduce((s, r) => s + r.rating!, 0) / rated.length) * 10) / 10 : null,
+    notes: rated.filter((r) => r.ratingNote).map((r) => ({ name: r.contactName, rating: r.rating!, note: r.ratingNote! })),
+  }
+}
+
+export async function rateBooking(actor: { userId: string; guardianId: string }, bookingId: string, input: unknown) {
+  const v = z.object({ rating: z.number().int().min(1).max(5), note: z.string().trim().max(500).optional().nullable() }).safeParse(input)
+  if (!v.success) throw new EventsError('INVALID', 'Pick from 1 to 5 · اختار من 1 لـ 5', 400)
+  const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, include: { event: true } })
+  if (!b || b.guardianId !== actor.guardianId) throw new EventsError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
+  if (!(await mayRate(b))) throw new EventsError('RATE_CLOSED', b.rating != null ? 'Rated already · اتقيّمت قبل كده' : 'Rating is not open for this booking · التقييم مش متاح للحجز ده', 409)
+  const done = await prisma.eventBooking.updateMany({ where: { id: bookingId, rating: null }, data: { rating: v.data.rating, ratingNote: v.data.note || null, ratedAt: new Date() } })
+  if (!done.count) throw new EventsError('RATE_CLOSED', 'Rated already · اتقيّمت قبل كده', 409)
+  if (v.data.rating <= 2) {
+    try {
+      const child = await prisma.eventAttendee.findFirst({ where: { bookingId, studentId: { not: null } }, select: { studentId: true } })
+      const note = v.data.note ? ` — «${v.data.note.slice(0, 200)}»` : ''
+      const { notifyUsers, managerUserIds } = await import('@/lib/notifications/events')
+      await notifyUsers(await managerUserIds(b.event.campusId), 'LOW_RATING', { title: 'Low event rating', titleAr: 'تقييم قليل لفعالية', message: `${b.contactName} rated «${b.event.titleEn}» ${v.data.rating}/5${note}. A complaint was opened to follow it up.`, messageAr: `${b.contactName} قيّم «${b.event.titleAr}» بـ ${v.data.rating}/5${note}. اتفتحت شكوى علشان نتابعها.`, relatedId: b.eventId })
+      const { createComplaint } = await import('@/lib/complaints/engine')
+      await createComplaint({ senderUserId: actor.userId, senderName: b.contactName, senderRole: 'PARENT', kind: 'COMPLAINT', topic: 'OTHER', body: `تقييم قليل لفعالية «${b.event.titleAr}»: ${v.data.rating}/5${note} · Low event rating «${b.event.titleEn}»: ${v.data.rating}/5`, studentId: child?.studentId ?? null, source: 'AUTO_RATING' })
+    } catch (err) { console.warn('[EVENT_LOW_RATING]', err) }
+  }
+  return { rating: v.data.rating }
 }

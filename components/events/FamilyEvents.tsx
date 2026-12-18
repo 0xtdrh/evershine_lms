@@ -23,7 +23,7 @@ interface Ev {
   place: string; seatsLeft: number | null; waitingList: boolean; photoRule: string; terms: { en: string | null; ar: string | null }; cancelHours: number; adultPrice: number
   children: { key: string; memberId: string | null; studentId: string | null; name: string; price: number }[]
 }
-interface Bk { id: string; ticket: string; pickupCode: string; status: string; total: number; slug: string; title: { en: string; ar: string }; when: { en: string; ar: string }; people: { id: string; kind: string; name: string }[]; invoice: { id: string; total: number; paid: number; status: string } | null; mayCancel: boolean }
+interface Bk { id: string; ticket: string; pickupCode: string; status: string; total: number; slug: string; title: { en: string; ar: string }; when: { en: string; ar: string }; people: { id: string; kind: string; name: string }[]; invoice: { id: string; total: number; paid: number; status: string } | null; mayCancel: boolean; done: boolean; rating: number | null; mayRate: boolean }
 
 export function FamilyEvents() {
   useI18n()
@@ -45,17 +45,19 @@ export function FamilyEvents() {
           <h2 className="flex items-center gap-1 text-sm font-semibold text-slate-800"><Ticket className="h-4 w-4" /> {L('Your tickets', 'تذاكركم')}</h2>
           {live.map((b) => (
             <div key={b.id} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-              {b.status === 'CONFIRMED' && <div className="keep-light shrink-0 rounded-lg bg-white p-1"><QRCodeSVG value={`EV-${b.ticket}`} size={84} /></div>}
+              {b.status === 'CONFIRMED' && !b.done && <div className="keep-light shrink-0 rounded-lg bg-white p-1"><QRCodeSVG value={`EV-${b.ticket}`} size={84} /></div>}
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-start justify-between gap-2"><b className="text-slate-900">{L(b.title.en, b.title.ar)}</b><StatusPill status={b.status}>{BOOKING_TEXT()[b.status]}</StatusPill></div>
                 <p className="text-xs text-slate-600">{L(b.when.en, b.when.ar)}</p>
                 <p className="text-xs text-slate-600">{b.people.map((p) => p.name).join('، ')}</p>
-                {b.status === 'CONFIRMED' && <p className="text-xs">{L('Ticket', 'التذكرة')} <b dir="ltr">EV-{b.ticket}</b> · {L('Pickup code', 'كود الاستلام')} <b dir="ltr">{b.pickupCode}</b></p>}
+                {b.status === 'CONFIRMED' && !b.done && <p className="text-xs">{L('Ticket', 'التذكرة')} <b dir="ltr">EV-{b.ticket}</b> · {L('Pickup code', 'كود الاستلام')} <b dir="ltr">{b.pickupCode}</b></p>}
                 {b.invoice && b.invoice.paid < b.invoice.total && <a href={`/dashboard/fees?pay=${b.invoice.id}`} className="block text-xs font-medium text-amber-700">{L(`Pay ${money(b.invoice.total - b.invoice.paid)}`, `ادفع ${money(b.invoice.total - b.invoice.paid)}`)}</a>}
-                <div className="flex flex-wrap gap-2 pt-1">
+                {b.mayRate && <RateBox id={b.id} onDone={refresh} />}
+                {b.rating != null && <p className="text-xs text-slate-600">{L('Your rating', 'تقييمكم')} <span dir="ltr">{FACES[b.rating]}</span></p>}
+                {!b.done && <div className="flex flex-wrap gap-2 pt-1">
                   <a href={`/api/public/events/${b.slug}/ics`} className="inline-flex items-center gap-1 text-xs text-indigo-700"><CalendarPlus className="h-3.5 w-3.5" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>
                   {b.mayCancel && <button type="button" className="text-xs text-rose-700" onClick={async () => { if (await ask(L('Cancel this booking? Paid money goes back to your wallet.', 'تلغي الحجز؟ الفلوس المدفوعة هترجع للمحفظة.'))) cancel.mutate(b.id) }}>{L('Cancel', 'الغي')}</button>}
-                </div>
+                </div>}
               </div>
             </div>
           ))}
@@ -67,6 +69,33 @@ export function FamilyEvents() {
         {!data?.events.length && <ListEmpty icon={PartyPopper} title={L('No events right now', 'مفيش فعاليات دلوقتي')} hint={L('We tell you when a new event suits your children.', 'هنبلّغكم لما فعالية جديدة تناسب أولادكم.')} />}
         {(data?.events ?? []).map((e) => <EventCard key={e.id} e={e} onBooked={refresh} />)}
       </section>
+    </div>
+  )
+}
+
+const FACES = ['', '😞', '🙁', '😐', '🙂', '😍']
+
+/** How was it? 1-5 faces + a few words, once (2 or less is followed up by the team). */
+function RateBox({ id, onDone }: { id: string; onDone: () => void }) {
+  const [rating, setRating] = useState(0)
+  const [note, setNote] = useState('')
+  const send = useMutation({
+    mutationFn: () => fetchApi(`/api/guardian-portal/events/bookings/${id}/rate`, { method: 'POST', body: JSON.stringify({ rating, note: note || null }) }),
+    onSuccess: () => { notify.success(L('Thank you!', 'شكرًا!')); onDone() },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return (
+    <div className="space-y-2 rounded-xl bg-indigo-50 p-2">
+      <p className="text-xs font-medium text-indigo-900">{L('How was it?', 'كانت إزاي؟')}</p>
+      <div className="flex gap-1" dir="ltr">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" aria-label={L(`${n} of 5`, `${n} من 5`)} onClick={() => setRating(n)} className={`rounded-lg px-2 py-1 text-xl ${rating === n ? 'bg-white ring-2 ring-indigo-400' : 'opacity-70'}`}>{FACES[n]}</button>
+        ))}
+      </div>
+      {rating > 0 && <>
+        <textarea value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={500} rows={2} className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs" placeholder={L('A few words (optional)', 'كلمتين (لو حابين)')} />
+        <button type="button" disabled={send.isPending} onClick={() => send.mutate()} className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white">{L('Send', 'ابعت')}</button>
+      </>}
     </div>
   )
 }
