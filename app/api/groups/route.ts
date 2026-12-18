@@ -138,6 +138,15 @@ export async function POST(request: NextRequest) {
   if (notReady) return errorResponse('PARTNER_NOT_READY', `${notReady.en} · ${notReady.ar}`, 409)
   // partners B2: the owner stopped new groups at this partner (its money is late for long)
   if (await (await import('@/lib/partner-portal/money')).newGroupsStopped(effectiveCampusId)) return errorResponse('PARTNER_LATE', 'New groups are stopped at this partner until its statement is paid (partner page → Statements) · الجروبات الجديدة موقوفة عند الشريك ده لحد ما يدفع الكشف (صفحة الشريك ← كشوف الحساب)', 409)
+  // S1328: never a new group in a closed place or on a retired level / course / track
+  {
+    const place = await prisma.campus.findUnique({ where: { id: effectiveCampusId }, select: { isActive: true } })
+    if (!place?.isActive) return errorResponse('PLACE_CLOSED', 'This place is closed · المكان ده مقفول', 409)
+    if (parsed.data.levelId) {
+      const lv = await prisma.level.findUnique({ where: { id: parsed.data.levelId }, select: { isActive: true, subject: { select: { isActive: true, track: { select: { isActive: true } } } } } })
+      if (!lv || !lv.isActive || lv.subject?.isActive === false || lv.subject?.track?.isActive === false) return errorResponse('LEVEL_CLOSED', 'This level (or its course / track) is no longer offered · المستوى ده (أو الكورس / المسار بتاعه) مبقاش متاح', 409)
+    }
+  }
   // a02: a level limited to some places cannot have a group elsewhere
   if (parsed.data.levelId && !(await isLevelOfferedIn(parsed.data.levelId, effectiveCampusId))) {
     return errorResponse('NOT_OFFERED', 'This level is not offered in this place (Course Structure → where offered) · المستوى ده مش متاح في المكان ده (هيكل الكورسات ← متاح فين)', 409)

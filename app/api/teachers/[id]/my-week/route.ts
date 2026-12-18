@@ -34,15 +34,16 @@ export async function GET(
   }
 
   const days = Math.min(Number(request.nextUrl.searchParams.get('days') ?? 7), 30)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  // S1327: the week starts on CAIRO today (a day column is stored as UTC midnight), not the server's day
+  const { cairoToday } = await import('@/lib/dates/cairo')
+  const today = new Date(`${cairoToday()}T00:00:00.000Z`)
 
   // Confirmed substitute sessions are looked up far beyond the regular
   // window, so one that's e.g. 8 days away still shows up (as its own day
   // card) instead of staying invisible until it's within a week.
   const SUBSTITUTE_HORIZON_DAYS = 90
   const horizonEnd = new Date(today)
-  horizonEnd.setDate(horizonEnd.getDate() + SUBSTITUTE_HORIZON_DAYS)
+  horizonEnd.setUTCDate(horizonEnd.getUTCDate() + SUBSTITUTE_HORIZON_DAYS)
 
   const [absences, substituteAssignments, cancelledSessions] = await Promise.all([
     prisma.teacherAbsence.findMany({
@@ -64,7 +65,7 @@ export async function GET(
   const dateStrings: string[] = []
   for (let i = 0; i < days; i++) {
     const d = new Date(today)
-    d.setDate(d.getDate() + i)
+    d.setUTCDate(d.getUTCDate() + i)
     dateStrings.push(d.toISOString().slice(0, 10))
   }
   for (const sub of substituteAssignments) {
@@ -118,7 +119,7 @@ export async function GET(
       const slots = Array.isArray(cs?.scheduleSlots) ? (cs!.scheduleSlots as { dayOfWeek: number; time: string }[]) : []
       // an extra / makeup session has no weekly slot (2026-10-24 live test: the covered makeup session showed 00:00)
       const extra = await prisma.extraSession.findFirst({ where: { classSectionId: sub.classSectionId, date: { gte: new Date(`${dateStr}T00:00:00.000Z`), lte: new Date(`${dateStr}T23:59:59.999Z`) } }, select: { time: true } })
-      const slot = extra ?? slots.find((sl) => sl.dayOfWeek === date.getDay())
+      const slot = extra ?? slots.find((sl) => sl.dayOfWeek === date.getUTCDay())
       const sessionInfo = await getSessionNumberForDate(sub.classSectionId, dateStr)
       const cancelled = cancelledSessions.find(
         (c) => c.date.toISOString().slice(0, 10) === dateStr && c.classSectionId === sub.classSectionId

@@ -53,3 +53,13 @@ describe('refunded money does not count as paid', () => {
     expect(invoicePaid({ totalAmount: 0, paidAmount: 0, status: 'PAID' })).toBe(true)
   })
 })
+
+import { periodKey } from '@/lib/fees-extra/rules'
+describe('S1327 Cairo month for monthly fees', () => {
+  it('00:30 Cairo on 1 January is already the new month and year', () => {
+    const at = new Date('2026-12-31T22:30:00Z') // = 1 Jan 2027 00:30 in Cairo
+    expect(periodKey('MONTHLY', { date: at })).toBe('2027-01')
+    expect(periodKey('YEARLY', { date: at })).toBe('Y:2027')
+    expect(periodKey('MONTHLY', { date: new Date('2026-12-15T10:00:00Z') })).toBe('2026-12')
+  })
+})

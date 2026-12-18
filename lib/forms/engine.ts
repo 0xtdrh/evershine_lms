@@ -254,7 +254,8 @@ async function runActions(form: { id: string; titleEn: string; titleAr: string; 
       if (a.kind === 'APPROVAL') status = 'PENDING'
       if (a.kind === 'TAG') tags.push(...(a.tags ?? []))
       if (a.kind === 'ASSIGN') {
-        const pool = a.userIds?.length ? a.userIds : await staffOf(form.campusId, a.roles?.length ? a.roles : ['SECRETARY', 'BRANCH_MANAGER'])
+        const picked = a.userIds?.length ? await (await import('@/lib/users/active')).activeUserIds(a.userIds) : [] // S1325
+        const pool = picked.length ? picked : await staffOf(form.campusId, a.roles?.length ? a.roles : ['SECRETARY', 'BRANCH_MANAGER'])
         if (pool.length) {
           // round robin: the person with the fewest open answers of this form
           const load = await prisma.formResponse.groupBy({ by: ['assignedToId'], where: { formId: form.id, assignedToId: { in: pool }, status: { in: ['NEW', 'PENDING', 'REVIEWED'] } }, _count: { _all: true } })
@@ -291,6 +292,12 @@ async function runActions(form: { id: string; titleEn: string; titleAr: string; 
 }
 
 export async function submitForm(slug: string, body: { answers: Answers; version?: number }, ctx: SubmitCtx) {
+  // S1328: the limits (most answers, once per mobile / account) are counted then written — one answer at a time per form
+  const { withNamedLock } = await import('@/lib/db/named-lock')
+  return withNamedLock(`form:${slug}`, () => submitFormNow(slug, body, ctx), () => { throw new FormError('STATE', 'Busy, send again in a moment · فيه ضغط، ابعت تاني كمان شوية') })
+}
+
+async function submitFormNow(slug: string, body: { answers: Answers; version?: number }, ctx: SubmitCtx) {
   const { row, fields, settings, actions } = await liveForm(slug)
   const count = settings.maxResponses != null ? await prisma.formResponse.count({ where: { formId: row.id, status: { not: 'REJECTED' } } }) : 0
   const state = openState(row.status, settings, cairoToday(), count)

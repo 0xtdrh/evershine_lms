@@ -148,6 +148,8 @@ export async function createOneToOne(i: BookInput, actorId: string, opts: { sibl
   const ordered = i.studentIds.map((id) => students.find((s) => s.id === id)).filter((s): s is (typeof students)[number] => !!s)
   const level = await prisma.level.findUnique({ where: { id: i.levelId }, select: { name: true, subjectId: true } })
   if (!level) throw new OneToOneError('Level not found', 404)
+  // S1328: never on a closed place or a retired level
+  { const [pl, lv] = await Promise.all([prisma.campus.findUnique({ where: { id: i.campusId }, select: { isActive: true } }), prisma.level.findUnique({ where: { id: i.levelId }, select: { isActive: true } })]); if (!pl?.isActive || !lv?.isActive) throw new OneToOneError('This place or level is closed · المكان أو المستوى ده مقفول', 409, 'CLOSED') }
   if (!(await isLevelOfferedIn(i.levelId, i.campusId))) throw new OneToOneError('This level is not offered in this place · المستوى ده مش متاح في المكان ده', 409, 'NOT_OFFERED')
   const priced = pickPrice(await listPrices(i.levelId), i.campusId, i.plan, i.plan === 'SESSION' ? null : i.sessions ?? null)
   if (!priced) throw new OneToOneError('This level has no One-to-One price for this plan yet · المستوى ده مالوش سعر One-to-One للنظام ده', 409, 'NO_PRICE')
