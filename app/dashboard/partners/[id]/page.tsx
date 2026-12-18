@@ -32,6 +32,8 @@ import { PartnerGrowthPanel } from '@/components/partners/PartnerGrowthPanel'
 import { PartnerCardPanel } from '@/components/partners/PartnerCardPanel'
 import { useUrlTab } from '@/hooks/use-url-tab'
 
+const TABS = ['portal', 'ops', 'card', 'growth', 'places', 'programs', 'rooms', 'people', 'join', 'relations', 'packages', 'deals', 'statements', 'contracts', 'info', 'permissions']
+
 export default function PartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const { data: session } = useSession()
@@ -58,7 +60,8 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
         <p className="text-sm text-slate-500">{kindLabel(p.kind)}{!p.isActive ? ` · ${L('Stopped', 'موقوف')}` : ''}</p>
         <a href={`/reports/partner/${p.id}`} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 text-xs text-indigo-700 hover:underline"><FileText className="h-3.5 w-3.5" />{L('Partner report (PDF)', 'تقرير الشريك (PDF)')}</a>
       </div>
-      <Tabs value={urlTab ?? 'portal'} onValueChange={setUrlTab}>
+      {/* retest 18/12: an unknown or hidden ?tab= (e.g. «statements» without the right) opened an empty page */}
+      <Tabs value={urlTab && TABS.includes(urlTab) && (urlTab !== 'statements' || fin('read')) && (urlTab !== 'permissions' || isSuper) ? urlTab : 'portal'} onValueChange={setUrlTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="portal">{L('Cooperation & portal', 'التعاون والبوابة')}</TabsTrigger>
           <TabsTrigger value="ops">{L('Day-to-day', 'التشغيل اليومي')}</TabsTrigger>
