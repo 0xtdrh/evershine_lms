@@ -116,8 +116,12 @@ export async function makeStatement(userId: string, partnerId: string, campusId:
   return { ok: true, value: { id: row.id } }
 }
 
-/** Draft only: recalculate from the current numbers (and save the manual lines, if given). */
+/** Draft only: recalculate from the current numbers (and save the manual lines, if given). S1318: one change at a time per statement. */
 export async function recalculate(userId: string, id: string, manual?: ManualLine[], notes?: string | null): Promise<Outcome> {
+  return withNamedLock(`tn-pst:${id}`, () => recalculateOnce(userId, id, manual, notes), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
+}
+
+async function recalculateOnce(userId: string, id: string, manual?: ManualLine[], notes?: string | null): Promise<Outcome> {
   const s = await prisma.partnerStatement.findUnique({ where: { id } })
   if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
   if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can change — an approved statement is frozen · المسودة بس اللي تتعدّل — الكشف المعتمد متقفل')
@@ -125,14 +129,16 @@ export async function recalculate(userId: string, id: string, manual?: ManualLin
   for (const l of lines) if (!l.label?.trim() || !(Number(l.amount) >= 0)) return fail('INVALID', 'Each manual line needs a name and an amount · كل سطر يدوي محتاج اسم ومبلغ')
   const c = await calculate(s.partnerId, s.campusId, s.periodFrom, s.periodTo, lines)
   if (!c) return fail('INVALID', 'There is no active deal for this period · مفيش اتفاق شغال في الفترة دي')
-  await prisma.partnerStatement.update({
-    where: { id },
+  // S1318: written only while it is STILL a draft — an approval that finished while this was being calculated is never changed
+  const w = await prisma.partnerStatement.updateMany({
+    where: { id, status: 'DRAFT' },
     data: {
       dealId: c.deal.id, facts: c.facts as unknown as Prisma.InputJsonValue, lines: c.result.lines as unknown as Prisma.InputJsonValue,
       manualLines: lines as unknown as Prisma.InputJsonValue, periodBalance: c.periodBalance, previousBalance: c.previous, totalDue: c.totalDue,
       ...(notes !== undefined && { notes: notes?.trim() || null }),
     },
   })
+  if (w.count !== 1) return fail('CONFLICT', 'Only a draft can change — an approved statement is frozen · المسودة بس اللي تتعدّل — الكشف المعتمد متقفل')
   await audit(userId, 'UPDATE', id, { manualLines: lines, totalDue: c.totalDue })
   return { ok: true, value: null }
 }
@@ -143,7 +149,7 @@ export async function approveStatement(userId: string, id: string): Promise<Outc
 }
 
 async function approveStatementOnce(userId: string, id: string): Promise<Outcome> {
-  const re = await recalculate(userId, id)
+  const re = await recalculateOnce(userId, id) // (already inside this statement's lock)
   if (!re.ok) return re
   const s = await prisma.partnerStatement.findUniqueOrThrow({ where: { id } })
   const rests = await openRests(s.partnerId, s.campusId, s.periodFrom)
