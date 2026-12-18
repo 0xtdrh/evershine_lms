@@ -6,6 +6,7 @@
  */
 
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
+import { ShareMoment } from '@/components/portal/ShareMoment'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useState } from 'react'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -221,6 +222,8 @@ export default function PassportPage() {
             <p className="text-center text-sm text-slate-500">{day(open.awardedAt, ar)} · {open.source === 'AUTO' ? L('earned by itself', 'اتكسب لوحده') : open.source === 'EVENT' ? L('at an event', 'في فعالية') : L('given by hand', 'اتدّى بالإيد')}{p.giverNames[open.id] ? ` · ${p.giverNames[open.id]}` : ''}</p>
             {open.note && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">“{open.note}”</p>}
             {family && <Button className="mt-4 min-h-11 w-full gap-2" onClick={() => shareImage(open)}><Share2 className="h-4 w-4" /> {L('Share the stamp', 'شارك الختم')}</Button>}
+            {/* S1291: the parent's message to a friend carries the family's referral link */}
+            {p.viewer === 'PARENT' && <ShareMoment moment="STAMP" child={firstName} what={ar ? open.nameAr : open.nameEn} className="mt-2 w-full" />}
           </>
         )}
       </BottomSheet>

@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { monthCard, type CardInput } from '@/lib/reports/month-card'
+import { ShareMoment } from '@/components/portal/ShareMoment'
 
 type Report = CardInput & { student: { name: string; campus: string }; group?: { course: string | null; level: string | null; cycleNumber: number; label: string } }
 
@@ -109,6 +110,8 @@ function View({ studentId }: { studentId: string }) {
               <button type="button" disabled={busy} onClick={() => run(true)} className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 text-sm font-bold text-white disabled:opacity-60"><Share2 className="h-4 w-4" />{busy ? L('Making…', 'بنجهّز…') : L('Share', 'شارك')}</button>
               <button type="button" disabled={busy} onClick={() => run(false)} className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 disabled:opacity-60"><Download className="h-4 w-4" />{L('Save picture', 'احفظ صورة')}</button>
             </div>
+            {/* S1291: parents only (the button hides itself for others) */}
+            <ShareMoment moment="MONTH" child={r.student.name} className="w-full" />
           </>
         )}
       </div>

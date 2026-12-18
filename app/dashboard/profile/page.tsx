@@ -149,7 +149,7 @@ export default function ProfilePage() {
 
       {tab === 'wins' && (<>
       {/* S708: every certificate in one place (family / student only) */}
-      {!staffStudent && studentId ? <CertificateWall studentId={studentId} asParent={sessRole === 'PARENT' || sessRole === 'GUARDIAN'} /> : null}
+      {!staffStudent && studentId ? <CertificateWall studentId={studentId} asParent={sessRole === 'PARENT' || sessRole === 'GUARDIAN'} childName={p.student.name} /> : null}
       {/* goals */}
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">🎯 {L('Goals', 'الأهداف')}</CardTitle></CardHeader>

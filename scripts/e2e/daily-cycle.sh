@@ -1036,6 +1036,7 @@ check "finished month → monthly report listed" "$(pget /api/students/$W2/repor
 check "monthly report: attendance session by session" "$(pget "/api/students/$W2/reports?kind=MONTHLY&group=$WB" | jq_ "(d['data']['stats']['sessions'], d['data']['stats']['absent'])")" "(3, 2)"
 check "printable report page opens" "$(curl -s -o /dev/null -w '%{http_code}' -b "$WJ" "$B/reports/student/$W2?kind=MONTHLY&group=$WB")" "200"
 check "S1285: the month in one card opens for the parent (and the reports list offers it)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$WJ" "$B/reports/month-card/$W2?group=$WB")/$(grep -c "reports/month-card" components/reports/StudentReportsList.tsx)" "200/1"
+check "S1291: «send it to a friend» sits on the certificate wall, the stamp sheet, the stamps card and the month card; the parent has a referral code for it" "$(grep -l "<ShareMoment" components/certificates/CertificateWall.tsx app/dashboard/passport/page.tsx components/passport/RecentStampsCard.tsx "app/reports/month-card/[studentId]/page.tsx" | wc -l | tr -d ' ')/$(curl -s -b "$WJ" $B/api/referrals/mine | jq_ "d['data']['code'].startswith('TN-REF-')")" "4/True"
 M "UPDATE ClassSection SET status='ACTIVE', completedAt=NULL WHERE id='$WB'"
 # 6) birthdays (students, parents, staff) + birthday discount
 TODAYMD=$(cairo +%m-%d)

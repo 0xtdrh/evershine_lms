@@ -4,6 +4,7 @@
  * «إنجازاتي»). Parent / student only (the same /api/certificates/mine rules: revealed + paid; waiting ones show as «جاية»).
  */
 import { certTitleIn } from '@/lib/certificates/title'
+import { ShareMoment } from '@/components/portal/ShareMoment'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Award } from 'lucide-react'
@@ -12,7 +13,7 @@ import { L } from '@/lib/i18n/client'
 
 interface Cert { id: string; title: string; certificateNumber: string; issuedDate: string; isRevealed: boolean; lockedUntilPaid?: boolean }
 
-export function CertificateWall({ studentId, asParent }: { studentId: string; asParent: boolean }) {
+export function CertificateWall({ studentId, asParent, childName }: { studentId: string; asParent: boolean; childName?: string }) {
   const q = useQuery({
     queryKey: ['my-certificates', asParent ? studentId : 'self'],
     queryFn: () => fetchApi<Cert[]>(asParent ? `/api/certificates/mine?studentId=${studentId}` : '/api/certificates/mine'),
@@ -42,6 +43,8 @@ export function CertificateWall({ studentId, asParent }: { studentId: string; as
           </div>
         ) : null}
       </div>
+      {/* S1291: the newest certificate → «send it to a friend» with the family's referral link (parents only) */}
+      {asParent && childName && open[0] ? <ShareMoment moment="CERTIFICATE" child={childName} what={certTitleIn(open[0].title, L('en', 'ar') as 'en' | 'ar')} className="mt-3 w-full" /> : null}
     </section>
   )
 }
