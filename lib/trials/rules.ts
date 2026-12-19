@@ -3,6 +3,7 @@
  * suggest, the group to offer and the sentences of the family report are worked out here.
  */
 import { z } from 'zod'
+import { normalize } from '../support/rules'
 
 export const TRIAL_STATUSES = ['BOOKED', 'DONE', 'NO_SHOW', 'CANCELLED'] as const
 export type TrialStatus = (typeof TRIAL_STATUSES)[number]
@@ -23,6 +24,8 @@ export const trialCreateSchema = z.object({
   teacherUserId: z.string().nullish(),
   date: day,
   time: z.string().regex(/^\d{2}:\d{2}$/).nullish(),
+  /** S1343: «yes, book it again» after the duplicate warning */
+  again: z.boolean().optional(),
 })
 export type TrialCreate = z.infer<typeof trialCreateSchema>
 
@@ -44,18 +47,31 @@ export function suggestLevel(levels: { id: string; order: number }[], triedId: s
   return triedId
 }
 
+/** S1343: any way of writing an Egyptian mobile → 010… (the form already checked it is one). */
+export const trialPhone = (raw: string) => `0${raw.replace(/\D/g, '').slice(-10)}`
+
+/** S1343: the same child? (the first name, whatever the alef / ya / marks; the mobile is compared by the caller) */
+export function sameChild(a: string, b: string): boolean {
+  const first = (s: string) => normalize(s).split(' ')[0] ?? ''
+  return !!first(a) && first(a) === first(b)
+}
+
+/** S1341: the desk is asked to choose an instructor from the day before the trial. */
+export function needsTeacher(t: { teacherUserId: string | null; status: string; date: string }, tomorrow: string): boolean {
+  return t.status === 'BOOKED' && !t.teacherUserId && t.date <= tomorrow
+}
+
 export type GroupOption = { id: string; campusId: string; free: number | null; started: boolean; nextDate: string | null }
 
 /** The group to offer: one with a seat in the same place first, then the one that starts / meets soonest, then the most seats. */
-export function pickGroup(groups: GroupOption[], campusId: string): GroupOption | null {
-  const open = groups.filter((g) => g.free == null || g.free > 0)
-  if (!open.length) return null
-  return [...open].sort((a, b) =>
+export function rankGroups(groups: GroupOption[], campusId: string): GroupOption[] {
+  return groups.filter((g) => g.free == null || g.free > 0).sort((a, b) =>
     Number(b.campusId === campusId) - Number(a.campusId === campusId)
     || (a.nextDate ?? '9999').localeCompare(b.nextDate ?? '9999')
     || (b.free ?? 999) - (a.free ?? 999),
-  )[0]
+  )
 }
+export const pickGroup = (groups: GroupOption[], campusId: string): GroupOption | null => rankGroups(groups, campusId)[0] ?? null
 
 /** The family's sentences (never the word «weak»; the instructor's private note is never shown). */
 export function fitLine(fit: Fit, ar: boolean): string {

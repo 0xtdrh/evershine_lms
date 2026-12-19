@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, MessageCircle, Plus, Sparkles } from 'lucide-react'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -24,7 +24,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 type Row = {
   id: string; childName: string; childDob: string | null; parentName: string | null; phone: string; date: string; time: string | null; status: string
   fit: string | null; enjoy: number | null; strength: string | null; staffNote: string | null; sent: boolean; openedAt: string | null
-  level: string; suggestedLevel: string | null; group: string | null; suggestedGroup: string | null; campus: string; teacher: string | null; teacherUserId: string | null; toFill: boolean
+  level: string; suggestedLevel: string | null; group: string | null; suggestedGroup: string | null; campus: string; teacher: string | null; teacherUserId: string | null; campusId: string; toFill: boolean; noTeacher: boolean
 }
 type Data = { today: string; staff: boolean; rows: Row[] }
 type Opt = { id: string; name: string }
@@ -35,7 +35,7 @@ const ST: Record<string, [string, string, 'good' | 'wait' | 'bad' | 'off' | 'new
 }
 const FIT: Record<string, [string, string]> = { STRONG: ['Ahead of this level', 'سابق المستوى ده'], RIGHT: ['The level fits', 'المستوى مناسب'], EASIER: ['Start one level lower', 'يبدأ من مستوى أبسط'] }
 const ENJOY: [string, string, string][] = [['😐', 'Needs time', 'محتاج وقت'], ['🙂', 'Engaged', 'اندمج'], ['🤩', 'Loved it', 'مبسوط جدًا']]
-const FILTERS: [string, string, string][] = [['ALL', 'All', 'الكل'], ['BOOKED', 'Booked', 'متحجزة'], ['TO_SEND', 'To send', 'مستنية تتبعت'], ['DONE', 'Report written', 'اتكتب التقرير'], ['NO_SHOW', 'Did not come', 'ماجاش']]
+const FILTERS: [string, string, string][] = [['ALL', 'All', 'الكل'], ['BOOKED', 'Booked', 'متحجزة'], ['NO_TEACHER', 'No instructor', 'من غير مدرب'], ['TO_SEND', 'To send', 'مستنية تتبعت'], ['DONE', 'Report written', 'اتكتب التقرير'], ['NO_SHOW', 'Did not come', 'ماجاش']]
 const inp = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' })
 
@@ -49,15 +49,19 @@ export default function TrialsPage() {
   const { can, ready } = useMyPermissions()
   const [adding, setAdding] = useState(false)
   const [filling, setFilling] = useState<Row | null>(null)
-  const [sending, setSending] = useState<{ row: Row; url: string; text: string; whatsapp: string | null } | null>(null)
+  const [sending, setSending] = useState<{ row: Row; url: string; text: string; whatsapp: string | null; groupChanged: boolean; hasGroup: boolean } | null>(null)
   const { data, isLoading } = useQuery({ queryKey: ['trials', status], queryFn: () => fetchApi<Data>(`/api/trials?status=${status}`), enabled: ready && can('trial_lessons', 'read') })
   const refresh = () => qc.invalidateQueries({ queryKey: ['trials'] })
   const setSt = useMutation({
     mutationFn: (v: { id: string; status: string }) => fetchApi(`/api/trials/${v.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'status', status: v.status }) }),
     onSuccess: () => { refresh(); notify.success(L('Saved', 'اتحفظ')) }, onError: (e: Error) => notify.error(e.message),
   })
+  const setTeacher = useMutation({
+    mutationFn: (v: { id: string; teacherUserId: string }) => fetchApi(`/api/trials/${v.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'teacher', teacherUserId: v.teacherUserId }) }),
+    onSuccess: () => { refresh(); qc.invalidateQueries({ queryKey: ['today'] }); notify.success(L('Saved — the instructor was told', 'اتحفظ — والمدرب جاله تنبيه')) }, onError: (e: Error) => notify.error(e.message),
+  })
   const send = useMutation({
-    mutationFn: (row: Row) => fetchApi<{ url: string; text: string; whatsapp: string | null }>(`/api/trials/${row.id}/send`, { method: 'POST' }).then((r) => ({ row, ...r })),
+    mutationFn: (row: Row) => fetchApi<{ url: string; text: string; whatsapp: string | null; groupChanged: boolean; hasGroup: boolean }>(`/api/trials/${row.id}/send`, { method: 'POST' }).then((r) => ({ row, ...r })),
     onSuccess: (r) => { refresh(); setSending(r) }, onError: (e: Error) => notify.error(e.message),
   })
   if (ready && !can('trial_lessons', 'read')) return <AccessDenied title={L('Trial lessons', 'الحصص التجريبية')} message={L('You do not have access.', 'مالكش صلاحية.')} />
@@ -81,13 +85,14 @@ export default function TrialsPage() {
       ) : (
         <div className="tn-stagger grid gap-2">
           {rows.map((r) => (
-            <div key={r.id} className={`space-y-2 rounded-2xl border bg-white p-3 shadow-sm ${r.toFill || (r.status === 'DONE' && !r.sent) ? 'border-amber-300' : 'border-slate-200'}`}>
+            <div key={r.id} className={`space-y-2 rounded-2xl border bg-white p-3 shadow-sm ${r.toFill || r.noTeacher || (r.status === 'DONE' && !r.sent) ? 'border-amber-300' : 'border-slate-200'}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <b className="text-slate-900">{r.childName}</b>
                 <span className="text-xs text-slate-500">{day(r.date)}{r.time ? ` · ${r.time}` : ''} · {r.campus}</span>
                 <span className="ms-auto"><StatusPill tone={ST[r.status]?.[2] ?? 'neutral'}>{L(ST[r.status]?.[0] ?? r.status, ST[r.status]?.[1] ?? r.status)}</StatusPill></span>
               </div>
               <p className="text-sm text-slate-600">{L('Tries', 'بيجرّب')}: {r.level}{r.group ? ` · ${r.group}` : ''}{r.teacher ? ` · ${L('Instructor', 'المدرب')}: ${r.teacher}` : ''}{data.staff && r.parentName ? ` · ${r.parentName}` : ''}</p>
+              {data.staff && r.status === 'BOOKED' && !r.teacherUserId && <ChooseTeacher campusId={r.campusId} busy={setTeacher.isPending} onPick={(teacherUserId) => setTeacher.mutate({ id: r.id, teacherUserId })} />}
               {r.status === 'DONE' && (
                 <div className="space-y-1 rounded-xl bg-slate-50 p-2 text-sm">
                   <p>{ENJOY[(r.enjoy ?? 2) - 1]?.[0]} {L(FIT[r.fit ?? 'RIGHT'][0], FIT[r.fit ?? 'RIGHT'][1])} — {r.strength}</p>
@@ -129,6 +134,7 @@ export default function TrialsPage() {
               <button type="button" onClick={() => { void navigator.clipboard?.writeText(sending.text); notify.success(L('Copied', 'اتنسخ')) }} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700"><Copy className="h-4 w-4" />{L('Copy the message', 'انسخ الرسالة')}</button>
               <a href={sending.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700">{L('See it as the family', 'شوفه زي الأهل')}</a>
             </div>
+            {sending.groupChanged && <p className="text-xs text-amber-700">{sending.hasGroup ? L('The group suggested before is full — the report now offers the next one with a seat.', 'الجروب اللي كان مقترح اتملى — التقرير بقى بيعرض اللي بعده اللي فيه مكان.') : L('The group suggested before is full and no other has a seat — call the family about the waiting list.', 'الجروب اللي كان مقترح اتملى ومفيش غيره فيه مكان — كلّم الأهل عن قايمة الانتظار.')}</p>}
             {!sending.whatsapp && <p className="text-xs text-amber-700">{L('The number is not a mobile — copy the message and send it another way.', 'الرقم مش موبايل — انسخ الرسالة وابعتها بطريقة تانية.')}</p>}
           </DialogContent>
         </Dialog>
@@ -137,20 +143,38 @@ export default function TrialsPage() {
   )
 }
 
+/** S1341: a booked trial with no instructor — choose one on the card. */
+function ChooseTeacher({ campusId, busy, onPick }: { campusId: string; busy: boolean; onPick: (teacherUserId: string) => void }) {
+  const { data: o, isLoading } = useQuery({ queryKey: ['trial-options', campusId, ''], queryFn: () => fetchApi<Options>(`/api/trials/options?campusId=${campusId}&levelId=`) })
+  return (
+    <label className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-2 text-sm font-semibold text-amber-900">
+      {L('No instructor yet', 'من غير مدرب')}
+      <select className={`${inp} min-w-40 flex-1`} value="" disabled={busy || isLoading} onChange={(e) => e.target.value && onPick(e.target.value)}>
+        <option value="">{o && !o.teachers.length ? L('No instructors in this place', 'مفيش مدربين في المكان ده') : L('Choose the instructor…', 'اختار المدرب…')}</option>
+        {o?.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+    </label>
+  )
+}
+
 function AddTrial({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState({ childName: '', childDob: '', parentName: '', phone: '', campusId: '', levelId: '', classSectionId: '', teacherUserId: '', date: cairoToday(), time: '' })
   const set = (k: keyof typeof v, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'campusId' ? { teacherUserId: '', classSectionId: '' } : {}), ...(k === 'levelId' ? { classSectionId: '' } : {}) }))
   const { data: o } = useQuery({ queryKey: ['trial-options', v.campusId, v.levelId], queryFn: () => fetchApi<Options>(`/api/trials/options?campusId=${v.campusId}&levelId=${v.levelId}`) })
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/trials', { method: 'POST', body: JSON.stringify({ ...v, childDob: v.childDob || null, parentName: v.parentName || null, classSectionId: v.classSectionId || null, teacherUserId: v.teacherUserId || null, time: v.time || null }) }),
-    onSuccess: () => { notify.success(L('Booked', 'اتحجزت')); onDone() }, onError: (e: Error) => notify.error(e.message),
+    mutationFn: (again: boolean) => fetchApi('/api/trials', { method: 'POST', body: JSON.stringify({ ...v, again, childDob: v.childDob || null, parentName: v.parentName || null, classSectionId: v.classSectionId || null, teacherUserId: v.teacherUserId || null, time: v.time || null }) }),
+    onSuccess: () => { notify.success(L('Booked', 'اتحجزت')); onDone() },
+    // S1343: the same child, mobile and day — a warning, the desk may still book it
+    onError: async (e: Error) => {
+      if (e instanceof ApiError && e.code === 'DUPLICATE') { if (await ask(e.message, { yes: L('Book it anyway', 'احجز برضه') })) save.mutate(true) } else notify.error(e.message)
+    },
   })
   const lbl = 'space-y-1 text-sm font-medium text-slate-700'
   return (
     <Dialog open onOpenChange={(x) => !x && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{L('Book a trial lesson', 'احجز حصة تجريبية')}</DialogTitle></DialogHeader>
-        <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate() }}>
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(false) }}>
           <label className={lbl}>{L('Child’s name', 'اسم الطفل')}<input className={inp} value={v.childName} onChange={(e) => set('childName', e.target.value)} required /></label>
           <label className={lbl}>{L('Date of birth (optional)', 'تاريخ الميلاد (اختياري)')}<input type="date" className={inp} value={v.childDob} onChange={(e) => set('childDob', e.target.value)} /></label>
           <label className={lbl}>{L('Parent’s name', 'اسم ولي الأمر')}<input className={inp} value={v.parentName} onChange={(e) => set('parentName', e.target.value)} /></label>

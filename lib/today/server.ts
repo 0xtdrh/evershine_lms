@@ -50,6 +50,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   crmTasks: async (c) => (await (await import('@/lib/crm/engine')).todayCounts(c.user)).tasks,
   trialsToFill: async (c) => (await (await import('@/lib/trials/engine')).todayCounts(c.user)).toFill,
   trialsToSend: async (c) => (await (await import('@/lib/trials/engine')).todayCounts(c.user)).toSend,
+  trialsNoTeacher: async (c) => (await (await import('@/lib/trials/engine')).todayCounts(c.user)).noTeacher,
   guaranteeToDecide: async (c) => (await import('@/lib/guarantee/engine')).pendingCount(c.user),
   communityToReview: async (c) => (await import('@/lib/community/engine')).toReviewCount(c.user),
   workMine: async (c) => { await (await import('@/lib/work/auto-engine')).autoTasksThrottled(); return (await (await import('@/lib/work/engine')).todayCounts(c.user)).mine },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canFill, enjoyLine, fitLine, pickGroup, reportMessage, suggestLevel, trialCreateSchema, trialFillSchema } from '@/lib/trials/rules'
+import { canFill, enjoyLine, fitLine, needsTeacher, pickGroup, rankGroups, reportMessage, sameChild, suggestLevel, trialCreateSchema, trialFillSchema, trialPhone } from '@/lib/trials/rules'
 
 describe('S1287 smart trial lesson — rules', () => {
   const levels = [{ id: 'L2', order: 2 }, { id: 'L1', order: 1 }, { id: 'L3', order: 3 }]
@@ -42,5 +42,23 @@ describe('S1287 smart trial lesson — rules', () => {
     expect(trialFillSchema.safeParse({ fit: 'RIGHT', enjoy: 3, strength: 'built it alone' }).success).toBe(true)
     expect(trialFillSchema.safeParse({ fit: 'RIGHT', enjoy: 4, strength: 'built it alone' }).success).toBe(false)
     expect(trialFillSchema.safeParse({ fit: 'RIGHT', enjoy: 2, strength: 'ok' }).success).toBe(false)
+  })
+  it('S1341: the desk is asked for an instructor from the day before, only while booked', () => {
+    const t = { teacherUserId: null, status: 'BOOKED', date: '2026-12-20' }
+    expect(needsTeacher(t, '2026-12-20')).toBe(true)
+    expect(needsTeacher(t, '2026-12-19')).toBe(false)
+    expect(needsTeacher({ ...t, teacherUserId: 'u' }, '2026-12-20')).toBe(false)
+    expect(needsTeacher({ ...t, status: 'CANCELLED' }, '2026-12-20')).toBe(false)
+  })
+  it('S1342: the next group with a seat follows the first one; full ones are left out', () => {
+    const g = (id: string, campusId: string, free: number | null, nextDate: string) => ({ id, campusId, free, started: true, nextDate })
+    expect(rankGroups([g('far', 'other', 9, '2026-12-19'), g('b', 'mine', 2, '2026-12-25'), g('a', 'mine', 1, '2026-12-20'), g('x', 'mine', 0, '2026-12-19')], 'mine').map((x) => x.id)).toEqual(['a', 'b', 'far'])
+  })
+  it('S1343: the same child whatever the writing; the same mobile in any form', () => {
+    expect(sameChild('أحمد علي', 'احمد محمد')).toBe(true)
+    expect(sameChild('Omar Ali', ' omar')).toBe(true)
+    expect(sameChild('Omar', 'Sara')).toBe(false)
+    expect(sameChild('', '')).toBe(false)
+    for (const p of ['01012345678', '+201012345678', '201012345678', '1012345678']) expect(trialPhone(p)).toBe('01012345678')
   })
 })
