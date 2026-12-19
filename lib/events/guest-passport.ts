@@ -268,6 +268,11 @@ export async function passportPage(token: string, o: { count: boolean }) {
   const course = await courseOfSlug(tests?.track?.courseSlug)
   const reg = guest ? tests?.level?.courseSlug ?? tests?.track?.courseSlug ?? (await slugFor(block?.level?.subject ?? null, e.subjectId)) : null
   const registered = await isRegistered(p)
+  // the code failed when the gift was finished: make it now (one minute later, so it never runs beside the first try)
+  if (guest && o.count && p.giftDoneAt && p.rewardPct && !p.rewardCode && !registered && now.getTime() - p.giftDoneAt.getTime() > 60_000) {
+    const claim = await prisma.guestPassport.updateMany({ where: { id: p.id, rewardCode: null, views: p.views }, data: { views: { increment: 1 } } }) // two pages at once make one code
+    if (claim.count) { const r = await makeReward(p); if (r.code) p = { ...p, rewardCode: r.code, rewardCodePct: r.pct, rewardEnds: r.ends } }
+  }
   const stampCode = await prisma.passportStamp.findUnique({ where: { code: 'EVENT_ATTENDED' }, select: { color: true, icon: true, shape: true } })
   const skills = s.skillIds.length ? await prisma.courseSkill.findMany({ where: { id: { in: s.skillIds } }, orderBy: { order: 'asc' }, select: { nameEn: true, nameAr: true } }) : []
   const pieces = (Array.isArray(e.plan) ? (e.plan as { kind?: string; title?: { en?: string; ar?: string } }[]) : []).filter((x) => ['STATION', 'CHALLENGE', 'SHOW', 'ACTIVITY'].includes(x.kind ?? '')).map((x) => ({ nameEn: x.title?.en || x.title?.ar || '', nameAr: x.title?.ar || x.title?.en || '' })).filter((x) => x.nameAr)
@@ -387,12 +392,10 @@ export async function giftAnswer(token: string, itemId: string, answer: string |
   return { correct: !!g.correct, right: g.rightText, explain: { en: item.explainEn, ar: item.explainAr } }
 }
 
-/** The gift is finished (once): the discount code, the family's file, the message and the team hears at once. */
-export async function finishGift(id: string) {
-  const claimed = await prisma.guestPassport.updateMany({ where: { id, giftDoneAt: null }, data: { giftDoneAt: new Date() } })
-  if (!claimed.count) return
-  const p = (await prisma.guestPassport.findUnique({ where: { id } }))!
-  const pct = rewardNow(p.rewardPct, p.rewardStep, p.readyAt, new Date())
+/** The discount code of a finished gift: the percent of the moment it was finished. A failure is tried again when the page opens. */
+async function makeReward(p: Row) {
+  const id = p.id
+  const pct = rewardNow(p.rewardPct, p.rewardStep, p.readyAt, p.giftDoneAt ?? new Date())
   let code: string | null = null, ends: string | null = null
   if (pct) {
     try {
@@ -405,6 +408,15 @@ export async function finishGift(id: string) {
       await prisma.guestPassport.update({ where: { id }, data: { rewardCode: code, rewardCodePct: code ? pct : null, rewardEnds: ends } })
     } catch (err) { console.error('[GUEST_REWARD]', err) }
   }
+  return { code, ends, pct }
+}
+
+/** The gift is finished (once): the discount code, the family's file, the message and the team hears at once. */
+export async function finishGift(id: string) {
+  const claimed = await prisma.guestPassport.updateMany({ where: { id, giftDoneAt: null }, data: { giftDoneAt: new Date() } })
+  if (!claimed.count) return
+  const p = (await prisma.guestPassport.findUnique({ where: { id } }))!
+  const { code, ends, pct } = await makeReward(p)
   await crm(p, 'GIFT_DONE', `🏁 ${code ?? ''}`)
   const staff = await import('./guest-staff')
   await staff.tellTeam(p, 'GIFT_DONE')

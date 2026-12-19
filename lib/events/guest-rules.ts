@@ -96,6 +96,12 @@ export function pickGift(levels: GiftLevel[], i: { age: number | null; levelId?:
 }
 
 /** The discount now: less every full week since the passport was ready, never under half of the first one. */
+/** No automatic message reaches a family at night (22:00–09:00 in Cairo). */
+export function isNight(now: Date): boolean {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(now))
+  return h >= 22 || h < 9
+}
+
 export function rewardNow(start: number | null, step: number | null, readyAt: Date | null, now: Date): number | null {
   if (!start) return null
   if (!readyAt || !step) return start
