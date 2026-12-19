@@ -142,7 +142,7 @@ async function createOnce(user: User, v: TrialCreate) {
   const phone = trialPhone(v.phone)
   if (!v.again) {
     const twin = (await prisma.trialLesson.findMany({ where: { phone, date: v.date, status: { in: ['BOOKED', 'DONE'] } }, select: { childName: true, time: true } })).find((t) => sameChild(t.childName, v.childName))
-    if (twin) throw new TrialError('DUPLICATE', `${twin.childName} already has a trial lesson that day${twin.time ? ` at ${twin.time}` : ''} · ${twin.childName} متحجزله حصة تجريبية في نفس اليوم${twin.time ? ` الساعة ${twin.time}` : ''}`, 409)
+    if (twin) throw new TrialError('DUPLICATE', `«${twin.childName}» already has a trial lesson that day${twin.time ? ` at ${twin.time}` : ''} · «${twin.childName}» متحجزله حصة تجريبية في نفس اليوم${twin.time ? ` الساعة ${twin.time}` : ''}`, 409)
   }
   let crmContactId: string | null = null
   try {

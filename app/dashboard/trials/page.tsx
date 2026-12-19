@@ -160,7 +160,8 @@ function ChooseTeacher({ campusId, busy, onPick }: { campusId: string; busy: boo
 function AddTrial({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState({ childName: '', childDob: '', parentName: '', phone: '', campusId: '', levelId: '', classSectionId: '', teacherUserId: '', date: cairoToday(), time: '' })
   const set = (k: keyof typeof v, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'campusId' ? { teacherUserId: '', classSectionId: '' } : {}), ...(k === 'levelId' ? { classSectionId: '' } : {}) }))
-  const { data: o } = useQuery({ queryKey: ['trial-options', v.campusId, v.levelId], queryFn: () => fetchApi<Options>(`/api/trials/options?campusId=${v.campusId}&levelId=${v.levelId}`) })
+  // S1345: the old lists stay while the new ones load (they emptied for a moment after each choice, and «Book» then did nothing)
+  const { data: o, isPlaceholderData } = useQuery({ queryKey: ['trial-options', v.campusId, v.levelId], queryFn: () => fetchApi<Options>(`/api/trials/options?campusId=${v.campusId}&levelId=${v.levelId}`), placeholderData: (prev) => prev })
   const save = useMutation({
     mutationFn: (again: boolean) => fetchApi('/api/trials', { method: 'POST', body: JSON.stringify({ ...v, again, childDob: v.childDob || null, parentName: v.parentName || null, classSectionId: v.classSectionId || null, teacherUserId: v.teacherUserId || null, time: v.time || null }) }),
     onSuccess: () => { notify.success(L('Booked', 'اتحجزت')); onDone() },
@@ -169,7 +170,7 @@ function AddTrial({ onClose, onDone }: { onClose: () => void; onDone: () => void
       if (e instanceof ApiError && e.code === 'DUPLICATE') { if (await ask(e.message, { yes: L('Book it anyway', 'احجز برضه') })) save.mutate(true) } else notify.error(e.message)
     },
   })
-  const lbl = 'space-y-1 text-sm font-medium text-slate-700'
+  const lbl = 'block space-y-1 text-sm font-medium text-slate-700'
   return (
     <Dialog open onOpenChange={(x) => !x && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -181,8 +182,8 @@ function AddTrial({ onClose, onDone }: { onClose: () => void; onDone: () => void
           <label className={lbl}>{L('Parent’s mobile', 'موبايل ولي الأمر')}<input className={inp} dir="ltr" inputMode="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} required /></label>
           <label className={lbl}>{L('Place', 'المكان')}<select className={inp} value={v.campusId} onChange={(e) => set('campusId', e.target.value)} required><option value="">—</option>{o?.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className={lbl}>{L('Level to try', 'المستوى اللي هيجرّبه')}<select className={inp} value={v.levelId} onChange={(e) => set('levelId', e.target.value)} required><option value="">—</option>{o?.levels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label className={lbl}>{L('Inside a group (optional)', 'جوّه جروب (اختياري)')}<select className={inp} value={v.classSectionId} onChange={(e) => set('classSectionId', e.target.value)} disabled={!v.campusId || !v.levelId}><option value="">{L('— alone / not in a group', '— لوحده / مش في جروب')}</option>{o?.groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label className={lbl}>{L('Instructor', 'المدرب')}<select className={inp} value={v.teacherUserId} onChange={(e) => set('teacherUserId', e.target.value)} disabled={!v.campusId}><option value="">—</option>{o?.teachers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className={lbl}>{L('Inside a group (optional)', 'جوّه جروب (اختياري)')}<select className={inp} value={v.classSectionId} onChange={(e) => set('classSectionId', e.target.value)} disabled={!v.campusId || !v.levelId || isPlaceholderData}><option value="">{L('— alone / not in a group', '— لوحده / مش في جروب')}</option>{o?.groups.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className={lbl}>{L('Instructor', 'المدرب')}<select className={inp} value={v.teacherUserId} onChange={(e) => set('teacherUserId', e.target.value)} disabled={!v.campusId || isPlaceholderData}><option value="">—</option>{o?.teachers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className={lbl}>{L('Day', 'اليوم')}<input type="date" className={inp} value={v.date} onChange={(e) => set('date', e.target.value)} required /></label>
           <label className={lbl}>{L('Time', 'الساعة')}<input type="time" className={inp} value={v.time} onChange={(e) => set('time', e.target.value)} /></label>
           <button type="submit" disabled={save.isPending} className="min-h-11 rounded-xl bg-indigo-600 text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2">{save.isPending ? L('Saving…', 'بيتحفظ…') : L('Book', 'احجز')}</button>

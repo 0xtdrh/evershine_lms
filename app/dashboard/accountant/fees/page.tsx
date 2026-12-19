@@ -15,7 +15,7 @@ import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
+import { ApiError, fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { formatMoneyL as formatCurrency } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -590,7 +590,11 @@ function PaymentProofsTab() {
       setPaidAmountStr('')
       qc.invalidateQueries({ queryKey: ['accountant-pending-proofs'] })
     },
-    onError: (e: Error) => notify.error(e.message),
+    onError: (e: Error) => {
+      notify.error(e.message)
+      // S1347: the receipt changed meanwhile → close the window and load the new picture (pressing again could never work)
+      if (e instanceof ApiError && e.code === 'PROOF_CHANGED') { setSelectedProof(null); setPaidAmountStr(''); void qc.invalidateQueries({ queryKey: ['accountant-pending-proofs'] }) }
+    },
   })
 
   // S110: search + branch + «oldest first / waiting 2+ days» on the proofs queue
@@ -740,7 +744,9 @@ function PaymentProofsTab() {
                         onClick={() => {
                           setSelectedProof(inv)
                           setActionType('APPROVE')
-                          setPaidAmountStr(String(remaining))
+                          // S1344 (browser test 19/12): never the whole balance by itself — what the parent wrote, else empty (it must be typed)
+                          const wrote = Number(inv.proofDeclaredAmount ?? 0)
+                          setPaidAmountStr(wrote > 0 ? String(Math.min(wrote, remaining)) : '')
                         }}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" /> {L('Approve', 'موافقة')}
