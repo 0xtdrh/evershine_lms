@@ -14,6 +14,7 @@ import {
   ageFits, ageOn, audienceFits, bookingOpen, code, eventInputSchema, familyMayCancel, normalizeTicket, pickPrice, placeFamily, seatsLeft,
   slugify, sortDays, teamPay, totalHours, type Audience, type BookingSource, type EventInput, type EventStatus, type PriceLine, type PriceWho,
 } from './rules'
+import { cut, marketingOf, seatsLine } from './marketing-rules'
 
 export class EventsError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -25,10 +26,10 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 const num = (v: unknown) => Number(v ?? 0)
 
 const FULL = { days: { orderBy: { date: 'asc' as const } }, prices: { orderBy: { sort: 'asc' as const } }, team: true }
-type Full = NonNullable<Awaited<ReturnType<typeof rawEvent>>>
+export type Full = NonNullable<Awaited<ReturnType<typeof rawEvent>>>
 const rawEvent = (id: string) => prisma.event.findUnique({ where: { id }, include: FULL })
-const firstDay = (e: Full) => sortDays(e.days)[0]
-const lastDay = (e: Full) => sortDays(e.days)[e.days.length - 1]
+export const firstDay = (e: Full) => sortDays(e.days)[0]
+export const lastDay = (e: Full) => sortDays(e.days)[e.days.length - 1]
 
 // ── who sees what ───────────────────────────────────────────────────────────
 
@@ -127,7 +128,10 @@ export async function updateEvent(user: Who, id: string, input: unknown) {
     await tx.eventTeamMember.deleteMany({ where: { eventId: id, userId: { notIn: teamRows(v).map((t) => t.userId) } } })
     for (const t of teamRows(v)) await tx.eventTeamMember.upsert({ where: { eventId_userId: { eventId: id, userId: t.userId } }, create: { ...t, eventId: id }, update: { role: t.role, payMode: t.payMode, payAmount: t.payAmount } })
   })
-  if (e.status === 'PUBLISHED') await promoteWaiting(id, user.id)
+  if (e.status === 'PUBLISHED') {
+    await promoteWaiting(id, user.id)
+    await (await import('./marketing')).syncPosts(id, user.id).catch((err) => console.warn('[EVENT_POSTS]', err))
+  }
   return { id }
 }
 
@@ -138,6 +142,8 @@ export async function publishEvent(user: Who, id: string) {
   if (lastDay(e).date < cairoToday()) throw new EventsError('PAST', 'The event days have passed · أيام الفعالية فاتت', 409)
   const formId = e.formId ?? (await makeBookingForm(user, e))
   await prisma.event.update({ where: { id }, data: { status: 'PUBLISHED', formId } })
+  // batch 3: the posting tasks (S1271), the links of the channels (S1270) and the help-page answer (S1297); never stops the publishing
+  await (await import('./marketing')).afterPublish(user, id).catch((err) => console.warn('[EVENT_MARKETING]', err))
   return { id, slug: e.slug }
 }
 
@@ -170,6 +176,7 @@ export async function cancelEvent(user: Who, id: string, reason: string) {
   const e = await eventFor(user, id)
   if (e.status === 'CANCELLED' || e.status === 'DONE') throw new EventsError('STATE', 'Already closed · اتقفلت قبل كده', 409)
   await prisma.event.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason.slice(0, 300) || null } })
+  await (await import('./marketing')).stopMarketing(id, true).catch((err) => console.warn('[EVENT_MARKETING]', err))
   const open = await prisma.eventBooking.findMany({ where: { eventId: id, status: { not: 'CANCELLED' } }, select: { id: true } })
   let refunded = 0
   for (const b of open) refunded += (await cancelBookingRow(b.id, user.id, { system: true, why: 'EVENT_CANCELLED' })).refunded
@@ -179,7 +186,7 @@ export async function cancelEvent(user: Who, id: string, reason: string) {
 // ── seats and prices ────────────────────────────────────────────────────────
 
 type Db = Pick<typeof prisma, 'eventAttendee'>
-async function takenSeats(db: Db, eventId: string) {
+export async function takenSeats(db: Db, eventId: string) {
   return db.eventAttendee.count({ where: { eventId, kind: 'CHILD', booking: { status: 'CONFIRMED' } } })
 }
 
@@ -203,7 +210,7 @@ async function factsOf(guardian: { id: string; partnerId?: string | null } | nul
 const lines = (e: Full): PriceLine[] => e.prices.map((p) => ({ id: p.id, who: p.who as PriceWho, group: p.group as PriceLine['group'], refId: p.refId, amount: num(p.amount) }))
 
 /** The price of each child (+ adults) for this family; refuses with the reason of the first child who cannot come. */
-async function priceAll(e: Full, guardian: { id: string; partnerId?: string | null } | null, children: Person[], adults: number) {
+async function priceAll(e: Full, guardian: { id: string; partnerId?: string | null } | null, children: Person[], adults: number, offerPct = 0) {
   const on = firstDay(e).date
   const out: { kind: 'CHILD' | 'ADULT'; person: Person | null; priceId: string | null; amount: number }[] = []
   for (const c of children) {
@@ -213,13 +220,13 @@ async function priceAll(e: Full, guardian: { id: string; partnerId?: string | nu
     if (!audienceFits(e.audience as Audience, f)) throw new EventsError('AUDIENCE', `${c.name}: ${e.audience === 'OURS' ? 'for children in our groups only · للأطفال اللي في جروبات عندنا بس' : 'for our families only · لعيلاتنا بس'}`)
     const p = pickPrice(lines(e), 'CHILD', f)
     if (p === null) throw new EventsError('NO_PRICE', `${c.name}: this event has no booking for this child · الفعالية دي مالهاش حجز للطفل ده`)
-    out.push({ kind: 'CHILD', person: c, priceId: p === 'FREE' ? null : p.id, amount: p === 'FREE' ? 0 : p.amount })
+    out.push({ kind: 'CHILD', person: c, priceId: p === 'FREE' ? null : p.id, amount: p === 'FREE' ? 0 : cut(p.amount, offerPct) })
   }
   if (adults > 0) {
     const f = await factsOf(guardian, null)
     const p = pickPrice(lines(e), 'ADULT', { ...f, ours: f.family })
     if (p === null) throw new EventsError('NO_PRICE', 'This event has no booking for adults · الفعالية دي مالهاش حجز للكبار')
-    for (let i = 0; i < adults; i++) out.push({ kind: 'ADULT', person: null, priceId: p === 'FREE' ? null : p.id, amount: p === 'FREE' ? 0 : p.amount })
+    for (let i = 0; i < adults; i++) out.push({ kind: 'ADULT', person: null, priceId: p === 'FREE' ? null : p.id, amount: p === 'FREE' ? 0 : cut(p.amount, offerPct) })
   }
   return out
 }
@@ -287,7 +294,10 @@ export async function book(i: BookInput) {
     select: { name: true },
   })
   if (already.length) throw new EventsError('TWICE', `${already.map((a) => a.name).join(', ')}: already booked · محجوز بالفعل`, 409)
-  const priced = await priceAll(e, guardian, people, Math.max(0, Math.min(6, i.adults ?? 0)))
+  // batch 3: one offer per booking, the biggest (early, a friend, an old family, the second version)
+  const marketing = await import('./marketing')
+  const offer = await marketing.offerFor(e, guardian.id, i.channel)
+  const priced = await priceAll(e, guardian, people, Math.max(0, Math.min(6, i.adults ?? 0)), offer?.pct ?? 0)
   const total = r2(priced.reduce((s, x) => s + x.amount, 0))
   const ticket = await uniqueTicket()
 
@@ -302,13 +312,15 @@ export async function book(i: BookInput) {
       data: {
         eventId: e.id, ticket, pickupCode: code(4, safeRnd), status: where === 'NOW' ? 'CONFIRMED' : 'WAITING', source: i.source, channel: i.channel?.slice(0, 40) || null,
         guardianId: guardian.id, userId: guardian.userId, contactName: `${guardian.firstName} ${guardian.lastName}`.trim().slice(0, 120), contactPhone: guardian.phoneNumber.slice(0, 20),
-        total, photoConsent: e.photoRule === 'ASK' ? !!i.photoConsent : null, termsAt: i.termsAccepted ? now : null, note: i.note?.slice(0, 300) || null,
+        total, discountPct: total > 0 && offer ? offer.pct : null, discountWhy: total > 0 && offer ? offer.why : null, photoConsent: e.photoRule === 'ASK' ? !!i.photoConsent : null, termsAt: i.termsAccepted ? now : null, note: i.note?.slice(0, 300) || null,
         createdById: i.byUserId, confirmedAt: where === 'NOW' ? now : null,
         attendees: { create: priced.map((x) => ({ eventId: e.id, kind: x.kind, name: x.person?.name ?? 'Adult · كبير', birthDate: x.person?.birthDate ?? null, studentId: x.person?.studentId ?? null, memberId: x.person?.memberId ?? null, priceId: x.priceId, amount: x.amount })) },
       },
       select: { id: true, status: true },
     })
   })
+  // before the invoice: the new family is tied to the friend who invited it (S1273)
+  await marketing.keepInviter(i.channel, guardian.id).catch((err) => console.warn('[EVENT_REF]', err))
   if (made.status === 'CONFIRMED') await billOrUndo(made.id, total, i.byUserId ?? guardian.userId, { noWallet: i.noWallet })
   await afterBooking(e, guardian, made.id, made.status, i)
   return bookingView(made.id)
@@ -631,6 +643,9 @@ export async function closeEvent(user: Who, id: string) {
   // S1331: the passport page of every child who came (a guest's has the gift); a problem here never undoes the closing
   let passports = 0
   try { passports = (await (await import('./guest-passport')).makePassports(id, { ready: true })).made } catch (err) { console.error('[EVENT_PASSPORTS]', err) }
+  await (await import('./marketing')).stopMarketing(id, false).catch((err) => console.warn('[EVENT_MARKETING]', err))
+  // S1294 + S1295: the next lesson opens for our students who came, and the families' files know it
+  await (await import('./after')).afterClose(user.id, e, came.map((c) => ({ id: c.id, studentId: c.studentId }))).catch((err) => console.warn('[EVENT_AFTER]', err))
   return { came: came.length, stamps, certificates, pay, passports }
 }
 
@@ -673,6 +688,8 @@ export async function bookingView(id: string) {
     invoice: inv && { id: inv.id, number: inv.challanNumber, total: num(inv.totalAmount), paid: num(inv.paidAmount), status: inv.status },
     mayCancel: b.status !== 'CANCELLED' && familyMayCancel(firstDay(b.event), b.event.cancelHours, new Date()),
     done: b.event.status === 'DONE', rating: b.rating, mayRate: await mayRate(b),
+    /** the invitation card for friends (S1273): an open event anyone may book */
+    share: b.status !== 'CANCELLED' && b.event.status === 'PUBLISHED' && !b.event.inviteOnly && b.event.audience === 'ANYONE',
     /** an online event: the meeting link, only on a confirmed booking */
     onlineUrl: b.status === 'CONFIRMED' && b.event.placeKind === 'ONLINE' ? b.event.onlineUrl : null,
   }
@@ -747,6 +764,8 @@ export async function familyEvents(guardianId: string) {
     prisma.eventBooking.findMany({ where: { guardianId, OR: [{ status: { not: 'CANCELLED' } }, { cancelledAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }] }, orderBy: { createdAt: 'desc' }, select: { id: true } }),
   ])
   const campus = new Map((await prisma.campus.findMany({ where: { id: { in: rows.map((r) => r.campusId).filter(Boolean) as string[] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]))
+  const marketing = await import('./marketing')
+  const [{ seatsAt }, ambassador] = await Promise.all([marketing.marketingSettings(), marketing.isAmbassador(guardianId)])
   const events = []
   for (const e of rows) {
     if (!bookingOpen({ status: 'PUBLISHED' }, firstDay(e), new Date())) continue
@@ -761,13 +780,16 @@ export async function familyEvents(guardianId: string) {
       fits.push({ key: p.key, memberId: p.memberId, studentId: p.studentId, name: p.firstName, price: price === 'FREE' ? 0 : price.amount })
     }
     if (!fits.length) continue
+    const offer = await marketing.offerFor(e, guardianId)
     const adult = pickPrice(lines(e), 'ADULT', { ours: false, subjectIds: [], partnerIds: [] })
     const left = seatsLeft(e.maxSeats, await takenSeats(prisma, e.id))
     events.push({
       id: e.id, slug: e.slug, kind: e.kind, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
       when: { en: dayLine(e, false), ar: dayLine(e, true) }, days: sortDays(e.days), place: e.campusId ? campus.get(e.campusId) ?? '' : e.placeKind === 'ONLINE' ? 'Online · أونلاين' : e.address ?? '',
       seatsLeft: left, waitingList: e.waitingList, photoRule: e.photoRule, terms: { en: e.termsEn, ar: e.termsAr }, cancelHours: e.cancelHours,
-      adultPrice: adult === 'FREE' || adult === null ? 0 : adult.amount, children: fits,
+      adultPrice: adult === 'FREE' || adult === null ? 0 : cut(adult.amount, offer?.pct ?? 0), children: fits.map((c) => ({ ...c, price: cut(c.price, offer?.pct ?? 0) })),
+      offer: offer && { pct: offer.pct, why: offer.why, until: offer.why === 'EARLY' ? marketingOf(e.marketing).earlyUntil ?? null : null }, line: seatsLine(left, seatsAt, e.waitingList),
+      share: ambassador && e.audience === 'ANYONE' && !e.inviteOnly,
     })
   }
   const bookings = []
@@ -788,7 +810,7 @@ export async function publicEvent(slug: string, o: { preview?: boolean; calendar
   const c = campus as { name: string; address?: string | null } | null
   const priceText = e.prices.map((p) => ({ who: p.who, group: p.group, label: { en: p.labelEn, ar: p.labelAr }, amount: num(p.amount) }))
   return {
-    slug: e.slug, kind: e.kind, status: e.status, inviteOnly: e.inviteOnly, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
+    id: e.id, slug: e.slug, kind: e.kind, status: e.status, inviteOnly: e.inviteOnly, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
     days: sortDays(e.days).map((d) => ({ date: d.date, start: d.start, end: d.end })), when: { en: dayLine(e, false), ar: dayLine(e, true) },
     place: { kind: e.placeKind, name: c?.name ?? null, address: e.placeKind === 'OUTSIDE' ? e.address : c?.address ?? null },
     age: { from: e.ageFrom, to: e.ageTo }, audience: e.audience, seatsLeft: left, waitingList: e.waitingList, prices: priceText,
@@ -890,7 +912,9 @@ export async function inviteFamilies(user: Who, id: string) {
   if (e.status !== 'PUBLISHED') throw new EventsError('STATE', 'Publish the event first · انشر الفعالية الأول', 409)
   if (e.inviteOnly) throw new EventsError('INVITE_ONLY', 'Only the invited children are told about this event · الفعالية دي بيتبلّغ بيها المعزومين بس', 409)
   if (!bookingOpen({ status: 'PUBLISHED' }, firstDay(e), new Date())) throw new EventsError('CLOSED', 'Booking is closed · الحجز اتقفل', 409)
-  if (await prisma.notification.findFirst({ where: { type: 'EVENT_INVITE', relatedId: id }, select: { id: true } })) throw new EventsError('SENT', 'The families were told already · العيلات اتبلّغت قبل كده', 409)
+  // the invitations of a moment (S1293) do not count as «told»; an event told before batch 3 has no rows at all
+  const rows = await prisma.eventInvite.groupBy({ by: ['reason'], where: { eventId: id }, _count: { _all: true } })
+  if (rows.some((r) => r.reason === 'NEW') || (!rows.length && (await prisma.notification.findFirst({ where: { type: 'EVENT_INVITE', relatedId: id }, select: { id: true } })))) throw new EventsError('SENT', 'The families were told already · العيلات اتبلّغت قبل كده', 409)
   const on = firstDay(e).date
   const [y, m, d] = on.split('-').map(Number)
   const born = (years: number) => new Date(Date.UTC(y - years, m - 1, d))
@@ -908,13 +932,14 @@ export async function inviteFamilies(user: Who, id: string) {
     take: 3000,
   })
   const booked = new Set((await prisma.eventAttendee.findMany({ where: { eventId: id, studentId: { not: null }, booking: { status: { not: 'CANCELLED' } } }, select: { studentId: true } })).map((a) => a.studentId!))
-  const ids = students.map((s) => s.id).filter((s) => !booked.has(s))
+  // S1280: not told before, under the week's limit, and never who said «no offers»
+  const { ids, skipped } = await (await import('./invites')).claimManual(id, students.map((s) => s.id).filter((s) => !booked.has(s)))
   const { notifyFamilies } = await import('@/lib/notifications/events')
   const sent = await notifyFamilies(ids, 'EVENT_INVITE', (s) => ({
     title: `New event for ${s.firstName}: ${e.titleEn}`, message: `${dayLine(e, false)}. Book from the events page.`,
     titleAr: `فعالية جديدة لـ${s.firstName}: ${e.titleAr}`, messageAr: `${dayLine(e, true)}. احجزوا من صفحة الفعاليات.`, relatedId: id,
   }))
-  return { children: ids.length, messages: sent }
+  return { children: ids.length, messages: sent, skipped }
 }
 
 /** ★ The family rates the event once, within RATE_DAYS of its close, if one of its people came. */
@@ -935,12 +960,12 @@ export function ratingSummary(rows: { rating: number | null; ratingNote: string 
 }
 
 export async function rateBooking(actor: { userId: string; guardianId: string }, bookingId: string, input: unknown) {
-  const v = z.object({ rating: z.number().int().min(1).max(5), note: z.string().trim().max(500).optional().nullable() }).safeParse(input)
+  const v = z.object({ rating: z.number().int().min(1).max(5), note: z.string().trim().max(500).optional().nullable(), show: z.boolean().optional() }).safeParse(input)
   if (!v.success) throw new EventsError('INVALID', 'Pick from 1 to 5 · اختار من 1 لـ 5', 400)
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, include: { event: true } })
   if (!b || b.guardianId !== actor.guardianId) throw new EventsError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
   if (!(await mayRate(b))) throw new EventsError('RATE_CLOSED', b.rating != null ? 'Rated already · اتقيّمت قبل كده' : 'Rating is not open for this booking · التقييم مش متاح للحجز ده', 409)
-  const done = await prisma.eventBooking.updateMany({ where: { id: bookingId, rating: null }, data: { rating: v.data.rating, ratingNote: v.data.note || null, ratedAt: new Date() } })
+  const done = await prisma.eventBooking.updateMany({ where: { id: bookingId, rating: null }, data: { rating: v.data.rating, ratingNote: v.data.note || null, reviewOk: v.data.note && v.data.rating >= 4 ? !!v.data.show : null, ratedAt: new Date() } })
   if (!done.count) throw new EventsError('RATE_CLOSED', 'Rated already · اتقيّمت قبل كده', 409)
   if (v.data.rating <= 2) {
     try {
@@ -949,7 +974,7 @@ export async function rateBooking(actor: { userId: string; guardianId: string },
       const { notifyUsers, managerUserIds } = await import('@/lib/notifications/events')
       await notifyUsers(await managerUserIds(b.event.campusId), 'LOW_RATING', { title: 'Low event rating', titleAr: 'تقييم قليل لفعالية', message: `${b.contactName} rated «${b.event.titleEn}» ${v.data.rating}/5${note}. A complaint was opened to follow it up.`, messageAr: `${b.contactName} قيّم «${b.event.titleAr}» بـ ${v.data.rating}/5${note}. اتفتحت شكوى علشان نتابعها.`, relatedId: b.eventId })
       const { createComplaint } = await import('@/lib/complaints/engine')
-      await createComplaint({ senderUserId: actor.userId, senderName: b.contactName, senderRole: 'PARENT', kind: 'COMPLAINT', topic: 'OTHER', body: `تقييم قليل لفعالية «${b.event.titleAr}»: ${v.data.rating}/5${note} · Low event rating «${b.event.titleEn}»: ${v.data.rating}/5`, studentId: child?.studentId ?? null, source: 'AUTO_RATING' })
+      await createComplaint({ senderUserId: actor.userId, senderName: b.contactName, senderRole: 'PARENT', kind: 'COMPLAINT', topic: 'EVENT', body: `تقييم قليل لفعالية «${b.event.titleAr}»: ${v.data.rating}/5${note} · Low event rating «${b.event.titleEn}»: ${v.data.rating}/5`, studentId: child?.studentId ?? null, source: 'AUTO_RATING' })
     } catch (err) { console.warn('[EVENT_LOW_RATING]', err) }
   }
   return { rating: v.data.rating }

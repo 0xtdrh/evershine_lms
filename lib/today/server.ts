@@ -86,7 +86,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   bookingsToReview: async (c) => prisma.courseBooking.count({ where: { status: { in: ['REVIEW', 'PLACEMENT'] }, ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds } }] }) } }),
   bookingsUnpaid: async (c) => prisma.courseBooking.count({ where: { status: 'HOLD', holdUntil: { lt: new Date(Date.now() + 86_400_000) }, ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds } }] }) } }),
   eventsUnpaid: async (c) => (await import('@/lib/events/engine')).eventsTomorrowUnpaid(c.places.all ? null : c.places.campusIds),
-  eventsToClose: async (c) => { const ev = await import('@/lib/events/engine'); await ev.remindDue().catch(() => 0); return ev.eventsToClose(c.places.all ? null : c.places.campusIds) },
+  eventsToClose: async (c) => { const ev = await import('@/lib/events/engine'); await ev.remindDue().catch(() => 0); await (await import('@/lib/events/marketing')).sweepPosts().catch(() => 0); await (await import('@/lib/events/invites')).inviteSweep().catch(() => null); return ev.eventsToClose(c.places.all ? null : c.places.campusIds) },
   eventGuestsHot: async (c) => { const g = await import('@/lib/events/guest-staff'); await g.sweepGuests().catch(() => null); return (await g.guestCounts(c.places.all ? null : c.places.campusIds)).hot.length },
   eventGuestsToSend: async (c) => (await (await import('@/lib/events/guest-staff')).guestCounts(c.places.all ? null : c.places.campusIds)).toSend,
   eventSeason: async () => (await (await import('@/lib/events/template-engine')).seasonsDue()).length,

@@ -84,7 +84,15 @@ export async function monthlyReport(studentId: string, classSectionId: string) {
     sessionRatings: await faces(studentId, [classSectionId]),
     result: await resultFor(studentId, classSectionId),
     lms: await lmsMonthSummary(studentId, classSectionId, (await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { level: { select: { subjectId: true } } } }))?.level?.subjectId),
+    events: await eventsBetween(studentId, g.sessions),
   }
+}
+
+/** S1294: the events the child came to between the first and the last session of the report. */
+async function eventsBetween(studentId: string, sessions: { date: string }[]) {
+  const days = sessions.map((s) => s.date.slice(0, 10)).sort()
+  if (!days.length) return []
+  return (await import('@/lib/events/after')).eventsOf(studentId, days[0], days[days.length - 1])
 }
 
 const summaryOf = (g: GroupAttendance) => ({ id: g.classSectionId, label: g.group, course: g.course, level: g.level, cycleNumber: g.cycleNumber, cyclesInLevel: g.cyclesInLevel, finished: g.finished })
@@ -122,6 +130,7 @@ export async function levelReport(studentId: string, classSectionId: string) {
       ? { action: 'NEXT_LEVEL' as const, text: next ? `Ready for ${next.name}.` : 'Level completed — ready for the next course.', textAr: next ? `جاهز لـ ${next.name}.` : 'خلّص المستوى — جاهز للكورس اللي بعده.' }
       : { action: 'REPEAT' as const, text: `We recommend repeating ${level.name} to strengthen the basics.`, textAr: `ننصح بإعادة ${level.name} علشان الأساسيات تثبت.` },
     lms: await lmsLevelSummary(studentId, levelGroups, level.subjectId),
+    events: await eventsBetween(studentId, months.flatMap((m) => m.sessions)),
     nextLevel: passed ? await nextLevelWishState(studentId, classSectionId) : null,
   }
 }

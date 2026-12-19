@@ -358,5 +358,7 @@ export async function portfolioData(user: User, studentId: string) {
     prisma.certificate.findMany({ where: { studentId, status: 'VALID', isRevealed: true }, select: { title: true, certificateNumber: true, issuedDate: true } }),
     prisma.studentStamp.count({ where: { studentId } }),
   ])
-  return { ...v, certificates: certs, stampCount }
+  // S1294: what the child made at events
+  const events = (await (await import('@/lib/events/after')).eventsOf(studentId)).filter((e) => e.projectUrl)
+  return { ...v, certificates: certs, stampCount, events }
 }

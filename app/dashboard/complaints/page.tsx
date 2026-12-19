@@ -55,7 +55,7 @@ const STATUS_CLS: Record<string, string> = {
   CLOSED: 'bg-slate-50 text-slate-500 border-slate-200',
 }
 const KINDS = ['TECH', 'MONEY', 'ADMIN', 'COMPLAINT', 'SUGGESTION', 'PRAISE'] as const
-const TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
+const TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'EVENT', 'OTHER'] as const
 
 function RowList({ rows, onOpen, staff, onStatus }: { rows: Row[]; onOpen: (id: string) => void; staff: boolean; onStatus?: (id: string, status: string) => Promise<unknown> }) {
   // S328: an empty queue is good news; a family sees how to write to us

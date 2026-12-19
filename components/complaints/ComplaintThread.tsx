@@ -18,7 +18,7 @@ export const STATUS_LABEL = bi({ NEW: ['New', 'جديدة'], IN_PROGRESS: ['Bein
 export const KIND_LABEL = bi({ TECH: ['Technical help', 'مساعدة تقنية'], MONEY: ['Money', 'فلوس'], ADMIN: ['Admin request', 'طلب إداري'], COMPLAINT: ['Complaint', 'شكوى'], SUGGESTION: ['Suggestion', 'اقتراح'], PRAISE: ['Thank you', 'شكر'] })
 /** S142: the request types with an icon, in the order shown to families. */
 export const KIND_ICON: Record<string, string> = { TECH: '🛠️', MONEY: '💳', ADMIN: '🗂️', COMPLAINT: '😟', SUGGESTION: '💡', PRAISE: '🙏' }
-export const TOPIC_LABEL = bi({ INSTRUCTOR: ['Instructor', 'المدرب'], SCHEDULE: ['Schedule', 'المواعيد'], PAYMENT: ['Payments', 'الدفع'], PLACE: ['Place', 'المكان'], SESSION: ['Sessions', 'الحصص'], OTHER: ['Other', 'حاجة تانية'] })
+export const TOPIC_LABEL = bi({ INSTRUCTOR: ['Instructor', 'المدرب'], SCHEDULE: ['Schedule', 'المواعيد'], PAYMENT: ['Payments', 'الدفع'], PLACE: ['Place', 'المكان'], SESSION: ['Sessions', 'الحصص'], EVENT: ['Events', 'الفعاليات'], OTHER: ['Other', 'حاجة تانية'] })
 
 interface Detail {
   id: string; number: string | null; kind: string; topic: string | null; status: string; source: string; text: string

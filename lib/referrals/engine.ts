@@ -116,7 +116,7 @@ export async function rewardReferralIfDue(studentId: string, userId: string) {
   try {
     const ref = await prisma.referral.findUnique({ where: { referredStudentId: studentId } })
     if (!ref || ref.status !== 'PENDING') return
-    const paid = await prisma.feeInvoice.count({ where: { studentId, status: 'PAID', totalAmount: { gt: 0 } } })
+    const paid = await prisma.feeInvoice.count({ where: { studentId, status: 'PAID', totalAmount: { gt: 0 }, OR: [{ notes: null }, { NOT: { notes: { startsWith: 'EVENT:' } } }] } }) // an event ticket is not joining
     if (!paid) return
     const settings = await getReferralSettings()
     const amount = settings.rewardEnabled ? round2(Math.max(0, settings.rewardAmount)) : 0

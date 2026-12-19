@@ -19,6 +19,7 @@ interface Data {
   experience: { id: string; role: string; titleEn: string | null; from: string; to: string | null }[]
   certificates: { title: string; certificateNumber: string; issuedDate: string }[]
   stampCount: number
+  events?: { id: string; titleEn: string; titleAr: string; projectUrl: string | null; skills: { en: string; ar: string }[] }[]
 }
 const day = (d: string, ar: boolean) => new Date(d).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'short', year: 'numeric' })
 const ROLE: Record<string, [string, string]> = { ASSISTANT: ['Assistant instructor', 'مساعد مدرب'], AMBASSADOR: ['Ambassador', 'سفير'], ALUMNI: ['Alumni', 'خريج'], OTHER: ['Experience', 'خبرة'] }
@@ -51,6 +52,11 @@ function Portfolio({ studentId }: { studentId: string }) {
                 <p className="font-semibold">{ar ? p.titleAr : p.titleEn}</p>{p.description && <p className="text-gray-600">{p.description}</p>}
               </div>
             ))}</div>
+          </section>
+        )}
+        {!!d.events?.length && (
+          <section><h2 className="mb-2 border-b border-gray-400 font-bold">{L('Made at our events', 'اتعملت في الفعاليات')}</h2>
+            {d.events.map((e) => <p key={e.id} className="text-xs"><b>{ar ? e.titleAr : e.titleEn}</b>{e.skills.length ? ` — ${e.skills.map((s) => (ar ? s.ar : s.en)).join('، ')}` : ''} · <a href={e.projectUrl!} target="_blank" rel="noreferrer" className="text-indigo-700 underline">{L('Open the project', 'افتح المشروع')}</a></p>)}
           </section>
         )}
         {d.skills.length > 0 && (
