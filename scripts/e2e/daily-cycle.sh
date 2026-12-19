@@ -1737,6 +1737,10 @@ rm -f "$LKJ"
 echo "== 39. P1 passport: number, automatic / manual / event stamps, track graduation, share link, printing, who sees what"
 PV=$(api GET /api/passport/$LK)
 check "passport number TN-PASS-<join year>-NNNN, welcome stamp, ready-made stamps created" "$(echo "$PV" | jq_ "(__import__('re').match(r'^TN-PASS-\d{4}-\d{4}$', d['data']['passport']['number']) is not None, any(s['nameEn']=='Boarding pass to TechNova' for s in d['data']['stamps']))")/$(M "SELECT COUNT(*) >= 24 FROM PassportStamp WHERE code IS NOT NULL")" "(True, True)/1"
+# S1349 (owner 19/12): an office paper is not an achievement — the passport counts and lists only real certificates
+M "INSERT INTO Certificate (id,studentId,type,title,issuedBy,certificateNumber,isRevealed) VALUES ('e2epaper1','$LK','BONAFIDE','Generated BONAFIDE Document','x','E2E-PAPER-1',1),('e2epaper2','$LK','ACHIEVEMENT','E2E Robotics Day','x','E2E-PAPER-2',1)"
+check "S1349: the passport lists the achievement, never the enrolment letter" "$(api GET /api/passport/$LK | jq_ "(sum(c['title']=='E2E Robotics Day' for c in d['data']['certificates']), sum('Generated' in c['title'] for c in d['data']['certificates']))")" "(1, 0)"
+M "DELETE FROM Certificate WHERE id IN ('e2epaper1','e2epaper2')"
 PN=$(mkstu PassNew 01066660131 Hala 01066660132)
 check "a student's first check is silent (welcome stamp, no notification)" "$(api GET /api/passport/$PN | jq_ "len(d['data']['stamps'])")/$(M "SELECT COUNT(*) FROM Notification WHERE type='PASSPORT_STAMP' AND relatedId='$PN'")" "1/0"
 check "secretary cannot add stamps to the library" "$(secapi POST /api/passport/stamps '{"nameEn":"X","kind":"MANUAL","givers":["TEACHER"]}' | jq_ "d['success']")" "False"

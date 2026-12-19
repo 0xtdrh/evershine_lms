@@ -19,10 +19,10 @@ export function CertificateWall({ studentId, asParent, childName }: { studentId:
     queryFn: () => fetchApi<Cert[]>(asParent ? `/api/certificates/mine?studentId=${studentId}` : '/api/certificates/mine'),
     enabled: !!studentId, retry: false,
   })
-  const list = q.data ?? []
+  const list = (q.data ?? []).filter((c) => !isPaper(c.title)) // S1349: papers are on the certificates page, in their own part
   if (q.isError || (!q.isLoading && !list.length)) return null
   const open = list.filter((c) => c.isRevealed)
-  const proud = open.find((c) => !isPaper(c.title))
+  const proud = open[0]
   const coming = list.length - open.length
   return (
     <section className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4" data-testid="certificate-wall">

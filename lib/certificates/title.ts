@@ -32,6 +32,8 @@ const PAPERS: Record<string, Record<TitleLang, string>> = {
   'STUDENT PROFILE': { ar: 'ملف الطالب', en: 'Student profile' },
 }
 /** A paper from the documents centre, not an achievement (nothing to show a friend). */
+/** The same rule for a database count of real certificates (S1349: papers are not achievements). */
+export const NOT_PAPER = { NOT: { AND: [{ title: { startsWith: 'Generated ' } }, { title: { endsWith: ' Document' } }] } }
 export const isPaper = (title: string) => /^Generated .+ Document$/.test(String(title ?? '').trim())
 
 /** [what the system writes, its Arabic, its English] — {1} = the captured name, {m} = the captured month, {n} = a number. */
