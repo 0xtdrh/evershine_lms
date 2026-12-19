@@ -48,6 +48,8 @@ export default function TrialsPage() {
   const pick = (k: string) => { setStatus(k); window.history.replaceState(null, '', k === 'ALL' ? '/dashboard/trials' : `/dashboard/trials?status=${k}`) }
   const { can, ready } = useMyPermissions()
   const [adding, setAdding] = useState(false)
+  // opened from an event guest's row («Book the trial»): the form opens filled
+  useEffect(() => { if (sessionStorage.getItem(PREFILL)) setAdding(true) }, [])
   const [filling, setFilling] = useState<Row | null>(null)
   const [sending, setSending] = useState<{ row: Row; url: string; text: string; whatsapp: string | null; groupChanged: boolean; hasGroup: boolean } | null>(null)
   const { data, isLoading } = useQuery({ queryKey: ['trials', status], queryFn: () => fetchApi<Data>(`/api/trials?status=${status}`), enabled: ready && can('trial_lessons', 'read') })
@@ -157,8 +159,11 @@ function ChooseTeacher({ campusId, busy, onPick }: { campusId: string; busy: boo
   )
 }
 
+const PREFILL = 'tn_trial_prefill'
+const EMPTY = { childName: '', childDob: '', parentName: '', phone: '', campusId: '', levelId: '', classSectionId: '', teacherUserId: '', date: cairoToday(), time: '' }
 function AddTrial({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ childName: '', childDob: '', parentName: '', phone: '', campusId: '', levelId: '', classSectionId: '', teacherUserId: '', date: cairoToday(), time: '' })
+  const [v, setV] = useState(() => { try { return { ...EMPTY, date: cairoToday(), ...(JSON.parse(sessionStorage.getItem(PREFILL) ?? '{}') as Partial<typeof EMPTY>) } } catch { return EMPTY } })
+  useEffect(() => { sessionStorage.removeItem(PREFILL) }, [])
   const set = (k: keyof typeof v, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'campusId' ? { teacherUserId: '', classSectionId: '' } : {}), ...(k === 'levelId' ? { classSectionId: '' } : {}) }))
   // S1345: the old lists stay while the new ones load (they emptied for a moment after each choice, and «Book» then did nothing)
   const { data: o, isPlaceholderData } = useQuery({ queryKey: ['trial-options', v.campusId, v.levelId], queryFn: () => fetchApi<Options>(`/api/trials/options?campusId=${v.campusId}&levelId=${v.levelId}`), placeholderData: (prev) => prev })

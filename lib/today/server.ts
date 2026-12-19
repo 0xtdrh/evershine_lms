@@ -87,6 +87,8 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   bookingsUnpaid: async (c) => prisma.courseBooking.count({ where: { status: 'HOLD', holdUntil: { lt: new Date(Date.now() + 86_400_000) }, ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds } }] }) } }),
   eventsUnpaid: async (c) => (await import('@/lib/events/engine')).eventsTomorrowUnpaid(c.places.all ? null : c.places.campusIds),
   eventsToClose: async (c) => { const ev = await import('@/lib/events/engine'); await ev.remindDue().catch(() => 0); return ev.eventsToClose(c.places.all ? null : c.places.campusIds) },
+  eventGuestsHot: async (c) => { const g = await import('@/lib/events/guest-staff'); await g.sweepGuests().catch(() => null); return (await g.guestCounts(c.places.all ? null : c.places.campusIds)).hot.length },
+  eventGuestsToSend: async (c) => (await (await import('@/lib/events/guest-staff')).guestCounts(c.places.all ? null : c.places.campusIds)).toSend,
   eventSeason: async () => (await (await import('@/lib/events/template-engine')).seasonsDue()).length,
   recordedNotWatching: async (c) => (await (await import('@/lib/videos/watch-engine')).inactiveRecordedStudents(c.places.all ? {} : { campusId: { in: c.places.campusIds } })).length,
   periodTimesMissing: async (c) => (await import('@/lib/periods/engine')).groupsWithoutPeriodTimes(c.user),

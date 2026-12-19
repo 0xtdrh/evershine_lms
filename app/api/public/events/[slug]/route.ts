@@ -18,5 +18,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       preview = !!row && (await eventFor(s.user!, row.id).then(() => true, () => false))
     }
   }
-  try { return successResponse(await publicEvent((await params).slug, { preview })) } catch (e) { return fail(e) }
+  try {
+    const e = await publicEvent((await params).slug, { preview })
+    // S1331: opened from a friend's passport (?gp=<invite code>)
+    const gp = req.nextUrl.searchParams.get('gp')
+    return successResponse({ ...e, inviter: gp ? await (await import('@/lib/events/guest-passport')).inviterName(gp) : null })
+  } catch (e) { return fail(e) }
 }

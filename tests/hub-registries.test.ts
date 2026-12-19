@@ -78,6 +78,7 @@ describe('settings centre / reports centre / today (5-C)', () => {
       'app/api/teachers/performance/settings/route.ts': '/dashboard/teacher-performance',
       'app/api/teachers/access/settings/route.ts': '/dashboard/teachers',
       'app/api/wallet/settings/route.ts': '/dashboard/wallet',
+      'app/api/events/guest-settings/route.ts': '/dashboard/events',
     }
     const apis = walk('app/api').filter((p) => /\/settings\/route\.ts$|-settings\/route\.ts$/.test(p))
     for (const api of apis) {

@@ -19,13 +19,17 @@ interface Pub {
   days: { date: string; start: string; end: string }[]; place: { kind: string; name: string | null; address: string | null }
   age: { from: number | null; to: number | null }; seatsLeft: number | null; waitingList: boolean
   prices: { who: string; group: string; label: { en: string | null; ar: string | null }; amount: number }[]
-  terms: { en: string | null; ar: string | null }; open: boolean; formSlug: string | null
+  terms: { en: string | null; ar: string | null }; open: boolean; formSlug: string | null; inviter?: string | null
 }
 
 function View({ slug }: { slug: string }) {
   useI18n()
-  const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1'
-  const { data: e, isLoading, error } = useQuery({ queryKey: ['public-event', slug, preview], queryFn: () => fetchApi<Pub>(`/api/public/events/${slug}${preview ? '?preview=1' : ''}`), retry: false, staleTime: 60_000 })
+  const q = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+  const preview = q.get('preview') === '1'
+  const gp = /^[A-Z2-9]{8}$/.test(q.get('gp') ?? '') ? q.get('gp')! : null
+  // where the visitor came from goes on with him to the booking form
+  const src = gp ? `GP:${gp}` : q.get('src')
+  const { data: e, isLoading, error } = useQuery({ queryKey: ['public-event', slug, preview, gp], queryFn: () => fetchApi<Pub>(`/api/public/events/${slug}${preview ? '?preview=1' : gp ? `?gp=${gp}` : ''}`), retry: false, staleTime: 60_000 })
   useEffect(() => { if (e) document.title = `${L(e.title.en, e.title.ar)} · TechNova` }, [e])
   return (
     <div className="keep-light min-h-screen bg-gradient-to-b from-indigo-50 to-slate-50 px-4 pb-8 pt-4">
@@ -40,6 +44,7 @@ function View({ slug }: { slug: string }) {
           <article className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
             {e.status === 'DRAFT' && <p className="rounded-xl bg-amber-100 p-2 text-center text-sm font-semibold text-amber-900">{L('Preview — not published yet. Families do not see it.', 'معاينة — لسه مش منشورة، والعيلات مش شايفاها.')}</p>}
             <p className="text-sm text-indigo-700">{KIND_ICON[e.kind]} {KIND_TEXT()[e.kind]}</p>
+            {e.inviter && <p className="rounded-2xl bg-amber-100 p-3 text-center font-semibold text-amber-900">🤝 {L(`${e.inviter} invites you to come!`, `${e.inviter} عازمك تيجي!`)}</p>}
             <h1 className="text-2xl font-bold text-slate-900">{L(e.title.en, e.title.ar)}</h1>
             {(e.description.ar || e.description.en) && <p className="whitespace-pre-line text-slate-700">{L(e.description.en || e.description.ar || '', e.description.ar || e.description.en || '')}</p>}
             <ul className="space-y-1 text-sm text-slate-700">
@@ -57,7 +62,7 @@ function View({ slug }: { slug: string }) {
             {e.status === 'DRAFT' ? null : e.status === 'CANCELLED' ? <p className="rounded-xl bg-rose-50 p-3 text-center font-semibold text-rose-800">{L('This event was cancelled.', 'الفعالية دي اتلغت.')}</p>
               : !e.open || !e.formSlug ? <p className="rounded-xl bg-amber-50 p-3 text-center font-semibold text-amber-900">{L('Booking is closed.', 'الحجز اتقفل.')}</p>
               : (e.seatsLeft === 0 && !e.waitingList) ? null
-              : <a href={`/f/${e.formSlug}`} className="flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-6 text-lg font-semibold text-white">{e.seatsLeft === 0 ? L('Join the waiting list', 'ادخل قائمة الانتظار') : L('Book now', 'احجز دلوقتي')}</a>}
+              : <a href={`/f/${e.formSlug}${src ? `?src=${encodeURIComponent(src.slice(0, 40))}` : ''}`} className="flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-6 text-lg font-semibold text-white">{e.seatsLeft === 0 ? L('Join the waiting list', 'ادخل قائمة الانتظار') : L('Book now', 'احجز دلوقتي')}</a>}
             {e.status !== 'CANCELLED' && <a href={`/api/public/events/${e.slug}/ics`} className="flex items-center justify-center gap-1 text-sm text-indigo-700"><CalendarPlus className="h-4 w-4" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>}
           </article>
         )}

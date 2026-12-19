@@ -338,6 +338,8 @@ async function submitFormNow(slug: string, body: { answers: Answers; version?: n
   let eventBooking: { ticket: string; status: string; total: number; slug: string } | null = null
   if (actions.some((a) => a.kind === 'BOOK_EVENT') && settings.link?.kind === 'EVENT') {
     try {
+      // a known mobile, not signed in, a child the account does not have: say the real reason
+      if (fam.stranger && !fam.people.length && contact.children.length) throw new FormError('SIGN_IN', 'This mobile has an account. Sign in and add the new child, then book · الموبايل ده ليه حساب عندنا. ادخل بحسابك وضيف الطفل الجديد، وبعدها احجز')
       if (!fam.guardianId || !fam.people.length) throw new FormError('EVENT', 'Add the children who are coming · ضيف الأطفال اللي جايين')
       const { book } = await import('@/lib/events/engine')
       const adultsField = fields.find((f) => f.type === 'NUMBER' && f.id === 'adults')

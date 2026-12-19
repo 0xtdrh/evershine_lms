@@ -56,6 +56,7 @@ function eventData(v: EventInput) {
     audience: v.audience, ageFrom: v.ageFrom ?? null, ageTo: v.ageTo ?? null, subjectId: v.subjectId || null, maxSeats: v.maxSeats ?? null,
     waitingList: v.waitingList, cancelHours: v.cancelHours, showPortal: v.showPortal, showWebsite: v.showWebsite, photoRule: v.photoRule,
     termsEn: v.termsEn || null, termsAr: v.termsAr || null, stamp: v.stamp, certificate: v.certificate, managerUserId: v.managerUserId || null,
+    ...(v.guest ? { guest: v.guest } : {}),
   }
 }
 
@@ -303,7 +304,7 @@ export async function book(i: BookInput) {
         guardianId: guardian.id, userId: guardian.userId, contactName: `${guardian.firstName} ${guardian.lastName}`.trim().slice(0, 120), contactPhone: guardian.phoneNumber.slice(0, 20),
         total, photoConsent: e.photoRule === 'ASK' ? !!i.photoConsent : null, termsAt: i.termsAccepted ? now : null, note: i.note?.slice(0, 300) || null,
         createdById: i.byUserId, confirmedAt: where === 'NOW' ? now : null,
-        attendees: { create: priced.map((x) => ({ eventId: e.id, kind: x.kind, name: x.person?.name ?? 'Adult · كبير', birthDate: x.person?.birthDate ?? null, studentId: x.person?.studentId ?? null, priceId: x.priceId, amount: x.amount })) },
+        attendees: { create: priced.map((x) => ({ eventId: e.id, kind: x.kind, name: x.person?.name ?? 'Adult · كبير', birthDate: x.person?.birthDate ?? null, studentId: x.person?.studentId ?? null, memberId: x.person?.memberId ?? null, priceId: x.priceId, amount: x.amount })) },
       },
       select: { id: true, status: true },
     })
@@ -392,6 +393,7 @@ async function afterBooking(e: Full, guardian: Guardian, bookingId: string, stat
     const id = await touchContact({ kind: 'FAMILY', name: `${guardian.firstName} ${guardian.lastName}`, phone: guardian.phoneNumber, guardianId: guardian.id, campusId: e.campusId, source: `EVENT:${e.slug}`, event: { kind: 'BOOKED', refType: 'EVENT', refId: e.id, note: e.titleAr } })
     if (id) await prisma.eventBooking.update({ where: { id: bookingId }, data: { crmContactId: id } })
   } catch (err) { console.warn('[EVENT_CRM]', err) }
+  if (i.channel?.startsWith('GP:')) await (await import('./guest-passport')).friendBooked(i.channel, guardian.id, e.id).catch((err) => console.warn('[EVENT_FRIEND]', err))
 }
 
 export function dayLine(e: { days: { date: string; start: string }[] }, ar: boolean) {
@@ -542,7 +544,7 @@ export async function pickUp(user: Who, bookingId: string, pickupCode: string) {
 
 // ── closing: stamps, certificates, team pay ─────────────────────────────────
 
-async function eventStampId() {
+export async function eventStampId() {
   const found = await prisma.passportStamp.findUnique({ where: { code: 'EVENT_ATTENDED' }, select: { id: true } })
   if (found) return found.id
   try {
@@ -626,7 +628,10 @@ export async function closeEvent(user: Who, id: string) {
       await notifyFamilies(students.map((s) => s.studentId!), 'EVENT_UPDATE', (s) => ({ title: `Thank you for coming: ${e.titleEn}`, message: `${s.firstName} got the event stamp in the passport. Tell us how it was from the events page.`, titleAr: `شكرًا إنكم جيتوا: ${e.titleAr}`, messageAr: `${s.firstName} خد ختم الفعالية في الباسبور. قولولنا كانت إزاي من صفحة الفعاليات.`, relatedId: e.id }))
     } catch (err) { console.warn('[EVENT_NOTIFY]', err) }
   }
-  return { came: came.length, stamps, certificates, pay }
+  // S1331: the passport page of every child who came (a guest's has the gift); a problem here never undoes the closing
+  let passports = 0
+  try { passports = (await (await import('./guest-passport')).makePassports(id, { ready: true })).made } catch (err) { console.error('[EVENT_PASSPORTS]', err) }
+  return { came: came.length, stamps, certificates, pay, passports }
 }
 
 /** Instructors on the team → a pay adjustment (general line of the month) marked EVENT:<id>; others → listed for the salary slip. */
@@ -724,7 +729,8 @@ export async function eventDetail(user: Who, id: string) {
         rating: b.rating, ratingNote: b.ratingNote,
         id: b.id, ticket: b.ticket, status: b.status, source: b.source, channel: b.channel, name: b.contactName, phone: b.contactPhone, total: num(b.total),
         paid: inv ? num(inv.paidAmount) - num(inv.refundedAmount) : 0, invoiceId: b.invoiceId, photoConsent: b.photoConsent, createdAt: b.createdAt,
-        people: b.attendees.map((a) => ({ id: a.id, kind: a.kind, name: a.name, studentId: a.studentId, days: a.checkins.map((c) => c.dayId), pickedUp: !!a.pickedUpAt, stamped: !!a.stampedAt, certificateId: a.certificateId })),
+        people: b.attendees.map((a) => ({ id: a.id, kind: a.kind, name: a.name, studentId: a.studentId, days: a.checkins.map((c) => c.dayId), pickedUp: !!a.pickedUpAt, stamped: !!a.stampedAt, certificateId: a.certificateId,
+          passport: { note: a.note, projectUrl: a.projectUrl, hasVideo: !!a.noteVideo, photos: ((a.photos as unknown[] | null) ?? []).length, photosAllowed: b.photoConsent === true || (e.photoRule === 'TERMS' && !!b.termsAt) } })),
       }
     }),
   }

@@ -19,5 +19,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   const fam = s?.user ? await (await import('@/lib/tests/path')).testFamilyOf({ id: s.user.id as string, role: s.user.role as string }) : null
   const v = fam?.ownKey && !parsed.data.person ? { ...parsed.data, person: fam.ownKey } : parsed.data
   if (fam?.ownKey && v.person !== fam.ownKey) return errors.forbidden('A student takes it for himself · الطالب يعمله لنفسه بس')
-  try { return createdResponse(await startTest((await params).slug, v as never, { ip: ip === 'unknown' ? null : ip, guardianId: fam?.guardianId ?? null })) } catch (e) { return fail(e) }
+  // S1331: from an event guest's passport (?gp=<secret link>) the try is kept on that child, without a sign-in
+  const gp = !fam && parsed.data.gp ? await (await import('@/lib/events/guest-passport')).testPersonOf(parsed.data.gp).catch(() => null) : null
+  if (parsed.data.gp && !fam && !gp) return errors.notFound('This page was not found or its time ended · الصفحة دي مش موجودة أو وقتها خلص')
+  const input = gp ? { ...v, person: gp.person } : v
+  try { return createdResponse(await startTest((await params).slug, input as never, { ip: ip === 'unknown' ? null : ip, guardianId: fam?.guardianId ?? gp?.guardianId ?? null })) } catch (e) { return fail(e) }
 }

@@ -17,6 +17,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { DateInput } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
+import type { EventGuest } from '@/lib/events/guest-rules'
+import { EventGuestFields } from './GuestSettings'
 import { AUDIENCE_TEXT, GROUP_TEXT, KIND_ICON, KIND_TEXT, PAY_TEXT, PLACE_TEXT, ROLE_TEXT } from './labels'
 
 export interface EditorDay { date: string; start: string; end: string; note?: string | null }
@@ -28,6 +30,8 @@ export interface EditorValue {
   audience: string; ageFrom: number | null; ageTo: number | null; subjectId: string | null; maxSeats: number | null; waitingList: boolean
   cancelHours: number; showPortal: boolean; showWebsite: boolean; photoRule: string; termsEn: string; termsAr: string
   stamp: boolean; certificate: boolean; managerUserId: string | null
+  /** S1331: the guests' passport choices of this event (missing = the company's) */
+  guest?: EventGuest | null
   days: EditorDay[]; prices: EditorPrice[]; team: EditorTeam[]
 }
 interface Options { campuses: { id: string; name: string; kind: string }[]; people: { id: string; name: string; role: string }[]; courses: { id: string; name: string }[] }
@@ -176,6 +180,10 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
             <Check on={v.showPortal} set={(showPortal) => set({ showPortal })}>{L('Show it to families in their account', 'تظهر للعيلات في حسابهم')}</Check>
             <Check on={v.stamp} set={(stamp) => set({ stamp })}>{L('A passport stamp for every child who came', 'ختم في الباسبور لكل طفل حضر')}</Check>
             <Check on={v.certificate} set={(certificate) => set({ certificate })}>{L('A participation certificate for every student who came', 'شهادة مشاركة لكل طالب حضر')}</Check>
+          </Section>
+
+          <Section title={L("The guests' passport", 'باسبور الضيف')}>
+            <EventGuestFields value={v.guest} subjectId={v.subjectId} onChange={(guest) => set({ guest })} />
           </Section>
         </div>
         <div className="sticky bottom-0 mt-3 flex justify-end gap-2 bg-white pt-2">

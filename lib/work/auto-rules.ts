@@ -38,6 +38,7 @@ export const AUTO_KINDS: AutoKind[] = [
   // S160 / S171 — made by what happens in the system
   { key: 'GROUP_BELOW_MIN', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'A group close to its start still misses students', ar: 'جروب قرّب ميعاده وناقصه طلاب', href: '/dashboard/groups' },
   { key: 'GROUP_SHRANK', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 48, priority: 'NORMAL', en: 'A running group lost students — merge or go on?', ar: 'جروب شغال الطلاب قلّوا فيه — ندمج ولا نكمّل؟', href: '/dashboard/groups' },
+  { key: 'EVENT_GUEST', when: 'EVENT', role: 'SECRETARY', hours: 8, priority: 'HIGH', en: 'An event guest finished the gift or asked for a trial — call the family', ar: 'ضيف فعالية خلّص الهدية أو طلب تجربة — كلّم العيلة', href: '/dashboard/events?when=guests' },
   { key: 'RENEWAL_NO', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A family said «not continuing» — call them', ar: 'عيلة قالت «مش مكمّلين» — كلّمها', href: '/dashboard/renewals' },
   { key: 'ABSENT_TWICE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student missed two sessions in a row — call the family', ar: 'طالب غاب حصتين ورا بعض — كلّم العيلة', href: '/dashboard/students' },
   { key: 'COMPLAINT_LATE', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 4, priority: 'URGENT', en: 'A complaint passed its reply time', ar: 'شكوى عدّت ميعاد الرد', href: '/dashboard/complaints' },
