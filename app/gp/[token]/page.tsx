@@ -92,7 +92,7 @@ function Passport({ p, api, token, say, again }: { p: Ready; api: string; token:
 
       {(p.note || p.noteVideo) && (
         <section className={card}>
-          <h2 className="font-bold text-slate-900">💬 {p.note?.by ? L(`From your instructor ${p.note.by}`, `من مدرّبك ${p.note.by}`) : L('From your instructor', 'من مدرّبك')}</h2>
+          <h2 className="text-lg font-bold text-slate-900">💬 {p.note?.by ? L(`From your instructor ${p.note.by}`, `من مدرّبك ${p.note.by}`) : L('From your instructor', 'من مدرّبك')}</h2>
           {p.noteVideo && <video src={p.noteVideo} controls playsInline preload="metadata" controlsList="nodownload" className="max-h-96 w-full rounded-2xl bg-black" />}
           {p.note && <p className="rounded-2xl bg-indigo-50 p-3 text-lg text-slate-800">«{p.note.text}»</p>}
         </section>
@@ -100,7 +100,7 @@ function Passport({ p, api, token, say, again }: { p: Ready; api: string; token:
 
       {(p.tried.length > 0 || p.photos.length > 0 || p.project) && (
         <section className={card}>
-          <h2 className="font-bold text-slate-900">🛠️ {L(`What ${p.firstName} did`, `${p.firstName} عمل إيه`)}</h2>
+          <h2 className="text-lg font-bold text-slate-900">🛠️ {L(`What ${p.firstName} did`, `${p.firstName} عمل إيه`)}</h2>
           {p.tried.length > 0 && <div className="flex flex-wrap gap-2">{p.tried.map((x, i) => <span key={i} className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-900">✓ {L(x.nameEn || x.nameAr, x.nameAr || x.nameEn)}</span>)}</div>}
           {p.photos.length > 0 && (
             <div className="grid grid-cols-2 gap-2">
@@ -138,7 +138,7 @@ function Road({ p }: { p: Ready }) {
   const dot = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base font-bold'
   return (
     <section className={card}>
-      <h2 className="font-bold text-slate-900">🗺️ {L("An inventor's road", 'طريق المخترع')}{p.map.track && <span className="font-normal text-slate-500"> · {p.map.track}</span>}</h2>
+      <h2 className="text-lg font-bold text-slate-900">🗺️ {L("An inventor's road", 'طريق المخترع')}{p.map.track && <span className="font-normal text-slate-500"> · {p.map.track}</span>}</h2>
       <ol className="space-y-1">
         <li className="flex items-center gap-3"><span className={`${dot} bg-amber-400`}>⭐</span><div><p className="font-bold text-slate-900">{tx(p.event.title)}</p><p className="text-sm text-emerald-700">{L('You are here', 'إنت هنا')}</p></div></li>
         {p.map.levels.map((l, i) => (
@@ -214,13 +214,13 @@ function Share({ p, date, say }: { p: Ready; date: string; say: Say }) {
   const make = async (shape: 'SQUARE' | 'STORY') => {
     setBusy(true)
     try {
-      const blob = await drawCard({ name: p.name, title: tx(p.title), event: tx(p.event.title), date, line: L('A new inventor is on the way 🚀', 'مخترع جديد في الطريق 🚀'), color: p.stamp?.color ?? '#4f46e5' }, shape, locale === 'ar')
+      const blob = await drawCard({ name: p.firstName, title: tx(p.title), event: tx(p.event.title), date, line: L('A new inventor is on the way 🚀', 'مخترع جديد في الطريق 🚀'), color: p.stamp?.color ?? '#4f46e5' }, shape, locale === 'ar')
       await shareOrSave(blob, `technova-${shape.toLowerCase()}.png`)
     } catch { say(new Error('The picture could not be made. Try again · الصورة ماتعملتش. جرّب تاني')) } finally { setBusy(false) }
   }
   return (
     <section className={card}>
-      <h2 className="font-bold text-slate-900">🏅 {L('The participation certificate', 'شهادة المشاركة')}</h2>
+      <h2 className="text-lg font-bold text-slate-900">🏅 {L('The participation certificate', 'شهادة المشاركة')}</h2>
       <div className="rounded-2xl border-4 border-double border-indigo-200 p-4 text-center">
         <p className="text-xs text-slate-500">{L('Certificate of participation', 'شهادة مشاركة')}</p>
         <p className="my-1 text-2xl font-extrabold text-indigo-950">{p.name}</p>
@@ -246,7 +246,7 @@ function Friend({ p }: { p: Ready }) {
   }
   return (
     <section className={card}>
-      <h2 className="font-bold text-slate-900">🤝 {L('Bring a friend', 'هات صاحبك')}</h2>
+      <h2 className="text-lg font-bold text-slate-900">🤝 {L('Bring a friend', 'هات صاحبك')}</h2>
       {p.friend.came > 0 && <p className="rounded-2xl bg-amber-100 p-3 text-center font-bold text-amber-900">🏵️ {L(`TechNova ambassador! Friends who came through you: ${p.friend.came}`, `سفير TechNova! صحاب جم عن طريقك: ${p.friend.came}`)}</p>}
       {n && (
         <>
@@ -264,7 +264,7 @@ function Rate({ api, say }: { api: string; say: Say }) {
   if (done) return <p role="status" className={`${card} text-center font-semibold text-emerald-800`}>{L('Thank you!', 'شكرًا ليكم!')}</p>
   return (
     <section className={card}>
-      <h2 className="font-bold text-slate-900">{L('How was the event?', 'الفعالية كانت عاملة إزاي؟')}</h2>
+      <h2 className="text-lg font-bold text-slate-900">{L('How was the event?', 'الفعالية كانت عاملة إزاي؟')}</h2>
       <div className="flex justify-center gap-1">{[1, 2, 3, 4, 5].map((x) => <button key={x} type="button" aria-pressed={n === x} aria-label={L(`${x} of 5`, `${x} من 5`)} onClick={() => setN(x)} className="p-2"><Star className={`h-8 w-8 ${x <= n ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} /></button>)}</div>
       {n > 0 && (
         <>

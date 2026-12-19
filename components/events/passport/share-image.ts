@@ -39,9 +39,9 @@ export async function drawCard(v: ShareCard, shape: 'SQUARE' | 'STORY', rtl: boo
   c.fillStyle = '#ffffff'; c.beginPath(); c.roundRect(pad, boxTop, W - pad * 2, boxH, 56); c.fill()
   c.textAlign = 'center'; c.direction = rtl ? 'rtl' : 'ltr'
   const mid = W / 2
-  let y = boxTop + 60
-  try { const logo = await load('/brand/bglogo.png'); const h = 150, w = (logo.width / logo.height) * h; c.drawImage(logo, mid - w / 2, y, w, h) } catch { /* the name on the stamp is enough */ }
-  y += shape === 'STORY' ? 270 : 220
+  let y = boxTop + 35
+  try { const logo = await load('/brand/bglogo.png'); const h = 230, w = (logo.width / logo.height) * h; c.drawImage(logo, mid - w / 2, y, w, h) } catch { /* the name on the stamp is enough */ }
+  y += shape === 'STORY' ? 310 : 255
   c.fillStyle = '#64748b'; c.font = font(38, false); c.fillText(rtl ? 'شهادة مشاركة' : 'Certificate of participation', mid, y)
   y += shape === 'STORY' ? 150 : 115
   c.fillStyle = '#1e1b4b'
