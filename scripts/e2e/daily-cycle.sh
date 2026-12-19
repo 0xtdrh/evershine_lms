@@ -100,7 +100,8 @@ if [ "${E2E_PROD:-}" = 1 ]; then
   if [ "${E2E_PREBUILT:-}" = 1 ] && [ -f "$NEXT_DIST_DIR/BUILD_ID" ]; then echo "using the existing build (E2E_PREBUILT=1)"; else
   npx next build --webpack > /d/tn-e2e-build.log 2>&1 || { echo "build failed"; tail -20 /d/tn-e2e-build.log; exit 1; }
   fi
-  DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144 --report-on-fatalerror --report-uncaught-exception --report-directory=D:/tn-e2e-reports" npx next start -p $APP_PORT > /d/tn-e2e-app.log 2>&1 &
+  # 19/12: the exit code and the log are kept when it ends by itself (scripts/e2e/run-app.cjs)
+  ( DATABASE_URL="$URL" AUTH_SECRET="$SECRET" NEXTAUTH_SECRET="$SECRET" NEXTAUTH_URL="$B" AUTH_TRUST_HOST=true PAYMOB_HMAC_SECRET="e2e-paymob-hmac" CRON_SECRET="e2e-cron" VIDEO_STORAGE=local BACKUP_CHECK_FILE="D:/tn-e2e-backup-check.json" NODE_OPTIONS="--max-old-space-size=6144 --report-on-fatalerror --report-uncaught-exception --report-directory=D:/tn-e2e-reports --trace-exit" node scripts/e2e/run-app.cjs $APP_PORT > /d/tn-e2e-app.log 2>&1 ) &
   # 8/12: the app vanished twice mid-run with no error — note when it ends, to find out who stops it
   APP_PID=$!
   ( P=$APP_PID; # 14/12: believe it is gone only when the app itself does not answer either (the pid check alone stopped two good runs)
