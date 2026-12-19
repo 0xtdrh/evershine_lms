@@ -122,6 +122,9 @@ export async function acceptParentLink(token: string, by: { userId?: string | nu
     await tx.courseBooking.updateMany({ where: { guardianId: from.id }, data: { guardianId: parentId } })
     await tx.courseUnlock.updateMany({ where: { guardianId: from.id }, data: { guardianId: parentId } })
     await tx.testAttempt.updateMany({ where: { guardianId: from.id }, data: { guardianId: parentId } })
+    // the child's event tickets and passports go with him (S1331)
+    await tx.eventBooking.updateMany({ where: { guardianId: from.id }, data: { guardianId: parentId } })
+    await tx.guestPassport.updateMany({ where: { guardianId: from.id }, data: { guardianId: parentId } })
     await tx.parentLinkRequest.update({ where: { id: r.id }, data: { status: 'ACCEPTED', toGuardianId: parentId, acceptedAt: new Date() } })
     return m.count
   })
