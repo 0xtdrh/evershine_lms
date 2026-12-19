@@ -121,7 +121,8 @@ function PaperRow({ cert }: { cert: MyCertificate }) {
       <FileText className="h-5 w-5 shrink-0 text-slate-400" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-900">{certTitleIn(cert.title, ar ? 'ar' : 'en')}</p>
-        <p className="text-xs text-slate-500">{new Date(cert.issuedDate).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })} · <span className="font-mono" dir="ltr">{cert.certificateNumber}</span></p>
+        <p className="text-xs text-slate-500">{new Date(cert.issuedDate).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
+        <p className="text-xs text-slate-500"><span className="whitespace-nowrap font-mono" dir="ltr">{cert.certificateNumber}</span></p>
       </div>
       {cert.shareUrl ? (
         <div className="flex gap-2">
@@ -201,7 +202,7 @@ export default function MyCertificatesPage() {
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
       ) : awards.length === 0 ? (
-        <Card><CardContent className="py-16 text-center text-slate-400">{L('No certificates yet — keep learning!', 'لسه مفيش شهادات — كمّل تعلّم!')}</CardContent></Card>
+        <Card><CardContent className="py-8 text-center text-slate-500">{L('No certificates yet — keep learning!', 'لسه مفيش شهادات — كمّل تعلّم!')}</CardContent></Card>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {awards.map((c) => <CertificateCard key={c.id} cert={c} />)}

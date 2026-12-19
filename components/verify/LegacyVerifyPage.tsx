@@ -1,4 +1,5 @@
 import { CheckCircle2, XCircle, ShieldCheck, Calendar, GraduationCap, User, QrCode } from 'lucide-react'
+import { certTitleIn } from '@/lib/certificates/title'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import Link from 'next/link'
 import { checkCertificate } from '@/lib/site/verify'
@@ -47,7 +48,7 @@ export default async function LegacyVerifyPage({ certificateNumber, code }: { ce
                 {r.detailed ? (
                   <>
                     <Row icon={<User className="w-4 h-4" />} label={r.holder === 'STAFF' ? 'اسم المدرب' : 'اسم الطالب'} value={r.studentName ?? ''} />
-                    <Row icon={<GraduationCap className="w-4 h-4" />} label="الشهادة" value={r.title ?? ''} sub={[r.courseName, r.levelName].filter(Boolean).join(' — ')} />
+                    <Row icon={<GraduationCap className="w-4 h-4" />} label="الشهادة" value={certTitleIn(r.title ?? '', 'ar')} sub={[r.courseName, r.levelName].filter(Boolean).join(' — ')} />
                     {r.issuedDate ? <Row icon={<Calendar className="w-4 h-4" />} label="تاريخ الإصدار" value={fmt(r.issuedDate)} /> : null}
                     {r.validUntil ? <Row icon={<Calendar className="w-4 h-4" />} label="سارية لحد" value={fmt(`${r.validUntil}T00:00:00Z`)} /> : null}
                   </>
