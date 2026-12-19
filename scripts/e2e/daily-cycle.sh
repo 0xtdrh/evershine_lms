@@ -53,6 +53,8 @@ ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
 bad()  { FAIL=$((FAIL+1)); echo "  ❌ $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected '$3', got '$2')"; fi; }
 jq_() { python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null; }
+# 19/12: the app crashed and is starting again (scripts/e2e/run-app.cjs): wait for it, up to 60 s
+curl() { local w=0; while [ -f /d/tn-e2e-app-down ] && [ $w -lt 120 ]; do sleep 0.5; w=$((w+1)); done; command curl "$@"; }
 # S68 (30/11): the body goes through stdin — on Windows an Arabic command-line argument reaches the server as «????»
 # the sign-in token, asked again if the machine was too busy to start the tool (w43, 14/12: an empty token looked like a broken two-step sign-in)
 csrf_() { local x i; for i in 1 2 3 4; do x=$(curl -s "$@" "$B/api/auth/csrf" | sed -n 's/.*"csrfToken":"\([^"]*\)".*/\1/p'); [ -n "$x" ] && break; sleep 1; done; printf '%s' "$x"; }
@@ -4716,7 +4718,7 @@ check "forms: «your work today» counts the new answers" "$(api GET /api/today 
 
 echo "== 111k. Item 6 batch 6-2: message templates + yes / no to offers (owner 1/12)"
 MT=$(api GET /api/message-templates)
-check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['ADMIN_NEW_ADMISSION', 'ADMIN_NEW_INQUIRY', 'ADMIN_NEW_STAFF_APP', 'ADMISSION_APPROVED', 'ADMISSION_DECLINED', 'ADMISSION_RECEIVED', 'FORM_FOLLOW_UP', 'FORM_THANKS', 'INQUIRY_RECEIVED', 'INQUIRY_REPLY', 'NEWS', 'PARTNER_PAYMENT_LATE', 'PARTNER_PAYMENT_RECEIVED', 'PARTNER_STATEMENT_APPROVED', 'PARTNER_STATEMENT_READY', 'STAFF_APP_APPROVED', 'STAFF_APP_DECLINED', 'STAFF_APP_RECEIVED', 'STAFF_INTERVIEW', 'SUPPORT_CALL', 'SUPPORT_DETAILS', 'SUPPORT_RECEIVED', 'SUPPORT_SOLVED', 'WAIT_ENDING', 'WAIT_JOINED', 'WAIT_NEAR', 'WAIT_OFFER'], False)"
+check "messages: the built-in templates are there; the e-mail service is shown as not set up on this copy" "$(echo "$MT" | jq_ "(sorted(t['key'] for t in d['data']['templates'] if t['key']), d['data']['services']['email'])")" "(['ADMIN_NEW_ADMISSION', 'ADMIN_NEW_INQUIRY', 'ADMIN_NEW_STAFF_APP', 'ADMISSION_APPROVED', 'ADMISSION_DECLINED', 'ADMISSION_RECEIVED', 'FORM_FOLLOW_UP', 'FORM_THANKS', 'GUEST_GIFT_DONE', 'GUEST_PASSPORT_READY', 'GUEST_REMIND', 'GUEST_THANKS', 'INQUIRY_RECEIVED', 'INQUIRY_REPLY', 'NEWS', 'PARTNER_PAYMENT_LATE', 'PARTNER_PAYMENT_RECEIVED', 'PARTNER_STATEMENT_APPROVED', 'PARTNER_STATEMENT_READY', 'STAFF_APP_APPROVED', 'STAFF_APP_DECLINED', 'STAFF_APP_RECEIVED', 'STAFF_INTERVIEW', 'SUPPORT_CALL', 'SUPPORT_DETAILS', 'SUPPORT_RECEIVED', 'SUPPORT_SOLVED', 'WAIT_ENDING', 'WAIT_JOINED', 'WAIT_NEAR', 'WAIT_OFFER'], False)"
 check "messages: an unknown variable and an e-mail with no subject are refused; a built-in template cannot be deleted" "$(api POST /api/message-templates '{"nameAr":"x","channels":["EMAIL"],"bodyAr":"أهلاً {kid}"}' | jq_ "d['error']['code']")/$(api DELETE /api/message-templates/$(echo "$MT" | jq_ "[t['id'] for t in d['data']['templates'] if t['key']=='NEWS'][0]") | jq_ "d['error']['code']")" "INVALID/BUILT_IN"
 check "S489: the old template e-mails are Arabic message templates now — no password rule (CNIC) in any of them" "$(echo "$MT" | jq_ "[t['key'] for t in d['data']['templates'] if (t['key'] or '').startswith(('ADMISSION_','STAFF_APP','INQUIRY_')) and ('CNIC' in (t.get('bodyEn') or '') or not (t.get('bodyAr') or '').strip())]")" "[]"
 MTS=$(api POST /api/message-templates '{"nameAr":"شكرًا على الاهتمام","channels":["WHATSAPP","NOTIFY","EMAIL"],"subjectAr":"وصلنا ردك","bodyAr":"أهلاً {parent}، وصلنا ردك على «{form}» بخصوص {child}."}' | jq_ "d['data']['id']")
@@ -5158,7 +5160,7 @@ check "late task: daily job tells the person and the manager once; it shows red 
 check "the manager sees the team's late tasks; a parent cannot open tasks" "$(api GET '/api/work/tasks?scope=TEAM' | jq_ "any(t['id']=='$WT4' and t['late'] for t in d['data']['tasks'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$RQPJ" $B/api/work/tasks)" "True/403"
 check "«your work today»: her tasks for today and the late one are counted" "$(secapi GET /api/today | TK "t.get('workMine',0)>=2")" "True"
 echo "== 111w. Tasks development batch 1 (owner 3/12): automatic tasks — daily front-desk list, system events, closed when solved, climbing when late"
-check "automatic tasks: 21 kinds (7 daily + 14 events, + S495 instructor follow-up request), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(21, True, 24)/False"
+check "automatic tasks: 22 kinds (7 daily + 15 events, + S495 instructor follow-up request, + S1331 event guests), all on by default; a secretary cannot open the settings" "$(api GET /api/work/auto | jq_ "(len(d['data']['kinds']), all(v['on'] for v in d['data']['settings']['kinds'].values()), d['data']['settings']['escalateAfterHours'])")/$(secapi GET /api/work/auto | jq_ "d['success']")" "(22, True, 24)/False"
 M "DELETE FROM WorkTask WHERE autoKind IS NOT NULL"
 OVI=$(M "SELECT i.id FROM FeeInvoice i JOIN ClassSection cs ON cs.id=i.classSectionId JOIN Campus c ON c.id=cs.campusId WHERE i.status='ISSUED' AND c.isActive=1 ORDER BY i.createdAt LIMIT 1")
 OVS=$(M "SELECT studentId FROM FeeInvoice WHERE id='$OVI'")
@@ -7699,5 +7701,6 @@ check "S336: when the database is back the same screen answers again without res
 check "S336: the «system not available» bar and page are wired (banner in the dashboard frame, error page, home sessions kept)" "$(grep -c DbDownBanner app/dashboard/layout-client.tsx)/$(grep -c db-down-page app/error.tsx)/$(grep -c saveLastSessions components/dashboard/TodaySessions.tsx)" "2/1/2"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
+[ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"
 grep -E "⨯|Error:" /d/tn-e2e-app.log | grep -v webpackBuildWorker | head -5
 [ $FAIL -eq 0 ]
