@@ -6,8 +6,9 @@
  * writes one sentence and adds a short video / photos. On top of an event: what it brought beside what it cost.
  */
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, GraduationCap, Link2, Loader2, MessageCircle, PhoneCall, Printer, Users, Video } from 'lucide-react'
+import { Camera, FlaskConical, GraduationCap, Link2, Loader2, MessageCircle, PhoneCall, Printer, Users, Video } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -25,7 +26,7 @@ type Heat = 'HOT' | 'WARM' | 'COLD' | 'DONE'
 interface Guest {
   id: string; eventId: string; event: { en: string; ar: string }; kind: 'GUEST' | 'THANKS'; name: string; age: number | null; heat: Heat; ready: boolean
   sentAt: string | null; openedAt: string | null; views: number; gift: string; giftWhy: string | null; giftPct: number; giftStartAt: string | null; giftDoneAt: string | null; trialAt: string | null; callAt: string | null
-  friends: number; followedAt: string | null; followNote: string | null; code: string | null; registered: boolean; converted: boolean; studentId: string | null; parent: { name: string; phone: string } | null
+  friends: number; followedAt: string | null; followNote: string | null; code: string | null; registered: boolean; converted: boolean; studentId: string | null; dob: string | null; campusId: string | null; parent: { name: string; phone: string } | null
 }
 interface Report { guests: number; opened: number; started: number; done: number; registered: number; money: number; cost: number; pct: number | null; costFrom: 'TYPED' | 'TEMPLATE' | 'TEAM'; friends: number }
 const HEAT_TEXT = (): Record<Heat, string> => ({ HOT: L('🔥 Call now', '🔥 كلّمه دلوقتي'), WARM: L('Opened it', 'فتح الباسبور'), COLD: L('Not opened', 'لسه مافتحش'), DONE: L('Done', 'خلص') })
@@ -51,6 +52,7 @@ export function GuestsPanel({ eventId, cards }: { eventId?: string; cards?: bool
   useI18n()
   const { can, role } = useMyPermissions()
   const qc = useQueryClient()
+  const router = useRouter()
   const desk = role !== 'TEACHER'
   const key = ['event-guests', eventId ?? 'all']
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<{ list: Guest[]; report: Report | null }>(`/api/events/guests${eventId ? `?eventId=${eventId}` : ''}`), enabled: can('events', 'update') })
@@ -68,6 +70,11 @@ export function GuestsPanel({ eventId, cards }: { eventId?: string; cards?: bool
     // the window opens inside the press, so the phone does not block it
     const w = window.open('', '_blank')
     act.mutate({ id: g.id, action: 'whatsapp' }, { onSuccess: (r) => { if (w && r.link) w.location.href = r.link; else w?.close() }, onError: () => w?.close() })
+  }
+  // the trial form opens filled; kept in this tab only (a mobile never goes into an address)
+  const trial = (g: Guest) => {
+    sessionStorage.setItem('tn_trial_prefill', JSON.stringify({ childName: g.name, childDob: g.dob ?? '', parentName: g.parent?.name ?? '', phone: g.parent?.phone ?? '', campusId: g.campusId ?? '' }))
+    router.push('/dashboard/trials')
   }
   const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); notify.success(L('The new link is copied. The old one stopped.', 'اللينك الجديد اتنسخ. القديم وقف.')) } catch { notify.success(text) } }
 
@@ -103,6 +110,7 @@ export function GuestsPanel({ eventId, cards }: { eventId?: string; cards?: bool
             <div className="flex flex-wrap gap-2">
               <Button size="sm" disabled={act.isPending} variant={g.sentAt ? 'outline' : 'default'} onClick={() => whatsapp(g)}><MessageCircle className="me-1 h-4 w-4" /> {g.sentAt ? L('WhatsApp', 'واتساب') : L('Send the passport', 'ابعت الباسبور')}</Button>
               {g.kind === 'GUEST' && !g.registered && <Button size="sm" variant={g.heat === 'HOT' ? 'default' : 'outline'} disabled={act.isPending} onClick={async () => { const note = await askText(L('What did the family say? (you may leave it empty)', 'العيلة قالت إيه؟ (ممكن تسيبها فاضية)')); if (note !== null) act.mutate({ id: g.id, action: 'called', note }) }}><PhoneCall className="me-1 h-4 w-4" /> {L('We called them', 'كلّمناهم')}</Button>}
+              {g.kind === 'GUEST' && !g.registered && g.parent && can('trial_lessons', 'create') && <Button size="sm" variant="outline" onClick={() => trial(g)}><FlaskConical className="me-1 h-4 w-4" /> {L('Book the trial', 'احجز التجربة')}</Button>}
               {g.studentId && g.registered && !g.converted && g.kind === 'GUEST' && <Button size="sm" disabled={act.isPending} onClick={async () => { if (await ask(L(`Is ${g.name} the same child who registered? The stamp, the certificate and the photos of the event go to the student's passport.`, `${g.name} هو نفس الطفل اللي سجّل؟ ختم الفعالية والشهادة والصور هيتنقلوا لباسبور الطالب.`))) act.mutate({ id: g.id, action: 'convert' }, { onSuccess: () => notify.success(L('Moved to the student', 'اتنقلوا للطالب')) }) }}><GraduationCap className="me-1 h-4 w-4" /> {L('Move the stamp to the student', 'انقل الختم للطالب')}</Button>}
               <Button size="sm" variant="ghost" disabled={act.isPending} onClick={async () => { if (await ask(L('Make a new link? The old one stops at once (use it when the link went to a wrong number).', 'تعمل لينك جديد؟ القديم هيقف فورًا (استخدمها لو اللينك راح لرقم غلط).'))) act.mutate({ id: g.id, action: 'link' }, { onSuccess: (r) => { if (r.page) void copy(r.page) } }) }}><Link2 className="me-1 h-4 w-4" /> {L('New link', 'لينك جديد')}</Button>
             </div>

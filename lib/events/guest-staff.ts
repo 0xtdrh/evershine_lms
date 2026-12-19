@@ -159,7 +159,7 @@ export async function guestList(user: Who, q: { eventId?: string | null } = {}) 
       heat: r.kind === 'GUEST' ? heatOf({ ...r, registered: x.registered }) : 'DONE' as Heat,
       ready: !!r.readyAt, sentAt: r.sentAt, openedAt: r.openedAt, views: r.views, gift: r.gift, giftWhy: r.giftWhy, giftPct: r.giftPct, giftStartAt: r.giftStartAt, giftDoneAt: r.giftDoneAt, trialAt: r.trialAt, callAt: r.callAt,
       friends: r.friends, followedAt: r.followedAt, followNote: desk ? r.followNote : null, code: desk ? r.rewardCode : null,
-      registered: x.registered, converted: !!r.convertedAt, studentId: desk ? x.studentId : null, parent: g ? { name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber } : null,
+      registered: x.registered, converted: !!r.convertedAt, studentId: desk ? x.studentId : null, dob: desk ? r.birthDate : null, campusId: r.campusId, parent: g ? { name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber } : null,
       note: a?.note ?? '', hasVideo: !!a?.noteVideo, photos: ((a?.photos as unknown[] | null) ?? []).length, projectUrl: a?.projectUrl ?? '', photosAllowed: !!(a && e && photosAllowed(e, a.booking)),
     }
   })
