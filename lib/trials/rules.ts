@@ -75,8 +75,8 @@ export const pickGroup = (groups: GroupOption[], campusId: string): GroupOption 
 
 /** The family's sentences (never the word «weak»; the instructor's private note is never shown). */
 export function fitLine(fit: Fit, ar: boolean): string {
-  if (fit === 'STRONG') return ar ? 'سبق المستوى اللي جرّبه — هيستفيد أكتر من المستوى اللي بعده' : 'Ahead of the level tried — the next level suits better'
-  if (fit === 'EASIER') return ar ? 'هيبدأ أريح من مستوى أبسط شوية ويطلع منه بسرعة' : 'Will start more comfortably one level lower and move up fast'
+  if (fit === 'STRONG') return ar ? 'أعلى من المستوى ده — اللي بعده هيفيد أكتر' : 'Ahead of the level tried — the next level suits better'
+  if (fit === 'EASIER') return ar ? 'بداية أريح من مستوى أبسط شوية، وبعدين الانتقال بسرعة' : 'Will start more comfortably one level lower and move up fast'
   return ar ? 'المستوى ده مناسب بالظبط' : 'This level fits just right'
 }
 
