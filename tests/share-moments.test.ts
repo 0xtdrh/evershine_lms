@@ -9,6 +9,9 @@ describe('S1291 send it to a friend', () => {
       expect(t).toContain('Omar'); expect(t).not.toContain('Hassan')
     }
   })
+  it('S1348: the Arabic line has no boy verb with the name (a girl got «خد»)', () => {
+    for (const m of MOMENTS) expect(momentText(m, { child: 'مريم', code: null, origin: 'https://x.test' }, true)).not.toMatch(/خد |اتعلّم|ابنك/)
+  })
   it('no code (referrals off) → still a plain sign-up link, no «my code»', () => {
     const t = momentText('CERTIFICATE', { child: 'Mona', code: null, origin: 'https://x.test' }, true)
     expect(t).toContain('https://x.test/signup\n'.trim()); expect(t).not.toContain('?ref='); expect(t).not.toContain('بكودي')

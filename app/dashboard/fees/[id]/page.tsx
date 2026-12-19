@@ -347,6 +347,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
       queryClient.invalidateQueries({ queryKey: ['fees'] })
     } catch (err: any) {
       notify.error(err.message || L('Failed to verify proof', 'مراجعة الإيصال مانفعتش'))
+      if (err?.code === 'PROOF_CHANGED') { setShowVerifyModal(false); setVerifyPaidAmount(''); queryClient.invalidateQueries({ queryKey: ['fee-invoice', id] }) } // S1347
     } finally {
       setIsVerifying(false)
     }
@@ -941,7 +942,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
               <Label>{L('Payment Amount (EGP)', 'المبلغ (ج.م)')}</Label>
               <Input
                 type="number"
-                placeholder={`Outstanding: ${balance}`}
+                placeholder={L(`Outstanding: ${balance}`, `المتبقي: ${balance}`)}
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value)}
                 min={1}
@@ -1081,7 +1082,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                   <Label>{L('Verified Paid Amount (EGP)', 'المبلغ اللي وصل فعلًا (ج.م)')}</Label>
                   <Input
                     type="number"
-                    placeholder={`Remaining: ${balance}`}
+                    placeholder={L(`Remaining: ${balance}`, `المتبقي: ${balance}`)}
                     value={verifyPaidAmount}
                     onChange={(e) => setVerifyPaidAmount(e.target.value)}
                     min={1}

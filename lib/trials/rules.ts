@@ -75,15 +75,15 @@ export const pickGroup = (groups: GroupOption[], campusId: string): GroupOption 
 
 /** The family's sentences (never the word «weak»; the instructor's private note is never shown). */
 export function fitLine(fit: Fit, ar: boolean): string {
-  if (fit === 'STRONG') return ar ? 'سبق المستوى اللي جرّبه — هيستفيد أكتر من المستوى اللي بعده' : 'Ahead of the level tried — the next level suits better'
-  if (fit === 'EASIER') return ar ? 'هيبدأ أريح من مستوى أبسط شوية ويطلع منه بسرعة' : 'Will start more comfortably one level lower and move up fast'
-  return ar ? 'المستوى ده مناسب له بالظبط' : 'This level fits just right'
+  if (fit === 'STRONG') return ar ? 'أعلى من المستوى ده — اللي بعده هيفيد أكتر' : 'Ahead of the level tried — the next level suits better'
+  if (fit === 'EASIER') return ar ? 'بداية أريح من مستوى أبسط شوية، وبعدين الانتقال بسرعة' : 'Will start more comfortably one level lower and move up fast'
+  return ar ? 'المستوى ده مناسب بالظبط' : 'This level fits just right'
 }
 
 export function enjoyLine(enjoy: number, ar: boolean): string {
-  if (enjoy >= 3) return ar ? 'كان مبسوط جدًا ومتحمس طول الحصة' : 'Really enjoyed it and stayed excited all lesson'
-  if (enjoy === 2) return ar ? 'اندمج واتفاعل مع الحصة' : 'Took part and engaged with the lesson'
-  return ar ? 'محتاج وقت يتعوّد — ده طبيعي في أول مرة' : 'Needs a little time to settle in — normal the first time'
+  if (enjoy >= 3) return ar ? 'انبساط وحماس طول الحصة' : 'Really enjoyed it and stayed excited all lesson'
+  if (enjoy === 2) return ar ? 'اندماج وتفاعل حلو مع الحصة' : 'Took part and engaged with the lesson'
+  return ar ? 'شوية وقت للتعوّد — وده طبيعي في أول مرة' : 'Needs a little time to settle in — normal the first time'
 }
 
 /** The WhatsApp message with the report link (the desk sends it by hand). */

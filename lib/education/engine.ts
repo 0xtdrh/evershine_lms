@@ -6,6 +6,7 @@
  * (never for an instructor: owner — no comparison with his colleagues), levels finished and pass %.
  * The previous window of the same length gives the change. Settings: AppSetting `education.stats` (weights 0 = not counted).
  */
+import { NOT_PAPER } from '@/lib/certificates/title'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { loadPlaces, type Places } from '@/lib/places/server'
@@ -102,7 +103,7 @@ export async function educationStats(user: Who, f: EduFilters, places?: Places) 
   }
   const isTeacher = user.role === 'TEACHER'
   const results = await prisma.studentLevelResult.findMany({ where: { studentEnrollmentId: { in: enrolments.map((e) => e.id).concat('-') }, computedAt: { gte: from }, passed: { not: null } }, select: { passed: true } })
-  const certs = await prisma.certificate.count({ where: { studentId: { in: [...byStudent.keys()].concat('-') }, createdAt: { gte: from } } })
+  const certs = await prisma.certificate.count({ where: { studentId: { in: [...byStudent.keys()].concat('-') }, createdAt: { gte: from }, ...NOT_PAPER } })
   const order: Record<Tier, number> = { SUPPORT: 0, NEW: 1, NORMAL: 2, EXCELLENT: 3 }
   return {
     settings: s, windowDays: s.windowDays,

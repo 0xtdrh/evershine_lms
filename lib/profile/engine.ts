@@ -6,6 +6,7 @@
  * Cloudinary files shown through signed links.
  */
 
+import { NOT_PAPER } from '@/lib/certificates/title'
 import { joinQueue } from '@/lib/waiting/engine'
 import type { Prisma, Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -325,7 +326,7 @@ export async function recap(user: User, studentId: string) {
   const [sessions, stamps, certs, gallery, uploads, quotes] = await Promise.all([
     prisma.enrollmentAttendanceRecord.count({ where: { studentEnrollment: { studentId }, status: { in: ['PRESENT', 'LATE'] }, attendanceDate: { gte: since } } }),
     prisma.studentStamp.findMany({ where: { studentId, awardedAt: { gte: since } }, include: { stamp: true }, orderBy: { awardedAt: 'asc' } }),
-    prisma.certificate.count({ where: { studentId, issuedDate: { gte: since }, status: 'VALID' } }),
+    prisma.certificate.count({ where: { studentId, issuedDate: { gte: since }, status: 'VALID', ...NOT_PAPER } }),
     prisma.assignmentSubmission.count({ where: { studentId, galleryStatus: 'APPROVED', galleryAt: { gte: since } } }),
     prisma.projectUpload.count({ where: { studentId, status: 'APPROVED', createdAt: { gte: since } } }),
     prisma.sessionReportStudent.findMany({ where: { studentId, report: { status: 'SENT', sessionDate: { gte: since } }, comment: { not: null } }, take: 3, orderBy: { updatedAt: 'desc' }, select: { comment: true } }),
@@ -355,7 +356,7 @@ export async function portfolioData(user: User, studentId: string) {
   const v = await profileView(user, studentId)
   if (!v || !v.can.portfolio) return null
   const [certs, stampCount] = await Promise.all([
-    prisma.certificate.findMany({ where: { studentId, status: 'VALID', isRevealed: true }, select: { title: true, certificateNumber: true, issuedDate: true } }),
+    prisma.certificate.findMany({ where: { studentId, status: 'VALID', isRevealed: true, ...NOT_PAPER }, select: { title: true, certificateNumber: true, issuedDate: true } }),
     prisma.studentStamp.count({ where: { studentId } }),
   ])
   // S1294: what the child made at events

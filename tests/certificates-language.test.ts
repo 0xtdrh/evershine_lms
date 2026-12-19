@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { certTitleIn, levelNameIn } from '@/lib/certificates/title'
+import { certTitleIn, isPaper, levelNameIn } from '@/lib/certificates/title'
 import { copiesOf, fieldLines, fieldText, inLanguage, LANGS, plainDesign, type PrintData, type TemplateDesign } from '@/lib/certificates/design'
 import { cleanDesign } from '@/lib/certificates/templates'
 import { cleanCertSettings } from '@/lib/certificates/settings'
@@ -34,6 +34,12 @@ describe('S890: certificate language', () => {
     expect(fieldLines('title', data, 'AR')).toEqual(['إتمام المستوى — Robotics'])
     expect(fieldText('levelName', data, 'BOTH')).toBe('Level 1 · المستوى 1')
     expect(fieldLines('trackName', data, 'EN')).toEqual([])
+  })
+  it('S1346: papers of the documents centre have a name in the language of the screen, and are not a moment to share', () => {
+    expect(certTitleIn('Generated BONAFIDE Document', 'ar')).toBe('إفادة قيد')
+    expect(certTitleIn('Generated ID CARD Document', 'en')).toBe('Student ID card')
+    expect(isPaper('Generated BONAFIDE Document')).toBe(true)
+    expect(isPaper('Robotics — Level Completion')).toBe(false)
   })
   it('free text in two languages', () => {
     const t = 'We certify {name} || نشهد أن {name}'

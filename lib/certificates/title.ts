@@ -23,6 +23,19 @@ export function levelNameIn(name: string, lang: TitleLang): string {
   return m ? `${lang === 'ar' ? 'المستوى' : 'Level'} ${m[1]}` : name
 }
 
+const PAPERS: Record<string, Record<TitleLang, string>> = {
+  'ID CARD': { ar: 'كارنيه الطالب', en: 'Student ID card' },
+  BIRTHDAY: { ar: 'شهادة عيد ميلاد', en: 'Birthday certificate' },
+  BONAFIDE: { ar: 'إفادة قيد', en: 'Enrolment letter' },
+  'RESULT CARD': { ar: 'كارت النتيجة', en: 'Result card' },
+  'PERFORMANCE CARD': { ar: 'كارت الأداء', en: 'Performance card' },
+  'STUDENT PROFILE': { ar: 'ملف الطالب', en: 'Student profile' },
+}
+/** A paper from the documents centre, not an achievement (nothing to show a friend). */
+/** The same rule for a database count of real certificates (S1349: papers are not achievements). */
+export const NOT_PAPER = { NOT: { AND: [{ title: { startsWith: 'Generated ' } }, { title: { endsWith: ' Document' } }] } }
+export const isPaper = (title: string) => /^Generated .+ Document$/.test(String(title ?? '').trim())
+
 /** [what the system writes, its Arabic, its English] — {1} = the captured name, {m} = the captured month, {n} = a number. */
 const KNOWN: [RegExp, (m: RegExpMatchArray, lang: TitleLang) => string][] = [
   // students
@@ -35,6 +48,8 @@ const KNOWN: [RegExp, (m: RegExpMatchArray, lang: TitleLang) => string][] = [
   [/^مدرّب الشهر(?: — (\d{4}-\d{2}))?$/, (m, l) => `${l === 'ar' ? 'مدرّب الشهر' : 'Instructor of the Month'}${m[1] ? ` — ${monthText(m[1], l)}` : ''}`],
   [/^شكر وتقدير — (\d+) (?:سنة|سنتين|سنين) مع TechNova$/, (m, l) => (l === 'ar' ? m[0] : `Appreciation — ${m[1]} ${m[1] === '1' ? 'year' : 'years'} with TechNova`)],
   [/^إتمام فترة التعيين بنجاح$/, (_m, l) => (l === 'ar' ? 'إتمام فترة التعيين بنجاح' : 'Onboarding Completed')],
+  // papers printed from the documents centre (S1346: the family read «Generated BONAFIDE Document»)
+  [/^Generated (ID CARD|BIRTHDAY|BONAFIDE|RESULT CARD|PERFORMANCE CARD|STUDENT PROFILE) Document$/, (m, l) => PAPERS[m[1]][l]],
   // a recorded course: «Course — Level 1»
   [/^(.+) — (Level \d+)$/, (m, l) => `${m[1]} — ${levelNameIn(m[2], l)}`],
 ]
