@@ -517,7 +517,7 @@ main()
 EOS
 DATABASE_URL="$URL" npx tsx scripts/e2e/.tmp-sec.ts >/dev/null 2>&1; rm -f scripts/e2e/.tmp-sec.ts
 SECJ=$(mktemp); login_jar sec@e2e.local E2eSec12345 "$SECJ" 10.0.0.95
-secapi() { curl -s -b "$SECJ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+secapi() { if [ -n "${3:-}" ]; then printf '%s' "$3" | curl -s -b "$SECJ" -X "$1" -H 'Content-Type: application/json' --data-binary @- "$B$2"; else curl -s -b "$SECJ" -X "$1" "$B$2"; fi; }
 R=$(secapi POST /api/discounts "{\"discountTypeId\":\"$T_APPR\",\"studentId\":\"$SOLO\",\"reason\":\"needs ok\"}")
 A_APPR=$(echo "$R" | jq_ "d['data']['assignment']['id']")
 check "secretary: discount needing approval goes PENDING" "$(echo "$R" | jq_ "d['data']['assignment']['status']")" "PENDING"
@@ -7533,7 +7533,7 @@ check "EV17: the family that came rates the closed event once (2 = a complaint f
 TJEV=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJEV" 10.0.151.9
 TPLS=$(api GET /api/event-templates)
 TTW=$(echo "$TPLS" | jq_ "[t['id'] for t in d['data'] if t['key']=='trial-workshop'][0]")
-check "EV18: the ready templates are seeded once (25, all drafts); an instructor cannot make a template" "$(echo "$TPLS" | jq_ "(len(d['data']) >= 24, all(t['status']=='DRAFT' for t in d['data']))")/$(api GET /api/event-templates >/dev/null; M "SELECT COUNT(*) FROM EventTemplate WHERE builtIn=1")/$(curl -s -b "$TJEV" -X POST -H 'Content-Type: application/json' -d '{"kind":"WORKSHOP","titleEn":"Mine","titleAr":"بتاعي"}' $B/api/event-templates | jq_ "d['error']['code']")" "(True, True)/25/FORBIDDEN"
+check "EV18: the ready templates are seeded once (43, all drafts); an instructor cannot make a template" "$(echo "$TPLS" | jq_ "(len(d['data']) >= 24, all(t['status']=='DRAFT' for t in d['data']))")/$(api GET /api/event-templates >/dev/null; M "SELECT COUNT(*) FROM EventTemplate WHERE builtIn=1")/$(curl -s -b "$TJEV" -X POST -H 'Content-Type: application/json' -d '{"kind":"WORKSHOP","titleEn":"Mine","titleAr":"بتاعي"}' $B/api/event-templates | jq_ "d['error']['code']")" "(True, True)/43/FORBIDDEN"
 check "EV19: a secretary cannot approve; a manager approves a template that has pieces, safety and a price" "$(secapi POST /api/event-templates/$TTW/status '{"status":"APPROVED"}' | jq_ "d['error']['code']")/$(api POST /api/event-templates/$TTW/status '{"status":"APPROVED"}' | jq_ "d['data']['status']")" "FORBIDDEN/APPROVED"
 EVTD=$(D 0)
 MK() { api POST /api/event-templates/$TTW/make "{\"date\":\"$1\",\"start\":\"20:00\",\"placeKind\":\"BRANCH\",\"campusId\":\"$ECAMP\",\"seats\":6,\"price\":120,\"publish\":true,\"invite\":false${2:-}}"; }
@@ -7546,9 +7546,8 @@ check "EV22: the door stays shut until the safety list is ticked (every line); t
 RUN=$(api GET /api/events/$EVT/run); PC=$(echo "$RUN" | jq_ "[r['id'] for r in list(d['data']['sheets'].values())[0] if r['kind']=='CHALLENGE'][0]")
 check "EV23: the run sheet times the pieces from the start (one sheet per age copy); a child's vote counts for the piece and its template" "$(echo "$RUN" | jq_ "(d['data']['bands'], list(d['data']['sheets'].values())[0][0]['from'])")/$(api POST /api/events/$EVT/vote "{\"pieceId\":\"$PC\"}" | jq_ "d['success']")/$(api GET /api/event-templates/$TTW | jq_ "d['data']['votes'].get('$PC')")" "(['4-6', '7-10'], '20:00')/True/1"
 check "EV24: «what we learned» is kept on the template for next time; the template's numbers count the event" "$(api POST /api/events/$EVT/lessons '{"text":"E2E: bring more batteries"}' | jq_ "d['success']")/$(api GET /api/event-templates/$TTW | jq_ "(d['data']['lessons'][-1]['text'], d['data']['stats']['events'], d['data']['stats']['came'])")" "True/('E2E: bring more batteries', 1, 1)"
-TIN=$(api GET /api/event-templates/$TTW | jq_ "json.dumps(d['data']['input'])")
-# a fresh secretary sign-in (the one from the start can be signed out by the security checks on the way)
-SECJ=$(mktemp); login_jar sec@e2e.local E2eSec12345 "$SECJ" 10.0.0.95
+# read as UTF-8: the Windows code page garbles the Arabic into broken characters the database refuses (INTERNAL_ERROR)
+TIN=$(api GET /api/event-templates/$TTW | PYTHONUTF8=1 jq_ "json.dumps(d['data']['input'])")
 check "EV25: a secretary's edit of an approved template sends it back to draft (version + 1); the event keeps its own copy" "$(secapi PUT /api/event-templates/$TTW "$TIN" | jq_ "d['success']")/$(M "SELECT CONCAT(status,'/',version) FROM EventTemplate WHERE id='$TTW'")/$(M "SELECT templateVer FROM Event WHERE id='$EVT'")" "True/DRAFT/2/1"
 check "EV26: copy a template, save an event as a template, and «help me choose» ranks by the goal" "$(api POST /api/event-templates/$TTW/copy | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EventTemplate WHERE \`key\` LIKE 'trial-workshop-%'")/$(api POST /api/events/$EVT/save-template | jq_ "d['success']")/$(api GET "/api/event-templates/choose?goal=INCOME&age=8" | jq_ "d['data'][0]['goal']")" "True/1/True/INCOME"
 EVDR=$(evnew 'E2E Draft' 5 "$(D 3)" '10:00' 0); EVDS=$(M "SELECT slug FROM Event WHERE id='$EVDR'")
