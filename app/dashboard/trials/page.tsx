@@ -162,7 +162,7 @@ function ChooseTeacher({ campusId, busy, onPick }: { campusId: string; busy: boo
 const PREFILL = 'tn_trial_prefill'
 const EMPTY = { childName: '', childDob: '', parentName: '', phone: '', campusId: '', levelId: '', classSectionId: '', teacherUserId: '', date: cairoToday(), time: '' }
 function AddTrial({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState(() => { try { return { ...EMPTY, ...(JSON.parse(sessionStorage.getItem(PREFILL) ?? '{}') as Partial<typeof EMPTY>) } } catch { return EMPTY } })
+  const [v, setV] = useState(() => { try { return { ...EMPTY, date: cairoToday(), ...(JSON.parse(sessionStorage.getItem(PREFILL) ?? '{}') as Partial<typeof EMPTY>) } } catch { return EMPTY } })
   useEffect(() => { sessionStorage.removeItem(PREFILL) }, [])
   const set = (k: keyof typeof v, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'campusId' ? { teacherUserId: '', classSectionId: '' } : {}), ...(k === 'levelId' ? { classSectionId: '' } : {}) }))
   const { data: o } = useQuery({ queryKey: ['trial-options', v.campusId, v.levelId], queryFn: () => fetchApi<Options>(`/api/trials/options?campusId=${v.campusId}&levelId=${v.levelId}`) })
