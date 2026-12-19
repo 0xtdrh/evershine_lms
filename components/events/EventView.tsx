@@ -11,22 +11,24 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L, useI18n } from '@/lib/i18n/client'
+import { browserLang, localizeMessage } from '@/lib/i18n/api-messages'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/ui/status-pill'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ask, askText } from '@/components/ui/confirm-dialog'
-import { ArrowRight, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
+import { ArrowRight, Eye, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
 import { EventEditor, type EditorValue } from './EventEditor'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, PLACE_TEXT, SOURCE_TEXT, STATUS_TEXT, dayText, money } from './labels'
 
 interface Day { id: string; date: string; start: string; end: string }
 interface Person { id: string; kind: string; name: string; studentId: string | null; days: string[]; pickedUp: boolean; stamped: boolean; certificateId: string | null }
-interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; people: Person[] }
+interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; rating: number | null; ratingNote: string | null; people: Person[] }
 interface Detail {
-  event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; managerName: string; team: (EditorValue['team'][number] & { name: string })[] }
+  event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; inviteOnly?: boolean; managerName: string; plan: unknown[] | null; safety: unknown[] | null; safetyDoneAt: string | null; lessons: string | null; templateId: string | null; team: (EditorValue['team'][number] & { name: string })[] }
   money: { income: number; billed: number } | null
+  ratings: { count: number; average: number | null; notes: { name: string; rating: number; note: string }[] }
   bookings: Booking[]
 }
 
@@ -35,7 +37,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/C
 export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   useI18n()
   const qc = useQueryClient()
-  const { can } = useMyPermissions()
+  const { can, role } = useMyPermissions()
   const key = ['event', id]
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<Detail>(`/api/events/${id}`) })
   const [editing, setEditing] = useState(false)
@@ -64,6 +66,16 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
 
   const scan = async () => {
     if (!ticket.trim()) return
+    // S1332: a student card (TN-QR-… or its /card/ link) = came + this event's passport stamp
+    if (/(^|\/card\/)(tn|esa)-qr-/i.test(ticket.trim())) {
+      try {
+        const r = await fetchApi<{ student: string; already: boolean }>(`/api/events/${id}/stamp`, { method: 'POST', body: JSON.stringify({ code: ticket.trim() }) })
+        notify.success(r.already ? L(`${r.student} has the stamp already`, `${r.student} واخد الختم بالفعل`) : L(`✓ ${r.student}: came + the event stamp`, `✓ ${r.student}: حضر + ختم الفعالية`))
+        setTicket('')
+        refresh()
+      } catch (err) { notify.error(err instanceof Error ? err.message : String(err)) }
+      return
+    }
     try {
       const r = await fetchApi<{ name: string; people: { name: string }[]; unpaid: number }>('/api/events/checkin', { method: 'POST', body: JSON.stringify({ ticket }) })
       notify.success(`✓ ${r.name}: ${r.people.map((p) => p.name).join('، ')}`)
@@ -82,9 +94,10 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           <div className="min-w-0">
             <p className="text-xs text-slate-500">{KIND_ICON[e.kind]} {KIND_TEXT()[e.kind]} · {PLACE_TEXT()[e.placeKind]}</p>
             <h2 className="text-lg font-bold text-slate-900">{L(e.titleEn, e.titleAr)}</h2>
+            {e.inviteOnly && <p className="text-xs font-semibold text-violet-700">{L('Invite only — a waiting-list workshop (answers and invites are on the waiting-list page)', 'بالدعوة بس — ورشة قائمة الانتظار (الدعوات والردود في صفحة قائمة الانتظار)')}</p>}
             <p className="text-sm text-slate-600">{e.days.map((d) => `${dayText(d.date)} ${d.start}–${d.end}`).join(' · ')}</p>
             {e.managerName && <p className="text-xs text-slate-500">{L('Manager', 'المسؤول')}: {e.managerName}</p>}
-            {e.cancelReason && <p className="text-xs text-rose-700">{L('Cancelled', 'اتلغت')}: {e.cancelReason}</p>}
+            {e.cancelReason && <p className="text-xs text-rose-700">{L('Cancelled', 'اتلغت')}: {e.cancelReason === 'WAITING_WORKSHOP_CANCELLED' ? L('the waiting-list workshop was cancelled', 'ورشة قايمة الانتظار اتلغت') : localizeMessage(e.cancelReason, browserLang())}</p>}
           </div>
           <StatusPill status={e.status === 'PUBLISHED' ? 'ACTIVE' : e.status === 'DRAFT' ? 'PENDING' : e.status === 'DONE' ? 'DONE' : 'CANCELLED'}>{STATUS_TEXT()[e.status]}</StatusPill>
         </div>
@@ -94,14 +107,24 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           <Num label={L('Came', 'حضروا')} value={String(came)} />
           {data.money && <Num label={L('Money in', 'الفلوس اللي دخلت')} value={money(data.money.income)} />}
         </div>
+        {data.ratings.count > 0 && (
+          <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm">
+            <p className="font-medium text-amber-900">{L(`Families' rating: ${data.ratings.average} / 5 (${data.ratings.count})`, `تقييم العيلات: ${data.ratings.average} / 5 (${data.ratings.count})`)}</p>
+            {data.ratings.notes.map((n, i) => <p key={i} className="mt-1 text-xs text-slate-700"><b>{n.name}</b> ({n.rating}/5): {n.note}</p>)}
+          </div>
+        )}
+        {e.status === 'DONE' && <Lessons id={id} initial={e.lessons} editable={can('events', 'update')} onSaved={refresh} />}
         <div className="mt-3 flex flex-wrap gap-2">
           {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
-          {(e.status === 'DRAFT' || live) && can('events', 'update') && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
+          {(e.status === 'DRAFT' || live) && can('events', 'update') && role !== 'TEACHER' && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
           {live && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(link); notify.success(L('Booking link copied', 'لينك الحجز اتنسخ')) }}><Copy className="me-1 h-4 w-4" /> {L('Copy the booking link', 'انسخ لينك الحجز')}</Button>}
           {live && can('events', 'update') && <Button size="sm" variant="outline" onClick={async () => { if (await ask(L('Tell the families whose children fit this event (age and place)? Once per event.', 'تبلّغ العيلات اللي أولادهم مناسبين للفعالية (السن والمكان)؟ مرة واحدة بس لكل فعالية.'))) act.mutate({ url: `/api/events/${id}/invite` }, { onSuccess: (r) => notify.success(L(`Sent to the families of ${r.children} children`, `اتبعت لعيلات ${r.children} طفل`)) }) }}><Megaphone className="me-1 h-4 w-4" /> {L('Tell the families', 'بلّغ العيلات')}</Button>}
           {live && <a href={`/api/public/events/${e.slug}/ics`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><CalendarPlus className="me-1 h-4 w-4" /> {L('Calendar file', 'ملف التقويم')}</a>}
           {live && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => setDesk(true)}><Plus className="me-1 h-4 w-4" /> {L('Book at the desk', 'احجز من المكتب')}</Button>}
           {live && ended && can('events', 'approve') && <Button size="sm" onClick={async () => { if (await ask(L('Close the event? Stamps and certificates go to every child who came, and the team pay is recorded. This cannot be undone.', 'تقفل الفعالية؟ الأختام والشهادات هتروح لكل طفل حضر، وأجر الفريق هيتسجل. ده مايترجعش.'))) act.mutate({ url: `/api/events/${id}/close` }, { onSuccess: (r) => notify.success(L(`Closed: ${r.stamps} stamps, ${r.certificates} certificates`, `اتقفلت: ${r.stamps} ختم، ${r.certificates} شهادة`)) }) }}><Lock className="me-1 h-4 w-4" /> {L('Close the event', 'اقفل الفعالية')}</Button>}
+          {e.status === 'DRAFT' && <a href={`/e/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Eye className="me-1 h-4 w-4" /> {L('Preview as families see it', 'معاينة زي ما العيلات هتشوفها')}</a>}
+          {!!(e.plan?.length || e.safety?.length) && e.status !== 'CANCELLED' && <a href={`/dashboard/events/run?id=${id}`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><ListChecks className="me-1 h-4 w-4" /> {L('Run sheet of the day', 'جدول اليوم')}{e.safety?.length && !e.safetyDoneAt ? ' ⚠️' : ''}</a>}
+          {(live || e.status === 'DONE') && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => act.mutate({ url: `/api/events/${id}/save-template` }, { onSuccess: () => notify.success(L('Saved as a draft template (Templates tab)', 'اتحفظت كقالب مسودة (تاب القوالب)')) })}><LayoutTemplate className="me-1 h-4 w-4" /> {L('Save as a template', 'احفظها كقالب')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'delete') && <Button size="sm" variant="outline" className="text-rose-700" onClick={async () => { const reason = await askText(L('Why is it cancelled? Families are told and paid money goes back to their wallet.', 'ليه اتلغت؟ العيلات هتتبلّغ والفلوس المدفوعة هترجع للمحفظة.')); if (reason && reason.trim().length >= 3) act.mutate({ url: `/api/events/${id}/cancel`, body: { reason } }) }}><XCircle className="me-1 h-4 w-4" /> {L('Cancel the event', 'الغي الفعالية')}</Button>}
         </div>
       </section>
@@ -110,7 +133,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
           <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-emerald-900"><ScanLine className="h-4 w-4" /> {L('The door', 'الباب')}</p>
           <div className="flex gap-2">
-            <Input dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} placeholder={L('Scan the QR or type the ticket', 'امسح الـQR أو اكتب التذكرة')} />
+            <Input dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} placeholder={L('Scan the ticket, or a student card (stamp)', 'امسح التذكرة، أو كارنيه الطالب (للختم)')} />
             <Button onClick={scan}>{L('Check in', 'سجّل دخول')}</Button>
           </div>
         </section>
@@ -129,7 +152,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <b className="text-slate-900">{b.name}</b> <span dir="ltr" className="text-xs text-slate-500">{b.phone}</span>
+                <b className="text-slate-900">{b.name}</b> <span dir="ltr" className="text-xs text-slate-500">{b.phone}</span>{b.rating != null && <span className="ms-1 text-xs text-amber-700">★ {b.rating}</span>}
                 <p className="text-xs text-slate-500">{SOURCE_TEXT()[b.source] ?? b.source} · EV-{b.ticket}{b.photoConsent === false ? ` · ${L('no photos', 'من غير تصوير')}` : ''}</p>
               </div>
               <div className="flex flex-col items-end gap-1 text-xs">
@@ -225,5 +248,22 @@ function DeskBooking({ eventId, onClose, onDone }: { eventId: string; onClose: (
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** S1242 «what we learned»: written after the event, shown on its template next time. */
+function Lessons({ id, initial, editable, onSaved }: { id: string; initial: string | null; editable: boolean; onSaved: () => void }) {
+  const [text, setText] = useState(initial ?? '')
+  const save = useMutation({
+    mutationFn: () => fetchApi(`/api/events/${id}/lessons`, { method: 'POST', body: JSON.stringify({ text }) }),
+    onSuccess: () => { notify.success(L('Saved for next time', 'اتحفظت للمرة الجاية')); onSaved() },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-sky-50 p-3">
+      <p className="text-sm font-medium text-sky-900">{L('What did we learn? (shown on the template next time)', 'اتعلّمنا إيه؟ (هتظهر في القالب المرة الجاية)')}</p>
+      <textarea value={text} disabled={!editable} onChange={(x) => setText(x.target.value)} rows={2} maxLength={2000} className="w-full rounded-lg border border-slate-200 bg-white p-2 text-sm" />
+      {editable && <Button size="sm" variant="outline" disabled={save.isPending || text.trim().length < 3 || text === (initial ?? '')} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>}
+    </div>
   )
 }

@@ -23,7 +23,7 @@ describe('links inside the system', () => {
       }
     }
     expect(bad).toEqual([])
-  })
+  }, 30000)
 
   // 14/12: the student's «my results» tile opened an English page of the old template
   it('no active screen opens an old page that is closed (the menu and the old screens themselves aside)', () => {

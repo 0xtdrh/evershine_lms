@@ -52,5 +52,8 @@ export const workshopSchema = z.object({
   minutes: z.number().int().min(30).max(300),
   maxKids: z.number().int().min(1).max(50).nullable().optional(),
   note: z.string().trim().max(300).optional(),
-})
-export interface WorkshopInput { key: string; title: string; date: string; time: string; minutes: number; maxKids?: number | null; note?: string }
+  /** owner 18/12: the workshop may be online (the link goes to who said «coming») */
+  online: z.boolean().optional(),
+  meetingUrl: z.string().trim().url().max(500).optional().nullable().or(z.literal('')),
+}).refine((v) => !v.online || !!v.meetingUrl, { path: ['meetingUrl'], message: 'Write the meeting link · اكتب لينك الاجتماع' })
+export interface WorkshopInput { key: string; title: string; date: string; time: string; minutes: number; maxKids?: number | null; note?: string; online?: boolean; meetingUrl?: string | null }

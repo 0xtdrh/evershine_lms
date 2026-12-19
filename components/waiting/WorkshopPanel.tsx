@@ -47,7 +47,8 @@ export function WorkshopButton({ q }: { q: QueueDetail }) {
 }
 
 function WorkshopForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
-  const [v, setV] = useState({ title: '', date: '', time: '17:00', minutes: '90', maxKids: '', note: '' })
+  const [v, setV] = useState({ title: '', date: '', time: '17:00', minutes: '90', maxKids: '', note: '', meetingUrl: '' })
+  const [online, setOnline] = useState(false)
   const act = useWorkshop(onClose)
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value })
   const row = (label: string, input: React.ReactNode) => <label className="block space-y-1 text-sm font-medium"><span>{label}</span>{input}</label>
@@ -60,7 +61,7 @@ function WorkshopForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
         </DialogHeader>
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault()
-          act.mutate({ method: 'POST', body: { key: q.key, title: v.title, date: v.date, time: v.time, minutes: Number(v.minutes), maxKids: v.maxKids ? Number(v.maxKids) : null, note: v.note || undefined }, said: L('The families are invited', 'اتبعتت الدعوة للعائلات') })
+          act.mutate({ method: 'POST', body: { key: q.key, title: v.title, date: v.date, time: v.time, minutes: Number(v.minutes), maxKids: v.maxKids ? Number(v.maxKids) : null, note: v.note || undefined, online, meetingUrl: online ? v.meetingUrl : null }, said: L('The families are invited', 'اتبعتت الدعوة للعائلات') })
         }}>
           {row(L('Name', 'اسم الورشة'), <input className={field} required minLength={3} maxLength={80} value={v.title} onChange={set('title')} placeholder={L('e.g. Build your first robot', 'مثلاً: ابني أول روبوت ليك')} />)}
           <div className="grid grid-cols-2 gap-3">
@@ -69,6 +70,9 @@ function WorkshopForm({ q, onClose }: { q: QueueDetail; onClose: () => void }) {
             {row(L('Minutes', 'كام دقيقة'), <input type="number" inputMode="numeric" min={30} max={300} className={field} required value={v.minutes} onChange={set('minutes')} />)}
             {row(L('Seats (empty = no limit)', 'الأماكن (فاضي = من غير حد)'), <input type="number" inputMode="numeric" min={1} max={50} className={field} value={v.maxKids} onChange={set('maxKids')} />)}
           </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-5 w-5" checked={online} onChange={(e) => setOnline(e.target.checked)} />{L('Online workshop', 'ورشة أونلاين')}</label>
+          {online && row(L('Meeting link (reaches who says «coming»)', 'لينك الاجتماع (بيوصل للي يقول «جايين»)'), <input type="url" dir="ltr" className={field} required maxLength={500} value={v.meetingUrl} onChange={set('meetingUrl')} placeholder="https://meet.google.com/…" />)}
+          <p className="text-xs text-slate-500">{L('It is also an event: «coming» = a ticket, the door scans it, the stamp and the family rating work as for any event.', 'هتتعمل فعالية كمان: «جايين» = تذكرة، والباب بيمسحها، والختم وتقييم العيلة زي أي فعالية.')}</p>
           {row(L('A note for the families (optional)', 'ملاحظة للعائلات (اختياري)'), <input className={field} maxLength={300} value={v.note} onChange={set('note')} />)}
           <Button type="submit" className="h-11 w-full" disabled={act.isPending}>{act.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}{L('Invite them', 'ابعت الدعوة')}</Button>
         </form>
@@ -90,7 +94,8 @@ export function WorkshopPanel({ q, canEdit }: { q: QueueDetail; canEdit: boolean
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-semibold">{L('Workshop:', 'ورشة:')} {w.title}</h3>
-          <p className="text-sm text-slate-600">{dayText(w.date)} · {time12(w.time, L('en', 'ar') === 'ar')} · {L(`${w.minutes} minutes`, arCount(w.minutes, AR_NOUN.minute))}</p>
+          <p className="text-sm text-slate-600">{dayText(w.date)} · {time12(w.time, L('en', 'ar') === 'ar')} · {L(`${w.minutes} minutes`, arCount(w.minutes, AR_NOUN.minute))}{w.online ? ` · ${L('Online', 'أونلاين')}` : ''}</p>
+          {w.eventId && <a href={`/dashboard/events?id=${w.eventId}`} className="text-xs font-semibold text-indigo-700 underline">{L('Open its event (tickets, run sheet, close)', 'افتح الفعالية بتاعتها (التذاكر، جدول اليوم، القفل)')}</a>}
         </div>
         <StatusPill tone={count(true) ? 'good' : 'wait'}>{w.maxKids ? L(`${count(true)} of ${w.maxKids} coming`, `${count(true)} من ${w.maxKids} جايين`) : L(`${count(true)} coming`, `${count(true)} جايين`)}</StatusPill>
       </div>

@@ -3928,6 +3928,10 @@ model WaitingWorkshop {
   cancelledAt DateTime?
   createdById String    @db.VarChar(40)
   createdAt   DateTime  @default(now())
+  /// owner 18/12: the workshop is an invite-only Event (ticket, door, stamp, certificate, rating); null = made before that
+  eventId     String?   @db.VarChar(40)
+  /// online workshop: the link reaches the families who said «coming» (on their events page)
+  online      Boolean   @default(false)
 
   guests WaitingWorkshopGuest[]
 
@@ -8399,6 +8403,17 @@ model Event {
   managerUserId String?   @db.VarChar(40)
   /// where it came from: WAITING_WORKSHOP:<id> (the old waiting-list workshop), TEMPLATE:<id> later
   sourceKey     String?   @db.VarChar(80)
+  /// only invited children book it (a waiting-list workshop): hidden from families, the website and the public page
+  inviteOnly    Boolean   @default(false)
+  /// batch 2: made from this template (its version then) + its pieces copied (the run sheet), the safety list ticked before the start
+  templateId    String?   @db.VarChar(40)
+  templateVer   Int?
+  plan          Json?
+  safety        Json?
+  safetyDoneAt  DateTime?
+  safetyDoneBy  String?   @db.VarChar(40)
+  /// «what we learned» written after the event (S1242), also kept on the template
+  lessons       String?   @db.Text
   /// the booking form made for the public link (lib/forms), null until made
   formId        String?   @db.VarChar(40)
   /// stamps / certificates were given (once)
@@ -8417,6 +8432,7 @@ model Event {
 
   @@index([status, campusId])
   @@index([sourceKey])
+  @@index([templateId])
 }
 
 model EventDay {
@@ -8503,6 +8519,10 @@ model EventBooking {
   /// reminders sent (24 h / 3 h), so each is sent once
   remind24At    DateTime?
   remind3At     DateTime?
+  /// the family's rating after the event (1-5), once; ≤ 2 opens a complaint
+  rating        Int?      @db.TinyInt
+  ratingNote    String?   @db.VarChar(500)
+  ratedAt       DateTime?
 
   event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   attendees EventAttendee[]
@@ -8593,4 +8613,54 @@ model TrialLesson {
   @@index([campusId, date])
   @@index([teacherUserId, status])
   @@index([status])
+}
+
+/// Event templates (batch 2, docs/design-events.md S1251–S1263): pieces on a timeline, age copies, plan B, safety, costs, kit, preparation.
+/// lib/events/template-rules.ts (pure) + template-engine.ts. Editing a template raises `version`; events keep their own copy (Event.plan).
+model EventTemplate {
+  id          String    @id @default(cuid())
+  key         String    @unique @db.VarChar(60)
+  kind        String    @db.VarChar(16)
+  /// DRAFT | APPROVED | ARCHIVED (S1261: a draft by anyone, approved by a manager)
+  status      String    @default("DRAFT") @db.VarChar(9)
+  version     Int       @default(1)
+  titleEn     String    @db.VarChar(120)
+  titleAr     String    @db.VarChar(120)
+  summaryEn   String?   @db.Text
+  summaryAr   String?   @db.Text
+  /// NEW_STUDENTS | INCOME | NAME | OUR_STUDENTS
+  goal        String    @default("NEW_STUDENTS") @db.VarChar(13)
+  /// ANY | RAMADAN | MIDYEAR | SUMMER | BACK_TO_SCHOOL | WINTER (S1258)
+  season      String    @default("ANY") @db.VarChar(14)
+  ageFrom     Int?
+  ageTo       Int?
+  seats       Int?
+  price       Decimal?  @db.Decimal(10, 2)
+  /// the body: pieces, planB, safety, costs, kit, prep (templateSchema)
+  body        Json
+  certificate Boolean   @default(false)
+  stamp       Boolean   @default(true)
+  /// «what we learned» from its events [{at, eventId, by, text}] (S1242)
+  lessons     Json?
+  /// one of the ready templates written by the system (seeded once)
+  builtIn     Boolean   @default(false)
+  copiedFrom  String?   @db.VarChar(40)
+  approvedBy  String?   @db.VarChar(40)
+  approvedAt  DateTime?
+  createdById String    @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+}
+
+/// S1262: a child taps the piece he liked most at the exit (tablet), one vote per child per event.
+model EventPieceVote {
+  id         String   @id @default(cuid())
+  eventId    String   @db.VarChar(40)
+  pieceId    String   @db.VarChar(24)
+  attendeeId String?  @db.VarChar(40)
+  createdAt  DateTime @default(now())
+
+  @@index([eventId])
 }
