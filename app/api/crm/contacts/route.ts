@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
   if (error) return error
   try {
     const v = newSchema.parse(await req.json())
+    // S1322: a new file goes into one of the person's own branches
+    if (v.campusId) await (await import('@/lib/crm/engine')).mayPlaceAt(user!, v.campusId)
     const id = await touchContact({ kind: v.kind, name: v.name, orgName: v.orgName ?? null, phone: v.phone, email: v.email || null, campusId: v.campusId ?? null, source: v.source || 'STAFF', byUserId: user!.id, event: v.note ? { kind: 'NOTE', note: v.note } : undefined })
     if (!id) return fail(new (await import('@/lib/crm/engine')).CrmError('INVALID', 'Write a valid mobile · اكتب موبايل صحيح'))
     return createdResponse({ id })

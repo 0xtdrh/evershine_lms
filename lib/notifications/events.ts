@@ -110,6 +110,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'INSTALLMENT_DUE', label: 'Instalment reminder', description: 'Batch B 5/12: a part of an instalment invoice is due in a few days (reminder only — lessons are never locked)', audience: 'PARENT' },
   { key: 'BULK_MESSAGE', label: 'Message from the branch', description: 'Batch B 5/12: a message staff sent to a list of families (group, branch, late invoices, absent today, waiting list)', audience: 'PARENT' },
   { key: 'GUARANTEE_ASK', label: 'How was the first session?', description: 'Item 6-7: after the child’s first session the family answers happy / need a change / not happy (first-session guarantee)', audience: 'PARENT' },
+  { key: 'TRIAL_ASSIGNED', label: 'Trial lesson for you', description: 'S1287: an instructor is given a trial lesson — answer the 3 questions after it', audience: 'STAFF' },
+  { key: 'TRIAL_FILLED', label: 'Trial report ready / opened', description: 'S1287: the instructor answered (send the report) or the family opened it (a good time to call)', audience: 'STAFF' },
   { key: 'GUARANTEE_STAFF', label: 'First-session guarantee', description: 'Staff: a family is not happy after the first session (refund to decide) or asks for a change', audience: 'STAFF' },
   { key: 'GIFT_COURSE', label: 'Gift course', description: 'Item 6-7: a new family asked for the gift course, or a child finished it and got a discount code', audience: 'PARENT' },
   { key: 'BOOKING_NEW', label: 'New course booking', description: 'Office: a family booked a course from its account (or a booking waits for approval)', audience: 'STAFF' },

@@ -172,6 +172,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Who Saw What',    href: '/dashboard/admin/sensitive-log',    icon: DatabaseBackup,  roles: ['SUPER_ADMIN'] },
   { name: 'Track & Placement Tests', href: '/dashboard/tests',     icon: ListChecks,      roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['tests', 'read']] },
   { name: 'Quick Registration', href: '/dashboard/register',     icon: UserCheck,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['family_accounts', 'create']] },
+  { name: 'Trial Lessons',   href: '/dashboard/trials',       icon: Sparkles,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'TEACHER'], perm: [['trial_lessons', 'read']] },
   { name: 'Customer Follow-up', href: '/dashboard/crm',          icon: PhoneCall,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['crm', 'read']] },
   { name: 'Admissions',      href: '/dashboard/admissions',   icon: ClipboardCheck,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['admissions', 'read']] },
   { name: 'Forms',           href: '/dashboard/forms',        icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['forms', 'read']] },

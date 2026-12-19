@@ -538,6 +538,7 @@ interface PendingProofInvoice {
   paidAmount: string | number
   status: string
   proofUrl: string | null
+  proofDeclaredAmount?: string | number | null
   proofRemarks: string | null
   proofUploadedAt: string | null
   proofStatus: string | null
@@ -568,12 +569,12 @@ function PaymentProofsTab() {
   })
 
   const actionMutation = useMutation({
-    mutationFn: async ({ invoiceId, action, remarks, paidAmount }: {
-      invoiceId: string; action: string; remarks?: string; paidAmount?: number
+    mutationFn: async ({ invoiceId, action, remarks, paidAmount, seenProofUrl }: {
+      invoiceId: string; action: string; remarks?: string; paidAmount?: number; seenProofUrl?: string
     }) =>
       fetchApi<{ paymentId?: string; receiptNumber?: string } | null>(`/api/accountant/fees/invoices/${invoiceId}/proof`, {
         method: 'PATCH',
-        body: JSON.stringify({ action, remarks, paidAmount }),
+        body: JSON.stringify({ action, remarks, paidAmount, seenProofUrl }),
       }),
     onSuccess: (res) => {
       if (actionType === 'APPROVE' && res?.paymentId) {
@@ -611,11 +612,17 @@ function PaymentProofsTab() {
       return
     }
     const paidNum = paidAmountStr ? parseFloat(paidAmountStr) : undefined
+    // S1314: the amount on the receipt is needed when the parent did not write one
+    if (actionType === 'APPROVE' && !(paidNum && paidNum > 0) && !Number(selectedProof.proofDeclaredAmount ?? 0)) {
+      notify.error(L('Write the amount on the receipt', 'اكتب المبلغ اللي في الإيصال'))
+      return
+    }
     actionMutation.mutate({
       invoiceId: selectedProof.id,
       action: actionType,
       remarks: actionRemarks.trim() || undefined,
       paidAmount: paidNum && paidNum > 0 ? paidNum : undefined,
+      seenProofUrl: selectedProof.proofUrl ?? undefined,
     })
   }
 
@@ -803,7 +810,9 @@ function PaymentProofsTab() {
                   max={Number(selectedProof.totalAmount) - Number(selectedProof.paidAmount)}
                 />
                 <p className="text-[11px] text-slate-500">
-                  {L('Leave as full amount for complete payment. Enter lesser amount for partial payment.', 'سيبه بالمبلغ كله لو وصل كامل، أو اكتب أقل لو وصل جزء.')}
+                  {Number(selectedProof.proofDeclaredAmount ?? 0) > 0
+                    ? L(`The parent wrote ${Number(selectedProof.proofDeclaredAmount)} EGP — leave it blank to use it, or write what really arrived.`, `ولي الأمر كتب ${Number(selectedProof.proofDeclaredAmount)} ج.م — سيبه فاضي ويتاخد، أو اكتب اللي وصل فعلًا.`)
+                    : L('Required: the parent wrote no amount — write what is on the receipt.', 'لازم: ولي الأمر ماكتبش مبلغ — اكتب اللي في الإيصال.')}
                 </p>
               </div>
             )}

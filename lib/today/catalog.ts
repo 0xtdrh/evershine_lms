@@ -10,7 +10,7 @@ import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export const TASK_KEYS = [
   // office / managers
-  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'communityToReview', 'workMine', 'workTeamLate', 'staffContractsEnding', 'accessReviewDue', 'backupCheckDue', 'certificatesToApprove', 'deskFixList', 'buildPhotos', 'pickupWaiting', 'idCardsToDo', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'groupsAtRisk', 'gatheringsDue', 'periodTimesMissing', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'eventsUnpaid', 'eventsToClose', 'eventGuestsHot', 'eventGuestsToSend', 'eventSeason', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
+  'admissions', 'crmLate', 'crmMine', 'crmTasks', 'crmAtRisk', 'crmOffersAnswered', 'guaranteeToDecide', 'trialsToFill', 'trialsToSend', 'trialsNoTeacher', 'communityToReview', 'workMine', 'workTeamLate', 'staffContractsEnding', 'accessReviewDue', 'backupCheckDue', 'certificatesToApprove', 'deskFixList', 'buildPhotos', 'pickupWaiting', 'idCardsToDo', 'leads', 'formAnswers', 'formAnswersMine', 'familiesNoChild', 'studentsAwaitingPayment', 'groupsBelowMinimum', 'groupsAtRisk', 'gatheringsDue', 'periodTimesMissing', 'recordedNotWatching', 'bookingsToReview', 'bookingsUnpaid', 'eventsUnpaid', 'eventsToClose', 'eventGuestsHot', 'eventGuestsToSend', 'eventSeason', 'followUps', 'proofs', 'topUps', 'withdrawals', 'refunds', 'paymentVoids', 'reportsNotRated', 'discounts', 'excuses',
   'complaintsLate', 'complaintsMine', 'absenceRequests', 'noSubstitute', 'leaves', 'missingAttendance',
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingReady', 'waitingCalls', 'waitingList', 'overdueInvoices', 'lessonsLocked', 'lateInstallments', 'birthdays',
   // partners / learning
@@ -40,6 +40,9 @@ export const TASKS: TaskDef[] = [
   { key: 'crmLate', en: 'Contacts nobody called in time', ar: 'عملاء ماحدش كلّمهم في المعاد', href: '/dashboard/crm?late=1', urgent: true, perm: ['crm', 'approve'] },
   { key: 'crmMine', en: 'New contacts given to you — call them', ar: 'عملاء جداد متوزّعين عليك — كلّمهم', href: '/dashboard/crm?owner=me', urgent: true, perm: ['crm', 'update'] },
   { key: 'crmTasks', en: 'Customer tasks due', ar: 'مهام عملاء مطلوبة', href: '/dashboard/crm?owner=me', urgent: false, perm: ['crm', 'update'] },
+  { key: 'trialsToFill', en: 'Trial lessons: answer the 3 questions', ar: 'حصص تجريبية: جاوب الـ 3 أسئلة', href: '/dashboard/trials?status=BOOKED', urgent: true, perm: ['trial_lessons', 'read'] },
+  { key: 'trialsToSend', en: 'Trial reports ready — send them to the families', ar: 'تقارير حصص تجريبية جاهزة — ابعتها للأهل', href: '/dashboard/trials?status=TO_SEND', urgent: true, perm: ['trial_lessons', 'update'] },
+  { key: 'trialsNoTeacher', en: 'Trial lessons with no instructor yet', ar: 'حصص تجريبية من غير مدرب — حدد المدرب', href: '/dashboard/trials?status=NO_TEACHER', urgent: true, perm: ['trial_lessons', 'update'] },
   { key: 'guaranteeToDecide', en: 'Not happy after the first session — decide the refund', ar: 'مش مبسوطين بعد أول حصة — قرّر الاسترداد', href: '/dashboard/guarantee', urgent: true, perm: ['guarantee', 'approve'] },
   { key: 'communityToReview', en: 'Community: what students wrote, to review', ar: 'المجتمع: كتابة طلاب مستنية مراجعتك', href: '/dashboard/community?tab=review', perm: ['community', 'update'] },
   { key: 'workMine', en: 'Your tasks for today (and late ones)', ar: 'مهامك النهارده (والمتأخرة)', href: '/dashboard/work' },

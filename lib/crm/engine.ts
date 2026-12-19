@@ -18,6 +18,13 @@ import { logContact, staffNames } from '@/lib/contacts/contact-log'
 import { DEFAULT_HOURS, addWorkingHours, interest, nextStep, stageOf, workOrder, type EventKind, type JourneyEvent, type WorkHours } from './journey'
 
 type User = { id: string; role: string }
+/** S1322: a customer file is put only in a branch this person works in; «no branch» (seen by everyone) needs all places. */
+export async function mayPlaceAt(user: { id: string; role: string }, campusId: string | null | undefined) {
+  const p = await loadPlaces(user)
+  if (p.all) return
+  if (!campusId || !p.campusIds.includes(campusId)) throw new CrmError('INVALID', 'Choose one of your branches · اختار فرع من فروعك')
+}
+
 export class CrmError extends Error {
   constructor(public code: 'NOT_FOUND' | 'INVALID', message: string) { super(message) }
 }
@@ -293,6 +300,8 @@ export async function act(user: User, id: string, a: ActionInput) {
       await prisma.crmTask.updateMany({ where: { id: a.taskId, contactId: id }, data: { doneAt: now } })
       break
     case 'EDIT':
+      // S1322: a file moves only to a branch the person works in (no branch = everyone sees it: all-places staff only)
+      if (a.campusId !== undefined) await mayPlaceAt(user, a.campusId)
       await prisma.crmContact.update({ where: { id }, data: {
         ...(a.name ? { name: a.name.slice(0, 160) } : {}), ...(a.orgName !== undefined ? { orgName: a.orgName } : {}), ...(a.email !== undefined ? { email: a.email } : {}),
         ...(a.kind && (KINDS as readonly string[]).includes(a.kind) ? { kind: a.kind } : {}), ...(a.campusId !== undefined ? { campusId: a.campusId } : {}), ...(a.note !== undefined ? { note: a.note } : {}),

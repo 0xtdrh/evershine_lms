@@ -2398,6 +2398,9 @@ model ClassSection {
   maxStudents               Int?
   /// Partners part 1 (2026-10-16): this group's own cycle price (wins over the place price and the level price); null = none
   priceOverride             Decimal?          @db.Decimal(10, 2)
+  /// S1315 (18/12): the next month's group made by «continue next month» (set right after it is made) — a close that stopped
+  /// half-way continues from it instead of making a second group with second invoices. Plain id, no FK.
+  advancedToId              String?   @db.VarChar(40)
   /// Partners part 1: a class taught WITHOUT student names (e.g. a nursery class): number of children; null = a normal named group
   unnamedHeadcount          Int?
   /// LMS (L1): the curriculum version this group follows (pinned when it starts; null = newest published)
@@ -8642,6 +8645,48 @@ model GuestPassport {
   @@index([guardianId])
   @@index([kind, readyAt])
   @@index([studentId])
+}
+
+/// S1287 (owner 18/12): a trial lesson — booked by the desk, the instructor answers 3 questions after it, the system suggests the
+/// level + a group with a free seat, and the family gets a report link (/trial/<token>) with a «book» button. Plain ids, no FK.
+model TrialLesson {
+  id                String    @id @default(cuid())
+  childName         String    @db.VarChar(80)
+  /// YYYY-MM-DD (optional; the age helps the suggestion)
+  childDob          String?   @db.VarChar(10)
+  parentName        String?   @db.VarChar(80)
+  phone             String    @db.VarChar(20)
+  crmContactId      String?   @db.VarChar(40)
+  campusId          String    @db.VarChar(40)
+  /// the level the child tries
+  levelId           String    @db.VarChar(40)
+  /// optional: a real group the child sits in for the trial
+  classSectionId    String?   @db.VarChar(40)
+  teacherUserId     String?   @db.VarChar(40)
+  /// YYYY-MM-DD + HH:MM (Cairo)
+  date              String    @db.VarChar(10)
+  time              String?   @db.VarChar(5)
+  /// BOOKED | DONE | NO_SHOW | CANCELLED
+  status            String    @default("BOOKED") @db.VarChar(9)
+  /// the instructor's 3 answers: fit STRONG | RIGHT | EASIER, enjoy 1-3, strength = one sentence for the parent
+  fit               String?   @db.VarChar(6)
+  enjoy             Int?
+  strength          String?   @db.Text
+  staffNote         String?   @db.Text
+  suggestedLevelId  String?   @db.VarChar(40)
+  suggestedGroupId  String?   @db.VarChar(40)
+  filledById        String?   @db.VarChar(40)
+  filledAt          DateTime?
+  tokenHash         String?   @unique @db.VarChar(64)
+  sentAt            DateTime?
+  openedAt          DateTime?
+  createdById       String    @db.VarChar(40)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([campusId, date])
+  @@index([teacherUserId, status])
+  @@index([status])
 }
 
 /// Event templates (batch 2, docs/design-events.md S1251–S1263): pieces on a timeline, age copies, plan B, safety, costs, kit, preparation.

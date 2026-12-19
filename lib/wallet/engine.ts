@@ -284,10 +284,16 @@ export async function rejectTopUp(topUpId: string, userId: string, reason?: stri
 
 /** Paymob callback for a wallet top-up (kind TOPUP), already verified. */
 export async function onlineTopUpPaid(online: { id: string; studentId: string; amount: Prisma.Decimal; fee: Prisma.Decimal; createdById: string }, txnId: string) {
-  const row = await retryTx((tx) =>
-    createApprovedTopUp(tx, { studentId: online.studentId, amount: Number(online.amount), fee: Number(online.fee), method: 'Online (Paymob)', source: 'ONLINE', transactionId: txnId, userId: online.createdById })
-  )
-  await prisma.onlinePayment.update({ where: { id: online.id }, data: { status: 'PAID', providerTxnId: txnId, topUpId: row.id } })
+  // S1318: «paid» is claimed in the SAME transaction as the money — a crash between two steps (or Paymob calling twice)
+  // can never credit the wallet twice
+  const row = await retryTx(async (tx) => {
+    const claim = await tx.onlinePayment.updateMany({ where: { id: online.id, status: { not: 'PAID' } }, data: { status: 'PAID', providerTxnId: txnId } })
+    if (claim.count !== 1) return null
+    const r = await createApprovedTopUp(tx, { studentId: online.studentId, amount: Number(online.amount), fee: Number(online.fee), method: 'Online (Paymob)', source: 'ONLINE', transactionId: txnId, userId: online.createdById })
+    await tx.onlinePayment.update({ where: { id: online.id }, data: { topUpId: r.id } })
+    return r
+  })
+  if (!row) return { already: true as const }
   const after = await afterTopUp(online.studentId, row.id, Number(online.amount), online.createdById, { promo: true })
   return { topUpId: row.id, topUpNumber: row.topUpNumber, ...after }
 }
