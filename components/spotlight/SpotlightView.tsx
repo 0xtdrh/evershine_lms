@@ -56,7 +56,7 @@ export function Countdown({ to }: { to: string }) {
   const ms = Math.max(0, new Date(to).getTime() - now)
   const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000), s = Math.floor((ms % 60_000) / 1000)
   const two = (n: number) => String(n).padStart(2, '0')
-  return <span className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-0.5 font-mono text-xs tabular-nums" dir="ltr">⏳ {d > 0 ? <span dir="auto">{L(`${d} days`, `${arCount(d, AR_NOUN.day)}`)}</span> : null}{d > 0 ? ' ' : ''}{two(h)}:{two(m)}:{two(s)}</span>
+  return <span className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-0.5 text-xs tabular-nums" dir="ltr">⏳ {d > 0 ? <span dir="auto">{L(`${d} days`, `${arCount(d, AR_NOUN.day)}`)}</span> : null}{d > 0 ? ' ' : ''}{two(h)}:{two(m)}:{two(s)}</span>
 }
 
 const txt = (s: Spot, k: 'title' | 'text' | 'button') => {
@@ -76,8 +76,7 @@ export function SpotlightBar({ placement = 'DASH_BAR' }: { placement?: 'DASH_BAR
     <div className="mb-3 space-y-2">
       {list.map((s) => (
         <div key={s.id} className={`flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2.5 text-sm shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-2 ${TONE[s.tone]?.bar ?? TONE.INDIGO.bar}`} role="status">
-          {s.emoji && <span className="text-lg">{s.emoji}</span>}
-          <span className="min-w-0 flex-1"><b>{txt(s, 'title')}</b>{txt(s, 'title') && txt(s, 'text') ? ' — ' : ''}{txt(s, 'text')}</span>
+          <span className="min-w-0 flex-1 basis-full sm:basis-0">{s.emoji && <span className="me-1.5 text-lg">{s.emoji}</span>}<b>{txt(s, 'title')}</b>{txt(s, 'title') && txt(s, 'text') ? ' — ' : ''}{txt(s, 'text')}</span>
           {s.countdownTo && <Countdown to={s.countdownTo} />}
           {s.href && txt(s, 'button') && <a href={s.href} onClick={() => mark(s.id, 'CLICK')} className="inline-flex min-h-9 items-center rounded-xl bg-white/90 px-3 font-semibold text-slate-900">{txt(s, 'button')}</a>}
           {s.hideMode === 'CLICK' && <button type="button" aria-label={L('Close', 'اقفل')} onClick={() => { mark(s.id, 'CLOSE'); setHidden((h) => [...h, s.id]); qc.invalidateQueries({ queryKey: ['spotlight', placement] }) }} className="rounded-full p-1 opacity-80 hover:opacity-100"><X className="h-4 w-4" /></button>}

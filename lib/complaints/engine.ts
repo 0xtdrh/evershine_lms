@@ -23,7 +23,7 @@ import { DEADLINE_KINDS, SUPPORT_KINDS, supportStats, mergeSupportSettings, whoT
 
 /** S142: the old three + the support request types (TECH / MONEY / ADMIN). */
 export const COMPLAINT_KINDS = SUPPORT_KINDS
-export const COMPLAINT_TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
+export const COMPLAINT_TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'EVENT', 'OTHER'] as const
 export const COMPLAINT_STATUSES = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const
 export type ComplaintKind = SupportKind
 export type ComplaintTopic = (typeof COMPLAINT_TOPICS)[number]

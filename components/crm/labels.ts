@@ -16,6 +16,7 @@ export const OUTCOME_TEXT: Record<string, [string, string]> = {
 export const EVENT_TEXT: Record<string, [string, string, string]> = {
   FORM: ['Sent a form', 'بعتوا فورم', '📝'], VISIT: ['Visited', 'زاروا', '👀'], CALL: ['Call', 'مكالمة', '📞'], WHATSAPP: ['WhatsApp', 'واتساب', '💬'], REPLY: ['Showed interest', 'أظهروا اهتمام', '✨'],
   NOTE: ['Note', 'ملاحظة', '🗒️'], NOT_NOW: ['Not now', 'مش دلوقتي', '⏸️'], LOST: ['Not interested', 'مش مهتمين', '✖️'], REOPENED: ['Opened again', 'اتفتح تاني', '↩️'], ASSIGNED: ['Given to someone', 'اتوزّع', '👤'],
+  EVENT_CAME: ['Came to an event', 'حضروا فعالية', '🎉'],
   GIFT_START: ['Started the gift course', 'بدأوا الكورس الهدية', '🎁'], GIFT_DONE: ['Finished the gift course', 'خلّصوا الكورس الهدية', '🎁'], TEST_DONE: ['Took the test', 'عملوا الاختبار', '🧩'],
 }
 export const STATUS_TEXT: Record<string, [string, string]> = { OPEN: ['Open', 'مفتوح'], NOT_NOW: ['Not now', 'مش دلوقتي'], LOST: ['Not interested', 'مش مهتم'], WON: ['Joined', 'انضم'] }

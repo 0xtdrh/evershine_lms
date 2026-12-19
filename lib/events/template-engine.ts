@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { checkPermission } from '@/lib/rbac'
 import type { Who } from '@/lib/places/server'
+import { marketingOf } from './marketing-rules'
 import { EventsError, createEvent, eventFor, inviteFamilies, publishEvent } from './engine'
 import { EVENT_KINDS, sortDays } from './rules'
 import {
@@ -155,6 +156,13 @@ export async function setTemplateStatus(user: Who, id: string, status: 'APPROVED
   return { status }
 }
 
+/** S1256: the texts, the questions, the tags and the moments go with the template; what belonged to one date (offers' days, photos, the test) does not. */
+function kitForTemplate(raw: unknown) {
+  const { texts, headlineAr, headlineEn, tags, reel, friendPct, winBackPct, faq, moments } = marketingOf(raw)
+  const out = Object.fromEntries(Object.entries({ texts, headlineAr, headlineEn, tags, reel, friendPct, winBackPct, faq, moments }).filter(([, v]) => v !== undefined))
+  return Object.keys(out).length ? (out as object) : undefined
+}
+
 /** S1224: a good event → a new draft template (its pieces if it was made from one). */
 export async function saveEventAsTemplate(user: Who, eventId: string) {
   const e = await eventFor(user, eventId)
@@ -170,7 +178,7 @@ export async function saveEventAsTemplate(user: Who, eventId: string) {
     safety: (e.safety as TemplateInput['safety'] | null) ?? from?.safety ?? [], planB: from?.planB ?? [], costs: from?.costs, kit: from?.kit ?? [], prep: from?.prep ?? [],
     goal: from?.goal, season: from?.season,
   })
-  const t = await prisma.eventTemplate.create({ data: { ...columns(v), key: await freeKey(slug(e.titleEn)), copiedFrom: base?.id ?? null, createdById: user.id, lessons: e.lessons ? [{ at: new Date().toISOString(), eventId: e.id, by: user.id, text: e.lessons }] : undefined } })
+  const t = await prisma.eventTemplate.create({ data: { ...columns(v), key: await freeKey(slug(e.titleEn)), copiedFrom: base?.id ?? null, createdById: user.id, marketing: kitForTemplate(e.marketing), lessons: e.lessons ? [{ at: new Date().toISOString(), eventId: e.id, by: user.id, text: e.lessons }] : undefined } })
   return { id: t.id }
 }
 
@@ -192,7 +200,7 @@ export interface MakeInput {
 }
 
 /** hunt 18/12: the first person of that role who works in the event's place (online / outside: anyone of the role); else the manager. */
-async function assignee(role: string, campusId: string | null, managerId: string) {
+export async function assignee(role: string, campusId: string | null, managerId: string) {
   if (role === 'MANAGER') return managerId
   const list = await prisma.user.findMany({ where: { isActive: true, role: role as never }, select: { id: true, role: true }, orderBy: { createdAt: 'asc' }, take: 40 }).catch(() => [])
   if (!campusId) return list[0]?.id ?? managerId
@@ -255,7 +263,7 @@ export async function makeFromTemplate(user: Who, templateId: string, i: MakeInp
     days: [{ date: i.date, start: i.start, end: p.event.end }],
     prices: p.costing.price > 0 ? [{ who: 'CHILD', group: 'ANY', amount: p.costing.price }] : [],
   })
-  await prisma.event.update({ where: { id: made.id }, data: { templateId: t.id, templateVer: t.version, sourceKey: `TEMPLATE:${t.id}`, plan: v.pieces, safety: v.safety.length ? v.safety : undefined } })
+  await prisma.event.update({ where: { id: made.id }, data: { templateId: t.id, templateVer: t.version, sourceKey: `TEMPLATE:${t.id}`, plan: v.pieces, safety: v.safety.length ? v.safety : undefined, marketing: (t.marketing as object | null) ?? undefined } })
   let tasks = 0
   for (const [n, task] of p.prep.entries()) {
     try {

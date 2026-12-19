@@ -23,7 +23,7 @@ interface Perf {
   teacher: { id: string; name: string; campus: string }
   groups: { active: number; total: number; sessionsHeld: number; coveredAsSubstitute: number }
   attendance: { pct: number | null; records: number; absent: number }
-  ratings: { sessionFaces: { average: number | null; count: number; outOf: number }; parentsOnInstructor: { average: number | null; count: number; outOf: number } }
+  ratings: { sessionFaces: { average: number | null; count: number; outOf: number }; parentsOnInstructor: { average: number | null; count: number; outOf: number }; events?: { average: number | null; count: number; outOf: number } }
   renewal: { pct: number | null; yes: number; answered: number }
   complaints: { complaints: number; praise: number; suggestions: number }
   grading: { waiting: number; gradedInPeriod: number; averageHours: number | null }
@@ -51,6 +51,7 @@ function Detail({ p }: { p: Perf }) {
       <Stat label={L('Attendance of the groups', 'حضور الجروبات')} value={show(p.attendance.pct)} hint={L(`${p.groups.active} active groups · ${p.groups.sessionsHeld} sessions`, `${arCount(p.groups.active, AR_NOUN.group)} · ${arCount(p.groups.sessionsHeld, AR_NOUN.session)}`)} bad={p.attendance.pct != null && p.attendance.pct < 75} />
       <Stat label={L('Session ratings (faces)', 'تقييم الحصص (الوشوش)')} value={p.ratings.sessionFaces.average == null ? '—' : `${p.ratings.sessionFaces.average} / 4`} hint={`${p.ratings.sessionFaces.count} ${L('ratings', 'تقييم')}`} bad={p.ratings.sessionFaces.average != null && p.ratings.sessionFaces.average < 2.5} />
       <Stat label={L('Parents rate the instructor', 'أولياء الأمور بيقيّموا المدرب')} value={p.ratings.parentsOnInstructor.average == null ? '—' : `${p.ratings.parentsOnInstructor.average} / 5`} hint={`${p.ratings.parentsOnInstructor.count} ${L('surveys', 'استبيان')}`} bad={p.ratings.parentsOnInstructor.average != null && p.ratings.parentsOnInstructor.average < 3.5} />
+      {!!p.ratings.events?.count && <Stat label={L('Events he worked in', 'الفعاليات اللي اشتغل فيها')} value={`${p.ratings.events.average} / 5`} hint={`${p.ratings.events.count} ${L('ratings', 'تقييم')}`} bad={(p.ratings.events.average ?? 5) < 3.5} />}
       <Stat label={L('Renewal rate', 'نسبة التجديد')} value={show(p.renewal.pct)} hint={`${p.renewal.yes} / ${p.renewal.answered} ${L('answered yes', 'قالوا أيوه')}`} bad={p.renewal.pct != null && p.renewal.pct < 60} />
       <Stat label={L('Complaints / praise', 'شكاوى / شكر')} value={`${p.complaints.complaints} / ${p.complaints.praise}`} hint={`${p.complaints.suggestions} ${L('suggestions', 'اقتراح')}`} bad={p.complaints.complaints > 0} />
       <Stat label={L('Waiting to be graded', 'مستني تصحيح')} value={String(p.grading.waiting)} hint={`${L('average grading time', 'متوسط وقت التصحيح')} ${show(p.grading.averageHours, L(' h', ' ساعة'))}`} bad={p.grading.waiting > 10 || (p.grading.averageHours ?? 0) > 72} />

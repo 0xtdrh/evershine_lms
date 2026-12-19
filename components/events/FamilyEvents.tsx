@@ -15,15 +15,18 @@ import { Button } from '@/components/ui/button'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { StatusPill } from '@/components/ui/status-pill'
 import { ask } from '@/components/ui/confirm-dialog'
-import { CalendarPlus, Loader2, PartyPopper, Ticket } from 'lucide-react'
+import { CalendarPlus, Loader2, PartyPopper, Ticket, UserPlus } from 'lucide-react'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { InviteFriends } from './marketing/InviteFriends'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, money } from './labels'
 
 interface Ev {
   id: string; slug: string; kind: string; title: { en: string; ar: string }; description: { en: string | null; ar: string | null }; when: { en: string; ar: string }
   place: string; seatsLeft: number | null; waitingList: boolean; photoRule: string; terms: { en: string | null; ar: string | null }; cancelHours: number; adultPrice: number
+  offer?: { pct: number; why: string } | null; line?: { en: string; ar: string } | null; share?: boolean
   children: { key: string; memberId: string | null; studentId: string | null; name: string; price: number }[]
 }
-interface Bk { onlineUrl?: string | null; id: string; ticket: string; pickupCode: string; status: string; total: number; slug: string; title: { en: string; ar: string }; when: { en: string; ar: string }; people: { id: string; kind: string; name: string }[]; invoice: { id: string; total: number; paid: number; status: string } | null; mayCancel: boolean; done: boolean; rating: number | null; mayRate: boolean }
+interface Bk { eventId: string; share?: boolean; onlineUrl?: string | null; id: string; ticket: string; pickupCode: string; status: string; total: number; slug: string; title: { en: string; ar: string }; when: { en: string; ar: string }; people: { id: string; kind: string; name: string }[]; invoice: { id: string; total: number; paid: number; status: string } | null; mayCancel: boolean; done: boolean; rating: number | null; mayRate: boolean }
 
 export function FamilyEvents() {
   useI18n()
@@ -35,6 +38,7 @@ export function FamilyEvents() {
     onSuccess: (r) => { notify.success(r.refunded ? L(`Cancelled: ${r.refunded} EGP back in your wallet`, `اتلغى: ${r.refunded} ج رجعوا للمحفظة`) : L('Cancelled', 'اتلغى')); refresh() },
     onError: (e: Error) => notify.error(e.message),
   })
+  const [invite, setInvite] = useState<{ id: string; child: string | null } | null>(null)
   if (isLoading) return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>
   const live = (data?.bookings ?? []).filter((b) => b.status !== 'CANCELLED')
 
@@ -57,6 +61,7 @@ export function FamilyEvents() {
                 {!b.done && b.onlineUrl && <a href={b.onlineUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white">{L('Join online', 'ادخل أونلاين')}</a>}
                 {!b.done && <div className="flex flex-wrap gap-2 pt-1">
                   <a href={`/api/public/events/${b.slug}/ics`} className="inline-flex items-center gap-1 text-xs text-indigo-700"><CalendarPlus className="h-3.5 w-3.5" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>
+                  {b.share && <button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-amber-100 px-2 text-xs font-semibold text-amber-900" onClick={() => setInvite({ id: b.eventId, child: b.people.find((p) => p.kind === 'CHILD')?.name ?? null })}><UserPlus className="h-3.5 w-3.5" /> {L('Invite friends', 'اعزم أصحابك')}</button>}
                   {b.mayCancel && <button type="button" className="text-xs text-rose-700" onClick={async () => { if (await ask(L('Cancel this booking? Paid money goes back to your wallet.', 'تلغي الحجز؟ الفلوس المدفوعة هترجع للمحفظة.'))) cancel.mutate(b.id) }}>{L('Cancel', 'الغي')}</button>}
                 </div>}
               </div>
@@ -68,11 +73,14 @@ export function FamilyEvents() {
       <section className="space-y-2">
         <h2 className="flex items-center gap-1 text-sm font-semibold text-slate-800"><PartyPopper className="h-4 w-4" /> {L('Events for your children', 'فعاليات لأولادكم')}</h2>
         {!data?.events.length && <ListEmpty icon={PartyPopper} title={L('No events right now', 'مفيش فعاليات دلوقتي')} hint={L('We tell you when a new event suits your children.', 'هنبلّغكم لما فعالية جديدة تناسب أولادكم.')} />}
-        {(data?.events ?? []).map((e) => <EventCard key={e.id} e={e} onBooked={refresh} />)}
+        {(data?.events ?? []).map((e) => <EventCard key={e.id} e={e} onBooked={refresh} onInvite={() => setInvite({ id: e.id, child: null })} />)}
       </section>
+      {invite && <InviteFriends eventId={invite.id} child={invite.child} onClose={() => setInvite(null)} />}
     </div>
   )
 }
+
+const offerText = (o: { pct: number; why: string }) => o.why === 'EARLY' ? L(`${o.pct}% early booking offer (already in the price)`, `خصم ${o.pct}% للحجز المبكر (محسوب في السعر)`) : o.why === 'FRIEND' ? L(`${o.pct}% a friend’s invitation (already in the price)`, `خصم ${o.pct}% دعوة صاحب (محسوب في السعر)`) : L(`${o.pct}% for you (already in the price)`, `خصم ${o.pct}% ليكم (محسوب في السعر)`)
 
 const FACES = ['', '😞', '🙁', '😐', '🙂', '😍']
 
@@ -80,8 +88,9 @@ const FACES = ['', '😞', '🙁', '😐', '🙂', '😍']
 function RateBox({ id, onDone }: { id: string; onDone: () => void }) {
   const [rating, setRating] = useState(0)
   const [note, setNote] = useState('')
+  const [show, setShow] = useState(false)
   const send = useMutation({
-    mutationFn: () => fetchApi(`/api/guardian-portal/events/bookings/${id}/rate`, { method: 'POST', body: JSON.stringify({ rating, note: note || null }) }),
+    mutationFn: () => fetchApi(`/api/guardian-portal/events/bookings/${id}/rate`, { method: 'POST', body: JSON.stringify({ rating, note: note || null, show: rating >= 4 && !!note.trim() && show }) }),
     onSuccess: () => { notify.success(L('Thank you!', 'شكرًا!')); onDone() },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -95,13 +104,14 @@ function RateBox({ id, onDone }: { id: string; onDone: () => void }) {
       </div>
       {rating > 0 && <>
         <textarea value={note} onChange={(ev) => setNote(ev.target.value)} maxLength={500} rows={2} className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs" placeholder={L('A few words (optional)', 'كلمتين (لو حابين)')} />
+        {rating >= 4 && note.trim() && <label className="flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={show} onChange={(x) => setShow(x.target.checked)} /> {L('You may show my words on your event pages (first name only)', 'موافق كلامي يظهر في صفحات فعالياتكم (بالاسم الأول بس)')}</label>}
         <button type="button" disabled={send.isPending} onClick={() => send.mutate()} className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white">{L('Send', 'ابعت')}</button>
       </>}
     </div>
   )
 }
 
-function EventCard({ e, onBooked }: { e: Ev; onBooked: () => void }) {
+function EventCard({ e, onBooked, onInvite }: { e: Ev; onBooked: () => void; onInvite: () => void }) {
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<string[]>([])
   const [adults, setAdults] = useState(0)
@@ -125,8 +135,9 @@ function EventCard({ e, onBooked }: { e: Ev; onBooked: () => void }) {
       <b className="block text-slate-900">{L(e.title.en, e.title.ar)}</b>
       <p className="text-sm text-slate-600">{L(e.when.en, e.when.ar)}</p>
       {(e.description.ar || e.description.en) && <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{L(e.description.en || e.description.ar || '', e.description.ar || e.description.en || '')}</p>}
-      <p className="mt-1 text-xs text-slate-500">{e.seatsLeft === null ? '' : e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${e.seatsLeft} مكان`) : e.waitingList ? L('Full: waiting list open', 'كاملة: قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>
-      {!open ? <Button size="sm" className="mt-2" onClick={() => setOpen(true)}>{L('Book', 'احجز')}</Button> : (
+      {e.offer && e.children.some((c) => c.price > 0) && <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">🎁 {offerText(e.offer)}</p>}
+      <p className={`mt-1 text-xs ${e.line ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>{e.line ? L(e.line.en, e.line.ar) : e.seatsLeft === null ? '' : e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${arCount(e.seatsLeft, AR_NOUN.place)}`) : e.waitingList ? L('Full: waiting list open', 'كاملة: قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>
+      {!open ? <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={() => setOpen(true)}>{L('Book', 'احجز')}</Button>{e.share && <Button size="sm" variant="outline" onClick={onInvite}><UserPlus className="me-1 h-4 w-4" /> {L('Invite friends', 'اعزم أصحابك')}</Button>}</div> : (
         <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-2">
           {e.children.map((c) => (
             <label key={c.key} className="flex items-center justify-between gap-2 text-sm">

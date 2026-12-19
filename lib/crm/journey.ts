@@ -26,13 +26,13 @@ export const STAGE_TEXT: Record<Stage, [string, string]> = {
 export type JourneyEvent = { kind: EventKind; at: Date }
 export const EVENT_KINDS = [
   'FORM', 'VISIT', 'CALL', 'WHATSAPP', 'REPLY',
-  'GIFT_START', 'GIFT_LESSON', 'GIFT_DONE', 'DEMO_DONE', 'TEST_DONE',
+  'GIFT_START', 'GIFT_LESSON', 'GIFT_DONE', 'DEMO_DONE', 'EVENT_CAME', 'TEST_DONE',
   'LEVEL_SET', 'QUEUED', 'BOOKED', 'PAID', 'FIRST_SESSION', 'MONTH_DONE', 'RENEWED',
 ] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 
 const MOVES: Partial<Record<EventKind, Stage>> = {
-  GIFT_START: 'TRIED', GIFT_LESSON: 'TRIED', GIFT_DONE: 'TRIED', DEMO_DONE: 'TRIED', TEST_DONE: 'CHOSEN',
+  GIFT_START: 'TRIED', GIFT_LESSON: 'TRIED', GIFT_DONE: 'TRIED', DEMO_DONE: 'TRIED', EVENT_CAME: 'TRIED', TEST_DONE: 'CHOSEN',
   LEVEL_SET: 'CHOSEN', QUEUED: 'WAITING', BOOKED: 'BOOKED', PAID: 'JOINED', FIRST_SESSION: 'JOINED', MONTH_DONE: 'FIRST_MONTH', RENEWED: 'CONTINUED',
 }
 
@@ -47,7 +47,7 @@ export function stageOf(events: JourneyEvent[]): Stage {
 
 const WEIGHT: Record<EventKind, number> = {
   FORM: 20, VISIT: 4, CALL: 6, WHATSAPP: 4, REPLY: 12,
-  GIFT_START: 15, GIFT_LESSON: 5, GIFT_DONE: 15, DEMO_DONE: 15, TEST_DONE: 20,
+  GIFT_START: 15, GIFT_LESSON: 5, GIFT_DONE: 15, DEMO_DONE: 15, EVENT_CAME: 15, TEST_DONE: 20,
   LEVEL_SET: 10, QUEUED: 30, BOOKED: 30, PAID: 30, FIRST_SESSION: 10, MONTH_DONE: 10, RENEWED: 20,
 }
 /** Each kind counts this many times at most (ten website visits are not ten forms). */

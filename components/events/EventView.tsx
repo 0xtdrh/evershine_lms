@@ -18,8 +18,10 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ask, askText } from '@/components/ui/confirm-dialog'
-import { ArrowRight, Eye, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
+import { ArrowRight, Eye, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Printer, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
 import { EventEditor, type EditorValue } from './EventEditor'
+import { MarketingPanel } from './marketing/MarketingPanel'
+import { POSTS } from '@/lib/events/marketing-rules'
 import { ChildNoteDialog, GuestsPanel, type ChildNote } from './GuestsPanel'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, PLACE_TEXT, SOURCE_TEXT, STATUS_TEXT, dayText, money } from './labels'
 
@@ -35,6 +37,7 @@ interface Detail {
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
 
+type Part = 'BOOKINGS' | 'MARKETING' | 'GUESTS'
 export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   useI18n()
   const qc = useQueryClient()
@@ -44,7 +47,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   const [editing, setEditing] = useState(false)
   const [desk, setDesk] = useState(false)
   const [noteFor, setNoteFor] = useState<Person | null>(null)
-  const [part, setPart] = useState<'BOOKINGS' | 'GUESTS'>('BOOKINGS')
+  const [part, setPart] = useState<Part>(() => { const p = new URLSearchParams(window.location.search).get('part'); return p === 'MARKETING' || p === 'GUESTS' ? p : 'BOOKINGS' })
   const [ticket, setTicket] = useState('')
   const [filter, setFilter] = useState<'ALL' | 'CONFIRMED' | 'WAITING' | 'CANCELLED'>('ALL')
   const refresh = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['events'] }) }
@@ -65,6 +68,9 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const link = `${origin}/e/${e.slug}`
   const todayDay = e.days.find((d) => d.date === today())
+  const tabs: Part[] = ['BOOKINGS', ...(!e.inviteOnly && e.status !== 'CANCELLED' ? ['MARKETING' as const] : []), ...(came > 0 && can('events', 'update') ? ['GUESTS' as const] : [])]
+  const asked = new URLSearchParams(window.location.search).get('post')
+  const post = POSTS.find((p) => p === asked) ?? null
   const shown = data.bookings.filter((b) => filter === 'ALL' || b.status === filter)
 
   const scan = async () => {
@@ -121,12 +127,13 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'update') && role !== 'TEACHER' && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
           {live && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(link); notify.success(L('Booking link copied', 'لينك الحجز اتنسخ')) }}><Copy className="me-1 h-4 w-4" /> {L('Copy the booking link', 'انسخ لينك الحجز')}</Button>}
-          {live && can('events', 'update') && <Button size="sm" variant="outline" onClick={async () => { if (await ask(L('Tell the families whose children fit this event (age and place)? Once per event.', 'تبلّغ العيلات اللي أولادهم مناسبين للفعالية (السن والمكان)؟ مرة واحدة بس لكل فعالية.'))) act.mutate({ url: `/api/events/${id}/invite` }, { onSuccess: (r) => notify.success(L(`Sent to the families of ${r.children} children`, `اتبعت لعيلات ${r.children} طفل`)) }) }}><Megaphone className="me-1 h-4 w-4" /> {L('Tell the families', 'بلّغ العيلات')}</Button>}
+          {live && can('events', 'update') && <Button size="sm" variant="outline" onClick={async () => { if (await ask(L('Tell the families whose children fit this event (age and place)? Once per event.', 'تبلّغ العيلات اللي أولادهم مناسبين للفعالية (السن والمكان)؟ مرة واحدة بس لكل فعالية.'))) act.mutate({ url: `/api/events/${id}/invite` }, { onSuccess: (r) => notify.success(`${L(`Sent to the families of ${r.children} children`, `اتبعت لعيلات ${r.children} طفل`)}${r.skipped ? L(` · ${r.skipped} families got enough messages this week`, ` · ${r.skipped} عيلة وصلها كفاية الأسبوع ده`) : ''}`) }) }}><Megaphone className="me-1 h-4 w-4" /> {L('Tell the families', 'بلّغ العيلات')}</Button>}
           {live && <a href={`/api/public/events/${e.slug}/ics`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><CalendarPlus className="me-1 h-4 w-4" /> {L('Calendar file', 'ملف التقويم')}</a>}
           {live && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => setDesk(true)}><Plus className="me-1 h-4 w-4" /> {L('Book at the desk', 'احجز من المكتب')}</Button>}
           {live && ended && can('events', 'approve') && <Button size="sm" onClick={async () => { if (await ask(L('Close the event? Stamps and certificates go to every child who came, and the team pay is recorded. This cannot be undone.', 'تقفل الفعالية؟ الأختام والشهادات هتروح لكل طفل حضر، وأجر الفريق هيتسجل. ده مايترجعش.'))) act.mutate({ url: `/api/events/${id}/close` }, { onSuccess: (r) => notify.success(L(`Closed: ${r.stamps} stamps, ${r.certificates} certificates`, `اتقفلت: ${r.stamps} ختم، ${r.certificates} شهادة`)) }) }}><Lock className="me-1 h-4 w-4" /> {L('Close the event', 'اقفل الفعالية')}</Button>}
           {e.status === 'DRAFT' && <a href={`/e/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Eye className="me-1 h-4 w-4" /> {L('Preview as families see it', 'معاينة زي ما العيلات هتشوفها')}</a>}
           {!!(e.plan?.length || e.safety?.length) && e.status !== 'CANCELLED' && <a href={`/dashboard/events/run?id=${id}`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><ListChecks className="me-1 h-4 w-4" /> {L('Run sheet of the day', 'جدول اليوم')}{e.safety?.length && !e.safetyDoneAt ? ' ⚠️' : ''}</a>}
+          {(live || e.status === 'DONE') && can('events', 'update') && <a href={`/reports/event-prints/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Print everything', 'اطبع كل حاجة')}</a>}
           {(live || e.status === 'DONE') && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => act.mutate({ url: `/api/events/${id}/save-template` }, { onSuccess: () => notify.success(L('Saved as a draft template (Templates tab)', 'اتحفظت كقالب مسودة (تاب القوالب)')) })}><LayoutTemplate className="me-1 h-4 w-4" /> {L('Save as a template', 'احفظها كقالب')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'delete') && <Button size="sm" variant="outline" className="text-rose-700" onClick={async () => { const reason = await askText(L('Why is it cancelled? Families are told and paid money goes back to their wallet.', 'ليه اتلغت؟ العيلات هتتبلّغ والفلوس المدفوعة هترجع للمحفظة.')); if (reason && reason.trim().length >= 3) act.mutate({ url: `/api/events/${id}/cancel`, body: { reason } }) }}><XCircle className="me-1 h-4 w-4" /> {L('Cancel the event', 'الغي الفعالية')}</Button>}
         </div>
@@ -142,12 +149,12 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
         </section>
       )}
 
-      {came > 0 && can('events', 'update') && (
-        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm">
-          {(['BOOKINGS', 'GUESTS'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={part === x} onClick={() => setPart(x)} className={`min-h-10 rounded-lg font-semibold ${part === x ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-600'}`}>{x === 'BOOKINGS' ? L('Bookings', 'الحجوزات') : L('Passports after the event', 'الباسبورات بعد الفعالية')}</button>)}
+      {tabs.length > 1 && (
+        <div role="tablist" className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl bg-slate-100 p-1 text-sm">
+          {tabs.map((x) => <button key={x} type="button" role="tab" aria-selected={part === x} onClick={() => setPart(x)} className={`min-h-10 rounded-lg font-semibold ${part === x ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-600'}`}>{x === 'BOOKINGS' ? L('Bookings', 'الحجوزات') : x === 'MARKETING' ? L('Marketing', 'التسويق') : L('Passports', 'الباسبورات')}</button>)}
         </div>
       )}
-      {part === 'GUESTS' && came > 0 ? <GuestsPanel eventId={id} cards /> : <section className="space-y-2">
+      {part === 'GUESTS' && came > 0 ? <GuestsPanel eventId={id} cards /> : part === 'MARKETING' && tabs.includes('MARKETING') ? <MarketingPanel id={id} post={post} /> : <section className="space-y-2">
         <div className="flex flex-wrap gap-1.5">
           {(['ALL', 'CONFIRMED', 'WAITING', 'CANCELLED'] as const).map((f) => (
             <button key={f} type="button" onClick={() => setFilter(f)} className={`rounded-full border px-3 py-1 text-xs ${filter === f ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-600'}`}>

@@ -61,6 +61,8 @@ export type HealthFacts = {
   renewalNo: boolean
   /** days since the last attended session (null = never) */
   daysSinceAttended: number | null
+  /** a child came to one of our events in the last 60 days (S1295) */
+  cameToEvent?: boolean
 }
 export type Health = { score: number; level: 'OK' | 'WATCH' | 'RISK'; reasons: { en: string; ar: string }[] }
 
@@ -73,7 +75,9 @@ export function familyHealth(f: HealthFacts): Health {
   if (f.openComplaints > 0) { score -= 20; reasons.push({ en: `${f.openComplaints} open complaint(s)`, ar: `${f.openComplaints} شكوى مفتوحة` }) }
   if (f.lowRatings > 0) { score -= 15; reasons.push({ en: 'Low rating', ar: 'تقييم ضعيف' }) }
   if (f.renewalNo) { score -= 40; reasons.push({ en: 'Said they will not continue', ar: 'قالوا مش هيكمّلوا' }) }
-  score = Math.max(0, score)
+  // a family that still comes to the events is closer than its numbers say; it never hides «not continuing»
+  if (f.cameToEvent && score < 100) { score += 10; reasons.push({ en: 'Came to an event lately', ar: 'حضروا فعالية قريب' }) }
+  score = Math.min(100, Math.max(0, score))
   return { score, level: score < 50 ? 'RISK' : score < 75 ? 'WATCH' : 'OK', reasons }
 }
 

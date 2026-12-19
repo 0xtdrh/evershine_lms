@@ -8418,6 +8418,10 @@ model Event {
   formId        String?   @db.VarChar(40)
   /// S1331 guest passport of this event: { on, gift, reward, rewardPct, rewardDays, weeklyStep, skillIds }; null = the company defaults
   guest         Json?
+  /// batch 3: this event's marketing (lib/events/marketing-rules.ts marketingSchema): own texts, second version, offers, photos, questions, the moments it suits
+  marketing     Json?
+  /// times the public page was opened without a channel link
+  pageViews     Int       @default(0)
   /// stamps / certificates were given (once)
   closedAt      DateTime?
   cancelledAt   DateTime?
@@ -8525,6 +8529,12 @@ model EventBooking {
   rating        Int?      @db.TinyInt
   ratingNote    String?   @db.VarChar(500)
   ratedAt       DateTime?
+  /// S1274: the family lets us show its words with the first name; shown on the pages only after the team picks it
+  reviewOk      Boolean?
+  reviewShownAt DateTime?
+  /// the one offer this booking got: percent + EARLY | FRIEND | WIN_BACK | VERSION_B
+  discountPct   Int?
+  discountWhy   String?   @db.VarChar(10)
 
   event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   attendees EventAttendee[]
@@ -8716,6 +8726,8 @@ model EventTemplate {
   stamp       Boolean   @default(true)
   /// «what we learned» from its events [{at, eventId, by, text}] (S1242)
   lessons     Json?
+  /// S1256: the marketing kit of the template (the same shape as Event.marketing), copied to its events
+  marketing   Json?
   /// one of the ready templates written by the system (seeded once)
   builtIn     Boolean   @default(false)
   copiedFrom  String?   @db.VarChar(40)
@@ -8737,4 +8749,36 @@ model EventPieceVote {
   createdAt  DateTime @default(now())
 
   @@index([eventId])
+}
+
+/// Events batch 3 (S1270, S1276): one marketing link of an event — a channel (FB, IG, WA, PRINT, PARTNER:<id>, AMB:<guardian>…) and
+/// a version (A / B). The short link counts the openings; `views` = the event page opened from it; bookings carry the same channel.
+model EventLink {
+  id        String   @id @default(cuid())
+  eventId   String   @db.VarChar(40)
+  channel   String   @db.VarChar(38)
+  variant   String   @default("A") @db.VarChar(1)
+  label     String?  @db.VarChar(80)
+  code      String   @unique @db.VarChar(20)
+  views     Int      @default(0)
+  /// what was paid for this channel (ads, printing), EGP
+  cost      Decimal? @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, channel, variant])
+}
+
+/// Events batch 3 (S1280, S1293): a family was told about an event — NEW (the team's «tell the families») or the moment that
+/// brought it (LEVEL_DONE, AT_RISK, WIN_BACK, WAITING, BIRTHDAY, NOT_CONTINUING, DAY_OFF). One row per family and event, ever.
+model EventInvite {
+  id          String   @id @default(cuid())
+  eventId     String   @db.VarChar(40)
+  guardianId  String   @db.VarChar(40)
+  studentId   String?  @db.VarChar(40)
+  reason      String   @db.VarChar(14)
+  discountPct Int?
+  createdAt   DateTime @default(now())
+
+  @@unique([eventId, guardianId])
+  @@index([guardianId, createdAt])
 }
