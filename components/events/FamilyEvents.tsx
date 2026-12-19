@@ -16,6 +16,7 @@ import { ListEmpty } from '@/components/ui/list-empty'
 import { StatusPill } from '@/components/ui/status-pill'
 import { ask } from '@/components/ui/confirm-dialog'
 import { CalendarPlus, Loader2, PartyPopper, Ticket, UserPlus } from 'lucide-react'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { InviteFriends } from './marketing/InviteFriends'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, money } from './labels'
 
@@ -135,7 +136,7 @@ function EventCard({ e, onBooked, onInvite }: { e: Ev; onBooked: () => void; onI
       <p className="text-sm text-slate-600">{L(e.when.en, e.when.ar)}</p>
       {(e.description.ar || e.description.en) && <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{L(e.description.en || e.description.ar || '', e.description.ar || e.description.en || '')}</p>}
       {e.offer && e.children.some((c) => c.price > 0) && <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">🎁 {offerText(e.offer)}</p>}
-      <p className={`mt-1 text-xs ${e.line ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>{e.line ? L(e.line.en, e.line.ar) : e.seatsLeft === null ? '' : e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${e.seatsLeft} مكان`) : e.waitingList ? L('Full: waiting list open', 'كاملة: قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>
+      <p className={`mt-1 text-xs ${e.line ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>{e.line ? L(e.line.en, e.line.ar) : e.seatsLeft === null ? '' : e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${arCount(e.seatsLeft, AR_NOUN.place)}`) : e.waitingList ? L('Full: waiting list open', 'كاملة: قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>
       {!open ? <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={() => setOpen(true)}>{L('Book', 'احجز')}</Button>{e.share && <Button size="sm" variant="outline" onClick={onInvite}><UserPlus className="me-1 h-4 w-4" /> {L('Invite friends', 'اعزم أصحابك')}</Button>}</div> : (
         <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-2">
           {e.children.map((c) => (

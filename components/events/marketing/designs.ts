@@ -70,9 +70,10 @@ export async function drawDesign(d: Design, shape: Shape, rtl: boolean, scale = 
   const logoH = (tall ? 130 : 96) * u
   let y = (tall ? (shape === 'STORY' ? 130 : 90) : 44) * u
   if (logo) {
-    const lw = (logo.width / logo.height) * logoH
+    // the file has a wide empty margin: draw only the mark itself
+    const k = logo.width / 500, lw = (256 / 172) * logoH
     c.fillStyle = '#fff'; c.beginPath(); c.roundRect(mid - lw / 2 - 28 * u, y, lw + 56 * u, logoH + 20 * u, 28 * u); c.fill()
-    c.drawImage(logo, mid - lw / 2, y + 10 * u, lw, logoH)
+    c.drawImage(logo, 123 * k, 173 * k, 256 * k, 172 * k, mid - lw / 2, y + 10 * u, lw, logoH)
   }
   y += logoH + (tall ? 80 : 40) * u
 

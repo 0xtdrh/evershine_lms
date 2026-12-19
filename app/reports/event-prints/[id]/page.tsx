@@ -15,9 +15,12 @@ import type { printsOf } from '@/lib/events/prints'
 
 type Data = Awaited<ReturnType<typeof printsOf>>
 type Part = 'tags' | 'signs' | 'pickup'
+// the file has a wide empty margin: show only the mark itself
 const Logo = ({ h }: { h: string }) => (
-  // eslint-disable-next-line @next/next/no-img-element
-  <img src="/brand/bglogo.png" alt="TechNova" className={`${h} w-auto`} />
+  <span className={`relative block aspect-[256/172] overflow-hidden ${h}`}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/brand/bglogo.png" alt="TechNova" className="absolute left-[-48%] top-[-100.6%] w-[195.3%] max-w-none" />
+  </span>
 )
 
 function View({ id }: { id: string }) {

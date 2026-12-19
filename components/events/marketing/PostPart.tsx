@@ -50,8 +50,10 @@ export function PostPart({ t, post }: { t: Tools; post: PostKind | null }) {
               <li key={p.kind}>
                 <button type="button" onClick={() => setKind(p.kind)} aria-pressed={kind === p.kind} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-start text-sm ${kind === p.kind ? 'bg-indigo-50' : ''}`}>
                   <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${p.done ? 'bg-emerald-600 text-white' : p === due ? 'bg-indigo-600 text-white' : 'border border-slate-300 text-slate-500'}`}>{p.done ? <Check className="h-3.5 w-3.5" /> : '•'}</span>
-                  <span className={`min-w-0 flex-1 ${p.done ? 'text-slate-400' : 'text-slate-800'}`}>{L(POST_NAME[p.kind].en, POST_NAME[p.kind].ar)}</span>
-                  <span className="shrink-0 text-xs text-slate-500">{dayText(p.due)}{p.who ? ` · ${p.who}` : ''}</span>
+                  <span className="min-w-0 flex-1 py-1 sm:flex sm:items-center sm:justify-between sm:gap-2">
+                    <span className={`block ${p.done ? 'text-slate-400' : 'text-slate-800'}`}>{L(POST_NAME[p.kind].en, POST_NAME[p.kind].ar)}</span>
+                    <span className="block text-xs text-slate-500">{dayText(p.due)}{p.who ? ` · ${p.who}` : ''}</span>
+                  </span>
                 </button>
               </li>
             ))}

@@ -13,6 +13,7 @@ import { fetchApi } from '@/lib/api-client'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Countdown } from '@/components/spotlight/SpotlightView'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { GROUP_TEXT, KIND_ICON, KIND_TEXT, dayText, money } from '@/components/events/labels'
 
 interface Pub {
@@ -78,7 +79,7 @@ function View({ slug }: { slug: string }) {
               ))}
             </div>
             {e.offer && e.open && e.prices.some((p) => p.amount > 0) && <p className="rounded-2xl bg-amber-100 p-3 text-center text-sm font-semibold text-amber-900">🎁 {e.offer.why === 'EARLY' ? L(`${e.offer.pct}% off if you book until ${dayText(e.offer.until!)}`, `خصم ${e.offer.pct}% لو حجزت لحد ${dayText(e.offer.until!)}`) : e.offer.why === 'FRIEND' ? L(`${e.offer.pct}% off for a new friend, taken off by itself when you book`, `خصم ${e.offer.pct}% للصاحب الجديد، بيتخصم لوحده وإنت بتحجز`) : L(`${e.offer.pct}% off, taken off by itself when you book`, `خصم ${e.offer.pct}%، بيتخصم لوحده وإنت بتحجز`)}</p>}
-            {!e.seats && e.seatsLeft !== null && <p className="text-sm text-slate-600">{e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${e.seatsLeft} مكان`) : e.waitingList ? L('Full — the waiting list is open', 'كاملة — قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>}
+            {!e.seats && e.seatsLeft !== null && <p className="text-sm text-slate-600">{e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${arCount(e.seatsLeft, AR_NOUN.place)}`) : e.waitingList ? L('Full — the waiting list is open', 'كاملة — قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>}
             {(e.terms.ar || e.terms.en) && <details id="terms" className="rounded-xl border border-slate-200 p-3 text-sm"><summary className="cursor-pointer font-medium">{L('Event terms', 'شروط الفعالية')}</summary><p className="mt-2 whitespace-pre-line text-slate-600">{L(e.terms.en || e.terms.ar || '', e.terms.ar || e.terms.en || '')}</p></details>}
             {e.status === 'DRAFT' ? null : e.status === 'CANCELLED' ? <p className="rounded-xl bg-rose-50 p-3 text-center font-semibold text-rose-800">{L('This event was cancelled.', 'الفعالية دي اتلغت.')}</p>
               : !e.open || !e.formSlug ? <p className="rounded-xl bg-amber-50 p-3 text-center font-semibold text-amber-900">{L('Booking is closed.', 'الحجز اتقفل.')}</p>
