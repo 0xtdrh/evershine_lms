@@ -640,7 +640,7 @@ function PaymentProofsTab() {
           <CardDescription>
             {L('Review uploaded payment receipts. Approve with exact amount or reject with reason.', 'راجع الإيصالات اللي الأهالي رفعوها: وافق بالمبلغ اللي وصل فعلًا، أو ارفض بسبب.')}
             {pendingList.length > 0 && (
-              <Badge variant="destructive" className="ms-2">{pendingList.length} {L('pending', 'مستني')}</Badge>
+              <Badge variant="destructive" className="ms-2 !text-white">{pendingList.length} {L('pending', 'مستني')}</Badge>
             )}
           </CardDescription>
         </CardHeader>
@@ -679,7 +679,7 @@ function PaymentProofsTab() {
                           {inv.student.firstName} {inv.student.lastName}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {inv.student.registrationNumber} · {inv.student.class?.name ?? 'N/A'} · {inv.student.campus.name}
+                          {[inv.student.registrationNumber, inv.student.class?.name, inv.student.campus.name].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                       <Badge variant="outline" className="text-amber-700 border-amber-300 text-[10px]">

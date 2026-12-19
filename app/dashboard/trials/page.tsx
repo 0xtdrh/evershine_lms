@@ -78,7 +78,7 @@ export default function TrialsPage() {
         ))}
       </div>
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-        {FILTERS.map(([k, en, ar]) => <button key={k} type="button" onClick={() => pick(k)} className={`min-h-10 shrink-0 flex-1 rounded-lg px-3 ${status === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{L(en, ar)}</button>)}
+        {FILTERS.map(([k, en, ar]) => <button key={k} type="button" onClick={() => pick(k)} className={`min-h-10 shrink-0 flex-1 whitespace-nowrap rounded-lg px-3 ${status === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{L(en, ar)}</button>)}
       </div>
       {isLoading || !data ? <PageSkeleton variant="list" rows={4} title={false} /> : !rows.length ? (
         <p className="py-10 text-center text-sm text-slate-400">{L('No trial lessons here yet.', 'مفيش حصص تجريبية هنا لسه.')}</p>
