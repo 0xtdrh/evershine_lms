@@ -139,6 +139,11 @@ export async function giftRewards(guardianId?: string) {
     // S1326: the daily job and the family's screen may run at the same moment — only the one that claims the row makes a code
     const claimed = await prisma.giftClaim.updateMany({ where: { id: c.id, rewardAt: null }, data: { rewardAt: new Date() } })
     if (claimed.count !== 1) continue
+    // S1331: a gift that came from an event follows the discount of that event (its own code, message and follow-up)
+    if (c.source === 'EVENT') {
+      const r = await (await import('@/lib/events/guest-passport')).finishCourseGift(c)
+      if (r) { await prisma.giftClaim.update({ where: { id: c.id }, data: { rewardCode: r.code } }); given++; continue }
+    }
     const reward = rewardFor(course.giftRewardPercent, course.giftRewardDays, cairoToday())
     let code: string | null = null
     if (reward) {

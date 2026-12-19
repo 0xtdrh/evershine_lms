@@ -155,6 +155,8 @@ export const startSchema = z.object({
   source: z.string().trim().max(40).nullish(), website: z.string().max(200).optional(),
   /** د3: a signed-in family takes it FOR one of its children (the result is kept on the child) */
   person: z.string().trim().max(60).nullish(),
+  /** S1331: the secret link of an event guest's passport (the child is found by the server) */
+  gp: z.string().trim().max(40).nullish(),
 })
 
 export async function startTest(slug: string, v: z.infer<typeof startSchema>, ctx: { ip?: string | null; guardianId?: string | null }) {

@@ -152,6 +152,7 @@ const SOURCE_NAMES: Record<string, [en: string, ar: string]> = {
   SIGNUP: ['Family account on the website', 'حساب العيلة من الموقع'], REGISTER: ['Registration page', 'صفحة التسجيل'], CALLBACK: ['«Call me» on the website', '«كلّموني» من الموقع'],
   BRANCH_DESK: ['Registered at the branch', 'تسجيل في الفرع'], PARTNER: ['Through a partner', 'عن طريق شريك'], STAFF: ['Added by the team', 'ضافه موظف'],
   WEBSITE: ['Website request', 'طلب من الموقع'], FAMILY_ACCOUNT: ['Family account', 'حساب العيلة'], WINBACK: ['Win-back', 'رجوع طالب قديم'], TEST: ['Track / level test', 'اختبار المسار أو المستوى'],
+  EVENT_GUEST: ["Event guest's passport", 'باسبور ضيف فعالية'], GP: ['Invited by a friend (event)', 'عزومة صاحب (فعالية)'],
   FORM: ['A form', 'فورم'], FAMILY: ['Family account', 'حساب العيلة'],
 }
 export function sourceName(source: string | null | undefined, ar: boolean): string {

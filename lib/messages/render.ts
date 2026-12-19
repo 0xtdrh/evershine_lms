@@ -15,6 +15,10 @@ export type Purpose = (typeof PURPOSES)[number]
 /** The variables a template may use, with an example (the preview fills them with the example). */
 export const VARIABLES: Record<string, { en: string; ar: string; example: string }> = {
   parent: { en: 'Parent / sender name', ar: 'اسم ولي الأمر / الراسل', example: 'منى' },
+  // S1331: the event guest's passport
+  event: { en: 'Event', ar: 'اسم الفعالية', example: 'يوم الروبوتات المفتوح' },
+  codeEn: { en: 'Discount code line (English)', ar: 'سطر كود الخصم (إنجليزي)', example: 'Your code TN-ABC: 20% off until 2026-12-25.' },
+  codeAr: { en: 'Discount code line (Arabic)', ar: 'سطر كود الخصم (عربي)', example: 'كود الخصم TN-ABC: 20% لحد 2026-12-25.' },
   child: { en: 'Child name(s)', ar: 'اسم الطفل (أو الأطفال)', example: 'ياسين' },
   form: { en: 'Form title', ar: 'اسم الفورم', example: 'عايز أسجّل ابني' },
   course: { en: 'Course / level', ar: 'الكورس / المستوى', example: 'روبوتكس ليفل 1' },

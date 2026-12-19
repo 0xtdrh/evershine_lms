@@ -19,6 +19,8 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { EventEditor, emptyEvent } from '@/components/events/EventEditor'
 import { EventView } from '@/components/events/EventView'
 import { FamilyEvents } from '@/components/events/FamilyEvents'
+import { GuestsPanel } from '@/components/events/GuestsPanel'
+import { GuestSettingsCard } from '@/components/events/GuestSettings'
 import { TemplatesTab } from '@/components/events/Templates'
 import { KIND_ICON, KIND_TEXT, STATUS_TEXT, dayText } from '@/components/events/labels'
 import { Loader2, PartyPopper, Plus } from 'lucide-react'
@@ -47,15 +49,15 @@ function EventsPage() {
 
 function TeamEvents() {
   const qc = useQueryClient()
-  const { can } = useMyPermissions()
+  const { can, role } = useMyPermissions()
   const router = useRouter()
   const path = usePathname()
   const sp = useSearchParams()
   const id = sp.get('id') ?? ''
-  const when = (sp.get('when') as 'upcoming' | 'past' | 'all' | 'templates' | null) ?? 'upcoming'
+  const when = (sp.get('when') as 'upcoming' | 'past' | 'all' | 'templates' | 'guests' | null) ?? 'upcoming'
   const go = (q: Record<string, string>) => router.replace(`${path}?${new URLSearchParams(q)}`, { scroll: false })
   const [adding, setAdding] = useState(false)
-  const { data, isLoading } = useQuery({ queryKey: ['events', when], queryFn: () => fetchApi<Row[]>(`/api/events?when=${when}`), enabled: !id && when !== 'templates' })
+  const { data, isLoading } = useQuery({ queryKey: ['events', when], queryFn: () => fetchApi<Row[]>(`/api/events?when=${when}`), enabled: !id && when !== 'templates' && when !== 'guests' })
 
   return (
     <PageFrame phoneBar={can('events', 'create') && !id}>
@@ -67,14 +69,14 @@ function TeamEvents() {
       />
       {id ? <EventView id={id} onBack={() => go({ when })} /> : (
         <section className="space-y-2">
-          <div className="flex gap-1.5">
-            {(['upcoming', 'past', 'all', 'templates'] as const).map((w) => (
+          <div className="flex flex-wrap gap-1.5">
+            {(['upcoming', 'past', 'all', 'templates', ...(can('events', 'update') && role !== 'TEACHER' ? ['guests' as const] : [])] as const).map((w) => (
               <button key={w} type="button" onClick={() => go({ when: w })} className={`rounded-full border px-3 py-1 text-sm ${when === w ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-600'}`}>
-                {w === 'upcoming' ? L('Coming', 'الجاية') : w === 'past' ? L('Past', 'اللي فاتت') : w === 'all' ? L('All', 'الكل') : L('Templates', 'القوالب')}
+                {w === 'upcoming' ? L('Coming', 'الجاية') : w === 'past' ? L('Past', 'اللي فاتت') : w === 'all' ? L('All', 'الكل') : w === 'guests' ? L('Guests to follow up', 'ضيوف للمتابعة') : L('Templates', 'القوالب')}
               </button>
             ))}
           </div>
-          {when === 'templates' ? <TemplatesTab onMade={(newId) => { qc.invalidateQueries({ queryKey: ['events'] }); go({ when: 'upcoming', id: newId }) }} /> : <>
+          {when === 'guests' ? <><GuestSettingsCard /><GuestsPanel /></> : when === 'templates' ? <TemplatesTab onMade={(newId) => { qc.invalidateQueries({ queryKey: ['events'] }); go({ when: 'upcoming', id: newId }) }} /> : <>
           {isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>}
           {!isLoading && !(data ?? []).length && (
             <ListEmpty icon={PartyPopper} title={when === 'past' ? L('No past events', 'مفيش فعاليات فاتت') : L('No events coming', 'مفيش فعاليات جاية')} hint={L('A workshop, a camp, an open day… make it here, publish it, and share its booking link.', 'ورشة، معسكر، يوم مفتوح… اعملها هنا، وانشرها، وابعت لينك الحجز.')} action={can('events', 'create') ? { label: L('New event', 'فعالية جديدة'), onClick: () => setAdding(true) } : null} />

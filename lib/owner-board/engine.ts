@@ -107,6 +107,11 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
   }
 
+  // S1331: what the events bring — guests of the last 90 days who became students
+  const guests = await (await import('@/lib/events/guest-staff')).guestConversion(places.all ? null : places.campusIds)
+  if (guests.guests) tiles.push(tile({ key: 'eventGuests', en: 'Event guests who registered (90 days)', ar: 'ضيوف الفعاليات اللي سجّلوا (90 يوم)', unit: 'count', value: guests.registered, prev: null, higherIsBetter: true,
+    subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${guests.guests} ضيف · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
+
   return { current: g.current, lastDone: g.lastDone, today, companyMoney: g.companyMoney, scopeKey: g.scopeKey, tiles, attention: g.attention.slice(0, 6) }
 }
 export type OwnerBoard = Awaited<ReturnType<typeof ownerBoard>>

@@ -20,10 +20,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ask, askText } from '@/components/ui/confirm-dialog'
 import { ArrowRight, Eye, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
 import { EventEditor, type EditorValue } from './EventEditor'
+import { ChildNoteDialog, GuestsPanel, type ChildNote } from './GuestsPanel'
 import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, PLACE_TEXT, SOURCE_TEXT, STATUS_TEXT, dayText, money } from './labels'
 
 interface Day { id: string; date: string; start: string; end: string }
-interface Person { id: string; kind: string; name: string; studentId: string | null; days: string[]; pickedUp: boolean; stamped: boolean; certificateId: string | null }
+interface Person { id: string; kind: string; name: string; studentId: string | null; days: string[]; pickedUp: boolean; stamped: boolean; certificateId: string | null; passport: ChildNote }
 interface Booking { id: string; ticket: string; status: string; source: string; channel: string | null; name: string; phone: string; total: number; paid: number; invoiceId: string | null; photoConsent: boolean | null; rating: number | null; ratingNote: string | null; people: Person[] }
 interface Detail {
   event: Omit<EditorValue, 'days' | 'team'> & { id: string; slug: string; status: string; days: Day[]; closedAt: string | null; cancelReason: string | null; formId: string | null; inviteOnly?: boolean; managerName: string; plan: unknown[] | null; safety: unknown[] | null; safetyDoneAt: string | null; lessons: string | null; templateId: string | null; team: (EditorValue['team'][number] & { name: string })[] }
@@ -42,6 +43,8 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<Detail>(`/api/events/${id}`) })
   const [editing, setEditing] = useState(false)
   const [desk, setDesk] = useState(false)
+  const [noteFor, setNoteFor] = useState<Person | null>(null)
+  const [part, setPart] = useState<'BOOKINGS' | 'GUESTS'>('BOOKINGS')
   const [ticket, setTicket] = useState('')
   const [filter, setFilter] = useState<'ALL' | 'CONFIRMED' | 'WAITING' | 'CANCELLED'>('ALL')
   const refresh = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['events'] }) }
@@ -139,7 +142,12 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
         </section>
       )}
 
-      <section className="space-y-2">
+      {came > 0 && can('events', 'update') && (
+        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm">
+          {(['BOOKINGS', 'GUESTS'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={part === x} onClick={() => setPart(x)} className={`min-h-10 rounded-lg font-semibold ${part === x ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-600'}`}>{x === 'BOOKINGS' ? L('Bookings', 'الحجوزات') : L('Passports after the event', 'الباسبورات بعد الفعالية')}</button>)}
+        </div>
+      )}
+      {part === 'GUESTS' && came > 0 ? <GuestsPanel eventId={id} cards /> : <section className="space-y-2">
         <div className="flex flex-wrap gap-1.5">
           {(['ALL', 'CONFIRMED', 'WAITING', 'CANCELLED'] as const).map((f) => (
             <button key={f} type="button" onClick={() => setFilter(f)} className={`rounded-full border px-3 py-1 text-xs ${filter === f ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-600'}`}>
@@ -165,7 +173,8 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1 text-sm">
                   <span>{p.kind === 'ADULT' ? '🧑 ' : '🧒 '}{p.name}{p.stamped ? ' · 🎖️' : ''}{p.pickedUp ? ` · ${L('picked up', 'اتسلّم')}` : ''}</span>
                   {b.status === 'CONFIRMED' && (
-                    <span className="flex flex-wrap gap-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {p.kind === 'CHILD' && p.days.length > 0 && can('events', 'update') && <button type="button" onClick={() => setNoteFor(p)} className="min-h-8 rounded-lg border border-indigo-200 bg-white px-2 text-xs font-semibold text-indigo-700">{p.passport.note || p.passport.hasVideo ? L('✓ A word to him', '✓ كلمة ليه') : L('A word to him', 'كلمة ليه')}</button>}
                       {e.days.map((d) => (
                         <label key={d.id} className="flex items-center gap-1 text-xs">
                           <input type="checkbox" className="h-4 w-4" disabled={!can('events', 'update') || e.status !== 'PUBLISHED' || d.date > today()} checked={p.days.includes(d.id)}
@@ -190,8 +199,9 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
             )}
           </div>
         ))}
-      </section>
+      </section>}
 
+      {noteFor && <ChildNoteDialog eventId={id} attendeeId={noteFor.id} name={noteFor.name} initial={noteFor.passport} onClose={() => setNoteFor(null)} onSaved={refresh} />}
       {editing && <EventEditor open initial={{ ...e, descriptionEn: e.descriptionEn ?? '', descriptionAr: e.descriptionAr ?? '', address: e.address ?? '', onlineUrl: e.onlineUrl ?? '', termsEn: e.termsEn ?? '', termsAr: e.termsAr ?? '', days: e.days.map((d) => ({ date: d.date, start: d.start, end: d.end })), team: e.team.map((t) => ({ userId: t.userId, role: t.role, payMode: t.payMode, payAmount: t.payAmount })) }} eventId={id} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />}
       {desk && <DeskBooking eventId={id} onClose={() => setDesk(false)} onDone={() => { setDesk(false); refresh() }} />}
     </div>

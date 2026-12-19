@@ -165,6 +165,11 @@ export async function autoTasksSweep() {
     const renewNo = await prisma.renewalRequest.findMany({ where: { status: 'NO', respondedAt: { gte: new Date(Date.now() - 14 * 86_400_000) } }, select: { id: true, studentId: true } })
     const renewStudents = new Map((await prisma.student.findMany({ where: { id: { in: renewNo.map((r) => r.studentId) } }, select: { id: true, firstName: true, lastName: true, campusId: true } })).map((x) => [x.id, x]))
     for (const r of renewNo) { const st = renewStudents.get(r.studentId); if (st) await want('RENEWAL_NO', r.id, st.campusId, { title: `${autoKind('RENEWAL_NO')!.ar}: ${st.firstName} ${st.lastName}`, href: `/dashboard/students/${r.studentId}`, linkType: 'STUDENT', linkId: r.studentId }) }
+    // S1331: one task per guest per ask (a newer ask after the call makes a new one)
+    if (settings.kinds.EVENT_GUEST?.on) for (const g of (await (await import('@/lib/events/guest-staff')).guestCounts(null)).hot) {
+      const last = Math.max(...[g.giftDoneAt, g.trialAt, g.callAt].map((d) => d?.getTime() ?? 0))
+      await want('EVENT_GUEST', `${g.id}:${last}`, g.campusId, { title: `${autoKind('EVENT_GUEST')!.ar}: ${g.childName}` })
+    }
     const since = day(addDays(today, -21))
     const recent = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: since }, studentEnrollment: { status: 'ACTIVE' } }, select: { studentEnrollmentId: true, status: true, attendanceDate: true, studentEnrollment: { select: { studentId: true, student: { select: { firstName: true, lastName: true, campusId: true } } } } }, orderBy: { attendanceDate: 'desc' }, take: 5000 })
     const byEnr = new Map<string, typeof recent>()

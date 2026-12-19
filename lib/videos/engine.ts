@@ -133,13 +133,13 @@ async function courseDevices(groupId: string | null) {
 }
 
 /** Opens a viewing: the device limit, then a short-lived link. */
-export async function openViewing(videoId: string, blockId: string, viewer: Viewer) {
+export async function openViewing(videoId: string, blockId: string, viewer: Viewer, o: { deviceLimit?: number } = {}) {
   const v = await prisma.protectedVideo.findUnique({ where: { id: videoId }, select: { id: true, status: true } })
   if (!v || v.status !== 'READY') throw new VideoError('This video is not ready', 404, 'NOT_READY')
   // staff are counted by their own account, a student's family by the student
   const who = viewer.studentId ? { studentId: viewer.studentId } : { userId: viewer.userId, studentId: null }
   const live = await prisma.videoViewing.findMany({ where: { ...who, refused: false, lastSeenAt: { gte: new Date(Date.now() - LIVE_MS) } }, select: { device: true } })
-  const limit = effectiveDeviceLimit(await courseDevices(viewer.groupId), (await getVideoSettings()).deviceLimit)
+  const limit = o.deviceLimit ?? effectiveDeviceLimit(await courseDevices(viewer.groupId), (await getVideoSettings()).deviceLimit)
   const row = { videoId, blockId, userId: viewer.userId, studentId: viewer.studentId, classSectionId: viewer.groupId, device: viewer.device.slice(0, 64), ip: viewer.ip?.slice(0, 64) ?? null, userAgent: viewer.userAgent?.slice(0, 300) ?? null }
   if (!deviceAllowed(live.map((l) => l.device), viewer.device.slice(0, 64), limit)) {
     await prisma.videoViewing.create({ data: { ...row, tokenHash: hash(crypto.randomUUID()), refused: true, expiresAt: new Date() } })
@@ -158,11 +158,12 @@ async function viewing(token: string, userId: string) {
   return s
 }
 
-export async function manifestFor(token: string, userId: string) {
+/** `keyPath`: a page without a sign-in (the event guest's gift) asks for the key at its own address. */
+export async function manifestFor(token: string, userId: string, keyPath = `/api/videos/k/${token}`) {
   const s = await viewing(token, userId)
   const v = await prisma.protectedVideo.findUnique({ where: { id: s.videoId } })
   if (!v?.manifest) throw new VideoError('Video not found', 404)
-  return viewerManifest(v.manifest, `/api/videos/k/${token}`, (n) => pieceUrl(v, n))
+  return viewerManifest(v.manifest, keyPath, (n) => pieceUrl(v, n))
 }
 
 /** The key. `recheck` re-reads the lesson rights, so a subscription that just ended gets nothing. */

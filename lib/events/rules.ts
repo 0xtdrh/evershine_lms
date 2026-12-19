@@ -4,6 +4,7 @@
  */
 import { z } from 'zod'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
+import { eventGuestSchema } from './guest-rules'
 
 export const EVENT_KINDS = ['WORKSHOP', 'CAMP', 'COMPETITION', 'OPEN_DAY', 'TRIP', 'TALK', 'ONLINE', 'OTHER'] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
@@ -81,6 +82,8 @@ export const eventInputSchema = z.object({
   days: z.array(daySchema).min(1).max(60),
   prices: z.array(priceSchema).max(30).default([]),
   team: z.array(teamSchema).max(40).default([]),
+  /** S1331: this event's own choices for the guests' passport (missing = the company's) */
+  guest: eventGuestSchema.nullish(),
 }).superRefine((e, ctx) => {
   if ((e.placeKind === 'BRANCH' || e.placeKind === 'PARTNER') && !e.campusId) ctx.addIssue({ code: 'custom', path: ['campusId'], message: 'Choose the place · اختار المكان' })
   if (e.placeKind === 'OUTSIDE' && !e.address) ctx.addIssue({ code: 'custom', path: ['address'], message: 'Write the address · اكتب العنوان' })
