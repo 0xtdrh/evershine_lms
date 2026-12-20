@@ -711,13 +711,16 @@ cat > scripts/e2e/.tmp-tch.ts <<'EOS'
 import { prisma } from '../../lib/prisma'
 import { hash } from '@node-rs/argon2'
 async function main() {
+  await prisma.teacher.deleteMany({ where: { email: 'tch@e2e.local' } }); await prisma.user.deleteMany({ where: { email: 'tch@e2e.local' } }) // a second try starts clean
   const u = await prisma.user.create({ data: { email: 'tch@e2e.local', passwordHash: await hash('E2eTch12345'), role: 'TEACHER', isActive: true } })
   const t = await prisma.teacher.create({ data: { userId: u.id, employeeId: 'TN-TCH-E2E', firstName: 'Cal', lastName: 'Teacher', cnic: 'e2e-cnic-cal', dateOfBirth: new Date('1990-01-01'), gender: 'MALE', qualification: 'BSc', joiningDate: new Date(), phoneNumber: '01077770001', email: 'tch@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01077770001', campusId: process.env.E2E_CAMPUS!, designation: 'Teacher' } })
   console.log(t.id); await prisma.$disconnect()
 }
 main()
 EOS
-CALT=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx scripts/e2e/.tmp-tch.ts 2>/dev/null | tail -1); rm -f scripts/e2e/.tmp-tch.ts
+# 20/12 (w135): the small program sometimes ends by itself on Windows and 200 later checks fell with it → 3 tries, then stop at once
+for TRYT in 1 2 3; do CALT=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx scripts/e2e/.tmp-tch.ts 2>/d/tn-e2e-tch-err.txt | tail -1); [ -n "$CALT" ] && break; echo "   (the instructor program ended without an answer, try $TRYT: $(tail -c 300 /d/tn-e2e-tch-err.txt | tr '\n' ' '))"; sleep 5; done; rm -f scripts/e2e/.tmp-tch.ts
+[ -n "$CALT" ] || { echo "STOPPED: no instructor for the checks — not a failed check, run again"; exit 1; }
 [ -n "$CALT" ] && ok "a teacher for the calendar checks" || bad "a teacher for the calendar checks"
 SG1=$(mkgroup "E2E Sched One" "$NLEVEL"); SG2=$(mkgroup "E2E Sched Two" "$NLEVEL")
 EVERYDAY='[{"dayOfWeek":0,"time":"16:00"},{"dayOfWeek":1,"time":"16:00"},{"dayOfWeek":2,"time":"16:00"},{"dayOfWeek":3,"time":"16:00"},{"dayOfWeek":4,"time":"16:00"},{"dayOfWeek":5,"time":"16:00"},{"dayOfWeek":6,"time":"16:00"}]'
