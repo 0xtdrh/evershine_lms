@@ -7766,6 +7766,38 @@ check "MK14: the prints have the children and the parent to hand over to — nev
 check "MK15: cancelling the event closes its open posting tasks and takes its answer off the help page" "$(M "SELECT isActive FROM HelpArticle WHERE \`key\`='EVENT:$EMK'")/$(api POST /api/events/$EMK/cancel '{"reason":"E2E test"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM WorkTask WHERE sourceKey LIKE 'EVENT_POST:$EMK:%' AND status<>'DONE'")/$(M "SELECT isActive FROM HelpArticle WHERE \`key\`='EVENT:$EMK'")" "1/True/0/0"
 check "EV15: cancelling a whole event cancels its bookings" "$(api POST /api/events/$EV1/cancel '{"reason":"E2E test"}' | jq_ "d['success']")/$(M "SELECT status FROM Event WHERE id='$EV1'")/$(M "SELECT COUNT(*) FROM EventBooking WHERE eventId='$EV1' AND status<>'CANCELLED'")" "True/CANCELLED/0"
 
+echo "== 153. X01 ONE CHILD IN TWO FAMILY ACCOUNTS (owner 15/12, built 20/12): the desk links the mother's and the father's copy; the first booking never makes a second file"
+TWY=$(( $(cairo +%Y) - 10 ))
+PA '{"who":"PARENT","firstName":"Twindad","lastName":"Twintest","password":"famPass2026","city":"Hurghada","agree":true,"relationship":"Father","phone":"01055553101"}' 10.15.1.1 >/dev/null
+PA '{"who":"PARENT","firstName":"Twinmum","lastName":"Othername","password":"famPass2026","city":"Hurghada","agree":true,"relationship":"Mother","phone":"01055553102"}' 10.15.1.2 >/dev/null
+PA '{"who":"PARENT","firstName":"Twinaunt","lastName":"Thirdname","password":"famPass2026","city":"Hurghada","agree":true,"relationship":"Mother","phone":"01055553103"}' 10.15.1.3 >/dev/null
+TWJ1=$(mktemp); login_jar 01055553101 famPass2026 "$TWJ1" 10.15.2.1; TWJ2=$(mktemp); login_jar 01055553102 famPass2026 "$TWJ2" 10.15.2.2; TWJ3=$(mktemp); login_jar 01055553103 famPass2026 "$TWJ3" 10.15.2.3
+twf() { curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' ${4:+-d "$4"} "$B$3"; }
+twkid() { twf "$1" POST /api/guardian-portal/family/members "{\"firstName\":\"$2\",\"lastName\":\"$3\",\"dob\":\"$4\",\"gender\":\"MALE\"}" | jq_ "d['data']['id']"; }
+TG1=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055553101'"); TG2=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055553102'"); TG3=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055553103'")
+TK1=$(twkid "$TWJ1" Twinny Twintest "$TWY-04-04"); TB1=$(twkid "$TWJ1" Second Twintest "$TWY-06-06"); TK2=$(twkid "$TWJ2" Twinny Othername "$TWY-04-04")
+TW=$(secapi GET /api/family-accounts/$TG2/twins)
+check "X01: the mother wrote the same child with another family name → her account shows the father's copy (only the end of his mobile); a brother is never shown; the desk heard once" "$(echo "$TW" | jq_ "([(t['child'], t['name'], t['studentId'], t['otherMemberId']=='$TK1', t['parents'][0]['role'], t['parents'][0]['phoneEnd']) for t in d['data']], '01055553101' in json.dumps(d))")/$(M "SELECT COUNT(DISTINCT message) FROM Notification WHERE type='STUDENT_MERGE' AND relatedId='$TG2'")" "([('Twinny Othername', 'Twinny Twintest', None, True, 'FATHER', '101')], False)/1"
+check "X01: a parent cannot ask or link; a child of another account is refused" "$(twf "$TWJ2" GET /api/family-accounts/$TG2/twins | jq_ "d['success']")/$(twf "$TWJ2" POST /api/family-accounts/$TG2/twins "{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TK1\"}" | jq_ "d['success']")/$(secapi POST /api/family-accounts/$TG2/twins "{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TB1\"}" | jq_ "d['error']['code']")" "False/False/CHANGED"
+TWL="{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TK1\"}"
+secapi POST /api/family-accounts/$TG2/twins "$TWL" > /d/tn-e2e-tw1.txt & secapi POST /api/family-accounts/$TG2/twins "$TWL" > /d/tn-e2e-tw2.txt & wait %+ 2>/dev/null; sleep 4
+check "X01: the desk links them (pressed twice at once): one pair mother + father, the father is told, the card is gone" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(role),'/',MAX(viaBranch)) FROM GuardianInvite WHERE status='ACCEPTED' AND toGuardianId='$TG2' AND fromGuardianId='$TG1'")/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$TG1' AND n.type='FAMILY_PARENT_LINKED'")/$(secapi GET /api/family-accounts/$TG2/twins | jq_ "len(d['data'])")" "1/MOTHER/1/1/0"
+twbook() { twf "$1" POST /api/guardian-portal/family/book "{\"person\":\"m:$2\",\"slug\":\"e2e-track\",\"mode\":\"ONLINE\",\"experience\":\"NEW\",\"agree\":true}" | jq_ "d['success']"; }
+TWB1=$(twbook "$TWJ1" $TK1); sid() { M "SELECT GROUP_CONCAT(s.id) FROM Student s JOIN _GuardianToStudent j ON j.B=s.id WHERE j.A='$1' AND s.firstName='$2'"; }
+TS1=$(sid $TG1 Twinny)
+check "X01: the father books → one student, the mother follows him too and her copy is gone" "$TWB1/$([ -n "$TS1" ] && [ "$TS1" = "$(sid $TG2 Twinny)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Twinny'")/$(twf "$TWJ2" GET /api/guardian-portal/family | jq_ "[(p['firstName'], p['studentId'] is not None) for p in d['data']['people']]")" "True/same/1/[('Twinny', True)]"
+TB2=$(twkid "$TWJ2" Second Othername "$TWY-06-06"); TWB2=$(twbook "$TWJ2" $TB2); TWB3=$(twbook "$TWJ1" $TB1)
+check "X01: the mother writes and books the brother first, then the father books his own copy → still one student of the two" "$TWB2/$([ "$(sid $TG1 Second)" = "$(sid $TG2 Second)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Second' AND lastName IN ('Twintest','Othername')")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE firstName='Second' AND guardianId IN ('$TG1','$TG2') AND studentId IS NULL")" "True/same/1/0"
+TK3=$(twkid "$TWJ3" Twinny Twintest "$TWY-04-04")
+check "X01: never a second mother: an aunt with the same child is refused, and nothing of hers changes" "$(secapi POST /api/family-accounts/$TG3/twins "{\"memberId\":\"$TK3\",\"studentId\":\"$TS1\"}" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE id='$TK3'")" "ROLE_TAKEN/1"
+rm -f /d/tn-e2e-tw1.txt /d/tn-e2e-tw2.txt
+echo "== 154. 20/12: a receipt waiting on an invoice paid another way is counted nowhere"
+PPI=$(M "SELECT id FROM FeeInvoice WHERE status='PAID' LIMIT 1")
+pp0() { api GET /api/accountant/fees/pending-proofs | jq_ "len(d['data'])"; }; ppn() { api GET "/api/screens/collection/numbers?fresh=1" | jq_ "[n['value'] for n in d['data']['numbers'] if n['key']=='PROOFS']"; }
+if [ -n "$PPI" ]; then PPS=$(M "SELECT IFNULL(proofStatus,'') FROM FeeInvoice WHERE id='$PPI'"); PP1=$(api GET /api/fees?proofStatus=PENDING | jq_ "d['meta']['total']" 2>/dev/null); M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='x' WHERE id='$PPI'"
+check "the invoices list filtered by «receipts to check» leaves out an invoice already paid" "$(api GET /api/fees?proofStatus=PENDING | jq_ "('$PPI' in json.dumps(d))")" "False"
+M "UPDATE FeeInvoice SET proofStatus=NULLIF('$PPS',''), proofUrl=NULL WHERE id='$PPI'"; fi
+
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"

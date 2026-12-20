@@ -229,6 +229,9 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
   const m = await prisma.familyMember.findUnique({ where: { id: person.memberId! } })
   if (!m) throw new BookingError('NOT_FOUND', 'Child not found', 404)
   if (m.studentId) return m.studentId
+  // X01 (20/12): the other parent already registered this child → the same student, never a second file
+  const known = await (await import('@/lib/family/twins')).childOfPair(guardian.id, m)
+  if (known) return known
   const reg = await nextRegistrationNumber()
   const passwordHash = await hash(reg.replace(/\//g, ''), ARGON2_OPTIONS)
   const year = Number(cairoToday().slice(0, 4))

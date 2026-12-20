@@ -7,6 +7,7 @@
  * A company-wide close needs every place; a branch close needs that branch.
  */
 
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { staffNames } from '@/lib/contacts/contact-log'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -52,7 +53,7 @@ export async function pendingFor(ym: string, campusId: string | null): Promise<P
   const invoicePlace = campusId ? { OR: [{ classSection: { campusId } }, { classSectionId: null, student: { campusId } }] } : {}
   const accIds = campusId ? (await prisma.moneyAccount.findMany({ where: { campusId }, select: { id: true } })).map((a) => a.id).concat('__none__') : null
   const [proofs, refunds, topUps, withdrawals, expenses, transfers, counts, slips, notPlaced] = await Promise.all([
-    prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', proofUploadedAt: inMonth, ...invoicePlace } }),
+    prisma.feeInvoice.count({ where: { ...PENDING_PROOF, proofUploadedAt: inMonth, ...invoicePlace } }),
     prisma.refund.count({ where: { status: 'PENDING', createdAt: inMonth, ...students } }),
     prisma.walletTopUp.count({ where: { status: 'PENDING', createdAt: inMonth, ...students } }),
     prisma.walletWithdrawal.count({ where: { status: 'PENDING', createdAt: inMonth, ...students } }),

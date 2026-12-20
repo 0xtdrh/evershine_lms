@@ -7,6 +7,7 @@
  * when recording deposits.
  */
 
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { canSeeStudent, invoiceWhere, requestPlaces } from '@/lib/places/server'
 import { studentSearchOr } from '@/lib/students/name-search'
 import { NextRequest } from 'next/server'
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
 
   let where: any = {
     ...(status && { status }),
-    ...(proofStatus && { proofStatus }),
+    ...(proofStatus === 'PENDING' && !status ? PENDING_PROOF : proofStatus && { proofStatus }),
     // WHY no mode: 'insensitive' — MySQL utf8mb4_unicode_ci collation handles
     // case-insensitive LIKE natively. mode: 'insensitive' is PostgreSQL-only.
     ...(month && { month: { contains: month } }),
