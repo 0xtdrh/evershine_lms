@@ -85,7 +85,7 @@ function View({ slug }: { slug: string }) {
               : !e.open || !e.formSlug ? <p className="rounded-xl bg-amber-50 p-3 text-center font-semibold text-amber-900">{L('Booking is closed.', 'الحجز اتقفل.')}</p>
               : (e.seatsLeft === 0 && !e.waitingList) ? null
               : <a href={`/f/${e.formSlug}${src ? `?src=${encodeURIComponent(src.slice(0, 40))}` : ''}`} className="flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-6 text-lg font-semibold text-white">{e.seatsLeft === 0 ? L('Join the waiting list', 'ادخل قائمة الانتظار') : L('Book now', 'احجز دلوقتي')}</a>}
-            {e.status !== 'CANCELLED' && <a href={`/api/public/events/${e.slug}/ics`} className="flex items-center justify-center gap-1 text-sm text-indigo-700"><CalendarPlus className="h-4 w-4" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>}
+            {e.status !== 'CANCELLED' && <a href={`/api/public/events/${e.slug}/ics`} className="flex min-h-11 items-center justify-center gap-1 text-sm text-indigo-700"><CalendarPlus className="h-4 w-4" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>}
             {e.photos.length > 0 && (
               <section><h2 className="mb-2 font-semibold text-slate-900">{L('From past times', 'من المرات اللي فاتت')}</h2>
                 <div className="flex snap-x gap-2 overflow-x-auto pb-1">{e.photos.map((n) => <Photo key={n} src={`/api/public/events/${slug}/photo/${n}`} />)}</div>

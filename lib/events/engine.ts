@@ -766,11 +766,17 @@ export async function familyEvents(guardianId: string) {
   const campus = new Map((await prisma.campus.findMany({ where: { id: { in: rows.map((r) => r.campusId).filter(Boolean) as string[] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]))
   const marketing = await import('./marketing')
   const [{ seatsAt }, ambassador] = await Promise.all([marketing.marketingSettings(), marketing.isAmbassador(guardianId)])
+  // 20/12: a child who has a place (or waits) is not offered the same event again — the same test as «already booked» in book()
+  const has = await prisma.eventAttendee.findMany({
+    where: { kind: 'CHILD', eventId: { in: rows.map((r) => r.id) }, booking: { status: { not: 'CANCELLED' } }, OR: [{ studentId: { in: fam.map((p) => p.studentId).filter(Boolean) as string[] } }, { booking: { guardianId } }] },
+    select: { eventId: true, studentId: true, memberId: true, name: true, booking: { select: { guardianId: true } } },
+  })
   const events = []
   for (const e of rows) {
     if (!bookingOpen({ status: 'PUBLISHED' }, firstDay(e), new Date())) continue
     const fits = []
     for (const p of fam) {
+      if (has.some((h) => h.eventId === e.id && ((!!p.studentId && h.studentId === p.studentId) || (h.booking.guardianId === guardianId && ((!!p.memberId && h.memberId === p.memberId) || h.name === p.firstName))))) continue
       const age = p.dob ? ageOn(p.dob, firstDay(e).date) : null
       if (!ageFits(e, age)) continue
       const f = await factsOf(guardian, { studentId: p.studentId, memberId: p.memberId, name: p.firstName })

@@ -104,7 +104,7 @@ function View({ studentId }: { studentId: string }) {
                 <Rocket className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
                 <p className="text-sm font-semibold">{c.next.text}</p>
               </div>
-              <p className="text-center text-[10px] text-slate-400">{r.student.campus} · TechNova</p>
+              <p className="text-center text-[10px] text-slate-500">{r.student.campus} · TechNova</p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={busy} onClick={() => run(true)} className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 text-sm font-bold text-white disabled:opacity-60"><Share2 className="h-4 w-4" />{busy ? L('Making…', 'بنجهّز…') : L('Share', 'شارك')}</button>

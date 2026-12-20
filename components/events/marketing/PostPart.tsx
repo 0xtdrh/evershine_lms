@@ -79,7 +79,7 @@ export function PostPart({ t, post }: { t: Tools; post: PostKind | null }) {
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><p className="mb-1 text-xs font-medium text-slate-500">{label}</p><div className="flex gap-1.5 overflow-x-auto pb-1">{children}</div></div>
+  return <div><p className="mb-1 text-xs font-medium text-slate-500">{label}</p><div className="flex flex-wrap gap-1.5 pb-1">{children}</div></div>
 }
 
 /** The five shapes: a light preview is drawn, the full picture is made when it is shared. */

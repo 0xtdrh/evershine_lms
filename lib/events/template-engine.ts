@@ -354,10 +354,7 @@ async function seedTemplates(userId: string) {
   const done = new Set(Array.isArray(was) ? was : was === true ? READY_TEMPLATES.slice(0, 25).map((r) => r.key!) : [])
   const todo = READY_TEMPLATES.filter((r) => !done.has(r.key!))
   if (!todo.length) return
-  for (const r of todo) {
-    const v = templateSchema.parse(r)
-    if (await prisma.eventTemplate.findUnique({ where: { key: v.key! }, select: { id: true } })) continue
-    await prisma.eventTemplate.create({ data: { ...columns(v), key: v.key!, builtIn: true, createdById: userId } })
-  }
-  await setSetting('events.templatesSeeded', READY_TEMPLATES.map((r) => r.key!), userId)
+  // two people opening the list for the first time together must not clash on the key (20/12: it answered 500)
+  await prisma.eventTemplate.createMany({ data: todo.map((r) => { const v = templateSchema.parse(r); return { ...columns(v), key: v.key!, builtIn: true, createdById: userId } }), skipDuplicates: true })
+  await setSetting('events.templatesSeeded', READY_TEMPLATES.map((r) => r.key!), userId).catch(() => undefined)
 }

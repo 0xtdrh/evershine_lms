@@ -79,7 +79,7 @@ function Passport({ p, api, token, say, again }: { p: Ready; api: string; token:
     <>
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-800 to-cyan-700 p-5 text-white shadow-lg">
         <p className="text-xs font-semibold text-indigo-200">{L('TECHNOVA PASSPORT', 'باسبور TechNova')}</p>
-        <h1 className={`mt-1 font-extrabold ${p.look === 'YOUNG' ? 'text-4xl' : 'text-3xl'}`}>{p.name}</h1>
+        <h1 className={`mt-1 font-extrabold ${p.look === 'YOUNG' ? 'text-4xl' : 'text-3xl'}`}><bdi>{p.name}</bdi></h1>
         <p className="mt-1 inline-block rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">⭐ {tx(p.title)}</p>
         <p className="mt-4 max-w-[62%] text-sm text-indigo-100">{tx(p.event.title)}<span className="block">{date}</span></p>
         {p.stamp && (
@@ -223,7 +223,7 @@ function Share({ p, date, say }: { p: Ready; date: string; say: Say }) {
       <h2 className="text-lg font-bold text-slate-900">🏅 {L('The participation certificate', 'شهادة المشاركة')}</h2>
       <div className="rounded-2xl border-4 border-double border-indigo-200 p-4 text-center">
         <p className="text-xs text-slate-500">{L('Certificate of participation', 'شهادة مشاركة')}</p>
-        <p className="my-1 text-2xl font-extrabold text-indigo-950">{p.name}</p>
+        <p className="my-1 text-2xl font-extrabold text-indigo-950"><bdi>{p.name}</bdi></p>
         <p className="text-sm text-slate-700">{tx(p.event.title)}</p>
         <p className="text-xs text-slate-500">{date}</p>
       </div>

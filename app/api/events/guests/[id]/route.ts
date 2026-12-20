@@ -1,4 +1,5 @@
 /** S1331: POST { action } on one guest's passport — whatsapp (the right message for now) / called / link (a new one, the old stops) / convert. */
+import { publicOrigin } from '@/lib/http/origin'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
@@ -15,9 +16,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   try {
     switch (v.data.action) {
-      case 'whatsapp': return successResponse(await whatsappFor(user!, id, req.nextUrl.origin))
+      case 'whatsapp': return successResponse(await whatsappFor(user!, id, publicOrigin(req.headers, req.nextUrl.origin, process.env)))
       case 'called': return successResponse(await followed(user!, id, v.data.note))
-      case 'link': return successResponse(await newLink(user!, id, req.nextUrl.origin))
+      case 'link': return successResponse(await newLink(user!, id, publicOrigin(req.headers, req.nextUrl.origin, process.env)))
       case 'convert': return successResponse(await convertGuest(user!, id))
     }
   } catch (e) { return fail(e) }

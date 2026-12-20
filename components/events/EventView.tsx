@@ -123,7 +123,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
         )}
         {e.status === 'DONE' && <Lessons id={id} initial={e.lessons} editable={can('events', 'update')} onSaved={refresh} />}
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*]:h-10 [&>*]:justify-start [&>*]:rounded-lg [&>*]:px-3 [&>*]:text-sm [&>*]:font-medium sm:[&>*]:h-9">
           {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
           {(e.status === 'DRAFT' || live) && can('events', 'update') && role !== 'TEACHER' && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
           {live && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(link); notify.success(L('Booking link copied', 'لينك الحجز اتنسخ')) }}><Copy className="me-1 h-4 w-4" /> {L('Copy the booking link', 'انسخ لينك الحجز')}</Button>}
@@ -151,7 +151,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
 
       {tabs.length > 1 && (
         <div role="tablist" className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl bg-slate-100 p-1 text-sm">
-          {tabs.map((x) => <button key={x} type="button" role="tab" aria-selected={part === x} onClick={() => setPart(x)} className={`min-h-10 rounded-lg font-semibold ${part === x ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-600'}`}>{x === 'BOOKINGS' ? L('Bookings', 'الحجوزات') : x === 'MARKETING' ? L('Marketing', 'التسويق') : L('Passports', 'الباسبورات')}</button>)}
+          {tabs.map((x) => <button key={x} type="button" role="tab" aria-selected={part === x} onClick={() => setPart(x)} className={`min-h-10 rounded-lg font-semibold ${part === x ? 'border border-indigo-300 bg-white text-indigo-800 shadow-sm' : 'border border-transparent text-slate-600'}`}>{x === 'BOOKINGS' ? L('Bookings', 'الحجوزات') : x === 'MARKETING' ? L('Marketing', 'التسويق') : L('Passports', 'الباسبورات')}</button>)}
         </div>
       )}
       {part === 'GUESTS' && came > 0 ? <GuestsPanel eventId={id} cards /> : part === 'MARKETING' && tabs.includes('MARKETING') ? <MarketingPanel id={id} post={post} /> : <section className="space-y-2">

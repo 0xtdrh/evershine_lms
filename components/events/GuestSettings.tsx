@@ -40,7 +40,7 @@ function Fields({ v, set }: { v: Shared; set: (p: Partial<Shared>) => void }) {
         <>
           <label className="block"><span className={lab}>{L('The gift for a guest (once per child, not for our own students)', 'هدية الضيف (مرة واحدة للطفل، ومش لطلابنا)')}</span>
             <select className={sel} value={v.gift} onChange={(e) => set({ gift: e.target.value as Shared['gift'] })}>
-              <option value="PART">{L('A video of a real lesson — chosen by his age and his tests', 'فيديو من حصة حقيقية — بيتختار بسنّه واختباراته')}</option>
+              <option value="PART">{L('A video of a real lesson — chosen by the child’s age and tests', 'فيديو من حصة حقيقية — بيتختار بسنّه واختباراته')}</option>
               <option value="COURSE">{L('The gift course (a full recorded course)', 'الكورس الهدية (كورس مسجّل كامل)')}</option>
               <option value="NONE">{L('No gift', 'من غير هدية')}</option>
             </select></label>

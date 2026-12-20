@@ -7598,6 +7598,9 @@ EVR() { curl -s -b "$EVJ" -X POST -H 'Content-Type: application/json' -d "$2" "$
 check "EV17: the family that came rates the closed event once (2 = a complaint for the team); another family's booking and a second rating are refused" "$(curl -s -b "$EVJ" $B/api/guardian-portal/events | jq_ "[b['mayRate'] for b in d['data']['bookings'] if b['id']=='$EBD'][0]")/$(EVR $EB1 '{"rating":5}' | jq_ "d['error']['code']")/$(EVR $EBD '{"rating":2,"note":"E2E too short"}' | jq_ "d['success']")/$(EVR $EBD '{"rating":5}' | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM Complaint WHERE source='AUTO_RATING' AND body LIKE '%E2E Door%'")/$(api GET /api/events/$EV2 | jq_ "(d['data']['ratings']['count'], d['data']['ratings']['average'])")" "True/NOT_FOUND/True/RATE_CLOSED/1/(1, 2)"
 # ── batch 2: templates (S1223–S1267) ──
 TJEV=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJEV" 10.0.151.9
+M "DELETE FROM EventTemplate; DELETE FROM AppSetting WHERE \`key\`='events.templatesSeeded'"
+TPR=$(mktemp -d); (for i in 1 2 3 4; do curl -s -b $JAR -o /dev/null -w '%{http_code}' $B/api/event-templates > $TPR/$i & done; wait)
+check "S1378: four people opening the templates together for the first time: all get the list, every ready template is there once" "$(cat $TPR/1 $TPR/2 $TPR/3 $TPR/4)/$(M "SELECT COUNT(*)>=25 AND COUNT(*)=COUNT(DISTINCT \`key\`) FROM EventTemplate")" "200200200200/1"
 TPLS=$(api GET /api/event-templates)
 TTW=$(echo "$TPLS" | jq_ "[t['id'] for t in d['data'] if t['key']=='trial-workshop'][0]")
 check "EV18: the ready templates are seeded once (43, all drafts); an instructor cannot make a template" "$(echo "$TPLS" | jq_ "(len(d['data']) >= 24, all(t['status']=='DRAFT' for t in d['data']))")/$(api GET /api/event-templates >/dev/null; M "SELECT COUNT(*) FROM EventTemplate WHERE builtIn=1")/$(curl -s -b "$TJEV" -X POST -H 'Content-Type: application/json' -d '{"kind":"WORKSHOP","titleEn":"Mine","titleAr":"بتاعي"}' $B/api/event-templates | jq_ "d['error']['code']")" "(True, True)/43/FORBIDDEN"
@@ -7701,7 +7704,10 @@ check "MK05: the second version has its own links, headline and offer; the first
 # a friend's invitation: the booked family shares its own link
 evf() { curl -s -b "$EVJ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} $B$2; }
 MSH0=$(evf GET /api/guardian-portal/events/share/$EMK | jq_ "d['error']['code']")
+evk() { evf GET /api/guardian-portal/events | jq_ "sum(c['name']=='Evthree' for e in d['data']['events'] if e['id']=='$EMK' for c in e['children'])"; }
+EVK0=$(evk)
 api POST /api/events/$EMK/bookings '{"phone":"01055551514","firstName":"Evdesk","lastName":"Test","children":[{"firstName":"Evthree","dob":"2015-03-03","gender":"FEMALE"}]}' >/dev/null
+check "S1377: a child who has a place is not offered the same event again on the family page (before the booking it was)" "$EVK0/$(evk)" "1/0"
 mkput $EMK '{"friendPct":15}' >/dev/null
 MREF=$(evf GET /api/guardian-portal/events/share/$EMK | jq_ "d['data']['code']")
 check "MK06: only a booked family gets the invitation card; its link names the child's parent and gives a NEW friend 15% (tied to the one who invited); a wrong code gives nothing" "$MSH0/$(evf GET /api/guardian-portal/events/share/$EMK | jq_ "(d['data']['friendPct'], 'phone' in str(d['data']))")/$(mkpub "?src=REF:$MREF" | jq_ "(d['data']['inviter'], d['data']['offer']['pct'])")/$(mkbook "REF:$MREF" 01055551533 Mkthree 33)/$(mkinv 01055551533 | cut -d- -f1-3)/$(M "SELECT referredBy='$MREF' FROM Guardian WHERE phoneNumber='01055551533'")/$(mkpub '?src=REF:TN-REF-NOBODY' | jq_ "(d['data']['inviter'], d['data']['offer'])")" "FORBIDDEN/(15, False)/('Evdesk', 15)/CONFIRMED/85-15-FRIEND/1/(None, None)"

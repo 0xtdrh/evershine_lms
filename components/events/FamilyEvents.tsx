@@ -55,14 +55,14 @@ export function FamilyEvents() {
                 <p className="text-xs text-slate-600">{L(b.when.en, b.when.ar)}</p>
                 <p className="text-xs text-slate-600">{b.people.map((p) => p.name).join('، ')}</p>
                 {b.status === 'CONFIRMED' && !b.done && <p className="text-xs">{L('Ticket', 'التذكرة')} <b dir="ltr">EV-{b.ticket}</b> · {L('Pickup code', 'كود الاستلام')} <b dir="ltr">{b.pickupCode}</b></p>}
-                {b.invoice && b.invoice.paid < b.invoice.total && <a href={`/dashboard/fees?pay=${b.invoice.id}`} className="block text-xs font-medium text-amber-700">{L(`Pay ${money(b.invoice.total - b.invoice.paid)}`, `ادفع ${money(b.invoice.total - b.invoice.paid)}`)}</a>}
+                {b.invoice && b.invoice.paid < b.invoice.total && <a href={`/dashboard/fees?pay=${b.invoice.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800">{L(`Pay ${money(b.invoice.total - b.invoice.paid)}`, `ادفع ${money(b.invoice.total - b.invoice.paid)}`)}</a>}
                 {b.mayRate && <RateBox id={b.id} onDone={refresh} />}
                 {b.rating != null && <p className="text-xs text-slate-600">{L('Your rating', 'تقييمكم')} <span dir="ltr">{FACES[b.rating]}</span></p>}
                 {!b.done && b.onlineUrl && <a href={b.onlineUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white">{L('Join online', 'ادخل أونلاين')}</a>}
                 {!b.done && <div className="flex flex-wrap gap-2 pt-1">
-                  <a href={`/api/public/events/${b.slug}/ics`} className="inline-flex items-center gap-1 text-xs text-indigo-700"><CalendarPlus className="h-3.5 w-3.5" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>
+                  <a href={`/api/public/events/${b.slug}/ics`} className="inline-flex min-h-10 items-center gap-1 text-sm text-indigo-700"><CalendarPlus className="h-3.5 w-3.5" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>
                   {b.share && <button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-amber-100 px-2 text-xs font-semibold text-amber-900" onClick={() => setInvite({ id: b.eventId, child: b.people.find((p) => p.kind === 'CHILD')?.name ?? null })}><UserPlus className="h-3.5 w-3.5" /> {L('Invite friends', 'اعزم أصحابك')}</button>}
-                  {b.mayCancel && <button type="button" className="text-xs text-rose-700" onClick={async () => { if (await ask(L('Cancel this booking? Paid money goes back to your wallet.', 'تلغي الحجز؟ الفلوس المدفوعة هترجع للمحفظة.'))) cancel.mutate(b.id) }}>{L('Cancel', 'الغي')}</button>}
+                  {b.mayCancel && <button type="button" className="min-h-10 px-2 text-sm text-rose-700" onClick={async () => { if (await ask(L('Cancel this booking? Paid money goes back to your wallet.', 'تلغي الحجز؟ الفلوس المدفوعة هترجع للمحفظة.'))) cancel.mutate(b.id) }}>{L('Cancel', 'الغي')}</button>}
                 </div>}
               </div>
             </div>

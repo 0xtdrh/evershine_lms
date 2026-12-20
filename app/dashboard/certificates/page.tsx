@@ -79,7 +79,7 @@ function CertificateCard({ cert }: { cert: MyCertificate }) {
             <Badge className="bg-emerald-100 text-emerald-800 border-0 gap-1 text-[10px]"><ShieldCheck className="w-3 h-3" /> {L('Verified', 'موثّقة')}</Badge>
           )}
         </div>
-        <p className="text-xs text-slate-400 font-mono">{cert.certificateNumber}</p>
+        <p className="text-xs text-slate-500 font-mono" dir="ltr">{cert.certificateNumber}</p>
         {cert.shareUrl ? (
           <div className="flex flex-wrap gap-2 pt-2">
             <a href={`https://wa.me/?text=${encodeURIComponent(L(`My certificate from TechNova: ${title} — check it here: ${cert.shareUrl}`, `شهادتي من TechNova: ${title} — اتأكد منها هنا: ${cert.shareUrl}`))}`} target="_blank" rel="noreferrer"

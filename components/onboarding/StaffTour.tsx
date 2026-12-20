@@ -49,14 +49,14 @@ export function StaffTour({ role }: { role: string }) {
           <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700"><Icon className="h-7 w-7" /></span>
           <h2 className="text-lg font-bold text-slate-900">{L(c.en, c.ar)}</h2>
           <p className="mt-1 text-sm text-slate-600">{L(c.bodyEn, c.bodyAr)}</p>
-          {c.href && <Link href={c.href} onClick={close} className="mt-2 inline-block text-sm font-medium text-indigo-700 underline">{L('Open it', 'افتحها')}</Link>}
+          {c.href && <Link href={c.href} onClick={close} className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-indigo-700 underline">{L('Open it', 'افتحها')}</Link>}
         </div>
         <div className="mb-4 flex justify-center gap-1.5">{cards.map((_, n) => <span key={n} className={`h-1.5 rounded-full transition-all ${n === i ? 'w-6 bg-indigo-600' : 'w-1.5 bg-slate-200'}`} />)}</div>
         <div className="flex gap-2">
           {i > 0 && <Button variant="outline" className="flex-1" onClick={() => setI(i - 1)}>{L('Back', 'رجوع')}</Button>}
           <Button className="flex-1" onClick={() => (last ? close() : setI(i + 1))}>{last ? L('Start', 'يلا نبدأ') : L('Next', 'التالي')}</Button>
         </div>
-        {!last && <button type="button" onClick={close} className="mt-2 w-full text-center text-xs text-slate-500">{L('Skip', 'تخطّي')}</button>}
+        {!last && <button type="button" onClick={close} className="mt-1 min-h-10 w-full text-center text-sm text-slate-500">{L('Skip', 'تخطّي')}</button>}
       </div>
     </div>
   )

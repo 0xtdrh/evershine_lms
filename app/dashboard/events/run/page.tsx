@@ -38,7 +38,7 @@ function RunPage() {
   const qc = useQueryClient()
   const { can } = useMyPermissions()
   const key = ['event-run', id]
-  const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchApi<Run>(`/api/events/${id}/run`), enabled: !!id })
+  const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Run>(`/api/events/${id}/run`), enabled: !!id })
   const [band, setBand] = useState('')
   const [ticks, setTicks] = useState<number[]>([])
   const [voting, setVoting] = useState(false)
@@ -54,6 +54,7 @@ function RunPage() {
     onSuccess: () => { notify.success(L('Thank you! 🎉', 'شكرًا! 🎉')); qc.invalidateQueries({ queryKey: key }) },
     onError: (e: Error) => notify.error(e.message),
   })
+  if (!isLoading && !data) return <p className="p-4 text-sm text-slate-600">{(error as Error | null)?.message ?? L('Open the day sheet from the event itself.', 'افتح جدول اليوم من الفعالية نفسها.')}</p>
   if (isLoading || !data) return <p className="flex items-center gap-2 p-4 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>
   const b = band || data.bands[0]
   const sheet = data.sheets[b] ?? []

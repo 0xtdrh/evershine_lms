@@ -70,7 +70,7 @@ export function AppCard({ compact = false }: { compact?: boolean }) {
             {!installed && <Button size="sm" onClick={install}><Download className="me-1 h-4 w-4" />{isIPhone() ? L('How to add it on iPhone', 'إزاي تضيفه على الآيفون') : L('Download the app', 'نزّل التطبيق')}</Button>}
             {pushOn === false && <Button size="sm" variant="outline" disabled={busy} onClick={turnOn}><BellRing className="me-1 h-4 w-4" />{L('Turn on notifications', 'شغّل الإشعارات')}</Button>}
             {pushOn && !compact && <Button size="sm" variant="outline" disabled={busy} onClick={turnOff}>{L('Turn notifications off on this phone', 'اقفل الإشعارات على الموبايل ده')}</Button>}
-            {compact && <button type="button" className="text-xs text-slate-500 underline" onClick={() => { localStorage.setItem('tn_app_card_hidden', '1'); setHidden(true) }}>{L('Later', 'بعدين')}</button>}
+            {compact && <button type="button" className="min-h-10 px-2 text-sm text-slate-500 underline" onClick={() => { localStorage.setItem('tn_app_card_hidden', '1'); setHidden(true) }}>{L('Later', 'بعدين')}</button>}
           </div>
           {pushOn && !compact && <p className="mt-1 text-xs text-emerald-700">{L('Notifications are on for this phone.', 'الإشعارات شغالة على الموبايل ده.')}</p>}
           {!compact && <p className="mt-1 text-xs text-slate-500"><Link href="/app" className="underline">{L('Steps for every phone', 'الخطوات لكل موبايل')}</Link></p>}

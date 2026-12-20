@@ -40,7 +40,7 @@ function story(g: Guest): string {
   if (g.callAt) out.push(L('asked for a call', 'طلب مكالمة'))
   if (g.giftDoneAt) out.push(L('finished the gift', 'خلّص الهدية'))
   else if (g.giftStartAt) out.push(L(`watched ${g.giftPct}% of the gift`, `اتفرج على ${g.giftPct}% من الهدية`))
-  else if (g.gift === 'NONE' && g.ready && g.kind === 'GUEST') out.push(g.giftWhy === 'HAD' ? L('had a gift at an earlier event', 'خد هدية في فعالية قبل كده') : g.giftWhy === 'NO_VIDEO' ? L('no gift: no lesson with a video for his age', 'من غير هدية: مفيش حصة لسنه فيها فيديو') : L('no gift for this event', 'الفعالية من غير هدية'))
+  else if (g.gift === 'NONE' && g.ready && g.kind === 'GUEST') out.push(g.giftWhy === 'HAD' ? L('had a gift at an earlier event', 'خد هدية في فعالية قبل كده') : g.giftWhy === 'NO_VIDEO' ? L('no gift: no lesson with a video for this age', 'من غير هدية: مفيش حصة لسنه فيها فيديو') : L('no gift for this event', 'الفعالية من غير هدية'))
   if (g.openedAt) out.push(L(`opened it ${g.views} times`, `فتحه ${g.views} مرة`))
   if (g.friends) out.push(L(`brought ${g.friends} friends`, `جاب ${g.friends} من صحابه`))
   if (!g.ready) out.push(L('ready after the event is closed', 'بيجهز بعد قفل الفعالية'))
@@ -97,7 +97,7 @@ export function GuestsPanel({ eventId, cards }: { eventId?: string; cards?: bool
         <article key={g.id} className={`space-y-2 rounded-2xl border p-3 ${TONE[g.heat]}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <p><b className="text-slate-900">{g.name}</b>{g.age != null && <span className="text-sm text-slate-500"> · {L(`${g.age} years`, `${g.age} سنة`)}</span>}{g.kind === 'THANKS' && <span className="text-xs text-slate-500"> · {L('our student (a thank-you page)', 'طالب عندنا (صفحة شكر)')}</span>}</p>
+              <p><b className="text-slate-900"><bdi>{g.name}</bdi></b>{g.age != null && <span className="text-sm text-slate-500"> · {L(`${g.age} years`, `${g.age} سنة`)}</span>}{g.kind === 'THANKS' && <span className="text-xs text-slate-500"> · {L('our student (a thank-you page)', 'طالب عندنا (صفحة شكر)')}</span>}</p>
               {g.parent && <p className="text-sm text-slate-600">{g.parent.name} · <a href={`tel:${g.parent.phone}`} dir="ltr" className="text-indigo-700">{g.parent.phone}</a></p>}
               {!eventId && <p className="text-xs text-slate-500">{L(g.event.en, g.event.ar)}</p>}
               <p className="mt-1 text-sm text-slate-700">{story(g)}</p>

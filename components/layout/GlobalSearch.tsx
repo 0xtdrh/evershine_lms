@@ -81,7 +81,7 @@ export function GlobalSearch({ items, locale }: { items: SideItem[]; locale: str
         className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2 text-sm text-gray-500 hover:bg-gray-100 lg:min-w-[200px] lg:px-3">
         <Search className="h-4 w-4" />
         <span className="hidden lg:inline">{L('Search…', 'بحث…')}</span>
-        <kbd className="ms-auto hidden rounded border border-gray-200 bg-white px-1.5 text-[10px] text-gray-400 lg:inline">Ctrl K</kbd>
+        <kbd className="ms-auto hidden rounded border border-gray-200 bg-white px-1.5 text-[10px] text-gray-500 lg:inline">Ctrl K</kbd>
       </button>
       {open && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/40 p-3 pt-[10vh] backdrop-blur-sm" onMouseDown={() => setOpen(false)}>

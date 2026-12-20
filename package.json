@@ -10,6 +10,7 @@
     "verify:runtime-assets": "node scripts/verify-running-assets.js",
     "setup:pwa-icons": "node scripts/setup-pwa-icons.js",
     "start": "node server.js",
+    "typecheck": "node --max-old-space-size=7168 node_modules/typescript/bin/tsc --noEmit",
     "test": "vitest run",
     "test:academic": "vitest run tests/academic/",
     "test:academic:api": "playwright test --project=academic-api",

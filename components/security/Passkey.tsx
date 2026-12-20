@@ -106,7 +106,7 @@ export function PasskeyCard({ offer = false }: { offer?: boolean }) {
       </div>
       <div className="flex shrink-0 flex-col gap-1">
         <Button size="sm" disabled={add.isPending} onClick={() => add.mutate()}>{L('Turn on', 'فعّلها')}</Button>
-        <button type="button" className="text-xs text-indigo-700 underline" onClick={() => { setLater(true); try { localStorage.setItem('tn_passkey_later', '1') } catch { /* ignore */ } }}>{L('Later', 'بعدين')}</button>
+        <button type="button" className="min-h-10 px-2 text-sm text-indigo-700 underline" onClick={() => { setLater(true); try { localStorage.setItem('tn_passkey_later', '1') } catch { /* ignore */ } }}>{L('Later', 'بعدين')}</button>
       </div>
     </div>
   )
