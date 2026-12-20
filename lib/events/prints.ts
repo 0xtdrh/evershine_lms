@@ -17,7 +17,7 @@ export async function printsOf(user: Who, id: string) {
     (await import('@/lib/contacts/contact-log')).staffNames(e.team.map((t) => t.userId)),
   ])
   return {
-    title: { en: e.titleEn, ar: e.titleAr }, when: { en: dayLine(e, false), ar: dayLine(e, true) },
+    partners: await (await import('./partners')).shownPartners(id), title: { en: e.titleEn, ar: e.titleAr }, when: { en: dayLine(e, false), ar: dayLine(e, true) },
     people: people.map((p) => ({ id: p.id, kind: p.kind, name: p.name, ticket: p.booking.ticket, parent: p.booking.contactName, phone: p.booking.contactPhone })),
     team: e.team.map((t) => ({ id: t.id, name: team.get(t.userId) ?? '' })).filter((t) => t.name),
     stations: ((e.plan as Piece[] | null) ?? []).filter((p) => p.kind !== 'BREAK').map((p) => ({ id: p.id, title: p.title })),

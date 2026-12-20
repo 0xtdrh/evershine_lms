@@ -15,9 +15,11 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Countdown } from '@/components/spotlight/SpotlightView'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import type { Trip } from '@/lib/events/special-input'
+import { PartnerLogos, type ShownPartner } from '@/components/events/partners/PartnerLogos'
 import { GROUP_TEXT, KIND_ICON, KIND_TEXT, dayText, money, unitText } from '@/components/events/labels'
 
 interface Pub {
+  partners?: ShownPartner[]; payAt?: string | null
   slug: string; kind: string; status: string; title: { en: string; ar: string }; description: { en: string | null; ar: string | null }
   lang: string; isPrivate: boolean; trip: Trip | null; kit: { items: string | null; fee: number } | null; tickets: { groupMin: number | null; groupPct: number | null; siblingPct: number | null }
   days: { date: string; start: string; end: string; isShow: boolean; goal: string | null }[]; place: { kind: string; name: string | null; address: string | null }
@@ -87,6 +89,7 @@ function View({ slug }: { slug: string }) {
               {!!e.tickets.siblingPct && <p className="mt-1 text-xs font-semibold text-emerald-700">👫 {L(`${e.tickets.siblingPct}% off for each brother or sister after the first`, `خصم ${e.tickets.siblingPct}% لكل أخ أو أخت بعد الأول`)}</p>}
               {!!e.tickets.groupMin && <p className="text-xs font-semibold text-emerald-700">👥 {L(`${e.tickets.groupPct}% off from ${e.tickets.groupMin} children in one booking`, `خصم ${e.tickets.groupPct}% من ${e.tickets.groupMin} أطفال في حجز واحد`)}</p>}
             </div>
+            {e.payAt && e.prices.some((p) => p.amount > 0) && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">💵 {L(`You pay at ${e.payAt}.`, `الدفع عند ${e.payAt}.`)}</p>}
             {e.offer && e.open && e.prices.some((p) => p.amount > 0) && <p className="rounded-2xl bg-amber-100 p-3 text-center text-sm font-semibold text-amber-900">🎁 {e.offer.why === 'EARLY' ? L(`${e.offer.pct}% off if you book until ${dayText(e.offer.until!)}`, `خصم ${e.offer.pct}% لو حجزت لحد ${dayText(e.offer.until!)}`) : e.offer.why === 'FRIEND' ? L(`${e.offer.pct}% off for a new friend, taken off by itself when you book`, `خصم ${e.offer.pct}% للصاحب الجديد، بيتخصم لوحده وإنت بتحجز`) : L(`${e.offer.pct}% off, taken off by itself when you book`, `خصم ${e.offer.pct}%، بيتخصم لوحده وإنت بتحجز`)}</p>}
             {!e.seats && e.seatsLeft !== null && <p className="text-sm text-slate-600">{e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${arCount(e.seatsLeft, AR_NOUN.place)}`) : e.waitingList ? L('Full — the waiting list is open', 'كاملة — قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>}
             {(e.terms.ar || e.terms.en) && <details id="terms" className="rounded-xl border border-slate-200 p-3 text-sm"><summary className="cursor-pointer font-medium">{L('Event terms', 'شروط الفعالية')}</summary><p className="mt-2 whitespace-pre-line text-slate-600">{L(e.terms.en || e.terms.ar || '', e.terms.ar || e.terms.en || '')}</p></details>}
@@ -95,6 +98,7 @@ function View({ slug }: { slug: string }) {
               : (e.seatsLeft === 0 && !e.waitingList) ? null
               : <a href={`/f/${e.formSlug}${src ? `?src=${encodeURIComponent(src.slice(0, 40))}` : ''}`} className="flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-6 text-lg font-semibold text-white">{e.seatsLeft === 0 ? L('Join the waiting list', 'ادخل قائمة الانتظار') : e.isPrivate ? L('We are coming', 'هنيجي') : L('Book now', 'احجز دلوقتي')}</a>}
             {e.status !== 'CANCELLED' && <a href={`/api/public/events/${e.slug}/ics`} className="flex min-h-11 items-center justify-center gap-1 text-sm text-indigo-700"><CalendarPlus className="h-4 w-4" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>}
+            <PartnerLogos list={e.partners} />
             {e.photos.length > 0 && (
               <section><h2 className="mb-2 font-semibold text-slate-900">{L('From past times', 'من المرات اللي فاتت')}</h2>
                 <div className="flex snap-x gap-2 overflow-x-auto pb-1">{e.photos.map((n) => <Photo key={n} src={`/api/public/events/${slug}/photo/${n}`} />)}</div>

@@ -11,7 +11,7 @@ import { PER_KIND, parseQuery } from './rules'
 import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 
 type User = { id: string; role: string }
-export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement'; id: string; title: string; sub?: string; href: string }
+export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event'; id: string; title: string; sub?: string; href: string }
 
 const can = (role: string, r: string, a = 'read') => checkPermission(role as never, r as never, a as never)
 
@@ -96,6 +96,16 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
       orderBy: { createdAt: 'desc' }, take: PER_KIND,
     }).then((rows) => (rows as unknown as { id: string; number: string; totalDue: unknown; partner: { name: string } }[])
       .map((s) => ({ kind: 'statement' as const, id: s.id, title: s.number, sub: `${s.partner.name} · ${Number(s.totalDue ?? 0).toLocaleString('en-US')}`, href: `/reports/partner-statement/${s.id}` }))))
+  }
+
+  // batch 4 (20/12): events by name — the same events the list shows this person (an instructor: the ones of his team)
+  if (can(user.role, 'events') && q.kind === 'TEXT') {
+    const mine = user.role === 'TEACHER' ? { team: { some: { userId: user.id } } } : places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: places.campusIds } }] }
+    jobs.push(prisma.event.findMany({
+      where: { AND: [mine, { OR: [...containsVariants('titleAr', q.text), ...containsVariants('titleEn', q.text)] }] } as never,
+      select: { id: true, titleAr: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } }, orderBy: { createdAt: 'desc' }, take: PER_KIND,
+    }).then((rows) => (rows as unknown as { id: string; titleAr: string; days: { date: string }[] }[])
+      .map((e) => ({ kind: 'event' as const, id: e.id, title: e.titleAr, sub: e.days[0]?.date.split('-').reverse().join('/'), href: `/dashboard/events?id=${e.id}` }))))
   }
 
   return (await Promise.all(jobs)).flat()

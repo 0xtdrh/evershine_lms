@@ -21,7 +21,8 @@ import type { EventGuest } from '@/lib/events/guest-rules'
 import type { DayPlan, Kit, Tickets, Trip } from '@/lib/events/special-input'
 import { DayExtras, HostFields, KitFields, TicketFields, TripFields, emptyHost, hostBody, type HostDraft } from './special/EditorExtras'
 import { EventGuestFields } from './GuestSettings'
-import { AUDIENCE_TEXT, GROUP_TEXT, KIND_ICON, KIND_TEXT, PAY_TEXT, PLACE_TEXT, ROLE_TEXT } from './labels'
+import { AUDIENCE_TEXT, GROUP_TEXT, KIND_ICON, KIND_TEXT, PAY_TEXT, PLACE_TEXT, ROLE_TEXT, dayText } from './labels'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 
 export interface EditorDay { date: string; start: string; end: string; note?: string | null; plan?: DayPlan | null; isShow?: boolean }
 export interface EditorPrice { who: 'CHILD' | 'ADULT'; group: string; refId?: string | null; amount: number; unit?: string; packDays?: number | null; labelAr?: string | null; labelEn?: string | null }
@@ -58,6 +59,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 function Check({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: React.ReactNode }) {
   return <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={on} onChange={(e) => set(e.target.checked)} /><span>{children}</span></label>
+}
+
+/** S1246: groups at the same time, another event, outside the place's free times, more children than it holds. It warns; it never stops you. */
+function PlaceCheck({ campusId, days, seats, eventId }: { campusId: string; days: { date: string; start: string; end: string }[]; seats: number | null; eventId: string | null }) {
+  const body = useDebouncedValue(JSON.stringify({ campusId, days, seats, eventId }), 600)
+  const ok = days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.end > d.start)
+  const { data } = useQuery({ queryKey: ['event-place-check', body], queryFn: () => fetchApi<{ date: string | null; en: string; ar: string }[]>('/api/events/venues', { method: 'POST', body }), enabled: ok, retry: false, staleTime: 30_000 })
+  if (!data?.length) return null
+  return <ul className="space-y-1 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{data.slice(0, 8).map((w, i) => <li key={i}>⚠️ {w.date ? `${dayText(w.date)}: ` : ''}{L(w.en, w.ar)}</li>)}</ul>
 }
 
 export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open: boolean; initial: EditorValue; eventId: string | null; onClose: () => void; onSaved: (id: string) => void }) {
@@ -139,6 +149,7 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
             <Button type="button" variant="outline" size="sm" onClick={() => { const last = v.days[v.days.length - 1]; const next = new Date(`${last.date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 1); set({ days: [...v.days, { date: next.toISOString().slice(0, 10), start: last.start, end: last.end }] }) }}><Plus className="me-1 h-4 w-4" /> {L('Another day (camp)', 'يوم كمان (معسكر)')}</Button>
           </Section>
 
+          {v.campusId && <PlaceCheck campusId={v.campusId} days={v.days.map((d) => ({ date: d.date, start: d.start, end: d.end }))} seats={v.maxSeats} eventId={eventId} />}
           {v.kind === 'TRIP' && <Section title={L('The trip', 'الرحلة')}><TripFields value={v.trip} set={(trip) => set({ trip })} /></Section>}
           {v.placeKind === 'ONLINE' && <Section title={L('The tools box', 'شنطة الأدوات')}><KitFields value={v.kit} set={(kit) => set({ kit })} /></Section>}
 

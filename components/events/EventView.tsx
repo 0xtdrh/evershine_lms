@@ -26,6 +26,7 @@ import { MarketingPanel } from './marketing/MarketingPanel'
 import { POSTS } from '@/lib/events/marketing-rules'
 import { onDay, picksDays, type Shipping } from '@/lib/events/special-rules'
 import { MoneyPanel } from './special/MoneyPanel'
+import { PartnersPanel } from './partners/PartnersPanel'
 import { CrewPanel } from './special/CrewPanel'
 import { SecondDate } from './special/SecondDate'
 import { ChildNoteDialog, GuestsPanel, type ChildNote } from './GuestsPanel'
@@ -44,9 +45,9 @@ interface Detail {
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
 
-type Part = 'BOOKINGS' | 'MONEY' | 'CREW' | 'MARKETING' | 'GUESTS'
-const PARTS: Part[] = ['BOOKINGS', 'MONEY', 'CREW', 'MARKETING', 'GUESTS']
-const PART_TEXT = (): Record<Part, string> => ({ BOOKINGS: L('Bookings', 'الحجوزات'), MONEY: L('Money', 'الفلوس'), CREW: L('Day & team', 'اليوم والفريق'), MARKETING: L('Marketing', 'التسويق'), GUESTS: L('Passports', 'الباسبورات') })
+type Part = 'BOOKINGS' | 'MONEY' | 'PARTNERS' | 'CREW' | 'MARKETING' | 'GUESTS'
+const PARTS: Part[] = ['BOOKINGS', 'MONEY', 'PARTNERS', 'CREW', 'MARKETING', 'GUESTS']
+const PART_TEXT = (): Record<Part, string> => ({ BOOKINGS: L('Bookings', 'الحجوزات'), MONEY: L('Money', 'الفلوس'), PARTNERS: L('Partners', 'الشركا'), CREW: L('Day & team', 'اليوم والفريق'), MARKETING: L('Marketing', 'التسويق'), GUESTS: L('Passports', 'الباسبورات') })
 const ALERT_TEXT = (): Record<string, string> => ({ HEAT: L('very hot', 'حر شديد'), WIND: L('strong wind', 'هوا شديد'), RAIN: L('rain', 'مطر') })
 export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   useI18n()
@@ -82,7 +83,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   const todayDay = e.days.find((d) => d.date === today())
   const isPrivate = !!e.host, trip = e.kind === 'TRIP' && e.trip?.permission !== false
   const office = role !== 'TEACHER'
-  const tabs: Part[] = ['BOOKINGS', ...(!e.inviteOnly && office && (can('fees', 'read') || isPrivate) ? ['MONEY' as const] : []), ...(!e.inviteOnly && e.status !== 'DRAFT' && can('events', 'update') ? ['CREW' as const] : []), ...(!e.inviteOnly && !isPrivate && e.status !== 'CANCELLED' ? ['MARKETING' as const] : []), ...(came > 0 && can('events', 'update') ? ['GUESTS' as const] : [])]
+  const tabs: Part[] = ['BOOKINGS', ...(!e.inviteOnly && office && (can('fees', 'read') || isPrivate) ? ['MONEY' as const] : []), ...(!e.inviteOnly && office ? ['PARTNERS' as const] : []), ...(!e.inviteOnly && e.status !== 'DRAFT' && can('events', 'update') ? ['CREW' as const] : []), ...(!e.inviteOnly && !isPrivate && e.status !== 'CANCELLED' ? ['MARKETING' as const] : []), ...(came > 0 && can('events', 'update') ? ['GUESTS' as const] : [])]
   const asked = new URLSearchParams(window.location.search).get('post')
   const post = POSTS.find((p) => p === asked) ?? null
   const shown = data.bookings.filter((b) => filter === 'ALL' || b.status === filter)
@@ -155,6 +156,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
       )}
       {part === 'MONEY' && tabs.includes('MONEY') ? <MoneyPanel id={id} open={e.status === 'DRAFT' || live} hasBookings={data.bookings.some((b) => b.status !== 'CANCELLED')} seesMoney={can('fees', 'read')} mayEdit={can('events', 'update')} onChanged={refresh} />
+        : part === 'PARTNERS' && tabs.includes('PARTNERS') ? <PartnersPanel id={id} price={Number(e.prices.find((p) => p.who === 'CHILD')?.amount ?? 0)} onChanged={refresh} />
         : part === 'CREW' && tabs.includes('CREW') ? <CrewPanel id={id} live={live} started={e.days[0].date <= today()} boss={office} kids={kids} />
         : part === 'GUESTS' && came > 0 ? <GuestsPanel eventId={id} cards /> : part === 'MARKETING' && tabs.includes('MARKETING') ? <MarketingPanel id={id} post={post} /> : <section className="space-y-2">
         <div className="flex flex-wrap gap-1.5">

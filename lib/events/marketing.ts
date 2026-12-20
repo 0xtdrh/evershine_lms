@@ -285,7 +285,7 @@ export async function kit(user: Who, id: string, mayEdit: boolean) {
   const r = results(links.map((l) => ({ channel: l.channel, variant: l.variant as Variant, label: l.label, code: l.code, opens: opens.get(l.code) ?? 0, views: l.views, cost: num(l.cost) })),
     bookings.map((b) => ({ channel: b.channel, status: b.status, children: b.attendees.length, paid: b.invoiceId ? paid.get(b.invoiceId) ?? 0 : 0 })), e.pageViews)
   return {
-    id: e.id, slug: e.slug, status: e.status, facts, marketing: m, settings: { friendPct: settings.friendPct, weeklyMax: settings.weeklyMax, rules: settings.rules }, suggested: suggestMoments(e.kind),
+    together: await (await import('./partners')).shownPartners(e.id), id: e.id, slug: e.slug, status: e.status, facts, marketing: m, settings: { friendPct: settings.friendPct, weeklyMax: settings.weeklyMax, rules: settings.rules }, suggested: suggestMoments(e.kind),
     results: user.role === 'TEACHER' ? null : r,
     links: links.map((l) => ({ id: l.id, channel: l.channel, variant: l.variant as Variant, label: l.label, code: l.code, cost: num(l.cost) })),
     posts: tasks.map((t) => ({ kind: t.sourceKey!.split(':')[2] as PostKind, due: t.dueDate, done: t.status === 'DONE', who: names.get(t.assigneeId) ?? '' })),

@@ -3,7 +3,7 @@
 /** Events batch 5 — the money of one event: who pays for a private one (S1193, S1194), and its account: in, cost, profit, budget, who joined after it (S1197). */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Loader2, Pencil, Printer, Receipt, Undo2 } from 'lucide-react'
+import { FileSignature, FileText, Loader2, Pencil, Printer, Receipt, Undo2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -26,7 +26,7 @@ interface Host {
   invoice: { id: string; number: string; total: number; paid: number; status: string } | null; body: { number: string | null; paid: number; left: number; payments: Pay[] } | null
 }
 interface Exp { id: string; title: string; amount: number; date: string; isApproved: boolean }
-interface Account { income: number; expenses: number; team: number; cost: number; profit: number; budget: number | null; left: number | null; over: boolean; costFrom: 'REAL' | 'TYPED' | 'PLANNED'; came: number; joined: number; joinDays: number; linked: Exp[]; pickable: Exp[]; canLink: boolean; canBudget: boolean }
+interface Account { partners: number; income: number; expenses: number; team: number; cost: number; profit: number; budget: number | null; left: number | null; over: boolean; costFrom: 'REAL' | 'TYPED' | 'PLANNED'; came: number; joined: number; joinDays: number; linked: Exp[]; pickable: Exp[]; canLink: boolean; canBudget: boolean }
 
 const card = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4'
 
@@ -45,6 +45,8 @@ function HostCard({ id, live, hasBookings, mayEdit, onChanged }: { id: string; l
     mutationFn: ({ url, method, body }: { url: string; method: string; body: string }) => fetchApi(url, { method, body }),
     onSuccess: () => { setForm(null); setPay(null); notify.success(L('Saved', 'اتحفظ')); done() }, onError: (e: Error) => notify.error(e.message),
   })
+  const [sent, setSent] = useState<{ link: string; whatsapp: string } | null>(null)
+  const offer = useMutation({ mutationFn: () => fetchApi<{ link: string; whatsapp: string }>(`/api/events/${id}/host/quote`, { method: 'POST' }), onSuccess: setSent, onError: (e: Error) => notify.error(e.message) })
   if (isLoading) return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>
   const start = () => setForm(h ? { kind: h.kind, name: h.name, contactName: h.contactName ?? '', phone: h.phone ?? '', amount: h.amount ?? 0, note: h.note ?? '', childName: h.childName ?? '' } : emptyHost())
   const out = !!(h?.invoice || h?.body?.number)
@@ -74,12 +76,19 @@ function HostCard({ id, live, hasBookings, mayEdit, onChanged }: { id: string; l
           )}
           <div className="flex flex-wrap gap-2">
             {live && mayEdit && !out && <Button size="sm" disabled={run.isPending} onClick={async () => { if (await ask(h.kind === 'FAMILY' ? L(`Agree and issue an invoice of ${money(h.amount ?? 0)} to the family? The event is published and the family gets the link for its guests.`, `تأكّد وتطلّع فاتورة بـ ${money(h.amount ?? 0)} للعيلة؟ الفعالية هتتنشر والعيلة هيوصلها لينك المعازيم.`) : L(`Issue the invoice of ${money(h.amount ?? 0)} and publish the event?`, `تطلّع فاتورة بـ ${money(h.amount ?? 0)} وتنشر الفعالية؟`))) run.mutate({ url: `/api/events/${id}/host`, method: 'POST', body: '{}' }) }}><Receipt className="me-1 h-4 w-4" /> {h.status === 'ASKED' ? L('Agree + invoice', 'وافق + فاتورة') : L('Issue the invoice', 'طلّع الفاتورة')}</Button>}
+            {live && mayEdit && !out && h.kind !== 'FAMILY' && (h.amount ?? 0) > 0 && <Button size="sm" variant="outline" disabled={offer.isPending} onClick={() => offer.mutate()}><FileSignature className="me-1 h-4 w-4" /> {L('Send a price offer', 'ابعت عرض سعر')}</Button>}
             {h.body?.number && h.takes && h.body.left > 0 && <Button size="sm" onClick={() => setPay({ direction: 'IN', amount: String(h.body!.left), method: 'Cash', paidAt: cairoToday(), reference: '' })}><Receipt className="me-1 h-4 w-4" /> {L('Record a payment', 'سجّل دفعة')}</Button>}
             {h.body?.number && h.takes && h.body.paid > 0 && <Button size="sm" variant="outline" onClick={() => setPay({ direction: 'OUT', amount: String(Math.max(0, -h.body!.left) || ''), method: 'Cash', paidAt: cairoToday(), reference: '' })}><Undo2 className="me-1 h-4 w-4" /> {L('Give money back', 'رجّع فلوس')}</Button>}
             {h.body?.number && <a href={`/reports/event-invoice/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Print the invoice', 'اطبع الفاتورة')}</a>}
             {live && mayEdit && h.amount !== null && <Button size="sm" variant="ghost" onClick={start}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
           </div>
         </>
+      )}
+      {sent && (
+        <div className="space-y-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+          <p>{L('The offer is ready. When they press «I accept», the event is agreed by itself.', 'العرض جاهز. أول ما يدوسوا «موافق» الفعالية بتتأكد لوحدها.')}</p>
+          <div className="flex flex-wrap gap-2"><a href={sent.whatsapp} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-md bg-emerald-600 px-3 font-semibold text-white">{L('Send on WhatsApp', 'ابعته على واتساب')}</a><Button variant="outline" onClick={() => { navigator.clipboard?.writeText(sent.link); notify.success(L('Copied', 'اتنسخ')) }}>{L('Copy the link', 'انسخ اللينك')}</Button></div>
+        </div>
       )}
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent className="sm:max-w-lg">
@@ -129,7 +138,7 @@ function AccountCard({ id }: { id: string }) {
         <Num label={a.profit >= 0 ? L('Profit', 'الربح') : L('Loss', 'الخسارة')} value={money(Math.abs(a.profit))} tone={a.profit >= 0 ? 'text-emerald-700' : 'text-rose-700'} />
         <Num label={L(`Joined within ${a.joinDays} days`, `انضموا خلال ${a.joinDays} يوم`)} value={L(`${a.joined} of ${a.came}`, `${a.joined} من ${a.came}`)} />
       </div>
-      <p className="text-xs text-slate-500">{L(`Cost = things ${money(a.expenses)} + team ${money(a.team)}.`, `التكلفة = حاجات ${money(a.expenses)} + أجر الفريق ${money(a.team)}.`)} {a.costFrom === 'PLANNED' ? L('An estimate from the template: tie the real expenses to see the truth.', 'تقدير من القالب: اربط المصاريف الحقيقية علشان تشوف الرقم الصح.') : a.costFrom === 'TYPED' ? L('Typed by hand.', 'مكتوبة بالإيد.') : ''}</p>
+      <p className="text-xs text-slate-500">{L(`Cost = things ${money(a.expenses)} + team ${money(a.team)}.`, `التكلفة = حاجات ${money(a.expenses)} + أجر الفريق ${money(a.team)}.`)} {a.partners ? (a.partners > 0 ? L(`Partners pay us ${money(a.partners)} (inside «came in»).`, `الشركا عليهم لينا ${money(a.partners)} (جوه «دخلت»).`) : L(`Partners take ${money(-a.partners)} (inside the cost).`, `الشركا ليهم ${money(-a.partners)} (جوه التكلفة).`)) : ''} {a.costFrom === 'PLANNED' ? L('An estimate from the template: tie the real expenses to see the truth.', 'تقدير من القالب: اربط المصاريف الحقيقية علشان تشوف الرقم الصح.') : a.costFrom === 'TYPED' ? L('Typed by hand.', 'مكتوبة بالإيد.') : ''}</p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {budget === null ? <>
           <span className={a.over ? 'font-semibold text-rose-700' : 'text-slate-700'}>{a.budget === null ? L('No budget set', 'مفيش ميزانية متحددة') : a.over ? L(`Over the budget of ${money(a.budget)} by ${money(-a.left!)}`, `عدّت الميزانية ${money(a.budget)} بـ ${money(-a.left!)}`) : L(`Budget ${money(a.budget)}, ${money(a.left!)} left`, `الميزانية ${money(a.budget)}، باقي ${money(a.left!)}`)}</span>

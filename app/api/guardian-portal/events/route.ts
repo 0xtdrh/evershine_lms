@@ -26,6 +26,8 @@ const body = z.object({
   adults: z.number().int().min(0).max(6).optional(),
   photoConsent: z.boolean().optional().nullable(),
   termsAccepted: z.boolean().optional(),
+  /** batch 4: the sponsor may contact this family */
+  partnerOk: z.boolean().optional(),
   permission: z.object({ emergency: z.string().trim().max(20) }).nullish(),
   shipping: z.object({ address: z.string().trim().max(300), phone: z.string().trim().max(20).nullish() }).nullish(),
 })
@@ -39,7 +41,7 @@ export const POST = withMonthLock(async (req: NextRequest) => {
     return createdResponse(await book({
       eventId: v.data.eventId, guardianId: guardianId!, people: v.data.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: '', days: p.days ?? null })),
       permission: v.data.permission ?? null, shipping: v.data.shipping ? { address: v.data.shipping.address ?? '', phone: v.data.shipping.phone ?? null } : null,
-      adults: v.data.adults ?? 0, source: 'FAMILY', channel: 'PORTAL', photoConsent: v.data.photoConsent ?? null, termsAccepted: !!v.data.termsAccepted, byUserId: user!.id,
+      adults: v.data.adults ?? 0, source: 'FAMILY', channel: 'PORTAL', photoConsent: v.data.photoConsent ?? null, termsAccepted: !!v.data.termsAccepted, partnerOk: v.data.partnerOk ?? null, byUserId: user!.id,
     }), 'Booked')
   } catch (e) { return fail(e) }
 })

@@ -34,7 +34,7 @@ export interface FieldDef {
 
 export type DatasetKey =
   | 'students' | 'guardians' | 'groups' | 'instructors' | 'courseStructure'
-  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements'
+  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements' | 'events' | 'eventBookings'
 
 export interface DatasetDef {
   key: DatasetKey
@@ -251,6 +251,7 @@ const CODES: Record<string, [string, string]> = {
   ON_LEAVE: ['On leave', 'في إجازة'], COMPLETED: ['Completed', 'خلص'], ISSUED: ['Issued', 'صادرة'], PAID: ['Paid', 'مدفوعة'],
   PARTIALLY_PAID: ['Partly paid', 'مدفوعة جزئيًا'], OVERDUE: ['Overdue', 'متأخرة'], CANCELLED: ['Cancelled', 'ملغية'],
   PRESENT: ['Present', 'حاضر'], ABSENT: ['Absent', 'غايب'], LATE: ['Late', 'متأخر'], EXCUSED: ['Excused', 'بعذر'],
+  DRAFT: ['Draft', 'مسودة'], PUBLISHED: ['Published', 'منشورة'], DONE: ['Closed', 'اتقفلت'], CONFIRMED: ['Confirmed', 'مؤكد'], WAITING: ['Waiting list', 'قائمة الانتظار'],
   STAFF: ['Staff', 'موظف'], PROOF: ['Receipt', 'إيصال'], ONLINE: ['Online', 'أونلاين'], WALLET: ['Wallet', 'المحفظة'],
 }
 export const codeLabel = (v: unknown, ar: boolean) => (typeof v === 'string' && CODES[v] ? CODES[v][ar ? 1 : 0] : v)
@@ -311,5 +312,47 @@ export const PARTNER_STATEMENTS_DATASET: DatasetDef = {
     { key: 'left', en: 'Left', ar: 'الباقي', type: 'number' },
   ],
 }
-DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET)
+/** Events batch 4: events (import = drafts, like «New event») and their bookings. */
+export const EVENTS_DATASET: DatasetDef = {
+  key: 'events', en: 'Events', ar: 'الفعاليات', descEn: 'Events with day, place, ages, seats and what came of them. Import makes drafts of one day.', descAr: 'الفعاليات باليوم والمكان والسن والأماكن واللي حصل فيها. الاستيراد بيعمل مسودات ليوم واحد.',
+  canImport: true, exportPerm: ['events', 'export'], importPerm: ['events', 'create'], page: '/dashboard/events', filters: ['campus', 'from', 'to'],
+  importNoteEn: 'Nothing is published: open each event, look at it and press «Publish».', importNoteAr: 'مفيش حاجة بتتنشر: افتح كل فعالية، راجعها، ودوس «انشر».',
+  fields: [
+    { key: 'titleAr', en: 'Name (Arabic)', ar: 'الاسم (عربي)', type: 'text', required: true, example: 'ورشة الحساسات' },
+    { key: 'titleEn', en: 'Name (English)', ar: 'الاسم (إنجليزي)', type: 'text', required: true, example: 'Sensors workshop' },
+    { key: 'kind', en: 'Kind', ar: 'النوع', type: 'enum', required: true, options: [
+      { value: 'WORKSHOP', en: 'Workshop', ar: 'ورشة' }, { value: 'CAMP', en: 'Camp', ar: 'معسكر' }, { value: 'COMPETITION', en: 'Competition', ar: 'مسابقة' }, { value: 'OPEN_DAY', en: 'Open day', ar: 'يوم مفتوح' },
+      { value: 'TRIP', en: 'Trip', ar: 'رحلة' }, { value: 'TALK', en: 'Parents talk', ar: 'لقاء أولياء أمور' }, { value: 'ONLINE', en: 'Online', ar: 'أونلاين' }] },
+    { key: 'date', en: 'Day', ar: 'اليوم', type: 'date', required: true, example: '25/01/2027' },
+    { key: 'start', en: 'From (17:00)', ar: 'من (17:00)', type: 'text', required: true, example: '17:00' },
+    { key: 'end', en: 'To (19:00)', ar: 'لحد (19:00)', type: 'text', required: true, example: '19:00' },
+    { key: 'campus', en: 'Branch / place', ar: 'الفرع / المكان', type: 'ref', ref: 'campus', hintEn: 'Empty = write the address', hintAr: 'فاضي = اكتب العنوان' },
+    { key: 'address', en: 'Address (outside)', ar: 'العنوان (لو بره)', type: 'text' },
+    { key: 'ageFrom', en: 'Age from', ar: 'السن من', type: 'number', example: '7' },
+    { key: 'ageTo', en: 'Age to', ar: 'السن لحد', type: 'number', example: '12' },
+    { key: 'seats', en: 'Seats', ar: 'الأماكن', type: 'number', example: '20' },
+    { key: 'price', en: 'Price of a child (EGP)', ar: 'سعر الطفل (ج.م)', type: 'number', example: '150', hintEn: 'Empty = free', hintAr: 'فاضي = مجانًا' },
+    { key: 'status', en: 'Status', ar: 'الحالة', type: 'text', exportOnly: true },
+    { key: 'booked', en: 'Children booked', ar: 'أطفال حجزوا', type: 'number', exportOnly: true },
+    { key: 'came', en: 'Came', ar: 'حضروا', type: 'number', exportOnly: true },
+    { key: 'partners', en: 'Partners', ar: 'الشركا', type: 'text', exportOnly: true },
+  ],
+}
+export const EVENT_BOOKINGS_DATASET: DatasetDef = {
+  key: 'eventBookings', en: 'Event bookings', ar: 'حجوزات الفعاليات', descEn: 'One row per child: the event, the family, the ticket, paid and came.', descAr: 'سطر لكل طفل: الفعالية، العيلة، التذكرة، المدفوع، والحضور.',
+  canImport: false, exportPerm: ['events', 'export'], page: '/dashboard/events', filters: ['campus', 'from', 'to'],
+  fields: [
+    { key: 'event', en: 'Event', ar: 'الفعالية', type: 'text' },
+    { key: 'date', en: 'Day', ar: 'اليوم', type: 'date' },
+    { key: 'child', en: 'Child', ar: 'الطفل', type: 'text' },
+    { key: 'contact', en: 'Parent', ar: 'ولي الأمر', type: 'text' },
+    { key: 'phone', en: 'Mobile', ar: 'الموبايل', type: 'phone' },
+    { key: 'ticket', en: 'Ticket', ar: 'التذكرة', type: 'text' },
+    { key: 'status', en: 'Status', ar: 'الحالة', type: 'text' },
+    { key: 'price', en: 'Price', ar: 'السعر', type: 'number' },
+    { key: 'came', en: 'Came', ar: 'حضر', type: 'bool', options: YESNO },
+    { key: 'source', en: 'Came from', ar: 'جه منين', type: 'text' },
+  ],
+}
+DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET, EVENTS_DATASET, EVENT_BOOKINGS_DATASET)
 

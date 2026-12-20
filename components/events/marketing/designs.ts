@@ -17,6 +17,8 @@ export interface Design {
   /** «only 3 seats left», the early offer … */
   ribbon: string | null
   call: string; link: string | null; photo: string | null
+  /** S1248: up to two partners beside our logo (no logo = its name on a line) */
+  partners?: { name: string; logo: string | null }[]
   /** a family's own invitation: «Kero invites you» + the code */
   invite?: { line: string; code: string; offer: string | null } | null
 }
@@ -51,6 +53,7 @@ export async function drawDesign(d: Design, shape: Shape, rtl: boolean, scale = 
   const u = W / 1080
   const font = (size: number, bold = true) => { c.font = `${bold ? 800 : 500} ${Math.round(size * u)}px ${family}` }
   const tall = H / W > 1.3, mid = W / 2, pad = 64 * u, inner = W - pad * 2
+  const theirs = (await Promise.all((d.partners ?? []).map(async (p) => ({ name: p.name, pic: p.logo ? await load(p.logo).catch(() => null) : null }))))
   const [photo, logo, qr] = await Promise.all([
     d.photo ? load(d.photo).catch(() => null) : null, load('/brand/bglogo.png').catch(() => null),
     d.link ? QRCode.toDataURL(d.link, { margin: 1, width: 600, errorCorrectionLevel: 'M' }).then(load).catch(() => null) : null,
@@ -72,13 +75,22 @@ export async function drawDesign(d: Design, shape: Shape, rtl: boolean, scale = 
   if (logo) {
     // the file has a wide empty margin: draw only the mark itself
     const k = logo.width / 500, lw = (256 / 172) * logoH
-    c.fillStyle = '#fff'; c.beginPath(); c.roundRect(mid - lw / 2 - 28 * u, y, lw + 56 * u, logoH + 20 * u, 28 * u); c.fill()
-    c.drawImage(logo, 123 * k, 173 * k, 256 * k, 172 * k, mid - lw / 2, y + 10 * u, lw, logoH)
+    // a partner's logo keeps its own shape, never wider than twice its height
+    const pics = theirs.filter((p) => p.pic).map((p) => { const s = Math.min(logoH / p.pic!.height, (logoH * 2) / p.pic!.width); return { pic: p.pic!, w: p.pic!.width * s, h: p.pic!.height * s } })
+    const gap = 40 * u, all = lw + pics.reduce((s, p) => s + p.w + gap, 0)
+    c.fillStyle = '#fff'; c.beginPath(); c.roundRect(mid - all / 2 - 28 * u, y, all + 56 * u, logoH + 20 * u, 28 * u); c.fill()
+    let x = mid - all / 2
+    c.drawImage(logo, 123 * k, 173 * k, 256 * k, 172 * k, x, y + 10 * u, lw, logoH)
+    x += lw
+    for (const p of pics) {
+      c.fillStyle = '#cbd5e1'; c.fillRect(x + gap / 2 - u, y + 24 * u, 2 * u, logoH - 28 * u)
+      c.drawImage(p.pic, x + gap, y + 10 * u + (logoH - p.h) / 2, p.w, p.h); x += gap + p.w
+    }
   }
   y += logoH + (tall ? 80 : 40) * u
 
   // ── the bottom part is measured first, so the photo takes exactly what is left
-  const facts = [`📅 ${d.when}`, d.place && `📍 ${d.place}`, d.ages && `👧👦 ${d.ages}`].filter(Boolean) as string[]
+  const facts = [`📅 ${d.when}`, d.place && `📍 ${d.place}`, d.ages && `👧👦 ${d.ages}`, theirs.length > 0 && `🤝 ${theirs.map((p) => p.name).join(rtl ? ' و' : ' & ')}`].filter(Boolean) as string[]
   const factSize = tall ? 44 : 34, factStep = (tall ? 70 : 50) * u
   const qrSize = qr ? (tall ? 250 : 180) * u : 0
   const foot = (qr ? qrSize + 44 * u : 110 * u) + (shape === 'STORY' ? 150 : tall ? 70 : 34) * u

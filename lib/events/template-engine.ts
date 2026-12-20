@@ -90,7 +90,7 @@ function view(t: Row, stats?: TemplateStats & { bookings: number; income: number
   const v = inputOf(t)
   const c = costing(v.costs, v.seats, v.price)
   return {
-    id: t.id, key: t.key, kind: t.kind, status: t.status, version: t.version, builtIn: t.builtIn, title: { en: t.titleEn, ar: t.titleAr },
+    id: t.id, partnerOk: t.partnerOk, key: t.key, kind: t.kind, status: t.status, version: t.version, builtIn: t.builtIn, title: { en: t.titleEn, ar: t.titleAr },
     summary: { en: t.summaryEn, ar: t.summaryAr }, goal: t.goal, season: t.season, ageFrom: t.ageFrom, ageTo: t.ageTo, seats: t.seats,
     minutes: Math.max(...bandsOf(v.pieces).map((b) => v.pieces.filter((p) => p.band === 'ALL' || p.band === b).reduce((s, p) => s + p.minutes, 0)), 0),
     bands: bandsOf(v.pieces), costing: c, completeness: completeness(v), missing: missingOf(v),
@@ -142,6 +142,14 @@ export async function copyTemplate(user: Who, id: string) {
   const v = inputOf(t)
   const c = await prisma.eventTemplate.create({ data: { ...columns({ ...v, titleEn: `${v.titleEn} (copy)`.slice(0, 120), titleAr: `${v.titleAr} (نسخة)`.slice(0, 120) }), key: await freeKey(nextKey(t.key, [t.key])), copiedFrom: t.id, createdById: user.id } })
   return { id: c.id }
+}
+
+/** S1235: partners may pick this template when they propose an event from their portal. */
+export async function offerTemplate(user: Who, id: string, on: boolean) {
+  if (!may(user, 'approve')) throw new EventsError('FORBIDDEN', 'A manager decides what partners see · المدير هو اللي بيحدد الشركا يشوفوا إيه', 403)
+  await rowFor(id)
+  await prisma.eventTemplate.update({ where: { id }, data: { partnerOk: on } })
+  return { partnerOk: on }
 }
 
 export async function setTemplateStatus(user: Who, id: string, status: 'APPROVED' | 'DRAFT' | 'ARCHIVED') {

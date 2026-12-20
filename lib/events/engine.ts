@@ -969,6 +969,7 @@ export async function familyEvents(guardianId: string) {
     events.push({
       id: e.id, slug: e.slug, kind: e.kind, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
       when: { en: dayLine(e, false), ar: dayLine(e, true) }, days: sortDays(e.days).map((d) => ({ date: d.date, start: d.start, end: d.end, isShow: d.isShow, goal: dayPlanOf(d.plan)?.goal ?? null, left: byDay[d.date] ?? null })), place: e.campusId ? campus.get(e.campusId) ?? '' : e.placeKind === 'ONLINE' ? 'Online · أونلاين' : e.address ?? '',
+      partners: await (await import('./partners')).shownPartners(e.id), sponsors: await sponsorsAsking(e.id), payAt: await collectorName(e.payPartnerId),
       seatsLeft: left, waitingList: e.waitingList, photoRule: e.photoRule, terms: { en: e.termsEn, ar: e.termsAr }, cancelHours: e.cancelHours,
       adultPrice: adult === 'FREE' || adult === null ? 0 : cut(adult.amount, offer?.pct ?? 0), children: fits.map((c) => ({ ...c, full: c.price, price: cut(c.price, offer?.pct ?? 0) })),
       adultFull: adult === 'FREE' || adult === null ? 0 : adult.amount, tickets: ticketsOf(e.tickets), trip: tripOf(e), kit: kit && { items: kit.items ?? null, fee: kit.fee },
