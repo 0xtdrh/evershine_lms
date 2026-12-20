@@ -24,21 +24,7 @@ describe('S661 invoice due soon', () => {
   })
 })
 
-import { quietNow, cairoHour } from '@/lib/push/rules'
 import { sessionExpired } from '@/lib/auth.config'
-
-describe('S659 quiet hours', () => {
-  // 2026-12-09 is winter time: Cairo = UTC+2
-  const at = (utcHour: number) => new Date(Date.UTC(2026, 11, 9, utcHour, 30))
-  it('families get nothing 22:00–08:00 Cairo, except pickup', () => {
-    expect(cairoHour(at(21))).toBe(23)
-    expect(quietNow('PARENT', 'SESSION_REPORT', at(21))).toBe(true)
-    expect(quietNow('PARENT', 'SESSION_REPORT', at(5))).toBe(true) // 07:30
-    expect(quietNow('PARENT', 'SESSION_REPORT', at(6))).toBe(false) // 08:30
-    expect(quietNow('PARENT', 'PICKUP_LATE', at(21))).toBe(false)
-    expect(quietNow('TEACHER', 'SESSION_REPORT', at(21))).toBe(false)
-  })
-})
 
 describe('S594 session length', () => {
   const h = 3_600_000

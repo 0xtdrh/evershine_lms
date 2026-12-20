@@ -94,7 +94,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('temporaryGrants', async () => (await import('@/lib/permissions/temporary')).temporaryGrantsJob())
   await step('installments', async () => (await import('@/lib/installments/engine')).installmentsDailyJob())
   // S659 (owner 9/12): one morning push for families who got notifications during the quiet hours
-  await step('quietSummary', async () => (await import('@/lib/push/engine')).quietSummary())
+  await step('quietSummary', async () => (await import('@/lib/quiet/engine')).quietSweep(new Date(), true))
   // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet
   // S963 (owner 14/12): 3 days and 1 day before an unpaid platform fee closes the lessons
   // S971 (on since the owner's yes 15/12; a switch in Fees & charges): the wallet pays first, then whoever is left is warned

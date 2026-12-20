@@ -183,7 +183,7 @@ export async function sendTemplate(templateIdOrKey: string, to: Recipient, vars:
       }
       // WHATSAPP
       const text = stop ? `${body(lang)}\n\n${lang === 'ar' ? 'لإيقاف رسايل العروض' : 'Stop offers'}: ${stop}` : body(lang)
-      if (isAutoWhatsAppConfigured() && (await sendWhatsAppText(contact, text))) { out.push({ channel: ch, status: 'SENT' }); await log(ch, 'SENT', { body: text }); continue }
+      if (isAutoWhatsAppConfigured() && (await sendWhatsAppText(contact, text, { now: !!ctx.byUserId }))) { out.push({ channel: ch, status: 'SENT' }); await log(ch, 'SENT', { body: text }); continue }
       const link = whatsappLink(contact, text)
       out.push({ channel: ch, status: link ? 'MANUAL' : 'SKIPPED', link, reason: link ? undefined : 'BAD_PHONE' })
       await log(ch, link ? 'MANUAL' : 'SKIPPED', { body: text, reason: link ? 'WAITS_FOR_A_CLICK' : 'BAD_PHONE' })

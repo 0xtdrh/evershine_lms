@@ -983,6 +983,12 @@ echo "== 27. phase C: notifications, excuses, attendance, ratings, reports, birt
 NOTIF() { M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.phoneNumber='01066660099' AND n.type='$1'"; }
 check "notification settings list every event (on by default)" "$(api GET /api/notifications/settings | jq_ "all(e['on'] for e in d['data']['events']) and len(d['data']['events'])>=20")" "True"
 check "secretary cannot change notification settings" "$(secapi PUT /api/notifications/settings '{"switches":{"ATTENDANCE_LATE":false}}' | jq_ "d['success']")" "False"
+# S1353: the hours with no messages at night — default, saved, refused, switches untouched
+QH() { api GET /api/notifications/settings | jq_ "(d['data']['quiet']['on'], d['data']['quiet']['from'], d['data']['quiet']['to'])"; }
+check "S1353: no messages at night is on, 02:00 to 08:00" "$(QH)" "(True, '02:00', '08:00')"
+api PUT /api/notifications/settings '{"quiet":{"on":true,"from":"23:30","to":"09:00"}}' >/dev/null
+check "S1353: the hours are saved; the same start and end, or a secretary, is refused" "$(QH)/$(api PUT /api/notifications/settings '{"quiet":{"on":true,"from":"08:00","to":"08:00"}}' | jq_ "d['success']")/$(secapi PUT /api/notifications/settings '{"quiet":{"on":false,"from":"02:00","to":"08:00"}}' | jq_ "d['success']")" "(True, '23:30', '09:00')/False/False"
+api PUT /api/notifications/settings '{"quiet":{"on":true,"from":"02:00","to":"08:00"}}' >/dev/null
 check "a new invoice notified the parent (INVOICE_NEW)" "$(python -c "print(int('$(NOTIF INVOICE_NEW)')>=1)")" "True"
 W1E=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W1' AND classSectionId='$WB'")
 W2E=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$W2' AND classSectionId='$WB'")
