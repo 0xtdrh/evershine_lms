@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import NextImage from 'next/image'
 import { useRouter } from 'next/navigation'
 import { notify } from '@/lib/notify'
-import { fieldText } from '@/lib/i18n/api-messages'
+import { FieldText } from '@/components/ui/field-text'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { fetchApi, ApiError } from '@/lib/api-client'
@@ -48,7 +48,7 @@ function FieldError({ message }: { message?: string }) {
   return (
     <p className="flex items-center gap-1 text-xs text-destructive mt-1">
       <AlertCircle className="w-3 h-3 flex-shrink-0" />
-      {fieldText(message)}
+      <FieldText>{message}</FieldText>
     </p>
   )
 }

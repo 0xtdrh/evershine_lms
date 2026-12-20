@@ -558,6 +558,13 @@ You do not have permission to view this salary slip|مالكش صلاحية تش
 You must accept the Terms & Conditions to proceed.|لازم توافق على الشروط الأول.
 Your child is not in this group|ابنك مش في الجروب ده
 Your child rates the sessions from their own portal|ابنك بيقيّم الحصص من حسابه
+Invalid date of birth|تاريخ الميلاد مش مظبوط
+National ID must be 14 digits|الرقم القومي لازم يكون 14 رقم
+Invalid email address|الإيميل مش مظبوط (زي name@mail.com)
+dateOfBirth must be an ISO datetime string|تاريخ الميلاد مش مظبوط
+joiningDate must be an ISO datetime string|تاريخ التعيين مش مظبوط
+Joining date is required|اكتب تاريخ التعيين
+Invalid guardian email|إيميل ولي الأمر مش مظبوط
 Your instructor already approved this build|المدرب وافق على التركيبة دي بالفعل
 `
 

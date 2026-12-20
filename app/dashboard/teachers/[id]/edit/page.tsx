@@ -22,7 +22,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { fetchApi, ApiError } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { fieldText } from '@/lib/i18n/api-messages'
+import { FieldText } from '@/components/ui/field-text'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -743,8 +743,8 @@ export default function EditTeacherPage() {
               houses={houses}
               isLoadingBatches={isLoadingBatches}
               isLoadingHouses={isLoadingHouses}
-              campusError={fieldText(errors.campusId?.message as string)}
-              batchError={fieldText(errors.batchId?.message as string)}
+              campusError={errors.campusId?.message}
+              batchError={errors.batchId?.message}
               houseError={
                 houseRequired && selectedBatchId && !selectedHouseId
                   ? 'Performance house is required for this batch'

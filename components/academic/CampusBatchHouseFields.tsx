@@ -1,5 +1,6 @@
 'use client'
 
+import { FieldText } from '@/components/ui/field-text'
 import { L } from '@/lib/i18n/client'
 import { Label } from '@/components/ui/label'
 import {
@@ -74,7 +75,7 @@ export function CampusBatchHouseFields({
               ))}
             </SelectContent>
           </Select>
-          {campusError && <p className="text-xs text-destructive">{campusError}</p>}
+          {campusError && <p className="text-xs text-destructive"><FieldText>{campusError}</FieldText></p>}
         </div>
       )}
 
