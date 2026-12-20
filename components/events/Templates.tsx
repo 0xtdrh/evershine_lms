@@ -277,7 +277,7 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
   const { data: opt } = useQuery({ queryKey: ['event-options'], queryFn: () => fetchApi<{ campuses: { id: string; name: string; kind: string }[]; people: { id: string; name: string; role: string }[] }>('/api/events/options') })
   const [f, setF] = useState({ date: '', start: '17:00', placeKind: 'BRANCH', campusId: '', address: '', seats: t.seats ? String(t.seats) : '', price: String(t.costing.price), managerUserId: '', publish: true, invite: true })
   const [preview, setPreview] = useState<Preview | null>(null)
-  const body = () => ({ ...f, campusId: f.campusId || null, seats: f.seats ? Number(f.seats) : null, price: Number(f.price) || 0, managerUserId: f.managerUserId || null })
+  const body = () => ({ ...f, campusId: placeId || null, seats: f.seats ? Number(f.seats) : null, price: Number(f.price) || 0, managerUserId: f.managerUserId || null })
   const look = useMutation({ mutationFn: () => fetchApi<Preview>(`/api/event-templates/${t.id}/make`, { method: 'POST', body: JSON.stringify({ ...body(), preview: true }) }), onSuccess: setPreview, onError: (e: Error) => notify.error(e.message) })
   const make = useMutation({
     mutationFn: () => fetchApi<{ id: string; tasks: number; invited: number }>(`/api/event-templates/${t.id}/make`, { method: 'POST', body: JSON.stringify(body()) }),
@@ -286,6 +286,8 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
   })
   const upd = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPreview(null) }
   const ac = (opt?.campuses ?? []).filter((c) => (f.placeKind === 'PARTNER' ? c.kind === 'PARTNER' : c.kind !== 'PARTNER'))
+  // 20/12: only one place to choose from → it is chosen already
+  const placeId = f.campusId || (ac.length === 1 && (f.placeKind === 'BRANCH' || f.placeKind === 'PARTNER') ? ac[0].id : '')
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] sm:max-w-xl overflow-y-auto">
@@ -294,7 +296,7 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
           <div><span className={lab}>{L('Day', 'اليوم')}</span><DateInput value={f.date} min={cairoToday()} onChange={(e) => upd({ date: e.target.value })} /></div>
           <div><span className={lab}>{L('Starts at', 'بتبدأ الساعة')}</span><Input type="time" value={f.start} onChange={(e) => upd({ start: e.target.value })} /></div>
           <div><span className={lab}>{L('Place', 'المكان')}</span><select className={sel} value={f.placeKind} onChange={(e) => upd({ placeKind: e.target.value, campusId: '' })}>{Object.entries(PLACE_TEXT()).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          {(f.placeKind === 'BRANCH' || f.placeKind === 'PARTNER') && <div><span className={lab}>{L('Which one', 'أنهي واحد')}</span><select className={sel} value={f.campusId} onChange={(e) => upd({ campusId: e.target.value })}><option value="">—</option>{ac.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
+          {(f.placeKind === 'BRANCH' || f.placeKind === 'PARTNER') && <div><span className={lab}>{L('Which one', 'أنهي واحد')}</span><select className={sel} value={placeId} onChange={(e) => upd({ campusId: e.target.value })}><option value="">—</option>{ac.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
           {f.placeKind === 'OUTSIDE' && <div><span className={lab}>{L('Address', 'العنوان')}</span><Input value={f.address} onChange={(e) => upd({ address: e.target.value })} /></div>}
           <div><span className={lab}>{L('Seats', 'الأماكن')}</span><Input inputMode="numeric" value={f.seats} onChange={(e) => upd({ seats: e.target.value.replace(/\D/g, '') })} /></div>
           <div><span className={lab}>{L('Price per child', 'سعر الطفل')}</span><Input inputMode="numeric" value={f.price} onChange={(e) => upd({ price: e.target.value.replace(/[^\d.]/g, '') })} /></div>
