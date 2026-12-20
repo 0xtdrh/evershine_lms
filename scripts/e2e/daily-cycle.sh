@@ -2158,7 +2158,7 @@ check "the counter is at the highest receipt number" "$(M "SELECT c.value=MAX(CA
 rm -rf "$PDIR"
 echo "== 53. import / export: Excel template, check before saving, import through the real APIs, export Excel / PDF, permissions + places"
 DX=$(mktemp -d)
-check "the tables an admin may import / export" "$(api GET /api/data | jq_ "sorted(x['key'] for x in d['data'] if x['import'])")" "['courseStructure', 'groups', 'instructors', 'students']"
+check "the tables an admin may import / export" "$(api GET /api/data | jq_ "sorted(x['key'] for x in d['data'] if x['import'])")" "['courseStructure', 'events', 'groups', 'instructors', 'students']"
 check "student template is a real Excel file with the dropdown lists" "$(curl -s -b "$JAR" -o "$DX/t.xlsx" -w '%{http_code}' "$B/api/data/students/template?lang=en")/$(head -c 2 "$DX/t.xlsx")" "200/PK"
 CNAME=$(M "SELECT name FROM Campus WHERE id='$CAMPUS'")
 IGRP=$(M "SELECT id FROM ClassSection WHERE campusId='$CAMPUS' AND status='ACTIVE' AND levelId IS NOT NULL AND (maxStudents IS NULL OR maxStudents>20) ORDER BY createdAt DESC LIMIT 1")
