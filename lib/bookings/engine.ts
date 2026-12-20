@@ -408,8 +408,8 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
     if (b.status === 'WAITING') {
       const w = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { status: true, placedClassSectionId: true } }) : null
       if (w?.status === 'PLACED') {
-        // W11: the child already has a confirmed booking in that group (the family booked it) → this wait is answered, not a second booking
-        const twin = w.placedClassSectionId && b.studentId ? await prisma.courseBooking.findFirst({ where: { id: { not: b.id }, studentId: b.studentId, classSectionId: w.placedClassSectionId, status: 'CONFIRMED' }, select: { id: true } }) : null
+        // W11: the child already has a booking in that group (the family booked it, also before paying) → this wait is answered, not a second booking
+        const twin = w.placedClassSectionId && b.studentId ? await prisma.courseBooking.findFirst({ where: { id: { not: b.id }, studentId: b.studentId, classSectionId: w.placedClassSectionId, status: { in: ['REVIEW', 'HOLD', 'CONFIRMED'] } }, select: { id: true } }) : null
         if (twin) await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'booked another group of this course' } })
         else await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), classSectionId: w.placedClassSectionId ?? b.classSectionId } })
       }
