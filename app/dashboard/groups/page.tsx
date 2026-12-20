@@ -773,7 +773,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
 
       {/* Group detail */}
       <Dialog open={!!selectedGroupId} onOpenChange={(o) => { if (!o) setSelectedGroupId(null) }}>
-        <DialogContent fullOnMobile className="max-w-2xl max-h-[85vh] overflow-y-auto max-sm:pb-24">
+        <DialogContent fullOnMobile className="sm:max-w-2xl max-h-[85vh] overflow-y-auto max-sm:pb-24">
           <DialogHeader>
             <div className="flex items-start justify-between gap-2">
               <div>

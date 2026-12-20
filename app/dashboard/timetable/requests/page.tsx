@@ -279,7 +279,7 @@ export default function TimetableRequestsReviewPage() {
 
       {/* Review Dialog */}
       <Dialog open={!!selectedRequest} onOpenChange={(open) => !open && setSelectedRequest(null)}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className={`font-black text-lg ${actionType === 'APPROVE' ? 'text-emerald-700' : 'text-red-700'}`}>
               {actionType === 'APPROVE' ? '✅ Approve Timetable Request' : '❌ Reject Timetable Request'}

@@ -101,7 +101,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close() }}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] sm:max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-emerald-600" />{L('Import', 'استيراد')} — {ar ? d.ar : d.en}</DialogTitle></DialogHeader>
         <div className="space-y-4 text-sm">
           <div className="rounded-lg bg-slate-50 p-3 text-slate-600">

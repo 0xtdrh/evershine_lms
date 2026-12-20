@@ -262,7 +262,7 @@ export default function CurriculumSessionPage() {
       {(data.can.edit || data.can.approve) && mode !== 'STUDENT' && <Comments data={data} onChange={refresh} />}
 
       <Dialog open={!!editing} onOpenChange={(o) => { if (!o) setEditing(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto">
           <DialogHeader><DialogTitle>{editing ? `${editing.id ? L('Edit', 'تعديل') : L('Add', 'إضافة')}: ${blockTypeLabel(editing.draft.type)}` : ''}</DialogTitle></DialogHeader>
           {editing && (
             <>

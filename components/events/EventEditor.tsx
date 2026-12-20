@@ -78,7 +78,7 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] sm:max-w-2xl overflow-y-auto">
         <DialogHeader><DialogTitle>{eventId ? L('Edit the event', 'تعديل الفعالية') : L('New event', 'فعالية جديدة')}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <Section title={L('What', 'إيه')}>
@@ -186,7 +186,7 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
             <EventGuestFields value={v.guest} subjectId={v.subjectId} onChange={(guest) => set({ guest })} />
           </Section>
         </div>
-        <div className="sticky bottom-0 mt-3 flex justify-end gap-2 bg-white pt-2">
+        <div className="sticky -bottom-4 z-10 -mx-4 mt-3 flex justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3">
           <Button variant="outline" onClick={onClose}>{L('Cancel', 'إلغاء')}</Button>
           <Button onClick={save} disabled={saving}>{saving && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Save', 'احفظ')}</Button>
         </div>

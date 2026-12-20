@@ -152,7 +152,7 @@ function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: (
   const piece = (i: number, p: Partial<Piece>) => set({ pieces: cur.pieces.map((x, j) => (j === i ? { ...x, ...p } : x)) })
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle>{id ? L(cur.titleEn, cur.titleAr) : L('New template', 'قالب جديد')}{data ? <span className="ms-2 text-xs font-normal text-slate-500">v{data.version} · {TEMPLATE_STATUS_TEXT()[data.status]}</span> : null}</DialogTitle></DialogHeader>
 
         {!!missing.length && <p className="flex items-center gap-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-800"><AlertTriangle className="h-4 w-4" /> {L('Missing: ', 'ناقص: ')}{missing.map((m) => MISSING_TEXT()[m]).join('، ')}</p>}
@@ -179,8 +179,8 @@ function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: (
           {cur.pieces.map((p, i) => (
             <div key={p.id} className="grid grid-cols-12 items-end gap-1.5 rounded-lg bg-slate-50 p-2">
               <div className="col-span-6 sm:col-span-3"><span className={lab}>{L('Piece', 'الفقرة')}</span><select className={sel} value={p.kind} onChange={(e) => piece(i, { kind: e.target.value as Piece['kind'] })}>{Object.entries(PIECE_TEXT()).map(([k, t]) => <option key={k} value={k}>{PIECE_ICON[k]} {t}</option>)}</select></div>
-              <div className="col-span-6 sm:col-span-4"><span className={lab}>{L('Name (Arabic)', 'الاسم (عربي)')}</span><Input dir="rtl" value={p.title.ar} onChange={(e) => piece(i, { title: { ...p.title, ar: e.target.value } })} /></div>
-              <div className="col-span-3 sm:col-span-1"><span className={lab}>{L('Min', 'دقيقة')}</span><Input inputMode="numeric" value={p.minutes} onChange={(e) => piece(i, { minutes: Math.max(1, Number(e.target.value) || 1) })} /></div>
+              <div className="col-span-6 sm:col-span-3"><span className={lab}>{L('Name (Arabic)', 'الاسم (عربي)')}</span><Input dir="rtl" value={p.title.ar} onChange={(e) => piece(i, { title: { ...p.title, ar: e.target.value } })} /></div>
+              <div className="col-span-3 sm:col-span-2"><span className={lab}>{L('Min', 'دقيقة')}</span><Input inputMode="numeric" value={p.minutes} onChange={(e) => piece(i, { minutes: Math.max(1, Number(e.target.value) || 1) })} /></div>
               <div className="col-span-4 sm:col-span-2"><span className={lab}>{L('Ages', 'السن')}</span><select className={sel} value={p.band} onChange={(e) => piece(i, { band: e.target.value as Piece['band'] })}>{Object.entries(BAND_TEXT()).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
               <div className="col-span-5 sm:col-span-2 flex gap-0.5">
                 <Button type="button" size="icon" variant="ghost" aria-label={L('Up', 'لفوق')} onClick={() => movePiece(i, -1)}><ArrowUp className="h-4 w-4" /></Button>
@@ -231,7 +231,7 @@ function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: (
           <div className="rounded-xl bg-sky-50 p-3 text-xs text-sky-900"><b>{L('What we learned before', 'اتعلّمنا إيه قبل كده')}</b>{data.lessons.map((l, i) => <p key={i} className="mt-1">• {l.text}</p>)}</div>
         )}
 
-        <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-slate-100 bg-white pt-2">
+        <div className="sticky -bottom-4 z-10 -mx-4 flex flex-wrap gap-2 border-t border-slate-100 bg-white px-4 py-3">
           {editable && <Button disabled={save.isPending} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>}
           {id && data && !v && can('events', 'create') && <Button variant="outline" onClick={() => onMake(data)}><Rocket className="me-1 h-4 w-4" /> {L('Make it and announce it', 'اعمل وأعلن')}</Button>}
           {id && <a href={`/reports/event-template/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Event guide (PDF)', 'دليل الفعالية (PDF)')}</a>}
@@ -288,7 +288,7 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
   const ac = (opt?.campuses ?? []).filter((c) => (f.placeKind === 'PARTNER' ? c.kind === 'PARTNER' : c.kind !== 'PARTNER'))
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] sm:max-w-xl overflow-y-auto">
         <DialogHeader><DialogTitle><Sparkles className="me-1 inline h-4 w-4 text-indigo-600" />{L('Make it and announce it', 'اعمل وأعلن')}: {L(t.title.en, t.title.ar)}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-2">
           <div><span className={lab}>{L('Day', 'اليوم')}</span><DateInput value={f.date} min={cairoToday()} onChange={(e) => upd({ date: e.target.value })} /></div>

@@ -486,7 +486,7 @@ export default function CampusesPage() {
 
       {/* ── DIALOG: Unified Campus Manager & Scoped Directory ─────────────────────── */}
       <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto rounded-2xl">
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto rounded-2xl">
           <DialogHeader className="pb-3 border-b">
             <DialogTitle className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
               <Building2 className="w-6 h-6 text-indigo-600" />

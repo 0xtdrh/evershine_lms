@@ -89,7 +89,7 @@ export default function QuestionBankPage() {
         </div>
       )}
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto">
           <DialogHeader><DialogTitle>{edit?.id ? L('Edit question', 'تعديل السؤال') : L('New question', 'سؤال جديد')}</DialogTitle></DialogHeader>
           {edit && (
             <div className="space-y-3">

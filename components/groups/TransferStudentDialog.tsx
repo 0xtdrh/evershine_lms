@@ -176,7 +176,7 @@ export function TransferStudentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] sm:max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><ArrowRightLeft className="h-4 w-4" /> {L('Move', 'نقل')} {studentName} {L('to another group', 'لجروب تاني')}</DialogTitle>
           <DialogDescription>{L('Any course, level or time. Attendance history stays with the student.', 'أي كورس أو مستوى أو ميعاد. سجل الحضور بيفضل مع الطالب.')}</DialogDescription>

@@ -93,7 +93,7 @@ export function AnnouncementList({ tab, canApprove }: { tab: 'sent' | 'pending';
         )
       })}
       <Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null) }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] sm:max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{L('Announcement', 'الإعلان')}</DialogTitle></DialogHeader>
           {open && <AnnouncementDetail id={open} />}
         </DialogContent>
