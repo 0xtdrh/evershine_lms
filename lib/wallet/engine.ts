@@ -241,7 +241,7 @@ export async function requestProofTopUp(input: { studentId: string; amount: numb
   return { ok: true, topUpId: row.id }
 }
 
-export async function approveTopUp(topUpId: string, userId: string): Promise<WalletOutcome<{ topUpNumber: string | null; payments: Awaited<ReturnType<typeof autoPay>>; balance: number }>> {
+export async function approveTopUp(topUpId: string, userId: string, opts: { promo?: boolean } = {}): Promise<WalletOutcome<{ topUpNumber: string | null; payments: Awaited<ReturnType<typeof autoPay>>; balance: number }>> {
   const t = await prisma.walletTopUp.findUnique({ where: { id: topUpId } })
   if (!t) return { ok: false, status: 404, message: 'Top-up not found' }
   if (t.status !== 'PENDING') return { ok: false, status: 409, message: 'This top-up was already handled' }
@@ -267,7 +267,7 @@ export async function approveTopUp(topUpId: string, userId: string): Promise<Wal
     if (err instanceof Error && err.message === 'HANDLED') return { ok: false, status: 409, message: 'This top-up was already handled' }
     throw err
   }
-  const after = await afterTopUp(t.studentId, topUpId, Number(t.amount), userId, { promo: true, preferInvoiceId: t.invoiceId })
+  const after = await afterTopUp(t.studentId, topUpId, Number(t.amount), userId, { promo: opts.promo ?? true, preferInvoiceId: t.invoiceId })
   await notifyParents(t.studentId, 'Top-up approved', `Your top-up of ${Number(t.amount)} EGP (${number}) was added to the wallet.`, topUpId, { title: 'الشحن اتقبل', message: `شحن ${Number(t.amount)} ج.م (${number}) اتضاف للمحفظة.` })
   return { ok: true, topUpNumber: number, payments: after.payments, balance: after.balance }
 }

@@ -31,6 +31,13 @@ export interface Twin {
   blocked: string | null
 }
 
+/** S1394: the desk said «not the same child» for this pair (on either side; also after the other copy became a student). */
+type Copy = { id: string; studentId: string | null; notTwins: unknown }
+const said = (m: { notTwins: unknown }) => (Array.isArray(m.notTwins) ? (m.notTwins as unknown[]).map(String) : [])
+const notSame = (m: Copy, studentId: string | null, copies: Copy[]) => (!!studentId && said(m).includes(`s:${studentId}`)) || copies.some((o) => said(m).includes(`m:${o.id}`) || said(o).includes(`m:${m.id}`))
+const COPY = { id: true, studentId: true, notTwins: true } as const
+const copiesOf = (studentId: string) => prisma.familyMember.findMany({ where: { studentId }, select: COPY })
+
 const members = (guardianId: string) => prisma.familyMember.findMany({ where: { guardianId, studentId: null, isSelf: false } })
 const asParent = (g: { firstName: string; lastName: string; relationship: string | null; phoneNumber: string }) => ({ name: `${g.firstName} ${g.lastName}`.trim(), role: parentRole(g.relationship), phoneEnd: g.phoneNumber.slice(-3) })
 
@@ -47,6 +54,7 @@ export async function twinsOf(user: User, guardianId: string): Promise<Twin[]> {
       ...(await findDuplicateStudents(mine)).filter((c) => c.level !== 'POSSIBLE').map((c) => c.id),
     ])
     for (const s of await prisma.student.findMany({ where: { id: { in: [...ids] }, isActive: true, guardians: { none: { id: guardianId } } }, select: S })) {
+      if (notSame(m, s.id, await copiesOf(s.id))) continue
       const level = twinLevel(mine, { firstName: s.firstName, lastName: s.lastName, dateOfBirth: s.dateOfBirth, phones: s.guardians.map((g) => g.phoneNumber) }) ?? 'LIKELY'
       const blocked = (await canSeeStudent(user as never, s.id)) ? null : 'He is registered in another place: ask the management to link him · متسجّل في مكان تاني: خلّي الإدارة تربطه'
       out.push({ memberId: m.id, child, level, studentId: s.id, otherMemberId: null, name: `${s.firstName} ${s.lastName}`, registrationNumber: s.registrationNumber, parents: s.guardians.map(asParent), blocked })
@@ -54,6 +62,7 @@ export async function twinsOf(user: User, guardianId: string): Promise<Twin[]> {
     const others = await prisma.familyMember.findMany({ where: { dateOfBirth: m.dateOfBirth, studentId: null, isSelf: false, guardianId: { not: guardianId } }, include: { guardian: { select: G } }, take: 200 })
     const pair = new Set(await coParentsOf(guardianId))
     for (const o of others) {
+      if (notSame(m, null, [o])) continue
       const level = pair.has(o.guardianId) ? null : twinLevel(mine, { firstName: o.firstName, lastName: o.lastName, dateOfBirth: o.dateOfBirth, phones: [o.guardian.phoneNumber] })
       if (level) out.push({ memberId: m.id, child, level, studentId: null, otherMemberId: o.id, name: `${o.firstName} ${o.lastName}`, registrationNumber: null, parents: [asParent(o.guardian)], blocked: null })
     }
@@ -82,7 +91,7 @@ export async function absorbCopies(studentId: string) {
   try {
     const s = await prisma.student.findUnique({ where: { id: studentId }, select: S })
     if (!s) return 0
-    const copies = (await prisma.familyMember.findMany({ where: { guardianId: { in: s.guardians.map((g) => g.id) }, studentId: null, isSelf: false } })).filter((m) => sameNameAndBirth(m, s))
+    const copies = (await prisma.familyMember.findMany({ where: { guardianId: { in: s.guardians.map((g) => g.id) }, studentId: null, isSelf: false } })).filter((m) => sameNameAndBirth(m, s) && !said(m).includes(`s:${s.id}`))
     for (const m of copies) await giveTo(m.id, s.id)
     return copies.length
   } catch (e) { console.warn('[FAMILY TWINS] copies', e); return 0 }
@@ -96,6 +105,8 @@ export async function childOfPair(guardianId: string, m: { id: string; firstName
   const kids = await prisma.student.findMany({ where: { isActive: true, dateOfBirth: m.dateOfBirth, guardians: { some: { id: { in: pair } } } }, select: S })
   const s = kids.find((k) => sameNameAndBirth(m, k))
   if (!s) return null
+  const mine = await prisma.familyMember.findUnique({ where: { id: m.id }, select: COPY })
+  if (mine && notSame(mine, s.id, await copiesOf(s.id))) return null
   if (!s.guardians.some((g) => g.id === guardianId)) {
     const me = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { relationship: true } })
     const role = parentRole(me?.relationship)
@@ -107,6 +118,16 @@ export async function childOfPair(guardianId: string, m: { id: string; firstName
 }
 
 /** The desk: «the same child». `role` = whose account this is, needed only when neither account says father / mother. */
+/** S1394: «not the same child»: the card never asks about this pair again; `undo` brings the question back. */
+export async function markNotTwin(guardianId: string, v: { memberId: string; studentId?: string | null; otherMemberId?: string | null; undo?: boolean }): Promise<Outcome> {
+  const key = v.studentId ? `s:${v.studentId}` : v.otherMemberId ? `m:${v.otherMemberId}` : null
+  const m = key ? await prisma.familyMember.findFirst({ where: { id: v.memberId, guardianId }, select: COPY }) : null
+  if (!key || !m) return fail(404, 'Child not found · الطفل مش موجود', 'NOT_FOUND')
+  const rest = said(m).filter((x) => x !== key)
+  await prisma.familyMember.update({ where: { id: m.id }, data: { notTwins: (v.undo ? rest : [...rest, key]).slice(-50) } })
+  return { ok: true }
+}
+
 type LinkInput = { memberId: string; studentId?: string | null; otherMemberId?: string | null; role?: Role2 | null }
 /** One link at a time per account: a double press links once and tells the parents once. */
 export async function linkTwin(user: User, guardianId: string, v: LinkInput): Promise<Outcome<{ name: string; studentId: string | null }>> {
