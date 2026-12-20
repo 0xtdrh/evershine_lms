@@ -202,7 +202,7 @@ export interface MakeInput {
 /** hunt 18/12: the first person of that role who works in the event's place (online / outside: anyone of the role); else the manager. */
 export async function assignee(role: string, campusId: string | null, managerId: string) {
   if (role === 'MANAGER') return managerId
-  const list = await prisma.user.findMany({ where: { isActive: true, role: role as never }, select: { id: true, role: true }, orderBy: { createdAt: 'asc' }, take: 40 }).catch(() => [])
+  const list = await prisma.user.findMany({ where: { isActive: true, role: (role === 'INSTRUCTOR' ? 'TEACHER' : role) as never }, select: { id: true, role: true }, orderBy: { createdAt: 'asc' }, take: 40 }).catch(() => [])
   if (!campusId) return list[0]?.id ?? managerId
   const { allowsCampus, loadPlaces } = await import('@/lib/places/server')
   for (const u of list) if (allowsCampus(await loadPlaces({ id: u.id, role: u.role } as never), campusId)) return u.id
