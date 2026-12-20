@@ -358,6 +358,13 @@ async function seedTemplates(userId: string) {
   const todo = READY_TEMPLATES.filter((r) => !done.has(r.key!))
   if (!todo.length) return
   // two people opening the list for the first time together must not clash on the key (20/12: it answered 500)
-  await prisma.eventTemplate.createMany({ data: todo.map((r) => { const v = templateSchema.parse(r); return { ...columns(v), key: v.key!, builtIn: true, createdById: userId } }), skipDuplicates: true })
+  const data = todo.map((r) => { const v = templateSchema.parse(r); return { ...columns(v), key: v.key!, builtIn: true, createdById: userId } })
+  // the database may still stop one of them (a deadlock, P2034): nothing was saved by it, so it asks again
+  for (let n = 1; ; n++) {
+    try { await prisma.eventTemplate.createMany({ data, skipDuplicates: true }); break } catch (err) {
+      if ((err as { code?: string }).code !== 'P2034' || n === 5) throw err
+      await new Promise((ok) => setTimeout(ok, 60 * n + Math.random() * 60))
+    }
+  }
   await setSetting('events.templatesSeeded', READY_TEMPLATES.map((r) => r.key!), userId).catch(() => undefined)
 }

@@ -98,6 +98,9 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
     <div className="space-y-3">
       <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-indigo-700"><ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /> {L('All events', 'كل الفعاليات')}</button>
 
+      {/* on the day the door comes first: on a phone its answer is seen without scrolling */}
+      {live && todayDay && can('events', 'update') && <DoorPanel eventId={id} seesMoney={can('fees', 'read')} onScanned={refresh} />}
+
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -126,13 +129,11 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
         {first.length + rest.length > 0 && (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_:is(a,button)]:h-10 [&_:is(a,button)]:justify-start [&_:is(a,button)]:rounded-lg [&_:is(a,button)]:px-3 [&_:is(a,button)]:text-sm [&_:is(a,button)]:font-medium sm:[&_:is(a,button)]:h-9">
             {first.map((k) => <Fragment key={k}>{actions[k]}</Fragment>)}
-            {rest.length > 1 && <Button size="sm" variant="ghost" aria-expanded={more} className="col-span-2 sm:hidden" onClick={() => setMore(!more)}><ChevronDown className={`me-1 h-4 w-4 transition-transform ${more ? 'rotate-180' : ''}`} /> {more ? L('Less', 'أقل') : L('More', 'المزيد')}</Button>}
+            {rest.length > 1 && <Button size="sm" variant="ghost" aria-expanded={more} className="col-span-2 !justify-center sm:hidden" onClick={() => setMore(!more)}><ChevronDown className={`me-1 h-4 w-4 transition-transform ${more ? 'rotate-180' : ''}`} /> {more ? L('Less', 'أقل') : L('More', 'المزيد')}</Button>}
             <div className={more || rest.length < 2 ? 'contents' : 'hidden sm:contents'}>{rest.map((k) => <Fragment key={k}>{actions[k]}</Fragment>)}</div>
           </div>
         )}
       </section>
-
-      {live && todayDay && can('events', 'update') && <DoorPanel eventId={id} seesMoney={can('fees', 'read')} onScanned={refresh} />}
 
       {tabs.length > 1 && (
         <div role="tablist" className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl bg-slate-100 p-1 text-sm">

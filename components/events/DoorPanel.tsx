@@ -55,7 +55,7 @@ export function DoorPanel({ eventId, seesMoney, onScanned }: { eventId: string; 
     <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
       <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-emerald-900"><ScanLine className="h-4 w-4" /> {L('The door', 'الباب')}</p>
       <div className="flex gap-2">
-        <Input ref={field} dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} aria-label={L('Ticket or student card', 'التذكرة أو كارنيه الطالب')} placeholder={L('Scan the ticket, or a student card (stamp)', 'امسح التذكرة، أو كارنيه الطالب (للختم)')} />
+        <Input ref={field} dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} aria-label={L('Ticket or student card', 'التذكرة أو كارنيه الطالب')} placeholder={L('Ticket or student card', 'التذكرة أو الكارنيه')} />
         <Button onClick={scan} disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : L('Check in', 'سجّل دخول')}</Button>
       </div>
       {answer && look && (
