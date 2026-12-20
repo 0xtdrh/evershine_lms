@@ -65,7 +65,7 @@ function TeamEvents() {
       <PageHeader
         icon={PartyPopper}
         title={L('Events', 'الفعاليات')}
-        help={L('Workshops, camps, competitions, open days, trips, parents talks and online events: booking, the door, attendance, stamps and certificates.', 'ورش ومعسكرات ومسابقات وأيام مفتوحة ورحلات ولقاءات أولياء أمور وأونلاين: الحجز، والباب، والحضور، والأختام والشهادات.')}
+        help={id ? undefined : L('Workshops, camps, competitions, open days, trips, parents talks and online events: booking, the door, attendance, stamps and certificates.', 'ورش ومعسكرات ومسابقات وأيام مفتوحة ورحلات ولقاءات أولياء أمور وأونلاين: الحجز، والباب، والحضور، والأختام والشهادات.')}
         primary={!id ? { label: L('New event', 'فعالية جديدة'), icon: Plus, onClick: () => setAdding(true), hidden: !can('events', 'create') } : undefined}
       />
       {id ? <EventView id={id} onBack={() => go({ when })} /> : (

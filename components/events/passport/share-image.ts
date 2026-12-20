@@ -74,8 +74,14 @@ export async function shareOrSave(blob: Blob, name: string): Promise<'SHARED' | 
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return 'SHARED' } catch (e) { if ((e as Error).name === 'AbortError') return 'SHARED' }
   }
+  savePicture(blob, name)
+  return 'SAVED'
+}
+/** Straight to the downloads, never the share window. */
+export function savePicture(blob: Blob, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob); a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
-  return 'SAVED'
 }
+/** This phone / computer can send a picture to another app. */
+export const canSharePicture = () => typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] })

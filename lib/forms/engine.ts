@@ -192,7 +192,7 @@ export async function formEvent(slug: string, session: string, kind: 'VIEW' | 'S
 type SubmitCtx = { viewer: Viewer; ip: string | null; userAgent: string | null; source: string | null; campaign: string | null; ref: string | null; visitId: string | null; origin?: string; lang?: 'en' | 'ar' }
 
 /** The family account the form's goal needs: the signed-in family, or found / made by the mobile (+ the new children). */
-async function familyFor(settings: FormSettings, viewer: Viewer, contact: ReturnType<typeof contactOf>, formOwner: string | null) {
+async function familyFor(settings: FormSettings, viewer: Viewer, contact: ReturnType<typeof contactOf>, formOwner: string | null, campusId: string | null) {
   if (settings.account === 'NONE' || settings.account === 'STAFF') return { guardianId: null, setupPath: null as string | null, people: [] as { memberId?: string; studentId?: string; name: string }[] }
   let guardianId: string | null = null
   let setupPath: string | null = null
@@ -224,15 +224,24 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
   const people: { memberId?: string; studentId?: string; name: string }[] = []
   const existing = await prisma.familyMember.findMany({ where: { guardianId }, select: { id: true, firstName: true, dateOfBirth: true, studentId: true } })
   const own = await prisma.student.findMany({ where: { guardians: { some: { id: guardianId } } }, select: { id: true, firstName: true } })
+  const { sameChild, askBirthDate } = await import('@/lib/accounts/same-child')
+  const { familyOf } = await import('@/lib/accounts/engine')
+  let family = await familyOf(guardianId)
   for (const ch of contact.children as ChildAnswer[]) {
     if (ch.studentId && own.some((s) => s.id === ch.studentId)) { people.push({ studentId: ch.studentId, name: own.find((s) => s.id === ch.studentId)!.firstName }); continue }
     if (ch.memberId && existing.some((m) => m.id === ch.memberId)) { people.push({ memberId: ch.memberId, name: existing.find((m) => m.id === ch.memberId)!.firstName }); continue }
     if (!ch.dob || !ch.gender || !ch.firstName) continue
-    const same = existing.find((m) => m.firstName.trim().toLowerCase() === ch.firstName!.trim().toLowerCase() && m.dateOfBirth.toISOString().slice(0, 10) === ch.dob)
-    if (same) { people.push({ memberId: same.id, studentId: same.studentId ?? undefined, name: same.firstName }); continue }
+    // S1391: the same first name in this family = the same child (students too); another birth date is checked by the office
+    const same = sameChild(family, { firstName: ch.firstName, dob: ch.dob })
+    if (same) {
+      people.push({ memberId: same.person.memberId ?? undefined, studentId: same.person.studentId ?? undefined, name: same.person.firstName })
+      if (same.doubt) await askBirthDate(guardianId, same.person, ch.dob, campusId)
+      continue
+    }
     if (strangerOnOld) continue
     const m = await prisma.familyMember.create({ data: { guardianId, firstName: ch.firstName, lastName: ch.lastName || contact.contact?.lastName || '-', dateOfBirth: new Date(`${ch.dob}T00:00:00Z`), gender: ch.gender, school: ch.school ?? null }, select: { id: true } })
     people.push({ memberId: m.id, name: ch.firstName })
+    family = await familyOf(guardianId) // the same child written twice in one form
   }
   return { guardianId, setupPath, people, stranger: strangerOnOld }
 }
@@ -313,7 +322,7 @@ async function submitFormNow(slug: string, body: { answers: Answers; version?: n
   if (settings.onePer === 'USER' && ctx.viewer && (await prisma.formResponse.findFirst({ where: { formId: row.id, userId: ctx.viewer.userId, status: { not: 'REJECTED' } }, select: { id: true } }))) {
     throw new FormError('DUPLICATE', 'You already sent this form · انت بعت الفورم ده قبل كده')
   }
-  const fam = await familyFor(settings, ctx.viewer, contact, row.createdById)
+  const fam = await familyFor(settings, ctx.viewer, contact, row.createdById, row.campusId)
   const editToken = settings.editUntil ? randomBytes(18).toString('base64url') : null
   const saved = await prisma.formResponse.create({
     data: {

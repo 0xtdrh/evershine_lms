@@ -7,7 +7,7 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { AUDIENCE_KEYS, CHANNEL_NAME, POST_NAME, agesAr, agesEn, dayMonth, tagsFor, textFor, type AudienceKey, type PostKind, type Variant } from '@/lib/events/marketing-rules'
-import { shareOrSave } from '../passport/share-image'
+import { canSharePicture, savePicture, shareOrSave } from '../passport/share-image'
 import { KIND_ICON, dayText } from '../labels'
 import { SHAPES, drawDesign, toBlob, type Design, type Shape } from './designs'
 import type { Tools } from './MarketingPanel'
@@ -86,6 +86,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function Designs({ d, rtl, name, shapes = ['SQUARE', 'STORY', 'A4', 'A5', 'ROLLUP'] }: { d: Design; rtl: boolean; name: string; shapes?: Shape[] }) {
   const [shape, setShape] = useState<Shape>('SQUARE')
   const [busy, setBusy] = useState(false)
+  const [mayShare, setMayShare] = useState(false)
+  useEffect(() => setMayShare(canSharePicture()), [])
   const box = useRef<HTMLDivElement>(null)
   const key = JSON.stringify(d)
   useEffect(() => {
@@ -98,15 +100,20 @@ export function Designs({ d, rtl, name, shapes = ['SQUARE', 'STORY', 'A4', 'A5',
     }).catch(() => { if (on) notify.error(L('The design could not be drawn', 'التصميم ماترسمش')) })
     return () => { on = false }
   }, [key, shape, rtl])
-  const share = async () => {
+  // S1382: on a computer «share» opens the Windows window, so saving has its own button
+  const give = async (how: 'SAVE' | 'SHARE') => {
     setBusy(true)
-    try { if ((await shareOrSave(await toBlob(await drawDesign(d, shape, rtl)), `${name}-${shape.toLowerCase()}.png`)) === 'SAVED') notify.success(L('The picture is in your downloads', 'الصورة نزلت عندك')) } catch { notify.error(L('The design could not be made', 'التصميم ماتعملش')) } finally { setBusy(false) }
+    try { const pic = await toBlob(await drawDesign(d, shape, rtl)), file = `${name}-${shape.toLowerCase()}.png`; if (how === 'SAVE') savePicture(pic, file); if (how === 'SAVE' || (await shareOrSave(pic, file)) === 'SAVED') notify.success(L('The picture is in your downloads', 'الصورة نزلت عندك')) } catch { notify.error(L('The design could not be made', 'التصميم ماتعملش')) } finally { setBusy(false) }
   }
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
       <Row label={L('The design', 'التصميم')}>{shapes.map((s) => <button key={s} type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={chip(shape === s)}>{L(SHAPES[s].en, SHAPES[s].ar)}</button>)}</Row>
       <div ref={box} className="min-h-40 rounded-xl bg-slate-100 p-2" />
-      <Button className="w-full" disabled={busy} onClick={share}><Share2 className="me-2 h-4 w-4" /> {L('Share / save the picture', 'شارك / نزّل الصورة')} <span dir="ltr" className="ms-2 text-xs opacity-80">{SHAPES[shape].hint}</span></Button>
+      <div className={`grid gap-2 ${mayShare ? 'grid-cols-2' : ''}`}>
+        {mayShare && <Button disabled={busy} onClick={() => give('SHARE')}><Share2 className="me-2 h-4 w-4" /> {L('Share', 'شارك')}</Button>}
+        <Button variant={mayShare ? 'outline' : 'default'} disabled={busy} onClick={() => give('SAVE')}><Download className="me-2 h-4 w-4" /> {L('Save the picture', 'نزّل الصورة')}</Button>
+      </div>
+      <p dir="ltr" className="text-center text-xs text-slate-500">{SHAPES[shape].hint}</p>
     </div>
   )
 }

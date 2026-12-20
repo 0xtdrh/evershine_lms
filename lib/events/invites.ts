@@ -14,7 +14,7 @@ import { MOMENT_NAME, MOMENTS, byImportance, inviteText, marketingOf, mayTell, t
 
 const DAY = 86_400_000
 /** Families who said «no offers» (the stop link of our messages) get no event invitations either. */
-async function refused(guardianIds: string[]) {
+export async function refused(guardianIds: string[]) {
   const no = new Set((await prisma.marketingConsent.findMany({ where: { status: 'NO' }, select: { contact: true } })).map((c) => c.contact))
   if (!no.size) return new Set<string>()
   const rows = await prisma.guardian.findMany({ where: { id: { in: guardianIds } }, select: { id: true, phoneNumber: true, user: { select: { email: true } } } })

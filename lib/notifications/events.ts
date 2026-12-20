@@ -250,6 +250,34 @@ export async function notifyFamilies(
   }
 }
 
+/** «يوسف وجنى وآدم» / "Youssef, Jana and Adam" */
+export function joinNames(names: string[]): { en: string; ar: string } {
+  const n = [...new Set(names.map((x) => x.trim()).filter(Boolean))]
+  return { en: n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`, ar: n.join(' و') }
+}
+
+/** S1388: one message per PARENT with the names of all his children among these students (the same parent rights per child as notifyFamilies). */
+export async function notifyFamiliesOnce(studentIds: string[], key: EventKey, build: (names: { en: string; ar: string }) => NotifyContent): Promise<number> {
+  try {
+    const ids = [...new Set(studentIds.filter(Boolean))]
+    if (!ids.length || !(await isEventOn(key))) return 0
+    const students = await prisma.student.findMany({ where: { id: { in: ids } }, orderBy: { dateOfBirth: 'asc' }, select: { id: true, firstName: true, guardians: { select: { id: true, isActive: true } } } })
+    const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
+    const families = new Map<string, string[]>()
+    for (const s of students) {
+      const acc = await accessRowsOf(s.id)
+      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) families.set(g.id, [...(families.get(g.id) ?? []), s.firstName])
+    }
+    let sent = 0
+    for (const [guardianId, names] of families) if (await notifyGuardian(guardianId, key, build(joinNames(names)))) sent++
+    return sent
+  } catch (err) {
+    console.error('[NOTIFY_FAMILIES_ONCE]', key, err)
+    return 0
+  }
+}
+
 const MANAGER_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'] as const
 const ALL_STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'] as const
 
