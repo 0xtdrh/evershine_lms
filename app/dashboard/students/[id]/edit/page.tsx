@@ -66,6 +66,11 @@ export default function EditStudentPage() {
 
   const [formData, setFormData] = useState<any>(null)
   const openedAt = useRef<string | null>(null)
+  // S1380 (20/12): what the file had when it was opened. A file that was made with a field empty (most family accounts have
+  // no full Arabic name, and no roll number) could not be saved at all: an empty field no longer stops a save, only clearing
+  // a filled one does; and only what was changed is sent.
+  const opened = useRef<Record<string, unknown>>({})
+  const must = (k: string) => !!opened.current[k]
 
   // Credentials reset local states
   const [resetEmail, setResetEmail] = useState('')
@@ -81,7 +86,7 @@ export default function EditStudentPage() {
   useEffect(() => {
     if (student) {
       openedAt.current = (student as { updatedAt?: string }).updatedAt ?? null
-      setFormData({
+      const start = {
         firstName: student.firstName,
         lastName: student.lastName,
         fullNameAr: student.fullNameAr,
@@ -109,7 +114,9 @@ export default function EditStudentPage() {
         rollNumber: student.rollNumber || '',
         section: student.section || '',
         academicYear: student.academicYear,
-      })
+      }
+      opened.current = start
+      setFormData(start)
       // WHY use student.user?.email (not student.email):
       // student.email is the contact/profile field (e.g. abdulrauf@gmail.com).
       // student.user.email is the actual auth credential stored in the User table.
@@ -248,7 +255,9 @@ export default function EditStudentPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    updateMutation.mutate(formData)
+    const changed = Object.fromEntries(Object.entries(formData).filter(([k, v]) => (v ?? '') !== (opened.current[k] ?? '')))
+    if (!Object.keys(changed).length) { notify.info(L('Nothing was changed', 'مفيش حاجة اتغيرت')); return }
+    updateMutation.mutate(changed)
   }
 
   return (
@@ -320,17 +329,17 @@ export default function EditStudentPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>{L('First Name (English)', 'الاسم الأول (إنجليزي)')}</Label>
-                  <Input name="firstName" value={formData.firstName} onChange={handleChange} required />
+                  <Input name="firstName" value={formData.firstName ?? ''} onChange={handleChange} required={must('firstName')} />
                 </div>
                 <div className="space-y-2">
                   <Label>{L('Last Name (English)', 'اسم العيلة (إنجليزي)')}</Label>
-                  <Input name="lastName" value={formData.lastName} onChange={handleChange} required />
+                  <Input name="lastName" value={formData.lastName ?? ''} onChange={handleChange} required={must('lastName')} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>{L('Full Name (Arabic)', 'الاسم بالكامل (عربي)')}</Label>
-                  <Input name="fullNameAr" value={formData.fullNameAr} onChange={handleChange} required />
+                  <Input name="fullNameAr" value={formData.fullNameAr ?? ''} onChange={handleChange} required={must('fullNameAr')} />
                 </div>
                 <div className="space-y-2">
                   <Label>{L('Full Name (English, for certificates)', 'الاسم بالكامل (إنجليزي، للشهادات)')}</Label>
@@ -340,7 +349,7 @@ export default function EditStudentPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>{L('Father\'s Name', 'اسم الأب')}</Label>
-                  <Input name="fatherName" value={formData.fatherName} onChange={handleChange} required />
+                  <Input name="fatherName" value={formData.fatherName ?? ''} onChange={handleChange} required={must('fatherName')} />
                 </div>
                 <div className="space-y-2">
                   <Label>{L('Father\'s Phone', 'تليفون الأب')}</Label>
@@ -361,7 +370,7 @@ export default function EditStudentPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>{L('Date of Birth', 'تاريخ الميلاد')}</Label>
-                  <DateInput name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} required />
+                  <DateInput name="dateOfBirth" value={formData.dateOfBirth ?? ''} onChange={handleChange} required={must('dateOfBirth')} />
                 </div>
                 <div className="space-y-2">
                   <Label>{L('Gender', 'النوع')}</Label>
@@ -433,7 +442,7 @@ export default function EditStudentPage() {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>{L('Roll Number', 'رقم الجلوس')}</Label>
-                <Input name="rollNumber" value={formData.rollNumber} onChange={handleChange} required />
+                <Input name="rollNumber" value={formData.rollNumber ?? ''} onChange={handleChange} required={must('rollNumber')} />
               </div>
               <div className="space-y-2">
                 <Label>{L('Section', 'الجروب')}</Label>
@@ -468,23 +477,23 @@ export default function EditStudentPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>{L('Phone Number', 'رقم التليفون')}</Label>
-                    <Input name="phoneNumber" value={formData.phoneNumber} onChange={handleChange} required />
+                    <Input name="phoneNumber" value={formData.phoneNumber ?? ''} onChange={handleChange} required={must('phoneNumber')} />
                   </div>
                   <div className="space-y-2">
                     <Label>{L('Emergency Contact', 'رقم الطوارئ')}</Label>
-                    <Input name="emergencyContact" value={formData.emergencyContact} onChange={handleChange} required />
+                    <Input name="emergencyContact" value={formData.emergencyContact ?? ''} onChange={handleChange} required={must('emergencyContact')} />
                   </div>
                 </div>
               </div>
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label>{L('Address', 'العنوان')}</Label>
-                  <Input name="address" value={formData.address} onChange={handleChange} required />
+                  <Input name="address" value={formData.address ?? ''} onChange={handleChange} required={must('address')} />
                 </div>
                 <div className="grid grid-cols-1 gap-2">
                   <div className="space-y-2">
                     <Label>{L('City', 'المدينة')}</Label>
-                    <Input name="city" value={formData.city} onChange={handleChange} required />
+                    <Input name="city" value={formData.city ?? ''} onChange={handleChange} required={must('city')} />
                   </div>
                 </div>
               </div>

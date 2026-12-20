@@ -5,6 +5,7 @@ import { DraftBanner, FormActionBar, SaveStatus } from '@/components/ui/form-act
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { notify } from '@/lib/notify'
+import { fieldText } from '@/lib/i18n/api-messages'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { fetchApi } from '@/lib/api-client'
@@ -222,7 +223,7 @@ export default function NewTeacherPage() {
   const onInvalid = (errors: any) => {
     console.error('Validation errors:', errors)
     const errorList = Object.keys(errors)
-      .map(key => `${errors[key].message || L('Check this field', 'راجع الخانة دي')}`)
+      .map(key => `${fieldText(errors[key].message) || L('Check this field', 'راجع الخانة دي')}`)
       .join(', ')
     notify.error(L('Required Fields Missing', 'فيه خانات لازم تتملا'), {
       description: L(`Please fill all required fields correctly: ${errorList}`, `راجع الخانات المطلوبة: ${errorList}`),
@@ -235,7 +236,7 @@ export default function NewTeacherPage() {
   })
 
   const err = (name: keyof TeacherFormValues) =>
-    errors[name] && <p className="text-xs text-destructive mt-1">{String(errors[name]?.message)}</p>
+    errors[name] && <p className="text-xs text-destructive mt-1">{fieldText(String(errors[name]?.message))}</p>
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -281,7 +282,7 @@ export default function NewTeacherPage() {
                 <p className="text-xs text-gray-500 mt-1 max-w-sm">
                   {L('Upload an optional clear, passport-sized photo. It will be automatically optimized and rendered on the staff member\'s profile card and portal page.', 'صورة واضحة (اختياري). بتظهر في ملف الموظف وعلى الكارنيه.')}
                 </p>
-                {errors.profilePicture && <p className="text-xs text-destructive mt-2 font-semibold">{errors.profilePicture.message}</p>}
+                {errors.profilePicture && <p className="text-xs text-destructive mt-2 font-semibold">{fieldText(errors.profilePicture.message as string)}</p>}
               </div>
             </div>
 
@@ -436,8 +437,8 @@ export default function NewTeacherPage() {
               houses={isNonTeaching ? [] : houses}
               isLoadingBatches={isNonTeaching ? false : isLoadingBatches}
               isLoadingHouses={isNonTeaching ? false : isLoadingHouses}
-              campusError={errors.campusId?.message}
-              batchError={isNonTeaching ? undefined : errors.batchId?.message}
+              campusError={fieldText(errors.campusId?.message as string)}
+              batchError={isNonTeaching ? undefined : fieldText(errors.batchId?.message)}
               houseError={
                 houseRequired && selectedBatchId && !selectedHouseId
                   ? 'Performance house is required for this batch'

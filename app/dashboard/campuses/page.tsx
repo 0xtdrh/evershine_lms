@@ -34,6 +34,7 @@ import {
 import { TransferEntityDialog, type TransferEntityType } from '@/components/admin/TransferEntityDialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
+import { fieldText } from '@/lib/i18n/api-messages'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -424,7 +425,7 @@ export default function CampusesPage() {
                   onChange: (e) => { if (!codeTouched) createForm.setValue('code', e.target.value.trim() ? uniqueCode(codeFromName(e.target.value), campuses.map((c) => c.code), 5) : '') },
                 })} />
                 {createForm.formState.errors.name && (
-                  <p className="text-[10px] text-red-500 font-bold">{createForm.formState.errors.name.message}</p>
+                  <p className="text-[10px] text-red-500 font-bold">{fieldText(createForm.formState.errors.name.message as string)}</p>
                 )}
               </div>
               <div className="space-y-1.5">
@@ -432,7 +433,7 @@ export default function CampusesPage() {
                 <Input placeholder={L('e.g. KWT', 'مثلاً: KWT')} className="rounded-xl uppercase" {...createForm.register('code', { onChange: () => setCodeTouched(true) })} />
                 <p className="text-[10px] text-gray-500">{L('Filled in from the name — you can change it.', 'بيتملى لوحده من الاسم — وتقدر تغيّره.')}</p>
                 {createForm.formState.errors.code && (
-                  <p className="text-[10px] text-red-500 font-bold">{createForm.formState.errors.code.message}</p>
+                  <p className="text-[10px] text-red-500 font-bold">{fieldText(createForm.formState.errors.code.message as string)}</p>
                 )}
               </div>
             </div>
@@ -441,7 +442,7 @@ export default function CampusesPage() {
               <Label className="text-xs font-bold text-gray-600">{L('Address', 'العنوان')} <span className="text-red-500">*</span></Label>
               <Input placeholder={L('e.g. El Nasr St, Hurghada', 'مثلاً: شارع النصر، الغردقة')} className="rounded-xl" {...createForm.register('address')} />
               {createForm.formState.errors.address && (
-                <p className="text-[10px] text-red-500 font-bold">{createForm.formState.errors.address.message}</p>
+                <p className="text-[10px] text-red-500 font-bold">{fieldText(createForm.formState.errors.address.message as string)}</p>
               )}
             </div>
 
@@ -450,14 +451,14 @@ export default function CampusesPage() {
                 <Label className="text-xs font-bold text-gray-600">{L('Contact Number', 'رقم التواصل')} <span className="text-red-500">*</span></Label>
                 <Input placeholder="01012345678" className="rounded-xl" {...createForm.register('phone')} />
                 {createForm.formState.errors.phone && (
-                  <p className="text-[10px] text-red-500 font-bold">{createForm.formState.errors.phone.message}</p>
+                  <p className="text-[10px] text-red-500 font-bold">{fieldText(createForm.formState.errors.phone.message as string)}</p>
                 )}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-gray-600">{L('Email Address', 'الإيميل')} <span className="text-red-500">*</span></Label>
                 <Input type="email" placeholder="branch@technova.com" className="rounded-xl" {...createForm.register('email')} />
                 {createForm.formState.errors.email && (
-                  <p className="text-[10px] text-red-500 font-bold">{createForm.formState.errors.email.message}</p>
+                  <p className="text-[10px] text-red-500 font-bold">{fieldText(createForm.formState.errors.email.message as string)}</p>
                 )}
               </div>
             </div>
@@ -466,7 +467,7 @@ export default function CampusesPage() {
               <Label className="text-xs font-bold text-gray-600">{L('Principal Name', 'اسم المدير')} <span className="text-red-500">*</span></Label>
               <Input placeholder={L('Manager or contact person', 'المدير أو المسؤول')} className="rounded-xl" {...createForm.register('principalName')} />
               {createForm.formState.errors.principalName && (
-                <p className="text-[10px] text-red-500 font-bold">{createForm.formState.errors.principalName.message}</p>
+                <p className="text-[10px] text-red-500 font-bold">{fieldText(createForm.formState.errors.principalName.message as string)}</p>
               )}
             </div>
 
@@ -517,14 +518,14 @@ export default function CampusesPage() {
                     <Label className="text-xs font-bold text-gray-600">{L('Campus Name', 'اسم الفرع')} <span className="text-red-500">*</span></Label>
                     <Input placeholder={L('e.g. El Kawther branch', 'مثلاً: فرع الكوثر')} className="rounded-xl" {...editForm.register('name')} />
                     {editForm.formState.errors.name && (
-                      <p className="text-[10px] text-red-500 font-bold">{editForm.formState.errors.name.message}</p>
+                      <p className="text-[10px] text-red-500 font-bold">{fieldText(editForm.formState.errors.name.message as string)}</p>
                     )}
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-gray-600">{L('Campus Code', 'كود الفرع')} <span className="text-red-500">*</span></Label>
                     <Input placeholder={L('e.g. KWT', 'مثلاً: KWT')} className="rounded-xl uppercase" {...editForm.register('code')} />
                     {editForm.formState.errors.code && (
-                      <p className="text-[10px] text-red-500 font-bold">{editForm.formState.errors.code.message}</p>
+                      <p className="text-[10px] text-red-500 font-bold">{fieldText(editForm.formState.errors.code.message as string)}</p>
                     )}
                   </div>
                 </div>
@@ -533,7 +534,7 @@ export default function CampusesPage() {
                   <Label className="text-xs font-bold text-gray-600">{L('Address', 'العنوان')} <span className="text-red-500">*</span></Label>
                   <Input placeholder={L('e.g. El Nasr St, Hurghada', 'مثلاً: شارع النصر، الغردقة')} className="rounded-xl" {...editForm.register('address')} />
                   {editForm.formState.errors.address && (
-                    <p className="text-[10px] text-red-500 font-bold">{editForm.formState.errors.address.message}</p>
+                    <p className="text-[10px] text-red-500 font-bold">{fieldText(editForm.formState.errors.address.message as string)}</p>
                   )}
                 </div>
 
@@ -542,14 +543,14 @@ export default function CampusesPage() {
                     <Label className="text-xs font-bold text-gray-600">{L('Contact Number', 'رقم التواصل')} <span className="text-red-500">*</span></Label>
                     <Input placeholder="01012345678" className="rounded-xl" {...editForm.register('phone')} />
                     {editForm.formState.errors.phone && (
-                      <p className="text-[10px] text-red-500 font-bold">{editForm.formState.errors.phone.message}</p>
+                      <p className="text-[10px] text-red-500 font-bold">{fieldText(editForm.formState.errors.phone.message as string)}</p>
                     )}
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-gray-600">{L('Email Address', 'الإيميل')} <span className="text-red-500">*</span></Label>
                     <Input type="email" placeholder="branch@technova.com" className="rounded-xl" {...editForm.register('email')} />
                     {editForm.formState.errors.email && (
-                      <p className="text-[10px] text-red-500 font-bold">{editForm.formState.errors.email.message}</p>
+                      <p className="text-[10px] text-red-500 font-bold">{fieldText(editForm.formState.errors.email.message as string)}</p>
                     )}
                   </div>
                 </div>
@@ -558,7 +559,7 @@ export default function CampusesPage() {
                   <Label className="text-xs font-bold text-gray-600">{L('Principal Name', 'اسم المدير')} <span className="text-red-500">*</span></Label>
                   <Input placeholder={L('Manager or contact person', 'المدير أو المسؤول')} className="rounded-xl" {...editForm.register('principalName')} />
                   {editForm.formState.errors.principalName && (
-                    <p className="text-[10px] text-red-500 font-bold">{editForm.formState.errors.principalName.message}</p>
+                    <p className="text-[10px] text-red-500 font-bold">{fieldText(editForm.formState.errors.principalName.message as string)}</p>
                   )}
                 </div>
 

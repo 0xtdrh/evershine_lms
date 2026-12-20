@@ -123,6 +123,11 @@ export function localizeFieldMessage(msg: string, lang: Lang): string {
   return localizeMessage(text, lang)
 }
 
+/** S1379 (20/12): the sentence under a field, in the language of the screen (the form's own checks are written in English) */
+export function fieldText(msg: string | null | undefined): string {
+  return msg ? localizeFieldMessage(String(msg), browserLang()) : ''
+}
+
 /** S327: «check the fields in red: Name (…), Phone (…)» instead of «Validation failed» */
 export function validationSummary(fields: { field: string; message: string }[], lang: Lang): string {
   const seen = new Set<string>()
