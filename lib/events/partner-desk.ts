@@ -146,6 +146,7 @@ export async function decideInvite(user: Who, id: string, accept: boolean) {
   office(user); needBoss(user)
   const r = await prisma.eventPartnerInvite.findUnique({ where: { id } })
   if (!r) throw new EventsError('NOT_FOUND', 'Not found · مش موجود', 404)
+  if (r.status === 'ACCEPTED' || r.status === 'DECLINED') throw new EventsError('DONE', 'Answered already · اترد عليه قبل كده', 409)
   if (accept && r.status !== 'FILLED') throw new EventsError('STATE', 'They did not fill it yet · لسه ماملاش البيانات', 409)
   const won = await prisma.eventPartnerInvite.updateMany({ where: { id, status: accept ? 'FILLED' : { in: ['OPEN', 'FILLED'] } }, data: { status: accept ? 'ACCEPTED' : 'DECLINED' } })
   if (!won.count) throw new EventsError('DONE', 'Answered already · اترد عليه قبل كده', 409)

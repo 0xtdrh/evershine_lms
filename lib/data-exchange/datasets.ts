@@ -335,7 +335,7 @@ export async function importRow(key: DatasetKey, ctx: ImportCtx, v: Record<strin
       const { POST } = await import('@/app/api/events/route')
       const r = await call(POST as never, '/api/events', 'POST', {
         kind: v.kind, titleAr: v.titleAr, titleEn: v.titleEn, placeKind: place ? (place.kind === 'PARTNER' ? 'PARTNER' : 'BRANCH') : v.kind === 'ONLINE' && !str(v.address) ? 'ONLINE' : 'OUTSIDE', campusId: v.campus || null, address: str(v.address) || null,
-        ageFrom: v.ageFrom ? Number(v.ageFrom) : null, ageTo: v.ageTo ? Number(v.ageTo) : null, maxSeats: v.seats ? Number(v.seats) : null, days: [{ date: iso(v.date), start: t(v.start), end: t(v.end) }],
+        ageFrom: v.ageFrom ? Number(v.ageFrom) : null, ageTo: v.ageTo ? Number(v.ageTo) : null, maxSeats: v.seats ? Number(v.seats) : null, days: [{ date: String(v.date ?? '').slice(0, 10), start: t(v.start), end: t(v.end) }],
         prices: Number(v.price) > 0 ? [{ who: 'CHILD', group: 'ANY', amount: Number(v.price) }] : [],
       })
       return r.ok ? { ok: true, id: String(r.data?.id ?? '') } : { ok: false, reason: r.message }
