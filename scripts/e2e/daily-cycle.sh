@@ -7803,7 +7803,7 @@ check "X01: the father books → one student, the mother follows him too and her
 TB2=$(twkid "$TWJ2" Second Othername "$TWY-06-06"); TWB2=$(twbook "$TWJ2" $TB2); TWB3=$(twbook "$TWJ1" $TB1)
 check "X01: the mother writes and books the brother first, then the father books his own copy → still one student of the two" "$TWB2/$([ "$(sid $TG1 Second)" = "$(sid $TG2 Second)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Second' AND lastName IN ('Twintest','Othername')")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE firstName='Second' AND guardianId IN ('$TG1','$TG2') AND studentId IS NULL")" "True/same/1/0"
 TK3=$(twkid "$TWJ3" Twinzed Twintest "$TWY-04-04")
-check "X01: never a second mother: an aunt with the same child is refused, and nothing of hers changes" "$(secapi POST /api/family-accounts/$TG3/twins "{\"memberId\":\"$TK3\",\"studentId\":\"$TS1\"}" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE id='$TK3'")" "ROLE_TAKEN/1"
+check "X01: never a second mother: an aunt with the same child is refused, and nothing of hers changes" "$(api POST /api/family-accounts/$TG3/twins "{\"memberId\":\"$TK3\",\"studentId\":\"$TS1\"}" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE id='$TK3'")" "ROLE_TAKEN/1"
 rm -f /d/tn-e2e-tw1.txt /d/tn-e2e-tw2.txt
 echo "== 154. 20/12: a receipt waiting on an invoice paid another way is counted nowhere"
 PPI=$(M "SELECT id FROM FeeInvoice WHERE status='PAID' LIMIT 1")
