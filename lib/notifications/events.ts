@@ -14,6 +14,7 @@
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
+import { QUIET_EXEMPT } from '@/lib/quiet/rules'
 import { checkPermission } from '@/lib/rbac'
 import { daysInWords } from '@/lib/dates/in-words'
 
@@ -196,7 +197,7 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
     if (!g?.userId || g.isActive === false) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
-    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`)
+    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key) })
     return true
   } catch (err) {
     console.error('[NOTIFY_GUARDIAN]', key, err)
@@ -240,7 +241,7 @@ export async function notifyFamilies(
     }
     if (rows.length) await prisma.notification.createMany({ data: rows })
     if (whatsapp.length && isAutoWhatsAppConfigured()) {
-      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text)
+      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key) })
     }
     return rows.length
   } catch (err) {

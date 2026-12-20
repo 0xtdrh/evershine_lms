@@ -2,13 +2,13 @@
  * Events batch 3 (owner 18/12, S1293 + S1280) — an event reaches the right child by itself: finished a level, the family may
  * leave, away for a month, on the waiting list, a birthday next month, «not continuing», a holiday or a cancelled session.
  * Nothing happens unless a real published event was ticked for that moment. One message per family and event for ever, at most
- * N in 7 days, never at night. Pure rules: ./marketing-rules.ts.
+ * N in 7 days, never in the quiet hours. Pure rules: ./marketing-rules.ts.
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { ALL_PLACES } from '@/lib/places/rules'
 import { dayLine, familyEvents, firstDay, type Full } from './engine'
-import { isNight } from './guest-rules'
+import { isQuietNow } from '@/lib/quiet/engine'
 import { eventTask, marketingSettings } from './marketing'
 import { MOMENT_NAME, MOMENTS, byImportance, inviteText, marketingOf, mayTell, type Moment } from './marketing-rules'
 
@@ -90,7 +90,7 @@ async function find(moment: Moment, e: Full, now: Date): Promise<Want[]> {
 let lastSweep = 0
 /** From the badge poll (hourly, never at night) and the daily job (in the morning). */
 export async function inviteSweep(now = new Date(), force = false): Promise<{ sent: number }> {
-  if (!force && (isNight(now) || now.getTime() - lastSweep < 3_600_000)) return { sent: 0 }
+  if (!force && (now.getTime() - lastSweep < 3_600_000 || (await isQuietNow(now)))) return { sent: 0 }
   lastSweep = now.getTime()
   const s = await marketingSettings()
   if (!MOMENTS.some((m) => s.rules[m])) return { sent: 0 }

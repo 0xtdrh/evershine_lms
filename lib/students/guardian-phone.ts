@@ -106,7 +106,7 @@ async function tellPhoneChanged(g: { phoneNumber: string; userId: string | null;
   const ar = `رقم دخولك على TechNova اتغيّر لرقم آخره ${tail}. لو ده مش انت، كلّم الفرع فوراً.`
   const en = `Your TechNova sign-in number was changed to a number ending in ${tail}. If this was not you, call the branch now.`
   try { const { sendWhatsAppText } = await import('@/lib/messaging/whatsapp'); await sendWhatsAppText(g.phoneNumber, `${ar}
-${en}`) } catch { /* never breaks the change */ }
+${en}`, { now: true }) } catch { /* never breaks the change */ }
   try { if (g.userId) { const { notifyUsers } = await import('@/lib/notifications/events'); await notifyUsers([g.userId], 'SECURITY_ALERT', { title: 'Your sign-in number changed', titleAr: 'رقم دخولك اتغيّر', message: en, messageAr: ar, relatedId: null }) } } catch { /* ignore */ }
   try { const { securityAlert } = await import('@/lib/security/alerts'); await securityAlert('PARENT_PHONE', { actorId: actorUserId, text: `${g.firstName}: …${g.phoneNumber.slice(-3)} → …${tail}`, textAr: `${g.firstName}: …${g.phoneNumber.slice(-3)} ← …${tail}` }) } catch { /* ignore */ }
 }

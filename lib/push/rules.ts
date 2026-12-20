@@ -5,7 +5,6 @@
  */
 
 import { notificationHref } from '@/lib/notifications/links'
-import { cairoOffsetHours } from '@/lib/dates/cairo'
 import { daysInWords } from '@/lib/dates/in-words'
 
 export interface PushRow { userId: string; title: string; message: string; titleAr?: string | null; messageAr?: string | null; type: string; relatedId?: string | null }
@@ -34,23 +33,7 @@ export const SILENT_TYPES = new Set<string>([])
 /** A subscription that the push service says is gone (404 / 410) is deleted. */
 export const isGone = (status: number | undefined) => status === 404 || status === 410
 
-/**
- * S659 (owner 9/12): QUIET HOURS for families — 22:00 to 08:00 Cairo, a family member's phone gets nothing except the
- * pickup messages (a child waiting must always ring). The notification still sits in the bell; at 08:00 the daily job
- * sends ONE summary push (lib/push/engine.ts quietSummary).
- */
-export const QUIET_FROM = 22
-export const QUIET_TO = 8
-export const QUIET_ROLES = new Set(['PARENT', 'GUARDIAN', 'STUDENT'])
-export const QUIET_EXEMPT = new Set(['PICKUP', 'PICKUP_LATE'])
-export function cairoHour(at: Date = new Date()): number {
-  return Math.floor(((at.getTime() / 3_600_000 + cairoOffsetHours(at)) % 24 + 24) % 24)
-}
-export function quietNow(role: string | undefined, type: string, at: Date = new Date()): boolean {
-  if (!role || !QUIET_ROLES.has(role) || QUIET_EXEMPT.has(type)) return false
-  const h = cairoHour(at)
-  return h >= QUIET_FROM || h < QUIET_TO
-}
+// S659 + S1353: the quiet hours themselves live in lib/quiet (one setting for the whole system).
 /** The morning line: «3 new notifications last night». */
 export function quietSummaryRow(userId: string, count: number): PushRow {
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GUEST_DEFAULTS, believedPct, cleanGuestSettings, eventYield, giftFor, heatOf, isNight, nextDrop, pickGift, reminderDue, rewardNow, sameFirstName, settingsOf, shortName, type GiftLevel,
+  GUEST_DEFAULTS, believedPct, cleanGuestSettings, eventYield, giftFor, heatOf, nextDrop, pickGift, reminderDue, rewardNow, sameFirstName, settingsOf, shortName, type GiftLevel,
 } from '@/lib/events/guest-rules'
 
 const at = (d: number) => new Date(Date.UTC(2027, 0, 1) + d * 86_400_000)
@@ -115,16 +115,5 @@ describe('names and the report', () => {
     const r = { opened: true, started: false, done: false, registered: false, money: 0 }
     expect(eventYield([r, { ...r, started: true, done: true, registered: true, money: 900.5 }], 400)).toEqual({ guests: 2, opened: 2, started: 1, done: 1, registered: 1, money: 900.5, cost: 400, pct: 50 })
     expect(eventYield([], 0).pct).toBeNull()
-  })
-})
-
-describe('night', () => {
-  it('no message between 22:00 and 09:00 in Cairo, summer and winter', () => {
-    expect(isNight(new Date('2026-12-19T19:59:00Z'))).toBe(false) // 21:59
-    expect(isNight(new Date('2026-12-19T20:00:00Z'))).toBe(true) // 22:00
-    expect(isNight(new Date('2026-12-19T22:30:00Z'))).toBe(true) // 00:30
-    expect(isNight(new Date('2026-12-20T06:59:00Z'))).toBe(true) // 08:59
-    expect(isNight(new Date('2026-12-20T07:00:00Z'))).toBe(false) // 09:00
-    expect(isNight(new Date('2026-07-19T06:00:00Z'))).toBe(false) // 09:00 summer time
   })
 })

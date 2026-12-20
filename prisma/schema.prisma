@@ -1859,6 +1859,18 @@ model DocumentCounter {
   updatedAt DateTime @updatedAt
 }
 
+/// S1353: an automatic WhatsApp message that fell in the quiet hours (lib/quiet) — sent when they end
+model HeldMessage {
+  id        String    @id @default(cuid())
+  phone     String    @db.VarChar(40)
+  text      String    @db.Text
+  failed    Boolean   @default(false)
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([sentAt, createdAt])
+}
+
 /// 5-D: who an announcement reaches (made when it is delivered), with read / "I read it" confirmation.
 model AnnouncementRecipient {
   id             String    @id @default(cuid())

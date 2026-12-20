@@ -12,9 +12,10 @@ import { generateAuthenticatedUploadSignature, getBaseUploadFolder } from '@/lib
 import { linkAllowed, PROJECT_HOSTS } from '@/lib/community/rules'
 import { loadPlaces, type Who } from '@/lib/places/server'
 import { PROFILE_UPLOAD_FORMATS, checkUpload, type UploadMedia } from '@/lib/profile/rules'
+import { isQuietNow } from '@/lib/quiet/engine'
 import { EventsError, eventFor } from './engine'
 import { ageOn } from './rules'
-import { DONE_PCT, eventGuestSchema, eventYield, heatOf, isNight, reminderDue, type Heat } from './guest-rules'
+import { DONE_PCT, eventGuestSchema, eventYield, heatOf, reminderDue, type Heat } from './guest-rules'
 import { ambassadorStamp, crm, guestSettings, isRegistered, makePassports, passportLink, photosAllowed, siteOrigin } from './guest-passport'
 import type { GuestTemplateKey } from './guest-messages'
 
@@ -88,8 +89,8 @@ export async function tellTeam(p: Pick<Row, 'id' | 'eventId' | 'childName' | 'ca
 let lastSweep = 0
 /** Sends the passports of closed events and one reminder (throttled; from the badge poll / today page and the daily job). */
 export async function sweepGuests(now = new Date(), force = false) {
-  // at night they wait for the morning (the daily job runs in the morning)
-  if (!force && (isNight(now) || now.getTime() - lastSweep < 600_000)) return { sent: 0, reminded: 0 }
+  // in the quiet hours they wait for the morning (S1353: one setting, lib/quiet)
+  if (!force && (now.getTime() - lastSweep < 600_000 || (await isQuietNow(now)))) return { sent: 0, reminded: 0 }
   lastSweep = now.getTime()
   const s = await guestSettings()
   if (!s.on) return { sent: 0, reminded: 0 }
