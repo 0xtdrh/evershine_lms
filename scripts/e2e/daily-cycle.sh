@@ -3936,11 +3936,11 @@ check "not paid in time → expired: out of the group, the unpaid invoice cancel
 check "booking again with 'no time fits' → waiting list; the family can cancel it" "$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"agree\":true}" | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING' AND classSectionId IS NULL")/$(f3 DELETE /api/guardian-portal/family/bookings/$(M "SELECT id FROM CourseBooking WHERE studentId='$FS3' AND status='WAITING' LIMIT 1") | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING'")" "WAITING/1/True/0"
 # W11 (final test 15/12): the family books a group while the child waits for the same course → the wait is answered,
 # the waiting booking ends (never a second confirmed booking in the same group)
-# a wait the desk keeps for the child (no booking of the family): the cancelled one above, opened again
-M "UPDATE WaitingListEntry SET status='WAITING' WHERE id=(SELECT id FROM (SELECT id FROM WaitingListEntry WHERE studentId='$FS3' ORDER BY createdAt DESC LIMIT 1) x)"
+W11W=$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"agree\":true}" | jq_ "d['data']['status']")/$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"agree\":true}" | jq_ "d['error']['code']")
+# 20/12: the family's OWN wait is still open here: it must not refuse the group below
 W11B=$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"groupId\":\"$JG\",\"agree\":true}" | jq_ "d['data']['status'] if d.get('success') else d['error']['code']")
 f3 GET /api/guardian-portal/family/bookings >/dev/null
-check "W11: booked ($W11B, not refused)" "$( [ "$W11B" = HOLD ] || [ "$W11B" = CONFIRMED ] && echo ok)" "ok"
+check "W11: a second wait is refused, but a real group is booked ($W11B) while the family's own wait is open" "$W11W/$( [ "$W11B" = HOLD ] || [ "$W11B" = CONFIRMED ] && echo ok)" "WAITING/ALREADY/ok"
 check "W11: booking a group while waiting for the same course closes the wait (PLACED) and ends the waiting booking" "$W11B/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING'")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='PLACED' AND placedClassSectionId='$JG'")/$(M "SELECT COUNT(*) FROM CourseBooking WHERE studentId='$FS3' AND status='WAITING'")" "$W11B/0/1/0"
 M "UPDATE CourseBooking SET holdUntil = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE studentId='$FS3' AND status='HOLD'"; f3 GET /api/guardian-portal/family/bookings >/dev/null
 api PUT /api/bookings/rules "{\"scopeType\":\"GROUP\",\"scopeId\":\"$JG\",\"confirm\":\"STAFF\",\"holdHours\":24}" >/dev/null

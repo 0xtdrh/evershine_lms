@@ -178,8 +178,10 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
       if (!campusId) throw new BookingError('NO_PLACE', 'Choose a branch · اختار الفرع')
     }
   }
+  // 20/12: waiting for the course never stops the family from taking a real group (the wait then closes, W11); a child both
+  // parents follow has one booking, whoever made it (X01)
   const open = await prisma.courseBooking.findFirst({
-    where: { guardianId: guardian.id, listingSlug: v.slug, status: { in: OPEN_STATUSES }, OR: [...(person.memberId ? [{ memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
+    where: { listingSlug: v.slug, status: { in: groupId ? OPEN_STATUSES.filter((x) => x !== 'WAITING') : OPEN_STATUSES }, OR: [...(person.memberId ? [{ guardianId: guardian.id, memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
     select: { id: true },
   })
   if (open) throw new BookingError('ALREADY', 'There is already a booking for this course · فيه حجز للكورس ده بالفعل', 409)
