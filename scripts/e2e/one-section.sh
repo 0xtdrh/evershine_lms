@@ -34,7 +34,7 @@ FJ=$(mktemp); login_jar 01033344455 famPass2026 "$FJ" 10.8.2.1
 M "UPDATE Track SET minAge=8, maxAge=12 WHERE id='$TR100'" # like the full run: another published track for the same age
 M "INSERT INTO CourseListing (id, refType, refId, slug, \`show\`, sortOrder, createdAt, updatedAt) SELECT 'e2e-listing-100','TRACK','$TR100','e2e-track',1,0,NOW(),NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM CourseListing WHERE refId='$TR100')"
 # values the partner sections read from earlier ones (the first setup also makes the Nova levels)
-api POST /api/admin/setup >/dev/null
+api POST /api/admin/setup >/dev/null; api POST /api/campuses/online >/dev/null # bookings «live online» need the online place
 NLEVEL=$(M "SELECT l.id FROM Level l JOIN AcademicSubject s ON s.id=l.subjectId WHERE s.code LIKE 'NOVA-%' ORDER BY s.code, l.\`order\` LIMIT 1")
 SA_ID=$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' ORDER BY createdAt LIMIT 1"); GID=none; ST2=none; ST3=none; ACCE=refund-acc@e2e.local
 SEED

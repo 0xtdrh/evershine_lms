@@ -7791,7 +7791,8 @@ check "X01: a parent cannot ask or link; a child of another account is refused" 
 TWL="{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TK1\"}"
 secapi POST /api/family-accounts/$TG2/twins "$TWL" > /d/tn-e2e-tw1.txt & secapi POST /api/family-accounts/$TG2/twins "$TWL" > /d/tn-e2e-tw2.txt & wait %+ 2>/dev/null; sleep 4
 check "X01: the desk links them (pressed twice at once): one pair mother + father, the father is told, the card is gone" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(role),'/',MAX(viaBranch)) FROM GuardianInvite WHERE status='ACCEPTED' AND toGuardianId='$TG2' AND fromGuardianId='$TG1'")/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$TG1' AND n.type='FAMILY_PARENT_LINKED'")/$(secapi GET /api/family-accounts/$TG2/twins | jq_ "len(d['data'])")" "1/MOTHER/1/1/0"
-twbook() { twf "$1" POST /api/guardian-portal/family/book "{\"person\":\"m:$2\",\"slug\":\"e2e-track\",\"mode\":\"ONLINE\",\"experience\":\"NEW\",\"agree\":true}" | jq_ "d['success']"; }
+twbook() { twf "$1" POST /api/guardian-portal/family/book "{\"person\":\"m:$2\",\"slug\":\"e2e-track\",\"mode\":\"ONLINE\",\"experience\":\"NEW\",\"agree\":true}" | jq_ "True if d['success'] else d['error']['code']"; }
+M "UPDATE Guardian SET phoneCheckNeeded=0 WHERE id IN ('$TG1','$TG2')" # the branch confirmed the mobiles (else a booking waits for the call)
 TWB1=$(twbook "$TWJ1" $TK1); sid() { M "SELECT GROUP_CONCAT(s.id) FROM Student s JOIN _GuardianToStudent j ON j.B=s.id WHERE j.A='$1' AND s.firstName='$2'"; }
 TS1=$(sid $TG1 Twinny)
 check "X01: the father books → one student, the mother follows him too and her copy is gone" "$TWB1/$([ -n "$TS1" ] && [ "$TS1" = "$(sid $TG2 Twinny)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Twinny'")/$(twf "$TWJ2" GET /api/guardian-portal/family | jq_ "[(p['firstName'], p['studentId'] is not None) for p in d['data']['people']]")" "True/same/1/[('Twinny', True)]"
@@ -7802,8 +7803,7 @@ check "X01: never a second mother: an aunt with the same child is refused, and n
 rm -f /d/tn-e2e-tw1.txt /d/tn-e2e-tw2.txt
 echo "== 154. 20/12: a receipt waiting on an invoice paid another way is counted nowhere"
 PPI=$(M "SELECT id FROM FeeInvoice WHERE status='PAID' LIMIT 1")
-pp0() { api GET /api/accountant/fees/pending-proofs | jq_ "len(d['data'])"; }; ppn() { api GET "/api/screens/collection/numbers?fresh=1" | jq_ "[n['value'] for n in d['data']['numbers'] if n['key']=='PROOFS']"; }
-if [ -n "$PPI" ]; then PPS=$(M "SELECT IFNULL(proofStatus,'') FROM FeeInvoice WHERE id='$PPI'"); PP1=$(api GET /api/fees?proofStatus=PENDING | jq_ "d['meta']['total']" 2>/dev/null); M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='x' WHERE id='$PPI'"
+if [ -n "$PPI" ]; then PPS=$(M "SELECT IFNULL(proofStatus,'') FROM FeeInvoice WHERE id='$PPI'"); M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='x' WHERE id='$PPI'"
 check "the invoices list filtered by «receipts to check» leaves out an invoice already paid" "$(api GET /api/fees?proofStatus=PENDING | jq_ "('$PPI' in json.dumps(d))")" "False"
 M "UPDATE FeeInvoice SET proofStatus=NULLIF('$PPS',''), proofUrl=NULL WHERE id='$PPI'"; fi
 
