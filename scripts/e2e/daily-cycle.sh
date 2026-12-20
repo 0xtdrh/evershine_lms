@@ -69,6 +69,13 @@ cleanup() {
   "$MYSQL_DIR/bin/mysqladmin.exe" --no-defaults -h 127.0.0.1 -P $DB_PORT -u root shutdown >/dev/null 2>&1
   sleep 3; cp -f /d/tn-e2e-app.log /d/tn-e2e-app-last.log 2>/dev/null; rm -rf "$DATA_DIR" "$JAR" /d/tn-e2e-restore.sql /d/tn-e2e-app.log /d/tn-e2e-p*.txt
 }
+# 20/12: two runs share one database folder and the same ports — a second run deleted the first one's data half-way.
+# One run at a time on this computer: refuse while another holds the lock (or its database / app still answers).
+LOCK=/d/tn-e2e-lock.txt; HELD=$(cat "$LOCK" 2>/dev/null)
+if { [ -n "$HELD" ] && kill -0 "${HELD%% *}" 2>/dev/null; } || (exec 3<>/dev/tcp/127.0.0.1/$DB_PORT) 2>/dev/null || (exec 3<>/dev/tcp/127.0.0.1/$APP_PORT) 2>/dev/null; then
+  echo "another e2e run is using this computer ($HELD): wait for it to finish"; exit 3
+fi
+echo "$$ $(pwd) $(date +%H:%M:%S)" > "$LOCK"
 rm -f /d/tn-e2e-finishing
 trap cleanup EXIT
 

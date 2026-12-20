@@ -17,6 +17,8 @@ import {
   slugify, sortDays, startsAt, teamPay, totalHours, type Audience, type BookingSource, type EventInput, type EventStatus, type PriceWho,
 } from './rules'
 import { cut, marketingOf, seatsLine } from './marketing-rules'
+import { inPartnerSeats, partnerOfChannel } from './partner-rules'
+import { holdsOf, limitFor } from './partner-seats'
 import {
   bestCut, cleanDays, dayPlanOf, daysOf, familyFits, hostBalance, kitOf, onDay, perDay, picksDays, quoteFor, ticketsOf, tripOf, type Shipping, type UnitLine,
 } from './special-rules'
@@ -168,8 +170,8 @@ export async function publishEvent(user: Who, id: string) {
  * Batch 5: the questions an event needs by its kind (camp days, a trip's permission, the address of the box). They follow the
  * event when it is edited; every other question of the form stays as the team wrote it.
  */
-const OWN_FIELDS = ['days', 'permission', 'emergency', 'address']
-function ownFields(e: Full) {
+const OWN_FIELDS = ['days', 'permission', 'emergency', 'address', 'sponsor']
+function ownFields(e: Full, sponsors: string[]) {
   const trip = tripOf(e), kit = kitOf(e), days = sortDays(e.days)
   const name = (d: string, ar: boolean) => new Date(`${d}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
   return [
@@ -179,17 +181,24 @@ function ownFields(e: Full) {
       { id: 'emergency', type: 'PHONE', labelEn: 'A number to call in an emergency', labelAr: 'رقم نكلّمه في الطوارئ', required: true, step: 1 },
     ] : []),
     ...(kit ? [{ id: 'address', type: 'LONG_TEXT', labelEn: 'The address for the tools box', labelAr: 'العنوان اللي هنبعت عليه شنطة الأدوات', required: true, step: 1 }] : []),
+    // S1245: asked apart from everything else, never ticked for the family
+    ...(sponsors.length ? [{ id: 'sponsor', type: 'CONSENT', labelEn: `The sponsor (${sponsors.join(', ')}) may contact me about its offers`, labelAr: `الراعي (${sponsors.join('، ')}) ممكن يتواصل معايا بخصوص عروضه`, required: false, step: 1 }] : []),
   ]
 }
+/** The sponsors that ask the families for a contact. */
+export async function sponsorsAsking(eventId: string) {
+  const ids = (await prisma.eventPartner.findMany({ where: { eventId, askContact: true }, select: { partnerId: true } })).map((r) => r.partnerId)
+  return ids.length ? (await prisma.partner.findMany({ where: { id: { in: ids } }, select: { name: true }, orderBy: { name: 'asc' } })).map((p) => p.name) : []
+}
 /** The published form gets the event's new questions (only when they changed). */
-async function syncForm(user: Who, id: string) {
+export async function syncForm(user: Who, id: string) {
   const e = await rawEvent(id)
   const f = e?.formId ? await prisma.formDef.findUnique({ where: { id: e.formId } }) : null
   if (!e || !f) return
   const now = f.fields as { id: string }[]
-  const mine = ownFields(e)
+  const mine = ownFields(e, await sponsorsAsking(id))
   const isOwn = (x: { id: string }) => OWN_FIELDS.includes(x.id)
-  const shape = (xs: { id: string }[]) => JSON.stringify(xs.filter(isOwn).map((x) => [x.id, ((x as { options?: { id: string; labelAr: string }[] }).options ?? []).map((y) => [y.id, y.labelAr])]))
+  const shape = (xs: { id: string }[]) => JSON.stringify(xs.filter(isOwn).map((x) => [x.id, x.id === 'sponsor' ? (x as { labelAr?: string }).labelAr : '', ((x as { options?: { id: string; labelAr: string }[] }).options ?? []).map((y) => [y.id, y.labelAr])]))
   if (shape(now) === shape(mine)) return
   const { updateForm, publishForm } = await import('@/lib/forms/engine')
   await updateForm(user, f.id, { titleEn: f.titleEn, titleAr: f.titleAr, introEn: f.introEn, introAr: f.introAr, fields: [...now.filter((x) => !isOwn(x)), ...mine], settings: f.settings, actions: f.actions } as never)
@@ -205,7 +214,7 @@ async function makeBookingForm(user: Who, e: Full): Promise<string | null> {
       { id: 'contact', type: 'CONTACT', labelEn: 'Parent', labelAr: 'ولي الأمر', required: true, step: 1 },
       { id: 'children', type: 'CHILDREN', labelEn: 'Children coming', labelAr: 'الأطفال اللي جايين', required: true, step: 1, maxItems: 6 },
       { id: 'adults', type: 'NUMBER', labelEn: 'Adults coming with them', labelAr: 'كام واحد كبير جاي معاهم', required: false, step: 1, min: 0, max: 6 },
-      ...ownFields(e),
+      ...ownFields(e, await sponsorsAsking(e.id)),
       ...(terms ? [{ id: 'terms', type: 'CONSENT', labelEn: e.termsEn || 'I agree to the event terms (photos included)', labelAr: e.termsAr || 'موافق على شروط الفعالية (والتصوير منها)', required: true, step: 1, link: `/e/${e.slug}#terms` }] : []),
       ...(e.photoRule === 'ASK' ? [{ id: 'photos', type: 'CONSENT', labelEn: 'Photos of my child may be used (album / our pages)', labelAr: 'موافق على تصوير ابني/بنتي واستخدام الصور (الألبوم / صفحاتنا)', required: false, step: 1 }] : []),
     ]
@@ -246,12 +255,16 @@ export async function takenSeats(db: Db, eventId: string) {
   return dates.length ? Math.max(...Object.values(perDay(dates, rows))) : rows.length
 }
 /** Batch 5: what is left of each day; `left` = null no limit, 0 = not one day has a seat (or the whole event when days are not chosen). */
-export async function seatsOf(e: Full) {
+export async function seatsOf(e: Full, partnerId: string | null = null) {
   const byDay = perDay(sortDays(e.days).map((d) => d.date), await seated(prisma, e.id))
   const used = Object.values(byDay)
-  const left = seatsLeft(e.maxSeats, picksDays(unitLines(e), e.days.length) ? Math.min(...used) : Math.max(0, ...used))
-  return { left, byDay: Object.fromEntries(Object.entries(byDay).map(([d, n]) => [d, seatsLeft(e.maxSeats, n)])) }
+  // batch 4: the seats kept for (other) partners are not shown as free
+  const max = await limitFor(prisma, e, partnerId)
+  const left = seatsLeft(max, picksDays(unitLines(e), e.days.length) ? Math.min(...used) : Math.max(0, ...used))
+  return { left, byDay: Object.fromEntries(Object.entries(byDay).map(([d, n]) => [d, seatsLeft(max, n)])) }
 }
+/** Seats a family with no partner link can still take (the «now» strip, the posts, the public line). */
+export const leftOf = async (e: { id: string; maxSeats: number | null }, partnerId: string | null = null) => seatsLeft(await limitFor(prisma, e, partnerId), await takenSeats(prisma, e.id))
 
 interface Person { memberId?: string | null; studentId?: string | null; name: string; birthDate?: string | null; days?: string[] | null }
 
@@ -273,7 +286,7 @@ async function factsOf(guardian: { id: string; partnerId?: string | null } | nul
 const unitLines = (e: Full): UnitLine[] => e.prices.map((p) => ({ id: p.id, who: p.who as PriceWho, group: p.group as UnitLine['group'], refId: p.refId, amount: num(p.amount), unit: p.unit as UnitLine['unit'], packDays: p.packDays }))
 
 /** The price of each child (+ adults) for this family; refuses with the reason of the first child who cannot come. */
-async function priceAll(e: Full, guardian: { id: string; partnerId?: string | null } | null, children: Person[], adults: number, offer: { pct: number; why: string } | null, grant = false) {
+async function priceAll(e: Full, guardian: { id: string; partnerId?: string | null } | null, children: Person[], adults: number, offer: { pct: number; why: string } | null, grant = false, partnerPrice: number | null = null) {
   const on = firstDay(e).date
   const ls = unitLines(e)
   const out: { kind: 'CHILD' | 'ADULT'; person: Person | null; priceId: string | null; amount: number }[] = []
@@ -284,7 +297,7 @@ async function priceAll(e: Full, guardian: { id: string; partnerId?: string | nu
     if (!audienceFits(e.audience as Audience, f)) throw new EventsError('AUDIENCE', `${c.name}: ${e.audience === 'OURS' ? 'for children in our groups only · للأطفال اللي في جروبات عندنا بس' : 'for our families only · لعيلاتنا بس'}`)
     const p = quoteFor(ls, 'CHILD', f, c.days?.length ?? null, e.days.length)
     if (p === null) throw new EventsError('NO_PRICE', `${c.name}: this event has no booking for ${c.days ? 'these days' : 'this child'} · الفعالية دي مالهاش حجز ${c.days ? 'بعدد الأيام ده' : 'للطفل ده'}`)
-    out.push({ kind: 'CHILD', person: c, priceId: p.priceId, amount: grant ? 0 : p.amount })
+    out.push({ kind: 'CHILD', person: c, priceId: p.priceId, amount: grant ? 0 : partnerPrice === null ? p.amount : Math.min(p.amount, partnerPrice) })
   }
   if (adults > 0) {
     const f = await factsOf(guardian, null)
@@ -294,7 +307,7 @@ async function priceAll(e: Full, guardian: { id: string; partnerId?: string | nu
   }
   // S1196: one offer per booking, the one that saves the family most (a scholarship seat has no price to cut)
   const full = (k: 'CHILD' | 'ADULT') => out.filter((x) => x.kind === k).map((x) => x.amount)
-  const won = bestCut(full('CHILD'), full('ADULT'), offer, grant ? {} : ticketsOf(e.tickets))
+  const won = bestCut(full('CHILD'), full('ADULT'), partnerPrice === null ? offer : null, grant || partnerPrice !== null ? {} : ticketsOf(e.tickets))
   return { rows: out.map((x, i) => ({ ...x, amount: won.amounts[i] })), pct: won.pct, why: won.why }
 }
 
@@ -325,6 +338,8 @@ export interface BookInput {
   permission?: { name?: string | null; emergency?: string | null } | null
   /** S1200: where the tools box goes */
   shipping?: { address: string; phone?: string | null } | null
+  /** S1245: the sponsor may contact the family (kept only when a sponsor asks) */
+  partnerOk?: boolean | null
 }
 
 /** Fills the birth dates of the chosen family people (from the family file). */
@@ -393,7 +408,13 @@ export async function book(i: BookInput) {
   // batch 3: one offer per booking, the biggest (early, a friend, an old family, the second version)
   const marketing = await import('./marketing')
   const offer = await marketing.offerFor(e, guardian.id, i.channel)
-  const { rows: priced, pct, why } = await priceAll(e, guardian, people, Math.max(0, Math.min(6, i.adults ?? 0)), offer, grant)
+  // batch 4: through a partner's link, inside its kept seats → its price (never higher than ours), and no other offer on top
+  const via = partnerOfChannel(i.channel)
+  const part = via ? await prisma.eventPartner.findUnique({ where: { eventId_partnerId: { eventId: e.id, partnerId: via } }, select: { seatPrice: true } }) : null
+  const ownSeats = async (db: Parameters<typeof holdsOf>[0]) => inPartnerSeats((await holdsOf(db, e.id)).find((h) => h.partnerId === via), people.length, cairoToday())
+  const ownPrice = part?.seatPrice != null && !grant && (await ownSeats(prisma)) ? num(part.seatPrice) : null
+  const { rows: priced, pct, why } = await priceAll(e, guardian, people, Math.max(0, Math.min(6, i.adults ?? 0)), offer, grant, ownPrice)
+  const sponsorAsks = i.partnerOk != null && (await prisma.eventPartner.count({ where: { eventId: e.id, askContact: true } })) > 0
   const total = r2(priced.reduce((s, x) => s + x.amount, 0) + shipFee)
   const ticket = await uniqueTicket()
 
@@ -407,7 +428,8 @@ export async function book(i: BookInput) {
       if (given + people.length > grants) throw new EventsError('GRANT', 'The scholarship seats are all given · أماكن المنحة خلصت', 409)
     }
     // every child on each day he chose; brothers and sisters keep together
-    const fits = familyFits(e.maxSeats, perDay(eventDays, await seated(tx, e.id)), people.map((p) => ({ days: p.days })))
+    if (ownPrice !== null && !(await ownSeats(tx))) throw new EventsError('BUSY', 'The last of these seats was just taken: book again to see the price · آخر مكان من دول لسه متاخد: احجز تاني وهتشوف السعر', 409)
+    const fits = familyFits(await limitFor(tx, e, via), perDay(eventDays, await seated(tx, e.id)), people.map((p) => ({ days: p.days })))
     const where = fits ? 'NOW' : e.waitingList ? 'WAIT' : 'FULL'
     if (where === 'FULL') throw new EventsError('FULL', 'The event is full · الفعالية كملت', 409)
     return tx.eventBooking.create({
@@ -416,7 +438,7 @@ export async function book(i: BookInput) {
         guardianId: guardian.id, userId: guardian.userId, contactName: `${guardian.firstName} ${guardian.lastName}`.trim().slice(0, 120), contactPhone: guardian.phoneNumber.slice(0, 20),
         total, discountPct: pct || null, discountWhy: why || null, grant, shipFee, ...(shipping ? { shipping: shipping as never } : {}),
         ...(trip && i.permission ? { permissionAt: now, permissionBy: (i.permission.name?.trim() || `${guardian.firstName} ${guardian.lastName}`).slice(0, 120) } : {}), emergency,
-        photoConsent: e.photoRule === 'ASK' ? !!i.photoConsent : null, termsAt: i.termsAccepted ? now : null, note: i.note?.slice(0, 300) || null,
+        photoConsent: e.photoRule === 'ASK' ? !!i.photoConsent : null, ...(sponsorAsks ? { partnerOk: !!i.partnerOk } : {}), termsAt: i.termsAccepted ? now : null, note: i.note?.slice(0, 300) || null,
         createdById: i.byUserId, confirmedAt: where === 'NOW' ? now : null,
         attendees: { create: priced.map((x) => ({ eventId: e.id, kind: x.kind, name: x.person?.name ?? 'Adult · كبير', birthDate: x.person?.birthDate ?? null, studentId: x.person?.studentId ?? null, memberId: x.person?.memberId ?? null, priceId: x.priceId, amount: x.amount, ...(x.person?.days ? { days: x.person.days } : {}) })) },
       },
@@ -439,8 +461,9 @@ async function billOrUndo(bookingId: string, total: number, userId: string, o: {
   let err: unknown = null
   try { await billBooking(bookingId, userId, o) } catch (e) { err = e }
   if (total <= 0) { if (err) throw err; return }
-  const has = (await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { invoiceId: true } }))?.invoiceId
-  if (has) return
+  const now = await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { invoiceId: true, event: { select: { payPartnerId: true } } } })
+  // batch 4: the families pay at the partner, so there is no invoice of ours
+  if (now?.invoiceId || (now?.event.payPartnerId && !err)) return
   console.error('[EVENT_BILL]', bookingId, err)
   await prisma.eventBooking.update({ where: { id: bookingId }, data: back === 'WAITING' ? { status: 'WAITING', confirmedAt: null } : { status: 'CANCELLED', cancelledAt: new Date() } })
   throw new EventsError('BILL', 'The invoice could not be made, so the seat was not kept. Try again or call the branch · الفاتورة ماتعملتش، فالمكان ماتحجزش. جرّب تاني أو كلّم الفرع', 409)
@@ -480,7 +503,7 @@ export async function eventInvoice(i: { studentId: string; event: { id: string; 
 
 async function billBooking(bookingId: string, userId: string, o: { noWallet?: boolean } = {}) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, include: { attendees: true, event: { include: FULL } } })
-  if (!b || b.invoiceId || num(b.total) <= 0 || !b.guardianId) return null
+  if (!b || b.invoiceId || num(b.total) <= 0 || !b.guardianId || b.event.payPartnerId) return null
   const guardian = await guardianById(b.guardianId)
   if (!guardian) return null
   const child = b.attendees.find((a) => a.kind === 'CHILD')!
@@ -543,7 +566,7 @@ export async function promoteWaiting(eventId: string, userId: string) {
   for (const w of waiting) {
     const ok = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM Event WHERE id = ${eventId} FOR UPDATE`
-      if (!familyFits(e.maxSeats, perDay(e.days.map((d) => d.date), await seated(tx, eventId)), w.attendees.filter((a) => a.kind === 'CHILD'))) return false
+      if (!familyFits(await limitFor(tx, e, partnerOfChannel(w.channel)), perDay(e.days.map((d) => d.date), await seated(tx, eventId)), w.attendees.filter((a) => a.kind === 'CHILD'))) return false
       await tx.eventBooking.update({ where: { id: w.id }, data: { status: 'CONFIRMED', confirmedAt: new Date() } })
       return true
     })
@@ -779,6 +802,7 @@ export async function closeEvent(user: Who, id: string, o: { tellWaiting?: boole
   await (await import('./marketing')).stopMarketing(id, false).catch((err) => console.warn('[EVENT_MARKETING]', err))
   // S1294 + S1295: the next lesson opens for our students who came, and the families' files know it
   await (await import('./after')).afterClose(user.id, e, came.map((c) => ({ id: c.id, studentId: c.studentId }))).catch((err) => console.warn('[EVENT_AFTER]', err))
+  await (await import('./after')).partnersAfter(user.id, e).catch((err) => console.warn('[EVENT_PARTNERS]', err))
   // S1384: the families who waited for a seat hear about the next event
   const told = o.tellWaiting === false ? 0 : await (await import('./closing')).tellWaiting(e).catch((err) => { console.warn('[EVENT_WAITING_TOLD]', err); return 0 })
   return { came: came.length, stamps, certificates, pay, passports, told, volunteers }
@@ -837,8 +861,11 @@ export async function bookingView(id: string) {
     share: b.status !== 'CANCELLED' && b.event.status === 'PUBLISHED' && !b.event.inviteOnly && b.event.audience === 'ANYONE',
     /** an online event: the meeting link, only on a confirmed booking */
     onlineUrl: b.status === 'CONFIRMED' && b.event.placeKind === 'ONLINE' ? b.event.onlineUrl : null,
+    /** batch 4: the partners' logos on the ticket, and where the family pays when it is not TechNova */
+    partners: await (await import('./partners')).shownPartners(b.eventId), payAt: num(b.total) > 0 ? await collectorName(b.event.payPartnerId) : null,
   }
 }
+const collectorName = async (id: string | null) => (id ? (await prisma.partner.findUnique({ where: { id }, select: { name: true } }))?.name ?? null : null)
 
 export async function listEvents(user: Who, q: { when?: 'upcoming' | 'past' | 'all'; status?: string | null }) {
   const today = cairoToday()
@@ -955,20 +982,21 @@ export async function familyEvents(guardianId: string) {
 }
 
 /** The public page /e/<slug> (prices shown: it is the booking page; the WEBSITE calendar never shows a price). */
-export async function publicEvent(slug: string, o: { preview?: boolean; calendar?: boolean } = {}) {
+export async function publicEvent(slug: string, o: { preview?: boolean; calendar?: boolean; src?: string | null } = {}) {
   const e = await prisma.event.findUnique({ where: { slug }, include: FULL })
   // an invite-only event has no public page; its calendar file still works for the invited families (no place / link in it)
   if (!e || ((e.status === 'DRAFT' || (e.inviteOnly && !o.calendar)) && !o.preview)) throw notFound()
   const [campus, form, left] = await Promise.all([
     e.campusId ? prisma.campus.findUnique({ where: { id: e.campusId }, select: { name: true, address: true } }) : null,
     e.formId ? prisma.formDef.findUnique({ where: { id: e.formId }, select: { slug: true } }) : null,
-    seatsOf(e).then((s) => s.left),
+    seatsOf(e, partnerOfChannel(o.src)).then((s) => s.left),
   ])
   const c = campus as { name: string; address?: string | null } | null
   const priceText = e.prices.map((p) => ({ who: p.who, group: p.group, label: { en: p.labelEn, ar: p.labelAr }, amount: num(p.amount), unit: p.unit, packDays: p.packDays }))
   const kit = kitOf(e), tk = ticketsOf(e.tickets)
   return {
     lang: e.lang, isPrivate: !!e.host, trip: tripOf(e), kit: kit && { items: kit.items ?? null, fee: kit.fee }, tickets: { groupMin: tk.groupMin ?? null, groupPct: tk.groupPct ?? null, siblingPct: tk.siblingPct ?? null },
+    partners: await (await import('./partners')).shownPartners(e.id), payAt: await collectorName(e.payPartnerId),
     id: e.id, slug: e.slug, kind: e.kind, status: e.status, inviteOnly: e.inviteOnly, title: { en: e.titleEn, ar: e.titleAr }, description: { en: e.descriptionEn, ar: e.descriptionAr },
     days: sortDays(e.days).map((d) => ({ date: d.date, start: d.start, end: d.end, isShow: d.isShow, goal: dayPlanOf(d.plan)?.goal ?? null })), when: { en: dayLine(e, false), ar: dayLine(e, true) },
     place: { kind: e.placeKind, name: c?.name ?? null, address: e.placeKind === 'OUTSIDE' ? e.address : c?.address ?? null },

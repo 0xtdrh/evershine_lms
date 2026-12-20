@@ -68,7 +68,9 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
   const empty = { collected: 0, refunds: 0, discounts: 0, sessionsHeld: 0, sessionsCancelledByPartner: 0, students: 0, groups: 0, months: periodMonths(from, to), groupIds }
   if (!groupIds.length && !campusIds.length) return empty
   // invoices with no group (extra fees) stay with the normal groups
-  const invoiceScope: Prisma.FeeInvoiceWhereInput = kind === 'ONE_TO_ONE' || prog?.only ? { classSectionId: { in: groupIds } } : { OR: [{ classSectionId: { in: groupIds } }, { classSectionId: null, student: { campusId: { in: campusIds } } }] }
+  // events batch 4: an event's money goes by the event's own agreement with the partner, never by the deal of the place too
+  const noEvents: Prisma.FeeInvoiceWhereInput = { OR: [{ notes: null }, { NOT: { notes: { startsWith: 'EVENT:' } } }] }
+  const invoiceScope: Prisma.FeeInvoiceWhereInput = kind === 'ONE_TO_ONE' || prog?.only ? { classSectionId: { in: groupIds } } : { OR: [{ classSectionId: { in: groupIds } }, { classSectionId: null, student: { campusId: { in: campusIds } }, ...noEvents }] }
   const [paid, invoiceIds, attendance, logs] = await Promise.all([
     prisma.feePayment.aggregate({ where: { status: 'COMPLETED', paymentDate: { gte: from, lte: end }, invoice: invoiceScope }, _sum: { amount: true } }),
     prisma.feeInvoice.findMany({ where: invoiceScope, select: { id: true } }).then((r) => r.map((x) => x.id)),

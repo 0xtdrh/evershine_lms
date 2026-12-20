@@ -362,7 +362,7 @@ async function submitFormNow(slug: string, body: { answers: Answers; version?: n
         eventId: settings.link.id, guardianId: fam.guardianId, people: fam.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: p.name, days })),
         permission: said('permission') === true ? { name: contact.name ?? null, emergency: text('emergency') ?? '' } : null, shipping: text('address') ? { address: text('address')!, phone: null } : null,
         adults: adultsField ? Number(checked.clean[adultsField.id] ?? 0) || 0 : 0, source: ctx.viewer ? 'FAMILY' : 'FORM', channel: ctx.source ?? null,
-        photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, byUserId: ctx.viewer?.userId ?? null,
+        photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, partnerOk: fields.some((f) => f.id === 'sponsor') ? said('sponsor') === true : null, byUserId: ctx.viewer?.userId ?? null,
         // hunt 18/12: someone not signed in who typed a mobile that already has an account never spends that family's wallet
         noWallet: 'stranger' in fam && fam.stranger === true,
       })

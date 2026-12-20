@@ -25,12 +25,13 @@ const GROUPS: Record<Coop, { id: string; name: string; course: string; level: st
   ],
   REFERRAL: [],
   SPONSOR: [],
+  EVENTS: [],
 }
 const PROGRAMMES: Record<Coop, { id: string; name: string; shape: string; coop: Coop }[]> = {
   HOSTING: [{ id: 'p1', name: 'جروبات السنتر', shape: 'GROUPS', coop: 'HOSTING' }],
   PROGRAMME: [{ id: 'p1', name: 'Core (جوّه اليوم)', shape: 'IN_DAY', coop: 'PROGRAMME' }, { id: 'p2', name: 'Labs (بعد اليوم)', shape: 'GROUPS', coop: 'PROGRAMME' }],
   LICENCE: [{ id: 'p1', name: 'المنهج المرخّص', shape: 'LICENCE', coop: 'LICENCE' }],
-  REFERRAL: [], SPONSOR: [],
+  REFERRAL: [], SPONSOR: [], EVENTS: [],
 }
 const progOf = (coop: Coop, id: string) => (coop === 'PROGRAMME' && id === 'd3' ? 'p2' : PROGRAMMES[coop][0]?.id ?? null)
 

@@ -92,6 +92,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   eventBoxes: async (c) => (await import('@/lib/events/booking-extras')).boxesToSend(c.places.all ? null : c.places.campusIds, cairoToday()),
   eventGuestsHot: async (c) => { const g = await import('@/lib/events/guest-staff'); await g.sweepGuests().catch(() => null); return (await g.guestCounts(c.places.all ? null : c.places.campusIds)).hot.length },
   eventGuestsToSend: async (c) => (await (await import('@/lib/events/guest-staff')).guestCounts(c.places.all ? null : c.places.campusIds)).toSend,
+  eventPartnerAsks: async () => (await import('@/lib/events/partner-desk')).proposalsToAnswer(),
   eventSeason: async () => (await (await import('@/lib/events/template-engine')).seasonsDue()).length,
   recordedNotWatching: async (c) => (await (await import('@/lib/videos/watch-engine')).inactiveRecordedStudents(c.places.all ? {} : { campusId: { in: c.places.campusIds } })).length,
   periodTimesMissing: async (c) => (await import('@/lib/periods/engine')).groupsWithoutPeriodTimes(c.user),

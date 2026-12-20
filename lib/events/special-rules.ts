@@ -200,17 +200,18 @@ export function readForecast(body: unknown, hourOf: (d: Date) => { date: string;
 
 // ── an event's account (S1197) and the report (S1289) ───────────────────────
 
-export interface Account { income: number; expenses: number; team: number; cost: number; profit: number; budget: number | null; left: number | null; over: boolean; costFrom: 'REAL' | 'TYPED' | 'PLANNED' }
+export interface Account { /** batch 4: with the partners, + = they pay us (inside income), − = we pay them (inside cost) */ partners: number; income: number; expenses: number; team: number; cost: number; profit: number; budget: number | null; left: number | null; over: boolean; costFrom: 'REAL' | 'TYPED' | 'PLANNED' }
 /**
  * Real costs = the linked expenses + the team's pay. Before any expense is linked: the cost the manager typed for the whole
  * event, else what the template planned; `costFrom` says which, so nobody reads a plan as the truth.
  */
-export function accountOf(i: { income: number; expenses: number; team: number; planned: number; typed?: number | null; linked: number; budget: number | null }): Account {
+export function accountOf(i: { income: number; expenses: number; team: number; planned: number; typed?: number | null; linked: number; budget: number | null; partners?: number }): Account {
   const from = i.linked > 0 ? 'REAL' : i.typed != null ? 'TYPED' : i.planned > 0 ? 'PLANNED' : 'REAL'
   // a typed / planned cost is the whole event's, the instructors in it: the team's pay is not counted twice
   const things = from === 'REAL' ? i.expenses : Math.max(0, (i.typed ?? i.planned) - i.team)
-  const cost = r2(things + i.team)
-  return { income: r2(i.income), expenses: r2(things), team: r2(i.team), cost, profit: r2(i.income - cost), budget: i.budget, left: i.budget == null ? null : r2(i.budget - cost), over: i.budget != null && cost > i.budget, costFrom: from }
+  const partners = r2(i.partners ?? 0), income = r2(i.income + Math.max(0, partners))
+  const cost = r2(things + i.team + Math.max(0, -partners))
+  return { partners, income, expenses: r2(things), team: r2(i.team), cost, profit: r2(income - cost), budget: i.budget, left: i.budget == null ? null : r2(i.budget - cost), over: i.budget != null && cost > i.budget, costFrom: from }
 }
 
 export interface ReportEvent { id: string; kind: string; templateId: string | null; came: number; booked: number; income: number; cost: number; joined: number; rating: number | null }

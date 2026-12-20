@@ -143,9 +143,9 @@ export function endingSteps(f: EndingFacts): EndStep[] {
 export const canClose = (steps: EndStep[]) => steps.every((s) => s.done || !s.blocking)
 
 // ── the contract draft per way of working ────────────────────────────────────
-export type CoopKey = 'HOSTING' | 'PROGRAMME' | 'LICENCE' | 'REFERRAL' | 'SPONSOR'
+export type CoopKey = 'HOSTING' | 'PROGRAMME' | 'LICENCE' | 'REFERRAL' | 'SPONSOR' | 'EVENTS'
 export const CONTRACT_TITLES: Record<CoopKey, string> = {
-  HOSTING: 'عقد استضافة أنشطة TechNova', PROGRAMME: 'عقد تنفيذ برنامج TechNova داخل الجهة', LICENCE: 'عقد ترخيص منهج TechNova', REFERRAL: 'اتفاق ترشيح', SPONSOR: 'اتفاق رعاية مقاعد تعليمية',
+  HOSTING: 'عقد استضافة أنشطة TechNova', PROGRAMME: 'عقد تنفيذ برنامج TechNova داخل الجهة', LICENCE: 'عقد ترخيص منهج TechNova', REFERRAL: 'اتفاق ترشيح', SPONSOR: 'اتفاق رعاية مقاعد تعليمية', EVENTS: 'اتفاق تعاون في الفعاليات',
 }
 const COMMON = [
   'مدة العقد من {from} إلى {to}، ويتجدد باتفاق مكتوب قبل نهايته بـ 30 يوم.',
@@ -183,6 +183,11 @@ const CLAUSES: Record<CoopKey, string[]> = {
     'تعرض TechNova للراعي تقدّم الأطفال بالاسم الأول فقط، ولا تشارك بيانات الأسر.',
     'يُذكر اسم الراعي في الشهادات والفعاليات بالطريقة المتفق عليها.',
     'قيمة الرعاية: {deal}.',
+  ],
+  EVENTS: [
+    'يشارك الطرف الثاني في فعاليات TechNova بالدور المتفق عليه لكل فعالية (مكان، تنظيم، رعاية، ترشيح عائلات، إعلام).',
+    'المقابل المالي لكل فعالية يُكتب قبلها ويظهر للطرفين في بوابة الشركاء، ويدخل كشف الحساب بعد قفل الفعالية.',
+    'يُستخدم اسم وشعار كل طرف في دعاية الفعالية المشتركة فقط، وبموافقته.',
   ],
 }
 /** The draft's clauses for the ways of working of this partner, with the blanks filled. */

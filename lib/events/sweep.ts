@@ -148,6 +148,15 @@ async function second(events: Full[], s: SpecialSettings) {
   return n
 }
 
+/** Batch 4: the day after a partner's seats were kept they go to the families that wait. */
+async function freeSeats(now: Date) {
+  const rows = await prisma.eventPartner.findMany({ where: { holdUntil: { lt: cairoToday(now) }, event: { status: 'PUBLISHED', bookings: { some: { status: 'WAITING' } } } }, select: { event: { select: { id: true, createdById: true } } } })
+  const { promoteWaiting } = await import('./engine')
+  let n = 0
+  for (const e of new Map(rows.map((r) => [r.event.id, r.event])).values()) n += await promoteWaiting(e.id, e.createdById)
+  return n
+}
+
 let lastRun = 0
 /** From the badge poll (10 min apart) and the daily job. The families' messages never go in the quiet hours. */
 export async function crewSweep(now = new Date(), force = false) {
@@ -159,6 +168,7 @@ export async function crewSweep(now = new Date(), force = false) {
   const done: Record<string, number> = {
     briefed: await part('brief', () => brief(events, s, now)), weather: await part('weather', () => weather(events, s, now)), second: await part('second', () => second(events, s)),
   }
+  // a seat that moves tells its family, so it waits for the morning too
   if (await isQuietNow(now)) return done
-  return { ...done, show: await part('show', () => show(events, now)), ratings: await part('ratings', () => ratings(now)) }
+  return { ...done, seats: await part('seats', () => freeSeats(now)), show: await part('show', () => show(events, now)), ratings: await part('ratings', () => ratings(now)) }
 }

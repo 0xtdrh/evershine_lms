@@ -4,7 +4,7 @@
  * 3 roles. What the portal shows follows the WAY OF WORKING, never a setting somebody has to remember.
  */
 
-export const COOPS = ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR'] as const
+export const COOPS = ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR', 'EVENTS'] as const
 export type Coop = (typeof COOPS)[number]
 export const COOP_LABELS: Record<Coop, { en: string; ar: string; hintAr: string }> = {
   HOSTING: { en: 'Hosting', ar: 'استضافة', hintAr: 'بندرّس عندهم، والأهالي بيدفعوا' },
@@ -12,6 +12,7 @@ export const COOP_LABELS: Record<Coop, { en: string; ar: string; hintAr: string 
   LICENCE: { en: 'Curriculum licence', ar: 'ترخيص المنهج', hintAr: 'مدرّسهم بيدرّس منهجنا' },
   REFERRAL: { en: 'Referral', ar: 'ترشيح', hintAr: 'بيجيبوا عائلات وياخدوا عمولة' },
   SPONSOR: { en: 'Sponsorship', ar: 'رعاية', hintAr: 'بيدفعوا عن أطفال في جروباتنا' },
+  EVENTS: { en: 'Events only', ar: 'فعاليات بس', hintAr: 'مكان أو راعي أو شريك في فعالياتنا' },
 }
 
 export const CATEGORIES = ['EDUCATION', 'TOURISM', 'SPORT', 'COMPANY', 'COMMUNITY', 'GOVERNMENT', 'INTERNATIONAL', 'GROWTH'] as const
@@ -52,7 +53,7 @@ export const SHAPE_LABELS: Record<Shape, { en: string; ar: string; hintAr: strin
   WORKSHOP: { en: 'One-off workshop', ar: 'ورشة لمرة', hintAr: 'حصة واحدة كاملة', coops: ['PROGRAMME', 'HOSTING'] },
   CAMP: { en: 'Intensive camp', ar: 'معسكر مكثّف', hintAr: 'مستوى كامل في أيام ورا بعض', coops: ['PROGRAMME', 'HOSTING'] },
   TEAM: { en: 'Competition team', ar: 'فريق مسابقة', hintAr: 'تجهيز فريق لمسابقة', coops: ['PROGRAMME', 'SPONSOR'] },
-  EVENT: { en: 'Event', ar: 'فعالية', hintAr: 'يوم عرض أو يوم تكنولوجيا', coops: ['PROGRAMME', 'HOSTING', 'SPONSOR'] },
+  EVENT: { en: 'Event', ar: 'فعالية', hintAr: 'يوم عرض أو يوم تكنولوجيا', coops: ['PROGRAMME', 'HOSTING', 'SPONSOR', 'EVENTS'] },
   ADULTS: { en: 'Adults training', ar: 'تدريب كبار', hintAr: 'مدرسين أو موظفين', coops: ['PROGRAMME'] },
   SEATS: { en: 'Sponsored seats', ar: 'مقاعد مدعومة', hintAr: 'أطفال في جروباتنا والجهة بتدفع', coops: ['SPONSOR'] },
   LICENCE: { en: 'Licensed curriculum', ar: 'ترخيص منهج', hintAr: 'مدرّسينهم بمنهجنا', coops: ['LICENCE'] },
@@ -90,7 +91,7 @@ export const managesPeople = (role: PartnerRole) => role === 'MANAGER'
 export const canWrite = (role: PartnerRole) => role !== 'VIEWER'
 
 // ── portal screens by the way of working ─────────────────────────────────────
-export const SCREENS = ['home', 'groups', 'today', 'requests', 'register', 'referral', 'seats', 'collect', 'money', 'reports', 'people', 'start'] as const
+export const SCREENS = ['home', 'groups', 'today', 'requests', 'register', 'referral', 'seats', 'events', 'collect', 'money', 'reports', 'people', 'start'] as const
 export type Screen = (typeof SCREENS)[number]
 export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
   home: { en: 'Home', ar: 'الرئيسية' },
@@ -98,6 +99,7 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
   today: { en: 'Today', ar: 'النهارده' },
   referral: { en: 'Your link', ar: 'اللينك بتاعك' },
   seats: { en: 'Sponsored children', ar: 'الأطفال المدعومين' },
+  events: { en: 'Events', ar: 'الفعاليات' },
   requests: { en: 'Requests', ar: 'الطلبات' },
   register: { en: 'Registration', ar: 'التسجيل' },
   reports: { en: 'Reports', ar: 'التقارير' },
@@ -109,13 +111,14 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
 const TEACHING: Coop[] = ['HOSTING', 'PROGRAMME', 'LICENCE']
 export const teaches = (coops: Coop[]) => coops.some((c) => TEACHING.includes(c))
 /** Which screens this person gets. A referral body has one screen; a sponsor reads only; people = the manager. */
-export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean } = {}): Screen[] {
+export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean; events?: boolean } = {}): Screen[] {
   const out: Screen[] = ['home']
   if (teaches(coops)) out.push('groups', 'today', 'requests')
-  // B3: children the body sends us, notices from us, a request to us — every body
-  out.push('register')
+  // B3: children the body sends us, notices from us, a request to us — every body (a partner of events only has the events)
+  if (coops.some((c) => c !== 'EVENTS')) out.push('register')
   if (coops.includes('REFERRAL')) out.push('referral')
   if (coops.includes('SPONSOR')) out.push('seats')
+  if (extra.events || coops.includes('EVENTS')) out.push('events')
   // B2-b: family payments, only while the deal says the body collects (the server decides: `extra.collect`)
   if (extra.collect && role !== 'VIEWER') out.push('collect')
   // B2: the statements between us — the manager of a body that has a deal (the server decides: `extra.money`)
@@ -129,10 +132,12 @@ export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: bo
 
 // ── the check before the start ───────────────────────────────────────────────
 export interface CheckDef { key: string; ar: string; en: string; coops: Coop[] | 'ALL'; auto?: 'CONTRACT' | 'DEAL' | 'PLACE' | 'PROGRAMME' | 'PEOPLE' }
+const NOT_EVENTS: Coop[] = ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR']
+/** a partner of events only needs no contract, deal or programme: each event carries its own agreement */
 export const SETUP_CHECKS: CheckDef[] = [
-  { key: 'CONTRACT', ar: 'العقد اتسجّل', en: 'The contract is recorded', coops: 'ALL', auto: 'CONTRACT' },
-  { key: 'DEAL', ar: 'الاتفاق المالي اتكتب', en: 'The money deal is written', coops: 'ALL', auto: 'DEAL' },
-  { key: 'PROGRAMME', ar: 'فيه برنامج واحد على الأقل', en: 'At least one programme', coops: 'ALL', auto: 'PROGRAMME' },
+  { key: 'CONTRACT', ar: 'العقد اتسجّل', en: 'The contract is recorded', coops: NOT_EVENTS, auto: 'CONTRACT' },
+  { key: 'DEAL', ar: 'الاتفاق المالي اتكتب', en: 'The money deal is written', coops: NOT_EVENTS, auto: 'DEAL' },
+  { key: 'PROGRAMME', ar: 'فيه برنامج واحد على الأقل', en: 'At least one programme', coops: NOT_EVENTS, auto: 'PROGRAMME' },
   { key: 'PEOPLE', ar: 'فيه حساب مدير عند الجهة', en: 'The body has a manager account', coops: 'ALL', auto: 'PEOPLE' },
   { key: 'PLACE', ar: 'المكان اتضاف', en: 'The place is added', coops: ['HOSTING', 'PROGRAMME', 'LICENCE'], auto: 'PLACE' },
   { key: 'ROOMS', ar: 'القاعة والأوقات المتاحة اتأكدنا منها', en: 'Room and free times confirmed', coops: ['HOSTING', 'PROGRAMME'] },
@@ -165,6 +170,7 @@ export function weekSteps(coops: Coop[], role: PartnerRole): WeekStep[] {
   if (coops.includes('LICENCE') && canWrite(role)) out.push({ key: 'WEEK:FIRST', ar: 'سجّل أول حصة عملها مدرّسكم', en: 'Record your teacher’s first session', screen: 'today' })
   if (coops.includes('REFERRAL')) out.push({ key: 'WEEK:LINK', ar: 'خد اللينك وشاركه مع أول عيلة', en: 'Take the link and share it', screen: 'referral', auto: 'OPENED_REFERRAL' })
   if (coops.includes('SPONSOR')) out.push({ key: 'WEEK:SEATS', ar: 'شوف الأطفال اللي بتدعمهم وحضورهم', en: 'See the children you sponsor', screen: 'seats', auto: 'OPENED_SEATS' })
+  if (coops.includes('EVENTS')) out.push({ key: 'WEEK:EVENTS', ar: 'شوف فعالياتك واقترح واحدة', en: 'See your events and propose one', screen: 'events' })
   if (managesPeople(role)) out.push({ key: 'WEEK:PEOPLE', ar: 'ضيف حساب لحد من عندك (منسق أو متابع)', en: 'Add an account for one of your people', screen: 'people', auto: 'ADDED_PERSON' })
   return out
 }

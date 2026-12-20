@@ -11,9 +11,10 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { curriculumMediaUrl } from '@/lib/cloudinary'
 import type { Who } from '@/lib/places/server'
-import { EventsError, FULL, dayLine, eventFor, firstDay, isPublicEvent, lastDay, takenSeats, type Full } from './engine'
+import { EventsError, FULL, dayLine, eventFor, firstDay, isPublicEvent, lastDay, leftOf, type Full } from './engine'
 import { photosAllowed } from './guest-passport'
-import { seatsLeft, startsAt } from './rules'
+import { partnerOfChannel } from './partner-rules'
+import { startsAt } from './rules'
 import {
   CHANNELS, CHANNEL_NAME, CHANNEL_RE, POST_NAME, addDays, bestOffer, cleanMarketingSettings, earlyOn, faqFor, marketingOf, marketingSchema, marketingSettingsSchema, ownChannel, postPlan, readSrc, results,
   seatState, seatsLine, srcOf, suggestMoments, type Facts, type Marketing, type PostKind, type Variant,
@@ -164,7 +165,7 @@ export async function sweepPosts(now = new Date(), force = false) {
   let n = 0
   for (const e of rows) {
     const m = marketingOf(e.marketing)
-    if (e.maxSeats !== null && e.maxSeats > s.seatsAt && seatState(seatsLeft(e.maxSeats, await takenSeats(prisma, e.id)), s.seatsAt, e.waitingList) === 'FEW' && (await postTask(e, 'SEATS', today, e.createdById))) n++
+    if (e.maxSeats !== null && e.maxSeats > s.seatsAt && seatState(await leftOf(e), s.seatsAt, e.waitingList) === 'FEW' && (await postTask(e, 'SEATS', today, e.createdById))) n++
     if (earlyOn(m, today) && m.earlyUntil! <= addDays(today, 2) && (await postTask(e, 'EARLY', today, e.createdById))) n++
   }
   return n
@@ -258,7 +259,7 @@ async function factsOf(e: Full, m: Marketing): Promise<Facts> {
   return {
     kind: e.kind, titleAr: e.titleAr, titleEn: e.titleEn, aboutAr: e.descriptionAr, aboutEn: e.descriptionEn, whenAr: dayLine(e, true), whenEn: dayLine(e, false),
     placeAr: e.placeKind === 'ONLINE' ? 'أونلاين' : place, placeEn: e.placeKind === 'ONLINE' ? 'Online' : place, ageFrom: e.ageFrom, ageTo: e.ageTo,
-    seats: e.status === 'PUBLISHED' ? seatsLine(seatsLeft(e.maxSeats, await takenSeats(prisma, e.id)), s.seatsAt, e.waitingList) : null,
+    seats: e.status === 'PUBLISHED' ? seatsLine(await leftOf(e), s.seatsAt, e.waitingList) : null,
     early: earlyOn(m, cairoToday()) ? { pct: m.earlyPct!, until: m.earlyUntil! } : null,
   }
 }
@@ -324,7 +325,7 @@ export async function publicExtras(slug: string, src: string | null) {
     startsAt: startsAt(firstDay(e)).toISOString(),
     headline: { en: b?.headlineEn || m.headlineEn || null, ar: b?.headlineAr || m.headlineAr || null },
     offer: offer && { pct: offer.pct, why: offer.why, until: offer.why === 'EARLY' ? m.earlyUntil! : null },
-    seats: e.status === 'PUBLISHED' ? seatsLine(seatsLeft(e.maxSeats, await takenSeats(prisma, e.id)), s.seatsAt, e.waitingList) : null,
+    seats: e.status === 'PUBLISHED' ? seatsLine(await leftOf(e, partnerOfChannel(src)), s.seatsAt, e.waitingList) : null,
     photos: shown, reviews: (await words(e, true)).map(({ name, rating, note }) => ({ name, rating, note })), faq: faqOf(e, m), inviter: by?.name ?? null,
   }
 }

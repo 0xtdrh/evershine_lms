@@ -78,7 +78,7 @@ async function hasStatements(partnerId: string) {
 }
 /** May this person open the money screen? (manager of a body that has a deal or a statement) */
 export async function moneyAllowed(ctx: PortalCtx): Promise<boolean> {
-  if (ctx.demo) return ctx.demo !== 'REFERRAL' && ctx.demo !== 'SPONSOR'
+  if (ctx.demo) return ctx.demo !== 'REFERRAL' && ctx.demo !== 'SPONSOR' && ctx.demo !== 'EVENTS'
   return seesMoney(ctx.role, await hasStatements(ctx.partnerId))
 }
 
@@ -288,6 +288,16 @@ async function makeMonthly(sys: string, settings: MoneySettings, today: string, 
       await shareOrHold(r.value.id, settings, !partnerId)
       made++
     } catch (err) { console.error('[partner-money] monthly statement failed', d.partnerId, err) }
+  }
+  // events batch 4: a partner with closed events and no deal gets its statement too
+  for (const id of await (await import('@/lib/events/partners')).partnersToSettle(m.to, partnerId)) {
+    try {
+      const r = await makeStatement(sys, id, null, day(m.from), day(m.to))
+      if (!r.ok) continue
+      await prisma.partnerStatement.update({ where: { id: r.value.id }, data: { auto: true } })
+      await shareOrHold(r.value.id, settings, !partnerId)
+      made++
+    } catch (err) { console.error('[partner-money] events statement failed', id, err) }
   }
   return made
 }

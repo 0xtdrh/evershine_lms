@@ -17,19 +17,20 @@ const DAY = 86_400_000
 /** «joined after the event» = a first group within this many days */
 const JOIN_DAYS = 60
 
-interface Costed { id: string; templateId: string | null; guest: unknown; budget: unknown; days: { date: string; start: string; end: string }[]; team: { payMode: string; payAmount: unknown }[] }
+interface Costed { id: string; templateId: string | null; guest: unknown; budget: unknown; payPartnerId?: string | null; days: { date: string; start: string; end: string }[]; team: { payMode: string; payAmount: unknown }[] }
 /** The one way to count an event's money: the event page, the guests' report and the owner's report all read it. */
 export async function accountFor(e: Costed, came: number): Promise<Account> {
-  const [income, linked, template] = await Promise.all([
+  const [income, linked, template, partners] = await Promise.all([
     eventIncome(e.id),
     prisma.expense.aggregate({ where: { eventId: e.id, isDeleted: false, isApproved: true }, _sum: { amount: true }, _count: { _all: true } }),
     e.templateId ? prisma.eventTemplate.findUnique({ where: { id: e.templateId }, select: { body: true } }) : null,
+    import('./partners').then((m) => m.partnersBalance(e.id, e.payPartnerId)),
   ])
   const c = (template?.body as { costs?: unknown } | null)?.costs as { perChild?: { amount?: number }[]; fixed?: { amount?: number }[] } | null
   const sum = (l?: { amount?: number }[]) => (l ?? []).reduce((s, x) => s + num(x.amount), 0)
   const typed = eventGuestSchema.safeParse(e.guest ?? {})
   return accountOf({
-    income, expenses: num(linked._sum.amount), linked: linked._count._all, planned: c ? sum(c.perChild) * came + sum(c.fixed) : 0, typed: typed.success ? typed.data.cost ?? null : null,
+    income, partners, expenses: num(linked._sum.amount), linked: linked._count._all, planned: c ? sum(c.perChild) * came + sum(c.fixed) : 0, typed: typed.success ? typed.data.cost ?? null : null,
     team: e.team.reduce((s, m) => s + teamPay({ payMode: m.payMode as never, payAmount: num(m.payAmount) }, { hours: totalHours(e.days), days: e.days.length, income }), 0),
     budget: e.budget == null ? null : num(e.budget),
   })
