@@ -112,8 +112,8 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
 
           <Section title={L('When', 'إمتى')}>
             {v.days.map((d, i) => (
-              <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-end gap-2">
-                <div><span className={lab}>{L('Day', 'اليوم')} {i + 1}</span><DateInput value={d.date} onChange={(e) => set({ days: v.days.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} /></div>
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
+                <div className="col-span-3 sm:col-span-1"><span className={lab}>{L('Day', 'اليوم')} {i + 1}</span><DateInput value={d.date} onChange={(e) => set({ days: v.days.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} /></div>
                 <div><span className={lab}>{L('From', 'من')}</span><Input type="time" value={d.start} onChange={(e) => set({ days: v.days.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)) })} /></div>
                 <div><span className={lab}>{L('To', 'لحد')}</span><Input type="time" value={d.end} onChange={(e) => set({ days: v.days.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)) })} /></div>
                 <Button type="button" variant="ghost" size="icon" disabled={v.days.length === 1} onClick={() => set({ days: v.days.filter((_, j) => j !== i) })} aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></Button>
