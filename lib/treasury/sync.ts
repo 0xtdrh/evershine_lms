@@ -115,7 +115,7 @@ export async function syncMovements(force = false): Promise<number> {
       const ev = await missing(`SELECT p.id FROM EventHostPayment p LEFT JOIN MoneyMovement m ON m.id = CONCAT('evp_', p.id) WHERE m.id IS NULL LIMIT ${BATCH}`)
       if (ev.length) {
         const rows = await prisma.eventHostPayment.findMany({ where: { id: { in: ev } }, include: { host: { select: { number: true, name: true, event: { select: { campusId: true } } } } } })
-        n += await write(rows.map((p) => ({ id: `evp_${p.id}`, direction: p.direction, amount: num(p.amount), date: p.paidAt, kind: 'EVENT', method: p.method, campusId: p.host.event.campusId, note: p.host.number ?? p.host.name })), r)
+        n += await write(rows.map((p) => ({ id: `evp_${p.id}`, direction: p.direction === 'OUT' ? 'OUT' : 'IN', amount: num(p.amount), date: p.paidAt, kind: 'EVENT', method: p.method, campusId: p.host.event.campusId, note: p.host.number ?? p.host.name })), r)
       }
 
       // undone sources: deleted expenses, salaries no longer paid

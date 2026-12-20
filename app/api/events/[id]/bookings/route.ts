@@ -62,7 +62,7 @@ export const POST = withMonthLock(async (req: NextRequest, { params }: { params:
       const m = await acc.addMember(guardianId, { firstName: c.firstName, lastName: c.lastName || v.data.lastName, dob: c.dob, gender: c.gender })
       people.push({ memberId: m.id, studentId: null, name: c.firstName, days: c.days ?? null })
     }
-    const b = await book({ eventId: id, guardianId, people, adults: v.data.adults ?? 0, source: 'DESK', channel: 'DESK', photoConsent: v.data.photoConsent ?? null, termsAccepted: true, byUserId: user!.id, note: v.data.note ?? null, grant: v.data.grant, permission: v.data.permission ?? null, shipping: v.data.shipping ?? null })
+    const b = await book({ eventId: id, guardianId, people, adults: v.data.adults ?? 0, source: 'DESK', channel: 'DESK', photoConsent: v.data.photoConsent ?? null, termsAccepted: true, byUserId: user!.id, note: v.data.note ?? null, grant: v.data.grant, permission: v.data.permission ?? null, shipping: v.data.shipping ? { address: v.data.shipping.address ?? '', phone: v.data.shipping.phone ?? null } : null })
     return createdResponse({ ...b, checkDates }, 'Booked')
   } catch (e) { return fail(e) }
 })

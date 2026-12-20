@@ -38,7 +38,7 @@ export const POST = withMonthLock(async (req: NextRequest) => {
   try {
     return createdResponse(await book({
       eventId: v.data.eventId, guardianId: guardianId!, people: v.data.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: '', days: p.days ?? null })),
-      permission: v.data.permission ?? null, shipping: v.data.shipping ?? null,
+      permission: v.data.permission ?? null, shipping: v.data.shipping ? { address: v.data.shipping.address ?? '', phone: v.data.shipping.phone ?? null } : null,
       adults: v.data.adults ?? 0, source: 'FAMILY', channel: 'PORTAL', photoConsent: v.data.photoConsent ?? null, termsAccepted: !!v.data.termsAccepted, byUserId: user!.id,
     }), 'Booked')
   } catch (e) { return fail(e) }
