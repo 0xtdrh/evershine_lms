@@ -245,7 +245,7 @@ export default function GroupsPage() {
     COMPLETED: groups.filter((g) => g.displayStatus === 'COMPLETED' && matchesExtra(g)).length,
   }), [groups, matchesExtra])
 
-  const { data: detail, isLoading: isDetailLoading } = useQuery<GroupDetail>({
+  const { data: detail, isLoading: isDetailLoading, error: detailError } = useQuery<GroupDetail>({
     queryKey: ['group-detail', selectedGroupId],
     queryFn: () => fetchApi(`/api/groups/${selectedGroupId}`),
     enabled: !!selectedGroupId,
@@ -777,7 +777,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
           <DialogHeader>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <DialogTitle>{detail?.label ?? 'Group'}</DialogTitle>
+                <DialogTitle>{detail?.label ?? L('Group', 'الجروب')}</DialogTitle>
                 <DialogDescription>
                   {detail?.course?.name}{detail?.level && ` · ${detail.level.name}`}{detail?.track && ` · ${L(`${detail.track.name} track`, detail.track.name.startsWith('تراك') ? detail.track.name : `تراك ${detail.track.name}`)}`}
                 </DialogDescription>
@@ -1088,7 +1088,10 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </TabsContent>
               </Tabs>
             </div>
-          ) : null}
+          ) : (
+            // 20/12: a link to a group of another branch opened an empty window with no word
+            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{(detailError as Error | null)?.message ?? L('This group could not be opened.', 'الجروب ده مافتحش.')}</p>
+          )}
         </DialogContent>
       </Dialog>
 

@@ -104,7 +104,8 @@ export function FormRunner({ form, prefill, preview = false, placesLeft }: { for
       <div className={`space-y-4 rounded-3xl bg-white p-6 text-center shadow-sm motion-safe:animate-in motion-safe:zoom-in-95 ${kids ? 'border-4 border-amber-200' : 'border border-slate-200'}`} role="status">
         <PartyPopper className={`mx-auto ${kids ? 'h-16 w-16' : 'h-12 w-12'} text-amber-500`} />
         <p className={`${kids ? 'text-2xl' : 'text-xl'} font-bold text-slate-900`}>{L('Sent!', 'اتبعت!')}</p>
-        <p className="whitespace-pre-line text-slate-600">{L(done.thanksEn || done.thanksAr || 'Thank you!', done.thanksAr || done.thanksEn || 'شكرًا!')}</p>
+        {/* 20/12: a family put on the waiting list was told «the booking is in, the ticket is below» and «you are waiting» together */}
+        {done.eventBooking?.status !== 'WAITING' && <p className="whitespace-pre-line text-slate-600">{L(done.thanksEn || done.thanksAr || 'Thank you!', done.thanksAr || done.thanksEn || 'شكرًا!')}</p>}
         {done.eventBooking && (
           done.eventBooking.status === 'WAITING' ? (
             <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{L('The event is full: you are on the waiting list. We tell you as soon as a seat is free.', 'الفعالية كملت: انتو في قائمة الانتظار. هنبلّغكم أول ما مكان يفضى.')}</p>
