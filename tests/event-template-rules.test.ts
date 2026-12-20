@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMinutes, bandsOf, chooseScore, completeness, costing, minutesOf, missingOf, nextKey, nextSeasonStart, pieceAt, prepDates, runSheet, splitByBand, templateSchema, type Piece } from '@/lib/events/template-rules'
+import { addMinutes, bandsOf, chooseScore, completeness, costing, isAnnouncement, minutesOf, missingOf, nextKey, nextSeasonStart, pieceAt, prepDates, runSheet, splitByBand, templateSchema, type Piece } from '@/lib/events/template-rules'
 
 const P = (id: string, minutes: number, band: Piece['band'] = 'ALL'): Piece => ({ id, kind: 'ACTIVITY', title: { en: id, ar: id }, minutes, band, who: 'INSTRUCTOR', note: null })
 const T = (over: object = {}) => templateSchema.parse({ kind: 'WORKSHOP', titleEn: 'Robot', titleAr: 'روبوت', ...over })
@@ -34,6 +34,12 @@ describe('event templates', () => {
     expect([missingOf(full), completeness(full), completeness(T())]).toEqual([[], 100, 0])
   })
 
+  it('S1387: the template\'s own announcement is left to the marketing plan; other marketing work stays', () => {
+    const p = (ar: string, role = 'MARKETING') => ({ role, title: { en: '', ar } })
+    expect(isAnnouncement(p('الإعلان (بوست + واتساب)'))).toBe(true)
+    expect(isAnnouncement(p('جهّز بانر القاعة'))).toBe(false)
+    expect(isAnnouncement(p('الإعلان لأهالي المدرسة', 'SECRETARY'))).toBe(false)
+  })
   it('preparation days before the event; a past one moves to today', () => {
     expect(prepDates([{ title: { en: 'a', ar: 'a' }, daysBefore: 7, role: 'MARKETING' }, { title: { en: 'b', ar: 'b' }, daysBefore: 1, role: 'MANAGER' }], '2027-01-10', '2027-01-05').map((p) => [p.due, p.late]))
       .toEqual([['2027-01-05', true], ['2027-01-09', false]])

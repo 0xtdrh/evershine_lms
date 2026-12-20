@@ -11,7 +11,7 @@ import { marketingOf } from './marketing-rules'
 import { EventsError, createEvent, eventFor, inviteFamilies, publishEvent } from './engine'
 import { EVENT_KINDS, sortDays } from './rules'
 import {
-  bandsOf, minutesOf, chooseScore, completeness, costing, daysBetween, missingOf, nextKey, nextSeasonStart, prepDates, runSheet,
+  bandsOf, minutesOf, chooseScore, completeness, costing, daysBetween, isAnnouncement, missingOf, nextKey, nextSeasonStart, prepDates, runSheet,
   templateSchema, type AgeBand, type ChooseInput, type Piece, type TemplateInput, type TemplateStats,
 } from './template-rules'
 
@@ -232,7 +232,10 @@ export async function makePreview(user: Who, templateId: string, i: MakeInput) {
   const c = costing(v.costs, i.seats ?? v.seats, i.price ?? v.price)
   const manager = i.managerUserId || user.id
   const prep = []
-  if (blockers.length === 0) for (const p of prepDates(v.prep, i.date, today)) {
+  // S1387: one announcement task, not two
+  const posts = (await (await import('./marketing')).marketingSettings()).posts
+  const mine = v.prep.filter((p) => !posts || !isAnnouncement(p))
+  if (blockers.length === 0) for (const p of prepDates(mine, i.date, today)) {
     prep.push({ title: p.title, due: p.due, late: p.late, role: p.role, assigneeId: await assignee(p.role, i.campusId ?? null, manager) })
     if (p.late) warnings.push(`«${p.title.ar}» should have been done ${p.daysBefore} days before; it is due today · «${p.title.ar}» كان المفروض قبلها بـ${p.daysBefore} يوم، هتبقى النهارده`)
   }
@@ -246,7 +249,7 @@ export async function makePreview(user: Who, templateId: string, i: MakeInput) {
     event: { title: { en: v.titleEn, ar: v.titleAr }, kind: v.kind, date: i.date, start: i.start, end, seats: i.seats ?? v.seats ?? null, ageFrom: v.ageFrom, ageTo: v.ageTo, price: c.price, certificate: v.certificate, stamp: v.stamp },
     costing: c, pieces: v.pieces.length, safety: v.safety.length, kit: v.kit,
     prep: prep.map((p) => ({ ...p, assignee: names.get(p.assigneeId) ?? '' })),
-    publish: !!i.publish, invite: !!(i.publish && i.invite),
+    posts: posts && !blockers.length, publish: !!i.publish, invite: !!(i.publish && i.invite),
   }
 }
 

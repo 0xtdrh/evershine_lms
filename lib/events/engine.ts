@@ -258,11 +258,12 @@ export interface BookInput {
 async function withBirthDates(guardianId: string, people: Person[]): Promise<Person[]> {
   const { familyOf } = await import('@/lib/accounts/engine')
   const fam = await familyOf(guardianId)
+  const seen = new Set<string>()
   return people.map((p) => {
     const f = fam.find((x) => (p.studentId && x.studentId === p.studentId) || (p.memberId && x.memberId === p.memberId))
     if (!f) throw new EventsError('NOT_FAMILY', `${p.name}: not in this family · مش من العيلة دي`, 403)
     return { memberId: f.memberId, studentId: f.studentId, name: `${f.firstName}`, birthDate: f.dob }
-  })
+  }).filter((p) => { const k = p.studentId ?? p.memberId!; return !seen.has(k) && !!seen.add(k) }) // a child written twice = one seat
 }
 
 const uniqueTicket = async () => {
@@ -519,18 +520,22 @@ export async function bookingByTicket(user: Who, raw: string) {
 }
 
 /** Scan at the door: today's day of the event, every person of the booking marked «came». */
-export async function checkIn(user: Who, raw: string) {
+export async function checkIn(user: Who, raw: string, eventId?: string) {
   const b = await bookingByTicket(user, raw)
+  // the door of one event never ticks another event's ticket
+  if (eventId && b.eventId !== eventId) throw new EventsError('OTHER_EVENT', `This ticket is for another event: ${b.event.titleEn} · التذكرة دي لفعالية تانية: ${b.event.titleAr}`, 409)
   if (b.status !== 'CONFIRMED') throw new EventsError('NOT_CONFIRMED', b.status === 'WAITING' ? 'This booking is on the waiting list · الحجز ده في قائمة الانتظار' : 'This booking was cancelled · الحجز ده اتلغى', 409)
   const day = b.event.days.find((d) => d.date === cairoToday())
   if (!day) throw new EventsError('NOT_TODAY', 'The event is not today · الفعالية مش النهارده', 409)
   // S1254: the door opens after the safety list is ticked
   if (((b.event.safety as unknown[] | null) ?? []).length && !b.event.safetyDoneAt) throw new EventsError('SAFETY', 'Tick the safety list first (run sheet) · علّم على قائمة الأمان الأول (جدول الفعالية)', 409)
   const people = await prisma.eventAttendee.findMany({ where: { bookingId: b.id }, select: { id: true, name: true, kind: true } })
+  // S1383: the same ticket shown again (a copy, or they went out and came back): the door sees it
+  const before = await prisma.eventCheckin.count({ where: { dayId: day.id, attendee: { bookingId: b.id } } })
   for (const p of people) await prisma.eventCheckin.upsert({ where: { attendeeId_dayId: { attendeeId: p.id, dayId: day.id } }, create: { attendeeId: p.id, dayId: day.id, byId: user.id }, update: {} })
   const inv = b.invoiceId ? await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { totalAmount: true, paidAmount: true } }) : null
   const unpaid = inv ? r2(num(inv.totalAmount) - num(inv.paidAmount)) : 0
-  return { bookingId: b.id, eventId: b.eventId, name: b.contactName, people: people.map((p) => ({ name: p.name, kind: p.kind })), unpaid, invoiceId: b.invoiceId }
+  return { bookingId: b.id, eventId: b.eventId, name: b.contactName, people: people.map((p) => ({ name: p.name, kind: p.kind })), unpaid, invoiceId: b.invoiceId, again: before >= people.length }
 }
 
 /** Tick / untick one person on one day by hand. */
@@ -601,7 +606,7 @@ export async function stampByCard(user: Who, eventId: string, raw: string) {
 }
 
 /** Close a finished event (once): a stamp (+ certificate) for every student who came, team pay to the pay statement. */
-export async function closeEvent(user: Who, id: string) {
+export async function closeEvent(user: Who, id: string, o: { tellWaiting?: boolean } = {}) {
   const e = await eventFor(user, id)
   if (e.status !== 'PUBLISHED') throw new EventsError('STATE', 'Only a published event is closed · الفعالية المنشورة بس اللي تتقفل', 409)
   if (lastDay(e).date > cairoToday()) throw new EventsError('NOT_YET', 'Close it after its last day · اقفلها بعد آخر يوم فيها', 409)
@@ -646,7 +651,9 @@ export async function closeEvent(user: Who, id: string) {
   await (await import('./marketing')).stopMarketing(id, false).catch((err) => console.warn('[EVENT_MARKETING]', err))
   // S1294 + S1295: the next lesson opens for our students who came, and the families' files know it
   await (await import('./after')).afterClose(user.id, e, came.map((c) => ({ id: c.id, studentId: c.studentId }))).catch((err) => console.warn('[EVENT_AFTER]', err))
-  return { came: came.length, stamps, certificates, pay, passports }
+  // S1384: the families who waited for a seat hear about the next event
+  const told = o.tellWaiting === false ? 0 : await (await import('./closing')).tellWaiting(e).catch((err) => { console.warn('[EVENT_WAITING_TOLD]', err); return 0 })
+  return { came: came.length, stamps, certificates, pay, passports, told }
 }
 
 /** Instructors on the team → a pay adjustment (general line of the month) marked EVENT:<id>; others → listed for the salary slip. */
@@ -940,10 +947,11 @@ export async function inviteFamilies(user: Who, id: string) {
   const booked = new Set((await prisma.eventAttendee.findMany({ where: { eventId: id, studentId: { not: null }, booking: { status: { not: 'CANCELLED' } } }, select: { studentId: true } })).map((a) => a.studentId!))
   // S1280: not told before, under the week's limit, and never who said «no offers»
   const { ids, skipped } = await (await import('./invites')).claimManual(id, students.map((s) => s.id).filter((s) => !booked.has(s)))
-  const { notifyFamilies } = await import('@/lib/notifications/events')
-  const sent = await notifyFamilies(ids, 'EVENT_INVITE', (s) => ({
-    title: `New event for ${s.firstName}: ${e.titleEn}`, message: `${dayLine(e, false)}. Book from the events page.`,
-    titleAr: `فعالية جديدة لـ${s.firstName}: ${e.titleAr}`, messageAr: `${dayLine(e, true)}. احجزوا من صفحة الفعاليات.`, relatedId: id,
+  // S1388: one message per family with the names of all its children
+  const { notifyFamiliesOnce } = await import('@/lib/notifications/events')
+  const sent = await notifyFamiliesOnce(ids, 'EVENT_INVITE', (names) => ({
+    title: `New event for ${names.en}: ${e.titleEn}`, message: `${dayLine(e, false)}. Book from the events page.`,
+    titleAr: `فعالية جديدة لـ${names.ar}: ${e.titleAr}`, messageAr: `${dayLine(e, true)}. احجزوا من صفحة الفعاليات.`, relatedId: id,
   }))
   return { children: ids.length, messages: sent, skipped }
 }

@@ -149,6 +149,8 @@ export function pieceAt(sheet: { offset: number; minutes?: number }[], minutesSi
   return i === -1 ? sheet.length : i
 }
 
+/** S1387: the marketing plan makes its own «announce it» task (with the design and the text ready), so the template's one is left out. */
+export const isAnnouncement = (p: { role: string; title: { en: string; ar: string } }) => p.role === 'MARKETING' && (/إعلان|اعلان|أعلن|اعلن/.test(p.title.ar) || /\bannounce/i.test(p.title.en))
 /** The preparation tasks of an event on its first day (S1171): the day of each; one already past is moved to today. */
 export function prepDates(prep: TemplateInput['prep'], firstDay: string, today: string) {
   return prep.map((p) => {

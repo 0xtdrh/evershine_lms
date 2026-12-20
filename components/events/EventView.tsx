@@ -5,7 +5,7 @@
  * calendar file), the door (scan or type a ticket), the bookings with attendance per day, pickup by code,
  * booking at the desk, and the actions (publish, edit, cancel the event, close it → stamps, certificates, team pay).
  */
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -18,7 +18,9 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ask, askText } from '@/components/ui/confirm-dialog'
-import { ArrowRight, Eye, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Printer, Plus, ScanLine, Send, Trash2, Users, XCircle } from 'lucide-react'
+import { ArrowRight, ChevronDown, Eye, LayoutTemplate, ListChecks, Megaphone, CalendarPlus, CheckCircle2, Copy, Loader2, Lock, Pencil, Printer, Plus, Send, Trash2, Users, XCircle } from 'lucide-react'
+import { CloseDialog } from './CloseDialog'
+import { DoorPanel } from './DoorPanel'
 import { EventEditor, type EditorValue } from './EventEditor'
 import { MarketingPanel } from './marketing/MarketingPanel'
 import { POSTS } from '@/lib/events/marketing-rules'
@@ -48,7 +50,8 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   const [desk, setDesk] = useState(false)
   const [noteFor, setNoteFor] = useState<Person | null>(null)
   const [part, setPart] = useState<Part>(() => { const p = new URLSearchParams(window.location.search).get('part'); return p === 'MARKETING' || p === 'GUESTS' ? p : 'BOOKINGS' })
-  const [ticket, setTicket] = useState('')
+  const [more, setMore] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [filter, setFilter] = useState<'ALL' | 'CONFIRMED' | 'WAITING' | 'CANCELLED'>('ALL')
   const refresh = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['events'] }) }
   const act = useMutation({
@@ -73,26 +76,23 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
   const post = POSTS.find((p) => p === asked) ?? null
   const shown = data.bookings.filter((b) => filter === 'ALL' || b.status === filter)
 
-  const scan = async () => {
-    if (!ticket.trim()) return
-    // S1332: a student card (TN-QR-… or its /card/ link) = came + this event's passport stamp
-    if (/(^|\/card\/)(tn|esa)-qr-/i.test(ticket.trim())) {
-      try {
-        const r = await fetchApi<{ student: string; already: boolean }>(`/api/events/${id}/stamp`, { method: 'POST', body: JSON.stringify({ code: ticket.trim() }) })
-        notify.success(r.already ? L(`${r.student} has the stamp already`, `${r.student} واخد الختم بالفعل`) : L(`✓ ${r.student}: came + the event stamp`, `✓ ${r.student}: حضر + ختم الفعالية`))
-        setTicket('')
-        refresh()
-      } catch (err) { notify.error(err instanceof Error ? err.message : String(err)) }
-      return
-    }
-    try {
-      const r = await fetchApi<{ name: string; people: { name: string }[]; unpaid: number }>('/api/events/checkin', { method: 'POST', body: JSON.stringify({ ticket }) })
-      notify.success(`✓ ${r.name}: ${r.people.map((p) => p.name).join('، ')}`)
-      if (r.unpaid > 0) notify.error(L(`Not paid yet: ${r.unpaid} EGP`, `لسه مادفعوش: ${r.unpaid} ج`))
-      setTicket('')
-      refresh()
-    } catch (err) { notify.error(err instanceof Error ? err.message : String(err)) }
+  // S1385: on a phone the two buttons of this moment are shown and the rest open with «more», so the bookings are on the screen
+  const actions: Record<string, ReactNode> = {
+    publish: e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>,
+    edit: (e.status === 'DRAFT' || live) && can('events', 'update') && role !== 'TEACHER' && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>,
+    copy: live && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(link); notify.success(L('Booking link copied', 'لينك الحجز اتنسخ')) }}><Copy className="me-1 h-4 w-4" /> {L('Copy the booking link', 'انسخ لينك الحجز')}</Button>,
+    invite: live && can('events', 'update') && <Button size="sm" variant="outline" onClick={async () => { if (await ask(L('Tell the families whose children fit this event (age and place)? Once per event.', 'تبلّغ العيلات اللي أولادهم مناسبين للفعالية (السن والمكان)؟ مرة واحدة بس لكل فعالية.'))) act.mutate({ url: `/api/events/${id}/invite` }, { onSuccess: (r) => notify.success(`${L(`Sent to the families of ${r.children} children`, `اتبعت لعيلات ${r.children} طفل`)}${r.skipped ? L(` · ${r.skipped} families got enough messages this week`, ` · ${r.skipped} عيلة وصلها كفاية الأسبوع ده`) : ''}`) }) }}><Megaphone className="me-1 h-4 w-4" /> {L('Tell the families', 'بلّغ العيلات')}</Button>,
+    calendar: live && <a href={`/api/public/events/${e.slug}/ics`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><CalendarPlus className="me-1 h-4 w-4" /> {L('Calendar file', 'ملف التقويم')}</a>,
+    desk: live && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => setDesk(true)}><Plus className="me-1 h-4 w-4" /> {L('Book at the desk', 'احجز من المكتب')}</Button>,
+    close: live && ended && can('events', 'approve') && <Button size="sm" onClick={() => setClosing(true)}><Lock className="me-1 h-4 w-4" /> {L('Close the event', 'اقفل الفعالية')}</Button>,
+    preview: e.status === 'DRAFT' && <a href={`/e/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Eye className="me-1 h-4 w-4" /> {L('Preview as families see it', 'معاينة زي ما العيلات هتشوفها')}</a>,
+    run: !!(e.plan?.length || e.safety?.length) && e.status !== 'CANCELLED' && <a href={`/dashboard/events/run?id=${id}`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><ListChecks className="me-1 h-4 w-4" /> {L('Run sheet of the day', 'جدول اليوم')}{e.safety?.length && !e.safetyDoneAt ? ' ⚠️' : ''}</a>,
+    print: (live || e.status === 'DONE') && can('events', 'update') && <a href={`/reports/event-prints/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Print everything', 'اطبع كل حاجة')}</a>,
+    template: (live || e.status === 'DONE') && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => act.mutate({ url: `/api/events/${id}/save-template` }, { onSuccess: () => notify.success(L('Saved as a draft template (Templates tab)', 'اتحفظت كقالب مسودة (تاب القوالب)')) })}><LayoutTemplate className="me-1 h-4 w-4" /> {L('Save as a template', 'احفظها كقالب')}</Button>,
+    cancel: (e.status === 'DRAFT' || live) && can('events', 'delete') && <Button size="sm" variant="outline" className="text-rose-700" onClick={async () => { const reason = await askText(L('Why is it cancelled? Families are told and paid money goes back to their wallet.', 'ليه اتلغت؟ العيلات هتتبلّغ والفلوس المدفوعة هترجع للمحفظة.')); if (reason && reason.trim().length >= 3) act.mutate({ url: `/api/events/${id}/cancel`, body: { reason } }) }}><XCircle className="me-1 h-4 w-4" /> {L('Cancel the event', 'الغي الفعالية')}</Button>,
   }
+  const first = (e.status === 'DRAFT' ? ['publish', 'edit', 'preview'] : live && ended ? ['close', 'print'] : live && todayDay ? ['run', 'desk', 'copy'] : live ? ['copy', 'desk', 'run'] : ['print', 'template']).filter((k) => actions[k]).slice(0, 2)
+  const rest = Object.keys(actions).filter((k) => actions[k] && !first.includes(k))
 
   return (
     <div className="space-y-3">
@@ -123,31 +123,16 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
         )}
         {e.status === 'DONE' && <Lessons id={id} initial={e.lessons} editable={can('events', 'update')} onSaved={refresh} />}
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*]:h-10 [&>*]:justify-start [&>*]:rounded-lg [&>*]:px-3 [&>*]:text-sm [&>*]:font-medium sm:[&>*]:h-9">
-          {e.status === 'DRAFT' && can('events', 'update') && <Button size="sm" onClick={async () => { if (await ask(L('Publish it? Families will see it and the booking link opens.', 'تنشرها؟ العيلات هتشوفها ولينك الحجز هيفتح.'))) act.mutate({ url: `/api/events/${id}/publish` }) }}><Send className="me-1 h-4 w-4" /> {L('Publish', 'انشر')}</Button>}
-          {(e.status === 'DRAFT' || live) && can('events', 'update') && role !== 'TEACHER' && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
-          {live && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(link); notify.success(L('Booking link copied', 'لينك الحجز اتنسخ')) }}><Copy className="me-1 h-4 w-4" /> {L('Copy the booking link', 'انسخ لينك الحجز')}</Button>}
-          {live && can('events', 'update') && <Button size="sm" variant="outline" onClick={async () => { if (await ask(L('Tell the families whose children fit this event (age and place)? Once per event.', 'تبلّغ العيلات اللي أولادهم مناسبين للفعالية (السن والمكان)؟ مرة واحدة بس لكل فعالية.'))) act.mutate({ url: `/api/events/${id}/invite` }, { onSuccess: (r) => notify.success(`${L(`Sent to the families of ${r.children} children`, `اتبعت لعيلات ${r.children} طفل`)}${r.skipped ? L(` · ${r.skipped} families got enough messages this week`, ` · ${r.skipped} عيلة وصلها كفاية الأسبوع ده`) : ''}`) }) }}><Megaphone className="me-1 h-4 w-4" /> {L('Tell the families', 'بلّغ العيلات')}</Button>}
-          {live && <a href={`/api/public/events/${e.slug}/ics`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><CalendarPlus className="me-1 h-4 w-4" /> {L('Calendar file', 'ملف التقويم')}</a>}
-          {live && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => setDesk(true)}><Plus className="me-1 h-4 w-4" /> {L('Book at the desk', 'احجز من المكتب')}</Button>}
-          {live && ended && can('events', 'approve') && <Button size="sm" onClick={async () => { if (await ask(L('Close the event? Stamps and certificates go to every child who came, and the team pay is recorded. This cannot be undone.', 'تقفل الفعالية؟ الأختام والشهادات هتروح لكل طفل حضر، وأجر الفريق هيتسجل. ده مايترجعش.'))) act.mutate({ url: `/api/events/${id}/close` }, { onSuccess: (r) => notify.success(L(`Closed: ${r.stamps} stamps, ${r.certificates} certificates`, `اتقفلت: ${r.stamps} ختم، ${r.certificates} شهادة`)) }) }}><Lock className="me-1 h-4 w-4" /> {L('Close the event', 'اقفل الفعالية')}</Button>}
-          {e.status === 'DRAFT' && <a href={`/e/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Eye className="me-1 h-4 w-4" /> {L('Preview as families see it', 'معاينة زي ما العيلات هتشوفها')}</a>}
-          {!!(e.plan?.length || e.safety?.length) && e.status !== 'CANCELLED' && <a href={`/dashboard/events/run?id=${id}`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><ListChecks className="me-1 h-4 w-4" /> {L('Run sheet of the day', 'جدول اليوم')}{e.safety?.length && !e.safetyDoneAt ? ' ⚠️' : ''}</a>}
-          {(live || e.status === 'DONE') && can('events', 'update') && <a href={`/reports/event-prints/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Print everything', 'اطبع كل حاجة')}</a>}
-          {(live || e.status === 'DONE') && can('events', 'create') && <Button size="sm" variant="outline" onClick={() => act.mutate({ url: `/api/events/${id}/save-template` }, { onSuccess: () => notify.success(L('Saved as a draft template (Templates tab)', 'اتحفظت كقالب مسودة (تاب القوالب)')) })}><LayoutTemplate className="me-1 h-4 w-4" /> {L('Save as a template', 'احفظها كقالب')}</Button>}
-          {(e.status === 'DRAFT' || live) && can('events', 'delete') && <Button size="sm" variant="outline" className="text-rose-700" onClick={async () => { const reason = await askText(L('Why is it cancelled? Families are told and paid money goes back to their wallet.', 'ليه اتلغت؟ العيلات هتتبلّغ والفلوس المدفوعة هترجع للمحفظة.')); if (reason && reason.trim().length >= 3) act.mutate({ url: `/api/events/${id}/cancel`, body: { reason } }) }}><XCircle className="me-1 h-4 w-4" /> {L('Cancel the event', 'الغي الفعالية')}</Button>}
-        </div>
+        {first.length + rest.length > 0 && (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_:is(a,button)]:h-10 [&_:is(a,button)]:justify-start [&_:is(a,button)]:rounded-lg [&_:is(a,button)]:px-3 [&_:is(a,button)]:text-sm [&_:is(a,button)]:font-medium sm:[&_:is(a,button)]:h-9">
+            {first.map((k) => <Fragment key={k}>{actions[k]}</Fragment>)}
+            {rest.length > 1 && <Button size="sm" variant="ghost" aria-expanded={more} className="col-span-2 sm:hidden" onClick={() => setMore(!more)}><ChevronDown className={`me-1 h-4 w-4 transition-transform ${more ? 'rotate-180' : ''}`} /> {more ? L('Less', 'أقل') : L('More', 'المزيد')}</Button>}
+            <div className={more || rest.length < 2 ? 'contents' : 'hidden sm:contents'}>{rest.map((k) => <Fragment key={k}>{actions[k]}</Fragment>)}</div>
+          </div>
+        )}
       </section>
 
-      {live && todayDay && can('events', 'update') && (
-        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
-          <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-emerald-900"><ScanLine className="h-4 w-4" /> {L('The door', 'الباب')}</p>
-          <div className="flex gap-2">
-            <Input dir="ltr" autoFocus value={ticket} onChange={(x) => setTicket(x.target.value)} onKeyDown={(x) => x.key === 'Enter' && scan()} placeholder={L('Scan the ticket, or a student card (stamp)', 'امسح التذكرة، أو كارنيه الطالب (للختم)')} />
-            <Button onClick={scan}>{L('Check in', 'سجّل دخول')}</Button>
-          </div>
-        </section>
-      )}
+      {live && todayDay && can('events', 'update') && <DoorPanel eventId={id} seesMoney={can('fees', 'read')} onScanned={refresh} />}
 
       {tabs.length > 1 && (
         <div role="tablist" className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl bg-slate-100 p-1 text-sm">
@@ -210,6 +195,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
 
       {noteFor && <ChildNoteDialog eventId={id} attendeeId={noteFor.id} name={noteFor.name} initial={noteFor.passport} onClose={() => setNoteFor(null)} onSaved={refresh} />}
       {editing && <EventEditor open initial={{ ...e, descriptionEn: e.descriptionEn ?? '', descriptionAr: e.descriptionAr ?? '', address: e.address ?? '', onlineUrl: e.onlineUrl ?? '', termsEn: e.termsEn ?? '', termsAr: e.termsAr ?? '', days: e.days.map((d) => ({ date: d.date, start: d.start, end: d.end })), team: e.team.map((t) => ({ userId: t.userId, role: t.role, payMode: t.payMode, payAmount: t.payAmount })) }} eventId={id} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />}
+      {closing && <CloseDialog id={id} onClose={() => setClosing(false)} onDone={() => { setClosing(false); refresh() }} />}
       {desk && <DeskBooking eventId={id} onClose={() => setDesk(false)} onDone={() => { setDesk(false); refresh() }} />}
     </div>
   )
@@ -231,8 +217,9 @@ function DeskBooking({ eventId, onClose, onDone }: { eventId: string; onClose: (
   const save = async () => {
     setBusy(true)
     try {
-      const r = await fetchApi<{ status: string; ticket: string }>(`/api/events/${eventId}/bookings`, { method: 'POST', body: JSON.stringify({ phone, firstName, lastName, children, adults, photoConsent: photo }) })
+      const r = await fetchApi<{ status: string; ticket: string; checkDates: string[] }>(`/api/events/${eventId}/bookings`, { method: 'POST', body: JSON.stringify({ phone, firstName, lastName, children, adults, photoConsent: photo }) })
       notify.success(r.status === 'WAITING' ? L('Full: added to the waiting list', 'كاملة: اتضافوا لقائمة الانتظار') : L(`Booked · ticket EV-${r.ticket}`, `اتحجز · التذكرة EV-${r.ticket}`))
+      if (r.checkDates.length) notify.info(L(`${r.checkDates.join(', ')}: the birth date in the file is different. A task was made to check it.`, `${r.checkDates.join('، ')}: تاريخ الميلاد في الملف مختلف. اتعملت مهمة لمراجعته.`))
       onDone()
     } catch (e) { notify.error(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
@@ -246,7 +233,7 @@ function DeskBooking({ eventId, onClose, onDone }: { eventId: string; onClose: (
             <Input value={firstName} onChange={(e) => setFirst(e.target.value)} placeholder={L('Parent first name', 'اسم ولي الأمر')} />
             <Input value={lastName} onChange={(e) => setLast(e.target.value)} placeholder={L('Family name', 'اسم العيلة')} />
           </div>
-          <p className="text-xs text-slate-500">{L('A mobile that already has an account books on that family (same child = same name + birth date).', 'موبايل عليه حساب بيحجز على العيلة دي (نفس الطفل = نفس الاسم + تاريخ الميلاد).')}</p>
+          <p className="text-xs text-slate-500">{L('A mobile that already has an account books on that family (the same name = the same child).', 'موبايل عليه حساب بيحجز على العيلة دي (نفس الاسم = نفس الطفل).')}</p>
           {children.map((c, i) => (
             <div key={i} className="grid grid-cols-[1fr_9rem_auto_auto] items-center gap-2">
               <Input value={c.firstName} onChange={(e) => setChildren(children.map((x, j) => (j === i ? { ...x, firstName: e.target.value } : x)))} placeholder={L('Child name', 'اسم الطفل')} />

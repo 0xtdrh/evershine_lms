@@ -270,7 +270,7 @@ interface Preview {
   blockers: string[]; warnings: string[]
   event: { title: { en: string; ar: string }; date: string; start: string; end: string; seats: number | null; price: number; certificate: boolean; stamp: boolean }
   costing: ReturnType<typeof costing>; pieces: number; safety: number; kit: { name: string; qty: number; perChild: boolean }[]
-  prep: { title: { en: string; ar: string }; due: string; late: boolean; assignee: string }[]; publish: boolean; invite: boolean
+  prep: { title: { en: string; ar: string }; due: string; late: boolean; assignee: string }[]; posts: boolean; publish: boolean; invite: boolean
 }
 
 function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMade: (id: string) => void }) {
@@ -316,6 +316,7 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
               <p>✓ {L(`The run sheet: ${preview.pieces} pieces`, `جدول اليوم: ${preview.pieces} فقرة`)}{preview.safety ? L(` · safety list of ${preview.safety} (ticked before the door)`, ` · قائمة أمان ${preview.safety} سطر (قبل ما الباب يفتح)`) : ''}</p>
               {preview.costing.breakEven != null && <p>✓ {L(`No loss from ${preview.costing.breakEven} children`, `مفيش خسارة من ${preview.costing.breakEven} طفل`)}</p>}
               {preview.prep.map((p, i) => <p key={i}>✓ {L('Task', 'مهمة')}: {L(p.title.en, p.title.ar)} → {p.assignee} · {p.due}</p>)}
+              {preview.posts && <p>✓ {L('The announcing tasks (with the design and the text ready) are made when it is published', 'مهام الإعلان (بالتصميم والكلام جاهزين) بتتعمل أول ما تتنشر')}</p>}
               {preview.publish && <p>✓ {L('Published, booking link open', 'تتنشر ولينك الحجز يفتح')}{preview.invite ? L(' + the families are told', ' + العيلات تتبلّغ') : ''}</p>}
               {!!preview.kit.length && <p className="text-xs text-slate-600">{L('Tool bag: ', 'الشنطة: ')}{preview.kit.map((k) => `${k.name} ×${k.perChild ? `${k.qty}/${L('child', 'طفل')}` : k.qty}`).join('، ')}</p>}
               {preview.warnings.map((w, i) => <p key={i} className="flex items-center gap-1 text-amber-700"><AlertTriangle className="h-4 w-4 shrink-0" /> {localizeMessage(w, browserLang())}</p>)}

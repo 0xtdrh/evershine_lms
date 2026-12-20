@@ -34,23 +34,30 @@ export const POST = withMonthLock(async (req: NextRequest, { params }: { params:
   if (!v.success) return errors.validation(v.error)
   try {
     const id = (await params).id
-    await eventFor(user!, id)
+    const event = await eventFor(user!, id)
     const acc = await import('@/lib/accounts/engine')
     const phone = acc.canonicalPhone(v.data.phone)
     if (!phone) return errors.badRequest('Check the mobile number · راجع رقم الموبايل')
     let guardianId = (await acc.accountByPhone(phone))?.id ?? null
     if (!guardianId) guardianId = (await acc.staffCreateAccount(user!.id, { who: 'PARENT', firstName: v.data.firstName, lastName: v.data.lastName, phone, members: [] } as never)).guardianId
+    const { sameChild, askBirthDate } = await import('@/lib/accounts/same-child')
     const people = []
+    const checkDates: string[] = []
     for (const c of v.data.children) {
       if (c.memberId || c.studentId) { people.push({ memberId: c.memberId ?? null, studentId: c.studentId ?? null, name: c.firstName ?? '' }); continue }
       if (!c.firstName || !c.dob || !c.gender) return errors.badRequest('Each new child needs a name, birth date and boy / girl · كل طفل جديد محتاج اسم وتاريخ ميلاد وولد / بنت')
       const fam = await acc.familyOf(guardianId)
-      const same = fam.find((p) => p.firstName.trim().toLowerCase() === c.firstName!.toLowerCase() && p.dob === c.dob)
-      if (same) { people.push({ memberId: same.memberId, studentId: same.studentId, name: same.firstName }); continue }
+      // S1391: the same first name in this family = the same child; another birth date is checked by the office
+      const same = sameChild(fam, { firstName: c.firstName, dob: c.dob })
+      if (same) {
+        people.push({ memberId: same.person.memberId, studentId: same.person.studentId, name: same.person.firstName })
+        if (same.doubt) { checkDates.push(same.person.firstName); await askBirthDate(guardianId, same.person, c.dob, event.campusId) }
+        continue
+      }
       const m = await acc.addMember(guardianId, { firstName: c.firstName, lastName: c.lastName || v.data.lastName, dob: c.dob, gender: c.gender })
       people.push({ memberId: m.id, studentId: null, name: c.firstName })
     }
     const b = await book({ eventId: id, guardianId, people, adults: v.data.adults ?? 0, source: 'DESK', channel: 'DESK', photoConsent: v.data.photoConsent ?? null, termsAccepted: true, byUserId: user!.id, note: v.data.note ?? null })
-    return createdResponse(b, 'Booked')
+    return createdResponse({ ...b, checkDates }, 'Booked')
   } catch (e) { return fail(e) }
 })

@@ -213,6 +213,7 @@ export async function register(actor: Actor, v: RegisterInput) {
   if (!g) throw new RegisterError('NOT_FOUND', 'Family not found', 404)
 
   // 2. the children: an existing one, or a new member of the family
+  const { sameChild, askBirthDate } = await import('@/lib/accounts/same-child')
   const family = await familyOf(guardianId)
   const keys: string[] = []
   for (const c of v.children) {
@@ -223,8 +224,13 @@ export async function register(actor: Actor, v: RegisterInput) {
       keys.push(p.key)
       continue
     }
-    const same = family.find((p) => p.firstName.trim() === c.firstName!.trim() && p.dob === c.dob)
-    if (same) { keys.push(same.key); continue }
+    // S1391: the same first name in this family = the same child; another birth date is checked by the office
+    const same = sameChild(family, { firstName: c.firstName!, dob: c.dob! })
+    if (same) {
+      keys.push(same.person.key)
+      if (same.doubt) await askBirthDate(guardianId, same.person, c.dob!, v.choices.find((x) => x.campusId)?.campusId ?? null)
+      continue
+    }
     const m = await addMember(guardianId, { firstName: c.firstName!, lastName: c.lastName?.trim() || g.lastName, dob: c.dob!, gender: c.gender!, school: null, experience: null })
     keys.push(`m:${m.id}`)
   }
