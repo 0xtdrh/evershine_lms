@@ -20,14 +20,20 @@ export function isAutoWhatsAppConfigured(): boolean {
 /**
  * Sends a text message automatically. Returns false (never throws) when the
  * API is not configured or the send fails — callers keep the manual button.
+ * S1353: in the quiet hours (lib/quiet) it is kept and goes out when they end; `now` = it must go at once (a child waiting at
+ * the door, a changed sign-in number, or a person of the team pressed «send»).
  * NOTE: business-initiated messages need an approved template on Meta's side;
  * wire the template name here when the account is set up.
  */
-export async function sendWhatsAppText(phone: string, text: string): Promise<boolean> {
+export async function sendWhatsAppText(phone: string, text: string, opts: { now?: boolean } = {}): Promise<boolean> {
   if (!isAutoWhatsAppConfigured()) return false
   const to = whatsappNumber(phone)
   if (!to) return false
   try {
+    if (!opts.now) {
+      const { holdMessage, isQuietNow } = await import('@/lib/quiet/engine')
+      if (await isQuietNow()) { await holdMessage(phone, text); return true }
+    }
     const res = await fetch(`https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: 'POST',
       headers: { authorization: `Bearer ${process.env.WHATSAPP_CLOUD_TOKEN}`, 'content-type': 'application/json' },

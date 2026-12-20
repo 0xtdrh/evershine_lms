@@ -7,6 +7,7 @@
  *  - a request / complaint to TechNova goes into the normal complaints system; notices from us to partners.
  * The body never gets a family's mobile back: what it typed is shown masked.
  */
+import { NOT_PAPER } from '@/lib/certificates/title'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { viewerGroups } from './server'
@@ -234,7 +235,7 @@ export async function monthReport(partnerId: string, raw: unknown, only: string[
   if (!rep) return null
   const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((p) => p.id)
   const [certificates, op] = await Promise.all([
-    places.length ? prisma.certificate.count({ where: { issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places }, ...(only && { id: { in: only } }) } } } } } }).catch(() => 0) : 0,
+    places.length ? prisma.certificate.count({ where: { ...NOT_PAPER, issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places }, ...(only && { id: { in: only } }) } } } } } }).catch(() => 0) : 0,
     opinion(places, date(from), new Date(date(to).getTime() + DAY_END), only),
   ])
   return { ym, from, to, partner: rep.partner.name, totals: rep.totals, groups: rep.groups.map((g) => ({ name: g.name, place: g.place, level: g.level, students: g.students, sessionsHeld: g.sessionsHeld, sessionsCancelled: g.sessionsCancelled, attendancePct: g.attendancePct })), certificates, opinion: op }

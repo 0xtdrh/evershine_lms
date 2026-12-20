@@ -1,4 +1,5 @@
 'use client'
+import { certTitleIn } from '@/lib/certificates/title'
 import { notify } from '@/lib/notify'
 
 /**
@@ -127,7 +128,7 @@ function PrintView({ studentId }: { studentId: string }) {
           <h3 className="border-b border-gray-400 font-bold">{L('Stamps', 'الأختام')}</h3>
           {d.stamps.length ? stampsGrid(d.stamps, 120) : <p className="text-sm text-gray-500">—</p>}
           <h3 className="border-b border-gray-400 font-bold">{L('Certificates', 'الشهادات')}</h3>
-          {d.certificates.map((c, i) => <p key={i} className="text-sm">{c.title} · <span className="font-mono">{c.number}</span> · {day(c.issuedAt, ar)}</p>)}
+          {d.certificates.map((c, i) => <p key={i} className="text-sm">{certTitleIn(c.title, ar ? 'ar' : 'en')} · <span className="font-mono">{c.number}</span> · {day(c.issuedAt, ar)}</p>)}
         </div>
       )}
 
@@ -144,7 +145,7 @@ function PrintView({ studentId }: { studentId: string }) {
             <tbody>{d.transcript.map((t, i) => <tr key={i} className="border-b border-gray-200"><td className="py-1">{t.course}</td><td>{t.level}</td><td>{t.finalScore == null ? '—' : Math.round(t.finalScore)}</td><td>{t.passed ? L('Passed', 'ناجح') : L('Not passed', 'لم ينجح')}</td><td>{day(t.date, ar)}</td></tr>)}</tbody>
           </table>
           <h3 className="border-b border-gray-400 font-bold">{L('Certificates', 'الشهادات')}</h3>
-          {d.certificates.length ? d.certificates.map((c, i) => <p key={i}>{c.title} · <span className="font-mono">{c.number}</span> · {day(c.issuedAt, ar)}</p>) : <p className="text-gray-500">—</p>}
+          {d.certificates.length ? d.certificates.map((c, i) => <p key={i}>{certTitleIn(c.title, ar ? 'ar' : 'en')} · <span className="font-mono">{c.number}</span> · {day(c.issuedAt, ar)}</p>) : <p className="text-gray-500">—</p>}
           {/* S49: the seal the owner chose (drawn / his stamp / none) + his signature */}
           <div className="flex justify-end pt-8"><IssuedBy look={{ ...d.look, signatureName: d.look.signatureName || L('Signature', 'الإمضاء') }} ar={ar} /></div>
           <p className="text-[10px] text-gray-500">{L('Certificates can be checked at', 'الشهادات تتأكد من')} {typeof window !== 'undefined' ? window.location.origin : ''}/verify</p>

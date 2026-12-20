@@ -50,11 +50,16 @@ export const ruleSchema = z.object({
   holdHours: z.number().int().min(1).max(24 * 14).nullable().optional(),
 }).refine((r) => (r.scopeType === 'COMPANY') === !r.scopeId, { message: 'Choose what the rule is for · اختار القاعدة لإيه', path: ['scopeId'] })
 
-export interface InvoiceState { totalAmount: number; paidAmount: number; status: string; proofStatus?: string | null }
+export interface InvoiceState { totalAmount: number; paidAmount: number; status: string; proofStatus?: string | null; refundedAmount?: number }
 
 /** The booking's first invoice counts as paid: fully paid, nothing to pay (free code), or part paid where instalments are allowed. */
 export function invoicePaid(inv: InvoiceState | null, installmentsAllowed = false): boolean {
   if (!inv || inv.status === 'CANCELLED') return false
+  const refunded = inv.refundedAmount ?? 0 // hunt 18/12: money given back does not count
+  if (refunded > 0) {
+    if (refunded >= inv.paidAmount) return inv.totalAmount <= 0
+    inv = { ...inv, paidAmount: inv.paidAmount - refunded, status: 'PARTIALLY_PAID' }
+  }
   if (inv.totalAmount <= 0 || inv.status === 'PAID' || inv.paidAmount >= inv.totalAmount) return true
   return installmentsAllowed && inv.paidAmount > 0
 }

@@ -6,6 +6,7 @@
  * the family picked a group → confirm. Tabs: requests, frozen now, all, report, settings.
  */
 
+import { waHref } from '@/lib/ui/whatsapp'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -75,7 +76,7 @@ function RequestCard({ r, canApprove, refresh }: { r: Row; canApprove: boolean; 
             {(['CALL', 'WHATSAPP'] as const).map((ch) => {
               const g = r.student!.guardians[0]
               const phone = g.phoneNumber.replace(/\D/g, '')
-              const href = ch === 'CALL' ? `tel:${phone}` : `https://wa.me/2${phone.replace(/^2/, '')}?text=${encodeURIComponent(`أهلاً ${g.firstName}، معاك TechNova بخصوص طلب ${KIND_LABEL[r.kind].ar} لـ ${r.student!.firstName}.`)}`
+              const href = ch === 'CALL' ? `tel:${phone}` : waHref(phone, `أهلاً ${g.firstName}، معاك TechNova بخصوص طلب ${KIND_LABEL[r.kind].ar} لـ ${r.student!.firstName}.`)
               return (
                 <a key={ch} href={href} target={ch === 'WHATSAPP' ? '_blank' : undefined} rel="noreferrer"
                   onClick={() => { void fetchApi('/api/contact-logs', { method: 'POST', body: JSON.stringify({ studentId: r.studentId, guardianId: g.id, channel: ch, direction: 'OUT', reason: 'OTHER', summary: `${KIND_LABEL[r.kind].ar} — ${ch === 'CALL' ? 'مكالمة' : 'واتساب'} بخصوص الطلب`, auto: true }) }).catch(() => undefined) }}

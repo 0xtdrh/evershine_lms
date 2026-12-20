@@ -17,6 +17,7 @@ import { certTitleIn, levelNameIn } from './title'
 export const FIELD_KEYS = [
   'studentName', 'studentNameAr', 'studentNameEn', 'title', 'courseName', 'levelName', 'trackName', 'campusName',
   'issueDate', 'certificateId', 'qrCode', 'finalScore', 'signature1', 'signature2', 'signature3', 'text',
+  'partnerLine', // S1129: «in cooperation with <school>» — empty at our own branch
 ] as const
 export type FieldKey = (typeof FIELD_KEYS)[number]
 
@@ -37,6 +38,7 @@ export const FIELD_LABELS: Record<FieldKey, [string, string]> = {
   signature2: ['Signature 2', 'التوقيع 2'],
   signature3: ['Signature 3', 'التوقيع 3'],
   text: ['Free text', 'نص حر'],
+  partnerLine: ['«In cooperation with» the partner', '«بالتعاون مع» الشريك'],
 }
 
 /**
@@ -215,6 +217,8 @@ export interface PrintData {
   level: string | null
   track: string | null
   campus: string | null
+  /** S1129: the partner body of the place the child learned at (null = TechNova's own branch) */
+  partner?: string | null
   issuedOn: string // YYYY-MM-DD
   finalScore: number | null
 }
@@ -252,6 +256,7 @@ export function fieldText(key: FieldKey, d: PrintData, lang: Lang, free?: string
     case 'levelName': return level
     case 'trackName': return d.track ?? ''
     case 'campusName': return d.campus ?? ''
+    case 'partnerLine': return !d.partner ? '' : lang === 'AR' ? `بالتعاون مع ${d.partner}` : lang === 'EN' ? `In cooperation with ${d.partner}` : `In cooperation with ${d.partner} · بالتعاون مع ${d.partner}`
     case 'issueDate': return dateText(d.issuedOn, lang)
     case 'certificateId': return d.number
     case 'finalScore': return d.finalScore != null ? `${Math.round(d.finalScore)}%` : ''
@@ -283,6 +288,7 @@ export function starterLayout(lang: Lang, signatures: number): LayoutItem[] {
     { key: 'courseName', x: 50, y: 56, size: 3, color: '#334155', align: 'center', bold: false },
     { key: 'levelName', x: 50, y: 62, size: 2.6, color: '#475569', align: 'center', bold: false },
     { key: 'issueDate', x: 50, y: 69, size: 2.2, color: '#475569', align: 'center', bold: false },
+    { key: 'partnerLine', x: 50, y: 74, size: 2, color: '#475569', align: 'center', bold: false },
     { key: 'qrCode', x: 90, y: 84, size: 14, color: '#000000', align: 'center', bold: false },
     { key: 'certificateId', x: 90, y: 94, size: 1.6, color: '#475569', align: 'center', bold: false },
   ]

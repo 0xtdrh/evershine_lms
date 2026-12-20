@@ -1,6 +1,7 @@
 'use client'
 
 /** 6-5 tabs of «Customer follow-up»: deals board, families at risk, win back, ambassadors. Phone-first lists. */
+import { waHref } from '@/lib/ui/whatsapp'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,7 +14,7 @@ import type { BodyStage } from '@/lib/crm/bodies'
 import { KIND_TEXT } from './labels'
 
 const money = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('en-US')} ${L('EGP', 'ج.م')}`)
-const wa = (p: string) => `https://wa.me/${p.replace(/^0/, '20').replace(/\D/g, '')}`
+const wa = waHref
 const Empty = ({ en, ar }: { en: string; ar: string }) => <p className="py-10 text-center text-sm text-slate-400">{L(en, ar)}</p>
 function CallRow({ phone }: { phone: string }) {
   return (

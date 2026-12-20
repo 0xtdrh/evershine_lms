@@ -11,6 +11,8 @@
 
 import { followQueue, joinQueue } from '@/lib/waiting/engine'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
+import { groupSeats } from './capacity'
 import { cairoToday } from '@/lib/dates/cairo'
 import { forChild, notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
@@ -45,7 +47,7 @@ export async function groupStart(groupId: string) {
     if (p.countPaidOnly && p.entry !== 'AFTER_PAYMENT') {
       for (const e of enr) {
         const inv = await currentInvoice(e.studentId, groupId)
-        if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) count++
+        if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) count++
       }
     } else count = enr.length
   }
@@ -146,11 +148,38 @@ export type CancelChoice = { studentId: string; action: 'MOVE' | 'WAIT' | 'LEAVE
  * list, or out; open bookings closed; families, the instructor and staff told.
  */
 export async function cancelGroup(staff: { id: string; role: string }, groupId: string, reason: string, choices: CancelChoice[], opts: { /** the group it joins (gather-join.ts tells the families who move there) */ joinedTo?: string } = {}) {
+  // S1317: one cancel at a time per group (a resumed cancel must never refund twice)
+  return withNamedLock(`tn-cancel:${groupId}`, () => cancelOnce(staff, groupId, reason, choices, opts),
+    () => { throw new StartError('BUSY', 'The group is being cancelled right now, please wait · الجروب بيتلغي دلوقتي، استنى شوية', 409) })
+}
+
+/** S1317: every «move to» group must be of the same level and have a seat for everyone sent there — checked BEFORE anything changes. */
+async function checkMoves(groupId: string, choices: CancelChoice[], joinedTo?: string) {
+  const byTarget = new Map<string, number>()
+  for (const c of choices) if (c.action === 'MOVE' && c.toGroupId) byTarget.set(c.toGroupId, (byTarget.get(c.toGroupId) ?? 0) + 1)
+  if (!byTarget.size) return
+  const me = await prisma.classSection.findUnique({ where: { id: groupId }, select: { levelId: true } })
+  for (const [tid, n] of byTarget) {
+    const t = await prisma.classSection.findUnique({ where: { id: tid }, select: { levelId: true, className: true } })
+    if (!t) continue // gone: the student goes on the waiting list instead (as before)
+    if (me?.levelId && t.levelId !== me.levelId) throw new StartError('MOVE_LEVEL', `«${t.className}» is another level — choose a group of the same level · «${t.className}» مستوى تاني — اختار جروب من نفس المستوى`, 409)
+    if (tid === joinedTo) continue // the joining students already hold their seats there (groupSeats counts them)
+    const seats = await groupSeats(tid)
+    if (seats.free != null && seats.free < n) throw new StartError('MOVE_FULL', `«${t.className}» has ${seats.free} free seat(s) for ${n} student(s) · «${t.className}» فيه ${seats.free} مكان بس لـ ${n} طالب`, 409)
+  }
+}
+
+async function cancelOnce(staff: { id: string; role: string }, groupId: string, reason: string, choices: CancelChoice[], opts: { joinedTo?: string }) {
   const s = await groupStart(groupId)
   if (s.state === 'STARTED') throw new StartError('STARTED', 'A group that started is closed with the normal steps, not cancelled · الجروب اللي بدأ بيتقفل بالطريقة العادية مش بيتلغي', 409)
-  if (s.state === 'CANCELLED') throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
-  const claim = await prisma.classSection.updateMany({ where: { id: groupId, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: reason, cancelledById: staff.id } })
-  if (claim.count !== 1) throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
+  // S1317: a cancel that stopped half-way (students still in the group) is finished by running it again
+  const resuming = s.state === 'CANCELLED' && (await seatHolders(groupId)).length > 0
+  if (s.state === 'CANCELLED' && !resuming) throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
+  await checkMoves(groupId, choices, opts.joinedTo)
+  if (!resuming) {
+    const claim = await prisma.classSection.updateMany({ where: { id: groupId, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: reason, cancelledById: staff.id } })
+    if (claim.count !== 1) throw new StartError('CANCELLED', 'Already cancelled · اتلغى قبل كده', 409)
+  }
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { levelId: true, campusId: true, className: true, level: { select: { subjectId: true } } } })
   const holders = await seatHolders(groupId)
   await (await import('./gathering')).closeGathering(groupId, opts.joinedTo ? 'COMBINED' : choices.some((c) => c.action === 'MOVE') ? 'MERGED' : 'CANCELLED')
@@ -173,7 +202,8 @@ export async function cancelGroup(staff: { id: string; role: string }, groupId: 
             await prisma.feeInvoice.update({ where: { id: inv.id }, data: { totalAmount: inv.paidAmount, status: 'PAID', notes: `Group cancelled: the unpaid rest (${Number(inv.totalAmount) - Number(inv.paidAmount)} EGP) is dropped · الجروب اتلغى والباقي سقط` } })
           }
         }
-      } else {
+      } else if (Number(inv.paidAmount) <= 0) {
+        // (S1317: an invoice already refunded by a first run stays as it is — only a never-paid one is cancelled)
         await prisma.feeInvoice.update({ where: { id: inv.id }, data: { status: 'CANCELLED', notes: 'Group cancelled · الجروب اتلغى' } })
       }
     }
@@ -259,7 +289,7 @@ export async function nextMonthDeadlines() {
     const enr = await prisma.studentEnrollment.findMany({ where: { classSectionId: g.id, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, select: { id: true, studentId: true, status: true, payNoticeStage: true, awaitingSince: true } })
     for (const e of enr) {
       const inv = await currentInvoice(e.studentId, g.id)
-      if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) continue
+      if (paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status } : null, g.installmentsAllowed, p.minPartPercent)) continue
       if (e.status === 'AWAITING_PAYMENT') {
         // seat kept N days after the lock; given up only if someone waits for this group
         if (e.awaitingSince && Date.now() - e.awaitingSince.getTime() > p.nextMonthKeepDays * 86_400_000) {

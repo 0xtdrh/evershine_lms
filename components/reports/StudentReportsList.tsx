@@ -31,6 +31,8 @@ export function StudentReportsList({ studentId, family = false }: { studentId: s
       <div><p className="font-medium text-slate-800">{titleOf(e)}</p><p className="text-xs text-slate-500">{e.subtitle}{e.date ? ` · ${new Date(`${e.date}T00:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}` : ''}</p></div>
       <span className="text-xs font-semibold text-indigo-700">{isNew(e.date) && <span className="me-2 rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">{L('New', 'جديد')}</span>}{L('Open', 'افتح')}</span>
     </a>
+    {/* S1285: the month in one card (picture to share) */}
+    {e.kind === 'MONTHLY' && <a href={`/reports/month-card/${studentId}?group=${e.classSectionId}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-16 items-center justify-center rounded-lg border border-indigo-200 px-2 text-xs font-semibold text-indigo-700" data-testid="report-card">{L('Card', 'كارت')}</a>}
     {family && <a href={share(e)} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-16 items-center justify-center rounded-lg border border-emerald-200 px-2 text-xs font-semibold text-emerald-700" data-testid="report-share">{L('WhatsApp', 'واتساب')}</a>}
     </div>
   )

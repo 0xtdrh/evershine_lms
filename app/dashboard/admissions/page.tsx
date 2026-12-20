@@ -316,7 +316,8 @@ export default function AdmissionsDashboard() {
 
   // Approval Mutation
   const approveMutation = useMutation({
-    mutationFn: async (confirmNotDuplicate?: boolean) => {
+    mutationFn: async (flags?: boolean | { confirmNotDuplicate?: boolean; phoneConfirmed?: boolean }) => {
+      const f = typeof flags === 'object' ? flags : { confirmNotDuplicate: flags === true }
       return fetchApi(`/api/admissions/${selectedRequest?.id}/approve`, {
         method: 'POST',
         body: JSON.stringify({
@@ -326,7 +327,8 @@ export default function AdmissionsDashboard() {
           shift,
           deliveryMode,
           classSectionId: classSectionId || undefined,
-          ...(confirmNotDuplicate === true ? { confirmNotDuplicate: true } : {}),
+          ...(f.confirmNotDuplicate ? { confirmNotDuplicate: true } : {}),
+          ...(f.phoneConfirmed ? { phoneConfirmed: true } : {}),
         })
       })
     },
@@ -340,6 +342,11 @@ export default function AdmissionsDashboard() {
       // Duplicate-student warning: the child may already be registered
       if (err?.code === 'DUPLICATE_SUSPECT') {
         if ((await ask(`${err.message}\n\n${L('Approve anyway as a NEW student?', 'توافق برضه كطالب جديد؟')}`))) approveMutation.mutate(true)
+        return
+      }
+      // S1312: the parent's mobile has an account opened online that nobody confirmed → call first
+      if (err?.code === 'PHONE_CHECK') {
+        if ((await ask(`${err.message}\n\n${L('Did you call the parent and confirm it is them?', 'كلّمت الأب واتأكدت إنه هو؟')}`))) approveMutation.mutate({ phoneConfirmed: true })
         return
       }
       notify.error(err.message || L('Failed to approve admission', 'الطلب ماتوافقش عليه'))

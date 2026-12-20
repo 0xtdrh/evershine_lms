@@ -214,22 +214,28 @@ export function cleanSwitches(raw: unknown): PartnerSwitches {
 
 // ── ش1 (owner 16/12): who pays for a programme, and whether its families get the automatic messages ──
 /** FAMILY = families pay TechNova (invoices as at our branch) · BODY = the school / nursery pays (no family invoices) · FREE */
-export const PAYERS = ['FAMILY', 'BODY', 'FREE'] as const
+export const PAYERS = ['FAMILY', 'BODY', 'FREE', 'SCHOOL', 'EITHER'] as const
 export type Payer = (typeof PAYERS)[number]
 export const isPayer = (v: unknown): v is Payer => (PAYERS as readonly string[]).includes(v as string)
 export const PAYER_LABELS: Record<Payer, { en: string; ar: string; hintAr: string }> = {
   FAMILY: { en: 'Families pay us', ar: 'الأهالي بيدفعوا لينا', hintAr: 'فواتير للأهالي زي فرعنا' },
   BODY: { en: 'The body pays', ar: 'الجهة بتدفع', hintAr: 'مفيش فواتير ولا تذكير للأهالي — الحساب على كشف الجهة' },
   FREE: { en: 'Free', ar: 'مجاناً', hintAr: 'مفيش فواتير خالص' },
+  // schools part هـ (owner 16/12 answer 7): families may pay the body — or either side
+  SCHOOL: { en: 'Families pay the body', ar: 'الأهالي بيدفعوا للجهة', hintAr: 'فاتورة «للتسجيل» بس: الجهة تعلّم «اتدفع» من البوابة، ومفيش تذكير ولا «متأخر» مننا' },
+  EITHER: { en: 'Families pay us or the body', ar: 'الأهالي بيدفعوا لينا أو للجهة', hintAr: 'فواتير عادية، والجهة تقدر تعلّم دفعة اتدفعت عندها' },
 }
+/** schools part هـ: who the families of a programme pay — null = TechNova (copied onto the groups as ClassSection.payTo). */
+export const payToOf = (payer: string | null | undefined): 'SCHOOL' | 'BOTH' | null => (payer === 'SCHOOL' ? 'SCHOOL' : payer === 'EITHER' ? 'BOTH' : null)
 /** the shapes taught inside the body's own day / time: families get no «renew?», «we miss you», group rules or pickup screens */
 export const QUIET_SHAPES: readonly string[] = ['IN_DAY', 'WORKSHOP', 'CAMP', 'EVENT', 'ADULTS', 'LICENCE']
 export const familyMessagesByShape = (shape: string | null | undefined) => !QUIET_SHAPES.includes(shape ?? '')
 /** The two flags copied onto every group of the programme (ClassSection.familyBilled / familyMessages). */
 export function groupFlags(p: { payer?: string | null; shape?: string | null; familyMessages?: boolean | null } | null) {
-  if (!p) return { familyBilled: true, familyMessages: true }
+  if (!p) return { familyBilled: true, familyMessages: true, payTo: null }
   return {
-    familyBilled: !p.payer || p.payer === 'FAMILY',
+    familyBilled: !p.payer || p.payer === 'FAMILY' || p.payer === 'SCHOOL' || p.payer === 'EITHER',
+    payTo: payToOf(p.payer),
     familyMessages: typeof p.familyMessages === 'boolean' ? p.familyMessages : familyMessagesByShape(p.shape),
   }
 }

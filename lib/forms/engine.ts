@@ -15,7 +15,7 @@ import {
 
 type Who = { id: string; role: string }
 export class FormError extends Error {
-  constructor(public code: 'NOT_FOUND' | 'CLOSED' | 'INVALID' | 'SIGN_IN' | 'FORBIDDEN' | 'DUPLICATE' | 'STATE', message: string, public details?: unknown) { super(message) }
+  constructor(public code: 'NOT_FOUND' | 'CLOSED' | 'INVALID' | 'SIGN_IN' | 'FORBIDDEN' | 'DUPLICATE' | 'STATE' | 'EVENT', message: string, public details?: unknown) { super(message) }
 }
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING']
 const FAMILY_ROLES = ['PARENT', 'GUARDIAN']
@@ -192,10 +192,13 @@ export async function formEvent(slug: string, session: string, kind: 'VIEW' | 'S
 type SubmitCtx = { viewer: Viewer; ip: string | null; userAgent: string | null; source: string | null; campaign: string | null; ref: string | null; visitId: string | null; origin?: string; lang?: 'en' | 'ar' }
 
 /** The family account the form's goal needs: the signed-in family, or found / made by the mobile (+ the new children). */
-async function familyFor(settings: FormSettings, viewer: Viewer, contact: ReturnType<typeof contactOf>, formOwner: string | null) {
+async function familyFor(settings: FormSettings, viewer: Viewer, contact: ReturnType<typeof contactOf>, formOwner: string | null, campusId: string | null) {
   if (settings.account === 'NONE' || settings.account === 'STAFF') return { guardianId: null, setupPath: null as string | null, people: [] as { memberId?: string; studentId?: string; name: string }[] }
   let guardianId: string | null = null
   let setupPath: string | null = null
+  // hunt 18/12: a visitor NOT signed in who types a mobile that already has an account may be anyone — the answer is
+  // filed under that family (staff see it) but never ADDS children to it; only children already there are matched
+  let strangerOnOld = false
   if (viewer && FAMILY_ROLES.includes(viewer.role)) {
     guardianId = (await prisma.guardian.findUnique({ where: { userId: viewer.userId }, select: { id: true } }))?.id ?? null
   }
@@ -203,7 +206,7 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
   if (!guardianId && contact.phone) {
     const { accountByPhone, staffCreateAccount } = await import('@/lib/accounts/engine')
     const old = await accountByPhone(contact.phone)
-    if (old) guardianId = old.id
+    if (old) { guardianId = old.id; strangerOnOld = true }
     else {
       const owner = formOwner ?? (await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN', isActive: true }, select: { id: true } }))?.id
       if (owner) {
@@ -216,21 +219,31 @@ async function familyFor(settings: FormSettings, viewer: Viewer, contact: Return
       }
     }
   }
-  if (!guardianId) return { guardianId: null, setupPath, people: [] }
+  if (!guardianId) return { guardianId: null, setupPath, people: [], stranger: false }
   // the children: the chosen ones of the family, and the new ones become family members (never twice)
   const people: { memberId?: string; studentId?: string; name: string }[] = []
   const existing = await prisma.familyMember.findMany({ where: { guardianId }, select: { id: true, firstName: true, dateOfBirth: true, studentId: true } })
   const own = await prisma.student.findMany({ where: { guardians: { some: { id: guardianId } } }, select: { id: true, firstName: true } })
+  const { sameChild, askBirthDate } = await import('@/lib/accounts/same-child')
+  const { familyOf } = await import('@/lib/accounts/engine')
+  let family = await familyOf(guardianId)
   for (const ch of contact.children as ChildAnswer[]) {
     if (ch.studentId && own.some((s) => s.id === ch.studentId)) { people.push({ studentId: ch.studentId, name: own.find((s) => s.id === ch.studentId)!.firstName }); continue }
     if (ch.memberId && existing.some((m) => m.id === ch.memberId)) { people.push({ memberId: ch.memberId, name: existing.find((m) => m.id === ch.memberId)!.firstName }); continue }
     if (!ch.dob || !ch.gender || !ch.firstName) continue
-    const same = existing.find((m) => m.firstName.trim().toLowerCase() === ch.firstName!.trim().toLowerCase() && m.dateOfBirth.toISOString().slice(0, 10) === ch.dob)
-    if (same) { people.push({ memberId: same.id, studentId: same.studentId ?? undefined, name: same.firstName }); continue }
+    // S1391: the same first name in this family = the same child (students too); another birth date is checked by the office
+    const same = sameChild(family, { firstName: ch.firstName, dob: ch.dob })
+    if (same) {
+      people.push({ memberId: same.person.memberId ?? undefined, studentId: same.person.studentId ?? undefined, name: same.person.firstName })
+      if (same.doubt) await askBirthDate(guardianId, same.person, ch.dob, campusId)
+      continue
+    }
+    if (strangerOnOld) continue
     const m = await prisma.familyMember.create({ data: { guardianId, firstName: ch.firstName, lastName: ch.lastName || contact.contact?.lastName || '-', dateOfBirth: new Date(`${ch.dob}T00:00:00Z`), gender: ch.gender, school: ch.school ?? null }, select: { id: true } })
     people.push({ memberId: m.id, name: ch.firstName })
+    family = await familyOf(guardianId) // the same child written twice in one form
   }
-  return { guardianId, setupPath, people }
+  return { guardianId, setupPath, people, stranger: strangerOnOld }
 }
 
 /** The staff of the form's place (or all) with these roles. */
@@ -250,7 +263,8 @@ async function runActions(form: { id: string; titleEn: string; titleAr: string; 
       if (a.kind === 'APPROVAL') status = 'PENDING'
       if (a.kind === 'TAG') tags.push(...(a.tags ?? []))
       if (a.kind === 'ASSIGN') {
-        const pool = a.userIds?.length ? a.userIds : await staffOf(form.campusId, a.roles?.length ? a.roles : ['SECRETARY', 'BRANCH_MANAGER'])
+        const picked = a.userIds?.length ? await (await import('@/lib/users/active')).activeUserIds(a.userIds) : [] // S1325
+        const pool = picked.length ? picked : await staffOf(form.campusId, a.roles?.length ? a.roles : ['SECRETARY', 'BRANCH_MANAGER'])
         if (pool.length) {
           // round robin: the person with the fewest open answers of this form
           const load = await prisma.formResponse.groupBy({ by: ['assignedToId'], where: { formId: form.id, assignedToId: { in: pool }, status: { in: ['NEW', 'PENDING', 'REVIEWED'] } }, _count: { _all: true } })
@@ -287,6 +301,12 @@ async function runActions(form: { id: string; titleEn: string; titleAr: string; 
 }
 
 export async function submitForm(slug: string, body: { answers: Answers; version?: number }, ctx: SubmitCtx) {
+  // S1328: the limits (most answers, once per mobile / account) are counted then written — one answer at a time per form
+  const { withNamedLock } = await import('@/lib/db/named-lock')
+  return withNamedLock(`form:${slug}`, () => submitFormNow(slug, body, ctx), () => { throw new FormError('STATE', 'Busy, send again in a moment · فيه ضغط، ابعت تاني كمان شوية') })
+}
+
+async function submitFormNow(slug: string, body: { answers: Answers; version?: number }, ctx: SubmitCtx) {
   const { row, fields, settings, actions } = await liveForm(slug)
   const count = settings.maxResponses != null ? await prisma.formResponse.count({ where: { formId: row.id, status: { not: 'REJECTED' } } }) : 0
   const state = openState(row.status, settings, cairoToday(), count)
@@ -302,7 +322,7 @@ export async function submitForm(slug: string, body: { answers: Answers; version
   if (settings.onePer === 'USER' && ctx.viewer && (await prisma.formResponse.findFirst({ where: { formId: row.id, userId: ctx.viewer.userId, status: { not: 'REJECTED' } }, select: { id: true } }))) {
     throw new FormError('DUPLICATE', 'You already sent this form · انت بعت الفورم ده قبل كده')
   }
-  const fam = await familyFor(settings, ctx.viewer, contact, row.createdById)
+  const fam = await familyFor(settings, ctx.viewer, contact, row.createdById, row.campusId)
   const editToken = settings.editUntil ? randomBytes(18).toString('base64url') : null
   const saved = await prisma.formResponse.create({
     data: {
@@ -323,6 +343,31 @@ export async function submitForm(slug: string, body: { answers: Answers; version
       if (contact.email) await setConsent(contact.email, 'YES', `FORM:${row.slug}`)
     }
   } catch (e) { console.warn('[FORM_CONSENT]', e) }
+  // events (owner 18/12): the event's booking form books the children it names; a refusal (full, age …) rejects the answer
+  let eventBooking: { ticket: string; status: string; total: number; slug: string } | null = null
+  if (actions.some((a) => a.kind === 'BOOK_EVENT') && settings.link?.kind === 'EVENT') {
+    try {
+      // a known mobile, not signed in, a child the account does not have: say the real reason
+      if (fam.stranger && !fam.people.length && contact.children.length) throw new FormError('SIGN_IN', 'This mobile has an account. Sign in and add the new child, then book · الموبايل ده ليه حساب عندنا. ادخل بحسابك وضيف الطفل الجديد، وبعدها احجز')
+      if (!fam.guardianId || !fam.people.length) throw new FormError('EVENT', 'Add the children who are coming · ضيف الأطفال اللي جايين')
+      const { book } = await import('@/lib/events/engine')
+      const adultsField = fields.find((f) => f.type === 'NUMBER' && f.id === 'adults')
+      const photos = fields.find((f) => f.type === 'CONSENT' && f.id === 'photos')
+      const terms = fields.find((f) => f.type === 'CONSENT' && f.id === 'terms')
+      const b = await book({
+        eventId: settings.link.id, guardianId: fam.guardianId, people: fam.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: p.name })),
+        adults: adultsField ? Number(checked.clean[adultsField.id] ?? 0) || 0 : 0, source: ctx.viewer ? 'FAMILY' : 'FORM', channel: ctx.source ?? null,
+        photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, byUserId: ctx.viewer?.userId ?? null,
+        // hunt 18/12: someone not signed in who typed a mobile that already has an account never spends that family's wallet
+        noWallet: 'stranger' in fam && fam.stranger === true,
+      })
+      eventBooking = { ticket: b.ticket, status: b.status, total: b.total, slug: b.slug }
+    } catch (e) {
+      await prisma.formResponse.update({ where: { id: saved.id }, data: { status: 'REJECTED', tags: ['EVENT_REFUSED'] } })
+      if (e instanceof FormError) throw e
+      throw new FormError('EVENT', e instanceof Error ? e.message : 'The booking failed · الحجز ما اتمش')
+    }
+  }
   const done = await runActions({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }, actions, {
     id: saved.id, name: contact.name, phone: contact.phone, email: contact.email, guardianUserId,
     children: (contact.children as ChildAnswer[]).map((c) => c.firstName ?? '').filter(Boolean), origin: ctx.origin, lang: ctx.lang,
@@ -336,7 +381,7 @@ export async function submitForm(slug: string, body: { answers: Answers; version
   }
   // security (owner question 1/12): the password link is NEVER shown on the page — whoever typed the mobile may not own it.
   // The family gets it from staff (WhatsApp / the family accounts page) or, later, by a code sent to that mobile (6-2).
-  return { id: saved.id, status: done.status, thanksEn: settings.thanksEn, thanksAr: settings.thanksAr, newAccount: !!fam.setupPath, editToken }
+  return { id: saved.id, status: done.status, thanksEn: settings.thanksEn, thanksAr: settings.thanksAr, newAccount: !!fam.setupPath, editToken, eventBooking }
 }
 
 // ── answers for staff ───────────────────────────────────────────────────────

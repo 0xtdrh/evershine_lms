@@ -2,6 +2,7 @@
 
 /** P1: public passport page of a parent's share link (identity, stamps, certificates; projects / photo if chosen). */
 
+import { certTitleIn } from '@/lib/certificates/title'
 import { use, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
@@ -52,7 +53,7 @@ function SharedView({ token }: { token: string }) {
             {data.certificates.length > 0 && (
               <div className="space-y-1 rounded-2xl bg-white p-4 text-sm">
                 <p className="font-semibold text-slate-800">{L('Certificates', 'الشهادات')}</p>
-                {data.certificates.map((c) => <p key={c.number}>{c.title} · <a className="font-mono text-indigo-700 underline" href={`/verify/${c.number}`}>{c.number}</a> · {day(c.issuedAt, ar)}</p>)}
+                {data.certificates.map((c) => <p key={c.number}>{certTitleIn(c.title, ar ? 'ar' : 'en')} · <a className="font-mono text-indigo-700 underline" href={`/verify/${c.number}`}>{c.number}</a> · {day(c.issuedAt, ar)}</p>)}
               </div>
             )}
             {data.projects && data.projects.length > 0 && (

@@ -8,7 +8,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import {
   cleanLayout, cleanSide, cleanSignatures, checkDesign, clashes, pickTemplate, LANGS,
-  type TemplateDesign, type Lang, type TemplateRow, type CertPlace,
+  type TemplateDesign, type Lang, type LayoutItem, type TemplateRow, type CertPlace,
 } from './design'
 import { CertificateError } from './engine'
 
@@ -16,13 +16,21 @@ type Row = { id: string; name: string; backgroundUrl: string; fieldLayout: Prism
 
 const SCOPES = ['COMPANY', 'CAMPUS', 'TRACK', 'COURSE', 'LEVEL'] as const
 
+/** ZG11 test (18/12): an old design (made before the designer) has no place for «in cooperation with <school>» (S1129), so a
+ *  partner child's certificate printed without it. Put it small at the bottom middle; it prints only for a partner's child, and
+ *  the owner can move it once he saves the design in the designer. */
+export function withPartnerLine(layout: LayoutItem[]): LayoutItem[] {
+  if (layout.some((i) => i.key === 'partnerLine')) return layout
+  return [...layout, { key: 'partnerLine', x: 50, y: 91, size: 1.8, color: '#475569', align: 'center', bold: false }]
+}
+
 export function designOf(row: Pick<Row, 'backgroundUrl' | 'fieldLayout' | 'widthPx' | 'heightPx' | 'design'>): TemplateDesign {
   const d = (row.design ?? null) as Record<string, unknown> | null
   if (!d) {
     return {
       language: 'EN', certType: null, scopeType: 'COMPANY', scopeId: null,
       orientation: row.widthPx >= row.heightPx ? 'landscape' : 'portrait', signatures: [],
-      front: { backgroundUrl: row.backgroundUrl || null, layout: cleanLayout(row.fieldLayout) }, back: null,
+      front: { backgroundUrl: row.backgroundUrl || null, layout: withPartnerLine(cleanLayout(row.fieldLayout)) }, back: null,
     }
   }
   return cleanDesign(d)

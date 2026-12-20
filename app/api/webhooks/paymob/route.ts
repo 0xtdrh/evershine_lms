@@ -12,10 +12,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { PAYMOB_METHOD, verifyPaymobHmac, type PaymobTransaction } from '@/lib/payments/paymob'
-import { recordPayment } from '@/lib/fees/record-payment'
+import { PaymentRefusedError, recordPayment } from '@/lib/fees/record-payment'
 import { onlineTopUpPaid } from '@/lib/wallet/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { withNamedLock } from '@/lib/db/named-lock'
+
+/** S1318: the marker a second (or retried) success call gets — nothing is paid twice */
+const ALREADY_PAID = 'ALREADY_PAID'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -82,8 +85,8 @@ async function applyTransaction(t: PaymobTransaction, txnId: string) {
 
   // Phase B: a wallet top-up (no invoice) — credit the wallet, then pay open invoices.
   if (online.kind === 'TOPUP' || !online.invoiceId) {
-    await onlineTopUpPaid(online, txnId)
-    return ok('wallet topped up')
+    const done = await onlineTopUpPaid(online, txnId)
+    return ok('already' in done ? 'already paid' : 'wallet topped up')
   }
 
   const r = await recordPayment({
@@ -94,7 +97,13 @@ async function applyTransaction(t: PaymobTransaction, txnId: string) {
     receivedBy: online.createdById,
     transactionId: txnId,
     remarks: 'Paid online (Paymob)',
+    // S1318: «paid» is claimed inside the payment's own transaction — a second call (or a retry after a crash) pays nothing
+    onTx: async (tx) => {
+      const claim = await tx.onlinePayment.updateMany({ where: { id: online.id, status: { not: 'PAID' } }, data: { status: 'PAID', providerTxnId: txnId } })
+      if (claim.count !== 1) throw new PaymentRefusedError(ALREADY_PAID)
+    },
   })
+  if ('code' in r && r.message === ALREADY_PAID) return ok('already paid')
   if ('code' in r) {
     // Money was taken but the invoice changed meanwhile (e.g. paid in cash): staff must check.
     await prisma.onlinePayment.update({ where: { id: online.id }, data: { status: 'REVIEW', providerTxnId: txnId, note: r.message } })

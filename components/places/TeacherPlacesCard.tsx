@@ -20,7 +20,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 
 interface Pay { campusId: string; fixed: number | null; percent: number | null; perSession: number | null; onlineFixed?: number | null; onlinePercent?: number | null; onlinePerSession?: number | null; oneToOnePerSession?: number | null }
 interface Period { employer: 'TECHNOVA' | 'PARTNER'; partnerName?: string | null; kind: 'TEACHER' | 'TRAINEE'; fromDate: string; toDate?: string | null; note?: string | null }
-interface Data { primary: string; allLocations: boolean; campusIds: string[]; pay: Pay[]; employment: Period[] }
+interface Data { primary: string; allLocations: boolean; campusIds: string[]; pay: Pay[]; employment: Period[]; bodyPartnerId?: string | null; partners?: { id: string; name: string }[]; canBody?: boolean }
 interface Campus { id: string; name: string; kind?: string }
 
 export function TeacherPlacesCard({ teacherId }: { teacherId: string }) {
@@ -48,6 +48,17 @@ export function TeacherPlacesCard({ teacherId }: { teacherId: string }) {
         <CardDescription>{L('When a group is made in a place, only the instructors of that place can be chosen. Pay: the group rule wins, then the place, then the default.', 'لما جروب يتعمل في مكان، بيظهر مدربين المكان ده بس. الأجر: قاعدة الجروب الأول، بعدها المكان، بعدها الافتراضي.')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
+        {/* schools part و: an instructor of a partner body (teaches our curriculum there, never paid by TechNova) */}
+        {(d.canBody || d.bodyPartnerId) && (
+          <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2" data-testid="teacher-body">
+            <label className="block text-xs font-medium text-amber-900">{L('Belongs to a partner body', 'مدرّس تبع جهة شريكة')}</label>
+            <select className="h-9 w-full rounded-md border bg-white px-2" disabled={!d.canBody} value={d.bodyPartnerId ?? ''} onChange={(e) => setD({ ...d, bodyPartnerId: e.target.value || null })}>
+              <option value="">{L('No — a TechNova instructor', 'لأ — مدرب من TechNova')}</option>
+              {(d.partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            {d.bodyPartnerId && <p className="text-xs text-amber-900">{L('Teaches only this body’s groups, only levels she has a TechNova qualification certificate for, and TechNova never pays her.', 'بيدرّس في جروبات الجهة دي بس، وفي المستويات اللي معاه فيها شهادة تأهيل من TechNova بس، وTechNova مش بتدفعله أي حاجة.')}</p>}
+          </div>
+        )}
         <div className="space-y-1">
           <p>{L('Primary place', 'المكان الأساسي')}: <b>{(() => { const c = places.find((x) => x.id === d.primary); return c ? campusLabel(c) : '—' })()}</b></p>
           <label className="flex items-center gap-2"><input type="checkbox" checked={d.allLocations} onChange={(e) => setD({ ...d, allLocations: e.target.checked })} /> {L('Works in every place', 'بيشتغل في كل الأماكن')}</label>

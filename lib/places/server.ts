@@ -166,6 +166,13 @@ export async function canSeeTeacher(user: Who, teacherId: string): Promise<boole
   return (await prisma.teacher.count({ where: { id: teacherId, ...teacherWhere(p) } })) > 0
 }
 
+/** hunt 18/12: an instructor's own file (papers, qualifications, places, work hours) — another instructor sees only his own,
+ * never his colleagues' (canSeeTeacher alone opens every instructor of the branch to an instructor). */
+export async function canSeeTeacherFile(user: Who, teacherId: string): Promise<boolean> {
+  if ((user as { role?: string }).role === 'TEACHER') return (await prisma.teacher.count({ where: { id: teacherId, userId: (user as { id: string }).id } })) > 0
+  return canSeeTeacher(user, teacherId)
+}
+
 /** May this person manage this account? (see userWhere) */
 export async function canSeeUser(user: Who, userId: string): Promise<boolean> {
   const p = await loadPlaces(user)

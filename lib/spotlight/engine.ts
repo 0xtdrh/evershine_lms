@@ -103,8 +103,21 @@ async function answered(formIds: string[], user: User | null): Promise<Set<strin
   return new Set(rows.map((r) => r.formId))
 }
 
-/** What this person sees in one place (newest / most important first). Counts a view for each one shown. */
+/** What this person sees in one place: the team's own ones + the next event that suits the family (S1298, batch 3 of events). */
 export async function spotlightsFor(user: User | null, visitor: string | null, placement: Placement, count = true) {
+  const own = await storedFor(user, visitor, placement, count)
+  if (!(placement === 'DASH_BAR' && user && FAMILY.includes(user.role)) && !(placement === 'SITE_BAR' && !user)) return own
+  const key = viewerKey(user, visitor)
+  const { eventSpot } = await import('@/lib/events/bar')
+  const ev = await eventSpot(user?.id ?? null, key).catch((err) => { console.warn('[EVENT_BAR]', err); return null })
+  if (!ev) return own
+  if (count && key) await prisma.spotlightSeen.upsert({ where: { spotlightId_viewer: { spotlightId: ev.id, viewer: key } }, create: { spotlightId: ev.id, viewer: key, views: 1 }, update: { views: { increment: 1 } } })
+  // the most important one of the team stays first
+  return [...own.slice(0, 1), ev, ...own.slice(1)]
+}
+
+/** The ones the team wrote (newest / most important first). Counts a view for each one shown. */
+async function storedFor(user: User | null, visitor: string | null, placement: Placement, count = true) {
   const now = new Date()
   const rows = await prisma.spotlight.findMany({
     where: { isActive: true, OR: [{ startsAt: null }, { startsAt: { lte: now } }], AND: [{ OR: [{ endsAt: null }, { endsAt: { gte: now } }] }] },
@@ -132,7 +145,9 @@ export async function spotlightsFor(user: User | null, visitor: string | null, p
 export async function markSpotlight(id: string, user: User | null, visitor: string | null, what: 'CLICK' | 'CLOSE') {
   const key = viewerKey(user, visitor)
   if (!key) return
-  const s = await prisma.spotlight.findUnique({ where: { id }, select: { hideMode: true } })
+  const s = /^ev:/.test(id)
+    ? (await prisma.event.count({ where: { id: id.slice(3) } })) ? { hideMode: 'CLICK' } : null
+    : await prisma.spotlight.findUnique({ where: { id }, select: { hideMode: true } })
   if (!s) return
   // a mandatory one cannot be closed
   if (what === 'CLOSE' && s.hideMode === 'MANDATORY') return

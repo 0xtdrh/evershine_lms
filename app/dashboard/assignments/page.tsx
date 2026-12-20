@@ -132,7 +132,7 @@ export default function AssignmentsPage() {
       )}
 
       <Dialog open={!!grading} onOpenChange={(o) => { if (!o) setGrading(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto">
           <DialogHeader><DialogTitle>{L('Grade', 'التصحيح')}</DialogTitle></DialogHeader>
           {grading && <GradeDialog key={grading} submissionId={grading} onDone={(next) => {
             refresh()

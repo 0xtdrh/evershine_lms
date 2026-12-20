@@ -10,7 +10,7 @@ import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
-import { ReportLmsPart, type LmsPart } from '@/components/reports/ReportLmsPart'
+import { ReportLmsPart, type LmsPart, type ReportEvent } from '@/components/reports/ReportLmsPart'
 
 interface Row { n: number; of: number; date: string; status: string; excuseReason: string | null }
 interface Stats { sessions: number; present: number; late: number; absent: number; excused: number; pct: number | null }
@@ -30,6 +30,7 @@ interface Report {
   months?: (GroupSummary & { stats: Stats; perfect: boolean; sessions: Row[] })[]
   recommendation?: { action: string; text: string; textAr?: string } | null
   lms?: LmsPart | null
+  events?: ReportEvent[]
   nextLevel?: { nextLevel: string | null; asked: boolean } | null
   viewer?: string
 }
@@ -145,7 +146,7 @@ function ReportView({ studentId }: { studentId: string }) {
               <p className="my-1">{ar && r.recommendation.textAr ? r.recommendation.textAr : r.recommendation.text}</p>
             </>
           )}
-          <ReportLmsPart lms={r.lms} kind={r.kind} nextLevel={r.nextLevel} studentId={studentId} groupId={group} isParent={r.viewer === 'PARENT'} />
+          <ReportLmsPart lms={r.lms} events={r.events} kind={r.kind} nextLevel={r.nextLevel} studentId={studentId} groupId={group} isParent={r.viewer === 'PARENT'} />
           <p className="mt-4 text-[11px] text-gray-500">{L('This report is prepared automatically from attendance, ratings, results, homework, quizzes and the session reports.', 'التقرير ده بيتعمل لوحده من الحضور والتقييمات والنتايج والواجبات والكويزات وتقارير الحصص.')}</p>
         </div>
       )}

@@ -27,11 +27,11 @@ export async function policyForGroup(groupId: string): Promise<Policy & { kind: 
 
 /** The student's latest open invoice in this group. */
 export const currentInvoice = (studentId: string, groupId: string) =>
-  prisma.feeInvoice.findFirst({ where: { studentId, classSectionId: groupId, status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'desc' }, select: { id: true, totalAmount: true, paidAmount: true, status: true } })
+  prisma.feeInvoice.findFirst({ where: { studentId, classSectionId: groupId, status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'desc' }, select: { id: true, totalAmount: true, paidAmount: true, refundedAmount: true, status: true } })
 
 async function enoughFor(studentId: string, groupId: string, p: { installmentsAllowed: boolean; minPartPercent: number | null }) {
   const inv = await currentInvoice(studentId, groupId)
-  return paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), status: inv.status } : null, p.installmentsAllowed, p.minPartPercent)
+  return paidEnough(inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status } : null, p.installmentsAllowed, p.minPartPercent)
 }
 
 /** After joining + billing: AFTER_PAYMENT groups keep the seat but the student waits until the invoice is paid. Returns true when waiting. */
@@ -39,7 +39,9 @@ export async function holdUntilPaid(studentId: string, groupId: string, opts: { 
   const p = await policyForGroup(groupId)
   if (p.entry !== 'AFTER_PAYMENT') return false
   // ش1 (16/12): the body pays / free → the families never get an invoice, so nobody waits for one
-  if ((await prisma.classSection.findUnique({ where: { id: groupId }, select: { familyBilled: true } }))?.familyBilled === false) return false
+  // schools part هـ: the families pay the school — we never see that money, so nobody waits for it here either
+  const gb = await prisma.classSection.findUnique({ where: { id: groupId }, select: { familyBilled: true, payTo: true } })
+  if (gb?.familyBilled === false || gb?.payTo === 'SCHOOL') return false
   if (await (await import('./gathering')).isHeld(groupId)) return false // nothing to pay yet: the group waits to be complete
   if (await enoughFor(studentId, groupId, p)) return false
   const r = await prisma.studentEnrollment.updateMany({ where: { studentId, classSectionId: groupId, status: 'ACTIVE' }, data: { status: 'AWAITING_PAYMENT' } })
@@ -57,6 +59,9 @@ export async function holdUntilPaid(studentId: string, groupId: string, opts: { 
 export async function releaseAwaiting(groupId: string): Promise<number> {
   const waiting = await prisma.studentEnrollment.findMany({ where: { classSectionId: groupId, status: 'AWAITING_PAYMENT' }, select: { id: true, studentId: true } })
   if (!waiting.length) return 0
+  // hunt 18/12: a finished / cancelled group lets nobody in (a late payment made the child ACTIVE in a closed month)
+  const g0 = await prisma.classSection.findUnique({ where: { id: groupId }, select: { status: true, isActive: true, cancelledAt: true } })
+  if (!g0 || g0.status !== 'ACTIVE' || !g0.isActive || g0.cancelledAt) return 0
   const p = await policyForGroup(groupId)
   const joined: string[] = []
   for (const w of waiting) {

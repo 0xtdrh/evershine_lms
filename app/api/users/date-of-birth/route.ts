@@ -26,7 +26,11 @@ export async function GET(request: NextRequest) {
     return successResponse({ dateOfBirth: day(u?.dateOfBirth ?? null) })
   }
   if (!checkPermission(session.user.role as Role, 'students', 'read')) return errors.forbidden()
-  const rows = await prisma.guardian.findMany({ where: { id: { in: ids.slice(0, 20) } }, select: { id: true, user: { select: { dateOfBirth: true } } } })
+  // hunt 18/12: only parents of children this person may see
+  const { requestPlaces } = await import('@/lib/places/server')
+  const { studentWhere } = await import('@/lib/places/rules')
+  const sw = studentWhere(await requestPlaces(session.user))
+  const rows = await prisma.guardian.findMany({ where: { id: { in: ids.slice(0, 20) }, students: { some: sw } }, select: { id: true, user: { select: { dateOfBirth: true } } } })
   return successResponse(Object.fromEntries(rows.map((g) => [g.id, day(g.user?.dateOfBirth ?? null)])))
 }
 

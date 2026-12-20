@@ -10,11 +10,13 @@ import { useEffect, useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Flag, HeartHandshake, Home as HomeIcon, Link2, Banknote, BarChart3, Inbox, LogOut, UserPlus, MoreHorizontal, Users, UsersRound, Wallet } from 'lucide-react'
+import { CalendarClock, CircleHelp, Flag, HeartHandshake, Home as HomeIcon, Link2, Banknote, BarChart3, Inbox, LogOut, UserPlus, MoreHorizontal, Users, UsersRound, Wallet } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { SCREEN_LABELS, SCREENS, type Screen } from '@/lib/partner-portal/rules'
 import { Failed, get, Loading } from './bits'
 import { MoneyScreen } from './money'
+import { HelpScreen } from './help'
+import { BellButton, NoticesScreen } from './notices'
 import { CollectScreen, OpsScreen } from './ops'
 import { RegisterScreen, ReportScreen } from './growth'
 import { GroupsScreen, HomeScreen, PeopleScreen, ReferralScreen, SeatsScreen, TodayScreen, WeekScreen, type Home } from './screens'
@@ -30,10 +32,14 @@ export function PortalShell() {
   const want = sp.get('s') as Screen | null
   const [screen, setScreen] = useState<Screen>(want && (SCREENS as readonly string[]).includes(want) ? want : 'home')
   const [more, setMore] = useState(false)
+  const [help, setHelp] = useState(sp.get('help') === '1') // S1130: help sits beside the screens, open from the header
+  const [bell, setBell] = useState(false) // ZG09: the partner's own notifications
   const home = useQuery({ queryKey: ['pp-home', as], queryFn: () => get<Home>('/api/partner-portal/home', as), retry: false })
 
   useEffect(() => { if (want && (SCREENS as readonly string[]).includes(want) && want !== screen) setScreen(want) }, [want]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (s: Screen) => {
+    setHelp(false)
+    setBell(false)
     setScreen(s)
     const q = new URLSearchParams(sp.toString())
     if (s === 'home') q.delete('s'); else q.set('s', s)
@@ -71,6 +77,8 @@ export function PortalShell() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {!h.preview && <BellButton as={as} open={bell} onClick={() => { setHelp(false); setBell(!bell) }} />}
+            <button type="button" aria-label={L('Help', 'مساعدة')} aria-pressed={help} onClick={() => { setBell(false); setHelp(!help) }} className={`flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold hover:bg-slate-100 ${help ? 'text-blue-700' : 'text-slate-600'}`}><CircleHelp className="h-4 w-4" /><span className="hidden sm:inline">{L('Help', 'مساعدة')}</span></button>
             <button type="button" onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">{locale === 'ar' ? 'EN' : 'عربي'}</button>
             {!h.preview && <button type="button" aria-label={L('Sign out', 'خروج')} onClick={() => signOut({ callbackUrl: '/login' })} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><LogOut className="h-4 w-4 rtl:rotate-180" /></button>}
           </div>
@@ -82,7 +90,7 @@ export function PortalShell() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-3xl p-4"><View as={as} go={go} home={h} /></main>
+      <main className="mx-auto max-w-3xl p-4">{bell ? <NoticesScreen as={as} /> : help ? <HelpScreen as={as} /> : <View as={as} go={go} home={h} />}</main>
 
       {more && screens.length > 5 && (
         <div className="fixed inset-0 z-10 sm:hidden" onClick={() => setMore(false)}>

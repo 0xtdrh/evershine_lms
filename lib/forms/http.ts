@@ -15,7 +15,7 @@ export async function staff(action: Action) {
 
 export function fail(e: unknown): NextResponse {
   if (e instanceof FormError) {
-    const status = e.code === 'NOT_FOUND' ? 404 : e.code === 'SIGN_IN' ? 401 : e.code === 'FORBIDDEN' ? 403 : e.code === 'DUPLICATE' || e.code === 'CLOSED' || e.code === 'STATE' ? 409 : 400
+    const status = e.code === 'NOT_FOUND' ? 404 : e.code === 'SIGN_IN' ? 401 : e.code === 'FORBIDDEN' ? 403 : e.code === 'DUPLICATE' || e.code === 'CLOSED' || e.code === 'STATE' || e.code === 'EVENT' ? 409 : 400
     const details = e.details && typeof e.details === 'object' ? Object.entries(e.details as Record<string, string>).map(([field, message]) => ({ field, message })) : undefined
     return errorResponse(e.code, e.message, status, details)
   }

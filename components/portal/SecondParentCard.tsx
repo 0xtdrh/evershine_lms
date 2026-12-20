@@ -5,6 +5,7 @@
  * and sends the one-time link on WhatsApp. Shows who already follows the children and the open invite.
  */
 
+import { waHref } from '@/lib/ui/whatsapp'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -22,7 +23,7 @@ interface Fam {
   pending: { id: string; firstName: string; role: Role; phoneEnd: string; expiresAt: string } | null
 }
 const ROLE: Record<string, [string, string]> = { FATHER: ['Father', 'الأب'], MOTHER: ['Mother', 'الأم'], OTHER: ['Guardian', 'ولي أمر'] }
-const wa = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '20')}?text=${encodeURIComponent(text)}`
+const wa = waHref
 
 export function SecondParentCard() {
   const qc = useQueryClient()

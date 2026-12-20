@@ -4,6 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import {
@@ -62,7 +63,8 @@ export async function teacherPayStatement(
   if (!teacher) return null
   const tId = teacher.id
   const teacherDefault: PayRule = { fixed: num(teacher.defaultFixedAmount), percent: num(teacher.defaultPercentOfStudentPayment), perSession: num(teacher.defaultPerSessionAmount), ...onlineFrom(teacher.defaultOnlineFixedAmount, teacher.defaultOnlinePercent, teacher.defaultOnlinePerSessionAmount, teacher.defaultOneToOnePerSession) }
-  const periods = await prisma.teacherEmployment.findMany({ where: { teacherId: tId }, select: { employer: true, kind: true, fromDate: true, toDate: true } })
+  // schools part و: the body's own instructor is never paid by TechNova
+  const periods = bodyPeriods(await prisma.teacherEmployment.findMany({ where: { teacherId: tId }, select: { employer: true, kind: true, fromDate: true, toDate: true } }), (await prisma.teacher.findUnique({ where: { id: tId }, select: { partnerId: true } }))?.partnerId)
 
   const scopeWhere: Record<string, unknown>[] = []
   if (opts.groupId) scopeWhere.push({ id: opts.groupId })

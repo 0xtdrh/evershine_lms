@@ -12,6 +12,7 @@
  * reset here, never a staff account.
  */
 
+import { publicOrigin } from '@/lib/http/origin'
 import { canSeeStudent } from '@/lib/places/server'
 import { randomInt } from 'crypto'
 import { NextRequest } from 'next/server'
@@ -40,9 +41,7 @@ const bodySchema = z.discriminatedUnion('target', [
 function siteUrl(request: NextRequest): string {
   const origin = request.headers.get('origin')
   if (origin && /^https?:\/\/[^/]+$/.test(origin)) return origin
-  const env = process.env.AUTH_URL || process.env.NEXTAUTH_URL
-  if (env) return env.replace(/\/+$/, '')
-  return new URL(request.url).origin
+  return publicOrigin(request.headers, new URL(request.url).origin, process.env)
 }
 
 /** GET — how the student and the parents sign in (login names only, never passwords) for the student page card. */

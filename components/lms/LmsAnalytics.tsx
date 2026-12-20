@@ -5,6 +5,7 @@
  * (WhatsApp to the parent, written to the contact log), hardest questions, weekly activity. Data: /api/lms/analytics.
  */
 
+import { waHref } from '@/lib/ui/whatsapp'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { useMemo, useState } from 'react'
@@ -38,10 +39,6 @@ const DAY = 86_400_000
 const ymd = (d: Date) => cairoToday(d)
 const ALL = '__all'
 const show = (v: number | null, unit = '%') => (v == null ? '—' : `${v}${unit}`)
-const waNumber = (phone: string) => {
-  const d = phone.replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, '')
-  return /^01\d{9}$/.test(d) ? `2${d}` : d
-}
 const reasonLabel = (r: Reason) => ({
   MISSED_HOMEWORK: L('Missed the last 2 homework', 'ماسلّمش آخر 2 واجب'),
   LOW_QUIZZES: L('Last 2 quizzes under the pass mark', 'آخر 2 كويز تحت درجة النجاح'),
@@ -275,7 +272,7 @@ export function LmsAnalytics() {
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   {r.guardian?.phone && (
-                    <a href={`https://wa.me/${waNumber(r.guardian.phone)}?text=${encodeURIComponent(waText(r))}`} target="_blank" rel="noopener noreferrer" onClick={() => logWhatsApp(r)}
+                    <a href={waHref(r.guardian.phone, waText(r))} target="_blank" rel="noopener noreferrer" onClick={() => logWhatsApp(r)}
                       className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
                       <MessageCircle className="h-4 w-4" /> {L('WhatsApp parent', 'واتساب لولي الأمر')}
                     </a>

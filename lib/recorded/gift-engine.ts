@@ -65,7 +65,8 @@ export async function familyGifts(guardianId: string) {
 export async function openGift(guardianId: string, personKey: string, levelId: string) {
   // hunt 8/12: two taps at the same moment = one enrolment and one gift counted
   const { withNamedLock } = await import('@/lib/db/named-lock')
-  return withNamedLock(`gift:${guardianId}:${levelId}`, () => openGiftNow(guardianId, personKey, levelId), () => { throw new RecordedError('Opening… try again in a moment · بيتفتح… جرّب كمان شوية', 409, 'BUSY') })
+  // S1326: the seat limit is for the whole course, so the lock is per course (two families at once never pass the last seat)
+  return withNamedLock(`gift:${levelId}`, () => openGiftNow(guardianId, personKey, levelId), () => { throw new RecordedError('Opening… try again in a moment · بيتفتح… جرّب كمان شوية', 409, 'BUSY') })
 }
 
 async function openGiftNow(guardianId: string, personKey: string, levelId: string) {
@@ -135,6 +136,14 @@ export async function giftRewards(guardianId?: string) {
     const grp = await prisma.studentEnrollment.findFirst({ where: { studentId: c.studentId!, classSection: { kind: KIND_RECORDED, levelId: c.levelId } }, select: { classSectionId: true } })
     const pr = grp ? await progressOf(c.studentId!, grp.classSectionId).catch(() => null) : null
     if (!pr || pr.pct < 100) continue
+    // S1326: the daily job and the family's screen may run at the same moment — only the one that claims the row makes a code
+    const claimed = await prisma.giftClaim.updateMany({ where: { id: c.id, rewardAt: null }, data: { rewardAt: new Date() } })
+    if (claimed.count !== 1) continue
+    // S1331: a gift that came from an event follows the discount of that event (its own code, message and follow-up)
+    if (c.source === 'EVENT') {
+      const r = await (await import('@/lib/events/guest-passport')).finishCourseGift(c)
+      if (r) { await prisma.giftClaim.update({ where: { id: c.id }, data: { rewardCode: r.code } }); given++; continue }
+    }
     const reward = rewardFor(course.giftRewardPercent, course.giftRewardDays, cairoToday())
     let code: string | null = null
     if (reward) {
@@ -144,7 +153,7 @@ export async function giftRewards(guardianId?: string) {
       const made = await createBatch(actor!.id, { batch: 'GIFT', count: 1, kind: 'PERCENT', value: reward.percent, duration: 'FIRST_CYCLE', scope, scopeIds: course.upsellLevelId ? [course.upsellLevelId] : [], maxUses: 1, expiresAt: reward.expiresAt, note: `Gift reward · ${c.childName ?? ''}`.slice(0, 200), unlocks: false } as never)
       code = made.codes[0] ?? null
     }
-    await prisma.giftClaim.update({ where: { id: c.id }, data: { rewardAt: new Date(), rewardCode: code } })
+    await prisma.giftClaim.update({ where: { id: c.id }, data: { rewardCode: code } })
     await crm(c.guardianId, 'GIFT_DONE', `🏁 ${code ?? ''}`)
     await notifyFamilies([c.studentId!], 'GIFT_COURSE', (s) => ({
       title: `${s.firstName} finished the gift course 🎉`, message: code && reward ? `Your code ${code}: ${reward.percent}% off until ${reward.expiresAt}` : 'Well done!',

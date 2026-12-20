@@ -10,7 +10,8 @@ import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { paymentErrorResponse, recordPayment } from '@/lib/fees/record-payment'
 import { PROOF_METHOD } from '@/lib/fees/payment-settings'
-import { errors, successResponse } from '@/lib/api-response'
+import { errorResponse, errors, successResponse } from '@/lib/api-response'
+import { proofApprovalProblem } from '@/lib/fees/proof-guard'
 import { proofActionSchema } from '@/lib/validation/accountant-fee'
 import { notifyProofDecision } from '@/lib/fees/proof-notify'
 import { withMonthLock } from '@/lib/month-close/with-lock'
@@ -37,7 +38,7 @@ async function PATCH_(
   const parsed = proofActionSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
-  const { action, remarks, paidAmount } = parsed.data
+  const { action, remarks, paidAmount, seenProofUrl } = parsed.data
 
   const existing = await prisma.feeInvoice.findUnique({
     where: { id: invoiceId },
@@ -51,6 +52,7 @@ async function PATCH_(
       paidAmount: true,
       classSectionId: true,
       proofDeclaredAmount: true,
+      proofUrl: true,
       student: { select: { campusId: true, dueAmount: true, userId: true } } 
     },
   })
@@ -63,6 +65,12 @@ async function PATCH_(
   // M0: proofs on invoices of the person's places only
   if (!(await canSeeInvoice(session.user, invoiceId))) {
     return errors.forbidden('Cannot action proof for an invoice outside your places')
+  }
+
+  // S1314: the same receipt the staff member saw, and an amount when the parent wrote none
+  if (action === 'APPROVE') {
+    const bad = proofApprovalProblem({ seenProofUrl, currentProofUrl: existing.proofUrl, paidAmount, declaredAmount: existing.proofDeclaredAmount ? Number(existing.proofDeclaredAmount) : null })
+    if (bad) return errorResponse(bad.code, bad.message, bad.status)
   }
 
   if (action === 'APPROVE' && existing.classSectionId) {

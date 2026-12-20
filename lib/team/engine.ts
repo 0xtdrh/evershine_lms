@@ -26,6 +26,7 @@ export const TEACHER_METRICS: Metric[] = [
   { key: 'attendance', dir: 'HIGH', en: 'Attendance of his groups', ar: 'حضور جروباته', unit: '%' },
   { key: 'continuing', dir: 'HIGH', en: 'Students continuing', ar: 'استمرار طلابه', unit: '%' },
   { key: 'parents', dir: 'HIGH', en: 'Parents rating', ar: 'تقييم الأهالي', unit: '/5' },
+  { key: 'events', dir: 'HIGH', en: 'Events rating', ar: 'تقييم الفعاليات', unit: '/5' },
   { key: 'faces', dir: 'HIGH', en: 'Session faces', ar: 'وشوش الحصة', unit: '' },
   { key: 'gradeHours', dir: 'LOW', en: 'Hours to grade', ar: 'ساعات التصحيح', unit: 'h' },
   { key: 'reportNotes', dir: 'HIGH', en: 'Reports with a personal note', ar: 'تقارير فيها ملاحظة شخصية', unit: '%' },
@@ -73,6 +74,7 @@ async function instructors(from: Date, to: Date) {
       attendance: p.attendance.records ? p.attendance.pct : null,
       continuing: p.renewal.answered ? p.renewal.pct : null,
       parents: p.ratings.parentsOnInstructor.count ? p.ratings.parentsOnInstructor.average : null,
+      events: p.ratings.events.count ? p.ratings.events.average : null,
       faces: p.ratings.sessionFaces.count ? p.ratings.sessionFaces.average : null,
       gradeHours: p.grading.gradedInPeriod ? p.grading.averageHours : null,
       reportNotes: p.reports.total ? p.reports.withPersonalNote : null,
@@ -90,7 +92,7 @@ async function staff(from: Date, to: Date) {
   const [crm, bookings, pays, tasks] = await Promise.all([
     prisma.crmContact.findMany({ where: { ownerId: { in: ids }, firstDueAt: range }, select: { ownerId: true, firstDueAt: true, firstContactAt: true, createdAt: true } }),
     prisma.courseBooking.groupBy({ by: ['createdById'], where: { createdById: { in: ids }, createdAt: range }, _count: { _all: true } }),
-    prisma.feePayment.groupBy({ by: ['receivedBy'], where: { receivedBy: { in: ids }, paymentDate: range }, _sum: { amount: true } }),
+    prisma.feePayment.groupBy({ by: ['receivedBy'], where: { status: 'COMPLETED', receivedBy: { in: ids }, paymentDate: range }, _sum: { amount: true } }),
     prisma.workTask.findMany({ where: { assigneeId: { in: ids }, status: 'DONE', doneAt: range }, select: { assigneeId: true, createdById: true, autoKind: true, status: true, doneAt: true, deadlineAt: true, dueDate: true } }).then((r) => r.filter((t) => !selfGiven(t))),
   ])
   const byRole = new Map<string, (Subject & { role: string })[]>()

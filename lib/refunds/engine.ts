@@ -53,8 +53,15 @@ const SPECIFICITY = ['GROUP', 'LEVEL', 'COURSE', 'TRACK', 'ONE_TO_ONE', 'RECORDE
  */
 export const PLATFORM_DEFAULT_RULE: ResolvedRule = { id: null, scopeType: 'PLATFORM', allowed: true, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED' }
 
-export async function resolveRefundRule(db: Db, ctx: GroupContext | null, opts?: { platform?: boolean }): Promise<ResolvedRule> {
+/** Events (owner 18/12): an event invoice follows its own line «EVENT»; no such line = allowed, no fee. */
+export const EVENT_DEFAULT_RULE: ResolvedRule = { id: null, scopeType: 'EVENT', allowed: true, adminFeeType: 'FIXED', adminFeeValue: 0, deductBasis: 'ATTENDED' }
+
+export async function resolveRefundRule(db: Db, ctx: GroupContext | null, opts?: { platform?: boolean; event?: boolean }): Promise<ResolvedRule> {
   const rules = await db.refundRule.findMany()
+  if (opts?.event) {
+    const e = rules.find((r) => r.scopeType === 'EVENT')
+    return e ? { id: e.id, scopeType: 'EVENT', allowed: e.allowed, adminFeeType: e.adminFeeType === 'PERCENT' ? 'PERCENT' : 'FIXED', adminFeeValue: Number(e.adminFeeValue), deductBasis: 'ATTENDED' } : EVENT_DEFAULT_RULE
+  }
   if (opts?.platform) {
     const p = rules.find((r) => r.scopeType === 'PLATFORM')
     return p ? { id: p.id, scopeType: 'PLATFORM', allowed: p.allowed, adminFeeType: p.adminFeeType === 'PERCENT' ? 'PERCENT' : 'FIXED', adminFeeValue: Number(p.adminFeeValue), deductBasis: 'ATTENDED' } : PLATFORM_DEFAULT_RULE
@@ -148,6 +155,11 @@ export async function isPlatformFeeInvoice(db: Db, invoiceId: string): Promise<b
   return platform === ids.length
 }
 
+/** Events: the invoice of an event booking. */
+export async function isEventInvoice(db: Db, invoiceId: string): Promise<boolean> {
+  return (await db.eventBooking.count({ where: { invoiceId } })) > 0
+}
+
 export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise<RefundSuggestion | null> {
   const inv = await db.feeInvoice.findUnique({
     where: { id: invoiceId },
@@ -159,7 +171,8 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
   })
   if (!inv) return null
   const ctx = inv.classSectionId ? await groupContext(db, inv.classSectionId) : null
-  const rule = await resolveRefundRule(db, ctx, { platform: !inv.classSectionId && (await isPlatformFeeInvoice(db, inv.id)) })
+  const event = !inv.classSectionId && (await isEventInvoice(db, inv.id))
+  const rule = await resolveRefundRule(db, ctx, { event, platform: !inv.classSectionId && !event && (await isPlatformFeeInvoice(db, inv.id)) })
   const netPaid = round2(Number(inv.paidAmount) - Number(inv.refundedAmount))
   const pendingAgg = await db.refund.aggregate({ where: { invoiceId, status: 'PENDING' }, _sum: { amount: true } })
   const pending = round2(Number(pendingAgg._sum.amount ?? 0))
@@ -208,7 +221,22 @@ export const canApproveRefunds = (role: string) => checkPermission(role as never
 
 export type RefundOutcome = { ok: true; refundId: string; status: string; refundNumber: string | null } | { ok: false; status: number; message: string }
 
+/** S1319 (owner 18/12): what may go back as CASH = real money paid on the invoice (staff / proof / online) minus cash already
+ * given back. Money the wallet paid (referral reward, bonus, old refund credit, top-ups) goes back to the wallet only; the
+ * real part can then leave through a normal withdrawal, which never lets the reward out. */
+export async function cashRefundable(invoiceId: string, db: Db = prisma): Promise<number> {
+  const [real, cash] = await Promise.all([
+    db.feePayment.aggregate({ where: { invoiceId, status: 'COMPLETED', source: { not: 'WALLET' } }, _sum: { amount: true } }),
+    db.refund.aggregate({ where: { invoiceId, status: 'APPROVED', method: 'CASH' }, _sum: { amount: true } }),
+  ])
+  return Math.max(0, round2(Number(real._sum.amount ?? 0) - Number(cash._sum.amount ?? 0)))
+}
+
+const cashTooMuch = (max: number) => `Only ${max} EGP of this invoice was paid in real money and can go back as cash; the rest was paid from the wallet and goes back to the wallet · المسموح يرجع كاش ${max} جنيه بس (اللي اتدفع فلوس فعلاً)، والباقي اتدفع من المحفظة ويرجع للمحفظة`
+
 export async function requestRefund(input: {
+  /** the whole event was cancelled by TechNova: the money goes back whatever the refund rules say */
+  ignoreRule?: boolean
   invoiceId: string
   amount: number
   method: 'CASH' | 'WALLET'
@@ -220,11 +248,15 @@ export async function requestRefund(input: {
 }): Promise<RefundOutcome> {
   const s = await suggestRefund(input.invoiceId)
   if (!s) return { ok: false, status: 404, message: 'Invoice not found' }
-  if (!s.allowed) return { ok: false, status: 403, message: 'Refunds are not allowed for this group (refund rules)' }
+  if (!s.allowed && !input.ignoreRule) return { ok: false, status: 403, message: 'Refunds are not allowed for this group (refund rules)' }
   const amount = round2(input.amount)
   if (!(amount > 0)) return { ok: false, status: 400, message: 'The amount must be more than zero' }
   if (amount > s.maxRefundable + 0.001) return { ok: false, status: 400, message: `The most that can be refunded is ${s.maxRefundable} EGP` }
   if (input.method === 'CASH' && !input.payoutMethod) return { ok: false, status: 400, message: 'Choose how the money is given back' }
+  if (input.method === 'CASH') {
+    const max = await cashRefundable(s.invoiceId)
+    if (amount > max + 0.001) return { ok: false, status: 400, message: cashTooMuch(max) }
+  }
 
   const refund = await prisma.refund.create({
     data: {
@@ -262,6 +294,7 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
       const amount = Number(r.amount)
       const netPaid = Number(inv.paidAmount) - Number(inv.refundedAmount)
       if (amount > netPaid + 0.001) throw new RefundError(409, 'The invoice no longer has that much paid on it')
+      if (r.method === 'CASH') { const max = await cashRefundable(r.invoiceId, tx); if (amount > max + 0.001) throw new RefundError(409, cashTooMuch(max)) } // S1319
 
       // Guarded update: refundedAmount must still be what we read.
       const upd = await tx.feeInvoice.updateMany({
@@ -291,7 +324,7 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
       await tx.student.update({ where: { id: r.studentId }, data: { paidAmount: Math.max(0, Number(st?.paidAmount ?? 0) - amount) } })
       if (r.withdrawStudent && inv.classSectionId) {
         await tx.studentEnrollment.updateMany({
-          where: { studentId: r.studentId, classSectionId: inv.classSectionId, status: 'ACTIVE' },
+          where: { studentId: r.studentId, classSectionId: inv.classSectionId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, // hunt 18/12: a held seat is let go too
           data: { status: 'WITHDRAWN', withdrawalReason: 'REFUND' },
         })
       }

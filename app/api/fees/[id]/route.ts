@@ -157,6 +157,10 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
   if (input.status === 'CANCELLED' && paidAmount > 0) {
     return errors.conflict('Paid or partially paid invoices cannot be cancelled')
   }
+  // hunt 18/12: a paid / part-paid invoice never goes back to «issued» by hand (reports and lesson locks read it as unpaid)
+  if (input.status === 'ISSUED' && paidAmount > 0 && invoice.status !== 'ISSUED') {
+    return errors.conflict('Money was paid on this invoice: it cannot go back to «issued» · الفاتورة دي عليها فلوس: ماينفعش ترجع «صادرة»')
+  }
   if (invoice.status === 'CANCELLED' && hasFinancialEdits && input.status !== 'ISSUED') {
     return errors.conflict('Reissue the cancelled invoice before editing it')
   }

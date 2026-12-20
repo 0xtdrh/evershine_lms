@@ -337,7 +337,7 @@ export async function countBoxes(user: Who) {
 
 export async function expenseCategories(includeHidden = false) {
   if (!(await prisma.expenseCategoryDef.count())) {
-    await prisma.expenseCategoryDef.createMany({ data: DEFAULT_EXPENSE_CATEGORIES.map((c, i) => ({ ...c, sortOrder: i })), skipDuplicates: true })
+    await prisma.expenseCategoryDef.createMany({ data: DEFAULT_EXPENSE_CATEGORIES.map((c, i) => ({ ...c, sortOrder: i })), skipDuplicates: true }).catch(() => undefined) // two first visits together: the other one plants them
   }
   return prisma.expenseCategoryDef.findMany({ where: includeHidden ? {} : { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }] })
 }

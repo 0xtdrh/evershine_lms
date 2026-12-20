@@ -152,13 +152,13 @@ export default function AgreementsPage() {
       <AdmissionRulesEditor canEdit={canEdit} />
       <p className="text-xs text-slate-500">{L('Public policies (ticked "Public page") are at', 'السياسات العامة (اللي عليها «صفحة عامة») موجودة على')} <a className="text-indigo-700 hover:underline" href="/policies" target="_blank" rel="noopener">/policies</a> {L('— no login needed (Paymob asks for the refund policy and the terms on the website).', '— من غير تسجيل دخول (Paymob بيطلب سياسة الاسترداد والشروط على الموقع).')}</p>
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] sm:max-w-4xl overflow-y-auto">
           <DialogHeader><DialogTitle>{edit === 'new' ? L('New agreement', 'اتفاقية جديدة') : L('Edit agreement', 'عدّل الاتفاقية')}</DialogTitle></DialogHeader>
           {edit && <Editor a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} takenKeys={(data ?? []).map((x) => x.key)} />}
         </DialogContent>
       </Dialog>
       <Dialog open={!!status} onOpenChange={(o) => { if (!o) setStatus(null) }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader><DialogTitle>{L('Who accepted the current version', 'مين وافق على النسخة الحالية')}</DialogTitle></DialogHeader>
           {status && <StatusView id={status} canRemind={canEdit} />}
         </DialogContent>

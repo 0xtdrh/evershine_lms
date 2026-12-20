@@ -42,7 +42,7 @@ export async function invoiceDueRemindersJob() {
   const day = plusDays(cairoToday(), DUE_SOON_DAYS)
   const from = new Date(`${day}T00:00:00Z`), to = new Date(`${plusDays(day, 1)}T00:00:00Z`)
   const open = await prisma.feeInvoice.findMany({
-    where: { status: { in: OPEN as never[] }, dueDate: { gte: from, lt: to }, refundedAmount: 0 } as never,
+    where: { status: { in: OPEN as never[] }, dueDate: { gte: from, lt: to }, refundedAmount: 0, paidAtPartner: false } as never,
     select: { id: true, studentId: true, totalAmount: true, paidAmount: true },
     take: 3000,
   })

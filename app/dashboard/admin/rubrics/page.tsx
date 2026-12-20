@@ -131,7 +131,7 @@ export default function RubricsPage() {
         </div>
       )}
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] sm:max-w-5xl overflow-y-auto">
           <DialogHeader><DialogTitle>{edit?.id ? L('Edit rubric', 'تعديل الجدول') : L('New rubric', 'جدول جديد')}</DialogTitle></DialogHeader>
           {edit && <Editor start={edit} courses={courses} onClose={() => setEdit(null)} />}
         </DialogContent>

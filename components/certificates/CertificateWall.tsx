@@ -3,7 +3,8 @@
  * S708 (owner 11/12): «حائط الشهادات» — every open certificate of the student in one place, on the profile (tab
  * «إنجازاتي»). Parent / student only (the same /api/certificates/mine rules: revealed + paid; waiting ones show as «جاية»).
  */
-import { certTitleIn } from '@/lib/certificates/title'
+import { certTitleIn, isPaper } from '@/lib/certificates/title'
+import { ShareMoment } from '@/components/portal/ShareMoment'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Award } from 'lucide-react'
@@ -12,15 +13,16 @@ import { L } from '@/lib/i18n/client'
 
 interface Cert { id: string; title: string; certificateNumber: string; issuedDate: string; isRevealed: boolean; lockedUntilPaid?: boolean }
 
-export function CertificateWall({ studentId, asParent }: { studentId: string; asParent: boolean }) {
+export function CertificateWall({ studentId, asParent, childName }: { studentId: string; asParent: boolean; childName?: string }) {
   const q = useQuery({
     queryKey: ['my-certificates', asParent ? studentId : 'self'],
     queryFn: () => fetchApi<Cert[]>(asParent ? `/api/certificates/mine?studentId=${studentId}` : '/api/certificates/mine'),
     enabled: !!studentId, retry: false,
   })
-  const list = q.data ?? []
+  const list = (q.data ?? []).filter((c) => !isPaper(c.title)) // S1349: papers are on the certificates page, in their own part
   if (q.isError || (!q.isLoading && !list.length)) return null
   const open = list.filter((c) => c.isRevealed)
+  const proud = open[0]
   const coming = list.length - open.length
   return (
     <section className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4" data-testid="certificate-wall">
@@ -42,6 +44,8 @@ export function CertificateWall({ studentId, asParent }: { studentId: string; as
           </div>
         ) : null}
       </div>
+      {/* S1291: the newest certificate → «send it to a friend» with the family's referral link (parents only) */}
+      {asParent && childName && proud ? <ShareMoment moment="CERTIFICATE" child={childName} what={certTitleIn(proud.title, L('en', 'ar') as 'en' | 'ar')} className="mt-3 w-full" /> : null}
     </section>
   )
 }

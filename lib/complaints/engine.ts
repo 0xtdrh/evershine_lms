@@ -23,7 +23,7 @@ import { DEADLINE_KINDS, SUPPORT_KINDS, supportStats, mergeSupportSettings, whoT
 
 /** S142: the old three + the support request types (TECH / MONEY / ADMIN). */
 export const COMPLAINT_KINDS = SUPPORT_KINDS
-export const COMPLAINT_TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'OTHER'] as const
+export const COMPLAINT_TOPICS = ['INSTRUCTOR', 'SCHEDULE', 'PAYMENT', 'PLACE', 'SESSION', 'EVENT', 'OTHER'] as const
 export const COMPLAINT_STATUSES = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const
 export type ComplaintKind = SupportKind
 export type ComplaintTopic = (typeof COMPLAINT_TOPICS)[number]
@@ -116,7 +116,7 @@ export async function createComplaint(input: {
     await prisma.complaintReply.create({ data: { complaintId: created.id, authorId: input.recordedById, authorRole: 'STAFF', body: 'Recorded by staff from a phone call / visit.', internal: true } })
   }
   // S142: the place's secretaries (else every handler) + the type's responsible people (else the branch managers)
-  const tell = whoToTell({ handlers: await handlersOf(campusId), supervisorIds: typeSetting.supervisorIds, managerIds: await managerUserIds(campusId), exclude: input.recordedById })
+  const tell = whoToTell({ handlers: await handlersOf(campusId), supervisorIds: await (await import('@/lib/users/active')).activeUserIds(typeSetting.supervisorIds) /* S1325: stopped supervisors → the branch managers */, managerIds: await managerUserIds(campusId), exclude: input.recordedById })
   await notifyUsers(tell, 'COMPLAINT_NEW', {
     title: `New ${KIND_LABEL[input.kind]} ${created.number ?? ''}`.trim(),
     titleAr: `${KIND_LABEL_AR[input.kind]} جديد${['COMPLAINT', 'PRAISE'].includes(input.kind) ? 'ة' : ''} ${created.number ?? ''}`.trim(),

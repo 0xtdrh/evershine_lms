@@ -52,7 +52,12 @@ export function PartnerStatements({ p, perms, owner = false }: { p: PartnerDetai
   const [campusId, setCampusId] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const refresh = () => qc.invalidateQueries({ queryKey: ['partner-statements', p.id] })
-  const range = (() => { const [y, m] = month.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` } })()
+  // schools part د (17/12): a term deal's terms can be picked instead of a month (their dates fill the statement)
+  const { data: deals = [] } = useQuery({ queryKey: ['partner-deals', p.id], queryFn: () => fetchApi<{ id: string; title: string; period: string; isActive: boolean; terms?: { name: string; from: string; to: string }[] | null }[]>(`/api/partners/${p.id}/deals`) })
+  const terms = deals.filter((d) => d.isActive && d.period === 'TERM').flatMap((d) => (d.terms ?? []).map((t) => ({ key: `${d.id}:${t.from}`, label: `${t.name} (${d.title})`, from: t.from, to: t.to })))
+  const [term, setTerm] = useState('')
+  const picked = terms.find((t) => t.key === term)
+  const range = picked ? { from: picked.from, to: picked.to } : (() => { const [y, m] = month.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` } })()
   const make = useMutation({
     mutationFn: () => fetchApi<{ id: string }>(`/api/partners/${p.id}/statements`, { method: 'POST', body: JSON.stringify({ campusId: campusId || null, ...range }) }),
     onSuccess: (r) => { notify.success(L('Statement made (draft)', 'الكشف اتعمل (مسودة)')); setOpen(r.id); refresh() },
@@ -64,7 +69,16 @@ export function PartnerStatements({ p, perms, owner = false }: { p: PartnerDetai
       <PartnerMoneyPanel partnerId={p.id} canApprove={perms.approve} canCreate={perms.create} owner={owner} />
       {perms.create && (
         <div className="flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
-          <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><MonthInput className="h-9 w-40" value={month} onChange={setMonth} /></div>
+          {terms.length > 0 && (
+            <div className="space-y-1"><Label className="text-xs">{L('For', 'عن')}</Label>
+              <select className="h-9 rounded-md border border-slate-200 bg-white px-2" value={term} onChange={(e) => setTerm(e.target.value)} data-testid="statement-term">
+                <option value="">{L('A month', 'شهر')}</option>
+                {terms.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+              </select>
+            </div>
+          )}
+          {!picked && <div className="space-y-1"><Label className="text-xs">{L('Month', 'الشهر')}</Label><MonthInput className="h-9 w-40" value={month} onChange={setMonth} max={cairoToday().slice(0, 7)} /* ZG05 test: no statement for a month that has not come */ /></div>}
+          {picked && <p className="pb-2 text-xs text-slate-600">{L(`${shortDay(picked.from, false)} → ${shortDay(picked.to, false)}`, `من ${shortDay(picked.from, true)} لحد ${shortDay(picked.to, true)}`)}</p>}
           <div className="space-y-1"><Label className="text-xs">{L('Place', 'المكان')}</Label>
             <select className="h-9 rounded-md border border-slate-200 bg-white px-2" value={campusId} onChange={(e) => setCampusId(e.target.value)}>
               <option value="">{L('All places (one statement)', 'كل الأماكن (كشف واحد)')}</option>

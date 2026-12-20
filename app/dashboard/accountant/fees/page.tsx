@@ -15,7 +15,7 @@ import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
+import { ApiError, fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { formatMoneyL as formatCurrency } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -538,6 +538,7 @@ interface PendingProofInvoice {
   paidAmount: string | number
   status: string
   proofUrl: string | null
+  proofDeclaredAmount?: string | number | null
   proofRemarks: string | null
   proofUploadedAt: string | null
   proofStatus: string | null
@@ -568,12 +569,12 @@ function PaymentProofsTab() {
   })
 
   const actionMutation = useMutation({
-    mutationFn: async ({ invoiceId, action, remarks, paidAmount }: {
-      invoiceId: string; action: string; remarks?: string; paidAmount?: number
+    mutationFn: async ({ invoiceId, action, remarks, paidAmount, seenProofUrl }: {
+      invoiceId: string; action: string; remarks?: string; paidAmount?: number; seenProofUrl?: string
     }) =>
       fetchApi<{ paymentId?: string; receiptNumber?: string } | null>(`/api/accountant/fees/invoices/${invoiceId}/proof`, {
         method: 'PATCH',
-        body: JSON.stringify({ action, remarks, paidAmount }),
+        body: JSON.stringify({ action, remarks, paidAmount, seenProofUrl }),
       }),
     onSuccess: (res) => {
       if (actionType === 'APPROVE' && res?.paymentId) {
@@ -589,7 +590,11 @@ function PaymentProofsTab() {
       setPaidAmountStr('')
       qc.invalidateQueries({ queryKey: ['accountant-pending-proofs'] })
     },
-    onError: (e: Error) => notify.error(e.message),
+    onError: (e: Error) => {
+      notify.error(e.message)
+      // S1347: the receipt changed meanwhile → close the window and load the new picture (pressing again could never work)
+      if (e instanceof ApiError && e.code === 'PROOF_CHANGED') { setSelectedProof(null); setPaidAmountStr(''); void qc.invalidateQueries({ queryKey: ['accountant-pending-proofs'] }) }
+    },
   })
 
   // S110: search + branch + «oldest first / waiting 2+ days» on the proofs queue
@@ -611,11 +616,17 @@ function PaymentProofsTab() {
       return
     }
     const paidNum = paidAmountStr ? parseFloat(paidAmountStr) : undefined
+    // S1314: the amount on the receipt is needed when the parent did not write one
+    if (actionType === 'APPROVE' && !(paidNum && paidNum > 0) && !Number(selectedProof.proofDeclaredAmount ?? 0)) {
+      notify.error(L('Write the amount on the receipt', 'اكتب المبلغ اللي في الإيصال'))
+      return
+    }
     actionMutation.mutate({
       invoiceId: selectedProof.id,
       action: actionType,
       remarks: actionRemarks.trim() || undefined,
       paidAmount: paidNum && paidNum > 0 ? paidNum : undefined,
+      seenProofUrl: selectedProof.proofUrl ?? undefined,
     })
   }
 
@@ -629,7 +640,7 @@ function PaymentProofsTab() {
           <CardDescription>
             {L('Review uploaded payment receipts. Approve with exact amount or reject with reason.', 'راجع الإيصالات اللي الأهالي رفعوها: وافق بالمبلغ اللي وصل فعلًا، أو ارفض بسبب.')}
             {pendingList.length > 0 && (
-              <Badge variant="destructive" className="ms-2">{pendingList.length} {L('pending', 'مستني')}</Badge>
+              <Badge variant="destructive" className="ms-2 !text-white">{pendingList.length} {L('pending', 'مستني')}</Badge>
             )}
           </CardDescription>
         </CardHeader>
@@ -668,7 +679,7 @@ function PaymentProofsTab() {
                           {inv.student.firstName} {inv.student.lastName}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {inv.student.registrationNumber} · {inv.student.class?.name ?? 'N/A'} · {inv.student.campus.name}
+                          {[inv.student.registrationNumber, inv.student.class?.name, inv.student.campus.name].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                       <Badge variant="outline" className="text-amber-700 border-amber-300 text-[10px]">
@@ -733,7 +744,9 @@ function PaymentProofsTab() {
                         onClick={() => {
                           setSelectedProof(inv)
                           setActionType('APPROVE')
-                          setPaidAmountStr(String(remaining))
+                          // S1344 (browser test 19/12): never the whole balance by itself — what the parent wrote, else empty (it must be typed)
+                          const wrote = Number(inv.proofDeclaredAmount ?? 0)
+                          setPaidAmountStr(wrote > 0 ? String(Math.min(wrote, remaining)) : '')
                         }}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" /> {L('Approve', 'موافقة')}
@@ -803,7 +816,9 @@ function PaymentProofsTab() {
                   max={Number(selectedProof.totalAmount) - Number(selectedProof.paidAmount)}
                 />
                 <p className="text-[11px] text-slate-500">
-                  {L('Leave as full amount for complete payment. Enter lesser amount for partial payment.', 'سيبه بالمبلغ كله لو وصل كامل، أو اكتب أقل لو وصل جزء.')}
+                  {Number(selectedProof.proofDeclaredAmount ?? 0) > 0
+                    ? L(`The parent wrote ${Number(selectedProof.proofDeclaredAmount)} EGP — leave it blank to use it, or write what really arrived.`, `ولي الأمر كتب ${Number(selectedProof.proofDeclaredAmount)} ج.م — سيبه فاضي ويتاخد، أو اكتب اللي وصل فعلًا.`)
+                    : L('Required: the parent wrote no amount — write what is on the receipt.', 'لازم: ولي الأمر ماكتبش مبلغ — اكتب اللي في الإيصال.')}
                 </p>
               </div>
             )}

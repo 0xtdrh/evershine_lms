@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const dueInvoices = await prisma.feeInvoice.findMany({
     where: {
       status: { in: ['ISSUED', 'PARTIALLY_PAID'] },
-      dueDate: { lt: now },
+      dueDate: { lt: now }, paidAtPartner: false /* schools part هـ: paid at the school, never «overdue» from us */,
     },
     select: { id: true, studentId: true },
   })

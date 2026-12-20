@@ -5,6 +5,7 @@
  * Content: lib/site/content.ts (two languages, every element can be hidden; examples only in the preview).
  */
 
+import { certTitleIn } from '@/lib/certificates/title'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { CourseMedia } from './CourseMedia'
 import { BADGE_TEXT } from '@/lib/site/course-page'
@@ -789,7 +790,7 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                     {r && r.detailed ? (
                       <dl>
                         <div><dt>{r.holder === 'STAFF' ? (locale === 'ar' ? 'اسم المدرب' : 'Instructor') : (locale === 'ar' ? 'اسم الطالب' : 'Student')}</dt><dd>{r.studentName}</dd></div>
-                        <div><dt>{locale === 'ar' ? 'الشهادة' : 'Certificate'}</dt><dd>{r.title}</dd></div>
+                        <div><dt>{locale === 'ar' ? 'الشهادة' : 'Certificate'}</dt><dd>{certTitleIn(r.title ?? '', locale === 'ar' ? 'ar' : 'en')}</dd></div>
                         {r.courseName ? <div><dt>{locale === 'ar' ? 'الكورس' : 'Course'}</dt><dd>{r.courseName}{r.levelName ? ` — ${r.levelName}` : ''}</dd></div> : null}
                         <div><dt>{locale === 'ar' ? 'تاريخ الإصدار' : 'Issued on'}</dt><dd>{date}</dd></div>
                       </dl>

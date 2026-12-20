@@ -60,8 +60,10 @@ function notFound(msg: string): string | null {
 function pickSide(msg: string, lang: Lang): string | null {
   const parts = msg.split(' · ')
   if (parts.length < 2) return null
-  const ar = parts.filter((p) => ARABIC.test(p))
-  const en = parts.filter((p) => !ARABIC.test(p))
+  // ZG03 test (18/12): a name between «» (an Arabic programme name inside the English side) does not decide the side's language
+  const isAr = (p: string) => { const bare = p.replace(/«[^»]*»/g, ''); return /[A-Za-z\u0600-\u06FF]/.test(bare) ? ARABIC.test(bare) : ARABIC.test(p) }
+  const ar = parts.filter((p) => isAr(p))
+  const en = parts.filter((p) => !isAr(p))
   // a real pair: both languages present and the English side is a sentence, not a label like "Explorer 1 A"
   // final test 12/12 (WK14): a short server pair «Write why · اكتب السبب» (English FIRST, 2–3 plain words, no digits) is a message too
   const shortPair = parts.length === 2 && !ARABIC.test(parts[0]) && /^[A-Za-z][A-Za-z' ,.!?-]*$/.test(parts[0].trim()) && parts[0].trim().split(/\s+/).length >= 2

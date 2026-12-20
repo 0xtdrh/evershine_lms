@@ -25,7 +25,7 @@ import { nextMonthName } from './next-name'
 
 
 export const bodySchema = z.object({
-  continuingStudentIds: z.array(z.string()).default([]),
+  continuingStudentIds: z.array(z.string()).default([]).transform((a) => [...new Set(a)]), // hunt 18/12: the same id twice broke the loop half way
   className: z.string().min(1).max(50).optional(),
   sectionName: z.string().min(1).max(10).optional(),
   /** a02 M3 One-to-One: its month has passed; the sessions not used go on to the next cycle */
@@ -128,10 +128,18 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   // group-specific pay override.
   const currentOffering = await findGroupInstructorOffering(id, activeYear.id)
 
+  // S1315: a close that stopped half-way (time limit, a crash) already made the next group — continue from it: no second
+  // group, no second enrolment / invoice for a student who already has one there.
+  const resumed = group.advancedToId
+    ? await prisma.classSection.findFirst({ where: { id: group.advancedToId, isActive: true, levelId: nextLevel.id } })
+    : null
+
   // Guarantee a unique (campus, batch, shift, className, sectionName)
   // combination regardless of why a collision might happen — check first,
   // and add a growing suffix until it's free, instead of hoping the
   // computed name is unique.
+  const newGroup = resumed ?? await makeNextGroup()
+  async function makeNextGroup() {
   const baseClassName = (parsed.data.className ?? (isOneToOne ? await oneToOneNextName(id, nextLevel.name, group.className) : nextMonthName(group.className, nextLevel.name, nextCycleNumber))).slice(0, 50)
   const sectionName = parsed.data.sectionName ?? group.sectionName
   let finalClassName = baseClassName
@@ -146,7 +154,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
     suffix++
   }
 
-  const newGroup = await prisma.classSection.create({
+  const made = await prisma.classSection.create({
     data: {
       campusId: group.campusId,
       batchId: group.batchId,
@@ -173,6 +181,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       programmeId: group.programmeId,
       intensive: group.intensive,
       familyBilled: group.familyBilled,
+      payTo: group.payTo,
       familyMessages: group.familyMessages,
       unnamedHeadcount: group.unnamedHeadcount,
       // final test 15–20/11: the next month kept losing the group's own settings — the size limit (a full 6-seat group
@@ -186,14 +195,20 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       // LMS L2: the next month of the SAME level keeps reading the same curriculum version and the same way of
       // opening lessons; a new level starts fresh (pinned to its newest published version when it starts).
       ...(nextLevel.id === group.levelId && { curriculumEditionId: group.curriculumEditionId, lessonUnlockMode: group.lessonUnlockMode }),
-      ...(isOneToOne && (await oneToOneCarry(group, nextLevel, carrying ? await sessionsToCarry(id) : 0))),
+      ...(isOneToOne && (await oneToOneCarry(group!, nextLevel, carrying ? await sessionsToCarry(id) : 0))),
     },
   })
+  // S1315: written at once, so a stopped close continues from this group
+  await prisma.classSection.update({ where: { id }, data: { advancedToId: made.id } })
+  return made
+  }
 
   // final test 20/11: the group's own entry / minimum policy and its written rules belong to the group, not to one month
-  await carryGroupScoped(group.id, newGroup.id).catch((e) => console.error('[ADVANCE] group policy / rules not carried', e))
+  if (!resumed) await carryGroupScoped(group.id, newGroup.id).catch((e) => console.error('[ADVANCE] group policy / rules not carried', e))
 
-  if (currentOffering?.teacherId) {
+  // hunt 18/12: a stopped instructor is never copied onto the next month (the new group shows «no instructor» instead)
+  const carryTeacher = currentOffering?.teacherId ? (await prisma.teacher.findUnique({ where: { id: currentOffering.teacherId }, select: { isActive: true } }))?.isActive !== false : false
+  if (currentOffering?.teacherId && carryTeacher && !resumed) {
     await prisma.subjectOffering.create({
       data: {
         academicYearId: activeYear.id,
@@ -215,7 +230,8 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   // the month starts and the seat is filled meanwhile). lib/groups/gathering.ts
   const gathering = await import('./gathering')
   const { plan, min } = isOneToOne ? { plan: 'NORMAL' as const, min: null } : await gathering.planMonthEnd(newGroup.id, parsed.data.continuingStudentIds.length, newGroup.unnamedHeadcount)
-  if (plan !== 'NORMAL') await gathering.openGathering({ groupId: newGroup.id, campusId: newGroup.campusId, levelId: nextLevel.id, min: min!, count: parsed.data.continuingStudentIds.length, plan })
+  const gatheringOpen = resumed ? await prisma.groupGathering.count({ where: { groupId: newGroup.id } }) : 0
+  if (plan !== 'NORMAL' && !gatheringOpen) await gathering.openGathering({ groupId: newGroup.id, campusId: newGroup.campusId, levelId: nextLevel.id, min: min!, count: parsed.data.continuingStudentIds.length, plan })
 
   // Discounts follow the group into its next cycle (each cycle is a new group):
   // group-wide ones move to the new group; a student's discount for this group
@@ -236,7 +252,9 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
 
   let rollSeed = 1000
   for (const studentId of parsed.data.continuingStudentIds) {
-    await prisma.studentEnrollment.create({
+    // S1315: a resumed close skips what the first run already did for this student
+    const already = resumed ? await prisma.studentEnrollment.findFirst({ where: { studentId, classSectionId: newGroup.id }, select: { id: true } }) : null
+    if (!already) await prisma.studentEnrollment.create({
       data: {
         studentId,
         academicYearId: activeYear.id,
@@ -246,6 +264,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       },
     })
     if (plan === 'HOLD') continue // billed when the group is complete (closeGathering)
+    if (resumed && (await prisma.feeInvoice.count({ where: { studentId, classSectionId: newGroup.id, status: { not: 'CANCELLED' } } }))) continue
     await createCycleInvoice({
       studentId,
       classSectionId: newGroup.id,
@@ -277,7 +296,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
   // 14/12: who waited for this full group waits for its next month
   await followQueue(id).catch((e) => console.error('[ADVANCE] its waiting list', e))
 
-  return successResponse({ action: cycleLogType, newGroupId: newGroup.id, ...(plan !== 'NORMAL' && { gathering: plan }) })
+  return successResponse({ action: cycleLogType, newGroupId: newGroup.id, ...(plan !== 'NORMAL' && { gathering: plan }), ...(resumed && { resumed: true }) })
 }
 
 /** Copies the rows made for this one group (GROUP scope): its entry / minimum policy and its written group rules. */

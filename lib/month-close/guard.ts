@@ -67,6 +67,12 @@ async function campusesOf(model: string, r: Row): Promise<(string | null)[]> {
     case 'WalletTopUp': case 'WalletWithdrawal': return [await studentCampus(idOf(r, 'studentId'))]
     case 'MoneyTransfer': return [await accountCampus(idOf(r, 'fromAccountId')), await accountCampus(idOf(r, 'toAccountId'))]
     case 'CashCount': return [await accountCampus(idOf(r, 'accountId'))]
+    case 'GroupSessionLog': return [await groupCampus(idOf(r, 'classSectionId'))]
+    case 'EnrollmentAttendanceRecord': {
+      const eid = idOf(r, 'studentEnrollmentId')
+      if (!eid || !reader) return [null]
+      return [await groupCampus((await reader.studentEnrollment.findUnique({ where: { id: eid }, select: { classSectionId: true } }))?.classSectionId ?? null)]
+    }
     case 'PartnerStatementPayment': {
       const sid = idOf(r, 'statementId')
       if (!sid || !reader) return []
@@ -103,6 +109,18 @@ export async function closedMonthMessage(model: keyof typeof GUARDED, row: Row):
 
 type Op = { model?: string; operation: string; args: unknown; query: (a: unknown) => Promise<unknown> }
 
+/** A unique-key `where` of update / upsert may use a compound key (`studentEnrollmentId_attendanceDate: { … }`), which
+ * findMany does not accept: it is spread into its plain fields (S1316, attendance is saved that way). */
+export function flatWhere(where: Row | undefined): Row {
+  const out: Row = {}
+  for (const [k, v] of Object.entries(where ?? {})) {
+    const compound = /^[a-z][A-Za-z0-9]*(_[a-z][A-Za-z0-9]*)+$/.test(k) && v !== null && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v)
+    if (compound && k.split('_').every((f) => f in (v as Row))) Object.assign(out, v as Row)
+    else out[k] = v
+  }
+  return out
+}
+
 async function guarded({ model, operation, args, query }: Op): Promise<unknown> {
   const rule = model ? GUARDED[model] : undefined
   if (!model || !rule) return query(args)
@@ -114,7 +132,7 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
   // rows that are old enough to be in a closed month (a newer row can never be)
   const oldRows = async (where: Row | undefined) => {
     const or = rule.dates.map((f) => ({ [f]: { lte: end } }))
-    return delegate.findMany({ where: { AND: [where ?? {}, { OR: or }] }, take: 500 })
+    return delegate.findMany({ where: { AND: [flatWhere(where), { OR: or }] }, take: 500 })
   }
 
   switch (operation) {
@@ -132,13 +150,13 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
       // invoices are updated all the time by payments / refunds: no extra read for them
       if (rule.createDeleteOnly && operation !== 'upsert') break
       const before = await oldRows(a.where)
-      if (operation === 'upsert' && !before.length && !(await delegate.findMany({ where: a.where ?? {}, take: 1 })).length) await check(model, (a.create ?? {}) as Row, all)
+      if (operation === 'upsert' && !before.length && !(await delegate.findMany({ where: flatWhere(a.where), take: 1 })).length) await check(model, (a.create ?? {}) as Row, all)
       if (rule.createDeleteOnly) break
       for (const r of before) if (touchesClosedFields(model, data, r)) await check(model, r, all)
       // moving a row INTO a closed month (e.g. changing an expense's date back)
       const newYm = rule.dates.some((f) => data[f] !== undefined) ? rowYm(model, data) : null
       if (newYm && all.some((l) => l.ym === newYm)) {
-        const rows = await delegate.findMany({ where: a.where ?? {}, take: 500 })
+        const rows = await delegate.findMany({ where: flatWhere(a.where), take: 500 })
         for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data }, all)
       }
       break

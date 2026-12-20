@@ -41,6 +41,8 @@ export function narrow(p: Places, selected: string | null | undefined): Places {
 }
 
 export const allowsCampus = (p: Places, campusId: string | null | undefined) => p.all || (!!campusId && p.campusIds.includes(campusId))
+/** hunt 18/12: a WHOLE place (every student / money / codes of it) — never for someone limited to groups (instructors). */
+export const wholeCampus = (p: Places, campusId: string | null | undefined) => !p.onlyGroups && allowsCampus(p, campusId)
 export const allowsGroup = (p: Places, g: { id: string; campusId: string }) =>
   p.onlyGroups ? p.onlyGroups.includes(g.id) : p.all || p.campusIds.includes(g.campusId) || p.groupIds.includes(g.id)
 

@@ -129,6 +129,8 @@ export const teacherQuerySchema = z.object({
   search: z.string().trim().optional(),
   campusId: z.string().cuid().optional(),
   batchId: z.string().cuid().optional(),
+  /** S1118: '1' = only TechNova's own instructors (no partner body teachers) — salary screens */
+  ours: z.enum(['1']).optional(),
   isActive: z
     .string()
     .optional()

@@ -11,6 +11,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import type { Places } from '@/lib/places/rules'
 import { businessGrowth } from '@/lib/business/engine'
 import { familiesHealth } from '@/lib/crm/bodies-engine'
+import { checkPermission } from '@/lib/rbac'
 import { REASON_LABEL, monthDone, paced, tile, topReasons, type Tile } from './calc'
 
 const fmtMoney = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -76,6 +77,40 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       subAr: [happyPct != null ? `أول حصة: ${happyPct}% مبسوطين` : null, last.rating != null ? `الحصص ${last.rating}/5` : null].filter(Boolean).join(' · ') || 'مفيش ردود لسه',
       href: '/dashboard/ratings' }),
   ]
+
+  // S1122 (owner 18/12): the partners (schools, nurseries…) — children learning at their places, the biggest 3, and (money
+  // people only) what is still open on approved statements. Shown only when the person's places include a partner place.
+  const pPlaces = await prisma.campus.findMany({ where: { kind: 'PARTNER', partnerId: { not: null }, ...(places.all ? {} : { id: { in: places.campusIds } }) }, select: { id: true, partnerId: true, partner: { select: { name: true } } } })
+  if (pPlaces.length) {
+    // ZG06/ZG10 tests (18/12): CHILDREN, not enrolments (a child in two classes is one child — the education stats count the
+    // same way), plus the classes counted by head only (no named children)
+    const pIds = pPlaces.map((p) => p.id)
+    const [named, headOnly] = await Promise.all([
+      prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', classSection: { campusId: { in: pIds }, status: 'ACTIVE' } }, select: { studentId: true, classSection: { select: { campusId: true } } } }),
+      prisma.classSection.findMany({ where: { campusId: { in: pIds }, status: 'ACTIVE', unnamedHeadcount: { gt: 0 } }, select: { campusId: true, unnamedHeadcount: true } }),
+    ])
+    const byPartner = new Map<string, { name: string; n: number; kids: Set<string> }>()
+    const slot = (campusId: string) => {
+      const pl = pPlaces.find((p) => p.id === campusId)
+      if (!pl?.partnerId) return null
+      const cur = byPartner.get(pl.partnerId) ?? { name: pl.partner?.name ?? '', n: 0, kids: new Set<string>() }
+      byPartner.set(pl.partnerId, cur)
+      return cur
+    }
+    for (const e of named) { const cur = slot(e.classSection.campusId); if (cur && !cur.kids.has(e.studentId)) { cur.kids.add(e.studentId); cur.n++ } }
+    for (const g of headOnly) { const cur = slot(g.campusId); if (cur) cur.n += g.unnamedHeadcount ?? 0 }
+    const total = [...byPartner.values()].reduce((n, x) => n + x.n, 0)
+    const money = checkPermission(user.role as never, 'partner_finance' as never, 'read' as never)
+    const owed = money ? (await (await import('@/lib/partners/statement-engine')).openBalances()).filter((b) => byPartner.has(b.partnerId) || places.all).reduce((s, b) => s + (b.rest > 0 ? b.rest : 0), 0) : null
+    tiles.push(tile({ key: 'partners', en: 'Children at partners', ar: 'أطفال عند الشركاء', unit: 'count', value: total, prev: null, higherIsBetter: true,
+      subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${byPartner.size} شريك${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
+      details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
+  }
+
+  // S1331: what the events bring — guests of the last 90 days who became students
+  const guests = await (await import('@/lib/events/guest-staff')).guestConversion(places.all ? null : places.campusIds)
+  if (guests.guests) tiles.push(tile({ key: 'eventGuests', en: 'Event guests who registered (90 days)', ar: 'ضيوف الفعاليات اللي سجّلوا (90 يوم)', unit: 'count', value: guests.registered, prev: null, higherIsBetter: true,
+    subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${guests.guests} ضيف · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
 
   return { current: g.current, lastDone: g.lastDone, today, companyMoney: g.companyMoney, scopeKey: g.scopeKey, tiles, attention: g.attention.slice(0, 6) }
 }

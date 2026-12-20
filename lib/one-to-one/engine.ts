@@ -6,6 +6,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, requestPlaces, teachersOfPlaceWhere } from '@/lib/places/server'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
@@ -147,6 +148,8 @@ export async function createOneToOne(i: BookInput, actorId: string, opts: { sibl
   const ordered = i.studentIds.map((id) => students.find((s) => s.id === id)).filter((s): s is (typeof students)[number] => !!s)
   const level = await prisma.level.findUnique({ where: { id: i.levelId }, select: { name: true, subjectId: true } })
   if (!level) throw new OneToOneError('Level not found', 404)
+  // S1328: never on a closed place or a retired level
+  { const [pl, lv] = await Promise.all([prisma.campus.findUnique({ where: { id: i.campusId }, select: { isActive: true } }), prisma.level.findUnique({ where: { id: i.levelId }, select: { isActive: true } })]); if (!pl?.isActive || !lv?.isActive) throw new OneToOneError('This place or level is closed · المكان أو المستوى ده مقفول', 409, 'CLOSED') }
   if (!(await isLevelOfferedIn(i.levelId, i.campusId))) throw new OneToOneError('This level is not offered in this place · المستوى ده مش متاح في المكان ده', 409, 'NOT_OFFERED')
   const priced = pickPrice(await listPrices(i.levelId), i.campusId, i.plan, i.plan === 'SESSION' ? null : i.sessions ?? null)
   if (!priced) throw new OneToOneError('This level has no One-to-One price for this plan yet · المستوى ده مالوش سعر One-to-One للنظام ده', 409, 'NO_PRICE')
@@ -163,8 +166,12 @@ export async function createOneToOne(i: BookInput, actorId: string, opts: { sibl
     await log('FORCE_ROOMS', roomProblem)
   }
   const className = await freeName(i.campusId, nameFor(ordered, level.name))
-  const teacher = await prisma.teacher.findUnique({ where: { id: i.teacherId }, select: { id: true } })
+  const teacher = await prisma.teacher.findUnique({ where: { id: i.teacherId }, select: { id: true, isActive: true } })
   if (!teacher) throw new OneToOneError('Instructor not found', 404)
+  if (!teacher.isActive) throw new OneToOneError('This instructor is stopped · المدرب ده موقوف', 409, 'TEACHER_STOPPED') // hunt 18/12
+  // schools part و: the body's own instructor — her body only, qualified for the level (never forced)
+  const bodyProblem = await bodyTeacherRefusal(i.teacherId, i.campusId, i.levelId)
+  if (bodyProblem) throw new OneToOneError(bodyProblem, 409, 'BODY_TEACHER')
   const teacherProblem = await checkTeacherForGroup(i.teacherId, { id: '__new__', className, sectionName: SECTION_NAME, campusId: i.campusId, scheduleSlots: slots, sessionMinutes: minutes })
   if (teacherProblem) {
     if (!opts.force) throw new OneToOneError(teacherProblem, 409, 'TEACHER_PROBLEM')

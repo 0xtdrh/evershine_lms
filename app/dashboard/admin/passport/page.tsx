@@ -407,7 +407,7 @@ export default function PassportAdminPage() {
         {canEdit && <TabsContent value="settings" className="space-y-4"><SettingsTab /><ProfileSettingsCard /></TabsContent>}
       </Tabs>
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{edit?.id ? L('Edit stamp', 'تعديل الختم') : L('New stamp', 'ختم جديد')}</DialogTitle></DialogHeader>{edit && <StampEditor value={edit} onDone={() => { setEdit(null); qc.invalidateQueries({ queryKey: ['passport-stamps'] }) }} />}</DialogContent>
+        <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{edit?.id ? L('Edit stamp', 'تعديل الختم') : L('New stamp', 'ختم جديد')}</DialogTitle></DialogHeader>{edit && <StampEditor value={edit} onDone={() => { setEdit(null); qc.invalidateQueries({ queryKey: ['passport-stamps'] }) }} />}</DialogContent>
       </Dialog>
       <Dialog open={!!scan} onOpenChange={(o) => { if (!o) setScan(null) }}>
         <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{scan?.icon} {scan ? (ar ? scan.nameAr || scan.nameEn : scan.nameEn) : ''}</DialogTitle></DialogHeader>{scan && <EventScan stamp={scan} onClose={() => setScan(null)} />}</DialogContent>

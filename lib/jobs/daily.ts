@@ -94,7 +94,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('temporaryGrants', async () => (await import('@/lib/permissions/temporary')).temporaryGrantsJob())
   await step('installments', async () => (await import('@/lib/installments/engine')).installmentsDailyJob())
   // S659 (owner 9/12): one morning push for families who got notifications during the quiet hours
-  await step('quietSummary', async () => (await import('@/lib/push/engine')).quietSummary())
+  await step('quietSummary', async () => (await import('@/lib/quiet/engine')).quietSweep(new Date(), true))
   // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet
   // S963 (owner 14/12): 3 days and 1 day before an unpaid platform fee closes the lessons
   // S971 (on since the owner's yes 15/12; a switch in Fees & charges): the wallet pays first, then whoever is left is warned
@@ -114,6 +114,12 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('registerFollow', async () => (await import('@/lib/register/follow-engine')).followDaily())
   // 1-ج: temporary times — tell families N days before, the day before, and «back to normal» after the period
   await step('schedulePeriods', async () => (await import('@/lib/periods/engine')).periodsDailyJob())
+  // events (owner 18/12): the 24 h reminders of tomorrow's events (the 3 h one runs from the badge poll)
+  await step('eventReminders', async () => (await import('@/lib/events/engine')).remindDue(new Date(), true))
+  await step('eventGuests', async () => (await import('@/lib/events/guest-staff')).sweepGuests(new Date(), true))
+  // events batch 3: «few seats» and «offer ends» posts, then each event to the children living its moment (S1272, S1293)
+  await step('eventPosts', async () => (await import('@/lib/events/marketing')).sweepPosts(new Date(), true))
+  await step('eventInvites', async () => (await import('@/lib/events/invites')).inviteSweep(new Date(), true))
   await step('crm', async () => (await import('@/lib/crm/engine')).crmDailyJob())
   await step('bookings', async () => (await import('@/lib/bookings/engine')).syncBookings(true))
   await step('scheduleWishes', async () => (await import('@/lib/register/wish-engine')).matchWishes())

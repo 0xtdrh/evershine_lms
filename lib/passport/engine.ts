@@ -7,6 +7,7 @@
  * - Printing (booklet, passport PDF, transcript) is staff only and logged with a copy number; families only look.
  */
 
+import { NOT_PAPER } from '@/lib/certificates/title'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { canSeeStudent } from '@/lib/places/server'
 import { randomBytes } from 'crypto'
@@ -203,7 +204,7 @@ async function extraFacts(studentId: string, attempts: { blockId: string; score:
   const [marks, handedIn, certs, recorded, events, taken, acts] = await Promise.all([
     prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { studentId } }, select: { status: true, attendanceDate: true }, orderBy: { attendanceDate: 'asc' }, take: 2000 }),
     prisma.assignmentSubmission.count({ where: { studentId, submittedAt: { not: null } } }),
-    prisma.certificate.count({ where: { studentId, status: 'VALID' } }),
+    prisma.certificate.count({ where: { studentId, status: 'VALID', ...NOT_PAPER } }),
     prisma.certificate.count({ where: { studentId, status: 'VALID', remarks: { startsWith: 'RECORDED:' } } }),
     prisma.studentStamp.count({ where: { studentId, source: 'EVENT' } }),
     prisma.studentStamp.count({ where: { studentId, stamp: { rule: { not: 'COLLECTOR' } } } }),
@@ -335,6 +336,9 @@ export async function scanEventStamp(user: User, stampId: string, code: string):
   const st = await prisma.student.findFirst({ where: { idCardQRCode: clean, isActive: true }, select: { id: true, firstName: true, lastName: true, campusId: true } })
   if (!st) return fail('NOT_FOUND', 'Student card not found · الكارنيه ده مش متسجل')
   if (user.role !== 'TEACHER' && !(await canSeeStudent(user, st.id))) return fail('FORBIDDEN', 'This student is from another place · الطالب ده من مكان تاني')
+  // S1332 (owner 18/12): an instructor gives an event stamp only from the page of an event he works in (the card scan
+  // there = the stamp of THAT event, lib/events/engine.ts stampByCard), never a stamp of the library
+  if (user.role === 'TEACHER') return fail('FORBIDDEN', 'Instructors stamp from the event page (scan the card at the door) · المدرّب بيختم من صفحة الفعالية (امسح الكارنيه على الباب)')
   await ensurePassport(st.id)
   const refKey = s.repeatable ? cairoToday(s.eventFrom ?? new Date()) : ''
   let already = false
@@ -391,7 +395,7 @@ async function computeBookData(studentId: string, settings: PassportSettings): P
     }),
     prisma.studentLevelResult.findMany({ where: { passed: true, studentEnrollment: { studentId } }, orderBy: { updatedAt: 'asc' }, select: { updatedAt: true, studentEnrollment: { select: { id: true, createdAt: true } } } }),
     prisma.assignmentSubmission.count({ where: { studentId, galleryStatus: 'APPROVED' } }),
-    prisma.certificate.count({ where: { studentId, status: 'VALID', isRevealed: true } }),
+    prisma.certificate.count({ where: { studentId, status: 'VALID', isRevealed: true, ...NOT_PAPER } }),
     prisma.certificate.findMany({ where: { studentId, status: 'VALID', remarks: { startsWith: 'TRACK_GRADUATION:' } }, select: { remarks: true } }),
     prisma.enrollmentAttendanceRecord.findFirst({ where: { studentEnrollment: { studentId }, status: { in: ['PRESENT', 'LATE'] } }, orderBy: { attendanceDate: 'asc' }, select: { attendanceDate: true } }),
   ])
@@ -470,7 +474,7 @@ export async function passportView(user: User, studentId: string) {
     prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, fullNameAr: true, registrationNumber: true, profilePicture: true, admissionDate: true, idCardQRCode: true, campus: { select: { name: true } }, enrollments: { where: { status: 'ACTIVE' }, select: { classSection: { select: { level: { select: { subject: { select: { trackId: true } } } } } } }, take: 1 } } }),
     prisma.studentStamp.findMany({ where: { studentId }, orderBy: { awardedAt: 'asc' }, include: { stamp: true } }),
     prisma.passportStamp.findMany({ where: { active: true }, orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] }),
-    prisma.certificate.findMany({ where: { studentId, status: 'VALID' }, orderBy: { issuedDate: 'asc' }, select: { id: true, title: true, certificateNumber: true, issuedDate: true, isRevealed: true } }),
+    prisma.certificate.findMany({ where: { studentId, status: 'VALID', ...NOT_PAPER }, orderBy: { issuedDate: 'asc' }, select: { id: true, title: true, certificateNumber: true, issuedDate: true, isRevealed: true } }),
     prisma.assignmentSubmission.findMany({ where: { studentId, galleryStatus: 'APPROVED' }, orderBy: { galleryAt: 'desc' }, take: 12, select: { id: true, blockId: true, galleryAt: true } }),
     getPassportSettings(),
   ])
@@ -588,7 +592,7 @@ export async function publicShare(token: string) {
     prisma.studentPassport.findUnique({ where: { studentId: s.studentId } }),
     prisma.student.findUnique({ where: { id: s.studentId }, select: { firstName: true, lastName: true, profilePicture: true, admissionDate: true, campus: { select: { name: true } } } }),
     prisma.studentStamp.findMany({ where: { studentId: s.studentId }, orderBy: { awardedAt: 'asc' }, include: { stamp: true } }),
-    prisma.certificate.findMany({ where: { studentId: s.studentId, status: 'VALID', isRevealed: true }, select: { title: true, certificateNumber: true, issuedDate: true } }),
+    prisma.certificate.findMany({ where: { studentId: s.studentId, status: 'VALID', isRevealed: true, ...NOT_PAPER }, select: { title: true, certificateNumber: true, issuedDate: true } }),
     s.showProjects ? prisma.assignmentSubmission.findMany({ where: { studentId: s.studentId, galleryStatus: 'APPROVED' }, take: 12, select: { blockId: true } }) : Promise.resolve([]),
   ])
   if (!passport || !student) return null

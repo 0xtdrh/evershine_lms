@@ -83,6 +83,7 @@ export type AcademicResource =
   | 'message_templates'
   | 'spotlight'
   | 'crm'
+  | 'events'
   | 'tests'
   // S142 support: the help page (questions and answers) — create / update / delete answers
   | 'help_center'
@@ -96,6 +97,8 @@ export type AcademicResource =
   | 'certificates'
   | 'bulk_messages'
   | 'guarantee'
+  // S1287 (owner 18/12): smart trial lessons (desk books, instructor answers 3 questions, family report)
+  | 'trial_lessons'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
   // Phase A (docs/design-phase-a.md)
@@ -258,6 +261,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
+    events: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     help_center: ['create', 'read', 'update', 'delete'],
     community: ['create', 'read', 'update', 'delete', 'approve'],
@@ -268,6 +272,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: ['create', 'read', 'update', 'approve', 'export'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'update', 'approve', 'export'],
+    trial_lessons: ['create', 'read', 'update', 'delete', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -359,6 +364,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['create', 'read', 'update', 'delete'],
     spotlight: ['create', 'read', 'update', 'delete'],
     crm: ['create', 'read', 'update', 'delete', 'approve', 'export'],
+    events: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     tests: ['create', 'read', 'update', 'delete', 'approve', 'export'],
     help_center: ['create', 'read', 'update', 'delete'],
     community: ['create', 'read', 'update', 'delete', 'approve'],
@@ -369,6 +375,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: ['create', 'read', 'update', 'approve', 'export'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'update', 'approve', 'export'],
+    trial_lessons: ['create', 'read', 'update', 'delete', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -461,6 +468,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: ['read', 'update'],
     tests: ['read'],
     help_center: [],
     community: ['create', 'read', 'update'],
@@ -471,6 +479,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: [],
+    trial_lessons: ['read'],
     lesson_display: ['read', 'update'],
     contact_logs: [],
     group_capacity: [],
@@ -562,6 +571,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -572,6 +582,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: [],
+    trial_lessons: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -663,6 +674,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -673,6 +685,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: [],
+    trial_lessons: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -766,6 +779,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: ['read', 'export'],
     tests: [],
     help_center: [],
     community: [],
@@ -776,6 +790,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: ['read'],
+    trial_lessons: [],
     lesson_display: [],
     contact_logs: ['create', 'read'],
     group_capacity: [],
@@ -867,6 +882,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -877,6 +893,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: [],
+    trial_lessons: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -972,6 +989,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['read'],
     spotlight: ['read'],
     crm: ['create', 'read', 'update'],
+    events: ['create', 'read', 'update'],
     tests: ['read'],
     help_center: ['read'],
     community: ['read', 'update'], // owner 2/12: the secretary reviews too (later a dedicated person via the Permissions page)
@@ -982,6 +1000,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: ['read'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read'],
+    trial_lessons: ['create', 'read', 'update'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: [],
@@ -1078,6 +1097,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['read'],
     spotlight: ['create', 'read', 'update'],
     crm: ['create', 'read', 'update', 'approve', 'export'],
+    events: ['create', 'read', 'update', 'approve', 'export'],
     tests: ['read'],
     help_center: ['create', 'read', 'update'],
     community: ['create', 'read', 'update'],
@@ -1088,6 +1108,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: ['create', 'read', 'update', 'approve', 'export'],
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'approve'],
+    trial_lessons: ['create', 'read', 'update', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -1182,6 +1203,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: ['create', 'read', 'update'],
     spotlight: ['create', 'read', 'update'],
     crm: ['create', 'read', 'update', 'export'],
+    events: ['create', 'read', 'update', 'export'],
     tests: ['create', 'read', 'update'],
     help_center: [],
     community: ['read'],
@@ -1192,6 +1214,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: [],
+    trial_lessons: ['create', 'read'],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -1286,6 +1309,7 @@ const PERMISSIONS: PermissionMap = {
     message_templates: [],
     spotlight: [],
     crm: [],
+    events: [],
     tests: [],
     help_center: [],
     community: [],
@@ -1296,6 +1320,7 @@ const PERMISSIONS: PermissionMap = {
     certificates: [],
     bulk_messages: [],
     guarantee: [],
+    trial_lessons: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],

@@ -52,7 +52,7 @@ export async function teacherPerformance(teacherId: string, from: Date, to: Date
   const groupIds = [...new Set(own)]
   const range = { gte: from, lte: to }
 
-  const [att, faces, surveys, renewals, complaints, ungradedHw, ungradedQuiz, gradedHw, gradedQuiz, reports, groups] = await Promise.all([
+  const [att, faces, surveys, renewals, complaints, ungradedHw, ungradedQuiz, gradedHw, gradedQuiz, reports, groups, eventRates] = await Promise.all([
     prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: range, studentEnrollment: { classSectionId: { in: groupIds } } }, select: { status: true, studentEnrollment: { select: { classSectionId: true } } } }),
     prisma.sessionFeedback.findMany({ where: { classSectionId: { in: groupIds }, sessionDate: range }, select: { rating: true } }),
     prisma.parentSurvey.findMany({ where: { teacherId, createdAt: range }, select: { teacherRating: true, sessionsRating: true } }),
@@ -64,6 +64,8 @@ export async function teacherPerformance(teacherId: string, from: Date, to: Date
     prisma.quizAttempt.findMany({ where: { gradedById: teacher.userId, gradedAt: range }, select: { submittedAt: true, gradedAt: true, gradedById: true } }),
     prisma.sessionReport.findMany({ where: { classSectionId: { in: groupIds }, sessionDate: range }, select: { status: true, groupNote: true, _count: { select: { students: true } } } }),
     prisma.classSection.findMany({ where: { id: { in: groupIds } }, select: { id: true, className: true, sectionName: true, status: true } }),
+    // S1296: families' ratings of the events he worked in
+    prisma.eventBooking.findMany({ where: { ratedAt: range, rating: { not: null }, event: { team: { some: { userId: teacher.userId } } } }, select: { rating: true } }),
   ])
   const occ: Awaited<ReturnType<typeof occurrencesFor>> = await occurrencesFor({ groupIds }, ymd(from), ymd(to) < cairoToday() ? ymd(to) : cairoToday()).catch(() => [])
   const missingAttendance = occ.flatMap((g) => g.occurrences).filter((o) => o.status === 'MISSING').length
@@ -79,6 +81,7 @@ export async function teacherPerformance(teacherId: string, from: Date, to: Date
     ratings: {
       sessionFaces: { average: avg(faces.map((f) => f.rating)), count: faces.length, outOf: 4 },
       parentsOnInstructor: { average: avg(surveys.map((s) => s.teacherRating)), count: surveys.length, outOf: 5 },
+      events: { average: avg(eventRates.map((r) => r.rating)), count: eventRates.length, outOf: 5 },
     },
     renewal: { pct: pct(yes, renewals.length), yes, answered: renewals.length },
     complaints: { complaints: complaints.filter((c) => c.kind === 'COMPLAINT').length, praise: complaints.filter((c) => c.kind === 'PRAISE').length, suggestions: complaints.filter((c) => c.kind === 'SUGGESTION').length },

@@ -56,8 +56,21 @@ export async function POST(
   })
   if (existing) return errors.conflict('This session already has a substitute assigned or pending')
 
-  const substitute = await prisma.teacher.findUnique({ where: { id: parsed.data.substituteTeacherId }, select: { id: true, userId: true } })
+  const substitute = await prisma.teacher.findUnique({ where: { id: parsed.data.substituteTeacherId }, select: { id: true, userId: true, isActive: true } })
   if (!substitute) return errors.notFound('Substitute teacher')
+  // hunt 18/12: an accepted substitute opens the group's roster for the day, so the group must really be one of the absent
+  // instructor's sessions that day, and the substitute an active instructor this person may manage, allowed in that place
+  if (!substitute.isActive || !(await canSeeTeacher(session.user, substitute.id))) return errors.notFound('Substitute teacher')
+  if (absence.classSectionId && absence.classSectionId !== parsed.data.classSectionId) return errors.conflict('This absence is for another group · الغياب ده لجروب تاني')
+  const { getTeacherSessionsOnDate } = await import('@/lib/teachers/schedule')
+  const theirs = await getTeacherSessionsOnDate(absence.teacherId, absence.date)
+  if (!theirs.some((x) => x.classSectionId === parsed.data.classSectionId)) return errors.conflict('The absent instructor has no session of this group that day · المدرب الغايب معندوش حصة للجروب ده اليوم ده')
+  const grp = await prisma.classSection.findUnique({ where: { id: parsed.data.classSectionId }, select: { campusId: true, levelId: true } })
+  if (grp) {
+    const { bodyTeacherRefusal } = await import('@/lib/partners/body-teacher-engine')
+    const refusal = await bodyTeacherRefusal(substitute.id, grp.campusId, grp.levelId)
+    if (refusal) return errors.conflict(refusal)
+  }
 
   const assignment = await prisma.substituteAssignment.create({
     data: {

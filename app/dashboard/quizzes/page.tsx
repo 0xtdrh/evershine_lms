@@ -217,13 +217,13 @@ export default function QuizzesPage() {
       ))}
       {groupId && <Activities groupId={groupId} />}
       <Dialog open={!!review} onOpenChange={(o) => { if (!o) setReview(null) }}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{L('Review', 'المراجعة')}</DialogTitle></DialogHeader>{review && <Review attemptId={review} onDone={() => { setReview(null); refresh() }} />}</DialogContent>
+        <DialogContent className="max-h-[92vh] sm:max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{L('Review', 'المراجعة')}</DialogTitle></DialogHeader>{review && <Review attemptId={review} onDone={() => { setReview(null); refresh() }} />}</DialogContent>
       </Dialog>
       <Dialog open={!!paper} onOpenChange={(o) => { if (!o) setPaper(null) }}>
         <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{L('Paper exam result', 'نتيجة الامتحان الورقي')}</DialogTitle></DialogHeader>{paper && data && <Paper groupId={groupId} quiz={paper} students={data.students} onDone={refresh} />}</DialogContent>
       </Dialog>
       <Dialog open={!!analysis} onOpenChange={(o) => { if (!o) setAnalysis(null) }}>
-        <DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>{L('Question analysis', 'تحليل الأسئلة')}</DialogTitle></DialogHeader>{analysis && <Analysis groupId={groupId} blockId={analysis} />}</DialogContent>
+        <DialogContent className="sm:max-w-3xl"><DialogHeader><DialogTitle>{L('Question analysis', 'تحليل الأسئلة')}</DialogTitle></DialogHeader>{analysis && <Analysis groupId={groupId} blockId={analysis} />}</DialogContent>
       </Dialog>
     </div>
   )

@@ -16,6 +16,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { reserveBalance } from '@/lib/finance/reserve'
+import { checkPermission } from '@/lib/rbac'
 import type { Prisma, Role } from '@prisma/client'
 
 export async function GET() {
@@ -36,8 +37,9 @@ export async function GET() {
   // M0: the person's places
   const places = await requestPlaces(session.user)
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  // S1327: CAIRO today (date columns hold UTC midnight of the day)
+  const { cairoToday } = await import('@/lib/dates/cairo')
+  const today = new Date(`${cairoToday()}T00:00:00.000Z`)
 
   // Scope to campus for non-super-admins.
   const campusFilter = studentWhere(places) as Prisma.StudentWhereInput
@@ -206,18 +208,20 @@ export async function GET() {
   // training note 15 (16/12): say which places the numbers are for when the person does not see them all
   const placeIds = places.all ? [] : [...new Set([...(places.campusIds ?? []), ...(places.primary ? [places.primary] : [])])]
   const scopeNames = placeIds.length ? (await prisma.campus.findMany({ where: { id: { in: placeIds } }, select: { name: true }, orderBy: { name: 'asc' } })).map((c) => c.name) : []
+  // hunt 18/12: money numbers only for who may see invoices (instructors had their students' paid / owed totals here)
+  const seesMoney = checkPermission(role, 'fees', 'read')
   return successResponse({
     scope: places.all ? null : scopeNames,
     students: {
       total: totalStudents,
       active: activeStudents,
-      feePending: feePendingCount,
-      feeOverdue: feeOverdueCount,
+      feePending: seesMoney ? feePendingCount : 0,
+      feeOverdue: seesMoney ? feeOverdueCount : 0,
     },
     teachers: { total: totalTeachers },
     finance: {
-      totalCollected: Number(totalFeeCollected._sum.amount ?? 0),
-      totalPending: totalFeePending,
+      totalCollected: seesMoney ? Number(totalFeeCollected._sum.amount ?? 0) : 0,
+      totalPending: seesMoney ? totalFeePending : 0,
       reserveFundBalance: role === 'SUPER_ADMIN' ? await reserveBalance() : 0,
       latestReserveContribution: latestReserveFund
         ? {

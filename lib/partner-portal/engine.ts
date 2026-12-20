@@ -11,7 +11,7 @@ import { slotsOnDate } from './day-slots'
 import { joinStats, ensureJoinCode } from '@/lib/partners/join'
 import { demoGroup, demoGroups, demoHome, demoReferral, demoSeats, demoToday } from './demo'
 import type { PortalCtx } from './server'
-import { arrivalsToday, collectorNow, marksToday } from './ops'
+import { arrivalsToday, bodyCollects, marksToday } from './ops'
 import { attendancePct, childName, shortChildName, screensFor, teaches, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
 
 const DAY = 86_400_000
@@ -24,7 +24,8 @@ export async function scope(ctx: PortalCtx) {
   const placeIds = places.map((p) => p.id)
   const only = await viewerGroups(ctx)
   const groupWhere = { campusId: { in: placeIds }, ...(only && { id: { in: only } }) }
-  return { places, placeIds, groupWhere }
+  // owner 17/12: a class teacher with no class given sees none — the screen says why
+  return { places, placeIds, groupWhere, noClassGiven: !!only && only.length === 0 }
 }
 
 /** May this person open this group? (the one check every group route uses) */
@@ -34,7 +35,7 @@ export async function groupInScope(ctx: PortalCtx, groupId: string) {
 }
 
 async function loadGroups(ctx: PortalCtx) {
-  const { groupWhere, places } = await scope(ctx)
+  const { groupWhere, places, noClassGiven } = await scope(ctx)
   const rows = await prisma.classSection.findMany({
     where: { ...groupWhere, status: 'ACTIVE', kind: { not: 'RECORDED' } },
     orderBy: [{ className: 'asc' }, { sectionName: 'asc' }],
@@ -45,7 +46,7 @@ async function loadGroups(ctx: PortalCtx) {
       _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },
     },
   })
-  return { rows, places }
+  return { rows, places, noClassGiven }
 }
 
 const slotText = (raw: unknown) => cleanSlots(raw).map((s) => ({ dayOfWeek: s.dayOfWeek, time: s.time }))
@@ -67,7 +68,7 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
   const money = await (await import('./money')).moneyAllowed(ctx)
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await collectorNow(ctx.partnerId) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}
@@ -105,7 +106,7 @@ export async function portalHome(ctx: PortalCtx) {
 // ── programmes & groups ──────────────────────────────────────────────────────
 export async function portalGroups(ctx: PortalCtx) {
   if (ctx.demo) return demoGroups(ctx.demo)
-  const { rows, places } = await loadGroups(ctx)
+  const { rows, places, noClassGiven } = await loadGroups(ctx)
   const programmes = await prisma.partnerProgramme.findMany({ where: { partnerId: ctx.partnerId, isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, shape: true, coop: true } })
   const placeName = new Map(places.map((p) => [p.id, p.name]))
   const groups = rows.map((g) => ({
@@ -122,7 +123,7 @@ export async function portalGroups(ctx: PortalCtx) {
     started: !!g.startDate,
     trainer: trainerLabel(g.subjectOfferings[0]?.teacher?.firstName, !!ctx.switches.showTrainerName),
   }))
-  return { programmes, groups, places: places.length > 1 ? places : [] }
+  return { programmes, groups, places: places.length > 1 ? places : [], noClassGiven }
 }
 
 export async function portalGroup(ctx: PortalCtx, groupId: string) {

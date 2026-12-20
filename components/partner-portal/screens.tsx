@@ -108,7 +108,7 @@ export function HomeScreen({ as, go, home }: P) {
 
 // ── programmes & groups ──────────────────────────────────────────────────────
 interface GroupRow { id: string; name: string; place: string; programmeId: string | null; course: string | null; level: string | null; slots: { dayOfWeek: number; time: string }[]; students: number; unnamed: boolean; maxStudents: number | null; started: boolean; trainer: Bi }
-interface GroupsData { programmes: { id: string; name: string; shape: Shape; coop: Coop }[]; groups: GroupRow[]; places: { id: string; name: string }[] }
+interface GroupsData { programmes: { id: string; name: string; shape: Shape; coop: Coop }[]; groups: GroupRow[]; places: { id: string; name: string }[]; noClassGiven?: boolean }
 interface GroupDetail { id: string; name: string; course: string | null; level: string | null; slots: { dayOfWeek: number; time: string }[]; dates: string[]; unnamedHeadcount: number | null; students: { key: number; name: string; present: number; total: number; pct: number | null; last: (string | null)[] }[]; sessions: { date: string; status: string; headcount: number | null }[] }
 
 export function GroupsScreen({ as }: P) {
@@ -118,6 +118,7 @@ export function GroupsScreen({ as }: P) {
   if (q.error || !q.data) return <Failed error={q.error} />
   const { programmes, groups } = q.data
   if (open) return <GroupView as={as} id={open} back={() => setOpen(null)} />
+  if (q.data.noClassGiven) return <Empty>{L('No class is given to you yet. Ask your school manager to choose your classes (Accounts → «Choose classes»).', 'لسه مفيش فصول متحددة ليك. اطلب من مدير المدرسة يحدد فصولك (الحسابات ← «حدّد الفصول»).')}</Empty>
   if (!groups.length) return <Empty>{L('No groups yet. They appear here once TechNova opens the first one.', 'لسه مفيش جروبات. هتظهر هنا أول ما TechNova تفتح أول جروب.')}</Empty>
   const sections = [...programmes.map((p) => ({ id: p.id as string | null, title: p.name, hint: L(SHAPE_LABELS[p.shape]?.en ?? '', SHAPE_LABELS[p.shape]?.ar ?? '') })), { id: null, title: programmes.some((p) => groups.some((g) => g.programmeId === p.id)) ? L('Other groups', 'جروبات تانية') : L('Groups', 'الجروبات'), hint: '' }]
   return (
@@ -385,7 +386,7 @@ export function PeopleScreen({ as, home }: P) {
             <p className="mt-1 text-xs text-slate-500">{p.lastSeenAt ? L(`Last opened ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`, `آخر مرة فتح ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`) : L('Never opened the portal', 'مافتحش البوابة لسه')}</p>
             {p.role === 'VIEWER' && (
               <p className="mt-1 text-xs text-slate-600">
-                {L('Classes: ', 'الفصول: ')}<b>{p.groups?.length ? p.groups.map((g) => g.name).join('، ') : L('every class', 'كل الفصول')}</b>
+                {L('Classes: ', 'الفصول: ')}<b>{p.groups?.length ? p.groups.map((g) => g.name).join('، ') : L('no class yet', 'ولا فصل لسه')}</b>
               </p>
             )}
             {!ro && p.role !== 'MANAGER' && (
@@ -423,8 +424,18 @@ export function PeopleScreen({ as, home }: P) {
       <Dialog open={!!pick} onOpenChange={(o) => !o && setPick(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>{L(`Classes ${pick?.name ?? ''} sees`, `الفصول اللي ${pick?.name ?? ''} يشوفها`)}</DialogTitle></DialogHeader>
-          <p className="text-sm text-slate-600">{L('A class teacher sees only the classes ticked here. Nothing ticked = every class.', 'مدرّس الفصل بيشوف الفصول المعلّم عليها هنا بس. لو مفيش ولا واحد معلّم = بيشوف كل الفصول.')}</p>
-          {classes.isLoading ? <Loading /> : (
+          <p className="text-sm text-slate-600">{L('The follower sees only the classes ticked here (one, several or all). Nothing ticked = no class. A class opened later must be ticked too.', 'المتابع بيشوف الفصول المعلّم عليها هنا بس (فصل أو أكتر أو كلهم). لو مفيش ولا واحد معلّم = مش هيشوف ولا فصل. الفصل الجديد اللي يتفتح بعدين لازم يتعلّم عليه.')}</p>
+          {classes.isLoading ? <Loading /> : (<>
+            {/* owner 17/12 (S1110): one tap for every class */}
+            {(classes.data?.groups ?? []).length > 1 && (() => {
+              const all = (classes.data?.groups ?? []).map((g) => g.id)
+              const every = !!pick && all.every((id) => pick.ids.includes(id))
+              return (
+                <button type="button" onClick={() => pick && setPick({ ...pick, ids: every ? [] : all })} className="self-start text-sm font-semibold text-blue-700 underline">
+                  {every ? L('Clear all', 'شيل الكل') : L(`Choose all (${all.length})`, `اختار الكل (${all.length})`)}
+                </button>
+              )
+            })()}
             <div className="max-h-72 space-y-1 overflow-y-auto">
               {(classes.data?.groups ?? []).map((g) => {
                 const on = !!pick?.ids.includes(g.id)
@@ -437,7 +448,7 @@ export function PeopleScreen({ as, home }: P) {
                 )
               })}
             </div>
-          )}
+          </>)}
           <Button className="h-11 w-full" disabled={change.isPending || !pick} onClick={() => pick && change.mutate({ id: pick.id, patch: { groups: pick.ids } })}>{L('Save', 'احفظ')}</Button>
         </DialogContent>
       </Dialog>

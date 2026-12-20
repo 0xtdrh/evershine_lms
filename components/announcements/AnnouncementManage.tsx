@@ -5,6 +5,7 @@
  * approval, one announcement's recipients (follow up who did not read), and the announcement settings.
  */
 
+import { waHref } from '@/lib/ui/whatsapp'
 import { ask, askText } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -92,7 +93,7 @@ export function AnnouncementList({ tab, canApprove }: { tab: 'sent' | 'pending';
         )
       })}
       <Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null) }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] sm:max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{L('Announcement', 'الإعلان')}</DialogTitle></DialogHeader>
           {open && <AnnouncementDetail id={open} />}
         </DialogContent>
@@ -137,7 +138,7 @@ function AnnouncementDetail({ id }: { id: string }) {
             {list.map((r) => (
               <tr key={r.userId} className="border-t">
                 <td className="p-2">{r.name}<span className="text-slate-400"> · {ar ? AUDIENCE_LABEL[r.kind][1] : AUDIENCE_LABEL[r.kind][0]}</span>
-                  {r.phone && open(r) && <a className="ms-1 text-emerald-700 hover:underline" href={`https://wa.me/2${r.phone.replace(/^\+?2?/, '')}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+                  {r.phone && open(r) && <a className="ms-1 text-emerald-700 hover:underline" href={waHref(r.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
                 </td>
                 <td className="p-2">{r.student ?? '—'}</td>
                 <td className="p-2">{day(r.readAt)}</td>

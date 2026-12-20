@@ -9,10 +9,10 @@ import { fetchApi } from '@/lib/api-client'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, Award, PartyPopper, ShieldCheck, Share2, Copy, Printer, BadgeCheck } from 'lucide-react'
+import { Loader2, Award, PartyPopper, ShieldCheck, Share2, Copy, Printer, BadgeCheck, FileText, ExternalLink } from 'lucide-react'
 import { SquareButton } from '@/components/certificates/CertificateSquare'
 import { CertificateSide } from '@/components/certificates/CertificateSide'
-import { certTitleIn } from '@/lib/certificates/title'
+import { certTitleIn, isPaper } from '@/lib/certificates/title'
 import type { PrintData, TemplateDesign } from '@/lib/certificates/design'
 import { linkedInAddUrl } from '@/lib/certificates/linkedin'
 import { notify } from '@/lib/notify'
@@ -79,7 +79,7 @@ function CertificateCard({ cert }: { cert: MyCertificate }) {
             <Badge className="bg-emerald-100 text-emerald-800 border-0 gap-1 text-[10px]"><ShieldCheck className="w-3 h-3" /> {L('Verified', 'موثّقة')}</Badge>
           )}
         </div>
-        <p className="text-xs text-slate-400 font-mono">{cert.certificateNumber}</p>
+        <p className="text-xs text-slate-500 font-mono" dir="ltr">{cert.certificateNumber}</p>
         {cert.shareUrl ? (
           <div className="flex flex-wrap gap-2 pt-2">
             <a href={`https://wa.me/?text=${encodeURIComponent(L(`My certificate from TechNova: ${title} — check it here: ${cert.shareUrl}`, `شهادتي من TechNova: ${title} — اتأكد منها هنا: ${cert.shareUrl}`))}`} target="_blank" rel="noreferrer"
@@ -113,6 +113,28 @@ function CertificateCard({ cert }: { cert: MyCertificate }) {
   )
 }
 
+/** S1349 (owner 19/12): an office paper (enrolment letter, card…) — a quiet line: open it, copy its link; no party, no sharing. */
+function PaperRow({ cert }: { cert: MyCertificate }) {
+  const ar = useI18n().locale === 'ar'
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+      <FileText className="h-5 w-5 shrink-0 text-slate-400" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-slate-900">{certTitleIn(cert.title, ar ? 'ar' : 'en')}</p>
+        <p className="text-xs text-slate-500">{new Date(cert.issuedDate).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>
+        <p className="text-xs text-slate-500"><span className="whitespace-nowrap font-mono" dir="ltr">{cert.certificateNumber}</span></p>
+      </div>
+      {cert.shareUrl ? (
+        <div className="flex gap-2">
+          <a href={cert.shareUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm"><ExternalLink className="h-4 w-4" />{L('Open', 'افتحها')}</a>
+          <button type="button" aria-label={L('Copy the proof link', 'انسخ لينك التأكيد')} onClick={() => { navigator.clipboard?.writeText(cert.shareUrl!).then(() => notify.success(L('Link copied', 'اتنسخ اللينك'))).catch(() => undefined) }}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border"><Copy className="h-4 w-4" /></button>
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
 export default function MyCertificatesPage() {
   const { data: session } = useSession()
   useI18n() // re-render on a language switch
@@ -139,6 +161,9 @@ export default function MyCertificatesPage() {
     enabled: isGuardian ? !!activeChildId : family,
   })
 
+  const awards = certificates.filter((c) => !isPaper(c.title))
+  const papers = certificates.filter((c) => isPaper(c.title) && c.isRevealed)
+
   // S717 (owner 11/12): the first time a newly shown certificate is seen → a small celebration (once per certificate)
   const [party, setParty] = useState(false)
   useEffect(() => {
@@ -147,7 +172,7 @@ export default function MyCertificatesPage() {
     const key = `tn-cert-seen-${uid}`
     let seen: string[] = []
     try { seen = JSON.parse(localStorage.getItem(key) ?? '[]') } catch { seen = [] }
-    const open = certificates.filter((c) => c.isRevealed)
+    const open = certificates.filter((c) => c.isRevealed && !isPaper(c.title))
     const fresh = open.filter((c) => !seen.includes(c.id))
     if (!fresh.length) return
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setParty(true)
@@ -176,12 +201,19 @@ export default function MyCertificatesPage() {
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
-      ) : certificates.length === 0 ? (
-        <Card><CardContent className="py-16 text-center text-slate-400">{L('No certificates yet — keep learning!', 'لسه مفيش شهادات — كمّل تعلّم!')}</CardContent></Card>
+      ) : awards.length === 0 ? (
+        <Card><CardContent className="py-8 text-center text-slate-500">{L('No certificates yet — keep learning!', 'لسه مفيش شهادات — كمّل تعلّم!')}</CardContent></Card>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {certificates.map((c) => <CertificateCard key={c.id} cert={c} />)}
+          {awards.map((c) => <CertificateCard key={c.id} cert={c} />)}
         </div>
+      )}
+      {papers.length > 0 && (
+        <section className="space-y-3" data-testid="papers">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900"><FileText className="h-5 w-5 text-slate-500" />{L('Papers', 'أوراق')} <span className="text-sm font-normal text-slate-500">({papers.length})</span></h2>
+          <p className="text-sm text-slate-500">{L('Official papers issued by TechNova, like an enrolment letter.', 'ورق رسمي طلع من TechNova، زي إفادة القيد.')}</p>
+          <Card><ul className="divide-y divide-slate-100">{papers.map((c) => <PaperRow key={c.id} cert={c} />)}</ul></Card>
+        </section>
       )}
     </div>
   )

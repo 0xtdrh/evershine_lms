@@ -1,5 +1,6 @@
 'use client'
 
+import { waHref } from '@/lib/ui/whatsapp'
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -54,7 +55,7 @@ const STATUS_STYLE: Record<Status, string> = {
   NO: 'border-slate-200 bg-slate-100 text-slate-600',
   PENDING: 'border-amber-200 bg-amber-50 text-amber-700',
 }
-const wa = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '20')}?text=${encodeURIComponent(text)}`
+const wa = waHref
 
 /** Who continues next month: parents' answers per group, WhatsApp reminders, churn reasons (phase A). */
 export default function RenewalsPage() {
@@ -206,7 +207,7 @@ export default function RenewalsPage() {
                 </span>
                 <span className="flex gap-1.5">
                   {s.guardian && s.status === 'PENDING' && (
-                    <a href={wa(s.guardian.phone, `Hello ${s.guardian.name}, ${s.firstName}'s month in ${g.label} at TechNova ends soon. Is ${s.firstName} continuing next month? You can also answer in the parent portal.`)} target="_blank" rel="noreferrer" onClick={() => logWhatsApp(s)}>
+                    <a href={wa(s.guardian.phone, `أهلاً ${s.guardian.name}، شهر ${s.firstName} في ${g.label} قرّب يخلص. هنكمّل الشهر الجاي؟ تقدر ترد هنا أو من حسابك على TechNova.`)} target="_blank" rel="noreferrer" onClick={() => logWhatsApp(s)}>
                       <Button size="sm" variant="outline" className="h-7 text-xs">WhatsApp</Button>
                     </a>
                   )}

@@ -57,8 +57,12 @@ async function isPaidEnough(
     const g = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { familyBilled: true } })
     return g?.familyBilled === false
   }
-  if (partialCounts) return Number(invoice.paidAmount) > 0
-  return invoice.status === 'PAID'
+  // schools part هـ: the family pays the partner body — never flagged «unpaid» by us
+  if (invoice.paidAtPartner) return true
+  // hunt 18/12: money given back does not count (a refunded invoice keeps status PAID)
+  const net = Number(invoice.paidAmount) - Number(invoice.refundedAmount ?? 0)
+  if (partialCounts) return net > 0
+  return invoice.status === 'PAID' && net + 0.005 >= Number(invoice.totalAmount)
 }
 
 export async function createCycleInvoice(params: {
@@ -72,8 +76,10 @@ export async function createCycleInvoice(params: {
   label: string
 }): Promise<string | null> {
   // ش1 (owner 16/12): a group whose programme the body pays for (or a free one) never bills the families
-  const billed = await prisma.classSection.findUnique({ where: { id: params.classSectionId }, select: { familyBilled: true } })
+  const billed = await prisma.classSection.findUnique({ where: { id: params.classSectionId }, select: { familyBilled: true, payTo: true } })
   if (billed?.familyBilled === false) return null
+  // schools part هـ (17/12): the families pay the body — the invoice is for the record only
+  const atPartner = billed?.payTo === 'SCHOOL'
   // Due N days after issue (Settings > Payments; was "due today", which made
   // every new invoice overdue at once). Payment instructions = current accounts.
   const [dueDate, bankAccounts] = await Promise.all([invoiceDueDate(), paymentAccountsSnapshot()])
@@ -100,6 +106,7 @@ export async function createCycleInvoice(params: {
             classSectionId: params.classSectionId,
             levelId: params.levelId,
             cycleNumber: params.cycleNumber,
+            ...(atPartner && { paidAtPartner: true }),
           },
         }),
       tx
@@ -111,17 +118,26 @@ export async function createCycleInvoice(params: {
   const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { challanNumber: true, totalAmount: true, status: true } })
   if (inv && inv.status !== 'PAID') {
     const { notifyFamilies } = await import('@/lib/notifications/events')
-    await notifyFamilies([params.studentId], 'INVOICE_NEW', () => ({
-      title: 'New invoice',
-      titleAr: 'فاتورة جديدة',
-      message: `Invoice ${inv.challanNumber}: ${params.label} — ${Number(inv.totalAmount)} EGP. If the wallet has enough balance it is paid automatically.`,
-      messageAr: `فاتورة ${inv.challanNumber}: ${params.label} — ${Number(inv.totalAmount)} ج.م. لو رصيد المحفظة يكفي بتتدفع لوحدها.`,
-      relatedId: invoiceId,
-    }))
+    await notifyFamilies([params.studentId], 'INVOICE_NEW', () => (atPartner
+      ? {
+          title: 'New invoice (paid at the school)',
+          titleAr: 'فاتورة جديدة (بتتدفع في المدرسة)',
+          message: `Invoice ${inv.challanNumber}: ${params.label} — ${Number(inv.totalAmount)} EGP. Pay it at the school as usual; it is marked paid here once the school notes it.`,
+          messageAr: `فاتورة ${inv.challanNumber}: ${params.label} — ${Number(inv.totalAmount)} ج.م. ادفعها في المدرسة زي العادة، وهتتعلّم «اتدفعت» هنا أول ما المدرسة تسجّلها.`,
+          relatedId: invoiceId,
+        }
+      : {
+          title: 'New invoice',
+          titleAr: 'فاتورة جديدة',
+          message: `Invoice ${inv.challanNumber}: ${params.label} — ${Number(inv.totalAmount)} EGP. If the wallet has enough balance it is paid automatically.`,
+          messageAr: `فاتورة ${inv.challanNumber}: ${params.label} — ${Number(inv.totalAmount)} ج.م. لو رصيد المحفظة يكفي بتتدفع لوحدها.`,
+          relatedId: invoiceId,
+        }))
   }
   // FIN-2: the extra fees / platform fee that are due go on their own invoice (instructor % pay stays on the price).
   const { chargeDueFees, getFeesSettings } = await import('@/lib/fees-extra/engine')
   const feesInvoiceId = await chargeDueFees(params.studentId, params.classSectionId, { issuedBy: params.issuedBy, academicYear: params.academicYearName })
+  if (atPartner) return invoiceId // the school collects: no instalment reminders, the wallet never pays it (autoPay skips such invoices too)
   // Batch B (owner 5/12): a group that allows instalments gets the parts schedule (company / level / group plan). Never throws.
   await (await import('@/lib/installments/engine')).ensureSchedule(invoiceId)
   // Phase B (wallet-first): pay the new invoice(s) from the wallet straight away (fees or monthly price first: setting).

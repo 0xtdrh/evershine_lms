@@ -17,6 +17,7 @@ vi.mock('@/lib/academic/api-helpers', () => ({
   requireSession: vi.fn(),
   requirePermission: mockRequirePermission,
 }))
+vi.mock('@/lib/places/server', () => import('./helpers/places-mock'))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
 vi.mock('@/lib/academic/report-card', () => ({ buildReportCardForEnrollment: mockBuildReportCard }))
 vi.mock('@/lib/academic/guardian', () => ({ assertGuardianAccessToStudent: vi.fn() }))

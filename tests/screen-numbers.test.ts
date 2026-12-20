@@ -60,7 +60,7 @@ describe('screens batch 1 — key numbers (S366)', () => {
       // no extra money gate here: the screen's own permission (wallet / refunds / expenses / treasury) already allows it
       expect(pickNumbers(s, { role: 'SECRETARY' }, { titles: {} }, noMoney).length).toBeGreaterThan(0)
     }
-    expect(SCREENS.length).toBe(19)
+    expect(SCREENS.length).toBe(20) // S1126: + partners
   })
 })
 

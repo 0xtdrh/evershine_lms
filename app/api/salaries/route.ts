@@ -48,7 +48,8 @@ export async function GET(request: NextRequest) {
 
     const [teachers, accountants] = await prisma.$transaction([
       prisma.teacher.findMany({
-        where: { isActive: true },
+        // S1118 (owner 18/12): a partner body's own teacher is never paid by TechNova → not offered for a salary slip
+        where: { isActive: true, partnerId: null },
         select: {
           userId: true,
           firstName: true,

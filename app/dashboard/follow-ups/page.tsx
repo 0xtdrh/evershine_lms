@@ -1,5 +1,6 @@
 'use client'
 
+import { waHref } from '@/lib/ui/whatsapp'
 import Link from 'next/link'
 import { localizeMessage, browserLang } from '@/lib/i18n/api-messages'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ interface Row {
 }
 interface Data { overdue: Row[]; today: Row[]; upcoming: Row[]; counts: { overdue: number; today: number; upcoming: number } }
 
-const wa = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '20')}`
+const wa = waHref
 
 /** Parent follow-ups: overdue, today and the next two weeks (phase A). */
 export default function FollowUpsPage() {

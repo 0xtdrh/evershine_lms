@@ -172,7 +172,8 @@ async function run(p: Places): Promise<HealthCheck[]> {
       dup.slice(0, SAMPLE).map((d, i) => { const t = ts.find((x) => x.id === d.teacherId); return { id: `${d.teacherId}-${i}`, label: `${t ? `${t.firstName} ${t.lastName}`.trim() : ''} · ${d.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })}`, href: '/dashboard/absence-requests' } }))
   }
   {
-    const where = { isActive: true, defaultFixedAmount: null, defaultPercentOfStudentPayment: null, defaultPerSessionAmount: null, subjectOfferings: { some: { classSection: { status: 'ACTIVE' as const } } }, ...teacherWhere(p) }
+    // S1125: a partner body's own teacher is never paid by TechNova → never «no pay rule»
+    const where = { isActive: true, partnerId: null, defaultFixedAmount: null, defaultPercentOfStudentPayment: null, defaultPerSessionAmount: null, subjectOfferings: { some: { classSection: { status: 'ACTIVE' as const } } }, ...teacherWhere(p) }
     const [n, rows] = await Promise.all([prisma.teacher.count({ where }), prisma.teacher.findMany({ where, select: { id: true, firstName: true, lastName: true }, take: SAMPLE })])
     add({ key: 'teacherNoPay', severity: 'MEDIUM', en: 'Instructors teaching groups with no pay rule', ar: 'مدربين بيدرّسوا جروبات من غير قاعدة أجر', fixEn: 'Set the instructor’s pay (fixed, % or per session) — or a pay rule on each group.', fixAr: 'حدد أجر المدرب (ثابت أو نسبة أو بالحصة) — أو قاعدة أجر على كل جروب.' }, n, rows.map((t) => ({ id: t.id, label: `${t.firstName} ${t.lastName}`.trim(), href: `/dashboard/teachers/${t.id}/compensation` })))
   }
@@ -206,6 +207,33 @@ async function run(p: Places): Promise<HealthCheck[]> {
       }
     }
     add({ key: 'moneyNotPlaced', severity: 'LOW', en: 'Money movements not placed in a cash box / account', ar: 'حركات فلوس مش متسجلة على خزنة / حساب', fixEn: 'Link each payment method to its account in Settings → Payments.', fixAr: 'اربط كل طريقة دفع بحسابها من الإعدادات ← الدفع.' }, n, n ? [{ id: 'routes', label: `${n}`, href: '/dashboard/admin/finance-settings#accounts' }] : [])
+  }
+  // partners (S1125, owner 18/12): what makes a partner's statement or teaching wrong
+  {
+    const pPlaces = await prisma.campus.findMany({ where: { kind: 'PARTNER', isActive: true, partnerId: { not: null }, ...campusWhere(p, 'id') }, select: { id: true, name: true, partnerId: true } })
+    if (pPlaces.length) {
+      const groups = await prisma.classSection.findMany({ where: { ...activeGroup, campusId: { in: pPlaces.map((c) => c.id) } }, select: { ...grpSel, campusId: true, programmeId: true, levelId: true, subjectOfferings: { select: { teacherId: true, teacher: { select: { partnerId: true, firstName: true, lastName: true } } } } } })
+      const partnerIds = [...new Set(pPlaces.map((c) => c.partnerId as string))]
+      const [deals, progs] = await Promise.all([
+        prisma.partnerDeal.findMany({ where: { isActive: true, partnerId: { in: partnerIds } }, select: { partnerId: true, campusId: true } }),
+        prisma.partnerProgramme.findMany({ where: { isActive: true, partnerId: { in: partnerIds } }, select: { partnerId: true } }),
+      ])
+      // 1) a partner place teaching groups with no active deal (its statement cannot be made)
+      const noDeal = pPlaces.filter((c) => groups.some((g) => g.campusId === c.id) && !deals.some((d) => d.partnerId === c.partnerId && (d.campusId === null || d.campusId === c.id)))
+      add({ key: 'partnerPlaceNoDeal', severity: 'HIGH', en: 'Partner places with running groups but no active deal', ar: 'أماكن شركاء فيها جروبات شغّالة ومفيش اتفاق شغّال', fixEn: 'Open the partner → Deal tab and add (or switch on) the deal — no statement can be made without it.', fixAr: 'افتح الشريك ← تاب «الاتفاق» وضيف (أو شغّل) الاتفاق — من غيره مفيش كشف حساب.' }, noDeal.length, noDeal.slice(0, SAMPLE).map((c) => ({ id: c.id, label: c.name, href: `/dashboard/partners/${c.partnerId}` })))
+      // 2) a group at a partner that has programmes, not tied to one (who pays / which deal is then a guess)
+      const withProgs = new Set(progs.map((x) => x.partnerId))
+      const noProg = groups.filter((g) => !g.programmeId && withProgs.has(pPlaces.find((c) => c.id === g.campusId)?.partnerId as string))
+      add({ key: 'partnerGroupNoProgramme', severity: 'MEDIUM', en: 'Groups at a partner with programmes, not tied to a programme', ar: 'جروبات عند شريك ليه برامج ومش متربطة ببرنامج', fixEn: 'Open the partner → «Cooperation and portal» → the partner’s groups, and choose each group’s programme.', fixAr: 'افتح الشريك ← «التعاون والبوابة» ← جروبات الجهة، واختار برنامج كل جروب.' }, noProg.length, noProg.slice(0, SAMPLE).map((g) => ({ id: g.id, label: gName(g), href: `/dashboard/partners/${pPlaces.find((c) => c.id === g.campusId)?.partnerId}` })))
+      // 3) a body's own teacher on a group she may not teach (no qualification for the level, or not her body) — set before the rule
+      const { bodyTeacherRefusal } = await import('@/lib/partners/body-teacher-engine')
+      const bad: HealthItem[] = []
+      for (const g of groups) for (const o of g.subjectOfferings) {
+        if (!o.teacherId || !o.teacher?.partnerId) continue
+        if (await bodyTeacherRefusal(o.teacherId, g.campusId, g.levelId)) bad.push({ id: `${g.id}-${o.teacherId}`, label: `${o.teacher.firstName} ${o.teacher.lastName}`.trim() + ` · ${gName(g)}`, href: `/dashboard/groups?group=${g.id}` })
+      }
+      add({ key: 'bodyTeacherNotAllowed', severity: 'HIGH', en: 'A partner’s own teacher on a group she may not teach (no qualification for the level)', ar: 'مدرّسة جهة على جروب مش مسموحلها تدرّسه (مالهاش شهادة تأهيل للمستوى)', fixEn: 'Give her the qualification certificate for the level (Certificates → instructors), or choose another instructor.', fixAr: 'اديها شهادة التأهيل للمستوى (الشهادات ← المدربين)، أو اختار مدرب تاني.' }, bad.length, bad.slice(0, SAMPLE))
+    }
   }
   return out
 }

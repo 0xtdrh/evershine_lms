@@ -14,6 +14,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { cairoNextMidnight } from '@/lib/dates/cairo'
 import { groupIsOnline } from '@/lib/teachers/online-pay'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -104,10 +105,14 @@ async function isFirstMonthInCourse(db: Db, studentId: string, ctx: GroupContext
 }
 
 async function usedBefore(db: Db, studentId: string, by: { assignmentId?: string; discountTypeId?: string }, excludeInvoiceId?: string) {
-  const n = await db.invoiceDiscount.count({
+  const rows = await db.invoiceDiscount.findMany({
     where: { studentId, ...by, ...(excludeInvoiceId && { invoiceId: { not: excludeInvoiceId } }) },
+    select: { invoiceId: true }, take: 50,
   })
-  return n > 0
+  if (!rows.length) return false
+  // hunt 18/12: a one-time discount on an invoice that was CANCELLED (booking expired, group cancelled…) was never used
+  const live = await db.feeInvoice.count({ where: { id: { in: rows.map((r) => r.invoiceId) }, status: { not: 'CANCELLED' } } })
+  return live > 0
 }
 
 async function durationAllows(

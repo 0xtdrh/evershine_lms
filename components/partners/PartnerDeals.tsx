@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react'
+import { ABSENCE_LABELS, ABSENCE_OPTIONS } from '@/lib/partners/body-teacher'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { COLLECTOR_LABELS, COMPONENT_KINDS, KIND_LABELS, type Collector, type ComponentKind, type DealComponent, type DealExtra, type DealLine } from '@/lib/partners/deal'
+import { COLLECTOR_LABELS, COMPONENT_KINDS, KIND_LABELS, type Collector, type ComponentKind, type DealComponent, type DealExtra, type DealLine, type DealTerm } from '@/lib/partners/deal'
 import type { PartnerDetail } from './types'
 import { Calculator, Loader2, Pencil, Plus, Scale, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
@@ -25,7 +26,7 @@ import { MonthInput } from '@/components/ui/month-input'
 
 interface DealRow {
   id: string; title: string; campusId: string | null; contractId: string | null; collector: Collector; components: DealComponent[]; oneToOneComponents?: DealComponent[] | null; extras: DealExtra[] | null
-  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
+  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
 }
 interface Preview {
   from: string; to: string
@@ -44,6 +45,10 @@ function summary(d: Pick<DealRow, 'collector' | 'components'>) {
 export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolean }) {
   const qc = useQueryClient()
   const { data: deals = [], isLoading } = useQuery({ queryKey: ['partner-deals', p.id], queryFn: () => fetchApi<DealRow[]>(`/api/partners/${p.id}/deals`) })
+  // schools part هـ (17/12): a deal may belong to one programme (Core and Labs at the same school with different money)
+  const { data: portal } = useQuery({ queryKey: ['partner-portal', p.id], queryFn: () => fetchApi<{ programmes: { id: string; name: string; isActive: boolean }[] }>(`/api/partners/${p.id}/portal`), retry: false })
+  const programmes = portal?.programmes ?? []
+  const progName = (id: string | null | undefined) => (id ? programmes.find((x) => x.id === id)?.name ?? '?' : null)
   const [editing, setEditing] = useState<string | 'NEW' | null>(null)
   const [f, setF] = useState(blank())
   const [checkFor, setCheckFor] = useState<string | null>(null)
@@ -81,7 +86,7 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
             <div className="flex flex-wrap items-center gap-2">
               <Scale className="h-4 w-4 text-indigo-600" />
               <span className="font-medium text-slate-900">{d.title}</span>
-              <span className="text-xs text-slate-500">· {placeName(d.campusId)} · {L(COLLECTOR_LABELS[d.collector].en, COLLECTOR_LABELS[d.collector].ar)}</span>
+              <span className="text-xs text-slate-500">· {d.programmeId ? L(`Programme: ${progName(d.programmeId)}`, `برنامج: ${progName(d.programmeId)}`) : placeName(d.campusId)} · {L(COLLECTOR_LABELS[d.collector].en, COLLECTOR_LABELS[d.collector].ar)}</span>
               <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">{summary(d)}</span>
               <span className="text-xs text-slate-500">{d10(d.validFrom)} → {d.validTo ? d10(d.validTo) : L('open', 'مفتوح')}</span>
               {!d.isActive && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{L('Stopped', 'موقوف')}</span>}
@@ -126,12 +131,19 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
         <div className="space-y-3 rounded-lg bg-slate-50 p-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="space-y-1"><Label className="text-xs">{L('Name', 'الاسم')}</Label><Input className="h-9" placeholder={L('e.g. Deal 2026/27', 'مثلًا اتفاق 2026/27')} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
-            <div className="space-y-1"><Label className="text-xs">{L('For which place', 'لأنهي مكان')}</Label>
+            {!f.programmeId && <div className="space-y-1"><Label className="text-xs">{L('For which place', 'لأنهي مكان')}</Label>
               <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" value={f.campusId ?? ''} onChange={(e) => setF({ ...f, campusId: e.target.value || null })}>
                 <option value="">{L('All places of the partner', 'كل أماكن الشريك')}</option>
                 {p.places.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
               </select>
-            </div>
+            </div>}
+            {programmes.length > 0 && <div className="space-y-1"><Label className="text-xs">{L('For which programme', 'لأنهي برنامج')}</Label>
+              <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" data-testid="deal-programme" value={f.programmeId ?? ''} onChange={(e) => setF({ ...f, programmeId: e.target.value || null, ...(e.target.value && { campusId: null }) })}>
+                <option value="">{L('Every programme (by place)', 'كل البرامج (حسب المكان)')}</option>
+                {programmes.filter((x) => x.isActive || x.id === f.programmeId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              {f.programmeId && <p className="text-xs text-slate-500">{L('Counts only this programme’s groups, in every place; the other deal leaves them out.', 'بيعدّ جروبات البرنامج ده بس في كل الأماكن، والاتفاق التاني مابيعدّهاش.')}</p>}
+            </div>}
             <div className="space-y-1 sm:col-span-2"><Label className="text-xs">{L('Who collects from the parents?', 'مين بيحصّل من أولياء الأمور؟')}</Label>
               <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" value={f.collector} onChange={(e) => setF({ ...f, collector: e.target.value as Collector })}>
                 {(Object.keys(COLLECTOR_LABELS) as Collector[]).map((c) => <option key={c} value={c}>{L(COLLECTOR_LABELS[c].en, COLLECTOR_LABELS[c].ar)}</option>)}
@@ -205,6 +217,36 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
               <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as 'MONTH' | 'TERM' })}>
                 <option value="MONTH">{L('Month', 'شهر')}</option><option value="TERM">{L('Term', 'ترم')}</option>
               </select>
+            </div>
+            {f.period === 'TERM' && (
+              /* schools part د (17/12): the term dates — TechNova sets them; a statement picks one */
+              <div className="space-y-2 rounded-lg border border-slate-200 p-2 sm:col-span-3" data-testid="deal-terms">
+                <p className="text-xs font-semibold text-slate-700">{L('Terms (dates of each term)', 'الترمات (تواريخ كل ترم)')}</p>
+                {(f.terms ?? []).map((t, i) => (
+                  // phone first (17/12 browser test): the name on its own line, the two dates side by side under it
+                  <div key={i} className="space-y-1 rounded-md bg-slate-50 p-2">
+                    <div className="flex items-center gap-2">
+                      <Input className="h-9 flex-1" placeholder={L('Name, e.g. First term', 'الاسم، مثلاً الترم الأول')} value={t.name} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+                      <button aria-label={L('Delete', 'امسح')} type="button" className="text-slate-400 hover:text-rose-600" onClick={() => setF({ ...f, terms: (f.terms ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-0.5"><Label className="text-[11px] text-slate-500">{L('From', 'من')}</Label><DateInput className="h-9" value={t.from} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} /></div>
+                      <div className="space-y-0.5"><Label className="text-[11px] text-slate-500">{L('To', 'لحد')}</Label><DateInput className="h-9" value={t.to} onChange={(e) => setF({ ...f, terms: (f.terms ?? []).map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} /></div>
+                    </div>
+                  </div>
+                ))}
+                {(f.terms ?? []).length < 6 && <Button size="sm" variant="ghost" onClick={() => setF({ ...f, terms: [...(f.terms ?? []), { name: '', from: '', to: '' }] })}><Plus className="me-1 h-4 w-4" />{L('Add term', 'ضيف ترم')}</Button>}
+                <p className="text-xs text-slate-500">{L('«Per student per term» counts the children who attended at least once in the term.', '«على كل طالب في الترم» بتعدّ الأطفال اللي حضروا مرة واحدة على الأقل في الترم.')}</p>
+              </div>
+            )}
+            {/* schools part و: when the body's own teacher is away — what the deal allows (none ticked = all) */}
+            <div className="space-y-1 rounded-lg border border-slate-200 p-2 sm:col-span-3" data-testid="deal-absence">
+              <Label className="text-xs">{L('If the body’s own teacher is away, allowed (none ticked = all):', 'لو مدرّسة الجهة غابت، المسموح (ولا واحدة = الكل):')}</Label>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {ABSENCE_OPTIONS.map((o) => (
+                  <label key={o} className="flex min-h-9 items-center gap-2 text-xs"><input type="checkbox" checked={(f.absenceOptions ?? []).includes(o)} onChange={() => setF({ ...f, absenceOptions: (f.absenceOptions ?? []).includes(o) ? (f.absenceOptions ?? []).filter((x) => x !== o) : [...(f.absenceOptions ?? []), o] })} />{L(ABSENCE_LABELS[o].en, ABSENCE_LABELS[o].ar)}</label>
+                ))}
+              </div>
             </div>
             <div className="space-y-1"><Label className="text-xs">{L('From', 'من')}</Label><DateInput className="h-9" value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} /></div>
             <div className="space-y-1"><Label className="text-xs">{L('To (empty = open)', 'لحد (فاضي = مفتوح)')}</Label><DateInput className="h-9" value={f.validTo ?? ''} onChange={(e) => setF({ ...f, validTo: e.target.value || null })} /></div>

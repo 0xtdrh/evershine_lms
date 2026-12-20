@@ -129,7 +129,7 @@ export async function profitability(partnerId: string, months: number) {
   const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((x) => x.id)
   if (!places.length) return { months, ...profitOf({ familyIncome: 0, fromPartner: 0, toPartner: 0, instructorCost: 0, sessionsWithoutRate: 0, transport: 0 }), parts: { familyIncome: 0, fromPartner: 0, toPartner: 0, instructorCost: 0, transport: 0 }, sessions: 0 }
   const [paid, refunds, pays, held, map] = await Promise.all([
-    prisma.feePayment.aggregate({ where: { paymentDate: { gte: since }, invoice: { classSection: { campusId: { in: places } } } }, _sum: { amount: true } }),
+    prisma.feePayment.aggregate({ where: { status: 'COMPLETED', paymentDate: { gte: since }, invoice: { classSection: { campusId: { in: places } } } }, _sum: { amount: true } }),
     refundsAt(places, since),
     prisma.partnerStatementPayment.findMany({ where: { paidAt: { gte: since }, statement: { partnerId } }, select: { direction: true, amount: true } }),
     prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: since }, studentEnrollment: { classSection: { campusId: { in: places } } } }, select: { attendanceDate: true, taughtByTeacherId: true, markedByTeacherId: true, studentEnrollment: { select: { classSectionId: true, classSection: { select: { campusId: true } } } } }, take: 50_000 }),

@@ -5,6 +5,7 @@
  * ways, the QR the instructor scans in each hall (S795) with the «no scan» flags, and the family payments the body noted.
  */
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { ABSENCE_LABELS, isAbsenceOption } from '@/lib/partners/body-teacher'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
@@ -22,7 +23,7 @@ import { STATE_LABELS, TOPIC_LABELS, type IssueTopic, type OpsSettings, type Req
 
 const dayText = (d: string) => L(sessionDay(d, false), sessionDay(d, true))
 
-interface Req { id: string; kind: 'CANCEL' | 'DAYS_OFF' | 'ISSUE'; side: 'PARTNER' | 'STAFF'; group: string | null; place: string | null; day: string | null; dayTo: string | null; urgent: boolean; overLimit: boolean; topic: IssueTopic | null; text: string; status: RequestState; answer: string | null; by: string }
+interface Req { id: string; kind: 'CANCEL' | 'DAYS_OFF' | 'ISSUE' | 'TEACH_OFF'; side: 'PARTNER' | 'STAFF'; group: string | null; place: string | null; day: string | null; dayTo: string | null; urgent: boolean; overLimit: boolean; topic: string | null; text: string; status: RequestState; answer: string | null; by: string }
 interface Sess { groupId: string; group: string; day: string; time: string | null; scan: string | null; by: string | null; flag: 'ON_TIME' | 'LATE' | 'NO_SCAN'; partnerSays: 'OK' | 'DISPUTE' | null; note: string | null }
 interface Coll { id: string; invoice: string; child: string; amount: number; method: string; paidOn: string; status: 'PENDING' | 'CONFIRMED' | 'REFUSED'; note: string | null; receipt: string | null; paymentId: string | null; by: string }
 interface Data {
@@ -30,7 +31,9 @@ interface Data {
   places: { id: string; name: string; code: string | null }[]; settings: OpsSettings; issueTopics: IssueTopic[]; collections: Coll[] | null
 }
 const TONE: Record<RequestState, 'wait' | 'good' | 'bad' | 'off'> = { OPEN: 'wait', APPROVED: 'good', REFUSED: 'bad', DONE: 'good' }
-const kindText = (r: Req) => r.kind === 'CANCEL' ? L('Cancel a session', 'إلغاء حصة') : r.kind === 'DAYS_OFF' ? L('Days off', 'أيام إجازة') : r.side === 'STAFF' ? L('Place problem (from us)', 'مشكلة في المكان (منّا)') : L('Problem (from the partner)', 'مشكلة (من الشريك)')
+// schools part و: «our teacher is away» + the choice the body made
+const topicText = (r: Req) => !r.topic ? '' : r.kind === 'TEACH_OFF' ? (isAbsenceOption(r.topic) ? L(ABSENCE_LABELS[r.topic].en, ABSENCE_LABELS[r.topic].ar) : r.topic) : TOPIC_LABELS[r.topic as IssueTopic] ? L(TOPIC_LABELS[r.topic as IssueTopic].en, TOPIC_LABELS[r.topic as IssueTopic].ar) : r.topic
+const kindText = (r: Req) => r.kind === 'TEACH_OFF' ? L('Their own teacher is away', 'مدرّسة الجهة غايبة') : r.kind === 'CANCEL' ? L('Cancel a session', 'إلغاء حصة') : r.kind === 'DAYS_OFF' ? L('Days off', 'أيام إجازة') : r.side === 'STAFF' ? L('Place problem (from us)', 'مشكلة في المكان (منّا)') : L('Problem (from the partner)', 'مشكلة (من الشريك)')
 
 function PlaceQr({ partnerId, place, canEdit }: { partnerId: string; place: { id: string; name: string; code: string | null }; canEdit: boolean }) {
   const qc = useQueryClient()
@@ -104,12 +107,12 @@ export function PartnerOpsPanel({ partnerId, canEdit, canManage, canPay }: { par
               <span className="font-semibold text-slate-900">{kindText(r)}</span>
               {r.urgent && <StatusPill tone="bad">{L('Urgent', 'عاجل')}</StatusPill>}
               {r.overLimit && <StatusPill tone="wait">{L(`Above ${d.settings.cancelPerMonth} this month`, `أكتر من ${d.settings.cancelPerMonth} الشهر ده`)}</StatusPill>}
-              <span className="text-slate-500">{[r.group, r.place, when(r), r.topic ? L(TOPIC_LABELS[r.topic].en, TOPIC_LABELS[r.topic].ar) : '', r.by].filter(Boolean).join(' · ')}</span>
+              <span className="text-slate-500">{[r.group, r.place, when(r), topicText(r), r.by].filter(Boolean).join(' · ')}</span>
             </div>
             <p className="mt-1 whitespace-pre-wrap text-slate-700">{r.text}</p>
             {canEdit && r.kind !== 'ISSUE' && (
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(r.kind === 'CANCEL' ? L('Approve? The session is cancelled and the families are told now.', 'توافق؟ الحصة هتتلغي والأهالي هيتبلّغوا دلوقتي.') : L('Approve? Those days become days off at the partner places and the families are told.', 'توافق؟ الأيام دي هتبقى إجازة في أماكن الشريك والأهالي هيتبلّغوا.'))) && act.mutate({ action: 'decide', id: r.id, approve: true })}>{L('Approve', 'وافق')}</Button>
+                <Button size="sm" disabled={act.isPending} onClick={async () => (await ask(r.kind === 'TEACH_OFF' ? (r.topic === 'CANCEL' ? L('Approve? The session is cancelled (taken off their account) and the families are told now.', 'توافق؟ الحصة هتتلغي (وتتخصم من حسابهم) والأهالي هيتبلّغوا دلوقتي.') : L('Approve their choice? Arrange it (substitute / makeup / online) from the group page.', 'توافق على اختيارهم؟ رتّبه (بديل / تعويضية / أونلاين) من صفحة الجروب.')) : r.kind === 'CANCEL' ? L('Approve? The session is cancelled and the families are told now.', 'توافق؟ الحصة هتتلغي والأهالي هيتبلّغوا دلوقتي.') : L('Approve? Those days become days off at the partner places and the families are told.', 'توافق؟ الأيام دي هتبقى إجازة في أماكن الشريك والأهالي هيتبلّغوا.'))) && act.mutate({ action: 'decide', id: r.id, approve: true })}>{L('Approve', 'وافق')}</Button>
                 <Button size="sm" variant="ghost" className="text-rose-600" disabled={act.isPending} onClick={async () => { const answer = await askText(L('Why is it refused? (the partner reads it)', 'ليه مرفوض؟ (الشريك هيقراه)')); if (answer?.trim()) act.mutate({ action: 'decide', id: r.id, approve: false, answer }) }}>{L('Refuse', 'ارفض')}</Button>
               </div>
             )}

@@ -16,9 +16,11 @@ import type { DealLine } from '@/lib/partners/deal'
 import type { ManualLine } from '@/lib/partners/statement'
 import { bytesMatchType } from '@/lib/staff/hr-rules'
 import type { PortalCtx } from './server'
+import { partnerText, type PartnerTemplateKey } from './message-texts'
+import type { Vars } from '@/lib/messages/render'
 import {
   autoApproveDay, autoStatementDay, blockSuggested, cleanMoney, lateDays, lineForPartner, objectionProblem, partnerSees, portalState, previousMonth, proofProblem, PROOF_MAX_BYTES, PROOF_TYPES,
-  remindDue, seesMoney, sideOf, type MoneySettings, type ProofInput,
+  remindDue, seesMoney, sideOf, termsToClose, type MoneySettings, type ProofInput,
 } from './money-rules'
 
 type Fail = { ok: false; code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'FORBIDDEN'; message: string }
@@ -48,6 +50,13 @@ async function tellStaff(partnerId: string, key: 'PARTNER_STATEMENT' | 'PARTNER_
     await notifyUsers(ids, key, { title, titleAr, message: p?.name ?? '', messageAr: p?.name ?? '', relatedId: partnerId })
   } catch (err) { console.error('[partner-money] notify failed', err) }
 }
+/** S1127: a message the team may reword (message templates screen) */
+async function tellPartnerT(partnerId: string, key: PartnerTemplateKey, both: Vars, en: Vars = {}, ar: Vars = {}) {
+  try {
+    const m = await partnerText(key, both, en, ar)
+    await tellPartner(partnerId, m.title, m.titleAr, m.message, m.messageAr)
+  } catch (err) { console.error('[partner-money] template failed', key, err) }
+}
 async function tellPartner(partnerId: string, title: string, titleAr: string, message: string, messageAr: string) {
   try { await notifyUsers(await partnerManagers(partnerId), 'PARTNER_STATEMENT', { title, titleAr, message, messageAr, relatedId: partnerId }) } catch (err) { console.error('[partner-money] notify failed', err) }
 }
@@ -59,7 +68,7 @@ export async function shareStatement(id: string, settings?: MoneySettings): Prom
   if (s.status !== 'DRAFT') return bad('Only a draft is sent for review · المسودة بس هي اللي بتتبعت للمراجعة', 'CONFLICT')
   const on = autoApproveDay(cairoToday(), settings ?? (await moneySettings()))
   await prisma.partnerStatement.update({ where: { id }, data: { sharedAt: s.sharedAt ?? new Date(), autoApproveOn: day(on) } })
-  await tellPartner(s.partnerId, `Statement ${s.number} is ready to review`, `كشف الحساب ${s.number} جاهز للمراجعة`, `With no objection it is approved on ${sessionDay(String(on), false)}.`, `لو مفيش اعتراض هيتعتمد يوم ${sessionDay(String(on), true)}.`)
+  await tellPartnerT(s.partnerId, 'PARTNER_STATEMENT_READY', { number: s.number }, { date: sessionDay(String(on), false) }, { date: sessionDay(String(on), true) })
   return { ok: true, value: { autoApproveOn: on } }
 }
 
@@ -237,7 +246,7 @@ export async function decideProof(userId: string, partnerId: string, proofId: st
   }
   const pay = await prisma.partnerStatementPayment.findFirst({ where: { statementId: p.statementId, note: `Transfer picture ${proofId}` }, select: { id: true } })
   if (pay) await prisma.partnerPaymentProof.update({ where: { id: proofId }, data: { paymentId: pay.id } })
-  await tellPartner(partnerId, `We received your payment on ${number}`, `استلمنا دفعتك على ${number}`, `${Number(p.amount)} EGP`, `${Number(p.amount)} ج.م`)
+  await tellPartnerT(partnerId, 'PARTNER_PAYMENT_RECEIVED', { number, amount: String(Number(p.amount)) })
   return { ok: true, value: { status: 'ACCEPTED' } }
 }
 
@@ -276,9 +285,39 @@ async function makeMonthly(sys: string, settings: MoneySettings, today: string, 
       const r = await makeStatement(sys, d.partnerId, d.campusId, day(m.from), day(m.to))
       if (!r.ok) continue // a statement of that period exists, or no deal covers it
       await prisma.partnerStatement.update({ where: { id: r.value.id }, data: { auto: true } })
-      if (settings.autoShare) await shareStatement(r.value.id, settings)
+      await shareOrHold(r.value.id, settings, !partnerId)
       made++
     } catch (err) { console.error('[partner-money] monthly statement failed', d.partnerId, err) }
+  }
+  return made
+}
+/** S1340 (owner 18/12): an automatic statement that comes out at 0 EGP usually means the sessions were not recorded — it is
+ *  NOT sent to the partner by itself; the team is told to check and send it by hand. (A staff press of «make it now» is the
+ *  team's own choice: shared as before.) */
+async function shareOrHold(id: string, settings: MoneySettings, byJob: boolean) {
+  const s = await prisma.partnerStatement.findUnique({ where: { id }, select: { number: true, partnerId: true, periodBalance: true } })
+  if (!s) return
+  if (byJob && Number(s.periodBalance) === 0) {
+    await tellStaff(s.partnerId, 'PARTNER_STATEMENT', `Statement ${s.number} came out at 0 EGP — check the sessions are recorded, then send it yourself`, `كشف ${s.number} طلع 0 ج.م — اتأكد إن الحصص متسجلة، وبعدين ابعته بنفسك`, 'read')
+    return
+  }
+  if (settings.autoShare) await shareStatement(id, settings)
+}
+/** S1123: the statement of a term that just ended, for every active term deal (same switch + sharing as the monthly one). */
+async function makeTermly(sys: string, settings: MoneySettings, today: string): Promise<number> {
+  const deals = await prisma.partnerDeal.findMany({ where: { isActive: true, period: 'TERM', partner: { isActive: true } }, select: { partnerId: true, campusId: true, terms: true } })
+  let made = 0
+  for (const d of deals) {
+    const terms = Array.isArray(d.terms) ? (d.terms as { name: string; from: string; to: string }[]) : []
+    for (const t of termsToClose(terms, today)) {
+      try {
+        const r = await makeStatement(sys, d.partnerId, d.campusId, day(t.from), day(t.to))
+        if (!r.ok) continue // already made, or no deal covers it
+        await prisma.partnerStatement.update({ where: { id: r.value.id }, data: { auto: true } })
+        await shareOrHold(r.value.id, settings, true)
+        made++
+      } catch (err) { console.error('[partner-money] term statement failed', d.partnerId, t.name, err) }
+    }
   }
   return made
 }
@@ -297,6 +336,8 @@ export async function partnerMoneyJob(today = cairoToday()) {
 
   // 1) the monthly statement of last month, for every scope that has a monthly deal and no statement yet
   if (settings.autoStatements && autoStatementDay(today)) out.made = await makeMonthly(sys, settings, today)
+  // S1123: and a term deal's statement right after its term ends
+  if (settings.autoStatements) out.made += await makeTermly(sys, settings, today)
 
   // 2) shared drafts whose days are over, with no open objection, approve themselves
   const due = await prisma.partnerStatement.findMany({ where: { status: 'DRAFT', sharedAt: { not: null }, autoApproveOn: { lte: day(today) } }, select: { id: true, partnerId: true, number: true } })
@@ -306,7 +347,7 @@ export async function partnerMoneyJob(today = cairoToday()) {
       const r = await approveStatement(sys, s.id)
       if (!r.ok) continue
       out.approved++
-      await tellPartner(s.partnerId, `Statement ${s.number} is approved`, `كشف الحساب ${s.number} اتعتمد`, 'No objection was sent in time.', 'ماوصلش اعتراض في الوقت.')
+      await tellPartnerT(s.partnerId, 'PARTNER_STATEMENT_APPROVED', { number: s.number })
     } catch (err) { console.error('[partner-money] auto approve failed', s.id, err) }
   }
 
@@ -319,7 +360,7 @@ export async function partnerMoneyJob(today = cairoToday()) {
     if (blockSuggested(late, settings)) longLate.add(s.partnerId)
     if (!remindDue(late, dayOf(s.remindedAt), today, settings)) continue
     await prisma.partnerStatement.update({ where: { id: s.id }, data: { remindedAt: new Date() } })
-    await tellPartner(s.partnerId, `Statement ${s.number} is waiting for your payment`, `كشف الحساب ${s.number} مستني دفعتك`, `${rest} EGP — ${late} days since it was approved.`, `${rest} ج.م — بقاله ${arCount(late, AR_NOUN.day)} من الاعتماد.`)
+    await tellPartnerT(s.partnerId, 'PARTNER_PAYMENT_LATE', { number: s.number, amount: String(rest) }, { days: String(late) }, { days: arCount(late, AR_NOUN.day) })
     await tellStaff(s.partnerId, 'PARTNER_MONEY', `Late: statement ${s.number} (${late} days)`, `متأخر: كشف الحساب ${s.number} (${arCount(late, AR_NOUN.day)})`)
     out.reminded++
   }

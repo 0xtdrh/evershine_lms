@@ -45,8 +45,23 @@ function Radar({ scores, ar }: { scores: SkillScore[]; ar: boolean }) {
   )
 }
 
-export function ReportLmsPart({ lms, kind, nextLevel, studentId, groupId, isParent }: {
-  lms: LmsPart | null | undefined; kind: 'MONTHLY' | 'LEVEL'
+export interface ReportEvent { id: string; titleEn: string; titleAr: string; date: string; skills: { en: string; ar: string }[] }
+
+/** S1294: the events the child came to and what was practised there. */
+function EventsPart({ events, ar }: { events?: ReportEvent[]; ar: boolean }) {
+  if (!events?.length) return null
+  return (
+    <>
+      <h3 className="mt-4 border-b border-gray-400 font-bold">{L('At our events', 'في فعالياتنا')}</h3>
+      <ul className="my-1 space-y-1">
+        {events.map((e) => <li key={e.id}>🎉 <strong>{ar ? e.titleAr : e.titleEn}</strong>{e.skills.length > 0 && <> — {L('practised', 'اتدرّب على')}: {e.skills.map((s) => (ar ? s.ar : s.en)).join('، ')}</>}</li>)}
+      </ul>
+    </>
+  )
+}
+
+export function ReportLmsPart({ lms, events, kind, nextLevel, studentId, groupId, isParent }: {
+  lms: LmsPart | null | undefined; events?: ReportEvent[]; kind: 'MONTHLY' | 'LEVEL'
   nextLevel?: { nextLevel: string | null; asked: boolean } | null; studentId: string; groupId: string; isParent: boolean
 }) {
   const { locale } = useI18n()
@@ -54,7 +69,7 @@ export function ReportLmsPart({ lms, kind, nextLevel, studentId, groupId, isPare
   const [asked, setAsked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  if (!lms) return null
+  if (!lms) return <EventsPart events={events} ar={ar} />
   const name = (k: { nameEn: string; nameAr: string }) => (ar && k.nameAr) || k.nameEn
   const measured = lms.skills?.scores.filter((s) => s.percent != null) ?? []
   const ask = async () => {

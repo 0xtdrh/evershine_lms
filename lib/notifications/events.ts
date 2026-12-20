@@ -14,6 +14,7 @@
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
+import { QUIET_EXEMPT } from '@/lib/quiet/rules'
 import { checkPermission } from '@/lib/rbac'
 import { daysInWords } from '@/lib/dates/in-words'
 
@@ -110,10 +111,15 @@ export const NOTIFICATION_EVENTS = [
   { key: 'INSTALLMENT_DUE', label: 'Instalment reminder', description: 'Batch B 5/12: a part of an instalment invoice is due in a few days (reminder only — lessons are never locked)', audience: 'PARENT' },
   { key: 'BULK_MESSAGE', label: 'Message from the branch', description: 'Batch B 5/12: a message staff sent to a list of families (group, branch, late invoices, absent today, waiting list)', audience: 'PARENT' },
   { key: 'GUARANTEE_ASK', label: 'How was the first session?', description: 'Item 6-7: after the child’s first session the family answers happy / need a change / not happy (first-session guarantee)', audience: 'PARENT' },
+  { key: 'TRIAL_ASSIGNED', label: 'Trial lesson for you', description: 'S1287: an instructor is given a trial lesson — answer the 3 questions after it', audience: 'STAFF' },
+  { key: 'TRIAL_FILLED', label: 'Trial report ready / opened', description: 'S1287: the instructor answered (send the report) or the family opened it (a good time to call)', audience: 'STAFF' },
   { key: 'GUARANTEE_STAFF', label: 'First-session guarantee', description: 'Staff: a family is not happy after the first session (refund to decide) or asks for a change', audience: 'STAFF' },
   { key: 'GIFT_COURSE', label: 'Gift course', description: 'Item 6-7: a new family asked for the gift course, or a child finished it and got a discount code', audience: 'PARENT' },
   { key: 'BOOKING_NEW', label: 'New course booking', description: 'Office: a family booked a course from its account (or a booking waits for approval)', audience: 'STAFF' },
   { key: 'BOOKING_UPDATE', label: 'Booking update', description: 'Parent: the course booking was confirmed, is held until paid, expired or was not accepted', audience: 'PARENT' },
+  { key: 'EVENT_BOOKING', label: 'Event booking', description: 'Office: a family / guest booked an event, or cancelled a booking', audience: 'STAFF' },
+  { key: 'EVENT_UPDATE', label: 'Event update', description: 'Parent: the event booking was confirmed / moved from the waiting list / cancelled, a reminder before it, the stamp after it', audience: 'PARENT' },
+  { key: 'EVENT_INVITE', label: 'New event', description: 'Parent: a new event that suits the child\'s age', audience: 'PARENT' },
   { key: 'SCHEDULE_WISH', label: 'A group at your time', description: 'Parent: a group opened on the days / time the family asked for (registration «when suits you?»)', audience: 'PARENT' },
   { key: 'REGISTER_WELCOME', label: 'Welcome card', description: 'Parent: the booking is confirmed — first session, place + map, what to bring (registration د5; WhatsApp too when connected)', audience: 'PARENT' },
   { key: 'REGISTER_RESUME', label: 'Finish your registration', description: 'Parent: started registering a child a day ago and did not finish — once, with the link (registration د6 S417; WhatsApp too when connected)', audience: 'PARENT' },
@@ -173,7 +179,8 @@ const arabic = (c: NotifyContent) => (c.titleAr ? { titleAr: clip(c.titleAr), me
 /** In-app notification to these users (deduplicated). */
 export async function notifyUsers(userIds: (string | null | undefined)[], key: EventKey, c: NotifyContent): Promise<number> {
   try {
-    const ids = [...new Set(userIds.filter((x): x is string => !!x))]
+    // S1325: a stopped account is never told
+    const ids = await (await import('@/lib/users/active')).activeUserIds(userIds)
     if (!ids.length || !(await isEventOn(key))) return 0
     await prisma.notification.createMany({ data: ids.map((userId) => ({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })) })
     return ids.length
@@ -190,7 +197,7 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
     if (!g?.userId || g.isActive === false) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
-    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`)
+    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key) })
     return true
   } catch (err) {
     console.error('[NOTIFY_GUARDIAN]', key, err)
@@ -234,11 +241,39 @@ export async function notifyFamilies(
     }
     if (rows.length) await prisma.notification.createMany({ data: rows })
     if (whatsapp.length && isAutoWhatsAppConfigured()) {
-      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text)
+      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key) })
     }
     return rows.length
   } catch (err) {
     console.error('[NOTIFY_FAMILIES]', key, err)
+    return 0
+  }
+}
+
+/** «يوسف وجنى وآدم» / "Youssef, Jana and Adam" */
+export function joinNames(names: string[]): { en: string; ar: string } {
+  const n = [...new Set(names.map((x) => x.trim()).filter(Boolean))]
+  return { en: n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`, ar: n.join(' و') }
+}
+
+/** S1388: one message per PARENT with the names of all his children among these students (the same parent rights per child as notifyFamilies). */
+export async function notifyFamiliesOnce(studentIds: string[], key: EventKey, build: (names: { en: string; ar: string }) => NotifyContent): Promise<number> {
+  try {
+    const ids = [...new Set(studentIds.filter(Boolean))]
+    if (!ids.length || !(await isEventOn(key))) return 0
+    const students = await prisma.student.findMany({ where: { id: { in: ids } }, orderBy: { dateOfBirth: 'asc' }, select: { id: true, firstName: true, guardians: { select: { id: true, isActive: true } } } })
+    const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
+    const families = new Map<string, string[]>()
+    for (const s of students) {
+      const acc = await accessRowsOf(s.id)
+      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) families.set(g.id, [...(families.get(g.id) ?? []), s.firstName])
+    }
+    let sent = 0
+    for (const [guardianId, names] of families) if (await notifyGuardian(guardianId, key, build(joinNames(names)))) sent++
+    return sent
+  } catch (err) {
+    console.error('[NOTIFY_FAMILIES_ONCE]', key, err)
     return 0
   }
 }

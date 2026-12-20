@@ -111,6 +111,8 @@ export const ACTION_KINDS = [
   'MESSAGE',
   /** 6-2: a message from a template (e-mail / WhatsApp / the bell) to the sender, with their name and answers */
   'SEND',
+  /** events (owner 18/12): the event's booking form books the chosen children (settings.link = { kind: 'EVENT', id }) */
+  'BOOK_EVENT',
 ] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 

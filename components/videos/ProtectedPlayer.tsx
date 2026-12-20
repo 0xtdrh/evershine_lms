@@ -22,7 +22,7 @@ const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${Stri
 const btn = 'flex h-8 min-w-8 items-center justify-center rounded-md bg-white/15 px-1.5 text-xs text-white hover:bg-white/25'
 
 /** S75: `onVideo` hands the <video> to the interactive layer; `overlay` is drawn inside the box (stays in full screen). */
-export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVideo, overlay }: { blockId: string; g?: string | null; s?: string | null; className?: string; groupId?: string | null; onVideo?: (v: HTMLVideoElement | null) => void; overlay?: React.ReactNode }) {
+export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVideo, overlay, api }: { blockId: string; g?: string | null; s?: string | null; className?: string; groupId?: string | null; onVideo?: (v: HTMLVideoElement | null) => void; overlay?: React.ReactNode; api?: string }) {
   useI18n()
   const box = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), mark = useRef<HTMLDivElement>(null)
   const hls = useRef<Hls | null>(null), token = useRef<string | null>(null), hideT = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -44,10 +44,13 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
     hideT.current = setTimeout(() => { if (video.current && !video.current.paused) setBar(false) }, 3500)
   }, [])
 
+  // S1331: the event guest's page has no sign-in; it plays through its own address (`api`), same player, same moving name
+  const alive = useCallback((t: string, end = false) => (api ? { url: api, body: JSON.stringify({ action: 'alive', view: t, end }) } : { url: '/api/videos/heartbeat', body: JSON.stringify({ token: t, ...(end ? { end: true } : {}) }) }), [api])
+
   const close = useCallback(() => {
     hls.current?.destroy(); hls.current = null
-    if (token.current) { try { navigator.sendBeacon('/api/videos/heartbeat', JSON.stringify({ token: token.current, end: true })) } catch { /* the link dies by itself */ } token.current = null }
-  }, [])
+    if (token.current) { try { const a = alive(token.current, true); navigator.sendBeacon(a.url, a.body) } catch { /* the link dies by itself */ } token.current = null }
+  }, [alive])
   useEffect(() => close, [close])
 
   // the name moves inside the real picture; if it is removed or hidden the video stops
@@ -70,19 +73,20 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
     }, 1000)
     const h = setInterval(() => {
       if (!token.current) return
-      fetch('/api/videos/heartbeat', { method: 'POST', body: JSON.stringify({ token: token.current }) }).then((r) => {
+      const a = alive(token.current)
+      fetch(a.url, { method: 'POST', body: a.body }).then((r) => {
         if (r.status === 403) { video.current?.pause(); setError(L('This viewing ended. Press play to start again.', 'المشاهدة دي انتهت. دوس تشغيل تبدأ تاني.')); close(); setState('idle') }
       }).catch(() => { /* the network may come back */ })
     }, HEARTBEAT_MS)
     return () => { clearInterval(a); clearInterval(c); clearInterval(h) }
-  }, [state, close])
+  }, [state, close, alive])
 
   const start = useCallback(async () => {
     const v = video.current
     if (!v) return
     setState('loading'); setError('')
     try {
-      const out = await fetchApi<{ token: string; manifest: string; name: string }>('/api/videos/play', { method: 'POST', body: JSON.stringify({ blockId, g, s, device: deviceId() }) })
+      const out = await fetchApi<{ token: string; manifest: string; name: string }>(api ?? '/api/videos/play', { method: 'POST', body: JSON.stringify(api ? { action: 'play', device: deviceId() } : { blockId, g, s, device: deviceId() }) })
       token.current = out.token; setName(out.name)
       v.volume = Number(load('tn_video_volume', '1')); v.muted = load('tn_video_muted', '0') === '1'
       const wanted = load('tn_video_speed', '1'); setSpeed(wanted)
@@ -103,7 +107,7 @@ export function ProtectedPlayer({ blockId, g, s, className = '', groupId, onVide
       v.playbackRate = Number(wanted)
       await v.play().catch(() => { /* the person presses play */ })
     } catch (e) { setError((e as Error).message); setState('error') }
-  }, [blockId, g, s, close])
+  }, [blockId, g, s, close, api])
 
   const toggle = () => { const v = video.current; if (!v) return; if (state !== 'ready') { void start(); return } if (v.paused) void v.play(); else v.pause() }
   const skip = (n: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, Math.min((v.duration || 0) - 0.5, v.currentTime + n)) }

@@ -41,7 +41,8 @@ async function POST_(request: NextRequest) {
     if (amount + 0.001 < min) return errors.badRequest(`The minimum top-up is ${min} EGP`)
     const fee = paymobFee(amount, await getWalletSettings())
     const online = await prisma.onlinePayment.create({ data: { kind: 'TOPUP', invoiceId: null, studentId: child.id, amount, fee, createdById: session.user.id } })
-    const origin = request.headers.get('origin') || process.env.AUTH_URL || process.env.NEXTAUTH_URL || new URL(request.url).origin
+    // hunt 18/12: the configured site first — a client «Origin» header could send Paymob's signed callback to another server
+  const origin = process.env.AUTH_URL || process.env.NEXTAUTH_URL || request.headers.get('origin') || new URL(request.url).origin
     const g = await prisma.guardian.findUnique({ where: { userId: session.user.id }, select: { firstName: true, lastName: true, phoneNumber: true, email: true } })
     try {
       const { checkoutUrl, providerOrderId } = await createPaymobCheckout({

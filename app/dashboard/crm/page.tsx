@@ -6,6 +6,7 @@
  * real data, the next step, the deadline for the first contact. Tab «Settings» (crm:approve): first-contact hours,
  * working hours, who gets new files.
  */
+import { waHref } from '@/lib/ui/whatsapp'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { useEffect, useState } from 'react'
@@ -35,7 +36,7 @@ type Row = {
   step: NextStep & { dueAt: string | null }; owner: string | null; firstSource: string | null; lastSource: string | null; createdAt: string; firstDueAt: string | null; firstContactAt: string | null
 }
 const inp = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
-const wa = (p: string) => `https://wa.me/${p.replace(/^0/, '20').replace(/\D/g, '')}`
+const wa = waHref
 
 export default function CrmPage() {
   useI18n()

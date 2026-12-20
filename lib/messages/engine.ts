@@ -14,7 +14,9 @@ import { sendEmail } from '@/lib/email'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { notifyUsers } from '@/lib/notifications/events'
 import { SYSTEM_EMAILS } from './system-emails'
+import { GUEST_TEMPLATES } from '@/lib/events/guest-messages'
 import { WAITING_TEMPLATES } from '@/lib/waiting/message-texts'
+import { PARTNER_TEMPLATES } from '@/lib/partner-portal/message-texts'
 import { CHANNELS, PURPOSES, checkTemplate, emailHtml, fill, maySend, pick, whatsappLink, type Channel, type Purpose, type Vars } from './render'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -65,6 +67,8 @@ export const BUILT_IN: (TemplateInput & { key: string })[] = [
   // S489: the old template e-mails (admissions, website messages, job applications)
   ...SYSTEM_EMAILS,
   ...WAITING_TEMPLATES,
+  ...GUEST_TEMPLATES, // S1331
+  ...PARTNER_TEMPLATES, // S1127
 ]
 
 export async function ensureBuiltIns() {
@@ -179,7 +183,7 @@ export async function sendTemplate(templateIdOrKey: string, to: Recipient, vars:
       }
       // WHATSAPP
       const text = stop ? `${body(lang)}\n\n${lang === 'ar' ? 'لإيقاف رسايل العروض' : 'Stop offers'}: ${stop}` : body(lang)
-      if (isAutoWhatsAppConfigured() && (await sendWhatsAppText(contact, text))) { out.push({ channel: ch, status: 'SENT' }); await log(ch, 'SENT', { body: text }); continue }
+      if (isAutoWhatsAppConfigured() && (await sendWhatsAppText(contact, text, { now: !!ctx.byUserId }))) { out.push({ channel: ch, status: 'SENT' }); await log(ch, 'SENT', { body: text }); continue }
       const link = whatsappLink(contact, text)
       out.push({ channel: ch, status: link ? 'MANUAL' : 'SKIPPED', link, reason: link ? undefined : 'BAD_PHONE' })
       await log(ch, link ? 'MANUAL' : 'SKIPPED', { body: text, reason: link ? 'WAITS_FOR_A_CLICK' : 'BAD_PHONE' })

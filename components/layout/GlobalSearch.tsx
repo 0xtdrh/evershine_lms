@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, LayoutGrid, Loader2, Receipt, Search, User, Users, UsersRound, X } from 'lucide-react'
+import { FileText, Handshake, LayoutGrid, Loader2, Receipt, Search, User, Users, UsersRound, X } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { L } from '@/lib/i18n/client'
@@ -16,7 +16,7 @@ import { NAV_AR, navLabel } from '@/lib/i18n/nav'
 import { LEGACY_ITEMS, matchesSearch } from '@/lib/navigation/sections'
 import type { SideItem } from './SidebarNav'
 
-type Hit = { kind: 'screen' | 'student' | 'parent' | 'group' | 'invoice' | 'receipt'; id: string; title: string; sub?: string; href: string }
+type Hit = { kind: 'screen' | 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement'; id: string; title: string; sub?: string; href: string }
 
 const KIND: Record<Hit['kind'], { icon: React.ComponentType<{ className?: string }>; en: string; ar: string }> = {
   screen: { icon: LayoutGrid, en: 'Screens', ar: 'الشاشات' },
@@ -25,6 +25,8 @@ const KIND: Record<Hit['kind'], { icon: React.ComponentType<{ className?: string
   group: { icon: UsersRound, en: 'Groups', ar: 'الجروبات' },
   invoice: { icon: FileText, en: 'Invoices', ar: 'الفواتير' },
   receipt: { icon: Receipt, en: 'Receipts', ar: 'الإيصالات' },
+  partner: { icon: Handshake, en: 'Partners', ar: 'الشركاء' },
+  statement: { icon: FileText, en: 'Partner statements', ar: 'كشوف الشركاء' },
 }
 
 export function GlobalSearch({ items, locale }: { items: SideItem[]; locale: string }) {
@@ -79,7 +81,7 @@ export function GlobalSearch({ items, locale }: { items: SideItem[]; locale: str
         className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2 text-sm text-gray-500 hover:bg-gray-100 lg:min-w-[200px] lg:px-3">
         <Search className="h-4 w-4" />
         <span className="hidden lg:inline">{L('Search…', 'بحث…')}</span>
-        <kbd className="ms-auto hidden rounded border border-gray-200 bg-white px-1.5 text-[10px] text-gray-400 lg:inline">Ctrl K</kbd>
+        <kbd className="ms-auto hidden rounded border border-gray-200 bg-white px-1.5 text-[10px] text-gray-500 lg:inline">Ctrl K</kbd>
       </button>
       {open && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/40 p-3 pt-[10vh] backdrop-blur-sm" onMouseDown={() => setOpen(false)}>

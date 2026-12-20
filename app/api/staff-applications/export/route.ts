@@ -5,6 +5,7 @@
  * Query: status, type (applicant type)
  */
 
+import { publicOrigin } from '@/lib/http/origin'
 import { logSensitive } from '@/lib/sensitive/engine'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
     preferredShift: app.preferredShift || '—',
     // Private CVs: a link that opens it after checking the viewer's permission.
     cvLink: app.cvDocUrl?.startsWith(PRIVATE_CV_PREFIX)
-      ? `${new URL(request.url).origin}/api/staff-applications/${app.id}/cv`
+      ? `${publicOrigin(request.headers, new URL(request.url).origin, process.env)}/api/staff-applications/${app.id}/cv`
       : app.cvDocUrl || app.cvLink || '—',
     status: app.status,
     interviewDate: app.interviewDate || '—',

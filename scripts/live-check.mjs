@@ -306,7 +306,9 @@ async function main() {
     form.append('remarks', 'Demo InstaPay transfer')
     const up = await parent.json('POST', `/api/fees/${i2.id}/proof`, { multipart: form })
     check('parent uploaded the receipt (stored on Cloudinary)', up.status === 200, up.data?.error?.message ?? up.data?.error)
-    const approve = await sa.json('PATCH', `/api/accountant/fees/invoices/${i2.id}/proof`, { body: { action: 'APPROVE' } })
+    // S1314: approve the receipt that was seen, with the amount (the demo parent wrote none)
+    const seen = (await sa.json('GET', `/api/fees/${i2.id}`)).data?.data
+    const approve = await sa.json('PATCH', `/api/accountant/fees/invoices/${i2.id}/proof`, { body: { action: 'APPROVE', seenProofUrl: seen?.proofUrl, paidAmount: Number(seen?.totalAmount) - Number(seen?.paidAmount) } })
     const after = (await sa.json('GET', `/api/fees/${i2.id}`)).data?.data
     check(`receipt approved -> invoice ${after?.status}`, approve.data?.success && after?.status === 'PAID', approve.data?.error?.message)
     const paymentId = approve.data?.data?.paymentId

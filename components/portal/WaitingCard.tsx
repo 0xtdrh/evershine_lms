@@ -84,13 +84,14 @@ function WaitingCard({ w, others = [] }: { w: FamilyWait; others?: FamilyWait[] 
       {w.workshop && (
         <div className="space-y-2 rounded-xl border border-violet-200 bg-violet-50 p-3" data-testid="waiting-workshop">
           <p className="flex items-center gap-2 text-sm font-bold text-violet-950"><Hammer className="h-4 w-4 shrink-0" aria-hidden />{L(`A free workshop: ${w.workshop.title}`, `ورشة مجانية: ${w.workshop.title}`)}</p>
-          <p className="text-sm text-violet-900">{new Date(`${w.workshop.date}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })} · {time12(w.workshop.time, L('en', 'ar') === 'ar')} · {w.branch}{w.workshop.note && <span className="block text-xs">{w.workshop.note}</span>}</p>
+          <p className="text-sm text-violet-900">{new Date(`${w.workshop.date}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })} · {time12(w.workshop.time, L('en', 'ar') === 'ar')} · {w.workshop.online ? L('Online', 'أونلاين') : w.branch}{w.workshop.note && <span className="block text-xs">{w.workshop.note}</span>}</p>
           <div className="flex gap-2">
             {([[true, L('We are coming', 'جايين')], [false, L('We cannot', 'مش هنقدر')]] as const).map(([coming, text]) => (
               <button key={text} type="button" aria-pressed={w.workshop!.coming === coming} disabled={send.isPending || w.workshop!.coming === coming} onClick={() => send.mutate({ do: 'WORKSHOP', entryId: w.entryId, workshopId: w.workshop!.id, coming })}
                 className={`min-h-11 flex-1 rounded-xl border text-sm font-bold ${w.workshop!.coming === coming ? 'border-violet-700 bg-violet-700 text-white' : 'border-violet-300 bg-white text-violet-900 disabled:opacity-50'}`}>{w.workshop!.coming === coming ? `✓ ${text}` : text}</button>
             ))}
           </div>
+          {w.workshop.ticket && <a href="/dashboard/events" className="block text-center text-sm font-semibold text-violet-800 underline">{w.workshop.online ? L('The link and your ticket are on the events page', 'اللينك والتذكرة في صفحة الفعاليات') : L(`Your ticket ${w.workshop.ticket} is on the events page (show it at the door)`, `تذكرتكم ${w.workshop.ticket} في صفحة الفعاليات (وريها على الباب)`)}</a>}
         </div>
       )}
       {w.level && (

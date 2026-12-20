@@ -92,8 +92,7 @@ import { MonitorPlay, UserX,
   PlayCircle,
   TrendingUp as TrendingUpIcon,
   Search,
-  Lock,
-} from 'lucide-react'
+  Lock, PartyPopper } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
 import { Breadcrumbs, pageItem } from '@/components/layout/Breadcrumbs'
@@ -173,6 +172,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Who Saw What',    href: '/dashboard/admin/sensitive-log',    icon: DatabaseBackup,  roles: ['SUPER_ADMIN'] },
   { name: 'Track & Placement Tests', href: '/dashboard/tests',     icon: ListChecks,      roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['tests', 'read']] },
   { name: 'Quick Registration', href: '/dashboard/register',     icon: UserCheck,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['family_accounts', 'create']] },
+  { name: 'Trial Lessons',   href: '/dashboard/trials',       icon: Sparkles,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'TEACHER'], perm: [['trial_lessons', 'read']] },
   { name: 'Customer Follow-up', href: '/dashboard/crm',          icon: PhoneCall,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['crm', 'read']] },
   { name: 'Admissions',      href: '/dashboard/admissions',   icon: ClipboardCheck,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['admissions', 'read']] },
   { name: 'Forms',           href: '/dashboard/forms',        icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['forms', 'read']] },
@@ -199,6 +199,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Leaves',          href: '/dashboard/leaves',       icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['leaves', 'create'], ['leaves', 'approve']] },
   { name: 'Help & FAQ',      href: '/dashboard/help',         icon: HelpCircle },
   { name: 'Tasks & Projects', href: '/dashboard/work',         icon: ClipboardCheck,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER'] },
+  { name: 'Events',          href: '/dashboard/events',       icon: PartyPopper,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'ACCOUNTANT', 'TEACHER', 'PARENT', 'GUARDIAN'] },
   { name: 'Community',       href: '/dashboard/community',    icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Complaints',      href: '/dashboard/complaints',   icon: AlertOctagon,    roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Referrals',       href: '/dashboard/referrals',    icon: Gift,            roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'], perm: [['referrals', 'read']] },
@@ -500,7 +501,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       <aside
-          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] md:z-30 flex flex-col md:sticky md:bottom-auto md:h-screen md:!translate-x-0 shadow-soft-lg md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
+          className={`fixed inset-y-0 start-0 bg-white border-e border-slate-200 w-64 z-[60] md:z-30 flex flex-col md:sticky md:bottom-auto md:h-screen md:!translate-x-0 md:shadow-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${sidebarOpen ? 'translate-x-0 shadow-soft-lg' : '-translate-x-full rtl:translate-x-full'}`}
         >
           <div className="flex items-center justify-between h-16 px-5 border-b border-gray-100 flex-shrink-0">
             <Link href="/dashboard" className="flex items-center gap-3">

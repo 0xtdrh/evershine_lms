@@ -48,6 +48,18 @@ export function previousMonth(today: string): { from: string; to: string; ym: st
 /** The monthly job works in the first 10 days only (a partner added on the 20th does not get last month by surprise). */
 export const autoStatementDay = (today: string) => Number(today.slice(8, 10)) <= 10
 
+/**
+ * S1123 (owner 18/12): a term deal (schools part د) gets its statement by itself once the term is over — the terms that
+ * ended before today and not more than `graceDays` ago (the same 10-day window as the monthly one). Pure; dates YYYY-MM-DD.
+ */
+export function termsToClose(terms: { name: string; from: string; to: string }[], today: string, graceDays = 10) {
+  const t = Date.parse(`${today}T00:00:00Z`)
+  return terms.filter((x) => {
+    const end = Date.parse(`${x.to}T00:00:00Z`)
+    return Number.isFinite(end) && end < t && t - end <= graceDays * 86_400_000
+  })
+}
+
 // ── what the portal shows ────────────────────────────────────────────────────
 /** DRAFT shown = «to review»; the rest by the statement's own state. */
 export type PortalState = 'REVIEW' | 'OBJECTED' | 'DUE' | 'PARTLY' | 'PAID' | 'MOVED'

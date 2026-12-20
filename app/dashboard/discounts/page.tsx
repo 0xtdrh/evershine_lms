@@ -338,7 +338,7 @@ function TypeDialog({ value, options, onClose }: { value: Partial<TypeRow>; opti
   )
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] sm:max-w-2xl overflow-y-auto">
         <DialogHeader><DialogTitle>{t.id ? L('Edit discount type', 'تعديل نوع الخصم') : L('New discount type', 'نوع خصم جديد')}</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">

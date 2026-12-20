@@ -23,9 +23,9 @@ const tx = (en: string | null | undefined, ar: string | null | undefined) => L(e
 /** d3: only a page of this site may be the «back» link (never another site). */
 export const safeBack = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') && !v.includes('\\') ? v.slice(0, 400) : null)
 function urlParams() {
-  if (typeof window === 'undefined') return { person: null, back: null, src: null, part2: false }
+  if (typeof window === 'undefined') return { person: null, gp: null, back: null, src: null, part2: false }
   const q = new URLSearchParams(window.location.search)
-  return { person: q.get('person'), back: safeBack(q.get('back')), src: q.get('src'), part2: q.get('part') === '2' }
+  return { person: q.get('person'), gp: q.get('gp'), back: safeBack(q.get('back')), src: q.get('src'), part2: q.get('part') === '2' }
 }
 
 /** «🚗 أركّب عربية» → the picture and the words apart (options written with an emoji first show as big picture cards) */
@@ -51,7 +51,7 @@ export function TestPlayer({ cover }: { cover: Cover }) {
     setBusy(true); setErr(null)
     try {
       const src = ctx.src
-      const body = ctx.person ? { person: ctx.person, source: src } : { childName: who.childName || null, age: who.age ? Number(who.age) : null, name: who.name || null, phone: who.phone || null, source: src }
+      const body = ctx.gp ? { gp: ctx.gp, source: 'EVENT_GUEST' } : ctx.person ? { person: ctx.person, source: src } : { childName: who.childName || null, age: who.age ? Number(who.age) : null, name: who.name || null, phone: who.phone || null, source: src }
       const r = await fetchApi<{ token: string; who: 'PARENT' | 'CHILD'; questions: Q[] | null; question: Q | null; total: number }>(`/api/public/tests/${cover.slug}/start`, { method: 'POST', body: JSON.stringify(body) })
       setToken(r.token); setHint(r.who)
       setQuestions(r.questions ?? (r.question ? [r.question] : [])); setI(0); setStep({ n: 1, total: r.total }); setStage('Q')
@@ -59,12 +59,13 @@ export function TestPlayer({ cover }: { cover: Cover }) {
   }
 
   // 13/12 (owner): the two tests are one — «which track?» goes on to «which level?» by itself, then back to the booking page
-  const twoParts = !!ctx.person && ctx.src === 'family'
+  const known = !!ctx.person || !!ctx.gp // the child is known: nothing to type
+  const twoParts = (!!ctx.person && ctx.src === 'family') || !!ctx.gp
   const started = useRef(false)
-  useEffect(() => { if (ctx.part2 && ctx.person && !started.current) { started.current = true; void start() } }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ctx.part2 && known && !started.current) { started.current = true; void start() } }) // eslint-disable-line react-hooks/exhaustive-deps
   const finished = (r: Result) => {
-    if (ctx.person && r.nextTest) {
-      const q = new URLSearchParams({ person: ctx.person, part: '2', ...(ctx.src && { src: ctx.src }), ...(ctx.back && { back: ctx.back }) })
+    if (known && r.nextTest) {
+      const q = new URLSearchParams({ ...(ctx.gp ? { gp: ctx.gp } : { person: ctx.person! }), part: '2', ...(ctx.src && { src: ctx.src }), ...(ctx.back && { back: ctx.back }) })
       window.location.assign(`/t/${r.nextTest}?${q}`)
     } else if (twoParts && ctx.back) window.location.assign(ctx.back) // a full load: the booking page must read the new result
     else { setResult(r); setStage('DONE') }
@@ -105,7 +106,7 @@ export function TestPlayer({ cover }: { cover: Cover }) {
           {(cover.introEn || cover.introAr) && <p className="whitespace-pre-line text-slate-600">{tx(cover.introEn, cover.introAr)}</p>}
           <p className="text-sm text-slate-500">{L(`${cover.count} questions · about ${Math.max(1, Math.round(cover.count / 3))} min`, `${arCount(cover.count, AR_NOUN.question)} · حوالي ${arCount(Math.max(1, Math.round(cover.count / 3)), AR_NOUN.minute)}`)}</p>
           {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{err}</p>}
-          <button type="button" disabled={busy} onClick={() => (ctx.person ? start() : setStage('WHO'))} className="min-h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold text-white active:scale-[0.98] disabled:opacity-60">{busy ? '…' : L('Start', 'يلا نبدأ')}</button>
+          <button type="button" disabled={busy} onClick={() => (known ? start() : setStage('WHO'))} className="min-h-14 w-full rounded-2xl bg-indigo-600 text-lg font-bold text-white active:scale-[0.98] disabled:opacity-60">{busy ? '…' : L('Start', 'يلا نبدأ')}</button>
           {ctx.back && <Link href={ctx.back} className="block text-sm font-semibold text-slate-500">{L('Skip: I know what I want', 'تخطّى: أنا عارف عايز إيه')}</Link>}
         </section>
       )}

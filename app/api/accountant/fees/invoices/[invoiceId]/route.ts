@@ -27,7 +27,7 @@ async function PATCH_(
 
   const existing = await prisma.feeInvoice.findUnique({
     where: { id: invoiceId },
-    select: { status: true, totalAmount: true, studentId: true, classSectionId: true, createdAt: true, student: { select: { campusId: true, dueAmount: true } } },
+    select: { status: true, totalAmount: true, paidAmount: true, studentId: true, classSectionId: true, createdAt: true, student: { select: { campusId: true, dueAmount: true } } },
   })
 
   if (!existing) return errors.notFound('Invoice not found')
@@ -59,6 +59,12 @@ async function PATCH_(
   if (existing.status === 'PAID') {
     return errors.conflict('INVOICE_ALREADY_PAID: Cannot change status of a fully paid invoice.')
   }
+  // hunt 18/12: an invoice with money on it is never cancelled here (like PATCH /api/fees/[id]: refund first), and a status
+  // set by hand must match the money (ISSUED = nothing paid, PARTIALLY_PAID = part paid) — the due figures followed the wrong status
+  const paidNow = Number(existing.paidAmount)
+  if (data.status === 'CANCELLED' && paidNow > 0) return errors.conflict('This invoice has money on it: refund it first · الفاتورة دي عليها فلوس مدفوعة: اعمل استرداد الأول')
+  if (data.status === 'ISSUED' && paidNow > 0) return errors.conflict('Part of this invoice is paid: it cannot go back to «issued» · جزء من الفاتورة مدفوع: ماينفعش ترجع «صادرة»')
+  if (data.status === 'PARTIALLY_PAID' && !(paidNow > 0 && paidNow < Number(existing.totalAmount))) return errors.conflict('«Partly paid» only when part of the money is paid · «مدفوعة جزئياً» بس لما جزء من الفلوس يتدفع')
 
   const updated = await prisma.$transaction(async (tx) => {
     // If cancelling, deduct from the student's due amount without allowing negative dues.

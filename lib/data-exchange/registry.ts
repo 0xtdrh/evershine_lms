@@ -34,7 +34,7 @@ export interface FieldDef {
 
 export type DatasetKey =
   | 'students' | 'guardians' | 'groups' | 'instructors' | 'courseStructure'
-  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements'
+  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements'
 
 export interface DatasetDef {
   key: DatasetKey
@@ -281,3 +281,35 @@ export function exchangeRights(d: DatasetDef, can: (r: Resource, a: Action) => b
     import: d.canImport && !!d.importPerm && can('data_import', 'create') && can(d.importPerm[0], d.importPerm[1]),
   }
 }
+
+/** S1121 (owner 18/12): partners in the one import / export centre too (export; partners are added from their own page). */
+export const PARTNERS_DATASET: DatasetDef = {
+  key: 'partners', en: 'Partners', ar: 'الشركاء', descEn: 'Schools, nurseries and other partners: contact, places, groups, contract.', descAr: 'المدارس والحضانات وباقي الشركاء: المسؤول، الأماكن، الجروبات، العقد.',
+  canImport: false, exportPerm: ['partners', 'read'], page: '/dashboard/partners', filters: [],
+  fields: [
+    { key: 'name', en: 'Partner', ar: 'الشريك', type: 'text' },
+    { key: 'kind', en: 'Type', ar: 'النوع', type: 'text' },
+    { key: 'contact', en: 'Contact', ar: 'المسؤول', type: 'text' },
+    { key: 'phone', en: 'Phone', ar: 'الموبايل', type: 'phone' },
+    { key: 'places', en: 'Places', ar: 'الأماكن', type: 'number' },
+    { key: 'groups', en: 'Active groups', ar: 'جروبات شغّالة', type: 'number' },
+    { key: 'contract', en: 'Contract', ar: 'العقد', type: 'text' },
+    { key: 'ends', en: 'Contract ends', ar: 'العقد بيخلص', type: 'date' },
+    { key: 'status', en: 'Status', ar: 'الحالة', type: 'text' },
+  ],
+}
+export const PARTNER_STATEMENTS_DATASET: DatasetDef = {
+  key: 'partnerStatements', en: 'Partner statements', ar: 'كشوف حساب الشركاء', descEn: 'Every statement: period, status, total and what is left (+ the partner owes TechNova).', descAr: 'كل كشف: الفترة، الحالة، الإجمالي والباقي (+ يعني الشريك عليه لـ TechNova).',
+  canImport: false, exportPerm: ['partner_finance', 'export'], page: '/dashboard/partners', filters: ['from', 'to'],
+  fields: [
+    { key: 'number', en: 'Number', ar: 'الرقم', type: 'text' },
+    { key: 'partner', en: 'Partner', ar: 'الشريك', type: 'text' },
+    { key: 'from', en: 'From', ar: 'من', type: 'date' },
+    { key: 'to', en: 'To', ar: 'لحد', type: 'date' },
+    { key: 'status', en: 'Status', ar: 'الحالة', type: 'text' },
+    { key: 'total', en: 'Total', ar: 'الإجمالي', type: 'number' },
+    { key: 'left', en: 'Left', ar: 'الباقي', type: 'number' },
+  ],
+}
+DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET)
+
