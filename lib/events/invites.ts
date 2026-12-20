@@ -7,7 +7,7 @@
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { ALL_PLACES } from '@/lib/places/rules'
-import { dayLine, familyEvents, firstDay, type Full } from './engine'
+import { FULL, dayLine, familyEvents, firstDay, type Full } from './engine'
 import { isQuietNow } from '@/lib/quiet/engine'
 import { eventTask, marketingSettings } from './marketing'
 import { MOMENT_NAME, MOMENTS, byImportance, inviteText, marketingOf, mayTell, type Moment } from './marketing-rules'
@@ -94,7 +94,7 @@ export async function inviteSweep(now = new Date(), force = false): Promise<{ se
   lastSweep = now.getTime()
   const s = await marketingSettings()
   if (!MOMENTS.some((m) => s.rules[m])) return { sent: 0 }
-  const events = ((await prisma.event.findMany({ where: { status: 'PUBLISHED', showPortal: true, inviteOnly: false, days: { some: { date: { gt: cairoToday(now) } } } }, include: { days: true, prices: true, team: true } })) as Full[])
+  const events = ((await prisma.event.findMany({ where: { status: 'PUBLISHED', showPortal: true, inviteOnly: false, host: { is: null }, days: { some: { date: { gt: cairoToday(now) } } } }, include: FULL })) as Full[])
     .filter((e) => firstDay(e).date > cairoToday(now)).map((e) => ({ e, m: marketingOf(e.marketing) })).map((x) => ({ ...x, moments: (x.m.moments ?? []).filter((k) => s.rules[k]) })).filter((x) => x.moments.length)
     .sort((a, b) => firstDay(a.e).date.localeCompare(firstDay(b.e).date))
   if (!events.length) return { sent: 0 }

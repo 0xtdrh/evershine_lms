@@ -23,7 +23,7 @@ export interface MonthReport {
   campusId: string | null
   placeName: string | null
   generatedAt: string
-  totals: { income: number; refunds: number; netIncome: number; expenses: number; salaries: number; totalCosts: number; profit: number; partnerIncome?: number; partnerCost?: number }
+  totals: { income: number; refunds: number; netIncome: number; expenses: number; salaries: number; totalCosts: number; profit: number; partnerIncome?: number; partnerCost?: number; eventIncome?: number }
   previous: { ym: string; netIncome: number; totalCosts: number; profit: number }
   incomeByMethod: Line[]
   incomeBySource: Line[]
@@ -67,7 +67,7 @@ function sumBy<T>(rows: T[], key: (r: T) => string, amount: (r: T) => number) {
 export async function monthTotals(ym: string, campusId: string | null) {
   const { from, to } = monthRange(ym)
   const t = await plTotals(from, new Date(to.getTime() - 1), campusId)
-  return { income: r2(t.income), refunds: r2(t.refunds), netIncome: r2(t.totalIncome), expenses: r2(t.expenses), salaries: r2(t.salaries), totalCosts: r2(t.totalExpenses), profit: r2(t.totalIncome - t.totalExpenses), partnerIncome: r2(t.partnerIncome), partnerCost: r2(t.partnerCost) }
+  return { income: r2(t.income), refunds: r2(t.refunds), netIncome: r2(t.totalIncome), expenses: r2(t.expenses), salaries: r2(t.salaries), totalCosts: r2(t.totalExpenses), profit: r2(t.totalIncome - t.totalExpenses), partnerIncome: r2(t.partnerIncome), partnerCost: r2(t.partnerCost), eventIncome: r2(t.eventIncome) }
 }
 
 export async function monthReport(ym: string, campusId: string | null): Promise<MonthReport> {

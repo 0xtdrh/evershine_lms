@@ -6,7 +6,7 @@ export const AUDIT_TYPE_AR: Record<string, string> = {
   DiscountAssignment: 'خصم لطالب / جروب', DiscountType: 'نوع خصم', Refund: 'استرداد', SalarySlip: 'قسيمة مرتب', MoneyAccount: 'خزنة / حساب',
   AccountRoute: 'ربط طريقة دفع بحساب', FeeType: 'رسوم إضافية', FeeRule: 'استثناء رسوم', Holiday: 'إجازة', PaymentMethod: 'طريقة دفع',
   PaymentAccount: 'حساب دفع للأهالي', AppSetting: 'إعداد', RolePermission: 'صلاحية دور', UserPermissionOverride: 'صلاحية شخص',
-  LocationPermissionOverride: 'صلاحية مكان', Partner: 'شريك', PartnerDeal: 'اتفاق شريك', PartnerStatementPayment: 'دفعة كشف شريك', PartnerContract: 'عقد شريك', PartnerProgramme: 'برنامج شريك', PartnerRequest: 'طلب شريك', PartnerCollection: 'تحصيل شريك', PartnerPackage: 'باقة شريك', PartnerUserLink: 'حساب بوابة شريك', CurriculumEdition: 'نسخة منهج', Agreement: 'اتفاقية',
+  LocationPermissionOverride: 'صلاحية مكان', Partner: 'شريك', PartnerDeal: 'اتفاق شريك', PartnerStatementPayment: 'دفعة كشف شريك', PartnerContract: 'عقد شريك', PartnerProgramme: 'برنامج شريك', PartnerRequest: 'طلب شريك', PartnerCollection: 'تحصيل شريك', PartnerPackage: 'باقة شريك', PartnerUserLink: 'حساب بوابة شريك', EventHost: 'صاحب فعالية خاصة', EventHostPayment: 'دفعة فعالية خاصة', EventIncident: 'حادثة في فعالية', CurriculumEdition: 'نسخة منهج', Agreement: 'اتفاقية',
   GroupRule: 'قاعدة جروب', WalletTopUp: 'شحن محفظة', MoneyTransfer: 'تحويل بين الحسابات', CashCount: 'جرد خزنة', Budget: 'ميزانية', ExpenseCategoryDef: 'بند مصاريف',
   Announcement: 'إعلان',
   EnrollmentAttendance: 'حضور جروب', UserCredentials: 'بيانات دخول', UserPassword: 'كلمة سر', UserRole: 'دور موظف', SubjectOffering: 'مدرب الجروب',

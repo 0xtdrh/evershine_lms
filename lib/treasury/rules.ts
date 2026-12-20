@@ -16,12 +16,12 @@ export const ACCOUNT_KIND_LABEL: Record<AccountKind | 'PARTNER', [string, string
   EWALLET: ['Mobile wallet', 'محفظة موبايل'], GATEWAY: ['Online gateway', 'دفع أونلاين'], OTHER: ['Other', 'أخرى'],
 }
 
-export const MOVEMENT_KINDS = ['PAYMENT', 'TOPUP', 'REFUND', 'WITHDRAWAL', 'EXPENSE', 'SALARY', 'PARTNER', 'TRANSFER', 'ADJUST'] as const
+export const MOVEMENT_KINDS = ['PAYMENT', 'TOPUP', 'REFUND', 'WITHDRAWAL', 'EXPENSE', 'SALARY', 'PARTNER', 'EVENT', 'TRANSFER', 'ADJUST'] as const
 export type MovementKind = (typeof MOVEMENT_KINDS)[number]
 export const MOVEMENT_KIND_LABEL: Record<MovementKind, [string, string]> = {
   PAYMENT: ['Invoice payment', 'دفع فاتورة'], TOPUP: ['Wallet top-up', 'شحن محفظة'], REFUND: ['Refund (cash)', 'استرداد كاش'],
   WITHDRAWAL: ['Wallet withdrawal', 'سحب من المحفظة'], EXPENSE: ['Expense', 'مصروف'], SALARY: ['Salary', 'مرتب'],
-  PARTNER: ['Partner payment', 'دفعة شريك'], TRANSFER: ['Transfer', 'تحويل'], ADJUST: ['Count difference', 'فرق جرد'],
+  PARTNER: ['Partner payment', 'دفعة شريك'], EVENT: ['Private event', 'فعالية خاصة'], TRANSFER: ['Transfer', 'تحويل'], ADJUST: ['Count difference', 'فرق جرد'],
 }
 
 export interface Route { method: string; campusId: string | null; accountId: string }

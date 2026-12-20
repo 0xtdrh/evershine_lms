@@ -33,6 +33,7 @@ export function PostPart({ t, post }: { t: Tools; post: PostKind | null }) {
   const headline = { ar: b?.headlineAr || d.marketing.headlineAr || d.facts.titleAr, en: b?.headlineEn || d.marketing.headlineEn || d.facts.titleEn }
   const ribbon = d.facts.seats ? (ar ? d.facts.seats.ar : d.facts.seats.en) : d.facts.early ? (ar ? `خصم ${d.facts.early.pct}% لحد ${dayMonth(d.facts.early.until, true)}` : `${d.facts.early.pct}% off until ${dayMonth(d.facts.early.until, false)}`) : null
   const design: Design = {
+    partners: d.together.slice(0, 2).map((p) => ({ name: p.name, logo: p.logo })),
     kind: d.facts.kind, icon: KIND_ICON[d.facts.kind] ?? '✨', headline: ar ? headline.ar : headline.en, when: ar ? d.facts.whenAr : d.facts.whenEn, place: ar ? d.facts.placeAr : d.facts.placeEn,
     ages: ar ? agesAr(d.facts) : agesEn(d.facts), ribbon: kind === 'RECAP' ? null : kind === 'TOMORROW' && !ribbon ? (ar ? 'بكرة!' : 'Tomorrow!') : ribbon,
     call: kind === 'RECAP' ? (ar ? 'شكرًا ليكم' : 'Thank you') : ar ? 'امسح واحجز' : 'Scan to book', link: url, photo: d.marketing.photos?.[0] ? `/api/events/${t.id}/marketing/photo?key=${encodeURIComponent(d.marketing.photos[0])}` : null,

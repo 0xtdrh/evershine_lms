@@ -183,6 +183,35 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
       const rows = (await (await import('@/lib/partners/engine')).listPartners()).filter((p) => places.all || p.placeIds.some((id) => places.campusIds.includes(id)))
       return rows.map((p) => ({ name: p.name, kind: p.kind, contact: p.contactName ?? '', phone: p.contactPhone ?? '', places: p.places, groups: p.activeGroups, contract: p.contract?.title ?? '', ends: ymd(p.contract?.endDate ?? null), status: p.isActive ? 'ACTIVE' : 'STOPPED' }))
     }
+    case 'events':
+    case 'eventBookings': {
+      // an event with no place (online / outside) belongs to everybody who works with events, as on its page
+      const days = f.from || f.to ? { days: { some: { date: { ...(f.from ? { gte: String(f.from).slice(0, 10) } : {}), ...(f.to ? { lte: String(f.to).slice(0, 10) } : {}) } } } } : {}
+      const where = { AND: [places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: places.campusIds } }] }, onlyCampus, days] }
+      if (key === 'events') {
+        const rows = await prisma.event.findMany({ where, include: { days: { orderBy: { date: 'asc' } }, prices: true, partners: { select: { partnerId: true } }, _count: { select: { attendees: { where: { kind: 'CHILD', booking: { status: 'CONFIRMED' } } } } } }, orderBy: { createdAt: 'desc' }, take: LIMIT })
+        const [campuses, partners, came] = await Promise.all([
+          prisma.campus.findMany({ where: { id: { in: rows.map((r) => r.campusId).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
+          prisma.partner.findMany({ where: { id: { in: rows.flatMap((r) => r.partners.map((p) => p.partnerId)) } }, select: { id: true, name: true } }),
+          prisma.eventAttendee.groupBy({ by: ['eventId'], where: { kind: 'CHILD', checkins: { some: {} } }, _count: { _all: true } }),
+        ])
+        return rows.map((r) => ({
+          titleAr: r.titleAr, titleEn: r.titleEn, kind: r.kind, date: r.days[0]?.date ?? '', start: r.days[0]?.start ?? '', end: r.days[0]?.end ?? '', campus: campuses.find((c) => c.id === r.campusId)?.name ?? '', address: r.address ?? '',
+          ageFrom: r.ageFrom ?? '', ageTo: r.ageTo ?? '', seats: r.maxSeats ?? '', price: money(r.prices.find((p) => p.who === 'CHILD')?.amount ?? 0), status: r.status, booked: r._count.attendees,
+          came: came.find((c) => c.eventId === r.id)?._count._all ?? 0, partners: r.partners.map((p) => partners.find((x) => x.id === p.partnerId)?.name).filter(Boolean).join('، '),
+        }))
+      }
+      const rows = await prisma.eventAttendee.findMany({
+        where: { kind: 'CHILD', event: where }, include: { event: { select: { titleAr: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } } }, booking: { select: { contactName: true, contactPhone: true, ticket: true, status: true, channel: true } }, checkins: { select: { id: true }, take: 1 } },
+        orderBy: { id: 'desc' }, take: LIMIT,
+      })
+      const { maskPhone, phonesHidden } = await import('@/lib/sensitive/rules')
+      const hide = phonesHidden(user.role)
+      return rows.map((a) => ({
+        event: a.event.titleAr, date: a.event.days[0]?.date ?? '', child: a.name, contact: a.booking.contactName, phone: hide ? maskPhone(a.booking.contactPhone) : a.booking.contactPhone, ticket: `EV-${a.booking.ticket}`,
+        status: a.booking.status, price: money(a.amount), came: a.checkins.length > 0, source: a.booking.channel ?? '',
+      }))
+    }
     case 'partnerStatements': {
       const { remaining } = await import('@/lib/partners/statement')
       const range = dateRange(f)
@@ -298,6 +327,18 @@ export async function importRow(key: DatasetKey, ctx: ImportCtx, v: Record<strin
         pricingType: v.pricing, monthlyPrice: monthly ? Number(v.price) : null, fullLevelPrice: monthly ? null : Number(v.price),
       })
       return r.ok ? { ok: true, id: String(r.data?.id ?? '') } : { ok: false, reason: `Level: ${r.message}` }
+    }
+    case 'events': {
+      const t = (x: unknown) => { const m = /^(\d{1,2})[:.](\d{2})/.exec(String(x ?? '').trim()); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '' }
+      const place = v.campus ? await prisma.campus.findUnique({ where: { id: String(v.campus) }, select: { kind: true } }) : null
+      if (!place && !str(v.address) && v.kind !== 'ONLINE') return { ok: false, reason: 'Choose the branch or write the address / اختار الفرع أو اكتب العنوان' }
+      const { POST } = await import('@/app/api/events/route')
+      const r = await call(POST as never, '/api/events', 'POST', {
+        kind: v.kind, titleAr: v.titleAr, titleEn: v.titleEn, placeKind: place ? (place.kind === 'PARTNER' ? 'PARTNER' : 'BRANCH') : v.kind === 'ONLINE' && !str(v.address) ? 'ONLINE' : 'OUTSIDE', campusId: v.campus || null, address: str(v.address) || null,
+        ageFrom: v.ageFrom ? Number(v.ageFrom) : null, ageTo: v.ageTo ? Number(v.ageTo) : null, maxSeats: v.seats ? Number(v.seats) : null, days: [{ date: String(v.date ?? '').slice(0, 10), start: t(v.start), end: t(v.end) }],
+        prices: Number(v.price) > 0 ? [{ who: 'CHILD', group: 'ANY', amount: Number(v.price) }] : [],
+      })
+      return r.ok ? { ok: true, id: String(r.data?.id ?? '') } : { ok: false, reason: r.message }
     }
     default:
       return { ok: false, reason: 'This table cannot be imported' }

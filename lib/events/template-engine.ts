@@ -14,6 +14,7 @@ import {
   bandsOf, minutesOf, chooseScore, completeness, costing, daysBetween, isAnnouncement, missingOf, nextKey, nextSeasonStart, prepDates, runSheet,
   templateSchema, type AgeBand, type ChooseInput, type Piece, type TemplateInput, type TemplateStats,
 } from './template-rules'
+import { dayPlanOf } from './special-input'
 
 const num = (d: unknown) => (d == null ? 0 : Number(d))
 const may = (user: Who, action: 'create' | 'update' | 'approve') => checkPermission(user.role as never, 'events', action)
@@ -58,11 +59,11 @@ export async function templateStats(ids: string[]): Promise<Map<string, Template
   for (const id of ids) out.set(id, { events: 0, rating: null, joinedAfter: 0, came: 0, bookings: 0, income: 0 })
   if (!events.length) return out
   const eIds = events.map((e) => e.id)
+  const { eventIncome } = await import('./engine')
   const [bookings, came] = await Promise.all([
-    prisma.eventBooking.findMany({ where: { eventId: { in: eIds }, status: 'CONFIRMED' }, select: { eventId: true, rating: true, invoiceId: true } }),
+    prisma.eventBooking.findMany({ where: { eventId: { in: eIds }, status: 'CONFIRMED' }, select: { eventId: true, rating: true } }),
     prisma.eventAttendee.findMany({ where: { eventId: { in: eIds }, kind: 'CHILD', booking: { status: 'CONFIRMED' }, checkins: { some: {} } }, select: { eventId: true, studentId: true } }),
   ])
-  const invs = new Map((await prisma.feeInvoice.findMany({ where: { id: { in: bookings.map((b) => b.invoiceId).filter(Boolean) as string[] } }, select: { id: true, paidAmount: true, refundedAmount: true } })).map((i) => [i.id, num(i.paidAmount) - num(i.refundedAmount)]))
   const first = new Map(events.map((e) => [e.id, e.days.map((d) => d.date).sort()[0] ?? '9999']))
   const studentIds = came.map((c) => c.studentId).filter(Boolean) as string[]
   const joins = studentIds.length ? await prisma.studentEnrollment.findMany({ where: { studentId: { in: studentIds } }, select: { studentId: true, createdAt: true } }) : []
@@ -70,9 +71,9 @@ export async function templateStats(ids: string[]): Promise<Map<string, Template
   for (const e of events) {
     const s = out.get(e.templateId!)!
     s.events++
+    s.income += await eventIncome(e.id)
     for (const b of bookings.filter((x) => x.eventId === e.id)) {
       s.bookings++
-      if (b.invoiceId) s.income += invs.get(b.invoiceId) ?? 0
       if (b.rating != null) ratings.set(e.templateId!, [...(ratings.get(e.templateId!) ?? []), b.rating])
     }
     for (const c of came.filter((x) => x.eventId === e.id)) {
@@ -89,7 +90,7 @@ function view(t: Row, stats?: TemplateStats & { bookings: number; income: number
   const v = inputOf(t)
   const c = costing(v.costs, v.seats, v.price)
   return {
-    id: t.id, key: t.key, kind: t.kind, status: t.status, version: t.version, builtIn: t.builtIn, title: { en: t.titleEn, ar: t.titleAr },
+    id: t.id, partnerOk: t.partnerOk, key: t.key, kind: t.kind, status: t.status, version: t.version, builtIn: t.builtIn, title: { en: t.titleEn, ar: t.titleAr },
     summary: { en: t.summaryEn, ar: t.summaryAr }, goal: t.goal, season: t.season, ageFrom: t.ageFrom, ageTo: t.ageTo, seats: t.seats,
     minutes: Math.max(...bandsOf(v.pieces).map((b) => v.pieces.filter((p) => p.band === 'ALL' || p.band === b).reduce((s, p) => s + p.minutes, 0)), 0),
     bands: bandsOf(v.pieces), costing: c, completeness: completeness(v), missing: missingOf(v),
@@ -141,6 +142,14 @@ export async function copyTemplate(user: Who, id: string) {
   const v = inputOf(t)
   const c = await prisma.eventTemplate.create({ data: { ...columns({ ...v, titleEn: `${v.titleEn} (copy)`.slice(0, 120), titleAr: `${v.titleAr} (نسخة)`.slice(0, 120) }), key: await freeKey(nextKey(t.key, [t.key])), copiedFrom: t.id, createdById: user.id } })
   return { id: c.id }
+}
+
+/** S1235: partners may pick this template when they propose an event from their portal. */
+export async function offerTemplate(user: Who, id: string, on: boolean) {
+  if (!may(user, 'approve')) throw new EventsError('FORBIDDEN', 'A manager decides what partners see · المدير هو اللي بيحدد الشركا يشوفوا إيه', 403)
+  await rowFor(id)
+  await prisma.eventTemplate.update({ where: { id }, data: { partnerOk: on } })
+  return { partnerOk: on }
 }
 
 export async function setTemplateStatus(user: Who, id: string, status: 'APPROVED' | 'DRAFT' | 'ARCHIVED') {
@@ -288,14 +297,18 @@ export async function makeFromTemplate(user: Who, templateId: string, i: MakeInp
 // ─── on the day ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** S1263: the run sheet of an event, per age copy, with who runs each piece. */
-export async function runSheetFor(user: Who, eventId: string) {
+export async function runSheetFor(user: Who, eventId: string, date?: string | null) {
   const e = await eventFor(user, eventId)
-  const day = sortDays(e.days).find((d) => d.date >= cairoToday()) ?? sortDays(e.days).at(-1)!
-  const pieces = (e.plan as Piece[] | null) ?? []
+  const days = sortDays(e.days)
+  const day = days.find((d) => d.date === date) ?? days.find((d) => d.date >= cairoToday()) ?? days.at(-1)!
+  // batch 5: a camp's day runs its own pieces; a day without its own plan runs the event's
+  const own = dayPlanOf(day.plan)
+  const pieces = own?.pieces.length ? own.pieces : (e.plan as Piece[] | null) ?? []
   const bands = bandsOf(pieces)
   const votes = await prisma.eventPieceVote.groupBy({ by: ['pieceId'], where: { eventId }, _count: { _all: true } })
   return {
-    id: e.id, title: { en: e.titleEn, ar: e.titleAr }, date: day.date, start: day.start, bands,
+    id: e.id, title: { en: e.titleEn, ar: e.titleAr }, date: day.date, start: day.start, bands, goal: own?.goal ?? null, isShow: day.isShow,
+    days: days.map((d) => ({ date: d.date, isShow: d.isShow })),
     sheets: Object.fromEntries(bands.map((b) => [b, runSheet(pieces, day.start, b as AgeBand)])),
     safety: ((e.safety as TemplateInput['safety'] | null) ?? []), safetyDoneAt: e.safetyDoneAt,
     votes: Object.fromEntries(votes.map((x) => [x.pieceId, x._count._all])),
@@ -315,7 +328,8 @@ export async function tickSafety(user: Who, eventId: string, ticked: number) {
 /** S1262: one tap at the exit «what did you like most?». */
 export async function votePiece(user: Who, eventId: string, pieceId: string) {
   const e = await eventFor(user, eventId)
-  if (!((e.plan as Piece[] | null) ?? []).some((p) => p.id === pieceId)) throw new EventsError('NOT_FOUND', 'Piece not found · الفقرة مش موجودة', 404)
+  const all = [...((e.plan as Piece[] | null) ?? []), ...e.days.flatMap((d) => dayPlanOf(d.plan)?.pieces ?? [])]
+  if (!all.some((p) => p.id === pieceId)) throw new EventsError('NOT_FOUND', 'Piece not found · الفقرة مش موجودة', 404)
   await prisma.eventPieceVote.create({ data: { eventId, pieceId } })
   return { ok: true }
 }

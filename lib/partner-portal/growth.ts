@@ -300,7 +300,7 @@ export async function sendNotice(userId: string, partnerId: string | null, raw: 
   const title = String(raw.title ?? '').trim().slice(0, 160), body = String(raw.body ?? '').trim().slice(0, 4000)
   const problem = noticeProblem(title, body)
   if (problem) return bad(problem)
-  const coop = !partnerId && typeof raw.coop === 'string' && ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR'].includes(raw.coop) ? raw.coop : null
+  const coop = !partnerId && typeof raw.coop === 'string' && ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR', 'EVENTS'].includes(raw.coop) ? raw.coop : null
   const n = await prisma.partnerNotice.create({ data: { partnerId, coop, title, body, createdById: userId }, select: { id: true } })
   let ids: string[] = []
   try {

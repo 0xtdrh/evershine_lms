@@ -5,17 +5,17 @@
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
-import { dayLine, familyEvents, familyGuardian, firstDay, takenSeats } from './engine'
+import { dayLine, familyEvents, familyGuardian, firstDay, leftOf } from './engine'
 import { marketingSettings } from './marketing'
 import { addDays, marketingOf, seatsLine } from './marketing-rules'
-import { bookingOpen, seatsLeft, startsAt } from './rules'
+import { bookingOpen, startsAt } from './rules'
 
 export const BAR_ID = /^ev:([a-z0-9]{10,36})$/
 export async function eventSpot(userId: string | null, viewer: string | null) {
   const s = await marketingSettings()
   const today = cairoToday()
   const rows = (await prisma.event.findMany({
-    where: { status: 'PUBLISHED', inviteOnly: false, ...(userId ? { showPortal: true } : { showWebsite: true, audience: 'ANYONE' }), days: { some: { date: { gte: today, lte: addDays(today, s.barDays) } } } },
+    where: { status: 'PUBLISHED', inviteOnly: false, host: { is: null }, ...(userId ? { showPortal: true } : { showWebsite: true, audience: 'ANYONE' }), days: { some: { date: { gte: today, lte: addDays(today, s.barDays) } } } },
     include: { days: true }, take: 30,
   })).filter((e) => marketingOf(e.marketing).bar !== false && bookingOpen({ status: 'PUBLISHED' }, firstDay(e as never), new Date()))
     .sort((a, b) => startsAt(firstDay(a as never)).getTime() - startsAt(firstDay(b as never)).getTime())
@@ -31,7 +31,7 @@ export async function eventSpot(userId: string | null, viewer: string | null) {
   }
   for (const e of rows) {
     if (closed.has(`ev:${e.id}`) || (fit && !fit.has(e.id))) continue
-    const left = seatsLeft(e.maxSeats, await takenSeats(prisma, e.id))
+    const left = await leftOf(e)
     if (left === 0) continue
     const line = seatsLine(left, s.seatsAt, e.waitingList)
     return {

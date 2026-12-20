@@ -122,7 +122,8 @@ async function facts(rows: Row[]) {
     prisma.studentEnrollment.findMany({ where: { studentId: { in: sids }, classSection: { kind: { not: 'RECORDED' } } }, select: { studentId: true }, distinct: ['studentId'] }),
     prisma.feeInvoice.findMany({ where: { studentId: { in: sids }, paidAmount: { gt: 0 } }, select: { id: true, studentId: true, createdAt: true, paidAmount: true, refundedAmount: true } }),
   ]) : [[], []]
-  const eventInv = new Set((inv.length ? await prisma.eventBooking.findMany({ where: { invoiceId: { in: inv.map((i) => i.id) } }, select: { invoiceId: true } }) : []).map((b) => b.invoiceId))
+  const of = { where: { invoiceId: { in: inv.map((i) => i.id) } }, select: { invoiceId: true } }
+  const eventInv = new Set((inv.length ? [...(await prisma.eventBooking.findMany(of)), ...(await prisma.eventHost.findMany(of))] : []).map((b) => b.invoiceId))
   const learning = new Set(enr.map((e) => e.studentId))
   return new Map(rows.map((r) => {
     const sid = sidOf(r)
@@ -299,19 +300,9 @@ export async function convertGuest(user: Who, id: string) {
 /** Cost: what the manager typed, else the template's costs, else the team's pay. */
 async function costOf(eventId: string, came: number) {
   const e = await prisma.event.findUnique({ where: { id: eventId }, include: { team: true, days: true } })
-  const typed = eventGuestSchema.safeParse(e?.guest ?? {})
-  if (typed.success && typed.data.cost != null) return { cost: typed.data.cost, from: 'TYPED' as const }
-  const t = e?.templateId ? await prisma.eventTemplate.findUnique({ where: { id: e.templateId }, select: { body: true } }) : null
-  const c = (t?.body as { costs?: unknown } | null)?.costs as { perChild?: { amount?: number }[]; fixed?: { amount?: number }[] } | null
-  if (c) {
-    const sum = (l?: { amount?: number }[]) => (l ?? []).reduce((s, x) => s + num(x.amount), 0)
-    const total = sum(c.perChild) * came + sum(c.fixed)
-    if (total) return { cost: total, from: 'TEMPLATE' as const }
-  }
-  const { teamPay, totalHours } = await import('./rules')
-  const { eventIncome } = await import('./engine')
-  const income = await eventIncome(eventId)
-  return { cost: (e?.team ?? []).reduce((s, m) => s + teamPay({ payMode: m.payMode as never, payAmount: num(m.payAmount) }, { hours: totalHours(e!.days), days: e!.days.length, income }), 0), from: 'TEAM' as const }
+  const a = await (await import('./money')).accountFor(e!, came)
+  const from = a.costFrom === 'PLANNED' ? 'TEMPLATE' : a.costFrom === 'TYPED' ? 'TYPED' : a.expenses > 0 ? 'REAL' : 'TEAM'
+  return { cost: a.cost, from: from as 'TEMPLATE' | 'TYPED' | 'REAL' | 'TEAM' }
 }
 
 export async function guestReport(user: Who, eventId: string) {

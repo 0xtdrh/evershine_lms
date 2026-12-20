@@ -11,6 +11,8 @@ import { listDesigns } from './templates'
 import { fullNameOf, type CertSnapshot } from './rules'
 
 export interface PrintItem {
+  /** event partners shown on the certificate */
+  logos: string[]
   id: string
   number: string
   qr: string | null
@@ -67,6 +69,10 @@ export async function printItems(user: Who, ids: string[], familyStudentIds?: st
   // S1129: the partner of each place (one query)
   const partnerOf = new Map((await prisma.campus.findMany({ where: { id: { in: [...new Set([...where.values()].map((w) => w.campusId))] }, partnerId: { not: null } }, select: { id: true, partner: { select: { name: true } } } })).map((c) => [c.id, c.partner?.name ?? null]))
   const designs = await listDesigns()
+  // events batch 4 (S1232): the logos of the event's partners on its participation certificates
+  const eventOf = (k: string | null) => (k?.startsWith('EVENT:') ? k.slice(6) : null)
+  const { shownPartners } = await import('@/lib/events/partners')
+  const logos = new Map(await Promise.all([...new Set(certs.map((c) => eventOf(c.scopeKey)).filter((x): x is string => !!x))].map(async (id) => [id, (await shownPartners(id)).map((p) => p.logo).filter((l): l is string => !!l).slice(0, 4)] as const)))
   const order = new Map(ids.map((id, i) => [id, i]))
   return certs
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
@@ -74,7 +80,7 @@ export async function printItems(user: Who, ids: string[], familyStudentIds?: st
       const snap = (c.snapshot ?? null) as Partial<CertSnapshot> | null
       const pick = pickTemplate(designs, where.get(c.id)!)
       return {
-        id: c.id, number: c.certificateNumber, qr: c.qrCodeUrl, copies: c.copies,
+        logos: logos.get(eventOf(c.scopeKey) ?? '') ?? [], id: c.id, number: c.certificateNumber, qr: c.qrCodeUrl, copies: c.copies,
         data: {
           number: c.certificateNumber, title: c.title,
           nameAr: snap?.fullNameAr ?? c.student.fullNameAr ?? null, nameEn: snap?.fullNameEn || fullNameOf(c.student),

@@ -59,9 +59,9 @@ export async function portalCtx(as?: string | null): Promise<PortalAsk> {
 }
 
 export const DEMO_NAMES: Record<Coop, string> = {
-  HOSTING: 'سنتر المثال (تجربة)', PROGRAMME: 'مدرسة المثال (تجربة)', LICENCE: 'أكاديمية المثال (تجربة)', REFERRAL: 'مكتبة المثال (تجربة)', SPONSOR: 'شركة المثال (تجربة)',
+  HOSTING: 'سنتر المثال (تجربة)', PROGRAMME: 'مدرسة المثال (تجربة)', LICENCE: 'أكاديمية المثال (تجربة)', REFERRAL: 'مكتبة المثال (تجربة)', SPONSOR: 'شركة المثال (تجربة)', EVENTS: 'شريك الفعاليات (تجربة)',
 }
-const DEMO_KINDS: Record<Coop, string> = { HOSTING: 'CENTER', PROGRAMME: 'SCHOOL', LICENCE: 'ACADEMY', REFERRAL: 'OTHER', SPONSOR: 'COMPANY' }
+const DEMO_KINDS: Record<Coop, string> = { HOSTING: 'CENTER', PROGRAMME: 'SCHOOL', LICENCE: 'ACADEMY', REFERRAL: 'OTHER', SPONSOR: 'COMPANY', EVENTS: 'OTHER' }
 
 const LOG_EVERY_MS = 10 * 60_000
 /** «who opened what»: one row per action (never for staff looks). Never breaks the request. */

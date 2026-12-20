@@ -4,7 +4,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import type { Full } from './engine'
-import { marketingOf } from './marketing-rules'
+import { addDays, marketingOf } from './marketing-rules'
 
 /** Called once, when the event is closed. Each part stands alone: a problem in one never stops the others. */
 export async function afterClose(userId: string, e: Full, came: { id: string; studentId: string | null }[]) {
@@ -24,6 +24,17 @@ export async function afterClose(userId: string, e: Full, came: { id: string; st
       if (g) await touchContact({ kind: 'FAMILY', name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber, guardianId: id, campusId: e.campusId, source: `EVENT:${e.slug}`, event: { kind: 'EVENT_CAME', refType: 'EVENT', refId: e.id, note: e.titleAr } })
     } catch (err) { console.warn('[EVENT_CRM]', err) }
   }
+}
+
+/** S1229: one call to each partner of the event: was it happy, what next (a partner of events only has nobody else to ask it). */
+export async function partnersAfter(userId: string, e: Full) {
+  const rows = await prisma.eventPartner.findMany({ where: { eventId: e.id }, select: { id: true, partnerId: true } })
+  if (!rows.length) return
+  const names = new Map((await prisma.partner.findMany({ where: { id: { in: rows.map((r) => r.partnerId) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
+  const { eventTask } = await import('./marketing')
+  const { cairoToday } = await import('@/lib/dates/cairo')
+  const due = addDays(cairoToday(), 2)
+  for (const r of rows) await eventTask(e, `EVENT_PARTNER_NEXT:${r.id}`, `🤝 كلّم ${names.get(r.partnerId) ?? 'الشريك'} عن «${e.titleAr}»: كان مبسوط؟ وإيه الجاي؟ (وقيّمه)`, 'MANAGER', due, { userId, href: `/dashboard/events?id=${e.id}&part=PARTNERS` })
 }
 
 /** The events a student came to (a closed event, days inside [from, to]) with the course skills practised there. Shown beside the marks, never mixed into them. */

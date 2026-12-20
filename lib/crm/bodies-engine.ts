@@ -185,6 +185,8 @@ export async function decideQuote(token: string, v: { answer: 'ACCEPT' | 'DECLIN
   await prisma.crmEvent.create({ data: { contactId: q.contactId, kind: v.answer === 'ACCEPT' ? 'REPLY' : 'NOTE', note: `${v.answer === 'ACCEPT' ? '✅' : '✖️'} ${q.number} — ${v.name}${v.note ? `: ${v.note}` : ''}`.slice(0, 1000), refType: 'QUOTE', refId: q.id } })
   const c = await prisma.crmContact.findUnique({ where: { id: q.contactId }, select: { name: true, orgName: true, ownerId: true } })
   if (c?.ownerId) await notifyUsers([c.ownerId], 'CRM_LEAD', { title: `Offer ${status === 'ACCEPTED' ? 'accepted' : 'declined'}: ${c.orgName || c.name}`, message: q.number, titleAr: `العرض ${status === 'ACCEPTED' ? 'اتقبل' : 'اترفض'}: ${c.orgName || c.name}`, messageAr: q.number, relatedId: q.contactId })
+  // events batch 4 (S1234): the offer of a private event agrees it by itself
+  await (await import('@/lib/events/partner-desk')).quoteAnswered(q.id, status === 'ACCEPTED').catch((err) => console.error('[EVENT_QUOTE]', err))
   await refresh(q.contactId)
   return { status }
 }

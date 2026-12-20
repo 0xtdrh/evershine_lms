@@ -117,6 +117,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // events (owner 18/12): the 24 h reminders of tomorrow's events (the 3 h one runs from the badge poll)
   await step('eventReminders', async () => (await import('@/lib/events/engine')).remindDue(new Date(), true))
   await step('eventGuests', async () => (await import('@/lib/events/guest-staff')).sweepGuests(new Date(), true))
+  // events batch 5: the team's evening message, the show day, ratings, the weather, «make a second date»
+  await step('eventCrew', async () => (await import('@/lib/events/sweep')).crewSweep(new Date(), true))
   // events batch 3: «few seats» and «offer ends» posts, then each event to the children living its moment (S1272, S1293)
   await step('eventPosts', async () => (await import('@/lib/events/marketing')).sweepPosts(new Date(), true))
   await step('eventInvites', async () => (await import('@/lib/events/invites')).inviteSweep(new Date(), true))

@@ -119,6 +119,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'BOOKING_UPDATE', label: 'Booking update', description: 'Parent: the course booking was confirmed, is held until paid, expired or was not accepted', audience: 'PARENT' },
   { key: 'EVENT_BOOKING', label: 'Event booking', description: 'Office: a family / guest booked an event, or cancelled a booking', audience: 'STAFF' },
   { key: 'EVENT_UPDATE', label: 'Event update', description: 'Parent: the event booking was confirmed / moved from the waiting list / cancelled, a reminder before it, the stamp after it', audience: 'PARENT' },
+  { key: 'EVENT_TEAM', label: 'Event team', description: "The event's team: the evening message before the day, the weather of an event outside, a volunteer's answer", audience: 'STAFF' },
+  { key: 'EVENT_INCIDENT', label: 'Event incident', description: 'Managers: something went wrong in an event (an injury, a lost child, behaviour)', audience: 'STAFF' },
   { key: 'EVENT_INVITE', label: 'New event', description: 'Parent: a new event that suits the child\'s age', audience: 'PARENT' },
   { key: 'SCHEDULE_WISH', label: 'A group at your time', description: 'Parent: a group opened on the days / time the family asked for (registration «when suits you?»)', audience: 'PARENT' },
   { key: 'REGISTER_WELCOME', label: 'Welcome card', description: 'Parent: the booking is confirmed — first session, place + map, what to bring (registration د5; WhatsApp too when connected)', audience: 'PARENT' },

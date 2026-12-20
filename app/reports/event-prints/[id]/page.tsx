@@ -23,6 +23,14 @@ const Logo = ({ h }: { h: string }) => (
   </span>
 )
 
+/** S1232: the partners' logos beside ours. */
+const Logos = ({ h, list }: { h: string; list: Data['partners'] }) => (
+  <div className="flex items-center justify-center gap-3"><Logo h={h} />{list.filter((p) => p.logo).slice(0, 3).map((p) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img key={p.name} src={p.logo!} alt={p.name} className={`${h} w-auto max-w-[35mm] object-contain`} />
+  ))}</div>
+)
+
 function View({ id }: { id: string }) {
   const { pick, dir } = useI18n()
   const [part, setPart] = useState<Part>('tags')
@@ -51,7 +59,7 @@ function View({ id }: { id: string }) {
         <div data-document-page className="mx-auto grid max-w-[190mm] grid-cols-2 gap-[3mm] bg-white p-4 print:p-0">
           {tags.map((t) => (
             <div key={t.id} className="flex h-[51mm] break-inside-avoid flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed border-slate-300 px-2 text-center">
-              <Logo h="h-8" />
+              <Logos h="h-8" list={d.partners} />
               <p className="w-full break-words text-3xl font-extrabold leading-tight text-indigo-900">{t.name.split(/\s+/).slice(0, 2).join(' ')}</p>
               {t.role && <p className="rounded-full bg-indigo-600 px-3 text-sm font-semibold text-white print:border print:border-indigo-600 print:bg-white print:text-indigo-700">{t.role}</p>}
               <p className="line-clamp-1 text-xs text-slate-500">{pick(d.title.en, d.title.ar)}</p>
@@ -61,7 +69,7 @@ function View({ id }: { id: string }) {
       )}
       {d && part === 'signs' && d.stations.map((s, i) => (
         <div key={s.id} data-document-page className="mx-auto mb-4 flex h-[270mm] max-w-[190mm] break-after-page flex-col items-center justify-between overflow-hidden rounded-3xl border-8 border-indigo-600 bg-white p-10 text-center last:break-after-auto print:mb-0">
-          <Logo h="h-24" />
+          <Logos h="h-24" list={d.partners} />
           <div><p className="text-[110px] font-extrabold leading-none text-indigo-600">{i + 1}</p><p className="mt-6 break-words text-6xl font-extrabold leading-tight text-slate-900">{pick(s.title.en || s.title.ar || '', s.title.ar || s.title.en || '')}</p></div>
           <p className="text-2xl text-slate-500">{pick(d.title.en, d.title.ar)}</p>
         </div>

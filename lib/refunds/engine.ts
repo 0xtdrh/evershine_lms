@@ -155,9 +155,9 @@ export async function isPlatformFeeInvoice(db: Db, invoiceId: string): Promise<b
   return platform === ids.length
 }
 
-/** Events: the invoice of an event booking. */
+/** Events: the invoice of an event booking or of a private event (a birthday). */
 export async function isEventInvoice(db: Db, invoiceId: string): Promise<boolean> {
-  return (await db.eventBooking.count({ where: { invoiceId } })) > 0
+  return (await db.eventBooking.count({ where: { invoiceId } })) > 0 || (await db.eventHost.count({ where: { invoiceId } })) > 0
 }
 
 export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise<RefundSuggestion | null> {

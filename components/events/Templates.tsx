@@ -28,7 +28,7 @@ import {
 
 interface Stats { events: number; rating: number | null; joinedAfter: number; came: number; bookings: number; income: number }
 interface Row {
-  id: string; key: string; kind: string; status: string; version: number; builtIn: boolean; title: { en: string; ar: string }; summary: { en: string | null; ar: string | null }
+  partnerOk: boolean; id: string; key: string; kind: string; status: string; version: number; builtIn: boolean; title: { en: string; ar: string }; summary: { en: string | null; ar: string | null }
   goal: string; season: string; ageFrom: number | null; ageTo: number | null; seats: number | null; minutes: number; bands: string[]
   costing: ReturnType<typeof costing>; completeness: number; missing: string[]; stats: Stats; score?: number
 }
@@ -225,6 +225,7 @@ function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: (
         <div className="flex flex-wrap gap-3 text-sm">
           <label className="flex items-center gap-1"><input type="checkbox" checked={cur.stamp} onChange={(e) => set({ stamp: e.target.checked })} /> {L('Passport stamp', 'ختم الباسبور')}</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={cur.certificate} onChange={(e) => set({ certificate: e.target.checked })} /> {L('Participation certificate', 'شهادة مشاركة')}</label>
+          {id && data && can('events', 'approve') && <label className="flex items-center gap-1"><input type="checkbox" checked={data.partnerOk} disabled={act.isPending} onChange={(e) => act.mutate({ url: `/api/event-templates/${id}/partners`, body: { on: e.target.checked } })} /> 🤝 {L('Partners may ask for it (once approved)', 'الشركا يقدروا يطلبوه (بعد اعتماده)')}</label>}
         </div>
 
         {!!data?.lessons?.length && (

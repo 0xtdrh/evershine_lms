@@ -28,7 +28,7 @@ interface Guest {
   sentAt: string | null; openedAt: string | null; views: number; gift: string; giftWhy: string | null; giftPct: number; giftStartAt: string | null; giftDoneAt: string | null; trialAt: string | null; callAt: string | null
   friends: number; followedAt: string | null; followNote: string | null; code: string | null; registered: boolean; converted: boolean; studentId: string | null; dob: string | null; campusId: string | null; parent: { name: string; phone: string } | null
 }
-interface Report { guests: number; opened: number; started: number; done: number; registered: number; money: number; cost: number; pct: number | null; costFrom: 'TYPED' | 'TEMPLATE' | 'TEAM'; friends: number }
+interface Report { guests: number; opened: number; started: number; done: number; registered: number; money: number; cost: number; pct: number | null; costFrom: 'TYPED' | 'TEMPLATE' | 'TEAM' | 'REAL'; friends: number }
 const HEAT_TEXT = (): Record<Heat, string> => ({ HOT: L('🔥 Call now', '🔥 كلّمه دلوقتي'), WARM: L('Opened it', 'فتح الباسبور'), COLD: L('Not opened', 'لسه مافتحش'), DONE: L('Done', 'خلص') })
 const TONE: Record<Heat, string> = { HOT: 'border-rose-300 bg-rose-50', WARM: 'border-amber-200 bg-white', COLD: 'border-slate-200 bg-white', DONE: 'border-slate-200 bg-slate-50' }
 const when = (d: string) => new Date(d).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short' })
@@ -137,7 +137,7 @@ function Yield({ r, eventId, onSaved }: { r: Report; eventId: string; onSaved: (
         {steps.map(([t, n]) => <div key={t} className="rounded-xl bg-white p-1.5"><p className="text-lg font-bold text-slate-900">{n}</p><p className="text-[11px] leading-tight text-slate-600">{t}</p></div>)}
       </div>
       <p className="text-xs text-slate-600">
-        {r.costFrom === 'TYPED' ? L('The cost was typed by the team.', 'التكلفة مكتوبة بإيد الفريق.') : r.costFrom === 'TEMPLATE' ? L('The cost is an estimate from the template.', 'التكلفة تقدير من القالب.') : L('The cost is the team pay only.', 'التكلفة هي أجر الفريق بس.')}{' '}
+        {r.costFrom === 'TYPED' ? L('The cost was typed by the team.', 'التكلفة مكتوبة بإيد الفريق.') : r.costFrom === 'TEMPLATE' ? L('The cost is an estimate from the template.', 'التكلفة تقدير من القالب.') : r.costFrom === 'REAL' ? L('The cost is the expenses tied to the event and the team pay.', 'التكلفة هي المصاريف المربوطة بالفعالية وأجر الفريق.') : L('The cost is the team pay only.', 'التكلفة هي أجر الفريق بس.')}{' '}
         <button type="button" onClick={() => void edit()} className="min-h-8 font-semibold text-indigo-700 underline">{L('Write the real cost', 'اكتب التكلفة الحقيقية')}</button>
         {r.friends > 0 && <> · {L(`${r.friends} friends came through these children`, `${r.friends} صحاب جم عن طريق الأطفال دول`)}</>}
       </p>

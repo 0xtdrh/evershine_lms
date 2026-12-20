@@ -57,7 +57,7 @@ export const READY_TEMPLATES: TemplateInput[] = [
     costs: { perChild: [{ name: 'خامات بتخلص', amount: 25 }, { name: 'سناك', amount: 15 }], fixed: [{ name: 'المدرّب', amount: 400 }], marginPct: 50 },
     kit: [{ name: 'كيتات روبوت', qty: 1, perChild: true }, { name: 'تابلت / لابتوب', qty: 6, perChild: false }, { name: 'مشمع التراك', qty: 1, perChild: false }] }),
 
-  tpl({ key: 'robotics-birthday', kind: 'OTHER', titleEn: 'Robotics birthday party', titleAr: 'عيد ميلاد روبوتيكس', goal: 'INCOME',
+  tpl({ key: 'robotics-birthday', kind: 'BIRTHDAY', titleEn: 'Robotics birthday party', titleAr: 'عيد ميلاد روبوتيكس', goal: 'INCOME',
     summaryEn: 'A birthday in the branch: a robot challenge, a cake moment and a robot gift for the birthday child.', summaryAr: 'عيد ميلاد في الفرع: تحدي روبوت، ولحظة التورتة، وروبوت هدية لصاحب العيد.',
     ageFrom: 5, ageTo: 12, seats: 15, price: 250, certificate: false,
     pieces: [WELCOME(), ICE(), piece('CHALLENGE', 'Robot race in teams', 'سباق روبوتات فرق', 30), piece('BREAK', 'Cake and songs', 'التورتة والأغاني', 20, 'ALL', 'ASSISTANT'), piece('ACTIVITY', 'Each child codes a light show', 'كل طفل يبرمج عرض أنوار', 25), piece('AWARD', 'Gift for the birthday child', 'هدية صاحب العيد', 5, 'ALL', 'MANAGER'), PHOTO()],

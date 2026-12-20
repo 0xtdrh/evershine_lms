@@ -51,7 +51,7 @@ export default async function PrintCertificatesPage({ searchParams }: { searchPa
         const copies = copiesOf(it.design ? inLanguage(it.design, lang) : plain)
         return copies.map((design) => (
           <div key={`${it.id}:${design.language}`}>
-            <CertificateSide side={design.front} design={design} data={it.data} qr={it.qr} plain={!it.design} />
+            <CertificateSide side={design.front} design={design} data={it.data} qr={it.qr} logos={it.logos} plain={!it.design} />
             {both && design.back ? <CertificateSide side={design.back} design={design} data={it.data} qr={it.qr} /> : null}
           </div>
         ))

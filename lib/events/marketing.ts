@@ -11,9 +11,10 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { curriculumMediaUrl } from '@/lib/cloudinary'
 import type { Who } from '@/lib/places/server'
-import { EventsError, dayLine, eventFor, firstDay, lastDay, takenSeats, type Full } from './engine'
+import { EventsError, FULL, dayLine, eventFor, firstDay, isPublicEvent, lastDay, leftOf, type Full } from './engine'
 import { photosAllowed } from './guest-passport'
-import { seatsLeft, startsAt } from './rules'
+import { partnerOfChannel } from './partner-rules'
+import { startsAt } from './rules'
 import {
   CHANNELS, CHANNEL_NAME, CHANNEL_RE, POST_NAME, addDays, bestOffer, cleanMarketingSettings, earlyOn, faqFor, marketingOf, marketingSchema, marketingSettingsSchema, ownChannel, postPlan, readSrc, results,
   seatState, seatsLine, srcOf, suggestMoments, type Facts, type Marketing, type PostKind, type Variant,
@@ -139,8 +140,8 @@ export async function eventTask(e: Full, sourceKey: string, title: string, role:
 const postTask = (e: Full, kind: PostKind, due: string, userId: string) => eventTask(e, postKey(e.id, kind), `📣 ${POST_NAME[kind].ar} — ${e.titleAr}`, 'MARKETING', due, { userId, high: kind === 'SEATS' || kind === 'EARLY', href: `/dashboard/events?id=${e.id}&part=MARKETING&post=${kind}` })
 /** Makes the plan of an event (missing tasks only), or moves the open ones when its days changed. */
 export async function syncPosts(id: string, userId: string, force = false) {
-  const e = (await prisma.event.findUnique({ where: { id }, include: { days: true, prices: true, team: true } })) as Full | null
-  if (!e || e.status !== 'PUBLISHED' || e.inviteOnly) return 0
+  const e = (await prisma.event.findUnique({ where: { id }, include: FULL })) as Full | null
+  if (!e || e.status !== 'PUBLISHED' || !isPublicEvent(e)) return 0
   const have = await prisma.workTask.findMany({ where: { sourceKey: { startsWith: postKey(id, '') } }, select: { id: true, sourceKey: true, status: true, dueDate: true } })
   if (!have.length && !force && !(await marketingSettings()).posts) return 0
   let n = 0
@@ -160,11 +161,11 @@ export async function sweepPosts(now = new Date(), force = false) {
   const s = await marketingSettings()
   if (!s.posts) return 0
   const today = cairoToday(now)
-  const rows = (await prisma.event.findMany({ where: { status: 'PUBLISHED', inviteOnly: false, days: { some: { date: { gt: today } } } }, include: { days: true, prices: true, team: true } })) as Full[]
+  const rows = (await prisma.event.findMany({ where: { status: 'PUBLISHED', inviteOnly: false, host: { is: null }, days: { some: { date: { gt: today } } } }, include: FULL })) as Full[]
   let n = 0
   for (const e of rows) {
     const m = marketingOf(e.marketing)
-    if (e.maxSeats !== null && e.maxSeats > s.seatsAt && seatState(seatsLeft(e.maxSeats, await takenSeats(prisma, e.id)), s.seatsAt, e.waitingList) === 'FEW' && (await postTask(e, 'SEATS', today, e.createdById))) n++
+    if (e.maxSeats !== null && e.maxSeats > s.seatsAt && seatState(await leftOf(e), s.seatsAt, e.waitingList) === 'FEW' && (await postTask(e, 'SEATS', today, e.createdById))) n++
     if (earlyOn(m, today) && m.earlyUntil! <= addDays(today, 2) && (await postTask(e, 'EARLY', today, e.createdById))) n++
   }
   return n
@@ -172,8 +173,8 @@ export async function sweepPosts(now = new Date(), force = false) {
 
 export async function afterPublish(user: Who, id: string) {
   await syncPosts(id, user.id)
-  const e = await prisma.event.findUnique({ where: { id }, include: { days: true } })
-  if (!e || e.inviteOnly) return
+  const e = await prisma.event.findUnique({ where: { id }, include: FULL })
+  if (!e || !isPublicEvent(e)) return
   await ensureLinks(e, user.id)
   await helpAnswer(id)
 }
@@ -195,8 +196,8 @@ const faqOf = (e: Full, m: Marketing) => faqFor({
 }, m.faq)
 /** One answer per event families may see: when, where, how to book and its questions. */
 async function helpAnswer(id: string) {
-  const e = (await prisma.event.findUnique({ where: { id }, include: { days: true, prices: true, team: true } })) as Full | null
-  if (!e || e.status !== 'PUBLISHED' || e.inviteOnly || !e.showPortal) return
+  const e = (await prisma.event.findUnique({ where: { id }, include: FULL })) as Full | null
+  if (!e || e.status !== 'PUBLISHED' || !isPublicEvent(e) || !e.showPortal) return
   const faq = faqOf(e, marketingOf(e.marketing))
   const body = (ar: boolean) => [`${dayLine(e, ar)}.`, ar ? 'الحجز من صفحة «الفعاليات».' : 'Book from the «Events» page.', '', ...faq.map((f) => (ar ? `• ${f.qAr} ${f.aAr}` : `• ${f.qEn} ${f.aEn}`))].join('\n').slice(0, 4000)
   const data = {
@@ -209,7 +210,7 @@ async function helpAnswer(id: string) {
 // ── photos and words of families ────────────────────────────────────────────
 
 /** Events like this one: the same template, else the same kind. */
-const alike = (e: { id: string; templateId: string | null; kind: string }) => ({ status: 'DONE', id: { not: e.id }, inviteOnly: false, ...(e.templateId ? { OR: [{ templateId: e.templateId }, { kind: e.kind }] } : { kind: e.kind }) })
+const alike = (e: { id: string; templateId: string | null; kind: string }) => ({ status: 'DONE', id: { not: e.id }, inviteOnly: false, host: { is: null }, ...(e.templateId ? { OR: [{ templateId: e.templateId }, { kind: e.kind }] } : { kind: e.kind }) })
 type Img = { publicId?: string; resourceType?: string; format?: string }
 /** One chosen photo, only while the family still agrees. */
 async function photoOf(key: string): Promise<Img | null> {
@@ -258,14 +259,14 @@ async function factsOf(e: Full, m: Marketing): Promise<Facts> {
   return {
     kind: e.kind, titleAr: e.titleAr, titleEn: e.titleEn, aboutAr: e.descriptionAr, aboutEn: e.descriptionEn, whenAr: dayLine(e, true), whenEn: dayLine(e, false),
     placeAr: e.placeKind === 'ONLINE' ? 'أونلاين' : place, placeEn: e.placeKind === 'ONLINE' ? 'Online' : place, ageFrom: e.ageFrom, ageTo: e.ageTo,
-    seats: e.status === 'PUBLISHED' ? seatsLine(seatsLeft(e.maxSeats, await takenSeats(prisma, e.id)), s.seatsAt, e.waitingList) : null,
+    seats: e.status === 'PUBLISHED' ? seatsLine(await leftOf(e), s.seatsAt, e.waitingList) : null,
     early: earlyOn(m, cairoToday()) ? { pct: m.earlyPct!, until: m.earlyUntil! } : null,
   }
 }
 
 export async function kit(user: Who, id: string, mayEdit: boolean) {
   const e = await eventFor(user, id)
-  if (e.inviteOnly) throw new EventsError('INVITE_ONLY', 'An invite-only event has no marketing · الفعالية بالدعوة بس، مالهاش تسويق', 409)
+  if (!isPublicEvent(e)) throw new EventsError('INVITE_ONLY', 'An invite-only or private event has no marketing · الفعالية بالدعوة أو الخاصة مالهاش تسويق', 409)
   if (mayEdit && e.status !== 'CANCELLED') await ensureLinks(e, user.id)
   const m = marketingOf(e.marketing)
   const links = await prisma.eventLink.findMany({ where: { eventId: id }, orderBy: { createdAt: 'asc' } })
@@ -284,7 +285,7 @@ export async function kit(user: Who, id: string, mayEdit: boolean) {
   const r = results(links.map((l) => ({ channel: l.channel, variant: l.variant as Variant, label: l.label, code: l.code, opens: opens.get(l.code) ?? 0, views: l.views, cost: num(l.cost) })),
     bookings.map((b) => ({ channel: b.channel, status: b.status, children: b.attendees.length, paid: b.invoiceId ? paid.get(b.invoiceId) ?? 0 : 0 })), e.pageViews)
   return {
-    id: e.id, slug: e.slug, status: e.status, facts, marketing: m, settings: { friendPct: settings.friendPct, weeklyMax: settings.weeklyMax, rules: settings.rules }, suggested: suggestMoments(e.kind),
+    together: await (await import('./partners')).shownPartners(e.id), id: e.id, slug: e.slug, status: e.status, facts, marketing: m, settings: { friendPct: settings.friendPct, weeklyMax: settings.weeklyMax, rules: settings.rules }, suggested: suggestMoments(e.kind),
     results: user.role === 'TEACHER' ? null : r,
     links: links.map((l) => ({ id: l.id, channel: l.channel, variant: l.variant as Variant, label: l.label, code: l.code, cost: num(l.cost) })),
     posts: tasks.map((t) => ({ kind: t.sourceKey!.split(':')[2] as PostKind, due: t.dueDate, done: t.status === 'DONE', who: names.get(t.assigneeId) ?? '' })),
@@ -312,7 +313,7 @@ export async function saveMarketing(user: Who, id: string, input: unknown) {
 // ── what the public page adds (S1274) ───────────────────────────────────────
 
 export async function publicExtras(slug: string, src: string | null) {
-  const e = (await prisma.event.findUnique({ where: { slug }, include: { days: true, prices: true, team: true } })) as Full
+  const e = (await prisma.event.findUnique({ where: { slug }, include: FULL })) as Full
   const m = marketingOf(e.marketing)
   const b = readSrc(src)?.variant === 'B' && m.versionB?.on ? m.versionB : null
   const s = await marketingSettings()
@@ -324,13 +325,13 @@ export async function publicExtras(slug: string, src: string | null) {
     startsAt: startsAt(firstDay(e)).toISOString(),
     headline: { en: b?.headlineEn || m.headlineEn || null, ar: b?.headlineAr || m.headlineAr || null },
     offer: offer && { pct: offer.pct, why: offer.why, until: offer.why === 'EARLY' ? m.earlyUntil! : null },
-    seats: e.status === 'PUBLISHED' ? seatsLine(seatsLeft(e.maxSeats, await takenSeats(prisma, e.id)), s.seatsAt, e.waitingList) : null,
+    seats: e.status === 'PUBLISHED' ? seatsLine(await leftOf(e, partnerOfChannel(src)), s.seatsAt, e.waitingList) : null,
     photos: shown, reviews: (await words(e, true)).map(({ name, rating, note }) => ({ name, rating, note })), faq: faqOf(e, m), inviter: by?.name ?? null,
   }
 }
 export async function publicPhoto(slug: string, n: number): Promise<Response> {
-  const e = await prisma.event.findUnique({ where: { slug }, select: { marketing: true, status: true, inviteOnly: true } })
-  if (!e || e.inviteOnly || e.status === 'DRAFT') return new Response(null, { status: 404 })
+  const e = await prisma.event.findUnique({ where: { slug }, select: { marketing: true, status: true, inviteOnly: true, host: { select: { id: true } } } })
+  if (!e || !isPublicEvent(e) || e.status === 'DRAFT') return new Response(null, { status: 404 })
   return photoResponse(marketingOf(e.marketing).photos?.[n])
 }
 
@@ -338,8 +339,8 @@ export async function publicPhoto(slug: string, n: number): Promise<Response> {
 
 /** What a family shares: the facts, our words and its own link (its referral code). Booked families and ambassadors only. */
 export async function familyKit(guardianId: string, eventId: string) {
-  const e = (await prisma.event.findUnique({ where: { id: eventId }, include: { days: true, prices: true, team: true } })) as Full | null
-  if (!e || e.status !== 'PUBLISHED' || e.inviteOnly || e.audience !== 'ANYONE') throw new EventsError('NOT_FOUND', 'Event not found · الفعالية مش موجودة', 404)
+  const e = (await prisma.event.findUnique({ where: { id: eventId }, include: FULL })) as Full | null
+  if (!e || e.status !== 'PUBLISHED' || !isPublicEvent(e) || e.audience !== 'ANYONE') throw new EventsError('NOT_FOUND', 'Event not found · الفعالية مش موجودة', 404)
   const [booked, ambassador] = await Promise.all([prisma.eventBooking.count({ where: { eventId, guardianId, status: { not: 'CANCELLED' } } }), isAmbassador(guardianId)])
   if (!booked && !ambassador) throw new EventsError('FORBIDDEN', 'Book first, then invite your friends · احجزوا الأول وبعدين اعزموا أصحابكم', 403)
   const { ensureReferralCode } = await import('@/lib/referrals/engine')

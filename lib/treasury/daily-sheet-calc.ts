@@ -35,7 +35,7 @@ export interface DailySheet {
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-const ORDER: string[] = ['PAYMENT', 'TOPUP', 'PARTNER', 'TRANSFER', 'ADJUST', 'EXPENSE', 'SALARY', 'REFUND', 'WITHDRAWAL']
+const ORDER: string[] = ['PAYMENT', 'TOPUP', 'PARTNER', 'EVENT', 'TRANSFER', 'ADJUST', 'EXPENSE', 'SALARY', 'REFUND', 'WITHDRAWAL']
 
 function group(rows: SheetMovement[]): SheetGroup[] {
   const by = new Map<string, SheetGroup>()
