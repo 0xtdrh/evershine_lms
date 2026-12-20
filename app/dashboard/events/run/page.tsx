@@ -20,7 +20,7 @@ import { BAND_TEXT, PIECE_ICON, WHO_TEXT, dayText } from '@/components/events/la
 import { ArrowRight, Heart, ListChecks, Loader2, ShieldCheck } from 'lucide-react'
 
 interface Row { id: string; kind: string; title: { en: string; ar: string }; minutes: number; who: string; from: string; to: string; offset: number }
-interface Run { id: string; title: { en: string; ar: string }; date: string; start: string; bands: string[]; sheets: Record<string, Row[]>; safety: { en: string; ar: string }[]; safetyDoneAt: string | null; votes: Record<string, number> }
+interface Run { id: string; title: { en: string; ar: string }; date: string; start: string; goal: string | null; isShow: boolean; days: { date: string; isShow: boolean }[]; bands: string[]; sheets: Record<string, Row[]>; safety: { en: string; ar: string }[]; safetyDoneAt: string | null; votes: Record<string, number> }
 
 const nowCairo = () => {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date())
@@ -37,8 +37,9 @@ function RunPage() {
   const id = useSearchParams().get('id') ?? ''
   const qc = useQueryClient()
   const { can } = useMyPermissions()
-  const key = ['event-run', id]
-  const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Run>(`/api/events/${id}/run`), enabled: !!id })
+  const [date, setDate] = useState('')
+  const key = ['event-run', id, date]
+  const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Run>(`/api/events/${id}/run${date ? `?date=${date}` : ''}`), enabled: !!id })
   const [band, setBand] = useState('')
   const [ticks, setTicks] = useState<number[]>([])
   const [voting, setVoting] = useState(false)
@@ -56,7 +57,7 @@ function RunPage() {
   })
   if (!isLoading && !data) return <p className="p-4 text-sm text-slate-600">{(error as Error | null)?.message ?? L('Open the day sheet from the event itself.', 'افتح جدول اليوم من الفعالية نفسها.')}</p>
   if (isLoading || !data) return <p className="flex items-center gap-2 p-4 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>
-  const b = band || data.bands[0]
+  const b = data.bands.includes(band) ? band : data.bands[0]
   const sheet = data.sheets[b] ?? []
   const now = nowCairo()
   const [h, m] = data.start.split(':').map(Number)
@@ -84,6 +85,9 @@ function RunPage() {
     <PageFrame>
       <PageHeader icon={ListChecks} title={L(data.title.en, data.title.ar)} help={`${dayText(data.date)} · ${data.start}`} />
       <a href={`/dashboard/events?id=${id}`} className="inline-flex items-center gap-1 text-sm text-indigo-700"><ArrowRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /> {L('Back to the event', 'رجوع للفعالية')}</a>
+
+      {data.days.length > 1 && <div className="flex gap-1.5 overflow-x-auto pb-1">{data.days.map((d) => <button key={d.date} type="button" aria-pressed={d.date === data.date} onClick={() => setDate(d.date)} className={`min-h-9 shrink-0 rounded-full border px-3 text-sm ${d.date === data.date ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white'}`}>{d.isShow ? '🎤 ' : ''}{dayText(d.date)}</button>)}</div>}
+      {data.goal && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">🎯 {data.goal}</p>}
 
       {!!data.safety.length && (
         <section className={`space-y-2 rounded-2xl border p-3 ${data.safetyDoneAt ? 'border-emerald-200 bg-emerald-50' : 'border-amber-300 bg-amber-50'}`}>

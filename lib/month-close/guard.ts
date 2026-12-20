@@ -78,6 +78,11 @@ async function campusesOf(model: string, r: Row): Promise<(string | null)[]> {
       if (!sid || !reader) return []
       return [(await reader.partnerStatement.findUnique({ where: { id: sid }, select: { campusId: true } }))?.campusId ?? null]
     }
+    case 'EventHostPayment': {
+      const hid = idOf(r, 'hostId')
+      if (!hid || !reader) return []
+      return [(await reader.eventHost.findUnique({ where: { id: hid }, select: { event: { select: { campusId: true } } } }))?.event.campusId ?? null]
+    }
     default: return []
   }
 }

@@ -4,8 +4,8 @@ import { successResponse } from '@/lib/api-response'
 import { fail, staff } from '@/lib/events/http'
 import { runSheetFor } from '@/lib/events/template-engine'
 
-export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { error, user } = await staff('read')
   if (error) return error
-  try { return successResponse(await runSheetFor(user!, (await params).id)) } catch (e) { return fail(e) }
+  try { return successResponse(await runSheetFor(user!, (await params).id, req.nextUrl.searchParams.get('date'))) } catch (e) { return fail(e) }
 }

@@ -17,6 +17,8 @@ export const AUDITED_MODELS = new Set([
   // S1124 (owner 18/12): every partner record that changes money or the work
   'PartnerStatement', 'PartnerStatementPayment', 'PartnerContract', 'PartnerProgramme', 'PartnerRequest', 'PartnerCollection', 'PartnerPackage', 'PartnerUserLink', 'CurriculumEdition', 'Agreement',
   'GroupRule', 'WalletTopUp', 'MoneyTransfer', 'CashCount', 'Budget', 'ExpenseCategoryDef', 'JobTitle', 'JobTitlePermission', 'TemporaryGrant', 'StaffFile',
+  // events batch 5: who a private event is for, its money, and what went wrong on a day
+  'EventHost', 'EventHostPayment', 'EventIncident',
 ])
 
 const SECRET = /password|token|secret|otp|hash/i

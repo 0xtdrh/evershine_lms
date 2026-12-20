@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { partnerTotals } from '@/lib/finance/pnl-totals'
+import { eventTotals, partnerTotals } from '@/lib/finance/pnl-totals'
 import { monthRange } from '@/lib/month-close/rules'
 import { waitingRows } from '@/lib/waiting/count'
 import { checkPermission } from '@/lib/rbac'
@@ -203,12 +203,13 @@ export async function businessGrowth(user: { id: string; role: string }, places:
   const ns = newAndStopped(spans, all24, current)
   const cont = continuation(activeBy, all24, current)
 
-  // 16/12: partner statements change the company profit like the month report does (pnl-totals partnerTotals)
+  // 16/12: partner statements (and what bodies paid for private events) change the company profit like the month report does (pnl-totals partnerTotals)
   const partnerNet = new Map<Ym, number>()
   if (companyMoney) await Promise.all([...rows.keys()].map(async (ym) => {
     const { from, to } = monthRange(ym)
-    const t = await partnerTotals(from, new Date(to.getTime() - 1), null)
-    partnerNet.set(ym, t.partnerIncome - t.partnerCost)
+    const end = new Date(to.getTime() - 1)
+    const [t, events] = await Promise.all([partnerTotals(from, end, null), eventTotals(from, end, null)])
+    partnerNet.set(ym, t.partnerIncome - t.partnerCost + events)
   }))
   for (const r of rows.values()) {
     r.active = activeBy.get(r.ym)?.size ?? 0

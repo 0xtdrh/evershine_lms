@@ -3316,6 +3316,8 @@ model Expense {
   notes            String?
   /// S159 (owner 3/12): the project this expense belongs to (WorkProject id; set from the project page)
   workProjectId    String?         @db.VarChar(40)
+  /// S1197: the event this expense belongs to (Event id; set from the event's money tab)
+  eventId          String?         @db.VarChar(40)
   /// owner 8/12: why it waits — SINGLE (over the one-expense limit) | WEEKLY (the person's last 7 days reached the limit)
   waitKind         String?         @db.VarChar(10)
   /// owner 8/12: the recorder's reason for going over the limit (required when it waits)
@@ -8434,6 +8436,20 @@ model Event {
   marketing     Json?
   /// times the public page was opened without a channel link
   pageViews     Int       @default(0)
+  /// batch 5: AR | EN — the language the public page and the booking form open in (S1195 visitors)
+  lang          String    @default("AR") @db.VarChar(2)
+  /// batch 5 (lib/events/special-rules.ts): { groupMin, groupPct, siblingPct, grants, grantBy } (S1196)
+  tickets       Json?
+  /// { permission, meetPlace, meetAt, backAt, bring } (a trip)
+  trip          Json?
+  /// { on, items, fee } — the box that goes to the house for an online event (S1200)
+  kit           Json?
+  /// S1197: the money planned for it (EGP); spent = its linked expenses + the team's pay
+  budget        Decimal?  @db.Decimal(12, 2)
+  /// S1201: the event this one repeats (the second date); its waiting families are offered it first
+  repeatOf      String?   @db.VarChar(40)
+  /// S1283: the last weather read { at, days: [{ date, maxC, windKmh, rainMm, alerts }] }
+  weather       Json?
   /// stamps / certificates were given (once)
   closedAt      DateTime?
   cancelledAt   DateTime?
@@ -8447,6 +8463,7 @@ model Event {
   team      EventTeamMember[]
   bookings  EventBooking[]
   attendees EventAttendee[]
+  host      EventHost?
 
   @@index([status, campusId])
   @@index([sourceKey])
@@ -8461,6 +8478,13 @@ model EventDay {
   start   String  @db.VarChar(5)
   end     String  @db.VarChar(5)
   note    String? @db.VarChar(200)
+  /// batch 5: the day's own plan { goal, pieces } (a camp); null = the event's plan
+  plan       Json?
+  /// the show day: the families come and see
+  isShow     Boolean   @default(false)
+  /// the team's evening message and the families' «the show is tomorrow» went (once)
+  briefedAt  DateTime?
+  showToldAt DateTime?
 
   event    Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
   checkins EventCheckin[]
@@ -8479,6 +8503,9 @@ model EventPrice {
   amount  Decimal @db.Decimal(10, 2)
   labelEn String? @db.VarChar(80)
   labelAr String? @db.VarChar(80)
+  /// batch 5: ALL = the whole event | DAY = one day | PACK = packDays days together (a camp)
+  unit     String @default("ALL") @db.VarChar(4)
+  packDays Int?
   sort    Int     @default(0)
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -8547,6 +8574,17 @@ model EventBooking {
   /// the one offer this booking got: percent + EARLY | FRIEND | WIN_BACK | VERSION_B
   discountPct   Int?
   discountWhy   String?   @db.VarChar(10)
+  /// S1196: a scholarship seat (its children pay nothing)
+  grant         Boolean   @default(false)
+  /// a trip: the parent's written yes (who and when) and the number to call in an emergency
+  permissionAt  DateTime?
+  permissionBy  String?   @db.VarChar(120)
+  emergency     String?   @db.VarChar(20)
+  /// S1200: the box to the house { address, phone, state TO_SEND | SENT | ARRIVED, ref, at } + its delivery fee (inside total)
+  shipping      Json?
+  shipFee       Decimal   @default(0) @db.Decimal(10, 2)
+  /// S1288: «how was it?» was asked an hour after the end (once)
+  rateAskedAt   DateTime?
 
   event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   attendees EventAttendee[]
@@ -8570,6 +8608,8 @@ model EventAttendee {
   memberId      String?   @db.VarChar(40)
   priceId       String?   @db.VarChar(40)
   amount        Decimal   @default(0) @db.Decimal(10, 2)
+  /// batch 5: the chosen days of a camp ["YYYY-MM-DD"]; null = every day
+  days          Json?
   /// handed to the family at the end (pickup code checked)
   pickedUpAt    DateTime?
   pickedUpBy    String?   @db.VarChar(40)
@@ -8597,6 +8637,9 @@ model EventCheckin {
   dayId      String
   at         DateTime @default(now())
   byId       String?  @db.VarChar(40)
+  /// handed back on that day (a camp has one hand-over a day)
+  outAt      DateTime?
+  outById    String?   @db.VarChar(40)
 
   attendee EventAttendee @relation(fields: [attendeeId], references: [id], onDelete: Cascade)
   day      EventDay      @relation(fields: [dayId], references: [id], onDelete: Cascade)
@@ -8709,6 +8752,101 @@ model TrialLesson {
   @@index([campusId, date])
   @@index([teacherUserId, status])
   @@index([status])
+}
+
+/// Batch 5 (S1193, S1194): who asked for a private event — a family (birthday), a company, a school, a hotel.
+/// A family pays by a normal invoice on its child; a body pays by EventHostPayment rows.
+model EventHost {
+  id           String    @id @default(cuid())
+  eventId      String    @unique
+  /// FAMILY | COMPANY | SCHOOL | HOTEL | OTHER
+  kind         String    @db.VarChar(8)
+  /// ASKED (a family's request) | AGREED
+  status       String    @default("AGREED") @db.VarChar(6)
+  name         String    @db.VarChar(120)
+  contactName  String?   @db.VarChar(120)
+  phone        String?   @db.VarChar(20)
+  guardianId   String?   @db.VarChar(40)
+  /// the birthday child
+  studentId    String?   @db.VarChar(40)
+  memberId     String?   @db.VarChar(40)
+  childName    String?   @db.VarChar(120)
+  /// the birthday package chosen (its name then)
+  packName     String?   @db.VarChar(120)
+  /// the whole price agreed; the guests pay nothing
+  amount       Decimal   @default(0) @db.Decimal(12, 2)
+  note         String?   @db.VarChar(500)
+  /// a family's invoice (FeeInvoice); a body's document number TN-EVI-YYYY-NNNNN
+  invoiceId    String?   @db.VarChar(40)
+  number       String?   @unique @db.VarChar(30)
+  issuedAt     DateTime?
+  crmContactId String?   @db.VarChar(40)
+  createdById  String    @db.VarChar(40)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  event    Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  payments EventHostPayment[]
+
+  @@index([guardianId])
+  @@index([status])
+}
+
+/// Money of a body for its private event: IN = it paid us, OUT = we gave some back. One cash movement each (id evp_<id>).
+model EventHostPayment {
+  id           String   @id @default(cuid())
+  hostId       String
+  direction    String   @default("IN") @db.VarChar(3)
+  amount       Decimal  @db.Decimal(12, 2)
+  method       String   @db.VarChar(50)
+  paidAt       DateTime
+  reference    String?  @db.VarChar(120)
+  note         String?  @db.VarChar(300)
+  recordedById String   @db.VarChar(40)
+  createdAt    DateTime @default(now())
+
+  host EventHost @relation(fields: [hostId], references: [id], onDelete: Restrict)
+
+  @@index([hostId])
+  @@index([paidAt])
+}
+
+/// S1198: one of our older students helping in an event. ASKED → the family answers YES / NO.
+model EventVolunteer {
+  id            String    @id @default(cuid())
+  eventId       String    @db.VarChar(40)
+  studentId     String    @db.VarChar(40)
+  task          String?   @db.VarChar(120)
+  status        String    @default("ASKED") @db.VarChar(5)
+  answeredAt    DateTime?
+  came          Boolean   @default(false)
+  hours         Decimal?  @db.Decimal(5, 1)
+  certificateId String?   @db.VarChar(40)
+  createdById   String    @db.VarChar(40)
+  createdAt     DateTime  @default(now())
+
+  @@unique([eventId, studentId])
+  @@index([studentId])
+}
+
+/// S1286: something went wrong in an event; the managers and the family know at once.
+model EventIncident {
+  id          String    @id @default(cuid())
+  eventId     String    @db.VarChar(40)
+  /// INJURY | LOST | BEHAVIOUR | OTHER
+  kind        String    @db.VarChar(9)
+  attendeeId  String?   @db.VarChar(40)
+  text        String    @db.VarChar(1000)
+  /// what we did about it
+  action      String?   @db.VarChar(1000)
+  familyTold  Boolean   @default(false)
+  closedAt    DateTime?
+  closedById  String?   @db.VarChar(40)
+  createdById String    @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+
+  @@index([eventId])
+  @@index([closedAt])
 }
 
 /// Event templates (batch 2, docs/design-events.md S1251–S1263): pieces on a timeline, age copies, plan B, safety, costs, kit, preparation.

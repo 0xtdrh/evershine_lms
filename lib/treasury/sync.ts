@@ -18,7 +18,7 @@ let last = 0
 
 const num = (v: unknown) => Number(v ?? 0)
 type New = {
-  direction: 'IN' | 'OUT'; amount: number; date: Date; kind: string; method: string | null; campusId: string | null; note?: string | null
+  id?: string; direction: 'IN' | 'OUT'; amount: number; date: Date; kind: string; method: string | null; campusId: string | null; note?: string | null
   feePaymentId?: string; topUpId?: string; refundId?: string; withdrawalId?: string; expenseId?: string; salarySlipId?: string; partnerPaymentId?: string
 }
 
@@ -109,6 +109,13 @@ export async function syncMovements(force = false): Promise<number> {
       if (pp.length) {
         const rows = await prisma.partnerStatementPayment.findMany({ where: { id: { in: pp } }, select: { id: true, direction: true, amount: true, method: true, paidAt: true, statement: { select: { campusId: true, number: true } } } })
         n += await write(rows.map((p) => ({ direction: p.direction === 'PARTNER_TO_TECHNOVA' ? 'IN' : 'OUT', amount: num(p.amount), date: p.paidAt, kind: 'PARTNER', method: p.method, campusId: p.statement?.campusId ?? null, note: p.statement?.number ?? null, partnerPaymentId: p.id })), r)
+      }
+
+      // private events paid by a body (S1194): the movement's id carries the payment's, so no extra column is needed
+      const ev = await missing(`SELECT p.id FROM EventHostPayment p LEFT JOIN MoneyMovement m ON m.id = CONCAT('evp_', p.id) WHERE m.id IS NULL LIMIT ${BATCH}`)
+      if (ev.length) {
+        const rows = await prisma.eventHostPayment.findMany({ where: { id: { in: ev } }, include: { host: { select: { number: true, name: true, event: { select: { campusId: true } } } } } })
+        n += await write(rows.map((p) => ({ id: `evp_${p.id}`, direction: p.direction, amount: num(p.amount), date: p.paidAt, kind: 'EVENT', method: p.method, campusId: p.host.event.campusId, note: p.host.number ?? p.host.name })), r)
       }
 
       // undone sources: deleted expenses, salaries no longer paid

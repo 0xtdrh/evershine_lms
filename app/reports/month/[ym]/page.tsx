@@ -110,6 +110,7 @@ function View({ ym }: { ym: string }) {
               { label: L('Payments received', 'الفلوس اللي اتحصّلت'), amount: r.totals.income },
               { label: L('− Refunds approved', '− المرتجعات'), amount: r.totals.refunds },
               ...(r.totals.partnerIncome ? [{ label: L('+ From partners (statements)', '+ من الشركاء (الكشوف)'), amount: r.totals.partnerIncome }] : []),
+              ...(r.totals.eventIncome ? [{ label: L('+ Private events (companies, schools)', '+ فعاليات خاصة (شركات ومدارس)'), amount: r.totals.eventIncome }] : []),
               { label: L('Net income', 'صافي الإيراد'), amount: r.totals.netIncome, strong: true },
               { label: L('− Expenses', '− المصاريف'), amount: r.totals.expenses },
               ...(r.totals.partnerCost ? [{ label: L('− Partners share (statements)', '− نصيب الشركاء (الكشوف)'), amount: r.totals.partnerCost }] : []),

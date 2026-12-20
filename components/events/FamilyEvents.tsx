@@ -17,21 +17,25 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ask } from '@/components/ui/confirm-dialog'
 import { CalendarPlus, Loader2, PartyPopper, Ticket, UserPlus } from 'lucide-react'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { cairoToday } from '@/lib/dates/cairo'
 import { InviteFriends } from './marketing/InviteFriends'
-import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, money } from './labels'
+import { bestCut, type Tickets, type Trip } from '@/lib/events/special-rules'
+import { MyParties, PermissionBox, PermissionFields, VolunteerAsks, type Parties, type VolunteerAsk } from './special/FamilyExtras'
+import { BOOKING_TEXT, KIND_ICON, KIND_TEXT, SHIP_TEXT, dayText, money } from './labels'
 
 interface Ev {
   id: string; slug: string; kind: string; title: { en: string; ar: string }; description: { en: string | null; ar: string | null }; when: { en: string; ar: string }
   place: string; seatsLeft: number | null; waitingList: boolean; photoRule: string; terms: { en: string | null; ar: string | null }; cancelHours: number; adultPrice: number
+  days: { date: string; start: string; end: string; isShow: boolean; goal: string | null; left: number | null }[]; adultFull: number; tickets: Tickets; trip: Trip | null; kit: { items: string | null; fee: number } | null
   offer?: { pct: number; why: string } | null; line?: { en: string; ar: string } | null; share?: boolean
-  children: { key: string; memberId: string | null; studentId: string | null; name: string; price: number }[]
+  children: { key: string; memberId: string | null; studentId: string | null; name: string; price: number; full: number; /** price by the number of days */ byCount: (number | null)[] | null }[]
 }
-interface Bk { eventId: string; share?: boolean; onlineUrl?: string | null; id: string; ticket: string; pickupCode: string; status: string; total: number; slug: string; title: { en: string; ar: string }; when: { en: string; ar: string }; people: { id: string; kind: string; name: string }[]; invoice: { id: string; total: number; paid: number; status: string } | null; mayCancel: boolean; done: boolean; rating: number | null; mayRate: boolean }
+interface Bk { eventId: string; share?: boolean; onlineUrl?: string | null; id: string; ticket: string; pickupCode: string; status: string; total: number; slug: string; title: { en: string; ar: string }; when: { en: string; ar: string }; people: { id: string; kind: string; name: string; days: string[] | null }[]; trip: (Trip & { needs: boolean }) | null; shipping: { address: string; state: string; ref: string | null } | null; show: { date: string; start: string; end: string }[]; invoice: { id: string; total: number; paid: number; status: string } | null; mayCancel: boolean; done: boolean; rating: number | null; mayRate: boolean }
 
 export function FamilyEvents() {
   useI18n()
   const qc = useQueryClient()
-  const { data, isLoading } = useQuery({ queryKey: ['family-events'], queryFn: () => fetchApi<{ events: Ev[]; bookings: Bk[] }>('/api/guardian-portal/events') })
+  const { data, isLoading } = useQuery({ queryKey: ['family-events'], queryFn: () => fetchApi<{ events: Ev[]; bookings: Bk[]; parties: Parties; volunteering: VolunteerAsk[]; googleUrl: string | null }>('/api/guardian-portal/events') })
   const refresh = () => qc.invalidateQueries({ queryKey: ['family-events'] })
   const cancel = useMutation({
     mutationFn: (id: string) => fetchApi<{ refunded: number }>(`/api/guardian-portal/events/bookings/${id}/cancel`, { method: 'POST' }),
@@ -44,6 +48,7 @@ export function FamilyEvents() {
 
   return (
     <div className="space-y-4">
+      {!!data?.volunteering.length && <VolunteerAsks rows={data.volunteering} onChanged={refresh} />}
       {!!live.length && (
         <section className="space-y-2">
           <h2 className="flex items-center gap-1 text-sm font-semibold text-slate-800"><Ticket className="h-4 w-4" /> {L('Your tickets', 'تذاكركم')}</h2>
@@ -54,10 +59,16 @@ export function FamilyEvents() {
                 <div className="flex items-start justify-between gap-2"><b className="text-slate-900">{L(b.title.en, b.title.ar)}</b><StatusPill status={b.status}>{BOOKING_TEXT()[b.status]}</StatusPill></div>
                 <p className="text-xs text-slate-600">{L(b.when.en, b.when.ar)}</p>
                 <p className="text-xs text-slate-600">{b.people.map((p) => p.name).join('، ')}</p>
+                {!b.done && b.people.some((p) => p.days) && <p className="text-xs text-slate-600">{b.people.filter((p) => p.days).map((p) => `${p.name}: ${p.days!.map(dayText).join(' · ')}`).join(' — ')}</p>}
+                {!b.done && b.trip && (b.trip.meetPlace || b.trip.bring || b.trip.backAt) && <p className="text-xs text-slate-600">🚌 {[b.trip.meetPlace && `${L('We meet', 'التجمّع')}: ${b.trip.meetPlace} ${b.trip.meetAt ?? ''}`, b.trip.backAt && `${L('Back at', 'الرجوع')} ${b.trip.backAt}`, b.trip.bring && `${L('Bring', 'هاتوا')}: ${b.trip.bring}`].filter(Boolean).join(' · ')}</p>}
+                {!b.done && b.show.map((s) => <p key={s.date} className="text-xs font-semibold text-violet-700">🎤 {L('The show for families', 'عرض المشاريع للعيلات')}: {dayText(s.date)} {s.start}–{s.end}</p>)}
+                {b.shipping && b.status === 'CONFIRMED' && <p className="text-xs text-slate-600">📦 {L('The tools box', 'شنطة الأدوات')}: {SHIP_TEXT()[b.shipping.state]}{b.shipping.ref ? ` (${b.shipping.ref})` : ''}</p>}
+                {!b.done && b.trip?.needs && <PermissionBox id={b.id} onDone={refresh} />}
                 {b.status === 'CONFIRMED' && !b.done && <p className="text-xs">{L('Ticket', 'التذكرة')} <b dir="ltr">EV-{b.ticket}</b> · {L('Pickup code', 'كود الاستلام')} <b dir="ltr">{b.pickupCode}</b></p>}
                 {b.invoice && b.invoice.paid < b.invoice.total && <a href={`/dashboard/fees?pay=${b.invoice.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800">{L(`Pay ${money(b.invoice.total - b.invoice.paid)}`, `ادفع ${money(b.invoice.total - b.invoice.paid)}`)}</a>}
                 {b.mayRate && <RateBox id={b.id} onDone={refresh} />}
                 {b.rating != null && <p className="text-xs text-slate-600">{L('Your rating', 'تقييمكم')} <span dir="ltr">{FACES[b.rating]}</span></p>}
+                {b.rating === 5 && data?.googleUrl && <a href={data.googleUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-800">⭐ {L('Tell others on Google', 'قولوا رأيكم على Google')}</a>}
                 {!b.done && b.onlineUrl && <a href={b.onlineUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white">{L('Join online', 'ادخل أونلاين')}</a>}
                 {!b.done && <div className="flex flex-wrap gap-2 pt-1">
                   <a href={`/api/public/events/${b.slug}/ics`} className="inline-flex min-h-10 items-center gap-1 text-sm text-indigo-700"><CalendarPlus className="h-3.5 w-3.5" /> {L('Add to my calendar', 'ضيفها للتقويم')}</a>
@@ -69,6 +80,8 @@ export function FamilyEvents() {
           ))}
         </section>
       )}
+
+      {data?.parties && <MyParties p={data.parties} onChanged={refresh} />}
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-1 text-sm font-semibold text-slate-800"><PartyPopper className="h-4 w-4" /> {L('Events for your children', 'فعاليات لأولادكم')}</h2>
@@ -119,12 +132,27 @@ function EventCard({ e, onBooked, onInvite }: { e: Ev; onBooked: () => void; onI
   const [terms, setTerms] = useState(false)
   const [busy, setBusy] = useState(false)
   const needTerms = e.photoRule === 'TERMS' || !!(e.terms.ar || e.terms.en)
-  const total = e.children.filter((c) => chosen.includes(c.key)).reduce((s, c) => s + c.price, 0) + adults * e.adultPrice
-  const full = e.seatsLeft !== null && e.seatsLeft < Math.max(1, chosen.length)
+  const [days, setDays] = useState<Record<string, string[]>>({})
+  const [allow, setAllow] = useState(false)
+  const [emergency, setEmergency] = useState('')
+  const [address, setAddress] = useState('')
+  const today = cairoToday()
+  // a camp by day: the days a child picked; every day, or none, = the whole event
+  const daysFor = (key: string) => { const d = days[key] ?? []; return d.length && d.length < e.days.length ? d : null }
+  const priceOf = (c: Ev['children'][number]) => { const d = daysFor(c.key); return c.byCount ? c.byCount[(d?.length ?? e.days.length) - 1] : c.full }
+  const picked = e.children.filter((c) => chosen.includes(c.key))
+  const noPrice = picked.some((c) => priceOf(c) === null)
+  // the same sum the server makes: one offer, the one that saves most
+  const won = bestCut(picked.map((c) => priceOf(c) ?? 0), Array(adults).fill(e.adultFull), e.offer ?? null, e.tickets)
+  const total = won.amounts.reduce((s, x) => s + x, 0) + (picked.length && e.kit ? e.kit.fee : 0)
+  const full = e.children[0]?.byCount
+    ? e.days.some((d) => { const want = picked.filter((c) => { const p = daysFor(c.key); return !p || p.includes(d.date) }).length; return d.left !== null && want > 0 && d.left < want }) || e.seatsLeft === 0
+    : e.seatsLeft !== null && e.seatsLeft < Math.max(1, chosen.length)
+  const ready = chosen.length > 0 && !noPrice && (!needTerms || terms) && (!e.trip?.permission || (allow && emergency.trim().length >= 8)) && (!e.kit || address.trim().length >= 5)
   const book = async () => {
     setBusy(true)
     try {
-      const r = await fetchApi<{ status: string }>('/api/guardian-portal/events', { method: 'POST', body: JSON.stringify({ eventId: e.id, people: e.children.filter((c) => chosen.includes(c.key)).map((c) => ({ memberId: c.memberId, studentId: c.studentId })), adults, photoConsent: e.photoRule === 'ASK' ? photos : null, termsAccepted: terms || !needTerms }) })
+      const r = await fetchApi<{ status: string }>('/api/guardian-portal/events', { method: 'POST', body: JSON.stringify({ eventId: e.id, people: picked.map((c) => ({ memberId: c.memberId, studentId: c.studentId, days: daysFor(c.key) })), permission: e.trip?.permission ? { emergency } : null, shipping: e.kit ? { address } : null, adults, photoConsent: e.photoRule === 'ASK' ? photos : null, termsAccepted: terms || !needTerms }) })
       notify.success(r.status === 'WAITING' ? L('Full: you are on the waiting list', 'كاملة: انتو في قائمة الانتظار') : L('Booked! Your ticket is above.', 'اتحجز! التذكرة فوق.'))
       setOpen(false); setChosen([]); onBooked()
     } catch (err) { notify.error(err instanceof Error ? err.message : String(err)) } finally { setBusy(false) }
@@ -135,15 +163,21 @@ function EventCard({ e, onBooked, onInvite }: { e: Ev; onBooked: () => void; onI
       <b className="block text-slate-900">{L(e.title.en, e.title.ar)}</b>
       <p className="text-sm text-slate-600">{L(e.when.en, e.when.ar)}</p>
       {(e.description.ar || e.description.en) && <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{L(e.description.en || e.description.ar || '', e.description.ar || e.description.en || '')}</p>}
-      {e.offer && e.children.some((c) => c.price > 0) && <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">🎁 {offerText(e.offer)}</p>}
+      {e.days.some((d) => d.goal || d.isShow) && <details className="mt-1 text-sm"><summary className="min-h-9 cursor-pointer py-1.5 text-indigo-700">{L('What happens each day', 'كل يوم فيه إيه')}</summary><ul className="space-y-0.5 text-xs text-slate-600">{e.days.map((d) => <li key={d.date}><b>{dayText(d.date)}</b>{d.isShow ? ` 🎤 ${L('the show for families', 'عرض المشاريع للعيلات')}` : ''}{d.goal ? `: ${d.goal}` : ''}</li>)}</ul></details>}
+      {e.kit && <p className="mt-1 text-xs text-slate-700">📦 {L('A tools box reaches your house', 'شنطة أدوات بتوصل البيت')}{e.kit.items ? `: ${e.kit.items}` : ''}{e.kit.fee ? ` (${L('delivery', 'توصيل')} ${money(e.kit.fee)})` : ''}</p>}
+      {e.children.length > 1 && !!e.tickets.siblingPct && <p className="mt-1 text-xs font-semibold text-emerald-700">👫 {L(`${e.tickets.siblingPct}% off for each brother or sister after the first`, `خصم ${e.tickets.siblingPct}% لكل أخ أو أخت بعد الأول`)}</p>}
+      {e.offer && e.children.some((c) => c.full > 0) && <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">🎁 {offerText(e.offer)}</p>}
       <p className={`mt-1 text-xs ${e.line ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>{e.line ? L(e.line.en, e.line.ar) : e.seatsLeft === null ? '' : e.seatsLeft > 0 ? L(`${e.seatsLeft} seats left`, `فاضل ${arCount(e.seatsLeft, AR_NOUN.place)}`) : e.waitingList ? L('Full: waiting list open', 'كاملة: قائمة الانتظار مفتوحة') : L('Full', 'كاملة')}</p>
       {!open ? <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" onClick={() => setOpen(true)}>{L('Book', 'احجز')}</Button>{e.share && <Button size="sm" variant="outline" onClick={onInvite}><UserPlus className="me-1 h-4 w-4" /> {L('Invite friends', 'اعزم أصحابك')}</Button>}</div> : (
         <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-2">
           {e.children.map((c) => (
-            <label key={c.key} className="flex items-center justify-between gap-2 text-sm">
+            <div key={c.key} className="space-y-1">
+            <label className="flex min-h-9 items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={chosen.includes(c.key)} onChange={(x) => setChosen(x.target.checked ? [...chosen, c.key] : chosen.filter((k) => k !== c.key))} /> {c.name}</span>
-              <span className="text-xs text-slate-600">{c.price ? money(c.price) : L('Free', 'مجانًا')}</span>
+              <span className="text-xs text-slate-600">{c.byCount ? (chosen.includes(c.key) ? (priceOf(c) === null ? '—' : money(priceOf(c)!)) : L(`from ${money(Math.min(...c.byCount.filter((x): x is number => x !== null)))}`, `من ${money(Math.min(...c.byCount.filter((x): x is number => x !== null)))}`)) : c.price ? money(c.price) : L('Free', 'مجانًا')}</span>
             </label>
+            {c.byCount && chosen.includes(c.key) && <div className="flex flex-wrap items-center gap-1 ps-6">{e.days.map((d) => { const on = days[c.key]?.includes(d.date) ?? false; return <button key={d.date} type="button" aria-pressed={on} disabled={d.date < today} onClick={() => setDays({ ...days, [c.key]: on ? days[c.key].filter((x) => x !== d.date) : [...(days[c.key] ?? []), d.date] })} className={`min-h-9 rounded-full border px-3 text-xs disabled:opacity-40 ${on ? 'border-indigo-500 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700'}`}>{dayText(d.date)}{d.left === 0 ? ` (${L('full', 'كامل')})` : ''}</button> })}<span className="text-xs text-slate-500">{priceOf(c) === null ? L('No price for this number of days', 'مفيش سعر لعدد الأيام ده') : daysFor(c.key) ? '' : L('every day', 'كل الأيام')}</span></div>}
+            </div>
           ))}
           {e.adultPrice >= 0 && <label className="flex items-center gap-2 text-sm">{L('Adults coming', 'كبار جايين')} <input className="h-8 w-16 rounded border border-slate-200 px-2" inputMode="numeric" value={adults} onChange={(x) => setAdults(Math.max(0, Math.min(6, Number(x.target.value) || 0)))} />{e.adultPrice ? <span className="text-xs text-slate-500">× {money(e.adultPrice)}</span> : null}</label>}
           {e.photoRule === 'ASK' && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={photos} onChange={(x) => setPhotos(x.target.checked)} /> {L('Photos of my child may be used (album / our pages)', 'موافق على تصوير ابني/بنتي واستخدام الصور (الألبوم / صفحاتنا)')}</label>}
@@ -153,12 +187,15 @@ function EventCard({ e, onBooked, onInvite }: { e: Ev; onBooked: () => void; onI
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={terms} onChange={(x) => setTerms(x.target.checked)} /> {L('I agree to the event terms', 'موافق على شروط الفعالية')}{e.photoRule === 'TERMS' ? L(' (photos included)', ' (والتصوير منها)') : ''}</label>
             </div>
           )}
+          {e.trip?.permission && <PermissionFields ok={allow} setOk={setAllow} phone={emergency} setPhone={setEmergency} />}
+          {e.kit && <textarea className="w-full rounded-lg border border-slate-200 bg-white p-2 text-sm" rows={2} maxLength={300} value={address} onChange={(x) => setAddress(x.target.value)} placeholder={L('The address for the tools box', 'العنوان اللي هنبعت عليه شنطة الأدوات')} />}
+          {won.why && won.why !== e.offer?.why && <p className="text-xs font-semibold text-emerald-700">🎁 {won.why === 'SIBLING' ? L(`Brothers’ offer: ${won.pct}% off`, `عرض الإخوات: خصم ${won.pct}%`) : L(`Group offer: ${won.pct}% off`, `عرض المجموعة: خصم ${won.pct}%`)}</p>}
           <p className="text-xs text-slate-500">{L(`You can cancel until ${e.cancelHours} hours before; paid money goes back to your wallet.`, `تقدروا تلغوا لحد ${e.cancelHours} ساعة قبلها، والفلوس المدفوعة بترجع للمحفظة.`)}</p>
           <div className="flex items-center justify-between gap-2">
             <b className="text-sm">{total ? money(total) : L('Free', 'مجانًا')}</b>
             <span className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => setOpen(false)}>{L('Back', 'رجوع')}</Button>
-              <Button size="sm" disabled={busy || !chosen.length || (needTerms && !terms)} onClick={book}>{busy && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{full ? L('Join the waiting list', 'ادخل قائمة الانتظار') : L('Confirm', 'أكّد الحجز')}</Button>
+              <Button size="sm" disabled={busy || !ready} onClick={book}>{busy && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{full ? L('Join the waiting list', 'ادخل قائمة الانتظار') : L('Confirm', 'أكّد الحجز')}</Button>
             </span>
           </div>
         </div>

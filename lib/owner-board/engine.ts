@@ -112,6 +112,11 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
   if (guests.guests) tiles.push(tile({ key: 'eventGuests', en: 'Event guests who registered (90 days)', ar: 'ضيوف الفعاليات اللي سجّلوا (90 يوم)', unit: 'count', value: guests.registered, prev: null, higherIsBetter: true,
     subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${guests.guests} ضيف · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
 
+  // S1289: the events of the last 90 days — what they left and how many children joined after them
+  const ev = checkPermission(user.role as never, 'fees', 'read') ? await (await import('@/lib/events/money')).eventsTile(places) : null
+  if (ev?.events) tiles.push(tile({ key: 'events', en: 'Students who joined after an event (90 days)', ar: 'طلاب انضموا بعد فعالية (90 يوم)', unit: 'count', value: ev.joined, prev: null, higherIsBetter: true,
+    subEn: `${ev.events} events · ${ev.came} children · ${ev.profit >= 0 ? 'left' : 'cost'} ${fmtMoney(Math.abs(ev.profit))} EGP`, subAr: `${ev.events} فعالية · ${ev.came} طفل · ${ev.profit >= 0 ? 'سابت' : 'كلّفت'} ${fmtMoney(Math.abs(ev.profit))} جنيه`, href: '/dashboard/events?when=report' }))
+
   return { current: g.current, lastDone: g.lastDone, today, companyMoney: g.companyMoney, scopeKey: g.scopeKey, tiles, attention: g.attention.slice(0, 6) }
 }
 export type OwnerBoard = Awaited<ReturnType<typeof ownerBoard>>

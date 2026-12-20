@@ -18,10 +18,15 @@ const body = z.object({
   children: z.array(z.object({
     memberId: z.string().max(40).optional().nullable(), studentId: z.string().max(40).optional().nullable(),
     firstName: z.string().trim().max(60).optional(), lastName: z.string().trim().max(60).optional(), dob: z.string().regex(DAY).optional(), gender: z.enum(['MALE', 'FEMALE']).optional(),
+    days: z.array(z.string().regex(DAY)).max(60).nullish(),
   })).min(1).max(8),
   adults: z.number().int().min(0).max(6).optional(),
   photoConsent: z.boolean().optional().nullable(),
   note: z.string().trim().max(300).optional().nullable(),
+  /** batch 5: a scholarship seat, a trip's signed paper, the address of the tools box */
+  grant: z.boolean().optional(),
+  permission: z.object({ name: z.string().trim().max(120).nullish(), emergency: z.string().trim().max(20).nullish() }).nullish(),
+  shipping: z.object({ address: z.string().trim().max(300), phone: z.string().trim().max(20).nullish() }).nullish(),
 })
 
 export const POST = withMonthLock(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -44,20 +49,20 @@ export const POST = withMonthLock(async (req: NextRequest, { params }: { params:
     const people = []
     const checkDates: string[] = []
     for (const c of v.data.children) {
-      if (c.memberId || c.studentId) { people.push({ memberId: c.memberId ?? null, studentId: c.studentId ?? null, name: c.firstName ?? '' }); continue }
+      if (c.memberId || c.studentId) { people.push({ memberId: c.memberId ?? null, studentId: c.studentId ?? null, name: c.firstName ?? '', days: c.days ?? null }); continue }
       if (!c.firstName || !c.dob || !c.gender) return errors.badRequest('Each new child needs a name, birth date and boy / girl · كل طفل جديد محتاج اسم وتاريخ ميلاد وولد / بنت')
       const fam = await acc.familyOf(guardianId)
       // S1391: the same first name in this family = the same child; another birth date is checked by the office
       const same = sameChild(fam, { firstName: c.firstName, dob: c.dob })
       if (same) {
-        people.push({ memberId: same.person.memberId, studentId: same.person.studentId, name: same.person.firstName })
+        people.push({ memberId: same.person.memberId, studentId: same.person.studentId, name: same.person.firstName, days: c.days ?? null })
         if (same.doubt) { checkDates.push(same.person.firstName); await askBirthDate(guardianId, same.person, c.dob, event.campusId) }
         continue
       }
       const m = await acc.addMember(guardianId, { firstName: c.firstName, lastName: c.lastName || v.data.lastName, dob: c.dob, gender: c.gender })
-      people.push({ memberId: m.id, studentId: null, name: c.firstName })
+      people.push({ memberId: m.id, studentId: null, name: c.firstName, days: c.days ?? null })
     }
-    const b = await book({ eventId: id, guardianId, people, adults: v.data.adults ?? 0, source: 'DESK', channel: 'DESK', photoConsent: v.data.photoConsent ?? null, termsAccepted: true, byUserId: user!.id, note: v.data.note ?? null })
+    const b = await book({ eventId: id, guardianId, people, adults: v.data.adults ?? 0, source: 'DESK', channel: 'DESK', photoConsent: v.data.photoConsent ?? null, termsAccepted: true, byUserId: user!.id, note: v.data.note ?? null, grant: v.data.grant, permission: v.data.permission ?? null, shipping: v.data.shipping ?? null })
     return createdResponse({ ...b, checkDates }, 'Booked')
   } catch (e) { return fail(e) }
 })

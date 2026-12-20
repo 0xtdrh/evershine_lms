@@ -22,11 +22,13 @@ import { FamilyEvents } from '@/components/events/FamilyEvents'
 import { GuestsPanel } from '@/components/events/GuestsPanel'
 import { GuestSettingsCard } from '@/components/events/GuestSettings'
 import { MarketingSettingsCard } from '@/components/events/marketing/MarketingSettings'
+import { EventsReport } from '@/components/events/special/EventsReport'
+import { SpecialSettingsCard } from '@/components/events/special/SpecialSettings'
 import { TemplatesTab } from '@/components/events/Templates'
 import { KIND_ICON, KIND_TEXT, STATUS_TEXT, dayText } from '@/components/events/labels'
 import { Loader2, PartyPopper, Plus } from 'lucide-react'
 
-interface Row { id: string; kind: string; status: string; title: { en: string; ar: string }; place: string; from: string | null; to: string | null; start: string | null; maxSeats: number | null; booked: number; waiting: number; came: number }
+interface Row { id: string; kind: string; status: string; title: { en: string; ar: string }; place: string; from: string | null; to: string | null; start: string | null; maxSeats: number | null; booked: number; waiting: number; came: number; host: string | null; asked: boolean }
 
 const FAMILY = ['PARENT', 'GUARDIAN']
 
@@ -55,10 +57,11 @@ function TeamEvents() {
   const path = usePathname()
   const sp = useSearchParams()
   const id = sp.get('id') ?? ''
-  const when = (sp.get('when') as 'upcoming' | 'past' | 'all' | 'templates' | 'guests' | 'marketing' | null) ?? 'upcoming'
+  const when = (sp.get('when') as 'upcoming' | 'past' | 'all' | 'templates' | 'guests' | 'marketing' | 'special' | 'report' | null) ?? 'upcoming'
+  const isList = when === 'upcoming' || when === 'past' || when === 'all'
   const go = (q: Record<string, string>) => router.replace(`${path}?${new URLSearchParams(q)}`, { scroll: false })
   const [adding, setAdding] = useState(false)
-  const { data, isLoading } = useQuery({ queryKey: ['events', when], queryFn: () => fetchApi<Row[]>(`/api/events?when=${when}`), enabled: !id && when !== 'templates' && when !== 'guests' && when !== 'marketing' })
+  const { data, isLoading } = useQuery({ queryKey: ['events', when], queryFn: () => fetchApi<Row[]>(`/api/events?when=${when}`), enabled: !id && isList })
 
   return (
     <PageFrame phoneBar={can('events', 'create') && !id}>
@@ -71,13 +74,13 @@ function TeamEvents() {
       {id ? <EventView id={id} onBack={() => go({ when })} /> : (
         <section className="space-y-2">
           <div className="flex flex-wrap gap-1.5">
-            {(['upcoming', 'past', 'all', 'templates', ...(can('events', 'update') && role !== 'TEACHER' ? ['guests' as const, 'marketing' as const] : [])] as const).map((w) => (
+            {(['upcoming', 'past', 'all', 'templates', ...(can('fees', 'read') && role !== 'TEACHER' ? ['report' as const] : []), ...(can('events', 'update') && role !== 'TEACHER' ? ['guests' as const, 'marketing' as const, 'special' as const] : [])] as const).map((w) => (
               <button key={w} type="button" onClick={() => go({ when: w })} className={`rounded-full border px-3 py-1 text-sm ${when === w ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-600'}`}>
-                {w === 'upcoming' ? L('Coming', 'الجاية') : w === 'past' ? L('Past', 'اللي فاتت') : w === 'all' ? L('All', 'الكل') : w === 'marketing' ? L('Marketing settings', 'إعدادات التسويق') : w === 'guests' ? L('Guests to follow up', 'ضيوف للمتابعة') : L('Templates', 'القوالب')}
+                {w === 'upcoming' ? L('Coming', 'الجاية') : w === 'past' ? L('Past', 'اللي فاتت') : w === 'all' ? L('All', 'الكل') : w === 'report' ? L('Report', 'التقرير') : w === 'special' ? L('Birthdays & settings', 'أعياد الميلاد والإعدادات') : w === 'marketing' ? L('Marketing settings', 'إعدادات التسويق') : w === 'guests' ? L('Guests to follow up', 'ضيوف للمتابعة') : L('Templates', 'القوالب')}
               </button>
             ))}
           </div>
-          {when === 'guests' ? <><GuestSettingsCard /><GuestsPanel /></> : when === 'marketing' ? <MarketingSettingsCard /> : when === 'templates' ? <TemplatesTab onMade={(newId) => { qc.invalidateQueries({ queryKey: ['events'] }); go({ when: 'upcoming', id: newId }) }} /> : <>
+          {when === 'guests' ? <><GuestSettingsCard /><GuestsPanel /></> : when === 'marketing' ? <MarketingSettingsCard /> : when === 'report' ? <EventsReport /> : when === 'special' ? <SpecialSettingsCard /> : when === 'templates' ? <TemplatesTab onMade={(newId) => { qc.invalidateQueries({ queryKey: ['events'] }); go({ when: 'upcoming', id: newId }) }} /> : <>
           {isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>}
           {!isLoading && !(data ?? []).length && (
             <ListEmpty icon={PartyPopper} title={when === 'past' ? L('No past events', 'مفيش فعاليات فاتت') : L('No events coming', 'مفيش فعاليات جاية')} hint={L('A workshop, a camp, an open day… make it here, publish it, and share its booking link.', 'ورشة، معسكر، يوم مفتوح… اعملها هنا، وانشرها، وابعت لينك الحجز.')} action={can('events', 'create') ? { label: L('New event', 'فعالية جديدة'), onClick: () => setAdding(true) } : null} />
@@ -85,7 +88,7 @@ function TeamEvents() {
           {(data ?? []).map((r) => (
             <button key={r.id} type="button" onClick={() => go({ when, id: r.id })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-start hover:border-indigo-300">
               <span className="min-w-0">
-                <span className="text-xs text-slate-500">{KIND_ICON[r.kind]} {KIND_TEXT()[r.kind]}{r.place ? ` · ${r.place}` : ''}</span>
+                <span className="text-xs text-slate-500">{KIND_ICON[r.kind]} {KIND_TEXT()[r.kind]}{r.host ? ` · ${r.host}` : ''}{r.asked ? ` · ${L('new request', 'طلب جديد')}` : ''}{r.place ? ` · ${r.place}` : ''}</span>
                 <b className="block truncate text-slate-900">{L(r.title.en, r.title.ar)}</b>
                 <span className="text-xs text-slate-500">{r.from ? dayText(r.from) : ''}{r.to && r.to !== r.from ? ` – ${dayText(r.to)}` : ''}{r.start ? ` · ${r.start}` : ''}</span>
               </span>

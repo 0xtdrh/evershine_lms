@@ -15,7 +15,7 @@ export async function eventSpot(userId: string | null, viewer: string | null) {
   const s = await marketingSettings()
   const today = cairoToday()
   const rows = (await prisma.event.findMany({
-    where: { status: 'PUBLISHED', inviteOnly: false, ...(userId ? { showPortal: true } : { showWebsite: true, audience: 'ANYONE' }), days: { some: { date: { gte: today, lte: addDays(today, s.barDays) } } } },
+    where: { status: 'PUBLISHED', inviteOnly: false, host: { is: null }, ...(userId ? { showPortal: true } : { showWebsite: true, audience: 'ANYONE' }), days: { some: { date: { gte: today, lte: addDays(today, s.barDays) } } } },
     include: { days: true }, take: 30,
   })).filter((e) => marketingOf(e.marketing).bar !== false && bookingOpen({ status: 'PUBLISHED' }, firstDay(e as never), new Date()))
     .sort((a, b) => startsAt(firstDay(a as never)).getTime() - startsAt(firstDay(b as never)).getTime())
