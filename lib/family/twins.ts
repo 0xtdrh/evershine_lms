@@ -7,6 +7,7 @@
  * Two files that already exist are merged in /dashboard/student-merge (the secretary asks, the manager approves).
  */
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { canSeeStudent } from '@/lib/places/server'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { findDuplicateStudents } from '@/lib/students/duplicates-server'
@@ -106,7 +107,13 @@ export async function childOfPair(guardianId: string, m: { id: string; firstName
 }
 
 /** The desk: «the same child». `role` = whose account this is, needed only when neither account says father / mother. */
-export async function linkTwin(user: User, guardianId: string, v: { memberId: string; studentId?: string | null; otherMemberId?: string | null; role?: Role2 | null }): Promise<Outcome<{ name: string; studentId: string | null }>> {
+type LinkInput = { memberId: string; studentId?: string | null; otherMemberId?: string | null; role?: Role2 | null }
+/** One link at a time per account: a double press links once and tells the parents once. */
+export async function linkTwin(user: User, guardianId: string, v: LinkInput): Promise<Outcome<{ name: string; studentId: string | null }>> {
+  return withNamedLock(`twin:${guardianId}`, () => link(user, guardianId, v), () => fail(409, 'This account is being linked now · الحساب بيتربط دلوقتي', 'BUSY'))
+}
+
+async function link(user: User, guardianId: string, v: LinkInput): Promise<Outcome<{ name: string; studentId: string | null }>> {
   const twin = (await twinsOf(user, guardianId)).find((t) => t.memberId === v.memberId && (v.studentId ? t.studentId === v.studentId : !!v.otherMemberId && t.otherMemberId === v.otherMemberId))
   if (!twin) return fail(409, 'This child was linked or changed. Open the account again · الطفل ده اتربط أو اتغيّر. افتح الحساب تاني', 'CHANGED')
   if (twin.blocked) return fail(403, twin.blocked, 'OTHER_PLACE')
