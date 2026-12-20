@@ -1,5 +1,6 @@
 'use client'
 
+import { waHref } from '@/lib/ui/whatsapp'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -171,7 +172,7 @@ export function StudentGuardianPanel({ studentId, guardians, canManage = false }
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" className="h-9" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}${setup.path}`).then(() => notify.success(L('Copied', 'اتنسخ'))).catch(() => null) }}>{L('Copy link', 'انسخ اللينك')}</Button>
               <a className="inline-flex h-9 items-center rounded-md bg-emerald-600 px-3 font-medium text-white" target="_blank" rel="noreferrer"
-                href={`https://wa.me/${setup.phone.replace(/\D/g, '').replace(/^0/, '20')}?text=${encodeURIComponent(`${setup.name}، اختار باسورد حسابك في TechNova من اللينك ده: ${window.location.origin}${setup.path}`)}`}>{L('WhatsApp', 'واتساب')}</a>
+                href={waHref(setup.phone, `${setup.name}، اختار باسورد حسابك في TechNova من اللينك ده: ${window.location.origin}${setup.path}`)}>{L('WhatsApp', 'واتساب')}</a>
               <Button size="sm" variant="ghost" className="h-9" onClick={() => setSetup(null)}>{L('Done', 'تمام')}</Button>
             </div>
           </div>

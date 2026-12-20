@@ -1,6 +1,7 @@
 'use client'
 
 /** 6-1 forms: the «share» panel (link, short link, QR, a link per source, WhatsApp), the answers and the numbers of a form. */
+import { waHref } from '@/lib/ui/whatsapp'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
@@ -123,7 +124,7 @@ export function FormAnswers({ formId, fields, canApprove, canExport }: { formId:
                 </div>
               ))}
             </dl>
-            {open.phone && <a href={`https://wa.me/${open.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noopener" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white"><MessageCircle className="h-4 w-4" />WhatsApp</a>}
+            {open.phone && <a href={waHref(open.phone)} target="_blank" rel="noopener" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white"><MessageCircle className="h-4 w-4" />WhatsApp</a>}
             <AnswerMessages formId={formId} rid={open.id} />
             {open.guardianId && <SetupLinkButton formId={formId} rid={open.id} />}
             <NoteBox key={open.id} initial={open.note ?? ''} onSave={(note) => save.mutate({ id: open.id, note })} />

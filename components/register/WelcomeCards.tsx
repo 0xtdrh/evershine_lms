@@ -6,6 +6,7 @@
  * The desk sends the same text on WhatsApp with one click (owner: «يتبعت على الواتس»); the family also gets it by itself
  * once the booking is confirmed. Engine: lib/register/welcome-engine.ts.
  */
+import { waHref } from '@/lib/ui/whatsapp'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -16,7 +17,6 @@ import { time12, type WelcomeCard } from '@/lib/register/welcome'
 
 type Row = WelcomeCard & { text: { en: string; ar: string } }
 
-const waNumber = (phone: string) => { const d = phone.replace(/\D/g, ''); return d.startsWith('0') ? `2${d}` : d }
 
 export function WelcomeCards({ ids, guardianId, phone }: { ids?: string[]; guardianId?: string; phone?: string | null }) {
   const { locale } = useI18n()
@@ -50,7 +50,7 @@ export function WelcomeCards({ ids, guardianId, phone }: { ids?: string[]; guard
             </>}
             <div className="flex flex-wrap gap-2">
               {c.firstSession && !c.recorded && <a href={`/api/register/welcome/${c.bookingId}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-300 bg-white px-3 text-sm font-semibold text-violet-800"><CalendarPlus className="h-4 w-4" />{L('Add to calendar', 'ضيف للتقويم')}</a>}
-              {phone && <a href={`https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(c.text.ar)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white"><MessageCircle className="h-4 w-4" />{L('Send on WhatsApp', 'ابعتها واتساب')}</a>}
+              {phone && <a href={waHref(phone, c.text.ar)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white"><MessageCircle className="h-4 w-4" />{L('Send on WhatsApp', 'ابعتها واتساب')}</a>}
             </div>
             {!c.confirmed && <p className="text-xs text-amber-800">{L('The seat is confirmed once the first invoice is paid.', 'المكان بيتأكد أول ما أول فاتورة تتدفع.')}</p>}
           </article>

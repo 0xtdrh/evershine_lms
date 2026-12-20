@@ -4,6 +4,7 @@
  * 6-4 CRM: one contact's file — the journey (from the real data), 🔥, the next step, call / WhatsApp + what happened,
  * «not now» until a day, «not interested» with a reason, who it is given to, tasks, the forms they sent, the timeline.
  */
+import { waHref } from '@/lib/ui/whatsapp'
 import { use, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,7 +36,7 @@ const ORGS = ['SCHOOL', 'COMPANY', 'PARTNER', 'SPONSOR', 'CUSTOMER']
 const biNote = (n: string) => { const m = n.match(/^(.*?) · ([^·]*[؀-ۿ][^·]*)$/s); return m ? L(m[1], m[2]) : n }
 type Sheet = null | 'CALL' | 'WHATSAPP' | 'NOTE' | 'NOT_NOW' | 'LOST' | 'TASK'
 const inp = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
-const wa = (p: string) => `https://wa.me/${p.replace(/^0/, '20').replace(/\D/g, '')}`
+const wa = waHref
 
 export default function CrmContactPage({ params }: { params: Promise<{ id: string }> }) {
   const ar = useI18n().locale === 'ar'
