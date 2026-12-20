@@ -30,7 +30,7 @@ export function GiftCard({ gift, api, onDone, say }: { gift: PartGift; api: stri
   const tell = useCallback(async (claimed: number) => {
     try {
       const r = await fetchApi<{ pct: number; done: boolean }>(api, { method: 'POST', body: JSON.stringify({ action: 'progress', pct: Math.min(100, Math.round(claimed)) }) })
-      setPct(r.pct)
+      setPct((x) => Math.max(x, r.pct))
       if (r.done) { setDone(true); onDone() }
       return r
     } catch { return null /* the next report carries it */ }
@@ -41,7 +41,7 @@ export function GiftCard({ gift, api, onDone, say }: { gift: PartGift; api: stri
   useEffect(() => {
     if (!video || done) return
     const now = () => (Number.isFinite(video.duration) && video.duration > 0 ? (seen.current.size / Math.max(1, Math.floor(video.duration))) * 100 : 0)
-    const tick = () => { if (!video.paused && !video.seeking) seen.current.add(Math.floor(video.currentTime)) }
+    const tick = () => { if (video.paused || video.seeking) return; seen.current.add(Math.floor(video.currentTime)); setPct((x) => Math.max(x, Math.min(99, Math.floor(now())))) }
     const report = () => { const p = now(); if (p > said.current) { said.current = p; void tell(p) } }
     video.addEventListener('timeupdate', tick); video.addEventListener('pause', report); video.addEventListener('ended', report)
     const t = setInterval(report, 10_000)

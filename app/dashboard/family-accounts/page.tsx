@@ -18,6 +18,8 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useUrlSearch } from '@/hooks/use-url-search'
 import { whatsappNumber } from '@/lib/students/portal-password'
+import { TwinCard } from '@/components/family/TwinCard'
+import { parentRole } from '@/lib/family/co-parent-rules'
 import { BookingRules, StaffBookings } from '@/components/family/StaffBookings'
 
 type Row = { id: string; firstName: string; lastName: string; phoneNumber: string; email: string | null; signupSource: string | null; partnerName: string | null; selfAccount: boolean; city: string | null; createdAt: string; members: number; students: number; lastLogin: string | null }
@@ -140,6 +142,7 @@ function AccountPanel({ id, canUpdate }: { id: string; canUpdate: boolean }) {
   }
   return (
     <div className="grid gap-4 rounded-xl border border-blue-200 bg-white p-4 lg:grid-cols-2">
+      <TwinCard accountId={id} relationship={parentRole(a.relationship)} canUpdate={canUpdate} />
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-slate-900">{a.firstName} {a.lastName}</h2>
         <dl className="grid grid-cols-2 gap-1 text-sm">

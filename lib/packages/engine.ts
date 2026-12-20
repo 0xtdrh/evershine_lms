@@ -441,6 +441,15 @@ export async function cancelPackage(partnerId: string, id: string): Promise<Outc
     return { ok: true, value: null }
   }
   if (!['DRAFT', 'NEEDS_OK', 'SENT', 'DECLINED'].includes(p.status)) return bad('This package is already closed · الباقة دي مقفولة بالفعل', 'CONFLICT')
+  // PK06 (20/12): the open link stops offering it first (the body could still accept a cancelled package); nothing left = withdrawn
+  const open = await prisma.packageOffer.findMany({ where: { partnerId, status: { in: ['SENT', 'VIEWED'] } }, select: { id: true, packageIds: true } })
+  for (const o of open) {
+    const ids = (o.packageIds ?? []) as string[]
+    if (!ids.includes(id)) continue
+    const left = ids.filter((x) => x !== id)
+    const done = await prisma.packageOffer.updateMany({ where: { id: o.id, status: { in: ['SENT', 'VIEWED'] } }, data: left.length ? { packageIds: left } : { status: 'WITHDRAWN' } })
+    if (!done.count) return bad('The partner has just answered this offer; refresh the page · الشريك لسه رادد على العرض ده؛ حدّث الصفحة', 'CONFLICT')
+  }
   await prisma.partnerPackage.update({ where: { id }, data: { status: 'CANCELLED' } })
   return { ok: true, value: null }
 }

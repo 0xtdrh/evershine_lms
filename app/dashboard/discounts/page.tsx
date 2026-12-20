@@ -251,9 +251,9 @@ function Types({ canEdit }: { canEdit: boolean }) {
     onError: (err: Error) => notify.error(err.message || L('Could not delete', 'ماتمسحش')),
   })
   const scopeName = (t: TypeRow) => {
-    if (t.scopeType === 'ALL' || !t.scopeId) return 'Everywhere'
+    if (t.scopeType === 'ALL' || !t.scopeId) return L('Everywhere', 'في كل حتة')
     const list = t.scopeType === 'TRACK' ? options?.tracks : t.scopeType === 'COURSE' ? options?.courses : t.scopeType === 'LEVEL' ? options?.levels : options?.groups
-    return `${t.scopeType.toLowerCase()} ${list?.find((x) => x.id === t.scopeId)?.name ?? ''}`
+    return `${({ TRACK: L('Track', 'تراك'), COURSE: L('Course', 'كورس'), LEVEL: L('Level', 'مستوى'), GROUP: L('Group', 'جروب') } as Record<string, string>)[t.scopeType] ?? ''} ${list?.find((x) => x.id === t.scopeId)?.name ?? ''}`
   }
   return (
     <Card>

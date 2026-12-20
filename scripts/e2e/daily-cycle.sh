@@ -718,13 +718,16 @@ cat > scripts/e2e/.tmp-tch.ts <<'EOS'
 import { prisma } from '../../lib/prisma'
 import { hash } from '@node-rs/argon2'
 async function main() {
+  await prisma.teacher.deleteMany({ where: { email: 'tch@e2e.local' } }); await prisma.user.deleteMany({ where: { email: 'tch@e2e.local' } }) // a second try starts clean
   const u = await prisma.user.create({ data: { email: 'tch@e2e.local', passwordHash: await hash('E2eTch12345'), role: 'TEACHER', isActive: true } })
   const t = await prisma.teacher.create({ data: { userId: u.id, employeeId: 'TN-TCH-E2E', firstName: 'Cal', lastName: 'Teacher', cnic: 'e2e-cnic-cal', dateOfBirth: new Date('1990-01-01'), gender: 'MALE', qualification: 'BSc', joiningDate: new Date(), phoneNumber: '01077770001', email: 'tch@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01077770001', campusId: process.env.E2E_CAMPUS!, designation: 'Teacher' } })
   console.log(t.id); await prisma.$disconnect()
 }
 main()
 EOS
-CALT=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx scripts/e2e/.tmp-tch.ts 2>/dev/null | tail -1); rm -f scripts/e2e/.tmp-tch.ts
+# 20/12 (w135): the small program sometimes ends by itself on Windows and 200 later checks fell with it → 3 tries, then stop at once
+for TRYT in 1 2 3; do CALT=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx scripts/e2e/.tmp-tch.ts 2>/d/tn-e2e-tch-err.txt | tail -1); [ -n "$CALT" ] && break; echo "   (the instructor program ended without an answer, try $TRYT: $(tail -c 300 /d/tn-e2e-tch-err.txt | tr '\n' ' '))"; sleep 5; done; rm -f scripts/e2e/.tmp-tch.ts
+[ -n "$CALT" ] || { echo "STOPPED: no instructor for the checks — not a failed check, run again"; exit 1; }
 [ -n "$CALT" ] && ok "a teacher for the calendar checks" || bad "a teacher for the calendar checks"
 SG1=$(mkgroup "E2E Sched One" "$NLEVEL"); SG2=$(mkgroup "E2E Sched Two" "$NLEVEL")
 EVERYDAY='[{"dayOfWeek":0,"time":"16:00"},{"dayOfWeek":1,"time":"16:00"},{"dayOfWeek":2,"time":"16:00"},{"dayOfWeek":3,"time":"16:00"},{"dayOfWeek":4,"time":"16:00"},{"dayOfWeek":5,"time":"16:00"},{"dayOfWeek":6,"time":"16:00"}]'
@@ -3943,11 +3946,12 @@ check "not paid in time → expired: out of the group, the unpaid invoice cancel
 check "booking again with 'no time fits' → waiting list; the family can cancel it" "$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"agree\":true}" | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING' AND classSectionId IS NULL")/$(f3 DELETE /api/guardian-portal/family/bookings/$(M "SELECT id FROM CourseBooking WHERE studentId='$FS3' AND status='WAITING' LIMIT 1") | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING'")" "WAITING/1/True/0"
 # W11 (final test 15/12): the family books a group while the child waits for the same course → the wait is answered,
 # the waiting booking ends (never a second confirmed booking in the same group)
-# a wait the desk keeps for the child (no booking of the family): the cancelled one above, opened again
-M "UPDATE WaitingListEntry SET status='WAITING' WHERE id=(SELECT id FROM (SELECT id FROM WaitingListEntry WHERE studentId='$FS3' ORDER BY createdAt DESC LIMIT 1) x)"
+W11W=$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"agree\":true}" | jq_ "d['data']['status']")/$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"agree\":true}" | jq_ "d['error']['code']")
+# 20/12: the family's OWN wait is still open here: it must not refuse the group below
 W11B=$(f3 POST /api/guardian-portal/family/book "{\"person\":\"s:$FS3\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"groupId\":\"$JG\",\"agree\":true}" | jq_ "d['data']['status'] if d.get('success') else d['error']['code']")
 f3 GET /api/guardian-portal/family/bookings >/dev/null
-check "W11: booked ($W11B, not refused)" "$( [ "$W11B" = HOLD ] || [ "$W11B" = CONFIRMED ] && echo ok)" "ok"
+check "W11: a second wait is refused, but a real group is booked ($W11B) while the family's own wait is open" "$W11W/$( [ "$W11B" = HOLD ] || [ "$W11B" = CONFIRMED ] && echo ok)" "WAITING/ALREADY/ok"
+check "20/12: one booking only for that group, with the state the family got (an unpaid one is never shown as confirmed)" "$(M "SELECT GROUP_CONCAT(status) FROM CourseBooking WHERE studentId='$FS3' AND classSectionId='$JG' AND status IN ('REVIEW','HOLD','CONFIRMED')")" "$W11B"
 check "W11: booking a group while waiting for the same course closes the wait (PLACED) and ends the waiting booking" "$W11B/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING'")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='PLACED' AND placedClassSectionId='$JG'")/$(M "SELECT COUNT(*) FROM CourseBooking WHERE studentId='$FS3' AND status='WAITING'")" "$W11B/0/1/0"
 M "UPDATE CourseBooking SET holdUntil = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE studentId='$FS3' AND status='HOLD'"; f3 GET /api/guardian-portal/family/bookings >/dev/null
 api PUT /api/bookings/rules "{\"scopeType\":\"GROUP\",\"scopeId\":\"$JG\",\"confirm\":\"STAFF\",\"holdHours\":24}" >/dev/null
@@ -6741,6 +6745,14 @@ check "the body sends notes: we are told, the offer is closed and the package is
 TC135=$(o135 "$(D 3)"); TC135=${TC135##*/}
 M "UPDATE PackageOffer SET validUntil='$(D -1)' WHERE tokenHash=SHA2('$TC135',256)"
 check "an offer past its date shows «expired» and cannot be accepted" "$(pk135 7 $TC135 | jq_ "d['data']['status']")/$(pk135 7 $TC135 '{"action":"ACCEPT","name":"Mr Adel, owner"}' | jq_ "d['error']['code']")/$(M "SELECT status FROM PartnerPackage WHERE id='$P135D'")" "EXPIRED/CONFLICT/SENT"
+# PK06 (20/12): a package we cancel leaves the open link, so the body can never accept it
+pk06() { api POST /api/partners/$PA134/packages "{\"action\":\"save\",\"title\":\"$1\",\"lines\":[{\"name\":\"Robot day\",\"kind\":\"ADDON\",\"unit\":\"FIXED\",\"qty\":1,\"unitPrice\":5000,\"unitCost\":1000}]}" | jq_ "d['data']['id']"; }
+PX1=$(pk06 "E2E cancel one"); PX2=$(pk06 "E2E cancel two")
+TX135=$(api POST /api/partners/$PA134/packages "{\"action\":\"offer\",\"packageIds\":[\"$PX1\",\"$PX2\"]}" | jq_ "d['data']['path']"); TX135=${TX135##*/}
+api POST /api/partners/$PA134/packages "{\"action\":\"cancel\",\"packageId\":\"$PX1\"}" >/dev/null
+check "PK06: a cancelled package leaves the open link and cannot be accepted; the other one stays" "$(pk135 8 $TX135 | jq_ "','.join(p['title'] for p in d['data']['packages'])")/$(pk135 8 $TX135 "{\"action\":\"ACCEPT\",\"name\":\"Mr Adel, owner\",\"packageId\":\"$PX1\"}" | jq_ "d['success']")/$(M "SELECT status FROM PartnerPackage WHERE id='$PX1'")" "E2E cancel two/False/CANCELLED"
+api POST /api/partners/$PA134/packages "{\"action\":\"cancel\",\"packageId\":\"$PX2\"}" >/dev/null
+check "PK06: the last package cancelled closes the link" "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 10.0.135.9' "$B/api/public/package-offer/$TX135")" "404"
 PJ135=$(mktemp); login_jar 01055513411 $pw134 "$PJ135" 10.0.135.20
 check "ISOLATION: a package of body A cannot be read, saved, offered or accepted through body B; a partner account has no door to the staff packages API; the public link opens even while signed in as a partner" "$(api POST /api/partners/$PB134/packages "{\"action\":\"save\",\"packageId\":\"$P135D\",\"title\":\"Stolen\",\"lines\":$LJ135}" | jq_ "d['error']['code']")/$(api POST /api/partners/$PB134/packages "{\"action\":\"offer\",\"packageIds\":[\"$P135D\"]}" | jq_ "d['error']['code']")/$(api POST /api/partners/$PB134/packages "{\"action\":\"accept\",\"packageId\":\"$P135D\"}" | jq_ "d['error']['code']")/$(api GET /api/partners/$PB134/packages | jq_ "len(d['data']['packages'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$PJ135" "$B/api/partners/$PA134/packages")/$(curl -s -o /dev/null -w '%{http_code}' -b "$PJ135" "$B/api/packages/$P135")/$(curl -s -o /dev/null -w '%{http_code}' -b "$PJ135" -H 'X-Forwarded-For: 10.0.135.8' "$B/api/public/package-offer/$TC135")/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" "$B/api/partners/$PA134/packages")" "NOT_FOUND/NOT_FOUND/NOT_FOUND/0/403/403/200/403"
 check "discount rules are a setting: full year 10% → a new package gets it; the front desk cannot change them" "$(api PUT /api/packages/rules '{"bundle":[{"from":3,"pct":5}],"fullYearPct":10,"earlyPct":3}' | jq_ "d['data']['fullYearPct']")/$(api POST /api/partners/$PB134/packages "{\"action\":\"save\",\"title\":\"E2E Year\",\"lines\":$LJ135,\"choices\":{\"fullYear\":true}}" | jq_ "d['data']['status']")/$(M "SELECT total FROM PartnerPackage WHERE partnerId='$PB134' AND title='E2E Year'")/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" -X PUT -H 'Content-Type: application/json' -d '{"fullYearPct":50}' "$B/api/packages/rules")" "10/DRAFT/35910.00/403"
@@ -7886,6 +7898,39 @@ for x in $EPQ $PTE2; do api POST /api/events/$x/cancel '{"reason":"E2E test"}' >
 PTIM=$(api POST /api/data/events/import/commit "{\"rows\":[{\"row\":2,\"values\":{\"titleAr\":\"E2E مستوردة\",\"titleEn\":\"E2E Imported\",\"kind\":\"WORKSHOP\",\"date\":\"$(D 12)\",\"start\":\"5:00\",\"end\":\"07:00\",\"campus\":\"$ECAMP\",\"seats\":15,\"price\":120}},{\"row\":3,\"values\":{\"titleAr\":\"E2E ناقصة\",\"titleEn\":\"E2E No place\",\"kind\":\"WORKSHOP\",\"date\":\"$(D 12)\",\"start\":\"10:00\",\"end\":\"12:00\"}}]}" | jq_ "[r['ok'] for r in d['data']['results']]")
 check "PT13: importing events makes drafts with the price and the time; a row with no place is refused" "$PTIM/$(M "SELECT CONCAT(e.status,'-',d.start,'-',CAST(p.amount AS DOUBLE)) FROM Event e JOIN EventDay d ON d.eventId=e.id JOIN EventPrice p ON p.eventId=e.id WHERE e.titleEn='E2E Imported'")" "[True, False]/DRAFT-05:00-120"
 check "EV15: cancelling a whole event cancels its bookings" "$(api POST /api/events/$EV1/cancel '{"reason":"E2E test"}' | jq_ "d['success']")/$(M "SELECT status FROM Event WHERE id='$EV1'")/$(M "SELECT COUNT(*) FROM EventBooking WHERE eventId='$EV1' AND status<>'CANCELLED'")" "True/CANCELLED/0"
+
+echo "== 153. X01 ONE CHILD IN TWO FAMILY ACCOUNTS (owner 15/12, built 20/12): the desk links the mother's and the father's copy; the first booking never makes a second file"
+TWY=$(( $(cairo +%Y) - 10 ))
+PA '{"who":"PARENT","firstName":"Twindad","lastName":"Twintest","password":"famPass2026","city":"Hurghada","agree":true,"relationship":"Father","phone":"01055553101"}' 10.15.1.1 >/dev/null
+PA '{"who":"PARENT","firstName":"Twinmum","lastName":"Othername","password":"famPass2026","city":"Hurghada","agree":true,"relationship":"Mother","phone":"01055553102"}' 10.15.1.2 >/dev/null
+PA '{"who":"PARENT","firstName":"Twinaunt","lastName":"Thirdname","password":"famPass2026","city":"Hurghada","agree":true,"relationship":"Mother","phone":"01055553103"}' 10.15.1.3 >/dev/null
+TWJ1=$(mktemp); login_jar 01055553101 famPass2026 "$TWJ1" 10.15.2.1; TWJ2=$(mktemp); login_jar 01055553102 famPass2026 "$TWJ2" 10.15.2.2; TWJ3=$(mktemp); login_jar 01055553103 famPass2026 "$TWJ3" 10.15.2.3
+twf() { curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' ${4:+-d "$4"} "$B$3"; }
+twkid() { twf "$1" POST /api/guardian-portal/family/members "{\"firstName\":\"$2\",\"lastName\":\"$3\",\"dob\":\"$4\",\"gender\":\"MALE\"}" | jq_ "d['data']['id']"; }
+TG1=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055553101'"); TG2=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055553102'"); TG3=$(M "SELECT id FROM Guardian WHERE phoneNumber='01055553103'")
+TK1=$(twkid "$TWJ1" Twinzed Twintest "$TWY-04-04"); TB1=$(twkid "$TWJ1" Second Twintest "$TWY-06-06"); TK2=$(twkid "$TWJ2" Twinzed Othername "$TWY-04-04")
+TW=$(secapi GET /api/family-accounts/$TG2/twins)
+check "X01: the mother wrote the same child with another family name → her account shows the father's copy (only the end of his mobile); a brother is never shown; the desk heard once" "$(echo "$TW" | jq_ "([(t['child'], t['name'], t['studentId'], t['otherMemberId']=='$TK1', t['parents'][0]['role'], t['parents'][0]['phoneEnd']) for t in d['data']], '01055553101' in json.dumps(d))")/$(M "SELECT COUNT(DISTINCT message) FROM Notification WHERE type='STUDENT_MERGE' AND relatedId='$TG2'")" "([('Twinzed Othername', 'Twinzed Twintest', None, True, 'FATHER', '101')], False)/1"
+check "X01: a parent cannot ask or link; a child of another account is refused" "$(twf "$TWJ2" GET /api/family-accounts/$TG2/twins | jq_ "d['success']")/$(twf "$TWJ2" POST /api/family-accounts/$TG2/twins "{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TK1\"}" | jq_ "d['success']")/$(secapi POST /api/family-accounts/$TG2/twins "{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TB1\"}" | jq_ "d['error']['code']")" "False/False/CHANGED"
+TWL="{\"memberId\":\"$TK2\",\"otherMemberId\":\"$TK1\"}"
+secapi POST /api/family-accounts/$TG2/twins "$TWL" > /d/tn-e2e-tw1.txt & secapi POST /api/family-accounts/$TG2/twins "$TWL" > /d/tn-e2e-tw2.txt & wait %+ 2>/dev/null; sleep 4
+check "X01: the desk links them (pressed twice at once): one pair mother + father, the father is told, the card is gone" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(role),'/',MAX(viaBranch)) FROM GuardianInvite WHERE status='ACCEPTED' AND toGuardianId='$TG2' AND fromGuardianId='$TG1'")/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.id='$TG1' AND n.type='FAMILY_PARENT_LINKED'")/$(secapi GET /api/family-accounts/$TG2/twins | jq_ "len(d['data'])")" "1/MOTHER/1/1/0"
+twbook() { twf "$1" POST /api/guardian-portal/family/book "{\"person\":\"m:$2\",\"slug\":\"e2e-track\",\"mode\":\"ONLINE\",\"experience\":\"NEW\",\"agree\":true}" | jq_ "True if d['success'] else d['error']['code']"; }
+M "UPDATE CourseListing SET \`show\`=1 WHERE slug='e2e-track'" # section 144 hides it
+M "UPDATE Guardian SET phoneCheckNeeded=0 WHERE id IN ('$TG1','$TG2')" # the branch confirmed the mobiles (else a booking waits for the call)
+TWB1=$(twbook "$TWJ1" $TK1); sid() { M "SELECT GROUP_CONCAT(s.id) FROM Student s JOIN _GuardianToStudent j ON j.B=s.id WHERE j.A='$1' AND s.firstName='$2'"; }
+TS1=$(sid $TG1 Twinzed)
+check "X01: the father books → one student, the mother follows him too and her copy is gone" "$TWB1/$([ -n "$TS1" ] && [ "$TS1" = "$(sid $TG2 Twinzed)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Twinzed'")/$(twf "$TWJ2" GET /api/guardian-portal/family | jq_ "[(p['firstName'], p['studentId'] is not None) for p in d['data']['people']]")" "True/same/1/[('Twinzed', True)]"
+TB2=$(twkid "$TWJ2" Second Othername "$TWY-06-06"); TWB2=$(twbook "$TWJ2" $TB2); TWB3=$(twbook "$TWJ1" $TB1)
+check "X01: the mother writes and books the brother first, then the father books his own copy → still one student of the two" "$TWB2/$([ "$(sid $TG1 Second)" = "$(sid $TG2 Second)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Second' AND lastName IN ('Twintest','Othername')")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE firstName='Second' AND guardianId IN ('$TG1','$TG2') AND studentId IS NULL")" "True/same/1/0"
+TK3=$(twkid "$TWJ3" Twinzed Twintest "$TWY-04-04")
+check "X01: never a second mother: an aunt with the same child is refused, and nothing of hers changes" "$(api POST /api/family-accounts/$TG3/twins "{\"memberId\":\"$TK3\",\"studentId\":\"$TS1\"}" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE id='$TK3'")" "ROLE_TAKEN/1"
+rm -f /d/tn-e2e-tw1.txt /d/tn-e2e-tw2.txt
+echo "== 154. 20/12: a receipt waiting on an invoice paid another way is counted nowhere"
+PPI=$(M "SELECT id FROM FeeInvoice WHERE status='PAID' LIMIT 1")
+if [ -n "$PPI" ]; then PPS=$(M "SELECT IFNULL(proofStatus,'') FROM FeeInvoice WHERE id='$PPI'"); M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='x' WHERE id='$PPI'"
+check "the invoices list filtered by «receipts to check» leaves out an invoice already paid" "$(api GET /api/fees?proofStatus=PENDING | jq_ "('$PPI' in json.dumps(d))")" "False"
+M "UPDATE FeeInvoice SET proofStatus=NULLIF('$PPS',''), proofUrl=NULL WHERE id='$PPI'"; fi
 
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'

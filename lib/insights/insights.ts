@@ -4,6 +4,7 @@
  * Server-only.
  */
 
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { waitingCount } from '@/lib/waiting/count'
@@ -57,7 +58,7 @@ async function waitingItems(campusId?: string | null) {
   const byStudentId = campusId ? { studentId: { in: (await prisma.student.findMany({ where: { campusId }, select: { id: true } })).map((x) => x.id) } } : {}
   const [topups, proofs, excuses, withdrawals] = await Promise.all([
     prisma.walletTopUp.count({ where: { status: 'PENDING', ...byStudentId } }),
-    prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', ...studentFilter(campusId) } }),
+    prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...studentFilter(campusId) } }),
     prisma.absenceExcuse.count({ where: { status: 'PENDING', ...(campusId && { classSectionId: { in: (await prisma.classSection.findMany({ where: { campusId }, select: { id: true } })).map((g) => g.id) } }) } }),
     prisma.walletWithdrawal.count({ where: { status: 'PENDING', ...byStudentId } }),
   ])

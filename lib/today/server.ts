@@ -4,6 +4,7 @@
  * A counter that fails returns 0 (never breaks the dashboard). Server-only.
  */
 
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { Prisma } from '@prisma/client'
 import { getSessionReportSettings } from '@/lib/session-reports/engine'
 import { prisma } from '@/lib/prisma'
@@ -102,7 +103,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   studentsAwaitingPayment: async (c) => prisma.studentEnrollment.count({ where: { status: 'AWAITING_PAYMENT', ...(c.places.all ? {} : { classSection: { campusId: { in: c.places.campusIds } } }) } }),
   familiesNoChild: async (c) => prisma.guardian.count({ where: { signupSource: { not: null }, students: { none: {} }, createdAt: { gte: day(addDays(c.today, -30)) } } }),
   followUps: async (c) => prisma.contactLog.count({ where: { followUpAt: { lt: day(addDays(c.today, 1)) }, followUpDoneAt: null, ...campusWhere(c.places) } }),
-  proofs: async (c) => prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', ...invoiceWhere(c.places) } }),
+  proofs: async (c) => prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...invoiceWhere(c.places) } }),
   topUps: async (c) => prisma.walletTopUp.count({ where: { status: 'PENDING', ...(await studentIn(c)) } }),
   withdrawals: async (c) => prisma.walletWithdrawal.count({ where: { status: 'PENDING', ...(await studentIn(c)) } }),
   refunds: async (c) => prisma.refund.count({ where: { status: 'PENDING', ...(await studentIn(c)) } }),

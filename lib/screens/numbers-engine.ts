@@ -4,6 +4,7 @@
  * «may leave» count reuses the churn engine and is cached 10 min (it is heavy).
  * Same sums as the home page (lib/insights) and today tasks (lib/today/server.ts) so a number is the same everywhere.
  */
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { prisma } from '@/lib/prisma'
 import { cached } from '@/lib/cache/ttl'
 import { checkPermission } from '@/lib/rbac'
@@ -112,7 +113,7 @@ async function collectionNumbers(keys: string[], places: Places) {
       out[k] = { value: now, money: true, change: changePct(now, before) }
     }
     if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date(`${p.today}T00:00:00Z`) }, ...invoiceWhere(places) } as never }) }
-    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', ...invoiceWhere(places) } as never }) }
+    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...invoiceWhere(places) } as never }) }
   }))
   return out
 }
@@ -177,7 +178,7 @@ async function invoiceNumbers(keys: string[], places: Places) {
     if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date(`${p.today}T00:00:00Z`) }, ...w } as never }) }
     if (k === 'UNPAID') out[k] = { value: await prisma.feeInvoice.count({ where: { status: 'ISSUED', ...w } as never }) }
     if (k === 'PARTIAL_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: 'PARTIALLY_PAID', ...w } as never }) }
-    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', ...w } as never }) }
+    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...w } as never }) }
   }))
   return out
 }

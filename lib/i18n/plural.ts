@@ -33,13 +33,18 @@ export const AR_NOUN = {
   piece: { one: 'قطعة', two: 'قطعتين', few: 'قطع' },
   trip: { one: 'مشوار', two: 'مشوارين', few: 'مشاوير' },
   part: { one: 'جزء', two: 'جزئين', few: 'أجزاء' },
+  stamp: { one: 'ختم', two: 'ختمين', few: 'أختام' },
+  project: { one: 'مشروع', two: 'مشروعين', few: 'مشاريع' },
   staff: { one: 'موظف', two: 'موظفين', few: 'موظفين' },
 } satisfies Record<string, ArNoun>
 
 /** "6 طلاب", "2 طالبين", "12 طالب", "1 طالب" (the number is part of the text). */
 export function arCount(n: number, noun: ArNoun): string {
+  return `${n} ${arNounFor(n, noun)}`
+}
+
+/** Only the word, when the number is drawn apart (a big number with its word under it). */
+export function arNounFor(n: number, noun: ArNoun): string {
   const k = Math.abs(Math.trunc(n))
-  if (k === 2) return `${n} ${noun.two}`
-  if (k >= 3 && k <= 10) return `${n} ${noun.few}`
-  return `${n} ${noun.one}`
+  return k === 2 ? noun.two : k >= 3 && k <= 10 ? noun.few : noun.one
 }
