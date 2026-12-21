@@ -18,6 +18,10 @@ export const ticketsSchema = z.object({
   /** seats given free by the desk, paid by a sponsor */
   grants: z.number().int().min(1).max(500).nullish(),
   grantBy: t(120).nullish(),
+  /** S1404: the price in 2 or 3 parts before the event (only bookings of partsFrom EGP or more); the last part is due lastDays before */
+  parts: z.number().int().min(2).max(3).nullish(),
+  partsFrom: z.number().min(0).max(1_000_000).nullish(),
+  lastDays: z.number().int().min(1).max(30).nullish(),
 })
 export type Tickets = z.infer<typeof ticketsSchema>
 export const ticketsOf = (raw: unknown): Tickets => { const v = ticketsSchema.safeParse(raw ?? {}); return v.success ? v.data : {} }

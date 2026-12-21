@@ -31,6 +31,7 @@ export async function partnersAfter(userId: string, e: Full) {
   const rows = await prisma.eventPartner.findMany({ where: { eventId: e.id }, select: { id: true, partnerId: true } })
   if (!rows.length) return
   const names = new Map((await prisma.partner.findMany({ where: { id: { in: rows.map((r) => r.partnerId) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]))
+  await (await import('./partners')).thankPartners(e).catch((err) => console.warn('[EVENT_PARTNER_THANKS]', err))
   const { eventTask } = await import('./marketing')
   const { cairoToday } = await import('@/lib/dates/cairo')
   const due = addDays(cairoToday(), 2)

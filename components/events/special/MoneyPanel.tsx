@@ -19,6 +19,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { HOST_TEXT, dayText, money } from '../labels'
 import { HostFields, emptyHost, hostBody, lab, type HostDraft } from './EditorExtras'
+import { HostList } from './HostList'
 
 interface Pay { id: string; direction: string; amount: number; method: string; paidAt: string; reference: string | null; note: string | null }
 interface Host {
@@ -82,6 +83,7 @@ function HostCard({ id, live, hasBookings, mayEdit, onChanged }: { id: string; l
             {h.body?.number && <a href={`/reports/event-invoice/${id}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-sm"><Printer className="me-1 h-4 w-4" /> {L('Print the invoice', 'اطبع الفاتورة')}</a>}
             {live && mayEdit && h.amount !== null && <Button size="sm" variant="ghost" onClick={start}><Pencil className="me-1 h-4 w-4" /> {L('Edit', 'عدّل')}</Button>}
           </div>
+          {h.kind !== 'FAMILY' && h.amount !== null && <HostList id={id} mayEdit={mayEdit && live} onChanged={onChanged} />}
         </>
       )}
       {sent && (

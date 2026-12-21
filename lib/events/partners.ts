@@ -197,10 +197,54 @@ export async function ratePartner(user: Who, eventId: string, partnerId: string,
 }
 
 /** The partner's own people (its managers and coordinators), when it has accounts. */
-export async function tellPartner(partnerId: string, m: { title: string; titleAr: string; message: string; messageAr: string }) {
+export async function tellPartner(partnerId: string, m: { title: string; titleAr: string; message: string; messageAr: string }, relatedId?: string) {
   const { notifyUsers } = await import('@/lib/notifications/events')
   const people = await prisma.user.findMany({ where: { partnerId, role: 'PARTNER', isActive: true, partnerRole: { in: ['MANAGER', 'COORDINATOR'] } }, select: { id: true } })
-  if (people.length) await notifyUsers(people.map((p) => p.id), 'PARTNER_REQUEST', { ...m, relatedId: partnerId })
+  if (people.length) await notifyUsers(people.map((p) => p.id), 'PARTNER_REQUEST', { ...m, relatedId: relatedId ?? partnerId })
+  return people.length
+}
+
+/** S1400: after the closing, each partner hears its own numbers and is asked to rate us (once). */
+export async function thankPartners(e: Full) {
+  const rows = await prisma.eventPartner.findMany({ where: { eventId: e.id }, select: { id: true, partnerId: true } })
+  for (const r of rows) {
+    if (await prisma.notification.count({ where: { relatedId: `EPT:${r.id}` } })) continue
+    const f = await shareFacts(e.id, r.partnerId, e.payPartnerId === r.partnerId)
+    const en = f.booked ? `${f.booked} children came through you and ${f.brought} of them attended.` : `${f.came} children attended.`
+    const ar = f.booked ? `جالنا عن طريقكم ${f.booked} طفل، وحضر منهم ${f.brought}.` : `حضر ${f.came} طفل.`
+    await tellPartner(r.partnerId, { title: `Thank you: ${e.titleEn}`, titleAr: `شكرًا: ${e.titleAr}`, message: `${en} How was it with us? Rate it on the Events screen.`, messageAr: `${ar} الشغل معانا كان إزاي؟ قيّمونا من شاشة الفعاليات.` }, `EPT:${r.id}`)
+  }
+}
+
+/** Daily: S1397 kept seats end in 2 days and some are still free → the partner hears it (or our team, when it has no accounts);
+ *  S1400 a partner that did not rate us 3 days after the closing is asked once more. Each message once. */
+export async function partnerSweep(now = new Date()) {
+  const today = cairoToday(), soon = addDays(today, 2)
+  const { notifyUsers } = await import('@/lib/notifications/events')
+  const held = await prisma.eventPartner.findMany({ where: { seats: { gt: 0 }, holdUntil: soon, event: { status: 'PUBLISHED' } }, include: { event: { select: { id: true, titleEn: true, titleAr: true, managerUserId: true, createdById: true } } } })
+  let seats = 0, rate = 0
+  for (const r of held) {
+    const key = `EPS:${r.id}`
+    if (await prisma.notification.count({ where: { relatedId: key } })) continue
+    const used = await prisma.eventAttendee.count({ where: { eventId: r.eventId, kind: 'CHILD', booking: { status: 'CONFIRMED', channel: { startsWith: `PARTNER:${r.partnerId}` } } } })
+    const left = (r.seats ?? 0) - used
+    if (left <= 0) continue
+    const day = soon.split('-').reverse().join('/')
+    const told = await tellPartner(r.partnerId, { title: `${left} kept seats left: ${r.event.titleEn}`, titleAr: `فاضل لكم ${left} مقعد: ${r.event.titleAr}`, message: `They are kept for you until ${day}; after that anyone can book them. Send your link to your families.`, messageAr: `محجوزين لكم لحد ${day}، وبعدها أي حد يقدر يحجزهم. ابعتوا اللينك للعيلات عندكم.` }, key)
+    if (!told) {
+      const name = (await prisma.partner.findUnique({ where: { id: r.partnerId }, select: { name: true } }))?.name ?? ''
+      await notifyUsers([r.event.managerUserId ?? r.event.createdById], 'EVENT_TEAM', { title: `Remind ${name}: ${left} kept seats end ${day}`, titleAr: `فكّر ${name}: ${left} مقعد محجوز ليهم بيخلصوا ${day}`, message: r.event.titleEn, messageAr: r.event.titleAr, relatedId: key })
+    }
+    seats++
+  }
+  const from = new Date(now.getTime() - 10 * 86_400_000), to = new Date(now.getTime() - 3 * 86_400_000)
+  const quiet = await prisma.eventPartner.findMany({ where: { theirRating: null, event: { status: 'DONE', closedAt: { gte: from, lte: to } } }, include: { event: { select: { titleEn: true, titleAr: true } } } })
+  for (const r of quiet) {
+    const key = `EPR:${r.id}`
+    if (await prisma.notification.count({ where: { relatedId: key } })) continue
+    if (await tellPartner(r.partnerId, { title: `One minute: how was ${r.event.titleEn}?`, titleAr: `دقيقة واحدة: ${r.event.titleAr} كانت إزاي؟`, message: 'Rate us on the Events screen: it helps us do better next time.', messageAr: 'قيّمونا من شاشة الفعاليات: ده بيساعدنا نعمل أحسن المرة الجاية.' }, key)) rate++
+  }
+  return { seats, rate }
 }
 
 // ── into the partner's statement (S1230) ────────────────────────────────────

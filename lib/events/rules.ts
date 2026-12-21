@@ -69,6 +69,7 @@ export const eventInputSchema = z.object({
   campusId: z.string().max(40).optional().nullable(),
   address: t(300).optional().nullable(),
   onlineUrl: z.string().trim().url().max(500).optional().nullable().or(z.literal('')),
+  showLiveUrl: z.string().trim().url().max(500).refine((s) => s.startsWith('https://'), 'The link starts with https:// · اللينك يبدأ بـ https://').optional().nullable().or(z.literal('')),
   audience: z.enum(AUDIENCES).default('ANYONE'),
   ageFrom: z.number().int().min(2).max(99).optional().nullable(),
   ageTo: z.number().int().min(2).max(99).optional().nullable(),

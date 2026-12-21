@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator, Copy, Handshake, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Calculator, Copy, FileText, Handshake, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -133,6 +133,8 @@ export function PartnersPanel({ id, price, onChanged }: { id: string; /** a chil
               {d.mayEdit && <div className="flex flex-wrap items-center gap-2"><span className="text-slate-600">{L('How was it with them?', 'الشغل معاهم كان إزاي؟')}</span><span dir="ltr">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={L(`${n} of 5`, `${n} من 5`)} className={`min-h-10 px-1 text-xl ${(p.ourRating ?? 0) >= n ? '' : 'opacity-30 grayscale'}`} onClick={async () => { const note = await askText(L('A note for the team (optional)', 'ملاحظة للفريق (اختياري)'), { value: p.ourNote ?? '', min: 0 }); if (note !== null) run.mutate({ method: 'PATCH', body: { partnerId: p.partnerId, rating: n, note: note || null } }) }}>⭐</button>)}</span></div>}
               {p.ourNote && <p className="text-xs text-slate-600">{p.ourNote}</p>}
               {p.theirRating && <p className="text-xs text-slate-600">{L('They rated us', 'قيّمونا')}: <span dir="ltr">{'⭐'.repeat(p.theirRating)}</span> {p.theirNote}</p>}
+              {/* S1396: the report the partner gets (print / PDF + WhatsApp) */}
+              <a href={`/reports/event-sponsor/${id}?partner=${p.partnerId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline"><FileText className="h-3.5 w-3.5" /> {L('Report for the partner', 'تقرير للشريك')}</a>
             </div>
           )}
           <div className="flex flex-wrap gap-2">

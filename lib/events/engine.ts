@@ -37,6 +37,7 @@ export const isPublicEvent = (e: { inviteOnly: boolean; host?: unknown }) => !e.
 export const FULL = { days: { orderBy: { date: 'asc' as const } }, prices: { orderBy: { sort: 'asc' as const } }, team: true, host: { select: { id: true, kind: true } } }
 export type Full = NonNullable<Awaited<ReturnType<typeof rawEvent>>>
 const rawEvent = (id: string) => prisma.event.findUnique({ where: { id }, include: FULL })
+export const rawEventFor = rawEvent
 export const firstDay = (e: Full) => sortDays(e.days)[0]
 export const lastDay = (e: Full) => sortDays(e.days)[e.days.length - 1]
 
@@ -62,7 +63,7 @@ function eventData(v: EventInput) {
   return {
     kind: v.kind, titleEn: v.titleEn, titleAr: v.titleAr, descriptionEn: v.descriptionEn || null, descriptionAr: v.descriptionAr || null,
     placeKind: v.placeKind, campusId: v.placeKind === 'BRANCH' || v.placeKind === 'PARTNER' ? v.campusId ?? null : null,
-    address: v.placeKind === 'OUTSIDE' ? v.address || null : null, onlineUrl: v.placeKind === 'ONLINE' ? v.onlineUrl || null : null,
+    address: v.placeKind === 'OUTSIDE' ? v.address || null : null, onlineUrl: v.placeKind === 'ONLINE' ? v.onlineUrl || null : null, ...(v.showLiveUrl !== undefined ? { showLiveUrl: v.showLiveUrl || null } : {}),
     audience: v.audience, ageFrom: v.ageFrom ?? null, ageTo: v.ageTo ?? null, subjectId: v.subjectId || null, maxSeats: v.maxSeats ?? null,
     waitingList: v.waitingList, cancelHours: v.cancelHours, showPortal: v.showPortal, showWebsite: v.showWebsite, photoRule: v.photoRule,
     termsEn: v.termsEn || null, termsAr: v.termsAr || null, stamp: v.stamp, certificate: v.certificate, managerUserId: v.managerUserId || null,
@@ -340,6 +341,8 @@ export interface BookInput {
   shipping?: { address: string; phone?: string | null } | null
   /** S1245: the sponsor may contact the family (kept only when a sponsor asks) */
   partnerOk?: boolean | null
+  /** S1402 / S1403: the family's events pass or the gift ticket it got pays for the children */
+  passId?: string | null
 }
 
 /** Fills the birth dates of the chosen family people (from the family file). */
@@ -413,7 +416,20 @@ export async function book(i: BookInput) {
   const part = via ? await prisma.eventPartner.findUnique({ where: { eventId_partnerId: { eventId: e.id, partnerId: via } }, select: { seatPrice: true } }) : null
   const ownSeats = async (db: Parameters<typeof holdsOf>[0]) => inPartnerSeats((await holdsOf(db, e.id)).find((h) => h.partnerId === via), people.length, cairoToday())
   const ownPrice = part?.seatPrice != null && !grant && (await ownSeats(prisma)) ? num(part.seatPrice) : null
-  const { rows: priced, pct, why } = await priceAll(e, guardian, people, Math.max(0, Math.min(6, i.adults ?? 0)), offer, grant, ownPrice)
+  const all = await priceAll(e, guardian, people, Math.max(0, Math.min(6, i.adults ?? 0)), offer, grant, ownPrice)
+  let priced = all.rows
+  const { pct, why } = all
+  // S1402 / S1403: a pass pays the children's seats (only inside its limit), so no offer is needed on them
+  let passUses = 0
+  const passes = i.passId ? await import('./passes') : null
+  if (i.passId && passes) {
+    const pf = await passes.passFor(i.passId, guardian.id, e.id)
+    const { applyPass } = await import('./pass-rules')
+    const ap = applyPass(priced, pf.left, pf.maxTicket)
+    if (!ap.uses) throw new EventsError('PASS', 'The pass does not cover these children (their price is higher) · الكارنيه مش بيغطي الأطفال دول (سعرهم أعلى)', 409)
+    // what the offer had cut is the full price again under the pass: the pass covers the child's seat, whatever it costs
+    priced = ap.rows; passUses = ap.uses
+  }
   const sponsorAsks = i.partnerOk != null && (await prisma.eventPartner.count({ where: { eventId: e.id, askContact: true } })) > 0
   const total = r2(priced.reduce((s, x) => s + x.amount, 0) + shipFee)
   const ticket = await uniqueTicket()
@@ -432,6 +448,8 @@ export async function book(i: BookInput) {
     const fits = familyFits(await limitFor(tx, e, via), perDay(eventDays, await seated(tx, e.id)), people.map((p) => ({ days: p.days })))
     const where = fits ? 'NOW' : e.waitingList ? 'WAIT' : 'FULL'
     if (where === 'FULL') throw new EventsError('FULL', 'The event is full · الفعالية كملت', 409)
+    if (passUses && where !== 'NOW') throw new EventsError('FULL', 'The event is full: a pass books a free seat only · الفعالية كملت: الكارنيه بيحجز مكان فاضي بس', 409)
+    if (passUses && passes) await passes.takeUses(tx as Prisma.TransactionClient, i.passId!, passUses)
     return tx.eventBooking.create({
       data: {
         eventId: e.id, ticket, pickupCode: code(4, safeRnd), status: where === 'NOW' ? 'CONFIRMED' : 'WAITING', source: i.source, channel: i.channel?.slice(0, 40) || null,
@@ -439,7 +457,7 @@ export async function book(i: BookInput) {
         total, discountPct: pct || null, discountWhy: why || null, grant, shipFee, ...(shipping ? { shipping: shipping as never } : {}),
         ...(trip && i.permission ? { permissionAt: now, permissionBy: (i.permission.name?.trim() || `${guardian.firstName} ${guardian.lastName}`).slice(0, 120) } : {}), emergency,
         photoConsent: e.photoRule === 'ASK' ? !!i.photoConsent : null, ...(sponsorAsks ? { partnerOk: !!i.partnerOk } : {}), termsAt: i.termsAccepted ? now : null, note: i.note?.slice(0, 300) || null,
-        createdById: i.byUserId, confirmedAt: where === 'NOW' ? now : null,
+        createdById: i.byUserId, confirmedAt: where === 'NOW' ? now : null, ...(passUses ? { passId: i.passId!, passUses } : {}),
         attendees: { create: priced.map((x) => ({ eventId: e.id, kind: x.kind, name: x.person?.name ?? 'Adult · كبير', birthDate: x.person?.birthDate ?? null, studentId: x.person?.studentId ?? null, memberId: x.person?.memberId ?? null, priceId: x.priceId, amount: x.amount, ...(x.person?.days ? { days: x.person.days } : {}) })) },
       },
       select: { id: true, status: true },
@@ -606,7 +624,7 @@ export async function undoInvoice(invoiceId: string, userId: string, o: { whole:
 async function cancelBookingRow(bookingId: string, userId: string, o: { system: boolean; role?: string; why?: string }) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { id: true, status: true, invoiceId: true, eventId: true } })
   if (!b || b.status === 'CANCELLED') return { refunded: 0, pending: false }
-  const whole = o.why === 'EVENT_CANCELLED'
+  const whole = o.why === 'EVENT_CANCELLED' || o.why === 'UNPAID'
   // hunt 18/12: refunds switched off for events by the refund rules → the booking stays (the money is never lost silently);
   // when TechNova cancels the whole event the money goes back anyway
   if (b.invoiceId && !whole) {
@@ -619,6 +637,7 @@ async function cancelBookingRow(bookingId: string, userId: string, o: { system: 
   const won = await prisma.eventBooking.updateMany({ where: { id: b.id, status: { not: 'CANCELLED' } }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: userId } })
   if (!won.count) return { refunded: 0, pending: false }
   const back = b.invoiceId ? await undoInvoice(b.invoiceId, userId, { whole, system: o.system, role: o.role }) : { refunded: 0, pending: false }
+  await (await import('./passes')).giveBack(b.id).catch((err) => console.error('[EVENT_PASS_BACK]', err))
   await promoteWaiting(b.eventId, userId)
   return back
 }
@@ -831,8 +850,8 @@ export async function eventIncome(eventId: string) {
   const ids = (await prisma.eventBooking.findMany({ where: { eventId, invoiceId: { not: null } }, select: { invoiceId: true } })).map((b) => b.invoiceId!)
   const host = await prisma.eventHost.findUnique({ where: { eventId }, select: { invoiceId: true, payments: { select: { direction: true, amount: true } } } })
   if (host?.invoiceId) ids.push(host.invoiceId)
-  const body = host ? hostBalance(0, host.payments.map((p) => ({ direction: p.direction, amount: num(p.amount) }))).paid : 0
-  if (!ids.length) return body
+  const body = (host ? hostBalance(0, host.payments.map((p) => ({ direction: p.direction, amount: num(p.amount) }))).paid : 0) + (await (await import('./passes')).passIncome(eventId))
+  if (!ids.length) return r2(body)
   const a = await prisma.feeInvoice.aggregate({ where: { id: { in: ids } }, _sum: { paidAmount: true, refundedAmount: true } })
   return r2(num(a._sum.paidAmount) - num(a._sum.refundedAmount) + body)
 }
@@ -842,7 +861,7 @@ export async function eventIncome(eventId: string) {
 export const shipOf = (raw: unknown) => (raw && typeof raw === 'object' ? (raw as Shipping) : null)
 
 export async function bookingView(id: string) {
-  const b = await prisma.eventBooking.findUnique({ where: { id }, include: { attendees: { select: { id: true, kind: true, name: true, amount: true, studentId: true, days: true } }, event: { include: FULL } } })
+  const b = await prisma.eventBooking.findUnique({ where: { id }, include: { attendees: { select: { id: true, kind: true, name: true, amount: true, studentId: true, days: true, photos: true } }, event: { include: FULL } } })
   if (!b) throw new EventsError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
   const trip = tripOf(b.event), ship = shipOf(b.shipping), shows = b.event.days.filter((d) => d.isShow)
   const inv = b.invoiceId ? await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { id: true, challanNumber: true, totalAmount: true, paidAmount: true, status: true } }) : null
@@ -863,7 +882,25 @@ export async function bookingView(id: string) {
     onlineUrl: b.status === 'CONFIRMED' && b.event.placeKind === 'ONLINE' ? b.event.onlineUrl : null,
     /** batch 4: the partners' logos on the ticket, and where the family pays when it is not TechNova */
     partners: await (await import('./partners')).shownPartners(b.eventId), payAt: num(b.total) > 0 ? await collectorName(b.event.payPartnerId) : null,
+    /** S1404: the parts of a dear camp and which are paid */
+    parts: await partsView(b, inv),
+    /** S1405: each of its children's own photos from the event (consent only) */
+    album: (await import('./album')).familyAlbum(b.event, b, b.attendees),
+    /** S1406: watch the show from home — a confirmed booking, on the show day (every day when the event has no show day) */
+    showLive: b.status === 'CONFIRMED' && b.event.showLiveUrl && (shows.length ? shows : b.event.days).some((d) => d.date === cairoToday()) ? b.event.showLiveUrl : null,
   }
+}
+async function partsView(b: { status: string; total: unknown; confirmedAt: Date | null; createdAt: Date; event: Full }, inv: { totalAmount: unknown; paidAmount: unknown } | null) {
+  if (b.status !== 'CONFIRMED' || !inv) return null
+  const { planOf, partsState } = await import('./parts')
+  const plan = planOf(b.event, num(b.total), (b.confirmedAt ?? b.createdAt).toISOString().slice(0, 10))
+  return plan ? partsState(plan, num(inv.paidAmount), cairoToday()).rows : null
+}
+/** S1404: the day before the event a booking not paid in full is cancelled; what was paid goes back to the wallet. */
+export async function cancelForUnpaid(bookingId: string) {
+  const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { event: { select: { createdById: true } } } })
+  if (!b) return null
+  return cancelBookingRow(bookingId, b.event.createdById, { system: true, why: 'UNPAID' })
 }
 const collectorName = async (id: string | null) => (id ? (await prisma.partner.findUnique({ where: { id }, select: { name: true } }))?.name ?? null : null)
 

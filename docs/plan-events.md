@@ -109,3 +109,12 @@
 - **الشاشات:** تاب «الشركا» جوه الفعالية، و`/dashboard/events?when=partners`، وتاب «الفعاليات واللوجو» في صفحة الشريك، وشاشة «الفعاليات» في البوابة، و`/ep/<token>`.
 - **الربط:** بحث Ctrl+K، استيراد وتصدير (`events`، `eventBookings`)، «شغلك النهارده» (`eventPartnerAsks`)، كارت في الإعدادات وكارت في التقارير، والدليل.
 - e2e: PT01–PT13 في القسم 151.
+
+## اقتراحات 20/12 (S1395–S1407) — اتبنت إزاي (21/12، فرع events-1)
+- **القوالب بكام يوم (S1395):** `templateDays` في `lib/events/template-rules.ts` (days + dayGoals، آخر يوم عرض لو أكتر من يوم).
+- **الشركا (S1396–S1401):** `lib/events/sponsor-report.ts` + `/reports/event-sponsor/[id]`؛ `partnerSweep` (اليومي: مقاعد بترجع بعد يومين، تذكير التقييم) و`thankPartners` في القفل؛ `scoreWhy`؛ `suggestTimes` (`GET /api/events/partners?times=`)؛ قايمة المدرسة `lib/events/host-list.ts` (`/api/events/[id]/host/list`).
+- **الكارنيه والهدية (S1402/S1403):** جدول `EventPass` (زيادة) + `EventBooking.passId/passUses`؛ القواعد `lib/events/pass-rules.ts`، المحرّك `lib/events/passes.ts` (إعداد `events.passes`؛ الفاتورة notes `EVENT_PASS:<id>`؛ `takeUses` ذري)؛ الكارنيه بيتاخد في `book()` قبل الفاتورة؛ دخل الفعالية = سعر الكارنيه ÷ عدده × اللي اتاخد.
+- **التقسيط (S1404):** `tickets.parts/partsFrom/lastDays`، `lib/events/parts.ts` (`partsPlan` pure، `partsSweep` يومي → `cancelForUnpaid`).
+- **الألبوم والبث (S1405/S1406):** `lib/events/album.ts` (`familyAlbum`, `syncStudentAlbum` → ProjectUpload `EVENT_ALBUM:<attendeeId>`)؛ `Event.showLiveUrl`.
+- **أحسن ميعاد وسعر (S1407):** `lib/events/best-time.ts` (`advise` pure) في معاينة القالب.
+- e2e: NX01–NX11 في القسم 151.

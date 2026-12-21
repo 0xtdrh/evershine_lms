@@ -29,7 +29,7 @@ export interface EditorPrice { who: 'CHILD' | 'ADULT'; group: string; refId?: st
 export interface EditorTeam { userId: string; role: string; payMode: string; payAmount: number }
 export interface EditorValue {
   kind: string; titleEn: string; titleAr: string; descriptionEn: string; descriptionAr: string
-  placeKind: string; campusId: string | null; address: string; onlineUrl: string
+  placeKind: string; campusId: string | null; address: string; onlineUrl: string; showLiveUrl?: string
   audience: string; ageFrom: number | null; ageTo: number | null; subjectId: string | null; maxSeats: number | null; waitingList: boolean
   cancelHours: number; showPortal: boolean; showWebsite: boolean; photoRule: string; termsEn: string; termsAr: string
   stamp: boolean; certificate: boolean; managerUserId: string | null
@@ -84,7 +84,7 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
   const save = async () => {
     setSaving(true)
     try {
-      const body = { ...v, onlineUrl: v.onlineUrl || null, campusId: v.campusId || null, subjectId: v.subjectId || null, managerUserId: v.managerUserId || null,
+      const body = { ...v, onlineUrl: v.onlineUrl || null, showLiveUrl: v.showLiveUrl || null, campusId: v.campusId || null, subjectId: v.subjectId || null, managerUserId: v.managerUserId || null,
         // a price by day means nothing once the event is one day long
         prices: isPrivate ? [] : v.prices.map((p) => (camp && p.who === 'CHILD' ? p : { ...p, unit: 'ALL', packDays: null })) }
       const r = eventId
@@ -133,6 +133,7 @@ export function EventEditor({ open, initial, eventId, onClose, onSaved }: { open
               )}
               {v.placeKind === 'OUTSIDE' && <div><span className={lab}>{L('Address', 'العنوان')}</span><Input value={v.address} onChange={(e) => set({ address: e.target.value })} /></div>}
               {v.placeKind === 'ONLINE' && <div><span className={lab}>{L('Meeting link (shown to booked families only)', 'لينك المقابلة (بيظهر للي حجزوا بس)')}</span><Input dir="ltr" value={v.onlineUrl} onChange={(e) => set({ onlineUrl: e.target.value })} placeholder="https://" /></div>}
+              {v.placeKind !== 'ONLINE' && <div><span className={lab}>{L('Live link of the show (optional: booked families watch from home on the day)', 'لينك بث العرض (اختياري: العيلات اللي حجزت تتفرج من البيت يومها)')}</span><Input dir="ltr" value={v.showLiveUrl ?? ''} onChange={(e) => set({ showLiveUrl: e.target.value })} placeholder="https://youtube.com/…" /></div>}
             </div>
           </Section>
 

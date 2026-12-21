@@ -15,6 +15,7 @@ import {
   templateSchema, type AgeBand, type ChooseInput, type Piece, type TemplateInput, type TemplateStats,
 } from './template-rules'
 import { dayPlanOf } from './special-input'
+import { READY_DAYS, templateDays } from './template-rules'
 
 const num = (d: unknown) => (d == null ? 0 : Number(d))
 const may = (user: Who, action: 'create' | 'update' | 'approve') => checkPermission(user.role as never, 'events', action)
@@ -27,6 +28,7 @@ export function inputOf(t: Row): TemplateInput {
     key: t.key, kind: t.kind, titleEn: t.titleEn, titleAr: t.titleAr, summaryEn: t.summaryEn, summaryAr: t.summaryAr, goal: t.goal, season: t.season,
     ageFrom: t.ageFrom, ageTo: t.ageTo, seats: t.seats, price: t.price == null ? null : num(t.price), certificate: t.certificate, stamp: t.stamp,
     pieces: b.pieces ?? [], planB: b.planB ?? [], safety: b.safety ?? [], costs: b.costs ?? undefined, kit: b.kit ?? [], prep: b.prep ?? [],
+    days: b.days ?? (t.builtIn ? READY_DAYS[t.key] : undefined) ?? 1, dayGoals: b.dayGoals ?? [],
   })
 }
 
@@ -34,7 +36,7 @@ function columns(v: TemplateInput) {
   return {
     kind: v.kind, titleEn: v.titleEn, titleAr: v.titleAr, summaryEn: v.summaryEn || null, summaryAr: v.summaryAr || null, goal: v.goal, season: v.season,
     ageFrom: v.ageFrom ?? null, ageTo: v.ageTo ?? null, seats: v.seats ?? null, price: v.price ?? null, certificate: v.certificate, stamp: v.stamp,
-    body: { pieces: v.pieces, planB: v.planB, safety: v.safety, costs: v.costs, kit: v.kit, prep: v.prep },
+    body: { pieces: v.pieces, planB: v.planB, safety: v.safety, costs: v.costs, kit: v.kit, prep: v.prep, days: v.days, dayGoals: v.dayGoals },
   }
 }
 
@@ -249,13 +251,15 @@ export async function makePreview(user: Who, templateId: string, i: MakeInput) {
     if (p.late) warnings.push(`«${p.title.ar}» should have been done ${p.daysBefore} days before; it is due today · «${p.title.ar}» كان المفروض قبلها بـ${p.daysBefore} يوم، هتبقى النهارده`)
   }
   if (!blockers.length && i.campusId) {
-    const same = await prisma.event.count({ where: { campusId: i.campusId, status: { in: ['DRAFT', 'PUBLISHED'] }, days: { some: { date: i.date } } } })
+    const same = await prisma.event.count({ where: { campusId: i.campusId, status: { in: ['DRAFT', 'PUBLISHED'] }, days: { some: { date: { in: templateDays(i.date, '00:00', '00:01', v).map((d) => d.date) } } } } })
     if (same) warnings.push('Another event is at this place on the same day · فيه فعالية تانية في نفس المكان في نفس اليوم')
   }
   const names = await (await import('@/lib/contacts/contact-log')).staffNames([...new Set(prep.map((p) => p.assigneeId))])
   return {
     blockers, warnings,
-    event: { title: { en: v.titleEn, ar: v.titleAr }, kind: v.kind, date: i.date, start: i.start, end, seats: i.seats ?? v.seats ?? null, ageFrom: v.ageFrom, ageTo: v.ageTo, price: c.price, certificate: v.certificate, stamp: v.stamp },
+    /** S1407: what our past events of this kind say about the day, the time and the price */
+    advice: await (await import('./best-time')).bestTime(v.kind, i.campusId ?? null),
+    event: { title: { en: v.titleEn, ar: v.titleAr }, kind: v.kind, date: i.date, start: i.start, end, days: blockers.length ? [] : templateDays(i.date, i.start, end, v).map((d) => ({ date: d.date, isShow: d.isShow })), seats: i.seats ?? v.seats ?? null, ageFrom: v.ageFrom, ageTo: v.ageTo, price: c.price, certificate: v.certificate, stamp: v.stamp },
     costing: c, pieces: v.pieces.length, safety: v.safety.length, kit: v.kit,
     prep: prep.map((p) => ({ ...p, assignee: names.get(p.assigneeId) ?? '' })),
     posts: posts && !blockers.length, publish: !!i.publish, invite: !!(i.publish && i.invite),
@@ -272,7 +276,7 @@ export async function makeFromTemplate(user: Who, templateId: string, i: MakeInp
     kind: v.kind, titleEn: v.titleEn, titleAr: v.titleAr, descriptionEn: v.summaryEn, descriptionAr: v.summaryAr,
     placeKind: i.placeKind, campusId: i.campusId ?? null, address: i.address ?? null, onlineUrl: i.onlineUrl || null, audience: i.audience ?? 'ANYONE',
     ageFrom: v.ageFrom, ageTo: v.ageTo, maxSeats: p.event.seats, certificate: v.certificate, stamp: v.stamp, managerUserId: manager,
-    days: [{ date: i.date, start: i.start, end: p.event.end }],
+    days: templateDays(i.date, i.start, p.event.end, v),
     prices: p.costing.price > 0 ? [{ who: 'CHILD', group: 'ANY', amount: p.costing.price }] : [],
   })
   await prisma.event.update({ where: { id: made.id }, data: { templateId: t.id, templateVer: t.version, sourceKey: `TEMPLATE:${t.id}`, plan: v.pieces, safety: v.safety.length ? v.safety : undefined, marketing: (t.marketing as object | null) ?? undefined } })

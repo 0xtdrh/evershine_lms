@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { ask } from '@/components/ui/confirm-dialog'
-import { L, useI18n } from '@/lib/i18n/client'
+import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { browserLang, localizeMessage } from '@/lib/i18n/api-messages'
 import { cairoToday } from '@/lib/dates/cairo'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -20,6 +20,7 @@ import { DateInput } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { StatusPill } from '@/components/ui/status-pill'
+import type { Advice } from '@/lib/events/best-time'
 import { costing, missingOf, type Piece, type TemplateInput } from '@/lib/events/template-rules'
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Copy, LayoutTemplate, Loader2, Plus, Printer, Rocket, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import {
@@ -122,7 +123,7 @@ function ChooseDialog({ onClose, onPick }: { onClose: () => void; onPick: (r: Ro
 
 const emptyTemplate = (): TemplateInput => ({
   kind: 'WORKSHOP', titleEn: '', titleAr: '', summaryEn: '', summaryAr: '', goal: 'NEW_STUDENTS', season: 'ANY', ageFrom: 6, ageTo: 12, seats: 15, price: null,
-  pieces: [], planB: [], safety: [], costs: { perChild: [], fixed: [], marginPct: 40 }, kit: [], prep: [], certificate: false, stamp: true,
+  pieces: [], planB: [], safety: [], costs: { perChild: [], fixed: [], marginPct: 40 }, kit: [], prep: [], certificate: false, stamp: true, days: 1, dayGoals: [],
 })
 
 function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: () => void; onMake: (r: Row) => void }) {
@@ -171,7 +172,17 @@ function TemplateEditor({ id, onClose, onMake }: { id: string | null; onClose: (
             <div><span className={lab}>{L('Age from', 'السن من')}</span><Input inputMode="numeric" value={cur.ageFrom ?? ''} onChange={(e) => set({ ageFrom: numOrNull(e.target.value) })} /></div>
             <div><span className={lab}>{L('Age to', 'السن لحد')}</span><Input inputMode="numeric" value={cur.ageTo ?? ''} onChange={(e) => set({ ageTo: numOrNull(e.target.value) })} /></div>
             <div><span className={lab}>{L('Seats', 'الأماكن')}</span><Input inputMode="numeric" value={cur.seats ?? ''} onChange={(e) => set({ seats: numOrNull(e.target.value) })} /></div>
+            <div><span className={lab}>{L('Days in a row', 'كام يوم ورا بعض')}</span><Input inputMode="numeric" value={cur.days ?? 1} onChange={(e) => set({ days: Math.min(30, Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1)) })} /></div>
           </div>
+          {(cur.days ?? 1) > 1 && (
+            <div className="space-y-1">
+              <span className={lab}>{L('The goal of each day (optional; a camp\'s last day is the families\' show)', 'هدف كل يوم (اختياري؛ آخر يوم في المعسكر بيبقى عرض للأهالي)')}</span>
+              {Array.from({ length: cur.days ?? 1 }, (_, i) => (
+                <Input key={i} aria-label={L(`Day ${i + 1}`, `اليوم ${i + 1}`)} placeholder={L(`Day ${i + 1}`, `اليوم ${i + 1}`)} value={cur.dayGoals?.[i]?.ar ?? ''} maxLength={300}
+                  onChange={(e) => { const g = [...(cur.dayGoals ?? [])]; while (g.length <= i) g.push({ en: '', ar: '' }); g[i] = { en: g[i].en, ar: e.target.value }; set({ dayGoals: g.slice(0, cur.days ?? 1) }) }} />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className={box}>
@@ -268,8 +279,8 @@ function Costs({ title, rows, onChange }: { title: string; rows: { name?: string
 // ─── «make it and announce it» ─────────────────────────────────────────────────────────────────────────────────────
 
 interface Preview {
-  blockers: string[]; warnings: string[]
-  event: { title: { en: string; ar: string }; date: string; start: string; end: string; seats: number | null; price: number; certificate: boolean; stamp: boolean }
+  blockers: string[]; warnings: string[]; advice?: (Advice & { scope: 'PLACE' | 'ALL' }) | null
+  event: { title: { en: string; ar: string }; date: string; start: string; end: string; days: { date: string; isShow: boolean }[]; seats: number | null; price: number; certificate: boolean; stamp: boolean }
   costing: ReturnType<typeof costing>; pieces: number; safety: number; kit: { name: string; qty: number; perChild: boolean }[]
   prep: { title: { en: string; ar: string }; due: string; late: boolean; assignee: string }[]; posts: boolean; publish: boolean; invite: boolean
 }
@@ -314,12 +325,14 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
             {preview.blockers.map((b, i) => <p key={i} className="flex items-center gap-1 text-rose-700"><AlertTriangle className="h-4 w-4 shrink-0" /> {localizeMessage(b, browserLang())}</p>)}
             {!preview.blockers.length && <>
               <p>✓ {L(`The event on ${preview.event.date}, ${preview.event.start}–${preview.event.end}`, `الفعالية يوم ${preview.event.date}، ${preview.event.start}–${preview.event.end}`)}{preview.event.seats ? L(`, ${preview.event.seats} seats`, `، ${preview.event.seats} مكان`) : ''} · {preview.event.price ? money(preview.event.price) : L('free', 'مجانية')}</p>
+              {preview.event.days.length > 1 && <p>✓ {L(`${preview.event.days.length} days: ${preview.event.days.map((d) => d.date.slice(5)).join(', ')}`, `${preview.event.days.length} أيام: ${preview.event.days.map((d) => d.date.slice(5).split('-').reverse().join('/')).join('، ')}`)}{preview.event.days.some((d) => d.isShow) ? L(' (the last is the show)', ' (آخر يوم العرض)') : ''}</p>}
               <p>✓ {L(`The run sheet: ${preview.pieces} pieces`, `جدول اليوم: ${preview.pieces} فقرة`)}{preview.safety ? L(` · safety list of ${preview.safety} (ticked before the door)`, ` · قائمة أمان ${preview.safety} سطر (قبل ما الباب يفتح)`) : ''}</p>
               {preview.costing.breakEven != null && <p>✓ {L(`No loss from ${preview.costing.breakEven} children`, `مفيش خسارة من ${preview.costing.breakEven} طفل`)}</p>}
               {preview.prep.map((p, i) => <p key={i}>✓ {L('Task', 'مهمة')}: {L(p.title.en, p.title.ar)} → {p.assignee} · {p.due}</p>)}
               {preview.posts && <p>✓ {L('The announcing tasks (with the design and the text ready) are made when it is published', 'مهام الإعلان (بالتصميم والكلام جاهزين) بتتعمل أول ما تتنشر')}</p>}
               {preview.publish && <p>✓ {L('Published, booking link open', 'تتنشر ولينك الحجز يفتح')}{preview.invite ? L(' + the families are told', ' + العيلات تتبلّغ') : ''}</p>}
               {!!preview.kit.length && <p className="text-xs text-slate-600">{L('Tool bag: ', 'الشنطة: ')}{preview.kit.map((k) => `${k.name} ×${k.perChild ? `${k.qty}/${L('child', 'طفل')}` : k.qty}`).join('، ')}</p>}
+              {preview.advice && <AdviceLine a={preview.advice} />}
               {preview.warnings.map((w, i) => <p key={i} className="flex items-center gap-1 text-amber-700"><AlertTriangle className="h-4 w-4 shrink-0" /> {localizeMessage(w, browserLang())}</p>)}
             </>}
           </div>
@@ -331,5 +344,21 @@ function MakeDialog({ t, onClose, onMade }: { t: Row; onClose: () => void; onMad
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** S1407: one line from our own past events of this kind (3 finished or more). */
+const BAND = { MORNING: ['morning', 'الصبح'], AFTERNOON: ['afternoon', 'بعد الضهر'], EVENING: ['evening', 'بالليل'] } as const
+function AdviceLine({ a }: { a: Advice & { scope: 'PLACE' | 'ALL' } }) {
+  const pct = (n: number) => `${Math.round(n * 100)}%`
+  const bits = [
+    a.day && L(`${dayName(a.day.weekday)} filled best (${pct(a.day.fill)})`, `يوم ${dayName(a.day.weekday)} اتملى أكتر (${pct(a.day.fill)})`),
+    a.band && L(`the ${BAND[a.band.key][0]} (${pct(a.band.fill)})`, `${BAND[a.band.key][1]} (${pct(a.band.fill)})`),
+    a.price && L(`${a.price.amount} EGP still filled ${pct(a.price.fill)}`, `سعر ${a.price.amount} ج اتملى ${pct(a.price.fill)}`),
+  ].filter(Boolean)
+  return (
+    <p className="flex items-start gap-1 rounded-lg bg-indigo-50 p-2 text-xs text-indigo-900"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      {L(`From our last ${a.events} events of this kind${a.scope === 'ALL' ? ' (all places)' : ' here'}: about ${a.avgChildren} children; `, `من آخر ${a.events} فعالية من النوع ده${a.scope === 'ALL' ? ' (كل الأماكن)' : ' هنا'}: حوالي ${a.avgChildren} طفل؛ `)}{bits.join(' · ') || L('no clear best day yet', 'لسه مفيش يوم أحسن واضح')}
+    </p>
   )
 }

@@ -80,3 +80,17 @@ describe('the ready templates (S1223)', async () => {
     }
   })
 })
+
+describe('S1395: a template of several days', () => {
+  it('makes the days in a row, the goals by day and the show on a camp\'s last day', async () => {
+    const { templateDays } = await import('@/lib/events/template-rules')
+    const d = templateDays('2027-01-30', '10:00', '13:00', { days: 3, kind: 'CAMP', dayGoals: [{ en: '', ar: 'سكراتش' }, { en: 'Robot', ar: '' }] })
+    expect(d.map((x) => x.date)).toEqual(['2027-01-30', '2027-01-31', '2027-02-01'])
+    expect(d.map((x) => x.isShow)).toEqual([false, false, true])
+    expect(d[0].plan?.goal).toBe('سكراتش')
+    expect(d[1].plan?.goal).toBe('Robot')
+    expect(d[2].plan).toBeUndefined()
+    expect(templateDays('2027-01-30', '10:00', '13:00', { days: 1, kind: 'CAMP', dayGoals: [] })).toEqual([{ date: '2027-01-30', start: '10:00', end: '13:00', isShow: false }])
+    expect(templateDays('2027-01-30', '10:00', '13:00', { days: 2, kind: 'WORKSHOP', dayGoals: [] }).some((x) => x.isShow)).toBe(false)
+  })
+})

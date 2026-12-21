@@ -226,6 +226,7 @@ export async function saveGuestNote(user: Who, eventId: string, attendeeId: stri
       ...(v.note || v.video ? { noteById: user.id } : {}),
     },
   })
+  if (v.addPhoto || v.removePhotos) await (await import('./album')).syncStudentAlbum(attendeeId, user.id, user.role)
   return { photos: photos.length }
 }
 

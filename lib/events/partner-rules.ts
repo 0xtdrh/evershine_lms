@@ -130,6 +130,20 @@ export function partnerScore(f: ScoreFacts): number | null {
   return Math.max(0, Math.min(100, Math.round(base - f.lateStatements * 10 - f.cancelled * 10)))
 }
 
+/** S1401: why the score is what it is, in the team's words (+ up, − down, · a fact). */
+export function scoreWhy(f: ScoreFacts): { sign: '+' | '-' | '·'; en: string; ar: string }[] {
+  if (!f.events) return []
+  const out: { sign: '+' | '-' | '·'; en: string; ar: string }[] = []
+  if (f.ratings.length) {
+    const avg = Math.round((f.ratings.reduce((s, n) => s + n, 0) / f.ratings.length) * 10) / 10
+    out.push({ sign: avg >= 4 ? '+' : avg < 3 ? '-' : '·', en: `Our rating ${avg}/5 after ${f.ratings.length} event(s)`, ar: `تقييمنا ${avg} من 5 بعد ${f.ratings.length} فعالية` })
+  } else out.push({ sign: '·', en: 'Not rated by us yet (starts from 70)', ar: 'لسه ماقيّمناهوش (بيبدأ من 70)' })
+  if (f.lateStatements) out.push({ sign: '-', en: `${f.lateStatements} statement(s) unpaid for over a month (−10 each)`, ar: `${f.lateStatements} كشف حساب متأخر أكتر من شهر (−10 لكل واحد)` })
+  if (f.cancelled) out.push({ sign: '-', en: `${f.cancelled} cancelled event(s) (−10 each)`, ar: `${f.cancelled} فعالية اتلغت (−10 لكل واحدة)` })
+  if (f.brought) out.push({ sign: '+', en: `Brought ${f.brought} child(ren) who came`, ar: `جاب ${f.brought} طفل حضروا` })
+  return out
+}
+
 // ── the places directory (S1246) ────────────────────────────────────────────
 
 export const freeTimeSchema = z.object({ day: z.number().int().min(0).max(6), from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).refine((x) => x.to > x.from, { message: 'The end must be after the start · النهاية لازم تبقى بعد البداية' })
@@ -144,6 +158,17 @@ export function placeIsFree(times: FreeTime[], weekday: number, start: string, e
 export function clashes(sessions: { name: string; time: string; minutes?: number | null }[], start: string, end: string) {
   const m = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5))
   return sessions.filter((s) => m(s.time) < m(end) && m(s.time) + (s.minutes || 90) > m(start))
+}
+
+/** S1398: the starts worth trying on one weekday — inside the place's free times when it has them, else the usual event times. */
+export function candidateStarts(times: FreeTime[], weekday: number, minutes: number, usual = ['10:00', '13:00', '16:00', '18:00']): { start: string; end: string }[] {
+  const m = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5))
+  const hhmm = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
+  const len = Math.max(30, Math.min(12 * 60, Math.round(minutes)))
+  const starts = times.length
+    ? times.filter((x) => x.day === weekday).flatMap((x) => { const out: number[] = []; for (let s = m(x.from); s + len <= m(x.to) && out.length < 4; s += 120) out.push(s); return out })
+    : usual.map(m)
+  return [...new Set(starts)].filter((s) => s + len <= 23 * 60 + 59).sort((a, b) => a - b).map((s) => ({ start: hhmm(s), end: hhmm(s + len) }))
 }
 
 // ── from outside: a proposal (S1235) and the sign-up link (S1250) ───────────

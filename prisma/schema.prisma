@@ -8400,6 +8400,8 @@ model Event {
   campusId      String?   @db.VarChar(40)
   address       String?   @db.VarChar(300)
   onlineUrl     String?   @db.VarChar(500)
+  /// S1406: the show day watched from home (an unlisted YouTube / Meet link): booked families only, on the show day
+  showLiveUrl   String?   @db.VarChar(500)
   /// OURS | FAMILIES | ANYONE
   audience      String    @default("ANYONE") @db.VarChar(10)
   ageFrom       Int?
@@ -8594,6 +8596,9 @@ model EventBooking {
   partnerOk     Boolean?
   /// S1288: «how was it?» was asked an hour after the end (once)
   rateAskedAt   DateTime?
+  /// S1402 / S1403: the seats paid from a pass or a gift ticket (EventPass id) and how many of its uses this booking took
+  passId        String?   @db.VarChar(40)
+  passUses      Int       @default(0)
 
   event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   attendees EventAttendee[]
@@ -9032,5 +9037,46 @@ model EventPartnerInvite {
   createdById String    @db.VarChar(40)
   createdAt   DateTime  @default(now())
 
+  @@index([status])
+}
+
+/// S1402 / S1403 (owner 20/12): a family's events pass (PASS: N events bought at once, any event, until validUntil) or a gift
+/// ticket (GIFT: one seat of one event, bought by a family for another child; the link /e/gift/<token> gives it to the other
+/// family = holderGuardianId). Paid by its own invoice (notes EVENT_PASS:<id>, the wallet pays first); usable once the invoice is
+/// paid. Each booking that uses it keeps passId + passUses; a cancelled booking before the event gives the uses back.
+model EventPass {
+  id               String    @id @default(cuid())
+  /// PASS | GIFT
+  kind             String    @db.VarChar(5)
+  ownerGuardianId  String    @db.VarChar(40)
+  /// who books with it: the owner for a pass, the family that opened the gift link
+  holderGuardianId String?   @db.VarChar(40)
+  /// a gift's event (a pass is for any event)
+  eventId          String?   @db.VarChar(40)
+  /// the package as it was sold (its name), and what it covers
+  packKey          String?   @db.VarChar(12)
+  nameAr           String    @db.VarChar(120)
+  nameEn           String    @db.VarChar(120)
+  count            Int
+  used             Int       @default(0)
+  price            Decimal   @db.Decimal(10, 2)
+  /// a child's ticket it covers at most (null = any price)
+  maxTicket        Decimal?  @db.Decimal(10, 2)
+  validUntil       String    @db.VarChar(10)
+  /// WAITING (invoice not paid) | ACTIVE | USED | EXPIRED | CANCELLED
+  status           String    @default("WAITING") @db.VarChar(9)
+  invoiceId        String?   @db.VarChar(40)
+  /// a gift: sha256 of the link's token, the child it is for (first name only) and the buyer's word
+  tokenHash        String?   @unique @db.VarChar(64)
+  forName          String?   @db.VarChar(60)
+  message          String?   @db.VarChar(300)
+  claimedAt        DateTime?
+  remindedAt       DateTime?
+  createdById      String?   @db.VarChar(40)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([ownerGuardianId])
+  @@index([holderGuardianId])
   @@index([status])
 }

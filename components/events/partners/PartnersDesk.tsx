@@ -11,6 +11,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
+import { browserLang } from '@/lib/i18n/api-messages'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,7 +27,8 @@ import { roleText } from './PartnersPanel'
 type Two = { en: string; ar: string }
 interface Proposal { id: string; partner: string; partnerId: string; phone: string | null; campusId: string | null; template: Two | null; title: string; date: string | null; children: number | null; idea: string | null; status: string; reply: string | null; eventId: string | null }
 interface Invite { id: string; name: string; roles: EventPartnerRole[]; status: string; data: { name: string; contactName: string; phone: string; email?: string | null; address?: string | null; note?: string | null } | null; hasLogo: boolean; event: Two | null; partnerId: string | null }
-interface Rank { id: string; name: string; logo: string | null; events: number; coming: number; brought: number; score: number | null }
+interface Why { sign: '+' | '-' | '·'; en: string; ar: string }
+interface Rank { id: string; name: string; logo: string | null; events: number; coming: number; brought: number; score: number | null; why: Why[] }
 interface Desk { proposals: Proposal[]; invites: Invite[]; ranking: Rank[]; packs: SponsorPack[] | null; boss: boolean }
 interface Venue { id: string; name: string; kind: string; address: string | null; eventSeats: number | null; eventTools: string | null; freeTimes: FreeTime[]; events: number }
 
@@ -91,7 +93,7 @@ export function PartnersDesk({ onOpen }: { onOpen: (eventId: string) => void }) 
         {!d.ranking.length && <p className="text-sm text-slate-500">{L('Open an event › Partners to add the first one.', 'افتح فعالية › تاب «الشركا» وضيف أول واحد.')}</p>}
         {d.ranking.map((r) => (
           <a key={r.id} href={`/dashboard/partners/${r.id}?tab=events`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm hover:bg-indigo-50">
-            <span className="min-w-0"><b className="block truncate text-slate-900">{r.name}</b><span className="text-xs text-slate-500">{L(`${r.events} events done`, `${r.events} فعالية خلصت`)}{r.coming ? L(` · ${r.coming} coming`, ` · ${r.coming} جاية`) : ''} · {L(`brought ${r.brought}`, `جاب ${arCount(r.brought, AR_NOUN.child)}`)}</span></span>
+            <span className="min-w-0"><b className="block truncate text-slate-900">{r.name}</b><span className="text-xs text-slate-500">{L(`${r.events} events done`, `${r.events} فعالية خلصت`)}{r.coming ? L(` · ${r.coming} coming`, ` · ${r.coming} جاية`) : ''} · {L(`brought ${r.brought}`, `جاب ${arCount(r.brought, AR_NOUN.child)}`)}</span>{r.why.length > 0 && <span className="mt-0.5 block text-[11px] text-slate-500">{r.why.map((w) => `${w.sign === '·' ? '' : w.sign + ' '}${L(w.en, w.ar)}`).join(' · ')}</span>}</span>
             <span className={`shrink-0 text-lg font-bold ${r.score === null ? 'text-slate-400' : r.score >= 75 ? 'text-emerald-700' : r.score >= 50 ? 'text-amber-700' : 'text-rose-700'}`}>{r.score ?? '—'}</span>
           </a>
         ))}
@@ -111,10 +113,17 @@ function AcceptDialog({ p, venues, busy, onClose, onSend }: { p: Proposal; venue
   const [v, setV] = useState({ date: p.date ?? '', start: '17:00', end: '19:00', campusId: p.campusId ?? '', address: '', reply: '' })
   const set = (x: Partial<typeof v>) => setV({ ...v, ...x })
   const ready = v.date && v.start && v.end > v.start && (v.campusId || v.address.trim())
+  // S1398: free days and times at the chosen place
+  const { data: sug } = useQuery({ queryKey: ['event-proposal-times', p.id, v.campusId], queryFn: () => fetchApi<{ minutes: number; times: { date: string; start: string; end: string }[] }>(`/api/events/partners?times=${p.id}&campusId=${encodeURIComponent(v.campusId)}`) })
+  const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(browserLang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{p.title}</DialogTitle></DialogHeader>
+        {sug && sug.times.length > 0 && <div className="space-y-1">
+          <span className={lab}>{L(v.campusId ? 'Free at this place (no groups, no other event)' : 'Suggested times', v.campusId ? 'فاضي في المكان ده (من غير جروبات ولا فعالية تانية)' : 'مواعيد مقترحة')}</span>
+          <div className="flex flex-wrap gap-1.5">{sug.times.map((x) => { const on = v.date === x.date && v.start === x.start; return <button key={`${x.date}${x.start}`} type="button" onClick={() => set({ date: x.date, start: x.start, end: x.end })} className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 text-slate-700 hover:border-indigo-300'}`}>{dm(x.date)} · {x.start}</button> })}</div>
+        </div>}
         <div className="grid grid-cols-2 gap-2">
           <div className="col-span-2"><span className={lab}>{L('Day', 'اليوم')}</span><DateInput value={v.date} onChange={(e) => set({ date: e.target.value })} /></div>
           <label className="block"><span className={lab}>{L('From', 'من')}</span><Input type="time" className="h-11" value={v.start} onChange={(e) => set({ start: e.target.value })} /></label>

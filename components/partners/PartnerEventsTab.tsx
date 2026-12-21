@@ -16,7 +16,7 @@ import { balanceText, roleText } from '@/components/events/partners/PartnersPane
 import { LOGO_MAX, type EventPartnerRole } from '@/lib/events/partner-rules'
 
 interface File_ {
-  logo: string | null; score: number | null
+  logo: string | null; score: number | null; why: { sign: '+' | '-' | '·'; en: string; ar: string }[]
   events: { id: string; title: { en: string; ar: string }; date: string | null; status: string; roles: EventPartnerRole[]; brought: number; booked: number; came: number; balance: number | null; statement: string | null; ourRating: number | null; theirRating: number | null; theirNote: string | null }[]
 }
 
@@ -49,6 +49,7 @@ export function PartnerEventsTab({ partnerId, canEdit }: { partnerId: string; ca
           {canEdit && <div className="flex gap-2"><input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} /><Button size="sm" variant="outline" disabled={logo.isPending} onClick={() => pick.current?.click()}><ImagePlus className="me-1 h-4 w-4" /> {d.logo ? L('Change it', 'غيّره') : L('Add the logo', 'ضيف اللوجو')}</Button>{d.logo && <Button size="sm" variant="ghost" className="text-rose-700" onClick={async () => { if (await ask(L('Remove the logo?', 'تشيل اللوجو؟'), { danger: true })) logo.mutate(null) }}>{L('Remove', 'شيله')}</Button>}</div>}
         </div>
         {d.score !== null && <div className="text-center"><p className="text-3xl font-bold text-slate-900">{d.score}</p><p className="text-xs text-slate-500">{L('our score (they do not see it)', 'درجتنا (هو مش بيشوفها)')}</p></div>}
+        {d.score !== null && d.why.length > 0 && <ul className="w-full space-y-0.5 text-xs">{d.why.map((w, i) => <li key={i} className={w.sign === '+' ? 'text-emerald-700' : w.sign === '-' ? 'text-rose-700' : 'text-slate-600'}>{w.sign === '·' ? '•' : w.sign} {L(w.en, w.ar)}</li>)}</ul>}
       </section>
       {!d.events.length && <ListEmpty icon={PartyPopper} title={L('No events with it yet', 'مفيش فعاليات معاه لسه')} hint={L('Open an event › Partners and add it.', 'افتح فعالية › تاب «الشركا» وضيفه.')} />}
       {d.events.map((e) => (

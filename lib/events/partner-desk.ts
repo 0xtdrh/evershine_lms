@@ -12,7 +12,7 @@ import { checkPermission } from '@/lib/rbac'
 import { allowsCampus, loadPlaces, type Who } from '@/lib/places/server'
 import { EventsError, createEvent, dayLine, eventFor, firstDay } from './engine'
 import { logosOf, partnerSettings, shareFacts, tellPartner } from './partners'
-import { LOGO_MAX, clashes, eventShare, freeTimesOf, inviteSchema, logoMime, partnerScore, piecesOf, placeIsFree, rolesOf, signUpSchema, venueSchema } from './partner-rules'
+import { LOGO_MAX, candidateStarts, clashes, eventShare, freeTimesOf, inviteSchema, logoMime, partnerScore, scoreWhy, piecesOf, placeIsFree, rolesOf, signUpSchema, venueSchema } from './partner-rules'
 
 const num = (v: unknown) => Number(v ?? 0)
 const DAY = 86_400_000
@@ -211,6 +211,42 @@ export async function checkVenue(user: Who, input: unknown) {
   return out
 }
 
+/** S1398: free days and times for a partner's proposal at one place (or anywhere when none): no group, no other event,
+ *  inside the place's free times; from the day it asked for (or in 3 days) for 3 weeks. At most 6. */
+export async function suggestTimes(user: Who, proposalId: string, campusId?: string | null) {
+  office(user)
+  const r = await prisma.eventProposal.findUnique({ where: { id: proposalId }, select: { date: true, templateId: true } })
+  if (!r) throw new EventsError('NOT_FOUND', 'Request not found · الطلب مش موجود', 404)
+  let minutes = 120
+  if (r.templateId) {
+    const t = await prisma.eventTemplate.findUnique({ where: { id: r.templateId }, select: { body: true } })
+    const { bandsOf, minutesOf } = await import('./template-rules')
+    const pieces = ((t?.body as { pieces?: never[] } | null)?.pieces ?? []) as Parameters<typeof minutesOf>[0]
+    if (pieces.length) minutes = Math.max(30, ...bandsOf(pieces).map((b) => minutesOf(pieces, b as never)))
+  }
+  if (campusId) await placeOf(user, campusId)
+  const c = campusId ? await prisma.campus.findUnique({ where: { id: campusId }, select: { freeTimes: true } }) : null
+  const free = freeTimesOf(c?.freeTimes)
+  const groups = campusId ? await prisma.classSection.findMany({ where: { campusId, status: 'ACTIVE', kind: { not: 'RECORDED' } }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true } }) : []
+  const { slotsOnDate } = await import('@/lib/groups/calendar-exceptions')
+  const today = cairoToday()
+  const plus = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
+  const from = r.date && r.date > today ? r.date : plus(today, 3)
+  const dates = Array.from({ length: 21 }, (_, i) => plus(from, i))
+  const others = campusId ? await prisma.event.findMany({ where: { campusId, status: { in: ['DRAFT', 'PUBLISHED'] }, days: { some: { date: { in: dates } } } }, select: { days: { select: { date: true, start: true, end: true } } } }) : []
+  const out: { date: string; start: string; end: string }[] = []
+  for (const date of dates) {
+    const tries = candidateStarts(free, new Date(`${date}T12:00:00Z`).getUTCDay(), minutes)
+    if (!tries.length) continue
+    const slots = groups.length ? await slotsOnDate(groups as never, date) : new Map()
+    const sessions = groups.flatMap((g) => ((slots.get(g.id) ?? []) as { time: string }[]).map((s) => ({ name: g.className, time: s.time })))
+    const ok = tries.find((x) => !clashes(sessions, x.start, x.end).length && !others.some((o) => o.days.some((d) => d.date === date && d.start < x.end && d.end > x.start)))
+    if (ok) out.push({ date, ...ok })
+    if (out.length >= 6) break
+  }
+  return { minutes, times: out }
+}
+
 // ── the partner's file and score ────────────────────────────────────────────
 
 /** One partner's events: what it did, brought and earned (the partner page); `money` only for who sees the partners' money. */
@@ -226,16 +262,20 @@ export async function partnerFile(partnerId: string, money: boolean) {
       ourRating: r.ourRating, theirRating: r.theirRating, theirNote: r.theirNote,
     })
   }
-  return { logo: (await logosOf([partnerId])).get(partnerId) ?? null, events, score: (await scores([partnerId])).get(partnerId) ?? null }
+  return { logo: (await logosOf([partnerId])).get(partnerId) ?? null, events, ...((await scores([partnerId])).get(partnerId) ?? { score: null, why: [], brought: 0 }) }
 }
 async function scores(ids: string[]) {
   const rows = await prisma.eventPartner.findMany({ where: { partnerId: { in: ids } }, select: { partnerId: true, ourRating: true, eventId: true, event: { select: { status: true } } } })
   const old = new Date(Date.now() - 30 * DAY)
   const late = await prisma.partnerStatement.groupBy({ by: ['partnerId'], where: { partnerId: { in: ids }, status: { in: ['APPROVED', 'PARTIAL'] }, totalDue: { gt: 0 }, approvedAt: { lt: old } }, _count: { _all: true } })
-  return new Map(ids.map((id) => {
+  const out = new Map<string, { score: number | null; why: ReturnType<typeof scoreWhy>; brought: number }>()
+  for (const id of ids) {
     const mine = rows.filter((r) => r.partnerId === id)
-    return [id, partnerScore({ events: mine.filter((r) => r.event.status === 'DONE').length, cancelled: mine.filter((r) => r.event.status === 'CANCELLED').length, ratings: mine.map((r) => r.ourRating).filter((x): x is number => !!x), lateStatements: late.find((l) => l.partnerId === id)?._count._all ?? 0, brought: 0 })] as const
-  }))
+    const brought = await prisma.eventAttendee.count({ where: { kind: 'CHILD', checkins: { some: {} }, booking: { status: 'CONFIRMED', channel: { startsWith: `PARTNER:${id}` } } } })
+    const f = { events: mine.filter((r) => r.event.status === 'DONE').length, cancelled: mine.filter((r) => r.event.status === 'CANCELLED').length, ratings: mine.map((r) => r.ourRating).filter((x): x is number => !!x), lateStatements: late.find((l) => l.partnerId === id)?._count._all ?? 0, brought }
+    out.set(id, { score: partnerScore(f), why: scoreWhy(f), brought })
+  }
+  return out
 }
 /** S1249: for our team only; a partner never sees it. */
 export async function ranking(user: Who) {
@@ -245,8 +285,9 @@ export async function ranking(user: Who) {
   const [partners, score, logos] = await Promise.all([prisma.partner.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }), scores(ids), logosOf(ids)])
   const out = []
   for (const id of ids) {
-    const brought = await prisma.eventAttendee.count({ where: { kind: 'CHILD', checkins: { some: {} }, booking: { status: 'CONFIRMED', channel: { startsWith: `PARTNER:${id}` } } } })
-    out.push({ id, name: partners.find((p) => p.id === id)?.name ?? '—', logo: logos.get(id) ?? null, events: rows.filter((r) => r.partnerId === id && r.event.status === 'DONE').length, coming: rows.filter((r) => r.partnerId === id && r.event.status === 'PUBLISHED').length, brought, score: score.get(id) ?? null })
+    const s = score.get(id)
+    const brought = s?.brought ?? 0
+    out.push({ id, name: partners.find((p) => p.id === id)?.name ?? '—', logo: logos.get(id) ?? null, events: rows.filter((r) => r.partnerId === id && r.event.status === 'DONE').length, coming: rows.filter((r) => r.partnerId === id && r.event.status === 'PUBLISHED').length, brought, score: s?.score ?? null, why: s?.why ?? [] })
   }
   return out.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.brought - a.brought)
 }

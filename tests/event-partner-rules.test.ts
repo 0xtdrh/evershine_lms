@@ -82,3 +82,28 @@ describe('score, places, settings, files', () => {
     expect(signUpSchema.safeParse({ name: 'مكتبة', contactName: 'سارة', phone: '01000000000', email: '' }).success).toBe(true)
   })
 })
+
+describe('S1401: why the score is what it is', () => {
+  it('says the rating, the late statements, the cancelled events and who came', async () => {
+    const { scoreWhy } = await import('@/lib/events/partner-rules')
+    expect(scoreWhy({ events: 0, cancelled: 0, ratings: [], lateStatements: 0, brought: 0 })).toEqual([])
+    const w = scoreWhy({ events: 3, cancelled: 1, ratings: [5, 4], lateStatements: 2, brought: 12 })
+    expect(w.map((x) => x.sign)).toEqual(['+', '-', '-', '+'])
+    expect(w[0].ar).toContain('4.5')
+    expect(w[3].ar).toContain('12')
+    expect(scoreWhy({ events: 1, cancelled: 0, ratings: [], lateStatements: 0, brought: 0 })[0].ar).toContain('70')
+  })
+})
+
+describe('S1398: the times worth trying', () => {
+  it('uses the place\'s free times, else the usual times; never past midnight', async () => {
+    const { candidateStarts } = await import('@/lib/events/partner-rules')
+    expect(candidateStarts([], 3, 120).map((x) => x.start)).toEqual(['10:00', '13:00', '16:00', '18:00'])
+    expect(candidateStarts([], 3, 120)[0].end).toBe('12:00')
+    const free = [{ day: 5, from: '09:00', to: '14:00' }, { day: 6, from: '10:00', to: '12:00' }]
+    expect(candidateStarts(free, 5, 120).map((x) => x.start)).toEqual(['09:00', '11:00'])
+    expect(candidateStarts(free, 6, 180)).toEqual([])
+    expect(candidateStarts(free, 1, 60)).toEqual([])
+    expect(candidateStarts([], 3, 8 * 60).map((x) => x.start)).toEqual(['10:00', '13:00'])
+  })
+})

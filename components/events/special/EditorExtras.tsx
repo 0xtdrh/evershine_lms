@@ -64,6 +64,9 @@ export function TicketFields({ value, set }: { value?: Tickets | null; set: (t: 
         <NumField label={L('Brothers: each other child off %', 'الإخوات: خصم الطفل التاني وما بعده %')} value={v.siblingPct} max={100} set={(siblingPct) => set({ ...v, siblingPct })} placeholder="—" />
         <NumField label={L('Group: from how many children', 'المجموعة: من كام طفل')} value={v.groupMin} max={50} set={(groupMin) => set({ ...v, groupMin })} placeholder="—" />
         <NumField label={L('Group: off %', 'المجموعة: خصم %')} value={v.groupPct} max={100} set={(groupPct) => set({ ...v, groupPct })} placeholder="—" />
+        <label className="block"><span className={lab}>{L('Pay in parts (camps)', 'الدفع على أجزاء (المعسكرات)')}</span><select className="h-10 w-full rounded-md border border-slate-200 bg-white px-2 text-sm" value={v.parts ?? ''} onChange={(e) => set({ ...v, parts: e.target.value ? Number(e.target.value) : null })}><option value="">{L('No, all at once', 'لأ، مرة واحدة')}</option><option value="2">{L('2 parts', 'جزئين')}</option><option value="3">{L('3 parts', '3 أجزاء')}</option></select></label>
+        {!!v.parts && <NumField label={L('Parts only from (EGP)', 'الأجزاء من مبلغ (ج)')} value={v.partsFrom} max={1000000} set={(partsFrom) => set({ ...v, partsFrom })} placeholder="—" />}
+        {!!v.parts && <NumField label={L('Last part: days before', 'آخر جزء: قبلها بكام يوم')} value={v.lastDays} max={30} set={(lastDays) => set({ ...v, lastDays })} placeholder="3" />}
         <NumField label={L('Free scholarship seats', 'أماكن منحة مجانية')} value={v.grants} max={500} set={(grants) => set({ ...v, grants })} placeholder="—" />
         {!!v.grants && <label className="col-span-2 block"><span className={lab}>{L('Paid by (optional)', 'على حساب مين (اختياري)')}</span><Input value={v.grantBy ?? ''} maxLength={120} onChange={(e) => set({ ...v, grantBy: e.target.value || null })} /></label>}
       </div>
