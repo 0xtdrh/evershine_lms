@@ -296,7 +296,7 @@ export default function StudentsListPage() {
             ...(canBulk ? [{ key: 'pick', compact: true, hideInPanel: true, header: (
               <button type="button" data-testid="students-pick-all" aria-label={L('Tick all', 'علّم على الكل')} onClick={() => setPicked((p) => p.size >= (students?.length ?? 0) ? new Set() : new Set((students ?? []).map((x) => x.id)))}
                 className={`h-5 w-5 rounded border ${picked.size && picked.size >= (students?.length ?? 0) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'} text-[11px] leading-none`}>{picked.size && picked.size >= (students?.length ?? 0) ? '✓' : ''}</button>
-            ), cell: (student: { id: string }) => (
+            ), cell: (student: (typeof students)[number]) => (
               <button type="button" data-testid="students-pick" aria-pressed={picked.has(student.id)} aria-label={L('Tick', 'علّم')} onClick={() => togglePick(student.id)}
                 className={`h-5 w-5 rounded border ${picked.has(student.id) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'} text-[11px] leading-none`}>{picked.has(student.id) ? '✓' : ''}</button>
             ) }] : []),

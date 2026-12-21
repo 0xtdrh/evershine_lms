@@ -23,7 +23,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!(await rateLimit(`att-help:${id}:${v.data.code}`, 1, 20 * HOUR)).ok) return successResponse({ sent: false, already: true })
   const g = await prisma.classSection.findUnique({ where: { id }, select: { className: true, campusId: true } })
   if (!g) return errors.notFound('Group')
-  const who = `${t.firstName ?? ''} ${t.lastName ?? ''}`.trim()
+  const tn = await prisma.teacher.findUnique({ where: { id: t.id }, select: { firstName: true, lastName: true } })
+  const who = `${tn?.firstName ?? ''} ${tn?.lastName ?? ''}`.trim()
   const why = v.data.code === 'CYCLE_FULL' ? { en: 'the month is complete (move it to next month)', ar: 'الشهر خلص (انقله للشهر الجاي)' } : { en: 'the group has not started (below its minimum)', ar: 'الجروب لسه مابدأش (أقل من الحد الأدنى)' }
   const to = [...new Set([...(await managerUserIds(g.campusId)), ...(await placeDeskUserIds(g.campusId))])]
   await notifyUsers(to, 'GROUP_ATTENDANCE_HELP', {
