@@ -14,7 +14,7 @@ async function view() {
     prisma.testDef.findMany({ where: { status: 'PUBLISHED' }, select: { slug: true, titleAr: true, titleEn: true }, take: 50 }),
   ])
   const { publicCatalog } = await import('@/lib/site/courses-store')
-  return { company: store.company, layers: store.campuses, defaults: DEFAULT_GO, places: campuses, users: users.map((u) => ({ id: u.id, name: u.displayName || u.email })), tests: tests.map((t) => ({ slug: t.slug, title: t.titleAr || t.titleEn })), courses: (await publicCatalog()).map((c) => ({ slug: c.slug, title: c.title })) }
+  return { company: store.company, layers: store.campuses, defaults: DEFAULT_GO, places: campuses, users: users.map((u) => ({ id: u.id, name: u.displayName || u.email })), tests: tests.map((t) => ({ slug: t.slug, title: t.titleAr || t.titleEn })), courses: (await publicCatalog()).map((c) => ({ slug: c.slug, title: c.title.ar || c.title.en || c.slug })) }
 }
 
 export async function GET() {

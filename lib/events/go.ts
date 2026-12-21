@@ -366,6 +366,7 @@ export async function bookGo(guardianId: string, v: { ids: string[]; groupId?: s
     const { s } = await goSettingsFor(e?.campusId ?? null, e?.goOffer)
     const ch = await choicesFor(g, r, s)
     if (!ch.person || !ch.slug) throw new EventsError('NO_PERSON', 'Add the child to your family first · ضيف الطفل لعيلتك الأول', 409)
+    if (ch.fit !== 'OK') throw new EventsError(ch.fit, ch.fit === 'ENROLLED' ? 'Already learning this course · بيتعلّم الكورس ده بالفعل' : 'No course suits this child here — we will call you · مفيش كورس مناسب للطفل هنا، هنكلّمكم', 409)
     const grp = v.groupId ? ch.groups.find((x) => x.id === v.groupId) : null
     if (v.groupId && !grp) throw new EventsError('NO_GROUP', 'This group is not free for this child any more · الجروب ده مبقاش متاح للطفل ده', 409)
     const code = r.code && r.until && today <= r.until ? r.code : null
@@ -499,7 +500,7 @@ export async function goPanel(user: Who, eventId: string) {
   return {
     on: goIsOn(s, e.kind, on), ownSwitch: on, kind: e.kind, closed: e.status === 'DONE',
     settings: s, layers: { company: st.company, campus: e.campusId ? st.campuses[e.campusId] ?? {} : {}, event: cleanLayer(own) },
-    courses: catalog.map((c) => ({ slug: c.slug, title: c.title })), levels, tests: tests.map((t) => ({ slug: t.slug, title: t.titleAr || t.titleEn, kind: t.kind })),
+    courses: catalog.map((c) => ({ slug: c.slug, title: c.title.ar || c.title.en || c.slug })), levels, tests: tests.map((t) => ({ slug: t.slug, title: t.titleAr || t.titleEn, kind: t.kind })),
     offerText: offerText(s.offer, null, true),
     children: kids.map((k) => {
       const o = offers.get(k.id)

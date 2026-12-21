@@ -167,6 +167,7 @@ export function offerText(s: GoSettings['offer'], until: string | null, ar: bool
   if (s.kind === 'NONE' || (s.kind !== 'TRIAL' && !(s.value > 0))) return ''
   if (s.kind === 'TRIAL') return ar ? `وحصة تجريبية مجانًا قبل ما تقرروا${day ? ` (لحد ${day})` : ''}.` : `A free trial session before you decide${day ? ` (until ${day})` : ''}.`
   const v = s.kind === 'PERCENT' ? `${s.value}%` : `${s.value} ${ar ? 'جنيه' : 'EGP'}`
+  if (!day) return ar ? `خصم ${v} ${months} لو حجزتوا خلال ${s.validDays} يوم.` : `${v} off ${months} if you book within ${s.validDays} days.`
   return ar ? `خصم ${v} ${months} لو حجزتوا لحد ${day}.` : `${v} off ${months} if you book by ${day}.`
 }
 
@@ -174,7 +175,7 @@ export function offerText(s: GoSettings['offer'], until: string | null, ar: bool
 export const fillGo = (text: string, v: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m))
 
 /** Names of brothers in one message: «أحمد ومريم» / «Ahmed and Mariam». */
-export const namesOf = (names: string[], ar: boolean) => (names.length < 2 ? names[0] ?? '' : `${names.slice(0, -1).join(ar ? '، ' : ', ')}${ar ? ' و' : ' and '}${names[names.length - 1]}`)
+export const namesOf = (list: string[], ar: boolean, names = [...new Set(list)]) => (names.length < 2 ? names[0] ?? '' : `${names.slice(0, -1).join(ar ? '، ' : ', ')}${ar ? ' و' : ' and '}${names[names.length - 1]}`)
 
 export type GoRow = { status: string; reason: string | null; sentAt: Date | null; openedAt: Date | null; testedAt: Date | null; bookedAt: Date | null; paid: boolean; kept: boolean | null }
 /** S1622 + S1624 + S1626: the numbers of one camp. */
