@@ -7980,12 +7980,19 @@ TB2=$(twkid "$TWJ2" Second Othername "$TWY-06-06"); TWB2=$(twbook "$TWJ2" $TB2);
 check "X01: the mother writes and books the brother first, then the father books his own copy → still one student of the two" "$TWB2/$([ "$(sid $TG1 Second)" = "$(sid $TG2 Second)" ] && echo same)/$(M "SELECT COUNT(*) FROM Student WHERE firstName='Second' AND lastName IN ('Twintest','Othername')")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE firstName='Second' AND guardianId IN ('$TG1','$TG2') AND studentId IS NULL")" "True/same/1/0"
 TK3=$(twkid "$TWJ3" Twinzed Twintest "$TWY-04-04")
 check "X01: never a second mother: an aunt with the same child is refused, and nothing of hers changes" "$(api POST /api/family-accounts/$TG3/twins "{\"memberId\":\"$TK3\",\"studentId\":\"$TS1\"}" | jq_ "d['error']['code']")/$(M "SELECT COUNT(*) FROM FamilyMember WHERE id='$TK3'")" "ROLE_TAKEN/1"
+TWN="\"memberId\":\"$TK3\",\"studentId\":\"$TS1\",\"same\":false"; tw3n() { api GET /api/family-accounts/$TG3/twins | jq_ "len(d['data'])"; }
+check "S1394: «not the same child» hides the question for good, «undo» brings it back; a parent cannot answer it" "$(tw3n)/$(twf "$TWJ3" POST /api/family-accounts/$TG3/twins "{$TWN}" | jq_ "d['success']")/$(api POST /api/family-accounts/$TG3/twins "{$TWN}" | jq_ "d['success']")/$(tw3n)/$(api POST /api/family-accounts/$TG3/twins "{$TWN,\"undo\":true}" | jq_ "d['success']")/$(tw3n)" "1/False/True/0/True/1"
 rm -f /d/tn-e2e-tw1.txt /d/tn-e2e-tw2.txt
-echo "== 154. 20/12: a receipt waiting on an invoice paid another way is counted nowhere"
-PPI=$(M "SELECT id FROM FeeInvoice WHERE status='PAID' LIMIT 1")
-if [ -n "$PPI" ]; then PPS=$(M "SELECT IFNULL(proofStatus,'') FROM FeeInvoice WHERE id='$PPI'"); M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='x' WHERE id='$PPI'"
-check "the invoices list filtered by «receipts to check» leaves out an invoice already paid" "$(api GET /api/fees?proofStatus=PENDING | jq_ "('$PPI' in json.dumps(d))")" "False"
-M "UPDATE FeeInvoice SET proofStatus=NULLIF('$PPS',''), proofUrl=NULL WHERE id='$PPI'"; fi
+echo "== 154. S1393 (owner 20/12): a receipt is waiting but its invoice was paid another way → «paid twice?»: wallet, or closed"
+PPI=$(M "SELECT id FROM FeeInvoice WHERE status='PAID' ORDER BY createdAt LIMIT 1"); PPU="https://res.cloudinary.com/e2e/image/upload/twice.png"
+if [ -n "$PPI" ]; then PPST=$(M "SELECT studentId FROM FeeInvoice WHERE id='$PPI'"); pprs() { M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='$PPU' WHERE id='$PPI'"; }; pprs
+ppa() { api PATCH /api/accountant/fees/invoices/$PPI/proof "{\"action\":\"$1\",\"seenProofUrl\":\"$PPU\"${2:+,\"paidAmount\":$2}}"; }
+check "S1393: the list, the number and the filter all show it; a normal approval is refused; «twice» needs the amount; a parent is refused" "$(api GET /api/accountant/fees/pending-proofs | jq_ "('$PPI' in json.dumps(d), len(d['data']))")/$(M "SELECT COUNT(*) FROM FeeInvoice WHERE proofStatus='PENDING'")/$(api GET /api/fees?proofStatus=PENDING | jq_ "('$PPI' in json.dumps(d))")/$(ppa APPROVE 100 | jq_ "d['error']['code']")/$(ppa TWICE | jq_ "d['error']['code']")/$(twf "$TWJ1" PATCH /api/accountant/fees/invoices/$PPI/proof "{\"action\":\"SAME\",\"seenProofUrl\":\"$PPU\"}" | jq_ "d['success']")" "$(M "SELECT CONCAT('(True, ',COUNT(*),')/',COUNT(*)) FROM FeeInvoice WHERE proofStatus='PENDING'")/True/CONFLICT/AMOUNT_NEEDED/False"
+PPP=$(M "SELECT paidAmount FROM FeeInvoice WHERE id='$PPI'"); ppa TWICE 123 > /d/tn-e2e-pp1.txt & ppa TWICE 123 > /d/tn-e2e-pp2.txt & sleep 6
+check "S1393: «yes, twice» pressed twice at once → one top-up of 123 in the wallet with its receipt, the invoice itself is not touched" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(status),'/',SUM(proofUrl='$PPU')) FROM WalletTopUp WHERE studentId='$PPST' AND amount=123")/$(M "SELECT COUNT(*) FROM WalletTransaction WHERE studentId='$PPST' AND type='TOPUP' AND amount=123")/$(M "SELECT CONCAT(proofStatus,'/',paidAmount='$PPP') FROM FeeInvoice WHERE id='$PPI'")" "1/APPROVED/1/1/APPROVED/1"
+pprs
+check "S1393: «no, the same payment» closes it and adds no money" "$(ppa SAME | jq_ "d['success']")/$(M "SELECT proofStatus FROM FeeInvoice WHERE id='$PPI'")/$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$PPST' AND proofUrl='$PPU'")" "True/APPROVED/1"
+rm -f /d/tn-e2e-pp1.txt /d/tn-e2e-pp2.txt; fi
 
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'

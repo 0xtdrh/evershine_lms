@@ -980,6 +980,8 @@ model FamilyMember {
   nameEn      String?  @db.VarChar(120)
   isSelf      Boolean  @default(false)
   studentId   String?  @unique
+  /// S1394 (owner 20/12): «not the same child» answers of the desk — ["s:<studentId>", "m:<memberId>"]; that pair is never asked again
+  notTwins    Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

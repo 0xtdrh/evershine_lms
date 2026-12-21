@@ -55,7 +55,7 @@ export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>
 // ─── Proof action (approve / reject) ─────────────────────────────────────────
 
 export const proofActionSchema = z.object({
-  action:     z.enum(['APPROVE', 'REJECT']),
+  action:     z.enum(['APPROVE', 'REJECT', 'TWICE', 'SAME']),
   remarks:    z.string().max(500).optional(),
   /** The amount on the receipt; needed when the parent did not write one (S1314). */
   paidAmount: z.number().positive('Paid amount must be greater than zero').max(10_000_000).optional(),

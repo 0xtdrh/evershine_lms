@@ -15,6 +15,8 @@ import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { DoubleReceipt } from '@/components/fees/DoubleReceipt'
+import { isDoubleProof } from '@/lib/fees/pending-proof'
 import { ApiError, fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { formatMoneyL as formatCurrency } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -737,7 +739,9 @@ function PaymentProofsTab() {
                     )}
 
                     {/* Action Buttons */}
-                    <div className="flex gap-2">
+                    {isDoubleProof(inv.status) ? (
+                      <DoubleReceipt key={inv.proofUrl} invoiceId={inv.id} cancelled={inv.status === 'CANCELLED'} declared={Number(inv.proofDeclaredAmount ?? 0)} proofUrl={inv.proofUrl} child={inv.student.firstName} />
+                    ) : <div className="flex gap-2">
                       <Button
                         size="sm"
                         className="flex-1 bg-green-600 hover:bg-green-700 text-white gap-1 text-xs"
@@ -762,7 +766,7 @@ function PaymentProofsTab() {
                       >
                         <X className="w-3.5 h-3.5" /> {L('Reject', 'رفض')}
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 )
               })}
