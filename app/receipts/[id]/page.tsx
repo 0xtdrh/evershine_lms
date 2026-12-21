@@ -6,6 +6,7 @@
  * ?print=1 opens the print dialog as soon as it loads.
  */
 
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -92,11 +93,10 @@ function Receipt({ id }: { id: string }) {
         <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> {L('Print', 'اطبع')} ({paper})</Button>
         {r.whatsappTo ? (
           <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
-            <a
+            <WaSend
               href={`https://wa.me/${r.whatsappTo}?text=${encodeURIComponent(r.text)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
+              studentId={r.student.id}
+              onSent={() => {
                 // Phase A: written to the student's contact log (staff only; ignored for parents).
                 fetch('/api/contact-logs', {
                   method: 'POST',
@@ -106,7 +106,7 @@ function Receipt({ id }: { id: string }) {
               }}
             >
               <MessageCircle className="mr-2 h-4 w-4" /> {L('Send on WhatsApp', 'ابعت واتساب')}
-            </a>
+            </WaSend>
           </Button>
         ) : (
           <span className="self-center text-xs text-gray-500">{L('No parent phone for WhatsApp', 'مفيش تليفون ولي أمر للواتساب')}</span>

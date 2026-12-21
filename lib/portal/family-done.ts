@@ -36,8 +36,14 @@ export async function familyDone(userId: string, childIds: string[], firstName: 
     ...rules.map((r) => ({ id: `fr-${r.id}`, uid: r.userId, studentId: r.studentId, at: r.acceptedAt, what: 'RULES' as const })),
     ...renewals.map((r) => ({ id: `fn-${r.id}`, uid: r.respondedById!, studentId: r.studentId, at: r.respondedAt!, what: (r.status === 'YES' ? 'CONTINUES' : 'STOPS') as FamilyAct['what'] })),
   ].filter((a) => shares(a.uid, a.studentId))
+  // S937 (owner 15/12): the same person accepting the rules of 3 groups the same day = ONE line «accepted the rules of 3 groups»
+  const merged: FamilyAct[] = []
+  for (const a of acts) {
+    const prev = a.what === 'RULES' ? merged.find((m) => m.what === 'RULES' && m.uid === a.uid && m.studentId === a.studentId && Math.abs(m.at.getTime() - a.at.getTime()) < 86_400_000) : undefined
+    if (prev) { prev.count = (prev.count ?? 1) + 1; if (a.at > prev.at) prev.at = a.at } else merged.push({ ...a })
+  }
 
-  return acts.map((a) => {
+  return merged.map((a) => {
     const g = who.get(a.uid)!
     const t = familyDoneLine(a, { name: g.firstName, relationship: g.relationship })
     return { kind: 'FAMILY' as const, id: a.id, studentId: a.studentId, child: firstName.get(a.studentId) ?? '', at: a.at, en: t.en, ar: t.ar, icon: '👪', href: a.what === 'RULES' || a.what === 'CONTINUES' || a.what === 'STOPS' ? '/dashboard/my-children' : '/dashboard/my-children?tab=fees' }

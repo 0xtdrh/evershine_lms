@@ -497,9 +497,13 @@ export default function TeacherAttendancePage() {
                             className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
                           >
                             <div>
-                              <p className="font-medium text-sm">
+                              {/* S31 (owner, ease item «attendance by a tap»): a tap on the name moves present → absent → late → excused */}
+                              <button type="button" data-testid="att-tap" className="flex min-h-9 items-center gap-2 text-start font-medium text-sm active:scale-[0.98] transition-transform"
+                                title={L('Tap to change: present → absent → late → excused', 'دوس على الاسم يتغيّر: حاضر ← غايب ← متأخر ← بعذر')}
+                                onClick={() => setStatusMap((m) => { const order = Object.keys(STATUS_CONFIG) as AttStatus[]; const now = m[row.studentEnrollmentId] ?? 'PRESENT'; return { ...m, [row.studentEnrollmentId]: order[(order.indexOf(now) + 1) % order.length] } })}>
+                                <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${current === 'PRESENT' ? 'bg-emerald-500' : current === 'ABSENT' ? 'bg-rose-500' : current === 'LATE' ? 'bg-amber-500' : 'bg-indigo-500'}`} aria-hidden />
                                 {row.student.firstName} {row.student.lastName}
-                              </p>
+                              </button>
                               {row.student.registrationNumber && <p className="text-xs text-gray-500" dir="ltr">{row.student.registrationNumber}</p>}
                               {row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
                               {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}

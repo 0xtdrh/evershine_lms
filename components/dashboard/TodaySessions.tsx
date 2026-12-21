@@ -15,6 +15,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { saveLastSessions } from '@/lib/db/last-seen'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 type S = { groupId: string; date: string; time: string; status: string; sessionNumber: number | null; totalSessions: number; teacherName: string | null; substitute: { name: string; confirmed: boolean } | null; teacherAbsent: boolean }
 type G = { id: string; label: string; studentCount: number; campus?: { name: string } | null }
@@ -70,7 +71,7 @@ export function TodaySessions({ teacher = false, onPick }: { teacher?: boolean; 
                 <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-4.5rem)]">
                   <span className="block truncate text-sm font-semibold text-slate-900" dir="auto">{g?.label ?? '—'}</span>
                   <span className="block truncate text-xs text-slate-500">
-                    {s.sessionNumber ? L(`session ${s.sessionNumber} of ${s.totalSessions}`, `حصة ${s.sessionNumber} من ${s.totalSessions}`) : L('first session', 'أول حصة')}
+                    {s.sessionNumber ? sessionOfLabel(s.sessionNumber, s.totalSessions) : L('first session', 'أول حصة')}
                     {g ? ` · ${L(`${g.studentCount} students`, arCount(g.studentCount, AR_NOUN.student))}` : ''}
                     {!teacher && s.teacherName ? ` · ${s.teacherName}` : ''}
                     {s.substitute ? ` · ${L('substitute', 'بديل')} ${s.substitute.name}` : s.teacherAbsent ? ` · ${L('instructor absent', 'المدرب غايب')}` : ''}

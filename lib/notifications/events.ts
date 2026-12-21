@@ -15,6 +15,7 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { QUIET_EXEMPT } from '@/lib/quiet/rules'
+import { BULK_FROM, MARKETING_EVENTS } from '@/lib/whatsapp/rules'
 import { checkPermission } from '@/lib/rbac'
 import { daysInWords } from '@/lib/dates/in-words'
 
@@ -131,6 +132,9 @@ export const NOTIFICATION_EVENTS = [
   { key: 'WAITING_CALL', label: 'Waiting list: call the family', description: 'Office: a seat is kept for a child whose family has no account, or two offers passed with no answer', audience: 'STAFF' },
   { key: 'GROUP_GATHERING', label: 'Completing a group', description: 'Parent: next month misses students — the seat is kept without an invoice, or a free seat is offered to a waiting child', audience: 'PARENT' },
   { key: 'GROUP_GATHERING_STAFF', label: 'Next month misses students', description: 'Office: a next month under its minimum, and the day its wait ends', audience: 'STAFF' },
+  { key: 'WHATSAPP_REPLY', label: 'A family replied on WhatsApp', description: 'Fix batch part د: a reply came through the WhatsApp API (the place desk)', audience: 'STAFF' },
+  { key: 'WHATSAPP_LIMIT', label: 'WhatsApp month limit almost used', description: 'Super Admin: the API messages reached the alert % of the month limit', audience: 'STAFF' },
+  { key: 'GROUP_ATTENDANCE_HELP', label: 'An instructor cannot take attendance', description: 'S32: the instructor tapped «tell the management» (group not started / month complete)', audience: 'STAFF' },
   { key: 'SCHEDULE_PERIOD', label: 'Temporary times', description: 'Parent and student: the group times for a period (sent days before + the day before), and «back to the normal times» after it (1-ج)', audience: 'PARENT' },
   { key: 'COMMUNITY_REVIEW', label: 'Community: to review', description: 'S144: a student posted a project, a question or a reply in the community — the instructor / manager reviews it', audience: 'STAFF' },
   { key: 'COMMUNITY_REPORT', label: 'Community: reported', description: 'S144: someone reported a post or a reply in the community', audience: 'STAFF' },
@@ -199,7 +203,7 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
     if (!g?.userId || g.isActive === false) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
-    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key) })
+    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', guardianId })
     return true
   } catch (err) {
     console.error('[NOTIFY_GUARDIAN]', key, err)
@@ -243,7 +247,7 @@ export async function notifyFamilies(
     }
     if (rows.length) await prisma.notification.createMany({ data: rows })
     if (whatsapp.length && isAutoWhatsAppConfigured()) {
-      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key) })
+      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', bulk: whatsapp.length > BULK_FROM })
     }
     return rows.length
   } catch (err) {

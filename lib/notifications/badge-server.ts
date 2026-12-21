@@ -23,6 +23,8 @@ export async function runBadgeSweeps(role: string): Promise<void> {
   try { await (await import('@/lib/pickup/engine')).pickupLateSweep() } catch { /* never break the badges */ }
   // S1353: the quiet hours ended — held WhatsApp messages go out, one summary per family (throttled to 5 min inside)
   try { await (await import('@/lib/quiet/engine')).quietSweep() } catch { /* never break the badges */ }
+  // fix batch part د (22/12): the WhatsApp API queue (bulk, retries, the morning after the quiet hours) — once a minute, off without keys
+  try { await (await import('@/lib/whatsapp/engine')).waQueueSweep() } catch { /* never break the badges */ }
   // R1: session reports go out N hours after the session (throttled to 2 min, sending is guarded).
   try { await (await import('@/lib/session-reports/engine')).sweepSessionReports() } catch { /* never break the badges */ }
   // 5-D: announcements published for later; six phases E: held seats (throttled 30 s).

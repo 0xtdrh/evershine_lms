@@ -9082,3 +9082,53 @@ model EventPass {
   @@index([holderGuardianId])
   @@index([status])
 }
+
+/// Fix batch part د (22/12, S1716–S1742): the WhatsApp Cloud API outbox — one row per message sent through the API
+/// (nothing is written while the keys are missing). status QUEUED | HELD | SENT | DELIVERED | READ | FAILED | MANUAL | SKIPPED.
+/// kind SERVICE (money, absence, times — always sent) | MARKETING (stops when the family wrote «إيقاف»). lib/whatsapp/*
+model WhatsAppMessage {
+  id          String    @id @default(cuid())
+  phone       String    @db.VarChar(40)
+  text        String    @db.Text
+  kind        String    @default("SERVICE") @db.VarChar(12)
+  status      String    @default("QUEUED") @db.VarChar(12)
+  bulk        Boolean   @default(false)
+  waId        String?   @unique @db.VarChar(191)
+  error       String?   @db.VarChar(300)
+  tries       Int       @default(0)
+  nextAt      DateTime?
+  studentId   String?   @db.VarChar(191)
+  guardianId  String?   @db.VarChar(191)
+  sentById    String?   @db.VarChar(191)
+  handledAt   DateTime?
+  sentAt      DateTime?
+  deliveredAt DateTime?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, nextAt])
+  @@index([createdAt])
+  @@index([phone])
+}
+
+/// A family's reply through WhatsApp (Meta webhook), tied to the guardian by phone; the place's desk handles it.
+model WhatsAppInbound {
+  id          String    @id @default(cuid())
+  waId        String    @unique @db.VarChar(191)
+  phone       String    @db.VarChar(40)
+  text        String    @db.Text
+  guardianId  String?   @db.VarChar(191)
+  campusId    String?   @db.VarChar(191)
+  handledAt   DateTime?
+  handledById String?   @db.VarChar(191)
+  createdAt   DateTime  @default(now())
+
+  @@index([handledAt, createdAt])
+  @@index([phone])
+}
+
+/// A phone that wrote «إيقاف / STOP»: no MARKETING messages (service ones still go). Removed by «تشغيل / START».
+model WhatsAppOptOut {
+  phone     String   @id @db.VarChar(40)
+  createdAt DateTime @default(now())
+}

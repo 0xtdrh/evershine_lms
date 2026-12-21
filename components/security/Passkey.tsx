@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { WebAuthnAbortService, browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { signIn } from 'next-auth/react'
-import { Fingerprint, Trash2 } from 'lucide-react'
+import { Fingerprint, Lock, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -102,7 +102,9 @@ export function PasskeyCard({ offer = false }: { offer?: boolean }) {
       <Fingerprint className="h-8 w-8 shrink-0 text-indigo-600" />
       <div className="min-w-0 flex-1">
         <p className="font-bold text-indigo-900">{L('Sign in next time with your fingerprint', 'ادخل المرة الجاية ببصمتك')}</p>
-        <p className="text-xs text-indigo-800">{L('No password to remember. Your fingerprint never leaves your phone.', 'من غير باسورد تفتكره. البصمة نفسها مابتخرجش من موبايلك.')}</p>
+        <p className="text-xs text-indigo-800">{L('No password to remember.', 'من غير باسورد تفتكره.')}</p>
+        {/* S1109 (owner 17/12): a lock + the reassuring line, so parents trust it */}
+        <p className="mt-0.5 flex items-center gap-1 text-xs text-indigo-700"><Lock className="h-3 w-3 shrink-0" />{L('Your data is not sent to us — the fingerprint stays on your phone.', 'بياناتك مش بتتبعت لينا — البصمة بتفضل على موبايلك.')}</p>
       </div>
       <div className="flex shrink-0 flex-col gap-1">
         <Button size="sm" disabled={add.isPending} onClick={() => add.mutate()}>{L('Turn on', 'فعّلها')}</Button>

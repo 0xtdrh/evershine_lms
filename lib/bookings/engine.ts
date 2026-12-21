@@ -59,6 +59,22 @@ async function codeFor(raw: string | null | undefined, c: PublicCourse, phone: s
   return lookupCode(raw, c.slug, phone, target)
 }
 
+/**
+ * S844 (owner 15/12): will this child get the siblings discount? Shown in the booking window before confirming (the invoice
+ * still decides — lib/discounts/engine.ts computeForInvoice). A child already a student uses the same rule as the invoice;
+ * a new child (not a student yet) is registered after the others, so «second and later» is true when a sibling is learning now.
+ */
+export async function siblingPreview(guardianId: string, studentId: string | null) {
+  const type = await prisma.discountType.findFirst({ where: { kind: 'SIBLING', isActive: true, autoApply: true }, select: { name: true, valueType: true, value: true } })
+  if (!type) return null
+  const { getDiscountRules, siblingDiscountApplies } = await import('@/lib/discounts/engine')
+  const rules = await getDiscountRules()
+  let applies: boolean
+  if (studentId) applies = await siblingDiscountApplies(prisma as never, studentId, rules.siblingAppliesTo)
+  else applies = (await prisma.studentEnrollment.count({ where: { status: 'ACTIVE', classSection: { status: 'ACTIVE' }, student: { isActive: true, guardians: { some: { id: guardianId } } } } })) > 0
+  return applies ? { name: type.name, kind: type.valueType === 'PERCENT' ? ('PERCENT' as const) : ('AMOUNT' as const), value: Number(type.value) } : null
+}
+
 /** Everything a family needs to choose: the starting level, the online / branch groups with details, the recorded plans. */
 export async function bookingOptions(guardian: Guardian, personKey: string, slug: string, rawCode?: string | null, linkGroupId?: string | null) {
   const person = (await familyOf(guardian.id)).find((p) => p.key === personKey)
@@ -118,7 +134,10 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
   const result = (await (await import('@/lib/tests/path')).familyPaths(guardian.id, [person])).get(person.key)?.level ?? null
   const tested = startAt(result?.levelId, levels.map((l) => l.id))
   const recorded = modes.includes('RECORDED') ? await prisma.recordedCourse.findFirst({ where: { levelId: level.id, isActive: true } }) : null
+  const sibling = await siblingPreview(guardian.id, person.studentId).catch(() => null)
   return {
+    /** fix batch 22/12 (S844): the brothers / sisters discount the invoice will take, shown BEFORE «confirm» */
+    sibling,
     person: { key: person.key, firstName: person.firstName, age: person.age },
     course: { slug: c.slug, title: c.title, trackId: c.trackId, refType: c.refType },
     /** a full track for a child who may have learned before: ask, and let TechNova set the level */
@@ -321,6 +340,8 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     // the family books its own child: the staff place checks of enrol() are passed as the company
     const r = await enrol({ id: actorId, role: 'SUPER_ADMIN' } as never, { studentId, campusId: b.campusId!, levelId: b.levelId!, plan: (b.plan as 'ONE_TIME' | 'SUBSCRIPTION') ?? 'ONE_TIME' })
     groupId = r.groupId
+    // S845 (owner 15/12): the recorded course's rules are accepted at booking too (the family saw them in the booking dialog)
+    await rulesAcceptedAtBooking(b.guardianId, studentId, r.groupId).catch((e) => console.error('[BOOKING] rules acceptance (recorded)', e))
   } else if (!groupId) {
     const level = await prisma.level.findUnique({ where: { id: b.levelId! }, select: { subjectId: true } })
     const w = await joinQueue({ studentId, subjectId: level!.subjectId, levelId: b.levelId, campusId: b.campusId!, source: 'BOOKING', userId: actorId })

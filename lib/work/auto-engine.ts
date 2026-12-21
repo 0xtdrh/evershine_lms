@@ -52,6 +52,34 @@ async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<str
   return suggestPeople(ids.map((id) => ({ id, name: names.get(id) ?? id, open: open.find((o) => o.assigneeId === id)?._count._all ?? 0 })), 1)[0]?.id ?? null
 }
 
+/**
+ * S1111 (owner 17/12): a sweep that makes 128 tasks sent the secretary 128 «a new task for you». While a sweep runs the
+ * messages wait here and go out at the end: ONE per person («you have 12 new tasks today»; one task = the old message).
+ * S932: the same for «late task» messages to a manager (one «5 tasks are late» per person).
+ */
+let newBatch: Map<string, { id: string; title: string }[]> | null = null
+let lateBatch: Map<string, { id: string; title: string; who: string; level: number }[]> | null = null
+
+async function flushBatches() {
+  const nb = newBatch, lb = lateBatch
+  newBatch = null; lateBatch = null
+  for (const [uid, list] of nb ?? []) {
+    if (list.length === 1) { await notifyUsers([uid], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: list[0].title.slice(0, 140), relatedId: list[0].id }); continue }
+    const some = list.slice(0, 3).map((x) => `• ${x.title.slice(0, 60)}`).join('\n') + (list.length > 3 ? `\n+ ${list.length - 3}` : '')
+    await notifyUsers([uid], 'WORK_TASK', { title: `You have ${list.length} new tasks today`, titleAr: `مهام جديدة ليك النهارده (${list.length})`, message: some, messageAr: some, relatedId: list[0].id })
+  }
+  for (const [uid, list] of lb ?? []) {
+    const top = list.some((x) => x.level === 2)
+    if (list.length === 1) {
+      const t = list[0]
+      await notifyUsers([uid], 'WORK_TASK_LATE', { title: t.level === 1 ? `Late task: ${t.who}` : `Still late (to the owner): ${t.who}`, titleAr: t.level === 1 ? `مهمة متأخرة: ${t.who}` : `لسه متأخرة (للمالك): ${t.who}`, message: t.title, relatedId: t.id })
+      continue
+    }
+    const some = list.slice(0, 4).map((x) => `• ${x.who}: ${x.title.slice(0, 50)}`).join('\n') + (list.length > 4 ? `\n+ ${list.length - 4}` : '')
+    await notifyUsers([uid], 'WORK_TASK_LATE', { title: `${list.length} tasks are late${top ? ' (to the owner)' : ''}`, titleAr: `مهام متأخرة (${list.length})${top ? ' — للمالك' : ''}`, message: some, messageAr: some, relatedId: list[0].id })
+  }
+}
+
 /** Make one automatic task for a thing (never twice for the same thing while it is open or done today). */
 async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[]; assigneeId?: string | null } = {}) {
   const k = autoKind(kind)
@@ -70,7 +98,8 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
     },
     select: { id: true },
   })
-  await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: (extra.title ?? k.ar).slice(0, 140), relatedId: t.id })
+  if (newBatch) newBatch.set(assigneeId, [...(newBatch.get(assigneeId) ?? []), { id: t.id, title: extra.title ?? k.ar }])
+  else await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: (extra.title ?? k.ar).slice(0, 140), relatedId: t.id })
   await logTask(t.id, null, 'AUTO', kind)
   return t.id
 }
@@ -122,6 +151,7 @@ async function closeSolved(kind: string, stillNeeded: Set<string>, prefix = '') 
 /** The whole sweep: make what is needed, close what is solved, climb what is late. */
 export async function autoTasksSweep() {
   const out = { made: 0, closed: 0, escalated: 0 }
+  newBatch = new Map(); lateBatch = new Map()
   try {
     const settings = await autoSettings()
     const today = cairoToday(), tomorrow = addDays(today, 1)
@@ -225,10 +255,11 @@ export async function autoTasksSweep() {
       await logTask(t.id, null, 'CLIMBED', level === 1 ? 'branch manager' : 'owner')
       const who = (await staffNames([t.assigneeId])).get(t.assigneeId) ?? ''
       const to = level === 1 ? await managerUserIds(t.campusId) : (await prisma.user.findMany({ where: { role: 'SUPER_ADMIN' as never, isActive: true }, select: { id: true } })).map((u) => u.id)
-      await notifyUsers(to.filter((x) => x !== t.assigneeId), 'WORK_TASK_LATE', { title: level === 1 ? `Late task: ${who}` : `Still late (to the owner): ${who}`, titleAr: level === 1 ? `مهمة متأخرة: ${who}` : `لسه متأخرة (للمالك): ${who}`, message: t.title, relatedId: t.id })
+      for (const u of to.filter((x) => x !== t.assigneeId)) lateBatch?.set(u, [...(lateBatch.get(u) ?? []), { id: t.id, title: t.title, who, level }])
       out.escalated++
     }
   } catch (e) { console.error('[WORK_AUTO]', e) }
+  await flushBatches().catch((e) => console.error('[WORK_AUTO] messages', e))
   return out
 }
 

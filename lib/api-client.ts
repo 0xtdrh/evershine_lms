@@ -102,8 +102,13 @@ export function sessionHoldResolved() { leavingExpiredSession = false }
 export function signOutToLogin() {
   leavingExpiredSession = true
   // S55: back to the same page after signing in again
-  const to = `/login?expired=1&callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`
-  import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
+  const back = encodeURIComponent(window.location.pathname + window.location.search)
+  // S843: ask WHY before the cookie is cleared (password changed on another device / account stopped) and carry it to the sign-in page
+  const go = (why: string | null) => {
+    const to = `/login?expired=1${why ? `&why=${why}` : ''}&callbackUrl=${back}`
+    import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
+  }
+  fetch('/api/public/session-reason', { cache: 'no-store' }).then((r) => r.json()).then((j: { why?: string | null }) => go(j?.why === 'PASSWORD_CHANGED' || j?.why === 'STOPPED' ? j.why : null)).catch(() => go(null))
 }
 
 /**

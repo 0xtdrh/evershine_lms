@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { slipLinesFromStatement } from '@/lib/teachers/pay-statement-calc'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -110,6 +110,8 @@ export default function SalariesPage() {
   })
 
   const slips = slipsData?.data ?? []
+  // S853 (owner): «Print / PDF» on the salary-slips list opens the slip here (?slip=<id>)
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('slip'); if (id && !selectedSlip) { const s = slips.find((x) => x.id === id); if (s) setSelectedSlip(s) } }, [slips]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Query Active Staff (Admins only)
   const { data: staffData } = useQuery({

@@ -194,7 +194,7 @@ async function cancelOnce(staff: { id: string; role: string }, groupId: string, 
       const net = Math.round((Number(inv.paidAmount) - Number(inv.refundedAmount)) * 100) / 100
       if (net > 0) {
         const r = await prisma.refund.create({ data: { invoiceId: inv.id, studentId, suggestedAmount: net, amount: net, method: 'WALLET', reason: `Group cancelled: ${reason} · الجروب اتلغى`, calc: { groupCancelled: groupId }, requestedById: staff.id } })
-        const out = await approveRefund(r.id, staff.id)
+        const out = await approveRefund(r.id, staff.id, { quiet: true }) // S940: the cancel message below already says «went back to your wallet»
         if (out.ok) {
           refunded += net
           // final test M12 (14/12): paid in part → the money came back, but the rest stayed «owed» for a group that is gone

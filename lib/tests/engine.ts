@@ -102,9 +102,20 @@ export async function updateTest(id: string, v: z.infer<typeof updateSchema>) {
   return getTest(id)
 }
 
-export async function setStatus(id: string, status: 'PUBLISHED' | 'CLOSED' | 'DRAFT') {
+/** two age ranges (null = no limit) share at least one age */
+export const agesOverlap = (a: { minAge?: number | null; maxAge?: number | null }, b: { minAge?: number | null; maxAge?: number | null }) =>
+  (a.minAge ?? 0) <= (b.maxAge ?? 200) && (b.minAge ?? 0) <= (a.maxAge ?? 200)
+
+export async function setStatus(id: string, status: 'PUBLISHED' | 'CLOSED' | 'DRAFT', opts: { replace?: boolean } = {}) {
   const t = await getTest(id)
   if (status === 'PUBLISHED' && t.problems.length) throw new TestError('INVALID', `${t.problems[0].en} · ${t.problems[0].ar}`)
+  // S934 (owner 15/12): the newest published track test is the one the register uses — publishing a second one for the same ages
+  // replaces the old one there, so the person is asked first (the screen sends replace: true after «yes»)
+  if (status === 'PUBLISHED' && t.kind === 'TRACK' && !opts.replace) {
+    const others = (await prisma.testDef.findMany({ where: { kind: 'TRACK', status: 'PUBLISHED', id: { not: id } }, select: { titleEn: true, titleAr: true, settings: true } }))
+      .filter((o) => agesOverlap(settingsSchema.catch(settingsSchema.parse({})).parse(o.settings ?? {}), t.settings))
+    if (others.length) throw new TestError('OTHER_MAIN', `This becomes the main track test in registration instead of «${others[0].titleEn}» · ده هيبقى اختبار المسار الأساسي في التسجيل بدل «${others[0].titleAr}»`, 409)
+  }
   await prisma.testDef.update({ where: { id }, data: { status } })
   return { status }
 }

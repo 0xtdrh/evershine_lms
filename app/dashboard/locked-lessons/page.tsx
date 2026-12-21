@@ -5,6 +5,7 @@
  *  «Now»: who is closed or closes within 3 days — WhatsApp the parent, take the payment, or open a week.
  *  «Month»: how many paid after the warning and how many only after the lock.
  */
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -61,7 +62,7 @@ function Row({ r, onGrace, busy }: { r: DeskLock; onGrace: (r: DeskLock) => void
         {r.checking
           ? <Link href="/dashboard/wallet" className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white">{L('Check the receipt', 'راجع الإيصال')}</Link>
           : <>
-            {r.guardian && <a href={`https://wa.me/${waNumber(r.guardian.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" onClick={log} className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700"><MessageCircle className="h-4 w-4" aria-hidden />{L('WhatsApp', 'واتساب')}</a>}
+            {r.guardian && <WaSend href={`https://wa.me/${waNumber(r.guardian.phone)}?text=${encodeURIComponent(text)}`} studentId={r.studentId} onSent={log} className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700"><MessageCircle className="h-4 w-4" aria-hidden />{L('WhatsApp', 'واتساب')}</WaSend>}
             <Button variant="outline" className="h-10 gap-1.5 rounded-xl text-xs" disabled={busy} onClick={() => onGrace(r)}><LockOpen className="h-4 w-4" aria-hidden />{r.opened > 0 ? L('Open another week', 'افتح أسبوع تاني') : L('Open for a week', 'افتح له أسبوع')}</Button>
             <Link href={`/dashboard/students/${r.studentId}`} className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Wallet className="h-4 w-4" aria-hidden />{r.refunded ? L('Add the fee again', 'ضيف الرسوم تاني') : L('Take the payment', 'سجّل الدفع')}</Link>
           </>}

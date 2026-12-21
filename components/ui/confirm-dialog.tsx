@@ -72,6 +72,8 @@ export function ConfirmHost() {
   useEffect(() => {
     if (!p) return
     setText(p.opts.value ?? '')
+    // S13 (owner): a red (dangerous) question gives a short buzz on a phone that supports it (Android; iPhone ignores it)
+    if ((p.opts.danger ?? DANGER.test(p.message)) && typeof navigator !== 'undefined' && 'vibrate' in navigator) { try { navigator.vibrate(40) } catch { /* ignore */ } }
     if (p.text) setTimeout(() => boxRef.current?.focus(), 30)
     else yesRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {

@@ -7,6 +7,7 @@
  * APIs /api/family-accounts*. RBAC family_accounts (read / create / update), places (lib/accounts/staff.ts).
  */
 
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { DuplicateHint } from '@/components/students/DuplicateHint'
@@ -48,7 +49,7 @@ function LinkBox({ path, phone, name }: { path: string; phone: string; name: str
       <p className="mt-1 break-all font-mono text-xs" dir="ltr">{url}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className={`${btn} border border-emerald-300 bg-white`} onClick={() => { void navigator.clipboard?.writeText(url); notify.success(L('Copied', 'اتنسخ')) }}>{L('Copy', 'انسخ')}</button>
-        {wa ? <a className={`${btn} bg-emerald-600 text-white`} href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">{L('Send on WhatsApp', 'ابعت واتساب')}</a> : null}
+        {wa ? <WaSend className={`${btn} bg-emerald-600 text-white`} href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`}>{L('Send on WhatsApp', 'ابعت واتساب')}</WaSend> : null}
       </div>
     </div>
   )

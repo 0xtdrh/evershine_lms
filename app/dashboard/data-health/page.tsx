@@ -63,6 +63,10 @@ export default function DataHealthPage() {
                       <div className="flex flex-wrap gap-2">
                         {c.items.map((i) => <Link key={i.id} href={i.href} className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-50">{i.label}</Link>)}
                         {c.count > c.items.length && <span className="text-xs text-slate-500">{L(`+ ${c.count - c.items.length} more`, `+ ${c.count - c.items.length} كمان`)}</span>}
+                        {/* S27 (owner): one tap sends the problem rows to the developer, ready-made (no copy + paste) */}
+                        {!desk && <a data-testid="health-send-dev" target="_blank" rel="noreferrer" className="ms-auto rounded-lg border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                          href={`https://wa.me/?text=${encodeURIComponent([`TechNova data health: ${c.en} (${c.count})`, ...c.items.map((i) => `- ${i.label} — ${typeof window !== 'undefined' ? window.location.origin : ''}${i.href}`), c.count > c.items.length ? `+ ${c.count - c.items.length} more` : ''].filter(Boolean).join('\n'))}`}>
+                          {L('Send to the developer', 'ابعت للمطوّر')}</a>}
                       </div>
                     </>
                   )}

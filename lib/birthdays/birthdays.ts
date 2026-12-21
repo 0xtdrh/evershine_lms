@@ -155,7 +155,7 @@ export async function runBirthdayJob(now: Date = new Date()) {
       }
     } else {
       await notifyUsers([p.userId], 'BIRTHDAY', { title: `Happy birthday ${first}! 🎂`, titleAr: `كل سنة وانت طيب يا ${first}! 🎂`, message: birthdayText(first), messageAr: birthdayTextAr(first), relatedId: null })
-      if (p.phone && isAutoWhatsAppConfigured() && (await isEventOn('BIRTHDAY'))) await sendWhatsAppText(p.phone, birthdayText(first))
+      if (p.phone && isAutoWhatsAppConfigured() && (await isEventOn('BIRTHDAY'))) await sendWhatsAppText(p.phone, birthdayText(first), { kind: 'MARKETING' })
       if (p.kind === 'STAFF') {
         const colleagues = (await branchStaffUserIds(p.campusId)).filter((id) => id !== p.userId)
         await notifyUsers(colleagues, 'BIRTHDAY_STAFF', { title: 'Colleague birthday today 🎂', titleAr: 'عيد ميلاد زميل النهارده 🎂', message: `Today is ${p.name}'s birthday (${p.role ?? 'staff'}).`, messageAr: `النهارده عيد ميلاد ${p.name}.`, relatedId: null })

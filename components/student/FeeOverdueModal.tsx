@@ -10,6 +10,7 @@ import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { L } from '@/lib/i18n/client'
 import { egp } from '@/lib/i18n/money'
+import { TURN, useDialogTurn } from '@/hooks/use-dialog-turn'
 
 interface OverdueData {
   /** S961: children whose lessons are closed for an unpaid platform fee */
@@ -97,10 +98,12 @@ export function FeeOverdueModal() {
   const onLearning = ['/dashboard/learning', '/dashboard/my-lessons', '/dashboard/my-quizzes', '/dashboard/my-assignments'].some((x) => pathname?.startsWith(x))
   const shouldShowModal = Boolean(data?.hasOverdue && !(locked.length && onLearning) && !pathname?.startsWith('/dashboard/fees') && !isDismissed)
 
-  if (!shouldShowModal) return null
+  const myTurn = useDialogTurn(TURN.FEES, shouldShowModal)
+  if (!shouldShowModal || !myTurn) return null
 
   return (
     <div
+      data-turn={TURN.FEES}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm animate-in fade-in duration-300 sm:p-6"
       role="status"
       aria-live="polite"

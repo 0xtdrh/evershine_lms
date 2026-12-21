@@ -194,7 +194,7 @@ export async function decideRequest(user: User, id: string, d: { action: 'CONFIR
   return carryOut(user, id, ctx)
 }
 
-export async function approveRequest(user: User, id: string, d: { approve: boolean; note?: string | null }, ctx: Ctx): Promise<Outcome<{ status: string }>> {
+export async function approveRequest(user: User, id: string, d: { approve: boolean; note?: string | null }, ctx: Ctx): Promise<Outcome<{ status: string; refundNote?: string }>> {
   const r = await prisma.studentRequest.findUnique({ where: { id } })
   if (!r || !(await canSeeStudent(user, r.studentId))) return fail(404, 'Request not found')
   if (r.status !== 'APPROVAL') return fail(409, 'This request is not waiting for approval · الطلب ده مش مستني موافقة')
@@ -213,7 +213,9 @@ export async function approveRequest(user: User, id: string, d: { approve: boole
 export interface Ctx { origin: string; cookie: string }
 
 /** Does what was confirmed. Never half-done: each step is checked; a failure leaves the request PENDING with the reason. */
-async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ status: string }>> {
+async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ status: string; refundNote?: string }>> {
+  // S855 (owner 15/12): say why no money went back (rule off / nothing left / refused) instead of a bare «done»
+  let refundNote: string | undefined
   const r = (await prisma.studentRequest.findUnique({ where: { id } }))!
   const set = await getRequestSettings()
   const groups = (await studentGroups(r.studentId)).filter((g) => (!r.classSectionId || g.groupId === r.classSectionId) && !(r.kind === 'FREEZE' && g.kind === 'RECORDED'))
@@ -257,6 +259,7 @@ async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ sta
     for (const g of groups) {
       await prisma.studentEnrollment.updateMany({ where: { studentId: r.studentId, classSectionId: g.groupId, status: 'ACTIVE' }, data: { status: 'WITHDRAWN', withdrawalReason: r.kind === 'FREEZE' ? 'FROZEN' : 'STOPPED' } })
       await notifySeatFreed(g.groupId)
+      if (!(set.allowRefund || r.approvedAt)) refundNote = 'No refund: the refund rule is off · مفيش استرداد: قاعدة الاسترداد قافلة'
       if (set.allowRefund || r.approvedAt) {
         // money of the rest of the month → WALLET credit through the refunds engine (it has its own approval)
         const { suggestRefund, requestRefund } = await import('@/lib/refunds/engine')
@@ -265,7 +268,8 @@ async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ sta
         if (inv && sug && sug.suggested > 0) {
           const rf = await requestRefund({ invoiceId: inv.id, amount: sug.suggested, method: 'WALLET', reason: `${KIND_LABEL[r.kind as Kind].en} request`, withdrawStudent: false, userId: user.id, role: user.role })
           if (rf.ok) await prisma.studentRequest.update({ where: { id }, data: { refundId: rf.refundId } })
-        }
+          else { const m = 'message' in rf && typeof rf.message === 'string' ? rf.message : ''; const [en, ar] = m.includes(' · ') ? m.split(' · ') : [m, m]; refundNote = `No refund: ${en || 'the refund rules refused it'} · مفيش استرداد: ${ar || 'قواعد الاسترداد رفضته'}` }
+        } else if (inv && sug) refundNote = 'No refund: nothing is left to give back · مفيش استرداد: مفيش فلوس فاضلة ترجع'
       }
     }
   }
@@ -275,13 +279,13 @@ async function carryOut(user: User, id: string, ctx: Ctx): Promise<Outcome<{ sta
   const whenEn = effectiveAt ? effectiveAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }) : 'the end of the paid month'
   await tellFamily(r.studentId, r.kind === 'FREEZE' ? 'The freeze is confirmed' : 'The stop is confirmed', r.kind === 'FREEZE' ? 'التجميد اتأكد' : 'الإيقاف اتأكد',
     r.kind === 'FREEZE' ? `From ${whenEn}. The place in the curriculum is kept; come back from «My children». · من ${whenAr}. المكان في المنهج محفوظ، ولما ترجعوا اطلبوا الرجوع من «أولادي».` : `From ${whenEn}. Where your child reached is kept if you come back. · من ${whenAr}. المكان في المنهج محفوظ لو حبيتوا ترجعوا.`, id)
-  return { ok: true, value: { status: 'DONE' } }
+  return { ok: true, value: { status: 'DONE', ...(refundNote ? { refundNote } : {}) } }
   void ctx
 }
 
 const msgOf = (x: object) => ('message' in x && typeof x.message === 'string' ? x.message : 'Could not finish · ماقدرناش نكمّل')
 
-async function revert(id: string, message: string): Promise<Outcome<{ status: string }>> {
+async function revert(id: string, message: string): Promise<Outcome<{ status: string; refundNote?: string }>> {
   await prisma.studentRequest.update({ where: { id }, data: { status: 'PENDING', decidedById: null, decidedAt: null, approvedById: null, approvedAt: null } })
   return fail(409, message)
 }

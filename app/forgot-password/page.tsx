@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { notify } from '@/lib/notify'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { L, useI18n } from '@/lib/i18n/client'
 import { toLatinDigits } from '@/lib/digits'
+import { whatsappLink } from '@/lib/messages/render'
 
 const forgotSchema = z.object({
   email: z.string().email(), // message in the screen language below
@@ -27,6 +28,8 @@ export default function ForgotPasswordPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSent, setIsSent]             = useState(false)
   const [serverError, setServerError]   = useState<string | null>(null)
+  // S846: the branch's phone / WhatsApp under «call your branch»
+  const [branch, setBranch] = useState<{ phone: string | null; whatsapp: string | null } | null>(null)
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<ForgotForm>({
     resolver: zodResolver(forgotSchema),
@@ -35,6 +38,10 @@ export default function ForgotPasswordPage() {
   const emailValue = watch('email')
   // final test X06: a parent signs in with the phone and has no real email — tell them what to do instead of "invalid email"
   const typedPhone = !!emailValue && !emailValue.includes('@') && /^[+\d][\d\s\-()]{6,}$/.test(toLatinDigits(emailValue).trim())
+  useEffect(() => {
+    if (!typedPhone || branch) return
+    fetchApi<{ phone: string | null; whatsapp: string | null }>('/api/public/branch-contact').then(setBranch).catch(() => setBranch({ phone: null, whatsapp: null }))
+  }, [typedPhone, branch])
 
   const onSubmit = async (data: ForgotForm) => {
     if (typedPhone) return
@@ -157,6 +164,16 @@ export default function ForgotPasswordPage() {
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden />
                   {L('Parents sign in with the phone number and have no email here. Call your branch: they give you a temporary password.', 'ولي الأمر بيدخل برقم الموبايل ومالوش إيميل هنا. كلّم الفرع وهيدّوك باسورد مؤقت.')}
                 </p>
+              )}
+              {typedPhone && (branch?.phone || branch?.whatsapp) && (
+                <div className="flex flex-wrap gap-2">
+                  {branch?.whatsapp && whatsappLink(branch.whatsapp, L('Hello, I forgot my password and need a temporary one.', 'أهلاً، نسيت الباسورد ومحتاج باسورد مؤقت.')) && (
+                    <a href={whatsappLink(branch.whatsapp, L('Hello, I forgot my password and need a temporary one.', 'أهلاً، نسيت الباسورد ومحتاج باسورد مؤقت.')) as string} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">{L('WhatsApp the branch', 'واتساب الفرع')}</a>
+                  )}
+                  {branch?.phone && (
+                    <a href={`tel:${branch.phone}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" dir="ltr">{L('Call', 'اتصل')} {branch.phone}</a>
+                  )}
+                </div>
               )}
               <AnimatePresence>
                 {errors.email && !typedPhone ? (

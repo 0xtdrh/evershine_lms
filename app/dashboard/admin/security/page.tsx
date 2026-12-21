@@ -122,6 +122,9 @@ export default function SecuritySettingsPage() {
                   <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { navigator.clipboard.writeText(`${r.kind} ${r.where}
 ${r.message}
 (${r.count}x, ${r.firstAt} → ${r.lastAt})`).then(() => notify.success(L('Copied', 'اتنسخ'))) }}>{L('Copy', 'انسخ')}</Button>
+                  {/* S56 (owner): send it ready-made on WhatsApp / e-mail instead of copy + paste */}
+                  <a className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`TechNova error\n${r.kind} ${r.where}\n${r.message}\n(${r.count}x, ${r.firstAt} → ${r.lastAt})`)}`}>{L('WhatsApp', 'واتساب')}</a>
+                  <a className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-blue-700 hover:bg-blue-50" href={`mailto:?subject=${encodeURIComponent(`TechNova error: ${r.where}`)}&body=${encodeURIComponent(`${r.kind} ${r.where}\n${r.message}\n(${r.count}x, ${r.firstAt} → ${r.lastAt})`)}`}>{L('E-mail', 'إيميل')}</a>
                   {r.resolvedAt ? <span className="text-[11px] text-emerald-700">✓ {L('solved', 'اتحل')} {when(r.resolvedAt)}</span> : <Button size="sm" className="h-7 text-xs" disabled={solve.isPending} onClick={() => solve.mutate({ id: r.id, solved: true })}>{L('Solved', 'اتحل')}</Button>}
                 </div>
               </div>

@@ -15,7 +15,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { ask } from '@/components/ui/confirm-dialog'
 
-type Kind = 'GROUP' | 'BRANCH' | 'LATE_INVOICES' | 'ABSENT_TODAY' | 'WAITING_LIST'
+type Kind = 'GROUP' | 'BRANCH' | 'LATE_INVOICES' | 'ABSENT_TODAY' | 'WAITING_LIST' | 'CHOSEN'
 type Row = { studentId: string; guardianId: string | null; child: string; parent: string | null; phone: string | null; group: string | null; amount: string | null; message: string; link: string | null }
 const KINDS: [Kind, string, string][] = [
   ['GROUP', 'A group', 'جروب'], ['BRANCH', 'A branch', 'فرع'], ['LATE_INVOICES', 'Late invoices', 'فواتير متأخرة'],
@@ -26,7 +26,9 @@ const asList = <T,>(x: T[] | { data: T[] } | undefined): T[] => (Array.isArray(x
 export default function BulkMessagesPage() {
   useI18n()
   const { can, ready } = useMyPermissions()
-  const [kind, setKind] = useState<Kind>('GROUP')
+  // S347 (fix batch 22/12): «message the ticked students» from the students list opens here with ?kind=CHOSEN&ids=…
+  const [chosen] = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('ids') ?? ''))
+  const [kind, setKind] = useState<Kind>(chosen ? 'CHOSEN' : 'GROUP')
   const [groupId, setGroupId] = useState('')
   const [campusId, setCampusId] = useState('')
   const [text, setText] = useState('')
@@ -38,14 +40,14 @@ export default function BulkMessagesPage() {
   type Tpl = { id: string; nameAr: string; nameEn: string; bodyAr: string; bodyEn: string; channels: string[]; isActive: boolean }
   const { data: templates } = useQuery({ queryKey: ['bulk-templates'], queryFn: () => fetchApi<Tpl[] | { data: Tpl[] }>('/api/message-templates').catch(() => [] as Tpl[]), enabled: ready && can('bulk_messages', 'read'), retry: false })
   const tpls = asList(templates).filter((t) => t.isActive && (t.channels ?? []).includes('WHATSAPP'))
-  const params = () => new URLSearchParams({ kind, ...(kind === 'GROUP' ? { groupId } : {}), ...(kind === 'BRANCH' ? { campusId } : {}), ...(text ? { text } : {}) }).toString()
+  const params = () => new URLSearchParams({ kind, ...(kind === 'GROUP' ? { groupId } : {}), ...(kind === 'BRANCH' ? { campusId } : {}), ...(kind === 'CHOSEN' ? { ids: chosen } : {}), ...(text ? { text } : {}) }).toString()
   const preview = useMutation({
     mutationFn: () => fetchApi<Row[]>(`/api/bulk-messages?${params()}`),
     onSuccess: (r) => { setRows(r); setOff(new Set()); setResult(null) },
     onError: (e: Error) => notify.error(e.message),
   })
   const send = useMutation({
-    mutationFn: (studentIds: string[]) => fetchApi<{ families: number; delivered: number }>('/api/bulk-messages', { method: 'POST', body: JSON.stringify({ kind, groupId: groupId || undefined, campusId: campusId || undefined, text, studentIds }) }),
+    mutationFn: (studentIds: string[]) => fetchApi<{ families: number; delivered: number }>('/api/bulk-messages', { method: 'POST', body: JSON.stringify({ kind, groupId: groupId || undefined, campusId: campusId || undefined, ...(kind === 'CHOSEN' ? { ids: chosen } : {}), text, studentIds }) }),
     onSuccess: (r) => { setResult(r); notify.success(L(`Sent to ${r.families} families`, `اتبعتت لـ ${r.families} عيلة`)) },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -67,7 +69,7 @@ export default function BulkMessagesPage() {
       </div>
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap gap-2" role="tablist">
-          {KINDS.map(([k, en, ar]) => (
+          {[...KINDS, ...(chosen ? [['CHOSEN', `Ticked students (${chosen.split(',').length})`, `الطلاب المختارين (${chosen.split(',').length})`] as [Kind, string, string]] : [])].map(([k, en, ar]) => (
             <button key={k} type="button" data-testid={`bulk-kind-${k}`} onClick={() => { setKind(k); setRows(null) }} className={`min-h-10 rounded-full border px-3 text-sm ${kind === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700'}`}>{L(en, ar)}</button>
           ))}
         </div>
@@ -93,7 +95,7 @@ export default function BulkMessagesPage() {
           <textarea data-testid="bulk-text" rows={4} maxLength={1000} className="w-full rounded-xl border border-slate-200 p-3 text-sm" placeholder={L('Hello {parent}, …', 'أهلاً {parent}، …')} value={text} onChange={(e) => { setText(e.target.value); setRows(null) }} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
             {L('Add:', 'ضيف:')}
-            {[['{parent}', L("parent's name", 'اسم وليّ الأمر')], ['{child}', L("child's name", 'اسم الطفل')], ['{group}', L('group', 'الجروب')], ['{amount}', L('amount due', 'المبلغ المطلوب')], ['{staff}', L('your name', 'اسمك')]].map(([p, label]) => (
+            {[['{parent}', L("parent's name", 'اسم وليّ الأمر')], ['{child}', L("child's name", 'اسم الطفل')], ['{group}', L('group', 'الجروب')], ['{amount}', L('amount due', 'المبلغ المطلوب')], ['{staff}', L('your name', 'اسمك')], ['{عنده}', L('has (follows boy / girl)', 'عنده / عندها حسب الطفل')]].map(([p, label]) => (
               <button key={p} type="button" onClick={() => setText(`${text}${text && !text.endsWith(' ') ? ' ' : ''}${p}`)} className="rounded-full border border-slate-200 px-2 py-1">{label}</button>
             ))}
             <span className="ms-auto">{text.length}/1000</span>

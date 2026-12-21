@@ -8,6 +8,7 @@ import { notify } from '@/lib/notify'
 import { ChevronRight, MessageSquareHeart, ShieldCheck, Star, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { L } from '@/lib/i18n/client'
+import { TURN, useDialogTurn } from '@/hooks/use-dialog-turn'
 
 type Question = { id: string; text: string; category: string; orderIndex: number }
 
@@ -87,7 +88,8 @@ export function GuardianFeedbackModal() {
     onError: (e: Error) => notify.error(e.message),
   })
 
-  if (!isGuardian || !isOpen || !data?.required || !data.cycle) return null
+  const myTurn = useDialogTurn(TURN.FEEDBACK, !!(isGuardian && isOpen && data?.required && data.cycle))
+  if (!isGuardian || !isOpen || !data?.required || !data.cycle || !myTurn) return null
 
   // Group questions by category into wizard steps
   const categories = [...new Set(data.questions.map((q) => q.category))]
@@ -127,7 +129,7 @@ export function GuardianFeedbackModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/70 backdrop-blur-md animate-in fade-in duration-300">
+    <div data-turn={TURN.FEEDBACK} className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/70 backdrop-blur-md animate-in fade-in duration-300">
       <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
         {/* Header */}
         <div className={`bg-gradient-to-r ${currentStep.gradient} p-6 sm:px-8 text-white flex-shrink-0 relative overflow-hidden`}>

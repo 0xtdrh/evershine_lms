@@ -386,6 +386,8 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
           <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }}
             className="overflow-hidden">
             <div className="px-5 pb-4 border-t border-gray-100 pt-4 space-y-4">
+              {/* S853 (owner): print / PDF — the salaries screen has the printable slip */}
+              {slip.status !== 'CANCELLED' && <a href={`/dashboard/salaries?slip=${slip.id}`} className="inline-flex min-h-9 items-center rounded-lg border border-indigo-200 px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-50" data-testid="slip-print">🖨️ {L('Print / PDF', 'اطبع / PDF')}</a>}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                 <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Basic Salary', 'المرتب الأساسي')}</p><p className="font-black">{egp(Number(slip.basicSalary))}</p></div>
                 <div><p className="text-[10px] text-gray-400 uppercase font-bold">{L('Overtime', 'إضافي')}</p><p className="font-black text-emerald-700">{L('+ EGP', '+ ج.م')} {Number(slip.overtimeAmount).toLocaleString('en-US')}</p></div>

@@ -40,7 +40,7 @@ interface Row {
 }
 interface Campus { id: string; name: string; kind?: string }
 interface LevelRow { id: string; name: string; subject: { id: string; name: string } }
-interface StudentRow { id: string; firstName: string; lastName: string; registrationNumber?: string | null }
+interface StudentRow { id: string; firstName: string; lastName: string; registrationNumber?: string | null; campusId?: string | null }
 interface Slot { dayOfWeek: number; time: string; mode: 'BRANCH' | 'ONLINE'; roomId: string }
 
 const sel = 'h-9 rounded-md border border-slate-200 bg-white px-2 text-sm'
@@ -352,6 +352,8 @@ function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar
   const { data: found } = useQuery({ queryKey: ['one-to-one-student-search', q], queryFn: () => fetchPaginatedApi<StudentRow>(`/api/students?search=${encodeURIComponent(q)}&limit=8`), enabled: q.trim().length >= 2 })
   const { data: first } = useQuery({ queryKey: ['one-to-one-start', startStudent], queryFn: () => fetchApi<StudentRow>(`/api/students/${startStudent}`), enabled: !!startStudent })
   useEffect(() => { if (first) setPicked((p) => (p.length ? p : [first])) }, [first])
+  // S1108 (owner 17/12): opened from the register (?student=) → the child's branch is chosen already (one step less for the desk)
+  useEffect(() => { if (first?.campusId) setCampusId((c) => c || first.campusId!) }, [first])
   const { data: levels } = useQuery({ queryKey: ['levels-of-place', campusId], queryFn: () => fetchApi<LevelRow[]>(`/api/levels?campusId=${campusId}`), enabled: !!campusId })
   const { data: prices } = useQuery({ queryKey: ['one-to-one-prices', levelId], queryFn: () => fetchApi<(PriceRow & { id: string })[]>(`/api/one-to-one/prices?levelId=${levelId}`), enabled: !!levelId })
   const onlyId = picked.length === 1 ? picked[0].id : ''

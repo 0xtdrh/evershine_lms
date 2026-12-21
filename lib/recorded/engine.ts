@@ -111,6 +111,8 @@ async function enrolOnce(user: Who, i: { studentId: string; campusId: string; le
   if (!year) throw new RecordedError('No active academic year is set', 409)
   const free = offer.price <= 0
   const edition = await prisma.curriculumEdition.findFirst({ where: { levelId: i.levelId, status: 'PUBLISHED' }, orderBy: { number: 'desc' }, select: { id: true } })
+  // S848 (owner 15/12): a PAID recorded course with no published curriculum would sell an empty course — refused like an unprotected video
+  if (!free && !edition) throw new RecordedError('This paid course has no published curriculum yet. Publish the level\'s curriculum first · الكورس المدفوع ده مالوش منهج منشور لسه. انشر منهج المستوى الأول', 409, 'NO_CURRICULUM')
   const lessons = edition ? await prisma.curriculumSession.count({ where: { editionId: edition.id } }) : 0
   const group = await prisma.classSection.create({
     data: {

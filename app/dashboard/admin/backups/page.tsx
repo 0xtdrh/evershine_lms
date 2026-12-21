@@ -42,7 +42,7 @@ export default function BackupsPage() {
 
   const backupsQuery = useQuery({
     queryKey: ['admin-backups'],
-    queryFn: () => fetchApi<{ backups: StoredBackup[]; keep: number }>('/api/admin/backups'),
+    queryFn: () => fetchApi<{ backups: StoredBackup[]; keep: number; noStorage?: boolean }>('/api/admin/backups'),
     enabled: isSuperAdmin,
   })
 
@@ -104,6 +104,9 @@ export default function BackupsPage() {
         <CardContent>
           {backupsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">{L('Loading…', 'بيحمّل…')}</p>
+          ) : backupsQuery.data?.noStorage ? (
+            /* S887: a local copy keeps its backups on this computer (daily file in D:\TechNovaBackups), not online */
+            <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800" data-testid="backups-local">{L('This copy runs on this computer, so its backups are files on the computer (the daily backup of the local copy), not online storage.', 'النسخة دي شغالة على الكمبيوتر، فالنسخ الاحتياطي بتاعها ملفات على الكمبيوتر نفسه (نسخة كل يوم للنسخة المحلية)، مش على التخزين أونلاين.')}</p>
           ) : backupsQuery.isError ? (
             <p className="text-sm text-red-600">{(backupsQuery.error as Error).message}</p>
           ) : backups.length === 0 ? (

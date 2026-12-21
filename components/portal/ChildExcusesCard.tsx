@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Clock, Loader2, Send } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 import { cairoToday } from '@/lib/dates/cairo'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 interface Session { classSectionId: string; group: string; date: string; time: string; sessionNumber: number | null; totalSessions: number; past: boolean }
 interface Excuse { id: string; group: string; sessionDate: string; reason: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'; decisionNote: string | null }
@@ -67,7 +68,7 @@ export function ChildExcusesCard({ studentId, childName, preset, bare, onSent }:
                 <SelectContent>
                   {(data?.sessions ?? []).map((s) => (
                     <SelectItem key={`${s.classSectionId}|${s.date}`} value={`${s.classSectionId}|${s.date}`}>
-                      {fmt(s.date)}{s.time ? ` ${s.time}` : ''} · {s.group}{s.sessionNumber ? ` · ${L('session', 'حصة')} ${s.sessionNumber} ${L('of', 'من')} ${s.totalSessions}` : ''}{s.past ? L(' (past)', ' (فاتت)') : ''}
+                      {fmt(s.date)}{s.time ? ` ${s.time}` : ''} · {s.group}{s.sessionNumber ? ` · ${sessionOfLabel(s.sessionNumber, s.totalSessions)}` : ''}{s.past ? L(' (past)', ' (فاتت)') : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>

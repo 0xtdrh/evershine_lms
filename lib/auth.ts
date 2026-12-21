@@ -64,6 +64,21 @@ class TooManyAttemptsSignin extends CredentialsSignin {
   code = 'too_many_attempts'
 }
 
+/** S842 (owner 15/12): a switched-off account with the RIGHT password hears «your account is stopped» — a wrong password still hears «wrong data», so nobody learns which accounts exist. */
+class AccountStoppedSignin extends CredentialsSignin {
+  code = 'account_stopped'
+}
+
+async function passwordMatches(hash: string, password: string): Promise<boolean> {
+  try {
+    if (hash.startsWith('$2a$') || hash.startsWith('$2b$') || hash.startsWith('$2y$')) return await compare(password, hash)
+    return await verify(hash, password)
+  } catch (err) {
+    console.error('[AUTH] Password verification failed. Expected Argon2id or Bcrypt. Hash prefix:', hash.substring(0, 24), 'Error:', err instanceof Error ? err.message : String(err))
+    return false
+  }
+}
+
 export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
   ...authConfig,
 
@@ -131,33 +146,19 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
 
         // Return null (not throw) to signal "invalid credentials" to NextAuth.
         // Throwing would trigger a 500; returning null triggers a 401.
-        if (!user || !user.isActive) {
+        if (!user) {
           await spendPasswordTime(password)
           await recordLoginFailure(key, ip)
           return null
         }
 
         // ── Password verification ─────────────────────────────────────────
-        // @node-rs/argon2 verifies Argon2id hashes (preferred) and Argon2i/d.
-        // If the hash in the DB was created with bcrypt or plain SHA-256,
-        // verify() will throw — we catch and log, then reject the login.
-        // The operator must re-hash the password with Argon2id via the
-        // admin credential management panel.
-        let passwordValid = false
-        try {
-          // Check if hash is bcrypt (starts with $2a$, $2b$, or $2y$)
-          if (user.passwordHash.startsWith('$2a$') || user.passwordHash.startsWith('$2b$') || user.passwordHash.startsWith('$2y$')) {
-            passwordValid = await compare(password, user.passwordHash)
-          } else {
-            passwordValid = await verify(user.passwordHash, password)
-          }
-        } catch (err) {
-          console.error(
-            '[AUTH] Password verification failed.',
-            'Expected Argon2id or Bcrypt. Check DB hash for user:', user.email,
-            'Hash prefix:', user.passwordHash.substring(0, 24),
-            'Error:', err instanceof Error ? err.message : String(err),
-          )
+        // @node-rs/argon2 verifies Argon2id hashes (preferred) and Argon2i/d; bcrypt hashes from old data are still read.
+        const passwordValid = await passwordMatches(user.passwordHash, password)
+        if (!user.isActive) {
+          await recordLoginFailure(key, ip)
+          if (passwordValid) throw new AccountStoppedSignin()
+          return null
         }
         if (!passwordValid) {
           await recordLoginFailure(key, ip)
@@ -193,6 +194,8 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         }).catch(() => {})
         // 2026-10-18 usage report: count the sign-in (never blocks the login)
         void import('@/lib/activity/usage').then((m) => m.recordLogin(user.id, String(user.role))).catch(() => {})
+        // S312 (fix batch 22/12): a staff sign-in from a new device / at night tells the owner (never blocks)
+        void import('@/lib/security/odd-signin').then((m) => m.checkSignIn(user.id, String(user.role), (request as Request | undefined)?.headers?.get('user-agent') ?? '', ip)).catch(() => {})
 
         return sessionUserOf({ id: user.id, email: user.email, role: String(user.role), mustChangePassword: user.mustChangePassword }, email, need === 'SETUP')
       },

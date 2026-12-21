@@ -11,6 +11,7 @@ import { Loader2 } from 'lucide-react'
 import { statusName } from '@/lib/i18n/status'
 import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 function apiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -89,7 +90,7 @@ export default function MySubstitutionsPage() {
                         <div key={s.id} className="flex items-center justify-between border border-slate-100 rounded-lg px-3 py-2 text-sm">
                           <div>
                             <p className="text-slate-800">
-                              {s.sessionNumber ? <span className="font-semibold text-indigo-600">{L('Session', 'حصة')} {s.sessionNumber} {L('of', 'من')} {s.totalSessions} · </span> : null}
+                              {s.sessionNumber ? <span className="font-semibold text-indigo-600">{sessionOfLabel(s.sessionNumber, s.totalSessions)} · </span> : null}
                               {s.time && <span className="font-semibold">{s.time} · </span>}{s.groupLabel} {L('— covering for', '— بدل')} {s.originalTeacherName}
                             </p>
                             <p className="text-xs text-slate-400">{s.courseName} — {s.levelName}</p>
@@ -128,7 +129,7 @@ export default function MySubstitutionsPage() {
                       {day.items.map((it) => (
                         <div key={it.id} className="border border-slate-100 rounded-lg px-3 py-2 text-sm">
                           <div className="flex items-center justify-between">
-                            <p className="text-slate-800">{it.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : `${it.groupLabel}${it.sessionNumber ? L(` · Session ${it.sessionNumber} of ${it.totalSessions}`, ` · حصة ${it.sessionNumber} من ${it.totalSessions}`) : ''}`}</p>
+                            <p className="text-slate-800">{it.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : `${it.groupLabel}${it.sessionNumber ? ` · ${sessionOfLabel(it.sessionNumber, it.totalSessions)}` : ''}`}</p>
                             <Badge variant="outline" className="text-[10px]">{statusName(it.status)}</Badge>
                           </div>
                           <p className="text-xs text-slate-400">{it.reason}</p>

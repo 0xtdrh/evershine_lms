@@ -20,6 +20,7 @@ import { ChildRecordedCard, type PortalCourse } from '@/components/portal/ChildR
 import { PauseCircle } from 'lucide-react'
 import type { ChildKid } from './ChildCard'
 import { Hidden } from './Hidden'
+import { CalendarSubscribe } from '@/components/portal/CalendarSubscribe'
 
 const small = 'inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800'
 
@@ -47,6 +48,7 @@ export function SessionsTab({ k }: { k: ChildKid }) {
           ? <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">{L('Excuse sent', 'العذر اتبعت')}</span>
           : <button type="button" className={small} onClick={() => setExcuse(key)} data-testid="will-miss">{L('Will miss it', k.girl ? 'هتغيب' : 'هيغيب')}</button>
       }} />
+      <CalendarSubscribe />
       {k.areas.learning && <HomeActivityFamily studentId={k.id} />}
       {k.recordedOnly ? null : k.areas.learning
         ? <AttendanceTimeline studentId={k.id} action={(gid, date, status) => {

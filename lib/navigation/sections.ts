@@ -19,7 +19,7 @@ export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = 
   { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Courses', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'All Certificates', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Learning Follow-up', 'Education Stats', 'Grading Weights'] },
   { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Closed Lessons', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
   { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation'] },
-  { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Events', 'Complaints', 'Bulk WhatsApp', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
+  { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Events', 'Complaints', 'Bulk WhatsApp', 'WhatsApp Inbox', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
   { key: 'admin', en: 'Management', ar: 'الإدارة', items: ['Reports Centre', 'Campuses', 'Partners', 'Business Growth', 'Profitability', 'Settings Centre', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Import & Export', 'Website', 'Website Visitors', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Backups', 'Change Log', 'Who Saw What', 'Data Health', 'Usage', 'Settings'] },
 ]
 
@@ -91,8 +91,14 @@ export function hubOf(name: string): HubKey | 'legacy' {
 }
 export const isKnownItem = (name: string) => LEGACY_ITEMS.has(name) || PORTAL_ITEMS.has(name) || HUBS.some((h) => h.items.includes(name))
 
-export function hubLabel(key: HubKey | 'legacy', ar: boolean) {
+/** S850 (owner): a parent / student is not «management» — their sections read «My page» and «My account» */
+const PORTAL_LABELS: Partial<Record<HubKey, { en: string; ar: string }>> = { home: { en: 'My page', ar: 'ملفي' }, admin: { en: 'My account', ar: 'حسابي' } }
+const PORTAL_ROLES = new Set(['PARENT', 'GUARDIAN', 'STUDENT'])
+
+export function hubLabel(key: HubKey | 'legacy', ar: boolean, role?: string | null) {
   if (key === 'legacy') return ar ? 'شاشات قديمة' : 'Old screens'
+  const p = role && PORTAL_ROLES.has(role) ? PORTAL_LABELS[key] : undefined
+  if (p) return ar ? p.ar : p.en
   const h = HUBS.find((x) => x.key === key)!
   return ar ? h.ar : h.en
 }

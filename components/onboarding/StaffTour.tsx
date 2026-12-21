@@ -9,6 +9,7 @@ import { Banknote, BellRing, BookOpen, ChartColumn, CheckSquare, HelpCircle, Hou
 import { L, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { tourFor, TOUR_VERSION, type TourCard } from '@/lib/guide/tour'
+import { TURN, useDialogTurn } from '@/hooks/use-dialog-turn'
 
 const ICONS: Record<TourCard['icon'], typeof House> = { home: House, users: Users, groups: UsersRound, check: CheckSquare, money: Wallet, cash: Banknote, book: BookOpen, chart: ChartColumn, bell: BellRing, help: HelpCircle, phone: Smartphone, star: Star }
 const KEY = `tn_tour_v${TOUR_VERSION}`
@@ -19,27 +20,26 @@ export function StaffTour({ role }: { role: string }) {
   const cards = tourFor(role)
   const [open, setOpen] = useState(false)
   const [i, setI] = useState(0)
+  const [want, setWant] = useState(false)
   useEffect(() => {
     if (!cards) return
     // S1334 test (18/12): the first automatic tour waited for nothing and covered a form that was already open
     // (e.g. «new group» from ?create=1) — it now waits until no other window is open
-    let timer: ReturnType<typeof setInterval> | null = null
-    if (localStorage.getItem(KEY) !== '1') {
-      const busy = () => !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
-      if (!busy()) setOpen(true)
-      else timer = setInterval(() => { if (!busy()) { if (timer) clearInterval(timer); timer = null; setOpen(true) } }, 1500)
-    }
+    // S851 (owner): the first tour waits its turn behind the agreements, the group rules, late fees… (hooks/use-dialog-turn)
+    if (localStorage.getItem(KEY) !== '1') setWant(true)
     const show = () => { setI(0); setOpen(true) }
     window.addEventListener(TOUR_EVENT, show)
-    return () => { window.removeEventListener(TOUR_EVENT, show); if (timer) clearInterval(timer) }
+    return () => { window.removeEventListener(TOUR_EVENT, show) }
   }, [cards])
+  const myTurn = useDialogTurn(TURN.TOUR, want && !open)
+  useEffect(() => { if (want && myTurn) { setWant(false); setOpen(true) } }, [want, myTurn])
   if (!cards || !open) return null
   const c = cards[i]
   const Icon = ICONS[c.icon]
   const close = () => { localStorage.setItem(KEY, '1'); setOpen(false) }
   const last = i === cards.length - 1
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" data-testid="staff-tour">
+    <div data-turn={TURN.TOUR} className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" data-testid="staff-tour">
       <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-slate-500">{L(`Welcome to TechNova · ${i + 1} of ${cards.length}`, `أهلًا بيك في TechNova · ${i + 1} من ${cards.length}`)}</p>

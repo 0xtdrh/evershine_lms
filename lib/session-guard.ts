@@ -76,6 +76,19 @@ export async function guardSession<T extends SessionLike>(session: T): Promise<T
   return session
 }
 
+/** S843 (owner 15/12): WHY a session was refused, so the sign-in page can say it («your password was changed» instead of a bare login). */
+export type RefusedWhy = 'STOPPED' | 'PASSWORD_CHANGED' | 'SIGNED_OUT' | null
+export async function whyRefused(session: SessionLike): Promise<RefusedWhy> {
+  const id = session?.user?.id
+  if (!id) return null
+  const live = await loadLive(id)
+  if (!live) return null
+  if (!live.isActive) return 'STOPPED'
+  if (live.sessionsRevokedAt && (session?.user?.loginAt ?? 0) < live.sessionsRevokedAt.getTime()) return 'PASSWORD_CHANGED'
+  if (session?.user?.loginAt && live.signedOut?.has(session.user.loginAt)) return 'SIGNED_OUT'
+  return null
+}
+
 /** Signs out every existing session of this user (e.g. after a password change). */
 export async function revokeSessions(userId: string, tx: Pick<typeof prisma, 'user'> = prisma) {
   await tx.user.update({ where: { id: userId }, data: { sessionsRevokedAt: new Date() } })

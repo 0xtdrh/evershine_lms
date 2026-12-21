@@ -5,6 +5,7 @@
  * layout so it prints clean; paper size from Settings > Payments.
  */
 
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { use } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -53,7 +54,7 @@ function TopUpReceipt({ id }: { id: string }) {
         <Button onClick={() => window.print()}><Printer className="me-2 h-4 w-4" /> {L('Print', 'اطبع')} ({paper})</Button>
         {r.whatsappTo && (
           <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
-            <a href={`https://wa.me/${r.whatsappTo}?text=${encodeURIComponent(r.text)}`} target="_blank" rel="noopener noreferrer" onClick={logWhatsApp}><MessageCircle className="me-2 h-4 w-4" /> {L('Send on WhatsApp', 'ابعت على واتساب')}</a>
+            <WaSend href={`https://wa.me/${r.whatsappTo}?text=${encodeURIComponent(r.text)}`} onSent={logWhatsApp}><MessageCircle className="me-2 h-4 w-4" /> {L('Send on WhatsApp', 'ابعت على واتساب')}</WaSend>
           </Button>
         )}
         <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(r.text); notify.success(L('Copied', 'اتنسخ')) } catch { notify.error(L('Copy failed', 'النسخ مانفعش')) } }}><Copy className="me-2 h-4 w-4" /> {L('Copy text', 'انسخ النص')}</Button>

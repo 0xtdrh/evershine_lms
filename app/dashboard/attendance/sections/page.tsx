@@ -40,6 +40,7 @@ import { shortDay } from '@/lib/dates/session-day'
 import { ask } from '@/components/ui/confirm-dialog'
 import { daysBefore, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { MedicalMark } from '@/components/students/MedicalMark'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 
@@ -381,7 +382,7 @@ export default function SectionAttendancePage() {
           <Card className={`border shadow-soft-sm ${sessionProgress.isLastSessionOfCycle ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200/60'}`}>
             <CardContent className="pt-5 space-y-3">
               <p className="text-sm font-semibold text-slate-800">
-                {sessionProgress.courseName} — {sessionProgress.levelName} · {L('Session', 'حصة')} {sessionProgress.nextSessionNumber} {L('of', 'من')} {sessionProgress.sessionsPerCycle} · {L('Month', 'شهر')} {sessionProgress.cycleNumber}
+                {sessionProgress.courseName} — {sessionProgress.levelName} · {sessionOfLabel(sessionProgress.nextSessionNumber, sessionProgress.sessionsPerCycle)} · {L('Month', 'شهر')} {sessionProgress.cycleNumber}
               </p>
               {sessionProgress.isLastSessionOfCycle && (
                 <p className="text-xs text-amber-700 font-medium">

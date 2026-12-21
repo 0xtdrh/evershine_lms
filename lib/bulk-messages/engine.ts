@@ -15,9 +15,9 @@ export class BulkError extends Error {
 }
 
 const OPEN = ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE']
-const studentSel = { id: true, firstName: true, lastName: true, phoneNumber: true, guardians: { where: { isActive: true }, select: { id: true, firstName: true, phoneNumber: true }, take: 1 } } as const
-type S = { id: string; firstName: string; lastName: string; phoneNumber: string | null; guardians: { id: string; firstName: string | null; phoneNumber: string }[] }
-const toRow = (s: S, extra: { group?: string | null; amount?: string | null } = {}): Row => ({ studentId: s.id, child: s.firstName, guardianId: s.guardians[0]?.id ?? null,
+const studentSel = { id: true, firstName: true, lastName: true, phoneNumber: true, gender: true, guardians: { where: { isActive: true }, select: { id: true, firstName: true, phoneNumber: true }, take: 1 } } as const
+type S = { id: string; firstName: string; lastName: string; phoneNumber: string | null; gender?: string | null; guardians: { id: string; firstName: string | null; phoneNumber: string }[] }
+const toRow = (s: S, extra: { group?: string | null; amount?: string | null } = {}): Row => ({ studentId: s.id, child: s.firstName, girl: s.gender === 'FEMALE', guardianId: s.guardians[0]?.id ?? null,
   // no guardian (an adult student): the message goes to his own phone, with his own name
   parent: s.guardians[0]?.firstName ?? s.firstName, phone: s.guardians[0]?.phoneNumber || s.phoneNumber || null, group: extra.group ?? null, amount: extra.amount ?? null })
 const staffName = async (id: string) => {
@@ -26,7 +26,7 @@ const staffName = async (id: string) => {
   return n.includes('@') || n === '—' ? '' : n.split(' ')[0]
 }
 
-export async function familyList(user: Who, q: { kind: ListKind; groupId?: string; campusId?: string }): Promise<Row[]> {
+export async function familyList(user: Who, q: { kind: ListKind; groupId?: string; campusId?: string; ids?: string }): Promise<Row[]> {
   const places = await requestPlaces(user)
   const sw = studentWhere(places)
   let rows: Row[] = []
@@ -48,6 +48,12 @@ export async function familyList(user: Who, q: { kind: ListKind; groupId?: strin
     const day = new Date(`${cairoToday()}T00:00:00Z`)
     const recs = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: day, status: 'ABSENT', studentEnrollment: { classSection: groupWhere(places) } } as never, select: { studentEnrollment: { select: { classSection: { select: { className: true } }, student: { select: studentSel } } } } }) as unknown as { studentEnrollment: { classSection: { className: string } | null; student: S } }[]
     rows = recs.map((r) => toRow(r.studentEnrollment.student, { group: r.studentEnrollment.classSection?.className }))
+  } else if (q.kind === 'CHOSEN') {
+    // S347: the ticked students — only those inside the person's places count
+    const ids = [...new Set((q.ids ?? '').split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 300)
+    if (!ids.length) throw new BulkError('NONE_CHOSEN', 'Tick the students first · علّم على الطلاب الأول')
+    const st = await prisma.student.findMany({ where: { AND: [sw, { id: { in: ids } }] }, select: studentSel }) as unknown as S[]
+    rows = st.map((s) => toRow(s))
   } else if (q.kind === 'WAITING_LIST') {
     const wl = await prisma.waitingListEntry.findMany({ where: { status: 'WAITING', ...(places.all ? {} : { campusId: { in: places.campusIds.length ? places.campusIds : ['__none__'] } }) } as never, select: { studentId: true }, take: 2000 })
     const st = await prisma.student.findMany({ where: { id: { in: wl.map((w) => w.studentId).concat('-') } }, select: studentSel }) as unknown as S[]
@@ -57,7 +63,7 @@ export async function familyList(user: Who, q: { kind: ListKind; groupId?: strin
 }
 
 /** Preview: the list + the message filled for each family + the wa.me link (for sending by hand now). */
-export async function previewBulk(user: Who, q: { kind: ListKind; groupId?: string; campusId?: string; text?: string }) {
+export async function previewBulk(user: Who, q: { kind: ListKind; groupId?: string; campusId?: string; ids?: string; text?: string }) {
   const rows = await familyList(user, q)
   const staff = await staffName(user.id)
   return rows.map((r) => {

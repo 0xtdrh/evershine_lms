@@ -9,6 +9,23 @@ import Link from 'next/link'
 import { Hourglass, CalendarCheck2, Lock } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { localizeMessage } from '@/lib/i18n/api-messages'
+import { useState } from 'react'
+import { fetchApi } from '@/lib/api-client'
+import { notify } from '@/lib/notify'
+
+/** S32 (owner): the instructor tells the management in one tap (once a day per group) instead of calling */
+function TellManagement({ groupId, code }: { groupId: string; code: 'GROUP_NOT_READY' | 'CYCLE_FULL' }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle')
+  if (state === 'sent') return <p className="text-xs font-semibold text-emerald-700">✓ {L('The management was told.', 'الإدارة اتبلّغت.')}</p>
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-amber-800">{L('Nothing to do on your side — or tell the management now:', 'مفيش حاجة مطلوبة منك — أو بلّغ الإدارة دلوقتي:')}</p>
+      <button type="button" data-testid="att-tell-management" disabled={state === 'busy'} className="inline-flex min-h-10 items-center rounded-lg bg-amber-600 px-3 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+        onClick={async () => { setState('busy'); try { await fetchApi(`/api/groups/${groupId}/attendance-help`, { method: 'POST', body: JSON.stringify({ code }) }); setState('sent') } catch (e) { setState('idle'); notify.error((e as Error).message) } }}>
+        {L('Tell the management', 'بلّغ الإدارة')}</button>
+    </div>
+  )
+}
 
 export interface AttendanceNoticeData { code: 'GROUP_NOT_READY' | 'CYCLE_FULL' | 'TOO_OLD'; message: string }
 
@@ -29,7 +46,7 @@ export function AttendanceNotice({ notice, groupId, staff }: { notice: Attendanc
               {notice.code === 'CYCLE_FULL' ? L('Open the group (move to next month)', 'افتح الجروب (انقله للشهر الجاي)') : L('Open the group', 'افتح الجروب')}
             </Link>
           ) : (
-            notice.code === 'TOO_OLD' ? null : <p className="text-xs text-amber-800">{L('Staff were told; nothing to do on your side.', 'الإدارة عارفة؛ مفيش حاجة مطلوبة منك.')}</p>
+            notice.code === 'TOO_OLD' ? null : <TellManagement groupId={groupId} code={notice.code} />
           )}
         </div>
       </div>

@@ -57,6 +57,9 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   workMine: async (c) => { await (await import('@/lib/work/auto-engine')).autoTasksThrottled(); return (await (await import('@/lib/work/engine')).todayCounts(c.user)).mine },
   workTeamLate: async (c) => (await (await import('@/lib/work/engine')).todayCounts(c.user)).teamLate,
   staffContractsEnding: async (c) => (checkPermission(c.user.role as never, 'account_management', 'update') ? (await import('@/lib/staff/hr-engine')).endingSoonCount(c.user) : 0),
+  // fix batch part د (22/12): the WhatsApp API lists (0 while the keys are missing — nothing is written then)
+  whatsappManual: async (c) => (await import('@/lib/whatsapp/engine')).manualCount(c.user),
+  whatsappReplies: async (c) => (await import('@/lib/whatsapp/engine')).openReplies(c.user),
   deskFixList: async (c) => (await (await import('@/lib/health/checks')).deskFixList(c.user)).items,
   certificatesToApprove: async (c) => (await import('@/lib/certificates/policy-engine')).waitingApprovalCount(c.user),
   backupCheckDue: async (c) => (c.user.role === 'SUPER_ADMIN' ? (await import('@/lib/backup/restore-check')).restoreCheckNeedsLook() : 0),

@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { L, useI18n } from '@/lib/i18n/client'
 import { CalendarClock } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 interface Row {
   groupId: string; group: string; course: string | null; date: string; time: string
@@ -70,7 +71,7 @@ export function UpcomingSessionsCard({ studentId, action }: { studentId?: string
                 {r.mode === 'ONLINE' && !off && <span className="rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-700">💻 {L('Online — Join opens before it', 'أونلاين — زرار «ادخل» بيظهر قبلها')}</span>}
                 {r.mode === 'RECORDED' && !off && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700">🎬 {L('Recorded — watch it in My lessons', 'مسجلة — اتفرج عليها في دروسي')}</span>}
                 {firstOfGroup && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{L('First session', 'أول حصة')}</span>}
-                {r.sessionNumber && !off && <span className="text-slate-400">{L('Session', 'حصة')} {r.sessionNumber}/{r.totalSessions}</span>}
+                {r.sessionNumber && !off && <span className="text-slate-400">{sessionOfLabel(r.sessionNumber, r.totalSessions)}</span>}
                 {!off && action?.({ groupId: r.groupId, date: r.date, status: r.status })}
               </span>
             </div>

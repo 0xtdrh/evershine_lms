@@ -37,6 +37,7 @@ import { AttentionLine } from '@/components/ui/attention-line'
 import { AccessDenied } from '@/components/AccessDenied'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import type { ProjectTemplate } from '@/lib/work/rules'
+import { taskTitleIn } from '@/lib/work/auto-title'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
 interface TasksData { tasks: Task[]; counts?: { late: number; status: Record<string, number>; shown: number; total: number }; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean; me?: string }
@@ -77,7 +78,7 @@ function TaskRow({ t, onMove, onDelete, onDate, showWho, others }: { t: Task; on
     <div className={`flex items-start gap-2 rounded-xl border bg-white p-2.5 text-sm ${t.late ? 'border-rose-300' : 'border-slate-200'} ${t.status === 'DONE' ? 'opacity-60' : ''}`}>
       <button type="button" onClick={() => onMove(t.status === 'DONE' ? 'TODO' : 'DONE')} aria-label={L('Done', 'خلصت')} className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${t.status === 'DONE' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'}`}>{t.status === 'DONE' && <Check className="h-4 w-4" />}</button>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{t.title}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
+        <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{taskTitleIn(t.title, t.autoKind, L('en', 'ar') as 'en' | 'ar')}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
         {/* S903: say what a blocked task waits for */}
         {t.blocked && t.dependsOn && <p className="text-[11px] text-amber-700">⏳ {L('Waits for', 'مستنية')}: «{t.dependsOn.title}»</p>}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">

@@ -893,6 +893,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                           ? L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${arCount(applies.minStudents, AR_NOUN.student)}`)
                           : L(`Starts with ${have} students (approved below the minimum of ${applies.minStudents})`, `هيبدأ بـ ${arCount(have, AR_NOUN.student)} (اتوافق عليه أقل من الحد ${applies.minStudents})`)
                       })()}
+                      {/* S847 (owner 15/12): ready → one button that starts it (the first attendance starts the group) */}
+                      {!detail.startDate && <a href={`/dashboard/attendance/sections?classSectionId=${detail.id}`} className="ms-auto shrink-0 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700" data-testid="group-start-now">{L('Start the group: take the first attendance', 'ابدأ الجروب: سجّل أول حضور')}</a>}
                     </p>
                   )) : null}
                   {(detail.feeBlocked?.length ?? 0) > 0 && (
@@ -1305,6 +1307,12 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             ))}
           </div>
           <p className="text-xs text-slate-400">{continuingIds.size} {L('of', 'من')} {detail?.enrollments.filter((e) => e.status === 'ACTIVE').length ?? 0} {L('continuing', 'مكمّل')}</p>
+          {/* S938 (owner 15/12): say it BEFORE pressing — fewer than the minimum = the new group waits with no invoices */}
+          {!!applies?.minStudents && continuingIds.size < applies.minStudents && (
+            <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="advance-below-min">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{L(`Only ${continuingIds.size} continuing — the minimum is ${applies.minStudents}: the new group will wait with no invoices until it reaches it.`, `${arCount(continuingIds.size, AR_NOUN.student)} بس مكمّلين والحد الأدنى ${applies.minStudents}: الجروب الجديد هيستنى من غير فواتير لحد ما يوصل له.`)}
+            </p>
+          )}
 
           <DialogFooter>
             <Button disabled={advanceCycleMutation.isPending} onClick={() => advanceCycleMutation.mutate()}>

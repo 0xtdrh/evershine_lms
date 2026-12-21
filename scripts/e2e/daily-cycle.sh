@@ -871,6 +871,9 @@ RJ=$(mktemp); login_as 01066660082 Renew2026A "$RJ" >/dev/null
 RQ1=$(M "SELECT id FROM RenewalRequest WHERE studentId='$R1'"); RQ2=$(M "SELECT id FROM RenewalRequest WHERE studentId='$R2'")
 check "parent sees the question in the portal" "$(curl -s -b "$RJ" $B/api/guardian-portal/renewals | jq_ "[r['status'] for r in d['data']]")" "['PENDING']"
 check "parent cannot answer for another family's child" "$(curl -s -o /dev/null -w '%{http_code}' -b "$RJ" -X POST -H 'Content-Type: application/json' -d '{"answer":"YES"}' $B/api/guardian-portal/renewals/$RQ2)" "403"
+# fix batch 22/12 (S641): the family's sessions in the phone calendar — a private signed link, text/calendar, a changed link = 404
+ICSU=$(curl -s -b "$RJ" $B/api/guardian-portal/calendar-link | jq_ "d['data']['https']")
+check "ICS: the parent gets a private calendar link; it is a calendar with the coming sessions; a changed link is refused; staff get no link" "$(curl -s -o /dev/null -w '%{content_type}' "$ICSU" | cut -d';' -f1)/$(curl -s "$ICSU" | head -1 | tr -d '\r')/$(curl -s -o /dev/null -w '%{http_code}' "${ICSU%.ics}x.ics")/$(api GET /api/guardian-portal/calendar-link | jq_ "d['success']")" "text/calendar/BEGIN:VCALENDAR/404/False"
 check "parent answers YES early -> early discount given" "$(curl -s -b "$RJ" -X POST -H 'Content-Type: application/json' -d '{"answer":"YES"}' $B/api/guardian-portal/renewals/$RQ1 | jq_ "d['data']['earlyDiscount']")" "True"
 check "the discount is waiting for next month's invoice" "$(M "SELECT CONCAT(status,'/',timesUsed) FROM DiscountAssignment WHERE studentId='$R1' AND discountTypeId='$T_EARLY'")" "ACTIVE/0"
 check "not continuing needs a reason" "$(api PATCH /api/renewals/$RQ2 '{"answer":"NO"}' | jq_ "d['success']")" "False"
@@ -4837,7 +4840,10 @@ api PUT /api/crm/settings '{"bodyStages":[]}' >/dev/null
 echo "== 111p. Item 6 batch 6-6: tests engine — choose a track (points) + placement (adaptive), result card, CRM (owner 1/12)"
 TT1=$(api POST /api/tests '{"kind":"TRACK"}' | jq_ "d['data']['id']"); TS1=$(M "SELECT slug FROM TestDef WHERE id='$TT1'")
 check "a new track test starts from the sample; a draft is not open to the public" "$(api GET /api/tests/$TT1 | jq_ "(d['data']['kind'], len(d['data']['questions']), len(d['data']['outcomes']), d['data']['problems'])")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/public/tests/$TS1)" "('TRACK', 3, 3, [])/404"
-api POST /api/tests/$TT1/status '{"status":"PUBLISHED"}' >/dev/null
+api POST /api/tests/$TT1/status '{"status":"PUBLISHED","replace":true}' >/dev/null
+TTX=$(api POST /api/tests '{"kind":"TRACK"}' | jq_ "d['data']['id']")
+check "S934: a second track test for the same ages asks first (409 OTHER_MAIN), then publishes with replace" "$(api POST /api/tests/$TTX/status '{"status":"PUBLISHED"}' | jq_ "d['error']['code']")/$(api POST /api/tests/$TTX/status '{"status":"PUBLISHED","replace":true}' | jq_ "d['success']")" "OTHER_MAIN/True"
+api POST /api/tests/$TTX/status '{"status":"CLOSED"}' >/dev/null; api DELETE /api/tests/$TTX >/dev/null
 check "published: the cover shows the count; the browser never gets points or right answers" "$(curl -s $B/api/public/tests/$TS1 | jq_ "(d['data']['count'], d['data']['settings']['askPhone'])")/$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.1' -d '{"childName":"Peek","age":10}' $B/api/public/tests/$TS1/start | grep -c '\"points\"\|\"correct\"')" "(3, True)/0"
 TK1=$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.2' -d '{"childName":"Testkid","age":10,"name":"E2E Test Mom","phone":"01277770666","source":"e2e"}' $B/api/public/tests/$TS1/start | jq_ "d['data']['token']")
 TR1=$(curl -s -X PUT -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.114.2' -d '{"answers":{"q1":"a","q2":"a","q3":"a"}}' $B/api/public/tests/attempt/$TK1)
@@ -5177,7 +5183,7 @@ check "a project from a template: its tasks with their dates; the chosen person 
 check "projects list: progress counted" "$(api GET /api/work/projects | jq_ "[(p['total'], p['done'], p['pct']) for p in d['data']['projects'] if p['id']=='$WP']")" "[(6, 0, 0)]"
 WT4=$(api POST /api/work/tasks "{\"title\":\"Send the monthly report\",\"assigneeId\":\"$SECU\",\"dueDate\":\"$(D -2)\"}" | jq_ "d['data']['id']")
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
-check "late task: daily job tells the person and the manager once; it shows red on top of her list" "$(M "SELECT lateNotifiedAt IS NOT NULL FROM WorkTask WHERE id='$WT4'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND relatedId='$WT4'")/$(secapi GET /api/work/tasks | jq_ "(d['data']['tasks'][0]['id']=='$WT4', d['data']['tasks'][0]['late'])")" "1/1/(True, True)"
+check "late task: daily job tells the person and the manager once; it shows red on top of her list" "$(M "SELECT lateNotifiedAt IS NOT NULL FROM WorkTask WHERE id='$WT4'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND (relatedId='$WT4' OR message LIKE '%Send the monthly report%')")/$(secapi GET /api/work/tasks | jq_ "(d['data']['tasks'][0]['id']=='$WT4', d['data']['tasks'][0]['late'])")" "1/1/(True, True)"
 check "the manager sees the team's late tasks; a parent cannot open tasks" "$(api GET '/api/work/tasks?scope=TEAM' | jq_ "any(t['id']=='$WT4' and t['late'] for t in d['data']['tasks'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$RQPJ" $B/api/work/tasks)" "True/403"
 check "«your work today»: her tasks for today and the late one are counted" "$(secapi GET /api/today | TK "t.get('workMine',0)>=2")" "True"
 echo "== 111w. Tasks development batch 1 (owner 3/12): automatic tasks — daily front-desk list, system events, closed when solved, climbing when late"
@@ -5187,7 +5193,9 @@ OVI=$(M "SELECT i.id FROM FeeInvoice i JOIN ClassSection cs ON cs.id=i.classSect
 OVS=$(M "SELECT studentId FROM FeeInvoice WHERE id='$OVI'")
 M "UPDATE FeeInvoice SET dueDate=DATE_SUB(UTC_DATE(), INTERVAL 10 DAY) WHERE id='$OVI'"
 api PUT /api/work/auto "{\"kinds\":{\"COLLECT_OVERDUE\":{\"on\":true,\"assignee\":{\"kind\":\"USER\",\"userId\":\"$SECU\"},\"hours\":8},\"INVOICE_LATE_7\":{\"on\":true,\"assignee\":{\"kind\":\"USER\",\"userId\":\"$SECU\"},\"hours\":24}},\"escalateAfterHours\":1}" >/dev/null
+NTB=$(M "SELECT DATE_FORMAT(UTC_TIMESTAMP(3) - INTERVAL 1 SECOND, '%Y-%m-%d %H:%i:%s.%f')")
 AUT=$(api POST /api/work/auto)
+check "S1111: a sweep that makes several tasks sends each person ONE «new tasks» message («مهام جديدة ليك النهارده (N)»)" "$(M "SELECT COALESCE(MAX(c),0)<=1 FROM (SELECT userId, COUNT(*) c FROM Notification WHERE type='WORK_TASK' AND createdAt>='$NTB' GROUP BY userId) x")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK' AND userId='$SECU' AND createdAt>='$NTB' AND titleAr LIKE 'مهام جديدة ليك%'")" "1/1"
 check "a late invoice → the branch's «follow up the late invoices» task and the «a week late» task, to the chosen person, with the page to open" "$(echo "$AUT" | jq_ "d['data']['made']>=2")/$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind='COLLECT_OVERDUE' AND assigneeId='$SECU' AND sourceKey LIKE 'COLLECT_OVERDUE:%:$(D 0)' AND href LIKE '/dashboard/fees%'")/$(M "SELECT CONCAT(assigneeId='$SECU','/',linkType) FROM WorkTask WHERE autoKind='INVOICE_LATE_7' AND linkId='$OVS'")" "True/1/1/STUDENT"
 AUTN=$(M "SELECT COUNT(*) FROM WorkTask WHERE autoKind IS NOT NULL")
 api POST /api/work/auto >/dev/null
@@ -5195,7 +5203,7 @@ check "one task per thing: a second sweep makes no copies" "$(M "SELECT COUNT(*)
 WLT=$(M "SELECT id FROM WorkTask WHERE autoKind='COLLECT_OVERDUE' AND status<>'DONE' LIMIT 1")
 M "UPDATE WorkTask SET deadlineAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 90 MINUTE) WHERE id='$WLT'"
 api POST /api/work/auto >/dev/null
-check "late → climbs to the branch manager (1 h setting), shown «with the manager» in her list" "$(M "SELECT escalation FROM WorkTask WHERE id='$WLT'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND relatedId='$WLT'")/$(secapi GET /api/work/tasks | jq_ "[(t['escalation'], t['late'], t['href'] is not None) for t in d['data']['tasks'] if t['id']=='$WLT']")" "1/1/[(1, True, True)]"
+check "late → climbs to the branch manager (1 h setting), shown «with the manager» in her list" "$(M "SELECT escalation FROM WorkTask WHERE id='$WLT'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='WORK_TASK_LATE' AND (relatedId='$WLT' OR message LIKE CONCAT('%', (SELECT LEFT(title, 30) FROM WorkTask WHERE id='$WLT'), '%'))")/$(secapi GET /api/work/tasks | jq_ "[(t['escalation'], t['late'], t['href'] is not None) for t in d['data']['tasks'] if t['id']=='$WLT']")" "1/1/[(1, True, True)]"
 M "UPDATE FeeInvoice SET dueDate=DATE_ADD(UTC_DATE(), INTERVAL 10 DAY) WHERE id='$OVI'"
 api POST /api/work/auto >/dev/null
 check "closed by itself when the thing is solved (the invoice is not late any more)" "$(M "SELECT CONCAT(status,'/',autoClosedAt IS NOT NULL) FROM WorkTask WHERE autoKind='INVOICE_LATE_7' AND linkId='$OVS'")" "DONE/1"
@@ -5482,6 +5490,21 @@ BBS=$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"t
 check "bulk WhatsApp: only the ticked families of the list get it — in the app + a contact-log line each" "$(echo "$BBS" | jq_ "d['data']['families']")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")/$(if [ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ]; then M "SELECT COUNT(*)>0 FROM Notification WHERE type='BULK_MESSAGE' AND message LIKE 'e2e bulk hello%'"; else echo 1; fi)" "1/1/1"
 check "SB07: every group in the picker has a name (it was empty)" "$(api GET '/api/groups?status=ACTIVE&kind=ALL&limit=300' | jq_ "all((g.get('label') or '').strip() for g in (d['data'] if isinstance(d['data'],list) else d['data']['data']))")" "True"
 check "bulk WhatsApp: late invoices + absent today + waiting list lists open; a parent / an instructor cannot" "$(api GET '/api/bulk-messages?kind=LATE_INVOICES' | jq_ "any(r['studentId']=='$BSTU' or True for r in d['data']) and d['success']")/$(api GET '/api/bulk-messages?kind=ABSENT_TODAY' | jq_ "d['success']")/$(api GET '/api/bulk-messages?kind=WAITING_LIST' | jq_ "d['success']")/$(bpapi GET "/api/bulk-messages?kind=GROUP&groupId=$BGRP" | jq_ "d['success']")/$(curl -s -b "$BTJ" "$B/api/bulk-messages?kind=LATE_INVOICES" | jq_ "d['success']")" "True/True/True/False/False"
+# S347 (fix batch 22/12): the students ticked on the students list -> one list; nothing chosen = refused; another branch's student is left out
+BOS=$(M "SELECT id FROM Student WHERE campusId<>'$CAMPUS' LIMIT 1")
+check "S347: ticked students make the list (another branch's child left out for a branch manager); none ticked = refused" "$(api GET "/api/bulk-messages?kind=CHOSEN&ids=$BB1" | jq_ "len(d['data'])")/$(api GET '/api/bulk-messages?kind=CHOSEN&ids=' | jq_ "d['error']['code']")/$(curl -s -b "$BMJ" "$B/api/bulk-messages?kind=CHOSEN&ids=${BOS:-none}" | jq_ "len(d.get('data') or [])")" "1/NONE_CHOSEN/0"
+# S32 (fix batch 22/12): an instructor who cannot take attendance taps «tell the management» — once a day per group; staff / another instructor's group refused
+THG=$(M "SELECT so.classSectionId FROM SubjectOffering so JOIN Teacher t ON t.id=so.teacherId JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local' LIMIT 1")
+TOG=$(M "SELECT id FROM ClassSection WHERE id NOT IN (SELECT so.classSectionId FROM SubjectOffering so JOIN Teacher t ON t.id=so.teacherId JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local') LIMIT 1")
+if [ -n "$THG" ]; then
+  TH1=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"GROUP_NOT_READY"}' "$B/api/groups/$THG/attendance-help" | jq_ "d['data']['sent']")
+  TH2=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"GROUP_NOT_READY"}' "$B/api/groups/$THG/attendance-help" | jq_ "d['data'].get('already')")
+  check "S32: the instructor tells the management once a day (desk/managers told); staff and another instructor's group are refused" "$TH1/$TH2/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='GROUP_ATTENDANCE_HELP' AND relatedId='$THG'")/$(api POST /api/groups/$THG/attendance-help '{"code":"GROUP_NOT_READY"}' | jq_ "d['success']")/$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"CYCLE_FULL"}' "$B/api/groups/${TOG:-none}/attendance-help" | jq_ "d['success']")" "True/True/1/False/False"
+fi
+# fix batch part د (22/12): the WhatsApp API outbox against a MOCK Meta server (the e2e app itself has no keys = switched off)
+WAC=$(DATABASE_URL="$URL" npx tsx scripts/e2e/whatsapp-check.ts 2>/d/tn-e2e-wa-err.txt | tail -1)
+check "WhatsApp API: send + Meta id, statuses only go forward, «إيقاف» stops offers not service, replies (once) reach the desk, «تشغيل» undoes, Meta down = retry, bulk = queue 2/min, month limit = by hand, signed webhook only" "$WAC" "T/SENT/T/T/READ/F/SKIPPED/T/1/T/T/0/QUEUED/1/T/3/2/F/MANUAL/T/T/F/F"
+check "WhatsApp API off on this copy: the screen says so and lists the replies + by-hand rows; webhook = 404; the staff button stays wa.me; a parent cannot open it" "$(api GET /api/whatsapp | jq_ "str(d['data']['on'])+'/'+str(len(d['data']['inbox'])>=1)+'/'+str(len(d['data']['manual'])>=1)")/$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' "$B/api/webhooks/whatsapp")/$(api GET /api/whatsapp/send | jq_ "d['data']['auto']")/$(bpapi GET /api/whatsapp | jq_ "d['success']")/$(bpapi POST /api/whatsapp/send '{"phone":"01000000000","text":"x"}' | jq_ "d['success']")" "False/True/True/404/False/False/False"
 BOTHER=$(M "SELECT id FROM ClassSection WHERE campusId<>'$CAMPUS' AND status='ACTIVE' LIMIT 1")
 if [ -n "$BOTHER" ]; then check "bulk WhatsApp: a branch manager cannot send to a group of another branch" "$(curl -s -b "$BMJ" "$B/api/bulk-messages?kind=GROUP&groupId=$BOTHER" | jq_ "d['success']")" "False"; fi
 # reception mode
@@ -5842,7 +5865,7 @@ PL2=$(curl -s -b "$S2J" -X POST -H 'Content-Type: application/json' -d '{"firstN
 check "a parent who already has an account must sign in with THAT mobile; another family is refused; then it is accepted" "$(curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.201.9' -d '{"password":"Whatever2026"}' $B/api/family/parent/$PL2 | jq_ "d['success']")/$(f4 POST /api/family/parent/$PL2 '{}' | jq_ "d['success']")/$(curl -s -b "$OJ" -X POST -H 'Content-Type: application/json' -d '{}' $B/api/family/parent/$PL2 | jq_ "(d['success'], d['data']['newAccount'])")/$(curl -s -b "$OJ" $B/api/guardian-portal/family | jq_ "'Tenyear' in [p['firstName'] for p in d['data']['people']]")" "False/False/(True, False)/True"
 echo "== 111bf. REGISTRATION د3 (owner 5/12): «discover your path» for one child of the family — the result is kept on the child, the registration offers its course first, a different level tells the team"
 login_jar 01033344455 famPass2026 "$FJ4" 10.0.202.1
-api POST /api/tests/$TT1/status '{"status":"PUBLISHED"}' >/dev/null; api POST /api/tests/$TT2/status '{"status":"PUBLISHED"}' >/dev/null
+api POST /api/tests/$TT1/status '{"status":"PUBLISHED","replace":true}' >/dev/null; api POST /api/tests/$TT2/status '{"status":"PUBLISHED"}' >/dev/null
 M "UPDATE TestDef SET outcomes=JSON_SET(outcomes,'\$[0].courseSlug','e2e-course') WHERE id='$TT1'" >/dev/null
 PFG=$(M "SELECT id FROM Guardian WHERE phoneNumber='01033344455'")
 PSB=$(M "SELECT s.id FROM Student s JOIN _GuardianToStudent gs ON gs.B=s.id WHERE gs.A='$PFG' AND s.firstName='Bigone' LIMIT 1")
@@ -7126,7 +7149,7 @@ DT=$(api POST /api/tests '{"draft":"path"}' | jq_ "d['data']['id']"); DL=$(api P
 check "the ready tests open as drafts with no problem; the level test knows the levels of the course" "$(api GET /api/tests/$DT | jq_ "(d['data']['status'], d['data']['problems'])")/$(api GET /api/tests/$DL | jq_ "(d['data']['status'], d['data']['problems'], [o['courseSlug'] for o in d['data']['outcomes']][0], len(set(o['levelId'] for o in d['data']['outcomes'])))")" "('DRAFT', [])/('DRAFT', [], 'e2e-nova', 4)"
 M "UPDATE TestDef SET status='CLOSED' WHERE status='PUBLISHED'"
 M "UPDATE CourseListing SET \`show\`=0 WHERE refType='TRACK' AND slug<>'e2e-nova'" # earlier sections publish another track for the same age
-api POST /api/tests/$DT/status '{"status":"PUBLISHED"}' >/dev/null; api POST /api/tests/$DL/status '{"status":"PUBLISHED"}' >/dev/null
+api POST /api/tests/$DT/status '{"status":"PUBLISHED","replace":true}' >/dev/null; api POST /api/tests/$DL/status '{"status":"PUBLISHED"}' >/dev/null
 Y9=$(( $(cairo +%Y) - 9 )); J9=$(fapi POST /api/guardian-portal/family/members "{\"firstName\":\"Journey\",\"lastName\":\"Accounttest\",\"dob\":\"$Y9-01-10\",\"gender\":\"FEMALE\"}" | jq_ "d['data']['id']")
 TSL=$(M "SELECT slug FROM TestDef WHERE id='$DT'"); LSL=$(M "SELECT slug FROM TestDef WHERE id='$DL'")
 ME9() { fapi GET /api/guardian-portal/family | jq_ "[$1 for p in d['data']['people'] if p['key']=='m:$J9'][0]"; }

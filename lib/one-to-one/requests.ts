@@ -45,7 +45,7 @@ async function assertChild(userId: string, studentId: string) {
 export async function portalOptions(userId: string, studentId: string) {
   const kids = await assertChild(userId, studentId)
   const settings = await getOneToOneSettings()
-  const student = await prisma.student.findUnique({ where: { id: studentId }, select: { campusId: true, dateOfBirth: true } })
+  const student = await prisma.student.findUnique({ where: { id: studentId }, select: { campusId: true, dateOfBirth: true, deliveryMode: true, campus: { select: { kind: true } } } })
   if (!student) throw new OneToOneError('Student not found', 404)
   const prices = await listPrices()
   const here = prices.filter((p) => p.scopeKey === student.campusId || p.scopeKey === 'ALL')
@@ -66,6 +66,8 @@ export async function portalOptions(userId: string, studentId: string) {
   return {
     open: settings.portalOpen, genderPreference: settings.genderPreference, parentPicksInstructor: settings.parentPicksInstructor, parentPresentUnderAge: settings.parentPresentUnderAge,
     age, levels: offered,
+    // S893 (owner 15/12): a child whose place is online starts the request «online», not «in the branch»
+    online: student.campus?.kind === 'ONLINE' || String(student.deliveryMode) === 'ONLINE',
     siblings: kids.filter((k) => k.id !== studentId).map((k) => ({ id: k.id, name: `${k.firstName} ${k.lastName}`.trim() })),
     requests: await parentRequests(userId),
   }

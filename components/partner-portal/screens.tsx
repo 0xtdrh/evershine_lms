@@ -443,7 +443,7 @@ export function PeopleScreen({ as, home }: P) {
                   <button key={g.id} type="button" aria-pressed={on} onClick={() => pick && setPick({ ...pick, ids: on ? pick.ids.filter((x) => x !== g.id) : [...pick.ids, g.id] })}
                     className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-start text-sm ${on ? 'border-blue-500 bg-blue-50 font-semibold' : 'border-slate-200 bg-white'}`}>
                     <span className={`grid h-5 w-5 place-items-center rounded border ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'}`}>{on && '✓'}</span>
-                    <span className="min-w-0 flex-1 truncate">{g.name}</span>{g.place && <span className="text-xs text-slate-500">{g.place}</span>}
+                    <span className="min-w-0 flex-1 truncate">{g.name}</span>{/* S1110: how many students, when classes grow */}<span className="shrink-0 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{L(`${g.students} students`, arCount(g.students, AR_NOUN.student))}</span>{g.place && <span className="text-xs text-slate-500">{g.place}</span>}
                   </button>
                 )
               })}

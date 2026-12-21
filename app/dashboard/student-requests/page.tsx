@@ -46,8 +46,8 @@ function RequestCard({ r, canApprove, refresh }: { r: Row; canApprove: boolean; 
   const [note, setNote] = useState('')
   const [target, setTarget] = useState('')
   const act = useMutation({
-    mutationFn: (b: { url: string; method: string; body: unknown }) => fetchApi<{ status?: string; needs?: string[]; waitlisted?: boolean }>(b.url, { method: b.method, body: JSON.stringify(b.body) }),
-    onSuccess: (v) => { notify.success(v?.status === 'APPROVAL' ? L('Sent to the manager for approval', 'اتبعت للمدير يوافق') : v?.waitlisted ? L('The group is full: on its waiting list', 'الجروب مليان: اتحط في الانتظار') : L('Done', 'تم')); refresh() },
+    mutationFn: (b: { url: string; method: string; body: unknown }) => fetchApi<{ status?: string; needs?: string[]; waitlisted?: boolean; refundNote?: string }>(b.url, { method: b.method, body: JSON.stringify(b.body) }),
+    onSuccess: (v) => { notify.success(v?.status === 'APPROVAL' ? L('Sent to the manager for approval', 'اتبعت للمدير يوافق') : v?.waitlisted ? L('The group is full: on its waiting list', 'الجروب مليان: اتحط في الانتظار') : L('Done', 'تم'), v?.refundNote ? { description: (L('en', 'ar') === 'ar' ? v.refundNote.split(' · ')[1] : v.refundNote.split(' · ')[0]) ?? v.refundNote } : undefined); refresh() },
     onError: (e: Error) => notify.error(e.message),
   })
   const name = r.student ? `${r.student.firstName} ${r.student.lastName}` : ''

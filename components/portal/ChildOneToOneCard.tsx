@@ -5,7 +5,7 @@
  * instructor is free, then asks one instructor at a time (or books at once, setting). Own requests and how they stand are listed here.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -23,7 +23,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 interface PlanRow { plan: Plan; sessions: number; price: number; siblingPrice: number | null; minutes: number | null }
 interface Options {
-  genderPreference?: boolean; open: boolean; parentPicksInstructor: boolean; parentPresentUnderAge: number; age: number | null
+  genderPreference?: boolean; online?: boolean; open: boolean; parentPicksInstructor: boolean; parentPresentUnderAge: number; age: number | null
   levels: { id: string; name: string; course: string; plans: PlanRow[] }[]
   siblings: { id: string; name: string }[]
   requests: { id: string; state: string; plan: string; sessions: number | null; slots: { dayOfWeek: number; time: string; mode?: string }[]; level: string; students: string[] }[]
@@ -112,6 +112,8 @@ export function ChildOneToOneCard({ studentId }: { studentId: string }) {
   const [preferred, setPreferred] = useState('')
   const [gender, setGender] = useState('')
   const [slots, setSlots] = useState<Slot[]>([{ dayOfWeek: 0, time: '16:00', mode: 'BRANCH' }])
+  // S893: an online child starts «online» (once the options arrive; a time the parent already changed is kept)
+  useEffect(() => { if (data?.online) setSlots((x) => x.map((s) => (s.mode === 'BRANCH' ? { ...s, mode: 'ONLINE' } : s))) }, [data?.online])
   const level = data?.levels.find((l) => l.id === levelId)
   const plan = level?.plans.find((p) => `${p.plan}|${p.sessions}` === planKey)
   const each = plan ? quote({ ...plan, levelId, scopeKey: '' } as PriceRow, Number(count) || 1, !!sibling) : null
@@ -185,7 +187,7 @@ export function ChildOneToOneCard({ studentId }: { studentId: string }) {
                     {slots.length > 1 && <Button aria-label={L('Delete', 'امسح')} type="button" size="sm" variant="ghost" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4 text-rose-500" /></Button>}
                   </div>
                 ))}
-                <Button type="button" size="sm" variant="outline" onClick={() => setSlots([...slots, { dayOfWeek: 2, time: '16:00', mode: 'BRANCH' }])}><Plus className="me-1 h-3 w-3" />{L('Another weekly time', 'ميعاد تاني في الأسبوع')}</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setSlots([...slots, { dayOfWeek: 2, time: '16:00', mode: data?.online ? 'ONLINE' : 'BRANCH' }])}><Plus className="me-1 h-3 w-3" />{L('Another weekly time', 'ميعاد تاني في الأسبوع')}</Button>
               </div>
               {levelId && check && (check.available
                 ? <p className="text-xs text-emerald-700">{L('An instructor is free at this time.', 'فيه مدرب فاضي في الميعاد ده.')}</p>

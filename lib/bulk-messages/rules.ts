@@ -7,7 +7,8 @@
  */
 import { z } from 'zod'
 
-export const LIST_KINDS = ['GROUP', 'BRANCH', 'LATE_INVOICES', 'ABSENT_TODAY', 'WAITING_LIST'] as const
+/** CHOSEN (S347, fix batch 22/12): the students ticked on the students list («do it for all») */
+export const LIST_KINDS = ['GROUP', 'BRANCH', 'LATE_INVOICES', 'ABSENT_TODAY', 'WAITING_LIST', 'CHOSEN'] as const
 export type ListKind = (typeof LIST_KINDS)[number]
 export const MAX_FAMILIES = 300
 export const MAX_TEXT = 1000
@@ -16,6 +17,8 @@ export const listSchema = z.object({
   kind: z.enum(LIST_KINDS),
   groupId: z.string().optional(),
   campusId: z.string().optional(),
+  /** CHOSEN: comma-separated student ids (≤ 300) */
+  ids: z.string().max(12_000).optional(),
 })
 export const sendSchema = listSchema.extend({
   text: z.string().trim().min(5).max(MAX_TEXT),
@@ -26,12 +29,14 @@ export const sendSchema = listSchema.extend({
 /**
  * Placeholders (the same names as the message templates, 6-2): {parent}, {child}, {group} (group list / absent today),
  * {amount} (late invoices), {staff} (who sends). Missing values become «».
+ * S946 (owner 15/12): {عنده} / {has} follows the child: «عنده» (boy) · «عندها» (girl) · «عندهم» (two children in one message).
  */
-export const PLACEHOLDERS = ['{parent}', '{child}', '{group}', '{amount}', '{staff}'] as const
-type Fill = { parent?: string | null; child?: string | null; group?: string | null; amount?: string | null; staff?: string | null }
+export const PLACEHOLDERS = ['{parent}', '{child}', '{group}', '{amount}', '{staff}', '{has}', '{عنده}'] as const
+type Fill = { parent?: string | null; child?: string | null; group?: string | null; amount?: string | null; staff?: string | null; girl?: boolean | null; several?: boolean | null }
 export function fillText(text: string, v: Fill): string {
   return text
-    .replace(/\{(parent|child|group|amount|staff)\}/g, (_, k: keyof Fill) => (v[k] ?? '').trim())
+    .replace(/\{(has|عنده)\}/g, () => (v.several ? 'عندهم' : v.girl ? 'عندها' : 'عنده'))
+    .replace(/\{(parent|child|group|amount|staff)\}/g, (_, k: 'parent' | 'child' | 'group' | 'amount' | 'staff') => (v[k] ?? '').trim())
     .replace(/[ \t]{2,}/g, ' ')
     .trim()
 }
@@ -41,12 +46,12 @@ export function textProblems(text: string): string[] {
   const out: string[] = []
   if (/password|كلمة\s*(ال)?سر|باسورد|باسوورد/i.test(text)) out.push('NO_PASSWORD')
   if (/\/account\/setup\/|\/reset-password/i.test(text)) out.push('NO_PASSWORD_LINK')
-  const unknown = (text.match(/\{[a-z]+\}/gi) ?? []).filter((p) => !(PLACEHOLDERS as readonly string[]).includes(p))
+  const unknown = (text.match(/\{[a-z\u0600-\u06FF]+\}/gi) ?? []).filter((p) => !(PLACEHOLDERS as readonly string[]).includes(p))
   if (unknown.length) out.push('UNKNOWN_PLACEHOLDER')
   return out
 }
 
-export interface Row { studentId: string; child: string; guardianId: string | null; parent: string | null; phone: string | null; group?: string | null; amount?: string | null }
+export interface Row { studentId: string; child: string; girl?: boolean; several?: boolean; guardianId: string | null; parent: string | null; phone: string | null; group?: string | null; amount?: string | null }
 
 /** One row per child; a family with two children in the list gets ONE message (the first child), the others are folded in. */
 export function oneRowPerFamily(rows: Row[]): Row[] {
@@ -56,7 +61,7 @@ export function oneRowPerFamily(rows: Row[]): Row[] {
     const had = seen.get(key)
     if (!had) seen.set(key, { ...r })
     else {
-      if (!had.child.split(' و ').includes(r.child)) had.child = `${had.child} و ${r.child}`
+      if (!had.child.split(' و ').includes(r.child)) { had.child = `${had.child} و ${r.child}`; had.several = true }
       // one message = the whole amount of the family (final test 14/12: it said the first invoice only)
       if (r.amount && had.amount) had.amount = `${Math.round((Number(had.amount) + Number(r.amount)) * 100) / 100}`
     }

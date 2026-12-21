@@ -15,6 +15,8 @@ export async function GET() {
   const { error } = await requireSuperAdmin()
   if (error) return error
 
+  // S887 (owner 12/12): a local / test copy has no online storage — say that plainly instead of «could not read»
+  if (!(await import('@/lib/cloudinary')).isCloudinaryConfigured()) return successResponse({ backups: [], keep: BACKUPS_TO_KEEP, noStorage: true })
   try {
     const backups = await listBackups()
     return successResponse({ backups, keep: BACKUPS_TO_KEEP })

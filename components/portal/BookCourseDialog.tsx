@@ -25,6 +25,7 @@ type Options = {
   link: { groupId: string; online: boolean; campusId: string } | null
   level: { id: string; name: string; course: string; perMonth: boolean }
   code: { code: string; kind: string; value: number } | null
+  sibling?: { name: string; kind: 'PERCENT' | 'AMOUNT'; value: number } | null
   online: Group[] | null
   branch: { id: string; name: string; groups: Group[] }[] | null
   recorded: { plans: { plan: 'ONE_TIME' | 'SUBSCRIPTION'; price: number; days: number | null }[] } | null
@@ -221,6 +222,8 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
               <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
                 <p><b>{o.person.firstName}</b> · {t(o.course.title)} · {mode === 'ONLINE' ? L('live online', 'لايف أونلاين') : mode === 'RECORDED' ? L('recorded', 'مسجل') : o.branch?.find((b) => b.id === campus)?.name ?? L('branch', 'فرع')}</p>
                 {chosen ? <p>{when(chosen)}</p> : group === 'NONE' ? <p>{L('Waiting list', 'قايمة الانتظار')}</p> : null}
+                {/* S844 (owner 15/12): the siblings discount is shown before confirming (the invoice takes it off by itself) */}
+                {o.sibling && mode !== 'RECORDED' ? <p className="font-semibold text-emerald-700" data-testid="sibling-preview">🎁 {L(`Siblings discount: ${o.sibling.kind === 'PERCENT' ? `${o.sibling.value}%` : `${o.sibling.value} EGP`} off`, `خصم الإخوات: ${o.sibling.kind === 'PERCENT' ? `${o.sibling.value}%` : `${o.sibling.value} ج.م`} بيتخصم من الفاتورة`)}{price != null && o.sibling.kind === 'PERCENT' ? ` — ${L('about', 'حوالي')} ${Math.round(price * (1 - Math.min(o.sibling.value, 100) / 100)).toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : ''}</p> : null}
                 {price != null ? <p>{L('Price', 'السعر')}: <span dir="ltr">{price.toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}{o.code ? ` — ${L('the code is taken off the invoice', 'الكود بيتخصم من الفاتورة')}` : ''}</p> : null}
                 <label className="flex items-start gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4" /><span>{L('I agree to the course rules and the payment and refund policies.', 'موافق على قواعد الكورس وسياسات الدفع والاسترداد.')} <a href="/policies" target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">{L('Read', 'اقرأ')}</a></span></label>
               </div>

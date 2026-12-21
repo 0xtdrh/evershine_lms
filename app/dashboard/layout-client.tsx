@@ -217,6 +217,8 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Results',         href: '/dashboard/results',      icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['results', 'read']] },
   { name: 'Announcements',   href: '/dashboard/announcements',icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'GUARDIAN', 'PARENT', 'STUDENT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'ACCOUNTANT'], perm: [['announcements', 'read']] },
   { name: 'Bulk WhatsApp',   href: '/dashboard/bulk-messages', icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['bulk_messages', 'read']] },
+  // fix batch part د (22/12): the WhatsApp API outbox / replies / «send by hand» list (off until the keys exist)
+  { name: 'WhatsApp Inbox',  href: '/dashboard/whatsapp',      icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['bulk_messages', 'read']] },
   { name: 'Calendar',        href: '/dashboard/calendar',     icon: CalendarDays },
   { name: 'My Courses',      href: '/dashboard/enrollment',   icon: BookOpen,        roles: ['STUDENT'] },
   { name: 'Timetable',       href: '/dashboard/timetable',    icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STUDENT', 'BRANCH_MANAGER', 'SECRETARY'] },

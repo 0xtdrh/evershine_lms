@@ -283,7 +283,8 @@ export async function nextRefundNumber(db: Db, opts: { resync?: boolean } = {}) 
   return takeNumber(db, { prefix: `TN-RFND-${new Date().getFullYear()}-`, pad: 5, table: 'Refund', column: 'refundNumber' }, opts)
 }
 
-export async function approveRefund(refundId: string, userId: string): Promise<RefundOutcome> {
+/** `quiet`: S940 (owner 15/12) — the caller sends ONE message that already says the money came back (e.g. a cancelled group) */
+export async function approveRefund(refundId: string, userId: string, opts: { quiet?: boolean } = {}): Promise<RefundOutcome> {
   try {
     const out = await retryTx(async (tx) => {
       const r = await tx.refund.findUnique({ where: { id: refundId } })
@@ -340,8 +341,8 @@ export async function approveRefund(refundId: string, userId: string): Promise<R
     if (out.withdrewFrom) await notifySeatFreed(out.withdrewFrom)
     // owner 7/12: a friend who got all the money back no longer earns the referral reward
     await (await import('@/lib/referrals/engine')).takeBackReferralIfRefunded(out.studentId, userId)
-    // fixes 15/11 (I/J): the family hears that the money came back
-    {
+    // fixes 15/11 (I/J): the family hears that the money came back (S940: unless the caller tells them itself)
+    if (!opts.quiet) {
       const m = Number(out.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })
       const toWallet = out.method === 'WALLET'
       // S973 (owner 14/12): a month whose platform fee was given back is not paid — its lessons close, and the family is told here
