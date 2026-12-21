@@ -29,7 +29,7 @@ interface Proposal { id: string; partner: string; partnerId: string; phone: stri
 interface Invite { id: string; name: string; roles: EventPartnerRole[]; status: string; data: { name: string; contactName: string; phone: string; email?: string | null; address?: string | null; note?: string | null } | null; hasLogo: boolean; event: Two | null; partnerId: string | null }
 interface Why { sign: '+' | '-' | '·'; en: string; ar: string }
 interface Rank { id: string; name: string; logo: string | null; events: number; coming: number; brought: number; score: number | null; why: Why[] }
-interface Desk { proposals: Proposal[]; invites: Invite[]; ranking: Rank[]; packs: SponsorPack[] | null; boss: boolean }
+interface Desk { proposals: Proposal[]; invites: Invite[]; ranking: Rank[]; packs: SponsorPack[] | null; reportPhotos?: boolean | null; boss: boolean }
 interface Venue { id: string; name: string; kind: string; address: string | null; eventSeats: number | null; eventTools: string | null; freeTimes: FreeTime[]; events: number }
 
 const card = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4'
@@ -102,6 +102,7 @@ export function PartnersDesk({ onOpen }: { onOpen: (eventId: string) => void }) 
 
       <Venues list={venues ?? []} />
       {d.packs && <Packs packs={d.packs} onSaved={() => qc.invalidateQueries({ queryKey: key })} />}
+      {d.reportPhotos != null && <ReportPhotos on={d.reportPhotos} onSaved={() => qc.invalidateQueries({ queryKey: key })} />}
 
       {accept && <AcceptDialog p={accept} venues={venues ?? []} busy={run.isPending} onClose={() => setAccept(null)} onSend={(v) => run.mutate({ action: 'DECIDE_PROPOSAL', id: accept.id, accept: true, ...v })} />}
       {inviting && <InviteDialog onClose={() => { setInviting(false); qc.invalidateQueries({ queryKey: key }) }} />}
@@ -258,6 +259,21 @@ function Packs({ packs, onSaved }: { packs: SponsorPack[]; onSaved: () => void }
         </div>
         <p className="text-xs text-slate-500">{L('A change counts for new sponsors; whoever already has a package keeps what was agreed.', 'التغيير بيتحسب للرعاة الجداد؛ اللي معاه باقة بيفضل على اللي اتفقنا عليه.')}</p>
       </>}
+    </section>
+  )
+}
+
+/** owner 21/12: children's photos in the sponsor report — off until a manager opens it; even then only children whose families agreed. */
+function ReportPhotos({ on, onSaved }: { on: boolean; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const flip = async () => {
+    setBusy(true)
+    try { await fetchApi('/api/events/partners', { method: 'PUT', body: JSON.stringify({ reportPhotos: !on }) }); onSaved(); notify.success(L('Saved', 'اتحفظ')) } catch (e) { notify.error((e as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <section className={card}>
+      <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={on} disabled={busy} onChange={() => void flip()} /> <b className="text-slate-900">{L('Children\'s photos in the partner report', 'صور الأطفال في تقرير الشريك')}</b></label>
+      <p className="text-xs text-slate-600">{L('Even when on: only children whose families agreed to photos, and only the ones you tick in the report.', 'حتى لو مفتوحة: صور الأطفال اللي عيلتهم وافقت على التصوير بس، واللي إنت تعلّم عليها في التقرير.')}</p>
     </section>
   )
 }

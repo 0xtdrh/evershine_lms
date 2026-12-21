@@ -9,10 +9,11 @@ import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ask } from '@/components/ui/confirm-dialog'
 
-interface Row { id: string; bookingId: string; name: string; birthDate: string | null; ticket: string; came: boolean }
+interface Row { id: string; bookingId: string; name: string; birthDate: string | null; ticket: string; came: boolean; handed?: boolean }
 interface Added { added: number; skipped: number; bad: number[]; list: Row[] }
 
 export function HostList({ id, mayEdit, onChanged }: { id: string; mayEdit: boolean; onChanged: () => void }) {
@@ -31,6 +32,9 @@ export function HostList({ id, mayEdit, onChanged }: { id: string; mayEdit: bool
     },
     onError: (e: Error) => notify.error(e.message),
   })
+  const [by, setBy] = useState('')
+  const hand = useMutation({ mutationFn: () => fetchApi<{ handed: number }>(`/api/events/${id}/host/list`, { method: 'POST', body: JSON.stringify({ action: 'HANDOVER', by }) }), onSuccess: (r) => { notify.success(L(`${r.handed} handed over`, `اتسلّم ${r.handed}`)); setBy(''); void qc.invalidateQueries({ queryKey: key }) }, onError: (e: Error) => notify.error(e.message) })
+  const waiting = list.filter((r) => r.came && !r.handed).length
   const drop = useMutation({ mutationFn: (bookingId: string) => fetchApi<{ list: Row[] }>(`/api/events/${id}/host/list?bookingId=${bookingId}`, { method: 'DELETE' }), onSuccess: done, onError: (e: Error) => notify.error(e.message) })
   const file = async (f?: File) => {
     if (!f) return
@@ -66,13 +70,19 @@ export function HostList({ id, mayEdit, onChanged }: { id: string; mayEdit: bool
         <ul className="max-h-64 divide-y divide-slate-100 overflow-auto">
           {list.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="min-w-0 truncate">{r.came ? '✅ ' : ''}{r.name}{r.birthDate ? <span className="text-xs text-slate-500"> · {r.birthDate}</span> : null}</span>
+              <span className="min-w-0 truncate">{r.handed ? '🤝 ' : r.came ? '✅ ' : ''}{r.name}{r.birthDate ? <span className="text-xs text-slate-500"> · {r.birthDate}</span> : null}</span>
               <span className="flex shrink-0 items-center gap-2"><span dir="ltr" className="text-xs text-slate-500">EV-{r.ticket}</span>
                 {mayEdit && !r.came && <button type="button" aria-label={L('Remove', 'شيل')} disabled={drop.isPending} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" onClick={async () => { if (await ask(L(`Take ${r.name} out of the list?`, `تشيل ${r.name} من القايمة؟`), { danger: true })) drop.mutate(r.bookingId) }}><X className="h-4 w-4" /></button>}
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {mayEdit && waiting > 0 && (
+        <div className="flex flex-wrap items-end gap-2 rounded-lg bg-emerald-50 p-2">
+          <label className="min-w-0 flex-1"><span className="mb-0.5 block text-xs text-emerald-900">{L(`Hand the ${waiting} children to the school at once: who received them?`, `سلّم الـ${waiting} طفل للمدرسة مرة واحدة: مين استلمهم؟`)}</span><Input value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} placeholder={L('The teacher / person in charge', 'المدرّسة / المسؤول')} /></label>
+          <Button size="sm" disabled={hand.isPending || by.trim().length < 2} onClick={() => hand.mutate()}>{hand.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Hand them all over', 'سلّم الكل')}</Button>
+        </div>
       )}
     </div>
   )

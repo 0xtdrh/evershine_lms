@@ -40,6 +40,7 @@ export function PassSettingsCard() {
           <label><span className={lab}>{L('Price', 'السعر')}</span><Input inputMode="decimal" value={p.price} disabled={!may} onChange={(e) => setPack(i, { price: n(e.target.value) ?? 0 })} /></label>
           <label><span className={lab}>{L('Months', 'كام شهر')}</span><Input inputMode="numeric" value={p.months} disabled={!may} onChange={(e) => setPack(i, { months: n(e.target.value) ?? 1 })} /></label>
           <label><span className={lab}>{L('Ticket up to (optional)', 'لتذكرة لحد (اختياري)')}</span><Input inputMode="decimal" value={p.maxTicket ?? ''} disabled={!may} onChange={(e) => setPack(i, { maxTicket: n(e.target.value) })} /></label>
+          {!(p.price > 0) && <p className="col-span-2 text-xs font-semibold text-amber-800 sm:col-span-6">{L('Write a price so families can buy it (at 0 it is not shown).', 'حط سعر علشان يتعرض للبيع (وهو 0 مش بيظهر للعيلات).')}</p>}
           {may && <button type="button" aria-label={L('Remove', 'شيل')} className="col-span-2 justify-self-end p-1 text-slate-400 hover:text-rose-600 sm:col-span-6" onClick={() => setV({ ...v, packs: v.packs.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></button>}
         </div>
       ))}

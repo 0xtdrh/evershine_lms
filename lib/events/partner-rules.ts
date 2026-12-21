@@ -61,7 +61,10 @@ export const packOf = (raw: unknown): SponsorPack | null => { const p = packSche
 
 // ── the settings: sponsor packages (S1244) ──────────────────────────────────
 
-export const partnerSettingsSchema = z.object({ packs: z.array(packSchema).max(8).refine((l) => new Set(l.map((p) => p.key)).size === l.length, { message: 'A package is written twice · باقة مكتوبة مرتين' }) })
+export const partnerSettingsSchema = z.object({ packs: z.array(packSchema).max(8).refine((l) => new Set(l.map((p) => p.key)).size === l.length, { message: 'A package is written twice · باقة مكتوبة مرتين' }),
+  /** owner 21/12: the sponsor report may show children's photos (only of families who agreed to photos); off = never */
+  reportPhotos: z.boolean().default(false),
+})
 export type PartnerSettings = z.infer<typeof partnerSettingsSchema>
 /** Amounts start at 0: the owner writes them before a package is sold. */
 export const DEFAULT_PACKS: SponsorPack[] = [
@@ -71,7 +74,7 @@ export const DEFAULT_PACKS: SponsorPack[] = [
 ]
 export function cleanPartnerSettings(raw: unknown): PartnerSettings {
   const p = partnerSettingsSchema.safeParse(raw)
-  return p.success ? p.data : { packs: DEFAULT_PACKS }
+  return p.success ? p.data : { packs: DEFAULT_PACKS, reportPhotos: false }
 }
 
 // ── the money (S1230) ───────────────────────────────────────────────────────

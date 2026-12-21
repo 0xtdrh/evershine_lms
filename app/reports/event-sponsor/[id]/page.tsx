@@ -58,6 +58,7 @@ function View({ id, partnerId }: { id: string; partnerId: string }) {
           </div>
         </div>
         <p className="text-xs text-slate-600">{pick('Save it as PDF, then send it with the WhatsApp message. No price, mobile or child\'s full name is in it.', 'احفظه PDF وابعته مع رسالة الواتساب. مفيهوش أسعار ولا موبايلات ولا اسم طفل كامل.')}</p>
+        {d.photosOn === false && <p className="text-xs text-slate-500">{pick('Children\'s photos are off (events › partners › packages).', 'صور الأطفال مقفولة (الفعاليات › الشركا › الباقات).')}</p>}
         {d.photos.length > 0 && (
           <div className="rounded-xl bg-white p-3">
             <p className="mb-2 text-sm text-slate-700">{pick('Photos (only children whose families agreed). Tick the ones to put in the report:', 'الصور (أطفال عيلاتهم وافقت بس). علّم على اللي تحطها في التقرير:')}</p>

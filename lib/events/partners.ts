@@ -18,7 +18,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 const KEY = 'events.partners'
 export const partnerSettings = async () => cleanPartnerSettings(await getSetting(KEY, {}))
 export async function savePartnerSettings(input: unknown, userId: string) {
-  const v = partnerSettingsSchema.parse(input)
+  // a part may be sent alone (the packages, or the photos switch): the rest stays as saved
+  const v = partnerSettingsSchema.parse({ ...(await partnerSettings()), ...((input && typeof input === 'object') ? input : {}) })
   await setSetting(KEY, v, userId)
   return v
 }
