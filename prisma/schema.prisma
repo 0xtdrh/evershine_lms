@@ -8432,6 +8432,8 @@ model Event {
   templateVer   Int?
   plan          Json?
   safety        Json?
+  /// «continue in a group» (owner 21/12, S1294 + S1621–S1630 + S1761–S1772): this event's own choices over the branch / company ones
+  goOffer       Json?
   safetyDoneAt  DateTime?
   safetyDoneBy  String?   @db.VarChar(40)
   /// «what we learned» written after the event (S1242), also kept on the template
@@ -8870,6 +8872,45 @@ model EventIncident {
 
 /// Event templates (batch 2, docs/design-events.md S1251–S1263): pieces on a timeline, age copies, plan B, safety, costs, kit, preparation.
 /// lib/events/template-rules.ts (pure) + template-engine.ts. Editing a template raises `version`; events keep their own copy (Event.plan).
+/// «Continue in a group» after a camp (owner 21/12): one row per child who came — the offer, its code and where it ended.
+/// status NEW (coach wrote before closing) | OFFERED | BOOKED | ELSEWHERE (booked another way) | DECLINED | EXPIRED | SKIPPED
+model EventGoOffer {
+  id           String    @id @default(cuid())
+  eventId      String    @db.VarChar(40)
+  attendeeId   String    @unique @db.VarChar(40)
+  guardianId   String?   @db.VarChar(40)
+  phone        String?   @db.VarChar(30)
+  studentId    String?   @db.VarChar(40)
+  personKey    String?   @db.VarChar(60)
+  childName    String    @db.VarChar(120)
+  campusId     String?   @db.VarChar(40)
+  status       String    @db.VarChar(10)
+  /// SKIPPED: STUDENT | SCHOOL | DAYS | AGE | NO_FAMILY · DECLINED: a reason key of the settings
+  reason       String?   @db.VarChar(40)
+  reasonNote   String?   @db.VarChar(200)
+  coachLevelId String?   @db.VarChar(40)
+  coachNote    String?   @db.VarChar(300)
+  code         String?   @db.VarChar(40)
+  /// last day of the offer (Cairo, YYYY-MM-DD)
+  until        String?   @db.VarChar(10)
+  sendAt       DateTime?
+  sentAt       DateTime?
+  openedAt     DateTime?
+  testedAt     DateTime?
+  remindCount  Int       @default(0)
+  remindedAt   DateTime?
+  crmAt        DateTime?
+  trialAt      DateTime?
+  bookingId    String?   @db.VarChar(40)
+  bookedAt     DateTime?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([eventId])
+  @@index([guardianId])
+  @@index([status])
+}
+
 model EventTemplate {
   id          String    @id @default(cuid())
   key         String    @unique @db.VarChar(60)

@@ -126,6 +126,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('eventPasses', async () => (await import('@/lib/events/passes')).passSweep())
   // S1404: camps paid in parts — a late part is reminded once, an unpaid booking is cancelled the day before
   await step('eventParts', async () => (await import('@/lib/events/parts')).partsSweep())
+  await step('eventGo', async () => (await import('@/lib/events/go')).goSweep(new Date(), true))
   // events batch 3: «few seats» and «offer ends» posts, then each event to the children living its moment (S1272, S1293)
   await step('eventPosts', async () => (await import('@/lib/events/marketing')).sweepPosts(new Date(), true))
   await step('eventInvites', async () => (await import('@/lib/events/invites')).inviteSweep(new Date(), true))
