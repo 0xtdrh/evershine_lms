@@ -55,9 +55,7 @@ export async function partsSweep() {
   for (const b of rows) {
     const t = ticketsOf(b.event.tickets)
     if (!t.parts) continue
-    const booked = (b.confirmedAt ?? b.createdAt).toISOString().slice(0, 10)
-    const plan = planOf(b.event, Number(b.total), booked)
-    if (!plan) continue
+    if (!(Number(b.total) > 0) || (t.partsFrom != null && Number(b.total) < t.partsFrom)) continue
     const inv = await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId! }, select: { totalAmount: true, paidAmount: true, refundedAmount: true } })
     if (!inv) continue
     const paid = Number(inv.paidAmount) - Number(inv.refundedAmount)
@@ -71,6 +69,9 @@ export async function partsSweep() {
       }
       continue
     }
+    // the day-before rule above holds for every booking of the event; reminders only when its plan has parts (a late booking pays at once)
+    const plan = planOf(b.event, Number(b.total), (b.confirmedAt ?? b.createdAt).toISOString().slice(0, 10))
+    if (!plan) continue
     const s = partsState(plan, paid, today)
     if (!s.late || !s.next || !b.guardianId) continue
     const key = `EPP:${b.id}:${s.next.n}`
