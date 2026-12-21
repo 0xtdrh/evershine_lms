@@ -14,6 +14,7 @@ import { notify } from '@/lib/notify'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { AccessDenied } from '@/components/AccessDenied'
+import { waHref } from '@/lib/ui/whatsapp'
 
 type Msg = { id: string; phone: string; text: string; kind: string; status: string; error: string | null; createdAt: string; tries: number }
 type Reply = { id: string; phone: string; text: string; handledAt: string | null; createdAt: string; guardianId: string | null }
@@ -32,7 +33,6 @@ const STATUS: Record<string, [string, string, string]> = {
   MANUAL: ['By hand', 'بإيدك', 'bg-amber-100 text-amber-800'], SKIPPED: ['Stopped', 'موقوفة', 'bg-slate-200 text-slate-600'],
 }
 const when = (d: string) => new Date(d).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const wa = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 
 export default function WhatsAppPage() {
   useI18n()
@@ -89,13 +89,13 @@ export default function WhatsAppPage() {
       {d && tab === 'inbox' && <List empty={L('No replies', 'مفيش ردود')} rows={d.inbox.map((r) => (
         <li key={r.id} className={`flex items-start gap-2 p-3 text-sm ${r.handledAt ? 'opacity-60' : ''}`}>
           <div className="min-w-0 flex-1"><p className="text-slate-800">{r.text}</p><p className="text-xs text-slate-400" dir="ltr">{r.phone} · {when(r.createdAt)}</p></div>
-          <a href={wa(r.phone, '')} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-600 px-2 py-1 text-xs text-white">{L('Reply', 'رد')}</a>
+          <a href={waHref(r.phone) ?? '#'} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-600 px-2 py-1 text-xs text-white">{L('Reply', 'رد')}</a>
           {!r.handledAt && <button type="button" data-testid="wa-reply-done" onClick={() => done.mutate({ kind: 'reply', id: r.id })} className="rounded-lg border px-2 py-1 text-xs">{L('Done', 'خلصت')}</button>}
         </li>))} />}
       {d && tab === 'manual' && <List empty={L('Nothing to send by hand 👌', 'مفيش حاجة تتبعت بإيدك 👌')} rows={d.manual.map((m) => (
         <li key={m.id} className="flex items-start gap-2 p-3 text-sm">
           <div className="min-w-0 flex-1"><p className="line-clamp-3 text-slate-800">{m.text}</p><p className="text-xs text-slate-400"><span dir="ltr">{m.phone}</span> · {m.status === 'MANUAL' ? L('month limit reached', 'الحد الشهري خلص') : `${L('failed', 'فشلت')}: ${m.error ?? ''}`}</p></div>
-          <a href={wa(m.phone, m.text)} target="_blank" rel="noopener noreferrer" onClick={() => done.mutate({ kind: 'message', id: m.id })} data-testid="wa-manual-send" className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">{L('Send', 'ابعت')}</a>
+          <a href={waHref(m.phone, m.text) ?? '#'} target="_blank" rel="noopener noreferrer" onClick={() => done.mutate({ kind: 'message', id: m.id })} data-testid="wa-manual-send" className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">{L('Send', 'ابعت')}</a>
         </li>))} />}
       {d && tab === 'stopped' && <List empty={L('Nobody stopped the marketing messages', 'محدش وقّف رسايل التسويق')} rows={d.optOuts.map((o) => (
         <li key={o.phone} className="flex items-center gap-2 p-3 text-sm"><span className="flex-1" dir="ltr">…{o.phone}</span><span className="text-xs text-slate-400">{when(o.createdAt)}</span></li>))}
