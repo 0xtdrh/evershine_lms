@@ -17,6 +17,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ask } from '@/components/ui/confirm-dialog'
 import { CalendarPlus, Gift, Loader2, PartyPopper, Ticket, UserPlus } from 'lucide-react'
 import { FamilyPasses, GiftDialog, usablePasses, usePasses } from './FamilyPasses'
+import { GoCards } from './GoCards'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
 import { InviteFriends } from './marketing/InviteFriends'
@@ -51,6 +52,7 @@ export function FamilyEvents() {
 
   return (
     <div className="space-y-4">
+      <GoCards />
       {!!data?.volunteering.length && <VolunteerAsks rows={data.volunteering} onChanged={refresh} />}
       <FamilyPasses />
       {!!live.length && (

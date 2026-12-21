@@ -27,6 +27,7 @@ import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { EventsReport } from '@/components/events/special/EventsReport'
 import { SpecialSettingsCard } from '@/components/events/special/SpecialSettings'
 import { PassSettingsCard } from '@/components/events/special/PassSettings'
+import { GoSettingsCard } from '@/components/events/special/GoForm'
 import { TemplatesTab } from '@/components/events/Templates'
 import { KIND_ICON, KIND_TEXT, STATUS_TEXT, dayText } from '@/components/events/labels'
 import { Loader2, PartyPopper, Plus } from 'lucide-react'
@@ -83,7 +84,7 @@ function TeamEvents() {
               </button>
             ))}
           </div>
-          {when === 'partners' ? <PartnersDesk onOpen={(eventId) => go({ when: 'all', id: eventId, part: 'PARTNERS' })} /> : when === 'guests' ? <><GuestSettingsCard /><GuestsPanel /></> : when === 'marketing' ? <MarketingSettingsCard /> : when === 'report' ? <EventsReport /> : when === 'special' ? <><SpecialSettingsCard /><PassSettingsCard /></> : when === 'templates' ? <TemplatesTab onMade={(newId) => { qc.invalidateQueries({ queryKey: ['events'] }); go({ when: 'upcoming', id: newId }) }} /> : <>
+          {when === 'partners' ? <PartnersDesk onOpen={(eventId) => go({ when: 'all', id: eventId, part: 'PARTNERS' })} /> : when === 'guests' ? <><GuestSettingsCard /><GuestsPanel /></> : when === 'marketing' ? <MarketingSettingsCard /> : when === 'report' ? <EventsReport /> : when === 'special' ? <><SpecialSettingsCard /><PassSettingsCard /><GoSettingsCard /></> : when === 'templates' ? <TemplatesTab onMade={(newId) => { qc.invalidateQueries({ queryKey: ['events'] }); go({ when: 'upcoming', id: newId }) }} /> : <>
           {when === 'all' && <div className="print:hidden"><DataExchangeButtons dataset="events" /></div>}
           {isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>}
           {!isLoading && !(data ?? []).length && (

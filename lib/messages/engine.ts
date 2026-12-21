@@ -15,6 +15,7 @@ import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/what
 import { notifyUsers } from '@/lib/notifications/events'
 import { SYSTEM_EMAILS } from './system-emails'
 import { GUEST_TEMPLATES } from '@/lib/events/guest-messages'
+import { GO_TEMPLATES } from '@/lib/events/go-messages'
 import { WAITING_TEMPLATES } from '@/lib/waiting/message-texts'
 import { PARTNER_TEMPLATES } from '@/lib/partner-portal/message-texts'
 import { CHANNELS, PURPOSES, checkTemplate, emailHtml, fill, maySend, pick, whatsappLink, type Channel, type Purpose, type Vars } from './render'
@@ -68,6 +69,7 @@ export const BUILT_IN: (TemplateInput & { key: string })[] = [
   ...SYSTEM_EMAILS,
   ...WAITING_TEMPLATES,
   ...GUEST_TEMPLATES, // S1331
+  ...GO_TEMPLATES, // continue in a group (21/12)
   ...PARTNER_TEMPLATES, // S1127
 ]
 

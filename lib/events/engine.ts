@@ -824,7 +824,9 @@ export async function closeEvent(user: Who, id: string, o: { tellWaiting?: boole
   await (await import('./after')).partnersAfter(user.id, e).catch((err) => console.warn('[EVENT_PARTNERS]', err))
   // S1384: the families who waited for a seat hear about the next event
   const told = o.tellWaiting === false ? 0 : await (await import('./closing')).tellWaiting(e).catch((err) => { console.warn('[EVENT_WAITING_TOLD]', err); return 0 })
-  return { came: came.length, stamps, certificates, pay, passports, told, volunteers }
+  // owner 21/12: «continue in a group» — the families of the children who came get the offer (now or on its day)
+  const go = await (await import('./go')).makeOffers({ ...e, status: 'DONE' } as Full).catch((err) => { console.warn('[EVENT_GO]', err); return 0 })
+  return { came: came.length, stamps, certificates, pay, passports, told, volunteers, go }
 }
 
 /** Instructors on the team → a pay adjustment (general line of the month) marked EVENT:<id>; others → listed for the salary slip. */
