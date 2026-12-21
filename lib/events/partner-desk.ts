@@ -292,7 +292,7 @@ export async function ranking(user: Who) {
   return out.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.brought - a.brought)
 }
 export async function desk(user: Who) {
-  return { proposals: await proposals(user), invites: await invites(user), ranking: await ranking(user), packs: boss(user) ? (await partnerSettings()).packs : null, boss: boss(user) }
+  return { proposals: await proposals(user), invites: await invites(user), ranking: await ranking(user), packs: boss(user) ? (await partnerSettings()).packs : null, reportPhotos: boss(user) ? (await partnerSettings()).reportPhotos : null, boss: boss(user) }
 }
 
 // ── the price offer of a private event (S1234) ──────────────────────────────

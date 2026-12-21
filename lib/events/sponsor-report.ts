@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import type { Who } from '@/lib/places/server'
 import { EventsError, eventFor } from './engine'
 import { sortDays } from './rules'
-import { logosOf, shareFacts } from './partners'
+import { logosOf, partnerSettings, shareFacts } from './partners'
 import { PARTNER_ROLE_NAME, packOf, rolesOf } from './partner-rules'
 import { photosAllowed } from './guest-passport'
 
@@ -28,7 +28,8 @@ export async function sponsorReport(user: Who, eventId: string, partnerId: strin
     prisma.eventBooking.findMany({ where: { eventId, rating: { gte: 4 }, ratingNote: { not: null }, reviewOk: true, reviewShownAt: { not: null } }, take: 4, orderBy: { ratedAt: 'desc' }, select: { contactName: true, rating: true, ratingNote: true } }),
     prisma.eventAttendee.findMany({ where: { eventId, kind: 'CHILD', }, select: { id: true, photos: true, booking: { select: { photoConsent: true, termsAt: true } } }, take: 200 }),
   ])
-  const photos = people.filter((a) => photosAllowed(e, a.booking))
+  const photosOn = (await partnerSettings()).reportPhotos
+  const photos = !photosOn ? [] : people.filter((a) => photosAllowed(e, a.booking))
     .flatMap((a) => ((a.photos as Img[] | null) ?? []).map((m, i) => (m?.publicId && m.resourceType === 'image' ? `${a.id}:${i}` : null)).filter((k): k is string => !!k))
     .slice(0, 12)
   const pack = packOf(row.pack)
@@ -45,6 +46,6 @@ export async function sponsorReport(user: Who, eventId: string, partnerId: strin
       rating: round1(ratings._avg.rating), rated: ratings._count.rating,
     },
     words: words.map((w) => ({ name: w.contactName.trim().split(/\s+/)[0], rating: w.rating!, note: w.ratingNote! })),
-    photos,
+    photos, photosOn,
   }
 }

@@ -2,7 +2,7 @@
 import { NextRequest } from 'next/server'
 import { successResponse } from '@/lib/api-response'
 import { fail, staff } from '@/lib/events/http'
-import { addHostList, hostList, removeFromHostList } from '@/lib/events/host-list'
+import { addHostList, handOverHostList, hostList, removeFromHostList } from '@/lib/events/host-list'
 
 type P = { params: Promise<{ id: string }> }
 export async function GET(_: NextRequest, { params }: P) {
@@ -14,7 +14,9 @@ export async function POST(req: NextRequest, { params }: P) {
   const { error, user } = await staff('update')
   if (error) return error
   try {
-    const b = ((await req.json().catch(() => null)) ?? {}) as { text?: string; xlsx?: string }
+    const b = ((await req.json().catch(() => null)) ?? {}) as { text?: string; xlsx?: string; action?: string; by?: string }
+    // owner 21/12: the school takes them all at once
+    if (b.action === 'HANDOVER') return successResponse(await handOverHostList(user!, (await params).id, b.by), 'Saved')
     return successResponse(await addHostList(user!, (await params).id, { text: typeof b.text === 'string' ? b.text : null, xlsx: typeof b.xlsx === 'string' ? b.xlsx : null }), 'Saved')
   } catch (e) { return fail(e) }
 }

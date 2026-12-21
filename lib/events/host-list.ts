@@ -59,8 +59,32 @@ async function readXlsx(base64: string): Promise<Cell[][] | null> {
 /** The list of a host's event, for the team. */
 export async function hostList(user: Who, eventId: string) {
   await eventFor(user, eventId)
-  const rows = await prisma.eventAttendee.findMany({ where: { eventId, kind: 'CHILD', booking: { channel: HOST_LIST, status: 'CONFIRMED' } }, orderBy: { name: 'asc' }, select: { id: true, name: true, birthDate: true, booking: { select: { id: true, ticket: true } }, checkins: { select: { id: true }, take: 1 } } })
-  return rows.map((r) => ({ id: r.id, bookingId: r.booking.id, name: r.name, birthDate: r.birthDate, ticket: r.booking.ticket, came: r.checkins.length > 0 }))
+  const rows = await prisma.eventAttendee.findMany({ where: { eventId, kind: 'CHILD', booking: { channel: HOST_LIST, status: 'CONFIRMED' } }, orderBy: { name: 'asc' }, select: { id: true, name: true, birthDate: true, pickedUpAt: true, booking: { select: { id: true, ticket: true } }, checkins: { select: { id: true }, take: 1 } } })
+  return rows.map((r) => ({ id: r.id, bookingId: r.booking.id, name: r.name, birthDate: r.birthDate, ticket: r.booking.ticket, came: r.checkins.length > 0, handed: !!r.pickedUpAt }))
+}
+
+/**
+ * Owner 21/12: «the school takes them all» — at the end the list's children are handed to the school's person at once (not
+ * child by child to a parent): today's hand-over of every child who came, with the receiver's name kept on each booking.
+ */
+export async function handOverHostList(user: Who, eventId: string, by: unknown) {
+  const e = await eventFor(user, eventId)
+  const name = typeof by === 'string' ? by.trim().slice(0, 120) : ''
+  if (name.length < 2) throw new EventsError('NAME', 'Write who received the children · اكتب مين استلم الأطفال')
+  const { cairoToday } = await import('@/lib/dates/cairo')
+  const today = cairoToday()
+  const day = e.days.find((d) => d.date === today)
+  if (!day) throw new EventsError('NOT_TODAY', 'Children are handed over on the event day · التسليم بيبقى يوم الفعالية', 409)
+  const now = new Date()
+  const where = { eventId, kind: 'CHILD', booking: { channel: HOST_LIST, status: 'CONFIRMED' }, checkins: { some: { dayId: day.id } } }
+  const rows = await prisma.eventAttendee.findMany({ where, select: { id: true, bookingId: true } })
+  if (!rows.length) throw new EventsError('NONE', 'No child of the list came today · مفيش طفل من القايمة حضر النهارده', 409)
+  await prisma.$transaction([
+    prisma.eventCheckin.updateMany({ where: { dayId: day.id, outAt: null, attendeeId: { in: rows.map((r) => r.id) } }, data: { outAt: now, outById: user.id } }),
+    prisma.eventAttendee.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { pickedUpAt: now, pickedUpBy: user.id } }),
+    prisma.eventBooking.updateMany({ where: { id: { in: rows.map((r) => r.bookingId) } }, data: { note: `Received by · استلمهم: ${name}`.slice(0, 300) } }),
+  ])
+  return { handed: rows.length, by: name, list: await hostList(user, eventId) }
 }
 
 /** Adds the children of the list (names already in the event are skipped). The whole list goes in, or nothing when the seats are short. */
