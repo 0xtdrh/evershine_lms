@@ -9389,3 +9389,63 @@ model DailySub {
   @@index([studentId, status])
   @@index([status, toDay])
 }
+
+/// G3 (docs/design-G3.md, 22/12): a thing in the Nova rewards store, bought with Nova coins (never money). campusId null = every place.
+model NovaStoreItem {
+  id        String   @id @default(cuid())
+  kind      String   @db.VarChar(8)
+  titleAr   String   @db.VarChar(80)
+  titleEn   String   @default("") @db.VarChar(80)
+  emoji     String   @default("🎁") @db.VarChar(16)
+  price     Int      @default(0)
+  stock     Int?
+  campusId  String?  @db.VarChar(191)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([active])
+}
+
+/// G3: a child took an item — the coins are a negative NovaPoint (source STORE, refKey STORE:<id>); REQUESTED → DELIVERED by staff,
+/// or CANCELLED (the coin row is voided = given back). Avatars are DELIVERED at once.
+model NovaRedeem {
+  id          String    @id @default(cuid())
+  studentId   String    @db.VarChar(191)
+  itemId      String    @db.VarChar(191)
+  price       Int       @default(0)
+  status      String    @default("REQUESTED") @db.VarChar(10)
+  requestedBy String?   @db.VarChar(191)
+  decidedBy   String?   @db.VarChar(191)
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([studentId])
+  @@index([status, createdAt])
+}
+
+/// G3 S1672: the child's avatar (an owned AVATAR item's emoji, or a free one) and own goal sentence.
+model NovaProfile {
+  id        String   @id @default(cuid())
+  studentId String   @unique @db.VarChar(191)
+  avatar    String?  @db.VarChar(16)
+  goal      String?  @db.VarChar(120)
+  updatedAt DateTime @updatedAt
+}
+
+/// G3 S1586: a season (about 3 months) with a theme; the pass = tiers from the child's own points in the season (no ranking).
+model NovaSeason {
+  id        String   @id @default(cuid())
+  nameAr    String   @db.VarChar(80)
+  nameEn    String   @default("") @db.VarChar(80)
+  theme     String   @default("🌌") @db.VarChar(16)
+  fromDate  String   @db.VarChar(10)
+  toDate    String   @db.VarChar(10)
+  tierXp    Int      @default(300)
+  tiers     Int      @default(10)
+  tierCoins Int      @default(20)
+  prizeAr   String   @default("") @db.VarChar(300)
+  prizeEn   String   @default("") @db.VarChar(300)
+  createdAt DateTime @default(now())
+
+  @@index([fromDate, toDate])
+}

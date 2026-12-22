@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { NovaStore } from './NovaStore'
 
 type Card = {
   young: boolean; rank: { key: string; nameAr: string; nameEn: string; color: string } | null; next: { nameAr: string; nameEn: string } | null
@@ -82,6 +83,7 @@ export function NovaCard({ studentId }: { studentId?: string }) {
           {c.badges.map((b) => <li key={b.key} title={L(b.nameEn, b.nameAr)} className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-xs"><span aria-hidden>{b.icon}</span>{!c.young && L(b.nameEn, b.nameAr)}</li>)}
         </ul>
       )}
+      <NovaStore studentId={studentId} />
       <NovaChallenges studentId={studentId} />
     </section>
   )

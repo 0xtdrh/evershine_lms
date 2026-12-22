@@ -90,12 +90,12 @@ export async function buy(parent: Parent, ref: { studentId?: string | null; memb
   if (!s.on) throw new SalesError('NOT_SOLD', 'Not open yet · لسه مش متاح', 409)
   const studentId = await childStudent(parent, ref)
   await notInCourse(studentId)
-  if ((await subOf(studentId)).waiting) throw new SalesError('WAITING', 'An invoice is already waiting to be paid · فيه فاتورة مستنية الدفع', 409)
   const siblings = (await (await import('@/lib/accounts/engine')).familyOf(parent.guardianId)).map((p) => p.studentId).filter((x): x is string => !!x && x !== studentId)
   const today = cairoToday()
   const siblingPaid = siblings.length > 0 && (await prisma.dailySub.count({ where: { studentId: { in: siblings }, kind: 'PAID', status: 'ACTIVE', toDay: { gte: today } } })) > 0
   const price = priceFor(s, plan, siblingPaid)
   if (price == null) throw new SalesError('NOT_SOLD', 'This plan is not sold · الباقة دي مش متاحة', 409)
+  if ((await subOf(studentId)).waiting) throw new SalesError('WAITING', 'An invoice is already waiting to be paid · فيه فاتورة مستنية الدفع', 409)
   const [dueDate, bankAccounts] = await Promise.all([invoiceDueDate(), paymentAccountsSnapshot()])
   const year = Number(today.slice(0, 4))
   const label = `Nova Daily — ${PLAN_NAMES[plan][1]}`

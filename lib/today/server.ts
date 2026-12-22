@@ -239,6 +239,15 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     const kids = new Set((await prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', studentId: { in: claims.map((x) => x.studentId) }, ...(groups ? { classSectionId: { in: groups } } : {}) }, select: { studentId: true } })).map((x) => x.studentId))
     return claims.filter((x) => kids.has(x.studentId)).length
   },
+  // G3: store rewards a child took, waiting to be handed over (children in the person's groups / places)
+  novaToHand: async (c) => {
+    if (!(await (await import('@/lib/nova/engine')).novaOn())) return 0
+    const w = await prisma.novaRedeem.findMany({ where: { status: 'REQUESTED' }, select: { studentId: true }, take: 500 })
+    if (!w.length) return 0
+    const groups = c.teacherId ? c.myGroups : await c.groups()
+    const kids = new Set((await prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', studentId: { in: w.map((x) => x.studentId) }, ...(groups ? { classSectionId: { in: groups } } : {}) }, select: { studentId: true } })).map((x) => x.studentId))
+    return w.filter((x) => kids.has(x.studentId)).length
+  },
   // G1 (S1619): a group held today with no star yet (only while «نوفا» is on)
   novaNoStar: async (c) => {
     if (!c.teacherId || !(await (await import('@/lib/nova/engine')).novaOn())) return 0

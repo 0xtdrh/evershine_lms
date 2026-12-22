@@ -139,11 +139,12 @@ export async function childCard(studentId: string, viewer: 'STUDENT' | 'PARENT' 
   if (!(await novaOn())) return null
   const s = await settingsFor({ studentId })
   if (s.off) return null
-  const [xp, coins, wins, st] = await Promise.all([
+  const [xp, coins, wins, st, spent] = await Promise.all([
     totalXp(studentId),
     prisma.novaPoint.aggregate({ where: { studentId, voidedAt: null }, _sum: { coins: true } }),
     prisma.novaBadgeWin.findMany({ where: { studentId }, orderBy: { createdAt: 'desc' }, take: 6 }),
     prisma.student.findUnique({ where: { id: studentId }, select: { dateOfBirth: true } }),
+    prisma.novaRedeem.aggregate({ where: { studentId, status: { not: 'CANCELLED' } }, _sum: { price: true } }), // G3: coins spent in the store
   ])
   const badges = wins.length ? await prisma.novaBadge.findMany({ where: { id: { in: wins.map((w) => w.badgeId) } } }) : []
   const age = st?.dateOfBirth ? Math.floor((Date.now() - st.dateOfBirth.getTime()) / (365.25 * 86_400_000)) : 99
@@ -154,7 +155,7 @@ export async function childCard(studentId: string, viewer: 'STUDENT' | 'PARENT' 
     rank: viewer !== 'PARENT' || s.parentSees.rank ? { key: r.rank.key, nameAr: r.rank.nameAr, nameEn: r.rank.nameEn, color: r.rank.color } : null,
     next: r.next ? { nameAr: r.next.nameAr, nameEn: r.next.nameEn } : null,
     progress: r.progress, left: seePts ? r.left : null, stars: r.stars, legend: r.legend,
-    xp: seePts ? xp : null, coins: seePts ? coins._sum.coins ?? 0 : null,
+    xp: seePts ? xp : null, coins: seePts ? Math.max(0, (coins._sum.coins ?? 0) - (spent._sum.price ?? 0)) : null,
     badges: viewer !== 'PARENT' || s.parentSees.badges ? badges.map((b) => ({ key: b.key, nameAr: b.nameAr, nameEn: b.nameEn, icon: b.icon })) : [],
   }
 }

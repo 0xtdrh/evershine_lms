@@ -17,7 +17,7 @@ export const TASK_KEYS = [
   'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'partnerLeads', 'partnerWaitingGroups', 'partnersAtRisk', 'partnerRenewals', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
   'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
   // instructors
-  'mySessionsToday', 'myMissingAttendance', 'novaNoStar', 'novaClaims', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
+  'mySessionsToday', 'myMissingAttendance', 'novaNoStar', 'novaClaims', 'novaToHand', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
 ] as const
 export type TaskKey = (typeof TASK_KEYS)[number]
 
@@ -67,6 +67,7 @@ export const TASKS: TaskDef[] = [
   { key: 'systemErrors', en: 'System errors not solved yet', ar: 'أخطاء في السيستم لسه ماتحلّتش', href: '/dashboard/admin/security#errors', urgent: true, roles: ['SUPER_ADMIN'] },
   { key: 'mySessionsToday', en: 'Your sessions today', ar: 'حصصك النهارده', href: '/dashboard/schedule', roles: ['TEACHER'] },
   { key: 'novaClaims', en: 'Family challenges «we did it» to confirm', ar: 'تحديات «عملناه» مستنية تأكيدك', href: '/dashboard/nova?tab=challenges', roles: ['TEACHER', 'SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: ['gamification', 'create'] },
+  { key: 'novaToHand', en: 'Nova store rewards to hand over', ar: 'مكافآت متجر نوفا مستنية التسليم', href: '/dashboard/nova?tab=store', roles: ['TEACHER', 'SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: ['gamification', 'create'] },
   { key: 'novaNoStar', en: 'Sessions today without a «star of the session»', ar: 'حصص النهارده لسه مادّتش فيها «نجم الحصة»', href: '/dashboard/teacher/attendance', roles: ['TEACHER'], perm: ['gamification', 'create'] },
   { key: 'myMissingAttendance', en: 'Your sessions without attendance', ar: 'حصص ليك الحضور فيها مش متسجل', href: '/dashboard/teacher/attendance', urgent: true, roles: ['TEACHER'] },
   { key: 'substituteRequests', en: 'Substitute requests to answer', ar: 'طلبات بديل مستنية ردك', href: '/dashboard/teacher/my-substitutions', urgent: true, roles: ['TEACHER'] },
