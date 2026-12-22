@@ -874,8 +874,12 @@ check "parent cannot answer for another family's child" "$(curl -s -o /dev/null 
 # fix batch 22/12 (S641): the family's sessions in the phone calendar — a private signed link, text/calendar, a changed link = 404
 ICSU=$(curl -s -b "$RJ" $B/api/guardian-portal/calendar-link | jq_ "d['data']['https']")
 check "ICS: the parent gets a private calendar link; it is a calendar with the coming sessions; a changed link is refused; staff get no link" "$(curl -s -o /dev/null -w '%{content_type}' "$ICSU" | cut -d';' -f1)/$(curl -s "$ICSU" | head -1 | tr -d '\r')/$(curl -s -o /dev/null -w '%{http_code}' "${ICSU%.ics}x.ics")/$(api GET /api/guardian-portal/calendar-link | jq_ "d['success']")" "text/calendar/BEGIN:VCALENDAR/404/False"
+# the renew group has no times of its own: give it every day for this check only, then put it back
+RNSL=$(M "SELECT IFNULL(scheduleSlots,'') FROM ClassSection WHERE id='$RN'")
+M "UPDATE ClassSection SET scheduleSlots='[{\"dayOfWeek\":0,\"time\":\"17:00\"},{\"dayOfWeek\":1,\"time\":\"17:00\"},{\"dayOfWeek\":2,\"time\":\"17:00\"},{\"dayOfWeek\":3,\"time\":\"17:00\"},{\"dayOfWeek\":4,\"time\":\"17:00\"},{\"dayOfWeek\":5,\"time\":\"17:00\"},{\"dayOfWeek\":6,\"time\":\"17:00\"}]' WHERE id='$RN'"
 # FB18 (22/12): a parent WITH sessions: the calendar answered 500 (a server route called the screen-only L()) — 200 + the sessions, «حصة N من M» in the title
 ICSB=$(curl -s "$ICSU"); check "ICS (FB18): 200 with the coming sessions and their numbers" "$(curl -s -o /dev/null -w '%{http_code}' "$ICSU")/$( [ "$(printf '%s' "$ICSB" | grep -c 'BEGIN:VEVENT')" -gt 0 ] && echo events)/$( printf '%s' "$ICSB" | tr -d '\r' | sed ':a;N;$!ba;s/\n //g' | grep -q 'SUMMARY:.*حصة' && echo numbered)" "200/events/numbered"
+if [ -n "$RNSL" ]; then M "UPDATE ClassSection SET scheduleSlots='$RNSL' WHERE id='$RN'"; else M "UPDATE ClassSection SET scheduleSlots=NULL WHERE id='$RN'"; fi
 check "parent answers YES early -> early discount given" "$(curl -s -b "$RJ" -X POST -H 'Content-Type: application/json' -d '{"answer":"YES"}' $B/api/guardian-portal/renewals/$RQ1 | jq_ "d['data']['earlyDiscount']")" "True"
 check "the discount is waiting for next month's invoice" "$(M "SELECT CONCAT(status,'/',timesUsed) FROM DiscountAssignment WHERE studentId='$R1' AND discountTypeId='$T_EARLY'")" "ACTIVE/0"
 check "not continuing needs a reason" "$(api PATCH /api/renewals/$RQ2 '{"answer":"NO"}' | jq_ "d['success']")" "False"
@@ -5631,9 +5635,9 @@ if [ -n "${BGU:-}" ]; then
   M "UPDATE DailySub SET toDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 3 DAY),'%Y-%m-%d'), fromDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 9 DAY),'%Y-%m-%d') WHERE studentId='$NSS'" >/dev/null
   # NV21 (22/12): a double tap on «buy» — two requests at the same moment — must make ONE invoice
   NV21A=$(mktemp); NV21B=$(mktemp)
-  bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21A" &
-  bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21B" &
-  wait
+  bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21A" & NV21P1=$!
+  bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21B" & NV21P2=$!
+  wait $NV21P1 $NV21P2  # only these two (a bare wait also waits for the app = never ends)
   NSB=$(cat "$NV21A" "$NV21B" | grep '"invoiceId"' | head -1)
   NSI=$(echo "$NSB" | jq_ "d['data']['invoiceId']")
   check "NV21: a double tap on «buy a month» = one invoice and one waiting period" "$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$NSS' AND month LIKE 'Nova Daily%'")/$(M "SELECT COUNT(*) FROM DailySub WHERE studentId='$NSS' AND status='WAITING'")" "1/1"
