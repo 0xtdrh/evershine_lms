@@ -1,5 +1,6 @@
 'use client'
 
+import { StarButtons } from '@/components/nova/StarButtons'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attendance/AttendanceNotice'
@@ -511,6 +512,7 @@ export default function TeacherAttendancePage() {
                                 value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
                                 onChange={(v) => setPresence({ ...presence, [row.studentEnrollmentId]: v })} />
                       {row.hasMedical && <MedicalMark studentId={row.student.id} />}
+                      <StarButtons groupId={classSectionId} day={date} studentId={row.student.id} />
                       {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>}
                               {row.excuse && (
                                 <p className={`mt-1 text-xs ${row.excuse.status === 'APPROVED' ? 'text-indigo-700' : 'text-amber-700'}`}>

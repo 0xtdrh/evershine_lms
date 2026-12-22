@@ -5,6 +5,8 @@
  * the child's works (S611), reports (S608), declared results and the passport. Learning switched off (X13) → one line (S617).
  */
 
+import { DailyCard } from '@/components/daily/DailyCard'
+import { NovaCard } from '@/components/nova/NovaCard'
 import Link from 'next/link'
 import { L } from '@/lib/i18n/client'
 import { ProgressTrendCard } from '@/components/portal/ProgressTrendCard'
@@ -24,6 +26,8 @@ export function LevelTab({ k }: { k: ChildKid }) {
   return (
     <div className="space-y-3">
       <ProgressTrendCard studentId={k.id} tip={k.tip} />
+      <NovaCard studentId={k.id} />
+      <DailyCard studentId={k.id} />
       <section className="space-y-2">
         <h3 className="text-sm font-bold text-slate-900">{L('Homework', 'الواجبات')}</h3>
         <HomeworkList studentId={k.id} enabled />

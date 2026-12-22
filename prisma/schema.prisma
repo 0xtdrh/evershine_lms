@@ -9173,3 +9173,124 @@ model WhatsAppOptOut {
   phone     String   @id @db.VarChar(40)
   createdAt DateTime @default(now())
 }
+
+/// G1 (docs/design-G1.md, 22/12): one row per points event of «نوفا» (gamification). refKey unique = never twice for the same
+/// thing (e.g. ATT:<recordId>, STAR:<groupId>:<date>:<studentId>). Points are never taken away: a wrong row is voided (voidedAt).
+model NovaPoint {
+  id        String    @id @default(cuid())
+  studentId String    @db.VarChar(191)
+  source    String    @db.VarChar(20)
+  refKey    String    @unique @db.VarChar(191)
+  xp        Int       @default(0)
+  coins     Int       @default(0)
+  day       String    @db.VarChar(10)
+  reason    String?   @db.VarChar(200)
+  byId      String?   @db.VarChar(191)
+  groupId   String?   @db.VarChar(191)
+  voidedAt  DateTime?
+  voidedBy  String?   @db.VarChar(191)
+  createdAt DateTime  @default(now())
+
+  @@index([studentId, day])
+  @@index([groupId, day])
+  @@index([createdAt])
+}
+
+/// G1: a badge definition (ready ones are seeded once; the full badge maker is G3). kind + target = the condition.
+model NovaBadge {
+  id        String   @id @default(cuid())
+  key       String   @unique @db.VarChar(60)
+  nameAr    String   @db.VarChar(80)
+  nameEn    String   @db.VarChar(80)
+  icon      String   @default("🏅") @db.VarChar(20)
+  kind      String   @db.VarChar(30)
+  target    Int      @default(1)
+  hidden    Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+/// G1: a child won a badge (once per badge).
+model NovaBadgeWin {
+  id        String   @id @default(cuid())
+  studentId String   @db.VarChar(191)
+  badgeId   String   @db.VarChar(191)
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, badgeId])
+  @@index([studentId])
+}
+
+/// G1: one layer of «نوفا» settings — scope COMPANY (scopeId "ALL") | CAMPUS | TRACK | GROUP | STUDENT; the most specific wins
+/// (lib/nova/rules.ts layer). fromDate / toDate (YYYY-MM-DD) = a change with dates (Ramadan, summer).
+model NovaSetting {
+  id        String   @id @default(cuid())
+  scope     String   @db.VarChar(12)
+  scopeId   String   @db.VarChar(191)
+  data      Json
+  fromDate  String?  @db.VarChar(10)
+  toDate    String?  @db.VarChar(10)
+  updatedBy String?  @db.VarChar(191)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([scope, scopeId])
+}
+
+/// G1: every change of a «نوفا» setting (old → new), so it can be put back with one tap.
+model NovaSettingLog {
+  id        String   @id @default(cuid())
+  settingId String?  @db.VarChar(191)
+  scope     String   @db.VarChar(12)
+  scopeId   String   @db.VarChar(191)
+  before    Json?
+  after     Json?
+  byId      String?  @db.VarChar(191)
+  createdAt DateTime @default(now())
+
+  @@index([scope, scopeId, createdAt])
+}
+
+/// N1 Nova Daily (docs/design-N1.md, 22/12): one game in the library (a template + JSON data). DRAFT → REVIEW → PUBLISHED → ARCHIVED.
+model DailyGame {
+  id           String   @id @default(cuid())
+  template     String   @db.VarChar(12)
+  titleAr      String   @db.VarChar(120)
+  titleEn      String   @default("") @db.VarChar(120)
+  data         Json
+  skill        String   @db.VarChar(20)
+  ageMin       Int      @default(5)
+  ageMax       Int      @default(14)
+  difficulty   Int      @default(2)
+  status       String   @default("DRAFT") @db.VarChar(10)
+  reviewNote   String?  @db.VarChar(500)
+  copiedFromId String?  @db.VarChar(191)
+  createdById  String?  @db.VarChar(191)
+  publishedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status, skill])
+}
+
+/// N1: one child played one game on one Cairo day (graded on the server from `seed`). Once per game a day.
+model DailyPlay {
+  id         String   @id @default(cuid())
+  studentId  String   @db.VarChar(191)
+  gameId     String   @db.VarChar(191)
+  day        String   @db.VarChar(10)
+  seed       String   @db.VarChar(120)
+  skill      String   @db.VarChar(20)
+  difficulty Int      @default(2)
+  correct    Boolean  @default(false)
+  score      Int      @default(0)
+  max        Int      @default(1)
+  ms         Int      @default(0)
+  flag       String?  @db.VarChar(10)
+  answer     Json?
+  createdAt  DateTime @default(now())
+
+  @@unique([studentId, gameId, day])
+  @@index([studentId, day])
+  @@index([day])
+}

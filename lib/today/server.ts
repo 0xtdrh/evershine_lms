@@ -230,6 +230,14 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   },
   moneyNotPlaced: async (c) => prisma.moneyMovement.count({ where: { accountId: null, ...(c.places.all ? {} : { campusId: inIds(c.places.campusIds) }) } }),
   mySessionsToday: async (c) => (await c.occ()).reduce((s, g) => s + g.occurrences.filter((o) => o.date === c.today && ['SCHEDULED', 'NOT_STARTED', 'HELD'].includes(o.status)).length, 0),
+  // G1 (S1619): a group held today with no star yet (only while «نوفا» is on)
+  novaNoStar: async (c) => {
+    if (!c.teacherId || !(await (await import('@/lib/nova/engine')).novaOn())) return 0
+    const held = (await c.occ()).filter((g) => g.occurrences.some((o) => o.date === c.today && o.status === 'HELD')).map((g) => g.id)
+    if (!held.length) return 0
+    const starred = new Set((await prisma.novaPoint.findMany({ where: { groupId: { in: held }, day: c.today, source: 'STAR', voidedAt: null }, select: { groupId: true } })).map((r) => r.groupId))
+    return held.filter((id) => !starred.has(id)).length
+  },
   myMissingAttendance: async (c) => (await c.occ()).reduce((s, g) => s + g.occurrences.filter((o) => o.status === 'MISSING').length, 0),
   homeworkToGrade: async (c) => prisma.assignmentSubmission.count({ where: { status: 'SUBMITTED', classSectionId: inIds(c.teacherId ? c.myGroups : await c.groups()) ?? undefined } }),
   substituteRequests: async (c) => (c.teacherId ? prisma.substituteAssignment.count({ where: { substituteTeacherId: c.teacherId, status: 'PENDING_SUBSTITUTE_APPROVAL', date: { gte: day(c.today) } } }) : 0),

@@ -243,6 +243,11 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Wallet & Top-ups', href: '/dashboard/wallet', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['wallet', 'read']] },
   { name: 'Instructor Performance', href: '/dashboard/teacher-performance', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['education_stats', 'read']] },
   { name: 'Passport & Stamps', href: '/dashboard/admin/passport', icon: BookMarked, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['passport', 'read']] }, // 2026-10-25: not instructors (they give stamps from the student page)
+  // G1 (22/12): «نوفا» settings — points, ranks, badges (off until the gamification module is on)
+  { name: 'Nova',            href: '/dashboard/nova',          icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['gamification', 'read']] },
+  // N1 (22/12): Nova Daily — the games library + settings (staff) and the child's brain gym
+  { name: 'Nova Daily',      href: '/dashboard/nova-daily',    icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER'], perm: [['nova_daily', 'read']] },
+  { name: 'Brain Gym',       href: '/dashboard/daily',         icon: Sparkles, roles: ['STUDENT'] },
   { name: 'Learning Follow-up', href: '/dashboard/learning-follow-up', icon: UserX, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['learning_followup', 'read']] },
   { name: 'Education Stats', href: '/dashboard/education',   icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'], perm: [['education_stats', 'read']] },
   { name: 'Team Rankings', href: '/dashboard/team-rankings', icon: Trophy,          roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'] },

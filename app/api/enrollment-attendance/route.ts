@@ -236,6 +236,8 @@ async function POST_(request: NextRequest) {
     }
     await afterAttendanceSaved({ classSectionId, date: attendanceDate, before, after })
     await afterAttendanceForReport(classSectionId, attendanceDate)
+    // G1: «نوفا» attendance points (nothing while the module is off; never breaks the save)
+    void import('@/lib/nova/engine').then((m) => m.afterAttendance(classSectionId, attendanceDate)).catch(() => undefined)
     return createdResponse(results, 'Attendance saved')
   }
 
@@ -299,6 +301,7 @@ async function POST_(request: NextRequest) {
     after: [single],
   })
   await afterAttendanceForReport(target.classSectionId, parsed.data.attendanceDate!)
+  void import('@/lib/nova/engine').then((m) => m.afterAttendance(target.classSectionId, parsed.data.attendanceDate!)).catch(() => undefined)
   return createdResponse(record)
 }
 

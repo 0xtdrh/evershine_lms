@@ -132,6 +132,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'WAITING_CALL', label: 'Waiting list: call the family', description: 'Office: a seat is kept for a child whose family has no account, or two offers passed with no answer', audience: 'STAFF' },
   { key: 'GROUP_GATHERING', label: 'Completing a group', description: 'Parent: next month misses students — the seat is kept without an invoice, or a free seat is offered to a waiting child', audience: 'PARENT' },
   { key: 'GROUP_GATHERING_STAFF', label: 'Next month misses students', description: 'Office: a next month under its minimum, and the day its wait ends', audience: 'STAFF' },
+  { key: 'NOVA_RANK', label: 'New Nova rank / star', description: 'G1: the child reached a new rank (or a star after the last one) — family + child', audience: 'PARENT' },
   { key: 'WHATSAPP_REPLY', label: 'A family replied on WhatsApp', description: 'Fix batch part د: a reply came through the WhatsApp API (the place desk)', audience: 'STAFF' },
   { key: 'WHATSAPP_LIMIT', label: 'WhatsApp month limit almost used', description: 'Super Admin: the API messages reached the alert % of the month limit', audience: 'STAFF' },
   { key: 'GROUP_ATTENDANCE_HELP', label: 'An instructor cannot take attendance', description: 'S32: the instructor tapped «tell the management» (group not started / month complete)', audience: 'STAFF' },
