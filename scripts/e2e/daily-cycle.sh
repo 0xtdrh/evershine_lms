@@ -2923,7 +2923,7 @@ TJ76=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ76" 10.0.3.77
 tapi() { curl -s -b "$TJ76" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
 # Saturday 07:00 / 08:40: an earlier section makes a group at «now» on today's weekday for this instructor, so a run on a
 # Saturday morning around 08:40–10:10 can clash (5/12, a timing quirk, not a bug)
-ODW=6; [ "$(TZ=Africa/Cairo date +%w)" = "6" ] && ODW=4   # 12/12: on a Saturday use Thursday (the «now» group of an earlier section sits on today)
+ODW=6; [ "$(cairo +%w)" = "6" ] && ODW=4   # 12/12: on a Saturday use Thursday (the «now» group of an earlier section sits on today)
 RS() { echo "[{\"dayOfWeek\":$ODW,\"time\":\"$1\",\"mode\":\"BRANCH\"}]"; }
 RB() { echo "{\"studentId\":\"$1\",\"levelId\":\"$CVL\",\"plan\":\"SESSION\",\"sessions\":2,\"slots\":$(RS "$2")${3:-}}"; }
 check "the parent sees the level and its plans, and the sibling" "$(papi GET "/api/guardian-portal/one-to-one?studentId=$OS1" | jq_ "(any(l['id']=='$CVL' for l in d['data']['levels']), [s['id']=='$OS2' for s in d['data']['siblings']])")" "(True, [True])"
@@ -4326,7 +4326,7 @@ check "S904: v2 (3 lessons) published; the subscriber still reads v1 (a newer ve
 GREL() { api GET "/api/recorded/release?levelId=$GL"; }
 check "S908 + S910: the panel lists v2's 3 lessons (no date), and the summary: 1 student behind, 1 finished part moves, 1 new lesson «نمو 3»" "$(GREL | jq_ "(d['data']['edition']['number'], [s['state'] for s in d['data']['sessions']], d['data']['preview']['groups'], d['data']['preview']['students'], d['data']['preview']['ticksMoved'], d['data']['preview']['added'], [s['titleAr'] for s in d['data']['preview']['addedLessons']])")" "(2, ['NONE', 'NONE', 'NONE'], 1, 1, 1, 1, ['نمو 3'])"
 check "S910: the summary sentence is Arabic with counts" "$(GREL | jq_ "d['data']['preview']['text']['ar']")" "1 طالب هيتنقلوا للنسخة الأحدث، و1 جزء خلّصوه هيتنقل معاهم، و1 درس جديد."
-GDAY=$(TZ=Africa/Cairo date -d '+3 days' +%F 2>/dev/null || python -c "import datetime;print((datetime.datetime.utcnow()+datetime.timedelta(days=3)).date())")
+GDAY=$(cairo +%F 3)
 GRPUT() { api PUT /api/recorded/release "$1"; }
 check "S905: a release in the past is refused; a broken time is refused; a secretary cannot set one" "$(GRPUT "{\"sessionId\":\"$GS3\",\"day\":\"2020-01-01\",\"time\":\"10:00\"}" | jq_ "d['error']['code']")/$(GRPUT "{\"sessionId\":\"$GS3\",\"day\":\"$GDAY\",\"time\":\"27:00\"}" | jq_ "d['success']")/$(secapi PUT /api/recorded/release "{\"sessionId\":\"$GS3\",\"day\":\"$GDAY\",\"time\":\"18:00\"}" | jq_ "d['success']")" "PAST/False/False"
 RS1X=$(M "SELECT s.id FROM CurriculumSession s JOIN CurriculumEdition e ON e.id=s.editionId LEFT JOIN RecordedCourse r ON r.levelId=e.levelId WHERE r.id IS NULL LIMIT 1")
@@ -5603,20 +5603,20 @@ check "N1: graded on the server (right), once a day; the streak counts today; a 
 check "N1: the play row (skill, not flagged) and staff see the child's summary" "$(M "SELECT CONCAT(skill,'/',correct,'/',IFNULL(flag,'-')) FROM DailyPlay WHERE gameId='$NDG' LIMIT 1")/$(api GET "/api/daily?studentId=$W2" | jq_ "d['data']['streak']['days']")" "DEBUG/1/-/1"
 # N2 (22/12, docs/design-N2.md): the day's list kept once, Elo + Leitner after a play, a day off, the monthly report, the instructor's group, the reminder, the mission story
 check "N2: the day's list is kept once (a second look = the same row); the play moved the child's skill up (box 2) and the game's rating down" "$(dget /api/daily >/dev/null; M "SELECT COUNT(*) FROM DailyDayPick WHERE studentId='$W2'")/$(M "SELECT CONCAT(rating>1000,'/',box,'/',plays) FROM DailySkillState WHERE studentId='$W2' AND skill='DEBUG'")/$(M "SELECT CONCAT(rating<700,'/',plays) FROM DailyGame WHERE id='$NDG'")" "1/1/2/1/1/1"
-NDW=$(TZ=Africa/Cairo date +%w); NDOFF=$(python -c "print([d for d in range(7) if d!=$NDW])")
+NDW=$(cairo +%w); NDOFF=$(python -c "print([d for d in range(7) if d!=$NDW])")
 api PUT /api/daily/settings "{\"whoPlays\":{\"enrolled\":true,\"family\":true},\"extraGames\":0,\"graceDaysPerWeek\":1,\"minSeconds\":3,\"xpPerWin\":10,\"days\":$NDOFF}" >/dev/null
 check "N2: a day with no game = «day off» for the child, playing is refused, the streak is kept" "$(dget /api/daily | jq_ "str(d['data'].get('rest'))+'/'+str(d['data']['streak']['days'])")/$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['error']['code']")" "True/1/NOT_TODAY"
-NDYM=$(TZ=Africa/Cairo date +%Y-%m)
+NDYM=$(cairo +%Y-%m)
 check "N2: the monthly report (this month: 1 game, 100% right, in a course = no test link); the secretary reads the groups, a parent cannot" "$(api GET "/api/daily/report?studentId=$W2&ym=$NDYM" | jq_ "str(d['data']['games'])+'/'+str(d['data']['pct'])+'/'+str(d['data']['enrolled'])+'/'+str(d['data']['test'])")/$(secapi GET /api/daily/group | jq_ "d['success']")/$(bpapi GET /api/daily/group | jq_ "d['success']")" "1/100/True/None/True/False"
 NDGRP=$(M "SELECT classSectionId FROM StudentEnrollment WHERE studentId='$W2' AND status='ACTIVE' LIMIT 1")
 check "N2: the instructor's group view: the child counted as played this week, the group's DEBUG skill has a level" "$(api GET "/api/daily/group?groupId=$NDGRP" | jq_ "str(d['data']['playedThisWeek']>=1)+'/'+str([x['level']>0 for x in d['data']['skills'] if x['skill']=='DEBUG'][0])")" "True/True"
-NDH=$(TZ=Africa/Cairo date +%H)
+NDH=$(cairo +%H)
 if [ "$NDH" -ge 9 ] && [ "$NDH" -le 21 ]; then
   M "DELETE FROM AppSetting WHERE \`key\`='daily.remindDay'" >/dev/null
   api PUT /api/daily/settings '{"whoPlays":{"enrolled":true,"family":true},"extraGames":0,"minSeconds":3,"xpPerWin":10,"remind":{"on":true,"hour":8}}' >/dev/null
   api GET /api/notifications/counts >/dev/null
-  check "N2: the reminder sweep ran once today after the set hour" "$(M "SELECT value FROM AppSetting WHERE \`key\`='daily.remindDay'" | tr -d '"')" "$(TZ=Africa/Cairo date +%Y-%m-%d)"
-  check "NV18: a reminder only for a child who really has a game today (no «the game is waiting» with an empty list)" "$(M "SELECT COUNT(*) FROM Notification n WHERE n.type='DAILY_REMIND' AND n.createdAt > UTC_TIMESTAMP() - INTERVAL 10 MINUTE AND NOT EXISTS (SELECT 1 FROM DailyDayPick p WHERE p.studentId=n.relatedId AND p.day='$(TZ=Africa/Cairo date +%Y-%m-%d)' AND p.todayId IS NOT NULL)")" "0"
+  check "N2: the reminder sweep ran once today after the set hour" "$(M "SELECT value FROM AppSetting WHERE \`key\`='daily.remindDay'" | tr -d '"')" "$(cairo +%Y-%m-%d)"
+  check "NV18: a reminder only for a child who really has a game today (no «the game is waiting» with an empty list)" "$(M "SELECT COUNT(*) FROM Notification n WHERE n.type='DAILY_REMIND' AND n.createdAt > UTC_TIMESTAMP() - INTERVAL 10 MINUTE AND NOT EXISTS (SELECT 1 FROM DailyDayPick p WHERE p.studentId=n.relatedId AND p.day='$(cairo +%Y-%m-%d)' AND p.todayId IS NOT NULL)")" "0"
 fi
 NDCS=$(M "SELECT cs.id FROM CurriculumSession cs JOIN CurriculumEdition e ON e.id=cs.editionId WHERE e.status='DRAFT' LIMIT 1")
 if [ -n "$NDCS" ]; then
@@ -5848,7 +5848,7 @@ echo "== 111at. SCREENS BATCH 1 (owner 4/12): key numbers above the lists by job
 SNS=$(api GET /api/screens/students/numbers)
 SNACT=$(M "SELECT COUNT(*) FROM Student WHERE isActive=1 AND enrollmentStatus='ACTIVE'")
 check "students: the Super Admin sees active / may leave / new this month / late paying, and «active» = the database" "$(echo "$SNS" | jq_ "[x['key'] for x in d['data']]")/$(echo "$SNS" | jq_ "[x['value'] for x in d['data'] if x['key']=='ACTIVE'][0]")" "['ACTIVE', 'AT_RISK', 'NEW_MONTH', 'OVERDUE']/$SNACT"
-SNMS=$(TZ=Africa/Cairo date +%Y-%m-01)
+SNMS=$(cairo +%Y-%m-01)
 check "tapping «new this month» / «not in a group» filters the list to the same count" "$(api GET "/api/students?limit=1&createdFrom=$SNMS" | jq_ "d['pagination']['total']")/$(api GET '/api/students?limit=1&noGroup=1' | jq_ "d['pagination']['total']")" "$(echo "$SNS" | jq_ "[x['value'] for x in d['data'] if x['key']=='NEW_MONTH'][0]")/$(M "SELECT COUNT(*) FROM Student s WHERE s.isActive=1 AND s.enrollmentStatus='ACTIVE' AND NOT EXISTS (SELECT 1 FROM StudentEnrollment e WHERE e.studentId=s.id AND e.status='ACTIVE')")"
 check "the front desk gets its own numbers first (new this month, late paying, not in a group, active)" "$(secapi GET /api/screens/students/numbers | jq_ "[x['key'] for x in d['data']]")" "['NEW_MONTH', 'OVERDUE', 'NO_GROUP', 'ACTIVE']"
 check "groups / collection / tasks have their numbers; «running» = the database" "$(api GET /api/screens/groups/numbers | jq_ "[x['value'] for x in d['data'] if x['key']=='RUNNING'][0]")/$(api GET /api/screens/collection/numbers | jq_ "[x['key'] for x in d['data']]")/$(api GET /api/screens/tasks/numbers | jq_ "len(d['data'])")" "$(M "SELECT COUNT(*) FROM ClassSection WHERE isActive=1 AND kind='GROUP' AND status='ACTIVE' AND cancelledAt IS NULL AND startDate IS NOT NULL")/['TODAY', 'OVERDUE_INV', 'PROOFS', 'MONTH']/4"
@@ -6461,7 +6461,7 @@ check "the family asks for more than its own money → refused, the message says
 check "a move to a brother / sister carries the reward first and it stays reward there (100 reward + 20 own)" "$( [ -z "$SIBP" ] && echo skip || echo "$(api POST /api/students/$RS1/wallet/transfer "{\"toStudentId\":\"$RS2\",\"amount\":120}" | jq_ "d['success']")/$(M "SELECT GROUP_CONCAT(CONCAT(CAST(amount AS DECIMAL(10,0)),':',note LIKE 'Referral reward from a sibling%') ORDER BY amount DESC) FROM WalletTransaction WHERE studentId='$RS2' AND type='TRANSFER_IN' AND otherStudentId='$RS1'")")" "$( [ -z "$SIBP" ] && echo skip || echo "True/100:1,20:0")"
 echo "== 129. CERTIFICATES 9-ب batch 1 (owner 10/12): one engine, number lock + Cairo year, secret code, frozen copy, team screen, revoke / re-issue / copy"
 CS1=$(M "SELECT id FROM Student WHERE isActive=1 AND CHAR_LENGTH(lastName)>1 ORDER BY createdAt LIMIT 1")
-CY=$(TZ=Africa/Cairo date +%Y)
+CY=$(cairo +%Y)
 CD1=$(api POST /api/documents "{\"studentId\":\"$CS1\",\"type\":\"ACHIEVEMENT\",\"title\":\"e2e 129 award\",\"pdfUrl\":\"https://res.cloudinary.com/demo/raw/upload/e2e129.pdf\"}")
 CID1=$(echo "$CD1" | jq_ "d['data']['id']"); CNO1=$(echo "$CD1" | jq_ "d['data']['certificateNumber']")
 check "a manual certificate comes from the one engine: TN-CERT-<Cairo year>-NNNNN, an 8-letter code, a frozen copy, «issued» in its history" "$(echo "$CNO1" | grep -cE "^TN-CERT-$CY-[0-9]{5}$")/$(M "SELECT CHAR_LENGTH(verifyCode), snapshot IS NOT NULL FROM Certificate WHERE id='$CID1'" | tr '\t' ',')/$(M "SELECT COUNT(*) FROM CertificateEvent WHERE certificateId='$CID1' AND kind='ISSUE'")" "1/8,1/1"
