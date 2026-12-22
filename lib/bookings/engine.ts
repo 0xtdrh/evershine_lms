@@ -485,6 +485,19 @@ async function release(bookingId: string, status: BookingStatus, reason: string,
     await prisma.studentEnrollment.updateMany({ where: { studentId: b.studentId, classSectionId: b.classSectionId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, data: { status: 'WITHDRAWN', withdrawalReason: status === 'EXPIRED' ? 'BOOKING_EXPIRED' : 'BOOKING_CANCELLED' } })
     if (b.invoiceId) await prisma.feeInvoice.updateMany({ where: { id: b.invoiceId, paidAmount: 0 }, data: { status: 'CANCELLED', notes: `Booking ${status.toLowerCase()} · الحجز ${status === 'EXPIRED' ? 'انتهى' : 'اتلغى'}` } })
     await notifySeatFreed(b.classSectionId).catch(() => null)
+    // events session note (22/12): the group may have gone on to next month while the booking was still unpaid — the child
+    // was carried into the new group with a new invoice. Follow «continue next month» and take him out there too, as long
+    // as nothing was paid there (a paid month is the family's choice and stays).
+    let next = (await prisma.classSection.findUnique({ where: { id: b.classSectionId }, select: { advancedToId: true } }))?.advancedToId ?? null
+    for (let hop = 0; next && hop < 6; hop++) {
+      const paid = await prisma.feeInvoice.count({ where: { studentId: b.studentId, classSectionId: next, paidAmount: { gt: 0 } } })
+      if (paid) break
+      const out = await prisma.studentEnrollment.updateMany({ where: { studentId: b.studentId, classSectionId: next, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, data: { status: 'WITHDRAWN', withdrawalReason: status === 'EXPIRED' ? 'BOOKING_EXPIRED' : 'BOOKING_CANCELLED' } })
+      if (!out.count) break
+      await prisma.feeInvoice.updateMany({ where: { studentId: b.studentId, classSectionId: next, paidAmount: 0, status: { not: 'CANCELLED' } }, data: { status: 'CANCELLED', notes: `Booking ${status.toLowerCase()} · الحجز ${status === 'EXPIRED' ? 'انتهى' : 'اتلغى'}` } })
+      await notifySeatFreed(next).catch(() => null)
+      next = (await prisma.classSection.findUnique({ where: { id: next }, select: { advancedToId: true } }))?.advancedToId ?? null
+    }
   }
   if (b.waitingEntryId) await leaveQueue({ id: b.waitingEntryId }, 'BOOKING_ENDED', deciderId)
   if (b.code && !paidSomething) await giveBackCode(b).catch((e) => console.warn('[BOOKING] code not given back', e))

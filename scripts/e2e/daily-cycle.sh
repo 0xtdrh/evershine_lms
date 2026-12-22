@@ -3960,7 +3960,19 @@ f3 GET /api/guardian-portal/family/bookings >/dev/null
 check "W11: a second wait is refused, but a real group is booked ($W11B) while the family's own wait is open" "$W11W/$( [ "$W11B" = HOLD ] || [ "$W11B" = CONFIRMED ] && echo ok)" "WAITING/ALREADY/ok"
 check "20/12: one booking only for that group, with the state the family got (an unpaid one is never shown as confirmed)" "$(M "SELECT GROUP_CONCAT(status) FROM CourseBooking WHERE studentId='$FS3' AND classSectionId='$JG' AND status IN ('REVIEW','HOLD','CONFIRMED')")" "$W11B"
 check "W11: booking a group while waiting for the same course closes the wait (PLACED) and ends the waiting booking" "$W11B/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='WAITING'")/$(M "SELECT COUNT(*) FROM WaitingListEntry WHERE studentId='$FS3' AND status='PLACED' AND placedClassSectionId='$JG'")/$(M "SELECT COUNT(*) FROM CourseBooking WHERE studentId='$FS3' AND status='WAITING'")" "$W11B/0/1/0"
+# 22/12 (events session note): the group went on to next month while the booking was unpaid → the child was carried into the
+# new group with a new invoice. Simulated: JG «continues» into another group where he has an enrolment + an unpaid invoice.
+NXG=""; if [ "$W11B" = HOLD ]; then
+  NXG=$(M "SELECT id FROM ClassSection WHERE id<>'$JG' AND campusId=(SELECT campusId FROM ClassSection WHERE id='$JG') ORDER BY createdAt LIMIT 1")
+  M "UPDATE ClassSection SET advancedToId='$NXG' WHERE id='$JG'"
+  M "INSERT INTO StudentEnrollment (id, studentId, academicYearId, classSectionId, rollNumber, status) SELECT 'e2e-nx-enr', studentId, academicYearId, '$NXG', 'NX1', 'ACTIVE' FROM StudentEnrollment WHERE studentId='$FS3' AND classSectionId='$JG' LIMIT 1" 2>/dev/null
+  M "INSERT INTO FeeInvoice (id, challanNumber, studentId, month, academicYear, dueDate, subtotal, totalAmount, issuedBy, updatedAt, classSectionId, paidAmount) SELECT 'e2e-nx-inv', CONCAT(challanNumber,'-NX'), studentId, month, academicYear, dueDate, subtotal, totalAmount, issuedBy, NOW(3), '$NXG', 0 FROM FeeInvoice WHERE id=(SELECT invoiceId FROM CourseBooking WHERE studentId='$FS3' AND status='HOLD' LIMIT 1)" 2>/dev/null
+fi
 M "UPDATE CourseBooking SET holdUntil = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE studentId='$FS3' AND status='HOLD'"; f3 GET /api/guardian-portal/family/bookings >/dev/null
+if [ -n "$NXG" ]; then
+  check "22/12: an unpaid held booking that ends also takes the child out of the next month's group (enrolment withdrawn, unpaid invoice cancelled)" "$(M "SELECT status FROM StudentEnrollment WHERE id='e2e-nx-enr'")/$(M "SELECT status FROM FeeInvoice WHERE id='e2e-nx-inv'")" "WITHDRAWN/CANCELLED"
+  M "UPDATE ClassSection SET advancedToId=NULL WHERE id='$JG'"
+fi
 api PUT /api/bookings/rules "{\"scopeType\":\"GROUP\",\"scopeId\":\"$JG\",\"confirm\":\"STAFF\",\"holdHours\":24}" >/dev/null
 FM4=$(f3 POST /api/guardian-portal/family/members "{\"firstName\":\"Thirdone\",\"lastName\":\"Accounttest\",\"dob\":\"$Y9-05-05\",\"gender\":\"FEMALE\"}" | jq_ "d['data']['id']")
 BK4ID=$(f3 POST /api/guardian-portal/family/book "{\"person\":\"m:$FM4\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"groupId\":\"$JG\",\"agree\":true}" | jq_ "d['data']['id']")
