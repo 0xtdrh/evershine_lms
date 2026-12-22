@@ -15,6 +15,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { AccessDenied } from '@/components/AccessDenied'
 import { ask } from '@/components/ui/confirm-dialog'
+import { ChallengesTab, RaceTab } from '@/components/nova/ChallengesAdmin'
 import { DEFAULT_SOURCES, PRESETS, SOURCES, type NovaSettings, type Source } from '@/lib/nova/rules'
 
 type Layer = { id: string; scope: string; scopeId: string; data: Partial<NovaSettings>; fromDate: string | null; toDate: string | null; updatedAt: string }
@@ -27,7 +28,7 @@ const SRC_AR: Record<Source, [string, string]> = {
   ATTENDANCE: ['Attendance', 'الحضور'], HOMEWORK_SUBMIT: ['Homework handed in', 'تسليم الواجب'], HOMEWORK_GRADE: ['Homework grade', 'درجة الواجب'],
   QUIZ: ['Quiz', 'الكويز'], LESSON_DONE: ['Lesson finished', 'خلّص الدرس'], VIDEO: ['Interactive video', 'الفيديو التفاعلي'],
   STAR: ['Star of the session', 'نجم الحصة'], HELPER: ['Helped a friend', 'ساعد زميله'], PROJECT: ['Great project', 'مشروع مميز'],
-  EVENT: ['Event', 'فعالية'], CONTEST: ['Contest', 'مسابقة'], DAILY: ['Nova Daily', 'Nova Daily'], MANUAL: ['By hand', 'بإيده'],
+  EVENT: ['Event', 'فعالية'], CONTEST: ['Contest', 'مسابقة'], DAILY: ['Nova Daily', 'Nova Daily'], CHALLENGE: ['Challenge', 'تحدي'], MANUAL: ['By hand', 'بإيده'],
 }
 const SCOPE_AR: Record<string, [string, string]> = { COMPANY: ['Company', 'الشركة'], CAMPUS: ['Branch', 'الفرع'], TRACK: ['Track', 'المسار'], GROUP: ['Group', 'الجروب'], STUDENT: ['Child', 'الطفل'] }
 const input = 'h-9 w-full rounded-lg border border-slate-200 px-2 text-sm disabled:bg-slate-50'
@@ -57,7 +58,7 @@ export default function NovaPage() {
 
   if (ready && !can('gamification', 'read')) return <AccessDenied title={L('Nova', 'نوفا')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const edit = !!data?.canEdit
-  const TABS: [string, string, string][] = [['points', 'Points', 'النقط'], ['ranks', 'Ranks', 'الرتب'], ['more', 'Instructor & family', 'المدرب والعيلة'], ['preview', 'Preview as a child', 'شوف كأنك طفل'], ['badges', 'Badges', 'الشارات'], ['layers', 'Layers & log', 'الطبقات والسجل'], ['ledger', 'Points log', 'سجل النقط']]
+  const TABS: [string, string, string][] = [['points', 'Points', 'النقط'], ['ranks', 'Ranks', 'الرتب'], ['more', 'Instructor & family', 'المدرب والعيلة'], ['preview', 'Preview as a child', 'شوف كأنك طفل'], ['challenges', 'Challenges', 'التحديات'], ['race', 'Groups race', 'سباق الجروبات'], ['badges', 'Badges', 'الشارات'], ['layers', 'Layers & log', 'الطبقات والسجل'], ['ledger', 'Points log', 'سجل النقط']]
   const src = (k: Source) => ({ on: v?.sources[k]?.on ?? true, xp: v?.sources[k]?.xp ?? DEFAULT_SOURCES[k].xp, coins: v?.sources[k]?.coins ?? DEFAULT_SOURCES[k].coins, dayCap: v?.sources[k]?.dayCap ?? DEFAULT_SOURCES[k].dayCap, weekCap: v?.sources[k]?.weekCap ?? 0 })
   const setSrc = (k: Source, p: Partial<ReturnType<typeof src>>) => v && setV({ ...v, sources: { ...v.sources, [k]: { ...src(k), ...p } } })
   const preset = (f: number) => v && setV({ ...v, sources: Object.fromEntries(SOURCES.map((k) => [k, { ...src(k), xp: Math.round(DEFAULT_SOURCES[k].xp * f), coins: Math.round(DEFAULT_SOURCES[k].coins * f) }])) as NovaSettings['sources'] })
@@ -133,6 +134,8 @@ export default function NovaPage() {
           <p className="text-xs text-slate-400">{L('This uses the settings on screen — nothing is saved.', 'ده بالإعدادات اللي على الشاشة — مفيش حاجة اتحفظت.')}</p>
         </section>
       )}
+      {tab === 'challenges' && <ChallengesTab />}
+      {tab === 'race' && <RaceTab />}
       {data && tab === 'badges' && (
         <ul className="grid gap-2 sm:grid-cols-2">{data.badges.map((b) => <li key={b.id} className="flex items-center gap-2 rounded-xl border bg-white p-3 text-sm"><span className="text-2xl">{b.icon}</span><span className="flex-1"><b>{L(b.nameEn, b.nameAr)}</b><br /><span className="text-xs text-slate-500">{b.kind} ≥ {b.target}</span></span></li>)}</ul>
       )}

@@ -5505,21 +5505,36 @@ fi
 NVS=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${THG:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1")
 NVS2=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${THG:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1 OFFSET 1")
 NVS3=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${THG:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1 OFFSET 2")
-if [ -n "$NVS" ] && [ -n "$NVS3" ]; then
+if [ -n "$NVS" ] && [ -n "$NVS2" ]; then
   NV0=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$THG\",\"studentId\":\"$NVS\",\"kind\":\"STAR\"}" "$B/api/nova/points" | jq_ "d['error']['code']")
   api PUT /api/platform/settings '{"modules":{"gamification":true}}' >/dev/null
   NVG=$(api GET /api/nova | jq_ "str(len(d['data']['badges'])>=12)+'/'+str(d['data']['on'])")
   nvstar() { curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$THG\",\"studentId\":\"$1\",\"kind\":\"STAR\"}" "$B/api/nova/points" | jq_ "d['data']['given'] if d['success'] else d['error']['code']"; }
-  NV1=$(nvstar "$NVS"); NV1b=$(nvstar "$NVS"); NV2=$(nvstar "$NVS2"); NV3=$(nvstar "$NVS3")
-  check "G1: off = nothing; on: 12 ready badges; the instructor's star once a day per child, 2 a session at most" "$NV0/$NVG/$NV1/$NV1b/$NV2/$NV3" "MODULE_OFF/True/True/True/ALREADY/True/LIMIT"
+  NV1=$(nvstar "$NVS"); NV1b=$(nvstar "$NVS")
+  api PUT /api/nova '{"scope":"GROUP","scopeId":"'"$THG"'","data":{"teacher":{"starsPerSession":1,"helpersPerWeek":3}}}' >/dev/null
+  NV2=$(nvstar "$NVS2")
+  NVH=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$THG\",\"studentId\":\"$NVS2\",\"kind\":\"HELPER\"}" "$B/api/nova/points" | jq_ "d['data']['given']")
+  check "G1: off = nothing; on: 12 ready badges; the instructor's star once a day per child; the group's layer (1 star a session) wins; «helped a friend» still given" "$NV0/$NVG/$NV1/$NV1b/$NV2/$NVH" "MODULE_OFF/True/True/True/ALREADY/LIMIT/True"
   check "G1: the child's card (rank + badge «star of the session»); a parent of another family cannot read it; the secretary cannot give a star" "$(api GET "/api/nova/card?studentId=$NVS" | jq_ "d['data']['rank']['key']+'/'+str(any(b['key']=='star-1' for b in d['data']['badges']))")/$(bpapi GET "/api/nova/card?studentId=$NVS" | jq_ "d['success']")/$(secapi POST /api/nova/points "{\"groupId\":\"$THG\",\"studentId\":\"$NVS\",\"kind\":\"HELPER\"}" | jq_ "d['success']")" "PIONEER/True/False/False"
   api PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{"teacher":{"starsPerSession":1,"helpersPerWeek":3}}}' >/dev/null
   api PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{"teacher":{"starsPerSession":3,"helpersPerWeek":3}}}' >/dev/null
   NVL=$(M "SELECT id FROM NovaSettingLog ORDER BY createdAt DESC LIMIT 1")
   api POST /api/nova "{\"act\":\"restore\",\"logId\":\"$NVL\"}" >/dev/null
   NVP=$(M "SELECT id FROM NovaPoint WHERE studentId='$NVS' AND source='STAR' LIMIT 1")
-  check "G1: settings saved as a layer with a log; «put back» returns the old value; a wrong point is voided (kept, crossed out); the secretary cannot change settings" "$(M "SELECT JSON_EXTRACT(data,'$.teacher.starsPerSession') FROM NovaSetting WHERE scope='COMPANY'")/$(api POST /api/nova "{\"act\":\"void\",\"pointId\":\"$NVP\"}" | jq_ "d['data']['voided']")/$(M "SELECT voidedAt IS NOT NULL FROM NovaPoint WHERE id='$NVP'")/$(secapi PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{}}' | jq_ "d['success']")" "1/1/1/False"
+  check "G1: settings saved as a layer with a log; «put back» returns the old value; a wrong point is voided (kept, crossed out); the secretary cannot change settings" "$(M "SELECT JSON_EXTRACT(data,'\$.teacher.starsPerSession') FROM NovaSetting WHERE scope='COMPANY'")/$(api POST /api/nova "{\"act\":\"void\",\"pointId\":\"$NVP\"}" | jq_ "d['data']['voided']")/$(M "SELECT voidedAt IS NOT NULL FROM NovaPoint WHERE id='$NVP'")/$(secapi PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{}}' | jq_ "d['success']")" "1/1/1/False"
   api PUT /api/platform/settings '{"modules":{"gamification":false}}' >/dev/null
+  # G2 (22/12, docs/design-G2.md): challenges (auto reward when reached, family «we did it» → confirmed), who may make one, the groups race
+  NVW=$(api POST /api/nova/challenges '{"ready":4,"scope":"COMPANY"}' | jq_ "d['data']['id']")
+  NVF=$(api POST /api/nova/challenges '{"ready":5,"scope":"COMPANY"}' | jq_ "d['data']['id']")
+  check "G2: a ready challenge starts this week (Saturday → Friday); the instructor cannot start one for everybody; a family challenge must be «we did it»" "$([ -n "$NVW" ] && [ -n "$NVF" ] && echo ok)/$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"ready":0,"scope":"COMPANY"}' "$B/api/nova/challenges" | jq_ "d['success']")/$(api POST /api/nova/challenges '{"kind":"FAMILY","titleAr":"x y","metric":"XP","target":5,"scope":"COMPANY","fromDate":"2026-01-01","toDate":"2026-01-02"}' | jq_ "d['success']")" "ok/False/False"
+  check "G2: the child with a star this week has «star of the week» done at once (reward once, CHALLENGE points)" "$(api GET "/api/nova/my?studentId=$NVS2" | jq_ "[c['state'] for c in d['data']['challenges'] if c['id']=='$NVW'][0]")/$(api GET "/api/nova/my?studentId=$NVS2" >/dev/null; M "SELECT COUNT(*) FROM NovaPoint WHERE studentId='$NVS2' AND source='CHALLENGE'")" "DONE/1"
+  if [ "$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE studentId='$BSTU' AND status='ACTIVE'")" != "0" ]; then
+    NVC=$(bpapi POST /api/nova/challenges/$NVF "{\"act\":\"claim\",\"studentId\":\"$BSTU\",\"note\":\"روبوت كرتون\"}" | jq_ "d['data']['id']")
+    check "G2: the parent says «we did it»; another person's child is refused; staff confirm → reward; a second claim = already done" "$([ -n "$NVC" ] && echo ok)/$(bpapi POST /api/nova/challenges/$NVF "{\"act\":\"claim\",\"studentId\":\"$NVS\"}" | jq_ "d['success']")/$(api POST /api/nova/challenges/$NVF "{\"act\":\"decide\",\"entryId\":\"$NVC\",\"approve\":true}" | jq_ "d['data']['approved']")/$(M "SELECT COUNT(*) FROM NovaPoint WHERE studentId='$BSTU' AND source='CHALLENGE'")/$(bpapi POST /api/nova/challenges/$NVF "{\"act\":\"claim\",\"studentId\":\"$BSTU\"}" | jq_ "d['error']['code']")" "ok/False/True/1/DONE"
+  fi
+  NVCAMP=$(M "SELECT campusId FROM ClassSection WHERE id='$THG'")
+  check "G2: the groups race lists groups (average per child), the secretary reads it, a parent cannot" "$(api GET "/api/nova/race?campusId=$NVCAMP" | jq_ "str(any(r['groupId']=='$THG' for r in d['data']['rows']))")/$(secapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")/$(bpapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")" "True/True/False"
+  check "G2: teams this month cover every child of the group once" "$(api GET "/api/nova/teams?groupId=$THG" | jq_ "len([m for t in d['data']['teams'] for m in t['members']])")" "$(M "SELECT COUNT(DISTINCT studentId) FROM StudentEnrollment WHERE classSectionId='$THG' AND status='ACTIVE'")"
   check "G1: switched off again = no card" "$(api GET "/api/nova/card?studentId=$NVS" | jq_ "d['data']")" "None"
 fi
 # N1 (22/12, docs/design-N1.md): Nova Daily — off = nothing; the library (draft → review → published, who may), the child's day without the key, server grading once a day, the streak
@@ -5528,13 +5543,17 @@ check "N1: a game is made as a draft; a bad one is refused (odd one not in the i
 api PATCH /api/daily/games/$NDG '{"status":"REVIEW"}' >/dev/null
 NDT=$(curl -s -b "$BTJ" -X PATCH -H 'Content-Type: application/json' -d '{"status":"PUBLISHED"}' "$B/api/daily/games/$NDG" | jq_ "d['success']")
 check "N1: the instructor cannot publish; the manager publishes; a published game cannot be edited; the preview grades" "$NDT/$(api PATCH /api/daily/games/$NDG '{"status":"PUBLISHED"}' | jq_ "d['data']['status']")/$(api PATCH /api/daily/games/$NDG '{"titleAr":"y"}' | jq_ "d['success']")/$(api POST /api/daily/preview '{"template":"ODD_ONE","data":{"sets":[{"items":["a","b","c"],"odd":"b","why":{"ar":"x"}}]},"difficulty":1,"answer":"b"}' | jq_ "d['data']['result']['correct']")" "False/PUBLISHED/False/True"
-check "N1: switched off = the child sees nothing" "$(sget /api/daily | jq_ "d['data']")" "None"
+# a fresh sign-in for the child (the earlier student session may have been signed out by later checks)
+NDL=$(api POST /api/students/$W2/portal-password '{"target":"student"}'); NDJ=$(mktemp)
+login_jar "$(echo "$NDL" | jq_ "d['data']['loginId']")" "$(echo "$NDL" | jq_ "d['data']['password']")" "$NDJ" 10.0.116.9 >/dev/null
+dget() { curl -s -b "$NDJ" "$B$1"; }
+check "N1: switched off = the child sees nothing" "$(dget /api/daily | jq_ "d['data']")" "None"
 api PUT /api/platform/settings '{"modules":{"novaDaily":true}}' >/dev/null
 api PUT /api/daily/settings '{"whoPlays":{"enrolled":true,"family":true},"extraGames":0,"graceDaysPerWeek":1,"minSeconds":3,"xpPerWin":10}' >/dev/null
-NDD=$(sget /api/daily)
+NDD=$(dget /api/daily)
 check "N1: the child's day has the game, the round carries no answer key" "$(echo "$NDD" | jq_ "str(any(g['id']=='$NDG' for g in d['data']['games']))+'/'+str('\"odd\"' in json.dumps(d['data']) or 'answer' in json.dumps(d['data']))")" "True/False"
-dplay() { curl -s -b "$WSJ" -X POST -H 'Content-Type: application/json' -d "$1" "$B/api/daily" | jq_ "$2"; }
-check "N1: graded on the server (right), once a day; the streak counts today; a parent cannot play" "$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['data']['correct']")/$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['error']['code']")/$(sget /api/daily | jq_ "d['data']['streak']['days']")/$(bpapi POST /api/daily "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" | jq_ "d['success']")" "True/PLAYED/1/False"
+dplay() { curl -s -b "$NDJ" -X POST -H 'Content-Type: application/json' -d "$1" "$B/api/daily" | jq_ "$2"; }
+check "N1: graded on the server (right), once a day; the streak counts today; a parent cannot play" "$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['data']['correct']")/$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['error']['code']")/$(dget /api/daily | jq_ "d['data']['streak']['days']")/$(bpapi POST /api/daily "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" | jq_ "d['success']")" "True/PLAYED/1/False"
 check "N1: the play row (skill, not flagged) and staff see the child's summary" "$(M "SELECT CONCAT(skill,'/',correct,'/',IFNULL(flag,'-')) FROM DailyPlay WHERE gameId='$NDG' LIMIT 1")/$(api GET "/api/daily?studentId=$W2" | jq_ "d['data']['streak']['days']")" "DEBUG/1/-/1"
 api PUT /api/platform/settings '{"modules":{"novaDaily":false}}' >/dev/null
 # fix batch part د (22/12): the WhatsApp API outbox against a MOCK Meta server (the e2e app itself has no keys = switched off)

@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 
-export const SOURCES = ['ATTENDANCE', 'HOMEWORK_SUBMIT', 'HOMEWORK_GRADE', 'QUIZ', 'LESSON_DONE', 'VIDEO', 'STAR', 'HELPER', 'PROJECT', 'EVENT', 'CONTEST', 'DAILY', 'MANUAL'] as const
+export const SOURCES = ['ATTENDANCE', 'HOMEWORK_SUBMIT', 'HOMEWORK_GRADE', 'QUIZ', 'LESSON_DONE', 'VIDEO', 'STAR', 'HELPER', 'PROJECT', 'EVENT', 'CONTEST', 'DAILY', 'CHALLENGE', 'MANUAL'] as const
 export type Source = (typeof SOURCES)[number]
 
 const sourceRule = z.object({ on: z.boolean().default(true), xp: z.number().int().min(0).max(1000).default(10), coins: z.number().int().min(0).max(1000).default(0), dayCap: z.number().int().min(0).max(10000).default(0), weekCap: z.number().int().min(0).max(100000).default(0) })
@@ -39,7 +39,7 @@ export const DEFAULT_SOURCES: Record<Source, { xp: number; coins: number; dayCap
   ATTENDANCE: { xp: 20, coins: 2, dayCap: 0 }, HOMEWORK_SUBMIT: { xp: 15, coins: 1, dayCap: 60 }, HOMEWORK_GRADE: { xp: 10, coins: 1, dayCap: 40 },
   QUIZ: { xp: 10, coins: 1, dayCap: 40 }, LESSON_DONE: { xp: 5, coins: 0, dayCap: 30 }, VIDEO: { xp: 5, coins: 0, dayCap: 30 },
   STAR: { xp: 30, coins: 5, dayCap: 0 }, HELPER: { xp: 20, coins: 3, dayCap: 0 }, PROJECT: { xp: 40, coins: 5, dayCap: 0 },
-  EVENT: { xp: 50, coins: 5, dayCap: 0 }, CONTEST: { xp: 80, coins: 10, dayCap: 0 }, DAILY: { xp: 10, coins: 1, dayCap: 30 }, MANUAL: { xp: 0, coins: 0, dayCap: 0 },
+  EVENT: { xp: 50, coins: 5, dayCap: 0 }, CONTEST: { xp: 80, coins: 10, dayCap: 0 }, DAILY: { xp: 10, coins: 1, dayCap: 30 }, CHALLENGE: { xp: 50, coins: 5, dayCap: 0 }, MANUAL: { xp: 0, coins: 0, dayCap: 0 },
 }
 export const PRESETS = { CALM: 0.6, MEDIUM: 1, LIVELY: 1.5 } as const
 

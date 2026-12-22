@@ -9294,3 +9294,44 @@ model DailyPlay {
   @@index([studentId, day])
   @@index([day])
 }
+
+/// G2 (docs/design-G2.md, 22/12): a «نوفا» challenge — WEEKLY / FAMILY / GROUPS / TEACHER, counted from Nova points (or CLAIM =
+/// the family says «we did it» and a person approves). scope COMPANY ("ALL") | CAMPUS | GROUP. Reward given once per child.
+model NovaChallenge {
+  id          String   @id @default(cuid())
+  kind        String   @db.VarChar(10)
+  titleAr     String   @db.VarChar(120)
+  titleEn     String   @default("") @db.VarChar(120)
+  descAr      String   @default("") @db.VarChar(600)
+  descEn      String   @default("") @db.VarChar(600)
+  metric      String   @db.VarChar(12)
+  target      Int      @default(1)
+  scope       String   @db.VarChar(10)
+  scopeId     String   @db.VarChar(191)
+  fromDate    String   @db.VarChar(10)
+  toDate      String   @db.VarChar(10)
+  rewardXp    Int      @default(50)
+  status      String   @default("ACTIVE") @db.VarChar(10)
+  createdById String?  @db.VarChar(191)
+  closedAt    DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status, toDate])
+  @@index([scope, scopeId])
+}
+
+/// G2: one child in a challenge — a CLAIM («we did it» + note) waiting for approval, or DONE (reward given).
+model NovaChallengeEntry {
+  id          String    @id @default(cuid())
+  challengeId String    @db.VarChar(191)
+  studentId   String    @db.VarChar(191)
+  status      String    @default("CLAIMED") @db.VarChar(10)
+  note        String?   @db.VarChar(500)
+  claimedById String?   @db.VarChar(191)
+  decidedById String?   @db.VarChar(191)
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([challengeId, studentId])
+  @@index([status])
+}

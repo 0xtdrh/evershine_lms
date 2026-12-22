@@ -230,6 +230,15 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   },
   moneyNotPlaced: async (c) => prisma.moneyMovement.count({ where: { accountId: null, ...(c.places.all ? {} : { campusId: inIds(c.places.campusIds) }) } }),
   mySessionsToday: async (c) => (await c.occ()).reduce((s, g) => s + g.occurrences.filter((o) => o.date === c.today && ['SCHEDULED', 'NOT_STARTED', 'HELD'].includes(o.status)).length, 0),
+  // G2: «we did it» claims of children in the person's groups (instructor) / places (staff), only while «نوفا» is on
+  novaClaims: async (c) => {
+    if (!(await (await import('@/lib/nova/engine')).novaOn())) return 0
+    const claims = await prisma.novaChallengeEntry.findMany({ where: { status: 'CLAIMED' }, select: { studentId: true }, take: 500 })
+    if (!claims.length) return 0
+    const groups = c.teacherId ? c.myGroups : await c.groups()
+    const kids = new Set((await prisma.studentEnrollment.findMany({ where: { status: 'ACTIVE', studentId: { in: claims.map((x) => x.studentId) }, ...(groups ? { classSectionId: { in: groups } } : {}) }, select: { studentId: true } })).map((x) => x.studentId))
+    return claims.filter((x) => kids.has(x.studentId)).length
+  },
   // G1 (S1619): a group held today with no star yet (only while «نوفا» is on)
   novaNoStar: async (c) => {
     if (!c.teacherId || !(await (await import('@/lib/nova/engine')).novaOn())) return 0
