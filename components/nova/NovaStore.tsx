@@ -24,7 +24,7 @@ export function NovaStore({ studentId }: { studentId?: string }) {
   const [goal, setGoal] = useState<string | null>(null)
   const done = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ['nova-card'] }) }
   const take = useMutation({ mutationFn: (itemId: string) => fetchApi('/api/nova/my-store', { method: 'POST', body: JSON.stringify({ act: 'take', itemId, studentId }) }), onSuccess: () => { notify.success(L('Done 🎉', 'تمام 🎉')); done() }, onError: (e: Error) => notify.error(e.message) })
-  const prof = useMutation({ mutationFn: (p: { avatar?: string | null; goal?: string | null }) => fetchApi('/api/nova/my-store', { method: 'POST', body: JSON.stringify({ act: 'profile', studentId, ...p }) }), onSuccess: () => { setGoal(null); done() }, onError: (e: Error) => notify.error(e.message) })
+  const prof = useMutation({ mutationFn: (p: { avatarId?: string | null; goal?: string | null }) => fetchApi('/api/nova/my-store', { method: 'POST', body: JSON.stringify({ act: 'profile', studentId, ...p }) }), onSuccess: () => { setGoal(null); done() }, onError: (e: Error) => notify.error(e.message) })
   if (!data) return null
   const can = data.viewer === 'STUDENT' || data.viewer === 'PARENT'
   const avatars = data.items.filter((i) => i.kind === 'AVATAR' && (i.price === 0 || i.owned))
@@ -36,7 +36,7 @@ export function NovaStore({ studentId }: { studentId?: string }) {
         <div className="min-w-0 flex-1">
           {goal === null ? <button type="button" disabled={!can} onClick={() => setGoal(data.goal ?? '')} className="text-start text-sm text-slate-700" data-testid="nova-goal">🎯 {data.goal ?? (can ? L('Write your goal…', 'اكتب هدفك…') : '—')}</button>
             : <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); prof.mutate({ goal }) }}><input value={goal} maxLength={120} onChange={(e) => setGoal(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border px-2 text-sm" autoFocus /><button className="rounded-lg bg-indigo-600 px-3 text-sm text-white" disabled={prof.isPending}>{L('Save', 'احفظ')}</button></form>}
-          {can && avatars.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{avatars.map((a) => <button key={a.id} type="button" aria-label={L(a.titleEn, a.titleAr)} onClick={() => prof.mutate({ avatar: a.emoji })} className={`h-8 w-8 rounded-full border text-lg ${data.avatar === a.emoji ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'}`}>{a.emoji}</button>)}</div>}
+          {can && avatars.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{avatars.map((a) => <button key={a.id} type="button" aria-label={L(a.titleEn, a.titleAr)} onClick={() => prof.mutate({ avatarId: a.id })} className={`h-8 w-8 rounded-full border text-lg ${data.avatar === a.emoji ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'}`}>{a.emoji}</button>)}</div>}
         </div>
       </div>
       {s && (
