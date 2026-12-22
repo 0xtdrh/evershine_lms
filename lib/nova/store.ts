@@ -76,7 +76,9 @@ export async function saveProfile(studentId: string, p: { avatar?: string | null
   const data: { avatar?: string | null; goal?: string | null } = {}
   if (p.avatar !== undefined) {
     if (p.avatar) {
-      const items = await prisma.novaStoreItem.findMany({ where: { kind: 'AVATAR', emoji: p.avatar } })
+      // exact match in code: the DB collation treats different emoji as equal
+      const items = (await prisma.novaStoreItem.findMany({ where: { kind: 'AVATAR' } })).filter((i) => i.emoji === p.avatar)
+      if (!items.length) throw new StoreError('NOT_OWNED', 'Take it from the store first · خده من المتجر الأول')
       const ok = items.some((i) => i.price === 0) || (await prisma.novaRedeem.count({ where: { studentId, itemId: { in: items.map((i) => i.id) }, status: { not: 'CANCELLED' } } })) > 0
       if (!ok) throw new StoreError('NOT_OWNED', 'Take it from the store first · خده من المتجر الأول')
     }
