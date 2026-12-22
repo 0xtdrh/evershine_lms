@@ -3,12 +3,13 @@
  * and for a child who is not in a course: what a course gives him + the placement test link), the instructor's view of a group
  * (who played this week, the group's skills — no ranking of children), the streak reminder (S1945) and the 1st-of-month send.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { SKILL_NAMES, streakDays, type Skill } from './rules'
 import { SKILL_BENEFIT, levelOfRating, monthNumbers } from './smart'
-import { dailyOn, dailySettings, mayPlay } from './engine'
+import { dailyOn, dailySettings, mayPlay, todayList } from './engine'
 
 const monthRange = (ym: string) => {
   const [y, m] = ym.split('-').map(Number)
@@ -94,14 +95,15 @@ export async function remindSweep(now = new Date()) {
   for (const [id, days] of byChild) {
     if (days.includes(today)) continue
     const st = streakDays([...new Set(days)], today, s.graceDaysPerWeek, s.days)
-    if (st.days >= 2 && (await mayPlay(id, s))) who.push({ id, days: st.days })
+    // NV18 (22/12): only a child who really has a game today (age / published games) — «the game is waiting» must be true
+    if (st.days >= 2 && (await mayPlay(id, s)) && (await todayList(id, today, s)).today) who.push({ id, days: st.days })
   }
   if (!who.length) return 0
   const { notifyFamilies } = await import('@/lib/notifications/events')
   const daysOf = new Map(who.map((w) => [w.id, w.days]))
   return notifyFamilies(who.map((w) => w.id), 'DAILY_REMIND' as never, (c) => ({
     title: `${c.firstName}: ${daysOf.get(c.id)} days in a row — today's brain game is waiting 🧠`,
-    titleAr: `${c.firstName}: ${daysOf.get(c.id)} أيام ورا بعض — لعبة المخ بتاعة النهارده مستنياك 🧠`,
+    titleAr: `${c.firstName}: ${arCount(daysOf.get(c.id) ?? 0, AR_NOUN.day)} ورا بعض — لعبة المخ بتاعة النهارده مستنياك 🧠`, // NV18: «يومين», not «2 أيام»
     message: 'A couple of minutes keeps the streak going.', messageAr: 'دقيقتين بس ويكمل العدّاد.', relatedId: c.id,
   }), { includeStudent: true }).catch(() => 0)
 }

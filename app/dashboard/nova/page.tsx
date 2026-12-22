@@ -38,7 +38,7 @@ export default function NovaPage() {
   useI18n()
   const { can, ready } = useMyPermissions()
   const [urlTab, setTab] = useUrlTab()
-  const tab = urlTab ?? 'points'
+  const rawTab = urlTab ?? 'points'
   const qc = useQueryClient()
   const { data } = useQuery({ queryKey: ['nova'], queryFn: () => fetchApi<Data>('/api/nova'), enabled: ready && can('gamification', 'read') })
   const [v, setV] = useState<NovaSettings | null>(null)
@@ -55,10 +55,13 @@ export default function NovaPage() {
     onError: (e: Error) => notify.error(e.message),
   })
   const [pxp, setPxp] = useState(600)
-  const preview = useQuery({ queryKey: ['nova-preview', pxp, JSON.stringify(v)], queryFn: () => fetchApi<{ rank: { nameAr: string; nameEn: string; color: string }; next: { nameAr: string; nameEn: string } | null; progress: number; left: number; stars: number; legend: boolean }>('/api/nova', { method: 'POST', body: JSON.stringify({ act: 'preview', data: v, xp: pxp }) }), enabled: !!v && tab === 'preview' })
+  const preview = useQuery({ queryKey: ['nova-preview', pxp, JSON.stringify(v)], queryFn: () => fetchApi<{ rank: { nameAr: string; nameEn: string; color: string }; next: { nameAr: string; nameEn: string } | null; progress: number; left: number; stars: number; legend: boolean }>('/api/nova', { method: 'POST', body: JSON.stringify({ act: 'preview', data: v, xp: pxp }) }), enabled: !!v && rawTab === 'preview' })
 
   if (ready && !can('gamification', 'read')) return <AccessDenied title={L('Nova', 'نوفا')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const edit = !!data?.canEdit
+  // S2081 (22/12): whoever cannot change the settings (an instructor) sees only the tabs he works in, not the settings tabs
+  const WORK_TABS = ['challenges', 'race', 'store', 'ledger']
+  const tab = data && !edit && !WORK_TABS.includes(rawTab) ? 'challenges' : rawTab
   const TABS: [string, string, string][] = [['points', 'Points', 'النقط'], ['ranks', 'Ranks', 'الرتب'], ['more', 'Instructor & family', 'المدرب والعيلة'], ['preview', 'Preview as a child', 'شوف كأنك طفل'], ['challenges', 'Challenges', 'التحديات'], ['race', 'Groups race', 'سباق الجروبات'], ['store', 'Store & seasons', 'المتجر والمواسم'], ['badges', 'Badges', 'الشارات'], ['layers', 'Layers & log', 'الطبقات والسجل'], ['ledger', 'Points log', 'سجل النقط']]
   const src = (k: Source) => ({ on: v?.sources[k]?.on ?? true, xp: v?.sources[k]?.xp ?? DEFAULT_SOURCES[k].xp, coins: v?.sources[k]?.coins ?? DEFAULT_SOURCES[k].coins, dayCap: v?.sources[k]?.dayCap ?? DEFAULT_SOURCES[k].dayCap, weekCap: v?.sources[k]?.weekCap ?? 0 })
   const setSrc = (k: Source, p: Partial<ReturnType<typeof src>>) => v && setV({ ...v, sources: { ...v.sources, [k]: { ...src(k), ...p } } })
@@ -72,12 +75,12 @@ export default function NovaPage() {
       </div>
       {data && !data.on && (
         <div data-testid="nova-off" className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          {L('Nova is switched off: no points are counted and no card shows. Switch the «Gamification» module on in ', 'نوفا مقفولة: مفيش نقط بتتحسب ولا كارت بيظهر. شغّل موديول «Gamification» من ')}
+          {L('Nova is switched off: no points are counted and no card shows. Switch the «Gamification» module on in ', 'نوفا مقفولة: مفيش نقط بتتحسب ولا كارت بيظهر. شغّل موديول «التحفيز» من ')}
           <Link href="/dashboard/admin/platform" className="font-bold underline">{L('Modules', 'الموديولات')}</Link>.
         </div>
       )}
       <div className="flex gap-2 overflow-x-auto" role="tablist">
-        {TABS.map(([k, en, ar]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`nova-tab-${k}`} onClick={() => setTab(k)} className={`min-h-10 shrink-0 rounded-full border px-3 text-sm ${tab === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{L(en, ar)}</button>)}
+        {TABS.filter(([k]) => edit || !data || WORK_TABS.includes(k)).map(([k, en, ar]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`nova-tab-${k}`} onClick={() => setTab(k)} className={`min-h-10 shrink-0 rounded-full border px-3 text-sm ${tab === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{L(en, ar)}</button>)}
       </div>
       {v && tab === 'points' && (
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -143,7 +146,7 @@ export default function NovaPage() {
       )}
       {data && tab === 'layers' && (
         <section className="space-y-3">
-          <ul className="divide-y rounded-2xl border bg-white text-sm">{data.layers.map((l) => <li key={l.id} className="p-3"><b>{L(SCOPE_AR[l.scope]?.[0] ?? l.scope, SCOPE_AR[l.scope]?.[1] ?? l.scope)}</b> <span className="text-xs text-slate-400" dir="ltr">{l.scopeId}</span>{(l.fromDate || l.toDate) && <span className="ms-2 rounded-full bg-sky-100 px-2 text-xs text-sky-800" dir="ltr">{l.fromDate ?? '…'} → {l.toDate ?? '…'}</span>}</li>)}
+          <ul className="divide-y rounded-2xl border bg-white text-sm">{data.layers.map((l) => <li key={l.id} className="p-3"><b>{L(SCOPE_AR[l.scope]?.[0] ?? l.scope, SCOPE_AR[l.scope]?.[1] ?? l.scope)}</b> {l.scope !== 'COMPANY' && <span className="text-xs text-slate-400" dir="ltr">{l.scopeId}</span>}{(l.fromDate || l.toDate) && <span className="ms-2 rounded-full bg-sky-100 px-2 text-xs text-sky-800" dir="ltr">{l.fromDate ?? '…'} → {l.toDate ?? '…'}</span>}</li>)}
             {!data.layers.length && <li className="p-4 text-center text-slate-500">{L('Only the defaults so far', 'لسه الإعدادات الافتراضية بس')}</li>}</ul>
           <h3 className="text-sm font-bold">{L('Changes', 'التغييرات')}</h3>
           <ul className="divide-y rounded-2xl border bg-white text-sm">{data.log.map((l) => <li key={l.id} className="flex items-center gap-2 p-3"><span className="flex-1">{L(SCOPE_AR[l.scope]?.[0] ?? l.scope, SCOPE_AR[l.scope]?.[1] ?? l.scope)} · {new Date(l.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo' })}</span>
@@ -157,7 +160,7 @@ export default function NovaPage() {
           {!data.points.length && <li className="p-4 text-center text-slate-500">{L('No points yet', 'لسه مفيش نقط')}</li>}</ul>
       )}
       {edit && v && ['points', 'ranks', 'more'].includes(tab) && (
-        <div className="sticky bottom-16 flex flex-wrap items-end gap-2 rounded-2xl border bg-white p-3 shadow-sm md:bottom-2">
+        <div className="sticky bottom-20 flex flex-wrap items-end gap-2 rounded-2xl border bg-white p-3 shadow-sm md:bottom-2">
           <label className="text-xs">{L('Save for', 'احفظ لـ')}<select value={scope.scope} onChange={(e) => setScope({ ...scope, scope: e.target.value, scopeId: e.target.value === 'COMPANY' ? 'ALL' : '' })} className={input}>{['COMPANY', 'CAMPUS', 'GROUP'].map((s) => <option key={s} value={s}>{L(SCOPE_AR[s][0], SCOPE_AR[s][1])}</option>)}</select></label>
           {scope.scope !== 'COMPANY' && <label className="text-xs">{L('id', 'الكود')}<input value={scope.scopeId} onChange={(e) => setScope({ ...scope, scopeId: e.target.value.trim() })} className={input} dir="ltr" /></label>}
           <label className="text-xs">{L('from (optional)', 'من (اختياري)')}<input type="date" value={scope.fromDate} onChange={(e) => setScope({ ...scope, fromDate: e.target.value })} className={input} /></label>

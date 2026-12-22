@@ -52,7 +52,8 @@ function OrderGame({ round, busy, send }: { round: Extract<Round, { template: 'O
   )
 }
 
-const ARROWS: [string, string, string][] = [['U', '⬆️', 'Up'], ['L', '⬅️', 'Left'], ['R', '➡️', 'Right'], ['D', '⬇️', 'Down']]
+// NV28 (22/12): the arrows' names were English for the Arabic screen reader
+const ARROWS: [string, string, string, string][] = [['U', '⬆️', 'Up', 'فوق'], ['L', '⬅️', 'Left', 'شمال'], ['R', '➡️', 'Right', 'يمين'], ['D', '⬇️', 'Down', 'تحت']]
 function MazeGame({ round, busy, send }: { round: Extract<Round, { template: 'MAZE' }>; busy?: boolean; send: (a: unknown) => void }) {
   const [moves, setMoves] = useState('')
   // N4: S2013 one smart hint per round (the next right step from where the robot is now); S2012 «Go» plays the robot's way, then
@@ -87,7 +88,7 @@ function MazeGame({ round, busy, send }: { round: Extract<Round, { template: 'MA
       </div>
       {play?.best != null && <p className="text-center text-xs text-amber-800" data-testid="maze-best">{L(`The shortest way: ${play.best.length} moves — yours: ${moves.length}`, `أقصر طريق: ${play.best.length} حركة — طريقك: ${moves.length}`)}</p>}
       {hint.dir && !play && <p className="text-center text-sm text-indigo-700" data-testid="maze-hint">💡 {L('Next step:', 'الخطوة الجاية:')} <span dir="ltr">{hint.dir === 'X' ? L('go back one step', 'ارجع خطوة') : ARROWS.find((a) => a[0] === hint.dir)?.[1]}</span></p>}
-      <div className="flex justify-center gap-2" dir="ltr">{ARROWS.map(([c, icon, en]) => <button key={c} type="button" aria-label={en} disabled={busy || !!play || moves.length >= round.maxMoves} onClick={() => { setMoves((m) => m + c); setHint((h) => ({ ...h, dir: null })) }} className={btn} data-testid={`maze-${c}`}>{icon}</button>)}</div>
+      <div className="flex justify-center gap-2" dir="ltr">{ARROWS.map(([c, icon, en, ar]) => <button key={c} type="button" aria-label={L(en, ar)} disabled={busy || !!play || moves.length >= round.maxMoves} onClick={() => { setMoves((m) => m + c); setHint((h) => ({ ...h, dir: null })) }} className={btn} data-testid={`maze-${c}`}>{icon}</button>)}</div>
       <div className="flex gap-2">
         <button type="button" disabled={!!play} onClick={() => setMoves((m) => m.slice(0, -1))} className="h-12 flex-1 rounded-2xl border">{L('Undo', 'رجوع')}</button>
         <button type="button" disabled={hint.used || !!play} onClick={() => setHint({ used: true, dir: hintFrom(round.size, round.walls, round.start, moves, round.goal) ?? 'X' })} className="h-12 rounded-2xl border px-3" data-testid="maze-hint-btn" aria-label={L('A hint', 'مساعدة')}>💡</button>

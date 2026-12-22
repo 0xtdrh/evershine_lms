@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { monthName } from '@/lib/month-close/rules'
 
 type R = null | { ym: string; days: number; games: number; pct: number; enrolled: boolean; focusNames: [string, string][]; benefits: [string, string][]; test: { slug: string; titleAr: string; titleEn: string } | null }
 const prevYm = (ym: string, n: number) => { const d = new Date(`${ym}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 7) }
@@ -18,7 +19,7 @@ export function MonthReport({ studentId }: { studentId?: string }) {
   return (
     <section className="space-y-2 rounded-3xl border bg-white p-4 text-sm" data-testid="daily-report">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold">{L('Monthly report', 'تقرير الشهر')} <span dir="ltr" className="text-xs text-slate-500">{data.ym}</span></h2>
+        <h2 className="font-bold">{L('Monthly report', 'تقرير الشهر')} <span className="text-xs text-slate-500">{/* S2143 (22/12): «نوفمبر 2026», not «2026-11» */}{L(monthName(data.ym, 'en'), monthName(data.ym, 'ar'))}</span></h2>
         <span className="flex gap-1"><button type="button" onClick={() => setBack(back + 1)} disabled={back >= 12} className="h-8 rounded-lg border px-2 text-xs">{L('Older', 'أقدم')}</button>
           <button type="button" onClick={() => setBack(Math.max(0, back - 1))} disabled={back === 0} className="h-8 rounded-lg border px-2 text-xs disabled:opacity-40">{L('Newer', 'أحدث')}</button></span>
       </div>

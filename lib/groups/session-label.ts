@@ -9,9 +9,16 @@ export function isExtraSession(n: number | null | undefined, total: number | nul
   return !!n && !!total && n > total
 }
 
-export function sessionOfLabel(n: number | null | undefined, total: number | null | undefined): string {
+/** Server-safe (no L(): it lives in a client module and throws on the server — FB18, the parents' calendar answered 500). */
+export function sessionOfLabelIn(lang: 'en' | 'ar', n: number | null | undefined, total: number | null | undefined): string {
   if (!n) return ''
-  if (!total) return L(`session ${n}`, `حصة ${n}`)
-  if (n > total) return L(`extra session (${n} — the month had ${total})`, `حصة زيادة (${n} — الشهر ${arCount(total, AR_NOUN.session)})`)
-  return L(`session ${n} of ${total}`, `حصة ${n} من ${total}`)
+  const ar = lang === 'ar'
+  if (!total) return ar ? `حصة ${n}` : `session ${n}`
+  if (n > total) return ar ? `حصة زيادة (${n} — الشهر ${arCount(total, AR_NOUN.session)})` : `extra session (${n} — the month had ${total})`
+  return ar ? `حصة ${n} من ${total}` : `session ${n} of ${total}`
+}
+
+/** For screens: the language the screen shows. */
+export function sessionOfLabel(n: number | null | undefined, total: number | null | undefined): string {
+  return L(sessionOfLabelIn('en', n, total), sessionOfLabelIn('ar', n, total))
 }

@@ -38,6 +38,7 @@ export async function GET(
       currentCycleNumber: true,
       currentCycleStartDate: true,
       startDate: true,
+      cycleSessions: true,
       level: {
         select: {
           name: true,
@@ -56,7 +57,7 @@ export async function GET(
   }
 
   const cycleStart = await resolveCycleStart(id, group.currentCycleStartDate, group.startDate)
-  const sessionsPerCycle = cycleSessionCount(group.level)
+  const sessionsPerCycle = cycleSessionCount(group.level, group.cycleSessions)
 
   let sessionsSoFar = 0
   if (cycleStart) {
@@ -76,8 +77,10 @@ export async function GET(
     sessionsSoFar,
     sessionsPerCycle,
     // The NEXT session marked would be number (sessionsSoFar + 1); this is
-    // the last one for the cycle if that equals the total.
-    nextSessionNumber: Math.min(sessionsSoFar + 1, sessionsPerCycle),
-    isLastSessionOfCycle: sessionsSoFar + 1 >= sessionsPerCycle,
+    // the last one for the cycle if that equals the total. FB04 (22/12): never capped — past the month
+    // it reads «extra session (5 — the month had 4)» like every other screen (lib/groups/session-label.ts).
+    nextSessionNumber: sessionsSoFar + 1,
+    // exactly the last one — once the month is past its sessions this is false (the page shows «extra session»)
+    isLastSessionOfCycle: sessionsSoFar + 1 === sessionsPerCycle,
   })
 }

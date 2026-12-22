@@ -123,7 +123,7 @@ export function BirthdayCelebration() {
       {confetti && <Confetti onDone={() => setConfetti(false)} />}
       {balloons && <Balloons onClose={() => { setBalloons(false); store.set(`tn-bday-balloons-off-${userId}-${day}`, '1') }} />}
       {welcome && (
-        <div data-turn="4" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4 print:hidden" role="dialog" aria-modal="true" onClick={() => setWelcome(false)}>
+        <div data-turn={TURN.BIRTHDAY} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4 print:hidden" role="dialog" aria-modal="true" onClick={() => setWelcome(false)}>
           <div className="keep-light relative w-full max-w-md overflow-hidden rounded-3xl border-4 border-amber-300 bg-gradient-to-br from-pink-50 via-white to-amber-50 p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="absolute right-3 top-3 text-slate-400 hover:text-slate-700" onClick={() => setWelcome(false)} aria-label={L('Close', 'اقفل')}><X className="h-5 w-5" /></button>
             <div className="text-6xl">🎂</div>

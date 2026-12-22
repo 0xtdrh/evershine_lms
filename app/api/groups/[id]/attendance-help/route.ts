@@ -23,12 +23,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!(await rateLimit(`att-help:${id}:${v.data.code}`, 1, 20 * HOUR)).ok) return successResponse({ sent: false, already: true })
   const g = await prisma.classSection.findUnique({ where: { id }, select: { className: true, campusId: true } })
   if (!g) return errors.notFound('Group')
-  const tn = await prisma.teacher.findUnique({ where: { id: t.id }, select: { firstName: true, lastName: true } })
+  const tn = await prisma.teacher.findUnique({ where: { id: t.id }, select: { firstName: true, lastName: true, gender: true } })
   const who = `${tn?.firstName ?? ''} ${tn?.lastName ?? ''}`.trim()
   const why = v.data.code === 'CYCLE_FULL' ? { en: 'the month is complete (move it to next month)', ar: 'الشهر خلص (انقله للشهر الجاي)' } : { en: 'the group has not started (below its minimum)', ar: 'الجروب لسه مابدأش (أقل من الحد الأدنى)' }
   const to = [...new Set([...(await managerUserIds(g.campusId)), ...(await placeDeskUserIds(g.campusId))])]
   await notifyUsers(to, 'GROUP_ATTENDANCE_HELP', {
-    title: `${who} cannot take attendance in ${g.className}`, titleAr: `${who} مش قادر يسجّل حضور ${g.className}`,
+    title: `${who} cannot take attendance in ${g.className}`, titleAr: `${who} ${tn?.gender === 'FEMALE' ? 'مش قادرة' : 'مش قادر'} يسجّل حضور ${g.className}` /* FB22: her / him */,
     message: `Reason: ${why.en}.`, messageAr: `السبب: ${why.ar}.`, relatedId: id,
   }).catch(() => 0)
   return successResponse({ sent: true })

@@ -56,12 +56,15 @@ export interface Row { studentId: string; child: string; girl?: boolean; several
 /** One row per child; a family with two children in the list gets ONE message (the first child), the others are folded in. */
 export function oneRowPerFamily(rows: Row[]): Row[] {
   const seen = new Map<string, Row>()
+  const names = new Map<string, string[]>()
   for (const r of rows) {
     const key = r.guardianId ?? r.phone ?? `s:${r.studentId}`
     const had = seen.get(key)
-    if (!had) seen.set(key, { ...r })
+    if (!had) { seen.set(key, { ...r }); names.set(key, [r.child]) }
     else {
-      if (!had.child.split(' و ').includes(r.child)) { had.child = `${had.child} و ${r.child}`; had.several = true }
+      // FB11 (22/12): Arabic writes «و» joined to the next name — «آدم وليلى», not «آدم و ليلى»
+      const list = names.get(key)!
+      if (!list.includes(r.child)) { list.push(r.child); had.child = list.join(' و'); had.several = true }
       // one message = the whole amount of the family (final test 14/12: it said the first invoice only)
       if (r.amount && had.amount) had.amount = `${Math.round((Number(had.amount) + Number(r.amount)) * 100) / 100}`
     }

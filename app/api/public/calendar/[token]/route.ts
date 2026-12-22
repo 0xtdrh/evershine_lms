@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { signingSecret } from '@/lib/security/secret'
 import { buildIcs, readCalendarToken, type IcsEvent } from '@/lib/calendar/ics'
 import { studentUpcomingSessions } from '@/lib/schedule/student-upcoming'
-import { sessionOfLabel } from '@/lib/groups/session-label'
+import { sessionOfLabelIn } from '@/lib/groups/session-label'
 import { rateLimit, requestIp, MINUTE } from '@/lib/rate-limit-db'
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     const up = await studentUpcomingSessions(s.id, { days: 56, limit: 40 }).catch(() => null)
     for (const x of up?.sessions ?? []) {
       if (!minutes.has(x.groupId)) minutes.set(x.groupId, (await prisma.classSection.findUnique({ where: { id: x.groupId }, select: { sessionMinutes: true } }))?.sessionMinutes ?? 90)
-      const n = sessionOfLabel(x.sessionNumber, x.totalSessions)
+      const n = sessionOfLabelIn('ar', x.sessionNumber, x.totalSessions) // the calendar text is Arabic (server: never L())
       events.push({
         uid: `${s.id}-${x.groupId}-${x.date}-${x.time.replace(':', '')}`, date: x.date, time: x.time, minutes: minutes.get(x.groupId)!,
         title: `${s.firstName}: ${x.course ?? x.group}${n ? ` — ${n}` : ''}`,

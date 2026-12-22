@@ -43,6 +43,8 @@ export function FamilyAccountCard() {
   const [booking, setBooking] = useState<{ person: string; slug: string; link?: string | null } | null>(null)
   const [wantGroup, setWantGroup] = useState<string | null>(null)
   const [wantSlug, setWantSlug] = useState<string | null>(null)
+  // S2145 (22/12): ?add=1 opens «add a child» at once; ?back=/dashboard/daily… returns there after adding (the brain gym's free week)
+  const [backTo, setBackTo] = useState<string | null>(null)
 
   useEffect(() => {
     try {
@@ -52,6 +54,9 @@ export function FamilyAccountCard() {
       setWantGroup(sp.get('group'))
       // «أولادي» (9/12, S616): «احجزله» on a child with no group opens the family on that child
       if (sp.get('person')) setSel(sp.get('person'))
+      if (sp.get('add') === '1') setAdding(true)
+      const b = sp.get('back')
+      if (b && /^\/dashboard\/daily(\/|$|\?)/.test(b)) setBackTo(b)
     } catch { /* ignore */ }
   }, [])
   const people = data?.people ?? []
@@ -77,6 +82,7 @@ export function FamilyAccountCard() {
       setAdding(false); setM({ firstName: '', lastName: data.account.selfAccount ? '' : m.lastName, dob: '', gender: '', school: '' })
       await qc.invalidateQueries({ queryKey: ['family'] })
       setSel(`m:${row.id}`)
+      if (backTo) location.assign(backTo)
     } catch (e) {
       notify.error((e as Error).message)
     } finally {

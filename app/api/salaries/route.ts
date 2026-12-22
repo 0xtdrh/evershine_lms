@@ -93,7 +93,9 @@ export async function GET(request: NextRequest) {
   let where: any = {}
 
   // salaries:approve (SA/ADMIN by default) = manage all salaries; staff otherwise see their own.
-  if (checkPermission(userRole, 'salaries', 'approve')) {
+  // FB24 (22/12): salaries:read (the accountant) sees the same slips as the «Salary slips» list (/api/accountant/salary-slips
+  // uses the same rule) — its «Print / PDF» opens /dashboard/salaries?slip=<id>, which used to be empty for her.
+  if (checkPermission(userRole, 'salaries', 'approve') || checkPermission(userRole, 'salaries', 'read')) {
     const seen = await visibleUserIds(session.user)
     where = seen ? { isDeleted: false, employeeId: { in: seen } } : { isDeleted: false }
   } else if (userRole === 'TEACHER' || userRole === 'ACCOUNTANT') {

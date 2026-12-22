@@ -100,6 +100,10 @@ export async function buy(parent: Parent, ref: { studentId?: string | null; memb
   const year = Number(today.slice(0, 4))
   const label = `Nova Daily — ${PLAN_NAMES[plan][1]}`
   const invId = await prisma.$transaction(async (tx) => {
+    // NV21 (22/12): a double tap made TWO invoices (both passed the «waiting» check above at once) — lock the child's row
+    // and check again inside the transaction, so the second tap waits and then sees the first invoice
+    await tx.$queryRaw`SELECT id FROM Student WHERE id = ${studentId} FOR UPDATE`
+    if (await tx.dailySub.count({ where: { studentId, status: 'WAITING' } })) throw new SalesError('WAITING', 'An invoice is already waiting to be paid · فيه فاتورة مستنية الدفع', 409)
     const inv = await createWithInvoiceNumber((challanNumber) => tx.feeInvoice.create({
       data: { challanNumber, studentId, month: label, academicYear: `${year}-${year + 1}`, dueDate, subtotal: price, discount: 0, totalAmount: price, status: 'ISSUED', bankAccounts, issuedBy: parent.id, items: { create: [{ description: label, amount: price }] } },
     }), tx)

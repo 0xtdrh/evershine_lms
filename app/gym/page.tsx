@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { L, useI18n } from '@/lib/i18n/client'
+import { L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { GamePlayer } from '@/components/daily/GamePlayer'
 import { SKILL_NAMES, type Round, type Skill } from '@/lib/daily/rules'
 
@@ -19,7 +19,7 @@ export default function GymPage() {
   return (
     <main className="keep-light mx-auto min-h-screen max-w-xl space-y-4 bg-slate-50 p-4">
       <header className="rounded-3xl bg-gradient-to-l from-indigo-600 to-sky-500 p-5 text-white">
-        <p className="text-xs opacity-80">TechNova · Nova Daily</p>
+        <div className="flex items-center justify-between"><p className="text-xs opacity-80">TechNova · Nova Daily</p><span className="rounded-lg bg-white">{/* owner: a language button on every page */}<LanguageSwitch /></span></div>
         <h1 className="text-2xl font-extrabold">{L('Brain gym 🧠', 'جيم المخ 🧠')}</h1>
         <p className="mt-1 text-sm opacity-90">{L('A 2-minute thinking game a day for children 5–14. Try today\'s puzzle — no account needed.', 'لعبة تفكير دقيقتين كل يوم للأطفال من 5 لـ 14 سنة. جرّب لغز النهارده — من غير حساب.')}</p>
       </header>

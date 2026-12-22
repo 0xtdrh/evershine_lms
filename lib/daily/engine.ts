@@ -34,7 +34,7 @@ export async function mayPlay(studentId: string, s?: DailySettings): Promise<boo
 const seedOf = (studentId: string, day: string, gameId: string) => `${studentId}:${day}:${gameId}`
 
 /** N2 S1942: the day's list is chosen once (smart pick, S1940 / S1941) and kept, so playing never changes it */
-async function todayList(studentId: string, day: string, s: DailySettings): Promise<{ today: string | null; extras: string[] }> {
+export async function todayList(studentId: string, day: string, s: DailySettings): Promise<{ today: string | null; extras: string[] }> {
   const kept = await prisma.dailyDayPick.findUnique({ where: { studentId_day: { studentId, day } } })
   if (kept) return { today: kept.todayId, extras: (kept.extras as string[]) ?? [] }
   const [st, games, states] = await Promise.all([

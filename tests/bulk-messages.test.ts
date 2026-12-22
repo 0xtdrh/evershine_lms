@@ -18,7 +18,7 @@ describe('bulk messages (batch B 5/12)', () => {
   it('one message per family (brothers folded), only the ticked ones, at most 300', () => {
     const fam = oneRowPerFamily([row('s1', 'ياسين', 'g1'), row('s2', 'مريم', 'g1'), row('s3', 'علي', 'g2')])
     expect(fam).toHaveLength(2)
-    expect(fam[0].child).toBe('ياسين و مريم')
+    expect(fam[0].child).toBe('ياسين ومريم')
     expect(keepPicked(fam, ['s3', 'zzz']).map((r) => r.studentId)).toEqual(['s3'])
     const many = Array.from({ length: 400 }, (_, i) => row(`s${i}`, `c${i}`, `g${i}`))
     expect(keepPicked(many, many.map((r) => r.studentId))).toHaveLength(300)

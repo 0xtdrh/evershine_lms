@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { ask } from '@/components/ui/confirm-dialog'
 
@@ -16,6 +17,8 @@ type Claim = { id: string; challengeId: string; note: string | null; child: { fi
 type Ready = { kind: string; titleAr: string; titleEn: string; metric: string; target: number; rewardXp: number }
 type Data = { on: boolean; challenges: Ch[]; claims: Claim[]; ready: Ready[]; canCompany: boolean }
 const KIND: Record<string, [string, string]> = { WEEKLY: ['Weekly', 'أسبوعي'], FAMILY: ['Family', 'عيلة'], GROUPS: ['Groups race', 'سباق الجروبات'], TEACHER: ['Instructor', 'المدرب'] }
+/** NV09 (22/12): «1 نجوم» → «1 نجمة» — the Arabic count follows the number */
+const metricAr = (n: number, m: string) => m === 'STARS' ? `${arCount(n, AR_NOUN.star)} من المدرب` : m === 'ATTENDANCE' ? `${arCount(n, AR_NOUN.session)} حضور` : m === 'HOMEWORK' ? arCount(n, AR_NOUN.homework) : m === 'DAILY' ? `${arCount(n, AR_NOUN.day)} جيم المخ` : `${n} ${METRIC[m]?.[1] ?? m}`
 const METRIC: Record<string, [string, string]> = { ATTENDANCE: ['sessions attended', 'حصص حضور'], HOMEWORK: ['homeworks', 'واجبات'], XP: ['points', 'نقطة'], STARS: ['stars from the instructor', 'نجوم من المدرب'], DAILY: ['brain-gym days', 'أيام جيم المخ'], CLAIM: ['«we did it»', '«عملناه»'] }
 const input = 'h-10 w-full rounded-xl border border-slate-200 px-3 text-sm'
 
@@ -42,7 +45,7 @@ export function ChallengesTab() {
         </section>
       )}
       <section className="space-y-2"><h3 className="text-sm font-bold">{L('Ready challenges — this week in one tap', 'تحديات جاهزة — الأسبوع ده بضغطة')}</h3>
-        <ul className="grid gap-2 sm:grid-cols-2">{data.ready.map((r, i) => <li key={i} className="flex items-center gap-2 rounded-xl border bg-white p-2 text-sm"><span className="flex-1"><b>{L(r.titleEn, r.titleAr)}</b><br /><span className="text-xs text-slate-500">{L(KIND[r.kind][0], KIND[r.kind][1])} · {r.target} {L(METRIC[r.metric][0], METRIC[r.metric][1])} · +{r.rewardXp}</span></span>
+        <ul className="grid gap-2 sm:grid-cols-2">{data.ready.map((r, i) => <li key={i} className="flex items-center gap-2 rounded-xl border bg-white p-2 text-sm"><span className="flex-1"><b>{L(r.titleEn, r.titleAr)}</b><br /><span className="text-xs text-slate-500">{L(KIND[r.kind][0], KIND[r.kind][1])} · {L(`${r.target} ${METRIC[r.metric][0]}`, metricAr(r.target, r.metric))} · +{r.rewardXp}</span></span>
           <button type="button" disabled={post.isPending || (scope.scope !== 'COMPANY' && !scope.scopeId)} onClick={() => post.mutate({ ready: i })} className="h-9 rounded-lg bg-indigo-600 px-3 text-white disabled:opacity-50" data-testid="nova-ready">{L('Start', 'شغّل')}</button></li>)}</ul>
       </section>
       <section className="grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-3">

@@ -58,7 +58,9 @@ export function makeRound(t: Template, raw: unknown, difficulty: number, seed: s
     const { steps } = dataSchemas.ORDER.parse(raw)
     let items = shuffle(steps.map((s, id) => ({ id, text: { ar: s.ar, en: s.en || s.ar } })), r)
     if (items.every((it, i) => it.id === i)) items = [...items.slice(1), items[0]]
-    return { round: { template: 'ORDER', items }, key: { answer: steps.map((_, i) => i) } }
+    // S2141 (22/12): after a wrong try the child learns the right order (shown softly as the «💡» line)
+    const why = { ar: `الترتيب الصح: ${steps.map((x) => x.ar).join(' ← ')}`, en: `The right order: ${steps.map((x) => x.en || x.ar).join(' → ')}` }
+    return { round: { template: 'ORDER', items }, key: { answer: steps.map((_, i) => i), why } }
   }
   if (t === 'PATTERN') {
     const p = dataSchemas.PATTERN.parse(raw)

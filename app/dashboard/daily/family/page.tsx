@@ -34,7 +34,7 @@ export default function DailyFamilyPage() {
         <h1 className="text-xl font-extrabold">🧠 {L('Brain gym', 'جيم المخ')}</h1>
         <p className="text-sm opacity-90">{L('A 2-minute thinking game every day — the level grows with your child, and a report every month.', 'لعبة تفكير دقيقتين كل يوم — الصعوبة بتكبر مع ابنك، وتقرير كل شهر.')}</p>
       </header>
-      {data.kids.length === 0 && <p className="rounded-2xl border bg-white p-4 text-center text-slate-500">{L('Add your child first from the home page.', 'ضيف ابنك الأول من الصفحة الرئيسية.')}</p>}
+      {data.kids.length === 0 && <p className="rounded-2xl border bg-white p-4 text-center text-slate-500">{L('Add your child first — it takes a minute.', 'ضيف ابنك الأول — دقيقة واحدة.')}{/* S2145: a button, not just a sentence */}<br /><a href="/dashboard/my-family?add=1&back=/dashboard/daily/family" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-4 font-bold text-white" data-testid="daily-add-child">{L('+ Add my child', '+ ضيف ابني')}</a></p>}
       {data.kids.map((k) => (
         <section key={k.key} className="space-y-2 rounded-2xl border bg-white p-4" data-testid="daily-family-kid">
           <div className="flex items-center justify-between"><b>{k.firstName}</b>

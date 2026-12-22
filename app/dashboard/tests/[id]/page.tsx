@@ -42,11 +42,13 @@ export default function TestBuilder({ params }: { params: Promise<{ id: string }
     mutationFn: async (s: string) => {
       try { return await fetchApi(`/api/tests/${id}/status`, { method: 'POST', body: JSON.stringify({ status: s }) }) } catch (e) {
         // S934: another published track test for the same ages → say it will be replaced in registration, publish only on «yes»
-        if ((e as { code?: string }).code !== 'OTHER_MAIN' || !(await ask((e as Error).message, { title: L('Publish this track test?', 'تنشر اختبار المسار ده؟') }))) throw e
+        if ((e as { code?: string }).code !== 'OTHER_MAIN') throw e
+        // FB16 (22/12): «no» is a choice, not an error — nothing changes and no red message repeats the question
+        if (!(await ask((e as Error).message, { title: L('Publish this track test?', 'تنشر اختبار المسار ده؟') }))) return 'KEPT' as const
         return fetchApi(`/api/tests/${id}/status`, { method: 'POST', body: JSON.stringify({ status: s, replace: true }) })
       }
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['test', id] }); qc.invalidateQueries({ queryKey: ['tests'] }); notify.success(L('Saved', 'اتحفظ')) },
+    onSuccess: (r) => { if (r === 'KEPT') return; qc.invalidateQueries({ queryKey: ['test', id] }); qc.invalidateQueries({ queryKey: ['tests'] }); notify.success(L('Saved', 'اتحفظ')) },
     onError: (e: Error) => notify.error(e.message),
   })
   if (ready && !can('tests', 'read')) return <AccessDenied title={L('Tests', 'الاختبارات')} message={L('You do not have access.', 'مالكش صلاحية.')} />

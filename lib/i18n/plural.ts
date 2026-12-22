@@ -36,6 +36,8 @@ export const AR_NOUN = {
   stamp: { one: 'ختم', two: 'ختمين', few: 'أختام' },
   project: { one: 'مشروع', two: 'مشروعين', few: 'مشاريع' },
   staff: { one: 'موظف', two: 'موظفين', few: 'موظفين' },
+  star: { one: 'نجمة', two: 'نجمتين', few: 'نجوم' },
+  homework: { one: 'واجب', two: 'واجبين', few: 'واجبات' },
 } satisfies Record<string, ArNoun>
 
 /** "6 طلاب", "2 طالبين", "12 طالب", "1 طالب" (the number is part of the text). */

@@ -874,6 +874,8 @@ check "parent cannot answer for another family's child" "$(curl -s -o /dev/null 
 # fix batch 22/12 (S641): the family's sessions in the phone calendar — a private signed link, text/calendar, a changed link = 404
 ICSU=$(curl -s -b "$RJ" $B/api/guardian-portal/calendar-link | jq_ "d['data']['https']")
 check "ICS: the parent gets a private calendar link; it is a calendar with the coming sessions; a changed link is refused; staff get no link" "$(curl -s -o /dev/null -w '%{content_type}' "$ICSU" | cut -d';' -f1)/$(curl -s "$ICSU" | head -1 | tr -d '\r')/$(curl -s -o /dev/null -w '%{http_code}' "${ICSU%.ics}x.ics")/$(api GET /api/guardian-portal/calendar-link | jq_ "d['success']")" "text/calendar/BEGIN:VCALENDAR/404/False"
+# FB18 (22/12): a parent WITH sessions: the calendar answered 500 (a server route called the screen-only L()) — 200 + the sessions, «حصة N من M» in the title
+ICSB=$(curl -s "$ICSU"); check "ICS (FB18): 200 with the coming sessions and their numbers" "$(curl -s -o /dev/null -w '%{http_code}' "$ICSU")/$( [ "$(printf '%s' "$ICSB" | grep -c 'BEGIN:VEVENT')" -gt 0 ] && echo events)/$( printf '%s' "$ICSB" | tr -d '\r' | sed ':a;N;$!ba;s/\n //g' | grep -q 'SUMMARY:.*حصة' && echo numbered)" "200/events/numbered"
 check "parent answers YES early -> early discount given" "$(curl -s -b "$RJ" -X POST -H 'Content-Type: application/json' -d '{"answer":"YES"}' $B/api/guardian-portal/renewals/$RQ1 | jq_ "d['data']['earlyDiscount']")" "True"
 check "the discount is waiting for next month's invoice" "$(M "SELECT CONCAT(status,'/',timesUsed) FROM DiscountAssignment WHERE studentId='$R1' AND discountTypeId='$T_EARLY'")" "ACTIVE/0"
 check "not continuing needs a reason" "$(api PATCH /api/renewals/$RQ2 '{"answer":"NO"}' | jq_ "d['success']")" "False"
@@ -2277,6 +2279,8 @@ api PUT /api/treasury/settings '{"branchToCompany":true}' >/dev/null
 TCHU=$(M "SELECT userId FROM Teacher t JOIN User u ON u.id=t.userId WHERE u.email='tch@e2e.local'")
 check "the instructor list gives the user id the salary-slip screen sends (live test: slips sent the teacher id)" "$(accapi GET "/api/teachers?limit=100" | jq_ "any(t.get('userId')=='$TCHU' for t in d['data'])")" "True"
 check "salary slip: basic 0 + group pay line in Arabic month is issued; an empty slip is refused" "$(accapi POST /api/accountant/salary-slips "{\"employeeId\":\"$TCHU\",\"month\":\"أكتوبر 2026\",\"salaryPeriodStart\":\"2026-10-01T00:00:00.000Z\",\"salaryPeriodEnd\":\"2026-10-31T23:59:59.000Z\",\"basicSalary\":0,\"customFields\":[{\"label\":\"Group pay\",\"value\":300,\"isDeduction\":false}]}" | jq_ "(d['success'], float(d['data']['netSalary']))")/$(accapi POST /api/accountant/salary-slips "{\"employeeId\":\"$TCHU\",\"month\":\"نوفمبر 2026\",\"salaryPeriodStart\":\"2026-11-01T00:00:00.000Z\",\"salaryPeriodEnd\":\"2026-11-30T23:59:59.000Z\",\"basicSalary\":0}" | jq_ "d['success']")" "(True, 300.0)/False"
+# FB24 (22/12): «Print / PDF» on the slips list opens /dashboard/salaries?slip=<id>, which reads /api/salaries — the accountant must see the same slips there
+check "FB24: the accountant's salaries list (print screen) has the slips of the «Salary slips» list" "$(accapi GET '/api/salaries?limit=100' | jq_ "d.get('pagination',{}).get('total', len(d['data']))")" "$(accapi GET '/api/accountant/salary-slips?limit=100' | jq_ "d.get('pagination',{}).get('total', len(d['data']))")"
 # 2026-10-24 (owner): instructors never see invoices, only their own groups' students; the slip is a setting
 TJ2=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJ2" 10.0.2.51
 tchapi() { curl -s -b "$TJ2" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
@@ -5500,6 +5504,9 @@ if [ -n "$THG" ]; then
   TH1=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"GROUP_NOT_READY"}' "$B/api/groups/$THG/attendance-help" | jq_ "d['data']['sent']")
   TH2=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"GROUP_NOT_READY"}' "$B/api/groups/$THG/attendance-help" | jq_ "d['data'].get('already')")
   check "S32: the instructor tells the management once a day (desk/managers told); staff and another instructor's group are refused" "$TH1/$TH2/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='GROUP_ATTENDANCE_HELP' AND relatedId='$THG'")/$(api POST /api/groups/$THG/attendance-help '{"code":"GROUP_NOT_READY"}' | jq_ "d['success']")/$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"CYCLE_FULL"}' "$B/api/groups/${TOG:-none}/attendance-help" | jq_ "d['success']")" "True/True/1/False/False"
+  # FB22 (22/12): the message speaks of the instructor as she / he (Teacher.gender)
+  THGEN=$(M "SELECT t.gender FROM Teacher t JOIN User u ON u.id=t.userId JOIN Notification n ON n.titleAr LIKE CONCAT('%',t.firstName,'%') WHERE n.type='GROUP_ATTENDANCE_HELP' AND n.relatedId='$THG' LIMIT 1")
+  check "FB22: «مش قادرة» for a woman, «مش قادر» for a man" "$(M "SELECT COUNT(*) FROM Notification WHERE type='GROUP_ATTENDANCE_HELP' AND relatedId='$THG' AND titleAr LIKE '%مش قادرة%'")" "$( [ "$THGEN" = FEMALE ] && M "SELECT COUNT(*) FROM Notification WHERE type='GROUP_ATTENDANCE_HELP' AND relatedId='$THG'" || echo 0)"
 fi
 # G1 (22/12, docs/design-G1.md): «نوفا» — off by default (nothing counted); on: the instructor's star (limit per session), the child's card, settings layer + log + put back, void a point
 NVGRP=$(M "SELECT so.classSectionId FROM SubjectOffering so JOIN Teacher t ON t.id=so.teacherId JOIN User u ON u.id=t.userId JOIN StudentEnrollment e ON e.classSectionId=so.classSectionId AND e.status='ACTIVE' WHERE u.email='tch@e2e.local' GROUP BY so.classSectionId ORDER BY COUNT(*) DESC LIMIT 1")
@@ -5593,6 +5600,7 @@ if [ "$NDH" -ge 9 ] && [ "$NDH" -le 21 ]; then
   api PUT /api/daily/settings '{"whoPlays":{"enrolled":true,"family":true},"extraGames":0,"minSeconds":3,"xpPerWin":10,"remind":{"on":true,"hour":8}}' >/dev/null
   api GET /api/notifications/counts >/dev/null
   check "N2: the reminder sweep ran once today after the set hour" "$(M "SELECT value FROM AppSetting WHERE \`key\`='daily.remindDay'" | tr -d '"')" "$(TZ=Africa/Cairo date +%Y-%m-%d)"
+  check "NV18: a reminder only for a child who really has a game today (no «the game is waiting» with an empty list)" "$(M "SELECT COUNT(*) FROM Notification n WHERE n.type='DAILY_REMIND' AND n.createdAt > UTC_TIMESTAMP() - INTERVAL 10 MINUTE AND NOT EXISTS (SELECT 1 FROM DailyDayPick p WHERE p.studentId=n.relatedId AND p.day='$(TZ=Africa/Cairo date +%Y-%m-%d)' AND p.todayId IS NOT NULL)")" "0"
 fi
 NDCS=$(M "SELECT cs.id FROM CurriculumSession cs JOIN CurriculumEdition e ON e.id=cs.editionId WHERE e.status='DRAFT' LIMIT 1")
 if [ -n "$NDCS" ]; then
@@ -5609,8 +5617,14 @@ if [ -n "${BGU:-}" ]; then
   NSS=$(echo "$NST" | jq_ "d['data']['studentId']")
   check "N3: the free week makes the child a student (online, no group) for 7 days; a second free week is refused; he may play now; the CRM knows" "$([ -n "$NSS" ] && echo ok)/$(echo "$NST" | jq_ "d['data']['toDay']>d['data']['fromDay']")/$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"studentId\":\"$NSS\"}" | jq_ "d['error']['code']")/$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(M "SELECT COUNT(*)>0 FROM CrmContact WHERE guardianId='$BGU'")" "ok/True/TRIAL_USED/True/1"
   M "UPDATE DailySub SET toDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 3 DAY),'%Y-%m-%d'), fromDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 9 DAY),'%Y-%m-%d') WHERE studentId='$NSS'" >/dev/null
-  NSB=$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}")
+  # NV21 (22/12): a double tap on «buy» — two requests at the same moment — must make ONE invoice
+  NV21A=$(mktemp); NV21B=$(mktemp)
+  bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21A" &
+  bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21B" &
+  wait
+  NSB=$(cat "$NV21A" "$NV21B" | grep '"invoiceId"' | head -1)
   NSI=$(echo "$NSB" | jq_ "d['data']['invoiceId']")
+  check "NV21: a double tap on «buy a month» = one invoice and one waiting period" "$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$NSS' AND month LIKE 'Nova Daily%'")/$(M "SELECT COUNT(*) FROM DailySub WHERE studentId='$NSS' AND status='WAITING'")" "1/1"
   check "N3: after the free week: an unsold plan is refused; a month = one invoice of 120 (TN-INV, no group) waiting; a second buy waits for it" "$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"Y1\"}" | jq_ "d['error']['code']")/$(M "SELECT CONCAT(ROUND(totalAmount),'/',LEFT(challanNumber,7),'/',IFNULL(classSectionId,'none')) FROM FeeInvoice WHERE id='$NSI'")/$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" | jq_ "d['error']['code']")" "NOT_SOLD/120/TN-INV-/none/False/WAITING"
   NSPAY=$(M "SELECT status FROM FeeInvoice WHERE id='$NSI'")
   [ "$NSPAY" = "PAID" ] || NSPAY=$(pay "$NSI" 120 | jq_ "'paid' if d['success'] else d['error']['code']+':'+str(d['error'].get('message',''))[:80]")

@@ -28,7 +28,8 @@ import path from 'node:path'
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
 const THEME = fs.readFileSync(path.join(ROOT, 'node_modules/tailwindcss/theme.css'), 'utf8')
-const OUT = path.join(ROOT, 'app/dark-theme.generated.css')
+// DARK_THEME_OUT: write somewhere else (tests/dark-theme-fresh.test.ts compares a fresh run with the saved file)
+const OUT = process.env.DARK_THEME_OUT || path.join(ROOT, 'app/dark-theme.generated.css')
 
 const palette = {}
 for (const m of THEME.matchAll(/--color-([a-z]+)-(\d+):\s*(oklch\([^)]+\))/g)) {

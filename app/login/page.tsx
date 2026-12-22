@@ -71,6 +71,8 @@ export default function LoginPage() {
   const router = useRouter()
   const [isLoading, setIsLoading]       = useState(false)
   const [formError, setFormError]       = useState<string | null>(null)
+  // A message chosen when the page opens is kept as a recipe: the language is read only after this page's first effect (FB02)
+  const [openError, setOpenError]       = useState<(() => string) | null>(null)
   const [callbackUrl, setCallbackUrl]   = useState('/dashboard')
   const [showPassword, setShowPassword] = useState(false)
   const [needCode, setNeedCode]         = useState(false)
@@ -83,16 +85,16 @@ export default function LoginPage() {
       const sp = new URLSearchParams(window.location.search)
       setCallbackUrl(sp.get('callbackUrl') || '/dashboard')
       const err = sp.get('error')
-      if (sp.get('code') === 'default_password') setFormError(DEFAULT_PASSWORD_MESSAGE())
-      else if (sp.get('code') === 'too_many_attempts') setFormError(TOO_MANY_ATTEMPTS_MESSAGE())
-      else if (sp.get('code') === 'idle') setFormError(L('You were signed out because nothing was used for a while.', 'خرجت لأن مفيش استخدام فترة.'))
+      if (sp.get('code') === 'default_password') setOpenError(() => () => DEFAULT_PASSWORD_MESSAGE())
+      else if (sp.get('code') === 'too_many_attempts') setOpenError(() => () => TOO_MANY_ATTEMPTS_MESSAGE())
+      else if (sp.get('code') === 'idle') setOpenError(() => () => L('You were signed out because nothing was used for a while.', 'خرجت لأن مفيش استخدام فترة.'))
       else if (sp.get('code') === '2fa_ready') notify.success(L('Two-step sign-in is on', 'التحقق بخطوتين اشتغل'), { description: L('Sign in with your password and the code from the app.', 'ادخل بالباسورد والكود اللي في التطبيق.') })
-      else if (err) setFormError(L('Authentication failed. Please check your credentials.', 'الدخول ماتمّش. راجع بياناتك.'))
+      else if (err) setOpenError(() => () => L('Authentication failed. Please check your credentials.', 'الدخول ماتمّش. راجع بياناتك.'))
       if (sp.get('expired') === '1') {
         // S843: say WHY (password changed on another device / account stopped) — asked before the cookie was cleared (lib/api-client.ts)
         const why = sp.get('why')
-        if (why === 'PASSWORD_CHANGED') setFormError(L('You were signed out because the password of this account was changed. Sign in with the new password.', 'اتطلعت لأن باسورد الحساب اتغيّر. ادخل بالباسورد الجديد.'))
-        else if (why === 'STOPPED') setFormError(L('Your account is stopped. Please contact your manager or your branch.', 'حسابك موقوف. كلّم المدير أو الفرع.'))
+        if (why === 'PASSWORD_CHANGED') setOpenError(() => () => L('You were signed out because the password of this account was changed. Sign in with the new password.', 'اتطلعت لأن باسورد الحساب اتغيّر. ادخل بالباسورد الجديد.'))
+        else if (why === 'STOPPED') setOpenError(() => () => L('Your account is stopped. Please contact your manager or your branch.', 'حسابك موقوف. كلّم المدير أو الفرع.'))
         else notify.error(L('Your session ended', 'الجلسة خلصت'), { description: L('Sign in again to continue.', 'ادخل تاني علشان تكمّل.') })
       }
       if (sp.get('changed') === '1') notify.success(L('Password changed', 'الباسورد اتغير'), { description: L('Sign in with your new password.', 'ادخل بالباسورد الجديد.') })
@@ -106,6 +108,7 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginForm) => {
     setIsLoading(true)
     setFormError(null)
+    setOpenError(null)
     const result = await signIn('credentials', {
       redirect: false,
       email:    data.email,
@@ -160,7 +163,7 @@ export default function LoginPage() {
 
         {/* ── Error banner ── */}
         <AnimatePresence>
-          {formError && (
+          {(formError || openError) && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
@@ -170,7 +173,7 @@ export default function LoginPage() {
             >
               <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 flex items-start gap-2.5 text-sm text-red-700">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden />
-                <span className="leading-snug">{formError}</span>
+                <span className="leading-snug">{formError ?? openError?.()}</span>
               </div>
             </motion.div>
           )}

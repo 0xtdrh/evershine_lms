@@ -102,6 +102,8 @@ export default function SignupPage() {
         if (cb && cb.startsWith('/dashboard/my-children')) next = `${cb}${cb.includes('?') ? '&' : '?'}welcome=1`
         // Registration د1 (owner 6/12): the account first, then straight back to the registration step the family was going to
         else if (cb && /^\/register(\?|$)/.test(cb)) next = cb
+        // NV20 (22/12): «ابدأ الأسبوع المجاني» on /gym → after the account, straight to the brain gym's family page (was: «my family»)
+        else if (cb && /^\/dashboard\/daily\/family(\?|$)/.test(cb)) next = cb
       } catch { /* ignore */ }
       router.push(res?.ok ? next : '/login')
     } catch {

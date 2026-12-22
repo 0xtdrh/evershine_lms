@@ -21,11 +21,12 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       user: null,
       setUser: (user) => set({ user }),
-      sidebarOpen: true,
+      sidebarOpen: false, // FB (22/12): closed at first — an open start flashed the phone menu on every page load (desktop shows it anyway)
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
     }),
     {
       name: 'lms-storage',
+      partialize: (s) => ({ user: s.user }), // the phone menu is never kept open across pages
     }
   )
 )
