@@ -17,7 +17,7 @@ import type { Who } from '@/lib/places/server'
 import { HOST_LIST } from './host-list'
 import {
   cleanLayer, fillGo, goAddDays, goFunnel, goIsOn, mergeGo, namesOf, nextStep, offerText, sendAtOf, untilOf, whoGets,
-  type GoLayer, type GoRow, type GoSettings,
+  type GoLayer, type GoRow, type GoSettings, findChild, DEAD_BOOKING,
 } from './go-rules'
 
 const KEY = 'events.go'
@@ -174,17 +174,22 @@ export async function sendDue(now = new Date(), eventId?: string) {
 async function seeElsewhere() {
   const open = await prisma.eventGoOffer.findMany({ where: { status: { in: ['OFFERED', 'EXPIRED'] }, sentAt: { not: null } }, take: 1000 })
   let moved = 0
+  const { familyOf } = await import('@/lib/accounts/engine')
   for (const r of open) {
     const since = r.sentAt!
-    const enrol = r.studentId ? await prisma.studentEnrollment.findFirst({ where: { studentId: r.studentId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, createdAt: { gte: since }, classSection: { kind: { in: ['GROUP', 'RECORDED'] } } }, select: { id: true } }) : null
-    const member = r.personKey?.startsWith('m:') ? r.personKey.slice(2) : null
+    // the child as the family has it now: a member may have become a student, a child without an account may have one
+    const guardian = r.studentId ? null : r.guardianId ?? (r.phone ? (await prisma.guardian.findFirst({ where: { phoneNumber: r.phone }, select: { id: true } }))?.id ?? null : null)
+    const child = guardian ? findChild(await familyOf(guardian), r) : null
+    const studentId = r.studentId ?? child?.studentId ?? null
+    const member = child?.memberId ?? null
+    if (!studentId && !member) continue
+    const enrol = studentId ? await prisma.studentEnrollment.findFirst({ where: { studentId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, createdAt: { gte: since }, classSection: { kind: { in: ['GROUP', 'RECORDED'] } } }, select: { id: true } }) : null
     const booking = enrol ? null : await prisma.courseBooking.findFirst({
       where: {
         createdAt: { gte: since }, status: { notIn: ['CANCELLED', 'REJECTED', 'EXPIRED'] },
         OR: [
-          ...(r.studentId ? [{ studentId: r.studentId }] : []),
-          ...(member && r.guardianId ? [{ guardianId: r.guardianId, memberId: member }] : []),
-          ...(!r.guardianId && r.phone ? [{ guardianId: { in: (await prisma.guardian.findMany({ where: { phoneNumber: r.phone }, select: { id: true } })).map((g) => g.id) } }] : []),
+          ...(studentId ? [{ studentId }] : []),
+          ...(member && guardian ? [{ guardianId: guardian, memberId: member }] : []),
         ],
       },
       select: { id: true },
@@ -194,6 +199,21 @@ async function seeElsewhere() {
     moved += c.count
   }
   return moved
+}
+
+/** A booking that ended (refused, cancelled, not paid in time) opens the offer again while its days last; the code came back with it. */
+async function reopenDead(guardianId?: string) {
+  const rows = await prisma.eventGoOffer.findMany({
+    where: { status: { in: ['BOOKED', 'ELSEWHERE'] }, bookingId: { not: null }, bookedAt: { gte: new Date(Date.now() - 30 * DAY) }, ...(guardianId ? { guardianId } : {}) },
+    select: { id: true, bookingId: true, status: true, until: true }, take: 1000,
+  })
+  if (!rows.length) return 0
+  const dead = new Set((await prisma.courseBooking.findMany({ where: { id: { in: rows.map((r) => r.bookingId!) }, status: { in: DEAD_BOOKING } }, select: { id: true } })).map((b) => b.id))
+  const today = cairoToday()
+  let n = 0
+  for (const r of rows.filter((x) => dead.has(x.bookingId!)))
+    n += (await prisma.eventGoOffer.updateMany({ where: { id: r.id, status: r.status, bookingId: r.bookingId }, data: { status: r.until && today <= r.until ? 'OFFERED' : 'EXPIRED', bookingId: null, bookedAt: null, decidedAt: null } })).count
+  return n
 }
 
 async function crmTask(rows: Row[], e: { id: string; slug: string; titleAr: string; campusId: string | null; managerUserId: string | null; createdById: string }, s: GoSettings, title: string) {
@@ -213,6 +233,7 @@ export async function goSweep(now = new Date(), force = false) {
   if (!force && now.getTime() - last < 600_000) return { sent: 0, elsewhere: 0, reminded: 0, expired: 0, tasks: 0 }
   last = now.getTime()
   const sent = await sendDue(now)
+  await reopenDead()
   const elsewhere = await seeElsewhere()
   const today = cairoToday()
   let reminded = 0, expired = 0, tasks = 0
@@ -251,7 +272,7 @@ async function familyRows(g: Guardian, ids?: string[]) {
 /** The groups one child may take: the level (coach > test > the course's first), the place rule, a free seat, starting soon. */
 async function choicesFor(g: Guardian, r: Row, s: GoSettings) {
   const { familyOf, coursesFor } = await import('@/lib/accounts/engine')
-  const person = (await familyOf(g.id)).find((p) => p.key === r.personKey || (r.studentId && p.studentId === r.studentId))
+  const person = findChild(await familyOf(g.id), r)
   if (!person) return { person: null, slug: s.groups.slug, level: null, groups: [], test: null, fit: 'NO_PERSON' as const }
   let levelId = r.coachLevelId
   let slug = s.groups.slug
@@ -313,6 +334,7 @@ export async function familyGo(guardianId: string) {
   const g = await guardianOf(guardianId)
   if (!g) return []
   await goSweep().catch(() => null)
+  await reopenDead(g.id).catch(() => null)
   const all = await familyRows(g)
   const recent = Date.now() - 14 * DAY
   const rows = all.filter((r) => r.status === 'OFFERED' || ((r.status === 'BOOKED' || r.status === 'ELSEWHERE') && (r.bookedAt?.getTime() ?? 0) > recent))
@@ -359,7 +381,7 @@ export async function bookGo(guardianId: string, v: { ids: string[]; groupId?: s
   if (!rows.length || rows.length !== v.ids.length) throw new EventsError('NOT_FOUND', 'Offer not found · العرض مش موجود', 404)
   const { book, BookingError } = await import('@/lib/bookings/engine')
   const today = cairoToday()
-  const out: { id: string; bookingId: string | null; error?: string }[] = []
+  const out: { id: string; bookingId: string | null; status: string | null; inGroup: boolean }[] = []
   for (const r of rows) {
     if (r.status !== 'OFFERED' && r.status !== 'EXPIRED') throw new EventsError('STATE', 'This offer was answered already · العرض ده اترد عليه قبل كده', 409)
     const e = await prisma.event.findUnique({ where: { id: r.eventId }, select: { campusId: true, goOffer: true } })
@@ -375,9 +397,10 @@ export async function bookGo(guardianId: string, v: { ids: string[]; groupId?: s
         person: ch.person.key, slug: ch.slug, mode: grp?.online ? 'ONLINE' : 'BRANCH', groupId: grp?.id ?? null,
         campusId: grp?.campusId ?? v.campusId ?? r.campusId, link: grp?.id ?? null, code, agree: true,
       } as never, { source: 'EVENT_GO' })
-      const id = (b as { id?: string } | null)?.id ?? null
+      const made = b as { id?: string; status?: string } | null
+      const id = made?.id ?? null
       await prisma.eventGoOffer.update({ where: { id: r.id }, data: { status: 'BOOKED', bookingId: id, bookedAt: new Date(), decidedAt: new Date() } })
-      out.push({ id: r.id, bookingId: id })
+      out.push({ id: r.id, bookingId: id, status: made?.status ?? null, inGroup: !!grp })
     } catch (err) {
       if (err instanceof BookingError) throw new EventsError(err.code, err.message, err.status)
       throw err
@@ -442,7 +465,7 @@ export async function sendNow(user: Who, eventId: string) {
 
 async function goRows(eventId: string, s: GoSettings): Promise<(GoRow & { studentId: string | null; bookingStudent: string | null })[]> {
   const rows = await prisma.eventGoOffer.findMany({ where: { eventId } })
-  const bookings = await prisma.courseBooking.findMany({ where: { id: { in: rows.map((r) => r.bookingId).filter((x): x is string => !!x) } }, select: { id: true, status: true, studentId: true } })
+  const bookings = await prisma.courseBooking.findMany({ where: { id: { in: rows.map((r) => r.bookingId).filter((x): x is string => !!x) } }, select: { id: true, status: true, studentId: true, classSectionId: true } })
   const byId = new Map(bookings.map((b) => [b.id, b]))
   const out = []
   for (const r of rows) {
@@ -452,7 +475,7 @@ async function goRows(eventId: string, s: GoSettings): Promise<(GoRow & { studen
     const paid = done && (b ? b.status === 'CONFIRMED' : !!sid && (await prisma.studentEnrollment.count({ where: { studentId: sid, status: 'ACTIVE', createdAt: { gte: r.sentAt ?? r.createdAt } } })) > 0)
     const old = done && r.bookedAt && Date.now() - r.bookedAt.getTime() >= s.report.retentionDays * DAY
     const kept = !old ? null : !!sid && (await prisma.studentEnrollment.count({ where: { studentId: sid, status: 'ACTIVE' } })) > 0
-    out.push({ status: r.status, reason: r.reason, sentAt: r.sentAt, openedAt: r.openedAt, testedAt: r.testedAt, bookedAt: r.bookedAt, paid, kept, studentId: r.studentId, bookingStudent: sid ?? null })
+    out.push({ status: r.status, reason: r.reason, sentAt: r.sentAt, openedAt: r.openedAt, testedAt: r.testedAt, bookedAt: r.bookedAt, paid, kept, queue: done && !!b && !b.classSectionId, studentId: r.studentId, bookingStudent: sid ?? null })
   }
   return out
 }
@@ -470,9 +493,10 @@ export async function goReport(e: { id: string; kind: string; campusId: string |
   const earlier = s.report.compare ? await prisma.event.findMany({ where: { kind: e.kind, status: 'DONE', id: { not: e.id }, closedAt: { not: null } }, orderBy: { closedAt: 'desc' }, take: 30, select: { id: true, titleAr: true, titleEn: true, closedAt: true } }) : []
   const compare = []
   for (const x of earlier) {
-    const r = await prisma.eventGoOffer.findMany({ where: { eventId: x.id }, select: { status: true } })
+    const r = await prisma.eventGoOffer.findMany({ where: { eventId: x.id }, select: { status: true, bookingId: true } })
     if (!r.length) continue
-    const cont = r.filter((y) => y.status === 'BOOKED' || y.status === 'ELSEWHERE').length
+    const inQueue = new Set((await prisma.courseBooking.findMany({ where: { id: { in: r.map((y) => y.bookingId).filter((y): y is string => !!y) }, classSectionId: null }, select: { id: true } })).map((y) => y.id))
+    const cont = r.filter((y) => (y.status === 'BOOKED' || y.status === 'ELSEWHERE') && !(y.bookingId && inQueue.has(y.bookingId))).length
     compare.push({ id: x.id, titleAr: x.titleAr, titleEn: x.titleEn, day: x.closedAt!.toISOString().slice(0, 10), came: r.length, continued: cont, rate: Math.round((cont / r.length) * 100) })
     if (compare.length >= s.report.compare) break
   }
@@ -513,18 +537,4 @@ export async function goPanel(user: Who, eventId: string) {
     }),
     report: e.status === 'DONE' ? await goReport(e as never) : null,
   }
-}
-
-/** For the owner's events report: children who came and continued through the offer, per event. */
-export async function goCounts(eventIds: string[]) {
-  if (!eventIds.length) return new Map<string, { offers: number; continued: number }>()
-  const rows = await prisma.eventGoOffer.groupBy({ by: ['eventId', 'status'], where: { eventId: { in: eventIds } }, _count: { _all: true } })
-  const out = new Map<string, { offers: number; continued: number }>()
-  for (const r of rows) {
-    const x = out.get(r.eventId) ?? { offers: 0, continued: 0 }
-    x.offers += r._count._all
-    if (r.status === 'BOOKED' || r.status === 'ELSEWHERE') x.continued += r._count._all
-    out.set(r.eventId, x)
-  }
-  return out
 }

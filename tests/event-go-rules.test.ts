@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanLayer, DEFAULT_GO, fillGo, goFunnel, goIsOn, mergeGo, namesOf, nextStep, offerText, sendAtOf, untilOf, whoGets } from '@/lib/events/go-rules'
+import { cleanLayer, DEFAULT_GO, fillGo, findChild, goFunnel, goIsOn, mergeGo, namesOf, nextStep, offerText, sendAtOf, untilOf, whoGets } from '@/lib/events/go-rules'
 
 describe('continue in a group — settings layers', () => {
   it('company < branch < event, field by field; lists are replaced whole', () => {
@@ -68,5 +68,19 @@ describe('words and numbers', () => {
     const r = (status: string, more: Partial<Parameters<typeof goFunnel>[0][number]> = {}) => ({ status, reason: null, sentAt: new Date(), openedAt: null, testedAt: null, bookedAt: null, paid: false, kept: null, ...more })
     const f = goFunnel([r('BOOKED', { openedAt: new Date(), paid: true, kept: true }), r('ELSEWHERE', { kept: false }), r('DECLINED', { reason: 'price' }), r('EXPIRED'), r('SKIPPED', { sentAt: null, reason: 'SCHOOL' })], 5)
     expect(f).toMatchObject({ came: 5, offered: 4, opened: 1, booked: 1, elsewhere: 1, continued: 2, paid: 1, rate: 40, kept: 1, keptKnown: 2, reasons: { price: 1 }, skipped: { SCHOOL: 1 } })
+    expect(goFunnel([r('BOOKED', { queue: true }), r('BOOKED')], 2)).toMatchObject({ booked: 1, continued: 1, queued: 1, rate: 50 }) // the waiting list is not a group
+  })
+})
+
+describe('continue in a group — the child of an offer inside the family', () => {
+  const p = (key: string, firstName: string, memberId: string | null, studentId: string | null) => ({ key, firstName, memberId, studentId })
+  it('a member who became a student is still the same child', () => {
+    expect(findChild([p('s:9', 'Omar', '5', '9')], { personKey: 'm:5', studentId: null, childName: 'Omar Ali' })?.key).toBe('s:9')
+  })
+  it('a child added after the camp is found by the first name, never when two share it or the link is broken', () => {
+    const r = { personKey: null, studentId: null, childName: 'omar Ali' }
+    expect(findChild([p('m:1', 'Omar', '1', null), p('m:2', 'Sara', '2', null)], r)?.key).toBe('m:1')
+    expect(findChild([p('m:1', 'Omar', '1', null), p('m:2', 'Omar', '2', null)], r)).toBeNull()
+    expect(findChild([p('m:1', 'Omar', '1', null)], { ...r, personKey: 'm:7' })).toBeNull()
   })
 })

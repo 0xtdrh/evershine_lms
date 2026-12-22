@@ -1,4 +1,5 @@
 /** Batch 4: the events page › Partners: proposals, sign-up links, the team's ranking, the sponsor packages. GET · PUT the packages · POST { action }. */
+import { publicOrigin } from '@/lib/http/origin'
 import { NextRequest } from 'next/server'
 import { successResponse } from '@/lib/api-response'
 import { fail, staff } from '@/lib/events/http'
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (error) return error
   try {
     const b = ((await req.json().catch(() => null)) ?? {}) as { action?: string; id?: string; accept?: boolean }
-    if (b.action === 'INVITE') return successResponse(await makeInvite(user!, b, req.nextUrl.origin))
+    if (b.action === 'INVITE') return successResponse(await makeInvite(user!, b, publicOrigin(req.headers, req.nextUrl.origin, process.env)))
     if (b.action === 'DECIDE_INVITE') return successResponse(await decideInvite(user!, String(b.id ?? ''), b.accept === true))
     if (b.action === 'DECIDE_PROPOSAL') return successResponse(await decideProposal(user!, String(b.id ?? ''), b))
     throw new EventsError('INVALID', 'Unknown action · إجراء مش معروف')

@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { Button } from '@/components/ui/button'
+import { FoldSection } from '@/components/ui/fold-section'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DEFAULT_GO, mergeGo, type GoLayer, type GoSettings } from '@/lib/events/go-rules'
@@ -93,9 +94,11 @@ export function GoForm({ base, layer, onChange, lists, forEvent }: { base: GoSet
         </div>
         <p className="text-xs text-slate-500">{L('With the brothers\' discount, the bigger one counts (never both).', 'مع خصم الإخوات، الأكبر بس هو اللي بيتحسب (مش الاتنين).')}</p>
       </div>
+      <FoldSection id={forEvent ? 'event-go-more' : 'go-settings-more'} title={L('More choices', 'اختيارات أكتر')} hint={L('When it goes, reminders, the call, the card, the report, reasons for «no»', 'إمتى يتبعت، التذكير، المكالمة، الكارت، التقرير، أسباب «لأ»')}>
+      <div className="space-y-3">
       <div className={box}>
         <Head sec="send">{L('When it goes', 'إمتى يتبعت')}</Head>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div><label className={lab}>{L('Sent', 'يتبعت')}</label>
             <select className={sel} value={v.send.when} onChange={(e) => set('send', 'when', e.target.value)}><option value="CLOSE">{L('At the closing', 'وقت قفل المعسكر')}</option><option value="AFTER">{L('Days after', 'بعده بكام يوم')}</option></select></div>
           {v.send.when === 'AFTER' && <><div><label className={lab}>{L('Days after', 'بعد (يوم)')}</label><Input inputMode="numeric" value={v.send.afterDays} onChange={(e) => set('send', 'afterDays', n(e.target.value) ?? 0)} /></div>
@@ -135,7 +138,7 @@ export function GoForm({ base, layer, onChange, lists, forEvent }: { base: GoSet
       </div>
       <div className={box}>
         <Head sec="report">{L('The report', 'التقرير')}</Head>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div><label className={lab}>{L('«On their own» within (days)', '«لوحدهم» خلال (يوم)')}</label><Input inputMode="numeric" value={v.report.windowDays} onChange={(e) => set('report', 'windowDays', n(e.target.value) ?? 60)} /></div>
           <div><label className={lab}>{L('Still learning after (days)', 'لسه بيتعلّم بعد (يوم)')}</label><Input inputMode="numeric" value={v.report.retentionDays} onChange={(e) => set('report', 'retentionDays', n(e.target.value) ?? 90)} /></div>
           <div><label className={lab}>{L('Compare with (camps)', 'قارن بـ (معسكر)')}</label><Input inputMode="numeric" value={v.report.compare} onChange={(e) => set('report', 'compare', n(e.target.value) ?? 0)} /></div>
@@ -151,6 +154,8 @@ export function GoForm({ base, layer, onChange, lists, forEvent }: { base: GoSet
         ))}
         {v.reasons.length < 12 && <Button size="sm" variant="outline" onClick={() => set('reasons', '', [...v.reasons, { key: `r${Date.now().toString(36).slice(-6)}`, ar: 'سبب جديد', en: '' }])}><Plus className="me-1 h-4 w-4" /> {L('A reason', 'سبب')}</Button>}
       </div>
+      </div>
+      </FoldSection>
     </div>
   )
 }

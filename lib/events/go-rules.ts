@@ -56,8 +56,8 @@ export const goSettingsSchema = z.object({
   crm: z.object({ on: z.boolean().default(true), afterDays: z.number().int().min(0).max(14).default(0), who: z.enum(GO_WHO).default('SECRETARY'), userId: t(40).nullable().default(null), text: t(200).default('كلّم عيلة {child}: «{event}»، مااختاروش جروب') }).default({}),
   /** S1765 + S1769: the card */
   card: z.object({
-    title: t(120).default('{child} يكمّل اللي بدأه في «{event}» 🚀'),
-    body: t(400).default('اختاروا جروب مناسب لسنه. {offer}'),
+    title: t(120).default('{child}: نكمّل اللي بدأناه في «{event}» 🚀'),
+    body: t(400).default('اختاروا الجروب المناسب. {offer}'),
     photo: z.boolean().default(true), certificate: z.boolean().default(true), coachNote: z.boolean().default(true),
   }).default({}),
   /** S1770: the level the coach suggests is shown to the family */
@@ -165,10 +165,23 @@ export function offerText(s: GoSettings['offer'], until: string | null, ar: bool
   const day = until ? until.slice(8, 10) + '/' + until.slice(5, 7) : ''
   const months = s.months === 'FIRST_CYCLE' ? (ar ? 'على أول شهر' : 'on the first month') : (ar ? 'على كل شهر' : 'on every month')
   if (s.kind === 'NONE' || (s.kind !== 'TRIAL' && !(s.value > 0))) return ''
-  if (s.kind === 'TRIAL') return ar ? `وحصة تجريبية مجانًا قبل ما تقرروا${day ? ` (لحد ${day})` : ''}.` : `A free trial session before you decide${day ? ` (until ${day})` : ''}.`
+  if (s.kind === 'TRIAL') return ar ? `ليكم حصة تجريبية مجانًا قبل ما تقرروا${day ? ` (لحد ${day})` : ''}.` : `A free trial session before you decide${day ? ` (until ${day})` : ''}.`
   const v = s.kind === 'PERCENT' ? `${s.value}%` : `${s.value} ${ar ? 'جنيه' : 'EGP'}`
   if (!day) return ar ? `خصم ${v} ${months} لو حجزتوا خلال ${s.validDays} يوم.` : `${v} off ${months} if you book within ${s.validDays} days.`
   return ar ? `خصم ${v} ${months} لو حجزتوا لحد ${day}.` : `${v} off ${months} if you book by ${day}.`
+}
+
+/**
+ * The child of an offer inside the family: by the student, by the member (who becomes a student at the first booking), or —
+ * for a child added to the family after the camp — by the first name when only one child has it.
+ */
+export function findChild<P extends { key: string; memberId: string | null; studentId: string | null; firstName: string }>(family: P[], r: { personKey: string | null; studentId: string | null; childName: string }): P | null {
+  const member = r.personKey?.startsWith('m:') ? r.personKey.slice(2) : null
+  const linked = family.find((p) => p.key === r.personKey || (!!r.studentId && p.studentId === r.studentId) || (!!member && p.memberId === member))
+  if (linked || r.studentId || r.personKey) return linked ?? null
+  const first = (t: string) => t.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+  const same = family.filter((p) => first(p.firstName) === first(r.childName))
+  return same.length === 1 ? same[0] : null
 }
 
 /** {child} {event} {offer} {until} {parent} → the words. */
@@ -177,12 +190,14 @@ export const fillGo = (text: string, v: Record<string, string>) => text.replace(
 /** Names of brothers in one message: «أحمد ومريم» / «Ahmed and Mariam». */
 export const namesOf = (list: string[], ar: boolean, names = [...new Set(list)]) => (names.length < 2 ? names[0] ?? '' : `${names.slice(0, -1).join(ar ? '، ' : ', ')}${ar ? ' و' : ' and '}${names[names.length - 1]}`)
 
-export type GoRow = { status: string; reason: string | null; sentAt: Date | null; openedAt: Date | null; testedAt: Date | null; bookedAt: Date | null; paid: boolean; kept: boolean | null }
+export type GoRow = { status: string; reason: string | null; sentAt: Date | null; openedAt: Date | null; testedAt: Date | null; bookedAt: Date | null; paid: boolean; kept: boolean | null; queue?: boolean }
+/** A booking without a group is a place in the waiting list, not a child who continued. */
+export const DEAD_BOOKING = ['CANCELLED', 'REJECTED', 'EXPIRED']
 /** S1622 + S1624 + S1626: the numbers of one camp. */
 export function goFunnel(rows: GoRow[], came: number) {
   const offered = rows.filter((r) => r.sentAt)
-  const booked = rows.filter((r) => r.status === 'BOOKED')
-  const elsewhere = rows.filter((r) => r.status === 'ELSEWHERE')
+  const booked = rows.filter((r) => r.status === 'BOOKED' && !r.queue)
+  const elsewhere = rows.filter((r) => r.status === 'ELSEWHERE' && !r.queue)
   const reasons: Record<string, number> = {}
   for (const r of rows.filter((x) => x.status === 'DECLINED')) reasons[r.reason ?? 'other'] = (reasons[r.reason ?? 'other'] ?? 0) + 1
   const skipped: Record<string, number> = {}
@@ -193,7 +208,7 @@ export function goFunnel(rows: GoRow[], came: number) {
     came, offered: offered.length, opened: offered.filter((r) => r.openedAt).length, tested: rows.filter((r) => r.testedAt).length,
     booked: booked.length, elsewhere: elsewhere.length, paid: [...booked, ...elsewhere].filter((r) => r.paid).length, continued,
     declined: rows.filter((r) => r.status === 'DECLINED').length, expired: rows.filter((r) => r.status === 'EXPIRED').length,
-    waiting: rows.filter((r) => r.status === 'OFFERED').length,
+    waiting: rows.filter((r) => r.status === 'OFFERED').length, queued: rows.filter((r) => r.queue).length,
     rate: came ? Math.round((continued / came) * 100) : 0,
     kept: known.filter((r) => r.kept).length, keptKnown: known.length,
     reasons, skipped,

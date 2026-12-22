@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { ask } from '@/components/ui/confirm-dialog'
 import { dayText, money } from './labels'
 
-interface Group { id: string; name: string; campusId: string; campusName: string; online: boolean; own: boolean; slots: { dayOfWeek: number; time: string }[]; startDate: string | null; free: number; price: number | null }
+interface Group { id: string; name: string; campusId: string; campusName: string; online: boolean; own: boolean; slots: { dayOfWeek: number; time: string }[]; startDate: string | null; free: number | null; price: number | null }
 interface Child {
   id: string; name: string; status: string; until: string | null; live: boolean; code: string | null; photo: string | null; certificate: string | null
   coachNote: string | null; coachLevel: string | null; trialAsked: boolean; booked: { status: string; group: string | null } | null
@@ -27,6 +27,16 @@ export const useGo = () => useQuery({ queryKey: ['family-go'], queryFn: () => fe
 
 const when = (g: Group) => g.slots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}`).join(' · ')
 
+/** What really happened to the booking: many places confirm it first, and a child without a group is only in the queue. */
+function bookedText(b: Child['booked']) {
+  if (!b) return L('In a group now 👏', 'بقى في جروب 👏')
+  if (!b.group) return L('On the waiting list: we tell you when a time opens', 'في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح')
+  if (b.status === 'REVIEW' || b.status === 'PLACEMENT') return L(`Your request arrived (${b.group}): the branch confirms it`, `طلبكم وصل (${b.group}): مستني تأكيد الفرع`)
+  if (b.status === 'WAITING') return L(`On the waiting list of ${b.group}`, `في قايمة انتظار ${b.group}`)
+  if (b.status === 'HOLD') return L(`Booked: ${b.group} · pay the invoice to keep the seat`, `اتحجز: ${b.group} · ادفعوا الفاتورة علشان المكان يفضل`)
+  return L(`Booked: ${b.group}`, `اتحجز: ${b.group}`)
+}
+
 export function GoCards() {
   useI18n()
   const qc = useQueryClient()
@@ -35,9 +45,9 @@ export function GoCards() {
   const done = () => { qc.invalidateQueries({ queryKey: ['family-go'] }); qc.invalidateQueries({ queryKey: ['family-events'] }) }
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi<unknown>('/api/guardian-portal/events/go', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: (_, b) => {
+    onSuccess: (r, b) => {
       done()
-      notify.success(b.action === 'BOOK' ? (b.groupId ? L('Booked: the invoice is in «My invoices». Pay it to keep the seat.', 'اتحجز: الفاتورة في «فواتيري». ادفعوها علشان المكان يفضل ليكم.') : L('On the waiting list: we will tell you when a time opens.', 'اتسجّل في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح.')) : b.action === 'TRIAL' ? L('We will call you to book the trial session', 'هنكلّمكم نحجز الحصة التجريبية') : L('Thank you, we got it', 'شكرًا، وصلنا ردكم'))
+      notify.success(b.action === 'BOOK' ? (b.groupId ? (Array.isArray(r) && r.some((x: { status?: string }) => x.status === 'HOLD') ? L('Booked: the invoice is in «My invoices». Pay it to keep the seat.', 'اتحجز: الفاتورة في «فواتيري». ادفعوها علشان المكان يفضل ليكم.') : L('We got your request: the branch confirms it and tells you.', 'وصلنا طلبكم: الفرع هيأكّده ويبلّغكم.')) : L('On the waiting list: we will tell you when a time opens.', 'اتسجّل في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح.')) : b.action === 'TRIAL' ? L('We will call you to book the trial session', 'هنكلّمكم نحجز الحصة التجريبية') : L('Thank you, we got it', 'شكرًا، وصلنا ردكم'))
     },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -47,8 +57,8 @@ export function GoCards() {
     <div className="space-y-3">
       {data.map((card) => {
         const open = card.children.filter((c) => c.status === 'OFFERED')
-        // brothers: the groups every open child may take → one press books them together
-        const shared = open.length > 1 ? (open[0].choices?.groups ?? []).filter((g) => open.every((c) => c.choices?.groups.some((x) => x.id === g.id))) : []
+        // brothers: the groups every open child may take, with a seat for each → one press books them together
+        const shared = open.length > 1 ? (open[0].choices?.groups ?? []).filter((g) => (g.free == null || g.free >= open.length) && open.every((c) => c.choices?.groups.some((x) => x.id === g.id))) : []
         return (
           <section key={card.eventId} className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
             <div className="flex items-start gap-2">
@@ -62,7 +72,7 @@ export function GoCards() {
               <div className="rounded-xl bg-white p-3">
                 <p className="text-sm font-semibold text-slate-800">{L('Book them together in one group', 'احجزوهم مع بعض في جروب واحد')}</p>
                 <div className="mt-2 space-y-2">
-                  {shared.map((g) => <GroupRow key={g.id} g={g} busy={act.isPending} onBook={() => act.mutate({ action: 'BOOK', ids: open.map((c) => c.id), groupId: g.id })} label={L('Book for both', 'احجز للاتنين')} />)}
+                  {shared.map((g) => <GroupRow key={g.id} g={g} busy={act.isPending} onBook={() => act.mutate({ action: 'BOOK', ids: open.map((c) => c.id), groupId: g.id })} label={open.length === 2 ? L('Book for both', 'احجز للاتنين') : L('Book for all', 'احجز لهم كلهم')} />)}
                 </div>
               </div>
             )}
@@ -78,7 +88,8 @@ export function GoCards() {
                 </div>
                 {c.coachNote && <p className="rounded-lg bg-indigo-50 p-2 text-sm text-indigo-900">💬 {c.coachNote}</p>}
                 {c.status !== 'OFFERED' ? (
-                  <p className="flex items-center gap-1 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4" /> {c.booked?.group ? L(`Booked: ${c.booked.group}`, `اتحجز: ${c.booked.group}`) : L('Booked', 'اتحجز')}{c.booked?.status === 'HOLD' ? ` · ${L('pay the invoice to keep the seat', 'ادفعوا الفاتورة علشان المكان يفضل')}` : ''}</p>
+                  <p className="flex items-center gap-1 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4 shrink-0" /> {bookedText(c.booked)}
+                    {c.booked?.status === 'HOLD' && <a href="/dashboard/fees" className="ms-auto flex min-h-10 shrink-0 items-center rounded-lg bg-indigo-600 px-3 text-xs text-white">{L('Pay now', 'ادفع دلوقتي')}</a>}</p>
                 ) : (
                   <>
                     {c.live && c.code && <p className="text-xs text-emerald-800">🎁 {card.offer.text} <span dir="ltr" className="font-mono">{c.code}</span></p>}
@@ -130,7 +141,7 @@ function GroupRow({ g, onBook, busy, label }: { g: Group; onBook: () => void; bu
     <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-2">
       <div className="min-w-0 text-sm">
         <p className="font-medium text-slate-900">{g.online ? `🌐 ${L('Online', 'أونلاين')}` : `📍 ${g.campusName}`}{g.own ? ` · ${L('your branch', 'فرعكم')}` : ''}</p>
-        <p className="text-xs text-slate-600">{when(g)}{g.startDate ? ` · ${L('starts', 'بيبدأ')} ${dayText(g.startDate)}` : ''}{g.price != null ? ` · ${money(g.price)}` : ''} · {L(`${g.free} seats`, `${g.free} أماكن`)}</p>
+        <p className="text-xs text-slate-600">{when(g)}{g.startDate ? ` · ${L('starts', 'بيبدأ')} ${dayText(g.startDate)}` : ''}{g.price != null ? ` · ${money(g.price)}` : ''}{g.free != null ? ` · ${L(`${g.free} seat(s) left`, g.free === 1 ? 'فاضل مكان واحد' : g.free === 2 ? 'فاضل مكانين' : `فاضل ${g.free} ${g.free <= 10 ? 'أماكن' : 'مكان'}`)}` : ''}</p>
       </div>
       <Button size="sm" disabled={busy} onClick={onBook}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : label}</Button>
     </div>

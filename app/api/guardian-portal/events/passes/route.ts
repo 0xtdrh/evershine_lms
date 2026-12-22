@@ -1,4 +1,5 @@
 /** S1402 / S1403: the family's events passes and gift tickets. GET · POST { action: BUY, packKey } | { action: GIFT, eventId, forName, message? } */
+import { publicOrigin } from '@/lib/http/origin'
 import { NextRequest } from 'next/server'
 import { createdResponse, successResponse } from '@/lib/api-response'
 import { fail, family } from '@/lib/events/http'
@@ -17,7 +18,7 @@ export const POST = withMonthLock(async (req: NextRequest) => {
   try {
     const b = ((await req.json().catch(() => null)) ?? {}) as { action?: string }
     if (b.action === 'BUY') return createdResponse(await buyPass(guardianId!, user!.id, b))
-    if (b.action === 'GIFT') return createdResponse(await buyGift(guardianId!, user!.id, b, req.nextUrl.origin))
+    if (b.action === 'GIFT') return createdResponse(await buyGift(guardianId!, user!.id, b, publicOrigin(req.headers, req.nextUrl.origin, process.env)))
     throw new EventsError('INVALID', 'Unknown action · إجراء مش معروف')
   } catch (e) { return fail(e) }
 })
