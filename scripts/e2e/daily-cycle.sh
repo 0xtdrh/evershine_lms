@@ -8095,12 +8095,16 @@ check "GO10: an event that is not a camp makes no offers; a family cannot read t
 # owner 22/12 («try it»): what the browser test found
 GOB4=$(M "SELECT o.bookingId FROM EventGoOffer o WHERE o.eventId='$GOEV' AND o.childName LIKE 'Gofour%'")
 [ "$(M "SELECT status FROM CourseBooking WHERE id='$GOB4'")" = REVIEW ] && api POST /api/bookings/$GOB4 '{"action":"APPROVE"}' >/dev/null
+# the daily jobs above may have moved the group to its next month: the child leaves that one too
+M "UPDATE StudentEnrollment e JOIN CourseBooking b ON b.studentId=e.studentId SET e.status='WITHDRAWN' WHERE b.id='$GOB4' AND e.classSectionId<>b.classSectionId"
 api POST /api/bookings/$GOB4 '{"action":"CANCEL","reason":"e2e"}' >/dev/null
 GOF4=$(evf GET /api/guardian-portal/events/go)
 check "GO11: a booking that ended opens the offer again with its code, and the child (a member who became a student) still gets the groups" "$(echo "$GOF4" | jq_ "[(k['status'], k['choices']['fit'], len(k['choices']['groups'])>0, bool(k['code'])) for c in d['data'] if c['eventId']=='$GOEV' for k in c['children'] if k['name'].startswith('Gofour')]")" "[('OFFERED', 'OK', True, True)]"
 GOID4=$(M "SELECT id FROM EventGoOffer WHERE eventId='$GOEV' AND childName LIKE 'Gofour%'")
 GOW=$(evf POST /api/guardian-portal/events/go "{\"action\":\"BOOK\",\"ids\":[\"$GOID4\"],\"groupId\":null}" | jq_ "d['data'][0]['inGroup'] if d['success'] else d['error']")
 check "GO12: «no time suits» = the waiting list, shown so and never counted as a child who continued" "$GOW/$(evf GET /api/guardian-portal/events/go | jq_ "[k['booked']['group'] for c in d['data'] if c['eventId']=='$GOEV' for k in c['children'] if k['name'].startswith('Gofour')]")/$(M "SELECT COUNT(*) FROM EventGoOffer o JOIN CourseBooking b ON b.id=o.bookingId WHERE o.id='$GOID4' AND b.classSectionId IS NULL")/$(api GET /api/events/$GOEV/go | jq_ "d['data']['report']['queued']")" "False/[None]/1/1"
+M "INSERT INTO EventGoOffer (id,eventId,attendeeId,guardianId,childName,campusId,status,sendAt,sentAt,until,remindCount,createdAt) VALUES ('go-e2e-3','$GOEV','go-e2e-3','$EVG3','Gosix','$ECAMP','OFFERED',NOW(),NOW(),'$(D 1)',0,NOW())"
+check "GO13: no course to book here: «call me» makes ONE call task for the branch, not two" "$(evf POST /api/guardian-portal/events/go '{"action":"CALL","id":"go-e2e-3"}' | jq_ "d['success']")/$(evf POST /api/guardian-portal/events/go '{"action":"CALL","id":"go-e2e-3"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM CrmTask WHERE title LIKE '%Gosix%'")" "True/True/1"
 api PUT /api/events/go-settings '{"campusId":null,"layer":{}}' >/dev/null; api PUT /api/events/go-settings "{\"campusId\":\"$ECAMP\",\"layer\":{}}" >/dev/null
 NXP0=$(evf GET /api/guardian-portal/events/passes | jq_ "len(d['data']['packs'])")
 NXPS='{"packs":[{"key":"p2","ar":"E2E كارنيه 2","en":"E2E pass 2","count":2,"price":150,"months":3,"maxTicket":null}],"gifts":true}'

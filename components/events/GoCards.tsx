@@ -47,7 +47,7 @@ export function GoCards() {
     mutationFn: (body: Record<string, unknown>) => fetchApi<unknown>('/api/guardian-portal/events/go', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r, b) => {
       done()
-      notify.success(b.action === 'BOOK' ? (b.groupId ? (Array.isArray(r) && r.some((x: { status?: string }) => x.status === 'HOLD') ? L('Booked: the invoice is in «My invoices». Pay it to keep the seat.', 'اتحجز: الفاتورة في «فواتيري». ادفعوها علشان المكان يفضل ليكم.') : L('We got your request: the branch confirms it and tells you.', 'وصلنا طلبكم: الفرع هيأكّده ويبلّغكم.')) : L('On the waiting list: we will tell you when a time opens.', 'اتسجّل في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح.')) : b.action === 'TRIAL' ? L('We will call you to book the trial session', 'هنكلّمكم نحجز الحصة التجريبية') : L('Thank you, we got it', 'شكرًا، وصلنا ردكم'))
+      notify.success(b.action === 'CALL' ? L('We will call you soon', 'هنكلّمكم قريب') : b.action === 'BOOK' ? (b.groupId ? (Array.isArray(r) && r.some((x: { status?: string }) => x.status === 'HOLD') ? L('Booked: the invoice is in «My invoices». Pay it to keep the seat.', 'اتحجز: الفاتورة في «فواتيري». ادفعوها علشان المكان يفضل ليكم.') : L('We got your request: the branch confirms it and tells you.', 'وصلنا طلبكم: الفرع هيأكّده ويبلّغكم.')) : L('On the waiting list: we will tell you when a time opens.', 'اتسجّل في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح.')) : b.action === 'TRIAL' ? L('We will call you to book the trial session', 'هنكلّمكم نحجز الحصة التجريبية') : L('Thank you, we got it', 'شكرًا، وصلنا ردكم'))
     },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -99,7 +99,12 @@ export function GoCards() {
                     )}
                     {c.choices?.fit === 'NO_PERSON' && <a href={`/register${c.choices.slug ? `?course=${encodeURIComponent(c.choices.slug)}` : ''}`} className="flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white">{L('Add the child and book', 'ضيفوا الطفل واحجزوا')}</a>}
                     {c.choices?.fit === 'ENROLLED' && <p className="text-sm text-slate-600">{L('Already learning this course 👏', 'بيتعلّم الكورس ده بالفعل 👏')}</p>}
-                    {c.choices?.fit === 'NOT_SUITABLE' && <p className="text-sm text-slate-600">{L('This course does not suit the age. We will call you with a better one.', 'الكورس ده مش مناسب للسن. هنكلّمكم بالأنسب.')}</p>}
+                    {(c.choices?.fit === 'NOT_SUITABLE' || (c.choices?.fit === 'NO_COURSE' && (!c.choices.test || c.choices.test.done))) && (
+                      <div className="space-y-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
+                        <p>{c.choices.fit === 'NOT_SUITABLE' ? L('This course does not suit the age.', 'الكورس ده مش مناسب للسن.') : L('The course that suits is not open for booking here yet.', 'الكورس المناسب لسه مش مفتوح للحجز من هنا.')} {L('We help you choose.', 'هنساعدكم تختاروا.')}</p>
+                        {c.trialAsked ? <p className="text-emerald-800">✅ {L('We will call you', 'هنكلّمكم')}</p> : <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ action: 'CALL', id: c.id })}>📞 {L('Call me', 'كلّموني')}</Button>}
+                      </div>
+                    )}
                     {c.choices?.level && c.choices.fit === 'OK' && <p className="text-xs text-slate-500">{L('Level', 'المستوى')}: {c.choices.level.name}</p>}
                     {c.choices?.fit === 'OK' && c.choices.groups.map((g) => <GroupRow key={g.id} g={g} busy={act.isPending} onBook={() => act.mutate({ action: 'BOOK', ids: [c.id], groupId: g.id })} label={L('Book', 'احجز')} />)}
                     {c.choices?.fit === 'OK' && !c.choices.groups.length && (
@@ -109,7 +114,7 @@ export function GoCards() {
                       </div>
                     )}
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {card.offer.kind === 'TRIAL' && (c.trialAsked ? <span className="text-xs text-emerald-800">✅ {L('Trial asked: we will call you', 'طلبتوا الحصة التجريبية: هنكلّمكم')}</span>
+                      {card.offer.kind === 'TRIAL' && !['NOT_SUITABLE', 'NO_COURSE'].includes(c.choices?.fit ?? '') && (c.trialAsked ? <span className="text-xs text-emerald-800">✅ {L('Trial asked: we will call you', 'طلبتوا الحصة التجريبية: هنكلّمكم')}</span>
                         : <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ action: 'TRIAL', id: c.id })}>🎯 {L('A free trial session first', 'حصة تجريبية الأول')}</Button>)}
                       {c.choices?.fit === 'OK' && c.choices.groups.length > 0 && <Button size="sm" variant="ghost" disabled={act.isPending} onClick={async () => { if (await ask(L('No time suits? He is put on the waiting list of this level and we tell you when a new time opens.', 'مفيش ميعاد مناسب؟ هيتسجّل في قايمة انتظار المستوى ده وهنبلّغكم أول ما ميعاد جديد يفتح.'))) act.mutate({ action: 'BOOK', ids: [c.id], groupId: null }) }}>{L('No time suits', 'مفيش ميعاد مناسب')}</Button>}
                       <Button size="sm" variant="ghost" className="text-slate-500" onClick={() => setNo({ ids: [c.id], reasons: card.reasons })}>{L('No, thank you', 'لأ شكرًا')}</Button>

@@ -324,8 +324,8 @@ async function choicesFor(g: Guardian, r: Row, s: GoSettings) {
       price: full ? await cyclePrice(full as never, x.campus.id, x.priceOverride) : null,
     })
   }
-  // own branch first, then online, then the soonest start
-  groups.sort((a, b) => Number(b.own) - Number(a.own) || Number(b.online) - Number(a.online) || (a.startDate ?? '0000').localeCompare(b.startDate ?? '0000'))
+  // own branch first, then online; a group with known times before one without, then the soonest start
+  groups.sort((a, b) => Number(b.own) - Number(a.own) || Number(b.online) - Number(a.online) || Number(b.slots.length > 0) - Number(a.slots.length > 0) || (a.startDate ?? '0000').localeCompare(b.startDate ?? '0000'))
   return { person, slug: course.slug, level: { id: lv.id, name: lv.name }, groups: groups.slice(0, s.groups.max), test, fit: 'OK' as const }
 }
 
@@ -334,7 +334,8 @@ export async function familyGo(guardianId: string) {
   const g = await guardianOf(guardianId)
   if (!g) return []
   await goSweep().catch(() => null)
-  await reopenDead(g.id).catch(() => null)
+  // opened again, unless the child is in a group anyway (e.g. the group moved to its next month meanwhile)
+  if (await reopenDead(g.id).catch(() => 0)) await seeElsewhere().catch(() => null)
   const all = await familyRows(g)
   const recent = Date.now() - 14 * DAY
   const rows = all.filter((r) => r.status === 'OFFERED' || ((r.status === 'BOOKED' || r.status === 'ELSEWHERE') && (r.bookedAt?.getTime() ?? 0) > recent))
@@ -423,7 +424,8 @@ export async function declineGo(guardianId: string, v: { ids: string[]; reason: 
 }
 
 /** The offer is a free trial session: the desk is asked to book it (a call task now). */
-export async function trialGo(guardianId: string, id: string) {
+/** The family asks for a trial session, or (call = true: no course to book here) for a call. Once per offer; trialAt = asked. */
+export async function trialGo(guardianId: string, id: string, call = false) {
   const g = await guardianOf(guardianId)
   if (!g) throw new EventsError('NOT_FOUND', 'Not found · مش موجود', 404)
   const [r] = await familyRows(g, [id])
@@ -432,7 +434,7 @@ export async function trialGo(guardianId: string, id: string) {
   const c = await prisma.eventGoOffer.updateMany({ where: { id: r.id, trialAt: null }, data: { trialAt: new Date() } })
   if (c.count) {
     const e = await prisma.event.findUnique({ where: { id: r.eventId }, select: { id: true, slug: true, titleAr: true, campusId: true, managerUserId: true, createdById: true, goOffer: true } })
-    if (e) { const { s } = await goSettingsFor(e.campusId, e.goOffer); await crmTask([r], e, s, `🎯 احجز حصة تجريبية لـ ${r.childName} (بعد «${e.titleAr}»)`).catch(() => null) }
+    if (e) { const { s } = await goSettingsFor(e.campusId, e.goOffer); await crmTask([r], e, s, call ? `📞 كلّم أهل ${r.childName}: محتاجين كورس مناسب (بعد «${e.titleAr}»)` : `🎯 احجز حصة تجريبية لـ ${r.childName} (بعد «${e.titleAr}»)`).catch(() => null) }
   }
   return { asked: true }
 }
