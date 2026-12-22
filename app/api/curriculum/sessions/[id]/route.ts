@@ -14,7 +14,7 @@ type Ctx = { params: Promise<{ id: string }> }
 const text = (max: number) => z.string().max(max).nullish()
 const patchSchema = z.object({
   titleEn: z.string().max(200).optional(), titleAr: z.string().max(200).optional(),
-  objectivesEn: text(20000), objectivesAr: text(20000), materialsEn: text(20000), materialsAr: text(20000),
+  objectivesEn: text(20000), objectivesAr: text(20000), materialsEn: text(20000), materialsAr: text(20000), missionEn: text(600), missionAr: text(600),
   instructorNotes: text(50000), durationMin: z.number().int().min(0).max(600).nullish(), skillIds: z.array(z.string()).max(50).optional(),
 })
 

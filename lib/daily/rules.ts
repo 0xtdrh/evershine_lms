@@ -155,6 +155,12 @@ export const settingsSchema = z.object({
   xpPerWin: z.number().int().min(0).max(200).default(10),
   /** S1793: the skills in turn (empty = all, in order) */
   skillOrder: z.array(z.enum(SKILLS)).max(10).default([]),
+  /** N2 S2101: the days with a game (0 = Sunday … 6 = Saturday; empty = every day) — a day off never breaks the streak */
+  days: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  /** N2 S1945: remind a child who has a streak and has not played yet today (off until switched on; quiet hours still apply) */
+  remind: z.object({ on: z.boolean().default(false), hour: z.number().int().min(8).max(21).default(17) }).default({ on: false, hour: 17 }),
+  /** N2 S1808: the monthly report to the family on the 1st (switch) */
+  monthlyReport: z.boolean().default(true),
 })
 export type DailySettings = z.infer<typeof settingsSchema>
 export const cleanSettings = (v: unknown): DailySettings => { const p = settingsSchema.safeParse(v ?? {}); return p.success ? p.data : settingsSchema.parse({}) }
@@ -177,14 +183,17 @@ export function pickToday(games: GameLite[], age: number, day: string, childId: 
 }
 
 /** S1732: days in a row (counting today if played, else up to yesterday) — a missed day is forgiven `grace` times in any 7 days */
-export function streakDays(played: string[], today: string, grace: number): { days: number; playedToday: boolean; graceUsed: number } {
+export function streakDays(played: string[], today: string, grace: number, offDays: number[] = []): { days: number; playedToday: boolean; graceUsed: number } {
   const set = new Set(played.map(dayIndex))
   const t = dayIndex(today)
   const playedToday = set.has(t)
+  // N2 S2101: a day with no game counts as neither played nor missed (day index 0 = 1970-01-01, a Thursday)
+  const off = (i: number) => offDays.length > 0 && offDays.length < 7 && !offDays.includes((i + 4) % 7)
   let i = playedToday ? t : t - 1, days = 0
   const misses: number[] = []
   for (let guard = 0; guard < 4000; guard++, i--) {
     if (set.has(i)) { days++; continue }
+    if (off(i)) continue
     if (misses.length && misses[misses.length - 1] === i + 1) break // two days in a row missed
     const recent = misses.filter((m) => m - i < 7).length
     if (recent >= grace || !set.has(i - 1)) break

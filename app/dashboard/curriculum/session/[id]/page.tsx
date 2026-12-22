@@ -31,6 +31,7 @@ interface SessionData {
   session: {
     id: string; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null
     materialsEn: string | null; materialsAr: string | null; instructorNotes: string | null; durationMin: number | null; skillIds: string[] | null
+    missionEn?: string | null; missionAr?: string | null
     gate?: SessionGate | null
     homeActivity?: unknown
   }
@@ -48,7 +49,7 @@ function Fields({ data, skills, onSaved }: { data: SessionData; skills: Skill[];
   const [f, setF] = useState({
     titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn ?? '', objectivesAr: s.objectivesAr ?? '',
     materialsEn: s.materialsEn ?? '', materialsAr: s.materialsAr ?? '', instructorNotes: s.instructorNotes ?? '',
-    durationMin: s.durationMin ?? 0, skillIds: (s.skillIds ?? []) as string[],
+    durationMin: s.durationMin ?? 0, skillIds: (s.skillIds ?? []) as string[], missionEn: s.missionEn ?? '', missionAr: s.missionAr ?? '',
   })
   const save = useMutation({
     mutationFn: () => fetchApi(`/api/curriculum/sessions/${s.id}`, { method: 'PATCH', body: JSON.stringify({ ...f, durationMin: f.durationMin || null }) }),
@@ -62,6 +63,8 @@ function Fields({ data, skills, onSaved }: { data: SessionData; skills: Skill[];
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1"><span className="text-xs text-slate-500">{L('Title (English)', 'العنوان (إنجليزي)')}</span><Input value={f.titleEn} onChange={(e) => setF({ ...f, titleEn: e.target.value })} /></label>
           <label className="space-y-1" dir="rtl"><span className="text-xs text-slate-500">العنوان (عربي)</span><Input value={f.titleAr} onChange={(e) => setF({ ...f, titleAr: e.target.value })} /></label>
+          <label className="space-y-1"><span className="text-xs text-slate-500">{L('Mission story for the child (English, optional)', 'قصة المهمة للطفل (إنجليزي، اختياري)')}</span><textarea className={area} maxLength={600} value={f.missionEn} onChange={(e) => setF({ ...f, missionEn: e.target.value })} placeholder={L('e.g. The robot lost its way home — today you teach it to follow the line!', 'مثلاً: الروبوت تاه عن البيت — النهارده هتعلّمه يمشي على الخط!')} /></label>
+          <label className="space-y-1" dir="rtl"><span className="text-xs text-slate-500">قصة المهمة للطفل (عربي، اختياري)</span><textarea className={area} maxLength={600} value={f.missionAr} onChange={(e) => setF({ ...f, missionAr: e.target.value })} data-testid="cur-mission-ar" /></label>
           <label className="space-y-1"><span className="text-xs text-slate-500">{L('Objectives (English)', 'الأهداف (إنجليزي)')}</span><textarea className={area} value={f.objectivesEn} onChange={(e) => setF({ ...f, objectivesEn: e.target.value })} /></label>
           <label className="space-y-1" dir="rtl"><span className="text-xs text-slate-500">الأهداف (عربي)</span><textarea className={area} value={f.objectivesAr} onChange={(e) => setF({ ...f, objectivesAr: e.target.value })} /></label>
           <label className="space-y-1"><span className="text-xs text-slate-500">{L('Materials / kits (English)', 'الأدوات (إنجليزي)')}</span><textarea className={area} value={f.materialsEn} onChange={(e) => setF({ ...f, materialsEn: e.target.value })} /></label>

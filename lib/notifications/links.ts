@@ -33,6 +33,8 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
   if (type === 'GROUP_ATTENDANCE_HELP') return id ? `/dashboard/groups?group=${id}` : '/dashboard/groups'
   if (type === 'NOVA_RANK') return '/dashboard'
+  if (type === 'DAILY_REMIND') return '/dashboard/daily'
+  if (type === 'DAILY_MONTH') return '/dashboard/daily?tab=report'
   if (type === 'WHATSAPP_REPLY') return '/dashboard/whatsapp?tab=inbox'
   if (type === 'WHATSAPP_LIMIT') return '/dashboard/whatsapp?tab=settings'
   if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'

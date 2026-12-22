@@ -20,7 +20,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, MessageSquareText, PartyPopper, 
 
 interface Lesson {
   group: { id: string; label: string; courseName: string; levelName: string }
-  session: { id: string; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; materialsEn: string | null; materialsAr: string | null; durationMin: number | null }
+  session: { id: string; number: number; titleEn: string; titleAr: string; missionEn?: string | null; missionAr?: string | null; objectivesEn: string | null; objectivesAr: string | null; materialsEn: string | null; materialsAr: string | null; durationMin: number | null }
   blocks: Block[]; done: string[]; notes: { id: string; body: string; url: string | null }[]
   prevId: string | null; nextId: string | null; watermark: string | null; kidMode: boolean
   /** S102 */ display?: { mode: 'SCROLL' | 'STEPS' | 'PAGES'; stepGate: boolean; groups: string[][] }
@@ -93,6 +93,12 @@ export default function LessonPage() {
         <p className="text-sm text-slate-500">{data.group.courseName} — {data.group.levelName} · {t('cur.session', { n: s.number })}{s.durationMin ? ` · ${s.durationMin} min` : ''}</p>
       </div>
 
+      {pick(s.missionEn ?? null, s.missionAr ?? null) && (
+        <div className="rounded-2xl border border-amber-200 bg-gradient-to-l from-amber-50 to-white p-4" data-testid="lesson-mission">
+          <p className="text-xs font-bold text-amber-700">🚀 {L('Today\'s mission', 'مهمة النهارده')}</p>
+          <p className={`mt-1 whitespace-pre-line ${kid ? 'text-xl' : ''}`}>{pick(s.missionEn ?? null, s.missionAr ?? null)}</p>
+        </div>
+      )}
       {!kid && (pick(s.objectivesEn, s.objectivesAr) || pick(s.materialsEn, s.materialsAr)) && (
         <div className="grid gap-3 sm:grid-cols-2">
           {pick(s.objectivesEn, s.objectivesAr) && <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3"><p className="text-xs font-semibold uppercase text-indigo-700">{t('cur.objectives')}</p><Markdown text={pick(s.objectivesEn, s.objectivesAr)} /></div>}

@@ -66,15 +66,27 @@ export function ChallengesTab() {
   )
 }
 
+function Teams({ groupId }: { groupId: string }) {
+  const { data } = useQuery({ queryKey: ['nova-teams', groupId], queryFn: () => fetchApi<{ teams: { nameAr: string; nameEn: string; members: { id: string; firstName: string }[]; score: number }[] }>(`/api/nova/teams?groupId=${groupId}`) })
+  if (!data) return <p className="p-2 text-xs text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
+  return (
+    <ul className="grid gap-2 p-2 sm:grid-cols-2" data-testid="nova-teams">{data.teams.map((t) => (
+      <li key={t.nameEn} className="rounded-xl bg-slate-50 p-2 text-xs"><div className="flex justify-between"><b>👥 {L(t.nameEn, t.nameAr)}</b><span dir="ltr">{t.score}</span></div>
+        <p className="mt-1 text-slate-600">{t.members.map((m) => m.firstName).join('، ')}</p></li>))}
+      {!data.teams.length && <li className="text-xs text-slate-500">{L('No children in this group', 'مفيش أطفال في الجروب ده')}</li>}</ul>
+  )
+}
+
 export function RaceTab() {
   const [campusId, setCampusId] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
   const { data } = useQuery({ queryKey: ['nova-race', campusId], queryFn: () => fetchApi<{ rows: { groupId: string; name: string; children: number; avg: number; place: number; toNext: number }[]; from?: string; to?: string }>(`/api/nova/race${campusId ? `?campusId=${campusId}` : ''}`) })
   const { data: campuses } = useQuery({ queryKey: ['campuses-lite'], queryFn: () => fetchApi<{ id: string; name: string }[]>('/api/campuses') })
   return (
     <section className="space-y-3" data-testid="nova-race">
       <label className="block text-sm">{L('Branch', 'الفرع')}<select value={campusId} onChange={(e) => setCampusId(e.target.value)} className={input}><option value="">{L('My branch', 'فرعي')}</option>{(Array.isArray(campuses) ? campuses : []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <p className="text-xs text-slate-500">{L('This week, average Nova points per child in each group — groups only, never a child against a child.', 'الأسبوع ده، متوسط نقط نوفا للطفل في كل جروب — جروبات بس، مش طفل قدام طفل.')} {data?.from && <span dir="ltr">({data.from} → {data.to})</span>}</p>
-      <ol className="divide-y rounded-2xl border bg-white text-sm">{(data?.rows ?? []).map((r) => <li key={r.groupId} className="flex items-center gap-3 p-3"><span className="w-8 text-center text-lg font-extrabold">{r.place === 1 ? '🥇' : r.place === 2 ? '🥈' : r.place === 3 ? '🥉' : r.place}</span><span className="flex-1 font-semibold">{r.name}</span><span className="text-xs text-slate-500">{L(`${r.children} children`, `${r.children} طفل`)}</span><b dir="ltr">{r.avg}</b></li>)}
+      <ol className="divide-y rounded-2xl border bg-white text-sm">{(data?.rows ?? []).map((r) => <li key={r.groupId}><button type="button" onClick={() => setOpen(open === r.groupId ? null : r.groupId)} aria-expanded={open === r.groupId} className="flex w-full items-center gap-3 p-3 text-start"><span className="w-8 text-center text-lg font-extrabold">{r.place === 1 ? '🥇' : r.place === 2 ? '🥈' : r.place === 3 ? '🥉' : r.place}</span><span className="flex-1 font-semibold">{r.name}</span><span className="text-xs text-slate-500">{L(`${r.children} children · teams ▾`, `${r.children} طفل · الفرق ▾`)}</span><b dir="ltr">{r.avg}</b></button>{open === r.groupId && <Teams groupId={r.groupId} />}</li>)}
         {data && !data.rows.length && <li className="p-4 text-center text-slate-500">{L('No points this week yet', 'لسه مفيش نقط الأسبوع ده')}</li>}</ol>
     </section>
   )

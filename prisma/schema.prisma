@@ -4912,6 +4912,9 @@ model CurriculumSession {
   display         Json?
   /// a02 M1 (2026-10-30): ways a session may be attended here — ["BRANCH","ONLINE","RECORDED"]; null = take it from above (none = all)
   allowedModes    Json?
+  /// S1691 (G2, 22/12): the session's «mission story» told to the child (optional; none = the session title is used)
+  missionAr       String?   @db.VarChar(600)
+  missionEn       String?   @db.VarChar(600)
   /// S639 (owner 9/12): «do it at home» — { textAr, textEn?, askAr?, askEn? }: a 5-minute activity for the parent with the
   /// child after this session + one question to ask him. Written by curriculum editors; null = none.
   homeActivity    Json?
@@ -9262,6 +9265,9 @@ model DailyGame {
   ageMin       Int      @default(5)
   ageMax       Int      @default(14)
   difficulty   Int      @default(2)
+  /// N2 (S1940): the game's Elo rating, moved by the children's results (starts from the difficulty); plays = graded plays
+  rating       Int      @default(1000)
+  plays        Int      @default(0)
   status       String   @default("DRAFT") @db.VarChar(10)
   reviewNote   String?  @db.VarChar(500)
   copiedFromId String?  @db.VarChar(191)
@@ -9334,4 +9340,32 @@ model NovaChallengeEntry {
 
   @@unique([challengeId, studentId])
   @@index([status])
+}
+
+/// N2 (docs/design-N2.md, 22/12): a child's level in one brain-gym skill — Elo rating (S1940) + Leitner box and the day the
+/// skill comes back (S1941). Only the engine writes it (after a play that is not flagged).
+model DailySkillState {
+  id        String   @id @default(cuid())
+  studentId String   @db.VarChar(191)
+  skill     String   @db.VarChar(20)
+  rating    Int      @default(1000)
+  box       Int      @default(1)
+  dueDay    String   @db.VarChar(10)
+  plays     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, skill])
+}
+
+/// N2 (S1942): the child's list for one day, chosen once (the first look) and kept — playing a game never changes the day's list.
+model DailyDayPick {
+  id        String   @id @default(cuid())
+  studentId String   @db.VarChar(191)
+  day       String   @db.VarChar(10)
+  todayId   String?  @db.VarChar(191)
+  extras    Json
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, day])
+  @@index([day])
 }

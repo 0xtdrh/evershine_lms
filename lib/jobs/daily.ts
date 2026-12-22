@@ -97,6 +97,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('quietSummary', async () => (await import('@/lib/quiet/engine')).quietSweep(new Date(), true))
   await step('whatsappQueue', async () => (await import('@/lib/whatsapp/engine')).waQueueSweep(true))
   await step('novaChallenges', async () => (await import('@/lib/nova/challenges')).challengesSweep())
+  await step('dailyMonth', async () => (await import('@/lib/daily/insights')).monthlySweep())
   // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet
   // S963 (owner 14/12): 3 days and 1 day before an unpaid platform fee closes the lessons
   // S971 (on since the owner's yes 15/12; a switch in Fees & charges): the wallet pays first, then whoever is left is warned

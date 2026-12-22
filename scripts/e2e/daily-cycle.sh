@@ -5502,20 +5502,22 @@ if [ -n "$THG" ]; then
   check "S32: the instructor tells the management once a day (desk/managers told); staff and another instructor's group are refused" "$TH1/$TH2/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='GROUP_ATTENDANCE_HELP' AND relatedId='$THG'")/$(api POST /api/groups/$THG/attendance-help '{"code":"GROUP_NOT_READY"}' | jq_ "d['success']")/$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d '{"code":"CYCLE_FULL"}' "$B/api/groups/${TOG:-none}/attendance-help" | jq_ "d['success']")" "True/True/1/False/False"
 fi
 # G1 (22/12, docs/design-G1.md): «نوفا» — off by default (nothing counted); on: the instructor's star (limit per session), the child's card, settings layer + log + put back, void a point
-NVS=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${THG:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1")
-NVS2=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${THG:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1 OFFSET 1")
-NVS3=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${THG:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1 OFFSET 2")
+NVGRP=$(M "SELECT so.classSectionId FROM SubjectOffering so JOIN Teacher t ON t.id=so.teacherId JOIN User u ON u.id=t.userId JOIN StudentEnrollment e ON e.classSectionId=so.classSectionId AND e.status='ACTIVE' WHERE u.email='tch@e2e.local' GROUP BY so.classSectionId ORDER BY COUNT(*) DESC LIMIT 1")
+NVS=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${NVGRP:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1")
+NVS2=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${NVGRP:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1 OFFSET 1")
+NVS3=$(M "SELECT studentId FROM StudentEnrollment WHERE classSectionId='${NVGRP:-none}' AND status='ACTIVE' AND studentId NOT IN (SELECT B FROM _GuardianToStudent WHERE A='${BGU:-none}') ORDER BY studentId LIMIT 1 OFFSET 2")
+[ -n "$NVS2" ] || echo "  (G1/G2 skipped: the instructor's group ${NVGRP:-none} has fewer than 2 children)"
 if [ -n "$NVS" ] && [ -n "$NVS2" ]; then
-  NV0=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$THG\",\"studentId\":\"$NVS\",\"kind\":\"STAR\"}" "$B/api/nova/points" | jq_ "d['error']['code']")
+  NV0=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$NVGRP\",\"studentId\":\"$NVS\",\"kind\":\"STAR\"}" "$B/api/nova/points" | jq_ "d['error']['code']")
   api PUT /api/platform/settings '{"modules":{"gamification":true}}' >/dev/null
   NVG=$(api GET /api/nova | jq_ "str(len(d['data']['badges'])>=12)+'/'+str(d['data']['on'])")
-  nvstar() { curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$THG\",\"studentId\":\"$1\",\"kind\":\"STAR\"}" "$B/api/nova/points" | jq_ "d['data']['given'] if d['success'] else d['error']['code']"; }
+  nvstar() { curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$NVGRP\",\"studentId\":\"$1\",\"kind\":\"STAR\"}" "$B/api/nova/points" | jq_ "d['data']['given'] if d['success'] else d['error']['code']"; }
   NV1=$(nvstar "$NVS"); NV1b=$(nvstar "$NVS")
-  api PUT /api/nova '{"scope":"GROUP","scopeId":"'"$THG"'","data":{"teacher":{"starsPerSession":1,"helpersPerWeek":3}}}' >/dev/null
+  api PUT /api/nova '{"scope":"GROUP","scopeId":"'"$NVGRP"'","data":{"teacher":{"starsPerSession":1,"helpersPerWeek":3}}}' >/dev/null
   NV2=$(nvstar "$NVS2")
-  NVH=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$THG\",\"studentId\":\"$NVS2\",\"kind\":\"HELPER\"}" "$B/api/nova/points" | jq_ "d['data']['given']")
+  NVH=$(curl -s -b "$BTJ" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$NVGRP\",\"studentId\":\"$NVS2\",\"kind\":\"HELPER\"}" "$B/api/nova/points" | jq_ "d['data']['given']")
   check "G1: off = nothing; on: 12 ready badges; the instructor's star once a day per child; the group's layer (1 star a session) wins; «helped a friend» still given" "$NV0/$NVG/$NV1/$NV1b/$NV2/$NVH" "MODULE_OFF/True/True/True/ALREADY/LIMIT/True"
-  check "G1: the child's card (rank + badge «star of the session»); a parent of another family cannot read it; the secretary cannot give a star" "$(api GET "/api/nova/card?studentId=$NVS" | jq_ "d['data']['rank']['key']+'/'+str(any(b['key']=='star-1' for b in d['data']['badges']))")/$(bpapi GET "/api/nova/card?studentId=$NVS" | jq_ "d['success']")/$(secapi POST /api/nova/points "{\"groupId\":\"$THG\",\"studentId\":\"$NVS\",\"kind\":\"HELPER\"}" | jq_ "d['success']")" "PIONEER/True/False/False"
+  check "G1: the child's card (rank + badge «star of the session»); a parent of another family cannot read it; the secretary cannot give a star" "$(api GET "/api/nova/card?studentId=$NVS" | jq_ "d['data']['rank']['key']+'/'+str(any(b['key']=='star-1' for b in d['data']['badges']))")/$(bpapi GET "/api/nova/card?studentId=$NVS" | jq_ "d['success']")/$(secapi POST /api/nova/points "{\"groupId\":\"$NVGRP\",\"studentId\":\"$NVS\",\"kind\":\"HELPER\"}" | jq_ "d['success']")" "PIONEER/True/False/False"
   api PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{"teacher":{"starsPerSession":1,"helpersPerWeek":3}}}' >/dev/null
   api PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{"teacher":{"starsPerSession":3,"helpersPerWeek":3}}}' >/dev/null
   NVL=$(M "SELECT id FROM NovaSettingLog ORDER BY createdAt DESC LIMIT 1")
@@ -5532,9 +5534,9 @@ if [ -n "$NVS" ] && [ -n "$NVS2" ]; then
     NVC=$(bpapi POST /api/nova/challenges/$NVF "{\"act\":\"claim\",\"studentId\":\"$BSTU\",\"note\":\"روبوت كرتون\"}" | jq_ "d['data']['id']")
     check "G2: the parent says «we did it»; another person's child is refused; staff confirm → reward; a second claim = already done" "$([ -n "$NVC" ] && echo ok)/$(bpapi POST /api/nova/challenges/$NVF "{\"act\":\"claim\",\"studentId\":\"$NVS\"}" | jq_ "d['success']")/$(api POST /api/nova/challenges/$NVF "{\"act\":\"decide\",\"entryId\":\"$NVC\",\"approve\":true}" | jq_ "d['data']['approved']")/$(M "SELECT COUNT(*) FROM NovaPoint WHERE studentId='$BSTU' AND source='CHALLENGE'")/$(bpapi POST /api/nova/challenges/$NVF "{\"act\":\"claim\",\"studentId\":\"$BSTU\"}" | jq_ "d['error']['code']")" "ok/False/True/1/DONE"
   fi
-  NVCAMP=$(M "SELECT campusId FROM ClassSection WHERE id='$THG'")
-  check "G2: the groups race lists groups (average per child), the secretary reads it, a parent cannot" "$(api GET "/api/nova/race?campusId=$NVCAMP" | jq_ "str(any(r['groupId']=='$THG' for r in d['data']['rows']))")/$(secapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")/$(bpapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")" "True/True/False"
-  check "G2: teams this month cover every child of the group once" "$(api GET "/api/nova/teams?groupId=$THG" | jq_ "len([m for t in d['data']['teams'] for m in t['members']])")" "$(M "SELECT COUNT(DISTINCT studentId) FROM StudentEnrollment WHERE classSectionId='$THG' AND status='ACTIVE'")"
+  NVCAMP=$(M "SELECT campusId FROM ClassSection WHERE id='$NVGRP'")
+  check "G2: the groups race lists groups (average per child), the secretary reads it, a parent cannot" "$(api GET "/api/nova/race?campusId=$NVCAMP" | jq_ "str(any(r['groupId']=='$NVGRP' for r in d['data']['rows']))")/$(secapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")/$(bpapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")" "True/True/False"
+  check "G2: teams this month cover every child of the group once" "$(api GET "/api/nova/teams?groupId=$NVGRP" | jq_ "len([m for t in d['data']['teams'] for m in t['members']])")" "$(M "SELECT COUNT(DISTINCT studentId) FROM StudentEnrollment WHERE classSectionId='$NVGRP' AND status='ACTIVE'")"
   check "G1: switched off again = no card" "$(api GET "/api/nova/card?studentId=$NVS" | jq_ "d['data']")" "None"
 fi
 # N1 (22/12, docs/design-N1.md): Nova Daily — off = nothing; the library (draft → review → published, who may), the child's day without the key, server grading once a day, the streak
@@ -5555,6 +5557,26 @@ check "N1: the child's day has the game, the round carries no answer key" "$(ech
 dplay() { curl -s -b "$NDJ" -X POST -H 'Content-Type: application/json' -d "$1" "$B/api/daily" | jq_ "$2"; }
 check "N1: graded on the server (right), once a day; the streak counts today; a parent cannot play" "$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['data']['correct']")/$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['error']['code']")/$(dget /api/daily | jq_ "d['data']['streak']['days']")/$(bpapi POST /api/daily "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" | jq_ "d['success']")" "True/PLAYED/1/False"
 check "N1: the play row (skill, not flagged) and staff see the child's summary" "$(M "SELECT CONCAT(skill,'/',correct,'/',IFNULL(flag,'-')) FROM DailyPlay WHERE gameId='$NDG' LIMIT 1")/$(api GET "/api/daily?studentId=$W2" | jq_ "d['data']['streak']['days']")" "DEBUG/1/-/1"
+# N2 (22/12, docs/design-N2.md): the day's list kept once, Elo + Leitner after a play, a day off, the monthly report, the instructor's group, the reminder, the mission story
+check "N2: the day's list is kept once (a second look = the same row); the play moved the child's skill up (box 2) and the game's rating down" "$(dget /api/daily >/dev/null; M "SELECT COUNT(*) FROM DailyDayPick WHERE studentId='$W2'")/$(M "SELECT CONCAT(rating>1000,'/',box,'/',plays) FROM DailySkillState WHERE studentId='$W2' AND skill='DEBUG'")/$(M "SELECT CONCAT(rating<700,'/',plays) FROM DailyGame WHERE id='$NDG'")" "1/1/2/1/1/1"
+NDW=$(TZ=Africa/Cairo date +%w); NDOFF=$(python -c "print([d for d in range(7) if d!=$NDW])")
+api PUT /api/daily/settings "{\"whoPlays\":{\"enrolled\":true,\"family\":true},\"extraGames\":0,\"graceDaysPerWeek\":1,\"minSeconds\":3,\"xpPerWin\":10,\"days\":$NDOFF}" >/dev/null
+check "N2: a day with no game = «day off» for the child, playing is refused, the streak is kept" "$(dget /api/daily | jq_ "str(d['data'].get('rest'))+'/'+str(d['data']['streak']['days'])")/$(dplay "{\"gameId\":\"$NDG\",\"answer\":\"7\",\"ms\":5000}" "d['error']['code']")" "True/1/NOT_TODAY"
+NDYM=$(TZ=Africa/Cairo date +%Y-%m)
+check "N2: the monthly report (this month: 1 game, 100% right, in a course = no test link); the secretary reads the groups, a parent cannot" "$(api GET "/api/daily/report?studentId=$W2&ym=$NDYM" | jq_ "str(d['data']['games'])+'/'+str(d['data']['pct'])+'/'+str(d['data']['enrolled'])+'/'+str(d['data']['test'])")/$(secapi GET /api/daily/group | jq_ "d['success']")/$(bpapi GET /api/daily/group | jq_ "d['success']")" "1/100/True/None/True/False"
+NDGRP=$(M "SELECT classSectionId FROM StudentEnrollment WHERE studentId='$W2' AND status='ACTIVE' LIMIT 1")
+check "N2: the instructor's group view: the child counted as played this week, the group's DEBUG skill has a level" "$(api GET "/api/daily/group?groupId=$NDGRP" | jq_ "str(d['data']['playedThisWeek']>=1)+'/'+str([x['level']>0 for x in d['data']['skills'] if x['skill']=='DEBUG'][0])")" "True/True"
+NDH=$(TZ=Africa/Cairo date +%H)
+if [ "$NDH" -ge 9 ] && [ "$NDH" -le 21 ]; then
+  M "DELETE FROM AppSetting WHERE \`key\`='daily.remindDay'" >/dev/null
+  api PUT /api/daily/settings '{"whoPlays":{"enrolled":true,"family":true},"extraGames":0,"minSeconds":3,"xpPerWin":10,"remind":{"on":true,"hour":8}}' >/dev/null
+  api GET /api/notifications/counts >/dev/null
+  check "N2: the reminder sweep ran once today after the set hour" "$(M "SELECT value FROM AppSetting WHERE \`key\`='daily.remindDay'" | tr -d '"')" "$(TZ=Africa/Cairo date +%Y-%m-%d)"
+fi
+NDCS=$(M "SELECT cs.id FROM CurriculumSession cs JOIN CurriculumEdition e ON e.id=cs.editionId WHERE e.status='DRAFT' LIMIT 1")
+if [ -n "$NDCS" ]; then
+  check "S1691: the mission story is saved in the curriculum editor (Arabic + English, 600 letters max)" "$(api PATCH /api/curriculum/sessions/$NDCS '{"missionAr":"الروبوت تاه — علّمه يمشي على الخط","missionEn":"The robot is lost"}' | jq_ "d['success']")/$(M "SELECT missionAr FROM CurriculumSession WHERE id='$NDCS'")/$(api PATCH /api/curriculum/sessions/$NDCS "{\"missionAr\":\"$(python -c "print('x'*601)")\"}" | jq_ "d['success']")" "True/الروبوت تاه — علّمه يمشي على الخط/False"
+fi
 api PUT /api/platform/settings '{"modules":{"novaDaily":false}}' >/dev/null
 # fix batch part د (22/12): the WhatsApp API outbox against a MOCK Meta server (the e2e app itself has no keys = switched off)
 WAC=$(DATABASE_URL="$URL" npx tsx scripts/e2e/whatsapp-check.ts 2>/d/tn-e2e-wa-err.txt | tail -1)

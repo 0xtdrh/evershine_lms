@@ -10,10 +10,11 @@ import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { GamePlayer } from '@/components/daily/GamePlayer'
+import { MonthReport } from '@/components/daily/MonthReport'
 import { SKILL_NAMES, type Round, type Skill } from '@/lib/daily/rules'
 
 type Game = { id: string; titleAr: string; titleEn: string; skill: Skill; extra: boolean; played: null | { correct: boolean; score: number; max: number; flag: string | null }; round: Round | null }
-type Day = null | { allowed: false } | { allowed: true; day: string; games: Game[]; streak: { days: number; playedToday: boolean; graceUsed: number }; skills: { skill: Skill; level: number; played: number }[]; total: number }
+type Day = null | { allowed: false } | { allowed: true; rest?: boolean; day: string; games: Game[]; streak: { days: number; playedToday: boolean; graceUsed: number }; skills: { skill: Skill; level: number; played: number }[]; total: number }
 type Result = { correct: boolean; score: number; max: number; flag: string | null; why: { ar: string; en: string } | null }
 
 export default function DailyPage() {
@@ -54,7 +55,8 @@ export default function DailyPage() {
       )}
       {!g && !result && (
         <section className="space-y-2">
-          {data.games.length === 0 && <p className="rounded-2xl border bg-white p-4 text-center text-slate-500">{L('No game for your age yet — soon!', 'لسه مفيش لعبة على سنك — قريب!')}</p>}
+          {data.rest && <p className="rounded-2xl border bg-white p-4 text-center text-slate-600" data-testid="daily-rest">{L('No game today — a day off. Your streak is safe 😊', 'مفيش لعبة النهارده — يوم إجازة. العدّاد بتاعك في أمان 😊')}</p>}
+          {!data.rest && data.games.length === 0 && <p className="rounded-2xl border bg-white p-4 text-center text-slate-500">{L('No game for your age yet — soon!', 'لسه مفيش لعبة على سنك — قريب!')}</p>}
           {data.games.map((x) => (
             <button key={x.id} type="button" disabled={!!x.played} onClick={() => setOpen(x.id)} data-testid="daily-game"
               className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-start ${x.played ? 'bg-slate-50 opacity-70' : 'bg-white hover:border-indigo-300'}`}>
@@ -72,6 +74,7 @@ export default function DailyPage() {
             <span className="mt-1 flex gap-0.5" aria-label={`${s.level}/4`}>{[1, 2, 3, 4].map((n) => <span key={n} className={`h-2 flex-1 rounded-full ${n <= s.level ? 'bg-indigo-500' : 'bg-slate-200'}`} />)}</span></li>
         ))}</ul>
       </section>
+      <MonthReport />
     </div>
   )
 }

@@ -26,7 +26,7 @@ const ALLOWED: Record<string, string> = {
   'dashboard/lead-counts': 'home card of the admins',
   'errors': 'Super Admin system tool',
   'feedback/student/pending': 'student own', 'feedback/student/submit': 'student own',
-  'fees/[id]/proof': 'family own', 'groups/[id]/attendance-help': 'instructor own group only (S32: «tell the management»)', 'daily': 'the student plays own game (N1 Nova Daily); others read through studentViewer', 'nova/teams': 'an instructor sees only own groups (G2); everyone else through canSeeGroup + gamification:read',
+  'fees/[id]/proof': 'family own', 'groups/[id]/attendance-help': 'instructor own group only (S32: «tell the management»)', 'daily': 'the student plays own game (N1 Nova Daily); others read through studentViewer', 'daily/group': 'an instructor sees only own groups (N2); staff through groupWhere / canSeeGroup + nova_daily:read', 'nova/teams': 'an instructor sees only own groups (G2); everyone else through canSeeGroup + gamification:read',
   'group-policies': 'permission; «start anyway» is the Super Admin\'s (owner rule)',
   'installments/settings': 'permission + admins',
   'landing/inquiries/export': 'old template export',

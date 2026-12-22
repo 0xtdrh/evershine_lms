@@ -522,7 +522,7 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
     ok: true,
     value: {
       group: access.group!.group,
-      session: { id: s!.id, number: s!.number, titleEn: s!.titleEn, titleAr: s!.titleAr, objectivesEn: s!.objectivesEn, objectivesAr: s!.objectivesAr, materialsEn: s!.materialsEn, materialsAr: s!.materialsAr, durationMin: s!.durationMin },
+      session: { id: s!.id, number: s!.number, titleEn: s!.titleEn, titleAr: s!.titleAr, missionEn: s!.missionEn ?? null, missionAr: s!.missionAr ?? null, objectivesEn: s!.objectivesEn, objectivesAr: s!.objectivesAr, materialsEn: s!.materialsEn, materialsAr: s!.materialsAr, durationMin: s!.durationMin },
       blocks, done,
       notes: await groupNotes(groupId, s!.number),
       prevId: open[i - 1]?.id ?? null,

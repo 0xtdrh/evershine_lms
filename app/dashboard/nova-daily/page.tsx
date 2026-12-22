@@ -8,12 +8,13 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
-import { L, useI18n } from '@/lib/i18n/client'
+import { L, dayName, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { AccessDenied } from '@/components/AccessDenied'
 import { GamePlayer } from '@/components/daily/GamePlayer'
+import { DailyGroupView } from '@/components/daily/DailyGroupView'
 import { SKILLS, SKILL_NAMES, TEMPLATES, TEMPLATE_SKILL, type DailySettings, type Round, type Skill, type Template } from '@/lib/daily/rules'
 
 type Game = { id: string; template: Template; titleAr: string; titleEn: string; data: Record<string, unknown>; skill: Skill; ageMin: number; ageMax: number; difficulty: number; status: string; reviewNote: string | null; plays30: number; pct30: number | null }
@@ -85,7 +86,7 @@ export default function NovaDailyAdmin() {
       <div><h1 className="text-xl font-bold">🧠 Nova Daily — {L('brain gym', 'جيم المخ')}</h1>
         <p className="text-sm text-slate-500">{L('A short game a day for each child, from the library below. Graded on the server; no ranking between children.', 'لعبة قصيرة كل يوم لكل طفل من المكتبة دي. التصحيح على السيرفر، ومفيش ترتيب بين الأطفال.')}</p></div>
       {set.data && !set.data.on && <div data-testid="daily-admin-off" className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L('Nova Daily is switched off for the children. You can still build and review games. Switch it on in ', 'Nova Daily مقفول للأطفال. تقدر تعمل الألعاب وتراجعها عادي. شغّله من ')}<Link href="/dashboard/admin/platform" className="font-bold underline">{L('Modules', 'الموديولات')}</Link>.</div>}
-      <div className="flex gap-2" role="tablist">{[['games', 'Games', 'الألعاب'], ['settings', 'Settings', 'الإعدادات']].map(([k, en, ar]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`daily-tab-${k}`} className={`min-h-10 rounded-full border px-4 text-sm ${tab === k ? 'bg-slate-900 text-white' : 'bg-white'}`}>{L(en, ar)}</button>)}</div>
+      <div className="flex gap-2" role="tablist">{[['games', 'Games', 'الألعاب'], ['groups', 'My groups', 'جروباتي'], ['settings', 'Settings', 'الإعدادات']].map(([k, en, ar]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`daily-tab-${k}`} className={`min-h-10 rounded-full border px-4 text-sm ${tab === k ? 'bg-slate-900 text-white' : 'bg-white'}`}>{L(en, ar)}</button>)}</div>
 
       {tab === 'games' && !f && (
         <section className="space-y-3">
@@ -147,6 +148,7 @@ export default function NovaDailyAdmin() {
         </section>
       )}
 
+      {tab === 'groups' && <DailyGroupView />}
       {tab === 'settings' && s && (
         <section className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2">
           <fieldset className="text-sm sm:col-span-2"><legend className="font-semibold">{L('Who plays', 'مين يلعب')}</legend>
@@ -157,6 +159,12 @@ export default function NovaDailyAdmin() {
           <label className="text-sm">{L('Grace days a week (the streak is kept)', 'أيام سماح في الأسبوع (العدّاد مايقعش)')}<input type="number" min={0} max={3} disabled={!set.data?.canEdit} value={s.graceDaysPerWeek} onChange={(e) => setSv({ ...s, graceDaysPerWeek: Number(e.target.value) })} className={input} /></label>
           <label className="text-sm">{L('Fewer seconds than this = not counted', 'أقل من الثواني دي = مايتحسبش')}<input type="number" min={0} max={60} disabled={!set.data?.canEdit} value={s.minSeconds} onChange={(e) => setSv({ ...s, minSeconds: Number(e.target.value) })} className={input} /></label>
           <label className="text-sm">{L('Nova points for a right game', 'نقط نوفا للعبة الصح')}<input type="number" min={0} max={200} disabled={!set.data?.canEdit} value={s.xpPerWin} onChange={(e) => setSv({ ...s, xpPerWin: Number(e.target.value) })} className={input} /></label>
+          <fieldset className="text-sm sm:col-span-2"><legend className="font-semibold">{L('Days with a game (none ticked = every day; a day off never breaks the streak)', 'الأيام اللي فيها لعبة (مفيش علامة = كل يوم؛ يوم الإجازة مابيقطعش العدّاد)')}</legend>
+            <div className="mt-1 flex flex-wrap gap-2">{[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="inline-flex items-center gap-1 rounded-full border px-3 py-1"><input type="checkbox" disabled={!set.data?.canEdit} checked={s.days.includes(d)} onChange={(e) => setSv({ ...s, days: e.target.checked ? [...s.days, d].sort() : s.days.filter((x) => x !== d) })} data-testid={`daily-day-${d}`} />{dayName(d)}</label>)}</div>
+          </fieldset>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" disabled={!set.data?.canEdit} checked={s.remind.on} onChange={(e) => setSv({ ...s, remind: { ...s.remind, on: e.target.checked } })} data-testid="daily-remind" />{L('Remind a child with a streak who has not played yet', 'فكّر الطفل اللي عنده عدّاد ولسه ملعبش')}</label>
+          <label className="text-sm">{L('Reminder hour (Cairo; quiet hours still apply)', 'ساعة التذكير (بتوقيت القاهرة؛ ساعات الهدوء سارية)')}<input type="number" min={8} max={21} disabled={!set.data?.canEdit || !s.remind.on} value={s.remind.hour} onChange={(e) => setSv({ ...s, remind: { ...s.remind, hour: Number(e.target.value) } })} className={input} /></label>
+          <label className="inline-flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" disabled={!set.data?.canEdit} checked={s.monthlyReport} onChange={(e) => setSv({ ...s, monthlyReport: e.target.checked })} />{L('Send the monthly report to the families on the 1st', 'ابعت تقرير الشهر للأهالي يوم 1')}</label>
           {set.data?.canEdit && <button type="button" disabled={!sv || saveSet.isPending} onClick={() => saveSet.mutate()} className="h-10 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2" data-testid="daily-settings-save">{L('Save', 'احفظ')}</button>}
         </section>
       )}

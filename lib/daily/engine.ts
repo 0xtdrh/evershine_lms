@@ -6,7 +6,8 @@
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { SKILLS, TEMPLATES, cleanSettings, dataSchemaOf, grade, makeRound, pickToday, skillLevel, streakDays, type DailySettings, type Round, type Skill, type Template } from './rules'
+import { SKILLS, TEMPLATES, cleanSettings, dataSchemaOf, grade, makeRound, skillLevel, streakDays, type DailySettings, type Round, type Skill, type Template } from './rules'
+import { elo, gameStart, leitner, levelOfRating, pickSmart, playDay, START } from './smart'
 
 export async function dailyOn() {
   const { isModuleOn } = await import('@/lib/platform/settings')
@@ -31,10 +32,37 @@ export async function mayPlay(studentId: string, s?: DailySettings): Promise<boo
 
 const seedOf = (studentId: string, day: string, gameId: string) => `${studentId}:${day}:${gameId}`
 
-async function todayList(studentId: string, day: string, s: DailySettings) {
-  const st = await prisma.student.findUnique({ where: { id: studentId }, select: { dateOfBirth: true } })
-  const games = await prisma.dailyGame.findMany({ where: { status: 'PUBLISHED' }, select: { id: true, skill: true, ageMin: true, ageMax: true } })
-  return pickToday(games, ageOf(st?.dateOfBirth), day, studentId, s)
+/** N2 S1942: the day's list is chosen once (smart pick, S1940 / S1941) and kept, so playing never changes it */
+async function todayList(studentId: string, day: string, s: DailySettings): Promise<{ today: string | null; extras: string[] }> {
+  const kept = await prisma.dailyDayPick.findUnique({ where: { studentId_day: { studentId, day } } })
+  if (kept) return { today: kept.todayId, extras: (kept.extras as string[]) ?? [] }
+  const [st, games, states] = await Promise.all([
+    prisma.student.findUnique({ where: { id: studentId }, select: { dateOfBirth: true } }),
+    prisma.dailyGame.findMany({ where: { status: 'PUBLISHED' }, select: { id: true, skill: true, ageMin: true, ageMax: true, rating: true, plays: true, difficulty: true } }),
+    prisma.dailySkillState.findMany({ where: { studentId } }),
+  ])
+  const pick = pickSmart(games.map((g) => ({ ...g, rating: g.plays ? g.rating : gameStart(g.difficulty) })), ageOf(st?.dateOfBirth), day, studentId, s, states)
+  if (!pick.today) return pick // no game for this age yet: nothing kept, a game published later still shows today
+  try {
+    await prisma.dailyDayPick.create({ data: { studentId, day, todayId: pick.today, extras: pick.extras } })
+    return pick
+  } catch {
+    const again = await prisma.dailyDayPick.findUnique({ where: { studentId_day: { studentId, day } } })
+    return again ? { today: again.todayId, extras: (again.extras as string[]) ?? [] } : pick
+  }
+}
+
+/** N2: move the child's level in the skill and the game's rating (only graded plays that are not flagged) */
+async function learnFrom(studentId: string, g: { id: string; skill: string; rating: number; plays: number; difficulty: number }, correct: boolean, day: string) {
+  const st = await prisma.dailySkillState.findUnique({ where: { studentId_skill: { studentId, skill: g.skill } } })
+  const e = elo(st?.rating ?? START, g.plays ? g.rating : gameStart(g.difficulty), correct)
+  const l = leitner(st?.box ?? 1, correct, day)
+  await prisma.dailySkillState.upsert({
+    where: { studentId_skill: { studentId, skill: g.skill } },
+    create: { studentId, skill: g.skill, rating: e.child, box: l.box, dueDay: l.dueDay, plays: 1 },
+    update: { rating: e.child, box: l.box, dueDay: l.dueDay, plays: { increment: 1 } },
+  })
+  await prisma.dailyGame.update({ where: { id: g.id }, data: { rating: e.game, plays: { increment: 1 } } })
 }
 
 export type DayGame = { id: string; titleAr: string; titleEn: string; skill: string; template: string; extra: boolean; played: null | { correct: boolean; score: number; max: number; flag: string | null }; round: Round | null }
@@ -45,6 +73,7 @@ export async function myDay(studentId: string) {
   const s = await dailySettings()
   if (!(await mayPlay(studentId, s))) return { allowed: false as const }
   const day = cairoToday()
+  if (!playDay(day, s.days)) return { allowed: true as const, rest: true as const, day, games: [] as DayGame[], ...(await progress(studentId, s)) }
   const { today, extras } = await todayList(studentId, day, s)
   const ids = [today, ...extras].filter(Boolean) as string[]
   const [games, plays] = await Promise.all([
@@ -69,6 +98,7 @@ export async function play(studentId: string, gameId: string, answer: unknown, m
   const s = await dailySettings()
   if (!(await mayPlay(studentId, s))) return { error: 'NOT_ALLOWED' as const }
   const day = cairoToday()
+  if (!playDay(day, s.days)) return { error: 'NOT_TODAY' as const }
   const { today, extras } = await todayList(studentId, day, s)
   if (gameId !== today && !extras.includes(gameId)) return { error: 'NOT_TODAY' as const }
   const g = await prisma.dailyGame.findUnique({ where: { id: gameId } })
@@ -82,6 +112,7 @@ export async function play(studentId: string, gameId: string, answer: unknown, m
     data: { studentId, gameId, day, seed, skill: g.skill, difficulty: g.difficulty, correct: r.correct, score: r.score, max: r.max, ms: Math.max(0, Math.min(3_600_000, Math.round(ms))), flag, answer: (answer ?? null) as never },
   }).catch(() => null)
   if (!row) return { error: 'PLAYED' as const }
+  if (!flag) await learnFrom(studentId, g, r.correct, day).catch(() => null)
   if (r.correct && !flag && s.xpPerWin) {
     const { give } = await import('@/lib/nova/engine')
     await give({ studentId, source: 'DAILY', refKey: `DAILY:${row.id}`, xp: s.xpPerWin, day, reason: g.titleAr })
@@ -93,8 +124,13 @@ export async function play(studentId: string, gameId: string, answer: unknown, m
 export async function progress(studentId: string, s?: DailySettings) {
   const set = s ?? (await dailySettings())
   const plays = await prisma.dailyPlay.findMany({ where: { studentId, flag: null }, orderBy: { createdAt: 'desc' }, take: 400, select: { day: true, skill: true, correct: true, difficulty: true } })
-  const streak = streakDays([...new Set(plays.map((p) => p.day))], cairoToday(), set.graceDaysPerWeek)
-  const skills = SKILLS.map((k) => ({ skill: k as Skill, ...skillLevel(plays.filter((p) => p.skill === k)) }))
+  const streak = streakDays([...new Set(plays.map((p) => p.day))], cairoToday(), set.graceDaysPerWeek, set.days)
+  const states = await prisma.dailySkillState.findMany({ where: { studentId } })
+  const skills = SKILLS.map((k) => {
+    const old = skillLevel(plays.filter((p) => p.skill === k))
+    const st = states.find((x) => x.skill === k)
+    return { skill: k as Skill, ...old, level: st ? levelOfRating(st.rating, st.plays) : old.level }
+  })
   return { streak, skills, total: plays.length }
 }
 

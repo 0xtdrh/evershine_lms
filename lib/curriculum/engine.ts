@@ -303,6 +303,7 @@ export async function getSession(v: Viewer, sessionId: string, as: 'INSTRUCTOR' 
 export interface SessionPatch {
   titleEn?: string; titleAr?: string; objectivesEn?: string | null; objectivesAr?: string | null
   materialsEn?: string | null; materialsAr?: string | null; instructorNotes?: string | null
+  missionEn?: string | null; missionAr?: string | null
   durationMin?: number | null; skillIds?: string[]
 }
 
@@ -480,7 +481,7 @@ export async function exportEdition(v: Viewer, editionId: string) {
     edition: { number: e.number, notes: e.notes },
     sessions: sessions.map((s) => ({
       number: s.number, titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn, objectivesAr: s.objectivesAr,
-      materialsEn: s.materialsEn, materialsAr: s.materialsAr, instructorNotes: s.instructorNotes, durationMin: s.durationMin,
+      materialsEn: s.materialsEn, materialsAr: s.materialsAr, instructorNotes: s.instructorNotes, durationMin: s.durationMin, missionEn: s.missionEn, missionAr: s.missionAr,
       blocks: blocks.filter((b) => b.sessionId === s.id).map((b) => ({ type: b.type, audience: b.audience, titleEn: b.titleEn, titleAr: b.titleAr, data: b.data })),
     })),
   }
@@ -489,7 +490,7 @@ export async function exportEdition(v: Viewer, editionId: string) {
 export interface ImportFile {
   format: string
   notes?: string | null
-  sessions: { titleEn?: string; titleAr?: string; objectivesEn?: string | null; objectivesAr?: string | null; materialsEn?: string | null; materialsAr?: string | null; instructorNotes?: string | null; durationMin?: number | null; blocks?: BlockInput[] }[]
+  sessions: { titleEn?: string; titleAr?: string; missionEn?: string | null; missionAr?: string | null; objectivesEn?: string | null; objectivesAr?: string | null; materialsEn?: string | null; materialsAr?: string | null; instructorNotes?: string | null; durationMin?: number | null; blocks?: BlockInput[] }[]
 }
 
 /** Imports an exported file as a NEW draft edition of a level. Every block is validated again. */
@@ -517,7 +518,7 @@ export async function importEdition(v: Viewer, levelId: string, file: ImportFile
         data: {
           editionId: ed.id, number: i + 1, titleEn: (s.titleEn ?? '').slice(0, 200), titleAr: (s.titleAr ?? '').slice(0, 200),
           objectivesEn: s.objectivesEn ?? null, objectivesAr: s.objectivesAr ?? null, materialsEn: s.materialsEn ?? null, materialsAr: s.materialsAr ?? null,
-          instructorNotes: s.instructorNotes ?? null, durationMin: s.durationMin ?? null,
+          instructorNotes: s.instructorNotes ?? null, durationMin: s.durationMin ?? null, missionEn: (s.missionEn ?? null)?.slice(0, 600) ?? null, missionAr: (s.missionAr ?? null)?.slice(0, 600) ?? null,
         },
       })
       const blocks = (s.blocks ?? []).slice(0, 100)
