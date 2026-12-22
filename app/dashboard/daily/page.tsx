@@ -4,6 +4,8 @@
  * N1 Nova Daily — the child's page: the game of the day (+ a few extras, then «enough for today»), the streak with its grace
  * day, the 10 thinking skills (the child compared with itself only). Graded on the server.
  */
+import { feel } from '@/lib/daily/feel'
+import { SkillSky, QuietSwitch } from '@/components/daily/SkillSky'
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -28,7 +30,7 @@ export default function DailyPage() {
   const [result, setResult] = useState<Result | null>(null)
   const play = useMutation({
     mutationFn: (v: { gameId: string; answer: unknown; ms: number }) => fetchApi<Result>('/api/daily', { method: 'POST', body: JSON.stringify(child ? { ...v, studentId: child } : v) }),
-    onSuccess: (r) => { setResult(r); void qc.invalidateQueries({ queryKey: ['daily-me'] }) },
+    onSuccess: (r) => { feel(r.correct); setResult(r); void qc.invalidateQueries({ queryKey: ['daily-me'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
   if (isLoading) return <p className="p-6 text-center text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
@@ -72,12 +74,14 @@ export default function DailyPage() {
       )}
       <section className="rounded-3xl border bg-white p-4">
         <h2 className="mb-2 text-sm font-bold">{L('My thinking skills', 'مهارات التفكير بتاعتي')}</h2>
+        <SkillSky skills={data.skills} />
         <ul className="grid grid-cols-2 gap-2">{data.skills.map((s) => (
           <li key={s.skill} className="rounded-xl bg-slate-50 p-2 text-xs"><span className="font-semibold">{L(SKILL_NAMES[s.skill][0], SKILL_NAMES[s.skill][1])}</span>
             <span className="mt-1 flex gap-0.5" aria-label={`${s.level}/4`}>{[1, 2, 3, 4].map((n) => <span key={n} className={`h-2 flex-1 rounded-full ${n <= s.level ? 'bg-indigo-500' : 'bg-slate-200'}`} />)}</span></li>
         ))}</ul>
       </section>
       <MonthReport studentId={child ?? undefined} />
+      <QuietSwitch />
     </div>
   )
 }
