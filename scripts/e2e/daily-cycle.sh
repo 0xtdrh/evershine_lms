@@ -5638,7 +5638,7 @@ if [ -n "${BGU:-}" ]; then
   bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21A" & NV21P1=$!
   bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" > "$NV21B" & NV21P2=$!
   wait $NV21P1 $NV21P2  # only these two (a bare wait also waits for the app = never ends)
-  NSB=$(cat "$NV21A" "$NV21B" | grep '"invoiceId"' | head -1)
+  NSB=$( (cat "$NV21A"; echo; cat "$NV21B") | grep '"invoiceId"' | head -1)
   NSI=$(echo "$NSB" | jq_ "d['data']['invoiceId']")
   check "NV21: a double tap on «buy a month» = one invoice and one waiting period" "$(M "SELECT COUNT(*) FROM FeeInvoice WHERE studentId='$NSS' AND month LIKE 'Nova Daily%'")/$(M "SELECT COUNT(*) FROM DailySub WHERE studentId='$NSS' AND status='WAITING'")" "1/1"
   check "N3: after the free week: an unsold plan is refused; a month = one invoice of 120 (TN-INV, no group) waiting; a second buy waits for it" "$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"Y1\"}" | jq_ "d['error']['code']")/$(M "SELECT CONCAT(ROUND(totalAmount),'/',LEFT(challanNumber,7),'/',IFNULL(classSectionId,'none')) FROM FeeInvoice WHERE id='$NSI'")/$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" | jq_ "d['error']['code']")" "NOT_SOLD/120/TN-INV-/none/False/WAITING"
