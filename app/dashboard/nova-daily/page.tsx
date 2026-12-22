@@ -15,6 +15,7 @@ import { useUrlTab } from '@/hooks/use-url-tab'
 import { AccessDenied } from '@/components/AccessDenied'
 import { GamePlayer } from '@/components/daily/GamePlayer'
 import { DailyGroupView } from '@/components/daily/DailyGroupView'
+import { SalesAdmin } from '@/components/daily/SalesAdmin'
 import { SKILLS, SKILL_NAMES, TEMPLATES, TEMPLATE_SKILL, type DailySettings, type Round, type Skill, type Template } from '@/lib/daily/rules'
 
 type Game = { id: string; template: Template; titleAr: string; titleEn: string; data: Record<string, unknown>; skill: Skill; ageMin: number; ageMax: number; difficulty: number; status: string; reviewNote: string | null; plays30: number; pct30: number | null }
@@ -86,7 +87,7 @@ export default function NovaDailyAdmin() {
       <div><h1 className="text-xl font-bold">🧠 Nova Daily — {L('brain gym', 'جيم المخ')}</h1>
         <p className="text-sm text-slate-500">{L('A short game a day for each child, from the library below. Graded on the server; no ranking between children.', 'لعبة قصيرة كل يوم لكل طفل من المكتبة دي. التصحيح على السيرفر، ومفيش ترتيب بين الأطفال.')}</p></div>
       {set.data && !set.data.on && <div data-testid="daily-admin-off" className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L('Nova Daily is switched off for the children. You can still build and review games. Switch it on in ', 'Nova Daily مقفول للأطفال. تقدر تعمل الألعاب وتراجعها عادي. شغّله من ')}<Link href="/dashboard/admin/platform" className="font-bold underline">{L('Modules', 'الموديولات')}</Link>.</div>}
-      <div className="flex gap-2" role="tablist">{[['games', 'Games', 'الألعاب'], ['groups', 'My groups', 'جروباتي'], ['settings', 'Settings', 'الإعدادات']].map(([k, en, ar]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`daily-tab-${k}`} className={`min-h-10 rounded-full border px-4 text-sm ${tab === k ? 'bg-slate-900 text-white' : 'bg-white'}`}>{L(en, ar)}</button>)}</div>
+      <div className="flex gap-2" role="tablist">{[['games', 'Games', 'الألعاب'], ['groups', 'My groups', 'جروباتي'], ['sales', 'Selling', 'البيع'], ['settings', 'Settings', 'الإعدادات']].map(([k, en, ar]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`daily-tab-${k}`} className={`min-h-10 rounded-full border px-4 text-sm ${tab === k ? 'bg-slate-900 text-white' : 'bg-white'}`}>{L(en, ar)}</button>)}</div>
 
       {tab === 'games' && !f && (
         <section className="space-y-3">
@@ -149,6 +150,7 @@ export default function NovaDailyAdmin() {
       )}
 
       {tab === 'groups' && <DailyGroupView />}
+      {tab === 'sales' && <SalesAdmin />}
       {tab === 'settings' && s && (
         <section className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2">
           <fieldset className="text-sm sm:col-span-2"><legend className="font-semibold">{L('Who plays', 'مين يلعب')}</legend>

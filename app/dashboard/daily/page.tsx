@@ -5,6 +5,7 @@
  * day, the 10 thinking skills (the child compared with itself only). Graded on the server.
  */
 import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -20,11 +21,13 @@ type Result = { correct: boolean; score: number; max: number; flag: string | nul
 export default function DailyPage() {
   useI18n()
   const qc = useQueryClient()
-  const { data, isLoading } = useQuery({ queryKey: ['daily-me'], queryFn: () => fetchApi<Day>('/api/daily') })
+  // N3: a parent plays with a young child (?child=<studentId>)
+  const child = useSearchParams().get('child')
+  const { data, isLoading } = useQuery({ queryKey: ['daily-me', child], queryFn: () => fetchApi<Day>(child ? `/api/daily?studentId=${child}&day=1` : '/api/daily') })
   const [open, setOpen] = useState<string | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const play = useMutation({
-    mutationFn: (v: { gameId: string; answer: unknown; ms: number }) => fetchApi<Result>('/api/daily', { method: 'POST', body: JSON.stringify(v) }),
+    mutationFn: (v: { gameId: string; answer: unknown; ms: number }) => fetchApi<Result>('/api/daily', { method: 'POST', body: JSON.stringify(child ? { ...v, studentId: child } : v) }),
     onSuccess: (r) => { setResult(r); void qc.invalidateQueries({ queryKey: ['daily-me'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -74,7 +77,7 @@ export default function DailyPage() {
             <span className="mt-1 flex gap-0.5" aria-label={`${s.level}/4`}>{[1, 2, 3, 4].map((n) => <span key={n} className={`h-2 flex-1 rounded-full ${n <= s.level ? 'bg-indigo-500' : 'bg-slate-200'}`} />)}</span></li>
         ))}</ul>
       </section>
-      <MonthReport />
+      <MonthReport studentId={child ?? undefined} />
     </div>
   )
 }

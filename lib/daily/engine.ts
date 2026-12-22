@@ -26,8 +26,9 @@ const ageOf = (dob: Date | null | undefined) => (dob ? Math.floor((Date.now() - 
 export async function mayPlay(studentId: string, s?: DailySettings): Promise<boolean> {
   const set = s ?? (await dailySettings())
   if (set.whoPlays.family) return true
-  if (!set.whoPlays.enrolled) return false
-  return (await prisma.studentEnrollment.count({ where: { studentId, status: 'ACTIVE' } })) > 0
+  if (set.whoPlays.enrolled && (await prisma.studentEnrollment.count({ where: { studentId, status: 'ACTIVE' } })) > 0) return true
+  // N3: a free trial or a bought period (kept even if selling is switched off later)
+  return (await import('./sales')).hasSub(studentId)
 }
 
 const seedOf = (studentId: string, day: string, gameId: string) => `${studentId}:${day}:${gameId}`

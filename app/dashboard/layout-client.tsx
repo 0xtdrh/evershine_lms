@@ -248,6 +248,7 @@ export const NAV_ITEMS: NavItem[] = [
   // N1 (22/12): Nova Daily — the games library + settings (staff) and the child's brain gym
   { name: 'Nova Daily',      href: '/dashboard/nova-daily',    icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER'], perm: [['nova_daily', 'read']] },
   { name: 'Brain Gym',       href: '/dashboard/daily',         icon: Sparkles, roles: ['STUDENT'] },
+  { name: 'Brain Gym (family)', href: '/dashboard/daily/family', icon: Sparkles, roles: ['PARENT', 'GUARDIAN'] },
   { name: 'Learning Follow-up', href: '/dashboard/learning-follow-up', icon: UserX, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['learning_followup', 'read']] },
   { name: 'Education Stats', href: '/dashboard/education',   icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'], perm: [['education_stats', 'read']] },
   { name: 'Team Rankings', href: '/dashboard/team-rankings', icon: Trophy,          roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'] },

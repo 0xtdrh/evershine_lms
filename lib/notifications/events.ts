@@ -133,6 +133,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'GROUP_GATHERING', label: 'Completing a group', description: 'Parent: next month misses students — the seat is kept without an invoice, or a free seat is offered to a waiting child', audience: 'PARENT' },
   { key: 'GROUP_GATHERING_STAFF', label: 'Next month misses students', description: 'Office: a next month under its minimum, and the day its wait ends', audience: 'STAFF' },
   { key: 'DAILY_REMIND', label: 'Brain gym: keep the streak', description: 'N2: a child with a streak has not played today (only while the reminder is on in Nova Daily settings)', audience: 'PARENT' },
+  { key: 'DAILY_TRIAL_END', label: 'Brain gym: the free week ends soon', description: 'N3: N days before a Nova Daily trial ends — the child\'s report is ready + the plans', audience: 'PARENT' },
   { key: 'DAILY_MONTH', label: 'Brain gym: the monthly report', description: 'N2: on the 1st — the month in numbers, the skills to work on, a placement test for a child not in a course', audience: 'PARENT' },
   { key: 'NOVA_RANK', label: 'New Nova rank / star', description: 'G1: the child reached a new rank (or a star after the last one) — family + child', audience: 'PARENT' },
   { key: 'WHATSAPP_REPLY', label: 'A family replied on WhatsApp', description: 'Fix batch part د: a reply came through the WhatsApp API (the place desk)', audience: 'STAFF' },

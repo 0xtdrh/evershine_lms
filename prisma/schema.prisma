@@ -9369,3 +9369,23 @@ model DailyDayPick {
   @@unique([studentId, day])
   @@index([day])
 }
+
+/// N3 (docs/design-N3.md, 22/12): a child's Nova Daily period bought outside a course — TRIAL (once per child) or PAID (an invoice;
+/// WAITING until it is paid, then ACTIVE from the day after the last period). Children in an ACTIVE group play free (not stored here).
+model DailySub {
+  id          String   @id @default(cuid())
+  studentId   String   @db.VarChar(191)
+  kind        String   @db.VarChar(8)
+  plan        String?  @db.VarChar(4)
+  status      String   @default("ACTIVE") @db.VarChar(8)
+  fromDay     String   @db.VarChar(10)
+  toDay       String   @db.VarChar(10)
+  invoiceId   String?  @unique @db.VarChar(191)
+  price       Decimal? @db.Decimal(10, 2)
+  noticeSent  Boolean  @default(false)
+  createdById String?  @db.VarChar(191)
+  createdAt   DateTime @default(now())
+
+  @@index([studentId, status])
+  @@index([status, toDay])
+}

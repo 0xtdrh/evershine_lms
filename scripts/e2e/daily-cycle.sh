@@ -5524,7 +5524,6 @@ if [ -n "$NVS" ] && [ -n "$NVS2" ]; then
   api POST /api/nova "{\"act\":\"restore\",\"logId\":\"$NVL\"}" >/dev/null
   NVP=$(M "SELECT id FROM NovaPoint WHERE studentId='$NVS' AND source='STAR' LIMIT 1")
   check "G1: settings saved as a layer with a log; «put back» returns the old value; a wrong point is voided (kept, crossed out); the secretary cannot change settings" "$(M "SELECT JSON_EXTRACT(data,'\$.teacher.starsPerSession') FROM NovaSetting WHERE scope='COMPANY'")/$(api POST /api/nova "{\"act\":\"void\",\"pointId\":\"$NVP\"}" | jq_ "d['data']['voided']")/$(M "SELECT voidedAt IS NOT NULL FROM NovaPoint WHERE id='$NVP'")/$(secapi PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{}}' | jq_ "d['success']")" "1/1/1/False"
-  api PUT /api/platform/settings '{"modules":{"gamification":false}}' >/dev/null
   # G2 (22/12, docs/design-G2.md): challenges (auto reward when reached, family «we did it» → confirmed), who may make one, the groups race
   NVW=$(api POST /api/nova/challenges '{"ready":4,"scope":"COMPANY"}' | jq_ "d['data']['id']")
   NVF=$(api POST /api/nova/challenges '{"ready":5,"scope":"COMPANY"}' | jq_ "d['data']['id']")
@@ -5537,6 +5536,7 @@ if [ -n "$NVS" ] && [ -n "$NVS2" ]; then
   NVCAMP=$(M "SELECT campusId FROM ClassSection WHERE id='$NVGRP'")
   check "G2: the groups race lists groups (average per child), the secretary reads it, a parent cannot" "$(api GET "/api/nova/race?campusId=$NVCAMP" | jq_ "str(any(r['groupId']=='$NVGRP' for r in d['data']['rows']))")/$(secapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")/$(bpapi GET "/api/nova/race?campusId=$NVCAMP" | jq_ "d['success']")" "True/True/False"
   check "G2: teams this month cover every child of the group once" "$(api GET "/api/nova/teams?groupId=$NVGRP" | jq_ "len([m for t in d['data']['teams'] for m in t['members']])")" "$(M "SELECT COUNT(DISTINCT studentId) FROM StudentEnrollment WHERE classSectionId='$NVGRP' AND status='ACTIVE'")"
+  api PUT /api/platform/settings '{"modules":{"gamification":false}}' >/dev/null
   check "G1: switched off again = no card" "$(api GET "/api/nova/card?studentId=$NVS" | jq_ "d['data']")" "None"
 fi
 # N1 (22/12, docs/design-N1.md): Nova Daily — off = nothing; the library (draft → review → published, who may), the child's day without the key, server grading once a day, the streak
@@ -5576,6 +5576,24 @@ fi
 NDCS=$(M "SELECT cs.id FROM CurriculumSession cs JOIN CurriculumEdition e ON e.id=cs.editionId WHERE e.status='DRAFT' LIMIT 1")
 if [ -n "$NDCS" ]; then
   check "S1691: the mission story is saved in the curriculum editor (Arabic + English, 600 letters max)" "$(api PATCH /api/curriculum/sessions/$NDCS '{"missionAr":"الروبوت تاه — علّمه يمشي على الخط","missionEn":"The robot is lost"}' | jq_ "d['success']")/$(M "SELECT missionAr FROM CurriculumSession WHERE id='$NDCS'")/$(api PATCH /api/curriculum/sessions/$NDCS "{\"missionAr\":\"$(python -c "print('x'*601)")\"}" | jq_ "d['success']")" "True/الروبوت تاه — علّمه يمشي على الخط/False"
+fi
+# N3 (22/12, docs/design-N3.md): selling Nova Daily — off by default; a free week once per child; a plan = a normal invoice that opens it once paid; the child in a course plays free; the public puzzle
+if [ -n "${BGU:-}" ]; then
+  NSM="e2emem$(date +%s)"
+  M "INSERT INTO FamilyMember (id, guardianId, firstName, lastName, dateOfBirth, gender, createdAt, updatedAt) VALUES ('$NSM', '$BGU', 'جيمو', 'تجربة', '2018-03-01', 'MALE', NOW(), NOW())" >/dev/null
+  check "N3: selling off = no public puzzle and no free week; the child in a course is free (refused); the parent sees his children; staff cannot open the family side" "$(curl -s $B/api/public/daily | jq_ "d['data']")/$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"memberId\":\"$NSM\"}" | jq_ "d['error']['code']")/$(bpapi GET /api/daily/subscribe | jq_ "str(any(k['memberId']=='$NSM' for k in d['data']['kids']))")/$(api GET /api/daily/subscribe | jq_ "d['success']")" "None/NOT_SOLD/True/False"
+  api PUT /api/daily/sales '{"on":true,"trialDays":7,"prices":{"M1":120,"M3":0,"Y1":0},"siblingPct":25}' >/dev/null
+  NST=$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"memberId\":\"$NSM\"}")
+  NSS=$(echo "$NST" | jq_ "d['data']['studentId']")
+  check "N3: the free week makes the child a student (online, no group) for 7 days; a second free week is refused; he may play now; the CRM knows" "$([ -n "$NSS" ] && echo ok)/$(echo "$NST" | jq_ "d['data']['toDay']>d['data']['fromDay']")/$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"studentId\":\"$NSS\"}" | jq_ "d['error']['code']")/$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(M "SELECT COUNT(*)>0 FROM CrmContact WHERE guardianId='$BGU'")" "ok/True/ACTIVE/True/1"
+  M "UPDATE DailySub SET toDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 3 DAY),'%Y-%m-%d'), fromDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 9 DAY),'%Y-%m-%d') WHERE studentId='$NSS'" >/dev/null
+  NSB=$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}")
+  NSI=$(echo "$NSB" | jq_ "d['data']['invoiceId']")
+  check "N3: after the free week: an unsold plan is refused; a month = one invoice of 120 (TN-INV, no group) waiting; a second buy waits for it" "$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"Y1\"}" | jq_ "d['error']['code']")/$(M "SELECT CONCAT(ROUND(totalAmount),'/',LEFT(challanNumber,7),'/',IFNULL(classSectionId,'none')) FROM FeeInvoice WHERE id='$NSI'")/$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(bpapi POST /api/daily/subscribe "{\"act\":\"buy\",\"studentId\":\"$NSS\",\"plan\":\"M1\"}" | jq_ "d['error']['code']")" "NOT_SOLD/120/TN-INV-/none/False/WAITING"
+  pay "$NSI" 120 >/dev/null
+  check "N3: paid at the desk → the month opens (from today, one month); the manager's numbers count the free week and the paid one; a parent cannot read them" "$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(M "SELECT CONCAT(status,'/',kind) FROM DailySub WHERE invoiceId='$NSI'")/$(api GET /api/daily/sales | jq_ "str(d['data']['numbers']['trials']>=1)+'/'+str(d['data']['numbers']['paid']>=1)")/$(bpapi GET /api/daily/sales | jq_ "d['success']")" "True/ACTIVE/PAID/True/True/False"
+  check "N3: the public puzzle of the day (no account) is graded on the server and carries no answer key" "$(curl -s $B/api/public/daily | jq_ "str(bool(d['data']['gameId']))+'/'+str('\"odd\"' in json.dumps(d['data']))")/$(curl -s -X POST -H 'Content-Type: application/json' -d '{"answer":"7"}' $B/api/public/daily | jq_ "type(d['data']['correct']).__name__")" "True/False/bool"
+  api PUT /api/daily/sales '{"on":false}' >/dev/null
 fi
 api PUT /api/platform/settings '{"modules":{"novaDaily":false}}' >/dev/null
 # fix batch part د (22/12): the WhatsApp API outbox against a MOCK Meta server (the e2e app itself has no keys = switched off)

@@ -71,6 +71,6 @@ export function nextStatus(current: string, meta: string): WaStatus | null {
 export const phoneKey = (p: string) => p.replace(/\D/g, '').slice(-10)
 
 /** S1740: these events are «marketing» — they stop when the family wrote «إيقاف»; everything else (money, absence, times) always goes */
-export const MARKETING_EVENTS = new Set(['BIRTHDAY', 'NOVA_RANK', 'DAILY_REMIND', 'DAILY_MONTH', 'ONE_TO_ONE_OFFER', 'GIFT_COURSE', 'EVENT_INVITE', 'REFERRAL_UPDATE', 'COMMUNITY_WIN'])
+export const MARKETING_EVENTS = new Set(['BIRTHDAY', 'NOVA_RANK', 'DAILY_REMIND', 'DAILY_MONTH', 'DAILY_TRIAL_END', 'ONE_TO_ONE_OFFER', 'GIFT_COURSE', 'EVENT_INVITE', 'REFERRAL_UPDATE', 'COMMUNITY_WIN'])
 /** S1742: more families than this in one go → the queue sends them (perMinute), not all at once */
 export const BULK_FROM = 5
