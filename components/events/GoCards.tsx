@@ -30,6 +30,7 @@ const when = (g: Group) => g.slots.map((s) => `${dayName(s.dayOfWeek)} ${s.time}
 /** What really happened to the booking: many places confirm it first, and a child without a group is only in the queue. */
 function bookedText(b: Child['booked']) {
   if (!b) return L('In a group now 👏', 'بقى في جروب 👏')
+  if (!b.group && (b.status === 'REVIEW' || b.status === 'PLACEMENT')) return L('Your request arrived: the branch confirms it, then the waiting list', 'طلبكم وصل: الفرع بيأكّده وبعدها قايمة الانتظار')
   if (!b.group) return L('On the waiting list: we tell you when a time opens', 'في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح')
   if (b.status === 'REVIEW' || b.status === 'PLACEMENT') return L(`Your request arrived (${b.group}): the branch confirms it`, `طلبكم وصل (${b.group}): مستني تأكيد الفرع`)
   if (b.status === 'WAITING') return L(`On the waiting list of ${b.group}`, `في قايمة انتظار ${b.group}`)
@@ -47,7 +48,7 @@ export function GoCards() {
     mutationFn: (body: Record<string, unknown>) => fetchApi<unknown>('/api/guardian-portal/events/go', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r, b) => {
       done()
-      notify.success(b.action === 'CALL' ? L('We will call you soon', 'هنكلّمكم قريب') : b.action === 'BOOK' ? (b.groupId ? (Array.isArray(r) && r.some((x: { status?: string }) => x.status === 'HOLD') ? L('Booked: the invoice is in «My invoices». Pay it to keep the seat.', 'اتحجز: الفاتورة في «فواتيري». ادفعوها علشان المكان يفضل ليكم.') : L('We got your request: the branch confirms it and tells you.', 'وصلنا طلبكم: الفرع هيأكّده ويبلّغكم.')) : L('On the waiting list: we will tell you when a time opens.', 'اتسجّل في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح.')) : b.action === 'TRIAL' ? L('We will call you to book the trial session', 'هنكلّمكم نحجز الحصة التجريبية') : L('Thank you, we got it', 'شكرًا، وصلنا ردكم'))
+      notify.success(b.action === 'CALL' ? L('We will call you soon', 'هنكلّمكم قريب') : b.action === 'BOOK' ? (b.groupId ? (Array.isArray(r) && r.some((x: { status?: string }) => x.status === 'HOLD') ? L('Booked: the invoice is in «My invoices». Pay it to keep the seat.', 'اتحجز: الفاتورة في «فواتيري». ادفعوها علشان المكان يفضل ليكم.') : L('We got your request: the branch confirms it and tells you.', 'وصلنا طلبكم: الفرع هيأكّده ويبلّغكم.')) : Array.isArray(r) && r.some((x: { status?: string }) => x.status === 'WAITING') ? L('On the waiting list: we will tell you when a time opens.', 'اتسجّلتوا في قايمة الانتظار: هنبلّغكم أول ما ميعاد يفتح.') : L('We got your request: the branch confirms it, then the waiting list.', 'وصلنا طلبكم: الفرع هيأكّده وبعدها قايمة الانتظار.')) : b.action === 'TRIAL' ? L('We will call you to book the trial session', 'هنكلّمكم نحجز الحصة التجريبية') : L('Thank you, we got it', 'شكرًا، وصلنا ردكم'))
     },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -110,13 +111,13 @@ export function GoCards() {
                     {c.choices?.fit === 'OK' && !c.choices.groups.length && (
                       <div className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
                         {L('No group has a seat right now.', 'مفيش جروب فيه مكان دلوقتي.')}
-                        <Button size="sm" className="ms-2" disabled={act.isPending} onClick={() => act.mutate({ action: 'BOOK', ids: [c.id], groupId: null })}>{L('Put him on the waiting list', 'سجّلوه في قايمة الانتظار')}</Button>
+                        <Button size="sm" className="ms-2" disabled={act.isPending} onClick={() => act.mutate({ action: 'BOOK', ids: [c.id], groupId: null })}>{L('Join the waiting list', 'سجّلونا في قايمة الانتظار')}</Button>
                       </div>
                     )}
                     <div className="flex flex-wrap gap-2 pt-1">
                       {card.offer.kind === 'TRIAL' && !['NOT_SUITABLE', 'NO_COURSE'].includes(c.choices?.fit ?? '') && (c.trialAsked ? <span className="text-xs text-emerald-800">✅ {L('Trial asked: we will call you', 'طلبتوا الحصة التجريبية: هنكلّمكم')}</span>
                         : <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ action: 'TRIAL', id: c.id })}>🎯 {L('A free trial session first', 'حصة تجريبية الأول')}</Button>)}
-                      {c.choices?.fit === 'OK' && c.choices.groups.length > 0 && <Button size="sm" variant="ghost" disabled={act.isPending} onClick={async () => { if (await ask(L('No time suits? He is put on the waiting list of this level and we tell you when a new time opens.', 'مفيش ميعاد مناسب؟ هيتسجّل في قايمة انتظار المستوى ده وهنبلّغكم أول ما ميعاد جديد يفتح.'))) act.mutate({ action: 'BOOK', ids: [c.id], groupId: null }) }}>{L('No time suits', 'مفيش ميعاد مناسب')}</Button>}
+                      {c.choices?.fit === 'OK' && c.choices.groups.length > 0 && <Button size="sm" variant="ghost" disabled={act.isPending} onClick={async () => { if (await ask(L('No time suits? We put you on the waiting list of this level and tell you when a new time opens.', 'مفيش ميعاد مناسب؟ هنسجّلكم في قايمة انتظار المستوى ده وهنبلّغكم أول ما ميعاد جديد يفتح.'))) act.mutate({ action: 'BOOK', ids: [c.id], groupId: null }) }}>{L('No time suits', 'مفيش ميعاد مناسب')}</Button>}
                       <Button size="sm" variant="ghost" className="text-slate-500" onClick={() => setNo({ ids: [c.id], reasons: card.reasons })}>{L('No, thank you', 'لأ شكرًا')}</Button>
                     </div>
                   </>
