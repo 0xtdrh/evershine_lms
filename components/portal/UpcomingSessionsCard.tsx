@@ -16,7 +16,7 @@ import { sessionOfLabel } from '@/lib/groups/session-label'
 interface Row {
   groupId: string; group: string; course: string | null; date: string; time: string
   status: 'SCHEDULED' | 'NOT_STARTED' | 'CANCELLED' | 'HOLIDAY' | 'HELD' | 'MISSING'
-  sessionNumber: number | null; totalSessions: number; isExtra: boolean; cancelReason: string | null; mode?: 'BRANCH' | 'ONLINE' | 'RECORDED'
+  sessionNumber: number | null; totalSessions: number; isExtra: boolean; cancelReason: string | null; mode?: 'BRANCH' | 'ONLINE' | 'RECORDED'; bring?: { ar: string; en: string } | null
 }
 
 const time12 = (t: string, ar: boolean) => {
@@ -74,6 +74,7 @@ export function UpcomingSessionsCard({ studentId, action }: { studentId?: string
                 {r.sessionNumber && !off && <span className="text-slate-400">{sessionOfLabel(r.sessionNumber, r.totalSessions)}</span>}
                 {!off && action?.({ groupId: r.groupId, date: r.date, status: r.status })}
               </span>
+              {r.bring && !off && <p data-testid="upcoming-bring" className="basis-full text-xs text-slate-700">🎒 <span className="font-semibold">{L('Bring:', 'تجيب معاك:')}</span> {ar ? r.bring.ar : r.bring.en}</p>}
             </div>
           )
         })}

@@ -15,6 +15,16 @@ import { allowsCampus, loadPlaces, requestPlaces, type Who as PlaceWho } from '@
 import { WEEKDAY } from '@/lib/i18n/labels'
 import { feedbackNeedsCall, feedbackSummary, welcomeIcs, welcomeMessage, type FeedbackInput, type WelcomeCard } from './welcome'
 import { RegisterError, registerSettings } from './engine'
+import { bringFor, bringKey } from '@/lib/bring/engine'
+
+/** S2403: the child's first session = the group's next session in its cycle (held dates of this cycle + 1). */
+async function bringOfFirst(groupId: string) {
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { currentCycleStartDate: true, startDate: true } })
+  const from = g?.currentCycleStartDate ?? g?.startDate ?? null
+  const held = from ? (await prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT r.attendanceDate) AS n FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id = r.studentEnrollmentId WHERE e.classSectionId = ${groupId} AND r.attendanceDate >= ${from}`)[0]?.n ?? 0n : 0n
+  const no = Number(held) + 1
+  return (await bringFor([{ groupId, sessionInCycle: no }])).get(bringKey(groupId, no)) ?? null
+}
 
 const SHOWN = ['HOLD', 'CONFIRMED'] as const
 const DAY = 86_400_000
@@ -49,7 +59,8 @@ async function cardOf(b: BookingRow): Promise<WelcomeCard | null> {
     firstSession: next ? { date: next.date, time: next.time } : null,
     place: online ? null : { name: g.campus.name, address: g.campus.address || null, mapUrl: g.campus.mapUrl || null },
     onlineUrl: online ? g.onlineMeetingUrl ?? null : null,
-    bring: settings.texts.welcomeBring,
+    // S2403: the note of this group's next session (session > level > course > track), else the general sentence
+    bring: (next ? await bringOfFirst(b.classSectionId) : null) ?? settings.texts.welcomeBring,
     confirmed: b.status === 'CONFIRMED',
     recorded: g.kind === 'RECORDED',
   }

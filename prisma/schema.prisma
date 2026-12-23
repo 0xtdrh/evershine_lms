@@ -9449,3 +9449,21 @@ model NovaSeason {
 
   @@index([fromDate, toDate])
 }
+
+/// S2403 (owner 23/12): «what to bring» for a track, a course, a level or ONE session of a level (sessionNo = its number in
+/// the level, so it lives on through new curriculum versions). The most specific wins: session > level > course > track >
+/// the general register text `welcomeBring`. Plain ids (no FK). Pure rules lib/bring/rules.ts, engine lib/bring/engine.ts.
+model BringNote {
+  id          String   @id @default(cuid())
+  /// TRACK | COURSE | LEVEL | SESSION (SESSION: refId = the level id)
+  scope       String   @db.VarChar(8)
+  refId       String   @db.VarChar(40)
+  sessionNo   Int      @default(0)
+  textAr      String   @db.VarChar(300)
+  textEn      String   @default("") @db.VarChar(300)
+  updatedById String?  @db.VarChar(40)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([scope, refId, sessionNo])
+  @@index([refId])
+}
