@@ -3,7 +3,7 @@
 /** 2026-10-18 data health check — problems that cause wrong bills, missing lessons or lost parents, with links to fix. */
 
 import Link from 'next/link'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -34,6 +34,8 @@ export default function DataHealthPage() {
     queryFn: () => fetchApi<{ checks: Check[]; problems: number }>(desk ? `/api/data-health?desk=1${fresh.current ? '&fresh=1' : ''}` : '/api/data-health').finally(() => { fresh.current = false }),
     enabled: ready && (desk || can('audit_logs', 'read')),
   })
+  // S2131: the developer's link (#check-<key>) opens on that check once the list is there
+  useEffect(() => { if (!data) return; const h = window.location.hash.slice(1); if (h.startsWith('check-')) document.getElementById(h)?.scrollIntoView({ block: 'start' }) }, [data])
   if (role && !ready) return null
   if (!desk && !can('audit_logs', 'read')) return <AccessDenied title={L('Data health', 'صحة البيانات')} message={L("You don't have access to the data health check.", 'مالكش صلاحية على فحص البيانات.')} />
   return (
@@ -50,7 +52,7 @@ export default function DataHealthPage() {
           <p className={`text-sm font-semibold ${data.problems ? 'text-amber-700' : 'text-emerald-700'}`}>{data.problems ? L(`${data.problems} kinds of problems found`, `لقينا ${data.problems} نوع مشاكل`) : L('No problems found.', 'مفيش مشاكل.')}</p>
           <div className="space-y-3">
             {data.checks.map((c) => (
-              <Card key={c.key} className={c.count ? '' : 'opacity-70'}>
+              <Card key={c.key} id={`check-${c.key}`} className={`scroll-mt-20 ${c.count ? '' : 'opacity-70'}`}>
                 <CardContent className="space-y-2 pt-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     {c.count ? <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${SEV[c.severity][2]}`}>{ar ? SEV[c.severity][1] : SEV[c.severity][0]}</span> : <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
@@ -63,9 +65,9 @@ export default function DataHealthPage() {
                       <div className="flex flex-wrap gap-2">
                         {c.items.map((i) => <Link key={i.id} href={i.href} className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-50">{i.label}</Link>)}
                         {c.count > c.items.length && <span className="text-xs text-slate-500">{L(`+ ${c.count - c.items.length} more`, `+ ${c.count - c.items.length} كمان`)}</span>}
-                        {/* S27 (owner): one tap sends the problem rows to the developer, ready-made (no copy + paste). S2131 (23/12): links only, never children's / parents' names (the message leaves the system) */}
+                        {/* S27 (owner): one tap sends the problem rows to the developer, ready-made (no copy + paste). S2131 (23/12): the problem + count + ONE link to this check — never names or phone numbers (the message leaves the system) */}
                         {!desk && <a data-testid="health-send-dev" target="_blank" rel="noreferrer" className="ms-auto rounded-lg border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                          href={`https://wa.me/?text=${encodeURIComponent([`TechNova data health: ${c.en} (${c.count})`, ...c.items.map((i, n) => `${n + 1}. ${typeof window !== 'undefined' ? window.location.origin : ''}${i.href}`), c.count > c.items.length ? `+ ${c.count - c.items.length} more` : ''].filter(Boolean).join('\n'))}`}>
+                          href={`https://wa.me/?text=${encodeURIComponent([`TechNova data health: ${c.en} (${c.count})`, `${typeof window !== 'undefined' ? window.location.origin : ''}/dashboard/data-health#check-${c.key}`].filter(Boolean).join('\n'))}`}>
                           {L('Send to the developer', 'ابعت للمطوّر')}</a>}
                       </div>
                     </>
