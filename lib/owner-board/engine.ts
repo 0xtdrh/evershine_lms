@@ -6,6 +6,7 @@
  * Places follow the person: a branch manager sees his branch only, and never company profit (owner 2/12).
  * Pure rules: ./calc.ts. Server-only.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import type { Places } from '@/lib/places/rules'
@@ -103,14 +104,14 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
     const money = checkPermission(user.role as never, 'partner_finance' as never, 'read' as never)
     const owed = money ? (await (await import('@/lib/partners/statement-engine')).openBalances()).filter((b) => byPartner.has(b.partnerId) || places.all).reduce((s, b) => s + (b.rest > 0 ? b.rest : 0), 0) : null
     tiles.push(tile({ key: 'partners', en: 'Children at partners', ar: 'أطفال عند الشركاء', unit: 'count', value: total, prev: null, higherIsBetter: true,
-      subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${byPartner.size} شريك${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
+      subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${arCount(byPartner.size, AR_NOUN.partner)}${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
       details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
   }
 
   // S1331: what the events bring — guests of the last 90 days who became students
   const guests = await (await import('@/lib/events/guest-staff')).guestConversion(places.all ? null : places.campusIds)
   if (guests.guests) tiles.push(tile({ key: 'eventGuests', en: 'Event guests who registered (90 days)', ar: 'ضيوف الفعاليات اللي سجّلوا (90 يوم)', unit: 'count', value: guests.registered, prev: null, higherIsBetter: true,
-    subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${guests.guests} ضيف · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
+    subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${arCount(guests.guests, AR_NOUN.guest)} · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
 
   // S1289: the events of the last 90 days — what they left and how many children joined after them
   const ev = checkPermission(user.role as never, 'fees', 'read') ? await (await import('@/lib/events/money')).eventsTile(places) : null

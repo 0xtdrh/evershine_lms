@@ -28,6 +28,8 @@ export const AR_NOUN = {
   place: { one: 'مكان', two: 'مكانين', few: 'أماكن' },
   family: { one: 'عيلة', two: 'عيلتين', few: 'عائلات' },
   child: { one: 'طفل', two: 'طفلين', few: 'أطفال' },
+  partner: { one: 'شريك', two: 'شريكين', few: 'شركاء' },
+  guest: { one: 'ضيف', two: 'ضيفين', few: 'ضيوف' },
   term: { one: 'ترم', two: 'ترمين', few: 'ترمات' },
   classroom: { one: 'فصل', two: 'فصلين', few: 'فصول' },
   piece: { one: 'قطعة', two: 'قطعتين', few: 'قطع' },
