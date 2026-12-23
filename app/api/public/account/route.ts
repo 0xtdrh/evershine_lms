@@ -13,6 +13,7 @@ import { passwordProblem } from '@/lib/security/password-policy'
 import { YOUNG_SELF_AGE } from '@/lib/accounts/rules'
 import { prisma } from '@/lib/prisma'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { acceptOnSignup } from '@/lib/agreements/engine'
 
 export async function POST(request: NextRequest) {
   // Final test 14/11 (B05): typing mistakes used to count — 5 tries an hour per network, failed ones included, locked
@@ -37,6 +38,9 @@ export async function POST(request: NextRequest) {
   try {
     const r = await createAccount(v)
     await countHit(`account-signup:ip:${ip}`)
+    // owner 23/12: the «I agree» tick on the sign-up page is the acceptance of the policies (once; the gate will not ask again)
+    const made = await prisma.user.findUnique({ where: { id: r.userId }, select: { role: true } })
+    if (made) await acceptOnSignup(r.userId, made.role, ip, request.headers.get('user-agent'))
     // 6-4: a new family account opens (or updates) its CRM file
     try {
       const cid = await (await import('@/lib/crm/engine')).touchContact({ kind: v.who === 'SELF' ? 'STUDENT' : 'FAMILY', name: `${v.firstName} ${v.lastName}`, phone: r.phone, email: v.email || null, guardianId: r.guardianId, source: v.partnerCode ? 'PARTNER' : 'SIGNUP', event: { kind: 'FORM', refType: 'SIGNUP', refId: r.guardianId } })

@@ -59,6 +59,19 @@ export async function acceptAgreement(input: { agreementId: string; version: num
   return { ok: true }
 }
 
+/** owner 23/12: the sign-up tick IS the acceptance — record the current version of every active, mandatory agreement of the
+ *  new account's audience, so the gate does not ask the family again. Never throws (the account is already made). */
+export async function acceptOnSignup(userId: string, role: string, ip?: string | null, userAgent?: string | null) {
+  try {
+    const audience = audienceOf(role)
+    if (!audience) return 0
+    const list = await prisma.agreement.findMany({ where: { audience, isActive: true, mandatory: true }, select: { id: true, version: true } })
+    if (!list.length) return 0
+    const r = await prisma.agreementAcceptance.createMany({ data: list.map((a) => ({ agreementId: a.id, version: a.version, userId, ip: ip?.slice(0, 64) ?? null, userAgent: userAgent?.slice(0, 300) ?? null })), skipDuplicates: true })
+    return r.count
+  } catch (e) { console.warn('[AGREE_SIGNUP]', e); return 0 }
+}
+
 /** Who accepted the current version and who has not (staff report). */
 export async function agreementStatus(agreementId: string) {
   const a = await prisma.agreement.findUnique({ where: { id: agreementId } })
@@ -82,6 +95,13 @@ export async function agreementStatus(agreementId: string) {
 }
 
 const DRAFTS: { key: string; audience: AgreementAudience; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; sortOrder: number; isPublic?: boolean }[] = [
+  // owner 23/12: ONE usage policy (terms + privacy + photos) that every parent accepts once (sign-up tick or the gate).
+  {
+    key: 'usage-policy', audience: 'PARENT', sortOrder: 0, isPublic: true,
+    titleEn: 'Terms of use and privacy', titleAr: 'شروط الاستخدام والخصوصية',
+    bodyEn: 'DRAFT — to be reviewed by a lawyer before switching on. This file puts the terms, privacy and photos in ONE place: if you switch it on, you do not need «Terms and conditions» or «Privacy policy» on their own (delete this line before switching on).\n\n1. About: TechNova provides STEM, robotics and programming courses for children and young people at its branches, at partner places and online.\n2. Account and registration: the parent registers the child and is responsible for correct data, paying the fees and keeping the account password secret.\n3. Groups, fees and attendance: each group shows its times, fee and rules before joining. Fees are paid in advance as shown on each invoice, an absence counts as a used session, and refunds follow the published refund policy.\n4. Data and privacy: we collect only the data needed to teach your child and run the service (names, contact details, attendance, results, payments). It is stored securely, seen only by TechNova staff who need it, never sold, and shared only with the service providers we use (hosting, payments, messaging). You can ask to see or correct your data at any time (Egypt Personal Data Protection Law No. 151 of 2020).\n5. Photos and videos: TechNova photographs and films the sessions, activities and events your child takes part in, and uses them for:\n   a. internal follow-up of teaching quality;\n   b. sending them to the parent about their own child (reports, passport, the child\'s work);\n   c. TechNova marketing (website, social media, printed material).\n   If you do not want your child shown in marketing (c), tell the branch: it is marked on your child\'s file and respected everywhere, and it does not affect the teaching or your account.\n6. Behaviour and safety: children must respect instructors, staff and classmates and take care of the equipment. Serious or repeated misbehaviour may lead to suspension.\n7. Changes: TechNova may change the instructor, time or place when needed and will tell you in the portal. If these terms change, the new version is shown for you to accept.',
+    bodyAr: 'مسودة — يراجعها محامٍ قبل التشغيل. الملف ده بيجمع الشروط والخصوصية والتصوير في مكان واحد: لو شغّلته، مش محتاج تشغّل «الشروط والأحكام» ولا «سياسة الخصوصية» لوحدهم (امسح السطر ده قبل التشغيل).\n\n١. عن الخدمة: تقدم TechNova كورسات STEM وروبوتيكس وبرمجة للأطفال والشباب في فروعها وأماكن شركائها وأونلاين.\n٢. الحساب والتسجيل: ولي الأمر هو اللي بيسجّل الطفل، وهو المسؤول عن صحة البيانات ودفع الرسوم وعن سرّية باسورد الحساب.\n٣. الجروبات والرسوم والحضور: لكل جروب مواعيده ورسومه وقواعده وبتظهر قبل الانضمام. الرسوم بتتدفع مقدمًا كما في كل فاتورة، والغياب بيتحسب من الحصص، والاسترداد حسب سياسة الاسترداد المنشورة.\n٤. البيانات والخصوصية: بنجمع البيانات اللازمة لتعليم طفلك وتشغيل الخدمة بس (الأسماء، والتواصل، والحضور، والنتائج، والمدفوعات). البيانات محفوظة بأمان، وما بيشوفهاش غير موظفين TechNova المحتاجين لها، وما بتتباعش أبدًا، وبتتشارك بس مع مقدمي الخدمات اللي بنستخدمهم (الاستضافة والدفع والرسائل). تقدر تطلب تشوف بياناتك أو تصححها في أي وقت (قانون حماية البيانات الشخصية رقم 151 لسنة 2020).\n٥. التصوير: TechNova بتصوّر الحصص والأنشطة والفعاليات اللي طفلك بيشارك فيها صورًا وفيديو، وبتستخدمها في:\n   أ. المتابعة الداخلية لجودة التعليم.\n   ب. إرسالها لولي الأمر عن طفله (التقارير، والجواز، وأعمال الطفل).\n   ج. تسويق TechNova (الموقع، ووسائل التواصل الاجتماعي، والمطبوعات).\n   لو مش عايز طفلك يظهر في التسويق (ج)، بلّغ الفرع: بيتسجّل على ملف طفلك وبيتحترم في كل مكان، ومش بيأثر على تعليمه ولا حسابك.\n٦. السلوك والأمان: لازم الأطفال يحترموا المدربين والموظفين وزمايلهم ويحافظوا على الأدوات. السلوك السيئ الخطير أو المتكرر ممكن يؤدي للإيقاف.\n٧. التغييرات: ممكن TechNova تغيّر المدرب أو المعاد أو المكان عند الحاجة وهتبلغك من البوابة. ولو الشروط دي اتغيّرت، هتظهرلك النسخة الجديدة توافق عليها.',
+  },
   {
     key: 'parent-rules', audience: 'PARENT', sortOrder: 1,
     titleEn: 'TechNova rules for parents', titleAr: 'قواعد TechNova لأولياء الأمور',

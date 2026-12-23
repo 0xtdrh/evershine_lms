@@ -1169,7 +1169,7 @@ echo "== 29. foundations: platform switches, language, agreements, marketing fla
 check "platform settings readable by any staff (modules start OFF, agreements ON, Arabic by default)" "$(secapi GET /api/platform/settings | jq_ "(d['data']['modules']['lms'], d['data']['modules']['agreements'], d['data']['language']['portal'])")" "(False, True, 'ar')"
 check "secretary cannot change platform settings" "$(secapi PUT /api/platform/settings '{"modules":{"lms":true}}' | jq_ "d['success']")" "False"
 check "admin switches LMS on and portal language to Arabic" "$(api PUT /api/platform/settings '{"modules":{"lms":true},"language":{"staff":"en","portal":"ar"}}' | jq_ "(d['data']['modules']['lms'], d['data']['language']['portal'])")" "(True, 'ar')"
-check "agreements: 9 draft texts created switched off" "$(api GET /api/agreements | jq_ "(len(d['data']), any(a['isActive'] for a in d['data']))")" "(9, False)"
+check "agreements: 10 draft texts created switched off" "$(api GET /api/agreements | jq_ "(len(d['data']), any(a['isActive'] for a in d['data']))")" "(10, False)"
 AWJ=$(mktemp); login_as 01066660099 Wallet2026A "$AWJ" >/dev/null
 apend() { curl -s -b "$AWJ" "$B/api/agreements/pending"; }
 check "nothing to accept while every agreement is off" "$(apend | jq_ "len(d['data'])")" "0"
@@ -2085,7 +2085,7 @@ check "a person who does not have the place gets nothing from it" "$(secapi GET 
 check "partner report for the nursery: 1 session held, 1 cancelled, 20 children" "$(api GET "/api/partners/$PNU/report?from=$(D -1)&to=$(D 0)" | jq_ "(d['data']['totals']['sessionsHeld'], d['data']['totals']['sessionsCancelled'], d['data']['totals']['students'])")" "(1, 1, 20)"
 check "Excel: partners list downloads; statements need partner money access" "$(curl -s -o /dev/null -w '%{http_code}|%{content_type}' -b "$JAR" "$B/api/partners/export?kind=partners" | cut -c1-40)/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" "$B/api/partners/export?kind=statements")" "200|application/vnd.openxmlformats-offic/403"
 echo "== 49. Rules & policies: policy drafts, public pages, group rules (automatic + written on 4 levels), parent must accept"
-check "4 more policy drafts (terms, refund, attendance, payment) — 9 in all" "$(api GET /api/agreements | jq_ "(len(d['data']), sorted(a['key'] for a in d['data'] if a['key'] in ('terms','refund-policy','attendance-policy','payment-policy')))")" "(9, ['attendance-policy', 'payment-policy', 'refund-policy', 'terms'])"
+check "4 more policy drafts (terms, refund, attendance, payment) — 10 in all with the usage policy" "$(api GET /api/agreements | jq_ "(len(d['data']), sorted(a['key'] for a in d['data'] if a['key'] in ('terms','refund-policy','attendance-policy','payment-policy')))")" "(10, ['attendance-policy', 'payment-policy', 'refund-policy', 'terms'])"
 TRM=$(M "SELECT id FROM Agreement WHERE \`key\`='terms'")
 check "no public policy while they are switched off" "$(curl -s $B/api/public/policies | jq_ "len(d['data'])")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/public/policies/terms)" "0/404"
 api PATCH /api/agreements/$TRM '{"isActive":true,"isPublic":true}' >/dev/null
@@ -5994,6 +5994,16 @@ SA() { curl -s -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: 
 check "a student of 10 signs up alone; the secretary gets a task to call; a 15-year-old too (no task)" "$(SA 01277771701 "$(( $(cairo +%Y) - 10 ))-03-03" 10.0.201.1 Tenyear | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.phone='01277771701' AND t.title LIKE '%% عمل حساب لوحده%'")/$(SA 01277771702 "$(( $(cairo +%Y) - 15 ))-03-03" 10.0.201.2 Fifteen | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM CrmTask t JOIN CrmContact c ON c.id=t.contactId WHERE c.phone='01277771702' AND t.title LIKE '%% عمل حساب لوحده%'")" "True/1/True/0"
 curl -s -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: 10.0.201.10" -d '{"who":"PARENT","firstName":"Fammom","lastName":"Other","phone":"01277771704","password":"MomPass2026","governorate":"red-sea","city":"hurghada","agree":true}' $B/api/public/account >/dev/null
 OJ=$(mktemp); login_jar 01277771704 MomPass2026 "$OJ" 10.0.201.11
+# S2401 (owner 23/12): ONE usage policy (terms + privacy + photos), accepted once — the sign-up tick is the acceptance
+UP=$(M "SELECT id FROM Agreement WHERE \`key\`='usage-policy'")
+check "S2401: the usage policy draft is there: public, mandatory, switched off, with the photos clause" "$(M "SELECT CONCAT(isPublic,'/',mandatory,'/',isActive,'/',bodyAr LIKE '%التصوير%') FROM Agreement WHERE id='$UP'")" "1/1/0/1"
+api PATCH /api/agreements/$UP '{"isActive":true}' >/dev/null
+check "S2401: switched on → on the public policies page" "$(curl -s $B/api/public/policies | jq_ "'usage-policy' in [p['key'] for p in d['data']]")" "True"
+curl -s -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: 10.0.201.20" -H "User-Agent: e2e-signup-S2401" -d '{"who":"PARENT","firstName":"Policy","lastName":"Mom","phone":"01277771799","password":"MomPass2026","governorate":"red-sea","city":"hurghada","agree":true}' $B/api/public/account >/dev/null
+UPJ=$(mktemp); login_jar 01277771799 MomPass2026 "$UPJ" 10.0.201.21
+check "S2401: a family that ticked «I agree» on sign-up is not asked again (proof: version + device stored)" "$(curl -s -b "$UPJ" $B/api/agreements/pending | jq_ "len(d['data'])")/$(M "SELECT CONCAT(a.version,'/',a.userAgent) FROM AgreementAcceptance a JOIN Guardian g ON g.userId=a.userId WHERE g.phoneNumber='01277771799' AND a.agreementId='$UP'")" "0/1/e2e-signup-S2401"
+check "S2401: a family made before it must accept it once (blocking)" "$(curl -s -b "$OJ" $B/api/agreements/pending | jq_ "[(a['key'], a['blocking']) for a in d['data']]")" "[('usage-policy', True)]"
+api PATCH /api/agreements/$UP '{"isActive":false}' >/dev/null; rm -f "$UPJ"
 login_jar 01033344455 famPass2026 "$FJ4" 10.0.201.12 # a fresh sign-in: earlier sections may end this family's session
 FAM4=$(f4 GET /api/guardian-portal/family)
 UKEY=$(echo "$FAM4" | jq_ "[p['key'] for p in d['data']['people'] if p.get('username')][0]")
