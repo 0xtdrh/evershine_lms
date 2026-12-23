@@ -237,7 +237,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
   }
   // S2116 (23/12): a TechNova branch with no WhatsApp mobile — families' «WhatsApp the branch» buttons are hidden (it falls back to the landline)
   {
-    const rows = await prisma.campus.findMany({ where: { isActive: true, kind: 'MAIN', ...campusWhere(p) }, select: { id: true, name: true, whatsapp: true } })
+    const rows = await prisma.campus.findMany({ where: { AND: [{ isActive: true, kind: 'MAIN' }, campusWhere(p, 'id')] }, select: { id: true, name: true, whatsapp: true } })
     const bad = rows.filter((c) => !/^01[0125]\d{8}$/.test((c.whatsapp ?? '').replace(/[\s-]/g, '').replace(/^\+?20/, '0')))
     add({ key: 'branchNoWhatsapp', severity: 'MEDIUM', en: 'Branches without a WhatsApp mobile number', ar: 'فروع من غير رقم موبايل واتساب', fixEn: 'Open the branch and add its WhatsApp mobile (families see a «WhatsApp the branch» button only then).', fixAr: 'افتح الفرع وضيف موبايل الواتساب بتاعه (زرار «واتساب الفرع» عند الأهالي مش بيظهر غير كده).' }, bad.length, bad.slice(0, SAMPLE).map((c) => ({ id: c.id, label: c.name, href: `/dashboard/campuses/${c.id}` })))
   }
