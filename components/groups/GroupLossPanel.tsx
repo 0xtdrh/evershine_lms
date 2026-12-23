@@ -41,7 +41,7 @@ export function GroupLossPanel({ groupId, compact = false }: { groupId: string; 
   const [students, setStudents] = useState('')
   const [price, setPrice] = useState('')
   const qs = new URLSearchParams({ ...(students ? { students } : {}), ...(price ? { price } : {}) }).toString()
-  const { data } = useQuery({ queryKey: ['group-loss', groupId, qs], queryFn: () => fetchApi<Loss>(`/api/groups/${groupId}/loss${qs ? `?${qs}` : ''}`), retry: false })
+  const { data } = useQuery({ queryKey: ['group-loss', groupId, qs], queryFn: () => fetchApi<Loss>(`/api/groups/${groupId}/loss${qs ? `?${qs}` : ''}`), retry: false, placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === groupId ? prev : undefined) })
   if (!data) return null
   const bad = data.flag === 'LOSS' || data.flag === 'LOW'
   if (compact) return bad && !data.override ? (
