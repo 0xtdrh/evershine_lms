@@ -11,6 +11,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { STATUS_NAMES, statusName } from '@/lib/i18n/status'
+import { roleName } from '@/lib/i18n/roles'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent } from '@/components/ui/card'
@@ -116,7 +117,7 @@ export default function AuditPage() {
                   <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${a[2]}`}>{ar ? a[1] : a[0]}</span>
                   <span className="font-semibold text-slate-800">{ar ? TYPE_AR[r.entityType] ?? r.entityType : r.entityType}</span>
                   {href ? <Link href={href} className="text-xs text-indigo-600 hover:underline">{L('open', 'افتح')}</Link> : r.entityId ? <span className="font-mono text-[11px] text-slate-400">{r.entityId}</span> : null}
-                  <span className="ms-auto text-xs text-slate-500">{r.who}{r.whoRole ? ` · ${r.whoRole}` : ''} · {fmt(r.at)}</span>
+                  <span className="ms-auto text-xs text-slate-500">{r.who}{r.whoRole ? ` · ${roleName(r.whoRole, locale === 'ar' ? 'ar' : 'en')}` : ''} · {fmt(r.at)}</span>
                 </div>
                 {c.changed && (
                   <ul className="space-y-0.5 text-xs">
