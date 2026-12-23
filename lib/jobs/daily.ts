@@ -110,6 +110,9 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('staffFile', async () => (await import('@/lib/staff/hr-engine')).staffFileDailyJob())
   await step('work', async () => (await import('@/lib/work/engine')).workDailyJob())
   await step('learningFollowUp', async () => (await import('@/lib/followup/engine')).followUpSweep())
+  // S1720 / S1725 (owner 21/12): each group's loss check (before the automatic tasks, which read it) + the monthly «record the expenses»
+  await step('groupLoss', async () => (await import('@/lib/loss/engine')).lossSweep())
+  await step('branchExpenses', async () => (await import('@/lib/loss/engine')).expensesReminderJob())
   await step('workAuto', async () => (await import('@/lib/work/auto-engine')).autoTasksSweep())
   await step('workReminders', async () => (await import('@/lib/work/extras-engine')).remindersJob())
   await step('workWeekly', async () => (await import('@/lib/work/extras-engine')).weeklySummary())
@@ -164,5 +167,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('monthClose', async () => (await import('@/lib/month-close/engine')).autoCloseLastMonth())
   // S1 (owner 7/12): the money rules every night; any broken rule → a security alert to every Super Admin
   await step('moneyCheck', async () => (await import('@/lib/health/money-check')).nightlyMoneyCheck())
+  // S2433 (owner 24/12): LAST — the notifications set to «the owner gets a summary only» go out as ONE summary
+  await step('ownerDigest', async () => (await import('@/lib/notifications/recipients')).ownerDigestJob())
   return out
 }

@@ -37,6 +37,9 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'TODAY_REQUESTS', when: 'DAILY', role: 'SECRETARY', hours: 6, priority: 'NORMAL', en: 'Answer today’s family requests', ar: 'رد على طلبات العائلات النهارده', href: '/dashboard/student-requests' },
   // S160 / S171 — made by what happens in the system
   { key: 'GROUP_BELOW_MIN', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'A group close to its start still misses students', ar: 'جروب قرّب ميعاده وناقصه طلاب', href: '/dashboard/groups' },
+  // S1720 / S1725 (owner 21/12): a group under its break-even (lib/loss) · a branch with no expenses for last month
+  { key: 'GROUP_LOSS', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 48, priority: 'HIGH', en: 'A group may lose money — add students, merge or decide', ar: 'جروب ممكن يخسر — زوّد طلاب، ادمج أو قرّر', href: '/dashboard/groups' },
+  { key: 'BRANCH_EXPENSES', when: 'EVENT', role: 'ACCOUNTANT', hours: 72, priority: 'NORMAL', en: 'Record the branch expenses of last month', ar: 'سجّل مصاريف الفرع للشهر اللي فات', href: '/dashboard/accountant/expenses' },
   { key: 'GROUP_SHRANK', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 48, priority: 'NORMAL', en: 'A running group lost students — merge or go on?', ar: 'جروب شغال الطلاب قلّوا فيه — ندمج ولا نكمّل؟', href: '/dashboard/groups' },
   { key: 'EVENT_GUEST', when: 'EVENT', role: 'SECRETARY', hours: 8, priority: 'HIGH', en: 'An event guest finished the gift or asked for a trial — call the family', ar: 'ضيف فعالية خلّص الهدية أو طلب تجربة — كلّم العيلة', href: '/dashboard/events?when=guests' },
   { key: 'RENEWAL_NO', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A family said «not continuing» — call them', ar: 'عيلة قالت «مش مكمّلين» — كلّمها', href: '/dashboard/renewals' },

@@ -108,6 +108,12 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
   }
 
+  // S1724 (owner 21/12): groups that may lose money NOW (the daily loss check, lib/loss) — counts only, so a branch manager sees it too
+  const risk = await (await import('@/lib/loss/engine')).riskGroups(places).catch(() => [])
+  tiles.push(tile({ key: 'groupsLosing', en: 'Groups that may lose', ar: 'جروبات في خطر', unit: 'count', value: risk.length, prev: null, higherIsBetter: false, badAbove: 0,
+    subEn: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} red · ${risk.filter((r) => r.flag === 'LOW').length} yellow` : 'every group covers its costs', subAr: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} أحمر · ${risk.filter((r) => r.flag === 'LOW').length} أصفر` : 'كل الجروبات بتغطي تكلفتها',
+    details: risk.slice(0, 5).map((r) => ({ en: r.name, ar: r.name, value: r.breakEven != null ? `${r.students}/${r.breakEven}` : `${r.students}` })), href: '/dashboard/profitability#risk' }))
+
   // S1331: what the events bring — guests of the last 90 days who became students
   const guests = await (await import('@/lib/events/guest-staff')).guestConversion(places.all ? null : places.campusIds)
   if (guests.guests) tiles.push(tile({ key: 'eventGuests', en: 'Event guests who registered (90 days)', ar: 'ضيوف الفعاليات اللي سجّلوا (90 يوم)', unit: 'count', value: guests.registered, prev: null, higherIsBetter: true,

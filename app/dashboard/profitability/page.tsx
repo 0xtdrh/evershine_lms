@@ -18,7 +18,7 @@ import { MonthInput, monthName } from '@/components/ui/month-input'
 import { cairoToday } from '@/lib/dates/cairo'
 
 type Row = { key: string; label: string; branch: string | null; kind?: string; count: number; income: number; costs: number; profit: number; margin: number | null; perStudent: number | null; perSession: number | null; breakEven: number | null; flag: 'LOSS' | 'LOW' | 'OK'; lines: Line[]; students: number; sessions: number; hours: number; pricePerStudent: number | null }
-type Settings = { methods: { branch: Basis; company: Basis }; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number }
+type Settings = { methods: { branch: Basis; company: Basis }; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number; lossAlerts?: boolean; expensesReminderDay?: number }
 type Basis = 'HOURS' | 'INCOME' | 'STUDENTS'
 type Data = {
   month: string; dim: string; companyMoney: boolean; canEdit: boolean; settings: Settings | null
@@ -83,6 +83,8 @@ export default function ProfitabilityPage() {
         <a href={`/api/profitability${qs}&format=xlsx`} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Download className="h-4 w-4" /> Excel</a></>}
         {data?.canEdit && <button type="button" onClick={() => setShowSettings((v) => !v)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700"><Settings2 className="h-4 w-4" /> {L('How costs are split', 'طريقة توزيع المصاريف')}</button>}
       </div>
+
+      {!cap && <RiskNow />}
 
       {showSettings && data?.settings && <SettingsCard s={data.settings} onSaved={() => { setShowSettings(false); qc.invalidateQueries({ queryKey: ['profitability'] }) }} />}
 
@@ -253,6 +255,13 @@ function SettingsCard({ s, onSaved }: { s: Settings; onSaved: () => void }) {
           <button key={c.id} type="button" onClick={() => setV({ ...v, companyCategoryKeys: toggle(v.companyCategoryKeys, c.key) })} className={`min-h-9 rounded-full border px-3 text-xs ${v.companyCategoryKeys.includes(c.key) ? 'border-indigo-700 bg-indigo-700 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{L(c.nameEn, c.nameAr)}</button>
         ))}</div>
       </div>
+      <div className="grid gap-2 sm:grid-cols-2" data-testid="loss-settings">
+        <label className="flex min-h-10 items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-indigo-700" checked={v.lossAlerts !== false} onChange={(e) => setV({ ...v, lossAlerts: e.target.checked })} />
+          <span>{L('Warn when a group will lose (daily check, «open it anyway» with a manager)', 'نبّه لما جروب هيخسر (فحص يومي، و«افتحه برضه» بموافقة المدير)')}</span></label>
+        <label className="space-y-1"><span className="text-xs text-slate-600">{L('Remind to record the branch expenses on day', 'فكّر بتسجيل مصاريف الفرع يوم')}</span>
+          <input type="number" min={1} max={28} value={v.expensesReminderDay ?? 3} onChange={(e) => setV({ ...v, expensesReminderDay: Math.min(28, Math.max(1, Number(e.target.value) || 3)) })} className="min-h-10 w-full rounded-xl border border-slate-200 px-2" /></label>
+      </div>
+      <p className="text-xs text-slate-500">{L('Who gets the warning: Settings → Notifications → «Group may lose money» (default: the owner + the branch manager).', 'مين يستلم التنبيه: الإعدادات ← الإشعارات ← «جروب ممكن يخسر» (الافتراضي: المالك + مدير الفرع).')} <a href="/dashboard/admin/notifications" className="font-semibold text-indigo-700 underline">{L('Open', 'افتح')}</a></p>
       <p className="text-xs text-slate-500">{L('Instructor pay and partner shares always go on their own group. A branch cost with no group that month goes to the company.', 'أجر المدرب ونصيب الشريك دايماً على الجروب نفسه. مصاريف فرع مالوش جروبات الشهر ده بتروح على الشركة.')}</p>
       <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className="min-h-10 rounded-xl bg-indigo-700 px-4 text-sm font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>
     </section>
@@ -320,5 +329,26 @@ function CapacityView({ lang }: { lang: 'en' | 'ar' }) {
         </section>
       ))}
     </div>
+  )
+}
+
+type Risk = { groups: { id: string; name: string; flag: 'LOSS' | 'LOW'; students: number; breakEven: number | null }[] }
+/** S1720 / S1724 (owner 21/12): the groups red / yellow NOW (daily check) — before the month ends, not after it. */
+function RiskNow() {
+  const { data } = useQuery({ queryKey: ['profit-risk'], queryFn: () => fetchApi<Risk>('/api/profitability/risk'), retry: false })
+  if (!data?.groups.length) return null
+  return (
+    <section id="risk" className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50/60 p-3 text-sm" data-testid="profit-risk">
+      <h2 className="font-bold text-rose-900">{L(`Groups that may lose now (${data.groups.length})`, `جروبات ممكن تخسر دلوقتي (${data.groups.length})`)}</h2>
+      <ul className="divide-y divide-rose-100">
+        {data.groups.slice(0, 20).map((g) => (
+          <li key={g.id} className="flex items-center gap-2 py-1.5">
+            <span>{g.flag === 'LOSS' ? '🔴' : '🟡'}</span>
+            <a href={`/dashboard/groups?group=${g.id}`} className="min-w-0 flex-1 truncate font-medium text-slate-800 underline">{g.name}</a>
+            <span className="text-xs text-slate-600">{g.breakEven != null ? L(`${g.students} of ${g.breakEven} needed`, `${g.students} من ${g.breakEven} مطلوبين`) : L(`${g.students} · no number covers it`, `${g.students} · مفيش عدد يغطيه`)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

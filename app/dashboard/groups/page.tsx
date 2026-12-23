@@ -44,6 +44,7 @@ import type { GroupApplies } from '@/lib/groups/applies'
 import { TransferStudentDialog } from '@/components/groups/TransferStudentDialog'
 import { GroupCapacityPanel, type Seats, type WaitingRow } from '@/components/groups/GroupCapacityPanel'
 import { GroupPricePanel } from '@/components/groups/GroupPricePanel'
+import { GroupLossPanel } from '@/components/groups/GroupLossPanel'
 import { GroupRulesPanel } from '@/components/rules/GroupRulesPanel'
 import { GroupCurriculumPicker } from '@/components/groups/GroupCurriculumPicker'
 import { GroupSessionModePanel } from '@/components/groups/GroupSessionModePanel'
@@ -177,6 +178,8 @@ export default function GroupsPage() {
   })
   const canMoveStudents = !!myPerms?.permissions?.group_transfers?.includes('create')
   const canEditGroups = !!myPerms?.permissions?.class_sections?.includes('update')
+  // S1719 (owner 21/12): «the group will lose» — people who see the profitability page (a branch manager sees counts only)
+  const seesProfit = !!myPerms?.permissions?.business_growth?.includes('read')
   // owner 15/12: the secretary may add a student to a group (group_students) without editing the group itself
   const canAddStudents = canEditGroups || !!myPerms?.permissions?.group_students?.includes('create')
   const canEditPrice = !!myPerms?.permissions?.fees?.includes('update')
@@ -915,6 +918,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </TabsList>
 
                 <TabsContent value="students" className="space-y-4 pt-3">
+                  {seesProfit && detail.level && detail.status === 'ACTIVE' ? <GroupLossPanel key={`loss-line-${detail.id}`} groupId={detail.id} compact /> : null}
                   {applies?.awaiting && myPerms?.permissions?.group_entry?.includes('read') ? <GroupAwaitingPanel key={`await-${detail.id}`} groupId={detail.id} canApprove={!!myPerms?.permissions?.group_entry?.includes('approve')} /> : null}
               <div>
                 <p className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-1.5">
@@ -1075,6 +1079,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                       partnerPlace={applies ? applies.partnerPlace : true}
                     />
                   )}
+                  {seesProfit && detail.level && detail.status === 'ACTIVE' ? <GroupLossPanel key={`loss-${detail.id}`} groupId={detail.id} /> : null}
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setFinancialsOpen(true)}>
                     <Wallet className="w-3.5 h-3.5" /> {L('Open the group financials', 'افتح حسابات الجروب')}
                   </Button>

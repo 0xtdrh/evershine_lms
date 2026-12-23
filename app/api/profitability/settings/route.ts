@@ -16,6 +16,9 @@ const schema = z.object({
   companyCampusIds: z.array(z.string().max(40)).max(50),
   companyCategoryKeys: z.array(z.string().max(40)).max(50),
   defaultSessionMinutes: z.number().int().min(15).max(600),
+  // S1720 / S1725: an old screen that does not send them keeps what was saved
+  lossAlerts: z.boolean().optional(),
+  expensesReminderDay: z.number().int().min(1).max(28).optional(),
 })
 
 export async function GET() {
@@ -34,6 +37,7 @@ export async function PUT(request: NextRequest) {
   if (!(await loadPlaces({ id: session.user.id, role })).all) return errors.forbidden()
   const p = schema.safeParse(await request.json().catch(() => null))
   if (!p.success) return errors.badRequest('Bad settings')
-  await saveProfitSettings(p.data as ProfitSettings, session.user.id)
+  const was = await profitSettings()
+  await saveProfitSettings({ ...p.data, lossAlerts: p.data.lossAlerts ?? was.lossAlerts, expensesReminderDay: p.data.expensesReminderDay ?? was.expensesReminderDay } as ProfitSettings, session.user.id)
   return successResponse(await profitSettings())
 }

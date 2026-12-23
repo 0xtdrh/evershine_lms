@@ -9645,4 +9645,46 @@ model InvCountLine {
 
   @@unique([countId, itemId, unitId])
   @@index([countId])
+
+/// S1720 / S2464 (owner 21/12 + 24/12, docs/design-loss-alert.md): the last loss check of each group — the colour now
+/// (LOSS < 0 · LOW under the low-margin % · OK), what was last alerted (so the daily check tells people only when it gets
+/// worse) and «open it anyway» (who, when, why, at how many students). Plain ids (no FK). Pure rules lib/loss/rules.ts.
+model GroupLossCheck {
+  id              String    @id @default(cuid())
+  classSectionId  String    @unique @db.VarChar(40)
+  campusId        String?   @db.VarChar(40)
+  /// LOSS | LOW | OK | NONE (no price / not enough to tell)
+  flag            String    @db.VarChar(6)
+  students        Int       @default(0)
+  breakEven       Int?
+  healthyAt       Int?
+  profit          Float?
+  margin          Float?
+  checkedAt       DateTime  @default(now())
+  alertedFlag     String?   @db.VarChar(6)
+  alertedStudents Int?
+  alertedAt       DateTime?
+  overrideById    String?   @db.VarChar(40)
+  overrideAt      DateTime?
+  overrideReason  String?   @db.VarChar(300)
+  overrideStudents Int?
+  updatedAt       DateTime  @updatedAt
+
+  @@index([flag])
+  @@index([campusId])
+}
+
+/// S2433 (owner 24/12): «the owner gets a summary only» — a team notification held for a Super Admin instead of being sent
+/// at once; the daily job sends ONE summary (event OWNER_DIGEST) and stamps sentAt. lib/notifications/recipients.ts.
+model NotificationHeld {
+  id        String    @id @default(cuid())
+  userId    String    @db.VarChar(40)
+  type      String    @db.VarChar(40)
+  title     String    @db.VarChar(191)
+  titleAr   String?   @db.VarChar(191)
+  relatedId String?   @db.VarChar(191)
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  @@index([userId, sentAt])
 }

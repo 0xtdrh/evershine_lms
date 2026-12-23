@@ -23,8 +23,9 @@ import { loadPlaces, type Who } from '@/lib/places/server'
 import { profitability, rollup, DEFAULT_METHODS, BASES, forecastNext, type Basis, type CostItem, type Methods, type Result, type Unit } from './rules'
 
 export const PROFIT_KEY = 'profit.settings'
-export interface ProfitSettings { methods: Methods; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number }
-export const DEFAULT_PROFIT: ProfitSettings = { methods: DEFAULT_METHODS, lowMarginPct: 15, companyCampusIds: [], companyCategoryKeys: [], defaultSessionMinutes: 90 }
+/** lossAlerts / expensesReminderDay: S1720 / S1725 «the group will lose» (lib/loss) — on by default, reminder on the 3rd */
+export interface ProfitSettings { methods: Methods; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number; lossAlerts: boolean; expensesReminderDay: number }
+export const DEFAULT_PROFIT: ProfitSettings = { methods: DEFAULT_METHODS, lowMarginPct: 15, companyCampusIds: [], companyCategoryKeys: [], defaultSessionMinutes: 90, lossAlerts: true, expensesReminderDay: 3 }
 
 export async function profitSettings(): Promise<ProfitSettings> {
   const s = await getSetting<Partial<ProfitSettings>>(PROFIT_KEY, {})
@@ -35,11 +36,14 @@ export async function profitSettings(): Promise<ProfitSettings> {
     companyCampusIds: Array.isArray(s.companyCampusIds) ? s.companyCampusIds.map(String).slice(0, 50) : [],
     companyCategoryKeys: Array.isArray(s.companyCategoryKeys) ? s.companyCategoryKeys.map(String).slice(0, 50) : [],
     defaultSessionMinutes: Number(s.defaultSessionMinutes) >= 15 && Number(s.defaultSessionMinutes) <= 600 ? Number(s.defaultSessionMinutes) : 90,
+    lossAlerts: s.lossAlerts !== false,
+    expensesReminderDay: Number(s.expensesReminderDay) >= 1 && Number(s.expensesReminderDay) <= 28 ? Math.round(Number(s.expensesReminderDay)) : 3,
   }
 }
 export async function saveProfitSettings(v: ProfitSettings, userId: string) {
   await setSetting(PROFIT_KEY, v, userId)
   cache.clear()
+  ;(await import('@/lib/loss/engine')).clearLossCache() // the loss warning reads the same settings
 }
 
 const num = (v: unknown) => Number(v ?? 0)

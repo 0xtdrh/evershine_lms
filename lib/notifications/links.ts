@@ -31,6 +31,9 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'EVENT_UPDATE' || type === 'EVENT_INVITE') return '/dashboard/events'
   if (type === 'EVENT_BOOKING') return id ? `/dashboard/events?id=${id}` : '/dashboard/events'
   if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
+  if (type === 'GROUP_LOSS') return id ? `/dashboard/groups?group=${id}` : '/dashboard/profitability#risk'
+  if (type === 'BRANCH_EXPENSES') return '/dashboard/accountant/expenses'
+  if (type === 'OWNER_DIGEST') return '/dashboard/owner-board'
   if (type === 'GROUP_ATTENDANCE_HELP') return id ? `/dashboard/groups?group=${id}` : '/dashboard/groups'
   if (type === 'LIVE_STARTED') return '/live'
   if (type === 'TEST_RESULT') return id ? `/t/r/${id}` : null

@@ -109,6 +109,8 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   invBagTomorrow: async (c) => (c.user.role === 'TEACHER' ? (await import('@/lib/inventory/schedule')).bagCount(c.user.id) : 0),
   periodTimesMissing: async (c) => (await import('@/lib/periods/engine')).groupsWithoutPeriodTimes(c.user),
   groupsBelowMinimum: async (c) => prisma.classSection.count({ where: { startAlertedAt: { not: null }, startDate: null, cancelledAt: null, startConfirmedAt: null, status: 'ACTIVE', ...(c.places.all ? {} : { campusId: { in: c.places.campusIds } }) } }),
+  groupsLosing: async (c) => (await (await import('@/lib/loss/engine')).riskGroups(c.places)).length,
+  branchExpensesMissing: async (c) => (await (await import('@/lib/loss/engine')).branchesMissingExpenses(c.places)).length,
   groupsAtRisk: async (c) => { const g = await import('@/lib/groups/gathering'); await g.gatheringThrottled(); return (await g.atRiskGroups(c.user, null, { countOnly: true })).length },
   gatheringsDue: async (c) => prisma.groupGathering.count({ where: { status: 'OPEN', held: true, waitUntil: { lt: c.today }, ...(c.places.all ? {} : { campusId: { in: c.places.campusIds } }) } }),
   studentsAwaitingPayment: async (c) => prisma.studentEnrollment.count({ where: { status: 'AWAITING_PAYMENT', ...(c.places.all ? {} : { classSection: { campusId: { in: c.places.campusIds } } }) } }),

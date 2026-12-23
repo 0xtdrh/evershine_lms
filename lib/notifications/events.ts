@@ -160,10 +160,14 @@ export const NOTIFICATION_EVENTS = [
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
   { key: 'CERT_APPROVAL_WAITING', label: 'Certificates waiting for approval', description: 'Branch managers: certificates waiting for their approval for days (S711)', audience: 'STAFF' },
   { key: 'STAFF_CERTIFICATE', label: 'Instructor certificates', description: 'Instructor: a new certificate · managers: an instructor certificate ends soon (S714)', audience: 'STAFF' },
+  { key: 'GROUP_LOSS', label: 'Group may lose money', description: 'S1720: a group with fewer students than it needs to cover its costs (red = loss, yellow = small profit) — how many it needs + what to do (owner + branch manager by default)', audience: 'STAFF' },
+  { key: 'BRANCH_EXPENSES', label: 'Record the branch expenses', description: 'S1725: early in the month — a branch has no expenses recorded for last month (rent, power…), so the profit numbers look better than they are', audience: 'STAFF' },
+  { key: 'OWNER_DIGEST', label: 'Your summary of the day', description: 'S2433: the notifications set to «the owner gets a summary only», together in one message at the end of the day', audience: 'STAFF' },
   { key: 'STUDENT_PAPER', label: 'A new paper in the file', description: 'RL06 / NG25: the office put a paper in the child\'s file and shows it to the family (signed contract, enrolment letter…)', audience: 'PARENT' },
 ] as const satisfies readonly EventDef[]
 
 export type EventKey = (typeof NOTIFICATION_EVENTS)[number]['key']
+const STAFF_KEYS = new Set<string>(NOTIFICATION_EVENTS.filter((e) => e.audience === 'STAFF').map((e) => e.key))
 export type EventSwitches = Partial<Record<EventKey, boolean>>
 
 const KEY = 'notifications.events'
@@ -193,11 +197,18 @@ const clip = (s: string, n = 190) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 const arabic = (c: NotifyContent) => (c.titleAr ? { titleAr: clip(c.titleAr), messageAr: c.messageAr ? clip(c.messageAr, 1000) : null } : {})
 
 /** In-app notification to these users (deduplicated). */
-export async function notifyUsers(userIds: (string | null | undefined)[], key: EventKey, c: NotifyContent): Promise<number> {
+export async function notifyUsers(userIds: (string | null | undefined)[], key: EventKey, c: NotifyContent, opts: { campusId?: string | null } = {}): Promise<number> {
   try {
     // S1325: a stopped account is never told
-    const ids = await (await import('@/lib/users/active')).activeUserIds(userIds)
-    if (!ids.length || !(await isEventOn(key))) return 0
+    let ids = await (await import('@/lib/users/active')).activeUserIds(userIds)
+    if (!(await isEventOn(key))) return 0
+    // S2433: a team event follows «who receives it» (no rule = unchanged); the owner may take a summary only
+    if (STAFF_KEYS.has(key)) {
+      const r = await (await import('./recipients')).routeRecipients(key, ids, opts.campusId)
+      if (r.held.length) await (await import('./recipients')).holdForDigest(r.held, key, c)
+      ids = r.now
+    }
+    if (!ids.length) return 0
     await prisma.notification.createMany({ data: ids.map((userId) => ({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })) })
     return ids.length
   } catch (err) {
