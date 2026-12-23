@@ -235,6 +235,20 @@ async function run(p: Places): Promise<HealthCheck[]> {
       add({ key: 'bodyTeacherNotAllowed', severity: 'HIGH', en: 'A partner’s own teacher on a group she may not teach (no qualification for the level)', ar: 'مدرّسة جهة على جروب مش مسموحلها تدرّسه (مالهاش شهادة تأهيل للمستوى)', fixEn: 'Give her the qualification certificate for the level (Certificates → instructors), or choose another instructor.', fixAr: 'اديها شهادة التأهيل للمستوى (الشهادات ← المدربين)، أو اختار مدرب تاني.' }, bad.length, bad.slice(0, SAMPLE))
     }
   }
+  // S2116 (23/12): a TechNova branch with no WhatsApp mobile — families' «WhatsApp the branch» buttons are hidden (it falls back to the landline)
+  {
+    const rows = await prisma.campus.findMany({ where: { isActive: true, kind: 'MAIN', ...campusWhere(p) }, select: { id: true, name: true, whatsapp: true } })
+    const bad = rows.filter((c) => !/^01[0125]\d{8}$/.test((c.whatsapp ?? '').replace(/[\s-]/g, '').replace(/^\+?20/, '0')))
+    add({ key: 'branchNoWhatsapp', severity: 'MEDIUM', en: 'Branches without a WhatsApp mobile number', ar: 'فروع من غير رقم موبايل واتساب', fixEn: 'Open the branch and add its WhatsApp mobile (families see a «WhatsApp the branch» button only then).', fixAr: 'افتح الفرع وضيف موبايل الواتساب بتاعه (زرار «واتساب الفرع» عند الأهالي مش بيظهر غير كده).' }, bad.length, bad.slice(0, SAMPLE).map((c) => ({ id: c.id, label: c.name, href: `/dashboard/campuses/${c.id}` })))
+  }
+  // S2128 (23/12): an active staff account with no name anywhere — alerts, logs and «who did it» show «الإدارة» or an e-mail instead (only for whoever sees every place)
+  if (p.all) {
+    const users = await prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'ACCOUNTANT', 'SECRETARY', 'BRANCH_MANAGER', 'MARKETING'] }, OR: [{ displayName: null }, { displayName: '' }] }, select: { id: true, email: true } })
+    const ids = users.map((u) => u.id), who = { where: { userId: { in: ids } }, select: { userId: true, firstName: true } }
+    const named = new Set((await Promise.all([prisma.admin.findMany(who), prisma.secretary.findMany(who), prisma.accountant.findMany(who), prisma.branchManager.findMany(who), prisma.marketingStaff.findMany(who), prisma.teacher.findMany(who)])).flat().filter((x) => x.firstName?.trim()).map((x) => x.userId))
+    const bad = users.filter((u) => !named.has(u.id))
+    add({ key: 'staffNoName', severity: 'LOW', en: 'Staff accounts with no name', ar: 'حسابات موظفين من غير اسم', fixEn: 'Open the account and write the person\'s name (alerts and logs show «Management» or the e-mail until then).', fixAr: 'افتح الحساب واكتب اسم الموظف (التنبيهات والسجلات بتكتب «الإدارة» أو الإيميل لحد كده).' }, bad.length, bad.slice(0, SAMPLE).map((u) => ({ id: u.id, label: u.email, href: `/dashboard/staff/${u.id}` })))
+  }
   return out
 }
 

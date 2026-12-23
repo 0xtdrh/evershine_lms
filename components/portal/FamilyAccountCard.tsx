@@ -24,7 +24,7 @@ import { ChildLogin } from './ChildLogin'
 import { ParentLinkCard } from './ParentLinkCard'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
-type Family = { account: { firstName: string; email: string | null; emailVerified: boolean; selfAccount: boolean }; people: Person[]; settings: { unsuitable: string; emailCheck: boolean } }
+type Family = { account: { firstName: string; lastName?: string | null; email: string | null; emailVerified: boolean; selfAccount: boolean }; people: Person[]; settings: { unsuitable: string; emailCheck: boolean } }
 
 const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm'
 
@@ -59,6 +59,11 @@ export function FamilyAccountCard() {
       if (b && /^\/dashboard\/daily(\/|$|\?)/.test(b)) setBackTo(b)
     } catch { /* ignore */ }
   }, [])
+  // S2146 (23/12): a new child usually carries the parent's family name — filled in once the form opens (still editable)
+  const parentLast = data && !data.account.selfAccount ? (data.account.lastName ?? '').trim() : ''
+  useEffect(() => { if (adding && parentLast) setM((x) => (x.lastName ? x : { ...x, lastName: parentLast })) }, [adding, parentLast])
+  // S2147: say what is still missing instead of a grey button with no reason
+  const missing = [!m.firstName.trim() && L('first name', 'الاسم الأول'), !m.lastName.trim() && L('family name', 'اسم العيلة'), !m.dob && L('date of birth', 'تاريخ الميلاد'), !m.gender && L('boy / girl', 'ولد / بنت')].filter(Boolean) as string[]
   const people = data?.people ?? []
   // C03 (11/12): after the first booking a child turns from m:<member> into s:<student> — stay on the same child (it jumped to the first one)
   const current = people.find((p) => p.key === sel) ?? (sel?.startsWith('m:') ? people.find((p) => p.memberId === sel.slice(2)) : undefined) ?? people[0] ?? null
@@ -126,9 +131,10 @@ export function FamilyAccountCard() {
             <label className="text-sm sm:col-span-2">{L('School (optional)', 'المدرسة (اختياري)')}<input className={input} value={m.school} onChange={(e) => setM({ ...m, school: e.target.value })} /></label>
           </div>
           <div className="mt-3 flex gap-2">
-            <button type="button" disabled={busy || !m.firstName || !m.lastName || !m.dob || !m.gender} onClick={() => void save()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? L('Saving…', 'بيتحفظ…') : L('Save', 'احفظ')}</button>
+            <button type="button" disabled={busy || missing.length > 0} onClick={() => void save()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? L('Saving…', 'بيتحفظ…') : L('Save', 'احفظ')}</button>
             <button type="button" onClick={() => setAdding(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm">{L('Cancel', 'إلغاء')}</button>
           </div>
+          {missing.length > 0 && !busy ? <p className="mt-2 text-xs text-amber-700">{L('Missing: ', 'ناقص: ')}{missing.join(L(', ', '، '))}</p> : null}
         </div>
       ) : null}
 

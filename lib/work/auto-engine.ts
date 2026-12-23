@@ -65,8 +65,11 @@ async function flushBatches() {
   newBatch = null; lateBatch = null
   for (const [uid, list] of nb ?? []) {
     if (list.length === 1) { await notifyUsers([uid], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: list[0].title.slice(0, 140), relatedId: list[0].id }); continue }
-    const some = list.slice(0, 3).map((x) => `• ${x.title.slice(0, 60)}`).join('\n') + (list.length > 3 ? `\n+ ${list.length - 3}` : '')
-    await notifyUsers([uid], 'WORK_TASK', { title: `You have ${list.length} new tasks today`, titleAr: `مهام جديدة ليك النهارده (${list.length})`, message: some, messageAr: some, relatedId: list[0].id })
+    // S2117 (23/12): «+ 3» → «and 3 more tasks» / «و3 مهام كمان» (the number stays, owner rule S870)
+    const head = list.slice(0, 3).map((x) => `• ${x.title.slice(0, 60)}`).join('\n'), more = list.length - 3
+    const some = head + (more > 0 ? `\nand ${more} more task${more === 1 ? '' : 's'}` : '')
+    const someAr = head + (more > 0 ? `\nو${arCount(more, AR_NOUN.task)} كمان` : '')
+    await notifyUsers([uid], 'WORK_TASK', { title: `You have ${list.length} new tasks today`, titleAr: `مهام جديدة ليك النهارده (${list.length})`, message: some, messageAr: someAr, relatedId: list[0].id })
   }
   for (const [uid, list] of lb ?? []) {
     const top = list.some((x) => x.level === 2)

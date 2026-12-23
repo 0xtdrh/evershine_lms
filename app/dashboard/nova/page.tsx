@@ -21,7 +21,7 @@ import { DEFAULT_SOURCES, PRESETS, SOURCES, type NovaSettings, type Source } fro
 
 type Layer = { id: string; scope: string; scopeId: string; data: Partial<NovaSettings>; fromDate: string | null; toDate: string | null; updatedAt: string }
 type Log = { id: string; scope: string; scopeId: string; createdAt: string }
-type Point = { id: string; studentId: string; source: string; xp: number; coins: number; day: string; voidedAt: string | null; reason: string | null }
+type Point = { id: string; studentId: string; source: string; xp: number; coins: number; day: string; voidedAt: string | null; reason: string | null; childName?: string; byName?: string | null }
 type Badge = { id: string; key: string; nameAr: string; nameEn: string; icon: string; kind: string; target: number; isActive: boolean }
 type Data = { on: boolean; layers: Layer[]; log: Log[]; badges: Badge[]; points: Point[]; company: NovaSettings; canEdit: boolean }
 
@@ -57,6 +57,8 @@ export default function NovaPage() {
   const [pxp, setPxp] = useState(600)
   const preview = useQuery({ queryKey: ['nova-preview', pxp, JSON.stringify(v)], queryFn: () => fetchApi<{ rank: { nameAr: string; nameEn: string; color: string }; next: { nameAr: string; nameEn: string } | null; progress: number; left: number; stars: number; legend: boolean }>('/api/nova', { method: 'POST', body: JSON.stringify({ act: 'preview', data: v, xp: pxp }) }), enabled: !!v && rawTab === 'preview' })
 
+  // S2136 (23/12): the points log is fresh when its tab opens, and every 30 s while it stays open
+  useEffect(() => { if (rawTab !== 'ledger') return; void qc.invalidateQueries({ queryKey: ['nova'] }); const t = setInterval(() => void qc.invalidateQueries({ queryKey: ['nova'] }), 30_000); return () => clearInterval(t) }, [rawTab, qc])
   if (ready && !can('gamification', 'read')) return <AccessDenied title={L('Nova', 'نوفا')} message={L('You do not have access.', 'مالكش صلاحية.')} />
   const edit = !!data?.canEdit
   // S2081 (22/12): whoever cannot change the settings (an instructor) sees only the tabs he works in, not the settings tabs
@@ -154,7 +156,7 @@ export default function NovaPage() {
         </section>
       )}
       {data && tab === 'ledger' && (
-        <ul className="divide-y rounded-2xl border bg-white text-sm">{data.points.map((p) => <li key={p.id} className={`flex items-center gap-2 p-3 ${p.voidedAt ? 'line-through opacity-50' : ''}`}><span className="flex-1">{L(SRC_AR[p.source as Source]?.[0] ?? p.source, SRC_AR[p.source as Source]?.[1] ?? p.source)} · <span dir="ltr">+{p.xp} XP · {p.day}</span></span>
+        <ul className="divide-y rounded-2xl border bg-white text-sm">{data.points.map((p) => <li key={p.id} className={`flex items-center gap-2 p-3 ${p.voidedAt ? 'line-through opacity-50' : ''}`}><span className="flex-1">{L(SRC_AR[p.source as Source]?.[0] ?? p.source, SRC_AR[p.source as Source]?.[1] ?? p.source)} · <span dir="ltr">+{p.xp} XP · {p.day}</span>{p.childName ? <b className="block text-slate-800">{p.childName}</b> : null}{p.byName ? <span className="block text-xs text-slate-500">{L('by', 'من')} {p.byName}</span> : p.reason ? <span className="block text-xs text-slate-500">{p.reason}</span> : null}</span>
           <Link href={`/dashboard/students/${p.studentId}`} className="text-xs text-indigo-700 underline">{L('Child', 'الطفل')}</Link>
           {edit && !p.voidedAt && <button type="button" data-testid="nova-void" onClick={async () => { if (await ask(L('Cancel this point? (it is kept in the log, crossed out)', 'تلغي النقطة دي؟ (بتفضل في السجل متشطّبة)'))) act.mutate({ act: 'void', pointId: p.id }) }} className="rounded-lg border px-2 py-1 text-xs">{L('Void', 'الغي')}</button>}</li>)}
           {!data.points.length && <li className="p-4 text-center text-slate-500">{L('No points yet', 'لسه مفيش نقط')}</li>}</ul>

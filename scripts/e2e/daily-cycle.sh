@@ -5547,6 +5547,7 @@ if [ -n "$NVS" ] && [ -n "$NVS2" ]; then
   api POST /api/nova "{\"act\":\"restore\",\"logId\":\"$NVL\"}" >/dev/null
   NVP=$(M "SELECT id FROM NovaPoint WHERE studentId='$NVS' AND source='STAR' LIMIT 1")
   check "G1: settings saved as a layer with a log; «put back» returns the old value; a wrong point is voided (kept, crossed out); the secretary cannot change settings" "$(M "SELECT JSON_EXTRACT(data,'\$.teacher.starsPerSession') FROM NovaSetting WHERE scope='COMPANY'")/$(api POST /api/nova "{\"act\":\"void\",\"pointId\":\"$NVP\"}" | jq_ "d['data']['voided']")/$(M "SELECT voidedAt IS NOT NULL FROM NovaPoint WHERE id='$NVP'")/$(secapi PUT /api/nova '{"scope":"COMPANY","scopeId":"ALL","data":{}}' | jq_ "d['success']")" "1/1/1/False"
+  check "S2137: the points log shows the child's name (only children of the viewer's places)" "$(api GET /api/nova | jq_ "[p.get('childName') for p in d['data']['points'] if p['id']=='$NVP'][0] == '$(M "SELECT TRIM(CONCAT(firstName,' ',lastName)) FROM Student WHERE id='$NVS'")'")" "True"
   # G2 (22/12, docs/design-G2.md): challenges (auto reward when reached, family «we did it» → confirmed), who may make one, the groups race
   NVW=$(api POST /api/nova/challenges '{"ready":4,"scope":"COMPANY"}' | jq_ "d['data']['id']")
   # S2082 (owner 22/12): family challenges are stopped → the «we did it» flow is tested on «the instructor's challenge» (ready 9)

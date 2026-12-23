@@ -10,7 +10,8 @@ import { requireSession } from '@/lib/academic/api-helpers'
 import { errors, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
-import { canSeeGroup, canSeeStudent, requestPlaces } from '@/lib/places/server'
+import { canSeeGroup, canSeeStudent, requestPlaces, studentWhere } from '@/lib/places/server'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { novaOn, restoreLog, saveLayer, seedBadges, settingsFor, voidPoint, SCOPES } from '@/lib/nova/engine'
 import { layer, rankOf } from '@/lib/nova/rules'
 
@@ -24,10 +25,16 @@ export async function GET() {
     prisma.novaSetting.findMany({ orderBy: [{ scope: 'asc' }, { createdAt: 'asc' }] }),
     prisma.novaSettingLog.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }),
     prisma.novaBadge.findMany({ orderBy: { createdAt: 'asc' } }),
-    prisma.novaPoint.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),
+    prisma.novaPoint.findMany({ orderBy: { createdAt: 'desc' }, take: 300 }),
     settingsFor({}),
   ])
-  return successResponse({ on: await novaOn(), layers, log, badges, points, company, canEdit: checkPermission(session.user.role, 'gamification', 'approve') })
+  // S2137 (23/12): the ledger shows the child's name and who gave the point — and only children of the viewer's places (it listed every branch)
+  const places = await requestPlaces(session.user)
+  const kids = await prisma.student.findMany({ where: { id: { in: [...new Set(points.map((x) => x.studentId))] }, ...studentWhere(places) }, select: { id: true, firstName: true, lastName: true } })
+  const kid = new Map(kids.map((k) => [k.id, `${k.firstName} ${k.lastName}`.trim()]))
+  const givers = await staffNames(points.map((x) => x.byId ?? '').filter(Boolean))
+  const shown = points.filter((x) => kid.has(x.studentId)).slice(0, 100).map((x) => ({ ...x, childName: kid.get(x.studentId)!, byName: x.byId ? givers.get(x.byId) ?? null : null }))
+  return successResponse({ on: await novaOn(), layers, log, badges, points: shown, company, canEdit: checkPermission(session.user.role, 'gamification', 'approve') })
 }
 
 const put = z.object({ scope: z.enum(SCOPES), scopeId: z.string().min(1).max(191), data: z.unknown(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() })

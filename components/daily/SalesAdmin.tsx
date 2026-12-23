@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
 import { notify } from '@/lib/notify'
 import { PLAN_NAMES, type PlanKey, type SalesSettings } from '@/lib/daily/sales-rules'
 
@@ -24,7 +25,7 @@ export function SalesAdmin() {
     <div className="space-y-4" data-testid="daily-sales">
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[
         [L('Running now', 'شغّالين دلوقتي'), n.activeNow], [L('Free weeks', 'تجارب مجانية'), n.trials], [L('Paid', 'دفعوا'), n.paid],
-        [L('Trial → paid', 'تجربة ← دفع'), `${n.trialToPaidPct}%`], [L('Stopped', 'وقفوا'), n.stopped], [L('Income', 'الدخل'), `${Math.round(n.income)} ${L('EGP', 'ج')}`],
+        [L('Trial → paid', 'تجربة ← دفع'), `${n.trialToPaidPct}%`], [L('Stopped', 'وقفوا'), n.stopped], [L('Income', 'الدخل'), egp(Math.round(n.income))],
       ].map(([k, x]) => <div key={String(k)} className="rounded-2xl border bg-white p-3 text-center"><b className="block text-lg" dir="ltr">{x}</b><span className="text-xs text-slate-500">{k}</span></div>)}</section>
       <p className="text-xs text-slate-500">{L(`Last ${n.months} months. Children in a course play free and are not counted here.`, `آخر ${n.months} شهور. الأطفال اللي في كورس بيلعبوا ببلاش ومش محسوبين هنا.`)}</p>
       <section className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2">

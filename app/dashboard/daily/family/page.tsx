@@ -8,6 +8,8 @@ import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { egp } from '@/lib/i18n/money'
+import { sessionDay } from '@/lib/dates/session-day'
 import { notify } from '@/lib/notify'
 import { DailyCard } from '@/components/daily/DailyCard'
 
@@ -39,7 +41,7 @@ export default function DailyFamilyPage() {
         <section key={k.key} className="space-y-2 rounded-2xl border bg-white p-4" data-testid="daily-family-kid">
           <div className="flex items-center justify-between"><b>{k.firstName}</b>
             {k.enrolled ? <span className="rounded-full bg-emerald-100 px-2 text-xs text-emerald-800">{L('Free with his course', 'ببلاش مع الكورس')}</span>
-              : k.active ? <span className="rounded-full bg-emerald-100 px-2 text-xs text-emerald-800">{k.kind === 'TRIAL' ? L('Free week', 'الأسبوع المجاني') : L('Subscribed', 'مشترك')} · <span dir="ltr">{L('until', 'لحد')} {k.until}</span></span>
+              : k.active ? <span className="rounded-full bg-emerald-100 px-2 text-xs text-emerald-800">{k.kind === 'TRIAL' ? L('Free week', 'الأسبوع المجاني') : L('Subscribed', 'مشترك')} · <span>{L('until', 'لحد')} {k.until ? sessionDay(k.until, L('en', 'ar') === 'ar') : ''}</span></span>
               : <span className="rounded-full bg-slate-100 px-2 text-xs text-slate-600">{L('Not open', 'مش مفتوح')}</span>}</div>
           {(k.enrolled || k.active) && k.studentId && (<>
             <DailyCard studentId={k.studentId} />
@@ -50,7 +52,7 @@ export default function DailyFamilyPage() {
               {!k.trialUsed && data.trialDays > 0 && <button type="button" disabled={act.isPending} onClick={() => act.mutate({ act: 'trial', kid: k })} className="h-11 w-full rounded-xl bg-emerald-600 font-bold text-white disabled:opacity-50" data-testid="daily-family-trial">{L(`Try ${data.trialDays} days free`, `جرّب ${data.trialDays} أيام ببلاش`)}</button>}
               <div className="grid gap-2 sm:grid-cols-3">{data.plans.map((p) => (
                 <button key={p.key} type="button" disabled={act.isPending} onClick={() => act.mutate({ act: 'buy', kid: k, plan: p.key })} className="rounded-xl border p-3 text-center hover:border-indigo-300 disabled:opacity-50" data-testid={`daily-family-plan-${p.key}`}>
-                  <b className="block">{L(p.name[0], p.name[1])}</b><span dir="ltr" className="text-sm">{p.price} {L('EGP', 'ج')}</span></button>))}</div>
+                  <b className="block">{L(p.name[0], p.name[1])}</b><span className="text-sm">{egp(p.price)}</span></button>))}</div>
               {data.siblingPct > 0 && <p className="text-xs text-slate-500">{L(`${data.siblingPct}% off for brothers and sisters`, `خصم ${data.siblingPct}% للإخوات`)}</p>}
             </>)}
           </div>)}

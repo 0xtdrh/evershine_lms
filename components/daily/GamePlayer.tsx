@@ -61,6 +61,13 @@ function MazeGame({ round, busy, send }: { round: Extract<Round, { template: 'MA
   const [hint, setHint] = useState<{ used: boolean; dir: string | null }>({ used: false, dir: null })
   const [play, setPlay] = useState<{ step: number; best: string | null } | null>(null)
   const sent = useRef(false)
+  // S2149 (23/12): a move into a wall used to do nothing silently — now the robot's square flashes red with «there's a wall» and the move is not kept
+  const [bump, setBump] = useState(0)
+  useEffect(() => { if (!bump) return; const t = setTimeout(() => setBump(0), 900); return () => clearTimeout(t) }, [bump])
+  const press = (c: string) => {
+    if (!walk(round.size, round.walls, round.start, moves + c).ok && walk(round.size, round.walls, round.start, moves).ok) { setBump((b) => b + 1); return }
+    setMoves((m) => m + c); setHint((h) => ({ ...h, dir: null })); setBump(0)
+  }
   const walls = useMemo(() => new Set(round.walls.map(([x, y]) => `${x},${y}`)), [round.walls])
   const path = useMemo(() => walk(round.size, round.walls, round.start, moves).cells.map(([x, y]) => `${x},${y}`), [moves, round])
   const bestCells = useMemo(() => {
@@ -83,12 +90,13 @@ function MazeGame({ round, busy, send }: { round: Extract<Round, { template: 'MA
           const k = `${i % round.size},${Math.floor(i / round.size)}`
           const goal = k === `${round.goal[0]},${round.goal[1]}`
           const best = bestCells.has(k)
-          return <div key={k} className={`flex aspect-square items-center justify-center rounded text-sm transition-colors duration-300 ${walls.has(k) ? 'bg-slate-700' : best ? 'bg-amber-200' : path.includes(k) ? 'bg-indigo-100' : 'bg-slate-100'}`}>{k === at ? '🤖' : goal ? '🏁' : ''}</div>
+          return <div key={k} className={`flex aspect-square items-center justify-center rounded text-sm transition-colors duration-300 ${walls.has(k) ? 'bg-slate-700' : bump && k === at ? 'bg-rose-200 ring-2 ring-rose-500' : best ? 'bg-amber-200' : path.includes(k) ? 'bg-indigo-100' : 'bg-slate-100'}`}>{k === at ? '🤖' : goal ? '🏁' : ''}</div>
         })}
       </div>
       {play?.best != null && <p className="text-center text-xs text-amber-800" data-testid="maze-best">{L(`The shortest way: ${play.best.length} moves — yours: ${moves.length}`, `أقصر طريق: ${play.best.length} حركة — طريقك: ${moves.length}`)}</p>}
+      {bump > 0 && !play && <p role="status" className="text-center text-sm font-semibold text-rose-700" data-testid="maze-bump">🧱 {L('There is a wall — try another way', 'فيه حيطة هنا — جرّب اتجاه تاني')}</p>}
       {hint.dir && !play && <p className="text-center text-sm text-indigo-700" data-testid="maze-hint">💡 {L('Next step:', 'الخطوة الجاية:')} <span dir="ltr">{hint.dir === 'X' ? L('go back one step', 'ارجع خطوة') : ARROWS.find((a) => a[0] === hint.dir)?.[1]}</span></p>}
-      <div className="flex justify-center gap-2" dir="ltr">{ARROWS.map(([c, icon, en, ar]) => <button key={c} type="button" aria-label={L(en, ar)} disabled={busy || !!play || moves.length >= round.maxMoves} onClick={() => { setMoves((m) => m + c); setHint((h) => ({ ...h, dir: null })) }} className={btn} data-testid={`maze-${c}`}>{icon}</button>)}</div>
+      <div className="flex justify-center gap-2" dir="ltr">{ARROWS.map(([c, icon, en, ar]) => <button key={c} type="button" aria-label={L(en, ar)} disabled={busy || !!play || moves.length >= round.maxMoves} onClick={() => press(c)} className={btn} data-testid={`maze-${c}`}>{icon}</button>)}</div>
       <div className="flex gap-2">
         <button type="button" disabled={!!play} onClick={() => setMoves((m) => m.slice(0, -1))} className="h-12 flex-1 rounded-2xl border">{L('Undo', 'رجوع')}</button>
         <button type="button" disabled={hint.used || !!play} onClick={() => setHint({ used: true, dir: hintFrom(round.size, round.walls, round.start, moves, round.goal) ?? 'X' })} className="h-12 rounded-2xl border px-3" data-testid="maze-hint-btn" aria-label={L('A hint', 'مساعدة')}>💡</button>
