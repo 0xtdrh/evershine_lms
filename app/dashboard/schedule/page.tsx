@@ -404,8 +404,8 @@ function AddHolidayDialog({ campuses, onClose }: { campuses: { id: string; name:
     }
   }
   return (
-    <div className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 rounded-xl bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="no-print fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:pb-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><CalendarOff className="h-4 w-4 text-sky-600" />{L('Add holiday', 'إضافة إجازة')}</h2>
           <button type="button" onClick={onClose} aria-label="close" className="text-slate-400 hover:text-slate-700"><X className="h-4 w-4" /></button>

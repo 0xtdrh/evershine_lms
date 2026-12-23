@@ -129,8 +129,8 @@ export function GuardianFeedbackModal() {
   }
 
   return (
-    <div data-turn={TURN.FEEDBACK} className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/70 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
+    <div data-turn={TURN.FEEDBACK} className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-6 bg-slate-900/70 backdrop-blur-md animate-in fade-in duration-300">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl animate-in zoom-in-95 duration-300 sm:rounded-3xl sm:pb-0">
         {/* Header */}
         <div className={`bg-gradient-to-r ${currentStep.gradient} p-6 sm:px-8 text-white flex-shrink-0 relative overflow-hidden`}>
           <button

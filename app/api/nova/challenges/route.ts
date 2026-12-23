@@ -1,18 +1,18 @@
 /**
  * G2: GET = challenges (newest first) + claims waiting + the ready list (gamification:read; an instructor sees his groups' and
  * the company / branch ones). POST { ...challenge } or { ready: index, scope, scopeId } — gamification:create; COMPANY / CAMPUS
- * need gamification:approve; GROUP = a group the person may see (an instructor: his own).
+ * need gamification:approve, and COMPANY also needs every place (owner 22/12); GROUP = a group the person may see (an instructor: his own).
  */
 import { NextRequest } from 'next/server'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { createdResponse, errors, errorResponse, successResponse } from '@/lib/api-response'
 import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
-import { canSeeGroup, requestPlaces } from '@/lib/places/server'
+import { canSeeGroup, loadPlaces, requestPlaces } from '@/lib/places/server'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { novaOn } from '@/lib/nova/engine'
 import { createChallenge, startReady } from '@/lib/nova/challenges'
-import { READY_CHALLENGES } from '@/lib/nova/challenges-rules'
+import { readyList } from '@/lib/nova/challenges-rules'
 
 async function myGroupIds(user: { id: string; role: string }) {
   if (user.role !== 'TEACHER') return null
@@ -36,7 +36,7 @@ export async function GET() {
     on: await novaOn(),
     challenges: visible.map((c) => ({ ...c, groupName: c.scope === 'GROUP' ? (groupCampus.get(c.scopeId) ? `${groupCampus.get(c.scopeId)!.className} ${groupCampus.get(c.scopeId)!.sectionName}`.trim() : null) : null, done: counts.find((x) => x.challengeId === c.id)?._count._all ?? 0 })),
     claims: claims.map((e) => ({ ...e, child: kids.find((k) => k.id === e.studentId) ?? null, challenge: visible.find((c) => c.id === e.challengeId)?.titleAr ?? '' })),
-    ready: READY_CHALLENGES, canCompany: checkPermission(session.user.role, 'gamification', 'approve'),
+    ready: readyList(), canCompany: checkPermission(session.user.role, 'gamification', 'approve'), canEveryone: checkPermission(session.user.role, 'gamification', 'approve') && (await loadPlaces(session.user as never)).all,
   })
 }
 
@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
   const scopeId = scope === 'COMPANY' ? 'ALL' : String(b.scopeId ?? '')
   if (scope !== 'GROUP' && !checkPermission(session.user.role, 'gamification', 'approve')) return errorResponse('FORBIDDEN', 'Only for one of your groups · لجروب من جروباتك بس', 403)
   if (scope === 'CAMPUS') { const p = await requestPlaces(session.user as never); if (!p.all && !p.campusIds.includes(scopeId)) return errors.forbidden() }
+  // owner 22/12: a challenge for the WHOLE company only from someone who works in every place (a branch manager has approve, but one branch)
+  if (scope === 'COMPANY' && !(await loadPlaces(session.user as never)).all) return errorResponse('FORBIDDEN', 'Only for your own branch or groups · لفرعك أو جروباتك بس', 403)
   if (scope === 'GROUP') {
     const mine = await myGroupIds(session.user)
     if (mine ? !mine.includes(scopeId) : !(await canSeeGroup(session.user as never, scopeId))) return errors.forbidden()

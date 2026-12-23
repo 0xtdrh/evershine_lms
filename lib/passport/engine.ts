@@ -201,7 +201,7 @@ async function collectFacts(studentId: string, settings: PassportSettings): Prom
 
 /** owner 28/11: facts for the newer automatic conditions (streak, homework, perfect quizzes, certificates, recorded, events, collector). */
 async function extraFacts(studentId: string, attempts: { blockId: string; score: unknown; maxScore: unknown }[]) {
-  const [marks, handedIn, certs, recorded, events, taken, acts] = await Promise.all([
+  const [marks, handedIn, certs, recorded, events, taken, acts, nova, daily] = await Promise.all([
     prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { studentId } }, select: { status: true, attendanceDate: true }, orderBy: { attendanceDate: 'asc' }, take: 2000 }),
     prisma.assignmentSubmission.count({ where: { studentId, submittedAt: { not: null } } }),
     prisma.certificate.count({ where: { studentId, status: 'VALID', ...NOT_PAPER } }),
@@ -210,6 +210,9 @@ async function extraFacts(studentId: string, attempts: { blockId: string; score:
     prisma.studentStamp.count({ where: { studentId, stamp: { rule: { not: 'COLLECTOR' } } } }),
     // item 7: interactive activities with the full score (a flagged score never counts)
     prisma.h5PResult.findMany({ where: { studentId, flag: null, maxScore: { gt: 0 } }, select: { blockId: true, score: true, maxScore: true } }),
+    // S2054: Nova points + brain gym days
+    prisma.novaPoint.aggregate({ where: { studentId, voidedAt: null }, _sum: { xp: true } }).catch(() => null),
+    prisma.dailyPlay.findMany({ where: { studentId }, distinct: ['day'], select: { day: true }, take: 5000 }).catch(() => [] as { day: string }[]),
   ])
   const best = new Map<string, number>()
   for (const a of attempts) { const pc = pctOf(a.score as never, a.maxScore as never); if (pc != null) best.set(a.blockId, Math.max(best.get(a.blockId) ?? 0, pc)) }
@@ -222,6 +225,8 @@ async function extraFacts(studentId: string, attempts: { blockId: string; score:
     recordedFinished: recorded,
     eventStamps: events,
     stampsTaken: taken,
+    novaXp: nova?._sum.xp ?? 0,
+    dailyDays: daily.length,
   }
 }
 
@@ -281,12 +286,20 @@ export async function evaluateStamps(studentId: string): Promise<number> {
 export async function evaluateRecentStudents() {
   const since = new Date(Date.now() - 2 * DAY)
   const ids = new Set<string>()
-  const [att, res, subs] = await Promise.all([
+  // S2054: also children whose certificate, event stamp, recorded course, referral, Nova points or brain gym moved lately
+  const [att, res, subs, certs, stamps, nova, plays, refs] = await Promise.all([
     prisma.enrollmentAttendanceRecord.findMany({ where: { createdAt: { gte: since } }, select: { studentEnrollment: { select: { studentId: true } } }, take: 3000 }),
     prisma.studentLevelResult.findMany({ where: { updatedAt: { gte: since } }, select: { studentEnrollment: { select: { studentId: true } } }, take: 1000 }),
     prisma.assignmentSubmission.findMany({ where: { updatedAt: { gte: since } }, select: { studentId: true }, take: 2000 }),
+    prisma.certificate.findMany({ where: { createdAt: { gte: since } }, select: { studentId: true }, take: 1000 }),
+    prisma.studentStamp.findMany({ where: { awardedAt: { gte: since }, source: { not: 'AUTO' } }, select: { studentId: true }, take: 1000 }),
+    prisma.novaPoint.findMany({ where: { createdAt: { gte: since } }, distinct: ['studentId'], select: { studentId: true }, take: 2000 }).catch(() => []),
+    prisma.dailyPlay.findMany({ where: { createdAt: { gte: since } }, distinct: ['studentId'], select: { studentId: true }, take: 2000 }).catch(() => []),
+    prisma.referral.findMany({ where: { rewardedAt: { gte: since } }, select: { rewardStudentId: true }, take: 500 }).catch(() => []),
   ])
   att.forEach((a) => ids.add(a.studentEnrollment.studentId)); res.forEach((r) => ids.add(r.studentEnrollment.studentId)); subs.forEach((s) => ids.add(s.studentId))
+  for (const r of [...certs, ...stamps, ...nova, ...plays]) if (r.studentId) ids.add(r.studentId)
+  for (const r of refs as { rewardStudentId: string | null }[]) if (r.rewardStudentId) ids.add(r.rewardStudentId)
   let given = 0
   for (const id of [...ids].slice(0, 400)) given += await evaluateStamps(id).catch(() => 0)
   return { students: ids.size, given }

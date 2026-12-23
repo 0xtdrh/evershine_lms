@@ -14,9 +14,11 @@ import { ask } from '@/components/ui/confirm-dialog'
 
 type Ch = { id: string; kind: string; titleAr: string; titleEn: string; metric: string; target: number; scope: string; scopeId: string; groupName: string | null; fromDate: string; toDate: string; rewardXp: number; status: string; done: number }
 type Claim = { id: string; challengeId: string; note: string | null; child: { firstName: string; lastName: string } | null; challenge: string }
-type Ready = { kind: string; titleAr: string; titleEn: string; metric: string; target: number; rewardXp: number }
-type Data = { on: boolean; challenges: Ch[]; claims: Claim[]; ready: Ready[]; canCompany: boolean }
+type Ready = { i: number; kind: string; titleAr: string; titleEn: string; metric: string; target: number; rewardXp: number }
+type Data = { on: boolean; challenges: Ch[]; claims: Claim[]; ready: Ready[]; canCompany: boolean; canEveryone?: boolean }
 const KIND: Record<string, [string, string]> = { WEEKLY: ['Weekly', 'أسبوعي'], FAMILY: ['Family', 'عيلة'], GROUPS: ['Groups race', 'سباق الجروبات'], TEACHER: ['Instructor', 'المدرب'] }
+/** S2082 (owner 22/12): family challenges are stopped — old ones still show their name in the list, but none can be made */
+const NEW_KINDS = Object.entries(KIND).filter(([k]) => k !== 'FAMILY')
 /** NV09 (22/12): «1 نجوم» → «1 نجمة» — the Arabic count follows the number */
 const metricAr = (n: number, m: string) => m === 'STARS' ? `${arCount(n, AR_NOUN.star)} من المدرب` : m === 'ATTENDANCE' ? `${arCount(n, AR_NOUN.session)} حضور` : m === 'HOMEWORK' ? arCount(n, AR_NOUN.homework) : m === 'DAILY' ? `${arCount(n, AR_NOUN.day)} جيم المخ` : `${n} ${METRIC[m]?.[1] ?? m}`
 const METRIC: Record<string, [string, string]> = { ATTENDANCE: ['sessions attended', 'حصص حضور'], HOMEWORK: ['homeworks', 'واجبات'], XP: ['points', 'نقطة'], STARS: ['stars from the instructor', 'نجوم من المدرب'], DAILY: ['brain-gym days', 'أيام جيم المخ'], CLAIM: ['«we did it»', '«عملناه»'] }
@@ -28,14 +30,17 @@ export function ChallengesTab() {
   const [scope, setScope] = useState({ scope: 'COMPANY', scopeId: '' })
   const [f, setF] = useState({ kind: 'TEACHER', titleAr: '', descAr: '', metric: 'CLAIM', target: 1, fromDate: '', toDate: '', rewardXp: 40 })
   const done = () => { void qc.invalidateQueries({ queryKey: ['nova-ch'] }) }
-  const post = useMutation({ mutationFn: (b: object) => fetchApi('/api/nova/challenges', { method: 'POST', body: JSON.stringify({ ...b, ...scope }) }), onSuccess: () => { notify.success(L('Challenge on 🎯', 'التحدي اشتغل 🎯')); done() }, onError: (e: Error) => notify.error(e.message) })
+  // owner 22/12: «everybody» only for someone who works in every place; a scope the person may not use falls back to the first allowed one
+  const scopes = !data ? [] : data.canCompany ? (data.canEveryone ? ['COMPANY', 'CAMPUS', 'GROUP'] : ['CAMPUS', 'GROUP']) : ['GROUP']
+  const cur = scopes.includes(scope.scope) ? scope : { scope: scopes[0] ?? 'GROUP', scopeId: scope.scopeId }
+  const post = useMutation({ mutationFn: (b: object) => fetchApi('/api/nova/challenges', { method: 'POST', body: JSON.stringify({ ...b, ...cur }) }), onSuccess: () => { notify.success(L('Challenge on 🎯', 'التحدي اشتغل 🎯')); done() }, onError: (e: Error) => notify.error(e.message) })
   const act = useMutation({ mutationFn: (v: { id: string; body: object; method?: string }) => fetchApi(`/api/nova/challenges/${v.id}`, { method: v.method ?? 'POST', body: JSON.stringify(v.body) }), onSuccess: () => { notify.success(L('Done', 'تم')); done() }, onError: (e: Error) => notify.error(e.message) })
   if (!data) return null
   return (
     <div className="space-y-4">
       <section className="flex flex-wrap items-end gap-2 rounded-2xl border bg-white p-3 text-sm">
-        <label className="text-xs">{L('For', 'لـ')}<select value={scope.scope} onChange={(e) => setScope({ scope: e.target.value, scopeId: '' })} className={input}>{(data.canCompany ? ['COMPANY', 'CAMPUS', 'GROUP'] : ['GROUP']).map((s) => <option key={s} value={s}>{s === 'COMPANY' ? L('Everybody', 'الكل') : s === 'CAMPUS' ? L('One branch', 'فرع واحد') : L('One group', 'جروب واحد')}</option>)}</select></label>
-        {scope.scope !== 'COMPANY' && <label className="text-xs">{L('id (from the group / branch page)', 'الكود (من صفحة الجروب / الفرع)')}<input value={scope.scopeId} dir="ltr" onChange={(e) => setScope({ ...scope, scopeId: e.target.value.trim() })} className={input} data-testid="nova-ch-scope" /></label>}
+        <label className="text-xs">{L('For', 'لـ')}<select value={cur.scope} onChange={(e) => setScope({ scope: e.target.value, scopeId: '' })} className={input}>{scopes.map((s) => <option key={s} value={s}>{s === 'COMPANY' ? L('Everybody', 'الكل') : s === 'CAMPUS' ? L('One branch', 'فرع واحد') : L('One group', 'جروب واحد')}</option>)}</select></label>
+        {cur.scope !== 'COMPANY' && <label className="text-xs">{L('id (from the group / branch page)', 'الكود (من صفحة الجروب / الفرع)')}<input value={scope.scopeId} dir="ltr" onChange={(e) => setScope({ ...scope, scopeId: e.target.value.trim() })} className={input} data-testid="nova-ch-scope" /></label>}
       </section>
       {data.claims.length > 0 && (
         <section className="space-y-2" data-testid="nova-claims"><h3 className="text-sm font-bold">{L('«We did it» to confirm', '«عملناه» مستنية تأكيد')} ({data.claims.length})</h3>
@@ -45,15 +50,15 @@ export function ChallengesTab() {
         </section>
       )}
       <section className="space-y-2"><h3 className="text-sm font-bold">{L('Ready challenges — this week in one tap', 'تحديات جاهزة — الأسبوع ده بضغطة')}</h3>
-        <ul className="grid gap-2 sm:grid-cols-2">{data.ready.map((r, i) => <li key={i} className="flex items-center gap-2 rounded-xl border bg-white p-2 text-sm"><span className="flex-1"><b>{L(r.titleEn, r.titleAr)}</b><br /><span className="text-xs text-slate-500">{L(KIND[r.kind][0], KIND[r.kind][1])} · {L(`${r.target} ${METRIC[r.metric][0]}`, metricAr(r.target, r.metric))} · +{r.rewardXp}</span></span>
-          <button type="button" disabled={post.isPending || (scope.scope !== 'COMPANY' && !scope.scopeId)} onClick={() => post.mutate({ ready: i })} className="h-9 rounded-lg bg-indigo-600 px-3 text-white disabled:opacity-50" data-testid="nova-ready">{L('Start', 'شغّل')}</button></li>)}</ul>
+        <ul className="grid gap-2 sm:grid-cols-2">{data.ready.map((r) => <li key={r.i} className="flex items-center gap-2 rounded-xl border bg-white p-2 text-sm"><span className="flex-1"><b>{L(r.titleEn, r.titleAr)}</b><br /><span className="text-xs text-slate-500">{L(KIND[r.kind][0], KIND[r.kind][1])} · {L(`${r.target} ${METRIC[r.metric][0]}`, metricAr(r.target, r.metric))} · +{r.rewardXp}</span></span>
+          <button type="button" disabled={post.isPending || (cur.scope !== 'COMPANY' && !cur.scopeId)} onClick={() => post.mutate({ ready: r.i })} className="h-9 rounded-lg bg-indigo-600 px-3 text-white disabled:opacity-50" data-testid="nova-ready">{L('Start', 'شغّل')}</button></li>)}</ul>
       </section>
       <section className="grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-3">
         <h3 className="text-sm font-bold sm:col-span-3">{L('A new challenge', 'تحدي جديد')}</h3>
-        <label className="text-xs">{L('Kind', 'النوع')}<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, metric: e.target.value === 'FAMILY' ? 'CLAIM' : f.metric })} className={input}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}</select></label>
+        <label className="text-xs">{L('Kind', 'النوع')}<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className={input}>{NEW_KINDS.map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}</select></label>
         <label className="text-xs sm:col-span-2">{L('Title', 'العنوان')}<input value={f.titleAr} onChange={(e) => setF({ ...f, titleAr: e.target.value })} className={input} data-testid="nova-ch-title" /></label>
         <label className="text-xs sm:col-span-3">{L('What to do', 'المطلوب')}<input value={f.descAr} onChange={(e) => setF({ ...f, descAr: e.target.value })} className={input} /></label>
-        <label className="text-xs">{L('Counted by', 'بيتحسب بـ')}<select value={f.metric} disabled={f.kind === 'FAMILY'} onChange={(e) => setF({ ...f, metric: e.target.value })} className={input}>{Object.entries(METRIC).map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}</select></label>
+        <label className="text-xs">{L('Counted by', 'بيتحسب بـ')}<select value={f.metric} onChange={(e) => setF({ ...f, metric: e.target.value })} className={input}>{Object.entries(METRIC).map(([k, v]) => <option key={k} value={k}>{L(v[0], v[1])}</option>)}</select></label>
         <label className="text-xs">{L('Target', 'الهدف')}<input type="number" min={1} value={f.target} onChange={(e) => setF({ ...f, target: Number(e.target.value) })} className={input} /></label>
         <label className="text-xs">{L('Reward (points)', 'المكافأة (نقط)')}<input type="number" min={0} max={1000} value={f.rewardXp} onChange={(e) => setF({ ...f, rewardXp: Number(e.target.value) })} className={input} /></label>
         <label className="text-xs">{L('From', 'من')}<input type="date" value={f.fromDate} onChange={(e) => setF({ ...f, fromDate: e.target.value })} className={input} /></label>

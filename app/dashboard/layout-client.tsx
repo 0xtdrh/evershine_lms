@@ -245,6 +245,8 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Passport & Stamps', href: '/dashboard/admin/passport', icon: BookMarked, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['passport', 'read']] }, // 2026-10-25: not instructors (they give stamps from the student page)
   // G1 (22/12): «نوفا» settings — points, ranks, badges (off until the gamification module is on)
   { name: 'Nova',            href: '/dashboard/nova',          icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['gamification', 'read']] },
+  // S2080 (owner 22/12 «أيوه ضيفها»): the instructor confirms «تحدّي المدرب» claims — only while the gamification module is on
+  { name: 'Nova Challenges', href: '/dashboard/nova?tab=challenges', icon: Sparkles, roles: ['TEACHER'], perm: [['gamification', 'read']], module: 'gamification' },
   // N1 (22/12): Nova Daily — the games library + settings (staff) and the child's brain gym
   { name: 'Nova Daily',      href: '/dashboard/nova-daily',    icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER'], perm: [['nova_daily', 'read']] },
   { name: 'Brain Gym',       href: '/dashboard/daily',         icon: Sparkles, roles: ['STUDENT'] },

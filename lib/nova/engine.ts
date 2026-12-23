@@ -119,7 +119,23 @@ async function checkBadges(studentId: string, _s: NovaSettings) {
   const todo = badges.filter((b) => !have.has(b.id))
   if (!todo.length) return
   const n = await childNumbers(studentId)
-  for (const b of todo) if (badgeWon({ kind: b.kind as BadgeKind, target: b.target }, n)) await prisma.novaBadgeWin.create({ data: { studentId, badgeId: b.id } }).catch(() => null)
+  for (const b of todo) {
+    if (!badgeWon({ kind: b.kind as BadgeKind, target: b.target }, n)) continue
+    const won = await prisma.novaBadgeWin.create({ data: { studentId, badgeId: b.id } }).catch(() => null)
+    // S2051: the family hears about a new badge (only while it may see badges)
+    if (won && _s.parentSees.badges) await novaNotify(studentId, 'NOVA_BADGE', (who) => ({
+      title: `${who} won the «${b.nameEn}» badge ${b.icon}`, titleAr: `${who} كسب شارة «${b.nameAr}» ${b.icon}`,
+      message: 'A new Nova badge — well done!', messageAr: 'شارة نوفا جديدة — برافو!',
+    }))
+  }
+}
+
+/** S2051: one way for Nova to tell the family + the child (never throws) */
+export async function novaNotify(studentId: string, key: 'NOVA_CHALLENGE' | 'NOVA_BADGE' | 'NOVA_STORE', text: (firstName: string) => { title: string; titleAr: string; message: string; messageAr: string }) {
+  try {
+    const { notifyFamilies } = await import('@/lib/notifications/events')
+    await notifyFamilies([studentId], key, (st) => ({ ...text(st.firstName), relatedId: studentId }), { includeStudent: true })
+  } catch (e) { console.error('[NOVA_NOTIFY]', e) }
 }
 
 /** after attendance is saved: PRESENT / LATE → ATTENDANCE points (one per record) */

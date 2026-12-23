@@ -255,6 +255,15 @@ async function finish(attemptId: string, t: LiveTest, answers: Answers) {
   }
   // د3: a level result that differs from the child's group → the team is told (never moved by itself)
   if (t.kind === 'LEVEL' && a.personKey) await (await import('./path')).checkLevelResult(a, t.titleAr, outcome).catch((e) => console.warn('[PATH_LEVEL]', e))
+  // S2059: a test taken from the family account → the family keeps the result card in its notifications (both parents)
+  if (a.guardianId && a.shareToken) {
+    const child = a.childName || a.name || ''
+    await (await import('@/lib/notifications/events')).notifyGuardian(a.guardianId, 'TEST_RESULT', {
+      title: `${child ? `${child}: ` : ''}${t.titleEn || t.titleAr} — the result`, titleAr: `${child ? `${child}: ` : ''}نتيجة ${t.titleAr}`,
+      message: outcome ? (outcome.titleEn || outcome.titleAr) : 'The result is ready', messageAr: outcome ? outcome.titleAr : 'النتيجة جاهزة',
+      relatedId: a.shareToken,
+    }).catch(() => false)
+  }
   return resultOf(a.shareToken!)
 }
 

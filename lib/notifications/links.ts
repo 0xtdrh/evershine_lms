@@ -32,7 +32,9 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'EVENT_BOOKING') return id ? `/dashboard/events?id=${id}` : '/dashboard/events'
   if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
   if (type === 'GROUP_ATTENDANCE_HELP') return id ? `/dashboard/groups?group=${id}` : '/dashboard/groups'
-  if (type === 'NOVA_RANK') return '/dashboard'
+  if (type === 'LIVE_STARTED') return '/live'
+  if (type === 'TEST_RESULT') return id ? `/t/r/${id}` : null
+  if (type === 'NOVA_RANK' || type === 'NOVA_CHALLENGE' || type === 'NOVA_BADGE' || type === 'NOVA_STORE') return '/dashboard'
   if (type === 'DAILY_REMIND') return '/dashboard/daily'
   if (type === 'DAILY_TRIAL_END') return '/dashboard/daily/family'
   if (type === 'DAILY_MONTH') return '/dashboard/daily?tab=report'

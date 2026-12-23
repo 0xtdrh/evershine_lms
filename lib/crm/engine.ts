@@ -353,6 +353,15 @@ export async function contactedFamily(v: { studentId: string; guardianId?: strin
   await refresh(c.id)
 }
 
+/** S2053: a line in the family's customer file from another system (e.g. a seat offer). kind NOTE = never moves the journey. Never throws. */
+export async function familyNote(studentId: string, note: string, ref: { type: string; id: string }, userId: string | null = null) {
+  try {
+    const files = await prisma.crmContact.findMany({ where: { guardianId: { in: (await guardiansOf([studentId])).map((g) => g.id) } }, select: { id: true } })
+    for (const f of files) await prisma.crmEvent.create({ data: { contactId: f.id, kind: 'NOTE', note: note.slice(0, 1000), refType: ref.type.slice(0, 20), refId: ref.id.slice(0, 40), byUserId: userId } })
+    return files.length
+  } catch (e) { console.error('[CRM_NOTE]', e); return 0 }
+}
+
 const guardiansOf = (studentIds: string[]) => prisma.guardian.findMany({ where: { students: { some: { id: { in: studentIds } } } }, select: { id: true } })
 
 /** A child joined or left a queue: the stage of his family's file follows at once. Never throws. */

@@ -5,8 +5,8 @@
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
-import { give, novaOn } from './engine'
-import { challengeSchema, groupsRace, makeTeams, perChild, progressOf, READY_CHALLENGES, thisWeek, type ChallengeInput, type Metric } from './challenges-rules'
+import { give, novaNotify, novaOn } from './engine'
+import { challengeSchema, kindStopped, groupsRace, makeTeams, perChild, progressOf, READY_CHALLENGES, thisWeek, type ChallengeInput, type Metric } from './challenges-rules'
 
 type Ch = Awaited<ReturnType<typeof prisma.novaChallenge.findFirst>> & {}
 
@@ -24,7 +24,12 @@ async function rowsOf(studentId: string, from: string, to: string) {
 
 async function reward(c: NonNullable<Ch>, studentId: string, byId?: string | null) {
   await prisma.novaChallengeEntry.upsert({ where: { challengeId_studentId: { challengeId: c.id, studentId } }, create: { challengeId: c.id, studentId, status: 'DONE', decidedById: byId ?? null, decidedAt: new Date() }, update: { status: 'DONE', decidedById: byId ?? null, decidedAt: new Date() } })
-  await give({ studentId, source: 'CHALLENGE', refKey: `CH:${c.id}:${studentId}`, xp: c.rewardXp, reason: c.titleAr, byId: byId ?? null })
+  const row = await give({ studentId, source: 'CHALLENGE', refKey: `CH:${c.id}:${studentId}`, xp: c.rewardXp, reason: c.titleAr, byId: byId ?? null })
+  // S2051: told once (give() refuses a second reward with the same refKey)
+  if (row) await novaNotify(studentId, 'NOVA_CHALLENGE', (n) => ({
+    title: `${n} finished the challenge «${c.titleEn || c.titleAr}» 🎯`, titleAr: `${n} خلّص تحدّي «${c.titleAr}» 🎯`,
+    message: c.rewardXp ? `+${c.rewardXp} Nova points` : 'Well done!', messageAr: c.rewardXp ? `+${c.rewardXp} نقطة نوفا` : 'برافو!',
+  }))
 }
 
 /** the child's challenges now (and the ones that ended in the last 3 days), with progress; gives the reward when reached */
@@ -33,7 +38,7 @@ export async function childChallenges(studentId: string) {
   const today = cairoToday()
   const back = new Date(`${today}T00:00:00Z`); back.setUTCDate(back.getUTCDate() - 3)
   const gs = await groupsOf(studentId)
-  const list = (await prisma.novaChallenge.findMany({ where: { status: { in: ['ACTIVE', 'DONE'] }, fromDate: { lte: today }, toDate: { gte: back.toISOString().slice(0, 10) } }, orderBy: { toDate: 'asc' } })).filter((c) => inScope(c, gs) && c.kind !== 'GROUPS')
+  const list = (await prisma.novaChallenge.findMany({ where: { status: { in: ['ACTIVE', 'DONE'] }, fromDate: { lte: today }, toDate: { gte: back.toISOString().slice(0, 10) } }, orderBy: { toDate: 'asc' } })).filter((c) => inScope(c, gs) && c.kind !== 'GROUPS' && !kindStopped(c.kind)) // S2082: a stopped kind is hidden from families
   const entries = await prisma.novaChallengeEntry.findMany({ where: { studentId, challengeId: { in: list.map((c) => c.id) } } })
   const out = []
   for (const c of list) {
@@ -49,7 +54,7 @@ export async function childChallenges(studentId: string) {
 export async function claim(challengeId: string, studentId: string, byId: string, note: string) {
   const c = await prisma.novaChallenge.findUnique({ where: { id: challengeId } })
   const today = cairoToday()
-  if (!c || c.metric !== 'CLAIM' || c.status !== 'ACTIVE' || today < c.fromDate || today > c.toDate) return { error: 'NOT_OPEN' as const }
+  if (!c || c.metric !== 'CLAIM' || c.status !== 'ACTIVE' || kindStopped(c.kind) || today < c.fromDate || today > c.toDate) return { error: 'NOT_OPEN' as const }
   if (!inScope(c, await groupsOf(studentId))) return { error: 'NOT_OPEN' as const }
   const old = await prisma.novaChallengeEntry.findUnique({ where: { challengeId_studentId: { challengeId, studentId } } })
   if (old?.status === 'DONE') return { error: 'DONE' as const }
@@ -64,7 +69,13 @@ export async function decide(entryId: string, approve: boolean, byId: string) {
   const c = await prisma.novaChallenge.findUnique({ where: { id: e.challengeId } })
   if (!c) return null
   if (approve) await reward(c, e.studentId, byId)
-  else await prisma.novaChallengeEntry.update({ where: { id: e.id }, data: { status: 'REFUSED', decidedById: byId, decidedAt: new Date() } })
+  else {
+    await prisma.novaChallengeEntry.update({ where: { id: e.id }, data: { status: 'REFUSED', decidedById: byId, decidedAt: new Date() } })
+    await novaNotify(e.studentId, 'NOVA_CHALLENGE', (n) => ({
+      title: `«${c.titleEn || c.titleAr}»: not accepted this time`, titleAr: `«${c.titleAr}»: المرة دي ماتقبلتش`,
+      message: `${n} can try again while the challenge is open.`, messageAr: `${n} يقدر يحاول تاني طول ما التحدّي مفتوح.`,
+    }))
+  }
   return { studentId: e.studentId, approved: approve }
 }
 
@@ -75,7 +86,7 @@ export async function createChallenge(input: unknown, byId: string) {
 /** S1573: switch a ready challenge on for this week (company-wide, or one branch / group) */
 export async function startReady(i: number, scope: 'COMPANY' | 'CAMPUS' | 'GROUP', scopeId: string, byId: string) {
   const r = READY_CHALLENGES[i]
-  if (!r) return null
+  if (!r || kindStopped(r.kind)) return null // S2082: a stopped kind cannot start
   const w = thisWeek(cairoToday())
   return createChallenge({ ...r, scope, scopeId, fromDate: w.from, toDate: w.to }, byId)
 }

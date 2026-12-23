@@ -37,7 +37,7 @@ async function studentsWithLessons() {
   return out
 }
 
-/** Newest activity per student (account days, lessons opened, videos watched). */
+/** Newest activity per student (account days, lessons opened, videos watched, quizzes, live lessons, brain gym). */
 async function lastActivity(students: Map<string, { userId: string; joined: Date }>) {
   const ids = [...students.keys()]
   const users = [...students.values()].map((s) => s.userId)
@@ -46,14 +46,22 @@ async function lastActivity(students: Map<string, { userId: string; joined: Date
   const byUser = new Map([...students.entries()].map(([sid, s]) => [s.userId, sid]))
   for (let i = 0; i < ids.length; i += 1000) {
     const sIds = ids.slice(i, i + 1000), uIds = users.slice(i, i + 1000)
-    const [days, views, watches] = await Promise.all([
+    const [days, views, watches, quizzes, lives, plays] = await Promise.all([
       prisma.userActivityDay.groupBy({ by: ['userId'], where: { userId: { in: uIds } }, _max: { lastAt: true } }),
       prisma.lessonView.groupBy({ by: ['studentId'], where: { studentId: { in: sIds } }, _max: { createdAt: true } }),
       prisma.videoWatch.groupBy({ by: ['studentId'], where: { studentId: { in: sIds } }, _max: { lastAt: true } }),
+      // S2052: a quiz, a live lesson (joined by code on a shared device) or the brain gym (often played from the parent's
+      // account) is activity too — the child must not be chased as «quiet» for it
+      prisma.quizAttempt.groupBy({ by: ['studentId'], where: { studentId: { in: sIds } }, _max: { startedAt: true } }),
+      prisma.liveJoin.groupBy({ by: ['studentId'], where: { studentId: { in: sIds } }, _max: { joinedAt: true } }),
+      prisma.dailyPlay.groupBy({ by: ['studentId'], where: { studentId: { in: sIds } }, _max: { createdAt: true } }),
     ])
     for (const d of days) { const sid = byUser.get(d.userId); if (sid) take(sid, d._max.lastAt) }
     for (const v of views) if (v.studentId) take(v.studentId, v._max.createdAt)
     for (const w of watches) take(w.studentId, w._max.lastAt)
+    for (const q of quizzes) take(q.studentId, q._max.startedAt)
+    for (const l of lives) take(l.studentId, l._max.joinedAt)
+    for (const p of plays) take(p.studentId, p._max.createdAt)
   }
   for (const [sid, s] of students) take(sid, s.joined)
   return out

@@ -46,9 +46,26 @@ export async function startLive(user: Who, groupId: string, sessionId: string) {
     const code = classCode(() => randomInt(0, 1_000_000) / 1_000_000) // security review 2: crypto, not Math.random
     if (await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true } })) continue
     const l = await prisma.liveClass.create({ data: { groupId, sessionId, code, displayToken: token(), startedById: user.id } })
+    await tellOnlineGroup(groupId, code)
     return { id: l.id, reopened: false }
   }
   fail('BUSY', 'Try again', 'جرّب تاني')
+}
+
+/** S2059: an online / hybrid group hears that the live lesson started (children in the branch room need no message). Never throws. */
+async function tellOnlineGroup(groupId: string, code: string) {
+  try {
+    const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { deliveryMode: true, className: true, sectionName: true } })
+    if (!g || g.deliveryMode === 'PHYSICAL') return
+    const kids = (await roster(groupId)).map((r) => r.studentId)
+    const group = [g.className, g.sectionName].filter(Boolean).join(' ')
+    const { notifyFamilies } = await import('@/lib/notifications/events')
+    await notifyFamilies(kids, 'LIVE_STARTED', (st) => ({
+      title: `The live lesson of ${group} started`, titleAr: `الحصة المباشرة لـ ${group} بدأت`,
+      message: `${st.firstName} can join now from «Live lesson» — code ${code}.`, messageAr: `${st.firstName} يقدر يدخل دلوقتي من «الحصة المباشرة» — الكود ${code}.`,
+      relatedId: groupId,
+    }), { includeStudent: true })
+  } catch (e) { console.error('[LIVE_TELL]', e) }
 }
 
 async function ownLive(user: Who, id: string) {

@@ -5,7 +5,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
-import { novaOn, settingsFor } from './engine'
+import { novaNotify, novaOn, settingsFor } from './engine'
 import { balanceOf, canTake, itemSchema, overlaps, passOf, READY_ITEMS, seasonSchema, type ItemInput, type SeasonInput } from './store-rules'
 
 export class StoreError extends Error { constructor(public code: string, msg: string, public status = 409) { super(msg) } }
@@ -101,6 +101,16 @@ export async function addReadyItems() {
 }
 /** REQUESTED → DELIVERED, or CANCELLED (coins back, stock back) */
 export async function decide(id: string, ok: boolean, byId: string) {
+  const out = await decideTx(id, ok, byId)
+  // S2051: the family + child hear that the prize is ready / was cancelled
+  const item = await prisma.novaStoreItem.findUnique({ where: { id: out.itemId }, select: { titleAr: true, titleEn: true, emoji: true } }).catch(() => null)
+  const nameAr = `${item?.emoji ?? '🎁'} ${item?.titleAr ?? 'الجايزة'}`, nameEn = `${item?.emoji ?? '🎁'} ${item?.titleEn || item?.titleAr || 'the prize'}`
+  await novaNotify(out.studentId, 'NOVA_STORE', (n) => ok
+    ? { title: `${n}'s prize is handed over: ${nameEn}`, titleAr: `جايزة ${n} اتسلّمت: ${nameAr}`, message: 'Bought with Nova coins — well done!', messageAr: 'اتاخدت بعملات نوفا — برافو!' }
+    : { title: `${n}'s prize was cancelled: ${nameEn}`, titleAr: `جايزة ${n} اتلغت: ${nameAr}`, message: `${out.price} coins are back in the balance.`, messageAr: `${out.price} عملة رجعت للرصيد.` })
+  return out
+}
+async function decideTx(id: string, ok: boolean, byId: string) {
   return prisma.$transaction(async (tx) => {
     const r = await tx.novaRedeem.findUnique({ where: { id } })
     if (!r) throw new StoreError('NOT_FOUND', 'Not found · مش موجود', 404)

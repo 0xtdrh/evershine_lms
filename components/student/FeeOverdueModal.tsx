@@ -104,14 +104,14 @@ export function FeeOverdueModal() {
   return (
     <div
       data-turn={TURN.FEES}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm animate-in fade-in duration-300 sm:p-6"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm animate-in fade-in duration-300 sm:items-center sm:p-6"
       role="status"
       aria-live="polite"
       onClick={(event) => {
         if (event.target === event.currentTarget) handleClose()
       }}
     >
-      <div className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl bg-white shadow-2xl ring-1 ring-red-200 animate-in zoom-in-95 duration-300 sm:max-h-[calc(100vh-3rem)]">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl ring-1 ring-red-200 animate-in zoom-in-95 duration-300 sm:max-h-[calc(100vh-3rem)] sm:rounded-3xl sm:pb-0">
         <div className="relative bg-gradient-to-br from-red-600 to-rose-700 p-8 flex flex-col items-center justify-center text-white overflow-hidden">
           <button
             type="button"

@@ -7,6 +7,10 @@ import { z } from 'zod'
 import { rng, shuffle } from '@/lib/daily/rules'
 
 export const CH_KINDS = ['WEEKLY', 'FAMILY', 'GROUPS', 'TEACHER'] as const
+/** S2082 (owner 22/12 «تحدي العيلة وقفها»): kinds that are switched off — no new ones, hidden from families, no new «we did it».
+ *  FAMILY stays in CH_KINDS so old rows still read; its ready items stay in READY_CHALLENGES so the indices do not move. */
+export const STOPPED_KINDS: readonly string[] = ['FAMILY']
+export const kindStopped = (k: string) => STOPPED_KINDS.includes(k)
 export const METRICS = ['ATTENDANCE', 'HOMEWORK', 'XP', 'STARS', 'DAILY', 'CLAIM'] as const
 export type Metric = (typeof METRICS)[number]
 /** which Nova sources a metric counts (CLAIM = the family / child says «done», a person approves) */
@@ -24,10 +28,11 @@ export const challengeSchema = z.object({
   scope: z.enum(['COMPANY', 'CAMPUS', 'GROUP']), scopeId: z.string().max(191).default('ALL'),
   fromDate: day, toDate: day, rewardXp: z.number().int().min(0).max(1000).default(50),
 }).refine((c) => c.fromDate <= c.toDate, { message: 'The end is before the start · النهاية قبل البداية' })
-  .refine((c) => c.kind !== 'FAMILY' || c.metric === 'CLAIM', { message: 'A family challenge is done by the family («we did it») · تحدي العيلة بيخلص بـ «عملناه»' })
+  .refine((c) => !kindStopped(c.kind), { message: 'Family challenges are stopped · تحديات العيلة متوقفة' })
 export type ChallengeInput = z.infer<typeof challengeSchema>
 
-/** S1573: 10 ready challenges (the manager only switches them on, dates = this week) */
+/** S1573: 10 ready challenges (the manager only switches them on, dates = this week). S2082: the FAMILY ones (5–7) are stopped — kept so the
+ *  numbers of the others do not move; `readyList()` gives the ones that may start, each with its number. */
 export const READY_CHALLENGES: Omit<ChallengeInput, 'fromDate' | 'toDate' | 'scope' | 'scopeId'>[] = [
   { kind: 'WEEKLY', titleAr: 'أسبوع من غير غياب', titleEn: 'A week with no absence', descAr: 'احضر كل حصص الأسبوع', descEn: 'Attend every session this week', metric: 'ATTENDANCE', target: 2, rewardXp: 40 },
   { kind: 'WEEKLY', titleAr: 'بطل الواجبات', titleEn: 'Homework hero', descAr: 'سلّم واجبين الأسبوع ده', descEn: 'Hand in two homeworks this week', metric: 'HOMEWORK', target: 2, rewardXp: 40 },
@@ -40,6 +45,8 @@ export const READY_CHALLENGES: Omit<ChallengeInput, 'fromDate' | 'toDate' | 'sco
   { kind: 'GROUPS', titleAr: 'سباق الجروبات', titleEn: 'The groups race', descAr: 'أعلى متوسط نقط لكل طفل في الفرع', descEn: 'Highest average points per child in the branch', metric: 'XP', target: 300, rewardXp: 60 },
   { kind: 'TEACHER', titleAr: 'تحدي المدرب', titleEn: 'The instructor\'s challenge', descAr: 'المدرب بيحدد المهمة في الحصة', descEn: 'The instructor sets the task in class', metric: 'CLAIM', target: 1, rewardXp: 40 },
 ]
+/** S2082: the ready challenges that may start, each with its number in READY_CHALLENGES (what `startReady` takes) */
+export const readyList = () => READY_CHALLENGES.map((r, i) => ({ ...r, i })).filter((r) => !kindStopped(r.kind))
 
 /** a child's progress (0..target) from its Nova rows inside the dates */
 export function progressOf(metric: Metric, rows: { source: string; xp: number; day: string }[], from: string, to: string): number {
