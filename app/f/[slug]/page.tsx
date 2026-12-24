@@ -18,6 +18,7 @@ import { SpotlightBar } from '@/components/spotlight/SpotlightView'
 type Open = {
   form: PublicForm
   state: { open: true } | { open: false; reason: string; en: string; ar: string }
+  brand?: { name: string; logo: string } | null
   needsSignIn: boolean; allowed: boolean; placesLeft: number | null; prefill: Prefill
 }
 
@@ -31,6 +32,8 @@ function View({ slug }: { slug: string }) {
       <div className="mx-auto max-w-lg space-y-4">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="TechNova">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/brand/bglogo.png" alt="TechNova" className="h-14 w-auto sm:h-16" /></Link>
+          {/* S133: the partner's logo beside ours on a form of its place */}
+          {data?.brand && <span className="flex items-center gap-2 text-xs text-slate-500">{L('with', 'مع')}{/* eslint-disable-next-line @next/next/no-img-element */}<img src={data.brand.logo} alt={data.brand.name} className="h-12 w-auto max-w-[120px] object-contain" data-testid="form-partner-logo" /></span>}
           <LanguageSwitch />
         </div>
         <SpotlightBar placement="SITE_BAR" />

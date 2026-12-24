@@ -115,8 +115,8 @@ describe('S2425 substitute notice', () => {
 
 describe('S2410 their logo', () => {
   it('schools and nurseries start with their logo on certificates; others do not; reports always unless switched off', () => {
-    expect(resolvePrefs(cleanCompany(null), 'SCHOOL', null).branding).toEqual({ certificates: true, reports: true })
-    expect(resolvePrefs(cleanCompany(null), 'CENTER', null).branding).toEqual({ certificates: false, reports: true })
+    expect(resolvePrefs(cleanCompany(null), 'SCHOOL', null).branding).toEqual({ certificates: true, reports: true, forms: true })
+    expect(resolvePrefs(cleanCompany(null), 'CENTER', null).branding).toEqual({ certificates: false, reports: true, forms: true })
     expect(resolvePrefs(cleanCompany(null), 'SCHOOL', { branding: { certificates: false } }).branding.certificates).toBe(false)
   })
 })

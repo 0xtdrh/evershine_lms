@@ -8584,6 +8584,19 @@ check "S532: the coordinator cannot accept for the body; a wrong version is refu
 check "S532: the staff list of who accepted counts the partner managers" "$(api GET /api/agreements/$PPOL | jq_ "d['data']['accepted']")" "1"
 api PATCH /api/agreements/$PPOL '{"isActive":false}' >/dev/null; rm -f "$MJG" "$CJG"
 fi
+echo "== P24g. PARTNERS NIGHT 24/12 batch ج: a form of a partner's place carries its logo and rings its manager (S133)"
+if [ -n "${PA134:-}" ] && [ -n "${PP134:-}" ]; then
+M "INSERT INTO PartnerLogo (partnerId, mime, data, updatedAt) VALUES ('$PA134','image/png',UNHEX('89504E470D0A1A0A'),NOW(3)) ON DUPLICATE KEY UPDATE updatedAt=NOW(3)"
+FPG=$(api POST /api/forms '{"template":"INTEREST"}' | jq_ "d['data']['id']"); M "UPDATE FormDef SET campusId='$PP134' WHERE id='$FPG'"; api POST /api/forms/$FPG/publish >/dev/null
+FPS=$(M "SELECT slug FROM FormDef WHERE id='$FPG'")
+check "S133: a published form of the partner's place shows the partner's logo beside ours; a company form does not" "$(curl -s $B/api/public/forms/$FPS | jq_ "(d['data']['brand'] or {}).get('logo','').startswith('/api/public/partner-logo/$PA134')")/$(curl -s $B/api/public/forms/$FSL | jq_ "d['data'].get('brand')")" "True/None"
+api PUT /api/partners/$PA134/settings '{"branding":{"forms":false}}' >/dev/null
+check "S133: switched off for this partner → no logo on its forms" "$(curl -s $B/api/public/forms/$FPS | jq_ "d['data'].get('brand')")" "None"
+api PUT /api/partners/$PA134/settings '{}' >/dev/null
+NB=$(M "SELECT COUNT(*) FROM Notification n JOIN User u ON u.id=n.userId WHERE u.partnerId='$PA134' AND n.type='PARTNER_FORM'")
+curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.229.1' -d '{"answers":{"contact":{"firstName":"Hana","lastName":"Form","phone":"01277788134"},"children":[{"firstName":"Omar","dob":"2017-03-04","gender":"MALE"}],"consent":true}}' $B/api/public/forms/$FPS >/dev/null
+check "S133: a new answer rings the partner's manager (no name / phone in the notice)" "$(M "SELECT CONCAT(COUNT(*)-$NB,'/',SUM(n.message LIKE '%01277788134%' OR n.title LIKE '%Hana%')) FROM Notification n JOIN User u ON u.id=n.userId WHERE u.partnerId='$PA134' AND n.type='PARTNER_FORM'")" "1/0"
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

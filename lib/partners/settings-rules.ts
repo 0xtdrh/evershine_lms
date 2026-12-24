@@ -23,7 +23,7 @@ export const SPECS = {
   reports: { monthly: { t: 'bool' }, sendDay: { t: 'int', min: 1, max: 10 }, term: { t: 'bool' }, termEndMonths: { t: 'months' }, withStatement: { t: 'bool' }, whatsapp: { t: 'bool' } },
   attendance: { mode: { t: 'enum', values: ATTENDANCE_MODES }, names: { t: 'bool' }, whatsapp: { t: 'bool' } },
   notices: { substitute: { t: 'bool' }, substituteName: { t: 'bool' }, whatsapp: { t: 'bool' } },
-  branding: { certificates: { t: 'bool' }, reports: { t: 'bool' } },
+  branding: { certificates: { t: 'bool' }, reports: { t: 'bool' }, forms: { t: 'bool' } },
 } as const satisfies Record<string, Record<string, FieldSpec>>
 
 export interface ReportPrefs {
@@ -61,6 +61,8 @@ export interface BrandingPrefs {
   certificates: boolean
   /** S2410: the partner's logo on the reports and timetables it prints from its portal */
   reports: boolean
+  /** S133: the partner's logo on the forms of its places (and their answers ring its managers' bell) */
+  forms: boolean
 }
 export interface PartnerPrefs { reports: ReportPrefs; attendance: AttendancePrefs; notices: NoticePrefs; branding: BrandingPrefs }
 export type Section = keyof PartnerPrefs
@@ -70,7 +72,7 @@ export const DEFAULT_PREFS: PartnerPrefs = {
   reports: { monthly: true, sendDay: 1, term: true, termEndMonths: [1, 6], withStatement: true, whatsapp: true },
   attendance: { mode: 'OFF', names: true, whatsapp: false },
   notices: { substitute: true, substituteName: true, whatsapp: true },
-  branding: { certificates: false, reports: true },
+  branding: { certificates: false, reports: true, forms: true },
 }
 
 export const PARTNER_KINDS = ['SCHOOL', 'NURSERY', 'CENTER', 'ACADEMY', 'COMPANY', 'GOVERNMENT', 'NGO', 'OTHER'] as const

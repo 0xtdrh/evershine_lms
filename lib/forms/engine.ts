@@ -172,6 +172,8 @@ export async function openForm(slug: string, viewer: Viewer) {
   const needsSignIn = (settings.account === 'SIGNED_IN' || settings.account === 'STAFF' || !settings.audience.includes('PUBLIC')) && !viewer
   return {
     form: publicForm({ slug: row.slug, titleEn: row.titleEn, titleAr: row.titleAr, introEn: row.introEn, introAr: row.introAr, fields, settings, version: row.version }),
+    // S133: a form of a partner's place carries its logo beside ours
+    brand: await (await import('@/lib/partners/forms-brand')).formBrand(row.campusId),
     state, needsSignIn, allowed: audienceOk(settings, viewer),
     placesLeft: settings.maxResponses != null ? Math.max(0, settings.maxResponses - count) : null,
     prefill: await prefillFor(viewer),
@@ -373,6 +375,7 @@ async function submitFormNow(slug: string, body: { answers: Answers; version?: n
       throw new FormError('EVENT', e instanceof Error ? e.message : 'The booking failed · الحجز ما اتمش')
     }
   }
+  await (await import('@/lib/partners/forms-brand')).tellPartnerOfAnswer({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }) // S133
   const done = await runActions({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }, actions, {
     id: saved.id, name: contact.name, phone: contact.phone, email: contact.email, guardianUserId,
     children: (contact.children as ChildAnswer[]).map((c) => c.firstName ?? '').filter(Boolean), origin: ctx.origin, lang: ctx.lang,

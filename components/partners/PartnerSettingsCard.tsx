@@ -56,6 +56,7 @@ const UI_SECTIONS: { key: string; title: () => string; fields: FieldUI[] }[] = [
     key: 'branding', title: () => L('Their logo', 'اللوجو بتاعهم'),
     fields: [
       { key: 'certificates', t: 'bool', label: () => L('On their children’s certificates', 'على شهادات أطفالهم'), hint: () => L('Beside ours, when the partner has uploaded a logo («Events & logo» tab).', 'جنب لوجو TechNova، لو الشريك رافع لوجو (تاب «الفعاليات واللوجو»).') },
+      { key: 'forms', t: 'bool', label: () => L('On the forms of their places', 'على فورمات أماكنهم'), hint: () => L('A form made for one of their places shows their logo; each new answer rings their manager in the portal.', 'الفورم المعمول لمكان من أماكنهم بيظهر عليه لوجوهم، وكل رد جديد بيوصل لمديرهم في البوابة.') },
       { key: 'reports', t: 'bool', label: () => L('On reports and timetables they print', 'على التقارير والجداول اللي بيطبعوها'), hint: () => L('The month / term report and the term timetable from their portal.', 'تقرير الشهر / الترم وجدول الترم من بوابتهم.') },
     ],
   },

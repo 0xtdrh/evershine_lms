@@ -2,6 +2,8 @@
 
 /** M1: Partners (schools, nurseries, centres, …) — the list + add a partner. Places, contracts and permissions live on each partner. */
 
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
@@ -50,14 +52,10 @@ export default function PartnersPage() {
   if (perms && !canRead) return <AccessDenied />
   const list = (rows ?? []).filter((r) => !q || `${r.name} ${r.contactName ?? ''}`.toLowerCase().includes(q.toLowerCase()))
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Handshake className="h-5 w-5 text-indigo-600" />{L('Partners', 'الشركاء')}</h1>
-          <p className="text-sm text-slate-500">{L('Schools, nurseries, centres and other places we work with. Their places, contracts and permissions are on each partner.', 'المدارس والحضانات والسناتر وغيرها اللي بنشتغل معاها. أماكنهم وعقودهم وصلاحياتهم جوه كل شريك.')}</p>
-        </div>
-        {canCreate && <Button size="sm" onClick={() => setOpen(!open)}><Plus className="me-1 h-4 w-4" />{L('Add a partner (3 steps)', 'ضيف جهة (3 خطوات)')}</Button>}
-      </div>
+    // S2072 (owner 24/12): the partners list in the one screen frame
+    <PageFrame phoneBar={canCreate}>
+      <PageHeader icon={Handshake} title={L('Partners', 'الشركاء')} help={L('Schools, nurseries, centres and other places we work with. Their places, contracts and permissions are on each partner.', 'المدارس والحضانات والسناتر وغيرها اللي بنشتغل معاها. أماكنهم وعقودهم وصلاحياتهم جوه كل شريك.')}
+        primary={{ label: L('Add a partner (3 steps)', 'ضيف جهة (3 خطوات)'), icon: Plus, onClick: () => setOpen(!open), hidden: !canCreate }} />
 
       <ScreenNumbers screen="partners" />
 
@@ -117,6 +115,6 @@ export default function PartnersPage() {
           ))}
         </div>
       )}
-    </div>
+    </PageFrame>
   )
 }
