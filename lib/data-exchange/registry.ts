@@ -51,6 +51,8 @@ export interface DatasetDef {
   page: string
   importNoteEn?: string
   importNoteAr?: string
+  /** KITS 24/12: a table of a switchable module is hidden (and refused) while the module is off */
+  module?: 'inventory'
   /** export filters this dataset understands */
   filters?: ('campus' | 'from' | 'to' | 'group' | 'status')[]
   fields: FieldDef[]
@@ -361,7 +363,7 @@ DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET, EVENTS_DATASET, EVEN
 const INV_FORMS = [{ value: 'UNIT', en: 'Numbered unit', ar: 'وحدة برقم' }, { value: 'SET', en: 'Set (kit / bag)', ar: 'طقم (كيت / شنطة)' }, { value: 'QTY', en: 'Counted pieces', ar: 'كمية بالعدد' }, { value: 'CONSUMABLE', en: 'Consumables', ar: 'مستهلكات' }]
 const INV_CATS = [{ value: 'KIT', en: 'Kit', ar: 'كيت' }, { value: 'DEVICE', en: 'Device', ar: 'جهاز' }, { value: 'PART', en: 'Part', ar: 'قطعة' }, { value: 'TOOL', en: 'Tool', ar: 'أداة' }, { value: 'CONSUMABLE', en: 'Consumable', ar: 'مستهلكات' }, { value: 'BAG', en: 'Bag', ar: 'شنطة' }, { value: 'OTHER', en: 'Other', ar: 'تاني' }]
 export const INVENTORY_ITEMS_DATASET: DatasetDef = {
-  key: 'inventoryItems', en: 'Stock items (catalogue)', ar: 'أصناف المخزون', descEn: 'Kits, devices, parts and consumables with their form, prices and minimum. Empty price = closed.', descAr: 'الكيتات والأجهزة والقطع والمستهلكات بشكلها وأسعارها والحد الأدنى. السعر الفاضي = مقفول.',
+  key: 'inventoryItems', module: 'inventory', en: 'Stock items (catalogue)', ar: 'أصناف المخزون', descEn: 'Kits, devices, parts and consumables with their form, prices and minimum. Empty price = closed.', descAr: 'الكيتات والأجهزة والقطع والمستهلكات بشكلها وأسعارها والحد الأدنى. السعر الفاضي = مقفول.',
   canImport: true, exportPerm: ['inventory', 'read'], importPerm: ['inventory', 'create'], page: '/dashboard/inventory',
   importNoteEn: 'Components of a set are added on the screen after the import.', importNoteAr: 'مكوّنات الطقم بتتضاف من الشاشة بعد الاستيراد.',
   fields: [
@@ -380,7 +382,7 @@ export const INVENTORY_ITEMS_DATASET: DatasetDef = {
   ],
 }
 export const INVENTORY_UNITS_DATASET: DatasetDef = {
-  key: 'inventoryUnits', en: 'Stock units (kits / devices with QR)', ar: 'وحدات المخزون (كيتات / أجهزة بـ QR)', descEn: 'Every numbered unit: its QR code, serial, place and where it is now. Import makes one unit per row with a new QR code.', descAr: 'كل وحدة برقم: الـ QR والسيريال والمكان وهي فين دلوقتي. الاستيراد بيعمل وحدة لكل سطر بكود QR جديد.',
+  key: 'inventoryUnits', module: 'inventory', en: 'Stock units (kits / devices with QR)', ar: 'وحدات المخزون (كيتات / أجهزة بـ QR)', descEn: 'Every numbered unit: its QR code, serial, place and where it is now. Import makes one unit per row with a new QR code.', descAr: 'كل وحدة برقم: الـ QR والسيريال والمكان وهي فين دلوقتي. الاستيراد بيعمل وحدة لكل سطر بكود QR جديد.',
   canImport: true, exportPerm: ['inventory', 'read'], importPerm: ['inventory', 'create'], page: '/dashboard/inventory', filters: ['campus'],
   fields: [
     { key: 'code', en: 'QR code', ar: 'كود الـ QR', type: 'text', exportOnly: true },
@@ -397,7 +399,7 @@ export const INVENTORY_UNITS_DATASET: DatasetDef = {
   ],
 }
 export const INVENTORY_MOVES_DATASET: DatasetDef = {
-  key: 'inventoryMoves', en: 'Stock history', ar: 'حركات المخزون', descEn: 'Every take, return, move, use, damage and count correction.', descAr: 'كل استلام ورجوع ونقل وصرف وتلف وتسوية جرد.',
+  key: 'inventoryMoves', module: 'inventory', en: 'Stock history', ar: 'حركات المخزون', descEn: 'Every take, return, move, use, damage and count correction.', descAr: 'كل استلام ورجوع ونقل وصرف وتلف وتسوية جرد.',
   canImport: false, exportPerm: ['inventory', 'export'], page: '/dashboard/inventory', filters: ['campus', 'from', 'to'],
   fields: [
     { key: 'at', en: 'When', ar: 'إمتى', type: 'text' }, { key: 'kind', en: 'What happened', ar: 'اللي حصل', type: 'text' },
