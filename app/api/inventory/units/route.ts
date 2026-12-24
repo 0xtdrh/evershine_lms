@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const g = await invGate('read')
   if (g.error) return g.error
   try {
-    const mine = q.get('mine') === '1' || !(await canManage(g.user))
+    const mine = q.get('mine') === '1' || (g.user.role === 'TEACHER' && !(await canManage(g.user)))
     return successResponse(await listUnits(g.places, {
       campusId: q.get('campusId') || undefined, locType: q.get('locType') || undefined, itemId: q.get('itemId') || undefined,
       condition: q.get('condition') || undefined, holderId: q.get('holderId') || undefined, q: q.get('q') || undefined,

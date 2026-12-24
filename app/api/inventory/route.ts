@@ -16,6 +16,6 @@ export async function GET(request: NextRequest) {
   try {
     const mine = await loadPlaces(g.user)
     const [numbers, places, s, staff] = await Promise.all([overview(g.places), placesWithMode(mine), invSettings(), g.user.role === 'TEACHER' ? [] : instructorOptions(mine)])
-    return successResponse({ numbers, places, staff, selfCheckout: s.teacherSelfCheckout, manage: await canManage(g.user), approve: checkPermission(g.user.role as never, 'inventory', 'approve') })
+    return successResponse({ numbers, places, staff, selfCheckout: s.teacherSelfCheckout, teacher: g.user.role === 'TEACHER', manage: await canManage(g.user), approve: checkPermission(g.user.role as never, 'inventory', 'approve') })
   } catch (e) { return invFailure(e) }
 }

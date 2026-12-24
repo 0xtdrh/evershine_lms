@@ -378,7 +378,7 @@ export async function saveNeed(v: z.infer<typeof needSchema>, userId: string) {
   const key = { levelId_sessionNo_itemId: { levelId: v.levelId, sessionNo: v.sessionNo, itemId: v.itemId } }
   // qty 0 on the level row removes it; on a session row it is kept (it means «not this session»)
   if (v.qty === 0 && v.sessionNo === 0) { await prisma.invNeed.deleteMany({ where: { levelId: v.levelId, sessionNo: 0, itemId: v.itemId } }); return null }
-  return prisma.invNeed.upsert({ where: key, create: { ...v, updatedById: userId }, update: { qty: v.qty, perStudents: v.perStudents, consume: v.consume, updatedById: userId } })
+  return prisma.invNeed.upsert({ where: key, create: { levelId: v.levelId, sessionNo: v.sessionNo, itemId: v.itemId, qty: v.qty, perStudents: v.perStudents, consume: v.consume, updatedById: userId }, update: { qty: v.qty, perStudents: v.perStudents, consume: v.consume, updatedById: userId } })
 }
 export async function removeNeed(id: string) { await prisma.invNeed.deleteMany({ where: { id } }) }
 

@@ -24,7 +24,7 @@ import { CATEGORIES, FORMS, isNumbered } from '@/lib/inventory/rules'
 import { catLabel, condLabel, condTone, formLabel, locLabel, moveLabel, selectCls, when, type Place, type UnitRow } from '@/components/inventory/shared'
 import { AlertTriangle, Backpack, ClipboardCheck, Loader2, PackageOpen, Plus, Printer, QrCode, Settings2 } from 'lucide-react'
 
-interface Head { numbers: Record<string, number>; places: Place[]; staff: { id: string; name: string }[]; selfCheckout: boolean; manage: boolean; approve: boolean }
+interface Head { numbers: Record<string, number>; places: Place[]; staff: { id: string; name: string }[]; selfCheckout: boolean; teacher: boolean; manage: boolean; approve: boolean }
 interface Item { id: string; code: string; nameAr: string; nameEn: string; form: string; category: string; isActive: boolean; unitCost: number | null; salePrice: number | null; rentMonthly: number | null; deposit: number | null; minStock: number; maintenanceEveryDays: number | null; components: { partId: string; qty: number; nameAr: string }[]; units: number; unitsAtPlace: number; pieces: number }
 
 export default function InventoryPageWrap() { return <Suspense><InventoryPage /></Suspense> }
@@ -35,7 +35,7 @@ function InventoryPage() {
   const [urlTab, setTab] = useUrlTab()
   const head = useQuery({ queryKey: ['inventory', 'head'], queryFn: () => fetchApi<Head>('/api/inventory') })
   const h = head.data
-  const teacherOnly = !!h && !h.manage
+  const teacherOnly = !!h && h.teacher && !h.manage
   const tab = urlTab ?? (teacherOnly ? 'bag' : 'overview')
   if (head.error) return <PageFrame><ListEmpty icon={PackageOpen} title={(head.error as Error).message} failed onRetry={() => head.refetch()} /></PageFrame>
   return (
@@ -127,7 +127,7 @@ function Units({ h }: { h: Head }) {
   }, [])
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
   const units = useQuery({ queryKey: ['inventory', 'units', qs], queryFn: () => fetchApi<UnitRow[]>(`/api/inventory/units?${qs}`) })
-  const items = useQuery({ queryKey: ['inventory', 'items'], enabled: h.manage, queryFn: () => fetchApi<Item[]>('/api/inventory/items') })
+  const items = useQuery({ queryKey: ['inventory', 'items'], enabled: !h.teacher, queryFn: () => fetchApi<Item[]>('/api/inventory/items') })
   const [adding, setAdding] = useState(false)
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }))
   const ids = (units.data ?? []).map((u) => u.id)
