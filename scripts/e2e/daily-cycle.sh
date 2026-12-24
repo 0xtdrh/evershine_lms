@@ -8418,6 +8418,7 @@ check "S336: when the database is back the same screen answers again without res
 check "S336: the «system not available» bar and page are wired (banner in the dashboard frame, error page, home sessions kept)" "$(grep -c DbDownBanner app/dashboard/layout-client.tsx)/$(grep -c db-down-page app/error.tsx)/$(grep -c saveLastSessions components/dashboard/TodaySessions.tsx)" "2/1/2"
 echo "== P24. PARTNERS NIGHT 24/12 batch أ: one settings card in layers (company < kind < partner), the month message with the statement, the attendance sheet, the term timetable, the substitute notice, their logo, our commitment"
 if [ -n "${PA134:-}" ] && [ -n "${G134:-}" ] && [ -n "${E134:-}" ]; then
+ACJ=$(mktemp); login_jar $ACCE E2eAcc12345 "$ACJ" 10.0.224.97
 MJP=$(mktemp); CJP=$(mktemp); VJP=$(mktemp); login_jar 01055513401 $pw134 "$MJP" 10.0.224.11; login_jar 01055513402 $pw134 "$CJP" 10.0.224.12; login_jar 01055513403 $pw134 "$VJP" 10.0.224.13
 pmP() { curl -s -b "$MJP" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
 stP() { curl -s -o /dev/null -w '%{http_code}' -b "$1" -X "${3:-GET}" -H 'Content-Type: application/json' ${4:+-d "$4"} "$B$2"; }
@@ -8439,7 +8440,7 @@ PY=$(D -1); sess $G134 "$PY" "$(rec $E134 PRESENT)" >/dev/null; sleep 2
 check "S2406: on «next morning» nothing goes when it is saved …" "$(M "SELECT COUNT(*) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PY'")" "0"
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily > /d/tn-e2e-p24-daily.txt
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
-check "S2406: … the daily job sends yesterday's sheet once (a second run sends nothing)" "$(grep -c partnerAttendance /d/tn-e2e-p24-daily.txt)/$(M "SELECT COUNT(*) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PY'")" "True/1"
+check "S2406: … the daily job sends yesterday's sheet once (a second run sends nothing)" "$(grep -q partnerAttendance /d/tn-e2e-p24-daily.txt && echo True)/$(M "SELECT COUNT(*) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PY'")" "True/1"
 # S2405 + S2413: the month message, by hand from the card (the job does the same in the first days)
 YM=$(D 0 | cut -c1-7); NR=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_REPORT'")
 PTOLD=$(api POST /api/partners/$PA134/settings "{\"action\":\"sendReport\",\"month\":\"$YM\"}" | jq_ "d['data']['told']")
@@ -8475,7 +8476,7 @@ if [ -n "$SA24" ] && [ "$SA24" != "None" ]; then
   api POST /api/partners/$PA134/money "{\"action\":\"share\",\"statementId\":\"$SA24\"}" >/dev/null
   NCH=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%'")
   api PATCH /api/partner-statements/$SA24 '{"manualLines":[{"label":"E2E kit fee","amount":5200,"payer":"PARTNER"}]}' >/dev/null
-  check "S816: a statement the partner is reviewing changed → its manager is told the old and the new total (in Arabic)" "$(M "SELECT COUNT(*) - $NCH FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%'")/$(M "SELECT messageAr LIKE '%5,200%' OR messageAr LIKE '%5200%' FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%' ORDER BY createdAt DESC LIMIT 1")" "1/1"
+  check "S816: a statement the partner is reviewing changed → its manager is told the old and the new total (in Arabic)" "$(M "SELECT COUNT(*) - $NCH FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%'")/$(M "SELECT messageAr LIKE '%اتغيّر من%لـ%جنيه%' FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%' ORDER BY createdAt DESC LIMIT 1")" "1/1"
   api POST /api/partner-statements/$SA24/approve >/dev/null
   REST=$(api GET /api/partner-statements/$SA24 | jq_ "d['data']['rest']")
   api POST /api/partner-statements/$SA24/payments "{\"direction\":\"PARTNER_TO_TECHNOVA\",\"amount\":100,\"method\":\"Bank Transfer\",\"paidAt\":\"$(D 0)\"}" > /d/tn-e2e-p24b-1.txt &
