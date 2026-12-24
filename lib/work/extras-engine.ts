@@ -102,9 +102,11 @@ export async function weeklySummary(force = false) {
     ])
     const tasks = await prisma.workTask.findMany({ where: { projectId: { in: projects.map((p) => p.id) } }, select: { projectId: true, status: true, dueDate: true } })
     const atRisk = projects.filter((p) => projectRisk({ ...p, ...projectProgress(tasks.filter((t) => t.projectId === p.id), today) }, today).risk).length
+    // S1724: + the groups that may lose now (red / yellow, not «opened anyway»), in his places
+    const losing = await (async () => { try { const { riskGroups } = await import('@/lib/loss/engine'); return (await riskGroups(await loadPlaces({ id: m.id, role: String(m.role) } as never))).length } catch { return 0 } })()
     await notifyUsers([m.id], 'WORK_WEEKLY', {
       title: 'This week in tasks', titleAr: 'المهام الأسبوع ده',
-      message: `${done} done · ${late} late now · ${atRisk} project(s) at risk`, messageAr: `${done} خلصت · ${late} متأخرة دلوقتي · ${atRisk} مشروع في خطر`, relatedId: null,
+      message: `${done} done · ${late} late now · ${atRisk} project(s) at risk${losing ? ` · ${losing} group(s) may lose` : ''}`, messageAr: `${done} خلصت · ${late} متأخرة دلوقتي · ${atRisk} مشروع في خطر${losing ? ` · ${losing} جروب ممكن يخسر` : ''}`, relatedId: null,
     })
     sent++
   }
