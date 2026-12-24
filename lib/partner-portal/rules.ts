@@ -92,7 +92,7 @@ export const managesPeople = (role: PartnerRole) => role === 'MANAGER'
 export const canWrite = (role: PartnerRole) => role !== 'VIEWER'
 
 // ── portal screens by the way of working ─────────────────────────────────────
-export const SCREENS = ['home', 'groups', 'today', 'requests', 'register', 'referral', 'seats', 'events', 'collect', 'money', 'reports', 'people', 'start'] as const
+export const SCREENS = ['home', 'groups', 'today', 'requests', 'register', 'referral', 'seats', 'events', 'extras', 'collect', 'money', 'reports', 'people', 'start'] as const
 export type Screen = (typeof SCREENS)[number]
 export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
   home: { en: 'Home', ar: 'الرئيسية' },
@@ -101,6 +101,7 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
   referral: { en: 'Your link', ar: 'اللينك بتاعك' },
   seats: { en: 'Sponsored children', ar: 'الأطفال المدعومين' },
   events: { en: 'Events', ar: 'الفعاليات' },
+  extras: { en: 'Extras', ar: 'الإضافات' },
   requests: { en: 'Requests', ar: 'الطلبات' },
   register: { en: 'Registration', ar: 'التسجيل' },
   reports: { en: 'Reports', ar: 'التقارير' },
@@ -112,7 +113,7 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
 const TEACHING: Coop[] = ['HOSTING', 'PROGRAMME', 'LICENCE']
 export const teaches = (coops: Coop[]) => coops.some((c) => TEACHING.includes(c))
 /** Which screens this person gets. A referral body has one screen; a sponsor reads only; people = the manager. */
-export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean; events?: boolean } = {}): Screen[] {
+export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean; events?: boolean; addons?: boolean } = {}): Screen[] {
   const out: Screen[] = ['home']
   if (teaches(coops)) out.push('groups', 'today', 'requests')
   // B3: children the body sends us, notices from us, a request to us — every body (a partner of events only has the events)
@@ -120,6 +121,8 @@ export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: bo
   if (coops.includes('REFERRAL')) out.push('referral')
   if (coops.includes('SPONSOR')) out.push('seats')
   if (extra.events || coops.includes('EVENTS')) out.push('events')
+  // S2426: extras with ready prices (workshop, competition, extra session, kit…) — when the catalog offers this kind something
+  if (extra.addons && role !== 'VIEWER') out.push('extras')
   // B2-b: family payments, only while the deal says the body collects (the server decides: `extra.collect`)
   if (extra.collect && role !== 'VIEWER') out.push('collect')
   // B2: the statements between us — the manager of a body that has a deal (the server decides: `extra.money`)

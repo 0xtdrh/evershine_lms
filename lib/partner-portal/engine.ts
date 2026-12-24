@@ -68,7 +68,7 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
   const money = await (await import('./money')).moneyAllowed(ctx)
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId), events: await (await import('@/lib/events/partner-portal')).hasEvents(ctx) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId), events: await (await import('@/lib/events/partner-portal')).hasEvents(ctx), addons: await (await import('@/lib/partners/addons')).hasAddons(ctx) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}

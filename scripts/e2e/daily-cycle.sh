@@ -8528,6 +8528,30 @@ check "S2415: the rule is kept on the deal (cleaned: a bad value is refused, ext
 check "S2415: a secretary cannot write a deal" "$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" -X POST -H 'Content-Type: application/json' -d '{"title":"x"}' $B/api/partners/$PNU/deals)" "403"
 M "UPDATE PartnerDeal SET isActive=0 WHERE title LIKE 'E2E cancel %'" >/dev/null
 fi
+echo "== P24d. PARTNERS NIGHT 24/12 batch ب: extras the partner asks for from its portal (S2426)"
+if [ -n "${PA134:-}" ]; then
+MJD=$(mktemp); CJD=$(mktemp); VJD=$(mktemp); login_jar 01055513401 $pw134 "$MJD" 10.0.226.11; login_jar 01055513402 $pw134 "$CJD" 10.0.226.12; login_jar 01055513403 $pw134 "$VJD" 10.0.226.13
+ppD() { curl -s -b "$1" -X "${3:-GET}" -H 'Content-Type: application/json' ${4:+-d "$4"} "$B$2"; }
+ADK=$(M "SELECT kind FROM Partner WHERE id='$PA134'")
+check "S2426: before any extra is offered the portal has no «Extras» screen" "$(ppD "$MJD" /api/partner-portal/home | jq_ "'extras' in d['data']['screens']")" "False"
+check "S2426: a secretary cannot write the catalog; the catalog is cleaned (a row with no price is dropped)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" -X PUT -H 'Content-Type: application/json' -d '{"items":[]}' $B/api/partners/addons)/$(api PUT /api/partners/addons "{\"items\":[{\"key\":\"ws\",\"kind\":\"WORKSHOP\",\"nameAr\":\"ورشة روبوت\",\"name\":\"Robot workshop\",\"price\":150,\"unit\":\"PER_CHILD\",\"partnerKinds\":[\"$ADK\"]},{\"key\":\"other\",\"kind\":\"KIT\",\"name\":\"Only for nurseries\",\"price\":5,\"unit\":\"ONCE\",\"partnerKinds\":[\"ZZZ\"]},{\"key\":\"bad\",\"kind\":\"KIT\",\"name\":\"no price\",\"unit\":\"ONCE\"}]}" | jq_ "len(d['data']['items'])")" "403/2"
+check "S2426: now the manager and the coordinator get «Extras» (only the offers for its kind), the viewer does not" "$(ppD "$MJD" /api/partner-portal/home | jq_ "'extras' in d['data']['screens']")/$(ppD "$CJD" /api/partner-portal/addons | jq_ "[a['key'] for a in d['data']['catalog']]")/$(ppD "$VJD" /api/partner-portal/home | jq_ "'extras' in d['data']['screens']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$VJD" -X POST -H 'Content-Type: application/json' -d '{"action":"order","key":"ws","quantity":5}' $B/api/partner-portal/addons)" "True/['ws']/False/403"
+NAD=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_ADDON'")
+AO=$(ppD "$CJD" /api/partner-portal/addons POST "{\"action\":\"order\",\"key\":\"ws\",\"quantity\":20,\"wantedOn\":\"$(D 10)\",\"note\":\"Grade 3\"}" | jq_ "d['data']['id']")
+check "S2426: the coordinator asks for 20 children (a key not offered is refused); staff are told in Arabic" "$(M "SELECT CONCAT(status,'/',quantity,'/',price+0) FROM PartnerAddonOrder WHERE id='$AO'")/$(ppD "$CJD" /api/partner-portal/addons POST '{"action":"order","key":"other","quantity":1}' | jq_ "d['success']")/$(M "SELECT COUNT(*) - $NAD > 0 FROM Notification WHERE type='PARTNER_ADDON' AND titleAr LIKE '%ورشة روبوت%'")" "REQUESTED/20/150/False/1"
+check "S2426: nobody can agree before a price is sent" "$(ppD "$MJD" /api/partner-portal/addons POST "{\"action\":\"accept\",\"id\":\"$AO\"}" | jq_ "d['error']['code']")" "CONFLICT"
+api POST /api/partners/$PA134/addons "{\"id\":\"$AO\",\"action\":\"quote\",\"price\":140,\"quantity\":20,\"answer\":\"School price\"}" >/dev/null
+check "S2426: staff send 140 × 20; the manager is told; the coordinator cannot agree (manager only); the manager agrees" "$(ppD "$MJD" /api/partner-portal/addons | jq_ "[(o['status'], o['total']) for o in d['data']['orders'] if o['id']=='$AO']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$CJD" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"accept\",\"id\":\"$AO\"}" $B/api/partner-portal/addons)/$(ppD "$MJD" /api/partner-portal/addons POST "{\"action\":\"accept\",\"id\":\"$AO\"}" | jq_ "d['data']['status']")" "[('QUOTED', 2800)]/403/ACCEPTED"
+check "S2426: once agreed it cannot be cancelled from the portal; staff mark it done" "$(ppD "$MJD" /api/partner-portal/addons POST "{\"action\":\"cancel\",\"id\":\"$AO\"}" | jq_ "d['error']['code']")/$(api POST /api/partners/$PA134/addons "{\"id\":\"$AO\",\"action\":\"done\",\"doneOn\":\"$(D 0)\"}" | jq_ "d['data']['status']")" "CONFLICT/DONE"
+SX=$(api POST /api/partners/$PA134/statements "{\"from\":\"$(D 50)\",\"to\":\"$(D 51)\"}" | jq_ "d['data']['id']")
+check "S2426: the done extra is ONE line on the next statement (2800 for the partner to pay), and only once" "$(api GET /api/partner-statements/$SX | jq_ "[(l['quantity'], l['amount'], l['payer']) for l in d['data']['lines'] if 'ورشة' in l['labelAr']]")/$(M "SELECT statementId='$SX' FROM PartnerAddonOrder WHERE id='$AO'")/$(api POST /api/partners/$PA134/statements "{\"from\":\"$(D 52)\",\"to\":\"$(D 53)\"}" | jq_ "'x'")" "[(20, 2800.0, 'PARTNER')]/1/x"
+SY=$(M "SELECT id FROM PartnerStatement WHERE partnerId='$PA134' AND periodFrom='$(D 52)' LIMIT 1")
+check "S2426: … the later statement does not carry it again; deleting the draft frees it" "$(api GET /api/partner-statements/$SY | jq_ "len([l for l in d['data']['lines'] if 'ورشة' in l['labelAr']])")/$(api DELETE /api/partner-statements/$SX | jq_ "d['success']")/$(M "SELECT statementId IS NULL FROM PartnerAddonOrder WHERE id='$AO'")" "0/True/1"
+[ -n "$SY" ] && api DELETE /api/partner-statements/$SY >/dev/null
+M "UPDATE PartnerAddonOrder SET status='CANCELLED' WHERE id='$AO'" >/dev/null
+api PUT /api/partners/addons '{"items":[]}' >/dev/null
+rm -f "$MJD" "$CJD" "$VJD"
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

@@ -29,6 +29,7 @@ import { PartnerPortalTab } from '@/components/partners/PartnerPortalTab'
 import { PartnerSettingsCard } from '@/components/partners/PartnerSettingsCard'
 import { PartnerPackages } from '@/components/partners/PartnerPackages'
 import { PartnerOpsPanel } from '@/components/partners/PartnerOpsPanel'
+import { PartnerAddonOrders } from '@/components/partners/PartnerAddons'
 import { PartnerGrowthPanel } from '@/components/partners/PartnerGrowthPanel'
 import { PartnerEventsTab } from '@/components/partners/PartnerEventsTab'
 import { PartnerCardPanel } from '@/components/partners/PartnerCardPanel'
@@ -86,7 +87,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
         </TabsList>
         <Card className="mt-3"><CardContent className="p-4">
           <TabsContent value="portal"><PartnerPortalTab partnerId={p.id} canEdit={can('update')} /></TabsContent>
-          <TabsContent value="ops"><PartnerOpsPanel partnerId={p.id} canEdit={can('update')} canManage={can('delete')} canPay={!!perms?.permissions?.fees?.includes('update')} /></TabsContent>
+          <TabsContent value="ops" className="space-y-3"><PartnerAddonOrders partnerId={p.id} canEdit={can('update')} /><PartnerOpsPanel partnerId={p.id} canEdit={can('update')} canManage={can('delete')} canPay={!!perms?.permissions?.fees?.includes('update')} /></TabsContent>
           <TabsContent value="card"><PartnerCardPanel partnerId={p.id} canEdit={can('update')} canManage={can('delete')} /></TabsContent>
           <TabsContent value="growth"><PartnerGrowthPanel partnerId={p.id} canEdit={can('update')} canManage={can('delete')} /></TabsContent>
           <TabsContent value="events"><PartnerEventsTab partnerId={p.id} canEdit={can('update')} /></TabsContent>

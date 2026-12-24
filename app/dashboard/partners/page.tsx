@@ -22,6 +22,7 @@ import { Handshake, Loader2, MapPin, Plus, Search } from 'lucide-react'
 import { PartnerWizard } from '@/components/partners/PartnerWizard'
 import { PortalDemoRow, TravelTimes } from '@/components/partners/PortalExtras'
 import { CompanyPartnerSettings } from '@/components/partners/PartnerSettingsCard'
+import { AddonCatalogCard } from '@/components/partners/PartnerAddons'
 import { Settings2 } from 'lucide-react'
 
 interface Row {
@@ -70,7 +71,7 @@ export default function PartnersPage() {
 
       <section id="settings" className="rounded-xl border border-slate-200 bg-white">
         <button type="button" onClick={() => setPrefsOpen(!prefsOpen)} aria-expanded={prefsOpen} className="flex w-full items-center justify-between gap-2 p-3 text-start text-sm"><span><b className="flex items-center gap-1 text-slate-900"><Settings2 className="h-4 w-4 text-indigo-600" />{L('Partner settings', 'إعدادات الشركاء')}</b><span className="text-xs text-slate-500">{L('For every partner and for each kind (schools, nurseries…): the month’s report, the term report, one message with the statement', 'لكل الشركاء ولكل نوع (مدارس، حضانات…): تقرير الشهر، تقرير الترم، رسالة واحدة مع الكشف')}</span></span><span aria-hidden className="text-slate-400">{prefsOpen ? '−' : '+'}</span></button>
-        {prefsOpen && <div className="border-t border-slate-200 p-3"><CompanyPartnerSettings canEdit={!!perms?.permissions?.partners?.includes('delete')} /></div>}
+        {prefsOpen && <div className="border-t border-slate-200 p-3"><CompanyPartnerSettings canEdit={!!perms?.permissions?.partners?.includes('delete')} /><div className="mt-3"><AddonCatalogCard canEdit={!!perms?.permissions?.partners?.includes('update')} /></div></div>}
       </section>
 
       <PortalDemoRow />

@@ -8109,6 +8109,41 @@ model PartnerPaymentProof {
 
 /// Partners B2-b: what a body asks from its portal (cancel one session, its own days off) and problems (S796): our
 /// instructor tells the place (side STAFF, the place closes it), a body that teaches our curriculum tells us (side PARTNER).
+/// S2426 (owner 24/12): an extra a partner asks for from its portal (workshop, competition, extra session, kit…) → price → accepted → done → one line on a statement
+model PartnerAddonOrder {
+  id           String    @id @default(cuid())
+  partnerId    String
+  campusId     String?
+  /// the catalog key (AppSetting partners.addons) + a copy of its name, kind and unit at the time
+  addonKey     String    @db.VarChar(40)
+  kind         String    @db.VarChar(14)
+  name         String    @db.VarChar(80)
+  nameAr       String    @db.VarChar(80)
+  unit         String    @db.VarChar(12)
+  quantity     Int       @default(1)
+  /// the catalog price when asked; TechNova may change it in the quote
+  price        Decimal   @db.Decimal(12, 2)
+  /// YYYY-MM-DD the partner wants it
+  wantedOn     String?   @db.VarChar(10)
+  note         String?   @db.Text
+  answer       String?   @db.Text
+  /// REQUESTED / QUOTED / ACCEPTED / DONE / REFUSED / DECLINED / CANCELLED
+  status       String    @default("REQUESTED") @db.VarChar(10)
+  byUserId     String    @db.VarChar(40)
+  quotedById   String?   @db.VarChar(40)
+  quotedAt     DateTime?
+  acceptedById String?   @db.VarChar(40)
+  acceptedAt   DateTime?
+  doneOn       String?   @db.VarChar(10)
+  /// the statement that carries it (once), like events
+  statementId  String?   @db.VarChar(40)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([partnerId, status])
+  @@index([statementId])
+}
+
 model PartnerRequest {
   id          String    @id @default(cuid())
   partnerId   String
