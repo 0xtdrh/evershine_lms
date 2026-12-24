@@ -172,6 +172,20 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
         group: rows.filter((x) => same(x, w)).map((x) => x.classSectionId && groups.get(x.classSectionId)).filter(Boolean).join(' / '), campus: w.campus?.name ?? '', since: ymd(w.createdAt),
       }))
     }
+    case 'inventoryItems': {
+      const { listItems } = await import('@/lib/inventory/engine')
+      return (await listItems({ all: true, places })).map((i) => ({ code: i.code, nameAr: i.nameAr, nameEn: i.nameEn, form: i.form, category: i.category, unitCost: i.unitCost ?? '', salePrice: i.salePrice ?? '', rentMonthly: i.rentMonthly ?? '', minStock: i.minStock, maintenanceEveryDays: i.maintenanceEveryDays ?? '', units: i.units, pieces: i.pieces }))
+    }
+    case 'inventoryUnits': {
+      const { listUnits } = await import('@/lib/inventory/engine')
+      const { LOC_LABEL, CONDITION_LABEL } = await import('@/lib/inventory/rules')
+      return (await listUnits(places, { campusId: f.campusId || undefined })).map((u) => ({ code: u.code, item: u.itemAr, campus: u.campusName, serial: u.serial ?? '', label: u.label ?? '', shelf: u.shelf ?? '', where: LOC_LABEL[u.locType as keyof typeof LOC_LABEL]?.[1] ?? u.locType, holder: u.holderName, condition: CONDITION_LABEL[u.condition as keyof typeof CONDITION_LABEL]?.[1] ?? u.condition, missing: u.missingCount, cost: u.cost ?? '' }))
+    }
+    case 'inventoryMoves': {
+      const { listMoves } = await import('@/lib/inventory/engine')
+      const { MOVE_LABEL } = await import('@/lib/inventory/rules')
+      return (await listMoves(places, { campusId: f.campusId || undefined, from: f.from || undefined, to: f.to || undefined, take: LIMIT })).map((m) => ({ at: m.at.toISOString().slice(0, 16).replace('T', ' '), kind: MOVE_LABEL[m.kind as keyof typeof MOVE_LABEL]?.[1] ?? m.kind, item: m.itemAr, unit: m.unitCode ?? '', qty: m.qty, campus: m.campusName, from: m.from, to: m.to, missing: m.missing, by: m.by, note: m.note ?? '' }))
+    }
     case 'movements': {
       const accounts = await prisma.moneyAccount.findMany({ where: places.all ? (f.campusId ? { campusId: f.campusId } : {}) : { campusId: { in: f.campusId ? [f.campusId].filter((c) => places.campusIds.includes(c)) : places.campusIds } }, select: { id: true, name: true } })
       const names = new Map(accounts.map((a) => [a.id, a.name]))
@@ -339,6 +353,24 @@ export async function importRow(key: DatasetKey, ctx: ImportCtx, v: Record<strin
         prices: Number(v.price) > 0 ? [{ who: 'CHILD', group: 'ANY', amount: Number(v.price) }] : [],
       })
       return r.ok ? { ok: true, id: String(r.data?.id ?? '') } : { ok: false, reason: r.message }
+    }
+    case 'inventoryItems': {
+      const n = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x))
+      const { POST } = await import('@/app/api/inventory/items/route')
+      const r = await call(POST as never, '/api/inventory/items', 'POST', {
+        code: str(v.code), nameAr: v.nameAr, nameEn: str(v.nameEn) ?? '', form: v.form, category: str(v.category) || 'OTHER',
+        unitCost: n(v.unitCost), salePrice: n(v.salePrice), rentMonthly: n(v.rentMonthly), minStock: n(v.minStock) ?? 0, maintenanceEveryDays: n(v.maintenanceEveryDays),
+      })
+      return r.ok ? { ok: true, id: String(r.data?.id ?? ''), note: String(r.data?.code ?? '') } : { ok: false, reason: r.message }
+    }
+    case 'inventoryUnits': {
+      const name = String(v.item ?? '').trim()
+      const item = await prisma.invItem.findFirst({ where: { OR: [{ code: name.toUpperCase() }, { nameAr: name }, { nameEn: name }] }, select: { id: true } })
+      if (!item) return { ok: false, reason: 'Item not found: add it to the items first / الصنف مش موجود: ضيفه في الأصناف الأول' }
+      const { POST } = await import('@/app/api/inventory/units/route')
+      const r = await call(POST as never, '/api/inventory/units', 'POST', { itemId: item.id, campusId: v.campus, count: 1, serials: str(v.serial) ? [str(v.serial)] : [], label: str(v.label), shelf: str(v.shelf) })
+      const made = Array.isArray(r.data) ? (r.data as { id: string; code: string }[])[0] : null
+      return r.ok && made ? { ok: true, id: made.id, note: made.code } : { ok: false, reason: r.message }
     }
     default:
       return { ok: false, reason: 'This table cannot be imported' }

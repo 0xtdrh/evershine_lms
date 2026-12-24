@@ -94,7 +94,17 @@ export const READY_TITLES: { key: string; nameEn: string; nameAr: string; baseRo
     description: 'بيدير الفروع والجروبات والطلاب والموظفين — من غير فلوس ولا أرباح ولا مرتبات.',
     rows: all(MONEY, false),
   },
+  {
+    key: 'INVENTORY_KEEPER', nameEn: 'Inventory keeper', nameAr: 'مسؤول مخزون', baseRole: 'SECRETARY', color: '#64748B',
+    description: 'الكيتات والأدوات (المالك 24/12): الأصناف والوحدات والاستلام والتسليم والجرد والصيانة والموافقة على الجرد.',
+    rows: [
+      { resource: 'inventory', action: 'delete', allowed: true }, { resource: 'inventory', action: 'export', allowed: true },
+      { resource: 'inventory', action: 'approve', allowed: true },
+    ],
+  },
 ]
+/** Titles added after the first seeding: made once each on databases that were already seeded (key → its own flag). */
+export const LATER_TITLES: Record<string, string> = { INVENTORY_KEEPER: 'jobTitles.seeded.inventory' }
 
 /** The title shown next to a person: «موظف استقبال» (or the role when none). */
 export function titleLabel(t: { nameEn: string; nameAr: string } | null | undefined, lang: 'en' | 'ar'): string | null {

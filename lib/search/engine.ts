@@ -11,7 +11,7 @@ import { PER_KIND, parseQuery } from './rules'
 import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 
 type User = { id: string; role: string }
-export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event'; id: string; title: string; sub?: string; href: string }
+export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event' | 'kit'; id: string; title: string; sub?: string; href: string }
 
 const can = (role: string, r: string, a = 'read') => checkPermission(role as never, r as never, a as never)
 
@@ -106,6 +106,21 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
       select: { id: true, titleAr: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } }, orderBy: { createdAt: 'desc' }, take: PER_KIND,
     }).then((rows) => (rows as unknown as { id: string; titleAr: string; days: { date: string }[] }[])
       .map((e) => ({ kind: 'event' as const, id: e.id, title: e.titleAr, sub: e.days[0]?.date.split('-').reverse().join('/'), href: `/dashboard/events?id=${e.id}` }))))
+  }
+
+  // KITS 24/12: a unit by its QR code, serial or short name, or the units of an item by name (places-limited; an instructor: his own)
+  if (can(user.role, 'inventory') && q.text.length >= 2) {
+    const mine = user.role === 'TEACHER' ? { locType: 'TEACHER', holderId: user.id } : campusWhere(places)
+    jobs.push((async () => {
+      const { isModuleOn } = await import('@/lib/platform/settings')
+      if (!(await isModuleOn('inventory'))) return []
+      const t = q.text.trim()
+      const rows = await prisma.invUnit.findMany({
+        where: { AND: [mine, { locType: { not: 'GONE' } }, { OR: [{ code: { contains: t.toUpperCase() } }, { serial: { contains: t } }, { label: { contains: t } }, { item: { nameAr: { contains: t } } }, { item: { nameEn: { contains: t } } }] }] } as never,
+        select: { id: true, code: true, label: true, item: { select: { nameAr: true } } }, orderBy: { code: 'asc' }, take: PER_KIND,
+      })
+      return rows.map((u) => ({ kind: 'kit' as const, id: u.id, title: `${u.code} · ${u.item.nameAr}`, sub: u.label ?? undefined, href: `/dashboard/inventory/units/${u.id}` }))
+    })())
   }
 
   return (await Promise.all(jobs)).flat()

@@ -9467,3 +9467,182 @@ model BringNote {
   @@unique([scope, refId, sessionNo])
   @@index([refId])
 }
+
+/// KITS STAGE 1 (owner 24/12, docs/design-kits-inventory.md): the catalogue item («صنف»). form UNIT (a numbered unit:
+/// laptop, 3D printer) | SET (a numbered unit with a component list: kit, bag) | QTY (counted per place: LED, screws) |
+/// CONSUMABLE (counted per place, used up by sessions). Prices empty = that way of giving it to a child is closed.
+/// Plain ids to old tables (no FK). Pure rules lib/inventory/rules.ts, engine lib/inventory/engine.ts.
+model InvItem {
+  id                   String         @id @default(cuid())
+  code                 String         @unique @db.VarChar(40)
+  nameAr               String         @db.VarChar(120)
+  nameEn               String         @default("") @db.VarChar(120)
+  /// UNIT | SET | QTY | CONSUMABLE
+  form                 String         @db.VarChar(12)
+  /// KIT | DEVICE | PART | TOOL | CONSUMABLE | BAG | OTHER
+  category             String         @default("OTHER") @db.VarChar(12)
+  unitCost             Decimal?       @db.Decimal(12, 2)
+  salePrice            Decimal?       @db.Decimal(12, 2)
+  rentMonthly          Decimal?       @db.Decimal(12, 2)
+  deposit              Decimal?       @db.Decimal(12, 2)
+  /// shortage alert under this many (QTY / CONSUMABLE: pieces per place; UNIT / SET: available units per place)
+  minStock             Int            @default(0)
+  maintenanceEveryDays Int?
+  photoUrl             String?        @db.VarChar(500)
+  notes                String?        @db.VarChar(500)
+  isActive             Boolean        @default(true)
+  createdById          String?        @db.VarChar(40)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  components           InvComponent[] @relation("InvSet")
+  usedIn               InvComponent[] @relation("InvPart")
+  units                InvUnit[]
+  stocks               InvStock[]
+
+  @@index([form, isActive])
+}
+
+/// A set's component list (bill of materials): the SET item holds `qty` of the part item.
+model InvComponent {
+  id     String  @id @default(cuid())
+  setId  String
+  partId String
+  qty    Int     @default(1)
+  set    InvItem @relation("InvSet", fields: [setId], references: [id], onDelete: Cascade)
+  part   InvItem @relation("InvPart", fields: [partId], references: [id], onDelete: Cascade)
+
+  @@unique([setId, partId])
+  @@index([partId])
+}
+
+/// One numbered unit (QR code TN-KT-NNNNN via takeNumber). Where it is: locType PLACE (campusId + shelf) | TEACHER
+/// (holderId = user id) | STUDENT (holderId = student id) | MAINTENANCE | LOST | GONE (sold / written off). campusId = the
+/// place it belongs to, always set (places filter). condition OK | MISSING (parts in `missing` JSON {itemId: qty}) | DAMAGED.
+model InvUnit {
+  id                String    @id @default(cuid())
+  code              String    @unique @db.VarChar(20)
+  itemId            String
+  serial            String?   @db.VarChar(80)
+  label             String?   @db.VarChar(80)
+  campusId          String    @db.VarChar(40)
+  shelf             String?   @db.VarChar(60)
+  locType           String    @default("PLACE") @db.VarChar(12)
+  holderId          String?   @db.VarChar(40)
+  dueBackAt         DateTime?
+  condition         String    @default("OK") @db.VarChar(10)
+  missing           Json?
+  sessionsUsed      Int       @default(0)
+  purchasedAt       DateTime? @db.Date
+  cost              Decimal?  @db.Decimal(12, 2)
+  lastMaintenanceAt DateTime?
+  nextMaintenanceAt DateTime?
+  notes             String?   @db.VarChar(500)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  item              InvItem   @relation(fields: [itemId], references: [id])
+
+  @@index([itemId])
+  @@index([campusId, locType])
+  @@index([locType, holderId])
+  @@index([serial])
+}
+
+/// Pieces of a QTY / CONSUMABLE item at one place. minQty null = the item's minStock.
+model InvStock {
+  id        String   @id @default(cuid())
+  itemId    String
+  campusId  String   @db.VarChar(40)
+  qty       Int      @default(0)
+  minQty    Int?
+  shelf     String?  @db.VarChar(60)
+  updatedAt DateTime @updatedAt
+  item      InvItem  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, campusId])
+  @@index([campusId])
+}
+
+/// The full history: one row per thing that happened to a unit or to a place's pieces. kind RECEIVE | CHECKOUT | CHECKIN |
+/// TRANSFER | DAMAGE | LOST | FOUND | MAINT_START | MAINT_END | CONSUME | ADJUST | MISSING | REFILL | SALE | RENT | RETURN |
+/// WRITE_OFF | EDIT. `sourceKey` makes automatic moves happen once (e.g. CONSUME:<groupId>:<date>:<itemId>).
+/// Month close guards it by `at`.
+model InvMove {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  kind       String   @db.VarChar(12)
+  itemId     String   @db.VarChar(40)
+  unitId     String?  @db.VarChar(40)
+  qty        Int      @default(1)
+  campusId   String   @db.VarChar(40)
+  toCampusId String?  @db.VarChar(40)
+  fromType   String?  @db.VarChar(12)
+  fromId     String?  @db.VarChar(40)
+  toType     String?  @db.VarChar(12)
+  toId       String?  @db.VarChar(40)
+  condition  String?  @db.VarChar(10)
+  missing    Json?
+  cost       Decimal? @db.Decimal(12, 2)
+  groupId    String?  @db.VarChar(40)
+  invoiceId  String?  @db.VarChar(40)
+  countId    String?  @db.VarChar(40)
+  note       String?  @db.VarChar(500)
+  sourceKey  String?  @unique @db.VarChar(160)
+  byUserId   String?  @db.VarChar(40)
+
+  @@index([unitId, at])
+  @@index([itemId, at])
+  @@index([campusId, at])
+  @@index([kind, at])
+  @@index([toType, toId])
+}
+
+/// What a session needs from the curriculum: for a level (sessionNo 0) or ONE session of it by number (like BringNote).
+/// The most exact wins per item. perStudents: 1 = one per student, 2 = one per two students, 0 = `qty` for the whole group.
+/// consume = taken off the place's stock once when attendance is saved (CONSUMABLE / QTY items).
+model InvNeed {
+  id          String   @id @default(cuid())
+  levelId     String   @db.VarChar(40)
+  sessionNo   Int      @default(0)
+  itemId      String   @db.VarChar(40)
+  qty         Int      @default(1)
+  perStudents Int      @default(1)
+  consume     Boolean  @default(false)
+  updatedById String?  @db.VarChar(40)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([levelId, sessionNo, itemId])
+  @@index([itemId])
+}
+
+/// The monthly count of one place (mobile): OPEN → SUBMITTED → APPROVED | REJECTED. Approving writes ADJUST / LOST / FOUND moves.
+model InvCount {
+  id           String         @id @default(cuid())
+  campusId     String         @db.VarChar(40)
+  ym           String         @db.VarChar(7)
+  status       String         @default("OPEN") @db.VarChar(10)
+  note         String?        @db.VarChar(500)
+  startedById  String         @db.VarChar(40)
+  submittedAt  DateTime?
+  decidedById  String?        @db.VarChar(40)
+  decidedAt    DateTime?
+  createdAt    DateTime       @default(now())
+  lines        InvCountLine[]
+
+  @@index([campusId, ym])
+  @@index([status])
+}
+
+/// One line of a count: a unit (found or not) or an item's pieces (expected vs counted).
+model InvCountLine {
+  id        String    @id @default(cuid())
+  countId   String
+  itemId    String    @db.VarChar(40)
+  unitId    String?   @db.VarChar(40)
+  expected  Int       @default(0)
+  counted   Int?
+  scannedAt DateTime?
+  count     InvCount  @relation(fields: [countId], references: [id], onDelete: Cascade)
+
+  @@unique([countId, itemId, unitId])
+  @@index([countId])
+}

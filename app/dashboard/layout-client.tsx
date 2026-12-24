@@ -92,7 +92,7 @@ import { MonitorPlay, UserX,
   PlayCircle,
   TrendingUp as TrendingUpIcon,
   Search,
-  Lock, PartyPopper } from 'lucide-react'
+  Lock, PartyPopper, PackageOpen } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
 import { Breadcrumbs, pageItem } from '@/components/layout/Breadcrumbs'
@@ -228,6 +228,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'All Certificates',     href: '/dashboard/certificates/manage',    icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['certificates', 'read']] },
   { name: 'Certificate Reveal',   href: '/dashboard/certificate-reveal',    icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['documents', 'update']] },
   { name: 'Campuses',        href: '/dashboard/campuses',     icon: Building,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['campuses', 'read']] },
+  { name: 'Kits & Tools',  href: '/dashboard/inventory',            icon: PackageOpen,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'TEACHER'], perm: [['inventory', 'read']], module: 'inventory' },
   { name: 'Partners',        href: '/dashboard/partners',     icon: Handshake,       roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['partners', 'read']] },
   { name: 'Classes (Legacy)', href: '/dashboard/classes',      icon: GraduationCap,   roles: ['SUPER_ADMIN', 'ADMIN'], legacy: true },
   { name: 'Academic Engine', href: '/dashboard/academic',     icon: ClipboardList,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['subject_offerings', 'create']] },

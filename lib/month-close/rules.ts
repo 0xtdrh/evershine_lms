@@ -107,6 +107,8 @@ export const GUARDED: Record<string, ModelRule> = {
   FeeInvoice: { dates: ['createdAt'], createDeleteOnly: true },
   Refund: { dates: ['approvedAt'] },
   Expense: { dates: ['date'], free: ['receiptUrl', 'notes'] },
+  // KITS 24/12: the stock history of a closed month never changes
+  InvMove: { dates: ['at'] },
   SalarySlip: {
     dates: ['salaryPeriodStart'], companyOnly: true,
     free: ['status', 'paymentDate', 'paymentReference', 'paymentSource', 'approvalStatus', 'approvalNote', 'approvedById', 'approvedAsRole', 'notes', 'bankName', 'accountNumber'],

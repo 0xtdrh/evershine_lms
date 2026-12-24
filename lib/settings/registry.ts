@@ -23,7 +23,7 @@ export interface SettingCard {
   /** … and this permission (when given) */
   perm?: [Resource, Action]
   /** owner 21/11: belongs to a module that can be switched off — then it moves to the closed "switched off" part */
-  module?: 'lms' | 'passport' | 'gamification' | 'platformFee' | 'addons' | 'treasury' | 'agreements'
+  module?: 'lms' | 'passport' | 'gamification' | 'platformFee' | 'addons' | 'treasury' | 'agreements' | 'inventory'
 }
 
 export const SETTINGS_GROUPS: { key: SettingsGroup; en: string; ar: string }[] = [
@@ -48,6 +48,7 @@ export const SETTING_CARDS: SettingCard[] = [
   { key: 'partnerPackages', group: 'company', en: 'Packages & catalog (partners)', ar: 'الباقات والكتالوج (الشركاء)', descEn: 'Pieces we sell to partner bodies, prices and lowest prices, ready packages, package discounts', descAr: 'القطع اللي بنبيعها للجهات، الأسعار وأقل سعر، الباقات الجاهزة وخصومات الباقة', href: '/dashboard/packages', roles: ADMINS, perm: ['partners', 'read'] },
   { key: 'course-structure', group: 'company', en: 'Courses', ar: 'الكورسات', descEn: 'Everything about a course in one place: levels, prices, curriculum, ways of attending, the page families see', descAr: 'كل حاجة عن الكورس في مكان واحد: المستويات والأسعار والمنهج وطرق الحضور والصفحة اللي الأهالي بيشوفوها', href: '/dashboard/courses', roles: MANAGERS },
   { key: 'holidays', group: 'company', en: 'Holidays', ar: 'الإجازات الرسمية', descEn: 'Branch / company days off (sessions move to the next day)', descAr: 'إجازات الفرع أو الشركة (الحصص بتتأجل لليوم اللي بعده)', href: '/dashboard/holidays', perm: ['holidays', 'read'] },
+  { key: 'inventory', group: 'company', en: 'Kits & tools stock', ar: 'مخزون الكيتات والأدوات', descEn: 'Kits at each place or carried by the instructor, return hours, using consumables with attendance, the monthly count, instructor missing parts to the manager', descAr: 'الكيتات عند كل مكان ولا المدرب بيشيلها، ميعاد الرجوع، خصم المستهلكات مع الحضور، الجرد الشهري، ناقص المدربين للمدير', href: '/dashboard/inventory?tab=settings', perm: ['inventory', 'approve'], module: 'inventory' },
   { key: 'schedule-periods', group: 'company', en: 'Temporary times', ar: 'المواعيد المؤقتة', descEn: 'Other times for the groups during any period (Ramadan, summer, exams…), then back to normal by itself; families are told', descAr: 'مواعيد تانية للجروبات في أي فترة (رمضان، الصيف، الامتحانات…)، وبعدها بترجع لوحدها، والأهالي بيتبلّغوا', href: '/dashboard/schedule-periods', perm: ['schedule_periods', 'read'] },
 
   // money

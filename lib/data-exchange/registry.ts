@@ -35,6 +35,7 @@ export interface FieldDef {
 export type DatasetKey =
   | 'students' | 'guardians' | 'groups' | 'instructors' | 'courseStructure'
   | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements' | 'events' | 'eventBookings'
+  | 'inventoryItems' | 'inventoryUnits' | 'inventoryMoves'
 
 export interface DatasetDef {
   key: DatasetKey
@@ -355,4 +356,55 @@ export const EVENT_BOOKINGS_DATASET: DatasetDef = {
   ],
 }
 DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET, EVENTS_DATASET, EVENT_BOOKINGS_DATASET)
+
+// KITS 24/12 (docs/design-kits-inventory.md): register from the biggest thing to the smallest — items, then units with QR
+const INV_FORMS = [{ value: 'UNIT', en: 'Numbered unit', ar: 'وحدة برقم' }, { value: 'SET', en: 'Set (kit / bag)', ar: 'طقم (كيت / شنطة)' }, { value: 'QTY', en: 'Counted pieces', ar: 'كمية بالعدد' }, { value: 'CONSUMABLE', en: 'Consumables', ar: 'مستهلكات' }]
+const INV_CATS = [{ value: 'KIT', en: 'Kit', ar: 'كيت' }, { value: 'DEVICE', en: 'Device', ar: 'جهاز' }, { value: 'PART', en: 'Part', ar: 'قطعة' }, { value: 'TOOL', en: 'Tool', ar: 'أداة' }, { value: 'CONSUMABLE', en: 'Consumable', ar: 'مستهلكات' }, { value: 'BAG', en: 'Bag', ar: 'شنطة' }, { value: 'OTHER', en: 'Other', ar: 'تاني' }]
+export const INVENTORY_ITEMS_DATASET: DatasetDef = {
+  key: 'inventoryItems', en: 'Stock items (catalogue)', ar: 'أصناف المخزون', descEn: 'Kits, devices, parts and consumables with their form, prices and minimum. Empty price = closed.', descAr: 'الكيتات والأجهزة والقطع والمستهلكات بشكلها وأسعارها والحد الأدنى. السعر الفاضي = مقفول.',
+  canImport: true, exportPerm: ['inventory', 'read'], importPerm: ['inventory', 'create'], page: '/dashboard/inventory',
+  importNoteEn: 'Components of a set are added on the screen after the import.', importNoteAr: 'مكوّنات الطقم بتتضاف من الشاشة بعد الاستيراد.',
+  fields: [
+    { key: 'code', en: 'Code (optional)', ar: 'الكود (اختياري)', type: 'text', example: 'ARD-KIT' },
+    { key: 'nameAr', en: 'Name (Arabic)', ar: 'الاسم (عربي)', type: 'text', required: true, example: 'كيت أردوينو' },
+    { key: 'nameEn', en: 'Name (English)', ar: 'الاسم (إنجليزي)', type: 'text', example: 'Arduino kit' },
+    { key: 'form', en: 'Form', ar: 'الشكل', type: 'enum', required: true, options: INV_FORMS },
+    { key: 'category', en: 'Category', ar: 'الفئة', type: 'enum', options: INV_CATS },
+    { key: 'unitCost', en: 'Cost (EGP)', ar: 'التكلفة (ج.م)', type: 'number', example: '900' },
+    { key: 'salePrice', en: 'Sale price (empty = closed)', ar: 'سعر البيع (فاضي = مقفول)', type: 'number' },
+    { key: 'rentMonthly', en: 'Rent a month (empty = closed)', ar: 'الإيجار في الشهر (فاضي = مقفول)', type: 'number' },
+    { key: 'minStock', en: 'Minimum', ar: 'الحد الأدنى', type: 'number', example: '5' },
+    { key: 'maintenanceEveryDays', en: 'Maintenance every (days)', ar: 'صيانة كل (يوم)', type: 'number' },
+    { key: 'units', en: 'Units', ar: 'الوحدات', type: 'number', exportOnly: true },
+    { key: 'pieces', en: 'Pieces', ar: 'القطع', type: 'number', exportOnly: true },
+  ],
+}
+export const INVENTORY_UNITS_DATASET: DatasetDef = {
+  key: 'inventoryUnits', en: 'Stock units (kits / devices with QR)', ar: 'وحدات المخزون (كيتات / أجهزة بـ QR)', descEn: 'Every numbered unit: its QR code, serial, place and where it is now. Import makes one unit per row with a new QR code.', descAr: 'كل وحدة برقم: الـ QR والسيريال والمكان وهي فين دلوقتي. الاستيراد بيعمل وحدة لكل سطر بكود QR جديد.',
+  canImport: true, exportPerm: ['inventory', 'read'], importPerm: ['inventory', 'create'], page: '/dashboard/inventory', filters: ['campus'],
+  fields: [
+    { key: 'code', en: 'QR code', ar: 'كود الـ QR', type: 'text', exportOnly: true },
+    { key: 'item', en: 'Item (code or Arabic name)', ar: 'الصنف (الكود أو الاسم)', type: 'text', required: true, example: 'كيت أردوينو' },
+    { key: 'campus', en: 'Branch / place', ar: 'الفرع / المكان', type: 'ref', ref: 'campus', required: true },
+    { key: 'serial', en: 'Serial', ar: 'السيريال', type: 'text' },
+    { key: 'label', en: 'Short name', ar: 'اسم قصير', type: 'text', example: 'شنطة 1' },
+    { key: 'shelf', en: 'Shelf', ar: 'الرف', type: 'text' },
+    { key: 'where', en: 'Where now', ar: 'فين دلوقتي', type: 'text', exportOnly: true },
+    { key: 'holder', en: 'With', ar: 'مع مين', type: 'text', exportOnly: true },
+    { key: 'condition', en: 'Condition', ar: 'الحالة', type: 'text', exportOnly: true },
+    { key: 'missing', en: 'Missing parts', ar: 'القطع الناقصة', type: 'number', exportOnly: true },
+    { key: 'cost', en: 'Cost', ar: 'التكلفة', type: 'number', exportOnly: true },
+  ],
+}
+export const INVENTORY_MOVES_DATASET: DatasetDef = {
+  key: 'inventoryMoves', en: 'Stock history', ar: 'حركات المخزون', descEn: 'Every take, return, move, use, damage and count correction.', descAr: 'كل استلام ورجوع ونقل وصرف وتلف وتسوية جرد.',
+  canImport: false, exportPerm: ['inventory', 'export'], page: '/dashboard/inventory', filters: ['campus', 'from', 'to'],
+  fields: [
+    { key: 'at', en: 'When', ar: 'إمتى', type: 'text' }, { key: 'kind', en: 'What happened', ar: 'اللي حصل', type: 'text' },
+    { key: 'item', en: 'Item', ar: 'الصنف', type: 'text' }, { key: 'unit', en: 'Unit', ar: 'الوحدة', type: 'text' }, { key: 'qty', en: 'Qty', ar: 'العدد', type: 'number' },
+    { key: 'campus', en: 'Place', ar: 'المكان', type: 'text' }, { key: 'from', en: 'From', ar: 'من', type: 'text' }, { key: 'to', en: 'To', ar: 'إلى', type: 'text' },
+    { key: 'missing', en: 'Missing parts', ar: 'الناقص', type: 'number' }, { key: 'by', en: 'By', ar: 'بواسطة', type: 'text' }, { key: 'note', en: 'Note', ar: 'ملاحظة', type: 'text' },
+  ],
+}
+DATASETS.push(INVENTORY_ITEMS_DATASET, INVENTORY_UNITS_DATASET, INVENTORY_MOVES_DATASET)
 

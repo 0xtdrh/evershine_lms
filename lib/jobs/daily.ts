@@ -118,6 +118,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // د6: «finish your registration» (S417) + seat offers that ended go to the next family in the queue (S421)
   await step('registerFollow', async () => (await import('@/lib/register/follow-engine')).followDaily())
   // 1-ج: temporary times — tell families N days before, the day before, and «back to normal» after the period
+  await step('inventory', async () => (await import('@/lib/inventory/overview')).inventoryDailyJob())
   await step('schedulePeriods', async () => (await import('@/lib/periods/engine')).periodsDailyJob())
   // events (owner 18/12): the 24 h reminders of tomorrow's events (the 3 h one runs from the badge poll)
   await step('eventReminders', async () => (await import('@/lib/events/engine')).remindDue(new Date(), true))

@@ -31,8 +31,8 @@ describe('job titles — rules (owner 4/12)', () => {
     const rows = new Map([['fees:create', true], ['discounts:create', true], ['students:delete', false], ['groups:update', true]])
     expect(riskyExtras(rows, base, 'SECRETARY')).toEqual(['fees:create'])
   })
-  it('the 4 ready titles the owner chose, each giving nothing above an Admin', () => {
-    expect(READY_TITLES.map((t) => t.nameAr)).toEqual(['موظف استقبال', 'مشرف منهج', 'مدرب متدرّب', 'مدير عمليات'])
+  it('the 4 ready titles the owner chose + «مسؤول مخزون» (24/12), each giving nothing above an Admin', () => {
+    expect(READY_TITLES.map((t) => t.nameAr)).toEqual(['موظف استقبال', 'مشرف منهج', 'مدرب متدرّب', 'مدير عمليات', 'مسؤول مخزون'])
     for (const t of READY_TITLES) {
       for (const r of t.rows.filter((x) => x.allowed)) expect(aboveAdmin(rolePermission, r.resource, r.action), `${t.key} ${r.resource}:${r.action}`).toBe(false)
     }

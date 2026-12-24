@@ -7,7 +7,7 @@ export const AUDIT_TYPE_AR: Record<string, string> = {
   AccountRoute: 'ربط طريقة دفع بحساب', FeeType: 'رسوم إضافية', FeeRule: 'استثناء رسوم', Holiday: 'إجازة', PaymentMethod: 'طريقة دفع',
   PaymentAccount: 'حساب دفع للأهالي', AppSetting: 'إعداد', RolePermission: 'صلاحية دور', UserPermissionOverride: 'صلاحية شخص',
   LocationPermissionOverride: 'صلاحية مكان', Partner: 'شريك', PartnerDeal: 'اتفاق شريك', PartnerStatementPayment: 'دفعة كشف شريك', PartnerContract: 'عقد شريك', PartnerProgramme: 'برنامج شريك', PartnerRequest: 'طلب شريك', PartnerCollection: 'تحصيل شريك', PartnerPackage: 'باقة شريك', PartnerUserLink: 'حساب بوابة شريك', EventHost: 'صاحب فعالية خاصة', EventHostPayment: 'دفعة فعالية خاصة', EventIncident: 'حادثة في فعالية', CurriculumEdition: 'نسخة منهج', Agreement: 'اتفاقية',
-  GroupRule: 'قاعدة جروب', WalletTopUp: 'شحن محفظة', MoneyTransfer: 'تحويل بين الحسابات', CashCount: 'جرد خزنة', Budget: 'ميزانية', ExpenseCategoryDef: 'بند مصاريف',
+  GroupRule: 'قاعدة جروب', WalletTopUp: 'شحن محفظة', MoneyTransfer: 'تحويل بين الحسابات', CashCount: 'جرد خزنة', InvItem: 'صنف مخزون', InvUnit: 'وحدة مخزون (كيت / جهاز)', InvStock: 'رصيد مخزون', InvNeed: 'احتياج حصة من المخزون', InvCount: 'جرد مخزون', Budget: 'ميزانية', ExpenseCategoryDef: 'بند مصاريف',
   Announcement: 'إعلان',
   EnrollmentAttendance: 'حضور جروب', UserCredentials: 'بيانات دخول', UserPassword: 'كلمة سر', UserRole: 'دور موظف', SubjectOffering: 'مدرب الجروب',
   JobTitle: 'مسمى وظيفي', JobTitlePermission: 'صلاحية مسمى وظيفي', TemporaryGrant: 'صلاحية مؤقتة', StaffFile: 'ملف موظف', StaffDocument: 'ورق موظف', FormDef: 'فورم',

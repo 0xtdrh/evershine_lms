@@ -149,6 +149,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMMUNITY_REPORT', label: 'Community: reported', description: 'S144: someone reported a post or a reply in the community', audience: 'STAFF' },
   { key: 'COMMUNITY_UPDATE', label: 'Community: your post', description: 'S144: the child’s post was shared (or not), or a question got an answer (child + family)', audience: 'PARENT' },
   { key: 'COMMUNITY_WIN', label: 'Community: challenge winner', description: 'S144: the child won a community challenge (stamp / discount)', audience: 'PARENT' },
+  { key: 'INVENTORY_ALERT', label: 'Kits & tools stock', description: 'KITS 24/12: parts came back missing with an instructor, a unit was marked lost / damaged, and the morning stock summary (low stock, late returns, maintenance)', audience: 'STAFF' },
   { key: 'WORK_TASK', label: 'Tasks', description: 'S141: a task was given to you, a task you gave is done, or your task is late', audience: 'STAFF' },
   { key: 'WORK_TASK_LATE', label: 'Late tasks of the team', description: 'S141: managers (and the person who gave it): a task of someone in their place is late', audience: 'STAFF' },
   { key: 'BUILD_PHOTO', label: '«Build it» photo to check', description: 'Item 7: a student sent the photo of a «build it on the kit» stop in a lesson video — the instructor approves it', audience: 'STAFF' },

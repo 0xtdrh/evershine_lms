@@ -238,6 +238,8 @@ async function POST_(request: NextRequest) {
     await afterAttendanceForReport(classSectionId, attendanceDate)
     // G1: «نوفا» attendance points (nothing while the module is off; never breaks the save)
     void import('@/lib/nova/engine').then((m) => m.afterAttendance(classSectionId, attendanceDate)).catch(() => undefined)
+    // KITS 24/12: the session's consumables come off the place's stock once (nothing while the module is off; never throws)
+    await (await import('@/lib/inventory/schedule')).consumeForSession(classSectionId, attendanceDate, session.user.id)
     return createdResponse(results, 'Attendance saved')
   }
 

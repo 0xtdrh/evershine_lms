@@ -151,6 +151,7 @@ export type AcademicResource =
   | 'payment_voids'
   | 'business_growth'
   | 'website'
+  | 'inventory'
 
 type Resource = AcademicResource
 
@@ -254,6 +255,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: ['create', 'read', 'approve'],
     business_growth: ['read', 'update', 'export'],
     website: ['read', 'update'],
+    inventory: ['create', 'read', 'update', 'delete', 'export', 'approve'],
     group_transfers: ['create', 'read'],
     group_students: ['create'],
     student_requests: ['create', 'read', 'update', 'approve'],
@@ -359,6 +361,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: ['create', 'read', 'approve'],
     business_growth: ['read', 'update', 'export'],
     website: ['read', 'update'],
+    inventory: ['create', 'read', 'update', 'delete', 'export', 'approve'],
     group_transfers: ['create', 'read'],
     group_students: ['create'],
     student_requests: ['create', 'read', 'update', 'approve'],
@@ -465,6 +468,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: [],
     business_growth: [],
     website: [],
+    inventory: ['read'],
     group_transfers: [],
     group_students: [],
     student_requests: [],
@@ -570,6 +574,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: [],
     business_growth: [],
     website: [],
+    inventory: [],
     group_transfers: [],
     group_students: [],
     student_requests: [],
@@ -675,6 +680,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: [],
     business_growth: [],
     website: [],
+    inventory: [],
     group_transfers: [],
     group_students: [],
     student_requests: [],
@@ -782,6 +788,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: ['create', 'read'],
     business_growth: [],
     website: [],
+    inventory: ['read', 'export'],
     group_transfers: ['read'],
     group_students: [],
     student_requests: ['read'],
@@ -887,6 +894,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: [],
     business_growth: [],
     website: [],
+    inventory: [],
     group_transfers: [],
     group_students: [],
     student_requests: [],
@@ -996,6 +1004,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: ['create', 'read'],
     business_growth: [],
     website: [],
+    inventory: ['read', 'create', 'update'],
     group_transfers: ['create', 'read'],
     group_students: ['create'],
     student_requests: ['create', 'read', 'update'],
@@ -1106,6 +1115,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: ['create', 'read', 'approve'],
     business_growth: ['read', 'export'],
     website: [],
+    inventory: ['read', 'create', 'update', 'export', 'approve'],
     group_transfers: ['create', 'read'],
     group_students: ['create'],
     student_requests: ['create', 'read', 'update', 'approve'],
@@ -1214,6 +1224,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: [],
     business_growth: [],
     website: ['read', 'update'],
+    inventory: [],
     group_transfers: [],
     group_students: [],
     student_requests: [],
@@ -1322,6 +1333,7 @@ const PERMISSIONS: PermissionMap = {
     payment_voids: [],
     business_growth: [],
     website: [],
+    inventory: [],
     group_transfers: [],
     group_students: [],
     student_requests: [],
