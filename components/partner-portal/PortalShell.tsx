@@ -21,6 +21,7 @@ import { CollectScreen, OpsScreen } from './ops'
 import { RegisterScreen, ReportScreen } from './growth'
 import { EventsScreen } from './events'
 import { AddonsScreen } from './addons'
+import { PolicyGate } from './policy-gate'
 import { GroupsScreen, HomeScreen, PeopleScreen, ReferralScreen, SeatsScreen, TodayScreen, WeekScreen, type Home } from './screens'
 
 const ICON: Record<Screen, typeof HomeIcon> = { home: HomeIcon, groups: Users, today: CalendarClock, referral: Link2, seats: HeartHandshake, money: Wallet, people: UsersRound, start: Flag, requests: Inbox, collect: Banknote, register: UserPlus, reports: BarChart3, events: PartyPopper, extras: Sparkles }
@@ -62,6 +63,7 @@ export function PortalShell() {
   const View = VIEW[cur]
 
   return (
+    <PolicyGate as={as}>
     <div className="min-h-screen bg-slate-50 pb-24 sm:pb-8">
       {h.preview && (
         <div className="bg-amber-400 px-3 py-1.5 text-center text-xs font-semibold text-amber-950">
@@ -130,5 +132,6 @@ export function PortalShell() {
         </ul>
       </nav>
     </div>
+    </PolicyGate>
   )
 }

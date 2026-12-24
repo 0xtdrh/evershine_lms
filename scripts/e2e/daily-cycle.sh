@@ -8571,6 +8571,19 @@ check "S2422: back to every branch, the management sees the open money by branch
 api POST /api/partners/$PA134/portal "{\"action\":\"person.change\",\"personId\":\"$UC\",\"places\":[]}" >/dev/null
 rm -f "$CJE" "$MJE" "$MJF"
 fi
+echo "== P24f. PARTNERS NIGHT 24/12: the partner manager accepts the usage + privacy policy once in the portal (S532)"
+if [ -n "${PA134:-}" ]; then
+api GET /api/agreements >/dev/null
+PPOL=$(M "SELECT id FROM Agreement WHERE \`key\`='partner-policy'")
+check "S532: the partner policy draft is there: for partner managers, mandatory, switched off" "$(M "SELECT CONCAT(audience,'/',mandatory,'/',isActive) FROM Agreement WHERE id='$PPOL'")" "PARTNER/1/0"
+api PATCH /api/agreements/$PPOL '{"isActive":true}' >/dev/null
+MJG=$(mktemp); CJG=$(mktemp); login_jar 01055513401 $pw134 "$MJG" 10.0.228.11; login_jar 01055513402 $pw134 "$CJG" 10.0.228.12
+check "S532: switched on → the manager must accept it (blocking); his coordinator is not asked; staff looking are not asked" "$(curl -s -b "$MJG" $B/api/partner-portal/agreements | jq_ "[(a['id']=='$PPOL', a['blocking']) for a in d['data']]")/$(curl -s -b "$CJG" $B/api/partner-portal/agreements | jq_ "len(d['data'])")/$(api GET "/api/partner-portal/agreements?as=$PA134" | jq_ "len(d['data'])")" "[(True, True)]/0/0"
+PV=$(M "SELECT version FROM Agreement WHERE id='$PPOL'")
+check "S532: the coordinator cannot accept for the body; a wrong version is refused; the manager accepts once (version + device kept)" "$(curl -s -o /dev/null -w '%{http_code}' -b "$CJG" -X POST -H 'Content-Type: application/json' -d "{\"agreementId\":\"$PPOL\",\"version\":$PV}" $B/api/partner-portal/agreements)/$(curl -s -b "$MJG" -X POST -H 'Content-Type: application/json' -d "{\"agreementId\":\"$PPOL\",\"version\":$((PV+5))}" $B/api/partner-portal/agreements | jq_ "d['success']")/$(curl -s -b "$MJG" -A 'e2e-partner-S532' -X POST -H 'Content-Type: application/json' -d "{\"agreementId\":\"$PPOL\",\"version\":$PV}" $B/api/partner-portal/agreements | jq_ "d['success']")/$(curl -s -b "$MJG" $B/api/partner-portal/agreements | jq_ "len(d['data'])")/$(M "SELECT CONCAT(COUNT(*),'/',MAX(userAgent)) FROM AgreementAcceptance WHERE agreementId='$PPOL'")" "403/False/True/0/1/e2e-partner-S532"
+check "S532: the staff list of who accepted counts the partner managers" "$(api GET /api/agreements/$PPOL | jq_ "d['data']['accepted']")" "1"
+api PATCH /api/agreements/$PPOL '{"isActive":false}' >/dev/null; rm -f "$MJG" "$CJG"
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

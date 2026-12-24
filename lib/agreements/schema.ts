@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 export const agreementSchema = z.object({
   key: z.string().trim().regex(/^[a-z0-9-]{2,40}$/, 'Use small letters, numbers and dashes'),
-  audience: z.enum(['PARENT', 'STUDENT', 'STAFF']),
+  audience: z.enum(['PARENT', 'STUDENT', 'STAFF', 'PARTNER']),
   titleEn: z.string().trim().min(2).max(160),
   titleAr: z.string().trim().min(2).max(160),
   bodyEn: z.string().trim().min(5).max(50000),

@@ -16,20 +16,22 @@ import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { isModuleOn } from '@/lib/platform/settings'
 
-export type AgreementAudience = 'PARENT' | 'STUDENT' | 'STAFF'
+export type AgreementAudience = 'PARENT' | 'STUDENT' | 'STAFF' | 'PARTNER'
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER']
 
-export function audienceOf(role: string): AgreementAudience | null {
+export function audienceOf(role: string, partnerRole?: string | null): AgreementAudience | null {
   if (role === 'PARENT' || role === 'GUARDIAN') return 'PARENT'
+  // S532 (owner 24/12): the partner's manager accepts the usage + privacy policy once, like the parents (his people do not)
+  if (role === 'PARTNER') return partnerRole === 'MANAGER' ? 'PARTNER' : null
   if (role === 'STUDENT') return 'STUDENT'
   if (STAFF_ROLES.includes(role)) return 'STAFF'
   return null
 }
 
 /** Agreements this user still has to accept (current version). `blocking` = must accept now. */
-export async function pendingAgreements(user: { id: string; role: string }) {
+export async function pendingAgreements(user: { id: string; role: string; partnerRole?: string | null }) {
   if (!(await isModuleOn('agreements'))) return []
-  const audience = audienceOf(user.role)
+  const audience = audienceOf(user.role, user.partnerRole)
   if (!audience) return []
   const list = await prisma.agreement.findMany({ where: { audience, isActive: true, mandatory: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] })
   if (!list.length) return []
@@ -46,10 +48,10 @@ export async function pendingAgreements(user: { id: string; role: string }) {
   return out
 }
 
-export async function acceptAgreement(input: { agreementId: string; version: number; userId: string; role: string; ip?: string | null; userAgent?: string | null }) {
+export async function acceptAgreement(input: { agreementId: string; version: number; userId: string; role: string; partnerRole?: string | null; ip?: string | null; userAgent?: string | null }) {
   const a = await prisma.agreement.findUnique({ where: { id: input.agreementId } })
   if (!a || !a.isActive) return { ok: false, message: 'Agreement not found' }
-  if (a.audience !== audienceOf(input.role)) return { ok: false, message: 'This agreement is not for your account' }
+  if (a.audience !== audienceOf(input.role, input.partnerRole)) return { ok: false, message: 'This agreement is not for your account' }
   if (a.version !== input.version) return { ok: false, message: 'This agreement was updated — please read the new version' }
   await prisma.agreementAcceptance.upsert({
     where: { agreementId_version_userId: { agreementId: a.id, version: a.version, userId: input.userId } },
@@ -76,9 +78,9 @@ export async function acceptOnSignup(userId: string, role: string, ip?: string |
 export async function agreementStatus(agreementId: string) {
   const a = await prisma.agreement.findUnique({ where: { id: agreementId } })
   if (!a) return null
-  const roles = a.audience === 'PARENT' ? ['PARENT', 'GUARDIAN'] : a.audience === 'STUDENT' ? ['STUDENT'] : STAFF_ROLES
+  const roles = a.audience === 'PARENT' ? ['PARENT', 'GUARDIAN'] : a.audience === 'STUDENT' ? ['STUDENT'] : a.audience === 'PARTNER' ? ['PARTNER'] : STAFF_ROLES
   const users = await prisma.user.findMany({
-    where: { isActive: true, role: { in: roles as never } },
+    where: { isActive: true, role: { in: roles as never }, ...(a.audience === 'PARTNER' && { partnerRole: 'MANAGER' as never }) },
     select: { id: true, email: true, displayName: true, role: true, guardian: { select: { firstName: true, lastName: true, phoneNumber: true } }, student: { select: { firstName: true, lastName: true, registrationNumber: true } } },
   })
   const acc = await prisma.agreementAcceptance.findMany({ where: { agreementId: a.id, version: a.version }, select: { userId: true, acceptedAt: true, ip: true, userAgent: true } })
@@ -95,6 +97,13 @@ export async function agreementStatus(agreementId: string) {
 }
 
 const DRAFTS: { key: string; audience: AgreementAudience; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; sortOrder: number; isPublic?: boolean }[] = [
+  // S532 (owner 24/12): the partner's manager accepts once in the portal (version + device + IP kept), like the parents
+  {
+    key: 'partner-policy', audience: 'PARTNER', sortOrder: 0,
+    titleEn: 'Partner portal: terms of use and privacy', titleAr: 'بوابة الشركاء: شروط الاستخدام والخصوصية',
+    bodyEn: 'DRAFT — to be reviewed by a lawyer before switching on.\n\n1. The portal is for the partner\'s own work with TechNova: groups, sessions, requests, statements and reports.\n2. The manager is responsible for the accounts he asks us to open for his people, and tells us when one of them leaves.\n3. Children\'s data: the portal shows numbers and class lists only as needed for the work. Names, photos or reports may not be copied, shared or published outside the partner without the family\'s and TechNova\'s agreement (Egyptian Personal Data Protection Law 151 of 2020).\n4. Money: every amount paid to TechNova gets a receipt; every amount TechNova pays is confirmed as received in the portal.\n5. The agreement (contract / deal) between us decides prices, cancellations and payment dates; this text does not change it.\n6. TechNova may change this text; a new version is asked for again.',
+    bodyAr: 'مسودة — يراجعها محامٍ قبل التشغيل.\n\n1. البوابة لشغل الجهة مع TechNova: الجروبات والحصص والطلبات والكشوف والتقارير.\n2. المدير مسؤول عن الحسابات اللي بيطلب نفتحها لفريقه، وبيبلّغنا لما حد منهم يمشي.\n3. بيانات الأطفال: البوابة بتعرض الأرقام وكشوف الفصول على قد الشغل بس. ممنوع نسخ أو مشاركة أو نشر الأسماء أو الصور أو التقارير برّه الجهة من غير موافقة الأسرة وTechNova (قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020).\n4. الفلوس: كل مبلغ يتدفع لـ TechNova له إيصال، وكل مبلغ TechNova بتدفعه بيتأكد استلامه في البوابة.\n5. الاتفاق بينّا (العقد / الاتفاق المالي) هو اللي بيحدد الأسعار والإلغاء ومواعيد الدفع؛ النص ده مابيغيّروش.\n6. TechNova ممكن تعدّل النص ده؛ أي نسخة جديدة بتتطلب الموافقة تاني.',
+  },
   // owner 23/12: ONE usage policy (terms + privacy + photos) that every parent accepts once (sign-up tick or the gate).
   {
     key: 'usage-policy', audience: 'PARENT', sortOrder: 0, isPublic: true,

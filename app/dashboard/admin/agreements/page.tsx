@@ -21,12 +21,12 @@ import { Bell, Download, FileSignature, Loader2, Plus, Users } from 'lucide-reac
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface Agreement {
-  id: string; key: string; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; audience: 'PARENT' | 'STUDENT' | 'STAFF'
+  id: string; key: string; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; audience: 'PARENT' | 'STUDENT' | 'STAFF' | 'PARTNER'
   mandatory: boolean; isActive: boolean; isPublic: boolean; version: number; graceDays: number; sortOrder: number; acceptedCurrent: number; publishedAt: string
 }
 interface Status { agreement: { titleEn: string; version: number }; accepted: number; pending: number; rows: { userId: string; name: string; role: string; contact: string; acceptedAt: string | null; device: string | null }[] }
 
-const AUD: Record<string, [string, string]> = { PARENT: ['Parents', 'أولياء الأمور'], STUDENT: ['Students', 'الطلبة'], STAFF: ['Staff', 'الموظفين'] }
+const AUD: Record<string, [string, string]> = { PARENT: ['Parents', 'أولياء الأمور'], STUDENT: ['Students', 'الطلبة'], STAFF: ['Staff', 'الموظفين'], PARTNER: ['Partner managers (portal)', 'مديري الشركاء (البوابة)'] }
 const blank = { key: '', audience: 'PARENT' as const, titleEn: '', titleAr: '', bodyEn: '', bodyAr: '', mandatory: true, isActive: false, isPublic: false, graceDays: 0, sortOrder: 10 }
 
 function Editor({ a, onClose, takenKeys }: { a: Agreement | null; onClose: () => void; takenKeys: string[] }) {
