@@ -79,6 +79,12 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       href: '/dashboard/ratings' }),
   ]
 
+  // S1724 (owner 21/12): groups that may lose money NOW (the daily loss check, lib/loss) — counts only, so a branch manager sees it too
+  const risk = await (await import('@/lib/loss/engine')).riskGroups(places).catch(() => [])
+  tiles.push(tile({ key: 'groupsLosing', en: 'Groups that may lose', ar: 'جروبات في خطر', unit: 'count', value: risk.length, prev: null, higherIsBetter: false, badAbove: 0,
+    subEn: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} red · ${risk.filter((r) => r.flag === 'LOW').length} yellow` : 'every group covers its costs', subAr: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} أحمر · ${risk.filter((r) => r.flag === 'LOW').length} أصفر` : 'كل الجروبات بتغطي تكلفتها',
+    details: risk.slice(0, 5).map((r) => ({ en: r.name, ar: r.name, value: r.breakEven != null ? `${r.students}/${r.breakEven}` : `${r.students}` })), href: '/dashboard/profitability#risk' }))
+
   // S1122 (owner 18/12): the partners (schools, nurseries…) — children learning at their places, the biggest 3, and (money
   // people only) what is still open on approved statements. Shown only when the person's places include a partner place.
   const pPlaces = await prisma.campus.findMany({ where: { kind: 'PARTNER', partnerId: { not: null }, ...(places.all ? {} : { id: { in: places.campusIds } }) }, select: { id: true, partnerId: true, partner: { select: { name: true } } } })
@@ -107,12 +113,6 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${arCount(byPartner.size, AR_NOUN.partner)}${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
       details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
   }
-
-  // S1724 (owner 21/12): groups that may lose money NOW (the daily loss check, lib/loss) — counts only, so a branch manager sees it too
-  const risk = await (await import('@/lib/loss/engine')).riskGroups(places).catch(() => [])
-  tiles.push(tile({ key: 'groupsLosing', en: 'Groups that may lose', ar: 'جروبات في خطر', unit: 'count', value: risk.length, prev: null, higherIsBetter: false, badAbove: 0,
-    subEn: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} red · ${risk.filter((r) => r.flag === 'LOW').length} yellow` : 'every group covers its costs', subAr: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} أحمر · ${risk.filter((r) => r.flag === 'LOW').length} أصفر` : 'كل الجروبات بتغطي تكلفتها',
-    details: risk.slice(0, 5).map((r) => ({ en: r.name, ar: r.name, value: r.breakEven != null ? `${r.students}/${r.breakEven}` : `${r.students}` })), href: '/dashboard/profitability#risk' }))
 
   // S1331: what the events bring — guests of the last 90 days who became students
   const guests = await (await import('@/lib/events/guest-staff')).guestConversion(places.all ? null : places.campusIds)
