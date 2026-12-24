@@ -220,6 +220,20 @@ interface Commitment { keptPct: number | null; sameInstructorPct: number | null;
 const monthText = (ym: string, locale: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })
 const pct = (p: number | null) => (p == null ? '—' : `${p}%`)
 
+type ChildrenPart = { learned: { ar: string; en: string; children: number }[]; faces: number; happyPct: number | null; sadPct: number | null }
+/** S2488: what the children learned to do alone this month + the children's own faces (from 3 answers; counts, never names). */
+function ChildrenLine({ c }: { c?: ChildrenPart | null }) {
+  const { locale } = useI18n()
+  if (!c || (!c.learned.length && c.happyPct == null)) return null
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-3">
+      <h3 className="text-sm font-bold text-slate-900">{L('What the children learned to do alone', 'الأطفال اتعلّموا يعملوا إيه لوحدهم')}</h3>
+      {c.learned.length > 0 && <ul className="mt-1 space-y-0.5 text-sm text-slate-700">{c.learned.map((m) => <li key={m.en}>✅ {locale === 'ar' ? m.ar : m.en} <span className="text-xs text-slate-500">· {L(`${m.children} child(ren)`, `${m.children} طفل`)}</span></li>)}</ul>}
+      {c.happyPct != null && <p className="mt-2 text-sm text-slate-700">😀 {L(`${c.happyPct}% of the children liked the sessions (${c.faces} answers)`, `${c.happyPct}% من الأطفال الحصص عجبتهم (${c.faces} إجابة)`)}</p>}
+    </section>
+  )
+}
+
 function OpinionLine({ o }: { o: Opinion }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-3">
@@ -277,6 +291,7 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
               </table>
             </div>
           )}
+          <ChildrenLine c={(d as { children?: ChildrenPart | null }).children} />
           <OpinionLine o={d.opinion} />
         </>
       ) : (
@@ -295,6 +310,7 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
             </table>
           </div>
           {d.commitment && <CommitmentBlock c={d.commitment} />}
+          <ChildrenLine c={(d as { children?: ChildrenPart | null }).children} />
           <OpinionLine o={d.opinion} />
         </>
       )}

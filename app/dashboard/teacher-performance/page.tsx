@@ -23,6 +23,8 @@ interface Perf {
   teacher: { id: string; name: string; campus: string }
   groups: { active: number; total: number; sessionsHeld: number; coveredAsSubstitute: number }
   attendance: { pct: number | null; records: number; absent: number }
+  /** S2490: session marks done alone by his children (management only) */
+  marks?: { pct: number | null; marks: number } | null
   ratings: { sessionFaces: { average: number | null; count: number; outOf: number }; parentsOnInstructor: { average: number | null; count: number; outOf: number }; events?: { average: number | null; count: number; outOf: number } }
   renewal: { pct: number | null; yes: number; answered: number }
   complaints: { complaints: number; praise: number; suggestions: number }
@@ -110,6 +112,7 @@ export default function TeacherPerformancePage() {
                 <thead className="text-xs text-slate-500"><tr>
                   <th className="px-2 py-2 text-start">{L('Instructor', 'المدرب')}</th>
                   <th className="px-2 py-2 text-start">{L('Attendance', 'الحضور')}</th>
+                  <th className="px-2 py-2 text-start" title={L('Session marks his children did alone', 'علامات الحصة اللي أطفاله عملوها لوحدهم')}>{L('Marks ✓', 'العلامات ✓')}</th>
                   <th className="px-2 py-2 text-start">{L('Faces', 'الوشوش')}</th>
                   <th className="px-2 py-2 text-start">{L('Parents', 'أولياء الأمور')}</th>
                   <th className="px-2 py-2 text-start">{L('Renewal', 'التجديد')}</th>
@@ -123,6 +126,7 @@ export default function TeacherPerformancePage() {
                       <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => setOpen(open === p.teacher.id ? null : p.teacher.id)}>
                         <td className="min-w-36 px-2 py-2"><span className="font-medium text-slate-800">{p.teacher.name}</span><div className="text-xs text-slate-400">{p.teacher.campus} · {L(`${p.groups.active} group(s)`, arCount(p.groups.active, AR_NOUN.group))}</div></td>
                         <td className={`px-2 py-2 ${p.attendance.pct != null && p.attendance.pct < 75 ? 'font-semibold text-rose-600' : ''}`}>{show(p.attendance.pct)}</td>
+                        <td className="px-2 py-2">{show(p.marks?.pct ?? null)}</td>
                         <td className="px-2 py-2">{p.ratings.sessionFaces.average ?? '—'}</td>
                         <td className="px-2 py-2">{p.ratings.parentsOnInstructor.average ?? '—'}</td>
                         <td className={`px-2 py-2 ${p.renewal.pct != null && p.renewal.pct < 60 ? 'font-semibold text-rose-600' : ''}`}>{show(p.renewal.pct)}</td>
@@ -130,7 +134,7 @@ export default function TeacherPerformancePage() {
                         <td className={`px-2 py-2 ${p.grading.waiting > 10 ? 'font-semibold text-amber-700' : ''}`}>{p.grading.waiting}</td>
                         <td className={`px-2 py-2 ${p.missingAttendance ? 'font-semibold text-rose-600' : ''}`}>{p.missingAttendance}</td>
                       </tr>
-                      {open === p.teacher.id && <tr><td colSpan={8} className="bg-slate-50 p-3"><Detail p={p} /></td></tr>}
+                      {open === p.teacher.id && <tr><td colSpan={9} className="bg-slate-50 p-3"><Detail p={p} /></td></tr>}
                     </Fragment>
                   ))}
                 </tbody>

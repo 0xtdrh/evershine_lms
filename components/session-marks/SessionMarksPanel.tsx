@@ -5,6 +5,7 @@
  * Each child: up to 3 marks (tap = ✓ did it alone; empty = we follow it up — never a fail) + the child's face 😀😐😕 (optional).
  * «All ✓» fills every present child, absent children are skipped, «focus on it» shows a mark left empty twice in a row.
  * Saved together with one button; «send to the families» tells each family only what the child did.
+ * No internet (S2491): kept in this phone's storage and sent by itself when the internet is back.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -32,15 +33,46 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
   const [dirty, setDirty] = useState(false)
   useEffect(() => {
     if (!q.data) return
+    // S2491: a copy waiting on this phone wins over the server (it is newer)
+    const waiting = typeof localStorage !== 'undefined' ? localStorage.getItem(`tn_marks_pending:${groupId}:${date}`) : null
+    if (waiting) { try { const w = JSON.parse(waiting) as { entries: { studentId: string; ticks: string[]; face: string | null }[] }; setRows(Object.fromEntries(w.entries.map((e) => [e.studentId, { ticks: e.ticks ?? [], face: e.face ?? null }]))); return } catch { /* broken copy: use the server */ } }
     setRows(Object.fromEntries(q.data.children.map((c) => [c.studentId, { ticks: c.ticks, face: c.face }])))
     setDirty(false)
   }, [q.data])
 
+  // S2491: no internet → kept on this phone and sent by itself when it is back (one waiting copy per group + day)
+  const pendingKey = `tn_marks_pending:${groupId}:${date}`
+  const [pending, setPending] = useState(false)
+  const send = (body: string) => fetchApi<{ saved: number; stars: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body })
   const save = useMutation({
-    mutationFn: () => fetchApi<{ saved: number; stars: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body: JSON.stringify({ date, entries: Object.entries(rows).map(([studentId, r]) => ({ studentId, ...r })) }) }),
-    onSuccess: (r) => { notify.success(r.stars ? L(`Saved — ${r.stars} star(s) of the session 🌟`, `اتحفظ — ${r.stars} نجم حصة 🌟`) : L('Saved', 'اتحفظ')); setDirty(false); qc.invalidateQueries({ queryKey: key }) },
+    mutationFn: async () => {
+      const body = JSON.stringify({ date, entries: Object.entries(rows).map(([studentId, r]) => ({ studentId, ...r })) })
+      if (typeof navigator !== 'undefined' && !navigator.onLine) { localStorage.setItem(pendingKey, body); return null }
+      try { return await send(body) } catch (e) {
+        if (e instanceof TypeError || (typeof navigator !== 'undefined' && !navigator.onLine)) { localStorage.setItem(pendingKey, body); return null }
+        throw e
+      }
+    },
+    onSuccess: (r) => {
+      setDirty(false)
+      if (!r) { setPending(true); notify.success(L('No internet — kept on this phone, it is sent when the internet is back', 'مفيش نت — اتحفظ على الموبايل وهيتبعت لوحده لما النت يرجع')); return }
+      notify.success(r.stars ? L(`Saved — ${r.stars} star(s) of the session 🌟`, `اتحفظ — ${r.stars} نجم حصة 🌟`) : L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: key })
+    },
     onError: (e: Error) => notify.error(e.message),
   })
+  useEffect(() => {
+    const flush = async () => {
+      const body = localStorage.getItem(pendingKey)
+      if (!body) { setPending(false); return }
+      setPending(true)
+      if (!navigator.onLine) return
+      try { await send(body); localStorage.removeItem(pendingKey); setPending(false); notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت')); qc.invalidateQueries({ queryKey: key }) } catch { /* try again on the next «online» */ }
+    }
+    flush()
+    window.addEventListener('online', flush)
+    return () => window.removeEventListener('online', flush)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey])
   const tell = useMutation({
     mutationFn: () => fetchApi<{ told: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body: JSON.stringify({ date, tell: true }) }),
     onSuccess: (r) => notify.success(L(`${r.told} famil(ies) told`, `اتبعت لـ ${r.told} أسرة`)),
@@ -102,10 +134,11 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
             )
           })}
         </ul>
+        {pending && <p className="rounded-md bg-sky-50 p-2 text-xs text-sky-800">📶 {L('Waiting for the internet — the marks are kept on this phone and sent by themselves.', 'مستني النت — العلامات محفوظة على الموبايل وهتتبعت لوحدها.')}</p>}
         {d.canEdit && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Save the marks', 'احفظ العلامات')}</Button>
-            {d.marks.length > 0 && <Button type="button" variant="outline" onClick={() => tell.mutate()} disabled={tell.isPending || dirty || !anySaved}>{tell.isPending ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <Send className="me-1 h-4 w-4" />}{L('Tell the families what each child did', 'ابعت للأهالي اللي كل طفل عمله')}</Button>}
+            {d.marks.length > 0 && <Button type="button" variant="outline" onClick={() => tell.mutate()} disabled={tell.isPending || dirty || pending || !anySaved}>{tell.isPending ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <Send className="me-1 h-4 w-4" />}{L('Tell the families what each child did', 'ابعت للأهالي اللي كل طفل عمله')}</Button>}
           </div>
         )}
       </CardContent>

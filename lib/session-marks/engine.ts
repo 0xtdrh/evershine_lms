@@ -164,3 +164,56 @@ export async function dislikedSessions(): Promise<{ sessionId: string; title: st
     return ss.map((s) => ({ sessionId: s.id, title: `${s.number}. ${s.titleAr || s.titleEn}`, ref: s.id }))
   } catch (e) { console.warn('[SESSION_DISLIKED]', e); return [] }
 }
+
+// ───────────────────────── S2482 / S2484: reports ─────────────────────────
+/** What the child learned to do alone in these groups (monthly / level report): share of marks + the marks done (≤ 12, newest first). */
+export async function marksSummary(studentId: string, groupIds: string[]): Promise<{ done: number; total: number; pct: number | null; learned: { ar: string; en: string }[] } | null> {
+  try {
+    if (!groupIds.length) return null
+    const { marksShare } = await import('./rules')
+    const rows = await prisma.sessionMarkEntry.findMany({ where: { studentId, classSectionId: { in: groupIds } }, orderBy: { sessionDate: 'desc' }, select: { ticks: true, marks: true } })
+    const list = rows.map((r) => ({ ticks: (r.ticks as string[] | null) ?? [], marks: readMarks(r.marks) }))
+    const share = marksShare(list)
+    if (!share.total) return null
+    const seen = new Set<string>(); const learned: { ar: string; en: string }[] = []
+    for (const r of list) for (const m of r.marks) if (r.ticks.includes(m.key) && !seen.has(m.key) && learned.length < 12) { seen.add(m.key); learned.push({ ar: m.ar, en: m.en }) }
+    return { ...share, learned }
+  } catch (e) { console.warn('[MARKS_SUMMARY]', e); return null }
+}
+
+// ───────────────────────── S2488 / S2489 / S2490: partners + instructors ─────────────────────────
+/** What the children of some places learned in a period: each mark done alone with how many children (no names), + the children's 😀 share
+ *  (from 3 faces). Used by the partner's month / term report (S2488) and the partners board (S2489). */
+export async function placeMarks(where: { campusIds?: string[]; groupIds?: string[] | null }, from: Date, to: Date): Promise<{ learned: { ar: string; en: string; children: number }[]; faces: number; happyPct: number | null; sadPct: number | null }> {
+  const none = { learned: [], faces: 0, happyPct: null, sadPct: null }
+  try {
+    const groups = where.groupIds ?? (where.campusIds?.length ? (await prisma.classSection.findMany({ where: { campusId: { in: where.campusIds } }, select: { id: true } })).map((g) => g.id) : [])
+    if (!groups.length) return none
+    const rows = await prisma.sessionMarkEntry.findMany({ where: { classSectionId: { in: groups }, sessionDate: { gte: from, lte: to } }, select: { studentId: true, ticks: true, marks: true, face: true } })
+    const by = new Map<string, { ar: string; en: string; kids: Set<string> }>()
+    for (const r of rows) {
+      const ticks = (r.ticks as string[] | null) ?? []
+      for (const m of readMarks(r.marks)) if (ticks.includes(m.key)) { const x = by.get(m.key) ?? { ar: m.ar, en: m.en, kids: new Set<string>() }; x.kids.add(r.studentId); by.set(m.key, x) }
+    }
+    const faces = rows.filter((r) => r.face)
+    const share = (f: string) => (faces.length >= 3 ? Math.round((faces.filter((r) => r.face === f).length / faces.length) * 100) : null)
+    return { learned: [...by.values()].map((x) => ({ ar: x.ar, en: x.en, children: x.kids.size })).sort((a, b) => b.children - a.children).slice(0, 8), faces: faces.length, happyPct: share('HAPPY'), sadPct: share('SAD') }
+  } catch (e) { console.warn('[PLACE_MARKS]', e); return none }
+}
+
+/** S2490: per instructor, the share of marks his children did alone in a period (management only). */
+export async function teacherMarks(teacherIds: string[], from: Date, to: Date): Promise<Map<string, { pct: number | null; marks: number }>> {
+  const out = new Map<string, { pct: number | null; marks: number }>()
+  try {
+    if (!teacherIds.length) return out
+    const { marksShare } = await import('./rules')
+    const offers = await prisma.subjectOffering.findMany({ where: { teacherId: { in: teacherIds } }, select: { teacherId: true, classSectionId: true } })
+    const rows = await prisma.sessionMarkEntry.findMany({ where: { classSectionId: { in: [...new Set(offers.map((o) => o.classSectionId))] }, sessionDate: { gte: from, lte: to } }, select: { classSectionId: true, ticks: true, marks: true } })
+    for (const t of teacherIds) {
+      const mine = new Set(offers.filter((o) => o.teacherId === t).map((o) => o.classSectionId))
+      const s = marksShare(rows.filter((r) => mine.has(r.classSectionId)).map((r) => ({ ticks: (r.ticks as string[] | null) ?? [], marks: readMarks(r.marks) })))
+      if (s.total) out.set(t, { pct: s.pct, marks: s.total })
+    }
+  } catch (e) { console.warn('[TEACHER_MARKS]', e) }
+  return out
+}

@@ -12,10 +12,14 @@ export interface QuietFacts {
   newStudents60: number
   /** days since the partner's first group (a young partner is never «quiet» on new students) */
   daysWorking: number
+  /** S2489: the children's 😀 share (session marks) last 30 days / the 30 before (null = under 3 faces) */
+  happyNow?: number | null
+  happyBefore?: number | null
 }
-export interface QuietReason { key: 'ATTENDANCE_DROP' | 'NO_NEW_STUDENTS'; en: string; ar: string }
+export interface QuietReason { key: 'ATTENDANCE_DROP' | 'NO_NEW_STUDENTS' | 'CHILDREN_LESS_HAPPY'; en: string; ar: string }
 
 export const ATTENDANCE_DROP_POINTS = 15
+export const HAPPY_DROP_POINTS = 20
 
 /** Why this partner needs a call now ([] = fine). Only partners with running groups. */
 export function quietReasons(f: QuietFacts): QuietReason[] {
@@ -25,5 +29,6 @@ export function quietReasons(f: QuietFacts): QuietReason[] {
     out.push({ key: 'ATTENDANCE_DROP', en: `attendance fell from ${f.attendanceBefore}% to ${f.attendanceNow}%`, ar: `الحضور نزل من ${f.attendanceBefore}% لـ ${f.attendanceNow}%` })
   }
   if (f.daysWorking >= 60 && f.newStudents60 === 0) out.push({ key: 'NO_NEW_STUDENTS', en: 'no new student in 2 months', ar: 'مفيش طالب جديد من شهرين' })
+  if (f.happyNow != null && f.happyBefore != null && f.happyBefore - f.happyNow >= HAPPY_DROP_POINTS) out.push({ key: 'CHILDREN_LESS_HAPPY', en: `children who liked the sessions fell from ${f.happyBefore}% to ${f.happyNow}%`, ar: `الأطفال اللي الحصص عجبتهم نزلوا من ${f.happyBefore}% لـ ${f.happyNow}%` })
   return out
 }

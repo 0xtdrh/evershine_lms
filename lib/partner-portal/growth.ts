@@ -239,7 +239,9 @@ export async function monthReport(partnerId: string, raw: unknown, only: string[
     places.length ? prisma.certificate.count({ where: { ...NOT_PAPER, issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places }, ...(only && { id: { in: only } }) } } } } } }).catch(() => 0) : 0,
     opinion(places, date(from), new Date(date(to).getTime() + DAY_END), only),
   ])
-  return { ym, from, to, partner: rep.partner.name, totals: rep.totals, groups: rep.groups.map((g) => ({ name: g.name, place: g.place, level: g.level, students: g.students, sessionsHeld: g.sessionsHeld, sessionsCancelled: g.sessionsCancelled, attendancePct: g.attendancePct })), certificates, opinion: op }
+  return { ym, from, to, partner: rep.partner.name, totals: rep.totals, groups: rep.groups.map((g) => ({ name: g.name, place: g.place, level: g.level, students: g.students, sessionsHeld: g.sessionsHeld, sessionsCancelled: g.sessionsCancelled, attendancePct: g.attendancePct })), certificates, opinion: op,
+    // S2488: what the children learned to do alone + their own faces (counts only, no names)
+    children: await (await import('@/lib/session-marks/engine')).placeMarks({ campusIds: places, groupIds: only }, date(from), new Date(date(to).getTime() + DAY_END)) }
 }
 
 /** The term «impact» report: the last 4 months side by side + the totals. */
@@ -258,6 +260,7 @@ export async function impactReport(partnerId: string, raw: unknown, only: string
     partner: p?.name ?? '', from: months[0], to: ym, months: rows,
     totals: { sessionsHeld: rows.reduce((n, r) => n + r.sessionsHeld, 0), students: Math.max(0, ...rows.map((r) => r.students)), certificates: rows.reduce((n, r) => n + r.certificates, 0), attendancePct: withPct.length ? Math.round(withPct.reduce((n, r) => n + (r.attendancePct ?? 0), 0) / withPct.length) : null },
     opinion: op,
+    children: await (await import('@/lib/session-marks/engine')).placeMarks({ campusIds: places.map((x) => x.id), groupIds: only }, date(monthRange(months[0]).from), new Date(date(monthRange(ym).to).getTime() + DAY_END)),
     // S2424: how well we kept our word in these months
     commitment: await (await import('./commitment')).partnerCommitment(partnerId, monthRange(months[0]).from, monthRange(ym).to, only),
   }

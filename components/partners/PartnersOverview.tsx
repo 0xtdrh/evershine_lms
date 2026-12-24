@@ -18,6 +18,7 @@ interface Overview {
   ending: { partnerId: string; partner: string; contract: string; daysLeft: number | null; state: string }[]
   notStarted: { partnerId: string; partner: string }[]
   incomplete: { partnerId: string; partner: string; missing: string[] }[]
+  happy?: { partnerId: string; partner: string; happyPct: number; faces: number }[]
   followUps: { id: string; partnerId: string; partner: string; kind: string; summary: string; followUpAt: string }[]
   drafts: { id: string; number: string; partnerId: string; partner: string }[]
 }
@@ -53,6 +54,12 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
         <Card><CardContent className="space-y-1 p-3 text-sm">
           <p className="flex items-center gap-2 font-semibold text-amber-700"><AlertTriangle className="h-4 w-4" />{L('Needs attention', 'محتاج متابعة')}</p>
           <ul className="space-y-1">{attention.slice(0, 12).map((x) => <li key={x.key}><Link href={x.href} className="text-slate-700 hover:underline">• {x.text}</Link></li>)}</ul>
+        </CardContent></Card>
+      )}
+      {!!o.happy?.length && (
+        <Card><CardContent className="space-y-1 p-3 text-sm">
+          <p className="font-semibold text-slate-800">😀 {L('Children who liked the sessions (last 30 days)', 'الأطفال اللي الحصص عجبتهم (آخر 30 يوم)')}</p>
+          <ul className="space-y-1">{o.happy.map((h) => <li key={h.partnerId}><Link href={`/dashboard/partners/${h.partnerId}`} className="flex items-center justify-between gap-2 hover:underline"><span className="text-slate-700">{h.partner}</span><span className={`tabular-nums font-semibold ${h.happyPct < 50 ? 'text-rose-600' : h.happyPct < 75 ? 'text-amber-600' : 'text-emerald-700'}`}>{h.happyPct}% <span className="text-xs font-normal text-slate-500">({h.faces})</span></span></Link></li>)}</ul>
         </CardContent></Card>
       )}
       <div className="flex flex-wrap gap-2">

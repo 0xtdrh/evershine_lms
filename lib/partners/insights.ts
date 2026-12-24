@@ -47,6 +47,18 @@ export async function partnersOverview(opts: { withMoney: boolean }, now = new D
   const follow = await dueFollowUps(endOfToday)
   const drafts = await prisma.partnerStatement.findMany({ where: { status: 'DRAFT' }, select: { id: true, number: true, partner: { select: { id: true, name: true } } }, take: 50 })
   const balances = opts.withMoney ? await openBalances() : []
+  // S2489: the children's own faces per partner (last 30 days of session marks; shown from 3 faces)
+  const since30 = new Date(now.getTime() - 30 * 86_400_000)
+  const happy: { partnerId: string; partner: string; happyPct: number; faces: number }[] = []
+  try {
+    const gs = placeIds.length ? await prisma.classSection.findMany({ where: { campusId: { in: placeIds } }, select: { id: true, campusId: true } }) : []
+    const fs = gs.length ? await prisma.sessionMarkEntry.findMany({ where: { classSectionId: { in: gs.map((g) => g.id) }, sessionDate: { gte: since30 }, face: { not: null } }, select: { classSectionId: true, face: true } }) : []
+    for (const p of active) {
+      const mine = new Set(gs.filter((g) => p.places.some((x) => x.id === g.campusId)).map((g) => g.id))
+      const f = fs.filter((r) => mine.has(r.classSectionId))
+      if (f.length >= 3) happy.push({ partnerId: p.id, partner: p.name, happyPct: Math.round((f.filter((r) => r.face === 'HAPPY').length / f.length) * 100), faces: f.length })
+    }
+  } catch (e) { console.warn('[PARTNERS_HAPPY]', e) }
   return {
     counts: {
       partners: partners.length,
@@ -67,6 +79,7 @@ export async function partnersOverview(opts: { withMoney: boolean }, now = new D
     ending: ending.sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0)),
     notStarted,
     incomplete,
+    happy: happy.sort((a, b) => a.happyPct - b.happyPct),
     followUps: follow.map((f) => ({ id: f.id, partnerId: f.partner.id, partner: f.partner.name, kind: f.kind, summary: f.summary, followUpAt: f.followUpAt })),
     drafts: opts.withMoney ? drafts.map((d) => ({ id: d.id, number: d.number, partnerId: d.partner.id, partner: d.partner.name })) : [],
   }

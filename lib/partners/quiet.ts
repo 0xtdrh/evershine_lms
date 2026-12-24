@@ -17,6 +17,9 @@ export async function quietPartners(now = new Date()): Promise<{ id: string; nam
     const since = new Date(now.getTime() - 60 * DAY), mid = new Date(now.getTime() - 30 * DAY)
     const att = groups.length ? await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: since }, studentEnrollment: { classSectionId: { in: groups.map((g) => g.id) } } }, select: { attendanceDate: true, status: true, studentEnrollment: { select: { classSectionId: true } } } }) : []
     const joined = groups.length ? await prisma.studentEnrollment.findMany({ where: { createdAt: { gte: since }, classSectionId: { in: groups.map((g) => g.id) } }, select: { classSectionId: true } }) : []
+    // S2489: the children's own faces (session marks)
+    const faces = groups.length ? await prisma.sessionMarkEntry.findMany({ where: { sessionDate: { gte: since }, face: { not: null }, classSectionId: { in: groups.map((g) => g.id) } }, select: { classSectionId: true, sessionDate: true, face: true } }) : []
+    const happy = (rows: { face: string | null }[]) => (rows.length >= 3 ? Math.round((rows.filter((r) => r.face === 'HAPPY').length / rows.length) * 100) : null)
     const out = []
     for (const p of partners) {
       const mine = places.filter((x) => x.partnerId === p.id).map((x) => x.id)
@@ -30,6 +33,8 @@ export async function quietPartners(now = new Date()): Promise<{ id: string; nam
         attendanceBefore: pct(a.filter((r) => r.attendanceDate < mid)),
         newStudents60: joined.filter((j) => ids.has(j.classSectionId)).length,
         daysWorking: Math.floor((now.getTime() - first) / DAY),
+        happyNow: happy(faces.filter((r) => ids.has(r.classSectionId) && r.sessionDate >= mid)),
+        happyBefore: happy(faces.filter((r) => ids.has(r.classSectionId) && r.sessionDate < mid)),
       })
       if (reasons.length) out.push({ id: p.id, name: p.name, campusId: mine[0] ?? null, managerId: p.accountManagerId ?? null, reasons })
     }
