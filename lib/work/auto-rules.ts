@@ -57,6 +57,8 @@ export const AUTO_KINDS: AutoKind[] = [
   // step 4 (owner 4/12): «who may leave» — the secretary calls; late → the branch manager (24 h + 24 h = 48 h)
   { key: 'CHURN_RISK', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A student may leave — call the family', ar: 'طالب ممكن يمشي — كلّم العيلة', href: '/dashboard/churn' },
   // S2409 (owner 24/12): a partner is going quiet (attendance fell / no new student in 2 months) — the person in charge calls
+  { key: 'CHILD_SAD', when: 'EVENT', role: 'SECRETARY', hours: 48, priority: 'NORMAL', en: 'A child did not like the last 3 sessions — call the family', ar: 'طفل ماعجبتوش آخر 3 حصص — كلّم العيلة', href: '/dashboard/students' },
+  { key: 'SESSION_DISLIKED', when: 'EVENT', role: 'ADMIN', hours: 120, priority: 'NORMAL', en: 'Most children did not like a session — review it in the curriculum', ar: 'أغلب الأطفال ماعجبتهمش حصة — راجعها في المنهج', href: '/dashboard/curriculum' },
   { key: 'PARTNER_QUIET', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 72, priority: 'NORMAL', en: 'A partner is going quiet — call them', ar: 'شريك بيهدى — كلّمه', href: '/dashboard/partners' },
   { key: 'EXIT_REVIEW', when: 'EVENT', role: 'ADMIN', hours: 72, priority: 'NORMAL', en: 'Many students stop at one part of a lesson — review it', ar: 'طلاب كتير بيقفوا عند جزء في درس — راجعه', href: '/dashboard/learning-follow-up?tab=exits' },
 ]

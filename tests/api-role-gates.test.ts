@@ -18,6 +18,7 @@ const ALLOWED: Record<string, string> = {
   'accountant/salary-slips/settings': 'instructor reads his own slip setting; saving = salaries:approve',
   'announcements/settings': 'permission + manager limit',
   'business-growth/ad-sources': 'company-wide only (no branch manager)',
+  'me/pay-received': 'own receipts only — family / student accounts get none (staff confirm their own pay, S2421)',
   'campuses/online': 'Super Admin system tool',
   'churn': 'permission + office roles',
   'contact-logs': 'families never',

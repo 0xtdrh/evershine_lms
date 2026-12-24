@@ -5,6 +5,7 @@
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
+import { SessionMarksCard } from '@/components/curriculum/SessionMarksCard'
 import { HomeActivityCard } from '@/components/curriculum/HomeActivityCard'
 import { SessionDisplayCard } from '@/components/curriculum/SessionDisplayCard'
 import type { SessionGate } from '@/lib/lms/gate'
@@ -33,6 +34,7 @@ interface SessionData {
     materialsEn: string | null; materialsAr: string | null; instructorNotes: string | null; durationMin: number | null; skillIds: string[] | null
     missionEn?: string | null; missionAr?: string | null
     gate?: SessionGate | null
+    marks?: { key: string; ar: string; en: string; noteAr?: string; noteEn?: string; skillId?: string | null }[] | null
     homeActivity?: unknown
   }
   blocks: Block[]; prevId: string | null; nextId: string | null; editable: boolean
@@ -249,6 +251,9 @@ export default function CurriculumSessionPage() {
         </Card>
       )}
 
+      {mode !== 'STUDENT' && (data.can.edit || data.can.approve || !!s.marks?.length) && (
+        <SessionMarksCard key={`${s.id}-marks-${JSON.stringify(s.marks ?? [])}`} sessionId={s.id} sessionNumber={s.number} marks={s.marks ?? null} canEdit={data.can.edit || data.can.approve} onSaved={refresh} />
+      )}
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve || s.gate) && (
         <SessionGateCard key={`${s.id}-gate`} sessionId={s.id} sessionNumber={s.number} gate={s.gate ?? null} canEdit={data.can.edit || data.can.approve}
           hasHomework={data.blocks.some((b) => b.type === 'ASSIGNMENT')} hasQuiz={data.blocks.some((b) => b.type === 'QUIZ')} onSaved={refresh} />

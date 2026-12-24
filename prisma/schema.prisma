@@ -4922,6 +4922,8 @@ model CurriculumSession {
   /// S639 (owner 9/12): «do it at home» — { textAr, textEn?, askAr?, askEn? }: a 5-minute activity for the parent with the
   /// child after this session + one question to ask him. Written by curriculum editors; null = none.
   homeActivity    Json?
+  /// S2478 (owner 24/12): up to 3 marks of this session [{ key, ar, en, noteAr?, noteEn?, skillId? }] — ✓ = did it alone; set by curriculum editors
+  marks           Json?
   /// S905 (owner 12/12): the lesson stays locked for students until this moment (Cairo time chosen on the screen); null = no date.
   /// A setting, so it may change on a published version too (PUT /api/recorded/release).
   releaseAt       DateTime?
@@ -9773,4 +9775,28 @@ model NotificationHeld {
   sentAt    DateTime?
 
   @@index([userId, sentAt])
+}
+
+/// S2478 + S2479 (owner 24/12): the marks of one child in one held session + the child's face. ✓ = did it alone, empty = we follow it
+/// up (never a fail, never a grade). The face is the CHILD's opinion of the session, kept apart from the parents' faces.
+model SessionMarkEntry {
+  id                  String   @id @default(cuid())
+  classSectionId      String
+  studentId           String
+  sessionDate         DateTime @db.Date
+  sessionNumber       Int?
+  curriculumSessionId String?  @db.VarChar(40)
+  /// the keys the child did alone, e.g. ["s01_square_by_square"]
+  ticks               Json?
+  /// the marks of that session as they were when saved (so a later edit of the curriculum keeps old rows readable)
+  marks               Json?
+  /// HAPPY | OK | SAD (null = not asked)
+  face                String?  @db.VarChar(6)
+  markedById          String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([classSectionId, studentId, sessionDate])
+  @@index([studentId, sessionDate])
+  @@index([curriculumSessionId])
 }

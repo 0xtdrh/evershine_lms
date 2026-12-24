@@ -239,6 +239,9 @@ export async function autoTasksSweep() {
     // step 4 (owner 4/12): high risk of leaving → the secretary calls the family (one task per student per 14 days)
     if (settings.kinds.CHURN_RISK?.on) for (const x of await (await import('@/lib/churn/engine')).churnForTasks()) await want('CHURN_RISK', x.ref, x.campusId, { title: `${autoKind('CHURN_RISK')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
     if (settings.kinds.EXIT_REVIEW?.on) for (const h of await (await import('@/lib/followup/exits-engine')).exitHotspots()) await want('EXIT_REVIEW', h.key, null, { title: `${autoKind('EXIT_REVIEW')!.ar}: ${h.title}`, href: h.href })
+    // S2486 / S2487 (owner 24/12): the child's face — 😕 three sessions in a row → the secretary calls; a session most children disliked → review it
+    if (settings.kinds.CHILD_SAD?.on) for (const x of await (await import('@/lib/session-marks/engine')).sadChildren()) await want('CHILD_SAD', x.ref, x.campusId, { title: `${autoKind('CHILD_SAD')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
+    if (settings.kinds.SESSION_DISLIKED?.on) for (const x of await (await import('@/lib/session-marks/engine')).dislikedSessions()) await want('SESSION_DISLIKED', x.ref, null, { title: `${autoKind('SESSION_DISLIKED')!.ar}: ${x.title}`, href: `/dashboard/curriculum/session/${x.sessionId}` })
     // S2409: a partner going quiet → one task a month for the person in charge of it (closes by itself when it picks up)
     if (settings.kinds.PARTNER_QUIET?.on) for (const q of await (await import('@/lib/partners/quiet')).quietPartners()) await want('PARTNER_QUIET', `${q.id}:${today.slice(0, 7)}`, q.campusId, { title: `${autoKind('PARTNER_QUIET')!.ar}: ${q.name} — ${q.reasons.map((r) => r.ar).join('، ')}`, href: `/dashboard/partners/${q.id}?tab=card`, ...(q.managerId && { assigneeId: q.managerId }) })
 
