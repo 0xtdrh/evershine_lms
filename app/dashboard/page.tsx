@@ -10,6 +10,7 @@ import { StudentPortalWalletCard } from '@/components/portal/StudentPortalWallet
 import { StudentRatingCard } from '@/components/portal/StudentRatingCard'
 import { RoleInsights } from '@/components/dashboard/RoleInsights'
 import { TodayTasks } from '@/components/dashboard/TodayTasks'
+import { PayReceivedCard } from '@/components/dashboard/PayReceivedCard'
 import { QuickActions } from '@/components/dashboard/QuickActions'
 import { AppCard } from '@/components/pwa/AppCard'
 import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
@@ -303,6 +304,8 @@ export default function DashboardPage() {
       {role === 'STUDENT' && <PasskeyCard offer />}
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
       {isStaffHome && show('quick') && <div style={ord('quick')}><QuickActions /></div>}
+      {/* S2421: my paid salary waits for «received» (shows only when there is one) */}
+      {isStaffHome && <div style={{ order: -1 }}><PayReceivedCard /></div>}
       {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}
       {isStaffHome && show('sessions') && <div style={ord('sessions')}><TodaySessions /></div>}
       {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href="/dashboard/accountant/fees" icon={Banknote} need={['fees', 'read']} /></div>}

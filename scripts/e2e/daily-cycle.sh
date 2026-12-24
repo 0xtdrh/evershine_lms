@@ -8464,6 +8464,54 @@ api PUT /api/partners/settings '{"kind":"CENTER"}' >/dev/null; api PUT /api/part
 check "S2411: «back to the company» clears the partner's layer; the notification settings list the new partner events" "$(api GET /api/partners/$PA134/settings | jq_ "(d['data']['own'], d['data']['prefs']['attendance']['mode'])")/$(api GET /api/notifications/settings | jq_ "','.join(sorted(e['key'] for e in d['data']['events'] if e['key'] in ('PARTNER_REPORT','PARTNER_ATTENDANCE','PARTNER_SUBSTITUTE')))")" "({}, 'OFF')/PARTNER_ATTENDANCE,PARTNER_REPORT,PARTNER_SUBSTITUTE"
 rm -f "$MJP" "$CJP" "$VJP" /d/tn-e2e-p24-daily.txt /d/tn-e2e-p24-sub.txt
 fi
+echo "== P24b. PARTNERS NIGHT 24/12 batch ب: money in = a numbered receipt, money out = «received» (partners and salaries), our accounts beside the transfer, the statement PDF, a changed statement is told"
+if [ -n "${PA134:-}" ]; then
+MJQ=$(mktemp); CJQ=$(mktemp); login_jar 01055513401 $pw134 "$MJQ" 10.0.225.11; login_jar 01055513402 $pw134 "$CJQ" 10.0.225.12
+pmQ() { curl -s -b "$MJQ" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+stQ() { curl -s -o /dev/null -w '%{http_code}' -b "$1" -X "${3:-GET}" -H 'Content-Type: application/json' ${4:+-d "$4"} "$B$2"; }
+SA24=$(api POST /api/partners/$PA134/statements "{\"from\":\"$(D 30)\",\"to\":\"$(D 31)\"}" | jq_ "d['data']['id']")
+if [ -n "$SA24" ] && [ "$SA24" != "None" ]; then
+  api PATCH /api/partner-statements/$SA24 '{"manualLines":[{"label":"E2E kit fee","amount":5000,"payer":"PARTNER"}]}' >/dev/null
+  api POST /api/partners/$PA134/money "{\"action\":\"share\",\"statementId\":\"$SA24\"}" >/dev/null
+  NCH=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%'")
+  api PATCH /api/partner-statements/$SA24 '{"manualLines":[{"label":"E2E kit fee","amount":5200,"payer":"PARTNER"}]}' >/dev/null
+  check "S816: a statement the partner is reviewing changed → its manager is told the old and the new total (in Arabic)" "$(M "SELECT COUNT(*) - $NCH FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%'")/$(M "SELECT messageAr LIKE '%5,200%' OR messageAr LIKE '%5200%' FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%اتعدّل%' ORDER BY createdAt DESC LIMIT 1")" "1/1"
+  api POST /api/partner-statements/$SA24/approve >/dev/null
+  REST=$(api GET /api/partner-statements/$SA24 | jq_ "d['data']['rest']")
+  api POST /api/partner-statements/$SA24/payments "{\"direction\":\"PARTNER_TO_TECHNOVA\",\"amount\":100,\"method\":\"Bank Transfer\",\"paidAt\":\"$(D 0)\"}" > /d/tn-e2e-p24b-1.txt &
+  api POST /api/partner-statements/$SA24/payments "{\"direction\":\"PARTNER_TO_TECHNOVA\",\"amount\":100,\"method\":\"Bank Transfer\",\"paidAt\":\"$(D 0)\"}" > /d/tn-e2e-p24b-2.txt & wait
+  check "S2421: money IN from the partner → each payment has its own numbered receipt TN-PRC-YYYY- (two at the same moment never share one)" "$(M "SELECT CONCAT(COUNT(*),'/',COUNT(DISTINCT receiptNumber),'/',SUM(receiptNumber LIKE CONCAT('TN-PRC-',YEAR(paidAt),'-%'))) FROM PartnerStatementPayment WHERE statementId='$SA24'")" "2/2/2"
+  PAY1=$(M "SELECT id FROM PartnerStatementPayment WHERE statementId='$SA24' ORDER BY receiptNumber LIMIT 1")
+  check "S2421: the manager opens the receipt (both logos, the number, no other partner's data); the coordinator and another partner cannot; staff open it too" "$(pmQ GET /api/partner-portal/receipts/$PAY1 | jq_ "(d['data']['kind'], d['data']['number'].startswith('TN-PRC-'), d['data']['amount'])")/$(stQ "$CJQ" /api/partner-portal/receipts/$PAY1)/$(api GET /api/partner-payments/$PAY1/slip | jq_ "d['data']['kind']")/$(stQ "$SECJ" /api/partner-payments/$PAY1/slip)" "('RECEIPT', True, 100)/403/RECEIPT/403"
+  check "S818 + S817: the statement in the portal shows our payment accounts and the receipt numbers; the print page opens" "$(pmQ GET /api/partner-portal/money/$SA24 | jq_ "(type(d['data']['accounts'])==list, all(p['receipt'] for p in d['data']['payments'] if p['youPaid']))")/$(curl -s -o /dev/null -w '%{http_code}' -b "$MJQ" $B/partner/statement/$SA24)/$(curl -s -o /dev/null -w '%{http_code}' -b "$MJQ" $B/partner/receipt/$PAY1)" "(True, True)/200/200"
+  check "S2421: a receipt cannot be «confirmed received» (that is for money we pay)" "$(pmQ POST /api/partner-portal/money/$SA24 "{\"action\":\"received\",\"paymentId\":\"$PAY1\"}" | jq_ "d['error']['code']")" "CONFLICT"
+  REST2=$(api GET /api/partner-statements/$SA24 | jq_ "d['data']['rest']")
+  [ -n "$REST2" ] && api POST /api/partner-statements/$SA24/payments "{\"direction\":\"PARTNER_TO_TECHNOVA\",\"amount\":$REST2,\"method\":\"Cash\",\"paidAt\":\"$(D 0)\"}" >/dev/null
+fi
+SB24=$(api POST /api/partners/$PA134/statements "{\"from\":\"$(D 40)\",\"to\":\"$(D 41)\"}" | jq_ "d['data']['id']")
+if [ -n "$SB24" ] && [ "$SB24" != "None" ]; then
+  api PATCH /api/partner-statements/$SB24 '{"manualLines":[{"label":"E2E partner share","amount":9000,"payer":"TECHNOVA"}]}' >/dev/null
+  api POST /api/partner-statements/$SB24/approve >/dev/null
+  NRC=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%أكّد إنك استلمت%'")
+  api POST /api/partner-statements/$SB24/payments "{\"direction\":\"TECHNOVA_TO_PARTNER\",\"amount\":250,\"method\":\"Bank Transfer\",\"paidAt\":\"$(D 0)\"}" >/dev/null
+  PAY2=$(M "SELECT id FROM PartnerStatementPayment WHERE statementId='$SB24' AND direction='TECHNOVA_TO_PARTNER' LIMIT 1")
+  check "S819: money OUT to the partner → no receipt number, its manager is asked «confirm you received it»" "$(M "SELECT CONCAT(COUNT(*),'/',SUM(receiptNumber IS NULL),'/',SUM(receivedAt IS NULL)) FROM PartnerStatementPayment WHERE id='$PAY2'")/$(M "SELECT COUNT(*) - $NRC FROM Notification WHERE type='PARTNER_STATEMENT' AND titleAr LIKE '%أكّد إنك استلمت%'")" "1/1/1/1"
+  check "S819: the coordinator and a staff look cannot confirm; the manager can, once (pressed twice); staff are told and see «received»" "$(stQ "$CJQ" /api/partner-portal/money/$SB24 POST "{\"action\":\"received\",\"paymentId\":\"$PAY2\"}")/$(stQ "$JAR" "/api/partner-portal/money/$SB24?as=$PA134" POST "{\"action\":\"received\",\"paymentId\":\"$PAY2\"}")/$(pmQ GET /api/partner-portal/money/$SB24 | jq_ "[p['canConfirm'] for p in d['data']['payments'] if not p['youPaid']]")" "403/403/[True]"
+  pmQ POST /api/partner-portal/money/$SB24 "{\"action\":\"received\",\"paymentId\":\"$PAY2\"}" > /d/tn-e2e-p24b-3.txt & pmQ POST /api/partner-portal/money/$SB24 "{\"action\":\"received\",\"paymentId\":\"$PAY2\"}" > /d/tn-e2e-p24b-4.txt & wait
+  check "S819: … one confirmation kept with the device, one success + one «already confirmed», the slip says received" "$(M "SELECT CONCAT(receivedAt IS NOT NULL,'/',receivedDevice IS NOT NULL) FROM PartnerStatementPayment WHERE id='$PAY2'")/$(cat /d/tn-e2e-p24b-3.txt /d/tn-e2e-p24b-4.txt | grep -c '\"success\":true')/$(api GET /api/partner-payments/$PAY2/slip | jq_ "(d['data']['kind'], d['data']['received'] is not None)")" "1/1/1/('PAYOUT', True)"
+fi
+# S2421: salaries — the employee confirms «received» from the home screen
+SLP=$(M "SELECT id FROM SalarySlip WHERE status='PAID' AND isDeleted=0 AND receivedAt IS NULL AND employeeId=(SELECT id FROM User WHERE email='tch@e2e.local') LIMIT 1")
+TJQ=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$TJQ" 10.0.225.15 >/dev/null
+if [ -n "$SLP" ]; then
+  check "S2421: the instructor sees his paid salary waiting for «received» (even when slips are hidden from instructors); another person's slip is not found" "$(curl -s -b "$TJQ" $B/api/me/pay-received | jq_ "'$SLP' in [r['id'] for r in d['data']]")/$(stQ "$SECJ" /api/me/pay-received POST "{\"id\":\"$SLP\"}")/$(stQ "$MJQ" /api/me/pay-received POST "{\"id\":\"$SLP\"}")" "True/404/403"
+  NSR=$(M "SELECT COUNT(*) FROM Notification WHERE type='SALARY_RECEIVED'")
+  check "S2421: he confirms once; a second press is refused; the salary team is told" "$(stQ "$TJQ" /api/me/pay-received POST "{\"id\":\"$SLP\"}")/$(stQ "$TJQ" /api/me/pay-received POST "{\"id\":\"$SLP\"}")/$(M "SELECT receivedAt IS NOT NULL FROM SalarySlip WHERE id='$SLP'")/$(M "SELECT COUNT(*) > $NSR FROM Notification WHERE type='SALARY_RECEIVED'")" "200/409/1/1"
+else
+  check "S2421: the «received» list answers for an instructor with no paid slip" "$(curl -s -b "$TJQ" $B/api/me/pay-received | jq_ "d['success']")" "True"
+fi
+rm -f "$MJQ" "$CJQ" "$TJQ" /d/tn-e2e-p24b-*.txt
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

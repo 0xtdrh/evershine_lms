@@ -2103,6 +2103,10 @@ model SalarySlip {
   paymentDate       DateTime?
   notes             String?
   generatedBy       String // Accountant User.id
+  /// S2421 (owner 24/12): the employee confirms «received» from his own screen (when, device, IP); null = not confirmed yet
+  receivedAt        DateTime?
+  receivedDevice    String?   @db.VarChar(255)
+  receivedIp        String?   @db.VarChar(64)
   // WHY isDeleted: Financial records are never hard-deleted (audit requirement)
   isDeleted         Boolean   @default(false)
   createdAt         DateTime  @default(now())
@@ -5820,10 +5824,18 @@ model PartnerStatementPayment {
   reference    String?          @db.VarChar(120)
   note         String?          @db.Text
   recordedById String?
+  /// S2421 (owner 24/12): money IN from the partner → a numbered receipt TN-PRC-YYYY-NNNNN (takeNumber; no @unique on purpose: an added unique key stops the build's db push)
+  receiptNumber  String?   @db.VarChar(30)
+  /// S2421 + S819: money OUT to the partner → its manager confirms «received» in the portal (when, who, from which device)
+  receivedAt     DateTime?
+  receivedById   String?   @db.VarChar(40)
+  receivedDevice String?   @db.VarChar(255)
+  receivedIp     String?   @db.VarChar(64)
   createdAt    DateTime         @default(now())
   statement    PartnerStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
 
   @@index([statementId])
+  @@index([receiptNumber])
 }
 
 /// Partners part 1-B2 (2026-10-16): people at a partner (decision maker, finance, academic coordinator, place manager, …).

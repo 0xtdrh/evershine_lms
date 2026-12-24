@@ -94,6 +94,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'PARTNER_REPORT', label: 'Partner month report', description: 'A partner\'s managers: the month\'s report (+ the term report, + the month\'s statement in the same message) is ready (S2405, S2413)', audience: 'STAFF' },
   { key: 'PARTNER_ATTENDANCE', label: 'Partner attendance sheet', description: 'A partner\'s managers, coordinators and the class teacher of that group: who came to a session (first names only), after the session or the next morning (S2406)', audience: 'STAFF' },
   { key: 'PARTNER_SUBSTITUTE', label: 'Partner: another instructor', description: 'A partner\'s managers, coordinators and the class teacher of that group: a session will be given by another instructor (S2425)', audience: 'STAFF' },
+  { key: 'SALARY_RECEIVED', label: 'Salary received', description: 'The salary team: an employee / instructor confirmed «received» for a paid salary slip (S2421)', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_PENDING', label: 'Announcement to approve', description: 'Approvers: an announcement waits for approval', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_DECIDED', label: 'Announcement approved / not approved', description: 'Sender: the announcement was approved or not', audience: 'STAFF' },
   { key: 'TREASURY_APPROVAL', label: 'Money to approve', description: 'Approvers: a transfer between accounts, a cash count difference or a big expense waits for approval', audience: 'STAFF' },

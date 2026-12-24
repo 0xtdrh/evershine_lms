@@ -4,6 +4,7 @@
  * Maths: ./deal.ts (deal) and ./statement.ts (balance, payments, status).
  */
 
+import { takeNumber } from '@/lib/ids/counter'
 import { withNamedLock } from '@/lib/db/named-lock'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -150,6 +151,10 @@ async function recalculateOnce(userId: string, id: string, manual?: ManualLine[]
   })
   if (w.count !== 1) return fail('CONFLICT', 'Only a draft can change — an approved statement is frozen · المسودة بس اللي تتعدّل — الكشف المعتمد متقفل')
   await audit(userId, 'UPDATE', id, { manualLines: lines, totalDue: c.totalDue })
+  // S816 (owner 24/12): a statement the partner is reviewing changed → it is told the new total (only when the total moved)
+  if (s.sharedAt && Math.abs(Number(s.totalDue) - Number(c.totalDue)) > 0.009) {
+    try { await (await import('@/lib/partner-portal/receipts')).statementChanged(s.partnerId, s.number, Number(s.totalDue), Number(c.totalDue)) } catch (err) { console.error('[partner-statement] change notice failed', err) }
+  }
   return { ok: true, value: null }
 }
 
@@ -182,11 +187,11 @@ export async function deleteDraft(userId: string, id: string): Promise<Outcome> 
 
 export interface PaymentInput { direction: StatementPayment['direction']; amount: number; method: string; paidAt: string; reference?: string | null; note?: string | null }
 
-export async function addPayment(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string }>> {
+export async function addPayment(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string; paymentId?: string; receiptNumber?: string | null }>> {
   return withNamedLock(`tn-pst:${id}`, () => addPaymentOnce(userId, id, p), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
 }
 
-async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string }>> {
+async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string; paymentId?: string; receiptNumber?: string | null }>> {
   const s = await prisma.partnerStatement.findUnique({ where: { id }, include: { payments: true } })
   if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
   if (!OPEN.includes(s.status)) return fail('CONFLICT', s.status === 'DRAFT' ? 'Approve the statement first' : 'This statement is closed')
@@ -196,14 +201,19 @@ async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Prom
   const paidAt = new Date(p.paidAt)
   if (Number.isNaN(paidAt.getTime())) return fail('INVALID', 'Choose the payment date · اختار تاريخ الدفع')
   const status = statusAfterPayments(Number(s.totalDue), [...pays, { direction: p.direction, amount: p.amount }])
-  await prisma.$transaction([
-    prisma.partnerStatementPayment.create({ data: { statementId: id, direction: p.direction, amount: p.amount, method: p.method.trim(), paidAt, reference: p.reference?.trim() || null, note: p.note?.trim() || null, recordedById: userId } }),
-    prisma.partnerStatement.update({ where: { id }, data: { status } }),
-  ])
+  // S2421 (owner 24/12): money IN from the partner gets a numbered receipt (the number is taken inside the same transaction)
+  const payment = await prisma.$transaction(async (tx) => {
+    const receiptNumber = p.direction === 'PARTNER_TO_TECHNOVA' ? await takeNumber(tx, { prefix: `TN-PRC-${paidAt.getUTCFullYear()}-`, pad: 5, table: 'PartnerStatementPayment', column: 'receiptNumber' }) : null
+    const row = await tx.partnerStatementPayment.create({ data: { statementId: id, direction: p.direction, amount: p.amount, method: p.method.trim(), paidAt, reference: p.reference?.trim() || null, note: p.note?.trim() || null, recordedById: userId, receiptNumber }, select: { id: true, receiptNumber: true } })
+    await tx.partnerStatement.update({ where: { id }, data: { status } })
+    return row
+  })
   await audit(userId, 'PAYMENT', id, { direction: p.direction, amount: p.amount, method: p.method })
   // S820: money the partner held for us goes out of its «held» account
   try { await (await import('./held')).afterStatementPayment(id, p.direction, p.amount, paidAt, status) } catch (err) { console.error('[partner-held] settle failed', err) }
-  return { ok: true, value: { status } }
+  // S2421 + S819: the partner hears of it — a receipt for money it paid, «confirm you received it» for money we paid
+  try { await (await import('@/lib/partner-portal/receipts')).afterPartnerPayment(s.partnerId, s.number, payment.id, p.direction, p.amount, payment.receiptNumber, { quiet: !!p.note?.startsWith('Transfer picture') }) } catch (err) { console.error('[partner-receipt] tell failed', err) }
+  return { ok: true, value: { status, paymentId: payment.id, receiptNumber: payment.receiptNumber } }
 }
 
 export async function listStatements(partnerId: string) {

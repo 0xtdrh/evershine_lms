@@ -130,7 +130,10 @@ export async function portalStatement(ctx: PortalCtx, id: string) {
   return {
     ...card(s as unknown as Row, openObjection, place?.name ?? null, cairoToday(), settings),
     lines, period: sideOf(Number(s.periodBalance)), previous: sideOf(Number(s.previousBalance)),
-    payments: s.payments.map((p) => ({ id: p.id, youPaid: p.direction === 'PARTNER_TO_TECHNOVA', amount: Number(p.amount), method: p.method, paidOn: dayOf(p.paidAt) })),
+    // S2421 + S819: money you paid has a receipt number; money we paid waits for «received»
+    payments: s.payments.map((p) => ({ id: p.id, youPaid: p.direction === 'PARTNER_TO_TECHNOVA', amount: Number(p.amount), method: p.method, paidOn: dayOf(p.paidAt), receipt: p.receiptNumber, receivedAt: p.receivedAt, canConfirm: !ctx.preview && ctx.role === 'MANAGER' && p.direction === 'TECHNOVA_TO_PARTNER' && !p.receivedAt })),
+    // S818: where to send money (Settings → Payments)
+    accounts: (await (await import('./receipts')).ourAccounts()),
     objections: objections.map((o) => ({ id: o.id, text: o.text, open: o.status === 'OPEN', answer: o.answer, at: o.createdAt, answeredAt: o.answeredAt })),
     proofs: proofs.map((p) => ({ id: p.id, amount: Number(p.amount), method: p.method, paidOn: p.paidOn, status: p.status, note: p.note, at: p.createdAt })),
     canObject: !ctx.preview && s.status === 'DRAFT' && !openObjection,

@@ -46,6 +46,7 @@ interface SalarySlip {
   status: string
   approvalStatus?: string
   paidFrom?: string | null
+  receivedAt?: string | null
   issuedById?: string | null
   approvedById?: string | null
   createdAt: string
@@ -371,6 +372,8 @@ function SlipRow({ slip }: { slip: SalarySlip }) {
             <p className="font-black text-gray-900 text-sm truncate">{slip.employeeName}</p>
             <p className="text-[11px] text-gray-400">{roleWord(slip.designation ?? slip.employeeRole)} · {L(slip.month, arMonth(slip.month))}</p>
             {slip.status === 'PAID' && <p className="text-[11px] text-emerald-700">{slip.paidFrom ? L(`Paid from ${slip.paidFrom}`, `اتصرف من ${slip.paidFrom}`) : L('Paid — no cash box set for its payment method yet', 'اتصرف — لسه مفيش خزنة متحددة لطريقة الدفع')}</p>}
+            {/* S2421: the employee confirms «received» from his home screen */}
+            {slip.status === 'PAID' && <p className={`text-[11px] ${slip.receivedAt ? 'text-emerald-700' : 'text-amber-700'}`}>{slip.receivedAt ? L('Received ✓ (confirmed by the employee)', 'استلم ✓ (الموظف أكّد)') : L('Not confirmed by the employee yet', 'الموظف لسه ماأكدش الاستلام')}</p>}
           </div>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">

@@ -25,7 +25,7 @@ import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
 import { MonthInput } from '@/components/ui/month-input'
 
-interface Pay { id: string; direction: 'PARTNER_TO_TECHNOVA' | 'TECHNOVA_TO_PARTNER'; amount: number; method: string; paidAt: string; reference: string | null; note: string | null }
+interface Pay { id: string; direction: 'PARTNER_TO_TECHNOVA' | 'TECHNOVA_TO_PARTNER'; amount: number; method: string; paidAt: string; reference: string | null; note: string | null; receiptNumber?: string | null; receivedAt?: string | null }
 interface Statement {
   id: string; number: string; campusId: string | null; periodFrom: string; periodTo: string; status: string
   facts: { collected: number; refunds: number; discounts: number; sessionsHeld: number; sessionsCancelledByPartner: number; students: number; groups: number }
@@ -178,7 +178,11 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
       {s.payments.length > 0 && (
         <ul className="space-y-1">
           {s.payments.map((x) => (
-            <li key={x.id} className="flex flex-wrap gap-2"><Wallet className="h-3.5 w-3.5 text-slate-400" />{L(shortDay(d10(x.paidAt), false), shortDay(d10(x.paidAt), true))} · {x.direction === 'PARTNER_TO_TECHNOVA' ? L('Partner → TechNova', 'الشريك ← TechNova') : L('TechNova → partner', 'TechNova ← الشريك')} · <b>{money(x.amount)}</b> · {x.method}{x.reference ? ` · ${x.reference}` : ''}</li>
+            <li key={x.id} className="flex flex-wrap gap-2"><Wallet className="h-3.5 w-3.5 text-slate-400" />{L(shortDay(d10(x.paidAt), false), shortDay(d10(x.paidAt), true))} · {x.direction === 'PARTNER_TO_TECHNOVA' ? L('Partner → TechNova', 'الشريك ← TechNova') : L('TechNova → partner', 'TechNova ← الشريك')} · <b>{money(x.amount)}</b> · {x.method}{x.reference ? ` · ${x.reference}` : ''}
+              {/* S2421: the receipt we gave / whether the partner confirmed what we paid */}
+              {x.receiptNumber && <a href={`/partner/receipt/${x.id}?staff=1`} target="_blank" rel="noopener" className="text-indigo-700 hover:underline">{x.receiptNumber}</a>}
+              {x.direction === 'TECHNOVA_TO_PARTNER' && (x.receivedAt ? <span className="text-emerald-700">{L('· received ✓', '· استلموا ✓')}</span> : <span className="text-amber-700">{L('· not confirmed yet', '· لسه ماأكدوش الاستلام')}</span>)}
+              {x.direction === 'TECHNOVA_TO_PARTNER' && <a href={`/partner/receipt/${x.id}?staff=1`} target="_blank" rel="noopener" className="text-indigo-700 hover:underline">{L('slip', 'الإثبات')}</a>}</li>
           ))}
         </ul>
       )}
