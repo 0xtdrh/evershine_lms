@@ -291,7 +291,7 @@ function CancelRuleFields({ value, onChange, fixedOnly }: { value: Required<Canc
         {value.ours === 'DEDUCT' && <label className="space-y-1 text-xs">{L('Taken off per cancelled session (EGP)', 'الخصم على كل حصة ملغية (جنيه)')}<Input type="number" min={0} className="h-9" value={value.deductPerSession} onChange={(e) => set({ deductPerSession: Number(e.target.value) })} /></label>}
       </div>
       <p className="text-[11px] text-slate-500">{fixedOnly
-        ? L('This deal is a fixed amount: a cancelled session does not change it — only a deduction or the make-ups owed show on the statement.', 'الاتفاق ده مبلغ ثابت: الحصة الملغية مابتغيّرهوش — الخصم أو الحصص اللي علينا تعويض بس اللي بيظهروا في الكشف.')
+        ? L('This deal is not counted by sessions (a fixed amount or a percentage): a cancelled session does not change it — only a deduction or the make-ups owed show on the statement.', 'الاتفاق ده مش بالحصة (مبلغ ثابت أو نسبة): الحصة الملغية مابتغيّرهوش — الخصم أو الحصص اللي علينا تعويض بس اللي بيظهروا في الكشف.')
         : L('Per-session pieces count the sessions given + the partner cancellations that count. Make-ups owed show on the statement (no money).', 'البنود اللي على الحصة بتعد الحصص اللي اتعملت + إلغاءات الشريك اللي بتتحسب. الحصص اللي علينا تعويض بتظهر في الكشف (من غير فلوس).')}</p>
     </div>
   )
