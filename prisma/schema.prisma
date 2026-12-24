@@ -9645,6 +9645,7 @@ model InvCountLine {
 
   @@unique([countId, itemId, unitId])
   @@index([countId])
+}
 
 /// S1720 / S2464 (owner 21/12 + 24/12, docs/design-loss-alert.md): the last loss check of each group — the colour now
 /// (LOSS < 0 · LOW under the low-margin % · OK), what was last alerted (so the daily check tells people only when it gets
