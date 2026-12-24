@@ -26,7 +26,29 @@ export function whatIsLeft(i: { totalSessions: number; heldSessions: number; hom
   }
 }
 
-export interface TimelineEvent { at: string; kind: 'JOINED' | 'LEVEL_STARTED' | 'LEVEL_DONE' | 'CERTIFICATE' | 'PROJECT' | 'STAMP'; en: string; ar: string }
+export interface TimelineEvent { at: string; kind: 'JOINED' | 'LEVEL_STARTED' | 'LEVEL_DONE' | 'CERTIFICATE' | 'PROJECT' | 'STAMP' | 'NOVA' | 'DAILY' | 'COMMUNITY'; en: string; ar: string }
+
+/** S2062: the moments a child's Nova total passed each rank (points oldest first; the first rank = 0 is not a moment) */
+export function rankMoments(points: { xp: number; at: string }[], ranks: { from: number; nameEn: string; nameAr: string }[]): TimelineEvent[] {
+  const steps = [...ranks].filter((r) => r.from > 0).sort((a, b) => a.from - b.from)
+  const out: TimelineEvent[] = []
+  let total = 0, i = 0
+  for (const p of [...points].sort((a, b) => a.at.localeCompare(b.at))) {
+    total += p.xp
+    while (i < steps.length && total >= steps[i].from) { out.push({ at: p.at, kind: 'NOVA', en: `Nova rank: ${steps[i].nameEn}`, ar: `رتبة نوفا: ${steps[i].nameAr}` }); i++ }
+  }
+  return out
+}
+
+/** S2062: brain gym moments — the first game day, then 10 / 30 / 100 days played (days = YYYY-MM-DD, any order, repeats fine) */
+export const DAILY_MILESTONES = [10, 30, 100] as const
+export function dailyMoments(days: string[]): TimelineEvent[] {
+  const d = [...new Set(days)].sort()
+  if (!d.length) return []
+  const out: TimelineEvent[] = [{ at: `${d[0]}T12:00:00.000Z`, kind: 'DAILY', en: 'First brain gym game', ar: 'أول لعبة في جيم المخ' }]
+  for (const n of DAILY_MILESTONES) if (d.length >= n) out.push({ at: `${d[n - 1]}T12:00:00.000Z`, kind: 'DAILY', en: `${n} days of brain gym`, ar: `${n} ${n === 10 ? 'أيام' : 'يوم'} جيم المخ` })
+  return out
+}
 
 /** Oldest first; the same event is kept once. */
 export function timeline(events: TimelineEvent[], limit = 40): TimelineEvent[] {

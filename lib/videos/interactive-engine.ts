@@ -82,6 +82,7 @@ async function refreshResult(iv: InteractiveVideo, block: { id: string; sessionI
       create: { studentId, blockId: block.id, sessionId: block.sessionId, classSectionId: groupId },
       update: {},
     })
+    ;(await import('@/lib/nova/learning')).novaLesson(studentId, groupId, block.id, true) // S2050
   }
   return sum
 }

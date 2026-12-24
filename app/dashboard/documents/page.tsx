@@ -2230,7 +2230,7 @@ export default function DocumentsPage() {
                     ) : (
                       <div className="w-[680px] h-[428px] bg-white rounded-[20px] shadow-lg relative border-[3px] border-red-200 overflow-hidden" style={{ fontFamily: 'Arial, sans-serif', color: '#111827', boxSizing: 'border-box' }}>
                         <div className="h-[70px] bg-[#7f1d1d] px-8 flex items-center justify-between text-white">
-                          <div><p className="text-[11px] font-black tracking-[0.2em] uppercase">Property of TechNova</p><p className="text-[10px] text-red-100 mt-1">{L('Official staff card', 'كارنيه موظف رسمي')}</p></div>
+                          <div><p className="text-[11px] font-black tracking-[0.2em] uppercase">{L('Property of TechNova', 'ملك TechNova')}</p><p className="text-[10px] text-red-100 mt-1">{L('Official staff card', 'كارنيه موظف رسمي')}</p></div>
                           <span className="text-[26px] font-black tracking-[0.1em]">{selectedAdministrationUser.role === 'SUPER_ADMIN' ? 'SA' : 'AM'}</span>
                         </div>
                         <div className="p-8 grid grid-cols-2 gap-x-10 gap-y-5 text-[12px]">

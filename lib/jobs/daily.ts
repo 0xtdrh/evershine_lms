@@ -97,6 +97,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('quietSummary', async () => (await import('@/lib/quiet/engine')).quietSweep(new Date(), true))
   await step('whatsappQueue', async () => (await import('@/lib/whatsapp/engine')).waQueueSweep(true))
   await step('novaChallenges', async () => (await import('@/lib/nova/challenges')).challengesSweep())
+  await step('novaEvents', async () => (await import('@/lib/nova/learning')).eventPointsSweep()) // S2050
   await step('dailyMonth', async () => (await import('@/lib/daily/insights')).monthlySweep())
   await step('dailySales', async () => (await import('@/lib/daily/sales')).salesDailyJob())
   // S661 (owner 9/12): two days before an ordinary invoice is due — the exact amount left after the wallet

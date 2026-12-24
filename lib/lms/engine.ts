@@ -552,6 +552,7 @@ export async function setProgress(studentId: string, groupId: string, blockId: s
       update: {},
     })
   } else await prisma.lessonProgress.deleteMany({ where: { studentId, blockId } })
+  if (done) (await import('@/lib/nova/learning')).novaLesson(studentId, groupId, blockId) // S2050 (once per item, a second tick gives nothing)
   if (done && access.group?.group.kind === 'RECORDED') await (await import('@/lib/recorded/engine')).tryCertificate(studentId, groupId)
   return { ok: true }
 }

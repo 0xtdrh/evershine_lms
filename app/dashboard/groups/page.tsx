@@ -906,7 +906,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               ) : null}
 
               <Tabs value={detailTab} onValueChange={setDetailTab}>
-                <TabsList className="grid w-full grid-cols-4">
+                {/* S2077: two rows of tabs on a phone, one row from sm */}
+                <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
                   <TabsTrigger value="students">{L('Students', 'الطلاب')}</TabsTrigger>
                   <TabsTrigger value="sessions">{L('Sessions', 'الحصص')}</TabsTrigger>
                   <TabsTrigger value="money">{L('Money', 'الفلوس')}</TabsTrigger>

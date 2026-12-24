@@ -14,7 +14,8 @@ import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { PhoneCardViewer } from '@/components/cards/PhoneCard'
 import { ChildLogin } from '@/components/portal/ChildLogin'
 import { PickupFamily } from '@/components/portal/PickupFamily'
-import { Baby, FileText, IdCard, School } from 'lucide-react'
+import Link from 'next/link'
+import { Award, Baby, FileText, IdCard, MessageSquarePlus, School, Wallet } from 'lucide-react'
 import { paperHref } from '@/lib/student-papers/client'
 import type { ChildKid } from './ChildCard'
 
@@ -58,6 +59,21 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
           <span className="text-xs font-semibold text-sky-700">{L('Edit', 'عدّل')}</span>
         </button>
       )}
+      {/* S2061: the child's certificates, the family wallet and «send a request» one tap away from his file */}
+      <Link href="/dashboard/certificates" className={row} data-testid="child-certificates">
+        <span className="flex items-center gap-2 text-slate-700"><Award className="h-4 w-4 text-sky-700" aria-hidden />{L(`${k.firstName}'s certificates`, `شهادات ${k.firstName}`)}</span>
+        <span className="text-xs font-semibold text-sky-700">{L('Open', 'افتح')}</span>
+      </Link>
+      {k.areas.money && (
+        <Link href="/dashboard/fees#wallets" className={row} data-testid="child-wallet">
+          <span className="flex items-center gap-2 text-slate-700"><Wallet className="h-4 w-4 text-sky-700" aria-hidden />{L('Wallet', 'المحفظة')}</span>
+          <span className="text-xs font-semibold text-sky-700">{L('Open', 'افتح')}</span>
+        </Link>
+      )}
+      <Link href="/dashboard/complaints?new=1" className={row} data-testid="child-request">
+        <span className="flex items-center gap-2 text-slate-700"><MessageSquarePlus className="h-4 w-4 text-sky-700" aria-hidden />{L('A question or a problem?', 'عندك سؤال أو مشكلة؟')}</span>
+        <span className="text-xs font-semibold text-sky-700">{L('Send it', 'ابعتها')}</span>
+      </Link>
       {me?.username && !fam?.account.selfAccount && k.areas.money && k.areas.learning && k.areas.media && k.areas.requests ? <ChildLogin person={me.key} firstName={me.firstName} username={me.username} /> : null}
       <BottomSheet open={school} onClose={() => setSchool(false)} title={L(`${k.firstName}'s school`, `مدرسة ${k.firstName}`)}>
         <SchoolPicker studentId={k.id} current={k.school} grade={k.schoolGrade} staff={false} autoFocus onSaved={() => { qc.invalidateQueries({ queryKey: ['parent-home'] }); setSchool(false) }} />

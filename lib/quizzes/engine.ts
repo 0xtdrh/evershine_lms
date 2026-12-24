@@ -50,7 +50,7 @@ async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: P
   const htmlKeys: Record<string, { k: number; ok: boolean; group: string }[]> = {}
   for (const q of qs) if (q.type === 'HTML' && (q.htmlRule ?? 'KEY') === 'KEY' && q.htmlFile) htmlKeys[q.id] = await (await import('@/lib/h5p/engine')).fileKey(q.htmlFile.fileId)
   const g = gradeQuiz(qs, (a.answers as Record<string, QuizAnswer>) ?? {}, { seed: a.id, hints: (a.hints as string[] | null) ?? [], htmlKeys })
-  return prisma.quizAttempt.update({
+  const done = await prisma.quizAttempt.update({
     where: { id: a.id },
     data: {
       status: g.needsReview ? 'SUBMITTED' : 'GRADED', submittedAt: new Date(), autoScore: g.score, maxScore: g.max,
@@ -58,6 +58,8 @@ async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: P
       ...(g.needsReview ? {} : { gradedAt: new Date() }),
     },
   })
+  ;(await import('@/lib/nova/learning')).novaQuiz(done) // S2050
+  return done
 }
 
 /** Submits every attempt whose time ran out (called before reading attempts). */
@@ -336,6 +338,7 @@ export async function reviewAttempt(user: { id: string; role: string; campusId?:
   if (detail.some((d) => d.review)) return fail('INVALID', 'Give points to every written-code answer')
   const score = Math.round(detail.reduce((s, d) => s + d.points, 0) * 100) / 100
   await prisma.quizAttempt.update({ where: { id: a.id }, data: { detail: detail as unknown as Prisma.InputJsonValue, score, manualScore: score, needsReview: false, status: 'GRADED', feedback: feedback?.trim().slice(0, 5000) || null, gradedById: user.id, gradedAt: new Date() } })
+  ;(await import('@/lib/nova/learning')).novaQuiz({ ...a, status: 'GRADED', score }) // S2050
   await (await import('@/lib/recorded/engine')).tryCertificate(a.studentId, a.classSectionId)
   return { ok: true, value: { score } }
 }

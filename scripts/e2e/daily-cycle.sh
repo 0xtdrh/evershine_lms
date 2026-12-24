@@ -8239,6 +8239,48 @@ pprs
 check "S1393: «no, the same payment» closes it and adds no money" "$(ppa SAME | jq_ "d['success']")/$(M "SELECT proofStatus FROM FeeInvoice WHERE id='$PPI'")/$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$PPST' AND proofUrl='$PPU'")" "True/APPROVED/1"
 rm -f /d/tn-e2e-pp1.txt /d/tn-e2e-pp2.txt; fi
 
+echo "== L1. S2051–S2076 LINKS (owner 22/12): Nova tells the family, seat offers leave a trace, new notifications, instructor back-days setting"
+LEV=$(api GET /api/notifications/settings | jq_ "','.join(sorted(e['key'] for e in d['data']['events'] if e['key'] in ('NOVA_CHALLENGE','NOVA_BADGE','NOVA_STORE','LIVE_STARTED','TEST_RESULT')))")
+check "S2051/S2059: the notification settings list the new family events (on / off like every other)" "$LEV" "LIVE_STARTED,NOVA_BADGE,NOVA_CHALLENGE,NOVA_STORE,TEST_RESULT"
+if [ -n "${NSRID:-}" ] && [ -n "${NONR:-}" ]; then
+  check "S2051: the staff approval of «we did it» told the family + child (G2 above); the store hand-over AND the cancel each told them (G3 above)" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='NOVA_CHALLENGE'")/$(M "SELECT COUNT(DISTINCT titleAr) >= 2 FROM Notification WHERE type='NOVA_STORE'")" "1/1"
+fi
+check "S2053: a seat offered to the queue left a line in the child's contact log (SYSTEM, reason WAITING)" "$(M "SELECT COUNT(*)>0 FROM ContactLog WHERE channel='SYSTEM' AND reason='WAITING' AND summary LIKE '%A seat was offered%'")" "1"
+BD0=$(api GET /api/teachers/access/settings | jq_ "d['data']['backDays']")
+check "S2065: «how many days back an instructor may record» is saved from the instructors' settings card; the secretary cannot change it; the other setting is kept" "$(api PUT /api/teachers/access/settings '{"backDays":9}' | jq_ "d['data']['backDays']")/$(M "SELECT JSON_EXTRACT(value,'$.days') FROM AppSetting WHERE \`key\`='attendance.teacherBackDays'")/$(secapi PUT /api/teachers/access/settings '{"backDays":2}' | jq_ "d['success']")/$(api GET /api/teachers/access/settings | jq_ "d['data']['finishedGroupDays'] >= 0")" "9/9/False/True"
+api PUT /api/teachers/access/settings "{\"backDays\":${BD0:-7}}" >/dev/null
+if [ -n "${BM0:-}" ]; then
+  NBMC=$(M "SELECT COUNT(*) FROM NovaChallenge")
+  check "owner 22/12: a branch manager (one branch) cannot start a Nova challenge for the WHOLE company (403, nothing made); his screen is told" "$(curl -s -o /dev/null -w '%{http_code}' -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"ready":0,"scope":"COMPANY"}' "$B/api/nova/challenges")/$(M "SELECT COUNT(*) FROM NovaChallenge")/$(curl -s -b "$BM0" "$B/api/nova/challenges" | jq_ "d['data']['canEveryone']")" "403/$NBMC/False"
+fi
+echo "== L2. S2050 NOVA POINTS FROM LEARNING (owner 23/12): a lesson item, homework handed in + graded well, an event — each once"
+api PUT /api/platform/settings '{"modules":{"gamification":true}}' >/dev/null
+if [ -n "${LK:-}" ] && [ -n "${LG:-}" ]; then
+  L2P=$(api POST /api/students/$LK/portal-password '{"target":"student"}'); L2J=$(mktemp)   # earlier sections reset his password (old sign-in refused)
+  login_jar "$(echo "$L2P" | jq_ "d['data']['loginId']")" "$(echo "$L2P" | jq_ "d['data']['password']")" "$L2J" 10.0.1.152
+  # the block ids made early were replaced by later sections: ask now for an open lesson and a plain item in it
+  read -r L2G L2S <<< "$(curl -s -b "$L2J" $B/api/lessons/my | jq_ "' '.join(next(((g['group']['id'],s['id']) for g in d['data']['groups'] for s in g['sessions'] if s.get('open')),('-','-')))")"
+  L2B=$(curl -s -b "$L2J" "$B/api/lessons/$L2S?g=$L2G" | jq_ "next((b['id'] for b in d['data']['blocks'] if b['type'] not in ('QUIZ','ASSIGNMENT','H5P','HTML') and not (b['type']=='VIDEO' and (b.get('data') or {}).get('interactive'))),'-')")
+  LTK() { curl -s -b "$L2J" -X POST -H 'Content-Type: application/json' -d "{\"groupId\":\"$L2G\",\"blockId\":\"$L2B\",\"done\":$1}" $B/api/lessons/progress; }
+  LTK false >/dev/null; L2T=$(LTK true | jq_ "d.get('success') or d['error']['code']"); sleep 2; L2A=$(M "SELECT COUNT(*) FROM NovaPoint WHERE refKey='LS:$L2B:$LK' AND source='LESSON_DONE' AND xp>0")
+  LTK false >/dev/null; LTK true >/dev/null; sleep 2
+  check "S2050: ticking a lesson item gives LESSON_DONE points once (untick + tick again gives nothing more)" "$L2T/$L2A/$(M "SELECT COUNT(*) FROM NovaPoint WHERE refKey='LS:$L2B:$LK'")" "True/1/1"
+fi
+if [ -n "${A3:-}" ] && [ -n "${LK:-}" ]; then
+  HWX() { api PATCH /api/groups/$LG/assignments "{\"blockId\":\"$A3\",\"inClass\":[\"$LK\"],\"fullMarks\":true}" >/dev/null; }
+  HWX; sleep 2; L2H=$(M "SELECT GROUP_CONCAT(source ORDER BY source) FROM NovaPoint WHERE refKey IN ('HW:$A3:$LG:$LK','HWG:$A3:$LG:$LK')")
+  HWX; sleep 2
+  check "S2050: homework done (full marks) gives «handed in» + «good grade» points; doing it again gives nothing more" "$L2H/$(M "SELECT COUNT(*) FROM NovaPoint WHERE refKey IN ('HW:$A3:$LG:$LK','HWG:$A3:$LG:$LK')")" "HOMEWORK_GRADE,HOMEWORK_SUBMIT/2"
+fi
+L2ST=$(M "SELECT id FROM PassportStamp LIMIT 1")
+if [ -n "$L2ST" ] && [ -n "${LK:-}" ]; then
+  M "INSERT INTO StudentStamp (id, stampId, studentId, refKey, label, source, awardedAt) VALUES ('e2el2ev$(date +%s)', '$L2ST', '$LK', 'EVENT:e2e-l2', 'E2E event', 'EVENT', NOW())" >/dev/null
+  L2SS=$(M "SELECT id FROM StudentStamp WHERE studentId='$LK' AND refKey='EVENT:e2e-l2'")
+  api GET "/api/nova/card?studentId=$LK" >/dev/null; api GET "/api/nova/card?studentId=$LK" >/dev/null
+  check "S2050: an event stamp gives EVENT points when the child's card opens (once, however often it opens)" "$(M "SELECT CONCAT(COUNT(*),'/',SUM(xp>0)) FROM NovaPoint WHERE refKey='EV:$L2SS' AND source='EVENT'")" "1/1"
+fi
+check "S2050: the daily job runs the event points step" "$(grep -c "step('novaEvents'" lib/jobs/daily.ts)" "1"
+api PUT /api/platform/settings '{"modules":{"gamification":false}}' >/dev/null
 echo "== 115. MONEY PROBES (owner 7/12 night): bad numbers on every money action, then random money work at the same moment (last: it changes data)"
 MI=$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx scripts/security/money-input-probe.ts "$B" 2>&1); echo "$MI" | grep -E "^BAD|Error" | sed 's/^/   /'
 check "bad money numbers (minus, zero, huge, text, too many decimals) are refused everywhere and no money row changes" "$(echo "$MI" | grep -E "bad-number calls" | tail -1 | sed -E 's/^[0-9]+ bad-number calls on [0-9]+ money actions; //')" "0 not refused; tables changed: none"
@@ -8257,20 +8299,6 @@ for i in $(seq 1 20); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/hea
 DBK=""; for i in $(seq 1 10); do DBK=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/holidays?from=2026-01-01&to=2026-01-31"); [ "$DBK" = 200 ] && break; sleep 2; done
 check "S336: when the database is back the same screen answers again without restarting the app (within 20 s)" "$DBK" "200"
 check "S336: the «system not available» bar and page are wired (banner in the dashboard frame, error page, home sessions kept)" "$(grep -c DbDownBanner app/dashboard/layout-client.tsx)/$(grep -c db-down-page app/error.tsx)/$(grep -c saveLastSessions components/dashboard/TodaySessions.tsx)" "2/1/2"
-echo "== L1. S2051–S2076 LINKS (owner 22/12): Nova tells the family, seat offers leave a trace, new notifications, instructor back-days setting"
-LEV=$(api GET /api/notifications/settings | jq_ "','.join(sorted(e['key'] for e in d['data']['events'] if e['key'] in ('NOVA_CHALLENGE','NOVA_BADGE','NOVA_STORE','LIVE_STARTED','TEST_RESULT')))")
-check "S2051/S2059: the notification settings list the new family events (on / off like every other)" "$LEV" "LIVE_STARTED,NOVA_BADGE,NOVA_CHALLENGE,NOVA_STORE,TEST_RESULT"
-if [ -n "${NSRID:-}" ] && [ -n "${NONR:-}" ]; then
-  check "S2051: the staff approval of «we did it» told the family + child (G2 above); the store hand-over AND the cancel each told them (G3 above)" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='NOVA_CHALLENGE'")/$(M "SELECT COUNT(DISTINCT titleAr) >= 2 FROM Notification WHERE type='NOVA_STORE'")" "1/1"
-fi
-check "S2053: a seat offered to the queue left a line in the child's contact log (SYSTEM, reason WAITING)" "$(M "SELECT COUNT(*)>0 FROM ContactLog WHERE channel='SYSTEM' AND reason='WAITING' AND summary LIKE '%A seat was offered%'")" "1"
-BD0=$(api GET /api/teachers/access/settings | jq_ "d['data']['backDays']")
-check "S2065: «how many days back an instructor may record» is saved from the instructors' settings card; the secretary cannot change it; the other setting is kept" "$(api PUT /api/teachers/access/settings '{"backDays":9}' | jq_ "d['data']['backDays']")/$(M "SELECT JSON_EXTRACT(value,'$.days') FROM AppSetting WHERE \`key\`='attendance.teacherBackDays'")/$(secapi PUT /api/teachers/access/settings '{"backDays":2}' | jq_ "d['success']")/$(api GET /api/teachers/access/settings | jq_ "d['data']['finishedGroupDays'] >= 0")" "9/9/False/True"
-api PUT /api/teachers/access/settings "{\"backDays\":${BD0:-7}}" >/dev/null
-if [ -n "${BM0:-}" ]; then
-  NBMC=$(M "SELECT COUNT(*) FROM NovaChallenge")
-  check "owner 22/12: a branch manager (one branch) cannot start a Nova challenge for the WHOLE company (403, nothing made); his screen is told" "$(curl -s -o /dev/null -w '%{http_code}' -b "$BM0" -X POST -H 'Content-Type: application/json' -d '{"ready":0,"scope":"COMPANY"}' "$B/api/nova/challenges")/$(M "SELECT COUNT(*) FROM NovaChallenge")/$(curl -s -b "$BM0" "$B/api/nova/challenges" | jq_ "d['data']['canEveryone']")" "403/$NBMC/False"
-fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

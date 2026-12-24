@@ -155,6 +155,7 @@ export async function childCard(studentId: string, viewer: 'STUDENT' | 'PARENT' 
   if (!(await novaOn())) return null
   const s = await settingsFor({ studentId })
   if (s.off) return null
+  await (await import('./learning')).eventPointsSweep({ studentId, days: 60 }).catch(() => 0) // S2050: events count on the card at once
   const [xp, coins, wins, st, spent] = await Promise.all([
     totalXp(studentId),
     prisma.novaPoint.aggregate({ where: { studentId, voidedAt: null }, _sum: { coins: true } }),

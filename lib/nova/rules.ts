@@ -107,3 +107,12 @@ export const BADGE_KINDS = ['FIRST_ATTENDANCE', 'STREAK', 'HOMEWORKS', 'XP', 'RA
 export type BadgeKind = (typeof BADGE_KINDS)[number]
 /** a badge is won when the child's number for its kind reaches the target */
 export const badgeWon = (b: { kind: BadgeKind; target: number }, n: Partial<Record<BadgeKind, number>>) => (n[b.kind] ?? 0) >= b.target
+
+/** S2050: learning work earns Nova points once. A grade counts from this percent of the full mark. */
+export const PASS_PCT = 50
+export const passedWork = (score: number | null | undefined, max: number | null | undefined) =>
+  score != null && !!max && max > 0 && (score / max) * 100 >= PASS_PCT
+/** S2050: the key that makes one piece of work earn once — HW hand-in, HWG good grade, QZ quiz passed, LS lesson item, VD video, EV event */
+export type LearningKind = 'HW' | 'HWG' | 'QZ' | 'LS' | 'VD' | 'EV'
+export const LEARNING_SOURCE: Record<LearningKind, Source> = { HW: 'HOMEWORK_SUBMIT', HWG: 'HOMEWORK_GRADE', QZ: 'QUIZ', LS: 'LESSON_DONE', VD: 'VIDEO', EV: 'EVENT' }
+export const learningRef = (kind: LearningKind, ...parts: string[]) => `${kind}:${parts.join(':')}`.slice(0, 191)

@@ -159,6 +159,7 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
       create: { studentId: access.studentId, blockId: input.blockId, sessionId: b!.sessionId, classSectionId: input.groupId },
       update: {},
     })
+    ;(await import('@/lib/nova/learning')).novaLesson(access.studentId, input.groupId, input.blockId) // S2050
   }
   return { ok: true, score, max, server: !!serverDetails }
 }

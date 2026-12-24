@@ -223,7 +223,7 @@ export function JourneyTimeline({ events, ar }: { events: Journey['timeline']; a
     <ol className="relative space-y-3 border-s-2 border-dashed border-indigo-200 ps-5">
       {events.map((e, i) => (
         <li key={i} className="relative">
-          <span className={`absolute -start-[29px] top-1 h-4 w-4 rounded-full border-2 border-white ${e.kind === 'LEVEL_DONE' || e.kind === 'CERTIFICATE' ? 'bg-amber-400' : e.kind === 'STAMP' ? 'bg-emerald-500' : 'bg-indigo-500'}`} aria-hidden="true" />
+          <span className={`absolute -start-[29px] top-1 h-4 w-4 rounded-full border-2 border-white ${e.kind === 'LEVEL_DONE' || e.kind === 'CERTIFICATE' ? 'bg-amber-400' : e.kind === 'STAMP' ? 'bg-emerald-500' : e.kind === 'NOVA' ? 'bg-violet-500' : e.kind === 'DAILY' ? 'bg-sky-500' : e.kind === 'COMMUNITY' ? 'bg-rose-400' : 'bg-indigo-500'}`} aria-hidden="true" />
           <p className="text-xs text-slate-500">{day(e.at, ar)}</p>
           <p className="text-sm font-medium text-slate-800">{ar ? e.ar : e.en}</p>
         </li>
