@@ -20,7 +20,7 @@ import { dayText, Empty, Failed, get, Loading, send } from './bits'
 
 type Side = { who: 'YOU_PAY' | 'YOU_GET' | 'EVEN'; amount: number }
 interface Card { id: string; number: string; from: string | null; to: string | null; place: string | null; state: PortalState | null; total: Side; rest: Side; autoApproveOn: string | null; late: boolean }
-interface List { balance: Side; toReview: number; statements: Card[]; newGroupsStopped: boolean; autoApproveDays: number }
+interface List { branches?: { place: string | null; rest: Side }[]; balance: Side; toReview: number; statements: Card[]; newGroupsStopped: boolean; autoApproveDays: number }
 interface One extends Card {
   lines: { en: string; ar: string; quantity: number | null; rate: number | null; amount: number; youPay: boolean; reason?: string | null }[]
   period: Side; previous: Side
@@ -58,6 +58,18 @@ export function MoneyScreen({ as }: { as: string | null }) {
     <div className="space-y-3">
       <h2 className="text-lg font-bold text-slate-900">{L('Money between us', 'الفلوس بيننا')}</h2>
       <BigSide s={d.balance} label={L('Open now (approved statements)', 'المفتوح دلوقتي (الكشوف المعتمدة)')} />
+      {/* S2422 (owner 24/12): one view for the management — open per branch; print it as one sheet */}
+      {!!d.branches?.length && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" data-testid="pp-branches">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+            <h3 className="text-sm font-bold text-slate-900">{L('By branch', 'حسب الفرع')}</h3>
+            <button type="button" onClick={() => window.print()} className="text-xs font-semibold text-blue-700 print:hidden">{L('Print / PDF', 'اطبع / PDF')}</button>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {d.branches.map((b, i) => <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span className="text-slate-700">{b.place ?? L('All branches together', 'كل الفروع مع بعض')}</span><span className="font-semibold tabular-nums text-slate-900">{b.rest.who === 'EVEN' ? L('Even', 'متساوي') : `${b.rest.who === 'YOU_PAY' ? L('You pay', 'عليك') : L('You receive', 'ليك')} ${egp(b.rest.amount)}`}</span></li>)}
+          </ul>
+        </section>
+      )}
       {d.newGroupsStopped && <p className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{L('New groups are stopped until the late statement is paid.', 'الجروبات الجديدة موقوفة لحد ما الكشف المتأخر يتدفع.')}</p>}
       {d.toReview > 0 && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.toReview} statement(s) to review. With no objection in ${d.autoApproveDays} days it is approved.`, `${d.toReview} كشف مستني مراجعتك. لو مفيش اعتراض خلال ${arCount(d.autoApproveDays, AR_NOUN.day)} بيتعتمد.`)}</p>}
       {!d.statements.length ? <Empty>{L('No statements yet', 'لسه مفيش كشوف حساب')}</Empty> : (

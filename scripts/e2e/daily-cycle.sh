@@ -8552,6 +8552,25 @@ M "UPDATE PartnerAddonOrder SET status='CANCELLED' WHERE id='$AO'" >/dev/null
 api PUT /api/partners/addons '{"items":[]}' >/dev/null
 rm -f "$MJD" "$CJD" "$VJD"
 fi
+echo "== P24e. PARTNERS NIGHT 24/12 batch ب: a partner with branches — each branch person sees only its branch, the management sees all + by branch (S2422)"
+if [ -n "${PA134:-}" ] && [ -n "${G134:-}" ]; then
+PP2=$(api POST /api/partners/$PA134/places '{"name":"E2E Portal Academy — branch 2"}' | jq_ "d['data']['id']")
+G2=$(api POST /api/groups "{\"campusId\":\"$PP2\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Branch2 G\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+UC=$(M "SELECT id FROM User WHERE partnerId='$PA134' AND partnerRole='COORDINATOR' AND isActive=1 ORDER BY createdAt LIMIT 1")
+UM=$(M "SELECT id FROM User WHERE partnerId='$PA134' AND partnerRole='MANAGER' AND isActive=1 ORDER BY createdAt LIMIT 1")
+check "S2422: a branch that is not the partner's is refused; staff give the coordinator branch 1 only; a secretary cannot" "$(api POST /api/partners/$PA134/portal "{\"action\":\"person.change\",\"personId\":\"$UC\",\"places\":[\"$CAMPUS\"]}" | jq_ "d['success']")/$(api POST /api/partners/$PA134/portal "{\"action\":\"person.change\",\"personId\":\"$UC\",\"places\":[\"$PP134\"]}" | jq_ "d['success']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" -X POST -H 'Content-Type: application/json' -d "{\"action\":\"person.change\",\"personId\":\"$UC\",\"places\":[]}" $B/api/partners/$PA134/portal)/$(api GET /api/partners/$PA134/portal | jq_ "[[p['name'] for p in u.get('places',[])] for u in d['data']['people'] if u['id']=='$UC']")" "False/True/403/[['$(M "SELECT name FROM Campus WHERE id='$PP134'")']]"
+CJE=$(mktemp); login_jar 01055513402 $pw134 "$CJE" 10.0.227.12
+ppE() { curl -s -b "$1" "$B$2"; }
+check "S2422: the branch coordinator sees branch 1's class, not branch 2's (list + opening it), and only the branch screens" "$(ppE "$CJE" /api/partner-portal/groups | jq_ "sorted(set(g['id'] for g in d['data']['groups']) & {'$G134','$G2'})==['$G134']")/$(curl -s -o /dev/null -w '%{http_code}' -b "$CJE" $B/api/partner-portal/groups/$G2)/$(ppE "$CJE" /api/partner-portal/home | jq_ "[s for s in d['data']['screens'] if s in ('register','referral','seats','collect','people','events')]")" "True/404/[]"
+api POST /api/partners/$PA134/portal "{\"action\":\"person.change\",\"personId\":\"$UM\",\"places\":[\"$PP2\"]}" >/dev/null
+MJE=$(mktemp); login_jar 01055513401 $pw134 "$MJE" 10.0.227.11
+check "S2422: a branch-2 manager sees no partner-wide statements, no people screen, and no branch split" "$(ppE "$MJE" /api/partner-portal/money | jq_ "(len([s for s in d['data']['statements'] if s['place'] is None]), d['data']['branches'])")/$(ppE "$MJE" /api/partner-portal/home | jq_ "'people' in d['data']['screens']")" "(0, [])/False"
+api POST /api/partners/$PA134/portal "{\"action\":\"person.change\",\"personId\":\"$UM\",\"places\":[]}" >/dev/null
+MJF=$(mktemp); login_jar 01055513401 $pw134 "$MJF" 10.0.227.13
+check "S2422: back to every branch, the management sees the open money by branch and its people screen" "$(ppE "$MJF" /api/partner-portal/money | jq_ "len(d['data']['branches'])>=1")/$(ppE "$MJF" /api/partner-portal/home | jq_ "'people' in d['data']['screens']")" "True/True"
+api POST /api/partners/$PA134/portal "{\"action\":\"person.change\",\"personId\":\"$UC\",\"places\":[]}" >/dev/null
+rm -f "$CJE" "$MJE" "$MJF"
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

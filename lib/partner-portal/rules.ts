@@ -113,7 +113,7 @@ export const SCREEN_LABELS: Record<Screen, { en: string; ar: string }> = {
 const TEACHING: Coop[] = ['HOSTING', 'PROGRAMME', 'LICENCE']
 export const teaches = (coops: Coop[]) => coops.some((c) => TEACHING.includes(c))
 /** Which screens this person gets. A referral body has one screen; a sponsor reads only; people = the manager. */
-export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean; events?: boolean; addons?: boolean } = {}): Screen[] {
+export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: boolean; collect?: boolean; events?: boolean; addons?: boolean; branch?: boolean } = {}): Screen[] {
   const out: Screen[] = ['home']
   if (teaches(coops)) out.push('groups', 'today', 'requests')
   // B3: children the body sends us, notices from us, a request to us — every body (a partner of events only has the events)
@@ -131,7 +131,9 @@ export function screensFor(coops: Coop[], role: PartnerRole, extra: { money?: bo
   if (teaches(coops)) out.push('reports')
   if (managesPeople(role)) out.push('people')
   out.push('start')
-  return out
+  // S2422 (owner 24/12): a person of one branch gets only the screens that know about branches (the rest are the partner's as a whole)
+  const BRANCH_SAFE: Screen[] = ['home', 'groups', 'today', 'requests', 'money', 'reports', 'extras', 'start']
+  return extra.branch ? out.filter((s) => BRANCH_SAFE.includes(s)) : out
 }
 
 // ── the check before the start ───────────────────────────────────────────────

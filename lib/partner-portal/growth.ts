@@ -10,7 +10,7 @@
 import { NOT_PAPER } from '@/lib/certificates/title'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
-import { viewerGroups } from './server'
+import { placeOrAllWhere, placeWhere, viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
@@ -73,9 +73,9 @@ async function leadRoom(ctx: PortalCtx, want: number): Promise<boolean> {
   const since = new Date(Date.now() - 86_400_000)
   return (await prisma.partnerLead.count({ where: { partnerId: ctx.partnerId, createdAt: { gte: since } } })) + want <= DAILY_LEADS
 }
-async function ownGroup(partnerId: string, groupId: unknown) {
+async function ownGroup(ctx: Pick<PortalCtx, 'partnerId' | 'places'>, groupId: unknown) {
   if (typeof groupId !== 'string' || !groupId) return null
-  return prisma.classSection.findFirst({ where: { id: groupId, status: 'ACTIVE', campus: { partnerId } }, select: { id: true, campusId: true } })
+  return prisma.classSection.findFirst({ where: { id: groupId, status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx) }, select: { id: true, campusId: true } })
 }
 
 /** One child: registration, a trial session, or the body's waiting list. */
@@ -84,7 +84,7 @@ export async function addLead(ctx: PortalCtx, kind: unknown, raw: LeadInput & { 
   if (!(LEAD_KINDS as readonly unknown[]).includes(kind)) return bad('Choose what it is · اختار نوعه')
   const v = leadOf(raw, cairoToday())
   if ('message' in v) return bad(v.message)
-  const g = await ownGroup(ctx.partnerId, raw.groupId)
+  const g = await ownGroup(ctx, raw.groupId)
   if (raw.groupId && !g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   if (!(await leadRoom(ctx, 1))) return bad('Too many today — try tomorrow or send us the list · كتير النهارده — جرّب بكرة أو ابعتلنا القايمة', 'CONFLICT')
   const place = g?.campusId ?? (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
@@ -195,10 +195,10 @@ export async function portalGrowth(ctx: PortalCtx) {
   const s = await growthSettings()
   const only = await viewerGroups(ctx)
   const [leads, queues, groups, b, notices, asks] = await Promise.all([
-    prisma.partnerLead.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 300, select: { id: true, kind: true, childName: true, className: true, phone: true, status: true, createdAt: true, batch: true } }),
+    prisma.partnerLead.findMany({ where: { partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) }, orderBy: { createdAt: 'desc' }, take: 300, select: { id: true, kind: true, childName: true, className: true, phone: true, status: true, createdAt: true, batch: true } }),
     // the children waiting for a group at the body's own places (the desk's queues)
     teaches(ctx.coops) ? import('@/lib/waiting/queues').then((m) => m.partnerQueues(ctx.partnerId)) : [],
-    teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
+    teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx), ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
     brought(ctx.partnerId, s), noticesFor(ctx), myAsks(ctx),
   ])
   const waiting = leads.filter((l) => l.kind === 'WAITING' && (l.status === 'NEW' || l.status === 'CONTACTED')).length
@@ -233,7 +233,8 @@ export async function monthReport(partnerId: string, raw: unknown, only: string[
   const { from, to } = monthRange(ym)
   const rep = await partnerReport(partnerId, date(from), date(to), only)
   if (!rep) return null
-  const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((p) => p.id)
+  // S2422: a branch person / a class teacher counts only the places of his classes
+  const places = only ? [...new Set((await prisma.classSection.findMany({ where: { id: { in: only }, campus: { partnerId } }, select: { campusId: true } })).map((g) => g.campusId))] : (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((p) => p.id)
   const [certificates, op] = await Promise.all([
     places.length ? prisma.certificate.count({ where: { ...NOT_PAPER, issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places }, ...(only && { id: { in: only } }) } } } } } }).catch(() => 0) : 0,
     opinion(places, date(from), new Date(date(to).getTime() + DAY_END), only),

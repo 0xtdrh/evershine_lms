@@ -346,7 +346,7 @@ export function SeatsScreen({ as }: P) {
 }
 
 // ── people (the manager) ─────────────────────────────────────────────────────
-interface Person { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[] }
+interface Person { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[]; places?: { id: string; name: string }[] }
 export function PeopleScreen({ as, home }: P) {
   const { locale } = useI18n()
   const qc = useQueryClient()
@@ -389,6 +389,8 @@ export function PeopleScreen({ as, home }: P) {
               </div>
             </div>
             <p className="mt-1 text-xs text-slate-500">{p.lastSeenAt ? L(`Last opened ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`, `آخر مرة فتح ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`) : L('Never opened the portal', 'مافتحش البوابة لسه')}</p>
+            {/* S2422: a person of one branch (set by TechNova) */}
+            {!!p.places?.length && <p className="mt-1 text-xs text-slate-600">{L('Branch: ', 'الفرع: ')}<b>{p.places.map((x) => x.name).join('، ')}</b></p>}
             {p.role === 'VIEWER' && (
               <p className="mt-1 text-xs text-slate-600">
                 {L('Classes: ', 'الفصول: ')}<b>{p.groups?.length ? p.groups.map((g) => g.name).join('، ') : L('no class yet', 'ولا فصل لسه')}</b>

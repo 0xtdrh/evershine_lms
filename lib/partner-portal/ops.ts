@@ -8,7 +8,7 @@
 import type { Prisma } from '@prisma/client'
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
-import { viewerGroups } from './server'
+import { placeOrAllWhere, placeWhere, viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { sessionDay, shortDay } from '@/lib/dates/session-day'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -41,8 +41,8 @@ const canAct = (ctx: PortalCtx) => !ctx.preview && ctx.role !== 'VIEWER'
 async function partnerPlaces(partnerId: string) {
   return prisma.campus.findMany({ where: { partnerId }, select: { id: true, name: true } })
 }
-async function partnerGroup(partnerId: string, groupId: string) {
-  return prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, status: true, programmeId: true } })
+async function partnerGroup(ctx: Pick<PortalCtx, 'partnerId' | 'places'>, groupId: string) {
+  return prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx) }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, status: true, programmeId: true } })
 }
 const groupName = (g: { className: string; sectionName: string | null }) => `${g.className} ${g.sectionName ?? ''}`.trim()
 
@@ -71,7 +71,7 @@ async function applyCancel(userId: string, groupId: string, day: string, reason:
 
 export async function askCancel(ctx: PortalCtx, groupId: unknown, day: unknown, text: unknown): Promise<Outcome<{ id: string; state: string; urgent: boolean }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   const reason = String(text ?? '').trim().slice(0, 1000)
   const today = cairoToday()
@@ -133,7 +133,7 @@ async function absenceOptionsFor(partnerId: string, g: { campusId: string; progr
 export async function askTeacherOff(ctx: PortalCtx, groupId: unknown, day: unknown, option: unknown, text: unknown): Promise<Outcome<{ id: string }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
   if (!ctx.coops.includes('LICENCE')) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
-  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null
   if (!d) return bad('Choose the day · اختار اليوم')
@@ -155,7 +155,7 @@ export async function partnerIssue(ctx: PortalCtx, topic: unknown, text: unknown
   const t = String(text ?? '').trim().slice(0, 1000)
   const problem = issueProblem('PARTNER', topic, t)
   if (problem) return bad(problem)
-  const g = typeof groupId === 'string' && groupId ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' && groupId ? await partnerGroup(ctx, groupId) : null
   if (typeof groupId === 'string' && groupId && !g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   if ((await prisma.partnerRequest.count({ where: { partnerId: ctx.partnerId, kind: 'ISSUE', side: 'PARTNER', status: 'OPEN' } })) >= 20) return bad('Too many open problems — talk to TechNova · مشاكل مفتوحة كتير — كلّم TechNova', 'CONFLICT')
   const row = await prisma.partnerRequest.create({ data: { partnerId: ctx.partnerId, campusId: g?.campusId ?? null, kind: 'ISSUE', side: 'PARTNER', byUserId: ctx.userId, groupId: g?.id ?? null, day: cairoToday(), topic: topic as string, text: t }, select: { id: true } })
@@ -176,7 +176,7 @@ export async function solveIssue(ctx: PortalCtx, id: unknown, note: unknown): Pr
 /** S497: the body says «yes, today's session happened» — or that something is not right. One answer per session. */
 export async function markSession(ctx: PortalCtx, groupId: unknown, ok: unknown, note: unknown): Promise<Outcome> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   const today = cairoToday(), date = dayDate(today)
   const held = (await prisma.enrollmentAttendanceRecord.count({ where: { attendanceDate: date, studentEnrollment: { classSectionId: g.id } } })) > 0
@@ -198,8 +198,8 @@ const REQ = { id: true, kind: true, side: true, groupId: true, day: true, dayTo:
 export async function portalOps(ctx: PortalCtx) {
   const only = await viewerGroups(ctx) // schools part ج
   const [rows, groups, places, settings, collect] = await Promise.all([
-    prisma.partnerRequest.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 60, select: REQ }),
-    prisma.classSection.findMany({ where: { campus: { partnerId: ctx.partnerId }, status: 'ACTIVE', kind: { not: 'RECORDED' }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 }),
+    prisma.partnerRequest.findMany({ where: { partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) }, orderBy: { createdAt: 'desc' }, take: 60, select: REQ }),
+    prisma.classSection.findMany({ where: { campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx), status: 'ACTIVE', kind: { not: 'RECORDED' }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 }),
     partnerPlaces(ctx.partnerId),
     opsSettings(),
     collectorNow(ctx.partnerId),

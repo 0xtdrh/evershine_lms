@@ -6,7 +6,7 @@
 import { prisma } from '@/lib/prisma'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { publicPaymentAccounts } from '@/lib/fees/payment-settings'
-import type { PortalCtx } from './server'
+import { placeWhere, type PortalCtx } from './server'
 
 type Out<T = undefined> = { ok: true; value: T } | { ok: false; code: string; message: string }
 const bad = (message: string, code = 'INVALID'): Out<never> => ({ ok: false, code, message })
@@ -43,7 +43,7 @@ export async function confirmReceived(ctx: PortalCtx, paymentId: unknown, device
   if (ctx.preview || ctx.demo) return bad('A look only · معاينة بس', 'FORBIDDEN')
   if (ctx.role !== 'MANAGER') return bad('Only the partner’s manager confirms money · مدير الجهة بس هو اللي يأكد الفلوس', 'FORBIDDEN')
   const id = String(paymentId ?? '')
-  const p = await prisma.partnerStatementPayment.findFirst({ where: { id, statement: { partnerId: ctx.partnerId } }, select: { id: true, direction: true, amount: true, statement: { select: { number: true } } } })
+  const p = await prisma.partnerStatementPayment.findFirst({ where: { id, statement: { partnerId: ctx.partnerId, ...placeWhere(ctx) } }, select: { id: true, direction: true, amount: true, statement: { select: { number: true } } } })
   if (!p) return bad('Payment not found · الدفعة مش موجودة', 'NOT_FOUND')
   if (p.direction !== 'TECHNOVA_TO_PARTNER') return bad('This is money you paid: it has a receipt · دي فلوس انتو دفعتوها: ليها إيصال', 'CONFLICT')
   const now = new Date()
@@ -58,9 +58,9 @@ export async function confirmReceived(ctx: PortalCtx, paymentId: unknown, device
 }
 
 /** One payment's receipt (money IN) or «received» slip (money OUT) for printing: the partner's own, or staff. */
-export async function paymentSlip(paymentId: string, partnerId?: string) {
+export async function paymentSlip(paymentId: string, partnerId?: string, places?: string[] | null) {
   const p = await prisma.partnerStatementPayment.findFirst({
-    where: { id: paymentId, ...(partnerId && { statement: { partnerId } }) },
+    where: { id: paymentId, ...(partnerId && { statement: { partnerId, ...(places?.length && { campusId: { in: places } }) } }) },
     select: { id: true, direction: true, amount: true, method: true, paidAt: true, reference: true, receiptNumber: true, receivedAt: true, receivedById: true, receivedDevice: true, statement: { select: { number: true, partnerId: true, partner: { select: { name: true } } } } },
   })
   if (!p) return null

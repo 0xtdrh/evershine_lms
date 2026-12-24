@@ -27,6 +27,8 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
   return successResponse({
     partner: { id: p.id, name: p.name, kind: p.kind, category: p.category ?? categoryOfKind(p.kind), coops: cleanCoops(p.coops), switches: cleanSwitches(p.switches), setupRequired: p.setupRequired, accountManagerId: p.accountManagerId, leadCampusId: p.leadCampusId },
     setup, ...programmes, people, seats, sleep: sleep.find((s) => s.id === id) ?? null, lead,
+    // S2422: the partner's places, to give a person one branch
+    places: await prisma.campus.findMany({ where: { partnerId: id }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   })
 }
 

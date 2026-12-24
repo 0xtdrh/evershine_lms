@@ -5,7 +5,7 @@
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
-import type { PortalCtx } from '@/lib/partner-portal/server'
+import { placeOrAllWhere, type PortalCtx } from '@/lib/partner-portal/server'
 import { addonTotal, catalogFor, cleanCatalog, nextState, ADDON_STATES, type Addon, type AddonState } from './addons-rules'
 
 export const ADDONS_KEY = 'partners.addons'
@@ -38,8 +38,8 @@ async function staffOf(partnerId: string) {
 export async function portalAddons(ctx: PortalCtx) {
   const [catalog, rows, places] = await Promise.all([
     addonCatalog(),
-    ctx.demo ? Promise.resolve([]) : prisma.partnerAddonOrder.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 60 }),
-    ctx.demo ? Promise.resolve([]) : prisma.campus.findMany({ where: { partnerId: ctx.partnerId }, select: { id: true, name: true } }),
+    ctx.demo ? Promise.resolve([]) : prisma.partnerAddonOrder.findMany({ where: { partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) }, orderBy: { createdAt: 'desc' }, take: 60 }),
+    ctx.demo ? Promise.resolve([]) : prisma.campus.findMany({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true, name: true } }),
   ])
   return { catalog: catalogFor(catalog, ctx.kind), orders: rows.map(view), places, canOrder: !ctx.preview && ctx.role !== 'VIEWER', canAccept: !ctx.preview && ctx.role === 'MANAGER' }
 }
@@ -54,8 +54,9 @@ export async function orderAddon(ctx: PortalCtx, b: Record<string, unknown>): Pr
   const quantity = Math.floor(Number(b.quantity ?? 1))
   if (!(quantity >= 1 && quantity <= 2000)) return bad('Check the number · راجع العدد')
   const wantedOn = typeof b.wantedOn === 'string' && DAY.test(b.wantedOn) ? b.wantedOn : null
-  const campusId = typeof b.campusId === 'string' && b.campusId ? b.campusId : null
-  if (campusId && !(await prisma.campus.count({ where: { id: campusId, partnerId: ctx.partnerId } }))) return bad('This place is not yours · المكان ده مش بتاعكم')
+  // S2422: a branch person always asks for one of his branches
+  const campusId = typeof b.campusId === 'string' && b.campusId ? b.campusId : ctx.places?.length ? ctx.places[0] : null
+  if (campusId && (!(await prisma.campus.count({ where: { id: campusId, partnerId: ctx.partnerId } })) || (ctx.places?.length && !ctx.places.includes(campusId)))) return bad('This place is not yours · المكان ده مش بتاعكم')
   const open = await prisma.partnerAddonOrder.count({ where: { partnerId: ctx.partnerId, status: { in: ['REQUESTED', 'QUOTED'] } } })
   if (open >= 20) return bad('You have 20 requests waiting — we answer them first · عندكم 20 طلب مستنيين — هنرد عليهم الأول', 'CONFLICT')
   const row = await prisma.partnerAddonOrder.create({ data: { partnerId: ctx.partnerId, campusId, addonKey: a.key, kind: a.kind, name: a.name, nameAr: a.nameAr, unit: a.unit, quantity, price: a.price, wantedOn, note: typeof b.note === 'string' ? b.note.trim().slice(0, 1000) || null : null, byUserId: ctx.userId } })
@@ -68,7 +69,7 @@ export async function orderAddon(ctx: PortalCtx, b: Record<string, unknown>): Pr
 
 export async function answerAddon(ctx: PortalCtx, id: unknown, action: unknown): Promise<Out<{ status: string }>> {
   if (ctx.preview || ctx.demo || ctx.role === 'VIEWER') return bad('A look only · معاينة بس', 'FORBIDDEN')
-  const o = await prisma.partnerAddonOrder.findFirst({ where: { id: String(id ?? ''), partnerId: ctx.partnerId } })
+  const o = await prisma.partnerAddonOrder.findFirst({ where: { id: String(id ?? ''), partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) } })
   if (!o) return bad('Request not found · الطلب مش موجود', 'NOT_FOUND')
   const to = nextState(o.status as AddonState, String(action), ctx.role === 'MANAGER' ? 'MANAGER' : 'COORDINATOR')
   if (!(ADDON_STATES as readonly string[]).includes(to)) return bad(to, to.startsWith('Only') ? 'FORBIDDEN' : 'CONFLICT')

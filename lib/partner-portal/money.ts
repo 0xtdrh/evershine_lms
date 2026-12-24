@@ -15,7 +15,7 @@ import { remaining } from '@/lib/partners/statement'
 import type { DealLine } from '@/lib/partners/deal'
 import type { ManualLine } from '@/lib/partners/statement'
 import { bytesMatchType } from '@/lib/staff/hr-rules'
-import type { PortalCtx } from './server'
+import { placeWhere, type PortalCtx } from './server'
 import { partnerText, type PartnerTemplateKey } from './message-texts'
 import type { Vars } from '@/lib/messages/render'
 import {
@@ -96,25 +96,31 @@ function card(s: Row, openObjection: boolean, placeName: string | null, today: s
 
 export async function portalStatements(ctx: PortalCtx) {
   const [rows, openRows, settings, objections, partner] = await Promise.all([
-    prisma.partnerStatement.findMany({ where: { partnerId: ctx.partnerId, status: { not: 'CANCELLED' } }, orderBy: { periodFrom: 'desc' }, take: 60, include: { payments: true } }),
+    prisma.partnerStatement.findMany({ where: { partnerId: ctx.partnerId, ...placeWhere(ctx), status: { not: 'CANCELLED' } }, orderBy: { periodFrom: 'desc' }, take: 60, include: { payments: true } }),
     // the balance counts EVERY open statement of THIS partner (the shown list stays capped)
-    prisma.partnerStatement.findMany({ where: { partnerId: ctx.partnerId, status: { in: OPEN } }, select: { status: true, sharedAt: true, totalDue: true, payments: true } }),
+    prisma.partnerStatement.findMany({ where: { partnerId: ctx.partnerId, ...placeWhere(ctx), status: { in: OPEN } }, select: { status: true, sharedAt: true, totalDue: true, payments: true, campusId: true } }),
     moneySettings(),
     prisma.partnerObjection.findMany({ where: { partnerId: ctx.partnerId, status: 'OPEN' }, select: { statementId: true } }),
     prisma.partner.findUnique({ where: { id: ctx.partnerId }, select: { newGroupsBlockedAt: true } }),
   ])
   const seen = rows.filter(partnerSees)
-  const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId }, select: { id: true, name: true } })
+  const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true, name: true } })
   const open = new Set(objections.map((o) => o.statementId))
   const today = cairoToday()
   const cards = seen.map((s) => card(s as unknown as Row, open.has(s.id), places.find((p) => p.id === s.campusId)?.name ?? null, today, settings))
   // one number at the top: what is open between us, from the partner's side
   const openRest = openRows.filter(partnerSees).reduce((sum, s) => sum + remaining(Number(s.totalDue), s.payments.map(toPay)), 0)
-  return { balance: sideOf(openRest), toReview: cards.filter((c) => c.state === 'REVIEW').length, statements: cards, newGroupsStopped: !!partner?.newGroupsBlockedAt, autoApproveDays: settings.autoApproveDays }
+  // S2422 (owner 24/12): the combined view for the partner's management — what is open per branch (one branch = no split)
+  const byPlace = new Map<string, number>()
+  for (const s of openRows.filter(partnerSees)) byPlace.set(s.campusId ?? '', (byPlace.get(s.campusId ?? '') ?? 0) + remaining(Number(s.totalDue), s.payments.map(toPay)))
+  const branches = byPlace.size > 1 || (byPlace.size === 1 && places.length > 1)
+    ? [...byPlace].map(([id, rest]) => ({ place: id ? places.find((p) => p.id === id)?.name ?? '' : null, rest: sideOf(rest) })).sort((a, b) => (a.place ?? '').localeCompare(b.place ?? ''))
+    : []
+  return { branches, balance: sideOf(openRest), toReview: cards.filter((c) => c.state === 'REVIEW').length, statements: cards, newGroupsStopped: !!partner?.newGroupsBlockedAt, autoApproveDays: settings.autoApproveDays }
 }
 
 export async function portalStatement(ctx: PortalCtx, id: string) {
-  const s = await prisma.partnerStatement.findFirst({ where: { id, partnerId: ctx.partnerId }, include: { payments: { orderBy: { paidAt: 'asc' } } } })
+  const s = await prisma.partnerStatement.findFirst({ where: { id, partnerId: ctx.partnerId, ...placeWhere(ctx) }, include: { payments: { orderBy: { paidAt: 'asc' } } } })
   if (!s || !partnerSees(s)) return null
   const [settings, objections, proofs, place] = await Promise.all([
     moneySettings(),
@@ -143,7 +149,7 @@ export async function portalStatement(ctx: PortalCtx, id: string) {
 
 export async function objectStatement(ctx: PortalCtx, id: string, text: unknown): Promise<Outcome<{ id: string }>> {
   if (ctx.preview) return bad('A look only · معاينة بس', 'FORBIDDEN')
-  const s = await prisma.partnerStatement.findFirst({ where: { id, partnerId: ctx.partnerId }, select: { id: true, status: true, sharedAt: true, number: true } })
+  const s = await prisma.partnerStatement.findFirst({ where: { id, partnerId: ctx.partnerId, ...placeWhere(ctx) }, select: { id: true, status: true, sharedAt: true, number: true } })
   if (!s || !partnerSees(s)) return bad('Statement not found · الكشف مش موجود', 'NOT_FOUND')
   const t = String(text ?? '').trim().slice(0, 2000)
   const open = await prisma.partnerObjection.count({ where: { statementId: id, status: 'OPEN' } })
@@ -157,7 +163,7 @@ export async function objectStatement(ctx: PortalCtx, id: string, text: unknown)
 export interface ProofUpload extends ProofInput { fileName: unknown; mime: unknown; data: Uint8Array }
 export async function sendProof(ctx: PortalCtx, id: string, p: ProofUpload): Promise<Outcome<{ id: string }>> {
   if (ctx.preview) return bad('A look only · معاينة بس', 'FORBIDDEN')
-  const s = await prisma.partnerStatement.findFirst({ where: { id, partnerId: ctx.partnerId }, include: { payments: true } })
+  const s = await prisma.partnerStatement.findFirst({ where: { id, partnerId: ctx.partnerId, ...placeWhere(ctx) }, include: { payments: true } })
   if (!s || !partnerSees(s)) return bad('Statement not found · الكشف مش موجود', 'NOT_FOUND')
   const pending = await prisma.partnerPaymentProof.findMany({ where: { statementId: id, status: 'PENDING' }, select: { amount: true } })
   // a file is 3 MB in our database: a body cannot fill it with pictures on one statement

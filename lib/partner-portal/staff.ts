@@ -278,16 +278,20 @@ export async function listPeople(partnerId: string) {
   const open = await prisma.partnerUserLink.findMany({ where: { userId: { in: rows.map((r) => r.id) }, usedAt: null, expiresAt: { gt: new Date() } }, select: { userId: true } })
   // schools part ج: the classes given to each viewer
   const given = await prisma.userGroupAccess.findMany({ where: { userId: { in: rows.map((r) => r.id) } }, select: { userId: true, classSectionId: true } })
+  // S2422: the branches of a branch person (none = every branch)
+  const myPlaces = new Map((await prisma.campus.findMany({ where: { partnerId }, select: { id: true, name: true } })).map((c) => [c.id, c.name]))
+  const placeRows = (await prisma.userPlaceAccess.findMany({ where: { userId: { in: rows.map((r) => r.id) }, campusId: { in: [...myPlaces.keys()] } }, select: { userId: true, campusId: true } })).map((p) => ({ ...p, campus: { name: myPlaces.get(p.campusId) ?? '' } }))
   const gName = new Map((await prisma.classSection.findMany({ where: { id: { in: [...new Set(given.map((g) => g.classSectionId))] } }, select: { id: true, className: true, sectionName: true } })).map((g) => [g.id, `${g.className} ${g.sectionName ?? ''}`.trim()]))
   return rows.map((r) => ({
     id: r.id, name: r.displayName ?? '', email: r.email.endsWith('@partner.technova.local') ? null : r.email, phone: r.partnerPhone, role: r.partnerRole, isActive: r.isActive,
     lastSeenAt: seen.find((s) => s.userId === r.id)?._max.createdAt ?? r.lastLogin ?? null, linkWaiting: open.some((o) => o.userId === r.id),
     groups: given.filter((g) => g.userId === r.id && gName.has(g.classSectionId)).map((g) => ({ id: g.classSectionId, name: gName.get(g.classSectionId)! })),
+    places: placeRows.filter((p) => p.userId === r.id).map((p) => ({ id: p.campusId, name: p.campus.name })),
   }))
 }
 
 /** Change a person: switch on / off, role, a fresh password link. `byManager` = asked from the portal (never touches a manager). */
-export async function changePerson(byUserId: string, partnerId: string, personId: string, patch: { isActive?: unknown; role?: unknown; newLink?: unknown; groups?: unknown }, opts: { byManager: boolean }): Promise<Outcome<{ path?: string; expiresAt?: Date }>> {
+export async function changePerson(byUserId: string, partnerId: string, personId: string, patch: { isActive?: unknown; role?: unknown; newLink?: unknown; groups?: unknown; places?: unknown }, opts: { byManager: boolean }): Promise<Outcome<{ path?: string; expiresAt?: Date }>> {
   const u = await prisma.user.findFirst({ where: { id: personId, partnerId, role: 'PARTNER' }, select: { id: true, partnerRole: true, isActive: true } })
   if (!u) return bad('Account not found · الحساب مش موجود', 'NOT_FOUND')
   if (opts.byManager && (u.partnerRole === 'MANAGER' || u.id === byUserId)) return bad('Ask TechNova to change a manager account · حساب المدير بتغيّره TechNova')
@@ -306,6 +310,18 @@ export async function changePerson(byUserId: string, partnerId: string, personId
     const err = await setPersonGroups(byUserId, partnerId, u.id, patch.groups)
     if (err) return bad(err)
   } else if (data.partnerRole && roleNow !== 'VIEWER') await prisma.userGroupAccess.deleteMany({ where: { userId: u.id } })
+  // S2422 (owner 24/12): a person of one branch (or a few) — [] = every branch again
+  if (patch.places !== undefined) {
+    if (!Array.isArray(patch.places)) return bad('Choose the branches · اختار الفروع')
+    const want = [...new Set(patch.places.filter((x): x is string => typeof x === 'string'))]
+    const real = (await prisma.campus.findMany({ where: { partnerId, id: { in: want } }, select: { id: true } })).map((c) => c.id)
+    if (real.length !== want.length) return bad('A branch is not one of this partner’s places · فيه فرع مش من أماكن الشريك')
+    await prisma.$transaction([
+      prisma.userPlaceAccess.deleteMany({ where: { userId: u.id, campusId: { notIn: real } } }),
+      ...real.map((campusId) => prisma.userPlaceAccess.upsert({ where: { userId_campusId: { userId: u.id, campusId } }, create: { userId: u.id, campusId, createdById: byUserId }, update: {} })),
+    ])
+    await prisma.user.update({ where: { id: u.id }, data: { sessionsRevokedAt: new Date() } })
+  }
   if (patch.newLink === true) return { ok: true, value: await newLink(u.id, byUserId) }
   return { ok: true, value: {} }
 }

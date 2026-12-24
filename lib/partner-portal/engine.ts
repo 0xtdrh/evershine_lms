@@ -4,7 +4,7 @@
  * Never returned: parents' phones / e-mails, medical notes, addresses, what a family paid, instructors' pay, our profit.
  */
 import { prisma } from '@/lib/prisma'
-import { viewerGroups } from './server'
+import { branchOnly, viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { slotsOnDate } from './day-slots'
@@ -20,7 +20,7 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10)
 
 /** The partner's places and the groups this person may see (a viewer with given groups sees only those). */
 export async function scope(ctx: PortalCtx) {
-  const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId }, select: { id: true, name: true } })
+  const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId, ...(branchOnly(ctx) && { id: { in: branchOnly(ctx)! } }) }, select: { id: true, name: true } })
   const placeIds = places.map((p) => p.id)
   const only = await viewerGroups(ctx)
   const groupWhere = { campusId: { in: placeIds }, ...(only && { id: { in: only } }) }
@@ -68,7 +68,7 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
   const money = await (await import('./money')).moneyAllowed(ctx)
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId), events: await (await import('@/lib/events/partner-portal')).hasEvents(ctx), addons: await (await import('@/lib/partners/addons')).hasAddons(ctx) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId), events: await (await import('@/lib/events/partner-portal')).hasEvents(ctx), branch: !!branchOnly(ctx), addons: await (await import('@/lib/partners/addons')).hasAddons(ctx) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}
