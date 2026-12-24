@@ -64,13 +64,13 @@ export async function paymentSlip(paymentId: string, partnerId?: string, places?
     select: { id: true, direction: true, amount: true, method: true, paidAt: true, reference: true, receiptNumber: true, receivedAt: true, receivedById: true, receivedDevice: true, statement: { select: { number: true, partnerId: true, partner: { select: { name: true } } } } },
   })
   if (!p) return null
-  const by = p.receivedById ? await prisma.user.findUnique({ where: { id: p.receivedById }, select: { firstName: true, lastName: true } }) : null
+  const by = p.receivedById ? await prisma.user.findUnique({ where: { id: p.receivedById }, select: { displayName: true, email: true } }) : null
   const logo = await prisma.partnerLogo.findUnique({ where: { partnerId: p.statement.partnerId }, select: { updatedAt: true } })
   return {
     id: p.id, kind: p.direction === 'PARTNER_TO_TECHNOVA' ? 'RECEIPT' as const : 'PAYOUT' as const,
     number: p.receiptNumber, amount: Number(p.amount), method: p.method, paidOn: p.paidAt.toISOString().slice(0, 10), reference: p.reference,
     statement: p.statement.number, partner: p.statement.partner?.name ?? '',
-    received: p.receivedAt ? { at: p.receivedAt.toISOString(), by: by ? `${by.firstName ?? ''} ${by.lastName ?? ''}`.trim() : null, device: p.receivedDevice } : null,
+    received: p.receivedAt ? { at: p.receivedAt.toISOString(), by: by ? (by.displayName || by.email) : null, device: p.receivedDevice } : null,
     logo: logo ? `/api/public/partner-logo/${p.statement.partnerId}?v=${logo.updatedAt.getTime()}` : null,
   }
 }

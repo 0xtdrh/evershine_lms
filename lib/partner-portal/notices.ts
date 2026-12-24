@@ -6,7 +6,7 @@
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { sessionDay } from '@/lib/dates/session-day'
-import { notifyUsers } from '@/lib/notifications/events'
+import { notifyUsers, type EventKey } from '@/lib/notifications/events'
 import { sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { partnerPrefs } from '@/lib/partners/settings'
 import { substituteMessage } from '@/lib/partners/settings-rules'
@@ -27,7 +27,7 @@ export async function readers(partnerId: string, classSectionId: string) {
 }
 
 /** Bell (+ WhatsApp when asked) to the readers of one group. Returns how many were told. */
-export async function tellGroupReaders(partnerId: string, classSectionId: string, event: string, msg: { title: string; titleAr: string; message: string; messageAr: string }, whatsapp: boolean) {
+export async function tellGroupReaders(partnerId: string, classSectionId: string, event: EventKey, msg: { title: string; titleAr: string; message: string; messageAr: string }, whatsapp: boolean) {
   const people = await readers(partnerId, classSectionId)
   const told = await notifyUsers(people.map((p) => p.id), event, { ...msg, relatedId: classSectionId })
   let sent = 0

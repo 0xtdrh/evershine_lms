@@ -51,7 +51,7 @@ const UI_SECTIONS: { key: string; title: () => string; fields: FieldUI[] }[] = [
       ] },
       { key: 'names', t: 'bool', label: () => L('With the children’s first names', 'بالاسم الأول للأطفال'), hint: () => L('Never a parent’s name or number. «Children without names» on the partner always wins.', 'من غير أسامي ولا أرقام أهالي أبداً. «أطفال من غير أسماء» عند الشريك بيكسب دايماً.') },
       { key: 'whatsapp', t: 'bool', label: () => L('Also by WhatsApp', 'وكمان على الواتساب'), hint: () => L('To the managers and coordinators, when WhatsApp is connected.', 'للمديرين والمنسقين، لما الواتساب يبقى متوصّل.') },
-    ],
+    ] },
     {
     key: 'branding', title: () => L('Their logo', 'اللوجو بتاعهم'),
     fields: [
