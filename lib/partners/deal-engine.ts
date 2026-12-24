@@ -6,7 +6,8 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { bodyTeachersOf, coveredSessionsOf } from './body-teacher-engine'
-import { computeDeal, dealProblem, mergeOneToOne, periodMonths, pickDeal, termsCovered, type Deal, type DealComponent, type DealExtra, type DealFacts, type DealTerm } from './deal'
+import { cancelRuleOf, cleanCancelRule, computeDeal, dealProblem, mergeOneToOne, periodMonths, pickDeal, termsCovered, type Deal, type DealComponent, type DealExtra, type DealFacts, type DealTerm } from './deal'
+import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 
 type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; code: 'NOT_FOUND' | 'INVALID'; message: string }
 const fail = (code: 'NOT_FOUND' | 'INVALID', message: string): Outcome<never> => ({ ok: false, code, message })
@@ -17,7 +18,7 @@ export interface DealInput {
   /** a02 M3: own pieces for One-to-One; empty = counted with the groups */
   oneToOneComponents?: DealComponent[] | null
   title: string; campusId?: string | null; contractId?: string | null; collector: Deal['collector']; components: DealComponent[]; extras?: DealExtra[] | null
-  countPartnerCancelled?: boolean; period?: Deal['period']; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
+  countPartnerCancelled?: boolean; cancellation?: unknown; period?: Deal['period']; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo?: string | null; notes?: string | null; isActive?: boolean
 }
 
 export async function listDeals(partnerId: string) {
@@ -31,7 +32,7 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   if (input.contractId && !partner.contracts.some((c) => c.id === input.contractId)) return fail('INVALID', 'This contract is not one of the partner contracts')
   // schools part هـ: a deal may belong to ONE programme of this partner (its groups in every place)
   if (input.programmeId && !(await prisma.partnerProgramme.findFirst({ where: { id: input.programmeId, partnerId }, select: { id: true } }))) return fail('INVALID', 'This programme is not one of the partner programmes · البرنامج ده مش تبع الجهة')
-  const deal: Deal = { collector: input.collector, components: input.components, extras: input.extras ?? [], countPartnerCancelled: input.countPartnerCancelled ?? true, period: input.period ?? 'MONTH', terms: input.period === 'TERM' ? (input.terms ?? []).map((t) => ({ name: t.name.trim(), from: t.from, to: t.to })) : [] }
+  const deal: Deal = { collector: input.collector, components: input.components, extras: input.extras ?? [], countPartnerCancelled: input.countPartnerCancelled ?? true, cancellation: cleanCancelRule(input.cancellation), period: input.period ?? 'MONTH', terms: input.period === 'TERM' ? (input.terms ?? []).map((t) => ({ name: t.name.trim(), from: t.from, to: t.to })) : [] }
   const problem = dealProblem(deal)
   if (problem) return fail('INVALID', problem)
   const validFrom = new Date(input.validFrom)
@@ -40,7 +41,7 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   const data = {
     title: input.title.trim(), campusId: input.programmeId ? null : input.campusId || null, programmeId: input.programmeId || null, contractId: input.contractId || null, collector: deal.collector,
     oneToOneComponents: (input.oneToOneComponents?.length ? input.oneToOneComponents : Prisma.DbNull) as unknown as Prisma.InputJsonValue, components: deal.components as unknown as Prisma.InputJsonValue, extras: (deal.extras ?? []) as unknown as Prisma.InputJsonValue,
-    countPartnerCancelled: deal.countPartnerCancelled, period: deal.period, terms: (deal.terms?.length ? deal.terms : Prisma.DbNull) as unknown as Prisma.InputJsonValue,
+    countPartnerCancelled: deal.cancellation ? deal.cancellation.partner !== 'FREE' : deal.countPartnerCancelled, cancellation: (deal.cancellation ?? Prisma.DbNull) as unknown as Prisma.InputJsonValue, period: deal.period, terms: (deal.terms?.length ? deal.terms : Prisma.DbNull) as unknown as Prisma.InputJsonValue,
     absenceOptions: (input.absenceOptions?.length ? [...new Set(input.absenceOptions)] : Prisma.DbNull) as unknown as Prisma.InputJsonValue, validFrom, validTo, notes: input.notes?.trim() || null,
     ...(input.isActive !== undefined && { isActive: input.isActive }),
   }
@@ -55,15 +56,44 @@ export async function saveDeal(userId: string, partnerId: string, id: string | n
   return { ok: true, value: { id: row.id } }
 }
 
+/**
+ * S2415: partner cancellations told less than `lateHours` before the session (its start = the group's time that weekday, Cairo),
+ * sessions WE cancelled (session log CANCELLED_TECHNOVA + the calendar's cancelled sessions, one per group-day) and make-up
+ * sessions held (an extra session with attendance or a HELD log).
+ */
+async function cancelFacts(groups: { id: string; scheduleSlots: unknown }[], logs: { classSectionId: string; sessionDate: Date; status: string; createdAt: Date }[], from: Date, end: Date, lateHours: number) {
+  const ids = groups.map((g) => g.id)
+  if (!ids.length) return { partnerLateCancels: 0, sessionsCancelledByUs: 0, makeupsHeld: 0 }
+  const slots = new Map(groups.map((g) => [g.id, (Array.isArray(g.scheduleSlots) ? g.scheduleSlots : []) as { dayOfWeek?: number; time?: string }[]]))
+  const startOf = (groupId: string, d: Date) => {
+    const t = slots.get(groupId)?.find((x) => x.dayOfWeek === d.getUTCDay())?.time
+    return cairoDateTimeToUtc(day(d), /^\d{2}:\d{2}$/.test(t ?? '') ? t! : '00:00')
+  }
+  const partnerLateCancels = logs.filter((l) => l.status === 'CANCELLED_PARTNER' && startOf(l.classSectionId, l.sessionDate).getTime() - l.createdAt.getTime() < lateHours * 3_600_000).length
+  const [calendar, extras] = await Promise.all([
+    prisma.cancelledSession.findMany({ where: { classSectionId: { in: ids }, date: { gte: from, lte: end } }, select: { classSectionId: true, date: true } }),
+    prisma.extraSession.findMany({ where: { classSectionId: { in: ids }, date: { gte: from, lte: end } }, select: { classSectionId: true, date: true } }),
+  ])
+  const ours = new Set([...logs.filter((l) => l.status === 'CANCELLED_TECHNOVA').map((l) => `${l.classSectionId}|${day(l.sessionDate)}`), ...calendar.map((c) => `${c.classSectionId}|${day(c.date)}`)])
+  let makeupsHeld = 0
+  if (extras.length) {
+    const heldLogs = new Set(logs.filter((l) => l.status === 'HELD').map((l) => `${l.classSectionId}|${day(l.sessionDate)}`))
+    const att = await prisma.enrollmentAttendanceRecord.findMany({ where: { OR: extras.map((e) => ({ attendanceDate: e.date, studentEnrollment: { classSectionId: e.classSectionId } })) }, select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true } } }, distinct: ['studentEnrollmentId', 'attendanceDate'] })
+    const attended = new Set(att.map((a) => `${a.studentEnrollment.classSectionId}|${day(a.attendanceDate)}`))
+    makeupsHeld = extras.filter((e) => { const k = `${e.classSectionId}|${day(e.date)}`; return attended.has(k) || heldLogs.has(k) }).length
+  }
+  return { partnerLateCancels, sessionsCancelledByUs: ours.size, makeupsHeld }
+}
+
 /** The facts of a period for some places, read from what the system already holds. */
 /** schools part هـ: a programme deal counts only its programme's groups; the place deal leaves out programmes that have their own. */
 export interface ProgScope { only?: string; skip?: string[] }
 const progWhere = (p?: ProgScope): Prisma.ClassSectionWhereInput =>
   p?.only ? { programmeId: p.only } : p?.skip?.length ? { OR: [{ programmeId: null }, { programmeId: { notIn: p.skip } }] } : {}
 
-export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?: 'GROUP' | 'ONE_TO_ONE', prog?: ProgScope): Promise<DealFacts & { groupIds: string[] }> {
+export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?: 'GROUP' | 'ONE_TO_ONE', prog?: ProgScope, lateHours = 24): Promise<DealFacts & { groupIds: string[] }> {
   const end = new Date(to.getTime() + 86_399_999)
-  const groups = await prisma.classSection.findMany({ where: { campusId: { in: campusIds }, ...(kind && { kind }), ...progWhere(prog) }, select: { id: true, unnamedHeadcount: true } })
+  const groups = await prisma.classSection.findMany({ where: { campusId: { in: campusIds }, ...(kind && { kind }), ...progWhere(prog) }, select: { id: true, unnamedHeadcount: true, scheduleSlots: true } })
   const groupIds = groups.map((g) => g.id)
   const empty = { collected: 0, refunds: 0, discounts: 0, sessionsHeld: 0, sessionsCancelledByPartner: 0, students: 0, groups: 0, months: periodMonths(from, to), groupIds }
   if (!groupIds.length && !campusIds.length) return empty
@@ -112,6 +142,8 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
     discounts: r2(Number(discounts._sum.amount ?? 0)),
     sessionsHeld: held.size,
     sessionsCancelledByPartner: logs.filter((x) => x.status === 'CANCELLED_PARTNER').length,
+    // S2415: the cancellation rule of the deal — late partner cancellations, ours, and the make-ups held
+    ...(await cancelFacts(groups, logs, from, end, lateHours)),
     students: attendedStudents.size + unnamedChildren,
     groups: groupsWithSessions.size,
     months: periodMonths(from, to),
@@ -124,9 +156,9 @@ export async function dealFacts(campusIds: string[], from: Date, to: Date, kind?
   }
 }
 
-const asDeal = (d: { collector: string; components: unknown; extras: unknown; countPartnerCancelled: boolean; period: string; terms?: unknown }): Deal => ({
+const asDeal = (d: { collector: string; components: unknown; extras: unknown; countPartnerCancelled: boolean; cancellation?: unknown; period: string; terms?: unknown }): Deal => ({
   collector: d.collector as Deal['collector'], components: (d.components ?? []) as DealComponent[], extras: (d.extras ?? []) as DealExtra[],
-  countPartnerCancelled: d.countPartnerCancelled, period: d.period === 'TERM' ? 'TERM' : 'MONTH', terms: Array.isArray(d.terms) ? (d.terms as DealTerm[]) : [],
+  countPartnerCancelled: d.countPartnerCancelled, cancellation: cleanCancelRule(d.cancellation), period: d.period === 'TERM' ? 'TERM' : 'MONTH', terms: Array.isArray(d.terms) ? (d.terms as DealTerm[]) : [],
 })
 
 /** schools part د: a term deal counts the terms the period covers (no terms written = 1). */
@@ -142,15 +174,16 @@ export async function dealOutcome(d: Parameters<typeof asDeal>[0] & { oneToOneCo
   // schools part هـ: a programme deal = its groups only; a place deal = without the programmes that have their own deal
   const prog: ProgScope = d.programmeId ? { only: d.programmeId } : d.partnerId ? { skip: await programmesWithDeals(d.partnerId, from, to) } : {}
   const own = Array.isArray(d.oneToOneComponents) && d.oneToOneComponents.length ? (d.oneToOneComponents as DealComponent[]) : null
+  const late = cancelRuleOf(asDeal(d)).lateHours
   if (!own) {
-    const facts = withTerms(asDeal(d), await dealFacts(campusIds, from, to, undefined, prog), from, to)
+    const facts = withTerms(asDeal(d), await dealFacts(campusIds, from, to, undefined, prog, late), from, to)
     return { facts, result: computeDeal(asDeal(d), facts) }
   }
-  const [main0, one0] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP', prog), dealFacts(campusIds, from, to, 'ONE_TO_ONE', prog)])
+  const [main0, one0] = await Promise.all([dealFacts(campusIds, from, to, 'GROUP', prog, late), dealFacts(campusIds, from, to, 'ONE_TO_ONE', prog, late)])
   const main = withTerms(asDeal(d), main0, from, to), one = withTerms(asDeal(d), one0, from, to)
   const result = mergeOneToOne(computeDeal(asDeal(d), main), computeDeal({ ...asDeal(d), components: own, extras: [] }, one))
   const facts = {
-    ...main, collected: r2(main.collected + one.collected), technovaHeld: r2((main.technovaHeld ?? 0) + (one.technovaHeld ?? 0)), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld,
+    ...main, collected: r2(main.collected + one.collected), technovaHeld: r2((main.technovaHeld ?? 0) + (one.technovaHeld ?? 0)), refunds: r2(main.refunds + one.refunds), discounts: r2(main.discounts + one.discounts), sessionsHeld: main.sessionsHeld + one.sessionsHeld, sessionsCancelledByUs: (main.sessionsCancelledByUs ?? 0) + (one.sessionsCancelledByUs ?? 0), makeupsHeld: (main.makeupsHeld ?? 0) + (one.makeupsHeld ?? 0), partnerLateCancels: (main.partnerLateCancels ?? 0) + (one.partnerLateCancels ?? 0),
     students: main.students + one.students, groups: main.groups + one.groups, teachers: (main.teachers ?? 0) + (one.teachers ?? 0), coverSessions: (main.coverSessions ?? 0) + (one.coverSessions ?? 0), groupIds: [...main.groupIds, ...one.groupIds],
   }
   return { facts, result }
@@ -202,7 +235,7 @@ function mergeParts(parts: { programme: string | null; facts: DealFacts & { grou
   const facts = {
     ...parts[0].facts,
     collected: sum('collected'), refunds: sum('refunds'), discounts: sum('discounts'), technovaHeld: sum('technovaHeld'),
-    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), students: sum('students'), groups: sum('groups'), teachers: sum('teachers'), coverSessions: sum('coverSessions'),
+    sessionsHeld: sum('sessionsHeld'), sessionsCancelledByPartner: sum('sessionsCancelledByPartner'), partnerLateCancels: sum('partnerLateCancels'), sessionsCancelledByUs: sum('sessionsCancelledByUs'), makeupsHeld: sum('makeupsHeld'), students: sum('students'), groups: sum('groups'), teachers: sum('teachers'), coverSessions: sum('coverSessions'),
     groupIds: parts.flatMap((p) => p.facts.groupIds),
   }
   const result = {

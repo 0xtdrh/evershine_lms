@@ -8512,6 +8512,22 @@ else
 fi
 rm -f "$MJQ" "$CJQ" "$TJQ" /d/tn-e2e-p24b-*.txt
 fi
+echo "== P24c. PARTNERS NIGHT 24/12 batch ب: the cancellation rule of a deal (S2415 / S533 / S552)"
+if [ -n "${PNU:-}" ] && [ -n "${GNU:-}" ]; then
+api POST /api/groups/$GNU/sessions "{\"date\":\"$(D -2)\",\"status\":\"CANCELLED_TECHNOVA\",\"note\":\"our instructor ill\"}" >/dev/null
+dn2() { api POST /api/partners/$PNU/deals "{\"title\":\"E2E cancel $1\",\"collector\":\"INSTITUTION\",\"components\":[$2],\"cancellation\":$3,\"validFrom\":\"$(D -60)\"}" | jq_ "d['data']['id']"; }
+bal() { api GET "/api/partner-deals/$1/preview?from=$(D -2)&to=$(D 0)" | jq_ "$2"; }
+C1=$(dn2 free '{"kind":"PER_SESSION","value":150}' '{"partner":"FREE","ours":"NONE"}')
+C2=$(dn2 late '{"kind":"PER_SESSION","value":150}' '{"partner":"LATE","lateHours":24,"ours":"NONE"}')
+C3=$(dn2 forgive '{"kind":"PER_SESSION","value":150}' '{"partner":"COUNT","freePerMonth":1,"ours":"NONE"}')
+check "S2415: per session 150 — the partner's cancellation not counted / counted when told late (logged after it) / one a month forgiven" "$(bal $C1 "d['data']['result']['balanceForTechNova']")/$(bal $C2 "d['data']['result']['balanceForTechNova']")/$(bal $C3 "d['data']['result']['balanceForTechNova']")" "150/300/150"
+C4=$(dn2 deduct '{"kind":"FIXED_MONTHLY","value":1000}' '{"partner":"COUNT","ours":"DEDUCT","deductPerSession":50}')
+C5=$(dn2 makeup '{"kind":"FIXED_MONTHLY","value":1000}' '{"partner":"COUNT","ours":"MAKEUP"}')
+check "S2415: fixed 1000 a month — our cancelled session takes 50 off (in the partner's favour) / with MAKEUP the statement shows 1 make-up owed and no money" "$(bal $C4 "(d['data']['result']['balanceForTechNova'], d['data']['facts']['sessionsCancelledByUs'])")/$(bal $C5 "(d['data']['result']['balanceForTechNova'], [l['quantity'] for l in d['data']['result']['lines'] if 'تعويض' in l['labelAr']])")" "(950, 1)/(1000, [1])"
+check "S2415: the rule is kept on the deal (cleaned: a bad value is refused, extra fields dropped)" "$(M "SELECT JSON_EXTRACT(cancellation,'\$.ours') FROM PartnerDeal WHERE id='$C4'")/$(api POST /api/partners/$PNU/deals "{\"title\":\"bad\",\"collector\":\"INSTITUTION\",\"components\":[{\"kind\":\"PER_SESSION\",\"value\":1}],\"cancellation\":{\"partner\":\"MAYBE\",\"ours\":\"NONE\"},\"validFrom\":\"$(D -60)\"}" | jq_ "d['success']")/$(M "SELECT JSON_EXTRACT(cancellation,'\$.deductPerSession') IS NULL FROM PartnerDeal WHERE id='$C1'")" "\"DEDUCT\"/False/1"
+check "S2415: a secretary cannot write a deal" "$(curl -s -o /dev/null -w '%{http_code}' -b "$SECJ" -X POST -H 'Content-Type: application/json' -d '{"title":"x"}' $B/api/partners/$PNU/deals)" "403"
+M "UPDATE PartnerDeal SET isActive=0 WHERE title LIKE 'E2E cancel %'" >/dev/null
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

@@ -77,6 +77,8 @@ export const dealSchema = z.object({
     payer: z.enum(['TECHNOVA', 'PARTNER']),
   })).max(10).optional().nullable(),
   countPartnerCancelled: z.boolean().optional(),
+  // S2415: the cancellation rule of the deal (cleaned again by cleanCancelRule)
+  cancellation: z.object({ partner: z.enum(['COUNT', 'FREE', 'LATE']), lateHours: z.coerce.number().min(0).max(336).optional(), freePerMonth: z.coerce.number().int().min(0).max(31).optional(), ours: z.enum(['NONE', 'MAKEUP', 'DEDUCT']), deductPerSession: z.coerce.number().min(0).max(1_000_000).optional() }).optional().nullable(),
   period: z.enum(['MONTH', 'TERM']).optional(),
   // schools part هـ: the deal of one programme
   programmeId: z.string().max(40).optional().nullable(),

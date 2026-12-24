@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { COLLECTOR_LABELS, COMPONENT_KINDS, KIND_LABELS, type Collector, type ComponentKind, type DealComponent, type DealExtra, type DealLine, type DealTerm } from '@/lib/partners/deal'
+import { cancelRuleOf, COLLECTOR_LABELS, COMPONENT_KINDS, KIND_LABELS, type Collector, type ComponentKind, type DealComponent, type DealExtra, type DealLine, type DealTerm, type CancelRule } from '@/lib/partners/deal'
 import type { PartnerDetail } from './types'
 import { Calculator, Loader2, Pencil, Plus, Scale, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
@@ -26,7 +26,7 @@ import { MonthInput } from '@/components/ui/month-input'
 
 interface DealRow {
   id: string; title: string; campusId: string | null; contractId: string | null; collector: Collector; components: DealComponent[]; oneToOneComponents?: DealComponent[] | null; extras: DealExtra[] | null
-  countPartnerCancelled: boolean; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
+  countPartnerCancelled: boolean; cancellation?: CancelRule | null; period: 'MONTH' | 'TERM'; terms?: DealTerm[] | null; programmeId?: string | null; absenceOptions?: string[] | null; validFrom: string; validTo: string | null; notes: string | null; isActive: boolean
 }
 interface Preview {
   from: string; to: string
@@ -212,7 +212,8 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
             <Button size="sm" variant="ghost" onClick={() => setF({ ...f, extras: [...(f.extras ?? []), { label: '', amount: 0, per: 'MONTH', payer: 'PARTNER' }] })}><Plus className="me-1 h-4 w-4" />{L('Add extra', 'ضيف إضافة')}</Button>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
-            <label className="flex items-center gap-2 text-xs sm:col-span-3"><input type="checkbox" checked={f.countPartnerCancelled} onChange={(e) => setF({ ...f, countPartnerCancelled: e.target.checked })} />{L('Sessions the partner cancels still count', 'الحصص اللي الشريك بيلغيها بتتحسب')}</label>
+            {/* S2415 / S533 / S552 (owner 24/12): what a cancelled session means in this deal */}
+            <CancelRuleFields value={cancelRuleOf(f)} fixedOnly={f.components.every((c) => ['FIXED_MONTHLY', 'PER_TERM', 'MINIMUM', 'PERCENT'].includes(c.kind))} onChange={(c) => setF({ ...f, cancellation: c, countPartnerCancelled: c.partner !== 'FREE' })} />
             <div className="space-y-1"><Label className="text-xs">{L('Statement every', 'كشف الحساب كل')}</Label>
               <select className="h-9 w-full rounded-md border border-slate-200 bg-white px-2" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as 'MONTH' | 'TERM' })}>
                 <option value="MONTH">{L('Month', 'شهر')}</option><option value="TERM">{L('Term', 'ترم')}</option>
@@ -262,3 +263,37 @@ export function PartnerDeals({ p, canEdit }: { p: PartnerDetail; canEdit: boolea
     </div>
   )
 }
+
+/** S2415: the deal's cancellation rule — the partner's cancellations, ours, and what each means. */
+function CancelRuleFields({ value, onChange, fixedOnly }: { value: Required<CancelRule>; onChange: (c: CancelRule) => void; fixedOnly: boolean }) {
+  const set = (p: Partial<CancelRule>) => onChange({ ...value, ...p })
+  const sel = 'h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-xs'
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 p-2 sm:col-span-3" data-testid="deal-cancel-rule">
+      <p className="text-xs font-semibold text-slate-700">{L('Cancelled sessions', 'الحصص اللي بتتلغي')}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1 text-xs">{L('When the PARTNER cancels', 'لما الشريك يلغي')}
+          <select className={sel} value={value.partner} onChange={(e) => set({ partner: e.target.value as CancelRule['partner'] })}>
+            <option value="COUNT">{L('it counts as given', 'بتتحسب كأنها اتعملت')}</option>
+            <option value="LATE">{L('it counts only if told late', 'بتتحسب بس لو اتبلّغنا متأخر')}</option>
+            <option value="FREE">{L('it does not count', 'مابتتحسبش')}</option>
+          </select>
+        </label>
+        <label className="space-y-1 text-xs">{L('When TECHNOVA cancels', 'لما إحنا نلغي')}
+          <select className={sel} value={value.ours} onChange={(e) => set({ ours: e.target.value as CancelRule['ours'] })}>
+            <option value="NONE">{L('it simply does not count', 'مابتتحسبش وخلاص')}</option>
+            <option value="MAKEUP">{L('we owe a make-up session', 'علينا حصة تعويض')}</option>
+            <option value="DEDUCT">{L('an amount is taken off per session', 'بيتخصم مبلغ على كل حصة')}</option>
+          </select>
+        </label>
+        {value.partner === 'LATE' && <label className="space-y-1 text-xs">{L('«Late» = told less than (hours)', '«متأخر» = اتبلّغنا قبلها بأقل من (ساعة)')}<Input type="number" min={0} max={336} className="h-9" value={value.lateHours} onChange={(e) => set({ lateHours: Number(e.target.value) })} /></label>}
+        {value.partner !== 'FREE' && <label className="space-y-1 text-xs">{L('Forgiven each month (cancellations)', 'مسموح بيهم كل شهر (إلغاءات)')}<Input type="number" min={0} max={31} className="h-9" value={value.freePerMonth} onChange={(e) => set({ freePerMonth: Number(e.target.value) })} /></label>}
+        {value.ours === 'DEDUCT' && <label className="space-y-1 text-xs">{L('Taken off per cancelled session (EGP)', 'الخصم على كل حصة ملغية (جنيه)')}<Input type="number" min={0} className="h-9" value={value.deductPerSession} onChange={(e) => set({ deductPerSession: Number(e.target.value) })} /></label>}
+      </div>
+      <p className="text-[11px] text-slate-500">{fixedOnly
+        ? L('This deal is a fixed amount: a cancelled session does not change it — only a deduction or the make-ups owed show on the statement.', 'الاتفاق ده مبلغ ثابت: الحصة الملغية مابتغيّرهوش — الخصم أو الحصص اللي علينا تعويض بس اللي بيظهروا في الكشف.')
+        : L('Per-session pieces count the sessions given + the partner cancellations that count. Make-ups owed show on the statement (no money).', 'البنود اللي على الحصة بتعد الحصص اللي اتعملت + إلغاءات الشريك اللي بتتحسب. الحصص اللي علينا تعويض بتظهر في الكشف (من غير فلوس).')}</p>
+    </div>
+  )
+}
+

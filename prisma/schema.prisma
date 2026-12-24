@@ -5747,6 +5747,8 @@ model PartnerDeal {
   /// a02 M3: the pieces for One-to-One at this partner; empty = One-to-One counts with the groups under `components`
   oneToOneComponents    Json?
   countPartnerCancelled Boolean   @default(true)
+  /// S2415 (owner 24/12): { partner COUNT|FREE|LATE, lateHours?, freePerMonth?, ours NONE|MAKEUP|DEDUCT, deductPerSession? } — lib/partners/deal.ts; null = countPartnerCancelled only
+  cancellation          Json?
   /// MONTH / TERM
   period                String    @default("MONTH") @db.VarChar(8)
   /// schools part د (17/12): [{ name, from, to }] term dates set by TechNova (TERM deals); null = none
