@@ -4,6 +4,7 @@
  * Partners B1: the screens of the partner portal. Which ones a person gets comes from the server (`screens` on the home
  * answer = the partner's ways of working + the person's role). Every screen is mobile-first and reads only its own API.
  */
+import { TimetableView } from './timetable'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, CheckCircle2, ChevronLeft, Circle, Copy, Link2, UserPlus, Users } from 'lucide-react'
@@ -113,16 +114,20 @@ interface GroupDetail { id: string; name: string; course: string | null; level: 
 
 export function GroupsScreen({ as }: P) {
   const [open, setOpen] = useState<string | null>(null)
+  const [term, setTerm] = useState(false)
   const q = useQuery({ queryKey: ['pp-groups', as], queryFn: () => get<GroupsData>('/api/partner-portal/groups', as) })
   if (q.isLoading) return <Loading />
   if (q.error || !q.data) return <Failed error={q.error} />
   const { programmes, groups } = q.data
   if (open) return <GroupView as={as} id={open} back={() => setOpen(null)} />
+  if (term) return <TimetableView as={as} back={() => setTerm(false)} />
   if (q.data.noClassGiven) return <Empty>{L('No class is given to you yet. Ask your school manager to choose your classes (Accounts → «Choose classes»).', 'لسه مفيش فصول متحددة ليك. اطلب من مدير المدرسة يحدد فصولك (الحسابات ← «حدّد الفصول»).')}</Empty>
   if (!groups.length) return <Empty>{L('No groups yet. They appear here once TechNova opens the first one.', 'لسه مفيش جروبات. هتظهر هنا أول ما TechNova تفتح أول جروب.')}</Empty>
   const sections = [...programmes.map((p) => ({ id: p.id as string | null, title: p.name, hint: L(SHAPE_LABELS[p.shape]?.en ?? '', SHAPE_LABELS[p.shape]?.ar ?? '') })), { id: null, title: programmes.some((p) => groups.some((g) => g.programmeId === p.id)) ? L('Other groups', 'جروبات تانية') : L('Groups', 'الجروبات'), hint: '' }]
   return (
     <div className="space-y-5">
+      {/* S2408: the term's sessions in one page (print = PDF with both logos, or into the phone's calendar) */}
+      <button type="button" onClick={() => setTerm(true)} className="flex w-full items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-start text-sm" data-testid="pp-open-timetable"><span><b className="block text-blue-900">{L('Term timetable', 'جدول الترم')}</b><span className="text-xs text-blue-800">{L('Every session until the term ends · print it or add it to your calendar', 'كل الحصص لحد آخر الترم · اطبعه أو ضيفه للتقويم')}</span></span><span aria-hidden className="text-blue-700 rtl:rotate-180">→</span></button>
       {sections.map((s) => {
         const rows = groups.filter((g) => g.programmeId === s.id)
         if (!rows.length) return null

@@ -9042,6 +9042,42 @@ model PartnerLogo {
   updatedAt DateTime @updatedAt
 }
 
+/// S2405 + S2413 (owner 24/12): the month's report (+ the term report, + the statement) sent to a partner by itself — one row per
+/// partner + month + kind, made BEFORE the message goes, so a second run never sends twice. Plain ids (no FK: collation trap).
+model PartnerReportSend {
+  id           String   @id @default(cuid())
+  partnerId    String   @db.VarChar(40)
+  /// YYYY-MM: the month the report is about
+  ym           String   @db.VarChar(7)
+  /// MONTH | TERM
+  kind         String   @default("MONTH") @db.VarChar(8)
+  /// how many accounts were told (bell); 0 = nobody to tell
+  told         Int      @default(0)
+  /// statement numbers put in the same message (S2413), comma separated
+  statements   String?  @db.VarChar(255)
+  whatsapp     Int      @default(0)
+  sentAt       DateTime @default(now())
+
+  @@unique([partnerId, ym, kind])
+  @@index([sentAt])
+}
+
+/// S2406 (owner 24/12): the attendance sheet of one session sent to the partner (once per group and day). Plain ids, no FK.
+model PartnerAttendanceSend {
+  id             String   @id @default(cuid())
+  partnerId      String   @db.VarChar(40)
+  classSectionId String   @db.VarChar(40)
+  day            String   @db.VarChar(10)
+  present        Int      @default(0)
+  total          Int      @default(0)
+  told           Int      @default(0)
+  whatsapp       Int      @default(0)
+  sentAt         DateTime @default(now())
+
+  @@unique([classSectionId, day])
+  @@index([partnerId, sentAt])
+}
+
 /// S1235 + S1226: an event a partner proposes from its portal (its own idea, or one of our templates).
 model EventProposal {
   id          String    @id @default(cuid())

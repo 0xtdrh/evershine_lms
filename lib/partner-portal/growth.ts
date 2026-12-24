@@ -257,6 +257,8 @@ export async function impactReport(partnerId: string, raw: unknown, only: string
     partner: p?.name ?? '', from: months[0], to: ym, months: rows,
     totals: { sessionsHeld: rows.reduce((n, r) => n + r.sessionsHeld, 0), students: Math.max(0, ...rows.map((r) => r.students)), certificates: rows.reduce((n, r) => n + r.certificates, 0), attendancePct: withPct.length ? Math.round(withPct.reduce((n, r) => n + (r.attendancePct ?? 0), 0) / withPct.length) : null },
     opinion: op,
+    // S2424: how well we kept our word in these months
+    commitment: await (await import('./commitment')).partnerCommitment(partnerId, monthRange(months[0]).from, monthRange(ym).to, only),
   }
 }
 

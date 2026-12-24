@@ -26,6 +26,7 @@ import { PlacePrograms } from '@/components/places/PlacePrograms'
 import { PlaceRooms } from '@/components/places/PlaceRooms'
 import { PartnerRelations } from '@/components/partners/PartnerRelations'
 import { PartnerPortalTab } from '@/components/partners/PartnerPortalTab'
+import { PartnerSettingsCard } from '@/components/partners/PartnerSettingsCard'
 import { PartnerPackages } from '@/components/partners/PartnerPackages'
 import { PartnerOpsPanel } from '@/components/partners/PartnerOpsPanel'
 import { PartnerGrowthPanel } from '@/components/partners/PartnerGrowthPanel'
@@ -33,7 +34,7 @@ import { PartnerEventsTab } from '@/components/partners/PartnerEventsTab'
 import { PartnerCardPanel } from '@/components/partners/PartnerCardPanel'
 import { useUrlTab } from '@/hooks/use-url-tab'
 
-const TABS = ['portal', 'ops', 'card', 'growth', 'events', 'places', 'programs', 'rooms', 'people', 'join', 'relations', 'packages', 'deals', 'statements', 'contracts', 'info', 'permissions']
+const TABS = ['settings', 'portal', 'ops', 'card', 'growth', 'events', 'places', 'programs', 'rooms', 'people', 'join', 'relations', 'packages', 'deals', 'statements', 'contracts', 'info', 'permissions']
 
 export default function PartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -80,6 +81,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
           {fin('read') && <TabsTrigger value="statements">{L('Statements', 'كشوف الحساب')}</TabsTrigger>}
           <TabsTrigger value="contracts">{L('Contracts', 'العقود')} ({p.contracts.length})</TabsTrigger>
           <TabsTrigger value="info">{L('Details', 'البيانات')}</TabsTrigger>
+          <TabsTrigger value="settings">{L('Settings', 'الإعدادات')}</TabsTrigger>
           {isSuper && <TabsTrigger value="permissions">{L('Permissions', 'الصلاحيات')}</TabsTrigger>}
         </TabsList>
         <Card className="mt-3"><CardContent className="p-4">
@@ -99,6 +101,7 @@ export default function PartnerPage({ params }: { params: Promise<{ id: string }
           {fin('read') && <TabsContent value="statements"><PartnerStatements p={p} perms={{ create: fin('create'), approve: fin('approve'), update: fin('update') }} owner={isSuper} /></TabsContent>}
           <TabsContent value="contracts"><PartnerContracts p={p} canEdit={can('update')} canDelete={can('delete')} /></TabsContent>
           <TabsContent value="info"><PartnerInfoForm p={p} canEdit={can('update')} canDelete={can('delete')} /></TabsContent>
+          <TabsContent value="settings"><PartnerSettingsCard partnerId={p.id} canEdit={can('update')} /></TabsContent>
           {isSuper && <TabsContent value="permissions"><PlacePermissions p={p} /></TabsContent>}
         </CardContent></Card>
       </Tabs>

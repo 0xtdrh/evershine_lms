@@ -8416,6 +8416,54 @@ for i in $(seq 1 20); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/hea
 DBK=""; for i in $(seq 1 10); do DBK=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/holidays?from=2026-01-01&to=2026-01-31"); [ "$DBK" = 200 ] && break; sleep 2; done
 check "S336: when the database is back the same screen answers again without restarting the app (within 20 s)" "$DBK" "200"
 check "S336: the «system not available» bar and page are wired (banner in the dashboard frame, error page, home sessions kept)" "$(grep -c DbDownBanner app/dashboard/layout-client.tsx)/$(grep -c db-down-page app/error.tsx)/$(grep -c saveLastSessions components/dashboard/TodaySessions.tsx)" "2/1/2"
+echo "== P24. PARTNERS NIGHT 24/12 batch أ: one settings card in layers (company < kind < partner), the month message with the statement, the attendance sheet, the term timetable, the substitute notice, their logo, our commitment"
+if [ -n "${PA134:-}" ] && [ -n "${G134:-}" ] && [ -n "${E134:-}" ]; then
+MJP=$(mktemp); CJP=$(mktemp); VJP=$(mktemp); login_jar 01055513401 $pw134 "$MJP" 10.0.224.11; login_jar 01055513402 $pw134 "$CJP" 10.0.224.12; login_jar 01055513403 $pw134 "$VJP" 10.0.224.13
+pmP() { curl -s -b "$MJP" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$B$2"; }
+stP() { curl -s -o /dev/null -w '%{http_code}' -b "$1" -X "${3:-GET}" -H 'Content-Type: application/json' ${4:+-d "$4"} "$B$2"; }
+M "UPDATE User SET isActive=1 WHERE partnerId='$PA134'"
+SW0=$(M "SELECT JSON_LENGTH(COALESCE(switches,'{}')) FROM Partner WHERE id='$PA134'")
+check "S2411: the card shows what applies and where it comes from (a centre: no attendance sheet, monthly report from the defaults)" "$(api GET /api/partners/$PA134/settings | jq_ "(d['data']['kind'], d['data']['prefs']['attendance']['mode'], d['data']['from']['reports']['monthly'], d['data']['prefs']['reports']['sendDay'])")" "('CENTER', 'OFF', 'DEFAULT', 1)"
+check "S556: the company list has every kind and the built-in presets (schools next morning, nurseries after the session)" "$(api GET /api/partners/settings | jq_ "(len(d['data']['kindList']), d['data']['presets']['SCHOOL']['attendance']['mode'], d['data']['presets']['NURSERY']['attendance']['mode'])")" "(8, 'NEXT_MORNING', 'AFTER_SESSION')"
+check "S2411: the front desk and the accountant cannot change the company layer; a partner account gets no staff API" "$(stP "$SECJ" /api/partners/settings PUT '{"kind":null,"reports":{"sendDay":3}}')/$(stP "$ACJ" /api/partners/settings PUT '{"kind":null,"reports":{"sendDay":3}}')/$(stP "$MJP" /api/partners/$PA134/settings)" "403/403/403"
+check "S2411: a kind layer changes every centre; the partner says «as centres»" "$(api PUT /api/partners/settings '{"kind":"CENTER","attendance":{"mode":"AFTER_SESSION"}}' | jq_ "d['success']")/$(api GET /api/partners/$PA134/settings | jq_ "(d['data']['prefs']['attendance']['mode'], d['data']['from']['attendance']['mode'])")" "True/('AFTER_SESSION', 'KIND')"
+check "S2411: the partner's own layer keeps only good values and leaves the portal switches alone" "$(api PUT /api/partners/$PA134/settings '{"attendance":{"names":false},"reports":{"sendDay":40,"withStatement":true}}' | jq_ "d['success']")/$(api GET /api/partners/$PA134/settings | jq_ "(d['data']['own'], d['data']['from']['attendance']['names'])")/$(M "SELECT JSON_LENGTH(switches) >= $SW0 FROM Partner WHERE id='$PA134'")/$(api PUT /api/partners/settings '{"kind":"BOGUS","reports":{"sendDay":9}}' | jq_ "d['success']")/$(M "SELECT JSON_EXTRACT(value,'$.company.reports.sendDay') IS NULL FROM AppSetting WHERE \`key\`='partners.settings'")" "True/({'reports': {'withStatement': True}, 'attendance': {'names': False}}, 'PARTNER')/1/False/1"
+# S2406: attendance saved → the sheet goes to the manager + coordinator (the viewer has no class given), first names off
+PD=$(D -7); NB=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_ATTENDANCE'")
+sess $G134 "$PD" "$(rec $E134 ABSENT)" >/dev/null; sleep 3
+check "S2406: after the session is saved the partner gets ONE sheet (manager + coordinator; numbers only when names are off; never a phone)" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(present),'/',MAX(total),'/',MAX(told)) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PD'")/$(M "SELECT COUNT(*) - $NB FROM Notification WHERE type='PARTNER_ATTENDANCE'")/$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_ATTENDANCE' AND (messageAr LIKE '%PortalKid%' OR messageAr LIKE '%0106661340%')")" "1/0/1/2/2/0"
+sess $G134 "$PD" "$(rec $E134 PRESENT)" >/dev/null; sleep 3
+check "S2406: saving the same day again never sends a second sheet" "$(M "SELECT COUNT(*) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PD'")/$(M "SELECT COUNT(*) - $NB FROM Notification WHERE type='PARTNER_ATTENDANCE'")" "1/2"
+api PUT /api/partners/$PA134/settings '{"attendance":{"mode":"NEXT_MORNING"}}' >/dev/null
+PY=$(D -1); sess $G134 "$PY" "$(rec $E134 PRESENT)" >/dev/null; sleep 2
+check "S2406: on «next morning» nothing goes when it is saved …" "$(M "SELECT COUNT(*) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PY'")" "0"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily > /d/tn-e2e-p24-daily.txt
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S2406: … the daily job sends yesterday's sheet once (a second run sends nothing)" "$(grep -c partnerAttendance /d/tn-e2e-p24-daily.txt)/$(M "SELECT COUNT(*) FROM PartnerAttendanceSend WHERE classSectionId='$G134' AND day='$PY'")" "True/1"
+# S2405 + S2413: the month message, by hand from the card (the job does the same in the first days)
+YM=$(D 0 | cut -c1-7); NR=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_REPORT'")
+PTOLD=$(api POST /api/partners/$PA134/settings "{\"action\":\"sendReport\",\"month\":\"$YM\"}" | jq_ "d['data']['told']")
+check "S2405: «send the month's message now»: to the managers only (the coordinator does not read money); the accountant cannot" "$([ "${PTOLD:-0}" -ge 1 ] 2>/dev/null && echo sent)/$(M "SELECT COUNT(*) - $NR = ${PTOLD:-0} FROM Notification WHERE type='PARTNER_REPORT'")/$(M "SELECT COUNT(*) FROM Notification n JOIN User u ON u.id=n.userId WHERE n.type='PARTNER_REPORT' AND u.partnerRole<>'MANAGER'")/$(M "SELECT COUNT(*) FROM PartnerReportSend WHERE partnerId='$PA134' AND ym='$YM' AND kind='MONTH'")/$(stP "$ACJ" /api/partners/$PA134/settings POST "{\"action\":\"sendReport\",\"month\":\"$YM\"}")" "sent/1/0/1/403"
+check "S2405: the message has the month's numbers in Arabic (counts keep the number) and the card lists it" "$(M "SELECT messageAr LIKE '%حصة%' OR messageAr LIKE '%حصص%' OR messageAr LIKE '%حصتين%' FROM Notification WHERE type='PARTNER_REPORT' ORDER BY createdAt DESC LIMIT 1")/$(api GET /api/partners/$PA134/settings | jq_ "[s['kind'] for s in d['data']['sends']][:1]")" "1/['MONTH']"
+# S2408: the term timetable
+check "S2408: the portal gives the term's sessions (no instructor, no names) and an .ics calendar file" "$(pmP GET /api/partner-portal/timetable | jq_ "(len(d['data']['sessions'])>0, d['data']['to'] > d['data']['from'], 'teacher' in json.dumps(d), 'PortalKid' in json.dumps(d))")/$(curl -s -b "$MJP" "$B/api/partner-portal/timetable?format=ics" | head -1 | tr -d '\r')/$(curl -s -o /dev/null -w '%{content_type}' -b "$MJP" "$B/api/partner-portal/timetable?format=ics")" "(True, True, False, False)/BEGIN:VCALENDAR/text/calendar; charset=utf-8"
+check "S2408: the class teacher with no class gets an empty timetable; no sign-in = 401" "$(curl -s -b "$VJP" $B/api/partner-portal/timetable | jq_ "len(d['data']['sessions'])")/$(curl -s -o /dev/null -w '%{http_code}' $B/api/partner-portal/timetable)" "0/401"
+# S2424: our commitment in the term report
+check "S2424: the term report carries our commitment (sessions kept, same instructor, replies) without names or money" "$(pmP GET "/api/partner-portal/report?month=$YM&kind=impact" | jq_ "(sorted(d['data']['commitment'].keys()), d['data']['commitment']['facts']['held'] >= 1, 'PortalKid' in json.dumps(d['data']['commitment']))")" "(['facts', 'keptPct', 'replyMedianHours', 'sameInstructorPct', 'tone'], True, False)"
+# S2410: their logo on prints only when the setting allows
+M "INSERT IGNORE INTO PartnerLogo (partnerId, mime, data, updatedAt) VALUES ('$PA134','image/png',UNHEX('89504E470D0A1A0A'),NOW(3))"
+check "S2410: their logo is on the printed timetable; switched off it is gone" "$(pmP GET /api/partner-portal/timetable | jq_ "d['data']['logo'] is not None")/$(api PUT /api/partners/$PA134/settings '{"attendance":{"mode":"NEXT_MORNING"},"branding":{"reports":false}}' | jq_ "d['success']")/$(pmP GET /api/partner-portal/timetable | jq_ "d['data']['logo']")" "True/True/None"
+# S2425: a substitute for one of their sessions → the partner is told before the session, with his first name
+SUBT=$(M "SELECT id FROM Teacher WHERE userId IS NOT NULL AND isActive=1 ORDER BY createdAt LIMIT 1")
+if [ -n "$SUBT" ]; then
+  NS=$(M "SELECT COUNT(*) FROM Notification WHERE type='PARTNER_SUBSTITUTE'")
+  DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx -e "import('./lib/partner-portal/notices').then(async (m) => { console.log(JSON.stringify(await m.substituteToPartner('$G134', '$(D 7)', '$SUBT'))); process.exit(0) })" > /d/tn-e2e-p24-sub.txt 2>&1
+  check "S2425: the manager + coordinator are told «another TechNova instructor» with his first name; a past day tells nobody" "$(M "SELECT COUNT(*) - $NS FROM Notification WHERE type='PARTNER_SUBSTITUTE'")/$(M "SELECT messageAr LIKE CONCAT('%(', (SELECT firstName FROM Teacher WHERE id='$SUBT'), ')%') FROM Notification WHERE type='PARTNER_SUBSTITUTE' ORDER BY createdAt DESC LIMIT 1")/$(DATABASE_URL="$URL" AUTH_SECRET="$SECRET" npx tsx -e "import('./lib/partner-portal/notices').then(async (m) => { console.log(JSON.stringify(await m.substituteToPartner('$G134', '$(D -3)', '$SUBT'))); process.exit(0) })" 2>/dev/null | tail -1)" "2/1/null"
+fi
+api PUT /api/partners/settings '{"kind":"CENTER"}' >/dev/null; api PUT /api/partners/$PA134/settings '{}' >/dev/null
+check "S2411: «back to the company» clears the partner's layer; the notification settings list the new partner events" "$(api GET /api/partners/$PA134/settings | jq_ "(d['data']['own'], d['data']['prefs']['attendance']['mode'])")/$(api GET /api/notifications/settings | jq_ "','.join(sorted(e['key'] for e in d['data']['events'] if e['key'] in ('PARTNER_REPORT','PARTNER_ATTENDANCE','PARTNER_SUBSTITUTE')))")" "({}, 'OFF')/PARTNER_ATTENDANCE,PARTNER_REPORT,PARTNER_SUBSTITUTE"
+rm -f "$MJP" "$CJP" "$VJP" /d/tn-e2e-p24-daily.txt /d/tn-e2e-p24-sub.txt
+fi
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

@@ -240,6 +240,7 @@ async function POST_(request: NextRequest) {
     void import('@/lib/nova/engine').then((m) => m.afterAttendance(classSectionId, attendanceDate)).catch(() => undefined)
     // KITS 24/12: the session's consumables come off the place's stock once (nothing while the module is off; never throws)
     await (await import('@/lib/inventory/schedule')).consumeForSession(classSectionId, attendanceDate, session.user.id)
+    void import('@/lib/partner-portal/attendance-send').then((m) => m.afterAttendanceForPartner(classSectionId, attendanceDate)).catch(() => undefined)
     return createdResponse(results, 'Attendance saved')
   }
 

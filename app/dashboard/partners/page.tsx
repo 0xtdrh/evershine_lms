@@ -2,7 +2,7 @@
 
 /** M1: Partners (schools, nurseries, centres, …) — the list + add a partner. Places, contracts and permissions live on each partner. */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
@@ -21,6 +21,8 @@ import { PartnersHealthBoard } from '@/components/partners/PartnersHealthBoard'
 import { Handshake, Loader2, MapPin, Plus, Search } from 'lucide-react'
 import { PartnerWizard } from '@/components/partners/PartnerWizard'
 import { PortalDemoRow, TravelTimes } from '@/components/partners/PortalExtras'
+import { CompanyPartnerSettings } from '@/components/partners/PartnerSettingsCard'
+import { Settings2 } from 'lucide-react'
 
 interface Row {
   id: string; name: string; kind: PartnerKind; contactName: string | null; contactPhone: string | null; isActive: boolean
@@ -41,6 +43,9 @@ export default function PartnersPage() {
   const { data: rows, isLoading, error } = useQuery({ queryKey: ['partners'], queryFn: () => fetchApi<Row[]>('/api/partners'), enabled: canRead })
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
+  // S2411 (owner 24/12): the partner settings of the company and of each kind (the settings centre opens it with ?settings=1)
+  const [prefsOpen, setPrefsOpen] = useState(false)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('settings') === '1') setPrefsOpen(true) }, [])
   if (perms && !canRead) return <AccessDenied />
   const list = (rows ?? []).filter((r) => !q || `${r.name} ${r.contactName ?? ''}`.toLowerCase().includes(q.toLowerCase()))
   return (
@@ -62,6 +67,11 @@ export default function PartnersPage() {
       {open && canCreate && <PartnerWizard onClose={() => setOpen(false)} />}
 
       <Link href="/dashboard/packages" className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm hover:border-indigo-400"><span><b className="block text-slate-900">{L('Packages & catalog', 'الباقات والكتالوج')}</b><span className="text-xs text-slate-500">{L('Pieces, prices, ready packages, discounts, what sells', 'القطع والأسعار والباقات الجاهزة والخصومات وإيه اللي بيتباع')}</span></span><span aria-hidden className="text-slate-400 rtl:rotate-180">→</span></Link>
+
+      <section id="settings" className="rounded-xl border border-slate-200 bg-white">
+        <button type="button" onClick={() => setPrefsOpen(!prefsOpen)} aria-expanded={prefsOpen} className="flex w-full items-center justify-between gap-2 p-3 text-start text-sm"><span><b className="flex items-center gap-1 text-slate-900"><Settings2 className="h-4 w-4 text-indigo-600" />{L('Partner settings', 'إعدادات الشركاء')}</b><span className="text-xs text-slate-500">{L('For every partner and for each kind (schools, nurseries…): the month’s report, the term report, one message with the statement', 'لكل الشركاء ولكل نوع (مدارس، حضانات…): تقرير الشهر، تقرير الترم، رسالة واحدة مع الكشف')}</span></span><span aria-hidden className="text-slate-400">{prefsOpen ? '−' : '+'}</span></button>
+        {prefsOpen && <div className="border-t border-slate-200 p-3"><CompanyPartnerSettings canEdit={!!perms?.permissions?.partners?.includes('delete')} /></div>}
+      </section>
 
       <PortalDemoRow />
       <TravelTimes canEdit={!!perms?.permissions?.platform_settings?.includes('update')} />

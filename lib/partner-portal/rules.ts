@@ -3,6 +3,7 @@
  * One journey for every body: 8 families → 5 ways of working together (a body may have several) → 9 programme shapes →
  * 3 roles. What the portal shows follows the WAY OF WORKING, never a setting somebody has to remember.
  */
+import { cleanLayer, type Layer } from '@/lib/partners/settings-rules'
 
 export const COOPS = ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR', 'EVENTS'] as const
 export type Coop = (typeof COOPS)[number]
@@ -207,7 +208,9 @@ export function attendancePct(present: number, total: number): number | null {
 export function trainerLabel(firstName: string | null | undefined, showFirstName: boolean): { en: string; ar: string } {
   return showFirstName && firstName ? { en: firstName, ar: firstName } : { en: 'TechNova instructor', ar: 'مدرب TechNova' }
 }
-export interface PartnerSwitches { /** W20: families from this partner's link see TechNova branches too */ showOurBranches?: boolean; showTrainerName?: boolean; official?: boolean; noNames?: boolean; seasonal?: boolean; cancelRule?: 'ASK' | 'DIRECT' | 'CLOSED'; sleepDays?: number }
+export interface PartnerSwitches { /** W20: families from this partner's link see TechNova branches too */ showOurBranches?: boolean; showTrainerName?: boolean; official?: boolean; noNames?: boolean; seasonal?: boolean; cancelRule?: 'ASK' | 'DIRECT' | 'CLOSED'; sleepDays?: number
+  /** S2411: this partner's own layer of the partner settings (only what differs from the company / its kind) */
+  reports?: Layer['reports']; attendance?: Layer['attendance'] }
 export function cleanSwitches(raw: unknown): PartnerSwitches {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const days = Number(o.sleepDays)
@@ -215,6 +218,7 @@ export function cleanSwitches(raw: unknown): PartnerSwitches {
     showOurBranches: o.showOurBranches === true, showTrainerName: o.showTrainerName === true, official: o.official === true, noNames: o.noNames === true, seasonal: o.seasonal === true,
     cancelRule: o.cancelRule === 'DIRECT' || o.cancelRule === 'CLOSED' ? o.cancelRule : 'ASK',
     ...(Number.isFinite(days) && days >= 3 && days <= 90 && { sleepDays: Math.round(days) }),
+    ...cleanLayer(o),
   }
 }
 

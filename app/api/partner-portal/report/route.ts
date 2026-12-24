@@ -9,6 +9,7 @@ import { portalLog, viewerGroups } from '@/lib/partner-portal/server'
 import { impactReport, monthReport } from '@/lib/partner-portal/growth'
 import { demoReport } from '@/lib/partner-portal/demo'
 import { teaches } from '@/lib/partner-portal/rules'
+import { prisma } from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
   const { ctx, error } = await ask(request)
@@ -22,5 +23,7 @@ export async function GET(request: NextRequest) {
   const data = impact ? await impactReport(ctx.partnerId, q.get('month'), only) : await monthReport(ctx.partnerId, q.get('month'), only)
   if (!data) return refuse('NOT_FOUND', 'Choose a month · اختار شهر', 404)
   await portalLog(ctx, impact ? 'REPORT_IMPACT' : 'REPORT', q.get('month'))
-  return successResponse(data)
+  // S2405: the printed report (PDF) carries the partner's logo beside ours when it has one
+  const logo = (await (await import('@/lib/partners/settings')).partnerPrefs(ctx.partnerId)).branding.reports ? await prisma.partnerLogo.findUnique({ where: { partnerId: ctx.partnerId }, select: { updatedAt: true } }) : null
+  return successResponse({ ...data, logo: logo ? `/api/public/partner-logo/${ctx.partnerId}?v=${logo.updatedAt.getTime()}` : null })
 }

@@ -62,13 +62,14 @@ async function tellPartner(partnerId: string, title: string, titleAr: string, me
 }
 
 // ── staff: show a draft to the partner ───────────────────────────────────────
-export async function shareStatement(id: string, settings?: MoneySettings): Promise<Outcome<{ autoApproveOn: string }>> {
+export async function shareStatement(id: string, settings?: MoneySettings, opts: { silent?: boolean } = {}): Promise<Outcome<{ autoApproveOn: string }>> {
   const s = await prisma.partnerStatement.findUnique({ where: { id }, select: { id: true, status: true, sharedAt: true, partnerId: true, number: true } })
   if (!s) return bad('Statement not found · الكشف مش موجود', 'NOT_FOUND')
   if (s.status !== 'DRAFT') return bad('Only a draft is sent for review · المسودة بس هي اللي بتتبعت للمراجعة', 'CONFLICT')
   const on = autoApproveDay(cairoToday(), settings ?? (await moneySettings()))
   await prisma.partnerStatement.update({ where: { id }, data: { sharedAt: s.sharedAt ?? new Date(), autoApproveOn: day(on) } })
-  await tellPartnerT(s.partnerId, 'PARTNER_STATEMENT_READY', { number: s.number }, { date: sessionDay(String(on), false) }, { date: sessionDay(String(on), true) })
+  // S2413: a monthly statement made by the job is told inside the month's report message (lib/partner-portal/report-send.ts)
+  if (!opts.silent) await tellPartnerT(s.partnerId, 'PARTNER_STATEMENT_READY', { number: s.number }, { date: sessionDay(String(on), false) }, { date: sessionDay(String(on), true) })
   return { ok: true, value: { autoApproveOn: on } }
 }
 
@@ -305,13 +306,17 @@ async function makeMonthly(sys: string, settings: MoneySettings, today: string, 
  *  NOT sent to the partner by itself; the team is told to check and send it by hand. (A staff press of «make it now» is the
  *  team's own choice: shared as before.) */
 async function shareOrHold(id: string, settings: MoneySettings, byJob: boolean) {
-  const s = await prisma.partnerStatement.findUnique({ where: { id }, select: { number: true, partnerId: true, periodBalance: true } })
+  const s = await prisma.partnerStatement.findUnique({ where: { id }, select: { number: true, partnerId: true, periodBalance: true, periodFrom: true, periodTo: true } })
   if (!s) return
   if (byJob && Number(s.periodBalance) === 0) {
     await tellStaff(s.partnerId, 'PARTNER_STATEMENT', `Statement ${s.number} came out at 0 EGP — check the sessions are recorded, then send it yourself`, `كشف ${s.number} طلع 0 ج.م — اتأكد إن الحصص متسجلة، وبعدين ابعته بنفسك`, 'read')
     return
   }
-  if (settings.autoShare) await shareStatement(id, settings)
+  if (!settings.autoShare) return
+  // S2413 (owner 24/12): a one-month statement made by the job goes in the month's report message, not a message of its own
+  const oneMonth = s.periodFrom.toISOString().slice(0, 7) === s.periodTo.toISOString().slice(0, 7)
+  const r = byJob && oneMonth ? (await (await import('@/lib/partners/settings')).partnerPrefs(s.partnerId)).reports : null
+  await shareStatement(id, settings, { silent: !!r && r.monthly && r.withStatement })
 }
 /** S1123: the statement of a term that just ended, for every active term deal (same switch + sharing as the monthly one). */
 async function makeTermly(sys: string, settings: MoneySettings, today: string): Promise<number> {

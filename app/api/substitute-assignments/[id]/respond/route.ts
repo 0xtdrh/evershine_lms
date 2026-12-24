@@ -84,5 +84,7 @@ export async function POST(
   // a02 M3: a One-to-One the family wanted a substitute for goes back to the staff to choose another
   if (parsed.data.decision !== 'ACCEPT') await (await import('@/lib/one-to-one/sessions')).substituteDeclined(updated.classSectionId, updated.date)
   if (parsed.data.decision === 'ACCEPT') await notifySubstitute(updated.classSectionId, updated.date.toISOString().slice(0, 10))
+  // S2425: the school / nursery of that group is told too (setting «notices.substitute»)
+  if (parsed.data.decision === 'ACCEPT') await (await import('@/lib/partner-portal/notices')).substituteToPartner(updated.classSectionId, updated.date.toISOString().slice(0, 10), updated.substituteTeacherId)
   return successResponse(updated)
 }
