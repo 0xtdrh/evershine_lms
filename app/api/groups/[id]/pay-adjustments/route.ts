@@ -15,6 +15,7 @@ import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { repeatedSince } from '@/lib/http/repeat'
 import { errors, createdResponse, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -79,6 +80,11 @@ export async function POST(
     })
     if (existing) return errors.conflict('A bonus/deduction is already recorded for this teacher on this session')
   }
+
+  // S2562: sent again after the internet was cut: the bonus / deduction saved the first time is the answer
+  const since = await repeatedSince()
+  const saved = since && (await prisma.teacherPayAdjustment.findFirst({ where: { teacherId, classSectionId: id, amount: parsed.data.amount, reason: parsed.data.reason, createdBy: session.user.id, createdAt: { gte: since } } }))
+  if (saved) return createdResponse(saved, 'Adjustment recorded')
 
   const adjustment = await prisma.teacherPayAdjustment.create({
     data: {

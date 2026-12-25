@@ -178,7 +178,7 @@ export function weekSteps(coops: Coop[], role: PartnerRole): WeekStep[] {
   if (coops.includes('REFERRAL')) out.push({ key: 'WEEK:LINK', ar: 'خد اللينك وشاركه مع أول عيلة', en: 'Take the link and share it', screen: 'referral', auto: 'OPENED_REFERRAL' })
   if (coops.includes('SPONSOR')) out.push({ key: 'WEEK:SEATS', ar: 'شوف الأطفال اللي بتدعمهم وحضورهم', en: 'See the children you sponsor', screen: 'seats', auto: 'OPENED_SEATS' })
   if (coops.includes('EVENTS')) out.push({ key: 'WEEK:EVENTS', ar: 'شوف فعالياتك واقترح واحدة', en: 'See your events and propose one', screen: 'events' })
-  if (managesPeople(role)) out.push({ key: 'WEEK:PEOPLE', ar: 'ضيف حساب لحد من عندك (منسق أو متابع)', en: 'Add an account for one of your people', screen: 'people', auto: 'ADDED_PERSON' })
+  if (managesPeople(role)) out.push({ key: 'WEEK:PEOPLE', ar: 'ضيف حساب لحد من عندك (زي منسق أو مدرّس فصل)', en: 'Add an account for one of your people', screen: 'people', auto: 'ADDED_PERSON' })
   return out
 }
 
@@ -214,6 +214,7 @@ export function attendancePct(present: number, total: number): number | null {
 export function trainerLabel(firstName: string | null | undefined, showFirstName: boolean): { en: string; ar: string } {
   return showFirstName && firstName ? { en: firstName, ar: firstName } : { en: 'TechNova instructor', ar: 'مدرب TechNova' }
 }
+export const ownTrainerLabel = (firstName: string) => ({ en: `Your teacher ${firstName}`, ar: `مدرّسكم: ${firstName}` })
 export interface PartnerSwitches { /** W20: families from this partner's link see TechNova branches too */ showOurBranches?: boolean; showTrainerName?: boolean; official?: boolean; noNames?: boolean; seasonal?: boolean; cancelRule?: 'ASK' | 'DIRECT' | 'CLOSED'; sleepDays?: number
   /** S2411: this partner's own layer of the partner settings (only what differs from the company / its kind) */
   reports?: Layer['reports']; attendance?: Layer['attendance'] }

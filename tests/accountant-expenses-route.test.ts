@@ -6,12 +6,14 @@ const { mockAuth, mockPrisma, mockGetExpenseColumnSupport } = vi.hoisted(() => {
   const mockGetExpenseColumnSupport = vi.fn()
   const mockPrisma = {
     accountant: { findUnique: vi.fn() },
-    expense: { create: vi.fn() },
+    expense: { create: vi.fn(), findFirst: vi.fn() },
     auditLog: { create: vi.fn() },
   }
   return { mockAuth, mockPrisma, mockGetExpenseColumnSupport }
 })
 
+const since = vi.hoisted(() => ({ at: null as Date | null }))
+vi.mock('@/lib/http/repeat', () => ({ repeatedSince: async () => since.at }))
 vi.mock('@/lib/auth', () => ({ auth: mockAuth }))
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
 vi.mock('@/lib/places/server', () => import('./helpers/places-mock'))
@@ -25,6 +27,7 @@ import { POST } from '../app/api/accountant/expenses/route'
 describe('POST /api/accountant/expenses', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    since.at = null
     mockAuth.mockResolvedValue({ user: { id: 'super-user-1', role: 'SUPER_ADMIN', campusId: null } })
     mockPrisma.accountant.findUnique.mockResolvedValue(null)
     mockGetExpenseColumnSupport.mockResolvedValue({ paymentSource: true, paymentReference: true })
@@ -58,5 +61,16 @@ describe('POST /api/accountant/expenses', () => {
         campusId: 'clxcampus1234567890',
       }),
     })
+  })
+
+  it('S2562: pressed again after the internet was cut, the expense is not saved twice', async () => {
+    const send = () => POST(new NextRequest('http://localhost/api/accountant/expenses', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Cleaning', amount: 37, category: 'EQUIPMENT', date: '2026-07-02', campusId: 'clxcampus1234567890' }) }))
+    since.at = new Date('2026-07-02T10:00:00Z')
+    mockPrisma.expense.findFirst.mockResolvedValue({ id: 'first', isApproved: true })
+    expect((await (await send()).json()).data.id).toBe('first')
+    expect(mockPrisma.expense.create).not.toHaveBeenCalled()
+    since.at = null // two equal expenses with no cut stay two
+    await send()
+    expect(mockPrisma.expense.create).toHaveBeenCalledTimes(1)
   })
 })
