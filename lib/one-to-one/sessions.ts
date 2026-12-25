@@ -14,7 +14,7 @@ import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import type { Mode } from '@/lib/delivery/modes'
 import { getRoomsSettings } from '@/lib/rooms/engine'
 import { worksAt } from '@/lib/teachers/availability'
-import { busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
+import { AWAY, busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
 import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
@@ -62,9 +62,9 @@ const usedThisMonth = (groupId: string, day: string) => {
   return prisma.oneToOneEvent.count({ where: { classSectionId: groupId, kind: 'POSTPONE', countsAgainstParent: true, date: { gte: from, lt: to } } })
 }
 
-/** Who really gives it on that day: the substitute who accepted, else its instructor. */
-const giverOf = async (g: Awaited<ReturnType<typeof groupOf>>, day: string) =>
-  (await prisma.substituteAssignment.findFirst({ where: { classSectionId: g.id, date: date(day), status: 'CONFIRMED' }, select: { substituteTeacherId: true } }))?.substituteTeacherId ?? g.subjectOfferings[0]?.teacherId
+/** Who gives it on that day: the substitute who accepted (`asked`: or was only asked, as its instructor is away), else its instructor. */
+const giverOf = async (g: Awaited<ReturnType<typeof groupOf>>, day: string, asked = false) =>
+  (await prisma.substituteAssignment.findFirst({ where: { classSectionId: g.id, date: date(day), status: asked ? { not: 'DECLINED' } : 'CONFIRMED' }, select: { substituteTeacherId: true } }))?.substituteTeacherId ?? g.subjectOfferings[0]?.teacherId
 /**
  * S2626: «is he free then?» and the save are one step (the instructor's lock). S2708: nobody says yes to covering either day meanwhile.
  * Moved back to its first day the cover there counts again, so it is the substitute who must be free.
@@ -73,7 +73,7 @@ const moving = async (g: Awaited<ReturnType<typeof groupOf>>, from: string, to: 
   if (from === to) return fn(undefined) // refused there, before anything is looked up
   const [a, b] = [from, to].sort()
   await withCover(g.id, a, () => withCover(g.id, b, async () => {
-    const id = DAY.test(to) ? await giverOf(g, to) : undefined
+    const id = DAY.test(to) ? await giverOf(g, to, true) : undefined
     await (id ? withInstructor(id, () => fn(id), busyNow) : fn(undefined))
   }, busyNow), busyNow)
 }
@@ -120,7 +120,7 @@ async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, teacherId
   // S2633: one real date, so only what is really on that day is in the way (not his usual week); the session keeps its way (keepMode)
   if (teacherId && !(await worksAt(teacherId, { day: newDate, time: newTime, campusId: g.campusId, minutes, mode: at?.mode }))) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
   const clash = teacherId && await busyOnDate(teacherId, newDate, { time: newTime, minutes, groupId: g.id })
-  if (clash) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
+  if (clash) throw new OneToOneError(clash === AWAY ? busyText(AWAY) : 'The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
   await dayIsFree(g, oldDate, newDate, newTime)
 }
 
@@ -350,6 +350,8 @@ async function lengthOnce(actorId: string, groupId: string, day: string, minutes
   if (next <= now || !teacherId) return save() // a shorter one is never in the way
   return withInstructor(teacherId, async () => {
     const clash = await busyOnDate(teacherId, day, { time: s.time, minutes: next, groupId })
+    // nobody gives it yet (its instructor is off that day): whoever covers it is checked against this length
+    if (clash === AWAY) return save()
     if (clash) throw new OneToOneError(busyText(clash), 409, 'TEACHER_PROBLEM')
     if (!(await worksAt(teacherId, { day, time: s.time, campusId: g.campusId, minutes: next, mode: s.mode as Mode }))) throw new OneToOneError('This length goes past the instructor\'s working hours · المدة دي بتعدّي مواعيد شغل المدرب', 409, 'TEACHER_PROBLEM')
     return save()
