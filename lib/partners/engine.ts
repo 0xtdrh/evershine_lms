@@ -10,6 +10,7 @@ import { defaultBatchId } from '@/lib/batches/default-batch'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { CONTRACT_FILE_FORMATS, CONTRACT_FILE_MAX_MB, contractAlertDue, contractProblem, contractState, daysLeft, placeCode } from './rules'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { DESKS_BUSY, giveDeskBack, withDesks } from '@/lib/schools/desk'
 
 type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT'; message: string }
 const fail = (code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT', message: string): Outcome<never> => ({ ok: false, code, message })
@@ -103,7 +104,11 @@ export async function deletePartner(userId: string, id: string): Promise<Outcome
   const p = await prisma.partner.findUnique({ where: { id }, include: { _count: { select: { places: true, contracts: true } } } })
   if (!p) return fail('NOT_FOUND', 'Partner not found')
   if (p._count.places || p._count.contracts) return fail('CONFLICT', 'This partner has places or contracts — stop it instead of deleting')
-  await prisma.partner.delete({ where: { id } })
+  const busy = await withDesks(() => prisma.$transaction(async (tx) => {
+    await giveDeskBack(tx, id)
+    await tx.partner.delete({ where: { id } })
+  })).then(() => false, (e: Error) => { if (e.message === DESKS_BUSY) return true; throw e })
+  if (busy) return fail('CONFLICT', DESKS_BUSY)
   await audit(userId, 'DELETE', 'Partner', id, { name: p.name })
   return { ok: true, value: null }
 }
