@@ -53,7 +53,9 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
         const invoice = await tx.feeInvoice.findFirst({ where: { studentId: assessment.studentId, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } }, orderBy: { dueDate: 'asc' } })
         if (!invoice) throw new Error('No open fee invoice exists for this student')
         await tx.feeItem.create({ data: { invoiceId: invoice.id, description: 'Attendance penalty — monthly absence limit', amount } })
-        await tx.feeInvoice.update({ where: { id: invoice.id }, data: { totalAmount: { increment: amount }, penaltyAmount: { increment: amount }, isPenaltyApplied: true } })
+        // security night 25/12: paid / changed since we read it = stop (a paid invoice must not start owing again)
+        const added = await tx.feeInvoice.updateMany({ where: { id: invoice.id, status: invoice.status, paidAmount: invoice.paidAmount }, data: { totalAmount: { increment: amount }, penaltyAmount: { increment: amount }, isPenaltyApplied: true } })
+        if (added.count !== 1) throw new Error('The invoice was just changed by someone else, try again · الفاتورة اتغيرت دلوقتي، جرّب تاني')
         await tx.student.update({ where: { id: assessment.studentId }, data: { totalFeeAmount: { increment: amount }, dueAmount: { increment: amount } } })
         return tx.penaltyAssessment.update({ where: { id }, data: { status: 'POSTED', feeInvoiceId: invoice.id, reviewedById: session.user.id, reviewedAt: new Date(), postedAt: new Date() } })
       }

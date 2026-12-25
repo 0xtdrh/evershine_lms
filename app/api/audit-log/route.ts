@@ -9,7 +9,7 @@ import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { prisma } from '@/lib/prisma'
-import { visibleUserIds } from '@/lib/places/server'
+import { auditActorIds } from '@/lib/audit/visible'
 import { AUDITED_MODELS } from '@/lib/audit/auto'
 import { isDay } from '@/lib/http/query'
 import { changedEnrollments, namedChanges } from '@/lib/attendance/old-date'
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const role = normalizeRole(session.user.role)
   if (!role || !checkPermission(role, 'audit_logs', 'read')) return errors.forbidden()
   const sp = request.nextUrl.searchParams
-  const ids = await visibleUserIds({ id: session.user.id, role })
+  const ids = await auditActorIds({ id: session.user.id, role })
   const from = DATE.test(sp.get('from') ?? '') ? new Date(`${sp.get('from')}T00:00:00.000Z`) : null
   const to = DATE.test(sp.get('to') ?? '') ? new Date(new Date(`${sp.get('to')}T00:00:00.000Z`).getTime() + 86_400_000) : null
   const where = {

@@ -30,6 +30,7 @@ import { findGroupInstructorOffering } from './instructor'
 import { groupSeats, notifySeatFreed } from './capacity'
 import { computeTransferMoney, discountOptions, type DiscountAction, type TransferMoney } from './transfer-calc'
 import { cairoToday } from '@/lib/dates/cairo'
+import { retryTx } from '@/lib/db/retry'
 
 type Db = Prisma.TransactionClient | typeof prisma
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -291,7 +292,7 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
 
   let out: { transferId: string; credit: number; refundNumber: string | null; owed: number; cancelled: number }
   try {
-    out = await prisma.$transaction(async (tx) => {
+    out = await retryTx(async (tx) => {
       // The student must still be in the old group.
       const moved = await tx.studentEnrollment.updateMany({
         where: { id: p.fromEnrollmentId, status: 'ACTIVE' },

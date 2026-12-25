@@ -10,6 +10,8 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
+import { catchInvoiceChanged, InvoiceChangedError, lockUnchangedInvoice } from '@/lib/fees/guarded-payment'
+import { retryTx } from '@/lib/db/retry'
 import { closedMonthMessage } from '@/lib/month-close/guard'
 import { updateChallanSchema } from '@/lib/validation/fee'
 import { paymentAccountsSnapshot } from '@/lib/fees/payment-settings'
@@ -194,7 +196,8 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
   const newOutstanding = nextStatus === 'CANCELLED' ? 0 : nextTotal
   const dueDelta = newOutstanding - oldOutstanding
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await catchInvoiceChanged(() => retryTx(async (tx) => {
+    await lockUnchangedInvoice(tx, invoice) // paid / edited since the read above = refused
     if (input.items !== undefined) {
       await tx.feeItem.deleteMany({ where: { invoiceId: id } })
     }
@@ -231,7 +234,8 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
     })
 
     return tx.feeInvoice.findUnique({ where: { id }, include: { items: true } })
-  })
+  }))
+  if (updated instanceof InvoiceChangedError) return errors.conflict(updated.message)
 
   return successResponse(updated, { message: nextStatus === 'CANCELLED' ? 'Invoice cancelled successfully' : 'Invoice updated successfully' })
 }
@@ -257,7 +261,8 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
   const closed = await closedMonthMessage('FeeInvoice', invoice)
   if (closed) return errors.monthLocked(closed)
 
-  await prisma.$transaction(async (tx) => {
+  const gone = await catchInvoiceChanged(() => retryTx(async (tx) => {
+    await lockUnchangedInvoice(tx, invoice)
     // Delete line items first
     await tx.feeItem.deleteMany({ where: { invoiceId: id } })
     // night hunt 7/12: rows that only point at this invoice by id used to stay behind — a one-time discount stayed «used»,
@@ -292,7 +297,8 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
         changes: { challanNumber: id },
       },
     })
-  })
+  }))
+  if (gone instanceof InvoiceChangedError) return errors.conflict(gone.message)
 
   return successResponse(null, { message: 'Invoice deleted successfully' })
 }

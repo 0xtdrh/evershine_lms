@@ -103,7 +103,7 @@ export async function removeAwaiting(groupId: string, studentId: string) {
   const r = await prisma.studentEnrollment.updateMany({ where: { studentId, classSectionId: groupId, status: 'AWAITING_PAYMENT' }, data: { status: 'WITHDRAWN', withdrawalReason: 'NOT_PAID' } })
   if (!r.count) return false
   const inv = await currentInvoice(studentId, groupId)
-  if (inv && Number(inv.paidAmount) === 0) await prisma.feeInvoice.update({ where: { id: inv.id }, data: { status: 'CANCELLED', notes: 'Did not pay to join the group · مادفعش علشان يدخل الجروب' } })
+  if (inv && Number(inv.paidAmount) === 0) await prisma.feeInvoice.updateMany({ where: { id: inv.id, paidAmount: 0 }, data: { status: 'CANCELLED', notes: 'Did not pay to join the group · مادفعش علشان يدخل الجروب' } })
   await prisma.courseBooking.updateMany({ where: { studentId, classSectionId: groupId, status: 'HOLD' }, data: { status: 'CANCELLED', reason: 'Removed by TechNova before paying · TechNova شالته قبل الدفع', holdUntil: null } })
   await notifySeatFreed(groupId).catch(() => null)
   return true

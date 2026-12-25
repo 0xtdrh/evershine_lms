@@ -7,6 +7,7 @@ import { canSeeStudent } from '@/lib/places/server'
 import { addStudentEnrollmentSchema } from '@/lib/validation/student'
 import { getActiveAcademicYear, assertAcademicYearEditable } from '@/lib/academic/engine'
 import { createYearEnrollmentForStudent } from '@/lib/academic/enrollment'
+import { enrollIfRoom } from '@/lib/groups/direct-enroll'
 import { enrollmentInclude } from '@/lib/students/enrollment-sync'
 import type { Role } from '@prisma/client'
 
@@ -96,13 +97,15 @@ export async function POST(
   })
   if (duplicate) return errors.conflict('Student is already enrolled in this section for this year')
 
-  const result = await createYearEnrollmentForStudent({
+  const added = await enrollIfRoom(parsed.data.classSectionId!, studentId, () => createYearEnrollmentForStudent({
     studentId,
     academicYearId: activeYear.id,
-    classSectionId: parsed.data.classSectionId,
-    rollNumber: parsed.data.rollNumber,
+    classSectionId: parsed.data.classSectionId!,
+    rollNumber: parsed.data.rollNumber!,
     deliveryMode: parsed.data.deliveryMode,
-  })
+  }))
+  if ('response' in added) return added.response
+  const result = added.value
 
   await prisma.auditLog.create({
     data: {

@@ -8617,6 +8617,42 @@ NB=$(M "SELECT COUNT(*) FROM Notification n JOIN User u ON u.id=n.userId WHERE u
 curl -s -X POST -H 'Content-Type: application/json' -H 'X-Forwarded-For: 10.0.229.1' -d '{"answers":{"contact":{"firstName":"Hana","lastName":"Form","phone":"01277788134"},"children":[{"firstName":"Omar","dob":"2017-03-04","gender":"MALE"}],"consent":true}}' $B/api/public/forms/$FPS >/dev/null
 check "S133: a new answer rings the partner's manager (no name / phone in the notice)" "$(M "SELECT CONCAT(COUNT(*)-$NB,'/',SUM(n.message LIKE '%01277788134%' OR n.title LIKE '%Hana%')) FROM Notification n JOIN User u ON u.id=n.userId WHERE u.partnerId='$PA134' AND n.type='PARTNER_FORM'")" "1/0"
 fi
+echo "== P27. SECURITY NIGHT 25/12: money at the same moment, another branch, salaries / phones / medical notes, seats"
+SGC=$(M "SELECT id FROM Campus WHERE id<>'$CAMPUS' AND isActive=1 ORDER BY (kind='BRANCH') DESC LIMIT 1")
+SGK=$(mkstu Secu 01055577801 Dad 01055577802); SGK2=$(mkstu Secub 01055577803 Dad 01055577804); SGK3=$(mkstu Secuc 01055577805 Dad 01055577806)
+mkgroup "E2E Security G" "$NLEVEL"; SGG=$(M "SELECT id FROM ClassSection WHERE className='E2E Security G' LIMIT 1")
+M "UPDATE ClassSection SET maxStudents=1 WHERE id='$SGG'"; M "UPDATE Student SET medicalNotes='E2E-asthma' WHERE id='$SGK'"
+AYS=$(M "SELECT id FROM AcademicYear WHERE isActive=1 LIMIT 1")
+sgenr() { curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST -H 'Content-Type: application/json' -d "{\"studentId\":\"$1\",\"classSectionId\":\"$SGG\",\"academicYearId\":\"$AYS\",\"rollNumber\":\"$2\"}" $B/api/student-enrollments; }
+sgenr $SGK 71 >/dev/null & SGA=$!; sgenr $SGK2 72 >/dev/null & SGB=$!; sgenr $SGK3 73 >/dev/null & SGD=$!; wait $SGA $SGB $SGD
+check "security: the older enrolment API keeps the seat limit (3 at once for 1 seat → 1)" "$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE classSectionId='$SGG' AND status IN ('ACTIVE','AWAITING_PAYMENT')")" "1"
+sginv() { api POST /api/fees "{\"studentId\":\"$SGK\",\"month\":\"$1\",\"academicYear\":\"2026-2027\",\"dueDate\":\"$(D 5)\",\"items\":[{\"description\":\"E2E security\",\"amount\":100}]}" | jq_ "d['data'].get('id') or d['data']['invoice']['id']"; }
+SGX=""; for i in 1 2 3; do
+  I=$(sginv "March 204$i"); api PATCH /api/fees/$I '{"discount":60}' >/dev/null & SGA=$!; pay $I 100 >/dev/null & SGB=$!; wait $SGA $SGB
+  SGX="$SGX$(M "SELECT paidAmount<=totalAmount AND paidAmount=(SELECT IFNULL(SUM(amount),0) FROM FeePayment WHERE invoiceId='$I' AND status='COMPLETED') FROM FeeInvoice WHERE id='$I'")"
+done
+check "security: an invoice edited while it is being paid never ends with more paid than its total (3 rounds)" "$SGX" "111"
+SGX=""; for i in 4 5 6; do
+  I=$(sginv "March 204$i"); M "UPDATE FeeInvoice SET proofStatus='PENDING', proofUrl='https://res.cloudinary.com/e2e/a.png', proofDeclaredAmount=100 WHERE id='$I'"
+  api POST /api/fees/$I/verify '{"action":"APPROVE","seenProofUrl":"https://res.cloudinary.com/e2e/a.png"}' > /tmp/sg1.$$ & SGA=$!; api POST /api/fees/$I/verify '{"action":"REJECT","remarks":"E2E"}' > /tmp/sg2.$$ & SGB=$!; wait $SGA $SGB
+  SGX="$SGX$(cat /tmp/sg1.$$ | jq_ "int(d['success'])")+$(cat /tmp/sg2.$$ | jq_ "int(d['success'])") "
+done; rm -f /tmp/sg1.$$ /tmp/sg2.$$
+check "security: a payment receipt approved and rejected at once is decided once (3 rounds)" "$(python -c "import sys;print(all(sum(map(int,x.split('+')))==1 for x in sys.argv[1].split()) and len(sys.argv[1].split())==3)" "$SGX")" "True"
+SGX=""; for i in 7 8 9; do
+  I=$(sginv "March 204$i"); pay $I 100 >/dev/null; M "UPDATE FeeInvoice SET classSectionId='$SGG' WHERE id='$I'"; PY=$(M "SELECT id FROM FeePayment WHERE invoiceId='$I'")
+  RF=sgrf$i$$; VD=sgvd$i$$; SGU=$(M "SELECT id FROM User WHERE email='$ACCE'")
+  M "INSERT INTO Refund (id, invoiceId, studentId, suggestedAmount, amount, method, requestedById, updatedAt) VALUES ('$RF','$I','$SGK',100,100,'WALLET','$SGU',NOW(3))"
+  M "INSERT INTO PaymentVoid (id, paymentId, invoiceId, studentId, amount, reason, requestedById) VALUES ('$VD','$PY','$I','$SGK',100,'E2E','$SGU')"
+  api PATCH /api/refunds/$RF '{"action":"approve"}' >/dev/null & SGA=$!; api PATCH /api/payment-voids/$VD '{"action":"approve"}' >/dev/null & SGB=$!; wait $SGA $SGB
+  SGX="$SGX$(M "SELECT ((SELECT status='APPROVED' FROM Refund WHERE id='$RF') + (SELECT status='APPROVED' FROM PaymentVoid WHERE id='$VD'))=1 AND (SELECT refundedAmount<=paidAmount FROM FeeInvoice WHERE id='$I')")"
+done
+check "security: a refund and a cancel of the same payment approved at once → the money goes back once (3 rounds)" "$SGX" "111"
+M "DELETE FROM LoginAttempt"; SGJ=$(mktemp); login_jar bm@e2e.local E2eSec12345 "$SGJ" 10.0.231.1 >/dev/null; SGT=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$SGT" 10.0.231.2 >/dev/null; SGF=$(mktemp); login_jar $ACCE E2eAcc12345 "$SGF" 10.0.231.3 >/dev/null; SGS=$(mktemp); login_jar sec@e2e.local E2eSec12345 "$SGS" 10.0.231.4 >/dev/null
+check "security: the salaries column of the instructors' export is only for who reads salaries" "$(curl -s -b "$SGT" $B/api/exports/teachers | grep -c '"salary"')/$(curl -s -b "$SGS" $B/api/exports/teachers | grep -c '"salary"')" "0/0"
+check "security: the student's log hides the medical note and the full phone from the front desk" "$(curl -s -b "$SGS" $B/api/students/$SGK/timeline | jq_ "d['success']")/$(curl -s -b "$SGS" $B/api/students/$SGK/timeline | grep -cE 'E2E-asthma|01055577802')" "True/0"
+check "security: a branch accountant cannot make late-fee rules for another branch or for all, and opens his expense ledger" "$(curl -s -b "$SGF" -X POST -H 'Content-Type: application/json' -d "{\"campusId\":\"$SGC\",\"penaltyType\":\"FIXED\",\"penaltyValue\":1}" $B/api/fee-penalties | jq_ "d['error']['code']")/$(curl -s -b "$SGF" -X POST -H 'Content-Type: application/json' -d '{"campusId":null,"penaltyType":"FIXED","penaltyValue":1}' $B/api/fee-penalties | jq_ "d['error']['code']")/$(curl -s -b "$SGF" $B/api/accountant/reports/expense-ledger | jq_ "d['success']")" "FORBIDDEN/FORBIDDEN/True"
+check "security: a branch manager's change log has nobody of the head office" "$(curl -s -b "$SGJ" "$B/api/audit-logs?limit=100" | jq_ "d['success']")/$(curl -s -b "$SGJ" "$B/api/audit-logs?limit=100" | grep -c "$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' ORDER BY createdAt LIMIT 1")")" "True/0"
+rm -f "$SGJ" "$SGT" "$SGF" "$SGS"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"
