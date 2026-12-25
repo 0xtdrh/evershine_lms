@@ -12,7 +12,7 @@ import { Check, ChevronDown, MapPin, Plus, Share2, Trash2, Users } from 'lucide-
 import { DuplicateHint } from '@/components/students/DuplicateHint'
 import { fetchApi } from '@/lib/api-client'
 import { L, dayName, useI18n } from '@/lib/i18n/client'
-import { commonGroup, dobFrom, hasSeat, payChoices, REASON_TEXT, seatsLeftText, type Card } from '@/lib/register/rules'
+import { commonGroup, dobFrom, hasSeat, payChoices, readyPick, REASON_TEXT, seatsLeftText, type Card } from '@/lib/register/rules'
 import { shareLink } from '@/lib/share-link'
 import { DayBand, isFull, type DayBandValue } from './DayBand'
 import { cityLabel } from '@/lib/places/egypt'
@@ -134,7 +134,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
       }))
       setPathOff(off)
       setSug(res)
-      setPick(res.map((r) => r.top[0] ?? null))
+      setPick(res.map((r) => readyPick(r.top, !!slug)))
       setStep(2)
       track(2)
     } catch (e) { setErr(bi((e as Error).message)) } finally { setBusy(false) }
@@ -298,7 +298,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             </label>
           )}
           {shared && (
-            <button type="button" aria-pressed={together} onClick={() => { setTogether(!together); if (together) setPick(sug.map((s) => s.top[0] ?? null)) }} className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 p-4 text-start shadow-sm ${together ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-white'}`}>
+            <button type="button" aria-pressed={together} onClick={() => { setTogether(!together); if (together) setPick(sug.map((s) => readyPick(s.top, !!slug))) }} className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 p-4 text-start shadow-sm ${together ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-white'}`}>
               {/* training note 6-ب (16/12): a clear card — ticked from the start when one group fits all the children */}
               <Users className="h-7 w-7 shrink-0 text-emerald-700" />
               <span className="flex-1 text-sm"><b className="text-base text-slate-900">{L('Together in one group', 'مع بعض في جروب واحد')}</b>
@@ -535,6 +535,7 @@ function CardView({ c, on, onPick }: { c: Card; on: boolean; onPick: () => void 
       )}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {c.reason && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">✓ {L(REASON_TEXT[c.reason].en, REASON_TEXT[c.reason].ar)}</span>}
+        {c.ageUnknown && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">{L('No age written for this course: ask us first', 'السن المناسب مش مكتوب، اسألنا قبل ما تحجز')}</span>}
         {!c.nextSession && !c.waiting && c.mode !== 'RECORDED' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{L('Start date: we will call you', 'ميعاد البداية: هنكلّمك')}</span>}
         {c.nextSession && !c.waiting && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{L('Starts', 'يبدأ')} {fmtDay(c.nextSession)}</span>}
         {full && <span className="rounded-full bg-slate-200 px-2 py-0.5 font-semibold text-slate-700">{L('Full', 'كامل')}</span>}
