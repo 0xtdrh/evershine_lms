@@ -43,11 +43,11 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
   return clash?.label ?? null
 }
 
-/** When one session of a group is on that day (null = it has none); a cancelled one still says its time. */
-export async function sessionTime(groupId: string, day: string): Promise<{ time: string; minutes: number | null; mode: Mode } | null> {
+/** When one session of a group is on that day (null = it has none); a cancelled one still says its time (`off`). */
+export async function sessionTime(groupId: string, day: string): Promise<{ time: string; minutes: number | null; mode: Mode; off: boolean } | null> {
   const [[g], minutes] = await Promise.all([occurrencesFor({ groupIds: [groupId] }, day, day, { pastCycle: true }), lengthsOn([groupId], new Date(`${day}T00:00:00Z`))])
   const o = g?.occurrences.find((x) => x.date === day && !!x.time)
-  return o ? { time: o.time, minutes: minutes.get(groupId) ?? null, mode: o.mode } : null
+  return o ? { time: o.time, minutes: minutes.get(groupId) ?? null, mode: o.mode, off: o.status === 'CANCELLED' } : null
 }
 
 export const busyText = (label: string) => `The instructor already has another session at this time (${label}) · المدرب عنده حصة تانية في نفس الوقت (${label})`

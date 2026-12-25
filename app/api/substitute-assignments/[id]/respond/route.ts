@@ -60,10 +60,12 @@ export async function POST(
 
   // S2626: he may have accepted another cover (or got a group) at that hour since he was asked; answered once only
   const day = assignment.date.toISOString().slice(0, 10), accept = parsed.data.decision === 'ACCEPT'
-  const at = accept ? await sessionTime(assignment.classSectionId, day) : null
   const busy = () => errorResponse('BUSY', INSTRUCTOR_BUSY, 409)
   const refused = await withCover(assignment.classSectionId, day, () => withInstructor(assignment.substituteTeacherId, async () => {
     if (accept && await prisma.substituteAssignment.count({ where: { classSectionId: assignment.classSectionId, date: assignment.date, status: 'CONFIRMED', id: { not: id } } })) return errorResponse('COVERED', 'Another instructor covers this session already · فيه مدرب تاني بيغطي الحصة دي خلاص', 409)
+    // S2707: the session as it is now: it may have been made longer, or moved away, since he was asked
+    const at = accept ? await sessionTime(assignment.classSectionId, day) : null
+    if (at?.off) return errorResponse('DAY_OFF', 'This session is not on that day any more · الحصة دي مابقتش في اليوم ده', 409)
     const clash = at && await busyOnDate(assignment.substituteTeacherId, day, { ...at, groupId: assignment.classSectionId })
     if (clash) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
     const done = await prisma.substituteAssignment.updateMany({ where: { id, status: 'PENDING_SUBSTITUTE_APPROVAL' }, data: { status: accept ? 'CONFIRMED' : 'DECLINED', respondedAt: new Date() } })

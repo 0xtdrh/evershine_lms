@@ -220,10 +220,11 @@ export async function assignSubstitute(user: Who, id: string, substituteId: stri
   const sub = await prisma.teacher.findUnique({ where: { id: substituteId }, select: { userId: true } })
   if (!sub) throw new OneToOneError('Instructor not found', 404)
   // S2634: the hour of that very session (it may have been moved, or be inside a temporary period), not the usual weekly one
-  const day = ymd(e.date), at = await sessionTime(g.id, day)
+  const day = ymd(e.date)
   await withCover(g.id, day, () => withInstructor(substituteId, async () => {
     const now = await openEvent(id)
     if (now.state !== 'OPEN' && now.state !== 'WAITING_SUB') throw new OneToOneError('This was already answered · ده اترد عليه', 409)
+    const at = await sessionTime(g.id, day)
     if (at && await busyOnDate(substituteId, day, { ...at, groupId: g.id })) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
     if (at && !(await worksAt(substituteId, { day, ...at, campusId: g.campusId }))) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
     await prisma.$transaction(async (tx) => {
