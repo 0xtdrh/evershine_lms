@@ -61,7 +61,7 @@ export default function OneToOneOffersPage() {
     <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
       <h1 className="flex items-center gap-2 text-xl font-bold"><UserCheck className="h-5 w-5 text-indigo-600" /> {L('One-to-One requests', 'طلبات One-to-One')}</h1>
       {isLoading && <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>}
-      {data && !data.length && <p className="py-10 text-center text-sm text-slate-500">{L('No requests waiting for you.', 'مفيش طلبات مستنياك.')}</p>}
+      {data && !data.length && <p className="py-10 text-center text-sm text-slate-500">{L('No requests waiting for you. A new one shows here and you get a notification.', 'مفيش طلبات مستنياك. أي طلب جديد هيظهر هنا ويوصلك إشعار.')}</p>}
       {(data ?? []).map((o) => (
         <Card key={o.id}><CardContent className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm">
           <div className="space-y-1">

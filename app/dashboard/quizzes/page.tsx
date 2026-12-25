@@ -181,7 +181,7 @@ export default function QuizzesPage() {
           <SelectContent>{(groups ?? []).map((g) => <SelectItem key={g.id} value={g.id}>{g.label} · {g.course} {g.level}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      {!groupId ? null : isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : !data.quizzes.length ? <p className="text-sm text-slate-500">{L("This group's curriculum has no quizzes.", 'منهج الجروب ده مفيهوش كويزات.')}</p> : data.quizzes.map((q) => (
+      {!groupId ? null : isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : !data.quizzes.length ? <p className="text-sm text-slate-500">{L("This group's curriculum has no quizzes. Choose another group above.", 'منهج الجروب ده مفيهوش كويزات. اختار جروب تاني من فوق.')}</p> : data.quizzes.map((q) => (
         <Card key={q.blockId}>
           <CardHeader className="pb-2">
             <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">

@@ -44,7 +44,7 @@ export function AnnouncementFeed({ compact }: { compact?: boolean }) {
 
   if (isLoading) return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{L('Loading…', 'بيحمّل…')}</p>
   const items = compact ? (data ?? []).filter((a) => a.requireAck && !a.ackAt) : data ?? []
-  if (!items.length) return compact ? null : <p className="py-8 text-center text-sm text-slate-500">{L('No announcements.', 'مفيش إعلانات.')}</p>
+  if (!items.length) return compact ? null : <p className="py-8 text-center text-sm text-slate-500">{L('No announcements now. A new one shows here and in the bell.', 'مفيش إعلانات دلوقتي. أي إعلان جديد هيظهر هنا وفي الجرس.')}</p>
   return (
     <div className="space-y-3">
       {items.map((a) => {

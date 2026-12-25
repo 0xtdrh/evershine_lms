@@ -79,7 +79,7 @@ export default function MySubstitutionsPage() {
           <div>
             <h2 className="text-sm font-semibold text-slate-700 mb-2">{L('Sessions I covered', 'الحصص اللي غطيتها')}</h2>
             {(!data || data.asSubstitute.length === 0) ? (
-              <p className="text-sm text-slate-400">{L('Nothing yet.', 'لسه مفيش.')}</p>
+              <p className="text-sm text-slate-400">{L('Nothing yet. A session you cover for a colleague shows here.', 'لسه مفيش. أي حصة تغطيها مكان زميلك هتظهر هنا.')}</p>
             ) : (
               <div className="space-y-2">
                 {data.asSubstitute.map((day) => (
@@ -119,7 +119,7 @@ export default function MySubstitutionsPage() {
           <div>
             <h2 className="text-sm font-semibold text-slate-700 mb-2">{L('My absence requests', 'طلبات غيابي')}</h2>
             {(!data || data.asAbsent.length === 0) ? (
-              <p className="text-sm text-slate-400">{L('Nothing yet.', 'لسه مفيش.')}</p>
+              <p className="text-sm text-slate-400">{L('None. To ask for a day off, open «My times and absence».', 'مفيش. لو هتغيب عن حصة، اطلب من «مواعيدي والغياب».')}</p>
             ) : (
               <div className="space-y-2">
                 {data.asAbsent.map((day) => (
