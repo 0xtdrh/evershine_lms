@@ -228,7 +228,8 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   for (const g of moved) await tellInstructors(g, null, handTeacherId, viewer.id) // S2582: the one who takes the groups hears which and when
   const covers = await releaseCovers(userId)
   await savePlannedEnd(userId, null, viewer.id)
-  return { userId, ...out, covers, inHands: await inHands(userId, me?.teacher?.id ?? null) }
+  const held = await inHands(userId, me?.teacher?.id ?? null)
+  return { userId, ...out, covers, held: { kits: held.kits.length, slips: held.slips.length } } // counts only: whoever stops accounts may not see salaries
 }
 
 /** S2678: the last working day is known in advance — write it; everything else happens by itself the morning after. */
@@ -267,12 +268,12 @@ export async function lastDaysDailyJob() {
     try {
       const r = await endService({ id: plan.byId, role: 'SUPER_ADMIN' } as Who, userId, v)
       ended++
-      const h = 'inHands' in r ? r.inHands : null
+      const h = 'held' in r ? r.held : null
       const lost = !!plan.handTo && !receiver?.isActive
       await notifyUsers(bosses, 'STAFF_FILE', {
         title: 'Service ended', titleAr: 'خدمة موظف انتهت', relatedId: userId,
-        message: `${who}: ${plan.lastDay}. Kits: ${h?.kits.length ?? 0}, unpaid slips: ${h?.slips.length ?? 0}.${lost ? ' The person to take over has left: hand the work to someone.' : ''}`,
-        messageAr: `${who}: آخر يوم ${plan.lastDay}. كيتات معاه: ${h?.kits.length ?? 0}، قسايم لسه: ${h?.slips.length ?? 0}.${lost ? ' اللي كان هيستلم ساب الشغل: سلّم شغله لحد.' : ''}`,
+        message: `${who}: ${plan.lastDay}. Kits: ${h?.kits ?? 0}, unpaid slips: ${h?.slips ?? 0}.${lost ? ' The person to take over has left: hand the work to someone.' : ''}`,
+        messageAr: `${who}: آخر يوم ${plan.lastDay}. كيتات معاه: ${h?.kits ?? 0}، قسايم لسه: ${h?.slips ?? 0}.${lost ? ' اللي كان هيستلم ساب الشغل: سلّم شغله لحد.' : ''}`,
       })
     } catch (e) {
       failed++
