@@ -17,7 +17,7 @@ vi.mock('@/lib/prisma', () => {
 })
 
 import { ALIVE_MS, rowKey, seal, unseal, withMark, withOnce as once, type Replay } from '@/lib/http/once'
-import { ENDED_HEADER, goodKey, KEY_LIFE_MS, KEEP_DAYS, newRequestKey, ONCE_HEADER, pressEnded, withoutSecrets } from '@/lib/http/once-rules'
+import { ENDED_HEADER, goodKey, KEY_LIFE_MS, KEEP_DAYS, newRequestKey, ONCE_HEADER, ONCE_ROUTES, pressEnded, savesOnce, withoutSecrets } from '@/lib/http/once-rules'
 
 const rows = h.rows as Map<string, Row>
 const may = vi.fn((_: Replay) => h.may)
@@ -26,6 +26,16 @@ const K = 'a'.repeat(32), K2 = 'b'.repeat(32)
 const req = (key: string | null, body = '{"amount":50}', path = '/api/fees/i1/payments') => new NextRequest(`http://localhost${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { [ONCE_HEADER]: key } : {}) }, body })
 const ok = (n: number) => Response.json({ success: true, data: { id: `pay${n}`, notPaid: 0, setupToken: 'x' } }, { status: 201 })
 const code = async (r: Response) => (await r.json()).error?.code
+
+describe('the list of protected addresses the browser knows', () => {
+  it('is the routes with withOnce(), all of them and no other', async () => {
+    const { readdirSync, readFileSync } = await import('fs')
+    const found = (readdirSync('app/api', { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/')).filter((f) => f.endsWith('route.ts') && readFileSync(`app/api/${f}`, 'utf8').includes('export const POST = withOnce('))
+      .map((f) => `/api/${f.replace(/\/route\.ts$/, '')}`.replace(/\[[^\]]+\]/g, '[id]'))
+    expect(found.sort()).toEqual([...ONCE_ROUTES].sort())
+    expect(savesOnce('/api/fees/i1/pay?x=1')).toBe(true); expect(savesOnce('/api/fees/i1/pay/x')).toBe(false); expect(savesOnce('/api/students')).toBe(false)
+  })
+})
 
 describe('withOnce', () => {
   let saved = 0
@@ -57,6 +67,11 @@ describe('withOnce', () => {
     expect(s).not.toContain('gift'); expect(unseal(K, s)).toBe('{"link":"/e/gift/abc هدية"}')
     expect(() => unseal(K2, s)).toThrow(); expect(() => unseal(rowKey(K), s)).toThrow()
     expect(seal(K, 'x')).not.toBe(seal(K, 'x'))
+  })
+  it('a saved answer that cannot be opened: «look at the list first», the press ends, nothing is saved again', async () => {
+    await pay(req(K)); rows.get(rowKey(K))!.answer = 'AAAA'
+    const r = await pay(req(K))
+    expect(r.status).toBe(409); expect(r.headers.get('x-request-ended')).toBe('1'); expect(await code(r)).toBe('REQUEST_NOT_FINISHED'); expect(saved).toBe(1)
   })
   it('rights are asked again before a saved answer is given; capital letters make another key', async () => {
     await pay(req(K)); expect(may).not.toHaveBeenCalled()

@@ -59,6 +59,8 @@ export interface GroupForCalendar {
   modeOverrides?: Record<string, Mode>
   /** 1-ج: temporary periods (Ramadan) */
   periods?: PeriodTimes[]
+  /** S2631: also the weekly sessions after this cycle's last one (no number): the group goes on, so its instructor is not free then */
+  pastCycle?: boolean
 }
 
 export interface Occurrence {
@@ -153,8 +155,8 @@ export function buildOccurrences(g: GroupForCalendar, from: string, to: string, 
         continue
       }
       const n = projected.get(`${d}|${s.time}`)
-      if (n === undefined) continue // after the cycle's last session
-      out.push({ ...base, date: d, time: s.time, status: g.cycleStart ? 'SCHEDULED' : 'NOT_STARTED', sessionNumber: n, isLastOfCycle: n === per, mode, ...(s.extra && { isExtra: true }) })
+      if (n === undefined && !g.pastCycle) continue // after the cycle's last session
+      out.push({ ...base, date: d, time: s.time, status: g.cycleStart ? 'SCHEDULED' : 'NOT_STARTED', sessionNumber: n ?? null, isLastOfCycle: n === per, mode, ...(s.extra && { isExtra: true }) })
     }
   }
   return out

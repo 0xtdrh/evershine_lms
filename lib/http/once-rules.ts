@@ -14,6 +14,32 @@ export const STILL_RUNNING = 'REQUEST_RUNNING'
 export const NOT_FINISHED = 'REQUEST_NOT_FINISHED'
 export const KEY_MISMATCH = 'REQUEST_KEY_MISMATCH'
 
+/**
+ * The routes with withOnce(), for the browser: only there may it say «press again, it will not be saved twice».
+ * tests/request-once.test.ts compares this list with the routes themselves.
+ */
+export const ONCE_ROUTES = [
+  '/api/accountant/expenses', '/api/accountant/fees/invoices/[id]/payments', '/api/daily/subscribe', '/api/events/[id]/bookings', '/api/events/[id]/host/payments',
+  '/api/family-invoice/pay', '/api/fees/[id]/pay', '/api/fees/[id]/pay-from-wallet', '/api/fees/[id]/payments', '/api/groups/[id]/pay-adjustments',
+  '/api/guardian-portal/events', '/api/guardian-portal/events/passes', '/api/guardian-portal/family/book', '/api/guardian-portal/invoices/[id]/pay-from-wallet',
+  '/api/guardian-portal/one-to-one', '/api/guardian-portal/recorded', '/api/guardian-portal/wallet/transfer', '/api/one-to-one', '/api/one-to-one/[id]/renew',
+  '/api/partner-statements/[id]/payments', '/api/recorded', '/api/recorded/[id]/renew', '/api/refunds', '/api/students/[id]/wallet/transfer',
+  '/api/teacher-portal/one-to-one-offers/[id]', '/api/treasury/transfers', '/api/wallet/topups',
+]
+const ONCE_PATHS = ONCE_ROUTES.map((r) => new RegExp(`^${r.replace(/\[id\]/g, '[^/]+')}$`))
+export const savesOnce = (endpoint: string) => { const path = endpoint.split('?')[0]; return ONCE_PATHS.some((p) => p.test(path)) }
+
+/** No answer came, or the server stopped in the middle: nobody knows yet. Pressing again is safe, starting over is not. */
+export const MAYBE_SAVED = {
+  en: 'No answer came back, so we do not know yet if it was saved. Stay on this page, change nothing and press again: it will not be saved twice. If you left the page, look at the list first.',
+  ar: 'الرد ماوصلش، فلسه مش عارفين اتسجّلت ولا لأ. خليك في الصفحة، ماتغيّرش حاجة، ودوس تاني: مش هتتسجّل مرتين. لو خرجت من الصفحة، بص على القايمة الأول.',
+}
+/** She corrected the amount and pressed: that is a new one, and the try before it may be saved too. */
+export const OTHER_TRY = {
+  en: ['Look at the list: there may be two', (when: string) => `A try before this one, with other details (${when}), never got its answer, so it may be saved too.`],
+  ar: ['بص على القايمة: ممكن يكونوا اتنين', (when: string) => `فيه محاولة قبلها ببيانات تانية (${when}) ردها ماوصلش، فممكن تكون اتسجّلت هي كمان.`],
+} as const
+
 /** Random, also on a page without https (crypto.randomUUID is not there). */
 export function newRequestKey(): string {
   const b = crypto.getRandomValues(new Uint8Array(16))

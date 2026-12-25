@@ -5678,7 +5678,11 @@ if [ -n "${BGU:-}" ]; then
   M "INSERT INTO FamilyMember (id, guardianId, firstName, lastName, dateOfBirth, gender, createdAt, updatedAt) VALUES ('$NSM', '$BGU', 'جيمو', 'تجربة', '2018-03-01', 'MALE', NOW(), NOW())" >/dev/null
   check "N3: selling off = no public puzzle and no free week; the child in a course is free (refused); the parent sees his children; staff cannot open the family side" "$(curl -s $B/api/public/daily | jq_ "d['data']")/$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"memberId\":\"$NSM\"}" | jq_ "d['error']['code']")/$(bpapi GET /api/daily/subscribe | jq_ "str(any(k['memberId']=='$NSM' for k in d['data']['kids']))")/$(api GET /api/daily/subscribe | jq_ "d['success']")" "None/NOT_SOLD/True/False"
   api PUT /api/daily/sales '{"on":true,"trialDays":7,"prices":{"M1":120,"M3":0,"Y1":0},"siblingPct":25}' >/dev/null
-  NST=$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"memberId\":\"$NSM\"}")
+  # S2627 / S2628: father and mother press at the same moment, on a child who is not a student yet
+  NT1=$(mktemp); NT2=$(mktemp)
+  bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"memberId\":\"$NSM\"}" > "$NT1" & NP1=$!; bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"memberId\":\"$NSM\"}" > "$NT2" & NP2=$!; wait $NP1 $NP2
+  NST=$(cat "$NT1"); grep -q '"toDay"' "$NT1" || NST=$(cat "$NT2")
+  check "S2627 / S2628: two parents start the free week at the same moment: one week, the other is told it was used, no error" "$(M "SELECT COUNT(*) FROM DailySub d JOIN FamilyMember f ON f.studentId=d.studentId WHERE f.id='$NSM' AND d.kind='TRIAL'")/$(cat "$NT1" "$NT2" | grep -o 'TRIAL_USED' | wc -l | tr -d ' ')" "1/1"
   NSS=$(echo "$NST" | jq_ "d['data']['studentId']")
   check "N3: the free week makes the child a student (online, no group) for 7 days; a second free week is refused; he may play now; the CRM knows" "$([ -n "$NSS" ] && echo ok)/$(echo "$NST" | jq_ "d['data']['toDay']>d['data']['fromDay']")/$(bpapi POST /api/daily/subscribe "{\"act\":\"trial\",\"studentId\":\"$NSS\"}" | jq_ "d['error']['code']")/$(bpapi GET "/api/daily?studentId=$NSS&day=1" | jq_ "str(d['data']['allowed'])")/$(M "SELECT COUNT(*)>0 FROM CrmContact WHERE guardianId='$BGU'")" "ok/True/TRIAL_USED/True/1"
   M "UPDATE DailySub SET toDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 3 DAY),'%Y-%m-%d'), fromDay=DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 9 DAY),'%Y-%m-%d') WHERE studentId='$NSS'" >/dev/null

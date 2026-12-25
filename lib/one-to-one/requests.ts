@@ -16,6 +16,7 @@ import { notifyFamilies, notifyUsers, usersWithPermission } from '@/lib/notifica
 import { ageOn, cairoYmd } from '@/lib/dates/cairo'
 import { OneToOneError, areSiblings, createOneToOne, instructorsFor, listPrices, pickRooms, type SlotInput } from './engine'
 import { pickPrice, type Plan } from './rules'
+import { withInstructor } from '@/lib/teachers/instructor-lock'
 import { nextCandidate, type OneToOneSettings } from './request-rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
@@ -199,7 +200,7 @@ async function advance(id: string, settings?: OneToOneSettings) {
 /** Book it with this instructor and tell the family. */
 type FinishOpts = { force?: boolean; teacherRate?: number | null; /** the instructor's own answer: the offer must still be his */ own?: boolean }
 async function finish(id: string, teacherId: string, actorId: string, opts: FinishOpts = {}) {
-  return withNamedLock(`tn-o2o-t:${teacherId}`, () => holding(id, () => finishOnce(id, teacherId, actorId, opts)), busy, 20)
+  return withInstructor(teacherId, () => holding(id, () => finishOnce(id, teacherId, actorId, opts)), busy)
 }
 
 async function finishOnce(id: string, teacherId: string, actorId: string, opts: FinishOpts = {}) {

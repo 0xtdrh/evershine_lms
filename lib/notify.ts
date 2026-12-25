@@ -18,6 +18,7 @@ import { browserLang, localizeMessage } from './i18n/api-messages'
 
 const BASE_DURATION = 4500   // ms — long enough to read, short enough to not block
 const ERROR_DURATION = 7000  // ms — errors need more time to be read
+const LONG_ERROR_DURATION = 15_000 // «was it saved? what now?» is two or three sentences
 const LOADING_DURATION = Infinity // dismiss manually
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -91,7 +92,7 @@ export const notify = {
     const shown = inScreenLanguage(title) ?? title
     const rest = {
       description: inScreenLanguage(options.description),
-      duration: options.duration ?? ERROR_DURATION,
+      duration: options.duration ?? (shown.length + (options.description?.length ?? 0) > 110 ? LONG_ERROR_DURATION : ERROR_DURATION),
       action: getActionOption(options.action),
       cancel: getCancelOption(options.cancel),
     }

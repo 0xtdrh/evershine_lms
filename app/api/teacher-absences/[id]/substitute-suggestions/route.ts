@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherSessionsOnDate } from '@/lib/teachers/schedule'
+import { busyOnDate } from '@/lib/teachers/busy-on-date'
 import { teacherFreeFor } from '@/lib/teachers/availability'
 import type { Role } from '@prisma/client'
 
@@ -70,6 +71,8 @@ export async function GET(
       if (hasConflict) continue
       // a02 batch 4: only instructors whose working hours cover it and who have nothing overlapping then
       if (group && !(await teacherFreeFor(tid, { dayOfWeek: absence.date.getUTCDay(), time: affected.time, campusId: group.campusId }))) continue
+      // S2626: nor a cover or a moved session at that hour that day
+      if (await busyOnDate(tid, absence.date.toISOString().slice(0, 10), { time: affected.time, groupId: affected.classSectionId })) continue
       const teacher = await prisma.teacher.findUnique({ where: { id: tid }, select: { id: true, firstName: true, lastName: true, isActive: true, partnerId: true } })
       if (!teacher?.isActive) continue
       // schools part و: a body's own instructor covers only her body's groups

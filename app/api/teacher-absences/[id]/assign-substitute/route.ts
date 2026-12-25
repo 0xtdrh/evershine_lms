@@ -9,7 +9,9 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { errors, createdResponse } from '@/lib/api-response'
+import { errorResponse, errors, createdResponse } from '@/lib/api-response'
+import { busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
+import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { canSeeTeacher } from '@/lib/places/server'
 import { getSessionNumberForDate } from '@/lib/teachers/schedule'
@@ -72,16 +74,26 @@ export async function POST(
     if (refusal) return errors.conflict(refusal)
   }
 
-  const assignment = await prisma.substituteAssignment.create({
-    data: {
-      teacherAbsenceId: id,
-      classSectionId: parsed.data.classSectionId,
-      date: absence.date,
-      originalTeacherId: absence.teacherId,
-      substituteTeacherId: parsed.data.substituteTeacherId,
-      assignedBy: session.user.id,
-    },
-  })
+  // S2626: not somebody who teaches (or covers) at that hour that day; one request at a time for a session
+  const day = absence.date.toISOString().slice(0, 10), at = await sessionTime(parsed.data.classSectionId, day)
+  const busy = () => errorResponse('BUSY', INSTRUCTOR_BUSY, 409)
+  const made = await withCover(parsed.data.classSectionId, day, () => withInstructor(substitute.id, async () => {
+    if (await prisma.substituteAssignment.count({ where: { classSectionId: parsed.data.classSectionId, date: absence.date, status: { not: 'DECLINED' } } })) return errors.conflict('This session already has a substitute assigned or pending')
+    const clash = at && await busyOnDate(substitute.id, day, { ...at, groupId: parsed.data.classSectionId })
+    if (clash) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
+    return prisma.substituteAssignment.create({
+      data: {
+        teacherAbsenceId: id,
+        classSectionId: parsed.data.classSectionId,
+        date: absence.date,
+        originalTeacherId: absence.teacherId,
+        substituteTeacherId: parsed.data.substituteTeacherId,
+        assignedBy: session.user.id,
+      },
+    })
+  }, busy), busy)
+  if (made instanceof Response) return made
+  const assignment = made
 
   try {
     const dateStr = absence.date.toISOString().slice(0, 10)
