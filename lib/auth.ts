@@ -37,7 +37,7 @@ import { authConfig } from '@/lib/auth.config'
 import { ensurePermissionOverrides } from '@/lib/rbac-overrides'
 import { beginPermissionContext, fillPermissionContext } from '@/lib/permission-context'
 import { isDefaultPortalPassword, resolveLoginEmail } from '@/lib/portal-login'
-import { accountKey, clearLoginFailures, clientIp, isLoginLocked, recordLoginFailure } from '@/lib/login-throttle'
+import { accountKey, clearLoginFailures, clientIp, dropLoginTry, isLoginLocked, openLoginTry, recordLoginFailure } from '@/lib/login-throttle'
 import { guardSession, markSignedOut } from '@/lib/session-guard'
 
 /** Shown on the login page as ?code=default_password */
@@ -121,10 +121,12 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         const key = accountKey(email ?? identifier)
         const ip = clientIp(request as Request | undefined)
         if (await isLoginLocked(key, ip)) throw new TooManyAttemptsSignin()
+        const opened = await openLoginTry(key, ip) // S2640: counted before the password is looked at
+        if (!opened) throw new TooManyAttemptsSignin()
 
         if (!email) {
           await spendPasswordTime(password)
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           return null
         }
 
@@ -148,7 +150,7 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         // Throwing would trigger a 500; returning null triggers a 401.
         if (!user) {
           await spendPasswordTime(password)
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           return null
         }
 
@@ -156,12 +158,12 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         // @node-rs/argon2 verifies Argon2id hashes (preferred) and Argon2i/d; bcrypt hashes from old data are still read.
         const passwordValid = await passwordMatches(user.passwordHash, password)
         if (!user.isActive) {
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           if (passwordValid) throw new AccountStoppedSignin()
           return null
         }
         if (!passwordValid) {
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           return null
         }
 
@@ -170,9 +172,9 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         const need = await signInNeed(user.id, String(user.role))
         if (need === 'CODE') {
           const otp = String((credentials as { otp?: unknown } | undefined)?.otp ?? '').trim()
-          if (!otp) throw new OtpRequiredSignin()
+          if (!otp) { await dropLoginTry(opened.id); throw new OtpRequiredSignin() }
           if (!(await checkSignInCode(user.id, otp))) {
-            await recordLoginFailure(key, ip)
+            await recordLoginFailure(key, ip, opened.id)
             throw new OtpInvalidSignin()
           }
         }

@@ -84,9 +84,42 @@ export async function isLoginLocked(identifier: string, ip: string): Promise<boo
   }
 }
 
-export async function recordLoginFailure(identifier: string, ip: string): Promise<void> {
+/** One device may have this many tries open at the same moment on DIFFERENT accounts (a school computer room). */
+export const MAX_OPEN_PER_IP = 30
+
+/**
+ * S2640: call it BEFORE the password is checked. The try is written as a failure first and counted after, so guesses sent
+ * at the same moment count each other (they all passed isLoginLocked, then 12 passwords were tried on a limit of 5).
+ * null = one too many, do not check the password. A right sign-in clears the rows (clearLoginFailures).
+ */
+export async function openLoginTry(identifier: string, ip: string): Promise<{ id: string | null } | null> {
   try {
-    await prisma.loginAttempt.create({ data: { identifier, ip } })
+    const { id } = await prisma.loginAttempt.create({ data: { identifier, ip }, select: { id: true } })
+    const createdAt = { gte: new Date(Date.now() - LOCK_MS) }
+    const [device, account, all] = await Promise.all([
+      prisma.loginAttempt.count({ where: { identifier, ip, createdAt } }),
+      prisma.loginAttempt.count({ where: { identifier, createdAt } }),
+      ip === 'unknown' ? 0 : prisma.loginAttempt.count({ where: { ip, createdAt } }),
+    ])
+    if (device <= MAX_FAILS_PER_DEVICE && account <= MAX_FAILS_PER_ACCOUNT && all <= MAX_OPEN_PER_IP) return { id }
+    await dropLoginTry(id)
+    return null
+  } catch (err) {
+    console.error('[LOGIN_THROTTLE_OPEN]', err)
+    return { id: null }
+  }
+}
+
+/** The try was not a wrong one (the password was right, only the app code is still missing). */
+export async function dropLoginTry(id: string | null): Promise<void> {
+  if (!id) return
+  try { await prisma.loginAttempt.deleteMany({ where: { id } }) } catch (err) { console.error('[LOGIN_THROTTLE_DROP]', err) }
+}
+
+/** A wrong sign-in. `tryId` = its row from openLoginTry (already counted); without it a row is written now. */
+export async function recordLoginFailure(identifier: string, ip: string, tryId: string | null = null): Promise<void> {
+  try {
+    if (!tryId) await prisma.loginAttempt.create({ data: { identifier, ip } })
     // S657: the failure that locks the WHOLE account (many devices) tells the Super Admins — once (exactly the 15th)
     const all = await prisma.loginAttempt.findMany({ where: { identifier, createdAt: { gte: new Date(Date.now() - LOCK_MS) } }, select: { id: true }, take: MAX_FAILS_PER_ACCOUNT + 1 })
     if (all.length === MAX_FAILS_PER_ACCOUNT) {
