@@ -210,12 +210,12 @@ export async function saveAreas(userId: string, raw: unknown): Promise<string[]>
 }
 
 // ── the orderly ending ───────────────────────────────────────────────────────
-/** S2511: sessions held at the partner's places after the latest statement that covers the place. A partner with no deal is never billed. */
+/** S2511: sessions held at the partner's places after the latest statement that covers the place (a cancelled one billed nothing). A partner with no deal is never billed. */
 async function unbilledSessions(partnerId: string, places: string[]): Promise<number> {
   if (!places.length) return 0
   const [deals, statements, groups] = await Promise.all([
     prisma.partnerDeal.findMany({ where: { partnerId, isActive: true }, select: { validFrom: true } }),
-    prisma.partnerStatement.findMany({ where: { partnerId }, select: { campusId: true, periodTo: true } }),
+    prisma.partnerStatement.findMany({ where: { partnerId, status: { not: 'CANCELLED' } }, select: { campusId: true, periodTo: true } }),
     prisma.classSection.findMany({ where: { campusId: { in: places } }, select: { id: true, campusId: true } }),
   ])
   if (!deals.length || !groups.length) return 0

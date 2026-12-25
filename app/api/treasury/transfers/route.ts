@@ -7,6 +7,7 @@ import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { treasuryError, treasuryUser } from '@/lib/treasury/http'
 import { createTransfer, listTransfers } from '@/lib/treasury/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 import { realDay } from '@/lib/validation/day'
 
 export const dynamic = 'force-dynamic'
@@ -28,4 +29,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_))

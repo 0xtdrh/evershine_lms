@@ -12,6 +12,7 @@ import { bookSchema } from '@/lib/bookings/rules'
 import { book, bookingOptions } from '@/lib/bookings/engine'
 import { bookingError } from '@/lib/bookings/http'
 import { prisma } from '@/lib/prisma'
+import { withOnce } from '@/lib/http/once'
 
 async function guardianRow(id: string) {
   return prisma.guardian.findUnique({ where: { id }, select: { id: true, userId: true, firstName: true, lastName: true, phoneNumber: true, city: true, partnerId: true } })
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function POST_(request: NextRequest) {
   const f = await familySession()
   if (f.error) return f.error
   const limited = await rateLimit(`booking:${f.session.user.id}`, 20, HOUR)
@@ -52,3 +53,4 @@ export async function POST(request: NextRequest) {
     return bookingError(e)
   }
 }
+export const POST = withOnce(POST_)

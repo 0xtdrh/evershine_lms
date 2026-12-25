@@ -5551,7 +5551,7 @@ BB1=$(echo "$BBL" | jq_ "d['data'][0]['studentId']")
 check "bulk WhatsApp: a password in the message or an unknown placeholder is refused" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"your password is 1234\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")/$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"Hello {name} there\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")" "BAD_TEXT/BAD_TEXT"
 BBS=$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\",\"not-in-the-list\"]}")
 check "bulk WhatsApp: only the ticked families of the list get it — in the app + a contact-log line each" "$(echo "$BBS" | jq_ "d['data']['families']")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")/$(if [ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ]; then M "SELECT COUNT(*)>0 FROM Notification WHERE type='BULK_MESSAGE' AND message LIKE 'e2e bulk hello%'"; else echo 1; fi)" "1/1/1"
-check "S2516: the same message pressed again within the hour is not sent twice (still one log line)" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\"]}" | jq_ "(d['data']['already'], d['data']['delivered'])")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")" "(1, 0)/1"
+check "S2516: the same message pressed again within the hour is not sent twice (still one log line)" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\"]}" | jq_ "(d['data']['already'], d['data']['delivered'])")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")" "$([ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ] && echo "(1, 0)/1" || echo "(0, 0)/1")"
 check "SB07: every group in the picker has a name (it was empty)" "$(api GET '/api/groups?status=ACTIVE&kind=ALL&limit=300' | jq_ "all((g.get('label') or '').strip() for g in (d['data'] if isinstance(d['data'],list) else d['data']['data']))")" "True"
 check "bulk WhatsApp: late invoices + absent today + waiting list lists open; a parent / an instructor cannot" "$(api GET '/api/bulk-messages?kind=LATE_INVOICES' | jq_ "any(r['studentId']=='$BSTU' or True for r in d['data']) and d['success']")/$(api GET '/api/bulk-messages?kind=ABSENT_TODAY' | jq_ "d['success']")/$(api GET '/api/bulk-messages?kind=WAITING_LIST' | jq_ "d['success']")/$(bpapi GET "/api/bulk-messages?kind=GROUP&groupId=$BGRP" | jq_ "d['success']")/$(curl -s -b "$BTJ" "$B/api/bulk-messages?kind=LATE_INVOICES" | jq_ "d['success']")" "True/True/True/False/False"
 # S347 (fix batch 22/12): the students ticked on the students list -> one list; nothing chosen = refused; another branch's student is left out
@@ -8765,6 +8765,29 @@ api PUT /api/albums/settings '{"on":true}' >/dev/null
 check "P25: the new pages open for the management" "$(for u in schools/board incidents session-photos; do curl -s -o /dev/null -w '%{http_code},' -b "$JAR" $B/dashboard/$u; done)" "200,200,200,"
 rm -f "$TJ25" "$FJ25" "$MJ25"
 fi
+echo "== P26. NIGHT 25/12: one press = one save (request keys)"
+K26=$(mkstu Oncekid 01066626001 Mum 01066626002)
+inv26() { api POST /api/fees "{\"studentId\":\"$K26\",\"month\":\"$1\",\"academicYear\":\"2026-2027\",\"dueDate\":\"$(D 5)\",\"items\":[{\"description\":\"E2E once\",\"amount\":300}]}" | jq_ "d['data'].get('id') or d['data']['invoice']['id']"; }
+key26() { curl -s ${4:+-H "X-Forwarded-For: $4"} -b "${5:-$JAR}" -X POST -H 'Content-Type: application/json' -H "x-request-key: $1" -d "$3" "$B$2"; } # key path body
+ec26() { jq_ "(d.get('error') or {}).get('code') or 'OK'"; }
+n26() { M "SELECT CONCAT(COUNT(*),'/',CAST(IFNULL(SUM(amount),0) AS SIGNED)) FROM FeePayment WHERE invoiceId='$1' AND status='COMPLETED'"; }
+I26=$(inv26 "May 2041"); P26B='{"amount":50,"paymentMethod":"Cash"}'
+key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" >/d/tn-e2e-once1.txt & W26A=$!; key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" >/d/tn-e2e-once2.txt & W26B=$!; wait $W26A $W26B
+check "one press = one save: the same key twice at the same moment is ONE payment, both get the same receipt" "$(n26 $I26)/$([ -n "$(jq_ "d['data']['receiptNumber']" </d/tn-e2e-once1.txt)" ] && [ "$(jq_ "d['data']['receiptNumber']" </d/tn-e2e-once1.txt)" = "$(jq_ "d['data']['receiptNumber']" </d/tn-e2e-once2.txt)" ] && echo same)" "1/50/same"
+key26 e2e-once-0000000000000002 /api/fees/$I26/payments "$P26B" >/dev/null; key26 e2e-once-0000000000000003 /api/fees/$I26/payments "$P26B" >/dev/null
+check "two equal payments with two keys are two payments" "$(n26 $I26)" "3/150"
+check "the same key with another amount, invoice or person is refused and saves nothing" "$(key26 e2e-once-0000000000000001 /api/fees/$I26/payments '{"amount":60,"paymentMethod":"Cash"}' | ec26)/$(key26 e2e-once-0000000000000001 /api/fees/x/payments "$P26B" | ec26)/$(key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" "" "$SECJ" | ec26)/$(n26 $I26)" "REQUEST_KEY_MISMATCH/REQUEST_KEY_MISMATCH/REQUEST_KEY_MISMATCH/3/150"
+check "a refused press is not kept: the same key with the same body is tried again" "$(key26 e2e-once-0000000000000004 /api/fees/$I26/payments '{"amount":5000,"paymentMethod":"Cash"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM RequestOnce WHERE \`key\`='e2e-once-0000000000000004'")" "False/0"
+M "UPDATE RequestOnce SET status='RUNNING', answer=NULL, createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 10 MINUTE) WHERE \`key\`='e2e-once-0000000000000003'"
+check "a first press that died in the middle: a clear answer, never a silent second save" "$(key26 e2e-once-0000000000000003 /api/fees/$I26/payments "$P26B" | ec26)/$(n26 $I26)" "REQUEST_NOT_FINISHED/3/150"
+X26="{\"title\":\"E2E once expense\",\"amount\":7,\"category\":\"UTILITIES\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\"}"
+key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key26 e2e-once-0000000000000006 /api/accountant/expenses "$X26" >/dev/null
+T26="{\"studentId\":\"$K26\",\"amount\":300,\"method\":\"Cash\"}"; I26W=$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")
+key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null; key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null
+check "an expense and a wallet top-up sent again are saved once; an equal expense on purpose is saved" "$(M "SELECT COUNT(*) FROM Expense WHERE title='E2E once expense' AND isDeleted=0")/$(M "SELECT COUNT(*)-$I26W FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")" "2/1"
+M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`='e2e-once-0000000000000001'"
+curl -s -o /dev/null -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily
+check "the daily job deletes answers older than two days, and only those" "$(M "SELECT CONCAT(SUM(\`key\`='e2e-once-0000000000000001'),'/',SUM(\`key\`='e2e-once-0000000000000002')) FROM RequestOnce")" "0/1"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

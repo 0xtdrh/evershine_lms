@@ -13,6 +13,7 @@ import { errors, createdResponse } from '@/lib/api-response'
 import { recordPaymentSchema } from '@/lib/validation/accountant-fee'
 import { paymentErrorResponse, recordPayment } from '@/lib/fees/record-payment'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 async function POST_(request: NextRequest, { params }: { params: Promise<{ invoiceId: string }> }) {
   const session = await auth()
@@ -56,4 +57,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ invoi
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_))

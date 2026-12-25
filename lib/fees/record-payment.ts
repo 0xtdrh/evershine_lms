@@ -22,7 +22,6 @@ import { isActivePaymentMethod } from '@/lib/fees/payment-settings'
 import { errorResponse, errors } from '@/lib/api-response'
 import { createApprovedTopUp } from '@/lib/wallet/numbers'
 import { afterPaymentRecorded } from '@/lib/fees/receipt'
-import { repeatedSince } from '@/lib/http/repeat'
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
 
 export type PaymentSource = 'STAFF' | 'PROOF' | 'ONLINE' | 'WALLET'
@@ -87,12 +86,6 @@ export async function recordPayment(input: RecordPaymentInput): Promise<RecordPa
     },
   })
   if (!invoice) return { ok: false, code: 'NOT_FOUND', message: 'Invoice not found' }
-  // the answer of the same payment was lost with the internet: give it again instead of recording the money twice
-  const since = input.source === 'STAFF' ? await repeatedSince() : null
-  if (since) {
-    const done = await prisma.feePayment.findFirst({ where: { invoiceId: invoice.id, receivedBy: input.receivedBy, source: 'STAFF', status: 'COMPLETED', paymentMethod: input.method, createdAt: { gte: since }, ...(input.amount !== undefined && { amount: round2(input.amount) }) }, orderBy: { createdAt: 'desc' } })
-    if (done) return { ok: true, payment: done, receiptNumber: done.receiptNumber!, invoiceStatus: invoice.status, amount: Number(done.amount), remaining: round2(Number(invoice.totalAmount) - Number(invoice.paidAmount)), studentId: invoice.studentId, classSectionId: invoice.classSectionId }
-  }
   if (invoice.status === 'CANCELLED') return { ok: false, code: 'CANCELLED', message: 'Cannot record a payment on a cancelled invoice' }
   if (invoice.status === 'PAID') return { ok: false, code: 'ALREADY_PAID', message: 'This invoice is already fully paid' }
 

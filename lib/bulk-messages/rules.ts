@@ -74,9 +74,11 @@ export function oneRowPerFamily(rows: Row[]): Row[] {
 
 /** The line a bulk message leaves in the contact log: the same family + the same line = it already got this message. */
 export const bulkLine = (kind: string, msg: string) => `Bulk message (${kind}) · رسالة جماعية: ${msg}`
+/** Written instead when the message did not arrive (no account, messages switched off): the family is tried again. */
+export const unreachedLine = (line: string) => `${line} · ما وصلتش في التطبيق (not delivered in the app)`
 /** S2516: sent again within this time = the first press was cut in the middle, not a second message */
 export const BULK_AGAIN_MINUTES = 60
-/** The families that did not get this very message yet. */
+/** The families that did not get this very message yet (an «unreached» line does not count). */
 export const notYetTold = <T extends { studentId: string; line: string }>(rows: T[], told: { studentId: string; summary: string }[]) => {
   const has = new Set(told.map((t) => `${t.studentId}|${t.summary}`))
   return rows.filter((r) => !has.has(`${r.studentId}|${r.line}`))

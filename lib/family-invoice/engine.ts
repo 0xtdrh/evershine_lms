@@ -9,7 +9,6 @@
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
-import { repeatedSince } from '@/lib/http/repeat'
 import { recordPayment } from '@/lib/fees/record-payment'
 import { scheduleStatus } from '@/lib/installments/rules'
 import { allocate, familyTotals } from './rules'
@@ -55,13 +54,6 @@ export async function familySheet(guardianId: string, opts: { canSeeStudent?: (i
 
 /** Staff take one amount for the family; each share is a normal payment with its own receipt. */
 export async function payFamily(guardianId: string, v: { amount: number; method: string; receivedBy: string; remarks?: string | null }, canSeeStudent: (id: string) => Promise<boolean>) {
-  // sent again after the internet was cut: the family payment that was saved the first time is the answer
-  const since = await repeatedSince()
-  const saved = since ? await prisma.feePayment.findMany({ where: { receivedBy: v.receivedBy, source: 'STAFF', status: 'COMPLETED', paymentMethod: v.method, createdAt: { gte: since }, transactionId: { startsWith: 'FAM-' }, student: { guardians: { some: { id: guardianId } } } }, orderBy: { createdAt: 'asc' } }) : []
-  for (const ref of new Set(saved.map((p) => p.transactionId!))) {
-    const mine = saved.filter((p) => p.transactionId === ref), paid = r2(mine.reduce((a, p) => a + Number(p.amount), 0))
-    if (paid === r2(v.amount)) return { ref, paid, notPaid: 0, payments: mine.map((p) => ({ invoiceId: p.invoiceId, amount: Number(p.amount), receiptNumber: p.receiptNumber!, paymentId: p.id })) }
-  }
   const sheet = await familySheet(guardianId, { canSeeStudent })
   if (!sheet.invoices.length) throw new FamilyInvoiceError('NOTHING_DUE', 'Nothing to pay · مفيش حاجة مطلوبة', 409)
   const amount = r2(v.amount)
@@ -71,7 +63,13 @@ export async function payFamily(guardianId: string, v: { amount: number; method:
   const ref = `FAM-${cairoToday().replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`
   const done: { invoiceId: string; amount: number; receiptNumber: string; paymentId: string }[] = []
   for (const p of plan) {
-    const r = await recordPayment({ invoiceId: p.id, amount: p.amount, method: v.method, source: 'STAFF', receivedBy: v.receivedBy, transactionId: ref, remarks: v.remarks ? `${v.remarks} · family payment` : 'Family payment · دفعة للعيلة' })
+    const r = await recordPayment({ invoiceId: p.id, amount: p.amount, method: v.method, source: 'STAFF', receivedBy: v.receivedBy, transactionId: ref, remarks: v.remarks ? `${v.remarks} · family payment` : 'Family payment · دفعة للعيلة' }).catch((e) => {
+      // an error after the first share must not answer «nothing was saved»: the person would pay the whole amount again
+      if (!done.length) throw e
+      console.error('[FAMILY_PAY]', e)
+      return null
+    })
+    if (!r) break
     if (!r.ok) {
       const f = r as { code: string; message: string }
       if (!done.length) throw new FamilyInvoiceError(f.code, f.message)

@@ -4,12 +4,13 @@
  * `sendBulk` re-builds the SAME list on the server and sends only to the families that were ticked in the preview.
  */
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { cairoToday } from '@/lib/dates/cairo'
 import { BULK_FROM } from '@/lib/whatsapp/rules'
 import { requestPlaces, canSeeGroup, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, invoiceWhere, studentWhere } from '@/lib/places/rules'
 import { whatsappLink } from '@/lib/messages/render'
-import { BULK_AGAIN_MINUTES, bulkLine, fillText, keepPicked, notYetTold, oneRowPerFamily, textProblems, type ListKind, type Row } from './rules'
+import { BULK_AGAIN_MINUTES, bulkLine, fillText, keepPicked, notYetTold, oneRowPerFamily, textProblems, unreachedLine, type ListKind, type Row } from './rules'
 
 export class BulkError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -73,8 +74,14 @@ export async function previewBulk(user: Who, q: { kind: ListKind; groupId?: stri
   })
 }
 
+type BulkInput = { kind: ListKind; groupId?: string; campusId?: string; text: string; studentIds: string[] }
+/** One send at a time for a person: the second press waits, then «who was told already» is read after the first one wrote it. */
+export const sendBulk = (user: Who & { id: string }, v: BulkInput) => withNamedLock(`tn-bulk:${user.id}`, () => sendBulkOnce(user, v), () => {
+  throw new BulkError('BUSY', 'Your last message is still going out. Look at the contact log, then try again in a moment · الرسالة اللي قبلها لسه بتتبعت. بص على سجل التواصل، وجرّب تاني بعد شوية', 409)
+})
+
 /** Send: the app message (event BULK_MESSAGE; WhatsApp too once the API is set) + a contact-log line per family. */
-export async function sendBulk(user: Who & { id: string }, v: { kind: ListKind; groupId?: string; campusId?: string; text: string; studentIds: string[] }) {
+async function sendBulkOnce(user: Who & { id: string }, v: BulkInput) {
   const bad = textProblems(v.text)
   if (bad.length) throw new BulkError('BAD_TEXT', bad.includes('UNKNOWN_PLACEHOLDER') ? 'Only {parent} {child} {group} {amount} {staff} can be used · مسموح بس {parent} {child} {group} {amount} {staff}' : 'Never send passwords or password links · ممنوع تبعت باسورد أو لينك باسورد')
   const rows = keepPicked(await familyList(user, v), v.studentIds)
@@ -89,7 +96,8 @@ export async function sendBulk(user: Who & { id: string }, v: { kind: ListKind; 
   const todo = notYetTold(filled, told)
   for (const { msg, line, ...r } of todo) {
     const n = await notifyFamilies([r.studentId], 'BULK_MESSAGE', () => ({ title: 'Message from TechNova', titleAr: 'رسالة من TechNova', message: msg, messageAr: msg, relatedId: r.studentId }), { bulk: rows.length > BULK_FROM })
-    await logSystemContact({ studentId: r.studentId, guardianId: r.guardianId, channel: 'WHATSAPP', reason: v.kind === 'LATE_INVOICES' ? 'PAYMENT' : v.kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: line, userId: user.id })
+    const wrote = n > 0 ? line : unreachedLine(line)
+    if (n > 0 || !told.some((t) => t.studentId === r.studentId && t.summary === wrote)) await logSystemContact({ studentId: r.studentId, guardianId: r.guardianId, channel: 'WHATSAPP', reason: v.kind === 'LATE_INVOICES' ? 'PAYMENT' : v.kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: wrote, userId: user.id })
     if (n > 0) sent++
   }
   return { families: rows.length, delivered: sent, already: rows.length - todo.length, links: rows.map((r) => ({ studentId: r.studentId, link: r.phone ? whatsappLink(r.phone, fillText(v.text, { ...r, staff })) : null })) }

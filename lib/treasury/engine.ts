@@ -8,7 +8,6 @@
 import { movementNote } from './salary-note'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { repeatedSince } from '@/lib/http/repeat'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -207,10 +206,6 @@ async function createTransferOnce(user: Who, input: { fromAccountId: string; toA
   if (!(input.amount > 0)) throw new TreasuryError('The amount must be more than 0')
   const from = await assertAccount(user, input.fromAccountId)
   const { cross } = await crossesToCompany(user, input.toAccountId)
-  // S2562: sent again after the internet was cut: the transfer saved the first time is the answer (never the money moved twice)
-  const since = await repeatedSince()
-  const saved = since && (await prisma.moneyTransfer.findFirst({ where: { fromAccountId: from.id, toAccountId: input.toAccountId, amount: input.amount, createdById: user.id, createdAt: { gte: since } } }))
-  if (saved) return saved
   await syncMovements(true)
   if (from.kind === 'CASH' && (await accountBalance(from.id)) + 0.001 < input.amount) throw new TreasuryError('There is not that much in this cash box')
   const settings = await getTreasurySettings()

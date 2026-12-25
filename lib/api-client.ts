@@ -16,7 +16,7 @@
 import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
-import { REPEAT_HEADER, REPEAT_MAX_MS } from './http/repeat'
+import { KEY_LIFE_MS, newRequestKey, ONCE_HEADER, pressEnded } from './http/once-rules'
 import { noteServerTime } from './ui/phone-clock'
 import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
@@ -120,8 +120,8 @@ export function signOutToLogin() {
  * a new change as usual.
  */
 const inFlight = new Map<string, Promise<any>>()
-/** Night 25/12: a change whose answer never came (the internet was cut) and when it was first sent: sending it again says so (lib/http/repeat.ts). */
-const cutOff = new Map<string, number>()
+/** Night 25/12: a POST whose answer never came keeps its key, so sending it again never saves twice (lib/http/once-rules.ts). */
+const unanswered = new Map<string, { key: string; at: number }>()
 
 /** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
 export const DATA_WROTE_EVENT = 'tn-data-wrote'
@@ -133,10 +133,16 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   const key = `${method} ${endpoint} ${options.body ?? ''}`
   const running = inFlight.get(key)
   if (running) return running
-  const now = Date.now(), before = cutOff.get(key), first = before !== undefined && now - before <= REPEAT_MAX_MS ? before : now
-  const p = sendRequest(endpoint, first === now ? options : { ...options, headers: { ...(options.headers as Record<string, string>), [REPEAT_HEADER]: String(now - first) } })
-    .then((r) => { cutOff.delete(key); return r }, (e) => { if (e instanceof ApiError && e.code === 'NETWORK') cutOff.set(key, first); else cutOff.delete(key); throw e })
-    .finally(() => inFlight.delete(key))
+  if (method !== 'POST') return track(key, sendRequest(endpoint, options))
+  const kept = unanswered.get(key), press = kept && Date.now() - kept.at <= KEY_LIFE_MS ? kept : { key: newRequestKey(), at: Date.now() }
+  return track(key, sendRequest(endpoint, { ...options, headers: { ...(options.headers as Record<string, string>), [ONCE_HEADER]: press.key } })
+    .then((r) => { unanswered.delete(key); return r }, (e) => {
+      if (e instanceof ApiError && pressEnded(e.status, e.code)) unanswered.delete(key); else unanswered.set(key, press)
+      throw e
+    }))
+}
+function track(key: string, sent: Promise<any>): Promise<any> {
+  const p = sent.finally(() => inFlight.delete(key))
   inFlight.set(key, p)
   return p
 }
@@ -234,7 +240,9 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   // S861 (12/12): a change was saved → the key numbers above the screen reload fresh (components/ui/key-numbers.tsx)
   const m = (options.method ?? 'GET').toUpperCase()
   if (m !== 'GET' && m !== 'HEAD' && typeof window !== 'undefined' && !endpoint.startsWith('/api/perf') && !endpoint.startsWith('/api/activity')) window.dispatchEvent(new Event(DATA_WROTE_EVENT))
-  return response.json()
+  if (m !== 'POST') return response.json()
+  // the line was cut in the middle of the answer: the change is not known to the person, so it counts as unanswered
+  return response.json().catch((e) => { throw e instanceof DOMException && e.name === 'AbortError' ? e : new ApiError(networkMessage(browserLang()), 0, 'NETWORK') })
 }
 
 /**

@@ -1,7 +1,6 @@
 import { joinQueue, leaveQueue, placeEntry } from '@/lib/waiting/engine'
 import { offerGroup } from '@/lib/waiting/rules'
 import { withNamedLock } from '@/lib/db/named-lock'
-import { repeatedSince } from '@/lib/http/repeat'
 /**
  * Six phases 1-B (2026-11-13): a family books a course from its account (server only).
  *
@@ -175,14 +174,6 @@ export async function book(guardian: Guardian, v: BookInput, extra: { holdHours?
 }
 
 async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: number; source?: string; campaign?: string | null }) {
-  // S2562: the answer was lost with the internet and the family pressed again: its booking is the answer, not «already booked»
-  const since = await repeatedSince()
-  if (since) {
-    const me = (await familyOf(guardian.id)).find((p) => p.key === v.person)
-    const who = [...(me?.memberId ? [{ memberId: me.memberId }] : []), ...(me?.studentId ? [{ studentId: me.studentId }] : [])]
-    const saved = who.length ? await prisma.courseBooking.findFirst({ where: { guardianId: guardian.id, listingSlug: v.slug, status: { in: [...OPEN_STATUSES, 'CONFIRMED'] }, createdAt: { gte: since }, OR: who }, orderBy: { createdAt: 'desc' }, select: { id: true } }) : null
-    if (saved) return bookingView(saved.id)
-  }
   const opts = await bookingOptions(guardian, v.person, v.slug, v.code, v.link)
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null
