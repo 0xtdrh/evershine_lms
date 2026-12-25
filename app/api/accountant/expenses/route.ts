@@ -3,8 +3,8 @@
  * POST /api/accountant/expenses — Create a new expense record
  */
 
-import { campusWhere, narrow, placeForCreate } from '@/lib/places/rules'
-import { requestPlaces } from '@/lib/places/server'
+import { allowsCampus, campusWhere, narrow, placeForCreate } from '@/lib/places/rules'
+import { loadPlaces, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
@@ -249,4 +249,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withOnce(withMonthLock(POST_))
+export const POST = withOnce(withMonthLock(POST_), async ({ user, answer }) => checkPermission(user.role, 'expenses', 'create') && allowsCampus(await loadPlaces(user), answer?.data?.campusId))

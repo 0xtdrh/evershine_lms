@@ -3,8 +3,8 @@ import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = { key: string; userId: string; route: string; bodyHash: string; status: string; httpStatus?: number; answer?: string | null; createdAt: Date }
-const h = vi.hoisted(() => ({ rows: new Map<string, unknown>(), user: { id: 'u1' } as { id: string } | null, noTable: false }))
-vi.mock('@/lib/auth', () => ({ auth: async () => (h.user ? { user: h.user } : null) }))
+const h = vi.hoisted(() => ({ rows: new Map<string, unknown>(), user: { id: 'u1' } as { id: string } | null, noTable: false, may: true }))
+vi.mock('@/lib/auth', () => ({ auth: async () => (h.user ? { user: { ...h.user, role: 'ACCOUNTANT' } } : null) }))
 vi.mock('@/lib/prisma', () => {
   const rows = h.rows as Map<string, Row>
   const gone = () => { if (h.noTable) throw Object.assign(new Error('no table'), { code: 'P2021' }) }
@@ -12,14 +12,16 @@ vi.mock('@/lib/prisma', () => {
     findUnique: async ({ where }: { where: { key: string } }) => { gone(); return rows.get(where.key) ?? null },
     create: async ({ data }: { data: Row }) => { gone(); if (rows.has(data.key)) throw Object.assign(new Error('unique'), { code: 'P2002' }); rows.set(data.key, data) },
     updateMany: async ({ where, data }: { where: { key: string }; data: Partial<Row> }) => { const r = rows.get(where.key); if (r) rows.set(where.key, { ...r, ...data }) },
-    deleteMany: async ({ where }: { where: { key: string } }) => { rows.delete(where.key) },
+    deleteMany: async ({ where }: { where: { key: string; bodyHash?: string; createdAt?: { lt: Date } } }) => { const r = rows.get(where.key); if (r && (!where.bodyHash || r.bodyHash === where.bodyHash) && (!where.createdAt || r.createdAt < where.createdAt.lt)) rows.delete(where.key) },
   } } }
 })
 
-import { ALIVE_MS, withOnce } from '@/lib/http/once'
+import { ALIVE_MS, rowKey, withMark, withOnce as once, type Replay } from '@/lib/http/once'
 import { goodKey, KEY_LIFE_MS, KEEP_DAYS, newRequestKey, ONCE_HEADER, pressEnded, withoutSecrets } from '@/lib/http/once-rules'
 
 const rows = h.rows as Map<string, Row>
+const may = vi.fn((_: Replay) => h.may)
+const withOnce = (f: (r: NextRequest) => Promise<Response>) => once(f, may)
 const K = 'a'.repeat(32), K2 = 'b'.repeat(32)
 const req = (key: string | null, body = '{"amount":50}', path = '/api/fees/i1/payments') => new NextRequest(`http://localhost${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { [ONCE_HEADER]: key } : {}) }, body })
 const ok = (n: number) => Response.json({ success: true, data: { id: `pay${n}`, notPaid: 0, setupToken: 'x' } }, { status: 201 })
@@ -28,14 +30,14 @@ const code = async (r: Response) => (await r.json()).error?.code
 describe('withOnce', () => {
   let saved = 0
   const pay = withOnce(async (r: NextRequest) => { await r.json(); await new Promise((x) => setTimeout(x, 30)); return ok(++saved) })
-  beforeEach(() => { rows.clear(); saved = 0; h.user = { id: 'u1' }; h.noTable = false; vi.spyOn(console, 'error').mockImplementation(() => undefined) })
+  beforeEach(() => { rows.clear(); saved = 0; h.user = { id: 'u1' }; h.noTable = false; h.may = true; may.mockClear(); vi.spyOn(console, 'error').mockImplementation(() => undefined) })
 
   it('the same key twice at the same moment, and again later: saved once, the same answer, nothing secret kept', async () => {
     const all = await Promise.all([pay(req(K)), pay(req(K)), pay(req(K))])
     const later = await pay(req(K))
     expect(saved).toBe(1)
     for (const r of [...all, later]) { expect(r.status).toBe(201); expect((await r.json()).data).toMatchObject({ id: 'pay1', notPaid: 0 }) }
-    expect(rows.get(K)!.answer).not.toContain('setupToken')
+    expect(rows.get(rowKey(K))!.answer).not.toContain('setupToken')
   })
   it('two equal payments with two keys, or with no key, are two payments', async () => {
     await pay(req(K)); await pay(req(K2)); await pay(req(null)); await pay(req(null))
@@ -48,6 +50,14 @@ describe('withOnce', () => {
     other.push(await pay(req(K)))
     for (const r of other) { expect(r.status).toBe(409); expect(await code(r)).toBe('REQUEST_KEY_MISMATCH') }
     expect(saved).toBe(1)
+  })
+  it('rights are asked again before a saved answer is given; capital letters make another key', async () => {
+    await pay(req(K)); expect(may).not.toHaveBeenCalled()
+    h.may = false
+    const r = await pay(req(K))
+    expect(r.status).toBe(403); expect(JSON.stringify(await r.json())).not.toContain('pay1')
+    expect(may.mock.calls[0][0]).toMatchObject({ user: { id: 'u1' }, body: { amount: 50 }, answer: { data: { id: 'pay1' } } })
+    expect(rowKey('A'.repeat(32))).not.toBe(rowKey(K)); expect(saved).toBe(1)
   })
   it('a refusal is not kept: the person can try again', async () => {
     let refuse = true
@@ -64,7 +74,7 @@ describe('withOnce', () => {
     await failed(req(K2))
     expect(await code(await failed(req(K2)))).toBe('REQUEST_NOT_FINISHED')
     expect(runs).toBe(2)
-    rows.set(K, { ...rows.get(K)!, status: 'RUNNING', createdAt: new Date(Date.now() - ALIVE_MS - 1000) })
+    rows.set(rowKey(K), { ...rows.get(rowKey(K))!, status: 'RUNNING', createdAt: new Date(Date.now() - ALIVE_MS - 1000) })
     expect(await code(await thrown(req(K)))).toBe('REQUEST_NOT_FINISHED')
     expect(runs).toBe(2)
   })
@@ -85,6 +95,24 @@ describe('withOnce', () => {
     h.user = null; await pay(req(K)); expect(rows.size).toBe(0)
     h.user = { id: 'u1' }; h.noTable = true
     expect((await pay(req(K))).status).toBe(201)
+  })
+})
+
+describe('withMark: one long job at a time', () => {
+  beforeEach(() => { rows.clear() })
+  const busy = () => { throw new Error('BUSY') }
+  it('the second waits for the first, or is told it is busy; the mark goes away, also after an error or a dead run', async () => {
+    let now = 0, most = 0
+    const job = async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 40)); now-- }
+    await Promise.all([withMark('x', 'u1', job, busy), withMark('x', 'u1', job, busy)])
+    expect(most).toBe(1)
+    const long = withMark('x', 'u1', job, busy)
+    await expect(withMark('x', 'u1', job, busy, 0)).rejects.toThrow('BUSY')
+    await long
+    await expect(withMark('x', 'u1', async () => { throw new Error('cut') }, busy)).rejects.toThrow('cut')
+    expect(rows.size).toBe(0)
+    rows.set(rowKey('mark:x'), { key: rowKey('mark:x'), userId: 'u1', route: '', bodyHash: 'dead', status: 'RUNNING', createdAt: new Date(Date.now() - ALIVE_MS - 1) })
+    await withMark('x', 'u1', job, busy, 0)
   })
 })
 

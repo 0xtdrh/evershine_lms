@@ -12,6 +12,7 @@ import { bookSchema } from '@/lib/bookings/rules'
 import { book, bookingOptions } from '@/lib/bookings/engine'
 import { bookingError } from '@/lib/bookings/http'
 import { prisma } from '@/lib/prisma'
+import { withMonthLock } from '@/lib/month-close/with-lock'
 import { withOnce } from '@/lib/http/once'
 
 async function guardianRow(id: string) {
@@ -34,6 +35,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
+async function mayAsk(userId: string, person: unknown) {
+  const sid = typeof person === 'string' && person.startsWith('s:') ? person.slice(2) : null
+  return !sid || (await import('@/lib/family/access')).parentMay(userId, sid, 'REQUESTS')
+}
 async function POST_(request: NextRequest) {
   const f = await familySession()
   if (f.error) return f.error
@@ -42,8 +47,7 @@ async function POST_(request: NextRequest) {
   const parsed = bookSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   // X13: the branch switched requests off for this parent and this child → the other parent books
-  const sid = parsed.data.person?.startsWith('s:') ? parsed.data.person.slice(2) : null
-  if (sid && !(await (await import('@/lib/family/access')).parentMay(f.session.user.id, sid, 'REQUESTS'))) return errors.forbidden('The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني')
+  if (!(await mayAsk(f.session.user.id, parsed.data.person))) return errors.forbidden('The branch handles this with the other parent · الفرع بيتابع ده مع ولي الأمر التاني')
   try {
     const out = await book((await guardianRow(f.guardian.id))!, parsed.data)
     // 6-4: the booking moves the family's CRM journey (worked out from the booking itself)
@@ -53,4 +57,7 @@ async function POST_(request: NextRequest) {
     return bookingError(e)
   }
 }
-export const POST = withOnce(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ body }) => {
+  const f = await familySession()
+  return !f.error && (await mayAsk(f.session.user.id, body?.person))
+})

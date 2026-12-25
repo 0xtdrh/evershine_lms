@@ -4,7 +4,7 @@
  * `sendBulk` re-builds the SAME list on the server and sends only to the families that were ticked in the preview.
  */
 import { prisma } from '@/lib/prisma'
-import { withNamedLock } from '@/lib/db/named-lock'
+import { withMark } from '@/lib/http/once'
 import { cairoToday } from '@/lib/dates/cairo'
 import { BULK_FROM } from '@/lib/whatsapp/rules'
 import { requestPlaces, canSeeGroup, type Who } from '@/lib/places/server'
@@ -75,8 +75,8 @@ export async function previewBulk(user: Who, q: { kind: ListKind; groupId?: stri
 }
 
 type BulkInput = { kind: ListKind; groupId?: string; campusId?: string; text: string; studentIds: string[] }
-/** One send at a time for a person: the second press waits, then «who was told already» is read after the first one wrote it. */
-export const sendBulk = (user: Who & { id: string }, v: BulkInput) => withNamedLock(`tn-bulk:${user.id}`, () => sendBulkOnce(user, v), () => {
+/** One send at a time for a person: no connection is held while it sends. The second press waits a little, then «who was told already» is read after the first one wrote it. */
+export const sendBulk = (user: Who & { id: string }, v: BulkInput) => withMark(`bulk:${user.id}`, user.id, () => sendBulkOnce(user, v), () => {
   throw new BulkError('BUSY', 'Your last message is still going out. Look at the contact log, then try again in a moment · الرسالة اللي قبلها لسه بتتبعت. بص على سجل التواصل، وجرّب تاني بعد شوية', 409)
 })
 

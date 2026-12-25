@@ -15,6 +15,7 @@ import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { withMonthLock } from '@/lib/month-close/with-lock'
 import { withOnce } from '@/lib/http/once'
 import { errors, createdResponse, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
@@ -95,7 +96,7 @@ async function POST_(
 
   return createdResponse(adjustment, 'Adjustment recorded')
 }
-export const POST = withOnce(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => !requirePermission(user.role, 'fees', 'create') && !requirePermission(user.role, 'salaries', 'create') && canSeeGroup(user, params.id))
 
 export async function DELETE(
   request: NextRequest,

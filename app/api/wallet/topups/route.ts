@@ -79,4 +79,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withOnce(withMonthLock(POST_))
+export const POST = withOnce(withMonthLock(POST_), ({ user, body }) => !requirePermission(user.role, 'wallet', 'create') && canSeeStudent(user, String(body?.studentId)))

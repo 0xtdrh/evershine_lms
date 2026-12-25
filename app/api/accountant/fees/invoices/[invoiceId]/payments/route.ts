@@ -57,4 +57,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ invoi
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withOnce(withMonthLock(POST_))
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => checkPermission(user.role, 'fee_collection', 'create') && canSeeInvoice(user, params.invoiceId))

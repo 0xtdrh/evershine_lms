@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 import { createdResponse, errorResponse, errors } from '@/lib/api-response'
-import { canSeeStudent } from '@/lib/places/server'
+import { canSeeInvoice, canSeeStudent } from '@/lib/places/server'
 import { isActivePaymentMethod } from '@/lib/fees/payment-settings'
 import { payFamily, FamilyInvoiceError } from '@/lib/family-invoice/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
@@ -29,4 +29,8 @@ async function POST_(req: NextRequest) {
   }
 }
 
-export const POST = withOnce(withMonthLock(POST_))
+export const POST = withOnce(withMonthLock(POST_), async ({ user, answer }) => {
+  if (!checkPermission(user.role, 'fees', 'update')) return false
+  for (const p of (answer?.data?.payments ?? []) as { invoiceId: string }[]) if (!(await canSeeInvoice(user, p.invoiceId))) return false
+  return true
+})

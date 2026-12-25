@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { treasuryError, treasuryUser } from '@/lib/treasury/http'
-import { createTransfer, listTransfers } from '@/lib/treasury/engine'
+import { assertAccount, createTransfer, listTransfers } from '@/lib/treasury/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { withOnce } from '@/lib/http/once'
 import { realDay } from '@/lib/validation/day'
@@ -29,4 +29,7 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withOnce(withMonthLock(POST_))
+export const POST = withOnce(withMonthLock(POST_), async ({ body }) => {
+  const u = await treasuryUser('create')
+  return !('error' in u) && (await assertAccount(u.user, String(body?.fromAccountId)).then(() => true, () => false))
+})

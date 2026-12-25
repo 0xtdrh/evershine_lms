@@ -8778,17 +8778,17 @@ check "one press = one save: the same key twice at the same moment is ONE paymen
 key26 e2e-once-0000000000000002 /api/fees/$I26/payments "$P26B" >/dev/null; key26 e2e-once-0000000000000003 /api/fees/$I26/payments "$P26B" >/dev/null
 check "two equal payments with two keys are two payments" "$(n26 $I26)" "3/150"
 check "the same key with another amount, invoice or person is refused and saves nothing" "$(key26 e2e-once-0000000000000001 /api/fees/$I26/payments '{"amount":60,"paymentMethod":"Cash"}' | ec26)/$(key26 e2e-once-0000000000000001 /api/fees/x/payments "$P26B" | ec26)/$(key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" "" "$SECJ" | ec26)/$(n26 $I26)" "REQUEST_KEY_MISMATCH/REQUEST_KEY_MISMATCH/REQUEST_KEY_MISMATCH/3/150"
-check "a refused press is not kept: the same key with the same body is tried again" "$(key26 e2e-once-0000000000000004 /api/fees/$I26/payments '{"amount":5000,"paymentMethod":"Cash"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM RequestOnce WHERE \`key\`='e2e-once-0000000000000004'")" "False/0"
-M "UPDATE RequestOnce SET status='RUNNING', answer=NULL, createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 10 MINUTE) WHERE \`key\`='e2e-once-0000000000000003'"
+check "a refused press is not kept: the same key with the same body is tried again" "$(key26 e2e-once-0000000000000004 /api/fees/$I26/payments '{"amount":5000,"paymentMethod":"Cash"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM RequestOnce WHERE \`key\`=SHA2('e2e-once-0000000000000004',256)")" "False/0"
+M "UPDATE RequestOnce SET status='RUNNING', answer=NULL, createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 10 MINUTE) WHERE \`key\`=SHA2('e2e-once-0000000000000003',256)"
 check "a first press that died in the middle: a clear answer, never a silent second save" "$(key26 e2e-once-0000000000000003 /api/fees/$I26/payments "$P26B" | ec26)/$(n26 $I26)" "REQUEST_NOT_FINISHED/3/150"
 X26="{\"title\":\"E2E once expense\",\"amount\":7,\"category\":\"UTILITIES\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\"}"
 key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key26 e2e-once-0000000000000006 /api/accountant/expenses "$X26" >/dev/null
 T26="{\"studentId\":\"$K26\",\"amount\":300,\"method\":\"Cash\"}"; I26W=$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")
 key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null; key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null
 check "an expense and a wallet top-up sent again are saved once; an equal expense on purpose is saved" "$(M "SELECT COUNT(*) FROM Expense WHERE title='E2E once expense' AND isDeleted=0")/$(M "SELECT COUNT(*)-$I26W FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")" "2/1"
-M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`='e2e-once-0000000000000001'"
+M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`=SHA2('e2e-once-0000000000000001',256)"
 curl -s -o /dev/null -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily
-check "the daily job deletes answers older than two days, and only those" "$(M "SELECT CONCAT(SUM(\`key\`='e2e-once-0000000000000001'),'/',SUM(\`key\`='e2e-once-0000000000000002')) FROM RequestOnce")" "0/1"
+check "the daily job deletes answers older than two days, and only those" "$(M "SELECT CONCAT(SUM(\`key\`=SHA2('e2e-once-0000000000000001',256)),'/',SUM(\`key\`=SHA2('e2e-once-0000000000000002',256))) FROM RequestOnce")" "0/1"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"
