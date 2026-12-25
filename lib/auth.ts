@@ -35,6 +35,7 @@ import { compare } from 'bcryptjs'
 import { loginSchema } from '@/lib/validation/user'
 import { authConfig } from '@/lib/auth.config'
 import { ensurePermissionOverrides } from '@/lib/rbac-overrides'
+import { hearRightsChanges } from '@/lib/cache/rights-stamp'
 import { beginPermissionContext, fillPermissionContext } from '@/lib/permission-context'
 import { isDefaultPortalPassword, resolveLoginEmail } from '@/lib/portal-login'
 import { accountKey, clearLoginFailures, clientIp, isLoginLocked, recordLoginFailure } from '@/lib/login-throttle'
@@ -235,6 +236,7 @@ export const auth = (async (...args: unknown[]) => {
   // awaits auth() keeps the same context (lib/permission-context.ts).
   const permissionStore = args.length === 0 ? beginPermissionContext() : null
   const result = await (nextAuthSession as (...a: unknown[]) => Promise<unknown>)(...args)
+  if (args.length === 0) await hearRightsChanges(prisma) // a right changed on another copy of the server (S2526)
   await ensurePermissionOverrides()
   // auth() is also used as a middleware wrapper (auth(handler)); only plain
   // session lookups (no arguments) return a session object to re-check.
