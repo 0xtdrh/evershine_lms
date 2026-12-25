@@ -167,7 +167,7 @@ export async function partnerIssue(ctx: PortalCtx, topic: unknown, text: unknown
 export async function solveIssue(ctx: PortalCtx, id: unknown, note: unknown): Promise<Outcome> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
   if (typeof id !== 'string') return bad('Not found · مش موجود', 'NOT_FOUND')
-  const claimed = await prisma.partnerRequest.updateMany({ where: { id, partnerId: ctx.partnerId, kind: 'ISSUE', side: 'STAFF', status: 'OPEN' }, data: { status: 'DONE', answer: String(note ?? '').trim().slice(0, 500) || null, decidedById: ctx.userId, decidedAt: new Date() } })
+  const claimed = await prisma.partnerRequest.updateMany({ where: { id, partnerId: ctx.partnerId, ...placeOrAllWhere(ctx), kind: 'ISSUE', side: 'STAFF', status: 'OPEN' }, data: { status: 'DONE', answer: String(note ?? '').trim().slice(0, 500) || null, decidedById: ctx.userId, decidedAt: new Date() } })
   if (!claimed.count) return bad('Not found · مش موجود', 'NOT_FOUND')
   await tellStaff(ctx.partnerId, 'The place says a problem is solved', 'المكان بيقول المشكلة اتحلّت')
   return { ok: true, value: null }
@@ -383,16 +383,25 @@ async function collectScope(partnerId: string): Promise<Prisma.FeeInvoiceWhereIn
   return some ? { classSection: { campus: { partnerId }, payTo: { in: ['SCHOOL', 'BOTH'] } } } : null
 }
 
+/** … and only of the classes this person may see (security night 25/12: a person of one branch, or a class teacher, saw the unpaid invoices of every branch). */
+async function myCollectScope(ctx: PortalCtx): Promise<Prisma.FeeInvoiceWhereInput | null> {
+  const scope = await collectScope(ctx.partnerId)
+  const only = scope && (await viewerGroups(ctx))
+  return only ? { AND: [scope, { classSectionId: { in: only } }] } : scope
+}
+
 /** Unpaid invoices of the children in the body's groups — shown ONLY while the body is the collector (owner 11/12). */
 export async function portalCollect(ctx: PortalCtx) {
-  const scope = await collectScope(ctx.partnerId)
+  const scope = await myCollectScope(ctx)
   if (!scope) return null
   const invoices = await prisma.feeInvoice.findMany({
     where: { status: { in: [...OPEN_INVOICE] }, ...scope },
     select: { id: true, challanNumber: true, totalAmount: true, paidAmount: true, dueDate: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { className: true, sectionName: true, installmentsAllowed: true } } },
     orderBy: { dueDate: 'asc' }, take: 300,
   })
-  const notes = await prisma.partnerCollection.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 60, select: { id: true, invoiceId: true, amount: true, method: true, paidOn: true, status: true, note: true, receiptNumber: true, childName: true } })
+  const only = await viewerGroups(ctx)
+  const mineNotes = only ? { invoiceId: { in: (await prisma.feeInvoice.findMany({ where: { classSectionId: { in: only } }, select: { id: true } })).map((i) => i.id) } } : {}
+  const notes = await prisma.partnerCollection.findMany({ where: { partnerId: ctx.partnerId, ...mineNotes }, orderBy: { createdAt: 'desc' }, take: 60, select: { id: true, invoiceId: true, amount: true, method: true, paidOn: true, status: true, note: true, receiptNumber: true, childName: true } })
   const pending = new Map<string, number>()
   for (const n of notes) if (n.status === 'PENDING') pending.set(n.invoiceId, (pending.get(n.invoiceId) ?? 0) + Number(n.amount))
   return {
@@ -404,7 +413,7 @@ export async function portalCollect(ctx: PortalCtx) {
 
 export async function noteCollection(ctx: PortalCtx, invoiceId: unknown, p: CollectInput): Promise<Outcome<{ id: string }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  const scope = await collectScope(ctx.partnerId)
+  const scope = await myCollectScope(ctx)
   if (!scope) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
   const inv = typeof invoiceId === 'string' ? await prisma.feeInvoice.findFirst({ where: { id: invoiceId, status: { in: [...OPEN_INVOICE] }, ...scope }, select: { id: true, studentId: true, totalAmount: true, paidAmount: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { installmentsAllowed: true } } } }) : null
   if (!inv) return bad('Invoice not found · الفاتورة مش موجودة', 'NOT_FOUND')

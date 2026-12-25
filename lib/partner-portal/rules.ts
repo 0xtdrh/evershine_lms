@@ -88,7 +88,8 @@ export function roleNameAr(role: PartnerRole, kind: string | null | undefined): 
   return kind === 'SCHOOL' ? 'مدرس الفصل' : 'متابع'
 }
 export const seesMoney = (role: PartnerRole) => role === 'MANAGER'
-export const managesPeople = (role: PartnerRole) => role === 'MANAGER'
+/** security night 25/12: a manager of ONE branch has no people screen (S2422), so the accounts API says no too */
+export const managesPeople = (role: PartnerRole, places?: string[] | null) => role === 'MANAGER' && !places?.length
 export const canWrite = (role: PartnerRole) => role !== 'VIEWER'
 
 // ── portal screens by the way of working ─────────────────────────────────────

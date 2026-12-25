@@ -129,6 +129,20 @@ describe('the older «add to a group» routes', () => {
   })
 })
 
+describe('a partner person of one branch', () => {
+  it('collects and reads the invoices of the classes he may see only', () => {
+    const s = src('lib/partner-portal/ops.ts')
+    for (const fn of ['portalCollect', 'noteCollection']) expect(s.split(`export async function ${fn}(`)[1].split('\n}')[0], fn).toContain('myCollectScope(ctx)')
+    expect(s.split('async function myCollectScope(')[1].split('\n}')[0]).toContain('viewerGroups(ctx)')
+    expect(s.split('export async function solveIssue(')[1].split('\n}')[0]).toContain('placeOrAllWhere(ctx)')
+  })
+  it('a manager of one branch does not manage the accounts of the whole partner', async () => {
+    const { managesPeople } = await import('@/lib/partner-portal/rules')
+    expect([managesPeople('MANAGER'), managesPeople('MANAGER', null), managesPeople('MANAGER', ['c1']), managesPeople('COORDINATOR')]).toEqual([true, true, false, false])
+    for (const f of ['app/api/partner-portal/people/route.ts', 'app/api/partner-portal/people/[id]/route.ts']) expect(src(f)).toContain('managesPeople(ctx.role, ctx.places)')
+  })
+})
+
 describe('small ones', () => {
   it('one decision per payment receipt: approve and reject together = one of them', () => {
     const s = src('app/api/fees/[id]/verify/route.ts')
@@ -143,6 +157,12 @@ describe('small ones', () => {
   it('a note that starts with = is text in the exported file, not a formula', async () => {
     const { csvCell } = await import('@/lib/training/notes')
     expect(csvCell('=HYPERLINK(1)')).toBe("'=HYPERLINK(1)")
+  })
+  it('no route trusts the first address the visitor writes himself (x-forwarded-for)', () => {
+    const files: string[] = []
+    const walk = (d: string) => { for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) walk(f); else if (/\.tsx?$/.test(n)) files.push(f) } }
+    walk('lib'); walk('app/api')
+    expect(files.filter((f) => /x-forwarded-for'\)\??\.split\(','\)\[0\]/.test(src(f)))).toEqual([])
   })
   it('changing the password counts the wrong tries', () => expect(src('app/api/users/change-password/route.ts')).toMatch(/await rateLimit\(/))
   it('no salary slip is asked about a person it has no relation to (the expense ledger broke for branch accountants)', () => {
