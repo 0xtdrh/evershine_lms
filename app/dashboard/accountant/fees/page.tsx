@@ -194,7 +194,7 @@ function IssueInvoiceTab() {
   const [dueDate, setDueDate] = useState('')
   const [discount, setDiscount] = useState('0')
   const [notes, setNotes]     = useState('')
-  const [items, setItems]     = useState<FeeItem[]>([{ description: 'Tuition Fee', amount: '' }])
+  const [items, setItems]     = useState<FeeItem[]>([{ description: 'Course fee', amount: '' }])
 
   const { data: sData, isFetching } = useQuery({
     queryKey: ['fee-student-search', query],
@@ -228,7 +228,7 @@ function IssueInvoiceTab() {
     onSuccess: () => {
       notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: L(`For ${student?.firstName} ${student?.lastName}`, `للطالب ${student?.firstName} ${student?.lastName}`) })
       queryClient.invalidateQueries({ queryKey: ['accountant-fees'] })
-      setStudent(null); setQuery(''); setItems([{ description: 'Tuition Fee', amount: '' }])
+      setStudent(null); setQuery(''); setItems([{ description: 'Course fee', amount: '' }])
       setDiscount('0'); setNotes(''); setDueDate('')
     },
     onError: (e: unknown) => notify.error(L('Invoice failed', 'الفاتورة ماتعملتش'), { description: e instanceof Error ? e.message : L('Unknown error', 'حصل خطأ') }),

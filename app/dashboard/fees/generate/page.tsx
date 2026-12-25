@@ -84,7 +84,7 @@ export default function GenerateChallanPage() {
     d.setDate(d.getDate() + 10)
     return d.toISOString().split('T')[0]
   })
-  const [items, setItems] = useState<FeeItem[]>([{ description: 'Tuition Fee', amount: 0 }])
+  const [items, setItems] = useState<FeeItem[]>([{ description: 'Course fee', amount: 0 }])
   const [discount, setDiscount] = useState(0)
   const [lateFee, setLateFee] = useState(0)
   // Preview only: the server stores its own snapshot from Settings > Payments.

@@ -1285,3 +1285,14 @@ html.dark[data-contrast="more"] {
 @keyframes tn-card-shine { from { transform: translateX(-150%) skewX(-20deg); } to { transform: translateX(450%) skewX(-20deg); } }
 .tn-card-shine { left: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: tn-card-shine 2.6s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .tn-card-shine { animation-duration: 6s; } }
+
+/* S2549 (25/12): a table whose buttons sit in its last column hid them off the edge of a phone. `tn-rows-as-cards` shows each
+   row as a card there: cells under each other, the last cell (the buttons) on a line of its own. */
+@media (max-width: 639px) {
+  .tn-rows-as-cards, .tn-rows-as-cards > tbody { display: block; }
+  .tn-rows-as-cards > thead { display: none; }
+  .tn-rows-as-cards > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.75rem; }
+  .tn-rows-as-cards > tbody > tr > td { display: block; padding: 0 !important; white-space: normal; }
+  .tn-rows-as-cards > tbody > tr > td:first-child, .tn-rows-as-cards > tbody > tr > td:last-child { flex-basis: 100%; }
+  .tn-rows-as-cards > tbody > tr > td:last-child :is(button, a) { min-height: 2.5rem; min-width: 3.5rem; display: inline-flex; align-items: center; justify-content: center; }
+}

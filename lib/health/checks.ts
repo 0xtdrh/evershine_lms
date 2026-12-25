@@ -40,7 +40,8 @@ async function run(p: Places): Promise<HealthCheck[]> {
     add({ key: 'studentNoGuardian', severity: 'HIGH', en: 'Students without a parent / guardian', ar: 'طلاب من غير ولي أمر', fixEn: 'Open the student and link a guardian (their phone is the portal login).', fixAr: 'افتح الطالب واربط ولي أمر (تليفونه هو دخول البوابة).' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
   }
   {
-    const where = { ...activeStudent, enrollments: { none: { status: 'ACTIVE' as const } }, waitingListEntries: { none: { status: 'WAITING' as const } } }
+    // S2551: a held seat (registered, not paid yet) is in a group too
+    const where = { ...activeStudent, enrollments: { none: { status: { in: ['ACTIVE' as const, 'AWAITING_PAYMENT' as const] } } }, waitingListEntries: { none: { status: 'WAITING' as const } } }
     const [n, rows] = await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: stuSel, take: SAMPLE })])
     add({ key: 'studentNoGroup', severity: 'MEDIUM', en: 'Active students who are not in a group and not on the waiting list', ar: 'طلاب نشطين مش في جروب ومش في قايمة الانتظار', fixEn: 'Add them to a group or to the waiting list — or mark them withdrawn.', fixAr: 'ضيفهم لجروب أو لقايمة الانتظار — أو اعتبرهم منسحبين.' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
   }

@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, successResponse, paginatedResponse } from '@/lib/api-response'
 import { z } from 'zod'
 import type { Role } from '@prisma/client'
+import { slipForMonth } from '@/lib/salaries/from-statement'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { canSeeUser, visibleUserIds } from '@/lib/places/server'
 
@@ -167,6 +168,10 @@ async function POST_(request: NextRequest) {
   if (existingSlip) {
     return errors.conflict(`A salary slip already exists for this employee for ${month}`)
   }
+  // S2554: the same month written another way is the same month
+  const from = salaryPeriodFromMonth(month).start
+  if (await slipForMonth(employeeId, `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}`))
+    return errors.conflict('This person already has a salary slip for this month (maybe written another way) · الموظف ده ليه قسيمة في نفس الشهر (ممكن اسم الشهر مكتوب بشكل تاني)')
 
   const totalAdditions = basicSalary + allowances
   const totalDeductions = deductions

@@ -401,6 +401,9 @@ async function rulesAcceptedAtBooking(guardianId: string | null, studentId: stri
 async function dueByHold(invoiceId: string, holdUntil: Date) {
   try {
     await prisma.feeInvoice.updateMany({ where: { id: invoiceId, dueDate: { gt: holdUntil }, status: { in: ['ISSUED', 'OVERDUE'] } }, data: { dueDate: holdUntil } })
+    // S2550: the first instalment is what confirms the seat, so it cannot be later than the hold («instalment 1: 1 Jan», seat gone on 27 Dec)
+    const day = new Date(`${cairoToday(holdUntil)}T00:00:00Z`)
+    await prisma.invoiceInstallment.updateMany({ where: { invoiceId, n: 1, dueDate: { gt: day } }, data: { dueDate: day } })
   } catch (e) { console.error('[BOOKING] due by hold', e) } // never breaks the booking
 }
 

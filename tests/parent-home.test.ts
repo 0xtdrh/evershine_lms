@@ -72,6 +72,7 @@ describe('«أولادي» piece 2 (9/12)', () => {
     expect(kidStatus({ ...base, pause: { state: 'FROZEN', started: false } }).tone).toBe('good') // asked, not started yet
     expect(kidStatus({ ...base, course: null }).ar).toBe('مش في جروب دلوقتي')
     expect(kidStatus({ ...base, course: null, waiting: { state: 'WAITING' } }).ar).toBe('مستني الجروب يبدأ')
+    expect(kidStatus({ ...base, course: null, held: true })).toMatchObject({ tone: 'warn', ar: 'مكانه محجوز — ادفع علشان يتأكد' }) // S2552
   })
   it('S609: a tip about the child only, none when all is fine', () => {
     expect(helpTip({ attendancePct: 90, homeworkOpen: 0, absentMonth: 0 })).toBeNull()
