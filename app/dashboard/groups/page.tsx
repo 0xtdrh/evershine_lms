@@ -1460,7 +1460,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     <SelectContent>{[0, 1, 2, 3, 4, 5, 6].map((idx) => <SelectItem key={idx} value={String(idx)}>{dayName(idx)}</SelectItem>)}</SelectContent>
                   </Select>
                   <Input
-                    className="w-32 flex-1"
+                    className="w-32 min-w-28 flex-1"
                     type="time" value={slot.time}
                     onChange={(e) => { const next = [...scheduleSlots]; next[i] = { ...slot, time: e.target.value }; setScheduleSlots(next) }}
                   />

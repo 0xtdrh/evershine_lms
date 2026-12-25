@@ -64,7 +64,7 @@ async function POST_(request: NextRequest) {
         subtotal: totalItems,
         totalAmount,
         dueDate: new Date(data.dueDate),
-        status: 'ISSUED', // Skip DRAFT state for direct generation
+        status: totalAmount === 0 ? 'PAID' : 'ISSUED', // Skip DRAFT state for direct generation; S2548: nothing to pay = paid
         bankAccounts,
         discount: data.discount,
         notes: data.notes ?? null,

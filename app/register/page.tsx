@@ -36,6 +36,8 @@ function View() {
           <p className="text-slate-600">{t('subtitle')}</p>
         </header>
         {/* Registration د1 (owner 6/12): a visitor makes the account first (or asks for a call); the 3 screens are for signed-in families */}
+        {/* S2546: on a slow phone the page was a title over an empty screen for several seconds */}
+        {!mode && <div className="space-y-3" role="status" aria-label={L('Loading…', 'بيحمّل…')}>{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-200/70" />)}</div>}
         {mode === 'PUBLIC' && <RegisterStart />}
         {mode === 'FAMILY' && <RegisterWizard mode={mode} slug={slug} />}
       </div>

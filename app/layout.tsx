@@ -11,6 +11,7 @@ import { PWARegister } from "@/components/providers/PWARegister";
 import { SplashScreen } from "@/components/pwa/SplashScreen";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { FieldErrorMarker } from "@/components/layout/FieldErrorMarker";
+import { ArabicDigits } from "@/components/layout/ArabicDigits";
 
 // S352 (screens, owner 5/12): ONE clear Arabic font for every screen (served from our own site by next/font).
 // Latin letters stay Inter; Arabic letters fall to this font through --font-inter / --font-manrope (globals.css).
@@ -166,6 +167,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Toaster />
             <ConfirmHost />
             <FieldErrorMarker />
+            <ArabicDigits />
             <TrainingBanner />
           </Providers>
         </SessionProvider>

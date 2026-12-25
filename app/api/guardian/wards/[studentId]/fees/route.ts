@@ -3,6 +3,7 @@
  * Returns fee history and current outstanding balance for a ward.
  */
 
+import { studentMoney } from '@/lib/students/money-summary'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -32,10 +33,7 @@ export async function GET(
 
   const { academicYear } = parsed.data
 
-  const student = await prisma.student.findUnique({
-    where: { id: studentId },
-    select: { dueAmount: true },
-  })
+  const owed = (await studentMoney([studentId])).get(studentId) // S2544: from the invoices
 
   const invoices = await prisma.feeInvoice.findMany({
     where: {
@@ -60,7 +58,7 @@ export async function GET(
   })
 
   return successResponse({
-    outstandingBalance: student?.dueAmount ?? 0,
+    outstandingBalance: owed?.dueAmount ?? 0,
     invoices,
   })
 }

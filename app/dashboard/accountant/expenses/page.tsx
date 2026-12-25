@@ -1,5 +1,6 @@
 'use client'
 
+import { StillNeeded } from '@/components/ui/still-needed'
 import { methodLabel } from '@/lib/fees/method-label'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { FilterBar } from '@/components/ui/filter-bar'
@@ -505,6 +506,7 @@ export default function AccountantExpensesPage() {
               <Label htmlFor="notes">{L('Notes', 'ملاحظات')}</Label>
               <Textarea id="notes" value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder={L('Optional remarks for the finance team', 'ملاحظات اختيارية للحسابات')} />
             </div>
+            <StillNeeded items={[!form.title && L('what it was for', 'البيان'), !form.amount && L('amount', 'المبلغ')]} />
             <Button
               onClick={() => mutation.mutate()}
               disabled={

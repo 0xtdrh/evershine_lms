@@ -22,7 +22,7 @@ import { getTreasurySettings } from '@/lib/treasury/engine'
 async function accountIds(c: { places: Places }) {
   return (await prisma.moneyAccount.findMany({ where: c.places.all ? {} : { campusId: { in: c.places.campusIds.length ? c.places.campusIds : ['__none__'] } }, select: { id: true } })).map((a) => a.id)
 }
-import { tasksFor, type TaskDef, type TaskKey } from './catalog'
+import { tasksFor, taskHref, type TaskDef, type TaskKey } from './catalog'
 
 export interface TodayTask { key: TaskKey; en: string; ar: string; href: string; urgent: boolean; count: number }
 
@@ -304,7 +304,7 @@ export async function todayTasks(user: { id: string; role: string }): Promise<To
   for (const d of defs) {
     let count = 0
     try { count = await COUNTERS[d.key](ctx) } catch (err) { console.error('[TODAY]', d.key, err) }
-    if (count > 0) out.push({ key: d.key, en: d.en, ar: d.ar, href: d.href, urgent: !!d.urgent, count })
+    if (count > 0) out.push({ key: d.key, en: d.en, ar: d.ar, href: taskHref(d, role), urgent: !!d.urgent, count })
   }
   return out.sort((a, b) => Number(b.urgent) - Number(a.urgent))
 }

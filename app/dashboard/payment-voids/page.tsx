@@ -2,6 +2,7 @@
 
 /** Cancelled payments (recorded by mistake): requests to approve, history, settings. lib/payments/void.ts */
 
+import { methodLabel } from '@/lib/fees/method-label'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -42,7 +43,7 @@ function List({ rows, canApprove }: { rows: Row[]; canApprove: boolean }) {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="font-semibold">{r.student ? `${r.student.firstName} ${r.student.lastName}` : '-'} <span className="text-xs text-slate-500" dir="ltr">{r.student?.registrationNumber}</span></p>
-              <p className="text-xs text-slate-600"><Link className="text-indigo-700 underline" href={`/receipts/${r.paymentId}`} dir="ltr">{r.receiptNumber}</Link> · {r.amount.toLocaleString('en-US')} {L('EGP', 'ج.م')} · {r.payment?.paymentMethod} · {r.payment?.invoice.challanNumber} ({r.payment?.invoice.month})</p>
+              <p className="text-xs text-slate-600"><Link className="text-indigo-700 underline" href={`/receipts/${r.paymentId}`} dir="ltr">{r.receiptNumber}</Link> · {r.amount.toLocaleString('en-US')} {L('EGP', 'ج.م')} · {r.payment ? methodLabel(r.payment.paymentMethod, L('en', 'ar')) : ''} · {r.payment?.invoice.challanNumber} ({r.payment?.invoice.month})</p>
             </div>
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[r.status]?.[2] ?? ''}`}>{STATUS[r.status] ? L(STATUS[r.status][0], STATUS[r.status][1]) : r.status}</span>
           </div>

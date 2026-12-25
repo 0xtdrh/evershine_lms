@@ -51,7 +51,7 @@ const teacherSchema = z.object({
   designation: z.string().min(2, 'Designation is required'),
   customDesignation: z.string().optional(),
   monthlySalary: z.union([z.coerce.number().min(0), z.nan(), z.string().max(0)]).optional().transform(val => (typeof val === 'number' && !isNaN(val)) ? val : undefined),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().min(10, 'Password must be at least 10 characters'),
   profilePicture: z.string().optional(),
 })
 
@@ -222,11 +222,10 @@ export default function NewTeacherPage() {
 
   const onInvalid = (errors: any) => {
     console.error('Validation errors:', errors)
-    const errorList = Object.keys(errors)
-      .map(key => `${errors[key].message || L('Check this field', 'راجع الخانة دي')}`)
-      .join(', ')
+    // S2539: the reasons are under the fields in the screen's language; the toast listed them in English in one long line
+    const n = Object.keys(errors).length
     notify.error(L('Required Fields Missing', 'فيه خانات لازم تتملا'), {
-      description: L(`Please fill all required fields correctly: ${errorList}`, `راجع الخانات المطلوبة: ${errorList}`),
+      description: L(`${n} fields need a look: the reason is in red under each one.`, `عدد الخانات اللي محتاجة مراجعة: ${n}. السبب بالأحمر تحت كل خانة.`),
     })
   }
 
@@ -246,7 +245,7 @@ export default function NewTeacherPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">{L('Add Staff Member', 'ضيف موظف')}</h1>
-          <p className="text-sm text-gray-500">{L('Enrol a new staff member into the system.', 'مدرب أو موظف جديد. السكرتارية ومدير الفرع من الإعدادات، والمحاسب من إدارة الحسابات.')}</p>
+          <p className="text-sm text-gray-500">{L('Instructors and other staff. For a secretary, manager or accountant use «New staff».', 'مدرب جديد. السكرتارية ومدير الفرع والمحاسب من «موظف جديد».')}</p>
         </div>
       </div>
 
@@ -409,7 +408,7 @@ export default function NewTeacherPage() {
 
         {/* Placement */}
         <Card>
-          <CardHeader><CardTitle>{L('Campus Placement', 'المكان')} {showTeachingFields ? '& Class Assignment' : ''}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{showTeachingFields ? L('Branch and groups', 'الفرع والجروبات') : L('Branch', 'الفرع')}</CardTitle></CardHeader>
           <CardContent className="space-y-6">
             <input type="hidden" {...register('campusId')} />
             <input type="hidden" {...register('batchId')} />
@@ -563,7 +562,7 @@ export default function NewTeacherPage() {
             </div>
             <div className="space-y-1.5">
               <Label>{L('Temporary Password', 'باسورد مؤقت')}</Label>
-              <Input type="password" {...field('password')} placeholder={L('Min 8 characters', '8 حروف على الأقل')} />{err('password')}
+              <Input type="password" {...field('password')} placeholder={L('Min 10 characters', '10 حروف على الأقل')} />{err('password')}
             </div>
           </CardContent>
         </Card>

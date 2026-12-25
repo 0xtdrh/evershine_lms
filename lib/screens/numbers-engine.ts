@@ -4,6 +4,8 @@
  * «may leave» count reuses the churn engine and is cached 10 min (it is heavy).
  * Same sums as the home page (lib/insights) and today tasks (lib/today/server.ts) so a number is the same everywhere.
  */
+import { feeStatusWhere } from '@/lib/students/money-summary'
+import { overdueInvoiceWhere } from '@/lib/fees/overdue'
 import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { prisma } from '@/lib/prisma'
 import { cached } from '@/lib/cache/ttl'
@@ -72,8 +74,8 @@ async function studentNumbers(keys: string[], user: User, places: Places, campus
       ])
       out[k] = { value: now, change: changePct(now, before), changeBy: changeByCount(now, before) }
     }
-    if (k === 'OVERDUE') out[k] = { value: await prisma.student.count({ where: { ...base, feeStatus: 'OVERDUE' } as never }) }
-    if (k === 'PARTIAL') out[k] = { value: await prisma.student.count({ where: { ...base, feeStatus: 'PARTIALLY_PAID' } as never }) }
+    if (k === 'OVERDUE') out[k] = { value: await prisma.student.count({ where: { AND: [base, feeStatusWhere('OVERDUE', p.today)] } as never }) }
+    if (k === 'PARTIAL') out[k] = { value: await prisma.student.count({ where: { AND: [base, feeStatusWhere('PARTIALLY_PAID', p.today)] } as never }) }
     if (k === 'NO_GROUP') out[k] = { value: await prisma.student.count({ where: { ...base, enrollmentStatus: 'ACTIVE', enrollments: { none: { status: 'ACTIVE' } } } as never }) }
     if (k === 'AT_RISK') out[k] = { value: await atRisk(user, places, campusId) }
   }))
@@ -112,7 +114,7 @@ async function collectionNumbers(keys: string[], places: Places) {
       const [now, before] = await Promise.all([sum({ paymentDate: { gte: p.monthStart } }), sum({ paymentDate: { gte: p.prevMonthStart, lt: p.prevSameEnd } })])
       out[k] = { value: now, money: true, change: changePct(now, before) }
     }
-    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date(`${p.today}T00:00:00Z`) }, ...invoiceWhere(places) } as never }) }
+    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { ...overdueInvoiceWhere(p.today), ...invoiceWhere(places) } as never }) }
     if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...invoiceWhere(places) } as never }) }
   }))
   return out
@@ -175,7 +177,7 @@ async function invoiceNumbers(keys: string[], places: Places) {
   const w = invoiceWhere(places)
   const out: Record<string, Omit<NumberValue, 'key' | 'en' | 'ar'>> = {}
   await Promise.all(keys.map(async (k) => {
-    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date(`${p.today}T00:00:00Z`) }, ...w } as never }) }
+    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { ...overdueInvoiceWhere(p.today), ...w } as never }) }
     if (k === 'UNPAID') out[k] = { value: await prisma.feeInvoice.count({ where: { status: 'ISSUED', ...w } as never }) }
     if (k === 'PARTIAL_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: 'PARTIALLY_PAID', ...w } as never }) }
     if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...w } as never }) }
@@ -313,7 +315,8 @@ async function treasuryNumbers(keys: string[], user: User, places: Places) {
   return out
 }
 
-const PORTAL_ROLES = ['STUDENT', 'PARENT', 'GUARDIAN']
+// partner people have their own screen and are not in the staff list, so they are not counted here either
+const PORTAL_ROLES = ['STUDENT', 'PARENT', 'GUARDIAN', 'PARTNER']
 async function staffNumbers(keys: string[], user: User) {
   const p = periods()
   const { visibleUserIds } = await import('@/lib/places/server')

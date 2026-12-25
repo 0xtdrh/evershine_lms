@@ -6,6 +6,24 @@
 const LIST = `
 "From" must be before "to"|«من» لازم يكون قبل «لحد»
 5 thank-you notes a week|5 رسايل شكر في الأسبوع بس
+You must select a campus to record an expense|اختار الفرع اللي المصروف بتاعه
+Amount cannot be zero|المبلغ ماينفعش يبقى صفر
+Amount cannot have more than 2 decimal places|المبلغ آخره رقمين بعد العلامة
+At least one record required|اختار طالب واحد على الأقل
+At least one student is required|اختار طالب واحد على الأقل
+Already marked as present for today|حضوره متسجّل النهارده قبل كده
+Card — this QR code is not registered or is invalid|الكارت ده مش متسجّل عندنا أو الكود غلط
+Choose a password that is not your phone or registration number|اختار باسورد غير موبايلك أو رقم القيد
+Choose a student or a group|اختار طالب أو جروب
+Choose a group OR a track, not both|اختار جروب أو مسار، مش الاتنين
+Email address is already in use by another account|الإيميل ده مستخدم في حساب تاني
+End date must be after start date|تاريخ النهاية لازم يكون بعد البداية
+End date is before start date|تاريخ النهاية قبل البداية
+First name required|اكتب الاسم الأول
+Edit reason is required|اكتب سبب التعديل
+File is required|اختار ملف
+Campus assignment is required for this role|الوظيفة دي لازم يبقى ليها فرع
+Campus selection is required|اختار الفرع
 A bonus/deduction is already recorded for this teacher on this session|فيه مكافأة أو خصم متسجّل للمدرب على الحصة دي قبل كده
 A branch or place with this name already exists|فيه فرع أو مكان بنفس الاسم
 A campus with this code already exists|فيه فرع بنفس الكود

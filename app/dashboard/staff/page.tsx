@@ -24,6 +24,7 @@ import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { AccessDenied } from '@/components/AccessDenied'
+import { StillNeeded } from '@/components/ui/still-needed'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { roleName } from '@/lib/admin/permission-labels'
 
@@ -112,6 +113,12 @@ export default function StaffPage() {
                 </select>
               )}
               <p className="text-xs text-slate-500 sm:col-span-2">{L('Give the password in person. They must change it at the first sign-in; it is never sent in a message.', 'سلّم الباسورد بنفسك. هيغيّره إجباري أول ما يدخل، ومش بيتبعت في أي رسالة.')}</p>
+              <div className="sm:col-span-2"><StillNeeded items={[
+                !form.firstName && L('first name', 'الاسم الأول'), !form.lastName && L('last name', 'اسم العيلة'), !form.email && L('e-mail', 'الإيميل'),
+                form.password.length < 10 && L('a password of 10 characters or more', 'باسورد 10 حروف أو أكتر'),
+                form.role !== 'ACCOUNTANT' && form.role !== 'SUPER_ADMIN' && !form.campusId && L('branch', 'الفرع'),
+                form.role === 'ACCOUNTANT' && form.phoneNumber.length < 7 && L('mobile', 'الموبايل'),
+              ]} /></div>
               <div className="flex gap-2 sm:col-span-2">
                 <button type="button" disabled={create.isPending || !form.firstName || !form.lastName || !form.email || form.password.length < 10 || (form.role !== 'ACCOUNTANT' && form.role !== 'SUPER_ADMIN' && !form.campusId) || (form.role === 'ACCOUNTANT' && form.phoneNumber.length < 7)} onClick={() => create.mutate()} className="min-h-11 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{L('Make the account', 'اعمل الحساب')}</button>
                 <button type="button" onClick={() => setForm(null)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm">{L('Cancel', 'إلغاء')}</button>

@@ -1,4 +1,5 @@
 'use client'
+import { collectionHref } from '@/lib/navigation/collection'
 import { PasskeyCard } from '@/components/security/Passkey'
 
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
@@ -308,7 +309,7 @@ export default function DashboardPage() {
       {isStaffHome && <div style={{ order: -1 }}><PayReceivedCard /></div>}
       {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}
       {isStaffHome && show('sessions') && <div style={ord('sessions')}><TodaySessions /></div>}
-      {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href="/dashboard/accountant/fees" icon={Banknote} need={['fees', 'read']} /></div>}
+      {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href={collectionHref(role)} icon={Banknote} need={['fees', 'read']} /></div>}
       {isStaffHome && show('complaints') && <div style={ord('complaints')}><HomeNumbersCard screen="complaints" title={['Open complaints', 'الشكاوى المفتوحة']} href="/dashboard/complaints" icon={AlertOctagon} need={['complaints', 'read']} /></div>}
       {isStaffHome && show('needs') && <div className="empty:hidden" style={ord('needs')}><WaitingNeedsCard /></div>}
       {isStaffHome && show('insights') && <div style={ord('insights')}><RoleInsights /></div>}

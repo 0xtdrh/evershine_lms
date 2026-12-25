@@ -10,6 +10,7 @@
 import { useState } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
+import { PORTAL_MIN, PORTAL_ROLES, STAFF_MIN } from '@/lib/security/password-policy'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,7 +20,9 @@ import { L, useI18n } from '@/lib/i18n/client'
 
 export default function ChangePasswordPage() {
   useI18n() // re-render on a language switch
-  const { status } = useSession({ required: true })
+  const { status, data: session } = useSession({ required: true })
+  // S2538: staff passwords need 10 characters; the page said 8, so people were refused after doing what it asked
+  const min = PORTAL_ROLES.includes(String(session?.user?.role ?? '')) ? PORTAL_MIN : STAFF_MIN
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -28,8 +31,8 @@ export default function ChangePasswordPage() {
     e.preventDefault()
     setError(null)
     if (form.newPassword !== form.confirmPassword) return setError(L('The two new passwords do not match.', 'الباسوردين الجداد مش زي بعض.'))
-    if (form.newPassword.length < 8 || !/[a-z]/.test(form.newPassword) || !/[A-Z]/.test(form.newPassword) || !/\d/.test(form.newPassword)) {
-      return setError(L('Use at least 8 characters with a capital letter, a small letter and a number.', 'استخدم 8 حروف على الأقل، فيهم حرف كابيتال وحرف صغير ورقم.'))
+    if (form.newPassword.length < min || !/[a-z]/.test(form.newPassword) || !/[A-Z]/.test(form.newPassword) || !/\d/.test(form.newPassword)) {
+      return setError(L(`Use at least ${min} characters with a capital letter, a small letter and a number.`, `استخدم ${min} حروف على الأقل، فيهم حرف كابيتال وحرف صغير ورقم.`))
     }
     setSaving(true)
     try {
@@ -61,7 +64,7 @@ export default function ChangePasswordPage() {
           <Label htmlFor="newPassword">{L('New password', 'الباسورد الجديد')}</Label>
           <Input id="newPassword" type="password" autoComplete="new-password" value={form.newPassword}
             onChange={(e) => setForm({ ...form, newPassword: e.target.value })} />
-          <p className="text-xs text-slate-500">{L('At least 8 characters, with a capital letter, a small letter and a number. Not your phone number.', '8 حروف على الأقل، فيهم حرف كابيتال (A) وحرف صغير (a) ورقم. ومش رقم تليفونك.')}</p>
+          <p className="text-xs text-slate-500">{L(`At least ${min} characters, with a capital letter, a small letter and a number. Not your phone number.`, `${min} حروف على الأقل، فيهم حرف كابيتال (A) وحرف صغير (a) ورقم. ومش رقم تليفونك.`)}</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="confirmPassword">{L('Confirm new password', 'اكتب الباسورد الجديد تاني')}</Label>

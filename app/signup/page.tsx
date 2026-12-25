@@ -70,6 +70,15 @@ export default function SignupPage() {
     if (!agree) p.agree = L('Please accept the terms', 'لازم توافق على الشروط')
     return p
   }
+  // S2547: a corrected field loses its red line at once (it stayed red until the next «make the account»)
+  useEffect(() => {
+    if (!Object.keys(bad).length) return
+    const now = checkAll()
+    const left = Object.fromEntries(Object.keys(bad).filter((k) => now[k]).map((k) => [k, now[k]]))
+    if (Object.keys(left).length === Object.keys(bad).length) return
+    setBad(left)
+    if (!Object.keys(left).length) setErr(null)
+  }, [f, agree]) // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErr(null); setExists(false)
