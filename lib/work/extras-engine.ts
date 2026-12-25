@@ -92,7 +92,10 @@ export async function weeklySummary(force = false) {
   const since = new Date(Date.now() - 7 * 86_400_000)
   const managers = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'BRANCH_MANAGER'] as never } }, select: { id: true, role: true } })
   let sent = 0
+  const friday = await getSetting<string>('work.fridaySent', '')
   for (const m of managers) {
+    // the owner read the Friday board yesterday: one message a week, not two
+    if (!force && m.role === 'SUPER_ADMIN' && friday === addDays(today, -1)) continue
     const ids = m.role === 'SUPER_ADMIN' ? null : await visibleIds({ id: m.id, role: String(m.role) })
     const who = ids && ids.length ? { assigneeId: { in: ids } } : {}
     const [done, late, projects] = await Promise.all([

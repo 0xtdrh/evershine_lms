@@ -66,14 +66,14 @@ export type HealthFacts = {
   /** a child came to one of our events in the last 60 days (S1295) */
   cameToEvent?: boolean
 }
-export type Health = { score: number; level: 'OK' | 'WATCH' | 'RISK'; reasons: { en: string; ar: string }[] }
+export type Health = { score: number; level: 'OK' | 'WATCH' | 'RISK'; reasons: { en: string; ar: string; money?: boolean }[] }
 
 export function familyHealth(f: HealthFacts): Health {
   let score = 100
   const reasons: Health['reasons'] = []
   if (f.attendancePct != null && f.attendancePct < 75) { const cut = f.attendancePct < 50 ? 35 : 20; score -= cut; reasons.push({ en: `Attendance ${f.attendancePct}%`, ar: `الحضور ${f.attendancePct}%` }) }
   if (f.daysSinceAttended != null && f.daysSinceAttended >= 14) { score -= 20; reasons.push({ en: `No session for ${f.daysSinceAttended} days`, ar: `مفيش حضور من ${arCount(f.daysSinceAttended, AR_NOUN.day)}` }) }
-  if (f.overdueDays > 0) { const cut = f.overdueDays > 14 ? 25 : 10; score -= cut; reasons.push({ en: `Payment late ${f.overdueDays} days`, ar: `الدفع متأخر ${arCount(f.overdueDays, AR_NOUN.day)}` }) }
+  if (f.overdueDays > 0) { const cut = f.overdueDays > 14 ? 25 : 10; score -= cut; reasons.push({ money: true, en: `Payment late ${f.overdueDays} days`, ar: `الدفع متأخر ${arCount(f.overdueDays, AR_NOUN.day)}` }) }
   if (f.openComplaints > 0) { score -= 20; reasons.push({ en: `${f.openComplaints} open complaint(s)`, ar: `${f.openComplaints} شكوى مفتوحة` }) }
   if (f.lowRatings > 0) { score -= 15; reasons.push({ en: 'Low rating', ar: 'تقييم ضعيف' }) }
   // S2057: what the other screens know about the family

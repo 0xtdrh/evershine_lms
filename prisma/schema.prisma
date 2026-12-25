@@ -7497,10 +7497,38 @@ model WorkMeeting {
   notes       String?  @db.Text
   previousId  String?  @db.VarChar(40)
   createdById String   @db.VarChar(40)
+  /// S2773 the weekly meeting: BRANCH | INSTRUCTORS (null = a meeting written by hand), its hour, PREPARED -> DONE, and the
+  /// sheet made an hour before it (numbers that moved, children at risk, what is stuck — never money)
+  kind        String?  @db.VarChar(12)
+  meetAt      String?  @db.VarChar(5)
+  state       String?  @db.VarChar(9)
+  sheet       Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([date])
+  @@index([kind, campusId])
+}
+
+/// S2734: three questions a week between a person and his manager. `week` = the Friday that closes it (Saturday … Friday).
+/// promises = [{ text, taskId }] — each one is a task of his. version guards two presses at once.
+model WeeklyCheckin {
+  id          String    @id @default(cuid())
+  userId      String    @db.VarChar(40)
+  week        String    @db.VarChar(10)
+  done        String    @db.VarChar(600)
+  blocked     String?   @db.VarChar(600)
+  isPrivate   Boolean   @default(false)
+  promises    Json?
+  reply       String?   @db.VarChar(600)
+  repliedById String?   @db.VarChar(40)
+  repliedAt   DateTime?
+  version     Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, week])
+  @@index([week])
 }
 
 /// Item 10 S82 (owner 3/12): a student with lessons who stopped opening the platform. One row per student;

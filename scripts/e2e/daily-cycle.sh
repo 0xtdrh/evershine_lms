@@ -9684,6 +9684,43 @@ check "S2772: a low rating opens a complaint by itself and is never asked for th
 check "the pages open" "$(code_with "$T140" /dashboard/lesson-questions)/$(code_with "$JAR" /dashboard/ratings)/$(code_with "$K1J40" /dashboard/learning)/$(code_with "$K1J40" "/dashboard/my-lessons/e2es412?g=$G40")" "200/200/200/200"
 M "UPDATE CurriculumEdition SET status='ARCHIVED' WHERE id='e2eed41'"; [ -n "${ED37:-}" ] && M "UPDATE CurriculumEdition SET status='PUBLISHED' WHERE id='$ED37'"
 rm -f "$T140" "$T240" "$K1J40" "$K2J40" "$PA40"
+echo "== P41. THE WEEK: THREE QUESTIONS, THE 10-MINUTE MEETING, THE FRIDAY BOARD (S2734, S2773)"
+T41=$(mktemp); BM41=$(mktemp); BX41=$(mktemp); SE41=$(mktemp); IP41=10.0.241
+H41=$(M "SELECT passwordHash FROM User WHERE email='sec@e2e.local'"); CX41=$(M "SELECT id FROM Campus WHERE id<>'$CAMPUS' AND isActive=1 ORDER BY id LIMIT 1")
+read -r _ TU41 _ <<< "$(tc39 43)"
+M "INSERT INTO User (id,email,passwordHash,role,isActive,updatedAt) VALUES ('e2ebm41','bm41@e2e.local','$H41','BRANCH_MANAGER',1,NOW(3)),('e2ebx41','bx41@e2e.local','$H41','BRANCH_MANAGER',1,NOW(3)),('e2ese41','se41@e2e.local','$H41','SECRETARY',1,NOW(3))"
+M "INSERT INTO BranchManager (id,userId,firstName,lastName,campusId,updatedAt) VALUES ('e2ebmp41','e2ebm41','Weekly','Boss','$CAMPUS',NOW(3)),('e2ebxp41','e2ebx41','Other','Boss','$CX41',NOW(3))"
+M "INSERT INTO Secretary (id,userId,firstName,lastName,campusId,updatedAt) VALUES ('e2esep41','e2ese41','Weekly','Desk','$CAMPUS',NOW(3))"
+login_jar tch3943@e2e.local E2eStaff12345 "$T41" $IP41.1; login_jar bm41@e2e.local E2eSec12345 "$BM41" $IP41.2; login_jar bx41@e2e.local E2eSec12345 "$BX41" $IP41.3; login_jar se41@e2e.local E2eSec12345 "$SE41" $IP41.4
+CK41='{"done":"Taught six sessions","blocked":"The projector is broken 41","promises":["Fix the kits 41","Call Omar 41"]}'
+as35 "$T41" POST /api/weekly/checkins "$CK41" >/dev/null & P1_41=$!; as35 "$T41" POST /api/weekly/checkins "$CK41" >/dev/null & P2_41=$!; wait $P1_41 $P2_41
+check "S2734: pressed twice at once = one week and two tasks; saving again adds only the new promise" "$(M "SELECT COUNT(*) FROM WeeklyCheckin WHERE userId='$TU41'")/$(M "SELECT COUNT(*) FROM WorkTask WHERE assigneeId='$TU41' AND linkType='CHECKIN'")/$(as35 "$T41" POST /api/weekly/checkins '{"done":"Taught six sessions","blocked":"The projector is broken 41","promises":["fix the kits 41","Print the guide 41"]}' | jq_ "len(d['data']['mine']['promises'])")/$(M "SELECT COUNT(*) FROM WorkTask WHERE assigneeId='$TU41' AND linkType='CHECKIN'")" "1/2/3/3"
+check "S2734: his branch manager is told he is stuck; another branch's manager is not" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE userId='e2ebm41' AND type='WEEKLY_CHECKIN'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='e2ebx41' AND type='WEEKLY_CHECKIN'")" "1/0"
+as35 "$SE41" POST /api/weekly/checkins '{"done":"Called the late families","blocked":"A private matter 41","promises":[],"isPrivate":true}' >/dev/null
+tm41() { as35 "$1" GET "/api/weekly/checkins?team=1" | jq_ "(d['data']['canRead'], sum(1 for r in d['data']['rows'] if (r['blocked'] or '').endswith(' 41')))"; }
+ID41=$(M "SELECT id FROM WeeklyCheckin WHERE userId='$TU41'"); rp41() { as35 "$1" PATCH /api/weekly/checkins/$ID41 '{"reply":"A new one comes on Sunday"}' | ok35; }
+check "S2734: the manager reads his team; another manager does not; an instructor reads nobody" "$(tm41 "$BM41")/$(tm41 "$BX41")/$(tm41 "$T41")" "(True, 2)/(True, 0)/(False, 0)"
+check "S2734: only his manager answers, and he is told; nobody answers himself" "$(rp41 "$BX41")/$(rp41 "$T41")/$(rp41 "$BM41")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$TU41' AND type='WEEKLY_CHECKIN'")" "False/False/True/1"
+mk41() { as35 "$1" POST /api/weekly/meetings "{\"kind\":\"$2\",\"campusId\":\"$CAMPUS\"}"; }
+check "S2773: an instructor, a secretary or another branch's manager does not prepare our meeting; a branch manager not the instructors' one" "$(mk41 "$T41" BRANCH | ok35)/$(mk41 "$SE41" BRANCH | ok35)/$(mk41 "$BX41" BRANCH | ok35)/$(mk41 "$BM41" INSTRUCTORS | ok35)" "False/False/False/False"
+M41=$(mk41 "$BM41" BRANCH | jq_ "d['data']['id']")
+check "S2773: one sheet a day; what is stuck is in it, the private one is not, and no word about money" "$(mk41 "$BM41" BRANCH | jq_ "(d['data']['made'], d['data']['id']=='$M41')")/$(as35 "$BM41" GET /api/work/meetings/$M41 | jq_ "(d['data']['state'], d['data']['canClose'], [b['text'] for b in d['data']['sheet']['blocked'] if b['text'].endswith(' 41')], len(d['data']['sheet']['changes'])<=3, 'Payment' in str(d['data']['sheet']))")" "(False, True)/('PREPARED', True, ['The projector is broken 41'], True, False)"
+check "S2773: who is in the meeting opens it; another branch's manager does not, and does not see it in the list" "$(as35 "$T41" GET /api/work/meetings/$M41 | jq_ "(d['success'], d['data']['canClose'])")/$(as35 "$BX41" GET /api/work/meetings/$M41 | ok35)/$(as35 "$BX41" GET /api/work/meetings | jq_ "any(m['id']=='$M41' for m in d['data'])")" "(True, False)/False/False"
+cl41() { as35 "$1" POST /api/work/meetings/$M41 "{\"decisions\":[{\"title\":\"Buy a projector 41\",\"assigneeId\":\"$2\",\"dueDate\":\"$(D 3)\"}]}"; }
+check "S2773: a decision for somebody of another branch is refused and the meeting stays open; an instructor does not close it" "$(cl41 "$BM41" e2ebx41 | ok35)/$(cl41 "$T41" $TU41 | ok35)/$(M "SELECT state FROM WorkMeeting WHERE id='$M41'")/$(M "SELECT COUNT(*) FROM WorkTask WHERE title='Buy a projector 41'")" "False/False/PREPARED/0"
+check "S2773: closed once — the decision is a task with a name and a day" "$(cl41 "$BM41" e2ese41 | ok35)/$(cl41 "$BM41" e2ese41 | ok35)/$(M "SELECT CONCAT(COUNT(*),'/',MAX(assigneeId='e2ese41'),'/',MAX(dueDate='$(D 3)')) FROM WorkTask WHERE linkId='$M41'")" "True/False/1/1/1"
+M "UPDATE WorkTask SET linkId='e2ewm41' WHERE linkId='$M41'; UPDATE WorkMeeting SET id='e2ewm41', date='$(D -7)' WHERE id='$M41'"
+M241=$(mk41 "$BM41" BRANCH | jq_ "d['data']['id']")
+check "S2773: the next sheet opens with what was decided last time" "$(as35 "$BM41" GET /api/work/meetings/$M241 | jq_ "[(x['title'], x['status']) for x in d['data']['previous']['decisions']]")" "[('Buy a projector 41', 'TODO')]"
+st41() { as35 "$1" PUT /api/weekly/settings "$2" | ok35; }; NOW41=$(node -e "const p=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Africa/Cairo'}).format(new Date());console.log(p)"); WD41=$(python -c "import datetime;print(datetime.date.fromisoformat('$(D 0)').isoweekday()%7)")
+check "the week's days: the company only; a wrong hour or an instructor as the leader is refused" "$(st41 "$BM41" '{"branchOn":true}')/$(st41 "$JAR" '{"branchTime":"25:00"}')/$(st41 "$JAR" "{\"instructorsLeadId\":\"$TU41\"}")/$(st41 "$JAR" "{\"branchOn\":true,\"branchDay\":$WD41,\"branchTime\":\"$NOW41\"}")" "False/False/False/True"
+cr41() { curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; M "SELECT COUNT(*) FROM WorkMeeting WHERE campusId='$CX41' AND date='$(D 0)' AND state='PREPARED'"; }
+check "S2773: at its hour the sheet is made by itself, once; it goes to that branch's manager" "$(cr41)/$(cr41)/$(M "SELECT COUNT(*) FROM Notification WHERE userId='e2ebx41' AND type='WEEKLY_MEETING'")" "1/1/1"
+st41 "$JAR" '{"branchOn":false}' >/dev/null
+fr41() { as35 "$1" GET "/api/weekly/friday$2"; }
+check "Friday board: the owner sees money in and out, a branch manager not the expenses; an instructor and a wrong date are refused" "$(fr41 "$JAR" "" | jq_ "(sorted(n['key'] for n in d['data']['numbers'] if n['unit']=='money'), any(b['text'].endswith('broken 41') and b['answered'] for b in d['data']['blocked']))")/$(fr41 "$BM41" "" | jq_ "'spent' in [n['key'] for n in d['data']['numbers']]")/$(fr41 "$BX41" "" | jq_ "any(b['text'].endswith(' 41') for b in d['data']['blocked'])")/$(fr41 "$T41" "" | ok35)/$(fr41 "$JAR" "?friday=2026-02-31" | ok35)" "(['income', 'spent'], True)/False/False/False/False"
+check "the pages open" "$(code_with "$T41" "/dashboard/work?tab=week")/$(code_with "$BM41" "/dashboard/work?tab=meetings")/$(code_with "$JAR" "/dashboard/owner-board?tab=week")" "200/200/200"
+rm -f "$T41" "$BM41" "$BX41" "$SE41"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

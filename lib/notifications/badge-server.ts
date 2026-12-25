@@ -21,6 +21,8 @@ export async function runBadgeSweeps(role: string): Promise<void> {
   try { await (await import('@/lib/portal/next-month')).notifyNextMonth() } catch { /* never break the badges */ }
   // S638: nobody collected a child N minutes after «session over»
   try { await (await import('@/lib/pickup/engine')).pickupLateSweep() } catch { /* never break the badges */ }
+  // S2773 / Friday board: the meeting sheets of the coming hour and the owner's Friday message (throttled to 5 min inside)
+  if (!PORTAL.includes(role)) { try { await (await import('@/lib/weekly/engine')).weeklySweep() } catch { /* never break the badges */ } }
   // S1353: the quiet hours ended — held WhatsApp messages go out, one summary per family (throttled to 5 min inside)
   try { await (await import('@/lib/quiet/engine')).quietSweep() } catch { /* never break the badges */ }
   // fix batch part د (22/12): the WhatsApp API queue (bulk, retries, the morning after the quiet hours) — once a minute, off without keys

@@ -56,6 +56,9 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'LESSON_ASK' || type === 'LESSON_ASK_MANY') return `/dashboard/lesson-questions${type === 'LESSON_ASK_MANY' ? '?tab=most' : ''}`
   if (type === 'LESSON_ANSWER') return id ? `/dashboard/my-lessons/${id}` : '/dashboard/my-lessons'
   if (type === 'PRACTICE_HOME') return role === 'STUDENT' ? '/dashboard/my-lessons' : CHILD('sessions')
+  if (type === 'WEEKLY_CHECKIN') return '/dashboard/work?tab=week'
+  if (type === 'WEEKLY_MEETING') return '/dashboard/work?tab=meetings'
+  if (type === 'FRIDAY_BOARD') return '/dashboard/owner-board?tab=week'
   if (type === 'GUIDE_ALERT') return '/dashboard/week-file?tab=alerts'
   if (type === 'KIT_RENT') return CHILD('sessions')
   if (type === 'INVENTORY_ALERT') return '/dashboard/inventory'

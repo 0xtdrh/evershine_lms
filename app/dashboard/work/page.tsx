@@ -16,6 +16,7 @@ import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
 import { TeamReport } from '@/components/work/TeamReport'
 import { TemplatesManager } from '@/components/work/TemplatesManager'
 import { Meetings } from '@/components/work/Meetings'
+import { WeekTab } from '@/components/weekly/WeekTab'
 import { PointsBoard, ProjectMoney, ProjectSuggestions } from '@/components/work/ProjectExtras'
 import { timeline } from '@/lib/work/report-rules'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -243,7 +244,7 @@ export default function WorkPage() {
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
   const [addTick, setAddTick] = useState(0)
-  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
+  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['week', L('My week', 'أسبوعي')], ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
   if (['STUDENT', 'PARENT', 'GUARDIAN'].includes(role ?? '')) return <AccessDenied title={L('Tasks & projects', 'المهام والمشاريع')} message={L('This page is for the team.', 'الصفحة دي للفريق بس.')} />
   return (
     <PageFrame phoneBar width="max-w-3xl">
@@ -272,6 +273,7 @@ export default function WorkPage() {
       {t === 'auto' && <AutoTasksPanel />}
       {t === 'report' && <><PointsBoard /><TeamReport /></>}
       {t === 'templates' && <TemplatesManager />}
+      {t === 'week' && <WeekTab />}
       {t === 'meetings' && <Meetings canCreate={!!meta.data?.canGive} people={meta.data?.people ?? []} />}
     </PageFrame>
   )

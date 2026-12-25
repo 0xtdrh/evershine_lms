@@ -14,10 +14,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Plus, Trash2 } from 'lucide-react'
+import { CloseMeeting, MeetingSheet, WeeklyBar, type SheetData } from '@/components/weekly/MeetingSheet'
 
-interface Row { id: string; title: string; date: string; attendees: number; decisions: number; open: number }
+interface Row { id: string; title: string; date: string; meetAt: string | null; state: string | null; attendees: number; decisions: number; open: number }
 interface Decision { id: string; title: string; status: string; dueDate: string | null; assignee: string }
-interface Meeting { id: string; title: string; date: string; notes: string | null; by: string; attendees: { id: string; name: string }[]; decisions: Decision[]; previous: { id: string; title: string; date: string; decisions: Decision[] } | null }
+interface Meeting { id: string; title: string; date: string; state: string | null; canClose: boolean; sheet: SheetData | null; notes: string | null; by: string; attendees: { id: string; name: string }[]; decisions: Decision[]; previous: { id: string; title: string; date: string; decisions: Decision[] } | null }
 type Form = { title: string; date: string; attendeeIds: string[]; notes: string; previousId: string | null; decisions: { title: string; assigneeId: string; dueDate: string }[] }
 
 const when = (d: string) => shortDay(d, L('en', 'ar') === 'ar')
@@ -76,23 +77,26 @@ export function Meetings({ canCreate, people }: { canCreate: boolean; people: { 
   const m = meeting.data
   return (
     <div className="space-y-2">
-      {canCreate && !form && <Button size="sm" className="gap-1" onClick={() => setForm(empty)}><Plus className="h-4 w-4" />{L('New meeting', 'اجتماع جديد')}</Button>}
+      {canCreate && !form && <WeeklyBar people={people} onMade={done} />}
+      {canCreate && !form && <Button size="sm" variant="outline" className="min-h-10 gap-1" onClick={() => setForm(empty)}><Plus className="h-4 w-4" />{L('New meeting', 'اجتماع جديد')}</Button>}
       {form && <MeetingForm start={form} people={people} onDone={done} />}
       {!data.length && !form && <p className="py-6 text-center text-sm text-slate-500">{L('No meetings yet.', 'لسه مفيش اجتماعات.')}</p>}
       {data.map((r) => (
         <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
           <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="block w-full text-start">
-            <p className="font-semibold text-slate-900">🗓️ {r.title}</p>
+            <p className="font-semibold text-slate-900">🗓️ {r.title}{r.state === 'PREPARED' && <span className="ms-1.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] text-indigo-800">{L('sheet ready', 'الورقة جاهزة')}{r.meetAt ? ` · ${r.meetAt}` : ''}</span>}</p>
             <p className="text-[11px] text-slate-500">{when(r.date)}{r.attendees ? ` · ${L(`${r.attendees} people`, arCount(r.attendees, PERSON))}` : ''} · {(r.decisions ? L(`${r.decisions} decision(s)`, arCount(r.decisions, DECISION)) : L('no decisions', 'من غير قرارات'))}{r.open ? ` · ${L(`${r.open} still open`, `${r.open} لسه`)}` : ''}</p>
           </button>
           {open === r.id && m && m.id === r.id && (
             <div className="mt-2 space-y-2 border-t border-slate-100 pt-2">
-              {m.previous && <div className="rounded-xl bg-amber-50 p-2"><p className="text-xs font-bold text-amber-900">{L('From the meeting before', 'من الاجتماع اللي قبله')} ({when(m.previous.date)})</p><DecisionList list={m.previous.decisions} /></div>}
+              {m.sheet && <MeetingSheet sheet={m.sheet} previous={m.previous ? <DecisionList list={m.previous.decisions} /> : null} />}
+              {m.canClose && <CloseMeeting id={m.id} attendees={m.attendees} people={people} onDone={() => { qc.invalidateQueries({ queryKey: ['work-meeting', m.id] }); done() }} />}
+              {m.previous && !m.sheet && <div className="rounded-xl bg-amber-50 p-2"><p className="text-xs font-bold text-amber-900">{L('From the meeting before', 'من الاجتماع اللي قبله')} ({when(m.previous.date)})</p><DecisionList list={m.previous.decisions} /></div>}
               <p className="text-xs text-slate-500">{L('Came', 'حضر')}: {m.attendees.map((a) => a.name).join('، ') || '—'}</p>
               {m.notes && <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-slate-700">{m.notes}</p>}
-              <p className="text-xs font-bold text-slate-600">{L('Decisions', 'القرارات')}</p>
-              <DecisionList list={m.decisions} />
-              {canCreate && <Button size="sm" variant="outline" onClick={() => setForm({ ...empty, title: m.title, attendeeIds: m.attendees.map((a) => a.id), previousId: m.id })}>{L('Next meeting of this series', 'الاجتماع الجاي من نفس السلسلة')}</Button>}
+              {m.state !== 'PREPARED' && <p className="text-xs font-bold text-slate-600">{L('Decisions', 'القرارات')}</p>}
+              {m.state !== 'PREPARED' && <DecisionList list={m.decisions} />}
+              {canCreate && !m.sheet && <Button size="sm" variant="outline" onClick={() => setForm({ ...empty, title: m.title, attendeeIds: m.attendees.map((a) => a.id), previousId: m.id })}>{L('Next meeting of this series', 'الاجتماع الجاي من نفس السلسلة')}</Button>}
             </div>
           )}
         </div>

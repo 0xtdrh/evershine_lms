@@ -124,6 +124,7 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('lessonQuality', async () => (await import('@/lib/lesson-plan/quality')).qualityDaily())
   await step('workAuto', async () => (await import('@/lib/work/auto-engine')).autoTasksSweep())
   await step('workReminders', async () => (await import('@/lib/work/extras-engine')).remindersJob())
+  await step('weekly', async () => { const w = await import('@/lib/weekly/engine'); return { ...(await w.checkinReminder()), ...(await w.weeklySweep(true)) } })
   await step('workWeekly', async () => (await import('@/lib/work/extras-engine')).weeklySummary())
   await step('giftRewards', async () => (await import('@/lib/recorded/gift-engine')).giftRewards())
   await step('registerFollowUp', async () => (await import('@/lib/register/funnel')).followUpUnfinished())
