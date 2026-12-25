@@ -13,13 +13,12 @@ export { hasAnyTimes, weeklySlotsOn, type PeriodTimes }
 const DAY_MS = 86_400_000
 const parse = (s: string) => new Date(`${s}T00:00:00.000Z`)
 export const addDays = (s: string, n: number) => new Date(parse(s).getTime() + n * DAY_MS).toISOString().slice(0, 10)
-export const DATE = { test: isRealDay }
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const periodSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  fromDate: z.string().regex(DATE),
-  toDate: z.string().regex(DATE),
+  fromDate: z.string().refine(isRealDay),
+  toDate: z.string().refine(isRealDay),
   campusId: z.preprocess((v) => (v === '' ? null : v), z.string().min(1).max(40).nullable().optional()),
   noticeDays: z.number().int().min(1).max(30).optional(),
 }).refine((p) => p.toDate >= p.fromDate, { message: 'The end must be on or after the start', path: ['toDate'] })

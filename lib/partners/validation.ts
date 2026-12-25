@@ -27,11 +27,10 @@ export const placeSchema = z.object({
   isActive: z.boolean().optional(),
 })
 
-const DATE = { test: isRealDay }
 export const contractSchema = z.object({
   title: z.string().trim().min(2, 'Write a title for the contract').max(200),
-  startDate: z.string().regex(DATE, 'Choose the start date'),
-  endDate: z.union([z.string().regex(DATE), z.literal('')]).optional().nullable(),
+  startDate: z.string().refine(isRealDay, 'Choose the start date'),
+  endDate: z.union([z.string().refine(isRealDay), z.literal('')]).optional().nullable(),
   alertDaysBefore: z.coerce.number().int().min(0).max(365).optional(),
   notes: opt(3000),
 })
@@ -84,11 +83,11 @@ export const dealSchema = z.object({
   // schools part هـ: the deal of one programme
   programmeId: z.string().max(40).optional().nullable(),
   // schools part د: term dates (we set them)
-  terms: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().regex(DATE), to: z.string().regex(DATE) })).max(6).optional().nullable(),
+  terms: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().refine(isRealDay), to: z.string().refine(isRealDay) })).max(6).optional().nullable(),
   // schools part و: what may happen when the body's own instructor is away (empty = all)
   absenceOptions: z.array(z.enum(['BODY_SUB', 'OUR_SUB', 'MAKEUP', 'ONLINE', 'CANCEL'])).max(5).optional().nullable(),
-  validFrom: z.string().regex(DATE, 'Choose the start date'),
-  validTo: z.union([z.string().regex(DATE), z.literal('')]).optional().nullable(),
+  validFrom: z.string().refine(isRealDay, 'Choose the start date'),
+  validTo: z.union([z.string().refine(isRealDay), z.literal('')]).optional().nullable(),
   notes: opt(2000),
   isActive: z.boolean().optional(),
 })
@@ -102,7 +101,7 @@ export const placePricesSchema = z.object({
 })
 
 export const sessionLogSchema = z.object({
-  date: z.string().regex(DATE, 'Choose the date'),
+  date: z.string().refine(isRealDay, 'Choose the date'),
   status: z.enum(['HELD', 'CANCELLED_PARTNER', 'CANCELLED_TECHNOVA']),
   headcount: z.number().int().min(0).max(500).nullable().optional(),
   note: opt(500),
@@ -111,8 +110,8 @@ export const sessionLogSchema = z.object({
 // ── Partners part 1-B: statements ──
 export const makeStatementSchema = z.object({
   campusId: z.string().max(40).optional().nullable(),
-  from: z.string().regex(DATE, 'Choose the start of the period'),
-  to: z.string().regex(DATE, 'Choose the end of the period'),
+  from: z.string().refine(isRealDay, 'Choose the start of the period'),
+  to: z.string().refine(isRealDay, 'Choose the end of the period'),
 })
 
 export const statementEditSchema = z.object({
@@ -129,7 +128,7 @@ export const statementPaymentSchema = z.object({
   direction: z.enum(['PARTNER_TO_TECHNOVA', 'TECHNOVA_TO_PARTNER']),
   amount: z.coerce.number().positive().max(10_000_000),
   method: z.string().trim().min(1).max(50),
-  paidAt: z.string().regex(DATE, 'Choose the payment date').refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'Dated between 2020 and today · التاريخ من 2020 لحد النهارده'),
+  paidAt: z.string().refine(isRealDay, 'Choose the payment date').refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'Dated between 2020 and today · التاريخ من 2020 لحد النهارده'),
   reference: z.string().trim().max(120).optional().nullable(),
   note: opt(500),
 })
@@ -147,8 +146,8 @@ export const contactSchema = z.object({
 
 export const activitySchema = z.object({
   kind: z.enum(['CALL', 'MEETING', 'VISIT', 'MESSAGE', 'OTHER']),
-  happenedAt: z.string().regex(DATE, 'Choose the date'),
+  happenedAt: z.string().refine(isRealDay, 'Choose the date'),
   summary: z.string().trim().min(2, 'Write what was said').max(3000),
-  followUpAt: z.union([z.string().regex(DATE), z.literal('')]).optional().nullable(),
+  followUpAt: z.union([z.string().refine(isRealDay), z.literal('')]).optional().nullable(),
   followUpDone: z.boolean().optional(),
 })

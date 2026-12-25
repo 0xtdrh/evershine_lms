@@ -50,8 +50,8 @@ export async function GET(request: NextRequest) {
 }
 
 const bodySchema = z.object({
-  date: z.string().regex(DATE),
-  toDate: z.string().regex(DATE).optional().nullable(),
+  date: z.string().refine(isRealDay),
+  toDate: z.string().refine(isRealDay).optional().nullable(),
   name: z.string().trim().min(2).max(100),
   campusId: z.preprocess((v) => (v === '' ? null : v), z.string().min(1).nullable().optional()),
   /** a02 M3: who is off; empty = as before */
