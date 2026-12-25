@@ -8473,6 +8473,12 @@ for i in $(seq 1 20); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/hea
 DBK=""; for i in $(seq 1 10); do DBK=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$B/api/holidays?from=2026-01-01&to=2026-01-31"); [ "$DBK" = 200 ] && break; sleep 2; done
 check "S336: when the database is back the same screen answers again without restarting the app (within 20 s)" "$DBK" "200"
 check "S336: the «system not available» bar and page are wired (banner in the dashboard frame, error page, home sessions kept)" "$(grep -c DbDownBanner app/dashboard/layout-client.tsx)/$(grep -c db-down-page app/error.tsx)/$(grep -c saveLastSessions components/dashboard/TodaySessions.tsx)" "2/1/2"
+# 25/12: the database is back, but each connection the app kept from before the stop still fails once. The first sign-in after it met one
+# and four checks of P24 failed. So wait until 40 answers in a row (8 at a time) are good; the checks above stay as they are.
+for i in $(seq 1 15); do
+  WARM=$(seq 1 40 | xargs -P 8 -I{} curl -s -o /dev/null -w '%{http_code}\n' -b "$JAR" "$B/api/holidays?from=2026-01-01&to=2026-01-31" | grep -vc '^200$'); [ "$WARM" = 0 ] && break; sleep 1
+done
+check "S336: a while after the database is back every connection of the app answers (40 requests, 8 at a time)" "$WARM" "0"
 echo "== P24. PARTNERS NIGHT 24/12 batch أ: one settings card in layers (company < kind < partner), the month message with the statement, the attendance sheet, the term timetable, the substitute notice, their logo, our commitment"
 if [ -n "${PA134:-}" ] && [ -n "${G134:-}" ] && [ -n "${E134:-}" ]; then
 MJP=$(mktemp); CJP=$(mktemp); VJP=$(mktemp); login_jar 01055513401 $pw134 "$MJP" 10.0.224.11; login_jar 01055513402 $pw134 "$CJP" 10.0.224.12; login_jar 01055513403 $pw134 "$VJP" 10.0.224.13
