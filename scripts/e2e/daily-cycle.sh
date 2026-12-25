@@ -8754,6 +8754,9 @@ check "S2701: «make a code» twice at the same moment makes one code" "$(M "SEL
 S2705P=$(api POST /api/partners '{"name":"E2E Left Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
 M "UPDATE SchoolDesk SET partnerId='$S2705P' WHERE contactId='${SB25#c_}'; UPDATE CrmContact SET orgName='E2E Night Second' WHERE id='${SA25#c_}'"
 check "S2705: a school with two files, the older one still on the row of a partner it left: its settings are saved" "$(api PATCH /api/schools-board/$SB25 '{"target":7}' | jq_ "d['data']['desk']['target'] if d['success'] else 'no'")" "7"
+P2714=$(api POST /api/partners '{"name":"E2E Was A School 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
+api POST /api/schools-board/p_$P2714/code '{"batch":"E2E-P2714","kind":"PERCENT","value":10}' >/dev/null; M "UPDATE Partner SET kind='CENTRE' WHERE id='$P2714'; UPDATE SchoolDesk SET codeBatch=NULL WHERE codeBatch LIKE 'E2E-TWICE-%'"
+check "S2714: a partner that is not a school any more keeps no codes from the schools" "$(api PATCH /api/schools-board/$SB25 '{"codeBatch":"E2E-P2714"}' | jq_ "d['data']['desk']['codeBatch'] if d['success'] else 'no'")/$(M "SELECT COUNT(*) FROM SchoolDesk WHERE codeBatch='E2E-P2714'")" "E2E-P2714/1"
 P2703=$(api POST /api/partners '{"name":"E2E Coded Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
 api POST /api/schools-board/p_$P2703/code '{"batch":"E2E-P2703","kind":"PERCENT","value":10}' >/dev/null
 M "UPDATE CrmContact SET partnerId='$P2703' WHERE id='${SC25#c_}'"
