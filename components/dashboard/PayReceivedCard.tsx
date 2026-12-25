@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { payMonthName } from '@/lib/i18n/labels'
 
 interface Row { id: string; month: string; amount: number; paidOn: string | null; how: string | null }
 
@@ -25,7 +26,7 @@ export function PayReceivedCard() {
       <ul className="mt-2 space-y-2">
         {q.data.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2 text-sm">
-            <span><b>{r.month}</b> · <span className="tabular-nums">{r.amount.toLocaleString('en-US')}</span> {L('EGP', 'جنيه')}{r.how ? ` · ${r.how}` : ''}</span>
+            <span><b>{L(payMonthName(r.month, 'en'), payMonthName(r.month, 'ar'))}</b> · <span className="tabular-nums">{r.amount.toLocaleString('en-US')}</span> {L('EGP', 'جنيه')}{r.how ? ` · ${r.how}` : ''}</span>
             <Button size="sm" className="h-9" disabled={m.isPending} onClick={() => m.mutate(r.id)}>{L('I received it', 'استلمت')}</Button>
           </li>
         ))}

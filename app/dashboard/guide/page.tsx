@@ -78,8 +78,8 @@ export default function GuidePage() {
         <Card key={s.key}>
           <CardContent className="space-y-3 pt-4">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">{s.ar}</h2>
-              {s.who && <p className="text-xs text-slate-500" dir="ltr">{s.en} · {s.who}</p>}
+              <h2 className="text-lg font-bold text-slate-900">{L(s.en, s.ar)}</h2>
+              {s.who && L(s.who, '') && <p className="text-xs text-slate-500" dir="ltr">{s.who}</p>}
             </div>
             <ol className="space-y-3">
               {s.steps.map((st, i) => (
