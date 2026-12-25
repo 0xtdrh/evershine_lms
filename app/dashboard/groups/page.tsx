@@ -740,12 +740,18 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
 
       {isLoading ? (
         <PageSkeleton variant="cards" rows={6} title={false} />
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 ? (<>
+        {/* a search looked in one tab only and said «nothing» while the group was under «coming» (night test 25/12) */}
+        {!groupsFailed && (['ACTIVE', 'UPCOMING', 'COMPLETED'] as const).filter((f) => f !== filter && counts[f] > 0 && (gf.q || gf.quick || gf.teacher || gf.day || gf.course || gf.track)).map((f) => (
+          <button key={f} type="button" onClick={() => setGf({ status: f })} className="mb-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800" data-testid={`groups-found-${f}`}>
+            {f === 'ACTIVE' ? L(`${counts[f]} found under «Active»`, `لقينا ${counts[f]} في «شغال»`) : f === 'UPCOMING' ? L(`${counts[f]} found under «Upcoming»`, `لقينا ${counts[f]} في «جاي»`) : L(`${counts[f]} found under «Completed»`, `لقينا ${counts[f]} في «خلص»`)}
+          </button>
+        ))}
         <ListEmpty failed={groupsFailed} onRetry={() => { void refetchGroups() }} icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
           title={gf.status === 'COMPLETED' ? L('No finished groups yet', 'لسه مفيش جروبات خلصت') : L('No running groups yet', 'لسه مفيش جروبات شغالة')}
           hint={L('Make a group (level, times, instructor), then add students to it.', 'اعمل جروب (المستوى والمواعيد والمدرب) وبعدين ضيف عليه الطلاب.')}
           action={canCreateGroups && gf.status !== 'COMPLETED' ? { label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus } : null} />
-      ) : (
+      </>) : (
         <div className="tn-stagger grid grid-cols-1 sm:grid-cols-2 gap-3">
           {filtered.map((g) => (
             <button
