@@ -53,6 +53,9 @@ ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
 bad()  { FAIL=$((FAIL+1)); echo "  ❌ $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected '$3', got '$2')"; fi; }
 jq_() { python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null; }
+# used by the sections from P35 on (here so that each may run alone)
+as35() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok35() { jq_ "d['success']"; }; er35() { jq_ "d['error']['code']"; }
 # 19/12: the app crashed and is starting again (scripts/e2e/run-app.cjs): wait for it, up to 60 s
 curl() { local w=0; while [ -f /d/tn-e2e-app-down ] && [ $w -lt 120 ]; do sleep 0.5; w=$((w+1)); done; command curl "$@"; }
 # S68 (30/11): the body goes through stdin — on Windows an Arabic command-line argument reaches the server as «????»
@@ -9482,18 +9485,17 @@ check "S2783: the pages open" "$(code_with "$T137" /dashboard/week-file)/$(code_
 # skills after the session
 SJ37=$(M "SELECT subjectId FROM Level WHERE id='$NLEVEL'"); M "INSERT INTO CourseSkill (id,subjectId,nameEn,nameAr,\`order\`,createdAt) VALUES ('e2esk37a','$SJ37','Sort colours','يرتب الألوان',900,NOW(3)),('e2esk37b','$SJ37','Follow steps','يمشي على خطوات',901,NOW(3))"
 M "UPDATE CurriculumSession SET skillIds='[\"e2esk37a\",\"e2esk37b\"]' WHERE editionId='$ED37' AND number IN (1,2,3)"
-RS37=$(api GET /api/session-reports/settings | jq_ "json.dumps(d['data'])"); api PUT /api/session-reports/settings "$(echo "$RS37" | python -c "import sys,json;d=json.load(sys.stdin);d=d.get('settings',d);d.update(enabled=True,mode='MANUAL',skillMarks=True);print(json.dumps(d))")" >/dev/null
+rs37() { api PUT /api/session-reports/settings "{\"enabled\":$1,\"mode\":\"MANUAL\",\"hours\":3,\"skillMarks\":true,\"phrases\":[{\"id\":\"focus\",\"en\":\"Needs more focus\",\"ar\":\"\"}]}" >/dev/null; }; rs37 true
 A37=$(mkstu Nurkid 01066637001 NurMum 01066637011); api POST /api/groups/$G37/students "{\"studentId\":\"$A37\"}" >/dev/null
 EN37=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$A37' AND classSectionId='$G37'")
 M "UPDATE ClassSection SET startDate='$(D -1)', currentCycleStartDate='$(D -1)' WHERE id='$G37'"
 api POST /api/enrollment-attendance "{\"classSectionId\":\"$G37\",\"attendanceDate\":\"$(D 0)\",\"records\":[{\"studentEnrollmentId\":\"$EN37\",\"status\":\"PRESENT\"}]}" >/dev/null
-echo "   P37: enrolment '$EN37', attendance $(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$EN37'"), settings $(api GET /api/session-reports/settings | jq_ "d['data']['enabled']")"
 SR37=$(as35 "$T137" GET "/api/session-reports?groupId=$G37&date=$(D 0)"); RI37=$(echo "$SR37" | jq_ "d['data']['report']['id']")
 check "S2782: the nursery's teacher marks «got it / not yet» per child; a skill of nowhere is dropped" "$(echo "$SR37" | jq_ "sorted(s['id'] for s in d['data']['skills'] if s['id'].startswith('e2esk'))")/$(as35 "$T137" PATCH /api/session-reports/$RI37 "{\"students\":[{\"studentId\":\"$A37\",\"skills\":{\"e2esk37a\":true,\"e2esk37b\":false,\"nowhere\":true}}]}" | ok35)/$(M "SELECT JSON_LENGTH(skills) FROM SessionReportStudent WHERE reportId='$RI37' AND studentId='$A37'")" "['e2esk37a', 'e2esk37b']/True/2"
 api POST /api/students/$A37/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01066637011'")\"}" > /tmp/pw37; login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw37)" "$(jq_ "d['data']['password']" < /tmp/pw37)" "$PA37" 10.0.237.11; rm -f /tmp/pw37
 B437=$(as35 "$PA37" GET "/api/session-reports/$RI37?student=$A37" | ok35); as35 "$T137" POST /api/session-reports/$RI37/send >/dev/null
 check "S2782: the family sees them only after the report is sent" "$B437/$(as35 "$PA37" GET "/api/session-reports/$RI37?student=$A37" | jq_ "[(s['en'], s['got']) for s in d['data']['skills']]")" "False/[('Sort colours', True), ('Follow steps', False)]"
-api PUT /api/session-reports/settings "$(echo "$RS37" | python -c "import sys,json;d=json.load(sys.stdin);print(json.dumps(d.get('settings',d)))")" >/dev/null
+rs37 false
 M "UPDATE CurriculumSession SET skillIds=NULL WHERE editionId='$ED37' AND number IN (1,2,3); DELETE FROM CourseSkill WHERE id LIKE 'e2esk37%'"
 rm -f "$T137" "$T237" "$TO37" "$PA37" "$LK37"
 echo "== P38. THE DAY'S WORK: ATTENDANCE WITHOUT NET, A CLOSED DAY, ONE FAMILY LIST, SEARCH (S2785, S2509, S2672, S2747, S2064, S2069, S2465)"
