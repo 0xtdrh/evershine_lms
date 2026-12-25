@@ -69,12 +69,25 @@ export type Act = z.infer<typeof actSchema>
 
 /** letters only, the look-alike Arabic letters joined, so «أحمد» is found in «احمد» */
 const plain = (s: string) => s.toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-const words = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-/** The first name written in a text that must not be there («وأحمد», «لأحمد» count too). */
-export function nameInside(text: string, names: string[]): string | null {
-  const w = words(text)
-  return names.find((n) => { const x = words(n)[0]; return !!x && x.length > 1 && w.some((t) => t === x || (/^[\u0600-\u06ff]/.test(x) && [`و${x}`, `ل${x}`, `ب${x}`, `ول${x}`, `وب${x}`].includes(t))) }) ?? null
+/** the words of a text with their places; «عبد الرحمن» is one word, as in «عبدالرحمن» */
+function words(s: string) {
+  const w = [...s.matchAll(/[\p{L}\p{M}\p{N}ـ]+/gu)].map((m) => ({ t: plain(m[0]), from: m.index, to: m.index + m[0].length }))
+  return w.flatMap((x, i) => {
+    if (i && /^(و|ل|ب|ول|وب)?عبد$/.test(w[i - 1].t) && x.t.startsWith('ال')) return []
+    const next = w[i + 1]
+    return /^(و|ل|ب|ول|وب)?عبد$/.test(x.t) && next?.t.startsWith('ال') ? [{ t: x.t + next.t, from: x.from, to: next.to }] : [x]
+  })
 }
+const placesOf = (text: string, name: string) => {
+  const x = words(name)[0]?.t
+  if (!x || x.length < 2) return []
+  const forms = /^[\u0600-\u06ff]/.test(x) ? [x, `و${x}`, `ل${x}`, `ب${x}`, `ول${x}`, `وب${x}`] : [x]
+  return words(text).filter((w) => forms.includes(w.t))
+}
+/** The first name written in a text that must not be there («وأحمد», «لأحمد» count too). */
+export const nameInside = (text: string, names: string[]): string | null => names.find((n) => placesOf(text, n).length) ?? null
+/** The same names taken out, however they were written (S2755: «احمد» stayed in the file for a child called «أحمد»). */
+export const withoutNames = (text: string, names: string[]) => names.reduce((t, n) => placesOf(t, n).reverse().reduce((x, w) => `${x.slice(0, w.from)}…${x.slice(w.to)}`, t), text)
 
 export type CloseProblem = 'TELL_FAMILY'
 /** An injury never closes before the family of every child in it knows. */

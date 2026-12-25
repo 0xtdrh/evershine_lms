@@ -159,9 +159,9 @@ async function savePhoto(userId: string, groupId: string, v: ReturnType<typeof p
   const kids = await childrenThere(groupId, v.date)
   const ids = [...new Set(v.studentIds)], bad = tagProblem(ids, new Set(kids.map((k) => k.id)), (await consents(ids)).album)
   if (bad?.why === 'NOT_THERE') no('NOT_THERE', 'A chosen child was not in this session · فيه طفل مختار ماكانش في الحصة دي')
-  if (bad) { const n = kids.find((k) => k.id === bad.id)?.firstName ?? ''; no('NO_CONSENT', `${n}'s family did not agree to photos: use a photo without this child · أهل ${n} ماوافقوش على التصوير: استخدم صورة من غير الطفل ده`, 409) }
+  if (bad) { const n = kids.find((k) => k.id === bad.id)?.firstName ?? ''; no('NO_CONSENT', `«${n}»: the family did not agree to photos, use a photo without this child · أهل «${n}» ماوافقوش على التصوير: استخدم صورة من غير الطفل ده`, 409) }
   const named = v.caption ? nameInside(v.caption, kids.map((k) => k.firstName)) : null
-  if (named) no('NAMES', `No child names in the caption: ${named} · من غير أسماء أطفال في الكلام: ${named}`)
+  if (named) no('NAMES', `No child names in the caption: «${named}» · من غير أسماء أطفال في الكلام: «${named}»`)
   const direct = trusted || (!s.check && !partner)
   const p = await prisma.sessionPhoto.create({ data: { classSectionId: groupId, sessionDate: day(v.date), media: v.media as Prisma.InputJsonValue, caption: v.caption || null, noFaces: v.noFaces, uploadedById: userId, status: direct ? 'APPROVED' : 'PENDING', ...(direct && { decidedById: userId, decidedAt: new Date() }), children: { create: ids.map((studentId) => ({ studentId })) } } })
   if (direct) await tell(groupId, v.date, ids)

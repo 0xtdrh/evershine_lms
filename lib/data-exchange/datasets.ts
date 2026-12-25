@@ -194,12 +194,11 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
       return rows.map((m) => ({ date: ymd(m.date), account: (m.accountId && names.get(m.accountId)) ?? '', direction: m.direction, amount: money(m.amount), kind: m.kind, method: m.method ?? '', note: movementNote(user.role, m.kind, m.note) ?? '' }))
     }
     case 'incidents': {
-      const { KIND_TEXT, SEVERITY_TEXT, STATE_TEXT: ST } = await import('@/lib/incidents/rules')
+      const { KIND_TEXT, SEVERITY_TEXT, STATE_TEXT: ST, withoutNames } = await import('@/lib/incidents/rules')
       const { rows } = await (await import('@/lib/incidents/engine')).listIncidents(user, { campusId: f.campusId ?? undefined, from: f.from ?? undefined, to: f.to ?? undefined })
       const t = f.lang === 'en' ? 'en' as const : 'ar' as const
-      const { nameInside } = await import('@/lib/incidents/rules')
       // the file leaves the system: a child's name written inside the text is taken out
-      const clean = (r: (typeof rows)[number], s: string | null) => { let x = s ?? ''; for (const st of r.students) if (nameInside(x, [st.firstName])) x = x.split(st.name).join('…').split(st.firstName).join('…'); return x }
+      const clean = (r: (typeof rows)[number], s: string | null) => withoutNames(r.students.reduce((x, st) => x.split(st.name).join('…'), s ?? ''), r.students.map((st) => st.firstName))
       return rows.map((r) => ({ number: r.number, date: cairoToday(r.at), kind: KIND_TEXT[r.kind][t], severity: SEVERITY_TEXT[r.severity as 'LIGHT'][t], place: r.place, group: r.group ?? '', children: r.students.length, text: clean(r, r.text), action: clean(r, r.action), told: r.students.filter((s) => s.toldHow).length, status: ST[r.status as 'OPEN'][t], closed: clean(r, r.closeNote), by: r.by }))
     }
     case 'schoolsBoard': {

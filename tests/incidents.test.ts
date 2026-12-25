@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkPermission } from '@/lib/rbac'
-import { actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, type Saved } from '@/lib/incidents/rules'
+import { actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, withoutNames, type Saved } from '@/lib/incidents/rules'
 
 const base = { kind: 'INJURY', classSectionId: 'g1', date: '2027-01-10', time: '17:30', text: 'وقع من على الكرسي' }
 const now = new Date('2027-01-10T16:00:00Z')
@@ -30,6 +30,16 @@ describe('names that must not be written', () => {
     expect(nameInside('عمر خبط وأحمد عيّط', ['أحمد'])).toBe('أحمد')
     expect(nameInside('قلنا لسارة', ['ساره'])).toBe('ساره')
     expect(nameInside('Omar fell', ['omar'])).toBe('omar')
+  })
+  it('S2755: «عبد الرحمن» is one name, with or without the space, and is not «عبد الله»', () => {
+    expect(nameInside('عبدالرحمن وقع', ['عبد الرحمن'])).toBe('عبد الرحمن')
+    expect(nameInside('قلنا لعبد الرحمن', ['عبدالرحمن'])).toBe('عبدالرحمن')
+    expect(nameInside('عبد الله كويس', ['عبد الرحمن'])).toBeNull()
+  })
+  it('S2755: the names are taken out of the file however they were written', () => {
+    expect(withoutNames('احمد خبط في عمر، وأَحمد عيّط', ['أحمد', 'عمر'])).toBe('… خبط في …، … عيّط')
+    expect(withoutNames('عبدالرحمن وقع، وعبد الرحمن قام', ['عبد الرحمن'])).toBe('… وقع، … قام')
+    expect(withoutNames('المكان عمران كله', ['عمر'])).toBe('المكان عمران كله')
   })
   it('does not see a name inside another word', () => {
     expect(nameInside('المكان عمران كله', ['عمر'])).toBeNull()
