@@ -11,7 +11,7 @@ import { isRealDay } from '@/lib/validation/day'
 import { takeNumber } from '@/lib/ids/counter'
 import { canSeeGroup, canSeeStudent, loadPlaces, visibleUserIds, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, studentWhere } from '@/lib/places/rules'
-import { KIND_TEXT, actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, type Kind, type Report } from './rules'
+import { KIND_TEXT, SEVERITIES, actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, type Kind, type Report } from './rules'
 
 export class IncidentError extends Error { constructor(public code: string, message: string, public status = 400, public openId?: string) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new IncidentError(code, message, status) }
@@ -174,11 +174,15 @@ export async function act(user: Who, id: string, input: unknown) {
     case 'SEVERITY':
       if (v.severity === r.severity) break
       // S2704: only the one who really changed it writes the line and rings
-      if (!(await prisma.incident.updateMany({ where: { id: r.id, severity: r.severity, status: { not: 'CLOSED' } }, data: { severity: v.severity } })).count) {
-        if ((await prisma.incident.findUnique({ where: { id: r.id }, select: { status: true } }))?.status === 'CLOSED') closedNow()
-        break
+      let from: string = r.severity
+      while (!(await prisma.incident.updateMany({ where: { id: r.id, severity: from, status: { not: 'CLOSED' } }, data: { severity: v.severity } })).count) {
+        const now = await prisma.incident.findUnique({ where: { id: r.id }, select: { status: true, severity: true } })
+        if (!now || now.status === 'CLOSED') return closedNow()
+        // S2715: somebody else changed it at the same moment: the stricter of the two stays, whoever came first
+        if (SEVERITIES.indexOf(now.severity as never) >= SEVERITIES.indexOf(v.severity)) return incidentView(user, r.id)
+        from = now.severity
       }
-      await line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)
+      await line('NOTE', `SEVERITY:${from}>${v.severity}`)
       // it turned out to be serious: the people in charge hear it now, not only the branch
       if (v.severity === 'SERIOUS') await ring({ id: r.id, number: r.number, kind: r.kind as Kind, severity: v.severity, campusId: r.campusId }, user.id)
       break
